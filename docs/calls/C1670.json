@@ -1,0 +1,15 @@
+{
+  "id": "C1670",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": ["server:apps/servers/file_host/src/lib.rs", "server:CLAUDE.md"],
+  "chose": "Every job file_host holds besides serving leaves it, one at a time. The owner's words: \"we are moving all, so pick any first.\"",
+  "options": [
+    "Move every job one at a time (taken)",
+    "Move only jobs with their own failure mode",
+    "Apply the rule to new work only"
+  ],
+  "gray": "The one-job rule left the splitting of file_host's existing jobs to the owner, one at a time.",
+  "undo": "Put a moved job's start back in start_polls, and remove its service and Job case.",
+  "refs": ["server#1280", "server#1275"]
+}
