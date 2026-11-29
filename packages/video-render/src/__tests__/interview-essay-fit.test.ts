@@ -69,11 +69,28 @@ describe("EF2: the interview essay's model", () => {
   })
 
   it("measures a text as the stage prints it: backticks drawn as they are, but a note's code spans as code", () => {
-    const essay = sample()
-    const plain = sceneOf(essay, "question-1").h
-    for (const q of essay.questions) q.prompt = `${q.prompt} \`Vec<&'a str>\``
-    const ticked = sceneOf(essay, "question-1").h
-    expect(ticked).toBeGreaterThanOrEqual(plain)
+    // Backticks the stage prints in the sans face are as wide as the same
+    // letters with the backticks swapped for another sans glyph; drawn as
+    // code, they would set narrower.
+    const at = (prompt: string): number => {
+      const essay = sample()
+      for (const q of essay.questions) q.prompt = prompt
+      return sceneOf(essay, "question-1").h
+    }
+    const words = Array.from({ length: 24 }, () => "`MmWw`").join(" ")
+    expect(at(words)).toBe(at(words.replaceAll("`", "'")))
+    const noted = (note: string): number => {
+      const essay = sample()
+      const [first] = essay.questions
+      if (first?.answer.kind !== "take") throw new Error("the sample changed")
+      first.answer.marks = first.answer.marks.map(() => ({
+        mark: "partly" as const,
+        note,
+      }))
+      return sceneOf(essay, "beside-1").h
+    }
+    const spans = Array.from({ length: 30 }, () => "`MmWwMmWw`").join(" ")
+    expect(noted(spans)).toBeLessThan(noted(spans.replaceAll("`", "'")))
   })
 
   it("clamps a transcript and a script of any length, refusing neither", () => {

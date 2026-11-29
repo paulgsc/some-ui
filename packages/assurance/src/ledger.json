@@ -3737,7 +3737,7 @@
             },
             {
               "class": "measured",
-              "says": "An interview essay its finish accepts has no scene the stage's frame overflows (EF2): the model sets each scene at the largest size it fits, clamps a transcript or script past the smallest, and the finish refuses the rest, naming the scene and what to shorten, before the essay is put; the ui-fit spec draws the sample, every text at the most it accepts and every take far past what the frame holds, on the real stage, and CI runs it on every pull request.",
+              "says": "An interview essay its finish accepts has no scene the stage's frame overflows (EF2): the model sets each scene at the largest size it fits, clamps a transcript or script past the smallest, and the finish refuses the rest, naming the scene and what to shorten, before the essay is put; the ui-fit spec draws the sample, every text at the most it accepts and every take far past what the frame holds, on the real stage, and CI runs it, in home's render image, on every pull request that touches what it draws.",
               "ref": "some-ui:apps/www/tests/ui-fit/interview-essay-fit.spec.ts"
             }
           ],

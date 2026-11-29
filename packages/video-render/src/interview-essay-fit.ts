@@ -39,8 +39,10 @@
  * where this says a scene is shorter than drawn or an accepted scene
  * overflows. CI runs it in the Playwright image home's render image is built
  * from (`pr.yml`), as EF1's. `__tests__/interview-essay-fit.test.ts` holds
- * the sizes, the clamp, what is refused, and that a week at the bounds the
- * Monday routine writes to always fits.
+ * the sizes, the clamp, what is refused, how code spans are measured, and
+ * that a company and role at the Monday routine's bounds fit;
+ * `@some-ui/interview-week`'s tests hold that every situation code writes
+ * fits its card, and that both finishes refuse what this does.
  *
  * Tolerance: EF1's. The intro, brand and chapter slides are code's fixed
  * words, and the weeks chart's rows are code's, at most
@@ -64,7 +66,8 @@ import { silenceSaid } from "./verdict"
 /**
  * The words the stage sets beside the essay's own that this model measures,
  * or the widest of them it allows for (the stage's are held to these in
- * `apps/www`'s `call/view.test.ts`).
+ * `apps/www`'s `call/view.test.ts`). The label is an allowance only: the
+ * model takes a field's label as one line, which that test holds.
  */
 export const INTERVIEW_STAGE_WORDS = {
   /** The widest heading a scene's title can be: "You said", "Not read", a week. */

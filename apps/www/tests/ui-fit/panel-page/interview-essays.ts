@@ -223,6 +223,13 @@ function growths(
           }
       },
     ],
+    // Code writes a situation from a closed list: grown past any of them.
+    [
+      base,
+      (e, n): void => {
+        for (const r of e.reads) r.situation = prose(n, 8)
+      },
+    ],
     [
       base,
       (e, n): void => {
