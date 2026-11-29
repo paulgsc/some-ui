@@ -223,21 +223,22 @@ SN1 landed; 106 are left as debt.
 >
 > - _Claim:_ every entry in `scripts/listener-sets.allowlist` outside its
 >   `Owner:` and `Grandfathered:` groups sits under an `Apart:` line that
->   names why its file cannot depend on `@some-ui/core-utils` (it bundles on
->   its own, or sits below core-utils in the build graph); the `Owner:` group
+>   gives a reason its file cannot depend on `@some-ui/core-utils` (it bundles
+>   on its own, or sits below core-utils in the build graph), and its
+>   workspace's own `package.json` does not declare `@some-ui/core-utils`;
+>   the `Owner:` group
 >   lists only `packages/core-utils/src/lib/listeners.ts`; and no count in
 >   the `Grandfathered:` group is higher than on `main`.
 > - _Falsified by_ an allowlist hunk that adds an entry, or raises a count,
 >   inside the `Grandfathered:` group; that adds an entry, or raises a count,
->   under an `Apart:` line that names no reason, or one whose file, as it
->   stands after the diff, already depends on `@some-ui/core-utils` or could
->   (a workspace above it in the graph); that puts any path but
+>   under an `Apart:` line that names no reason, or one whose file's
+>   workspace `package.json` (the nearest one above the file, which this
+>   falsifier names) declares `@some-ui/core-utils`; that puts any path but
 >   `packages/core-utils/src/lib/listeners.ts` in any group headed `Owner:`; or
 >   that rewords or deletes an `Apart:` line, or splits a group, so an entry
 >   loses its reason. Also by a `package.json` hunk that gives the workspace
 >   of a file listed under `Apart:` a dependency on `@some-ui/core-utils`
->   while the entry stays; a dependency through another workspace is review's
->   reading of the graph, under "or could" above, and no hunk decides it. Also by a
+>   while the entry stays. Also by a
 >   hunk to `packages/eslint/src/listener-sets.ts`,
 >   `packages/eslint/src/site-count.ts` (its scope and allowlist parsing),
 >   `scripts/check-listener-sets.ts`, the root `lint` script or pr.yml's
@@ -250,9 +251,11 @@ SN1 landed; 106 are left as debt.
 > - _Why not enforced:_ the count is. `pnpm check:listener-sets` fails any
 >   file whose `new Set<() => void>()` sites are not listed at exactly that
 >   number, and a `Grandfathered:` entry that joins or rises
->   (`findGrandfatherGrowth`, as for R1). Whether a file truly cannot reach
->   core-utils is a reading of the build graph and of why, which the count
->   does not make. A lint rule was ruled out: 106 existing sites would each
+>   (`findGrandfatherGrowth`, as for R1). Whether an `Apart:` reason is true,
+>   such as a workspace that could take the dependency, directly or through
+>   another workspace, is a reading of the whole build graph that no hunk
+>   decides, so it is outside this claim and stays with review of the
+>   `Apart:` line. A lint rule was ruled out: 106 existing sites would each
 >   need a disable, and a disable says nothing a count line does not.
 >
 > True when declared: the owner is the only `Owner:` entry, the other 98
