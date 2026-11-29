@@ -17,8 +17,8 @@ import { assertNever } from "@some-ui/core-utils"
 import type { Project, Sitting } from "@soundbites/lib/project/model"
 import { latest } from "@soundbites/lib/project/model"
 
-import type { StudioState } from "./machine"
-import { projectOf } from "./machine"
+import { projectOf } from "./selectors"
+import type { StudioState } from "./state"
 import type { SittingKind } from "./words"
 import { SITTING_KINDS, STUDIO_WORDS } from "./words"
 

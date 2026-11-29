@@ -38,15 +38,16 @@ import { LET_GO_CHOICES, waitingCount } from "@soundbites/lib/project/let-go"
 import type { Project } from "@soundbites/lib/project/model"
 import { latest } from "@soundbites/lib/project/model"
 import { lengthFor } from "@soundbites/lib/project/script"
+import type { StudioIntent } from "@soundbites/lib/studio/events"
 import { finishHome } from "@soundbites/lib/studio/home-videos"
-import type { StudioIntent, StudioState } from "@soundbites/lib/studio/machine"
+import type { StudioPorts } from "@soundbites/lib/studio/runtime"
+import { createStudio } from "@soundbites/lib/studio/runtime"
 import {
   ideasAnswering,
   isSettled,
   projectOf,
-} from "@soundbites/lib/studio/machine"
-import type { StudioPorts } from "@soundbites/lib/studio/runtime"
-import { createStudio } from "@soundbites/lib/studio/runtime"
+} from "@soundbites/lib/studio/selectors"
+import type { StudioState } from "@soundbites/lib/studio/state"
 import { timeView } from "@soundbites/lib/studio/time-log"
 import type { OriginView, RecordView } from "@soundbites/lib/studio/view"
 import {
