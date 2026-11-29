@@ -6,7 +6,8 @@
  * keeps, the record's count with it on the overview
  * (`lib/home-link/kept-read`, LA8), and this phone's recordings as
  * the voice lane lists them and says where each is kept
- * (`lib/home-link/voice-copy`'s `recordingsOnPhone` and `voiceKept`), and a
+ * (`lib/home-link/voice-candidates`' `recordingsOnPhone` and
+ * `lib/home-link/voice-held`'s `voiceKept`), and a
  * recording's audio from home when this phone let its own go
  * (`lib/home-link/voice-audio`, MD8). Phone-only
  * (`build.paths.ts`).
@@ -24,12 +25,9 @@ import { deleteCallStep, deleteNotes } from "@/lib/home-link/delete-note"
 import { askDeleted } from "@/lib/home-link/deleted-read"
 import { askKept } from "@/lib/home-link/kept-read"
 import { askAudio } from "@/lib/home-link/voice-audio"
-import {
-  letGoDeleted,
-  recordingsOnPhone,
-  voiceKept,
-  whenPlacesKnown,
-} from "@/lib/home-link/voice-copy"
+import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
+import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
+import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"

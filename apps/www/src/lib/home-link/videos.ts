@@ -4,7 +4,7 @@
  * mark keeps, by one `PUT /studio/videos/:video/queued/:rev` of what
  * `@some-ui/soundbites`' `videosForHome` makes of the phone's projects
  * (handed in by Studio's route, `lib/studio-keeping`), over the voice lane's
- * `send` (`./voice-copy`'s `sendVoice`), after the lane's notes have gone: a
+ * `send` (`./voice-run`'s `sendVoice`), after the lane's notes have gone: a
  * DNA names its takes' voice notes by id, which home must hold first. Then,
  * while any is kept, one `GET /studio/videos` reads where each stands. This
  * module lets nothing on the phone go: the project keeps its mark either way.

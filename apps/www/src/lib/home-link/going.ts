@@ -146,7 +146,7 @@ export async function notesGoing(
       ? null
       : await kept.store.list().catch(() => {
           // Ignored: the voice lane reports a store it can't list
-          // (`./voice-copy`), and unread, every soundbite's key stays.
+          // (`./voice-candidates`), and unread, every soundbite's key stays.
           return null
         })
   const notes = notesOf(bites ?? [], leetypeNotes())

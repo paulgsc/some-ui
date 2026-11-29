@@ -22,12 +22,9 @@ import { phoneGameBites } from "@/lib/game-bites"
 import { hearAgainHome } from "@/lib/hear-again"
 import { askTakes } from "@/lib/home-link/takes-read"
 import { askAudio } from "@/lib/home-link/voice-audio"
-import {
-  copyPasses,
-  recordingsOnPhone,
-  voiceKept,
-  whenPlacesKnown,
-} from "@/lib/home-link/voice-copy"
+import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
+import { copyPasses } from "@/lib/home-link/voice-copy"
+import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { onSoundbitesKept } from "@/lib/soundbite-keeping"
 import { onStudioKept } from "@/lib/studio-keeping"

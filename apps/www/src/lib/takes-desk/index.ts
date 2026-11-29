@@ -103,7 +103,7 @@ type DeskShelf = {
   readonly audio: (id: string) => Promise<Blob | null>
   /**
    * Where each take is kept, from the voice notes' lane
-   * (`lib/home-link/voice-copy`): those home holds may make room for a new
+   * (`lib/home-link/voice-held`): those home holds may make room for a new
    * take, and a pattern desk's rows say it (MIC3).
    */
   readonly keptWhere: (where: (id: string) => TakeKept) => void

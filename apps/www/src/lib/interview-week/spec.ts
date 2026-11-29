@@ -12,7 +12,7 @@
  *   `readWeek`), so the two never meet.
  * - **A take names its week and what it answers**, IW1's refs: an answer is
  *   `<week>:<question>` and a read `<week>:read:<card>`, which is also its
- *   voice note's `ref` on home, said `of=interview` (`lib/home-link/voice-copy`).
+ *   voice note's `ref` on home, said `of=interview` (`lib/home-link/voice-out`).
  * - **The draft is the week's**, named by the week's id.
  * - **Nothing must be said**: a question or card left unsaid goes as passed
  *   over, which the essay speaks to. Send needs one take at least, and closes

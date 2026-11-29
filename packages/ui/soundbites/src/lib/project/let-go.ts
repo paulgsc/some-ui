@@ -1,6 +1,6 @@
 /**
  * When a take home holds leaves the phone (HF11, #2401; LG1 in www
- * `lib/home-link/voice-copy.ts`): the owner's one choice, kept on the phone
+ * `lib/home-link/voice-let-go.ts`): the owner's one choice, kept on the phone
  * (`lib/studio/let-go-store.ts`) and changed whenever they like.
  *
  * - `home`: a take leaves once home holds it.

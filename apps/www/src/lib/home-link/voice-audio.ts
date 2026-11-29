@@ -5,7 +5,7 @@
  *
  * - a Rust Rounds note (RR6 #2237, the owner's D4: home gives a note's audio
  *   back to the phone, for refine cards and replay), asked for by the voice
- *   lane's desk (`./voice-copy`) when a note plays whose audio is not on this
+ *   lane's desk (`./voice-held`) when a note plays whose audio is not on this
  *   phone, because it left once home held it or because a refine card
  *   brings back a note this phone never held;
  * - a Studio take (ST32), asked for by Takes on home (`lib/take-library`)

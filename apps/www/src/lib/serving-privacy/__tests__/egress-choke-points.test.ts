@@ -1176,7 +1176,7 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual([
-      "lib/home-link/voice-copy.ts",
+      "lib/home-link/voice-held.ts",
       "lib/my-data/index.ts",
       "lib/studio-spoken/index.ts",
       "lib/take-library/index.ts",
@@ -1228,7 +1228,7 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/on-drive"|from "@\/lib\/home-link\/on-drive"/.test(read(f))
       )
-    expect(readers).toEqual(["lib/home-link/voice-copy.ts"])
+    expect(readers).toEqual(["lib/home-link/voice-run.ts"])
   })
 
   it("sends nothing from the set-aside marks but one bodiless PUT of /voice-notes/:id/set-aside per mark, and only the voice lane's run sends them (MIC2)", () => {
@@ -1241,7 +1241,7 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/set-aside"|from "@\/lib\/home-link\/set-aside"/.test(read(f))
       )
-    expect(senders).toEqual(["lib/home-link/voice-copy.ts"])
+    expect(senders).toEqual(["lib/home-link/voice-run.ts"])
   })
 
   it("still finds what it is meant to guard", () => {
@@ -1528,6 +1528,11 @@ describe("LA13: what copies a voice note for home", () => {
   it("reaches the copies' store only from the voice lane, and copies only in voice-copy", () => {
     expect(using(/from "@\/lib\/voice-home"/)).toEqual([
       "lib/home-link/voice-copy.ts",
+      "lib/home-link/voice-held.ts",
+      "lib/home-link/voice-let-go.ts",
+      "lib/home-link/voice-marks-owed.ts",
+      "lib/home-link/voice-run.ts",
+      "lib/home-link/voice-watch.ts",
       "lib/home-link/voice.ts",
     ])
     expect(
@@ -1537,9 +1542,13 @@ describe("LA13: what copies a voice note for home", () => {
 
   it("starts the watch only from the lane's hook, and reads scene notes for home only there", () => {
     expect(using(/watchVoiceNotes\(/)).toEqual([
-      "lib/home-link/voice-copy.ts",
+      "lib/home-link/voice-watch.ts",
       "lib/home-link/voice.ts",
     ])
-    expect(using(/sceneNotes\./)).toEqual(["lib/home-link/voice-copy.ts"])
+    // `\s*`: a call chain prettier breaks still reads them.
+    expect(using(/sceneNotes\s*\./)).toEqual([
+      "lib/home-link/voice-candidates.ts",
+      "lib/home-link/voice-let-go.ts",
+    ])
   })
 })

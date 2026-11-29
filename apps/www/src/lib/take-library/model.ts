@@ -21,7 +21,7 @@ import { MATCH_METHODS, TAKE_OFS } from "@some-ui/soundbites/contract"
 import { z } from "zod"
 
 import { HearAgainSchema } from "@/lib/hear-again/model"
-import type { OnPhone } from "@/lib/home-link/voice-copy"
+import type { OnPhone } from "@/lib/home-link/voice-candidates"
 import { isTakeStation } from "@/lib/take-conveyor/model"
 import type { HomeSaid } from "@/lib/take-uses/model"
 import { UsedBySchema } from "@/lib/take-uses/model"

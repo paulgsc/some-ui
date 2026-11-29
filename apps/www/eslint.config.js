@@ -57,7 +57,11 @@ const REFLECTION_IMPORTERS = [
   // LA13: the voice lane reads spoken reflections to copy them for home,
   // and only while its person keeps voice notes there.
   "src/lib/home-link/voice.ts",
-  "src/lib/home-link/voice-copy.ts",
+  "src/lib/home-link/voice-candidates.ts",
+  "src/lib/home-link/voice-held.ts",
+  "src/lib/home-link/voice-let-go.ts",
+  "src/lib/home-link/voice-out.ts",
+  "src/lib/home-link/voice-watch.ts",
   // LA16: the drain sends the written ones home and lets go of the ones past
   // the offline set home holds; the Practice lane follows the store.
   "src/lib/home-link/reflections.ts",

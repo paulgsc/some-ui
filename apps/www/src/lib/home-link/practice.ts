@@ -19,7 +19,7 @@
  * Studio's time log is read as it is when counted, since nothing tells of a
  * write to it, and its answers as last read.
  * Once a run's notes part ends, the soundbites and LeetType's answer notes
- * hear what home now holds of them (`./voice-copy`'s `holdNotes`, OS1), so
+ * hear what home now holds of them (`./voice-held`'s `holdNotes`, OS1), so
  * a screen that said "full" can take one again.
  */
 import { useSyncExternalStore } from "react"
@@ -62,7 +62,7 @@ import type { Sent } from "./sent"
 import { heldCounts, logToSend, sentUnder, sessionsToSend } from "./sent"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
-import { holdNotes } from "./voice-copy"
+import { holdNotes } from "./voice-held"
 
 function cachedSessions(): ReadonlyArray<SessionRecord> {
   return queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? []
