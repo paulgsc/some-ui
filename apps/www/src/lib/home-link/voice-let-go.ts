@@ -97,9 +97,9 @@ import type { VoiceOf } from "@/lib/voice-home/model"
 
 import { pairing } from "./index"
 import { candidates } from "./voice-candidates"
-import { reported } from "./voice-copy"
 import { heldIds } from "./voice-held"
 import { oweMarks } from "./voice-marks-owed"
+import { reported } from "./voice-report"
 
 /** Lets go of this phone's copies of one kind's notes that `deleted` names. */
 type LetsGoDeleted = (deleted: ReadonlySet<string>) => Promise<boolean>

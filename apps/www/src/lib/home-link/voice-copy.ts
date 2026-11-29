@@ -11,8 +11,6 @@
  * (`copyPasses`), so Settings never counts as waiting a note this phone
  * cannot send (LA14).
  */
-import { reportFailure, toIntentError } from "@some-ui/intent-kit"
-
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
@@ -20,6 +18,7 @@ import { NO_PASS, passWith } from "@/lib/voice-home/model"
 import { pairing } from "./index"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
+import { reported } from "./voice-report"
 
 /** What this phone can't send home, from the last copy pass. */
 export function unsendable(
@@ -27,17 +26,6 @@ export function unsendable(
   settled: (id: string) => boolean
 ): Unsendable {
   return { gone: [...pass.gone].filter((id) => !settled(id)).length }
-}
-
-/** One note this phone failed to copy, to the native log (once per pass). */
-export function reported(error: unknown): void {
-  reportFailure({
-    port: "voice notes (copy for home)",
-    error: {
-      ...toIntentError(error),
-      summary: "A voice note couldn't be copied for home.",
-    },
-  })
 }
 
 /**

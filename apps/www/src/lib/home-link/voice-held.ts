@@ -28,7 +28,7 @@ import { lensEntriesHeld } from "./lens-record"
 import type { Pairing } from "./model"
 import { notesHeld } from "./notes"
 import { askAudio } from "./voice-audio"
-import { reported } from "./voice-copy"
+import { reported } from "./voice-report"
 
 /** Home's held notes as a set, made again only when the list changes. */
 let heldFrom: ReadonlyArray<string> | null = null

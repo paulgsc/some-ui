@@ -1080,7 +1080,11 @@ only from the lane's hook and the scene notes read for home only there
   are read;
   a hunk to `lib/scene-voice/runtime.ts` that lets `letGo` remove a scene note that
   is not `prompted` (an ask home holds named it, LA18) or that home does not
-  hold; a hunk
+  hold; a hunk to
+  `apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts`
+  that widens the files it pins as importing `copySoon`, `copyRunning`,
+  `readStores`, `oweMarks`, `settleMarks`, `marksSendable` or `letGoHeld`
+  (or drops one of those pins), or a hunk that exports `standingsRead`; a hunk
   to `lib/home-link/voice-copy.ts`, `voice-run.ts`, `voice-watch.ts`,
   `voice-let-go.ts`, `voice-marks-owed.ts`, `voice-candidates.ts` or
   `voice-out.ts` that calls `copy` from anywhere but
