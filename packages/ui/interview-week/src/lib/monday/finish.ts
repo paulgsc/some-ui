@@ -30,7 +30,7 @@ import {
   readWeek,
   workSourceKey,
 } from "@interview-week/lib/week"
-import { openingProblems } from "@some-ui/video-render"
+import { interviewQuestionFit, openingProblems } from "@some-ui/video-render"
 
 /** Which routine wrote the week. */
 const BY = "claude-routine"
@@ -146,6 +146,9 @@ function checkWords(
     q.guidelines.forEach((g, j) =>
       within(problems, `${at}.guidelines[${j}]`, g, WORDS.guideline)
     )
+    // The essay restates the prompt and guidelines as written (EF2), and
+    // only now can they be shortened.
+    problems.push(...interviewQuestionFit({ ...q, id: at }))
     employer.push([`${at}.prompt`, q.prompt])
     q.guidelines.forEach((g, j) => employer.push([`${at}.guidelines[${j}]`, g]))
     const slot = next.questions.find((s) => s.id === q.id)

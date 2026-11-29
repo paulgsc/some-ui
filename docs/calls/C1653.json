@@ -1,0 +1,19 @@
+{
+  "id": "C1653",
+  "made": "2026-11-29",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/interview-essay-fit.ts",
+    "some-ui:apps/www/src/lib/web-surface/call/interview-essay-stage.tsx"
+  ],
+  "chose": "The interview essay's scenes are one case of the essay-fit family (EF2 beside EF1, sharing essay-card.ts). Every scene with words of its own is set at the largest size it fits, from 1 down to 0.65 of its size in steps of 0.05. Past the smallest, a transcript (the opening, an answer, a read) and a card's script are clamped to the lines that fit, ending on the browser's ellipsis, since nobody can shorten what the owner said or read and the captions carry every word said; anything else is refused by the essay's finish, naming the scene and what to shorten, and a question whose prompt and guidelines can't fit is refused when the Monday routine writes the week.",
+  "options": [
+    "Smaller, then clamp what nobody can shorten, then refuse (chosen)",
+    "Page a long transcript as CF1 pages the weekly call: each page a still held for its share of the take, which needs the cut list to split one take across stills by its word times",
+    "Refuse any essay whose transcript doesn't fit: the owner's take can't be shortened, so the week would never render",
+    "Clamp only, at the scene's own size, with no step down: more of the week's and the routine's words cut than the frame needs"
+  ],
+  "gray": "How a long take reads on screen is the owner's to notice: #3187 put paging against a clamp for the Rust essay's answer scene and left the choice open. This takes the clamp for the interview essay now, because week 47's essay can't render without one, and leaves the Rust essay's answer scene to #3187.",
+  "undo": "Set INTERVIEW_SCALE_FLOOR to 1 and drop the clamp from interviewEssayFit, which leaves only the refusals; or page the transcript scenes instead, as CF1 does.",
+  "refs": ["#3187", "#2937"]
+}

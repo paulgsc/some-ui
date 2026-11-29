@@ -3,7 +3,8 @@
  * checked by the format's own parser (`parseInterviewEssay`). Code writes
  * every measured fault from IW3's measures and turns the model's judged
  * schema into faults; the model's words are only the prose. No essay names a
- * real employer, and none carries a score or a grade.
+ * real employer, and none carries a score or a grade, and none runs past
+ * the stage's frame (EF2, `interviewEssayFit`).
  */
 import type {
   EssayBundle,
@@ -26,6 +27,7 @@ import {
   INTERVIEW_ESSAY_SCHEMA,
   INTERVIEW_ESSAY_VOICES_VERSION,
   INTERVIEW_FAULTS_MOST,
+  interviewEssayFit,
   parseInterviewEssay,
 } from "@some-ui/video-render"
 import type { InterviewEssay, InterviewFault } from "@some-ui/video-render"
@@ -479,7 +481,12 @@ export function finishEssays(input: {
     const checked = parseInterviewEssay(essay)
     if (!checked.ok)
       problems.push(...checked.problems.map((p) => `${at}: ${p}`))
-    else files.push({ name: essayFileName(owed.week), body: checked.value })
+    else {
+      // What the frame can't hold is refused here, before the render (EF2).
+      const unfit = interviewEssayFit(checked.value).problems
+      if (unfit.length > 0) problems.push(...unfit.map((p) => `${at}: ${p}`))
+      else files.push({ name: essayFileName(owed.week), body: checked.value })
+    }
   }
   for (const values of parsed.data.essays)
     if (!input.bundle.essays.some((e) => e.week === values.week))
