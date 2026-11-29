@@ -163,6 +163,9 @@ export const CALL_STAGE_FIXTURE = "call-stage"
 /** The question, best, beside and deep dive scenes of a Rust Rounds essay (EF1), drawn by `./essay-fit.spec.ts`. */
 export const ESSAY_STAGE_FIXTURE = "essay-stage"
 
+/** The scenes of an interview essay its model sets (EF2), drawn by `./interview-essay-fit.spec.ts`. */
+export const INTERVIEW_ESSAY_STAGE_FIXTURE = "interview-essay-stage"
+
 /** Practice Home's two buttons, idle and refused (`./intent-failure-fit.spec.ts`). */
 export const INTENT_FAILURE_FIXTURE = "intent-failure"
 

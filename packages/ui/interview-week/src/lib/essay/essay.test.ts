@@ -476,6 +476,27 @@ describe("the essays finished", () => {
   })
 })
 
+describe("an essay the frame can't hold (EF2)", () => {
+  it("is refused before the render, naming the scene and what to shorten", () => {
+    const bundle = prepared()
+    const values = valuesFor_(bundle)
+    const question = values.essays[0]?.questions[0]
+    if (question === undefined) throw new Error("no question")
+    question.model = Array.from(
+      { length: 150 },
+      () => "Whenever MOMENTUM wandering homework"
+    ).join(" ")
+    const done = finishEssays({ bundle, values, resumeEmployers: [] })
+    const problems = done.ok ? [] : done.problems
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toMatch(
+      new RegExp(
+        `^essays\\["${W.id}"\\]: ${Q1.id} model \\(model-1\\) runs about \\d+ px past the frame at its smallest: shorten the model answer$`
+      )
+    )
+  })
+})
+
 describe("a judged quote", () => {
   it("is refused unless the take said it", () => {
     const bundle = prepared()

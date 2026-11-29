@@ -6,6 +6,7 @@ import {
   CALL_VERSION,
   essayIntro,
   fitsAllowance,
+  INTERVIEW_STAGE_WORDS,
   parseEssay,
   parseHeardSpokenCard,
   reportPages,
@@ -32,6 +33,7 @@ import { EssaySceneFrame } from "./essay-stage"
 import { essayAt, essayStageOf, namedStageOf } from "./essay-view"
 import { ESSAY_WORDS as EW } from "./essay-words"
 import { interviewEssayAt } from "./interview-essay-view"
+import { INTERVIEW_ESSAY_WORDS } from "./interview-essay-words"
 import { reportAt, reportStageOf } from "./report-view"
 import { screenStageOf } from "./rust-screen-view"
 import { callAt, stageOf, weekFrom } from "./view"
@@ -686,6 +688,46 @@ describe("the stage's own words, as the call's model sets them (CF1)", () => {
         "prose"
       )
     ).toBe(true)
+  })
+})
+
+describe("the interview essay's own words, as its model sets them (EF2)", () => {
+  it("headings, labels and marks no wider than the model allows", () => {
+    const headings = [
+      EW.youSaid,
+      EW.noAnswer,
+      EW.unheard,
+      INTERVIEW_ESSAY_WORDS.youRead,
+      INTERVIEW_ESSAY_WORDS.yourOpening,
+      INTERVIEW_ESSAY_WORDS.noRead,
+      // The next scene's heading, at its widest week.
+      EW.week("2026-w52"),
+    ]
+    for (const word of headings)
+      expect(
+        fitsAllowance(word, INTERVIEW_STAGE_WORDS.heading, "bold"),
+        word
+      ).toBe(true)
+    const labels = [
+      INTERVIEW_ESSAY_WORDS.role,
+      INTERVIEW_ESSAY_WORDS.guidelines,
+      INTERVIEW_ESSAY_WORDS.counted,
+      INTERVIEW_ESSAY_WORDS.judged,
+      INTERVIEW_ESSAY_WORDS.situation,
+      INTERVIEW_ESSAY_WORDS.script,
+      INTERVIEW_ESSAY_WORDS.change,
+      INTERVIEW_ESSAY_WORDS.comesBackTo,
+    ]
+    for (const word of labels)
+      expect(
+        fitsAllowance(word, INTERVIEW_STAGE_WORDS.label, "caps"),
+        word
+      ).toBe(true)
+    for (const word of [...Object.values(EW.mark), EW.unanswered])
+      expect(
+        fitsAllowance(word, INTERVIEW_STAGE_WORDS.mark, "bold"),
+        word
+      ).toBe(true)
   })
 })
 
