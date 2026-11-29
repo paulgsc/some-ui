@@ -109,11 +109,14 @@ function copiedAside(
 
 /**
  * KR1 over `stores`. `viewer` gives the page's storage as the viewer's build
- * installs it, fresh on each call (a reload starts over).
+ * installs it, fresh on each call (a reload starts over). Only a workspace
+ * whose viewer build installs storage of its own passes it (www's
+ * `lib/demo/viewer-storage`); elsewhere the viewer's storage is the plain
+ * in-memory one, and the reload case already covers it (#2196 item 4).
  */
 export function describeKeptRecords(
   stores: ReadonlyArray<KeptStore>,
-  viewer: (area: "localStorage" | "sessionStorage") => Port | Promise<Port>
+  viewer?: (area: "localStorage" | "sessionStorage") => Port | Promise<Port>
 ): void {
   describe.each(stores.map((store) => [store.name, store] as const))(
     "KR1: %s",
@@ -192,16 +195,17 @@ export function describeKeptRecords(
         await handle.read()
       })
 
-      it("works on the viewer's in-memory storage, and a reload starts over", async () => {
-        const area = store.area ?? "localStorage"
-        const empty = await readOn(store, memoryStorage())
-        const storage = await viewer(area)
-        const handle = await opened(store, storage)
-        await handle.write()
-        const kept = await handle.read()
-        expect(await readOn(store, storage)).toEqual(kept)
-        expect(await readOn(store, await viewer(area))).toEqual(empty)
-      })
+      if (viewer !== undefined)
+        it("works on the viewer's in-memory storage, and a reload starts over", async () => {
+          const area = store.area ?? "localStorage"
+          const empty = await readOn(store, memoryStorage())
+          const storage = await viewer(area)
+          const handle = await opened(store, storage)
+          await handle.write()
+          const kept = await handle.read()
+          expect(await readOn(store, storage)).toEqual(kept)
+          expect(await readOn(store, await viewer(area))).toEqual(empty)
+        })
     }
   )
 }

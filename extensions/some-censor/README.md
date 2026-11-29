@@ -1,7 +1,8 @@
 # `some-censor`
 
-Browser extension that profiles and mutates a vendor-controlled DOM. Built on
-the `@some-extension/transport` kernel.
+Browser extension that profiles and mutates a vendor-controlled DOM. It runs
+on a kernel of its own, Sensor, Core, Actuator and runtime under
+`src/lib/content/`, and does not depend on `@some-extension/transport` (C1664).
 
 ## Architecture at a glance
 

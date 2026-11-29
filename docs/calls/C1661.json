@@ -1,0 +1,25 @@
+{
+  "id": "C1661",
+  "made": "2026-11-29",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/home-link/voice-copy.ts",
+    "packages/ui/soundbites/src/lib/studio/machine.ts",
+    "apps/mailbox/src/core.ts",
+    "packages/ui/soundbites/src/components/studio/index.tsx",
+    "apps/www/src/lib/home-link/runtime.ts",
+    "apps/www/src/lib/jobs/model.ts",
+    "packages/video-render/src/essay.ts",
+    "packages/video-render/src/cli.ts",
+    "apps/www/build.paths.ts"
+  ],
+  "chose": "The order of C1660's splits. The first three go by churn: home-link voice-copy.ts (52 commits in 60 days), then the soundbites Studio machine (29), then mailbox core.ts (34). Mailbox core comes third despite its churn because it deploys a Worker and the Cloudflare variables need checking first. The coordinating session suggested that order. After those, the files that pair with one already split come next: the Studio component after its machine, and home-link runtime.ts after voice-copy. Then the Jobs model, then video-render's essay.ts and cli.ts. build.paths.ts goes last despite having the most commits (134), because it is a hand registry and whether it holds more than one job is read when its turn comes and said on #2108.",
+  "options": [
+    "Most-churned first, mailbox core third (chosen)",
+    "Largest first (the Studio machine, 3,021 lines)",
+    "Mailbox core first, as the server's file_host split was"
+  ],
+  "gray": "The owner left the order open. It decides which split lands while its file is still changing fast, and so which open work the split conflicts with.",
+  "undo": "Reorder the splits not yet made; one already landed stays.",
+  "refs": ["#2108"]
+}

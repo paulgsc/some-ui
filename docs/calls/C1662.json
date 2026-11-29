@@ -1,0 +1,9 @@
+{
+  "id": "C1662",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": ["apps/mobile", ".claude/skills/steward/SKILL.md"],
+  "chose": "Close #1515 (the APK packaging, superseded by apps/mobile) and #1282 (the steward sub-issue rule, superseded by #1285). The owner's words: \"Close both\". The other six PRs in #2033 still wait on a verdict.",
+  "undo": "Reopen either PR.",
+  "refs": ["#2033", "#1515", "#1282"]
+}
