@@ -1,0 +1,15 @@
+{
+  "id": "C1663",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "packages/SHARED_WORKSPACE_DOCTRINE.md",
+    "docs/monorepo-boundaries.md",
+    "extensions/transport",
+    "packages/some-content-registry",
+    "packages/server-routes"
+  ],
+  "chose": "A package with one consumer is allowed only if it is Node-pure and its concern has a name; the doctrine is amended to say so. Three are folded: transport into some-filter/src/transport/, content-registry into www's lib/ beside web-surface, and server-routes into fetch-kit. The owner's words: \"Allow if named, fold 3\".",
+  "undo": "Restore the doctrine's earlier text and split the folded code back into its packages.",
+  "refs": ["#2119", "#2118"]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "C1664",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": ["extensions/some-censor"],
+  "chose": "some-censor keeps its own kernel and does not move onto transport's. Its README stops claiming the transport kernel and says what it is. The owner's words: \"Keep its own, fix README\".",
+  "undo": "Port some-censor onto transport, a story of its own.",
+  "refs": ["#2119"]
+}

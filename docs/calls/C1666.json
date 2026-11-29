@@ -1,0 +1,14 @@
+{
+  "id": "C1666",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "CLAUDE.md",
+    "REVIEW.md",
+    "AGENTS.md",
+    "packages/eslint/src/policy-docs.ts"
+  ],
+  "chose": "The governance diet (U10, as #2118 defines it) is done now. The owner's words: \"Now\". The coordinating session relayed it with this direction: rules are moved, never changed; declared invariants keep their IDs; and it lands as one pull request that the owner reviews before it merges.",
+  "undo": "Move the sections back into CLAUDE.md.",
+  "refs": ["#2119", "#2118"]
+}

@@ -1,11 +1,11 @@
 /**
  * @vitest-environment jsdom
  *
- * KR1 (`@some-ui/vite-config/vitest/kept-records`) over topik's kept stores,
- * on the in-memory storage the viewer's build installs as the page's own.
+ * KR1 (`@some-ui/vite-config/vitest/kept-records`) over topik's kept stores.
+ * The viewer's build gives them plain in-memory storage, which the reload
+ * case already covers, so no viewer is passed (#2196 item 4).
  */
 
-import { inMemoryStorage } from "@some-ui/core-utils"
 import type {
   KeptHandle,
   KeptStore,
@@ -261,4 +261,4 @@ const stores: ReadonlyArray<KeptStore> = [
   },
 ]
 
-describeKeptRecords(stores, () => inMemoryStorage())
+describeKeptRecords(stores)

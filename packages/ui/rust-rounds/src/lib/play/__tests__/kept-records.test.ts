@@ -13,7 +13,6 @@ import {
 } from "@rust-rounds/lib/play/store"
 import { INDEXING_01 } from "@rust-rounds/lib/worked-example"
 import { WORKED_LOG } from "@rust-rounds/lib/worked-example/fixture"
-import { inMemoryStorage } from "@some-ui/core-utils"
 import type {
   KeptHandle,
   KeptStore,
@@ -83,4 +82,4 @@ const stores: ReadonlyArray<KeptStore> = [
   },
 ]
 
-describeKeptRecords(stores, () => inMemoryStorage())
+describeKeptRecords(stores)

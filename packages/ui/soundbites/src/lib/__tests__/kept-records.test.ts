@@ -7,7 +7,6 @@
  * Takes and projects are kept in IndexedDB, under their own rules
  * (`project/store`).
  */
-import { inMemoryStorage } from "@some-ui/core-utils"
 import type {
   KeptHandle,
   KeptStore,
@@ -81,4 +80,4 @@ const stores: ReadonlyArray<KeptStore> = [
   },
 ]
 
-describeKeptRecords(stores, () => inMemoryStorage())
+describeKeptRecords(stores)
