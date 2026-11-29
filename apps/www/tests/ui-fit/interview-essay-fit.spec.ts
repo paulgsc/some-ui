@@ -19,7 +19,7 @@ import { INTERVIEW_ESSAY_STAGE_FIXTURE, servePanelPage } from "./harness"
 
 const PAGE = servePanelPage()
 
-test.describe.configure({ timeout: 12 * 60 * 1000 })
+test.describe.configure({ timeout: 20 * 60 * 1000 })
 
 const expectHeld = (page: Page, name: string): Promise<boolean> =>
   held(page, `${PAGE.url(INTERVIEW_ESSAY_STAGE_FIXTURE)}&essay=${name}`, name)

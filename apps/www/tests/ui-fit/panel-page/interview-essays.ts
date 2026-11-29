@@ -139,6 +139,18 @@ function growths(
     [
       base,
       (e, n): void => {
+        e.company.name = prose(n, 9)
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        e.role.title = prose(n, 10)
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
         for (const q of e.questions) q.prompt = prose(n, 1)
       },
     ],
