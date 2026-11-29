@@ -5,7 +5,6 @@
  * on the in-memory storage the viewer's build installs as the page's own.
  */
 
-import { inMemoryStorage } from "@some-ui/core-utils"
 import type {
   KeptHandle,
   KeptStore,
@@ -261,4 +260,4 @@ const stores: ReadonlyArray<KeptStore> = [
   },
 ]
 
-describeKeptRecords(stores, () => inMemoryStorage())
+describeKeptRecords(stores)

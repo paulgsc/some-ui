@@ -155,9 +155,6 @@ describe("the lens record store", () => {
     expect(createLensRecordStore(storage).full()).toBe(true)
     storage.full = false
     expect(createLensRecordStore(storage).full()).toBe(false)
-    expect(storage.map.get(`${LENS_RECORD_KEY}:unreadable:1`)).toBe(
-      '{"version":2,"entries":[]}'
-    )
     storage.map.clear()
     const store = createLensRecordStore(storage)
     expect(store.full()).toBe(false)
@@ -180,7 +177,8 @@ describe("the lens record store", () => {
     expect(lensRecordForExport(storage).entries).toEqual([])
   })
 
-  it("keeps what it cannot parse, and copies a record it cannot read aside before writing", () => {
+  // Copying an unreadable record aside is KR1's (lib/__tests__/kept-records.test.ts).
+  it("keeps the entries it cannot parse, and starts over from a record it cannot read", () => {
     const storage = memoryStorage()
     const unknown = { ...entry(NOW), shown: ["no-such-mistake"] }
     storage.map.set(
@@ -193,16 +191,10 @@ describe("the lens record store", () => {
       version: 1,
       entries: [entry(NOW), unknown, entry(NOW, { line: "next" })],
     })
-    for (const [n, unreadable] of [
-      [1, "{not json"],
-      [2, '{"version":2,"entries":[]}'],
-    ] as const) {
+    for (const unreadable of ["{not json", '{"version":2,"entries":[]}']) {
       storage.map.set(LENS_RECORD_KEY, unreadable)
       expect(lensRecordForExport(storage).entries).toEqual([])
       createLensRecordStore(storage).add(entry(NOW))
-      expect(storage.map.get(`${LENS_RECORD_KEY}:unreadable:${n}`)).toBe(
-        unreadable
-      )
       expect(lensRecordForExport(storage).entries).toEqual([entry(NOW)])
     }
   })
