@@ -216,7 +216,8 @@ The runtime's snapshot tells its readers of a change through one owner,
 tells every listener even when one throws, and reads the set once per change.
 A store that writes its own `new Set<() => void>()` is a second
 implementation of that: 109 of them, by SN1's count, had accumulated by
-2026-11-29 (#2112 counted 43 a month before).
+2026-11-29 (#2112 counted 43 a month before). Three moved onto the owner as
+SN1 landed; 106 are left as debt.
 
 > **SN1: a hand-written listener set says why it is not `createListeners`.**
 >
@@ -227,15 +228,20 @@ implementation of that: 109 of them, by SN1's count, had accumulated by
 >   lists only `packages/core-utils/src/lib/listeners.ts`; and no count in
 >   the `Grandfathered:` group is higher than on `main`.
 > - _Falsified by_ an allowlist hunk that adds an entry, or raises a count,
->   inside the `Grandfathered:` group; that adds an entry under an `Apart:`
->   line whose file, as it stands after the diff, already depends on
->   `@some-ui/core-utils` or could (a workspace above it in the graph); that
->   adds a second path to the `Owner:` group; or that rewords or deletes an
->   `Apart:` line, or splits a group, so an entry loses its reason. Also by a
+>   inside the `Grandfathered:` group; that adds an entry, or raises a count,
+>   under an `Apart:` line that names no reason, or one whose file, as it
+>   stands after the diff, already depends on `@some-ui/core-utils` or could
+>   (a workspace above it in the graph); that puts any path but
+>   `packages/core-utils/src/lib/listeners.ts` in the `Owner:` group; or
+>   that rewords or deletes an `Apart:` line, or splits a group, so an entry
+>   loses its reason. Also by a `package.json` hunk that gives the workspace
+>   of a file listed under `Apart:` a dependency on `@some-ui/core-utils`
+>   while the entry stays. Also by a
 >   hunk to `packages/eslint/src/listener-sets.ts`,
 >   `packages/eslint/src/site-count.ts` (its scope and allowlist parsing),
 >   `scripts/check-listener-sets.ts`, the root `lint` script or pr.yml's
->   `guards` job that narrows what is counted or stops it running: a path
+>   `guards` job (and its entry in CI Gate's `needs`, which `allowed-skips`
+>   must not list) that narrows what is counted or stops it running: a path
 >   excluded, a kind of site dropped, a reason label added, the allowlist
 >   moved, a step removed, the `--base` comparison or the full-history
 >   checkout that brings the base dropped, a file deleted or renamed.

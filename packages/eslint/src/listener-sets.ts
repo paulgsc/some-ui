@@ -5,8 +5,9 @@
 // `scripts/listener-sets.allowlist` at its file's exact count, under
 // `Apart:` (why this file cannot use the owner) or `Grandfathered:` (it
 // predates SN1, and only shrinks). A count, as R1, F1 and HS3 are
-// (site-count.ts): the 109 sets it found when it landed were too many to move
-// in one change, and the count stops the next one (#2112).
+// (site-count.ts): 109 sets were written by hand when it landed, too many to
+// move in one change (three moved, 106 are listed), and the count stops the
+// next one (#2112).
 //
 // A site is `new Set<() => void>(…)`: a `Set` constructed with one type
 // argument, a function type that takes nothing and returns `void`.
