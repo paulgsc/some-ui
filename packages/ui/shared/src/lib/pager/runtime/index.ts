@@ -13,7 +13,7 @@
  * overscroll to itself, so a page at its end turns the card rather than
  * scrolling what is behind it.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, createListeners } from "@some-ui/core-utils"
 
 import type {
   Axis,
@@ -126,7 +126,7 @@ function firstTouch(touches: TouchList): Point | null {
 export function createPager(initial: PagerPorts = UNSAID): PagerRuntime {
   let ports = initial
   let state: PagerState = INITIAL_PAGER
-  const listeners = new Set<() => void>()
+  const listeners = createListeners()
 
   /** Runs `event`; says whether a click it carried is to be swallowed. */
   function dispatch(event: PagerEvent): boolean {
@@ -149,7 +149,7 @@ export function createPager(initial: PagerPorts = UNSAID): PagerRuntime {
     }
     if (next !== state) {
       state = next
-      listeners.forEach((listener) => listener())
+      listeners.notify()
     }
     effects.forEach(run)
     return swallow
@@ -223,10 +223,7 @@ export function createPager(initial: PagerPorts = UNSAID): PagerRuntime {
 
   return {
     getState: () => state,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe: listeners.add,
     update: (next): void => {
       ports = next
     },

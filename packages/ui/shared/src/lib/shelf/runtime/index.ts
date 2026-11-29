@@ -14,7 +14,7 @@
  * remount under `StrictMode` does.
  */
 
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, createListeners } from "@some-ui/core-utils"
 
 import type { ShelfFailure, ShelfItem, ShelfPort } from ".."
 import { keepWithoutReplacing, shelfFailureOf } from ".."
@@ -135,15 +135,10 @@ function storeOf<State, Event>(
   let state = initial
   let runs = 0
   let current: number | null = null
-  const listeners = new Set<() => void>()
+  const listeners = createListeners()
   return {
     getSnapshot: () => state,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return (): void => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe: listeners.add,
     run: () => current,
     begin: () => (current = ++runs),
     end: (): void => {
@@ -151,7 +146,7 @@ function storeOf<State, Event>(
     },
     apply: (event): void => {
       state = step(state, event)
-      for (const listener of listeners) listener()
+      listeners.notify()
     },
   }
 }
