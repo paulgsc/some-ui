@@ -1552,38 +1552,59 @@ describe("LA13: what copies a voice note for home", () => {
     ])
   })
 
-  /**
-   * Each non-test file that imports `name` from the voice lane's `module`
-   * (`./<module>` or `@/lib/home-link/<module>`), one import at a time.
-   */
-  const importing = (name: string, module: string): Array<string> =>
-    using(
-      new RegExp(
-        String.raw`import\s*\{[^}]*\b${name}\b[^}]*\}\s*from\s*"(\./|@/lib/home-link/)${module}"`
-      )
-    )
-
-  // The split of voice-copy (C1660) exported what was private to it; each
-  // is reached from the voice lane's own modules alone (LA13), and the
-  // module that defines it calls it there too.
+  // The split of voice-copy (C1660) exported what was private to it. Each
+  // name is pinned to every non-test file whose text holds it at all, its
+  // definer and comments included, so a re-export, a namespace import, a
+  // dynamic import or a new path to it shows up as a new file here (LA13).
   it.each([
     [
       "copySoon",
-      "voice-copy",
-      ["lib/home-link/voice-run.ts", "lib/home-link/voice-watch.ts"],
+      [
+        "lib/home-link/voice-copy.ts",
+        "lib/home-link/voice-run.ts",
+        "lib/home-link/voice-watch.ts",
+      ],
     ],
-    ["copyRunning", "voice-copy", ["lib/home-link/voice-run.ts"]],
-    ["readStores", "voice-candidates", ["lib/home-link/voice-copy.ts"]],
+    [
+      "copyRunning",
+      ["lib/home-link/voice-copy.ts", "lib/home-link/voice-run.ts"],
+    ],
+    [
+      "readStores",
+      ["lib/home-link/voice-candidates.ts", "lib/home-link/voice-copy.ts"],
+    ],
     [
       "oweMarks",
-      "voice-marks-owed",
-      ["lib/home-link/voice-copy.ts", "lib/home-link/voice-let-go.ts"],
+      [
+        "lib/home-link/voice-copy.ts",
+        "lib/home-link/voice-let-go.ts",
+        "lib/home-link/voice-marks-owed.ts",
+        "lib/voice-marks/index.ts",
+      ],
     ],
-    ["settleMarks", "voice-marks-owed", ["lib/home-link/voice-copy.ts"]],
-    ["marksSendable", "voice-marks-owed", ["lib/home-link/voice-run.ts"]],
-    ["letGoHeld", "voice-let-go", ["lib/home-link/voice-watch.ts"]],
-  ])("imports %s from %s only in the voice lane", (name, module, files) => {
-    expect(importing(name, module)).toEqual(files)
+    [
+      "settleMarks",
+      [
+        "lib/home-link/voice-copy.ts",
+        "lib/home-link/voice-marks-owed.ts",
+        "lib/voice-home/model.ts",
+      ],
+    ],
+    [
+      "marksSendable",
+      ["lib/home-link/voice-marks-owed.ts", "lib/home-link/voice-run.ts"],
+    ],
+    [
+      "letGoHeld",
+      [
+        "lib/home-link/drain.ts",
+        "lib/home-link/practice.ts",
+        "lib/home-link/voice-let-go.ts",
+        "lib/home-link/voice-watch.ts",
+      ],
+    ],
+  ])("names %s only where the voice lane does today", (name, files) => {
+    expect(using(new RegExp(String.raw`\b${name}\b`))).toEqual(files)
   })
 
   it("keeps which notes the stores list as set aside inside the marks owed", () => {
