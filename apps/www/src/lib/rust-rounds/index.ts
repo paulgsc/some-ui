@@ -65,7 +65,7 @@ const desk = patternDesk({
 /**
  * A week's takes (RR13): one per ticket, each waiting on this phone until
  * the week is sent (`send: "on-confirm"`), then going home as a Rust Rounds
- * voice note named by its line, `<week>:<ticket>` (`lib/home-link/voice-copy`).
+ * voice note named by its line, `<week>:<ticket>` (`lib/home-link/voice-out`).
  * Up to three minutes a take, under home's ceiling for a note. No count of
  * its own, as the notes' desk: only the device's room refuses a take. No
  * set-aside marks: a take here is let go only by the week's Delete, Redo or
@@ -183,7 +183,7 @@ const SENDS_VERDICTS = SNAPSHOT_EPOCH >= VERDICTS_EPOCH
  * `opening`. A home before it refuses both (422), so a build reads and
  * records the opening only once its route snapshot says home serves this
  * epoch, and its takes and a send holding them wait on the phone until home
- * says it serves this build (`lib/home-link/voice-copy`, `lib/kept-home`).
+ * says it serves this build (`lib/home-link/voice-candidates`, `lib/kept-home`).
  */
 const OPENING_EPOCH = 25
 

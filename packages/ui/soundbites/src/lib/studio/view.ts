@@ -21,7 +21,7 @@ import { homeHolds, latest } from "@soundbites/lib/project/model"
 import { originConfirmed, originsWaiting } from "@soundbites/lib/project/origin"
 import { capFor, chosenTake, scriptOf } from "@soundbites/lib/project/script"
 
-import type { StudioState } from "./machine"
+import type { StudioState } from "./state"
 import type { EpisodeStanding, SittingKind, Whose } from "./words"
 import { STUDIO_WORDS } from "./words"
 

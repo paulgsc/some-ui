@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  *
  * My data's read of every recording on this phone (MD2,
- * `voice-copy`'s `recordingsOnPhone`): Studio's takes and the soundbites
+ * `voice-candidates`' `recordingsOnPhone`): Studio's takes and the soundbites
  * are read from their stores now, not as the last copy pass read them
  * (none runs while unpaired), a Rust Rounds note whose line names no card
  * is still a recording here, and a store not handed in yet is named.
@@ -34,7 +34,7 @@ vi.mock("@/lib/rust-rounds", async (importOriginal) => ({
   },
 }))
 
-const { recordingsOnPhone } = await import("@/lib/home-link/voice-copy")
+const { recordingsOnPhone } = await import("@/lib/home-link/voice-candidates")
 
 beforeEach(() => {
   stores.studio = null

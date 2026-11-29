@@ -132,7 +132,7 @@ export const ASIDE_ANSWERED_MAX = 1000
 
 /**
  * How many owed marks the voice lane keeps once their notes have left the
- * phone (`lib/home-link/voice-copy`'s `settleMarks`): past it the oldest of
+ * phone (`lib/home-link/voice-marks-owed`'s `settleMarks`): past it the oldest of
  * those is dropped. A home without the set-aside route answers every mark
  * `404`, so until it runs one that takes them, marks of notes home holds
  * and the phone let go would otherwise grow for good. A mark whose note is

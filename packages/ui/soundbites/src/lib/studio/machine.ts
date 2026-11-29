@@ -6,6 +6,14 @@
  * and the picked file, and the component renders a state and turns taps into
  * events (docs/monorepo-boundaries.md, "Inside a React package").
  *
+ * This file is the machine's transition table: `step`, whose switch is
+ * exhaustive over `StudioEvent` (`assertNever`), and the transitions its
+ * arms share. What it runs over lives beside it, one job each: the state
+ * (`state.ts`), the events and effects (`events.ts`), the write operation
+ * and the change it makes (`operation.ts`), the write queue (`queue.ts`),
+ * what a write says (`write-notice.ts`), and reads of a state
+ * (`selectors.ts`).
+ *
  * Rules that hold by structure:
  *
  * - **A write is an operation, never a copy.** A change is a `Pending`
@@ -64,15 +72,9 @@
  *   then, or once the Record screen is gone, is let go.
  */
 import { assertNever, isRecord, jsonOf, youtubeLink } from "@some-ui/core-utils"
-import type { Idea, Look, Review, Voice } from "@some-ui/video-render"
+import type { Idea } from "@some-ui/video-render"
 import { EPISODE_SCHEMA, readReview } from "@some-ui/video-render"
-import type {
-  Listened,
-  Paired,
-  RecordingFailure,
-  Take,
-  TakePhase,
-} from "@some-ui/voice-capture"
+import type { TakePhase } from "@some-ui/voice-capture"
 // eslint-disable-next-line one-owner/no-local-microphone -- Studio runs its own take until its machine embeds the take kit (#2442)
 import {
   discardTake,
@@ -81,904 +83,64 @@ import {
   stepTake,
 } from "@some-ui/voice-capture"
 import { isIdeaReply } from "@soundbites/lib/idea/reply"
-import type { Primer } from "@soundbites/lib/journal/primer"
 import { readPrimer } from "@soundbites/lib/journal/primer"
 import {
   SOUNDBITE_BITS_PER_SECOND,
   SOUNDBITE_MIN_MS,
 } from "@soundbites/lib/policy"
-import type { VideoForHome } from "@soundbites/lib/project/dna"
 import { queueMark, videoForHome } from "@soundbites/lib/project/dna"
 import { isProjectFile, readProjectFile } from "@soundbites/lib/project/file"
 import { finishOf, queuedOf } from "@soundbites/lib/project/finish"
-import type { LetGo, LetGoChoice } from "@soundbites/lib/project/let-go"
-import {
-  driveHasItIn,
-  waitingCount,
-  waitingTakes,
-} from "@soundbites/lib/project/let-go"
-import { sameJson } from "@soundbites/lib/project/lookup"
-import type { Clash } from "@soundbites/lib/project/merge"
+import type { LetGo } from "@soundbites/lib/project/let-go"
+import { waitingTakes } from "@soundbites/lib/project/let-go"
 import { mergeIn } from "@soundbites/lib/project/merge"
-import type { Note, Project, ProjectTake } from "@soundbites/lib/project/model"
+import type { Project } from "@soundbites/lib/project/model"
 import { latest, step as stepProject } from "@soundbites/lib/project/model"
 import {
   capFor,
   chosenTake,
   currentOf,
-  cutListOf,
-  fitted,
-  projectFromPrimer,
   projectIdFor,
   resumeAt,
-  scriptOf,
 } from "@soundbites/lib/project/script"
-import type {
-  Carried,
-  Change,
-  Friction,
-  StoredNotice,
-  Written,
-} from "@soundbites/lib/project/store"
+import type { Written } from "@soundbites/lib/project/store"
 
-import type { HomeVideos } from "./home-videos"
-import { finishHome, NO_HOME_VIDEOS } from "./home-videos"
-import type { TimeEvent } from "./time-log"
-import { originView, sceneBeside, whoseOf } from "./view"
+import type { Step, StudioEffect, StudioEvent } from "./events"
+import { stay } from "./events"
+import { finishHome } from "./home-videos"
+import type { IdeaAnswer, OwnWords, Pending } from "./operation"
+import { answers, enqueue, pump, read, writesSettled } from "./queue"
+import {
+  ideasAnswering,
+  isSettled,
+  projectOf,
+  projectsOf,
+  stillHearing,
+  waiting,
+} from "./selectors"
+import type {
+  NoteDraft,
+  OriginFix,
+  Speaking,
+  StudioActivity,
+  StudioScreen,
+  StudioState,
+  TakeFor,
+  WatchScreen,
+} from "./state"
+import { originView, sceneBeside } from "./view"
 import { askedAt, changesIn, ideaAsking, isReviewOf, shotAt } from "./watch"
-import type { Went, Whose } from "./words"
+import type { Went } from "./words"
 import { STUDIO_WORDS } from "./words"
+import {
+  keptHere,
+  landedNotice,
+  lostBy,
+  refusedNotice,
+  unchangedNotice,
+} from "./write-notice"
 
 const WORDS = STUDIO_WORDS
-
-/** What a take is for, fixed as it opens. */
-type TakeFor = {
-  readonly shot: string
-  readonly capMs: number
-  readonly project: string
-}
-
-export type StudioActivity =
-  | { readonly kind: "idle" }
-  | { readonly kind: "playing"; readonly take: string; readonly seq: number }
-  | ({
-      readonly kind: "opening"
-      /** Done for now came first. */
-      readonly letGo?: true
-    } & TakeFor)
-  | ({
-      readonly kind: "recording"
-      readonly startedAt: number
-      readonly elapsed: number
-      readonly level: number
-    } & TakeFor)
-  /** Stopped, and being kept: until its write lands or is refused. */
-  | ({ readonly kind: "saving" } & TakeFor)
-
-type StudioScreen =
-  | { readonly kind: "start" }
-  | { readonly kind: "record"; readonly shot: string }
-  /** Shape (ST6): a Look, then a Voice plan, one question each. */
-  | {
-      readonly kind: "shape"
-      readonly step: "look" | "voice"
-      readonly look: Look
-      readonly voice: Voice
-    }
-  /** Finish (ST7): ready for YouTube, or the one thing missing. */
-  | { readonly kind: "finish" }
-  /** A show (SHOW SH3): its format and its episodes on this phone, by show name. */
-  | { readonly kind: "show"; readonly show: string }
-  /** Start's quiet links (ST4): the video's versions, and time spent. */
-  | { readonly kind: "history" }
-  | {
-      readonly kind: "time"
-      /** The time log as read; null until it is. */
-      readonly log: ReadonlyArray<TimeEvent> | null
-    }
-  /** Watch (ST5): a review render, with notes pinned to its moments. */
-  | {
-      readonly kind: "watch"
-      /** The review render picked; null until one is. */
-      readonly video: Blob | null
-      /** The review.json picked with it, once read. */
-      readonly review: Review | null
-      /** Where the playhead is, in ms. */
-      readonly atMs: number
-      /** Claude's changes answered on this screen, by note id. */
-      readonly answered: ReadonlyArray<string>
-      /** Whether the phone can listen for a spoken note; asked on arrival. */
-      readonly listen: "checking" | "available" | "unavailable"
-      /** A note being said, until it is kept or let go. */
-      readonly speaking: Speaking | null
-      /** A scene's idea being put right, until it is kept or left. */
-      readonly origin: OriginFix | null
-      /**
-       * A note on an episode, until the owner says whether it is about the
-       * take or the show (SHOW SH4): nothing is kept before then.
-       */
-      readonly asking: NoteDraft | null
-      /** The scene the render opens at once read: Finish's first waiting on whose idea it is. */
-      readonly startAt: string | null
-    }
-  | {
-      readonly kind: "done"
-      readonly step: "how" | "what" | "saved"
-      readonly went: Went | null
-      /** The video it asks about. */
-      readonly project: string
-      readonly shot: string
-      /** When its close was asked for: the filing it answers (`filings`). */
-      readonly at: string
-    }
-
-/** How a sitting went, as the person answered. */
-type Answer = Pick<Friction, "at" | "went" | "gotInTheWay">
-
-/** A Done for now's close, and the answer waiting on it to be filed. */
-type Filing = {
-  readonly project: string
-  /** When the close was asked for: it names the close. */
-  readonly at: string
-  /** The sitting the store closed; null until it does, or if it didn't. */
-  readonly sitting: string | null
-  /** The scene on screen when Done for now was pressed. */
-  readonly shot: string
-  /** Whether the close has landed or been refused. */
-  readonly settled: boolean
-  readonly answer: Answer | null
-}
-
-type Shelf =
-  | { readonly kind: "reading" }
-  | { readonly kind: "unreadable" }
-  | { readonly kind: "read"; readonly projects: ReadonlyArray<Project> }
-
-/**
- * A write waiting its turn, applied to its project (`project`, by id) as kept
- * when it starts.
- */
-type Pending = { readonly project: string } & (
-  | {
-      readonly kind: "create"
-      readonly primer: Primer
-      readonly at: string
-    }
-  | { readonly kind: "revise"; readonly primer: Primer; readonly at: string }
-  | { readonly kind: "open"; readonly at: string }
-  | {
-      readonly kind: "keep"
-      readonly take: Pick<
-        ProjectTake,
-        "id" | "shot" | "recordedAt" | "durationMs" | "mimeType"
-      >
-      readonly audio: Blob
-    }
-  | { readonly kind: "close"; readonly at: string; readonly shot: string }
-  | { readonly kind: "arrived"; readonly takes: ReadonlyArray<string> }
-  /** Every take home holds still on the phone, let go: the choice allows it. */
-  | { readonly kind: "leave" }
-  /** The owner's word that Drive has `take` too, which lets it go. */
-  | { readonly kind: "driveHasIt"; readonly take: string }
-  | {
-      readonly kind: "shape"
-      readonly look: Look
-      readonly voice: Voice
-      readonly at: string
-    }
-  | { readonly kind: "ready"; readonly rev: number; readonly at: string }
-  | {
-      readonly kind: "note"
-      readonly note: Omit<Note, "status" | "reason">
-    }
-  | { readonly kind: "good"; readonly note: string }
-  /**
-   * The owner's word on whose idea scene `shot` is (ST5), of `asked`, the
-   * idea the owner was asked about: kept only while the scene still has it.
-   */
-  | {
-      readonly kind: "idea"
-      readonly shot: string
-      readonly asked: Idea
-      readonly answer: IdeaAnswer
-      readonly at: string
-    }
-  /** A project file back from Claude (ST8), merged into the copy kept. */
-  | { readonly kind: "merge"; readonly file: Project }
-  | {
-      readonly kind: "release"
-      readonly rev: number
-      readonly url: string
-      readonly at: string
-    }
-  /** Home makes revision `rev` (ST33): the mark, and the takes it names. */
-  | { readonly kind: "queue"; readonly rev: number; readonly at: string }
-)
-
-/**
- * A note being said in Watch (ST5): pinned to the moment the playhead was
- * at when it was begun, since the render plays on while it is said, and
- * numbered so a late answer from an earlier one is ignored.
- */
-export type Speaking = {
-  readonly seq: number
-  readonly atMs: number
-  /** A note at that moment, or the owner's words for a scene's idea (`OriginFix`). */
-  readonly for: "note" | "idea"
-  /** Listening (getting ready until `ready`), finishing after Done talking, then heard (LS1). */
-  readonly phase: "listening" | "finishing" | "heard"
-  readonly ready: boolean
-  /** The words so far while listening; what was heard after. */
-  readonly words: string
-}
-
-/**
- * A scene's idea being put right in Watch (ST5): whose it is, then, for
- * the owner's, where their words are. Pinned to the scene and offset the
- * playhead was at when it began, as a spoken note is.
- */
-export type OriginFix = {
-  readonly shot: string
-  readonly offsetMs: number
-  readonly step: "who" | "words"
-  /** The idea Not quite was said of. */
-  readonly asked: Idea
-  /** The owner's words of a correction not kept, back for another try. */
-  readonly draft?: string
-}
-
-/** The owner's words a correction to "mine" cites, kept as their note. */
-type OwnWords = {
-  readonly id: string
-  readonly offsetMs: number
-  readonly text: string
-}
-
-/**
- * That's right, or the idea the scene is instead: a new version carrying
- * it, with the owner's words it cites where they are new.
- */
-type IdeaAnswer =
-  | { readonly kind: "right" }
-  | { readonly kind: "instead"; readonly idea: Idea; readonly words?: OwnWords }
-
-/** The scenes of `project` whose answer is on its way to being kept. */
-export function ideasAnswering(
-  state: StudioState,
-  project: string
-): ReadonlyArray<string> {
-  const ways = [state.inFlight, ...state.queue, ...state.held]
-  return ways.flatMap((pending) =>
-    pending?.kind === "idea" && pending.project === project
-      ? [pending.shot]
-      : []
-  )
-}
-
-/** Whether a note is still being heard: begun, or finishing. */
-function stillHearing(speaking: Speaking | null): boolean {
-  return speaking?.phase === "listening" || speaking?.phase === "finishing"
-}
-
-export type StudioState = {
-  readonly page: "new" | "here" | "left"
-  readonly visible: boolean
-  readonly shelf: Shelf
-  /** The video on screen, by id; the one worked on last until one is opened. */
-  readonly current: string | null
-  readonly screen: StudioScreen
-  readonly activity: StudioActivity
-  /** Why the microphone last refused, until the next try. */
-  readonly blocked: RecordingFailure | null
-  readonly notice: string
-  /** What is wrong with the primer file last picked, until the next pick. */
-  readonly primerProblem: string | null
-  /** A primer read while a video is open: a new version of it, or a new one? */
-  readonly choosing: { readonly primer: Primer; readonly at: string } | null
-  readonly queue: ReadonlyArray<Pending>
-  readonly inFlight: Pending | null
-  /** Another screen wrote while one of ours was pending: read once ours land. */
-  readonly stale: boolean
-  /** Whether the Journal tab's episode is carried (or couldn't be): writes wait on it. */
-  readonly ready: boolean
-  /** Notices from the store already shown, by key, so none is said twice. */
-  readonly said: ReadonlyArray<number>
-  /** The bytes of audio the phone may still keep, as last read; null unread. */
-  readonly roomBytes: number | null
-  /**
-   * The owner's choice of when a take home holds leaves the phone, as kept
-   * (`lib/project/let-go.ts`); null until they make it.
-   */
-  readonly letGo: LetGoChoice
-  /**
-   * Whether this phone is paired with home, as the home port last said
-   * (ST34): a take not on home yet is going home only on a paired phone, and
-   * kept on this phone on one known not to be; `unknown` until the port
-   * says, when a take's place says nothing of home (PO1, #3157).
-   */
-  readonly paired: Paired
-  /**
-   * A Done for now's close waiting on the take under way, and every write asked
-   * for after it, in order, so none runs ahead of that close.
-   */
-  readonly held: ReadonlyArray<Pending>
-  /** Whether the Done screen's sitting is saved yet. */
-  readonly closed: "saving" | "saved" | "failed" | null
-  /** Each Done for now's close not yet settled, or whose answer waits. */
-  readonly filings: ReadonlyArray<Filing>
-  /**
-   * A pull waiting on a read of the phone's videos (SH6), or null. `from` is
-   * the first read that may answer it: one asked once Studio's own writes
-   * had all landed, so a read already out when the pull came, while a write
-   * was still in flight, never does. Null until that read is asked. Whichever
-   * read from `from` on is the newest when it lands answers it.
-   */
-  readonly checking: { readonly from: number | null } | null
-  /** What the home link knows of the videos handed to home (ST33). */
-  readonly videos: HomeVideos
-  readonly readSeq: number
-  readonly pickSeq: number
-  readonly playSeq: number
-  readonly listenSeq: number
-}
-
-/** What the person does. The runtime stamps each with when (`at`). */
-export type StudioIntent =
-  | { readonly type: "primerPicked"; readonly file: Blob }
-  | {
-      readonly type: "versionChosen"
-      readonly as: "next" | "new" | "cancel"
-    }
-  | { readonly type: "recordChosen" }
-  | { readonly type: "shapeChosen" }
-  | { readonly type: "lookPicked"; readonly look: Look }
-  | { readonly type: "voicePicked"; readonly voice: Voice }
-  | { readonly type: "shapeNext" }
-  | { readonly type: "shapeBack" }
-  | { readonly type: "shapeKept" }
-  | { readonly type: "finishChosen" }
-  | { readonly type: "finishBack" }
-  /** Finish's button to the one thing missing: the note's or take's scene. */
-  | { readonly type: "finishGo" }
-  | { readonly type: "readyMarked" }
-  | { readonly type: "linkPasted"; readonly text: string }
-  /** Finish: have home make the episode, ready (ST33). */
-  | { readonly type: "homeAsked" }
-  | { readonly type: "watchChosen" }
-  | { readonly type: "historyChosen" }
-  /** A show on Start (SHOW SH3), by its name. */
-  | { readonly type: "showChosen"; readonly show: string }
-  | { readonly type: "timeChosen" }
-  /** Back to Start from a quiet link's screen. */
-  | { readonly type: "quietBack" }
-  | { readonly type: "watchBack" }
-  /** The review render and its review.json, picked together. */
-  | { readonly type: "reviewPicked"; readonly files: ReadonlyArray<Blob> }
-  | { readonly type: "playheadAt"; readonly ms: number }
-  | { readonly type: "notedHere"; readonly text: string }
-  /** On an episode (SHOW SH4): what the note waiting to be kept is about. */
-  | { readonly type: "aboutChosen"; readonly about: "take" | "show" }
-  /** Say a note at the moment on screen, instead of typing it. */
-  | { readonly type: "speakPressed" }
-  | { readonly type: "speakStopped" }
-  /** Keep the words heard as a note at the moment it was begun. */
-  | { readonly type: "spokenKept" }
-  | { readonly type: "spokenAgain" }
-  | { readonly type: "spokenDropped" }
-  | { readonly type: "changeGood"; readonly note: string }
-  /** Whose idea the scene playing is (ST5): as it stands, or not quite. */
-  | { readonly type: "ideaRight"; readonly shot: string }
-  | { readonly type: "ideaNotQuite"; readonly shot: string }
-  | { readonly type: "ideaWho"; readonly who: "you" | "agent" }
-  /** Yours: in the scene's chosen take, or in words typed now. */
-  | { readonly type: "ideaInTake" }
-  | { readonly type: "ideaInWords"; readonly text: string }
-  | { readonly type: "ideaBack" }
-  | { readonly type: "changeNotYet"; readonly note: string }
-  | { readonly type: "recordPressed" }
-  | { readonly type: "discardPressed" }
-  | { readonly type: "keepNextPressed" }
-  | { readonly type: "previousPressed" }
-  /** A swipe across Record's scene (the shared pager, GES5). */
-  | { readonly type: "sceneSwiped"; readonly to: "next" | "prev" }
-  | { readonly type: "playPressed" }
-  | { readonly type: "doneForNowPressed" }
-  | { readonly type: "wentChosen"; readonly went: Went }
-  | { readonly type: "snagTold"; readonly text: string }
-  | { readonly type: "notYetPressed" }
-  | {
-      readonly type: "takesArrived"
-      readonly project: string
-      readonly takes: ReadonlyArray<string>
-    }
-  | { readonly type: "projectOpened"; readonly project: string }
-  | { readonly type: "retryRead" }
-  /**
-   * The person closed what Studio said: its notice, a pick's problem, or why
-   * the microphone didn't open.
-   */
-  | {
-      readonly type: "noticeDismissed"
-      readonly what: "notice" | "problem" | "blocked"
-    }
-  /** When a take home holds leaves the phone (HF11). */
-  | { readonly type: "letGoChosen"; readonly letGo: LetGo }
-  /** Drive has `take` too, on the owner's word: it may leave. */
-  | {
-      readonly type: "driveHasIt"
-      readonly project: string
-      readonly take: string
-    }
-
-/** What the page, the clock and the ports report. */
-type StudioSignal =
-  | { readonly type: "entered"; readonly at: string }
-  /** A pull down to check again (SHOW SH6, the shell's refresh port). */
-  | { readonly type: "checkAgain" }
-  | { readonly type: "left" }
-  | { readonly type: "hidden" }
-  | { readonly type: "shown" }
-  | { readonly type: "carried"; readonly carried: Carried }
-  | { readonly type: "carryFailed" }
-  /** The home port says whether this phone is paired (ST34). */
-  | { readonly type: "paired"; readonly paired: Paired }
-  | { readonly type: "storeChanged" }
-  | { readonly type: "ticked"; readonly now: number; readonly level: number }
-  | { readonly type: "micOpened"; readonly at: number }
-  | { readonly type: "micFailed"; readonly reason: RecordingFailure }
-  | {
-      readonly type: "taken"
-      readonly take: Take
-      readonly at: string
-      /** The take's id, the runtime's: unique across runtimes. */
-      readonly id: string
-    }
-  | { readonly type: "takeFailed" }
-  | {
-      readonly type: "listed"
-      readonly seq: number
-      readonly projects: ReadonlyArray<Project>
-      /** What screens that had gone away couldn't keep. */
-      readonly notices: ReadonlyArray<StoredNotice>
-      readonly roomBytes: number
-    }
-  | { readonly type: "listFailed"; readonly seq: number }
-  | {
-      readonly type: "primerRead"
-      readonly seq: number
-      readonly text: string
-      readonly at: string
-    }
-  | { readonly type: "primerUnreadable"; readonly seq: number }
-  | {
-      readonly type: "reviewRead"
-      readonly seq: number
-      readonly text: string
-    }
-  | { readonly type: "reviewUnreadable"; readonly seq: number }
-  | { readonly type: "timeLogRead"; readonly log: ReadonlyArray<TimeEvent> }
-  /** What the home link knows of the videos handed to it, now (ST33). */
-  | { readonly type: "videosHeard"; readonly videos: HomeVideos }
-  | { readonly type: "written"; readonly written: Written }
-  | { readonly type: "writeFailed"; readonly reason: "full" | "failed" }
-  | { readonly type: "reported" }
-  | { readonly type: "reportFailed" }
-  | { readonly type: "letGoKept"; readonly letGo: LetGo }
-  | { readonly type: "letGoNotKept" }
-  | { readonly type: "audioLoaded"; readonly seq: number; readonly audio: Blob }
-  | { readonly type: "audioMissing"; readonly seq: number }
-  | { readonly type: "audioUnreadable"; readonly seq: number }
-  | { readonly type: "playbackEnded"; readonly seq: number }
-  | { readonly type: "voiceChecked"; readonly available: boolean }
-  | { readonly type: "noteReady"; readonly seq: number }
-  | { readonly type: "noteWords"; readonly seq: number; readonly words: string }
-  | {
-      readonly type: "noteListened"
-      readonly seq: number
-      readonly result: Listened
-    }
-
-export type StudioEvent =
-  | (StudioIntent & { readonly at: string })
-  | StudioSignal
-
-export type StudioEffect =
-  | { readonly type: "openMic" }
-  | { readonly type: "finishTake" }
-  | { readonly type: "discardTake" }
-  | { readonly type: "startClock" }
-  | { readonly type: "stopClock" }
-  | { readonly type: "carry"; readonly at: string }
-  | { readonly type: "read"; readonly seq: number }
-  | { readonly type: "readTimeLog" }
-  | {
-      readonly type: "readFile"
-      readonly file: Blob
-      readonly seq: number
-      /** What the text is read as: a primer (or project file), or a review. */
-      readonly as: "primer" | "review"
-    }
-  | {
-      readonly type: "write"
-      readonly project: string
-      readonly change: Change
-      /** The take the change adds, with its audio, kept in the same write. */
-      readonly audio?: { readonly take: string; readonly blob: Blob }
-    }
-  | { readonly type: "remember"; readonly notice: string }
-  /** Let go of notices the store kept, now that a screen has shown them. */
-  | { readonly type: "forget"; readonly keys: ReadonlyArray<number> }
-  | { readonly type: "report"; readonly friction: Friction }
-  /** Keep the owner's choice of when a take home holds leaves the phone. */
-  | { readonly type: "keepLetGo"; readonly letGo: LetGo; readonly at: string }
-  | {
-      readonly type: "loadAudio"
-      readonly project: string
-      readonly take: string
-      readonly seq: number
-    }
-  | {
-      readonly type: "startPlayback"
-      readonly audio: Blob
-      readonly seq: number
-    }
-  | { readonly type: "stopPlayback" }
-  /** Ask whether the phone's recognizer can listen (ST5's spoken notes). */
-  | { readonly type: "checkVoice" }
-  | { readonly type: "listen"; readonly seq: number }
-  | { readonly type: "stopListening" }
-  | { readonly type: "cancelListening" }
-  /** A pull's read landed (`ok`) or could not be read. */
-  | { readonly type: "checked"; readonly ok: boolean }
-  /** Hand a video kept for home to make to the home link (ST33). */
-  | { readonly type: "handHome"; readonly video: VideoForHome }
-
-export type Step = {
-  readonly state: StudioState
-  readonly effects: ReadonlyArray<StudioEffect>
-}
-
-/**
- * `open`: the video to open on once the phone's are read, if it is there;
- * `letGo`: the owner's choice as kept on the phone.
- */
-export function initialStudioState(
-  open: string | null = null,
-  letGo: LetGoChoice = null
-): StudioState {
-  return {
-    page: "new",
-    visible: true,
-    shelf: { kind: "reading" },
-    current: open,
-    screen: { kind: "start" },
-    activity: { kind: "idle" },
-    blocked: null,
-    notice: "",
-    primerProblem: null,
-    choosing: null,
-    queue: [],
-    inFlight: null,
-    stale: false,
-    ready: false,
-    said: [],
-    roomBytes: null,
-    letGo,
-    paired: "unknown",
-    held: [],
-    closed: null,
-    filings: [],
-    checking: null,
-    videos: NO_HOME_VIDEOS,
-    readSeq: 0,
-    pickSeq: 0,
-    playSeq: 0,
-    listenSeq: 0,
-  }
-}
-
-/** Whether a take is opening, under way or not yet kept. */
-function isTaking(activity: StudioActivity): boolean {
-  return (
-    activity.kind === "opening" ||
-    activity.kind === "recording" ||
-    activity.kind === "saving"
-  )
-}
-
-/** Whether the screen's controls take a tap. */
-export function isSettled(activity: StudioActivity): boolean {
-  return activity.kind === "idle" || activity.kind === "playing"
-}
-
-const stay = (state: StudioState): Step => ({ state, effects: [] })
-
-function projectsOf(state: StudioState): ReadonlyArray<Project> {
-  return state.shelf.kind === "read" ? state.shelf.projects : []
-}
-
-/**
- * Whether a pull down checks this screen again (SHOW SH6): Start (Studio's
- * home, or an episode's Start) and a show's screen, while on view. Record
- * and Watch are not: a take or a note is under way there.
- */
-export function pullable(state: StudioState): boolean {
-  return (
-    state.page === "here" &&
-    (state.screen.kind === "start" || state.screen.kind === "show")
-  )
-}
-
-/** The video on screen, as kept. */
-export function projectOf(state: StudioState): Project | null {
-  return projectsOf(state).find((each) => each.id === state.current) ?? null
-}
-
-/** Whether Studio's own writes have all landed, and may be read back. */
-function writesSettled(state: StudioState): boolean {
-  return (
-    state.inFlight === null &&
-    state.queue.length === 0 &&
-    state.held.length === 0 &&
-    state.ready
-  )
-}
-
-function read(state: StudioState): Step {
-  const seq = state.readSeq + 1
-  // The first read once our writes landed is the one a waiting pull counts;
-  // one asked before then leaves the pull waiting on another after them.
-  const waiting = state.checking?.from === null
-  const settled = writesSettled(state)
-  const checking = waiting && settled ? { from: seq } : state.checking
-  const stale = waiting && !settled ? true : state.stale
-  return {
-    state: { ...state, readSeq: seq, checking, stale },
-    effects: [{ type: "read", seq }],
-  }
-}
-
-/** Whether the read that landed as `seq` answers a waiting pull. */
-function answers(state: StudioState, seq: number): boolean {
-  const from = state.checking?.from ?? null
-  return from !== null && seq >= from
-}
-
-/** Every take recorded since the open sitting began, as scene numbers. */
-function scenesTaken(project: Project): Array<number> {
-  const sitting = project.sittings.at(-1)
-  if (sitting?.closedAt !== null) return []
-  const { shots } = latest(project).cutList
-  const numbers = project.takes
-    .filter((take) => take.recordedAt >= sitting.openedAt)
-    .map((take) => shots.findIndex((shot) => shot.id === take.shot) + 1)
-    .filter((n) => n > 0)
-  return [...new Set(numbers)].sort((a, b) => a - b)
-}
-
-/**
- * The project `pending` makes of `project` as the store holds it, or null
- * when it changes nothing. The store runs it in its write.
- */
-function applied(project: Project | null, pending: Pending): Project | null {
-  const model = (
-    at: Project,
-    event: Parameters<typeof stepProject>[1],
-    taking: string | null = null
-  ): Project | null => {
-    const next = stepProject(
-      {
-        project: at,
-        taking: taking === null ? null : { shot: taking },
-        closing: null,
-      },
-      event
-    )
-    return next.refused === null ? next.state.project : null
-  }
-  switch (pending.kind) {
-    case "create": {
-      if (project !== null) return null
-      const { primer, at } = pending
-      return projectFromPrimer(pending.project, primer, at).project
-    }
-    case "revise": {
-      if (project === null) return null
-      const { primer, at } = pending
-      return model(project, {
-        type: "revised",
-        author: "claude",
-        message: `Primer: ${primer.title}`,
-        at,
-        cutList: cutListOf(primer, {
-          cutList: latest(project).cutList,
-          project,
-        }),
-        primer,
-      })
-    }
-    case "open": {
-      if (project === null) return null
-      return model(project, {
-        type: "sittingOpened",
-        id: `s${project.sittings.length + 1}`,
-        at: pending.at,
-      })
-    }
-    case "keep": {
-      if (project === null) return null
-      const { take } = pending
-      const withTake = model(project, { type: "taken", take }, take.shot)
-      if (withTake === null) return null
-      const { shots } = latest(withTake).cutList
-      const n = shots.findIndex((shot) => shot.id === take.shot) + 1
-      // A scene another screen's revision dropped keeps the take all the same.
-      if (n === 0) return withTake
-      return model(withTake, {
-        type: "revised",
-        author: "owner",
-        message: `Scene ${n} runs its take`,
-        at: take.recordedAt,
-        cutList: fitted(latest(withTake).cutList, take.shot, take),
-      })
-    }
-    case "close": {
-      if (project === null) return null
-      const { scenes } = scriptOf(project)
-      const next = scenes.find(
-        (scene) => project.chosen[scene.shot.id] === undefined
-      )
-      return model(project, {
-        type: "sittingClosed",
-        at: pending.at,
-        done: WORDS.sittingDone(scenesTaken(project)),
-        next: WORDS.sittingNext(
-          next === undefined
-            ? null
-            : {
-                n: scenes.indexOf(next) + 1,
-                artifact: next.cut?.artifact ?? next.shot.id,
-              }
-        ),
-        shot: pending.shot,
-      })
-    }
-    case "arrived": {
-      if (project === null) return null
-      // The person said they reached Drive (`STUDIO_WORDS.share`).
-      const after = pending.takes.reduce<Project>(
-        (at, take) =>
-          model(at, { type: "keptBy", take, keeper: "drive" }) ?? at,
-        project
-      )
-      return after === project ? null : after
-    }
-    case "leave": {
-      if (project === null) return null
-      const after = waitingTakes(project).reduce<Project>(
-        (at, take) => model(at, { type: "letGo", take: take.id }) ?? at,
-        project
-      )
-      return after === project ? null : after
-    }
-    case "driveHasIt": {
-      if (project === null) return null
-      return driveHasItIn(project, pending.take)
-    }
-    case "shape": {
-      if (project === null) return null
-      const { cutList } = latest(project)
-      if (cutList.look === pending.look && cutList.voice === pending.voice)
-        return null
-      return model(project, {
-        type: "revised",
-        author: "owner",
-        message: WORDS.shape.revised(pending.look, pending.voice),
-        at: pending.at,
-        cutList: { ...cutList, look: pending.look, voice: pending.voice },
-      })
-    }
-    case "ready": {
-      if (project === null) return null
-      return model(project, {
-        type: "markedReady",
-        rev: pending.rev,
-        at: pending.at,
-      })
-    }
-    case "note": {
-      if (project === null) return null
-      return model(project, { type: "noted", note: pending.note })
-    }
-    case "good": {
-      if (project === null) return null
-      return model(project, {
-        type: "noteSettled",
-        id: pending.note,
-        status: "confirmed",
-      })
-    }
-    case "idea": {
-      if (project === null) return null
-      const { shot, asked, answer, at } = pending
-      const view = originView(project, shot)
-      // Another screen changed the idea asked about: keep nothing, ask again.
-      if (view === null || !sameJson(view.idea, asked)) return null
-      if (answer.kind === "right")
-        return model(project, { type: "originSaid", shot, idea: asked, at })
-      const { idea, words } = answer
-      let next = project
-      if (!sameJson(asked, idea)) {
-        const { cutList } = latest(next)
-        const whose: Whose =
-          words === undefined
-            ? whoseOf(next, idea)
-            : { who: "you", from: "note", words: words.text }
-        const revised = model(next, {
-          type: "revised",
-          author: "owner",
-          message: WORDS.origin.revised(view.n, whose),
-          at,
-          cutList: {
-            ...cutList,
-            shots: cutList.shots.map((each) =>
-              each.id === shot ? { ...each, idea } : each
-            ),
-          },
-        })
-        if (revised === null) return null
-        next = revised
-      }
-      if (words !== undefined) {
-        // Pinned to the version that cites it, which no release has kept.
-        const worded = model(next, {
-          type: "worded",
-          note: {
-            id: words.id,
-            rev: latest(next).rev,
-            shot,
-            offsetMs: words.offsetMs,
-            text: words.text,
-          },
-        })
-        if (worded === null) return null
-        next = worded
-      }
-      return model(next, { type: "originSaid", shot, idea, at })
-    }
-    case "merge": {
-      if (project === null) return null
-      const merged = mergeIn(project, pending.file)
-      return merged.kind === "merged" ? merged.project : null
-    }
-    case "release": {
-      if (project === null) return null
-      return model(project, {
-        type: "released",
-        rev: pending.rev,
-        url: pending.url,
-        at: pending.at,
-      })
-    }
-    case "queue": {
-      if (project === null) return null
-      // The DNA is made once, here, of the project as this write reads it,
-      // and kept in the mark; one no DNA can be made of is never kept.
-      const made = queueMark(project, pending.at)
-      return "refused" in made || made.mark.rev !== pending.rev
-        ? null
-        : model(project, { type: "queued", ...made.mark })
-    }
-    default: {
-      return assertNever(pending)
-    }
-  }
-}
-
-type WatchScreen = Extract<StudioScreen, { kind: "watch" }>
-
-/** A note of the owner's, as written in Watch, before it is kept. */
-type NoteDraft = Omit<Note, "status" | "reason" | "about">
 
 /**
  * A spoken note in Watch (ST5), as ST18's questions are said: one listening
@@ -1258,20 +420,6 @@ function noteIdAt(at: string): string {
   return `n-${at.replace(/[^0-9A-Za-z]/g, "")}`
 }
 
-/** Where a merge kept this phone's value (#2317), in the owner's terms. */
-function keptHere(
-  project: Project,
-  clashes: ReadonlyArray<Clash>
-): { readonly scenes: ReadonlyArray<number>; readonly plans: boolean } {
-  const { shots } = latest(project).cutList
-  // A scene is its place in the video, from 1.
-  const scenes = clashes.flatMap((clash) => {
-    const index = shots.findIndex((shot) => shot.id === clash.shot)
-    return index < 0 ? [] : [index + 1]
-  })
-  return { scenes, plans: clashes.some((clash) => clash.shot === null) }
-}
-
 /** A project file picked: Claude's version of a video kept here, merged (ST8). */
 function pickedProject(state: StudioState, text: string): Step {
   const read = readProjectFile(text)
@@ -1326,201 +474,6 @@ function chosen(state: StudioState, letGo: LetGo): Step {
 }
 
 /**
- * Starts the next write if none is in flight: the first pending one that
- * changes the project as kept. Held writes (a Done for now and all asked
- * for after it) join the queue once no take is under way.
- */
-function pump(state: StudioState): Step {
-  let at = state
-  if (at.held.length > 0 && !isTaking(at.activity))
-    at = { ...at, queue: [...at.queue, ...at.held], held: [] }
-  if (at.inFlight !== null || !at.ready) return stay(at)
-  const [pending, ...queue] = at.queue
-  if (pending === undefined) {
-    // Ours are all done: now read what another screen wrote meanwhile.
-    return at.stale ? read({ ...at, stale: false }) : stay(at)
-  }
-  return {
-    state: { ...at, queue, inFlight: pending },
-    effects: [
-      {
-        type: "write",
-        project: pending.project,
-        change: (held) => applied(held, pending),
-        ...(pending.kind === "keep"
-          ? { audio: { take: pending.take.id, blob: pending.audio } }
-          : {}),
-      },
-    ],
-  }
-}
-
-/** Queues `pending`; behind any held close unless it keeps the take that close waits on. */
-function enqueue(state: StudioState, pending: Pending): Step {
-  if (state.held.length > 0 && pending.kind !== "keep")
-    return pump({ ...state, held: [...state.held, pending] })
-  return pump({ ...state, queue: [...state.queue, pending] })
-}
-
-/** How many takes this write let go from the phone. */
-function leftCount(written: Written): number {
-  const before = written.before?.takes ?? []
-  return before.filter(
-    (take) =>
-      take.onPhone &&
-      written.project?.takes.find((each) => each.id === take.id)?.onPhone ===
-        false
-  ).length
-}
-
-/** How many takes home holds wait on the phone for the owner's choice. */
-function waiting(state: StudioState): number {
-  return waitingCount(projectsOf(state))
-}
-
-/** How many of `takes` this write newly marked as in Drive. */
-function arrivedCount(written: Written, takes: ReadonlyArray<string>): number {
-  const inDrive = (project: Project | null, id: string): boolean =>
-    project?.takes.find((take) => take.id === id)?.keptBy.includes("drive") ===
-    true
-  return takes.filter(
-    (id) => !inDrive(written.before, id) && inDrive(written.project, id)
-  ).length
-}
-
-/** What a landed write says. */
-function landedNotice(
-  state: StudioState,
-  pending: Pending,
-  written: Written
-): string {
-  switch (pending.kind) {
-    case "keep": {
-      return WORDS.notice.kept(pending.take.durationMs)
-    }
-    case "create": {
-      return WORDS.start.opened(pending.primer.title)
-    }
-    case "revise": {
-      return WORDS.start.revised(pending.primer.title)
-    }
-    case "arrived": {
-      const n = arrivedCount(written, pending.takes)
-      return n === 0 ? state.notice : WORDS.notice.arrived(n)
-    }
-    case "leave": {
-      const n = leftCount(written)
-      return n === 0 ? state.notice : WORDS.letGo.left(n)
-    }
-    case "driveHasIt": {
-      return WORDS.letGo.driveLeft
-    }
-    case "open":
-    case "close":
-    case "shape": {
-      return state.notice
-    }
-    case "ready": {
-      return WORDS.finish.marked
-    }
-    case "release": {
-      return WORDS.finish.released
-    }
-    case "queue": {
-      return WORDS.finish.toHome.handed
-    }
-    case "merge": {
-      const merged =
-        written.before === null ? null : mergeIn(written.before, pending.file)
-      const clashes = merged?.kind === "merged" ? merged.clashes : []
-      return WORDS.merge.merged(
-        latest(pending.file).message,
-        written.project === null
-          ? undefined
-          : keptHere(written.project, clashes)
-      )
-    }
-    case "note": {
-      return WORDS.watch.noted
-    }
-    case "idea": {
-      return WORDS.origin.kept
-    }
-    case "good": {
-      return state.notice
-    }
-    default: {
-      return assertNever(pending)
-    }
-  }
-}
-
-/**
- * What a refused write says it didn't keep. A close says it on the Done
- * screen itself (`closed`), so it covers no other notice.
- */
-function refusedNotice(
-  state: StudioState,
-  pending: Pending,
-  reason: "full" | "failed"
-): string {
-  if (pending.kind === "keep")
-    return reason === "full"
-      ? WORDS.notice.full(state.letGo, waiting(state))
-      : WORDS.notice.notKept
-  if (pending.kind === "close") return state.notice
-  return WORDS.notice.notSaved
-}
-
-/** What a write that changed nothing says, if anything. */
-function unchangedNotice(
-  state: StudioState,
-  pending: Pending,
-  written: Written
-): string {
-  switch (pending.kind) {
-    case "keep": {
-      return WORDS.notice.notKept
-    }
-    case "create":
-    case "revise": {
-      return WORDS.notice.notSaved
-    }
-    case "open":
-    case "close":
-    case "arrived":
-    case "leave":
-    case "driveHasIt": {
-      return state.notice
-    }
-    case "shape":
-    case "ready":
-    case "release":
-    case "queue":
-    case "note":
-    case "good": {
-      return WORDS.notice.notSaved
-    }
-    case "idea": {
-      const now =
-        written.project === null
-          ? null
-          : originView(written.project, pending.shot)
-      return now !== null && !sameJson(now.idea, pending.asked)
-        ? WORDS.origin.moved(now.n)
-        : WORDS.notice.notSaved
-    }
-    case "merge": {
-      // It merged when picked: the phone made a version in between.
-      return WORDS.merge.moved
-    }
-    default: {
-      return assertNever(pending)
-    }
-  }
-}
-
-/**
  * `state` saying `notice`. With the screen gone, `lost` (what wasn't kept,
  * if anything) is kept by the store for the next Start to say.
  */
@@ -1532,11 +485,6 @@ function told(state: StudioState, notice: string, lost: string | null): Step {
         ? [{ type: "remember", notice: lost }]
         : [],
   }
-}
-
-/** What a write that kept nothing of `pending` lost, for a gone screen. */
-function lostBy(pending: Pending, notice: string): string {
-  return pending.kind === "close" ? WORDS.done.notSaved : notice
 }
 
 /**
@@ -1635,7 +583,11 @@ function handHome(
       }
 }
 
-/** `first`, then `then` from its state, effects in order. */
+/**
+ * `first`, then `then` from its state, effects in order. Keep it private:
+ * a module that exports `then` is a thenable, and `import()` of it waits on
+ * this function instead of resolving.
+ */
 function then(first: Step, next: (state: StudioState) => Step): Step {
   const second = next(first.state)
   return {

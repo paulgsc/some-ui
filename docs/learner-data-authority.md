@@ -63,7 +63,7 @@ notes included, and files every Jobs decisions and scouts file with home
 whatever it names (paulgsc/server#596: a file names its notes by id, and the
 routine reads home's transcripts). The Jobs share sheet and "Did they
 arrive?" are gone, and "Archive finished sessions" is a copy that lets no
-session go, so LG1 (`lib/home-link/voice-copy.ts`) covers it.
+session go, so LG1 (`lib/home-link/voice-let-go.ts`) covers it.
 
 HF4 (#2179; the owner's decisions D2 and D5 on #2174) sends the next scene's
 prompt home: "Share the next scene's prompt" became "Ask for the next scene",
@@ -701,7 +701,7 @@ declared (checked by reading every call site and by the tests named).
   Generate; one that
   has `takes-read.ts` send anything but one `GET` of `takesPath(q)` per ask,
   lets anything but `lib/take-library` call it, lets anything but the voice
-  run (`voice-copy.ts`), My data (`lib/my-data`, MD8), `lib/take-library`,
+  lane (`voice-held.ts`), My data (`lib/my-data`, MD8), `lib/take-library`,
   `lib/take-reconcile` (HEARD3) and the Rust Rounds route (an opening's
   take on Play, #3269) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
   read but on the screen opening, Try again, a search (a blank one reads the
@@ -737,7 +737,7 @@ declared (checked by reading every call site and by the tests named).
   `confirmed` (the sheet's "Delete for good" or Try again), or retry on its
   own, or offer "Delete…" on a recording `offersDelete` refuses (home did
   not mark it `deletable`, or this phone can't let go of that kind), or
-  has `letGoDeleted` (`lib/home-link/voice-copy`) called for a note home
+  has `letGoDeleted` (`lib/home-link/voice-let-go`) called for a note home
   did not answer with a receipt or refuse as `deleted_for_good`, or by the
   voice run before Studio's store is handed in; one that removes or narrows
   `exchangeVoice`'s `deleted_for_good` branch (`lib/voice-home/home`),
@@ -752,7 +752,7 @@ declared (checked by reading every call site and by the tests named).
   `deadlineMs` (`HEARING_TIMING`, 5 s and 3 minutes), or widens either; one that
   has `lib/home-link/on-drive.ts` send anything but its `GET`s, one per 100
   waiting takes, or lets
-  anything but the voice run (`voice-copy.ts`'s `sendVoice`) read it; one
+  anything but the voice run (`voice-run.ts`'s `sendVoice`) read it; one
   that has `lib/home-link/set-aside.ts` send anything but one `PUT` of
   `setAsidePath(mark)` per mark `due`, with no body, or lets anything but
   the voice run call it; one that has `routes/_dashboard/_apk/journal/episodes/making.tsx`
@@ -1080,8 +1080,15 @@ only from the lane's hook and the scene notes read for home only there
   are read;
   a hunk to `lib/scene-voice/runtime.ts` that lets `letGo` remove a scene note that
   is not `prompted` (an ask home holds named it, LA18) or that home does not
-  hold; a hunk
-  to `lib/home-link/voice-copy.ts` that calls `copy` from anywhere but
+  hold; a hunk to
+  `apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts`
+  that widens the files it pins as naming `copySoon`, `copyRunning`,
+  `readStores`, `oweMarks`, `settleMarks`, `marksSendable` or `letGoHeld`,
+  drops one of those pins or its `standingsRead` one, or loosens the `using`
+  scan they rely on; or a hunk that exports `standingsRead`; a hunk
+  to `lib/home-link/voice-copy.ts`, `voice-run.ts`, `voice-watch.ts`,
+  `voice-let-go.ts`, `voice-marks-owed.ts`, `voice-candidates.ts` or
+  `voice-out.ts` that calls `copy` from anywhere but
   `copyAll`, removes its pairing checks (before every note and again
   after its audio is read), starts
   `copySoon` from anything but `watchVoiceNotes`, its subscriptions and
@@ -1129,7 +1136,9 @@ only from the lane's hook and the scene notes read for home only there
   `200` naming its id and the phone's SHA-256, or refuses one on a `422`
   that names only its body.
 - _Scope:_ LA15's shared files, `apps/www/src/lib/home-link/voice.ts`,
-  `voice-copy.ts`, `set-aside.ts`, `apps/www/src/lib/voice-home/**`,
+  `voice-copy.ts`, `voice-out.ts`, `voice-candidates.ts`,
+  `voice-marks-owed.ts`, `voice-run.ts`, `voice-let-go.ts`, `voice-held.ts`,
+  `voice-watch.ts`, `set-aside.ts`, `apps/www/src/lib/voice-home/**`,
   `apps/www/src/lib/voice-marks/**`, `apps/www/src/lib/takes-desk/pattern.ts`
   and `index.ts`, `apps/www/src/lib/idea-takes/index.ts`,
   `packages/ui/soundbites/src/lib/idea/bundle-runtime.ts`, `bundle.ts` and
@@ -1443,7 +1452,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   sessions, written reflections, asks, notes, lens entries, finished
   LeetType sessions or Studio sittings and answers home lacks (Studio's
   time log read as it is when counted, #2425), or makes its `exchange` anything but
-  `drainHome` over the phone's own ports (`./going`, and `./voice-copy`'s
+  `drainHome` over the phone's own ports (`./going`, and `./voice-held`'s
   `holdNotes`, which only hands the soundbites and LeetType's answer notes
   how to read what home holds of them, OS1) under the run's `pairing`; a
   hunk to `lib/home-link/practice-reads.ts` that reads a
@@ -1474,7 +1483,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   anything but one `PUT /ideas/:id` of each bundle `ideasToSend` names,
   counts an idea held on any answer but a `200` that `carriesBack` accepts,
   remembers an answer anywhere but `sent.ideas` under the run's pairing, or
-  lets anything on the phone go; a hunk to `lib/home-link/voice-copy.ts`
+  lets anything on the phone go; a hunk to `lib/home-link/voice-run.ts`
   that has `sendVoice` send the ideas before `exchangeVoice` synced, or
   drops them from its run; a hunk to `lib/home-link/voice.ts` that drops
   the ideas waiting from the lane's `revision` or its waiting count, or
@@ -1494,11 +1503,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   the run's pairing, reads Studio's projects other than on their hand-in
   (`onStudioKept`), a write to them (their store's `subscribe`) and a run's
   `going`, or lets anything on the phone go; a hunk to
-  `lib/home-link/voice-copy.ts` that has `sendVoice` send the videos before
+  `lib/home-link/voice-run.ts` that has `sendVoice` send the videos before
   `markSetAside` synced, or drops them from its run; a hunk to
   `lib/home-link/voice.ts` that drops the videos waiting (`videosNow`) from
   the lane's `revision` or its waiting count, or `videosMoved` from its
-  `subscribe`; a hunk to `lib/home-link/voice-copy.ts` that
+  `subscribe`; a hunk to `lib/home-link/voice-held.ts` that
   makes `holdNotes` do anything but hand LeetType's answer notes
   (`leetypeNotesHeldByHome`) and the soundbites (their `heldByHome`) how to
   read what home holds of them; a hunk to `lib/home-link/leetype-log.ts` that
@@ -1534,7 +1543,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   without home's `200` naming the SHA-256 of the bytes sent, or to
   `lib/home-link/lens-record.ts` that counts an entry held without home's
   `200` carrying it back as sent, or makes `lensEntriesHeld` (the reading
-  of what home holds that `./voice-copy` hands topik) other than `sent.lens`
+  of what home holds that `./voice-held` hands topik) other than `sent.lens`
   matching the entry as it is now; a hunk to
   `lib/home-link/model.ts` or `runtime.ts` that lets `pair` keep an earlier
   pairing's `id`, or lets `load` report an `id` other than the one stored
@@ -1569,7 +1578,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `aph.ts`, `jobs.ts`, `practice.ts`,
   `practice-reads.ts`, `voice.ts`,
-  `drain.ts`, `going.ts`, `voice-copy.ts`'s `holdNotes`, `leetype-log.ts`,
+  `drain.ts`, `going.ts`, `voice-held.ts`'s `holdNotes`, `leetype-log.ts`,
   `notes.ts`, `lens-record.ts`,
   `sent.ts`, `model.ts`, `runtime.ts`, `routine.ts`,
   `routine-model.ts`, `apps/www/src/components/device-home-glyph.tsx`,
@@ -1870,7 +1879,7 @@ reaches:
   only for recordings `offersDelete` passes, or, on Needs your attention,
   for one take of a kind this build knows (`isKind`, `lib/my-data/model.ts`).
   Both offer every kind (the owner, #3076 and server#919), each of which
-  this phone lets go of its own copy of (`lib/home-link/voice-copy`'s
+  this phone lets go of its own copy of (`lib/home-link/voice-let-go`'s
   `DELETED_LETS_GO`). The page lists only
   takes home couldn't hear, and home deletes such a take of any kind
   (paulgsc/server#912); a take of a kind home keeps for good that home
@@ -1913,13 +1922,13 @@ reaches:
     `KindList`'s `?note=` check, an `unread` other than this phone's read
     (null until it is in); or a hunk to `device-my-data.tsx` that
     makes `MyDataKind`'s `unread` optional or defaults it, or passes
-    `offersDelete` anything but it; or a hunk to `voice-copy.ts` that changes which
+    `offersDelete` anything but it; or a hunk to `voice-let-go.ts` that changes which
     kinds `readyToLetGo` waits on a handed-in store for without the same
     change to `deleting.ts`'s `WAITS_ON_STORE`; or a hunk to `voice-home/model.ts` that adds a kind to
     `VOICE_OFS`, which both pages then offer to delete, re-checked against home's delete and its list's `deletable`
     (paulgsc/server `crates/db/voice/src/delete.rs` and `kept.rs`); or a
     hunk to
-    `voice-copy.ts` that makes a kind's `DELETED_LETS_GO` let go of more than
+    `voice-let-go.ts` that makes a kind's `DELETED_LETS_GO` let go of more than
     the copies its receipt names, resolve true while a store kept its copy,
     or drop more of a kind's record than its audio where its store keeps
     one, marked (a reflection, a soundbite, a desk's take: C452);
@@ -1954,7 +1963,7 @@ reaches:
   `device-my-data-delete.tsx` and `device-my-data-calls.tsx`,
   `apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx`,
   `apps/www/src/lib/my-data/model.ts` (`deletable`),
-  `apps/www/src/lib/home-link/voice-copy.ts` (`DELETED_LETS_GO`,
+  `apps/www/src/lib/home-link/voice-let-go.ts` (`DELETED_LETS_GO`,
   `readyToLetGo`) and
   `apps/www/src/lib/voice-home/model.ts` (`VOICE_OFS`). For a draft's delete: every module in
   `apps/www` and `packages` that deletes a recording on the phone.

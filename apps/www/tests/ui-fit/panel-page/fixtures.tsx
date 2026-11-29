@@ -44,6 +44,7 @@ import { CodeCardFixture } from "./code-card"
 import { EssayStageFixture } from "./essay-stage"
 import { IncidentFixture } from "./incident"
 import { IntentFailureFixture } from "./intent-failure"
+import { InterviewEssayStageFixture } from "./interview-essay-stage"
 import { JobsStatusFixture } from "./jobs-status"
 import { RustRoundsFixture } from "./rust-rounds"
 import { TakePatternFixture } from "./take-pattern"
@@ -579,6 +580,8 @@ export const PANEL_FIXTURES = {
   "call-stage": CallStageFixture,
 
   "essay-stage": EssayStageFixture,
+
+  "interview-essay-stage": InterviewEssayStageFixture,
 
   "intent-failure": IntentFailureFixture,
 

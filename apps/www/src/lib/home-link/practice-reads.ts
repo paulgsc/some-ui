@@ -3,7 +3,7 @@
  * drain whose stores it cannot read at once: the soundbites' records (their
  * IndexedDB answers only asynchronously, and only once their page has handed
  * their store in, `lib/soundbite-keeping`), the grammar-lens record (topik's,
- * loaded only once the phone is paired, as `./voice-copy`'s reading of what
+ * loaded only once the phone is paired, as `./voice-held`'s reading of what
  * home holds is), each write read aloud keeps (counted, from the same load),
  * LeetType's finished sessions (`@some-ui/leetype`'s log,
  * loaded the same way, read again on each event that can finish a session)
@@ -140,7 +140,7 @@ export function watchPracticeStores(): () => void {
       },
       () => {
         // Ignored: the voice lane reports a store it can't list
-        // (`./voice-copy`), and the drain's own read carries none of it.
+        // (`./voice-candidates`), and the drain's own read carries none of it.
       }
     )
   }

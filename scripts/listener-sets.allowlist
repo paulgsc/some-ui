@@ -1,0 +1,118 @@
+# SN1 (docs/monorepo-boundaries.md, "Inside a React package"). Every file that
+# hand-writes a listener set (`new Set<() => void>()`), with exactly how many.
+# `pnpm check:listener-sets` fails on any file missing here, and on any count
+# that no longer matches, in either direction.
+#
+# One entry per line: `<sites> <path>`. A blank line ends a group, and each
+# group's `#` lines must include one starting `Owner:`, `Apart:` (why the file
+# cannot use `createListeners` from @some-ui/core-utils) or `Grandfathered:`.
+# A new entry, or a raised count, goes in its own group under `Apart:`; it
+# never joins or raises the grandfathered group. The way out is
+# `createListeners()`, which is not a site.
+#
+# This file is where SN1 is reviewed. The check counts; it does not judge.
+
+# Owner: the one listener set every snapshot store is meant to call (#2112).
+1 packages/core-utils/src/lib/listeners.ts
+
+# Grandfathered: these hand-wrote their listener sets before SN1 landed. Debt,
+# not a judgment that each is fine: a count here may only fall (lower it in
+# the same change), and an entry leaves when its file calls createListeners.
+1 apps/www/src/lib/app-events/index.ts
+1 apps/www/src/lib/asks/kept.ts
+1 apps/www/src/lib/audio-notice/index.ts
+1 apps/www/src/lib/auth/phones/runtime.ts
+1 apps/www/src/lib/authority/runtime.ts
+1 apps/www/src/lib/call-videos/runtime.ts
+1 apps/www/src/lib/cards-essay-video/runtime.ts
+1 apps/www/src/lib/cell/index.ts
+1 apps/www/src/lib/device-backend/storage-view/index.ts
+1 apps/www/src/lib/failure-log/index.ts
+1 apps/www/src/lib/game-bites/runtime.ts
+1 apps/www/src/lib/handed-in/index.ts
+1 apps/www/src/lib/home-link/kept-runtime.ts
+1 apps/www/src/lib/home-link/lanes.ts
+1 apps/www/src/lib/home-link/practice-reads.ts
+1 apps/www/src/lib/home-link/routine.ts
+2 apps/www/src/lib/home-link/runtime.ts
+1 apps/www/src/lib/home-link/rust-spans.ts
+1 apps/www/src/lib/home-link/serves-now.ts
+1 apps/www/src/lib/home-link/serves.ts
+1 apps/www/src/lib/home-link/voice-copy.ts
+1 apps/www/src/lib/home-switches/runtime.ts
+1 apps/www/src/lib/jobs/runtime.ts
+1 apps/www/src/lib/leetype-takes/index.ts
+1 apps/www/src/lib/limits/index.ts
+1 apps/www/src/lib/moves/index.ts
+1 apps/www/src/lib/my-data/call-deleting-runtime.ts
+1 apps/www/src/lib/my-data/deleting-runtime.ts
+1 apps/www/src/lib/my-data/receipts.ts
+1 apps/www/src/lib/my-data/runtime.ts
+1 apps/www/src/lib/my-data/word-sets-runtime.ts
+1 apps/www/src/lib/pull-refresh/refreshers.ts
+1 apps/www/src/lib/pull-refresh/runtime.ts
+2 apps/www/src/lib/reflection-voice/index.ts
+1 apps/www/src/lib/reflection-voice/runtime.ts
+1 apps/www/src/lib/renders/again/runtime.ts
+1 apps/www/src/lib/resume-build/index.ts
+2 apps/www/src/lib/rust-rounds/index.ts
+1 apps/www/src/lib/scene-ask/index.ts
+1 apps/www/src/lib/scene-voice/runtime.ts
+1 apps/www/src/lib/session-reflection/index.ts
+1 apps/www/src/lib/session-stop/runtime.ts
+1 apps/www/src/lib/shelf-client/index.ts
+1 apps/www/src/lib/shop-home/outbox.ts
+1 apps/www/src/lib/take-about/index.ts
+1 apps/www/src/lib/take-conveyor/runtime.ts
+1 apps/www/src/lib/take-library/index.ts
+1 apps/www/src/lib/take-uses/runtime.ts
+1 apps/www/src/lib/takes-desk/pattern.ts
+1 apps/www/src/lib/takes-desk/runtime.ts
+1 apps/www/src/lib/template-preview/runtime.ts
+1 apps/www/src/lib/voice-home/runtime.ts
+1 packages/intent-kit/src/picked-file.ts
+2 packages/speech/src/lib/adapters/native/index.ts
+2 packages/speech/src/lib/adapters/web-speech/index.ts
+1 packages/speech/src/lib/queue/manager.ts
+1 packages/speech/src/lib/testing/fake-native-engine.ts
+1 packages/speech/src/lib/testing/fake-speech-synthesis.ts
+1 packages/ui/aph/src/lib/store.ts
+1 packages/ui/burn-ins/src/runtime/clock.ts
+1 packages/ui/burn-ins/src/runtime/record.ts
+1 packages/ui/game-week/src/lib/runtime.ts
+1 packages/ui/leetype/src/hooks/leetype/use-typing-game-wasm/index.ts
+1 packages/ui/leetype/src/lib/leetype/incident-play/index.ts
+1 packages/ui/leetype/src/lib/leetype/leetype-wasm-loader.ts
+1 packages/ui/leetype/src/lib/leetype/session-file-pick/index.ts
+1 packages/ui/leetype/src/lib/leetype/session-log/index.ts
+1 packages/ui/rust-rounds/src/lib/play/runtime.ts
+1 packages/ui/rust-rounds/src/lib/play/store.ts
+1 packages/ui/rust-rounds/src/lib/week-play/flow-runtime.ts
+1 packages/ui/rust-rounds/src/lib/week-play/paste.ts
+3 packages/ui/rust-rounds/src/lib/week-play/runtime.ts
+1 packages/ui/rust-rounds/src/lib/work-tracker/runtime.ts
+1 packages/ui/soundbites/src/lib/home-held.ts
+1 packages/ui/soundbites/src/lib/idea/on-home-runtime.ts
+1 packages/ui/soundbites/src/lib/idea/runtime.ts
+1 packages/ui/soundbites/src/lib/idea/shelf-runtime.ts
+1 packages/ui/soundbites/src/lib/library/runtime.ts
+1 packages/ui/soundbites/src/lib/memory-store.ts
+1 packages/ui/soundbites/src/lib/project/memory-store.ts
+1 packages/ui/soundbites/src/lib/project/store.ts
+1 packages/ui/soundbites/src/lib/reconcile/runtime.ts
+1 packages/ui/soundbites/src/lib/runtime.ts
+1 packages/ui/soundbites/src/lib/store.ts
+1 packages/ui/soundbites/src/lib/studio/records.ts
+1 packages/ui/soundbites/src/lib/studio/runtime.ts
+1 packages/ui/topik/src/components/topik/handheld/shop/index.tsx
+1 packages/ui/topik/src/lib/topik/adapter/last-drama-store/index.ts
+1 packages/ui/topik/src/lib/topik/adapter/lens-record-store/index.ts
+1 packages/ui/topik/src/lib/topik/adapter/read-aloud-store/index.ts
+1 packages/ui/topik/src/lib/topik/adapter/routine-runs/index.ts
+1 packages/ui/topik/src/lib/topik/adapter/sound-port/index.ts
+1 packages/ui/topik/src/lib/topik/core/drama-runtime/index.ts
+1 packages/voice-capture/src/lib/bundle-runtime.ts
+1 packages/voice-capture/src/lib/pattern-testing.ts
+1 packages/voice-capture/src/lib/take-kit.ts
+1 packages/voice-capture/src/lib/take-pattern.ts
+1 packages/voice-capture/src/lib/voice-note.ts

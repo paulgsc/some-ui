@@ -1,0 +1,13 @@
+{
+  "id": "C1665",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "packages/contract-harness",
+    "apps/www/src/lib/tenant/types.ts",
+    "server:crates"
+  ],
+  "chose": "The app-side TypeScript payload types are generated from the server's Rust types, with ts-rs or schemars picked by a reach. The contracts in contract-harness stay hand-written, as server#254 requires. The Rust half is server work. The owner's words: \"Generate app types\".",
+  "undo": "Keep the generated types as a snapshot and write them by hand from then on.",
+  "refs": ["#2119", "server#254", "#2117"]
+}

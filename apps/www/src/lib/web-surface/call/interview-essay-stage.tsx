@@ -2,7 +2,9 @@ import type { JSX } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import {
   hasCaptions,
+  INTERVIEW_GUIDELINE_COLUMN,
   interviewEssayFormat,
+  interviewSceneFit,
   markThemeOf,
   parseInterviewEssay,
   sampleInterviewEssay,
@@ -12,10 +14,12 @@ import type {
   InterviewEssay,
   InterviewEssayScene,
   InterviewFault,
+  InterviewFitScene,
   Silence,
+  Voicing,
 } from "@some-ui/video-render"
 
-import { Call, CastProvider, Inline, MARK_CLASS } from "./essay-parts"
+import { Call, CastProvider, Clamped, Inline, MARK_CLASS } from "./essay-parts"
 import type { EssayStageProps } from "./essay-stage"
 import { essayStageOf } from "./essay-view"
 import { ESSAY_WORDS as EW, leftOf, weekNumber } from "./essay-words"
@@ -133,21 +137,24 @@ const Played = ({
   took,
   tag,
   left,
+  fit,
 }: {
   speaker: InterviewEssayAt["speaker"]
   answer: { readonly kind: "take"; readonly transcript: string } | Silence
   took: string
   tag: string
   left: string
+  fit: InterviewFitScene | null
 }): JSX.Element => (
   <Call
     speaker={speaker}
     tag={answer.kind === "take" ? tag : leftOf(answer, left)}
+    scale={fit?.scale}
   >
     <Title>{answer.kind === "take" ? took : leftOf(answer, left)}</Title>
-    <p className="text-[0.95em] leading-snug">
+    <Clamped lines={fit?.clamp ?? null} className="text-[0.95em] leading-snug">
       {answer.kind === "take" ? answer.transcript : silenceSaid(answer)}
-    </p>
+    </Clamped>
   </Call>
 )
 
@@ -159,6 +166,9 @@ const Screen = ({
   at: InterviewEssayAt
 }): JSX.Element => {
   const view = at.view
+  // How the scene is set to fit the frame (EF2): its size, and its clamp.
+  const fit = interviewSceneFit(essay, at.scene.id)
+  const scale = fit?.scale
   switch (view.section) {
     case "intro": {
       return (
@@ -190,12 +200,13 @@ const Screen = ({
           took={W.yourOpening}
           tag={NAMES.opening}
           left=""
+          fit={fit}
         />
       )
     }
     case "open": {
       return (
-        <Call speaker={at.speaker} tag={EW.week(essay.week.id)}>
+        <Call speaker={at.speaker} tag={EW.week(essay.week.id)} scale={scale}>
           <p className="text-muted-foreground text-[0.7em]">{W.invented}</p>
           <Title>{essay.company.name}</Title>
           <p className="text-[0.8em]">{essay.company.about}</p>
@@ -209,7 +220,7 @@ const Screen = ({
     case "question": {
       const { question } = view
       return (
-        <Call speaker={at.speaker} tag={NAMES.question}>
+        <Call speaker={at.speaker} tag={NAMES.question} scale={scale}>
           <Title>{question.prompt}</Title>
           <Field label={W.guidelines}>
             <ol className="list-decimal space-y-[0.2em] pl-[1.2em] text-[0.85em]">
@@ -229,20 +240,21 @@ const Screen = ({
           took={EW.youSaid}
           tag={NAMES.answer}
           left={EW.noAnswer}
+          fit={fit}
         />
       )
     }
     case "faults": {
       const { answer } = view.question
       return (
-        <Call speaker={at.speaker} tag={NAMES.faults}>
+        <Call speaker={at.speaker} tag={NAMES.faults} scale={scale}>
           <Faults faults={answer.kind === "take" ? answer.faults : []} />
         </Call>
       )
     }
     case "model": {
       return (
-        <Call speaker={at.speaker} tag={NAMES.model}>
+        <Call speaker={at.speaker} tag={NAMES.model} scale={scale}>
           <p className="text-muted-foreground text-[0.7em]">{W.model}</p>
           <p className="text-[0.9em] leading-snug">
             {view.question.model.said}
@@ -254,8 +266,16 @@ const Screen = ({
       const { question } = view
       const { answer } = question
       return (
-        <Call speaker={at.speaker} tag={NAMES.beside}>
-          <table className="w-full text-left text-[0.8em]">
+        <Call speaker={at.speaker} tag={NAMES.beside} scale={scale}>
+          <table className="w-full table-fixed text-left text-[0.8em]">
+            <colgroup>
+              <col
+                style={{
+                  width: `${String(100 * INTERVIEW_GUIDELINE_COLUMN)}%`,
+                }}
+              />
+              <col />
+            </colgroup>
             <thead className="text-muted-foreground text-[0.85em]">
               <tr>
                 <th className="pr-[1em] font-normal">{W.guideline}</th>
@@ -298,14 +318,17 @@ const Screen = ({
     case "card": {
       const { read } = view
       return (
-        <Call speaker={at.speaker} tag={NAMES.card}>
+        <Call speaker={at.speaker} tag={NAMES.card} scale={scale}>
           <Field label={W.situation}>
             <p className="text-[0.9em]">{read.situation}</p>
           </Field>
           <Field label={W.script}>
-            <p className="text-[0.85em] leading-snug whitespace-pre-line">
+            <Clamped
+              lines={fit?.clamp ?? null}
+              className="text-[0.85em] leading-snug whitespace-pre-line"
+            >
               {read.script}
-            </p>
+            </Clamped>
           </Field>
         </Call>
       )
@@ -318,13 +341,14 @@ const Screen = ({
           took={W.youRead}
           tag={NAMES.reading}
           left={W.noRead}
+          fit={fit}
         />
       )
     }
     case "heard": {
       const { answer } = view.read
       return (
-        <Call speaker={at.speaker} tag={NAMES.heard}>
+        <Call speaker={at.speaker} tag={NAMES.heard} scale={scale}>
           <Faults faults={answer.kind === "take" ? answer.faults : []} />
           {answer.kind === "take" && (
             <Field label={W.change}>
@@ -378,7 +402,7 @@ const Screen = ({
     }
     case "next": {
       return (
-        <Call speaker={at.speaker} tag={NAMES.next}>
+        <Call speaker={at.speaker} tag={NAMES.next} scale={scale}>
           <Title>{EW.week(essay.next.week)}</Title>
           {essay.next.topics.length > 0 && (
             <Field label={W.comesBackTo}>
@@ -426,6 +450,34 @@ export const InterviewEssayStagePage = ({
       />
     )
   const { essay, voicing } = state
+  return (
+    <InterviewEssaySceneFrame
+      essay={essay}
+      scene={scene}
+      voicing={voicing}
+      record={record}
+      onScene={onScene}
+    />
+  )
+}
+
+export type InterviewEssaySceneFrameProps = {
+  essay: InterviewEssay
+  /** The scene's id; the essay's first scene when it has none by that id. */
+  scene?: string | undefined
+  voicing?: Voicing
+  record: boolean
+  onScene?: ((scene: string) => void) | undefined
+}
+
+/** One scene of `essay` in the stage's frame. */
+export const InterviewEssaySceneFrame = ({
+  essay,
+  scene,
+  voicing = "owner",
+  record,
+  onScene,
+}: InterviewEssaySceneFrameProps): JSX.Element => {
   const at = interviewEssayAt(essay, scene, voicing)
   const format = interviewEssayFormat(essay.template.version)
   const where = whereOf(at, () => labelOf(at.scene))

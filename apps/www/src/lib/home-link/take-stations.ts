@@ -3,7 +3,7 @@
  * (CONVEYOR1, #2873; paulgsc/server `studio_take_move`):
  * `POST /voice-notes/:id/station`, one per move owed, oldest first, naming
  * the take's newest move number it was made from (`seq`), over
- * the voice lane's `send` (`./voice-copy`'s `sendVoice`), so this module
+ * the voice lane's `send` (`./voice-run`'s `sendVoice`), so this module
  * makes no request of its own. It sends where the take was moved from and
  * to, when, its labels when they change and a comment, and nothing else of
  * the phone's. Home keeps each move as its own row and never rewrites one.
