@@ -1,0 +1,20 @@
+{
+  "id": "C1625",
+  "made": "2026-11-29",
+  "by": "claude",
+  "agreed": "2026-11-29",
+  "paths": [
+    "server:infra/compose/litestream.yml",
+    "server:docs/home-compute.md"
+  ],
+  "chose": "Litestream's clock-driven work (a whole snapshot of the database every 24 h, compactions every 30 s, 5 min and 1 h) is a protected service's own upkeep, not batch work, and is written so under docs/home-compute.md invariant 6: it runs on Litestream's own timer outside the lane, since a backup that waits for room may never be taken. It gives way to interactive work by its weight instead: half a core (cpus 0.5) and the lowest disk-IO weight, blkio_config 10. On cgroup v2 runc writes it as is to io.bfq.weight (default 100) whenever the kernel has BFQ, where it acts only on disks BFQ schedules, and otherwise converts it to io.weight as 1 + (w - 10) * 9999 / 990 = 1 (default 100), which acts only with the iocost controller on; on cgroup v1 it is blkio.weight 10 (default 500). 100 was first proposed and is wrong: it is io.bfq.weight's default under BFQ, and 910 without it (opencontainers/cgroups v0.1.2 fs2/io.go, ConvertBlkIOToIOWeightValue; caught by #1277's review). Where Docker has no io controller it drops the weight with a warning and Litestream runs at the default, verified on Docker 29.9 on a cgroup v1 host (BlkioWeight recorded as 0, the container runs). Where it has one but the cgroup offers neither io.bfq.weight nor io.weight, runc fails the container's start, which would stop Litestream and the migrate step that waits on it; so home runs `docker run --rm --blkio-weight 10 <any image> true` once before the first deploy with this line, and drops blkio_config if that fails.",
+  "options": [
+    "Write it down as a protected service's upkeep, and give Litestream the lowest disk-IO weight (chosen)",
+    "Write it down only: Litestream's IO competes with interactive work as an equal",
+    "A longer snapshot interval: fewer whole-database writes, but a migration's restore point is then further from a snapshot, and the 3-day retention holds fewer",
+    "Put Litestream's snapshots under the lane: a backup that waits for room, which a busy box could put off for good"
+  ],
+  "gray": "Raised on #1277 by its fresh review: heavy disk work started by a clock, outside the lane, with no rule in docs/home-compute.md saying why that is allowed (invariants 2 and 6 are written for the batch class, and Litestream is Protected). The owner, through the coordinator on 2026-11-29: \"go ahead and implement the recommended fixes\". Whether home's disk runs BFQ, so that the weight applies there, is not recorded in this repository.",
+  "undo": "Drop blkio_config from infra/compose/litestream.yml and the upkeep paragraph under invariant 6 in docs/home-compute.md.",
+  "refs": ["server#1277", "server#1276"]
+}

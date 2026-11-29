@@ -1,0 +1,20 @@
+{
+  "id": "C1622",
+  "made": "2026-11-28",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/config.rs",
+    "server:apps/servers/file_host/src/main.rs",
+    "server:Makefile"
+  ],
+  "chose": "--migrate names its backup by a flag, never by the absence of one: --replica-socket <path> with --replica-dir <path> (home's compose sets both) or --backup-copy, the verified VACUUM INTO copy kept only for a database no Litestream watches (make dev's, which now runs the step before it serves). Neither, or both, refuses. Flags, not variables, so no deployment file can drop the replica and fall back to a copy.",
+  "options": [
+    "Two explicit flags, refusing neither or both (chosen)",
+    "A LITESTREAM_SOCKET variable whose absence means copy: a switch by absence, which ENV-CLASS refuses in spirit",
+    "No copy at all: make dev refuses any database with pending migrations until the owner runs Litestream locally",
+    "Run Litestream under make dev too"
+  ],
+  "gray": "The owner's ask removes the copy from home's start; dev's database has no replicator, and the 2026-11-10 rule (a backup on every migrating run) still asks for one there. Dev may point at the live database (config.rs: 'Pointed at the directory the container mounts, a dev run opens the container's live database'), in which case make dev's step copies it as the server did before.",
+  "undo": "Drop --backup-copy and Backup::Copy, and make dev's migrate line.",
+  "refs": ["server#1277"]
+}

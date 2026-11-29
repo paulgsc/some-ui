@@ -1,0 +1,20 @@
+{
+  "id": "C1621",
+  "made": "2026-11-28",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/migrate/replica.rs",
+    "server:infra/litestream/litestream.yml"
+  ],
+  "chose": "A migrating run's backup is a TXID Litestream can still restore when it is needed: the migrate step POSTs /sync with wait on Litestream 0.5's control socket (a tmpfs volume only uid 10000 can enter, socket mode 0600) until replicated_txid >= txid > 0, holds that first caught-up TXID fixed (the old server keeps writing while the step waits, so asking again would answer a newer one each time, ahead of the last compaction: Codex on #1277), then waits, writing nothing and asking Litestream nothing more, until a non-empty level-1 file in the replica's ltx/1/ ends at or after that TXID (Litestream's next compaction, every 30 s), with a non-empty level-9 snapshot in ltx/9/ to restore it from, and that end is the backup it prints, marked (sealed) rather than (verified): it is matched by the files' names and sizes, not restored and checked. It looks again a second apart for at most 15 minutes (REPLICA_WITHIN, a policy constant), then refuses and applies nothing; a 404 (no database at that path) refuses at once. The request is one hand-written HTTP/1.0 POST over a Unix socket, no client library. Nothing is asked when nothing is pending.",
+  "options": [
+    "POST /sync with wait, then the level-1 end at or after its TXID, read from the replica's directory (chosen)",
+    "POST /sync with wait alone: the TXID is gone 5 minutes later, once compaction has merged it with the migration's writes",
+    "Raise Litestream's l0-retention to the snapshot retention, so every TXID stays: about 260,000 small files over 3 days, listed every 15 s",
+    "A second one-shot on Litestream's image running litestream sync -wait before the migrate step: same seal problem, and the migrate binary could no longer refuse on its own",
+    "Poll Litestream's Prometheus metrics and compare positions: internal gauges whose meaning moves between versions"
+  ],
+  "gray": "Litestream has several ways to read its position, and the owner's choice of Litestream does not settle which one counts as the backup being taken. Caught up alone was not enough, measured on litestream/litestream:0.5.18 on 2026-11-28: a TXID restores only where an LTX file ends, level 0 is deleted 5 minutes after it is compacted, and the compaction merged the TXID /sync had answered with the writes after it, so `restore -txid` of it answered \"no matching backup files available\" six minutes later. With the seal, the same run end to end (file_host --migrate on a database two migrations behind, the old server writing just before) waited 17 s, migrated, and six minutes later `restore -txid` of the printed TXID gave the database exactly as before the migrations (integrity_check ok). Level 1-3 files stay until the snapshot before them leaves the retention.",
+  "undo": "Replace replica::sealed with the chosen alternative; Backup::Replica's contract (a TXID the replica restores, or a refusal) stays.",
+  "refs": ["server#1277"]
+}
