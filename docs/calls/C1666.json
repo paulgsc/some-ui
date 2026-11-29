@@ -8,7 +8,7 @@
     "AGENTS.md",
     "packages/eslint/src/policy-docs.ts"
   ],
-  "chose": "The governance diet (U10) is done now. Rules are moved, never changed: CLAUDE.md becomes an index, each area's rules move to the doc that owns the area, and declared invariants keep their IDs. It lands as one pull request, which the owner reviews before it merges. The owner's words: \"Now\".",
+  "chose": "The governance diet (U10, as #2118 defines it) is done now. The owner's words: \"Now\". The coordinating session relayed it with this direction: rules are moved, never changed; declared invariants keep their IDs; and it lands as one pull request that the owner reviews before it merges.",
   "undo": "Move the sections back into CLAUDE.md.",
   "refs": ["#2119", "#2118"]
 }

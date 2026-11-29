@@ -2,10 +2,7 @@
   "id": "C1667",
   "made": "2026-11-29",
   "by": "owner",
-  "paths": [
-    "docs/monorepo-boundaries.md",
-    "packages/SHARED_WORKSPACE_DOCTRINE.md"
-  ],
+  "paths": ["CLAUDE.md"],
   "chose": "The nine epics in #2119's call 5 are checked against the code, and each that is done or superseded is closed with a line naming what replaced it. The other open epics are then swept the same way. Any live remainder is folded into #2108's stories. The owner's words: \"Close those, check rest\".",
   "undo": "Reopen any epic closed this way.",
   "refs": [

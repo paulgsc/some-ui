@@ -155,6 +155,10 @@ describe("the lens record store", () => {
     expect(createLensRecordStore(storage).full()).toBe(true)
     storage.full = false
     expect(createLensRecordStore(storage).full()).toBe(false)
+    // Not full only because the copy aside landed.
+    expect(storage.map.get(`${LENS_RECORD_KEY}:unreadable:1`)).toBe(
+      '{"version":2,"entries":[]}'
+    )
     storage.map.clear()
     const store = createLensRecordStore(storage)
     expect(store.full()).toBe(false)

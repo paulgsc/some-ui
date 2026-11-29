@@ -13,7 +13,7 @@
     "packages/video-render/src/cli.ts",
     "apps/www/build.paths.ts"
   ],
-  "chose": "The order of C1660's splits, most-churned first: home-link voice-copy.ts (52 commits in 60 days), then the soundbites Studio machine (29), then mailbox core.ts (34, but last of the first three because it deploys a Worker and needs the Cloudflare variables checked first), then the Studio component, home-link runtime.ts, the Jobs model, video-render's essay.ts and cli.ts, and build.paths.ts last. Whether build.paths.ts is several jobs or one hand registry is read when its turn comes and said on #2108.",
+  "chose": "The order of C1660's splits. The first three go by churn: home-link voice-copy.ts (52 commits in 60 days), then the soundbites Studio machine (29), then mailbox core.ts (34). Mailbox core comes third despite its churn because it deploys a Worker and the Cloudflare variables need checking first. The coordinating session suggested that order. After those, the files that pair with one already split come next: the Studio component after its machine, and home-link runtime.ts after voice-copy. Then the Jobs model, then video-render's essay.ts and cli.ts. build.paths.ts goes last despite having the most commits (134), because it is a hand registry and whether it holds more than one job is read when its turn comes and said on #2108.",
   "options": [
     "Most-churned first, mailbox core third (chosen)",
     "Largest first (the Studio machine, 3,021 lines)",
