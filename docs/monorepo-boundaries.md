@@ -215,7 +215,8 @@ The runtime's snapshot tells its readers of a change through one owner,
 `subscribe: listeners.add`, and `listeners.notify()` after each change. It
 tells every listener even when one throws, and reads the set once per change.
 A store that writes its own `new Set<() => void>()` is a second
-implementation of that, and 112 of them had accumulated by 2026-11-29 (#2112).
+implementation of that: 109 of them, by SN1's count, had accumulated by
+2026-11-29 (#2112 counted 43 a month before).
 
 > **SN1: a hand-written listener set says why it is not `createListeners`.**
 >
@@ -225,14 +226,19 @@ implementation of that, and 112 of them had accumulated by 2026-11-29 (#2112).
 >   its own, or sits below core-utils in the build graph); the `Owner:` group
 >   lists only `packages/core-utils/src/lib/listeners.ts`; and no count in
 >   the `Grandfathered:` group is higher than on `main`.
-> - _Falsified by_ an allowlist hunk that adds an entry under an `Apart:`
+> - _Falsified by_ an allowlist hunk that adds an entry, or raises a count,
+>   inside the `Grandfathered:` group; that adds an entry under an `Apart:`
 >   line whose file, as it stands after the diff, already depends on
 >   `@some-ui/core-utils` or could (a workspace above it in the graph); that
 >   adds a second path to the `Owner:` group; or that rewords or deletes an
->   `Apart:` line so an entry loses its reason. Also by a hunk that narrows
->   `listenerSetSites` in `packages/eslint/src/listener-sets.ts`, or that
->   drops `scripts/check-listener-sets.ts` from the root `lint` script or
->   pr.yml's `guards` job, or its `--base` comparison.
+>   `Apart:` line, or splits a group, so an entry loses its reason. Also by a
+>   hunk to `packages/eslint/src/listener-sets.ts`,
+>   `packages/eslint/src/site-count.ts` (its scope and allowlist parsing),
+>   `scripts/check-listener-sets.ts`, the root `lint` script or pr.yml's
+>   `guards` job that narrows what is counted or stops it running: a path
+>   excluded, a kind of site dropped, a reason label added, the allowlist
+>   moved, a step removed, the `--base` comparison or the full-history
+>   checkout that brings the base dropped, a file deleted or renamed.
 > - _Scope:_ `scripts/listener-sets.allowlist` and the files named above.
 > - _Why not enforced:_ the count is. `pnpm check:listener-sets` fails any
 >   file whose `new Set<() => void>()` sites are not listed at exactly that
