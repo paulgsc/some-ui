@@ -1,0 +1,18 @@
+{
+  "id": "C1624",
+  "made": "2026-11-28",
+  "by": "claude",
+  "paths": [
+    "server:infra/compose/file_host.yml",
+    "server:apps/envctl/src/deploy.rs"
+  ],
+  "chose": "With the migrations and their backup out of file-host's start, its healthcheck's start_period drops from 300 s to 120 s and envctl deploy's DEFAULT_READY_TIMEOUT from 360 s to 180 s, still above it (the_bound_outlasts_the_start_period). The migrate step runs inside compose up, before the gate counts; nothing bounds a migration's own run but its success or failure.",
+  "options": [
+    "120 s and 180 s (chosen)",
+    "Keep 300 s and 360 s: a hung start costs six minutes before a rollback for no work that is still in it",
+    "Docker's default start_period and a 60 s gate: no measured start time of file_host on home says that is enough"
+  ],
+  "gray": "The owner rejected raising the window; how far to lower it once the copy is gone has no measurement behind it (no start time of the server without the copy is recorded), so the numbers are a margin, not a fit.",
+  "undo": "start_period: 300s in infra/compose/file_host.yml and DEFAULT_READY_TIMEOUT = 360.0.",
+  "refs": ["server#1277"]
+}

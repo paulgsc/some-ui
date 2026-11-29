@@ -2398,12 +2398,17 @@
             },
             {
               "class": "structural",
-              "says": "file_host applies its pending migrations as it starts, after a VACUUM INTO backup it verifies (integrity_check ok, the same applied count), and exits rather than serve a schema half applied; tested (a_database_behind_its_build_is_backed_up_then_brought_current, a_failed_migration_says_why_and_keeps_the_backup, a_backup_that_does_not_verify_is_removed_and_nothing_is_applied).",
+              "says": "file_host's migrate step (file_host --migrate, compose's file-host-migrate, a one-shot file-host waits on) applies the pending migrations after a verified backup, on home Litestream's replica caught up to the database and sealed at a TXID a level-1 file keeps, with a snapshot behind it, before anything is applied (C1621), and exits non-zero rather than leave a schema half applied, so compose does not start the server; the server never migrates or copies the database, and its start refuses a database missing, never migrated or behind its build (C1620); tested (on_home_the_caught_up_replica_is_the_backup_and_nothing_is_copied, a_replica_not_caught_up_applies_nothing, caught_up_waits_for_level_one_to_seal_it, a_replica_with_no_snapshot_is_no_backup, a_failed_migration_says_why_and_keeps_the_backup, the_start_serves_only_a_database_that_is_not_behind).",
               "ref": "server:apps/servers/file_host/src/migrate.rs"
             },
             {
               "class": "structural",
-              "says": "make home-deploy (envctl deploy) puts the previous file_host image back when the new one exits, restarts or reads unhealthy, or is not ready within 360 s; skips an image that already failed; and never restores the database; tested in Lint's Deploy script job (an_image_that_never_becomes_ready_ends_with_the_previous_one_serving, when_the_previous_image_fails_too_it_says_so_and_names_the_backup).",
+              "says": "Litestream runs beside file-host and replicates its database every second to ${STORAGE}/litestream, on the same disk; its retention keeps a snapshot a day for 3 days, a discard site (C1623).",
+              "ref": "server:infra/compose/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "make home-deploy (envctl deploy) puts the previous release back whole when its migrate step refuses or fails, or the new file_host exits, restarts or reads unhealthy, or is not ready within 180 s; skips a release that already failed; and never restores the database; tested in Lint's Deploy script job (a_migrate_step_that_fails_rolls_back_whole_and_names_it, an_image_that_never_becomes_ready_ends_with_the_previous_release_serving, when_nothing_comes_up_the_note_names_the_migrate_steps_backup).",
               "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
@@ -7089,6 +7094,27 @@
           "owner": "ours",
           "on": "home",
           "paths": ["server:apps/envctl/src/deploy.rs"]
+        },
+        {
+          "id": "migrate",
+          "name": "Before file-host starts, its migrate step applies the migrations once Litestream's replica has caught up to the database, and the server's start refuses a database behind its build (C1620). Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/migrate.rs",
+            "server:apps/servers/file_host/src/migrate/replica.rs",
+            "server:infra/compose/file_host.yml"
+          ]
+        },
+        {
+          "id": "replica",
+          "name": "Litestream replicates home's database to a replica on its own disk, the backup a migrating run waits on. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": [
+            "server:infra/compose/litestream.yml",
+            "server:infra/litestream/litestream.yml"
+          ]
         },
         {
           "id": "internet",
