@@ -232,11 +232,11 @@ SN1 landed; 106 are left as debt.
 >   under an `Apart:` line that names no reason, or one whose file, as it
 >   stands after the diff, already depends on `@some-ui/core-utils` or could
 >   (a workspace above it in the graph); that puts any path but
->   `packages/core-utils/src/lib/listeners.ts` in the `Owner:` group; or
+>   `packages/core-utils/src/lib/listeners.ts` in any group headed `Owner:`; or
 >   that rewords or deletes an `Apart:` line, or splits a group, so an entry
 >   loses its reason. Also by a `package.json` hunk that gives the workspace
->   of a file listed under `Apart:` a dependency on `@some-ui/core-utils`
->   while the entry stays. Also by a
+>   of a file listed under `Apart:` a dependency on `@some-ui/core-utils`, or
+>   on any workspace that depends on it, while the entry stays. Also by a
 >   hunk to `packages/eslint/src/listener-sets.ts`,
 >   `packages/eslint/src/site-count.ts` (its scope and allowlist parsing),
 >   `scripts/check-listener-sets.ts`, the root `lint` script or pr.yml's
