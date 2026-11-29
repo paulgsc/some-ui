@@ -33,14 +33,12 @@ import type { CutListShape, Project } from "@soundbites/lib/project/model"
 import { latest, newProject } from "@soundbites/lib/project/model"
 import { cutListOf, TAIL_MS } from "@soundbites/lib/project/script"
 import { keptLetGo } from "@soundbites/lib/studio/let-go-store"
-import type { OriginFix, Speaking } from "@soundbites/lib/studio/machine"
-import {
-  initialStudioState,
-  projectOf,
-  step,
-} from "@soundbites/lib/studio/machine"
+import { step } from "@soundbites/lib/studio/machine"
 import type { StudioPorts, StudioRuntime } from "@soundbites/lib/studio/runtime"
 import { createStudio } from "@soundbites/lib/studio/runtime"
+import { projectOf } from "@soundbites/lib/studio/selectors"
+import type { OriginFix, Speaking } from "@soundbites/lib/studio/state"
+import { initialStudioState } from "@soundbites/lib/studio/state"
 import { keptTimeLog } from "@soundbites/lib/studio/time-store"
 import {
   othersOnPhone,

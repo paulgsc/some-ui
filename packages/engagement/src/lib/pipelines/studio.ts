@@ -25,7 +25,7 @@ const studio: Pipeline = {
       offer: "listed",
       emits: ["offered", "taken", "passed-over", "left"],
       touches: true,
-      // The Studio screens a sitting can stop on (`lib/studio/machine.ts`).
+      // The Studio screens a sitting can stop on (`lib/studio/state.ts`).
       places: [
         { id: "start", name: "The video's start" },
         { id: "record", name: "Recording a scene" },
