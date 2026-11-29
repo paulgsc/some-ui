@@ -1,0 +1,14 @@
+{
+  "id": "C1666",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "CLAUDE.md",
+    "REVIEW.md",
+    "AGENTS.md",
+    "packages/eslint/src/policy-docs.ts"
+  ],
+  "chose": "The governance diet (U10) is done now. Rules are moved, never changed: CLAUDE.md becomes an index, each area's rules move to the doc that owns the area, and declared invariants keep their IDs. It lands as one pull request, which the owner reviews before it merges. The owner's words: \"Now\".",
+  "undo": "Move the sections back into CLAUDE.md.",
+  "refs": ["#2119", "#2118"]
+}

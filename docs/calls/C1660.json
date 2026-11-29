@@ -1,0 +1,19 @@
+{
+  "id": "C1660",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "apps/www/src/lib/home-link/voice-copy.ts",
+    "packages/ui/soundbites/src/lib/studio/machine.ts",
+    "apps/mailbox/src/core.ts",
+    "packages/ui/soundbites/src/components/studio/index.tsx",
+    "apps/www/src/lib/home-link/runtime.ts",
+    "apps/www/src/lib/jobs/model.ts",
+    "packages/video-render/src/essay.ts",
+    "packages/video-render/src/cli.ts",
+    "apps/www/build.paths.ts"
+  ],
+  "chose": "Split all nine god-file candidates in #2108's F6 table, one per pull request, in an order Claude picks. The owner's words: \"Split all, pick order\". Each split names its family first (CLAUDE.md, \"Name the family\") and does not make a module per case.",
+  "undo": "Stop splitting: the files not yet split stay whole. A split that landed is undone by folding its modules back, a story of its own.",
+  "refs": ["#2108"]
+}

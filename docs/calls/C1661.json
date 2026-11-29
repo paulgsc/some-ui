@@ -1,0 +1,25 @@
+{
+  "id": "C1661",
+  "made": "2026-11-29",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/home-link/voice-copy.ts",
+    "packages/ui/soundbites/src/lib/studio/machine.ts",
+    "apps/mailbox/src/core.ts",
+    "packages/ui/soundbites/src/components/studio/index.tsx",
+    "apps/www/src/lib/home-link/runtime.ts",
+    "apps/www/src/lib/jobs/model.ts",
+    "packages/video-render/src/essay.ts",
+    "packages/video-render/src/cli.ts",
+    "apps/www/build.paths.ts"
+  ],
+  "chose": "The order of C1660's splits, most-churned first: home-link voice-copy.ts (52 commits in 60 days), then the soundbites Studio machine (29), then mailbox core.ts (34, but last of the first three because it deploys a Worker and needs the Cloudflare variables checked first), then the Studio component, home-link runtime.ts, the Jobs model, video-render's essay.ts and cli.ts, and build.paths.ts last. Whether build.paths.ts is several jobs or one hand registry is read when its turn comes and said on #2108.",
+  "options": [
+    "Most-churned first, mailbox core third (chosen)",
+    "Largest first (the Studio machine, 3,021 lines)",
+    "Mailbox core first, as the server's file_host split was"
+  ],
+  "gray": "The owner left the order open. It decides which split lands while its file is still changing fast, and so which open work the split conflicts with.",
+  "undo": "Reorder the splits not yet made; one already landed stays.",
+  "refs": ["#2108"]
+}
