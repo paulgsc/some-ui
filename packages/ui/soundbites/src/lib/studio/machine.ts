@@ -583,7 +583,11 @@ function handHome(
       }
 }
 
-/** `first`, then `then` from its state, effects in order. */
+/**
+ * `first`, then `then` from its state, effects in order. Keep it private:
+ * a module that exports `then` is a thenable, and `import()` of it waits on
+ * this function instead of resolving.
+ */
 function then(first: Step, next: (state: StudioState) => Step): Step {
   const second = next(first.state)
   return {
