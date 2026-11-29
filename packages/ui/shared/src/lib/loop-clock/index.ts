@@ -9,6 +9,8 @@
  * port, so a test drives them by hand.
  */
 
+import { createListeners } from "@some-ui/core-utils"
+
 /**
  * How long a preview's loop runs before it starts over: two of the idle's
  * breaths (3.4 s each, `@some-ui/styles/brand/host`), so the breath meets
@@ -52,7 +54,7 @@ export type LoopClock = {
  * `LOOP_FPS` times a second.
  */
 export function createLoopClock(port: FramePort): LoopClock {
-  const listeners = new Set<() => void>()
+  const listeners = createListeners()
   let startedAt = 0
   let time = 0
   let cancel: (() => void) | null = null
@@ -62,19 +64,19 @@ export function createLoopClock(port: FramePort): LoopClock {
     cancel = port.request(tick)
     if (next === time) return
     time = next
-    for (const listener of listeners) listener()
+    listeners.notify()
   }
 
   return {
     subscribe: (listener) => {
-      listeners.add(listener)
+      const stop = listeners.add(listener)
       if (cancel === null) {
         startedAt = port.now() - time
         cancel = port.request(tick)
       }
       return () => {
-        listeners.delete(listener)
-        if (listeners.size === 0 && cancel !== null) {
+        stop()
+        if (listeners.size() === 0 && cancel !== null) {
           cancel()
           cancel = null
         }

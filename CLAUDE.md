@@ -578,6 +578,11 @@ withdraw the control. `pnpm check:foreign-boundary` counts bare waits as R1 does
 
 Held by: `pnpm check:foreign-boundary`
 
+The runtime's snapshot tells its readers through `createListeners` (`@some-ui/core-utils`), never
+a hand-written `new Set<() => void>()`; `pnpm check:listener-sets` counts the ones left (SN1).
+
+Held by: `pnpm check:listener-sets`
+
 A component or hook that seeds `useState`/`useReducer` from its own prop or from the clock keeps
 a copy frozen at mount while the owner moves on; #1659's review found that five times, one per
 round. `owner-guard/no-mount-snapshot` (eslint-kit's opt-in `ownerGuardConfig`, on in aph,

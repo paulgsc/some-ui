@@ -690,6 +690,13 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: nix develop .#ci --command node scripts/check-stays-put.ts --base "origin/$BASE_REF"
+      # SN1 (docs/monorepo-boundaries.md, "Inside a React package"): the same
+      # kind of count, over listener sets written by hand beside core-utils'
+      # createListeners.
+      - name: Check that stores tell listeners through one owner
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-listener-sets.ts --base "origin/$BASE_REF"
       # WS1 (docs/ci-architecture.md, "Inputs reach the shell as data"): the
       # manual sign workflow runs its extension input only as data. Here, not
       # only in node-test, whose affected-package filter skips a change to the

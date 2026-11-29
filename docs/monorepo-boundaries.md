@@ -210,6 +210,58 @@ navigate(...)`, and state that is coordination without awaiting anything,
 such as a ref that holds a handle. Those surface as review findings instead,
 and `.claude/skills/steward/SKILL.md` says what a cluster of them means.
 
+The runtime's snapshot tells its readers of a change through one owner,
+`createListeners()` (`@some-ui/core-utils`, `packages/core-utils/src/lib/listeners.ts`):
+`subscribe: listeners.add`, and `listeners.notify()` after each change. It
+tells every listener even when one throws, and reads the set once per change.
+A store that writes its own `new Set<() => void>()` is a second
+implementation of that: 109 of them, by SN1's count, had accumulated by
+2026-11-29 (#2112 counted 43 a month before). Three moved onto the owner as
+SN1 landed; 106 are left as debt.
+
+> **SN1: a hand-written listener set says why it is not `createListeners`.**
+>
+> - _Claim:_ every entry in `scripts/listener-sets.allowlist` outside its
+>   `Owner:` and `Grandfathered:` groups sits under an `Apart:` line that
+>   names why its file cannot depend on `@some-ui/core-utils` (it bundles on
+>   its own, or sits below core-utils in the build graph); the `Owner:` group
+>   lists only `packages/core-utils/src/lib/listeners.ts`; and no count in
+>   the `Grandfathered:` group is higher than on `main`.
+> - _Falsified by_ an allowlist hunk that adds an entry, or raises a count,
+>   inside the `Grandfathered:` group; that adds an entry, or raises a count,
+>   under an `Apart:` line that names no reason, or one whose file, as it
+>   stands after the diff, already depends on `@some-ui/core-utils` or could
+>   (a workspace above it in the graph); that puts any path but
+>   `packages/core-utils/src/lib/listeners.ts` in the `Owner:` group; or
+>   that rewords or deletes an `Apart:` line, or splits a group, so an entry
+>   loses its reason. Also by a `package.json` hunk that gives the workspace
+>   of a file listed under `Apart:` a dependency on `@some-ui/core-utils`
+>   while the entry stays. Also by a
+>   hunk to `packages/eslint/src/listener-sets.ts`,
+>   `packages/eslint/src/site-count.ts` (its scope and allowlist parsing),
+>   `scripts/check-listener-sets.ts`, the root `lint` script or pr.yml's
+>   `guards` job (and its entry in CI Gate's `needs`, which `allowed-skips`
+>   must not list) that narrows what is counted or stops it running: a path
+>   excluded, a kind of site dropped, a reason label added, the allowlist
+>   moved, a step removed, the `--base` comparison or the full-history
+>   checkout that brings the base dropped, a file deleted or renamed.
+> - _Scope:_ `scripts/listener-sets.allowlist` and the files named above.
+> - _Why not enforced:_ the count is. `pnpm check:listener-sets` fails any
+>   file whose `new Set<() => void>()` sites are not listed at exactly that
+>   number, and a `Grandfathered:` entry that joins or rises
+>   (`findGrandfatherGrowth`, as for R1). Whether a file truly cannot reach
+>   core-utils is a reading of the build graph and of why, which the count
+>   does not make. A lint rule was ruled out: 106 existing sites would each
+>   need a disable, and a disable says nothing a count line does not.
+>
+> True when declared: the owner is the only `Owner:` entry, the other 98
+> files (106 sets) are all `Grandfathered:`, no entry is `Apart:`, and the
+> check passes on the tree that declares SN1.
+
+What the count does not see (a set typed through an alias, an untyped
+`new Set()`, an array or `Map` of listeners, a listener that takes an
+argument) is in `listener-sets.ts`'s header, and stays with review.
+
 ## Patterns: whole flows, one closed set of options
 
 A design system has three tiers: **tokens** (colour, type, spacing, radius:
