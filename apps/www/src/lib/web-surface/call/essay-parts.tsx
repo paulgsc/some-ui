@@ -137,11 +137,14 @@ export const Call = ({
   speaker,
   tag,
   other = "tutor",
+  scale,
   children,
 }: {
   speaker: Speaker
   tag: string
   other?: "tutor" | "asker"
+  /** The size the content is set at, as its fit model chose (EF2); unscaled when absent. */
+  scale?: number | undefined
   children: ReactNode
 }): JSX.Element => (
   <div className="grid min-h-full grid-cols-[16%_1fr] gap-[1.2em]">
@@ -151,9 +154,48 @@ export const Call = ({
     </div>
     <div className="border-border bg-background/60 space-y-[0.6em] rounded-[0.6em] border px-[1.4em] py-[1em]">
       <p className="text-primary text-[0.7em] tracking-wide uppercase">{tag}</p>
-      {children}
+      {scale === undefined ? (
+        children
+      ) : (
+        <div
+          className="space-y-[0.6em]"
+          style={{ fontSize: `${String(scale)}em` }}
+        >
+          {children}
+        </div>
+      )}
     </div>
   </div>
+)
+
+/**
+ * A paragraph cut to `lines` lines, ending on an ellipsis where it is cut,
+ * as its fit model chose (EF2); whole when `lines` is null.
+ */
+export const Clamped = ({
+  lines,
+  className,
+  children,
+}: {
+  lines: number | null
+  className: string
+  children: ReactNode
+}): JSX.Element => (
+  <p
+    className={className}
+    style={
+      lines === null
+        ? undefined
+        : {
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: lines,
+            overflow: "hidden",
+          }
+    }
+  >
+    {children}
+  </p>
 )
 
 /** Text with `code` spans drawn as code. */

@@ -83,6 +83,55 @@ describe("the interview week's finish", () => {
     ])
   })
 
+  it("refuses a company and role its essay's open scene can't hold (EF2)", () => {
+    const values = valuesFor(bundle)
+    const week = values.week!
+    // Past the word bounds too: the frame is the later refusal's to name.
+    const about = Array.from({ length: 300 }, () => "MOMENTUM").join(" ")
+    const found = problems({
+      ...values,
+      week: { ...week, company: { ...week.company, about } },
+    })
+    expect(found).toContain("week.company.about: 300 words; write 8 to 60")
+    expect(
+      found.some((p) =>
+        /^week: its company and role run about \d+ px past the essay's open scene at its smallest: shorten them$/.test(
+          p
+        )
+      ),
+      found.join("\n")
+    ).toBe(true)
+  })
+
+  it("refuses a question whose prompt and guidelines its essay's frame can't hold (EF2)", () => {
+    const values = valuesFor(bundle)
+    const week = values.week!
+    const wide = (n: number): string =>
+      Array.from(
+        { length: n },
+        (_, i) => ["Whenever", "MOMENTUM", "Woodworking", "Malformed"][i % 4]
+      ).join(" ")
+    const [first, ...rest] = week.questions
+    const questions = [
+      {
+        ...first!,
+        prompt: wide(50),
+        guidelines: Array.from({ length: 5 }, () => wide(40)),
+      },
+      ...rest,
+    ]
+    const found = problems({ ...values, week: { ...week, questions } })
+    expect(found.length).toBeGreaterThan(0)
+    expect(
+      found.every((p) =>
+        /^week\.questions\[0\] \(".+"\): its prompt and guidelines run about \d+ px past the essay's (question|beside) scene at its smallest: shorten them, or ask fewer guidelines$/.test(
+          p
+        )
+      ),
+      found.join("\n")
+    ).toBe(true)
+  })
+
   it("holds the essay's opening to the moniker first, a short read, and no rating or finish line (IW10)", () => {
     const values = valuesFor(bundle)
     const week = values.week!

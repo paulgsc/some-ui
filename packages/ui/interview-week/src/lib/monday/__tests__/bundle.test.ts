@@ -7,7 +7,11 @@ import {
 } from "@interview-week/lib/monday/bundle"
 import type { Bundle, MailboxFile } from "@interview-week/lib/monday/bundle"
 import { finish } from "@interview-week/lib/monday/finish"
-import { MONIKER, sampleInterviewEssay } from "@some-ui/video-render"
+import {
+  interviewEssayFit,
+  MONIKER,
+  sampleInterviewEssay,
+} from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
 import { COMMIT, corpus, valuesFor } from "./fixture"
@@ -199,5 +203,23 @@ describe("the interview week's choices", () => {
     expect(bundle.unread.map((u) => u.name)).toEqual([
       "interview-week-2026-w40.json",
     ])
+  })
+})
+
+describe("where a read is given (EF2)", () => {
+  it("fits every card's scene the essay draws it on, with a script under it: code writes it, and no week can shorten it", () => {
+    const sample = sampleInterviewEssay()
+    if (!sample.ok) throw new Error(sample.problems.join("; "))
+    for (const situation of [...Object.values(SITUATIONS), OPENING_SITUATION]) {
+      const essay = structuredClone(sample.value)
+      for (const read of essay.reads) {
+        read.situation = situation
+        read.script = "One line of the script."
+      }
+      const fit = interviewEssayFit(essay)
+      expect(fit.problems, situation).toEqual([])
+      for (const scene of fit.scenes.filter((s) => s.id.startsWith("card-")))
+        expect(scene.scale, situation).toBe(1)
+    }
   })
 })
