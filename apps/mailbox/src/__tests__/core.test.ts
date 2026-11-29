@@ -1,15 +1,12 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import type { Deps } from "@mailbox/core"
-import {
-  ARCHIVE_MIN_AGE_DAYS,
-  handle,
-  LIST_LIMIT_MAX,
-  MAX_BODY_BYTES,
-  ringMessage,
-  RINGS,
-} from "@mailbox/core"
+import { ARCHIVE_MIN_AGE_DAYS } from "@mailbox/archiving"
+import { MAX_BODY_BYTES } from "@mailbox/body"
+import { handle } from "@mailbox/core"
+import type { Deps } from "@mailbox/deps"
+import { LIST_LIMIT_MAX } from "@mailbox/listing"
+import { ringMessage, RINGS } from "@mailbox/ring"
 import type { Folder, Store } from "@mailbox/store"
 import { describe, expect, it } from "vitest"
 
@@ -3375,7 +3372,7 @@ describe("the backfill's last day", () => {
       /const DRIVE_ONLY_ENDED = "(\d{4}-\d{2}-\d{2})"/.exec(
         readFileSync(fileURLToPath(new URL(path, import.meta.url).href), "utf8")
       )?.[1]
-    const worker = bound("../core.ts")
+    const worker = bound("../folders.ts")
     expect(worker).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(bound("../../../../packages/job-desk/src/home-index.ts")).toBe(
       worker
