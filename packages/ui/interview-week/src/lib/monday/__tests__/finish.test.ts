@@ -83,6 +83,26 @@ describe("the interview week's finish", () => {
     ])
   })
 
+  it("refuses a company and role its essay's open scene can't hold (EF2)", () => {
+    const values = valuesFor(bundle)
+    const week = values.week!
+    // Past the word bounds too: the frame is the later refusal's to name.
+    const about = Array.from({ length: 300 }, () => "MOMENTUM").join(" ")
+    const found = problems({
+      ...values,
+      week: { ...week, company: { ...week.company, about } },
+    })
+    expect(found).toContain("week.company.about: 300 words; write 8 to 60")
+    expect(
+      found.some((p) =>
+        /^week: its company and role run about \d+ px past the essay's open scene at its smallest: shorten them$/.test(
+          p
+        )
+      ),
+      found.join("\n")
+    ).toBe(true)
+  })
+
   it("refuses a question whose prompt and guidelines its essay's frame can't hold (EF2)", () => {
     const values = valuesFor(bundle)
     const week = values.week!

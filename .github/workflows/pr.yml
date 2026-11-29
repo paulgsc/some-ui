@@ -342,7 +342,7 @@ jobs:
               tests/ui-fit/stays-put-topik.spec.ts \
               tests/ui-fit/stays-put-www.spec.ts || status=$?
 
-          # The weekly call's frame (CF1) and the essay's (EF1) are measured in the face home
+          # The weekly call's frame (CF1) and the essays' (EF1, EF2) are measured in the face home
           # draws it in: inside the Playwright image home's render image is
           # built FROM (infra/render/Dockerfile, read here so the two never
           # differ), whose sans is WenQuanYi Zen Hei. Under nix the frame
@@ -353,7 +353,8 @@ jobs:
             -v "$PWD:$PWD" -w "$PWD/apps/www" "$image" \
             node_modules/.bin/playwright test --config playwright.config.ts \
               --trace off tests/ui-fit/call-fit.spec.ts \
-              tests/ui-fit/essay-fit.spec.ts || status=$?
+              tests/ui-fit/essay-fit.spec.ts \
+              tests/ui-fit/interview-essay-fit.spec.ts || status=$?
           exit "$status"
 
       # A config invariant (apps/www/nginx.security-headers.conf). Regression

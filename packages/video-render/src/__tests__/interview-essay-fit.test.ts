@@ -1,6 +1,7 @@
 import {
   INTERVIEW_SCALE_FLOOR,
   interviewEssayFit,
+  interviewOpenFit,
   interviewQuestionFit,
   sampleInterviewEssay,
 } from "@some-ui/video-render"
@@ -67,6 +68,14 @@ describe("EF2: the interview essay's model", () => {
     expect(new Set(scales).size).toBeGreaterThan(2)
   })
 
+  it("measures a text as the stage prints it: backticks drawn as they are, but a note's code spans as code", () => {
+    const essay = sample()
+    const plain = sceneOf(essay, "question-1").h
+    for (const q of essay.questions) q.prompt = `${q.prompt} \`Vec<&'a str>\``
+    const ticked = sceneOf(essay, "question-1").h
+    expect(ticked).toBeGreaterThanOrEqual(plain)
+  })
+
   it("clamps a transcript and a script of any length, refusing neither", () => {
     const essay = sample()
     essay.opening = { transcript: wide(3000) }
@@ -107,6 +116,15 @@ describe("EF2: the interview essay's model", () => {
     essay.company = { name: wide(4), about: wide(60) }
     essay.role = { title: wide(8), about: wide(60) }
     expect(interviewEssayFit(essay).problems).toEqual([])
+    expect(interviewOpenFit(essay)).toEqual([])
+    expect(
+      interviewOpenFit({
+        company: { name: wide(4), about: wide(400) },
+        role: essay.role,
+      }).map((p) => p.replace(/\d+ px/, "N px"))
+    ).toEqual([
+      "week: its company and role run about N px past the essay's open scene at its smallest: shorten them",
+    ])
     for (const q of essay.questions)
       expect(interviewQuestionFit(q), q.id).toEqual([])
     const long = {

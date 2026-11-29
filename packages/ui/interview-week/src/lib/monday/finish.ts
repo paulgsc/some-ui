@@ -30,7 +30,11 @@ import {
   readWeek,
   workSourceKey,
 } from "@interview-week/lib/week"
-import { interviewQuestionFit, openingProblems } from "@some-ui/video-render"
+import {
+  interviewOpenFit,
+  interviewQuestionFit,
+  openingProblems,
+} from "@some-ui/video-render"
 
 /** Which routine wrote the week. */
 const BY = "claude-routine"
@@ -119,6 +123,8 @@ function checkWords(
   within(problems, "week.company.about", values.company.about, WORDS.about)
   within(problems, "week.role.title", values.role.title, WORDS.title)
   within(problems, "week.role.about", values.role.about, WORDS.about)
+  // The essay restates the company and role as written (EF2).
+  problems.push(...interviewOpenFit(values))
   if (
     earlierCompanies.some(
       (c) => c.toLowerCase() === values.company.name.trim().toLowerCase()

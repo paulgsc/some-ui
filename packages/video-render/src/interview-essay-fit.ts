@@ -11,7 +11,8 @@
  *
  * - a transcript (the opening, an answer, a read) and a card's script are
  *   what the owner said or read, which nothing bounds and nobody can
- *   shorten: past the floor they are clamped to the lines that fit (`clamp`),
+ *   shorten: past the floor, and only there, they are clamped to the lines
+ *   that fit (`clamp`),
  *   ending on the browser's ellipsis, while the captions carry every word
  *   said (C1653);
  * - anything else that runs past the frame at the floor is a problem, naming
@@ -109,17 +110,28 @@ export type InterviewFitScene = {
   readonly clamp: number | null
 }
 
+/**
+ * Text as the stage prints it: one run, backticks and all. Only a mark's
+ * note is drawn with its code spans (`Inline`), and measured with them
+ * (`inline`).
+ */
+const plain = (
+  text: string,
+  em: number,
+  face: "prose" | "bold" = "prose"
+): ReadonlyArray<Run> => [{ text, face, em }]
+
 /** Text set at `em` in `width`, as a part. */
 const prose = (
   text: string,
   em: number,
   width: number = CARD.width,
   face: "prose" | "bold" = "prose"
-): Part => ({ h: lines(inline(text, em, face), width, em), em })
+): Part => ({ h: lines(plain(text, em, face), width, em), em })
 
 /** A heading, `Title`: bold, `leading-tight`. */
 const heading = (text: string, s: number): Part => ({
-  h: tight(inline(text, 1.4 * s, "bold"), CARD.width, 1.4 * s),
+  h: tight(plain(text, 1.4 * s, "bold"), CARD.width, 1.4 * s),
   em: 1.4 * s,
 })
 
@@ -133,7 +145,7 @@ const field = (body: number, s: number): Part => ({
 const preLines = (text: string, em: number, width: number): number =>
   text
     .split("\n")
-    .reduce((sum, line) => sum + linesOf(inline(line, em), width), 0)
+    .reduce((sum, line) => sum + linesOf(plain(line, em), width), 0)
 
 /** A layout of `parts` stacked, the last a text of `textLines` lines at `em` left to clamp. */
 function withText(
@@ -160,7 +172,7 @@ function played(
   if (answer.kind === "take")
     return withText(
       [title],
-      linesOf(inline(answer.transcript, em), CARD.width),
+      linesOf(plain(answer.transcript, em), CARD.width),
       em
     )
   return { rest: stack([title, prose(silenceSaid(answer), em)]) }
@@ -178,16 +190,12 @@ function faults(of: ReadonlyArray<InterviewFault>, s: number): Part {
     field(
       group.reduce((sum, fault, i) => {
         const said: ReadonlyArray<Run> = [
-          ...inline(`${fault.what}:`, em, "bold"),
-          ...inline(fault.shows, em),
+          ...plain(`${fault.what}:`, em, "bold"),
+          ...plain(fault.shows, em),
         ]
         const quote =
           fault.by === "judged" && fault.quote !== undefined
-            ? lines(
-                inline(`“${fault.quote}”`, em * 0.85),
-                CARD.width,
-                em * 0.85
-              )
+            ? lines(plain(`“${fault.quote}”`, em * 0.85), CARD.width, em * 0.85)
             : 0
         return (
           sum + lines(said, CARD.width, em) + quote + (i > 0 ? px(0.3 * em) : 0)
@@ -215,17 +223,34 @@ function beside(
     (sum, line, i) => {
       const note = answer.kind === "take" ? answer.marks[i]?.note : undefined
       const yours =
-        lines(inline(INTERVIEW_STAGE_WORDS.mark, em, "bold"), yoursWidth, em) +
+        lines(plain(INTERVIEW_STAGE_WORDS.mark, em, "bold"), yoursWidth, em) +
         (note === undefined
           ? 0
           : lines(inline(note, em * 0.9), yoursWidth, em * 0.9))
-      const guideline = lines(inline(line, em), guidelineWidth, em)
+      const guideline = lines(plain(line, em), guidelineWidth, em)
       return sum + 1 + 2 * px(0.3 * em) + Math.max(guideline, yours)
     },
     lineOf(0.85 * em)
   )
   return { h, em }
 }
+
+/** The open scene: the invented company, and the role. */
+const openAt = (
+  week: Pick<InterviewEssay, "company" | "role">,
+  s: number
+): Layout => ({
+  rest: stack([
+    prose(INTERVIEW_STAGE_WORDS.invented, 0.7 * s),
+    heading(week.company.name, s),
+    prose(week.company.about, 0.8 * s),
+    field(
+      lines(plain(week.role.title, 0.95 * s, "bold"), CARD.width, 0.95 * s) +
+        prose(week.role.about, 0.8 * s).h,
+      s
+    ),
+  ]),
+})
 
 /** The question scene: the prompt, over the guidelines a good answer covers. */
 const questionAt = (
@@ -239,7 +264,7 @@ const questionAt = (
     heading(question.prompt, s),
     field(
       list(
-        question.guidelines.map((line) => inline(line, 0.85 * s)),
+        question.guidelines.map((line) => plain(line, 0.85 * s)),
         0.85 * s,
         0.2
       ).h,
@@ -268,24 +293,7 @@ function layoutOf(
       }
     }
     case "open": {
-      return {
-        at: (s) => ({
-          rest: stack([
-            prose(INTERVIEW_STAGE_WORDS.invented, 0.7 * s),
-            heading(essay.company.name, s),
-            prose(essay.company.about, 0.8 * s),
-            field(
-              lines(
-                inline(essay.role.title, 0.95 * s, "bold"),
-                CARD.width,
-                0.95 * s
-              ) + prose(essay.role.about, 0.8 * s).h,
-              s
-            ),
-          ]),
-        }),
-        shorten: weeks,
-      }
+      return { at: (s) => openAt(essay, s), shorten: weeks }
     }
     case "question": {
       if (question === undefined) return null
@@ -372,7 +380,7 @@ function layoutOf(
               : [
                   field(
                     list(
-                      topics.map((topic) => inline(topic, 0.9 * s)),
+                      topics.map((topic) => plain(topic, 0.9 * s)),
                       0.9 * s,
                       0
                     ).h,
@@ -458,12 +466,21 @@ export function interviewEssayFit(essay: InterviewEssay): {
   return { scenes, problems }
 }
 
+/** Each essay's fit, made once for the stage, which asks it scene by scene. */
+const FITS = new WeakMap<InterviewEssay, ReadonlyArray<InterviewFitScene>>()
+
 /** How scene `id` of `essay` is set, as `interviewEssayFit` says; null for one it doesn't model. */
-export const interviewSceneFit = (
+export function interviewSceneFit(
   essay: InterviewEssay,
   id: string
-): InterviewFitScene | null =>
-  interviewEssayFit(essay).scenes.find((scene) => scene.id === id) ?? null
+): InterviewFitScene | null {
+  let scenes = FITS.get(essay)
+  if (scenes === undefined) {
+    scenes = interviewEssayFit(essay).scenes
+    FITS.set(essay, scenes)
+  }
+  return scenes.find((scene) => scene.id === id) ?? null
+}
 
 /**
  * What a question's own words leave of its question and beside scenes
@@ -498,4 +515,21 @@ export function interviewQuestionFit(question: {
         ]
       : []
   })
+}
+
+/**
+ * What the week's company and role leave of the essay's open scene, when the
+ * Monday routine writes the week: they are restated as written, and nothing
+ * after the deadline can shorten them. A problem when it runs past the
+ * frame even at its smallest.
+ */
+export function interviewOpenFit(
+  week: Pick<InterviewEssay, "company" | "role">
+): ReadonlyArray<string> {
+  const { h } = fitOf((s) => openAt(week, s))
+  return h > BODY
+    ? [
+        `week: its company and role run about ${Math.ceil(h - BODY)} px past the essay's open scene at its smallest: shorten them`,
+      ]
+    : []
 }

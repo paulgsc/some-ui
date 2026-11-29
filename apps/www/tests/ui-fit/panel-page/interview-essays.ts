@@ -6,7 +6,7 @@ import {
 } from "@some-ui/video-render"
 import type { InterviewEssay } from "@some-ui/video-render"
 
-import { edited, grown as grownBy, prose } from "./grown"
+import { edited, grown as grownBy, prose, WORDS_WITH_CODE } from "./grown"
 
 /**
  * The interview essays `../interview-essay-fit.spec.ts` draws (EF2): the
@@ -100,82 +100,157 @@ const longTakes: Change = (e, n) => {
     ).join("\n")
 }
 
-/** The essays grown, each a text, to the most the model accepts. */
-export function atTheLimit(): ReadonlyArray<InterviewEssay> {
-  const base = sample()
-  return [
-    grown(base, (e, n) => {
-      e.company.about = prose(n)
-      e.role.about = prose(n, 2)
-    }),
-    grown(base, (e, n) => {
-      for (const q of e.questions) q.prompt = prose(n, 1)
-    }),
-    grown(base, (e, n) => {
+/** Each question and read left as a take home couldn't make out (HEARD2). */
+const unheard = (e: InterviewEssay): void => {
+  for (const q of e.questions) q.answer = { kind: "silence", unheard: true }
+  for (const r of e.reads) r.answer = { kind: "silence", unheard: true }
+}
+
+/** The sample with each question asking the most guidelines a week holds. */
+const fiveGuidelines = (base: InterviewEssay): InterviewEssay =>
+  edited(
+    base,
+    (e) => {
       for (const q of e.questions)
-        q.guidelines = q.guidelines.map((_, i) => prose(n, n + i))
-    }),
-    grown(
-      edited(
-        base,
-        (e) => {
-          for (const q of e.questions)
-            q.guidelines = Array.from({ length: 5 }, (_, i) => prose(10, i))
-          answered(e, "Said in a few words.")
-        },
-        parse
-      ),
-      (e, n) => {
+        q.guidelines = Array.from({ length: 5 }, (_, i) => prose(6, i))
+      answered(e, "Said in a few words.")
+      for (const q of e.questions)
+        if (q.answer.kind === "take")
+          q.answer.marks = q.guidelines.map(() => ({
+            mark: "covered" as const,
+          }))
+    },
+    parse
+  )
+
+/** What each text of the essay is grown by, a word a step. */
+function growths(
+  base: InterviewEssay
+): ReadonlyArray<readonly [InterviewEssay, Change]> {
+  const five = fiveGuidelines(base)
+  return [
+    [
+      base,
+      (e, n): void => {
+        e.company.about = prose(n)
+        e.role.about = prose(n, 2)
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        for (const q of e.questions) q.prompt = prose(n, 1)
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        for (const q of e.questions)
+          q.guidelines = q.guidelines.map((_, i) => prose(n, n + i))
+      },
+    ],
+    [
+      five,
+      (e, n): void => {
+        for (const q of e.questions)
+          q.guidelines = q.guidelines.map((_, i) => prose(n, n + i))
+      },
+    ],
+    // A mark's note is drawn with its code spans: grown with them.
+    [
+      five,
+      (e, n): void => {
         for (const q of e.questions)
           if (q.answer.kind === "take")
             q.answer.marks = q.guidelines.map(() => ({
               mark: "partly" as const,
-              note: prose(n, n),
+              note: prose(n, n, WORDS_WITH_CODE),
             }))
-      }
-    ),
-    grown(base, (e, n) => {
-      for (const q of e.questions)
-        if (q.answer.kind === "silence") q.answer.guess = prose(n, 4)
-    }),
-    grown(base, (e, n) => {
-      for (const q of e.questions)
-        if (q.answer.kind === "take")
-          q.answer.faults = Array.from({ length: 8 }, (_, i) =>
-            i < 5
-              ? { by: "measured" as const, what: "Pauses", shows: prose(n, i) }
-              : {
-                  by: "judged" as const,
-                  what: "Hedges",
-                  shows: prose(6, i),
-                  quote: prose(n, n + i),
-                }
-          )
-    }),
-    grown(base, (e, n) => {
-      for (const q of e.questions) q.model.said = prose(n, 6)
-    }),
-    grown(base, (e, n) => {
-      for (const r of e.reads)
-        if (r.answer.kind === "take") {
-          r.answer.change = prose(n, 7)
-          r.answer.faults = Array.from({ length: 5 }, (_, i) => ({
-            by: "measured" as const,
-            what: "Pace",
-            shows: prose(12, i),
-          }))
-        }
-    }),
-    grown(base, (e, n) => {
-      e.next.topics = Array.from({ length: Math.ceil(n / 8) }, (_, i) =>
-        prose(8, n + i)
-      )
-    }),
-    ...bySize(base, (e, n) => {
-      for (const q of e.questions) q.model.said = prose(n * 4, 2)
-    }),
+      },
+    ],
+    // Elsewhere the stage prints backticks as they are.
+    [
+      base,
+      (e, n): void => {
+        for (const q of e.questions) q.prompt = prose(n, 3, WORDS_WITH_CODE)
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        for (const q of e.questions)
+          if (q.answer.kind === "silence") q.answer.guess = prose(n, 4)
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        for (const q of e.questions)
+          if (q.answer.kind === "take")
+            q.answer.faults = Array.from({ length: 8 }, (_, i) =>
+              i < 5
+                ? {
+                    by: "measured" as const,
+                    what: "Pauses",
+                    shows: prose(n, i),
+                  }
+                : {
+                    by: "judged" as const,
+                    what: "Hedges",
+                    shows: prose(6, i),
+                    quote: prose(n, n + i),
+                  }
+            )
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        for (const q of e.questions) q.model.said = prose(n, 6)
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        for (const r of e.reads)
+          if (r.answer.kind === "take") {
+            r.answer.change = prose(n, 7)
+            r.answer.faults = Array.from({ length: 5 }, (_, i) => ({
+              by: "measured" as const,
+              what: "Pace",
+              shows: prose(12, i),
+            }))
+          }
+      },
+    ],
+    [
+      base,
+      (e, n): void => {
+        e.next.topics = Array.from({ length: Math.ceil(n / 8) }, (_, i) =>
+          prose(8, n + i)
+        )
+      },
+    ],
+  ]
+}
+
+/**
+ * The essays drawn: each text through each size the model sets it at and
+ * grown to the most it accepts, every take and script at length, and every
+ * answer and read unheard.
+ */
+export function atTheLimit(): ReadonlyArray<InterviewEssay> {
+  const base = sample()
+  for (const [from] of growths(base))
+    if (!accepted(from)) throw new Error("a growth starts from a refused essay")
+  return [
+    ...growths(base).flatMap(([from, set]) => [
+      ...bySize(from, (e, n) => set(e, n * 3), 140),
+      grown(from, set),
+    ]),
     ...bySize(base, (e, n) => longTakes(e, n * 12), 30),
     edited(base, (e) => longTakes(e, 2400), parse),
+    edited(base, unheard, parse),
   ]
 }
 
