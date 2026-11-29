@@ -760,12 +760,17 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `issue`), loosens the `snips` name or `snipsRefusal` (a key beyond the manifest's, a
   record's or a file's own, a name that does not carry `commit` and the run, or a `data` other than
   `sample`), or adds `snips` to `RECORDS`, `ASKED` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
-  or removes `kindOf`'s reading of `also`; when the PR description does not name the owner's
+  or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
+  `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
+  `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
+  `grant.role`; or loosens `shapeRefusal` or `carriesRefusal` (`shape-checks.ts`), or an
+  index routine's rules (`index-shapes.ts`); when the PR description does not name the owner's
   decision to do so.
 - _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
   `core.ts` (`serve`, `listen`, `handle`), `routes.ts` (`METHODS`), `ring.ts` (`ring`),
-  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`) and `shapes.ts` (each kind's refusal); and
-  `wrangler.jsonc`.
+  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts` (each kind's refusal),
+  `index-shapes.ts`, `shape-checks.ts`, `body.ts` (`bodyOf`), `items.ts` (`read`, `write`)
+  and `archiving.ts` (`archive`, `restore`, `ask`); and `wrangler.jsonc`.
 - _Why not enforced:_ `__tests__/core.test.ts` pins today's matrix (every role against every
   folder and method), but a hunk that changes the table and the test together passes it. A test
   cannot know the owner agreed.
@@ -950,8 +955,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   outside `RINGING`, or widens `RINGING` past `RINGS` and `ASKED`; that changes `BellPort`'s
   `ring` or the `Bell` object's `ring` to take anything but a folder; or that deletes
   or loosens the ring cases in `__tests__/core.test.ts` or `__tests__/listeners.test.ts`.
-- _Scope:_ `apps/mailbox/src` (`ring.ts`, `core.ts`, `items.ts`, `archiving.ts`, `bell.ts`,
-  `listeners.ts`, `index.ts`).
+- _Scope:_ `apps/mailbox/src` (`ring.ts`, `roles.ts` (`ASKED` and `HOME_READS`, which
+  `RINGING` is built from), `core.ts`, `items.ts`, `archiving.ts`, `bell.ts`, `listeners.ts`,
+  `index.ts`).
 - _Why not enforced:_ the types hold half of it: `ring` and `ringMessage` take a `Folder`, so
   a name or a body cannot be passed where a folder goes, and the tests pin the message
   exactly. A hunk that changes the message and its test together passes both, and a socket
