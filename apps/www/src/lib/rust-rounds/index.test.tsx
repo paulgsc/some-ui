@@ -156,7 +156,7 @@ describe("Rust Rounds on the simulated microphone", () => {
 
 /**
  * RR24: a week's take of one speak-to point waits on this phone until home
- * says it serves points (`home-link/voice-copy`); this is how one is told
+ * says it serves points (`home-link/voice-candidates`); this is how one is told
  * from a take of a whole ticket, which goes as ever.
  */
 describe("a take of one point (RR24)", () => {

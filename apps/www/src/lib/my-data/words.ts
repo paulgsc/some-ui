@@ -334,7 +334,7 @@ export const DELETABLE_NAMES: Readonly<
 /**
  * What stays on this phone of each kind once home deleted its recording
  * (HEARD4), one and many: where it was said, as its own page keeps it
- * (`lib/home-link/voice-copy`'s `letGoDeleted` says what each lets go).
+ * (`lib/home-link/voice-let-go`'s `letGoDeleted` says what each lets go).
  */
 const STAYS_HERE: Readonly<
   Record<DeletableKind, { readonly one: string; readonly many: string }>

@@ -11,7 +11,7 @@ import { TAKE_OFS } from "@some-ui/soundbites/contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { TakesAsked } from "@/lib/home-link/takes-read"
-import type { OnPhone } from "@/lib/home-link/voice-copy"
+import type { OnPhone } from "@/lib/home-link/voice-candidates"
 import { takesHome } from "@/lib/take-library"
 import { phoneTakesOf, readTakes, readUsedBy } from "@/lib/take-library/model"
 import { VOICE_OFS } from "@/lib/voice-home/model"
@@ -33,7 +33,9 @@ vi.mock("@/lib/home-link/takes-read", () => ({
 }))
 
 // The phone's own takes are read by `phoneOnlyTakes`, not here.
+vi.mock("@/lib/home-link/voice-candidates", () => ({}))
 vi.mock("@/lib/home-link/voice-copy", () => ({}))
+vi.mock("@/lib/home-link/voice-held", () => ({}))
 vi.mock("@/lib/game-bites", () => ({}))
 
 vi.mock("@/lib/home-link/voice-audio", () => ({

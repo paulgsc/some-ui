@@ -3,7 +3,7 @@
  * that sets a voice note aside does it through `setAsideOwing`, which owes
  * the mark in the voice-home record before the standing is written, so a
  * note is set aside only once its mark is owed as storage keeps it. The
- * voice lane wires the record in (`lib/home-link/voice-copy`'s
+ * voice lane wires the record in (`lib/home-link/voice-watch`'s
  * `watchVoiceNotes`); this module reaches no store and sends nothing.
  *
  * Until the lane is wired (a build with no home lane, or the moment before

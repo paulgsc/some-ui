@@ -1,15 +1,16 @@
 /**
- * What each voice note is told home as (`../voice-copy`, LA13): a spoken
+ * What each voice note is told home as (`../voice-out`, LA13): a spoken
  * reflection by its session, and a Jobs note by the first event that names
  * it, with times that never move between tries (home takes a replay only as
  * it was first described), never one let go once its share arrived in
  * Drive; a scene note as the drama's next scene, by when it was kept; a game
  * bite by its game, with every field it keeps; and what this phone can't
- * send, by why (LA14).
+ * send, by why (LA14, `../voice-copy`).
  */
 import { answerRef, pendingOfRef } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
+import { unsendable } from "@/lib/home-link/voice-copy"
 import {
   gameNote,
   ideaNote,
@@ -23,8 +24,7 @@ import {
   rustRoundNote,
   sceneNote,
   soundbiteNote,
-  unsendable,
-} from "@/lib/home-link/voice-copy"
+} from "@/lib/home-link/voice-out"
 import type { JobEvent, JobsState, VoiceNote } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import { NO_PASS } from "@/lib/voice-home/model"

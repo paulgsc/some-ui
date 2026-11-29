@@ -10,7 +10,7 @@
  *
  * Phone to home only. What home holds, as it is, may leave the phone to make
  * room at the record's bound (topik's `lensRecordHeldByHome`, which
- * `./voice-copy` hands `lensEntriesHeld`); nothing here lets anything go.
+ * `./voice-held` hands `lensEntriesHeld`); nothing here lets anything go.
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"

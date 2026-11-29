@@ -3,7 +3,7 @@
  * paulgsc/server `handlers::episode_notes`): each note kept on this phone
  * (`lib/episode-feedback`) goes home once, by one `PUT /feeds/:feed/notes/:id`
  * of the note as the phone keeps it, over the voice lane's `send`
- * (`./voice-copy`'s `sendVoice`), after the lane's notes have gone, so a
+ * (`./voice-run`'s `sendVoice`), after the lane's notes have gone, so a
  * spoken note's take is on home first. This module makes no request of its
  * own, and lets nothing on the phone go: the note stays kept there.
  *

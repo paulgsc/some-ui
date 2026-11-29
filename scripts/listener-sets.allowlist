@@ -38,7 +38,7 @@
 1 apps/www/src/lib/home-link/rust-spans.ts
 1 apps/www/src/lib/home-link/serves-now.ts
 1 apps/www/src/lib/home-link/serves.ts
-2 apps/www/src/lib/home-link/voice-copy.ts
+1 apps/www/src/lib/home-link/voice-copy.ts
 1 apps/www/src/lib/home-switches/runtime.ts
 1 apps/www/src/lib/jobs/runtime.ts
 1 apps/www/src/lib/leetype-takes/index.ts

@@ -105,7 +105,7 @@ export type DrainPorts = {
   notesGoing: () => Promise<KeyedGoing<StudyNote>>
   /**
    * Tells the stores whose records go as study notes what home now holds of
-   * them (`./voice-copy`'s `holdNotes`), so a full one's screen hears it may
+   * them (`./voice-held`'s `holdNotes`), so a full one's screen hears it may
    * make room (OS1).
    */
   holdNotes: () => void
