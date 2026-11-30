@@ -4,7 +4,7 @@
  * one listener at a time, and a ring that carries only a folder name (MB6).
  */
 
-import { REPLACED, RINGING, ringMessage } from "./core"
+import { REPLACED, RINGING, ringMessage } from "./ring"
 import type { Folder } from "./store"
 
 /** What the bell uses of a hibernated `WebSocket`. */

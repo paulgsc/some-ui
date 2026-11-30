@@ -548,8 +548,11 @@ not spend D1 quota. Opening the bell runs no query at all.
 ## Gray-area invariants
 
 Each is written for review, one hunk at a time (`REVIEW.md`; `CLAUDE.md`, "Gray-area
-invariants"). One line of each is in the doc comment of `src/core.ts`. The sections below say
-how each was checked when this workspace landed.
+invariants"). One line of each is in the doc comment of the module that holds its fact: MB2's
+in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/shapes.ts`, `src/routes.ts` and
+`src/core.ts`; MB3's in `src/authenticate.ts`; MB4's in `src/core.ts`; MB5's in `src/store.ts`
+and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/shapes.ts` and
+`src/index-shapes.ts`. The sections below say how each was checked when this workspace landed.
 
 **MB1 (retired): An item never changes, and leaves `item` only into `archived`.**
 
@@ -646,7 +649,7 @@ how each was checked when this workspace landed.
   `src/` or `migrations/`; that changes `put`'s `INSERT_SQL` away from `DO NOTHING` or drops
   its `NOT EXISTS (… archived …)` condition; that drops the `sha256 = ?3` condition from
   `ARCHIVE_SQL` or `DROP_BYTES_SQL`, drops the latter's `seq IN (SELECT seq FROM archived …)`,
-  or runs the two outside one batch; that lets `archive` in `core.ts` pass anything but the
+  or runs the two outside one batch; that lets `archive` in `archiving.ts` pass anything but the
   `If-Match` hash as that SHA-256; that rebuilds `item` again other than as `0003_folders.sql`
   does (every row and seq copied, the sequence carried past every archived seq, all three
   triggers recreated in the same migration); or that deletes or loosens the trigger cases, the
@@ -692,7 +695,7 @@ how each was checked when this workspace landed.
 
 **MB2: Roles.**
 
-- _Claim:_ the `ROLES` table in `src/core.ts` is the only place a token is mapped to what it
+- _Claim:_ the `ROLES` table in `src/roles.ts` is the only place a token is mapped to what it
   may do, `listen` is `true` for `home` and only `home` (the bell, MBP1,
   [#2142](https://github.com/paulgsc/some-ui/issues/2142): "the bell is `home`'s only"), and
   it holds exactly three roles: `routine` (get every folder, put `brief`, `scene`,
@@ -757,9 +760,17 @@ how each was checked when this workspace landed.
   `issue`), loosens the `snips` name or `snipsRefusal` (a key beyond the manifest's, a
   record's or a file's own, a name that does not carry `commit` and the run, or a `data` other than
   `sample`), or adds `snips` to `RECORDS`, `ASKED` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
-  or removes `kindOf`'s reading of `also`; when the PR description does not name the owner's
+  or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
+  `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
+  `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
+  `grant.role`; or loosens `shapeRefusal` or `carriesRefusal` (`shape-checks.ts`), or an
+  index routine's rules (`index-shapes.ts`); when the PR description does not name the owner's
   decision to do so.
-- _Scope:_ `apps/mailbox/src/core.ts` and `wrangler.jsonc`.
+- _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
+  `core.ts` (`serve`, `listen`, `handle`), `routes.ts` (`METHODS`), `ring.ts` (`ring`),
+  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts` (each kind's refusal),
+  `index-shapes.ts`, `shape-checks.ts`, `body.ts` (`bodyOf`), `items.ts` (`read`, `write`)
+  and `archiving.ts` (`archive`, `restore`, `ask`); and `wrangler.jsonc`.
 - _Why not enforced:_ `__tests__/core.test.ts` pins today's matrix (every role against every
   folder and method), but a hunk that changes the table and the test together passes it. A test
   cannot know the owner agreed.
@@ -897,6 +908,15 @@ how each was checked when this workspace landed.
   `Env` name no `pages` or `PAGES_TOKEN`; `Folder` has no `site-assets`, and `FOLDERS` no
   picture rules, so every put is JSON under its schema; `core.test.ts`'s token cases list the
   three secrets, and its picture cases are gone with the folder.
+  _Checked at the split by job (the owner's C1660, 2026-11-29, that every god file splits):_
+  `ROLES` moved out of `core.ts` into `roles.ts` with the same three grants and every list
+  unchanged, now keyed by `Role`, so a role with no grant does not compile; `authenticate`
+  (`authenticate.ts`) reads only `ROLES`' `token`s, in the same order; `serve` and `listen`
+  stayed in `core.ts` with the same `may` and `grant.listen` checks; `METHODS` moved to
+  `routes.ts` unchanged; `FOLDERS`, `kindOf`, `sharedDay`, `FIRST_SHARED` and `DRIVE_ONLY_ENDED`
+  moved to `folders.ts` unchanged, `FOLDERS` now keyed by `Folder`, so a folder with no rules does
+  not compile; each kind's refusal moved to `shapes.ts` (home's index's to `index-shapes.ts`)
+  unchanged; `core.test.ts` passes unchanged but for its imports.
 
 **MB3: No token reaches the repo or a log.**
 
@@ -924,7 +944,7 @@ how each was checked when this workspace landed.
 
 **MB6: A ring carries only a folder name.**
 
-- _Claim:_ the only message the bell sends home is `ringMessage(folder)` in `src/core.ts`,
+- _Claim:_ the only message the bell sends home is `ringMessage(folder)` in `src/ring.ts`,
   `{"ring":"<folder>"}`, for a folder in `RINGING`; nothing of an item (its name, bytes,
   SHA-256, size, putter or time) reaches a ring.
 - _Falsified by_ a hunk that adds a key or a value to what `ringMessage` returns, or makes it
@@ -935,7 +955,9 @@ how each was checked when this workspace landed.
   outside `RINGING`, or widens `RINGING` past `RINGS` and `ASKED`; that changes `BellPort`'s
   `ring` or the `Bell` object's `ring` to take anything but a folder; or that deletes
   or loosens the ring cases in `__tests__/core.test.ts` or `__tests__/listeners.test.ts`.
-- _Scope:_ `apps/mailbox/src` (`core.ts`, `bell.ts`, `listeners.ts`, `index.ts`).
+- _Scope:_ `apps/mailbox/src` (`ring.ts`, `roles.ts` (`ASKED` and `HOME_READS`, which
+  `RINGING` is built from), `core.ts`, `items.ts`, `archiving.ts`, `bell.ts`, `listeners.ts`,
+  `index.ts`).
 - _Why not enforced:_ the types hold half of it: `ring` and `ringMessage` take a `Folder`, so
   a name or a body cannot be passed where a folder goes, and the tests pin the message
   exactly. A hunk that changes the message and its test together passes both, and a socket
@@ -945,7 +967,10 @@ how each was checked when this workspace landed.
   is `ringAll`'s, of `ringMessage`; `RINGING` is `RINGS` and `ASKED`; `core.test.ts` pins
   `{"ring":"brief"}` byte for byte and `listeners.test.ts` that `index` reaches no one; under
   `wrangler dev` a `home` socket got exactly `{"ring":"brief"}` after a routine put to
-  `brief` and nothing after home's put to `decisions`.
+  `brief` and nothing after home's put to `decisions`. _Checked at the split by job (C1660):_
+  `ringMessage`, `RINGS`, `RINGING`, `PING`, `PONG`, `REPLACED`, `BellPort` and the best-effort
+  `ring` moved unchanged to `ring.ts`; the only callers of `ring` are `write` (`items.ts`) and
+  `ask` (`archiving.ts`), as before; `bell.ts` and `listeners.ts` import from `ring.ts`.
 
 **MB4 (not reviewable): The Cloudflare account has no payment method.** It is account state, so
 no diff can show it. It is listed so a reviewer knows the cost model rests on it. With a card
@@ -1023,11 +1048,18 @@ pnpm --filter @some-ui/mailbox knip
 pnpm --filter @some-ui/mailbox deploy:dry  # bundles the Worker; needs no account
 ```
 
-- `src/core.ts` is the request-to-answer logic with no I/O; `src/store.ts` is the storage port
-  and the D1 adapter; `src/listeners.ts` is the bell's rules over the hibernation API's
-  sockets and `src/bell.ts` the Durable Object that binds them; `src/index.ts` only wires the
-  bindings in.
-- `core.test.ts` runs all of `core.ts` against an in-memory store. `store.test.ts` applies the
+- The request-to-answer logic has no I/O; everything comes in as `Deps` (`src/deps.ts`).
+  `src/core.ts`'s `handle` authenticates a request (`src/authenticate.ts`, over `src/roles.ts`'s
+  `ROLES`) and sends it through its route (`src/routes.ts`) to a listing (`src/listing.ts`), a
+  live item's read or put (`src/items.ts`), or an archive, put back or ask (`src/archiving.ts`).
+  A put's body is read and checked in `src/body.ts`, against its folder's rules
+  (`src/folders.ts`) and its kind's shape (`src/shapes.ts`, `src/index-shapes.ts`, both built
+  from `src/shape-checks.ts`). `src/ring.ts` is the bell's protocol; `src/answer.ts`,
+  `src/digest.ts` and `src/unreachable.ts` are small helpers.
+- `src/store.ts` is the storage port and the D1 adapter; `src/listeners.ts` is the bell's rules
+  over the hibernation API's sockets and `src/bell.ts` the Durable Object that binds them;
+  `src/index.ts` only wires the bindings in.
+- `core.test.ts` runs all of `handle` against an in-memory store. `store.test.ts` applies the
   real migration to real SQLite (sql.js) and runs one set of cases against the in-memory store
   and the D1 adapter, so the stand-in cannot drift from the real one.
 - The tests use sql.js rather than `@cloudflare/vitest-pool-workers`: that pool needs
