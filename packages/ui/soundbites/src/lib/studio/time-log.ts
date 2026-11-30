@@ -11,7 +11,7 @@
  *   the video on screen, and every one names it (`sittingKey`).
  * - **A gap is not time.** The fold counts nothing while the page is hidden,
  *   and nothing across a gap longer than `SITTING_GAP_MS` (Jobs' rule,
- *   `apps/www/src/lib/jobs/model.ts`): that is a sitting left, not worked.
+ *   `apps/www/src/lib/jobs/standing.ts`): that is a sitting left, not worked.
  */
 import { assertNever } from "@some-ui/core-utils"
 import type { Project, Sitting } from "@soundbites/lib/project/model"

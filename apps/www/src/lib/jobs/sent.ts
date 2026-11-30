@@ -1,0 +1,79 @@
+/**
+ * What of the Jobs log (`./model`) has gone out: the shares made and which
+ * arrived, how much of the log they cover, and the events home does not hold
+ * yet.
+ */
+import type { JobEvent, JobsState, ShareKind } from "./model"
+
+/**
+ * The last share of `kind` recorded arrived: filed with home, or, before
+ * HF2, confirmed. A sheet's share nobody confirmed counts for nothing, so
+ * what it carried is filed again.
+ */
+export function lastDelivered(
+  state: JobsState,
+  kind: ShareKind
+): (JobEvent & { type: "shared" }) | null {
+  const found = state.log
+    .filter(
+      (e): e is JobEvent & { type: "shared" } =>
+        e.type === "shared" && e.kind === kind && hasArrived(state, e.id)
+    )
+    .at(-1)
+  return found ?? null
+}
+
+/**
+ * How much of the log the last share of `kind` that arrived covers: its
+ * `through`, but never past its own place. A log home restored (`restored`)
+ * lacks the events home refused, so a share in it sits earlier than it did.
+ */
+export function deliveredThrough(state: JobsState, kind: ShareKind): number {
+  const share = lastDelivered(state, kind)
+  if (share === null) return 0
+  return coveredBy(share, state.log.indexOf(share))
+}
+
+/** How much of the log a share at `index` covers: its `through`, never past itself. */
+export function coveredBy(share: { through: number }, index: number): number {
+  return Math.min(share.through, index)
+}
+
+/** How many shares of `kind` went out on `day`, confirmed or not. */
+export function sharesOn(
+  state: JobsState,
+  kind: ShareKind,
+  day: string
+): number {
+  return state.log.filter(
+    (e) => e.type === "shared" && e.kind === kind && e.day === day
+  ).length
+}
+
+/**
+ * Whether a decisions share that arrived already reported `day`'s untouched
+ * picks: one made after that digest was first opened, on a later day.
+ */
+export function untouchedReported(state: JobsState, day: string): boolean {
+  const opened = state.firstOpened[day] ?? ""
+  return state.log.some(
+    (e) =>
+      e.type === "shared" &&
+      e.kind === "decisions" &&
+      e.day > day &&
+      e.at >= opened &&
+      hasArrived(state, e.id)
+  )
+}
+
+/** The events home does not hold yet and has not refused, in log order. */
+export function homeOutbox(state: JobsState): ReadonlyArray<JobEvent> {
+  const held = new Set(state.home.held)
+  const refused = new Set(state.home.refused.map((r) => r.id))
+  return state.log.filter((e) => !held.has(e.id) && !refused.has(e.id))
+}
+
+/** Whether the files of share `shareId` were said to have arrived. */
+function hasArrived(state: JobsState, shareId: string): boolean {
+  return state.log.some((e) => e.type === "arrived" && e.shareId === shareId)
+}

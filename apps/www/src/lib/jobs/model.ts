@@ -3,7 +3,10 @@
  * append-only log of everything done with them. `step` is the whole policy;
  * `./runtime` reads files, records voice notes, shares, and decides which
  * late result is stale. React only forwards events (CLAUDE.md, "React is
- * not the coordinator").
+ * not the coordinator"). What the screens read off the log lives beside it,
+ * each module a walk that changes nothing: `./standing` (where a pick
+ * stands), `./digests` (the digests kept), `./course` (the applications),
+ * `./sent` (what has gone out) and `./voice-forms` (whose notes are whose).
  *
  * The log is the record ("Never lose the record", CLAUDE.md): `step` only
  * appends to it, and a later event says what changed (a pick passed, then
@@ -13,40 +16,34 @@
  * phone keeps every digest the log names, that has a pick still open (it
  * holds a queue slot) or that Today shows, and of the rest only the newest
  * `DIGESTS_KEPT`. A pick left untouched for `LAPSE_DAYS` days lapses
- * (`standingOf`): it no longer holds a slot, and nothing is recorded, since
- * the lapse follows from the digest's day alone.
+ * (`standingOf` in `./standing`): it no longer holds a slot, and nothing is
+ * recorded, since the lapse follows from the digest's day alone.
  */
-import { addDays, assertNever } from "@some-ui/core-utils"
+import { assertNever } from "@some-ui/core-utils"
 import type {
   AdjacentFamily,
   DEBRIEF_RESULTS,
-  DECISIONS,
   Digest,
   FRICTION,
   JobsRun,
-  Kit,
   OUTCOMES,
   PASS_REASONS,
-  Pick,
 } from "@some-ui/job-desk"
 import {
   DebriefMinutesSchema,
-  freeSlots,
   FrictionSchema,
-  hasLapsed,
-  lapsesOn,
   MAX_NOTE,
   MAX_POSTING_TEXT,
   MAX_SCOUT_TITLE,
   MAX_URL,
   pacificDay,
-  TRACKS,
 } from "@some-ui/job-desk"
-import type { PatternTake } from "@some-ui/voice-capture"
-import { ON_PHONE } from "@some-ui/voice-capture"
 
+import { standingOutcomes } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
+import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
+import { formVoice, named, pickOwner, SCOUT_OWNER } from "./voice-forms"
 
 export type PassReason = (typeof PASS_REASONS)[number]
 export type FrictionChip = (typeof FRICTION)[number]
@@ -291,27 +288,6 @@ export type JobsAction =
   | { type: "file-refused"; name: string }
   | NoticeAction
 
-const DECIDED = new Set(["taken", "passed", "archived"])
-
-function pickEvents(
-  log: ReadonlyArray<JobEvent>,
-  day: string,
-  pickId: string
-): ReadonlyArray<JobEvent & PickRef> {
-  return log.filter(
-    (e): e is JobEvent & PickRef =>
-      "pickId" in e && e.day === day && e.pickId === pickId
-  )
-}
-
-/**
- * An event that is a step on a pick: every one naming a pick but a reading,
- * which moves nothing, goes out in no file and keeps no digest.
- */
-export function isPickStep(e: JobEvent): e is JobEvent & PickRef {
-  return "pickId" in e && e.type !== "read"
-}
-
 /**
  * `state`'s notes with draft note `id` out of its draft as `standing`, set
  * aside at `at` when given; the same array when there is no such note. A
@@ -405,13 +381,6 @@ function filedAside(
   )
 }
 
-/** Voice ids the log names: no longer a draft's to set aside. */
-function named(log: ReadonlyArray<JobEvent>): Set<string> {
-  const ids = new Set<string>()
-  for (const e of log) if ("voice" in e) for (const id of e.voice) ids.add(id)
-  return ids
-}
-
 /**
  * Whether a fit note says something, in words or aloud. Home trims U+0085
  * too, and refuses a note left with nothing.
@@ -421,13 +390,6 @@ export function fitNoteSays(
   voice: ReadonlyArray<unknown>
 ): boolean {
   return note.replace(/\u0085/g, "").trim() !== "" || voice.length > 0
-}
-
-/** A pick's event that names voice notes. */
-export function carriesPickVoice(
-  e: JobEvent
-): e is JobEvent & { type: "passed" | "fit-note" | "debrief" } {
-  return e.type === "passed" || e.type === "fit-note" || e.type === "debrief"
 }
 
 /** Whether `event`'s texts are within what home takes. */
@@ -690,501 +652,4 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       return assertNever(action)
     }
   }
-}
-
-// What the screens read, each a walk of the log.
-
-export function currentDigest(state: JobsState): Digest | null {
-  return state.digests.find((d) => d.day === state.current) ?? null
-}
-
-export function digestOf(state: JobsState, day: string): Digest | null {
-  return state.digests.find((d) => d.day === day) ?? null
-}
-
-/** The day of the newest digest the phone holds, or null while it holds none. */
-export function newestDay(state: JobsState): string | null {
-  return state.digests.at(-1)?.day ?? null
-}
-
-/** Whether every place was held when `digest`'s run began, so it could pick none. */
-export function placesFull(digest: Digest): boolean {
-  if (digest.queue === null) return false
-  const room = freeSlots(digest.queue.open)
-  return TRACKS.every((track) => room[track] === 0)
-}
-
-export type Decision = Exclude<(typeof DECISIONS)[number], "untouched">
-
-/** The latest decision on a pick, or null while there is none. */
-export function decisionOf(
-  state: JobsState,
-  day: string,
-  pickId: string
-): Decision | null {
-  const decided = pickEvents(state.log, day, pickId).filter((e) =>
-    DECIDED.has(e.type)
-  )
-  const last = decided.at(-1)
-  return last?.type === "taken" ||
-    last?.type === "passed" ||
-    last?.type === "archived"
-    ? last.type
-    : null
-}
-
-/**
- * The picks of every kept digest still open on the phone on Pacific day
- * `today`: no decision for fewer than `LAPSE_DAYS` days, or taken with no
- * debrief. The morning run counts the same rule over what was shared
- * (`queueOf`), so until a share arrives it may count more, or lapse a pick
- * the phone has decided.
- */
-export function openOf(
-  state: JobsState,
-  today: string
-): ReadonlyArray<{ day: string; pick: Pick }> {
-  return picksStanding(state, today, "open")
-}
-
-/** The picks of every kept digest whose standing on `today` is `kind`. */
-export function picksStanding(
-  state: JobsState,
-  today: string,
-  kind: Standing["kind"]
-): ReadonlyArray<{ day: string; pick: Pick }> {
-  return state.digests.flatMap((d) =>
-    d.picks
-      .filter((p) => standingOf(state, d.day, p.id, today).kind === kind)
-      .map((pick) => ({ day: d.day, pick }))
-  )
-}
-
-/** The five steps: Review, Decide, Résumé, Apply, Debrief. */
-export type Progress =
-  | { kind: "open"; step: 0 | 1 | 2 | 3 | 4 }
-  | { kind: "passed" }
-  | { kind: "archived" }
-  | { kind: "done"; result: DebriefResult }
-
-/**
- * Where a pick stands on Pacific day `today`: its progress, or lapsed (and
- * since when) once it waited `LAPSE_DAYS` days with no decision. A decision
- * made after that replaces the lapse.
- */
-export type Standing = Progress | { kind: "lapsed"; on: string }
-
-export function standingOf(
-  state: JobsState,
-  day: string,
-  pickId: string,
-  today: string
-): Standing {
-  const progress = progressOf(state, day, pickId)
-  const untouched = progress.kind === "open" && progress.step === 0
-  return untouched && hasLapsed(day, today)
-    ? { kind: "lapsed", on: lapsesOn(day) }
-    : progress
-}
-
-export function progressOf(
-  state: JobsState,
-  day: string,
-  pickId: string
-): Progress {
-  const events = pickEvents(state.log, day, pickId)
-  const decision = decisionOf(state, day, pickId)
-  if (decision === "passed") return { kind: "passed" }
-  if (decision === "archived") return { kind: "archived" }
-  if (decision === null) return { kind: "open", step: 0 }
-  const after = sinceTaken(events)
-  const debrief = debriefOf(state, day, pickId)
-  if (debrief) return { kind: "done", result: debrief.result }
-  if (after.some((e) => e.type === "apply-opened"))
-    return { kind: "open", step: 4 }
-  if (after.some((e) => e.type === "resume-ready"))
-    return { kind: "open", step: 3 }
-  return { kind: "open", step: 2 }
-}
-
-/** A pick's events from its latest "taken" on: the attempt under way. */
-function sinceTaken(
-  events: ReadonlyArray<JobEvent & PickRef>
-): ReadonlyArray<JobEvent & PickRef> {
-  const taken = events.map((e) => e.type).lastIndexOf("taken")
-  return taken < 0 ? [] : events.slice(taken)
-}
-
-/** Whether a pick was read on local day `on`: a read counts once a day. */
-export function readOn(
-  state: JobsState,
-  day: string,
-  pickId: string,
-  on: string,
-  dayOf: (at: Date) => string
-): boolean {
-  return pickEvents(state.log, day, pickId).some(
-    (e) => e.type === "read" && dayOf(new Date(e.at)) === on
-  )
-}
-
-/** The debrief of a pick's latest attempt, if it has one. */
-export function debriefOf(
-  state: JobsState,
-  day: string,
-  pickId: string
-): (JobEvent & { type: "debrief" }) | null {
-  const debrief = sinceTaken(pickEvents(state.log, day, pickId))
-    .filter((e) => e.type === "debrief")
-    .at(-1)
-  return debrief?.type === "debrief" ? debrief : null
-}
-
-/**
- * A pick's kit with the newest redraft of its drafts (ROUTINE.md §2) in
- * place of its own, draft by draft, and the day of the digest that wrote
- * it, or null.
- */
-export function kitOf(
-  state: JobsState,
-  day: string,
-  pick: Pick
-): { kit: Kit; redraftedOn: string | null } {
-  for (const digest of [...state.digests].reverse()) {
-    if (digest.day <= day) break
-    const redraft = digest.redrafts.find(
-      (r) => r.day === day && r.pickId === pick.id
-    )
-    if (!redraft) continue
-    const asked = new Set(pick.kit.questions.map((q) => q.label))
-    const questions = [
-      ...pick.kit.questions.map((q) => {
-        const draft = redraft.questions.find(
-          (r) => r.label === q.label && r.draft
-        )?.draft
-        return draft && draft !== q.draft ? { ...q, draft } : q
-      }),
-      ...redraft.questions.filter((r) => !asked.has(r.label) && r.draft),
-    ]
-    const coverLetter = redraft.coverLetter ?? pick.kit.coverLetter
-    const changed =
-      coverLetter !== pick.kit.coverLetter ||
-      questions.some((q, i) => q !== pick.kit.questions[i])
-    if (!changed) break
-    return {
-      kit: { ...pick.kit, coverLetter, questions },
-      redraftedOn: digest.day,
-    }
-  }
-  return { kit: pick.kit, redraftedOn: null }
-}
-
-/** The fit notes recorded on a pick, oldest first. */
-export function fitNotesOf(
-  state: JobsState,
-  day: string,
-  pickId: string
-): ReadonlyArray<JobEvent & { type: "fit-note" }> {
-  return state.log.flatMap((e) =>
-    e.type === "fit-note" && e.day === day && e.pickId === pickId ? [e] : []
-  )
-}
-
-/** The longest the debrief offers as how long an application took (JB1). */
-const TIMED_UP_TO_MINUTES = 120
-
-/** Opens of a posting closer together than this are one sitting (JB1). */
-const SITTING_GAP_MINUTES = 30
-
-/**
- * The whole minutes the debrief offers as how long the application took:
- * since the first open of the posting in the latest sitting, so a lost tab
- * reopened still counts from the start. Null when it never opened since the
- * pick was taken, or that sitting began longer ago than
- * `TIMED_UP_TO_MINUTES`, which more likely means I left and came back.
- */
-export function timedMinutes(
-  state: JobsState,
-  day: string,
-  pickId: string,
-  now: Date
-): number | null {
-  const opens = sinceTaken(pickEvents(state.log, day, pickId))
-    .filter((e) => e.type === "apply-opened")
-    .map((e) => Date.parse(e.at))
-  const gap = SITTING_GAP_MINUTES * 60_000
-  let start = opens.at(-1)
-  if (start === undefined) return null
-  for (const at of opens.slice(0, -1).reverse()) {
-    if (start - at > gap) break
-    start = at
-  }
-  const minutes = Math.max(1, Math.round((now.getTime() - start) / 60_000))
-  return minutes <= TIMED_UP_TO_MINUTES ? minutes : null
-}
-
-/**
- * The voice notes `owner` has that no event names yet, those out of the
- * draft among them: what the form's take rows list.
- */
-function formVoice(state: JobsState, owner: string): ReadonlyArray<VoiceNote> {
-  const keep = named(state.log)
-  return state.voice.filter(
-    (n) => n.owner === owner && !keep.has(n.id) && n.filed === undefined
-  )
-}
-
-/**
- * `owner`'s notes as the take pattern lists them, answering `owner`. A
- * draft's note goes home only once an event names it, so each is kept on
- * this phone.
- */
-export function formTakes(state: JobsState, owner: string): Array<PatternTake> {
-  return formVoice(state, owner).map((note, at) => ({
-    id: note.id,
-    answers: owner,
-    durationMs: note.durationMs,
-    // A note kept before the phone noted when sorts by the order kept.
-    recordedAt: note.at ?? new Date(at).toISOString(),
-    standing: note.standing ?? "current",
-    kept: ON_PHONE,
-  }))
-}
-
-/** The voice notes in `owner`'s draft: what its event names once recorded. */
-export function draftVoice(
-  state: JobsState,
-  owner: string
-): ReadonlyArray<VoiceNote> {
-  return formVoice(state, owner).filter((n) => n.standing === undefined)
-}
-
-/** The owner a pick's pass, fit note or debrief records its voice notes under. */
-export function pickOwner(
-  day: string,
-  pickId: string,
-  form: "pass" | "fit" | "debrief"
-): string {
-  return `${day}/${pickId}/${form}`
-}
-
-export const SCOUT_OWNER = "scout"
-
-export type Application = {
-  day: string
-  pick: Pick
-  progress: Progress
-  /** The outcomes that stand, oldest first. */
-  outcomes: ReadonlyArray<{ id: string; event: Outcome; on: string }>
-}
-
-/** The outcomes in `log` that no event withdrew, oldest first. */
-function standingOutcomes(
-  log: ReadonlyArray<JobEvent>
-): ReadonlyArray<JobEvent & { type: "outcome" }> {
-  const withdrawn = new Set(
-    log.flatMap((e) => (e.type === "outcome-withdrawn" ? [e.outcomeId] : []))
-  )
-  return log.filter(
-    (e): e is JobEvent & { type: "outcome" } =>
-      e.type === "outcome" && !withdrawn.has(e.id)
-  )
-}
-
-/** Every pick taken, newest first, with what has happened since. */
-export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
-  const seen = new Set<string>()
-  const found: Array<Application> = []
-  const standing = standingOutcomes(state.log)
-  for (const e of [...state.log].reverse()) {
-    if (e.type !== "taken") continue
-    const key = `${e.day}/${e.pickId}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    const pick = digestOf(state, e.day)?.picks.find((p) => p.id === e.pickId)
-    const progress = progressOf(state, e.day, e.pickId)
-    if (!pick || progress.kind === "passed" || progress.kind === "archived")
-      continue
-    const outcomes = standing.flatMap((o) =>
-      o.fingerprint === e.fingerprint
-        ? [{ id: o.id, event: o.event, on: o.on }]
-        : []
-    )
-    found.push({ day: e.day, pick, progress, outcomes })
-  }
-  return found
-}
-
-/** The steps an application climbs, in order. */
-const STAGES = ["viewed", "reply", "screen", "interview", "offer"] as const
-
-/** An outcome after which nothing more is expected of an application. */
-const ENDINGS = ["offer", "rejected", "no-reply-30d"] as const
-
-type Ending = (typeof ENDINGS)[number]
-
-/** Days an application waits with no reply before it can be said to have had none. */
-const NO_REPLY_DAYS = 30
-
-/**
- * Where an application stands, and what can still be said of it:
- * - `applying`: not debriefed yet, so nothing has come of it;
- * - `unsent`: debriefed as given up or closed, so nothing can come of it;
- * - `waiting`: sent on `since`, its furthest stage so far (null for none),
- *   and the outcomes still ahead of it;
- * - `ended`: sent on `since`, its newest outcome an ending, on `on`. `next`
- *   is what a later outcome could still say (a stage past `reached`, or a
- *   rejection after the silence), offered only when asked, since the log
- *   keeps the ending and the newest outcome is the one that stands.
- */
-export type Course =
-  | { kind: "applying" }
-  | { kind: "unsent"; result: Exclude<DebriefResult, "submitted"> }
-  | {
-      kind: "waiting"
-      since: string
-      reached: Outcome | null
-      next: ReadonlyArray<Outcome>
-    }
-  | {
-      kind: "ended"
-      since: string
-      by: Ending
-      on: string
-      reached: Outcome | null
-      next: ReadonlyArray<Outcome>
-    }
-
-function isEnding(o: Outcome): o is Ending {
-  return ENDINGS.some((e) => e === o)
-}
-
-/** An application's course on local day `today`, its debrief day by `dayOf`. */
-export function courseOf(
-  state: JobsState,
-  application: Application,
-  today: string,
-  dayOf: (at: Date) => string
-): Course {
-  const { progress } = application
-  if (progress.kind !== "done") return { kind: "applying" }
-  if (progress.result !== "submitted")
-    return { kind: "unsent", result: progress.result }
-  const debrief = debriefOf(state, application.day, application.pick.id)
-  const since = debrief ? dayOf(new Date(debrief.at)) : application.day
-  // Outcomes follow the posting, so one dated before this sending answered
-  // an earlier attempt at it.
-  const outcomes = application.outcomes.filter((o) => o.on >= since)
-  const furthest = Math.max(
-    -1,
-    ...outcomes.map((o) => STAGES.findIndex((stage) => stage === o.event))
-  )
-  const reached = furthest < 0 ? null : STAGES[furthest]
-  const ahead = STAGES.slice(furthest + 1)
-  const newest = outcomes.at(-1)
-  if (newest && isEnding(newest.event)) {
-    const by = newest.event
-    return {
-      kind: "ended",
-      since,
-      by,
-      on: newest.on,
-      reached,
-      next: [
-        ...ahead.filter((o) => o !== by),
-        ...(by === "rejected" ? [] : (["rejected"] as const)),
-      ],
-    }
-  }
-  const unanswered = furthest <= STAGES.indexOf("viewed")
-  const silent =
-    unanswered && today >= addDays(since, NO_REPLY_DAYS)
-      ? (["no-reply-30d"] as const)
-      : []
-  return {
-    kind: "waiting",
-    since,
-    reached,
-    next: [...ahead, "rejected", ...silent],
-  }
-}
-
-/** Fingerprints of set-aside postings I said I'd have picked. */
-export function disagreed(state: JobsState): ReadonlySet<string> {
-  return new Set(
-    state.log.flatMap((e) => (e.type === "disagree" ? [e.fingerprint] : []))
-  )
-}
-
-/**
- * The last share of `kind` recorded arrived: filed with home, or, before
- * HF2, confirmed. A sheet's share nobody confirmed counts for nothing, so
- * what it carried is filed again.
- */
-export function lastDelivered(
-  state: JobsState,
-  kind: ShareKind
-): (JobEvent & { type: "shared" }) | null {
-  const found = state.log
-    .filter(
-      (e): e is JobEvent & { type: "shared" } =>
-        e.type === "shared" && e.kind === kind && hasArrived(state, e.id)
-    )
-    .at(-1)
-  return found ?? null
-}
-
-/**
- * How much of the log the last share of `kind` that arrived covers: its
- * `through`, but never past its own place. A log home restored (`restored`)
- * lacks the events home refused, so a share in it sits earlier than it did.
- */
-export function deliveredThrough(state: JobsState, kind: ShareKind): number {
-  const share = lastDelivered(state, kind)
-  if (share === null) return 0
-  return coveredBy(share, state.log.indexOf(share))
-}
-
-/** How much of the log a share at `index` covers: its `through`, never past itself. */
-export function coveredBy(share: { through: number }, index: number): number {
-  return Math.min(share.through, index)
-}
-
-/** How many shares of `kind` went out on `day`, confirmed or not. */
-export function sharesOn(
-  state: JobsState,
-  kind: ShareKind,
-  day: string
-): number {
-  return state.log.filter(
-    (e) => e.type === "shared" && e.kind === kind && e.day === day
-  ).length
-}
-
-/**
- * Whether a decisions share that arrived already reported `day`'s untouched
- * picks: one made after that digest was first opened, on a later day.
- */
-export function untouchedReported(state: JobsState, day: string): boolean {
-  const opened = state.firstOpened[day] ?? ""
-  return state.log.some(
-    (e) =>
-      e.type === "shared" &&
-      e.kind === "decisions" &&
-      e.day > day &&
-      e.at >= opened &&
-      hasArrived(state, e.id)
-  )
-}
-
-/** The events home does not hold yet and has not refused, in log order. */
-export function homeOutbox(state: JobsState): ReadonlyArray<JobEvent> {
-  const held = new Set(state.home.held)
-  const refused = new Set(state.home.refused.map((r) => r.id))
-  return state.log.filter((e) => !held.has(e.id) && !refused.has(e.id))
-}
-
-/** Whether the files of share `shareId` were said to have arrived. */
-function hasArrived(state: JobsState, shareId: string): boolean {
-  return state.log.some((e) => e.type === "arrived" && e.shareId === shareId)
 }

@@ -36,8 +36,9 @@ import type {
 } from "@/lib/journey"
 import { whenSaid } from "@/lib/journey"
 
+import { digestOf, placesFull } from "./digests"
 import type { JobsState } from "./model"
-import { decisionOf, digestOf, placesFull } from "./model"
+import { decisionOf } from "./standing"
 
 /** When the scheduled run starts, Pacific (`packages/job-desk/ROUTINE.md`). */
 const RUN_STARTS = { hour: 7, minute: 52 }

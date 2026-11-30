@@ -37,7 +37,7 @@ describe("VoiceNotes", () => {
   it("stops its note playing when the form goes as it is recorded", async () => {
     vi.useFakeTimers()
     const { phoneJobs } = await import("@/lib/jobs")
-    const { SCOUT_OWNER } = await import("@/lib/jobs/model")
+    const { SCOUT_OWNER } = await import("@/lib/jobs/voice-forms")
     const { VoiceNotes } = await import("@/components/jobs/parts")
     const { unmount } = render(
       <VoiceNotes owner={SCOUT_OWNER} hint="Or say why" />

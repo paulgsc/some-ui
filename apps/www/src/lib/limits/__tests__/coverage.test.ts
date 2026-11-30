@@ -107,7 +107,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     ONE_ITEM,
   "apps/www/src/lib/pull-refresh/model.ts#MAX_PX": TIME,
   "apps/www/src/lib/tenant/transfer-lock/index.ts#LEASE_TTL_MS": TIME,
-  "apps/www/src/lib/jobs/model.ts#NO_REPLY_DAYS": TIME,
+  "apps/www/src/lib/jobs/course.ts#NO_REPLY_DAYS": TIME,
   "apps/www/src/lib/loc-report/collect.ts#WINDOW_DAYS": TIME,
   "packages/ui/aph/src/lib/model.ts#BACKFILL_DAYS": TIME,
   "packages/ui/topik/src/lib/topik/core/portion/index.ts#DUE_DAYS": TIME,

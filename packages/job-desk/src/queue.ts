@@ -25,7 +25,7 @@ export function lapsesOn(digestDay: string): string {
 /**
  * Whether a pick of `digestDay`'s digest that no decision answers has lapsed
  * by `today`: it waited `LAPSE_DAYS` days untouched. The phone holds its own
- * record to the same rule (`openOf` in `apps/www/src/lib/jobs/model.ts`).
+ * record to the same rule (`openOf` in `apps/www/src/lib/jobs/standing.ts`).
  */
 export function hasLapsed(digestDay: string, today: string): boolean {
   return lapsesOn(digestDay) <= today
