@@ -304,7 +304,10 @@ describe("Soundbites", () => {
 
     await settle(unmount)
 
-    expect(kept.size).toBe(1)
+    // SBK1: a check after leaving mid-take waits on the keep, not a fixed
+    // time. The keep lands after the recorder stops, so a fixed wait could
+    // check before it.
+    await waitFor(() => expect(kept.size).toBe(1))
   })
 
   it("says how to turn the microphone on when Android says no, and tries again on a tap", async () => {
@@ -488,7 +491,9 @@ describe("Soundbites", () => {
     const first = render(page())
     await tap(W.buttonLabel.ready)
     // Left mid-take: the take is finishing and its save is still pending.
+    // SBK1: wait until the keep has reached the store, not a fixed time.
     await settle(first.unmount)
+    await waitFor(() => expect(memory.store.save).toHaveBeenCalledTimes(1))
 
     render(page())
     expect(await screen.findByText("Nothing kept yet.")).toBeInTheDocument()
