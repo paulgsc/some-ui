@@ -1990,7 +1990,8 @@
       "paths": [
         "server:apps/servers/file_host/src/metrics/observability.rs",
         "server:infra/grafana/provisioning/alerting/file-host-errors.yml",
-        "server:infra/prometheus/prometheus.yml"
+        "server:infra/prometheus/prometheus.yml",
+        "server:infra/prometheus/rules/slack-red.yml"
       ],
       "modules": [],
       "objectives": [
@@ -2059,6 +2060,38 @@
           "tracked": "server#546",
           "watch": {
             "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "SR1",
+          "kind": "OA8",
+          "property": "outcome",
+          "claim": "Slack is red less than 1% of the time: the owner, 2026-11-29, \"no red Slack events 99% of the time\".",
+          "requirement": "Over every rolling 30 days, anything that reaches Slack (any Prometheus alert home-alerts.yml forwards, or Grafana's ERROR-level events rule) is firing less than 1% of the time, measured from Prometheus's own ALERTS series and the error rule's condition, held by a rule proven to fire and an alert, sent once a day, when the budget is spent.",
+          "bound": {
+            "value": 1,
+            "unit": "percent of 30 days with Slack red",
+            "tighter": "lower"
+          },
+          "verdict": "broken",
+          "conclusion": "Slack is red most of the time now: an OpenTelemetry export error every 5 s (server#1281), and essay renders that failed and are kept red (RR16, IW6, CE1). The rule that measures it is built and proven, and isn't on home yet.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "On 2026-11-29 the owner's paste of home's logs showed about 180 OpenTelemetry export errors per window, and RustEssayRenderFailed, InterviewEssayRenderFailed and CardsEssayRenderFailed firing.",
+              "ref": "server#1281"
+            },
+            {
+              "class": "structural",
+              "says": "slack:red is 1 while either path to Slack has anything firing, and SlackRedBudgetSpent fires once its 30-day share passes 1%, proven by promtool in CI.",
+              "ref": "server:infra/prometheus/rules/slack-red.yml"
+            }
+          ],
+          "tracked": "server#1282",
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/prometheus/rules/slack-red.yml"
           },
           "amendments": []
         }
@@ -2398,12 +2431,17 @@
             },
             {
               "class": "structural",
-              "says": "file_host applies its pending migrations as it starts, after a VACUUM INTO backup it verifies (integrity_check ok, the same applied count), and exits rather than serve a schema half applied; tested (a_database_behind_its_build_is_backed_up_then_brought_current, a_failed_migration_says_why_and_keeps_the_backup, a_backup_that_does_not_verify_is_removed_and_nothing_is_applied).",
+              "says": "file_host's migrate step (file_host --migrate, compose's file-host-migrate, a one-shot file-host waits on) applies the pending migrations only after a backup: on home, Litestream's replica caught up to the database and sealed at a TXID a level-1 file keeps, with a snapshot behind it (sealed, not verified: matched by the files' names and sizes, not restored and checked, C1621), and under make dev a VACUUM INTO copy it verifies (C1622); nothing is applied before it, and exits non-zero rather than leave a schema half applied, so compose does not start the server; the server never migrates or copies the database, and its start refuses a database missing, never migrated or behind its build (C1620); it migrates while the old server still serves (C1626), each migration its own transaction waiting up to 60 s for the server's writes (a_migration_waits_out_a_busy_writer), and it exits 75, not 1, only when Litestream was answering and still writing the replica, replicating it or the files that seal it, and the replica's files (the replica or Litestream's own directory beside the database) changed during the wait (Refused::NotSealed; caught_up_waits_for_level_one_to_seal_it, a_replica_that_never_catches_up_is_refused_at_the_bound, a_held_wait_is_still_replicating, a_litestream_that_answers_but_writes_nothing_is_not_not_yet, a_first_sync_writing_only_beside_the_database_is_not_yet, a_replica_dir_litestream_does_not_write_is_refused_at_once); tested (on_home_the_caught_up_replica_is_the_backup_and_nothing_is_copied, a_replica_not_caught_up_applies_nothing, caught_up_waits_for_level_one_to_seal_it, the_first_caught_up_txid_is_held_while_writes_go_on, a_replica_with_no_snapshot_is_no_backup, a_failed_migration_says_why_and_keeps_the_backup, the_start_serves_only_a_database_that_is_not_behind).",
               "ref": "server:apps/servers/file_host/src/migrate.rs"
             },
             {
               "class": "structural",
-              "says": "make home-deploy (envctl deploy) puts the previous file_host image back when the new one exits, restarts or reads unhealthy, or is not ready within 360 s; skips an image that already failed; and never restores the database; tested in Lint's Deploy script job (an_image_that_never_becomes_ready_ends_with_the_previous_one_serving, when_the_previous_image_fails_too_it_says_so_and_names_the_backup).",
+              "says": "Litestream runs beside file-host and replicates its database every second to ${STORAGE}/litestream, on the same disk; its retention keeps a snapshot a day for 3 days, a discard site (C1623).",
+              "ref": "server:infra/compose/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "make home-deploy (envctl deploy) runs file_host's migrate step alone first (compose up -d file-host-migrate: the step and Litestream, nothing that depends on it), judged by its exit status on the release's image, so the old file_host serves while the step waits for its backup and migrates, and nothing else is replaced until it has exited 0 (C1626, server#1301: release 191's first deploy had home down 16 minutes because compose stops a service it recreates before the step it waits on runs); a step that refuses or fails replaces nothing; one that exits 75 (Litestream answering and still writing the replica: replicating, or what seals it) is tried again on the next pass, up to 4 passes, and every other refusal skips the release; a release that comes up badly after the step is put back whole when the new file_host exits, restarts or reads unhealthy, or is not ready within 180 s; skips a release that already failed; and never restores the database; tested in Lint's Deploy script job (the_migrate_step_completes_before_file_host_is_replaced, a_migrate_step_that_fails_replaces_nothing_and_names_it, a_replica_not_sealed_yet_is_tried_again_not_skipped, a_replica_that_never_seals_is_skipped_after_its_tries, any_other_replica_refusal_skips_the_release, a_long_step_is_not_judged_by_the_images_healthcheck, the_not_sealed_exit_is_file_hosts, an_image_that_never_becomes_ready_ends_with_the_previous_release_serving, when_nothing_comes_up_the_note_names_the_migrate_steps_backup).",
               "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
@@ -7095,6 +7133,27 @@
           "owner": "ours",
           "on": "home",
           "paths": ["server:apps/envctl/src/deploy.rs"]
+        },
+        {
+          "id": "migrate",
+          "name": "Before file-host starts, its migrate step applies the migrations once Litestream's replica has caught up to the database, and the server's start refuses a database behind its build (C1620). Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/migrate.rs",
+            "server:apps/servers/file_host/src/migrate/replica.rs",
+            "server:infra/compose/file_host.yml"
+          ]
+        },
+        {
+          "id": "replica",
+          "name": "Litestream replicates home's database to a replica on its own disk, the backup a migrating run waits on. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": [
+            "server:infra/compose/litestream.yml",
+            "server:infra/litestream/litestream.yml"
+          ]
         },
         {
           "id": "internet",

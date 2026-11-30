@@ -1,0 +1,17 @@
+{
+  "id": "C1623",
+  "made": "2026-11-28",
+  "by": "claude",
+  "agreed": "2026-11-28",
+  "paths": ["server:infra/litestream/litestream.yml"],
+  "chose": "Litestream's retention, a discard site (docs/identity.md invariant 9), shipped at a snapshot a day (snapshot.interval 24h) kept 3 days (snapshot.retention 72h), Litestream 0.5's other defaults as they are (L0 files 5 min, compaction at 30 s, 5 min and 1 h). A migration's backup then restores for 3 days after it ran, to its TXID; the newest snapshot is never deleted. Measured on 0.5.18 with a 2.15 GB database: the first sync writes the whole database once per level (L0, L1, L2, L3 and the L9 snapshot), and L1-L3 keep theirs until the snapshot before them leaves the retention, so for its first days the replica holds about 5 whole copies (about 33 GB at 6.68 GB), then about 3 snapshots plus three copies of what changed since the oldest. Of the 5 copies the server took before C1620 (up to about 33 GB) in ${STORAGE}/backups, the owner keeps the newest (hopium-20261128T000454Z-…) and deletes the four older ones by hand once the first deploy with Litestream has succeeded: a one-time step, and no pruner is added. The first deploy needs about 33 GB free on ${STORAGE}'s disk; home's storage disk (/dev/sda1) has 1.8 TB free, 3% used (the owner, 2026-11-29). After a manual restore, the moved-aside old replica is deleted once the restored database is confirmed good, since nothing prunes it (README.md, \"Deploying to home\"; the owner, 2026-11-29).",
+  "options": [
+    "A snapshot a day, kept 3 days: 3 days to notice a bad migration, about 5 copies at first (shipped)",
+    "A snapshot a day, kept 7 days: a week to notice, about 7 snapshots plus the level copies",
+    "A snapshot a day, kept 30 days: a month to notice, about 31 copies, which the disk may not hold while audio stays in the database (server#1274)",
+    "Litestream's default, 24 h: one day to notice, about 2 copies"
+  ],
+  "gray": "The old rule kept the newest 5 copies however old (each a migrating start); Litestream keeps by age. How long a pre-migration state must stay restorable, how long a deleted account's rows may stay in a backup, and whether the 5 old copies in ${STORAGE}/backups are removed to make room are the owner's to set; home's disk size was not in this repository (the owner gave it on 2026-11-29: 1.8 TB free). The owner agreed through the coordinator on 2026-11-28: 3 days, as shipped, and the four older copies removed by hand.",
+  "undo": "Set snapshot.interval and snapshot.retention in infra/litestream/litestream.yml to the owner's numbers.",
+  "refs": ["server#1277", "server#510"]
+}

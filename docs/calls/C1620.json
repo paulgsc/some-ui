@@ -1,0 +1,25 @@
+{
+  "id": "C1620",
+  "made": "2026-11-28",
+  "by": "owner",
+  "paths": [
+    "server:apps/servers/file_host/src/migrate.rs",
+    "server:apps/servers/file_host/src/migrate/replica.rs",
+    "server:apps/servers/file_host/src/main.rs",
+    "server:infra/compose/litestream.yml",
+    "server:infra/compose/file_host.yml",
+    "server:infra/litestream/litestream.yml",
+    "server:deploy/home/release.json"
+  ],
+  "chose": "Rung 1, Litestream (litestream.io, open source, used as is) beside file-host, replicating hopium.db every second to a replica on home's own disk (${STORAGE}/litestream), plus a migrate step of its own: file-host-migrate, a one-shot compose service on file-host's own image (file_host --migrate) that file-host waits on (condition: service_completed_successfully). With migrations pending the step asks Litestream over its control socket to sync and wait, and applies nothing until the replica has caught up to the database at a TXID its level-1 files keep (C1621): that TXID is the backup (litestream restore -txid), which keeps the owner's 2026-11-10 rule, a backup on every migrating run on the database's own disk. The server never migrates and never copies the database: its start only reads that the schema is current and refuses one behind its build, naming the step. Its healthcheck covers serving only. The VACUUM INTO full copy leaves home.",
+  "options": [
+    "Litestream beside file-host, and the migrations as their own step that requires its replica caught up (chosen)",
+    "LiteFS: a FUSE filesystem that replicates the database through a primary lease; built for replicas on other machines, it puts a FUSE mount and a lease between file_host and its one database on a one-machine home",
+    "The sqlite3 online backup API in-process: a page-by-page copy file_host makes itself; still a whole copy of 6.68 GB on every migrating start, inside the server's own process and its start",
+    "restic or borg snapshots of ${STORAGE}: a copy of the file taken from outside SQLite, consistent only if the database is quiesced or checkpointed first, and ext4 has no filesystem snapshot to take it from",
+    "Keep VACUUM INTO on file-host's start and raise the healthcheck's start window"
+  ],
+  "gray": "Home's deploy of release 186 rolled back on 2026-11-28: file-host's start VACUUM INTO-copied the whole 6.68 GB database (00:04:54Z to 00:11:32Z) before integrity_check and the migrations, the healthcheck (start_period 300, 5x30 s) read it unhealthy at 00:12:25Z, call-render's depends_on service_healthy failed compose up, and envctl rolled back to serial 161, no migration applied. The owner rejected raising the window (\"this is dumb\") and said the server depending on the backup and the migration makes no sense, the two being disjoint, and that this is a solved problem; they chose Litestream plus a migrate step, the recommended option.",
+  "undo": "Drop the litestream and file-host-migrate services and their release entries, and have main.rs call migrate::bring_current with Backup::Copy before it opens its pool again (the pre-C1620 migrate_on_start), with file-host's start_period back at 300 s and DEFAULT_READY_TIMEOUT at 360 s.",
+  "refs": ["server#1277", "server#1274", "server#563"]
+}
