@@ -1407,12 +1407,6 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   exchange unpaired or under a pairing other than the one read when the run
   starts, or makes a run say anything but busy once home answered one of
   its requests `429` (unless it was forgotten or stopped); a hunk to
-  `lib/home-link/answers.ts` that has `noticingBusy` miss a `429` its
-  `send` was answered, has `overloaded` read an answer as home's busy other
-  than a `503 service_overloaded` with a `Retry-After` in whole seconds
-  (HERD2), or has `homeBusyFor` hold home's busy other than for its
-  `Retry-After`, between 1 s and 10 minutes, or a minute (AD3), or changes
-  `HOME_BUSY`'s status from `429`; a hunk to
   `lib/home-link/lanes.ts` that runs a lane other than through the link's
   `drain`; a hunk to `lib/home-link/runtime.ts` or `model.ts` that sends a
   request other than at its turn on the link's pace (`ask`, `personal`),
