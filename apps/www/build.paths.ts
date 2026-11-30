@@ -404,6 +404,9 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "packages/video-render/src/call-fit.ts",
         "packages/video-render/src/frame-text.ts",
         "packages/video-render/src/essay.ts",
+        "packages/video-render/src/essay-reads.ts",
+        "packages/video-render/src/essay-voices.ts",
+        "packages/video-render/src/essay-scenes.ts",
         "packages/video-render/src/essay-fit.ts",
         "packages/video-render/src/essay-card.ts",
         "packages/video-render/src/screen.ts",
@@ -417,7 +420,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "packages/video-render/src/verdict.ts",
       ],
       profiles: ["lan"],
-      why: "the weekly call's template and its sample week, the model of its frame that pages a long scene (call-fit), the Rust Rounds essay's and the model of what its frame holds (essay-fit), both setting text as frame-text does, in the essays' card (essay-card), the phone's photographed cards the essay zooms into (screen), and the interview essay's with the model of what its frame holds (interview-essay-fit), each with its sample essay, a cards essay's spoken card with its sample (spoken-card), with the opening's limits and word count, which the Rust Rounds essay and the spoken card both read (opening) and what each says over a take home couldn't make out (verdict), and the engagement report's writer, template and sample report, which only their stages draw (src/lib/web-surface/call), and whether a format's shape draws captions (`hasCaptions`), which only Playoff Delta's stage reads (src/lib/web-surface/playoff-delta): desktop pages the Android app's build leaves out",
+      why: "the weekly call's template and its sample week, the model of its frame that pages a long scene (call-fit), the Rust Rounds essay's (its schema, its readings, voices and scenes) and the model of what its frame holds (essay-fit), both setting text as frame-text does, in the essays' card (essay-card), the phone's photographed cards the essay zooms into (screen), and the interview essay's with the model of what its frame holds (interview-essay-fit), each with its sample essay, a cards essay's spoken card with its sample (spoken-card), with the opening's limits and word count, which the Rust Rounds essay and the spoken card both read (opening) and what each says over a take home couldn't make out (verdict), and the engagement report's writer, template and sample report, which only their stages draw (src/lib/web-surface/call), and whether a format's shape draws captions (`hasCaptions`), which only Playoff Delta's stage reads (src/lib/web-surface/playoff-delta): desktop pages the Android app's build leaves out",
     },
     {
       modules: [

@@ -50,16 +50,11 @@ import type { ChapterMark } from "./chapters"
 import { chapterSlides } from "./chapters"
 import { once, problemsOf } from "./cut-list"
 import type { CutList, Parsed } from "./cut-list"
-import type { Speaker, Voicing } from "./essay"
-import {
-  chartWeeksProblems,
-  ESSAY_CHAPTERS,
-  lanedVoicesRow,
-  lanedVoicesSaid,
-  MARKS,
-  nextWeekProblems,
-  weekId,
-} from "./essay"
+import { MARKS, weekId } from "./essay"
+import { chartWeeksProblems, nextWeekProblems } from "./essay-reads"
+import { ESSAY_CHAPTERS } from "./essay-scenes"
+import { lanedVoicesRow, lanedVoicesSaid } from "./essay-voices"
+import type { Speaker, Voicing } from "./essay-voices"
 import { FORMAT_SCHEMA, repeatedId, versionRefusal, words } from "./format"
 import type { Format, Shape } from "./format"
 import { hasCaptions, stillFile, stillsCutList } from "./stills"

@@ -12,7 +12,7 @@ import {
   estimatedCallMs,
   sampleCallWeek,
 } from "@video-render/call"
-import { essayStoryboard } from "@video-render/essay"
+import { essayStoryboard } from "@video-render/essay-scenes"
 import { readFormat, readSeries, TEMPLATES_DIR } from "@video-render/node"
 import { framesInTime, parseStoryboard } from "@video-render/storyboard"
 import {
@@ -88,7 +88,7 @@ describe("a template's storyboard", () => {
 
 describe("the essay's storyboard", () => {
   it("is its sample essay's, pinned as the code makes it", () => {
-    // The pin is the code's; the phone reads the pin, since it can't carry essay.ts.
+    // The pin is the code's; the phone reads the pin, since it can't carry essay-scenes.ts.
     expect(templateStoryboard("rust-essay")).toEqual(essayStoryboard())
   })
 })

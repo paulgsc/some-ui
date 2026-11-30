@@ -64,7 +64,7 @@ export type StillTake = {
   readonly ms: number
   readonly words?: ReadonlyArray<TimedWord>
   /**
-   * The owner said it (a Rust Rounds answer, `essay.ts`), not the speaker:
+   * The owner said it (a Rust Rounds answer, `essay-scenes.ts`), not the speaker:
    * the cut list names no speech model for it, so the authorship mark
    * reports a person's voice.
    */

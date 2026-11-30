@@ -1,7 +1,7 @@
 /**
  * Which file in the folder home hands an essay's recorder is each answer's
  * take (RR16), for every essay that plays the owner's takes whole: the Rust
- * Rounds essay (`essay.ts`) and the interview essay (`interview-essay.ts`).
+ * Rounds essay (`essay-scenes.ts`) and the interview essay (`interview-essay.ts`).
  */
 import type { Parsed } from "./cut-list"
 
