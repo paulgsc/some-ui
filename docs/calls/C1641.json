@@ -1,0 +1,19 @@
+{
+  "id": "C1641",
+  "made": "2026-11-29",
+  "by": "claude",
+  "paths": [
+    "server:infra/prometheus/rules/slack-red.yml",
+    "server:infra/compose/monitoring.yml",
+    "some-ui:packages/assurance/src/ledger.json"
+  ],
+  "chose": "SR1 measures the owner's \"no red Slack events 99% of the time\" over a rolling 30 days, and Prometheus on home keeps 32 days (768 h, from 200 h) so it can, with its 10 GB size cap unchanged so disk stays bounded. The window is our reading: the owner named no window. The share counts both paths to Slack (every Prometheus alert, and Grafana's ERROR-level events rule, restated in the recording rule since it is not in ALERTS), leaves out its own budget alert, and judges the budget on no less than 7 days of data.",
+  "options": [
+    "30 days, with Prometheus keeping 32 (chosen)",
+    "7 days, as ER2's error budget does, with Prometheus left at 200 h",
+    "30 days from a sample kept outside Prometheus (file_host's database), as STORAGE's windows are"
+  ],
+  "gray": "\"99% of the time\" names no window. A shorter window forgives a bad week sooner and a longer one remembers it; the owner would notice either in how often SlackRedBudgetSpent speaks. Keeping 32 days costs Prometheus about four times its disk, which the size cap still bounds.",
+  "undo": "Set --storage.tsdb.retention.time back to 200h in infra/compose/monitoring.yml, and change slack:red:ratio30d's window and SR1's requirement to 7 days; record a call that moves this one.",
+  "refs": ["server#1282", "server#546"]
+}
