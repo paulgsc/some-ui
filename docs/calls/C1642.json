@@ -1,0 +1,14 @@
+{
+  "id": "C1642",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "server:apps/servers/file_host/src/cards_essays/supersede.rs",
+    "server:apps/servers/file_host/src/cards_essays/pass.rs",
+    "server:apps/servers/file_host/src/essay_media.rs",
+    "some-ui:packages/assurance/src/ledger.json"
+  ],
+  "chose": "The owner's words: \"New key, retire old\". As Claude restates them: a cards essay that can never render as home kept it (merge-queue-2026-11-23, refused page-gone once its Public Pages Capture artifact expired) is written again under a new day with a fresh capture run's pictures, and home retires the older once it holds the newer of the same slug. Not chosen (Claude's framing of the alternative): home fetching a refused essay again once its cut list changes.",
+  "undo": "Remove the pass's retire step and cards_essay_repo::supersede; the superseded receipts already written stay, as every receipt does. Record a call that moves this one.",
+  "refs": ["server#1285"]
+}
