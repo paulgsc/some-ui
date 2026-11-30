@@ -113,6 +113,10 @@ Each module's header says why it is the way it is.
   the cut list (`CARDS-ROUTINE.md`), and code and home do the rest.
 - `src/timeline-v1.ts`: the build-journal skill's `timeline.json` shorts as
   cut list v2.
+- `src/cli-files.ts`, `src/cli-timeline.ts`, `src/cli-clones.ts` and
+  `src/cli-call-facts.ts`: what the command reads, by job: its input files, a
+  v1 short's timeline for `from-timeline`, the clones behind `cards-check`
+  and `cards-stale`, and the GitHub searches behind `call-facts`.
 - `src/cli.ts`: the command, and its usage:
 
 ```sh

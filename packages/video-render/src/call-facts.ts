@@ -69,7 +69,7 @@ export function sectionOf(body: string, heading: string): string | null {
 
 /**
  * A call in the calls record (`docs/calls/`), as the record's one loader
- * (`@some-ui/eslint-kit/calls`, which `cli.ts` calls) reads and checks it;
+ * (`@some-ui/eslint-kit/calls`, which `cli-call-facts.ts` calls) reads and checks it;
  * typed here by what the routine picks by, since this module is in the
  * package's browser-safe index and the loader reads git.
  */
