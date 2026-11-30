@@ -3676,6 +3676,9 @@
         "server:apps/servers/file_host/src/handlers/feed_videos.rs",
         "server:apps/servers/file_host/src/routes/feed_videos.rs",
         "some-ui:packages/video-render/src/essay.ts",
+        "some-ui:packages/video-render/src/essay-reads.ts",
+        "some-ui:packages/video-render/src/essay-voices.ts",
+        "some-ui:packages/video-render/src/essay-scenes.ts",
         "some-ui:packages/video-render/src/interview-essay.ts",
         "some-ui:packages/video-render/src/interview-essay-fit.ts",
         "some-ui:packages/ui/interview-week",
@@ -3752,7 +3755,7 @@
             {
               "class": "structural",
               "says": "record:essay refuses, before anything is drawn, a take missing for an answered ticket, two for one, or one for a ticket left silent, and sets aside unplayed one for an answer marked as a take home couldn't make out (essayTakeFiles); it lays each owner's take whole in its answer scene, named as no speech model's (essayCutList); each tested.",
-              "ref": "some-ui:packages/video-render/src/essay.ts"
+              "ref": "some-ui:packages/video-render/src/essay-scenes.ts"
             },
             {
               "class": "measured",
@@ -6946,6 +6949,8 @@
             "some-ui:infra/render/Dockerfile",
             "some-ui:apps/www/stage",
             "some-ui:packages/video-render/src/essay.ts",
+            "some-ui:packages/video-render/src/essay-scenes.ts",
+            "some-ui:packages/video-render/src/essay-voices.ts",
             "some-ui:apps/www/tests/record/essay.ts",
             "some-ui:apps/www/tests/record/essay-recording.ts",
             "some-ui:apps/www/tests/record/screens.ts"

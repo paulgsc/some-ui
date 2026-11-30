@@ -9,26 +9,13 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseCutList } from "@video-render/cut-list"
 import {
-  cellsOf,
-  citeOf,
   ESSAY_DIVES,
   ESSAY_ID,
   ESSAY_POINT_VERSION,
   ESSAY_VERSION,
-  ESSAY_VOICES,
-  essayChapterMarks,
-  essayCutList,
   essayFormat,
-  essayIntro,
-  essayScenes,
-  essayTakeFiles,
-  essayTakeOf,
   essayVersionRefusal,
-  isPast,
-  markOf,
-  openingTakeId,
   parseEssay,
-  pointAnsweredBy,
   sampleEssay,
 } from "@video-render/essay"
 import type {
@@ -37,6 +24,23 @@ import type {
   EssayPointAnswer,
   EssayTicket,
 } from "@video-render/essay"
+import {
+  citeOf,
+  isPast,
+  markOf,
+  pointAnsweredBy,
+} from "@video-render/essay-reads"
+import {
+  cellsOf,
+  essayChapterMarks,
+  essayCutList,
+  essayIntro,
+  essayScenes,
+  essayTakeFiles,
+  essayTakeOf,
+  openingTakeId,
+} from "@video-render/essay-scenes"
+import { ESSAY_VOICES } from "@video-render/essay-voices"
 import { parseFormat } from "@video-render/format"
 import { versionOfFile } from "@video-render/series"
 import { spreadWords } from "@video-render/stills"
