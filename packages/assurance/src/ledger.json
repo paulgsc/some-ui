@@ -1990,7 +1990,8 @@
       "paths": [
         "server:apps/servers/file_host/src/metrics/observability.rs",
         "server:infra/grafana/provisioning/alerting/file-host-errors.yml",
-        "server:infra/prometheus/prometheus.yml"
+        "server:infra/prometheus/prometheus.yml",
+        "server:infra/prometheus/rules/slack-red.yml"
       ],
       "modules": [],
       "objectives": [
@@ -2059,6 +2060,38 @@
           "tracked": "server#546",
           "watch": {
             "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "SR1",
+          "kind": "OA8",
+          "property": "outcome",
+          "claim": "Slack is red less than 1% of the time: the owner, 2026-11-29, \"no red Slack events 99% of the time\".",
+          "requirement": "Over every rolling 30 days, anything that reaches Slack (any Prometheus alert home-alerts.yml forwards, or Grafana's ERROR-level events rule) is firing less than 1% of the time, measured from Prometheus's own ALERTS series and the error rule's condition, held by a rule proven to fire and an alert, sent once a day, when the budget is spent.",
+          "bound": {
+            "value": 1,
+            "unit": "percent of 30 days with Slack red",
+            "tighter": "lower"
+          },
+          "verdict": "broken",
+          "conclusion": "Slack is red most of the time now: an OpenTelemetry export error every 5 s (server#1281), and essay renders that failed and are kept red (RR16, IW6, CE1). The rule that measures it is built and proven, and isn't on home yet.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "On 2026-11-29 the owner's paste of home's logs showed about 180 OpenTelemetry export errors per window, and RustEssayRenderFailed, InterviewEssayRenderFailed and CardsEssayRenderFailed firing.",
+              "ref": "server#1281"
+            },
+            {
+              "class": "structural",
+              "says": "slack:red is 1 while either path to Slack has anything firing, and SlackRedBudgetSpent fires once its 30-day share passes 1%, proven by promtool in CI.",
+              "ref": "server:infra/prometheus/rules/slack-red.yml"
+            }
+          ],
+          "tracked": "server#1282",
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/prometheus/rules/slack-red.yml"
           },
           "amendments": []
         }
