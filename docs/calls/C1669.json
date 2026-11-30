@@ -1,0 +1,15 @@
+{
+  "id": "C1669",
+  "made": "2026-11-29",
+  "by": "claude",
+  "paths": [
+    "server:crates/db/outcome/src/repository.rs",
+    "server:apps/servers/file_host/src/nudge/propose.rs",
+    "server:apps/servers/file_host/src/handlers/subjects.rs"
+  ],
+  "chose": "With every activity_outcome row kept, the count still covers only the last year. The recommender and GET /subjects/:id/stats read rows with ended_at >= now - 365 days, so ranking does not change.",
+  "options": ["Window the reads at a year (taken)", "Count all time"],
+  "gray": "The owner's words settle what is stored, not how it is ranked.",
+  "undo": "Drop the read window (ACTIVITY_OUTCOME_READ_DAYS) from OutcomeRepository's reads.",
+  "refs": ["server#492", "server#1291"]
+}
