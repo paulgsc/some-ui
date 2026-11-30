@@ -9,10 +9,11 @@ import type { HomeAnswer } from "@some-ui/core-utils"
 import { describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
+import { homeBusyFor } from "@/lib/home-link/answers"
+import type { CredentialPort, HomeLink } from "@/lib/home-link/contract"
 import type { HomeLinkState } from "@/lib/home-link/model"
 import { BURST, MS_PER_REQUEST } from "@/lib/home-link/pace"
-import type { CredentialPort, HomeLink } from "@/lib/home-link/runtime"
-import { createHomeLink, homeBusyFor } from "@/lib/home-link/runtime"
+import { createHomeLink } from "@/lib/home-link/runtime"
 
 const HOME = { base: "https://home.example/api/v1", host: "home.example" }
 

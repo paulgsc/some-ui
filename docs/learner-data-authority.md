@@ -1407,6 +1407,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   exchange unpaired or under a pairing other than the one read when the run
   starts, or makes a run say anything but busy once home answered one of
   its requests `429` (unless it was forgotten or stopped); a hunk to
+  `lib/home-link/answers.ts` that has `noticingBusy` miss a `429` its
+  `send` was answered, has `overloaded` read an answer as home's busy other
+  than a `503 service_overloaded` with a `Retry-After` in whole seconds
+  (HERD2), or has `homeBusyFor` hold home's busy other than for its
+  `Retry-After`, between 1 s and 10 minutes, or a minute (AD3); a hunk to
   `lib/home-link/lanes.ts` that runs a lane other than through the link's
   `drain`; a hunk to `lib/home-link/runtime.ts` or `model.ts` that sends a
   request other than at its turn on the link's pace (`ask`, `personal`),
@@ -1580,7 +1585,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `practice-reads.ts`, `voice.ts`,
   `drain.ts`, `going.ts`, `voice-held.ts`'s `holdNotes`, `leetype-log.ts`,
   `notes.ts`, `lens-record.ts`,
-  `sent.ts`, `model.ts`, `runtime.ts`, `routine.ts`,
+  `sent.ts`, `model.ts`, `runtime.ts`, `answers.ts`, `routine.ts`,
   `routine-model.ts`, `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,

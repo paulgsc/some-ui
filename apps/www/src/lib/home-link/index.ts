@@ -18,18 +18,18 @@ import { reportFailure } from "@some-ui/intent-kit"
 import { after } from "@/lib/clock"
 import { homeRequest } from "@/lib/device-backend/native-http"
 
+import type { HomeLink, HomeLinkPorts } from "./contract"
 import { nativeCredential } from "./credential"
 import type { HomeLinkState, Pairing } from "./model"
 import { pairingIn } from "./model"
 import { storedPace } from "./pace"
-import type { HomeLink, HomeLinkPorts } from "./runtime"
 import { createHomeLink } from "./runtime"
 import { notePairingScope } from "./sent"
 import { onHidden } from "./visibility"
 
 export { hostOf, pairingAddress, typedCode } from "./address"
 export type { HomeLinkState, Pairing } from "./model"
-export type { HomeLink } from "./runtime"
+export type { HomeLink } from "./contract"
 
 let link: HomeLink | null = null
 

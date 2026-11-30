@@ -11,8 +11,8 @@ import { fakeClock } from "@/test-support/fake-clock"
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
+import type { HomeLink } from "@/lib/home-link/contract"
 import { BURST, MS_PER_REQUEST } from "@/lib/home-link/pace"
-import type { HomeLink } from "@/lib/home-link/runtime"
 import { createHomeLink } from "@/lib/home-link/runtime"
 
 const BASE = "https://home.example/api/v1"
