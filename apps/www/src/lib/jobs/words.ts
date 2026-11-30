@@ -14,19 +14,19 @@ import {
 import type { Track } from "@some-ui/job-desk"
 import { LAPSE_DAYS } from "@some-ui/job-desk"
 
+import type { Course } from "./course"
 import type {
-  Course,
   DebriefResult,
   FrictionChip,
   Outcome,
   PassReason,
   ShareKind,
-  Standing,
 } from "./model"
 import type { NoticeState } from "./notice"
 import type { Pivot, Sort, Stand } from "./record-view"
 import { STANDS } from "./record-view"
 import type { NoticeView } from "./runtime"
+import type { Standing } from "./standing"
 
 /** The digest on show is from an earlier day than today's. */
 export const notToday = (day: string): string =>

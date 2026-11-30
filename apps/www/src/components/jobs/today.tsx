@@ -26,21 +26,18 @@ import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
+import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
-import {
-  currentDigest,
-  decisionOf,
-  disagreed,
-  kitOf,
-  openOf,
-  picksStanding,
-  placesFull,
-  progressOf,
-  standingOf,
-} from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
 import { pickOffer, TODAY_PLACES } from "@/lib/jobs/offers"
 import type { PickAffordance } from "@/lib/jobs/offers"
+import {
+  decisionOf,
+  openOf,
+  picksStanding,
+  progressOf,
+  standingOf,
+} from "@/lib/jobs/standing"
 import { doneOn, nextPick } from "@/lib/jobs/today"
 import {
   answersDrafted,
