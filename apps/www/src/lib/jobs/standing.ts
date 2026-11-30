@@ -12,7 +12,11 @@ import { hasLapsed, lapsesOn } from "@some-ui/job-desk"
 import type { DebriefResult, JobEvent, JobsState, PickRef } from "./model"
 
 /** The event types that decide a pick: the latest one stands. */
-export const DECIDED = new Set(["taken", "passed", "archived"])
+export const DECIDED: ReadonlySet<string> = new Set([
+  "taken",
+  "passed",
+  "archived",
+])
 
 function pickEvents(
   log: ReadonlyArray<JobEvent>,
