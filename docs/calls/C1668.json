@@ -1,0 +1,20 @@
+{
+  "id": "C1668",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "server:apps/servers/file_host/src/nudge/sweep.rs",
+    "server:crates/db/outcome/src/repository.rs",
+    "server:crates/db/engagement/src/repository.rs",
+    "server:docs/study-nudge.md"
+  ],
+  "chose": "The nudge's history is never swept. The owner's words: \"Stop deleting, keep all.\" activity_outcome (was 365 days) and intervention_log (was 90 days) keep every row.",
+  "options": [
+    "Keep all (taken)",
+    "Keep the sweeps",
+    "Export a durable copy, then delete"
+  ],
+  "gray": "The waker deleted study history against \"Never lose the record\".",
+  "undo": "Restore sweep_history and the two prunes.",
+  "refs": ["server#492", "server#1291"]
+}
