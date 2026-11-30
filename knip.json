@@ -109,6 +109,9 @@
     "packages/speech": {
       "entry": ["src/index.ts", "src/web-speech.ts", "src/native.ts"]
     },
+    "packages/server-routes": {
+      "entry": ["src/generated/types.ts"]
+    },
     "packages/job-desk": {
       "entry": ["src/index.ts", "src/sample.ts"]
     },

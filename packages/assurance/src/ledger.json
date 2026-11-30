@@ -1653,7 +1653,7 @@
             "server:apps/servers/file_host/src/nudge/waker/tests.rs#a_pass_keeps_every_row_of_the_nudge_history",
             "some-ui:apps/www/src/lib/device-backend/__tests__/storage-bounds.test.ts#keeps the latest 16 contexts"
           ],
-          "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row except release()'s undelivered claims, whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
+          "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row except release()'s undelivered claims and an account's delete, whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
           "evidence": [
             {
               "class": "structural",

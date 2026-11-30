@@ -233,12 +233,15 @@ SN1 landed; 106 are left as debt.
 >   inside the `Grandfathered:` group; that adds an entry, or raises a count,
 >   under an `Apart:` line that names no reason, or one whose file's
 >   workspace `package.json` (the nearest one above the file, which this
->   falsifier names) declares `@some-ui/core-utils`; that puts any path but
+>   falsifier names) declares `@some-ui/core-utils` in any of its dependency fields
+>   (`dependencies`, `devDependencies`, `peerDependencies` or
+>   `optionalDependencies`); that puts any path but
 >   `packages/core-utils/src/lib/listeners.ts` in any group headed `Owner:`; or
 >   that rewords or deletes an `Apart:` line, or splits a group, so an entry
 >   loses its reason. Also by a `package.json` hunk that gives the workspace
 >   of a file listed under `Apart:` a dependency on `@some-ui/core-utils`
->   while the entry stays. Also by a
+>   while the entry stays, or that adds, removes or moves a `package.json`
+>   so that the nearest one above such a file becomes one that declares it. Also by a
 >   hunk to `packages/eslint/src/listener-sets.ts`,
 >   `packages/eslint/src/site-count.ts` (its scope and allowlist parsing),
 >   `scripts/check-listener-sets.ts`, the root `lint` script or pr.yml's
