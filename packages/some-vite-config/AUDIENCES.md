@@ -192,7 +192,7 @@ inside such a file.
   a path below its `index.ts` (the build allows it: the importer of the gated workspace is then
   the door's own module); or a hunk to `apps/www/build.profiles.ts` that adds a directory to
   `doors` whose `index.ts` does not meet the claim, or to `profileBuildEnv` in
-  `apps/www/build.paths.ts` that sets `VITE_DEVICE_BACKEND` to `"true"` in a profile carrying
+  `apps/www/build.profiles.ts` that sets `VITE_DEVICE_BACKEND` to `"true"` in a profile carrying
   `web`; or a hunk to `apps/www/vite.config.ts` that drops `import.meta.env.VITE_PAGES_SITE` from
   the `define`, or that changes what sets it to `"true"` (`isPagesSiteBuild`, or what it reads:
   `isPagesBuild`, `isFitHarnessBuild`, `isStageBuild`) so that a build other than the public
@@ -201,7 +201,7 @@ inside such a file.
   rule off for some, or changes a block's `files` or `ignores` so a `src/` file is in no block
   that carries it; or one that adds a door to `doors` without a pattern of its own.
 - _Scope:_ the directories in `doors` (`apps/www/build.profiles.ts`), imports of them from the
-  rest of `apps/www`, `doors` itself, `profileBuildEnv` in `apps/www/build.paths.ts`, and, in
+  rest of `apps/www`, `doors` itself, `profileBuildEnv` in `apps/www/build.profiles.ts`, and, in
   `apps/www/vite.config.ts`, the `VITE_PAGES_SITE` define and `isPagesSiteBuild` with what it
   reads. Held when written:
   `web-surface/index.ts`'s two exports then (`WEB_PANELS`, `ExtensionsComb`) both sat behind the
@@ -232,7 +232,8 @@ separate entry, a route tree per deployable) the repository pays for that, not t
 
 `pnpm --filter www check:bundle-paths` (`apps/www/check-bundle-paths.ts`, rules in
 `apps/www/build.paths.ts`, reader and checks in `src/bundle-paths/`) holds www to it. It
-builds every deployable profile the way its deployable does (`profileBuildEnv`; not the
+builds every deployable profile the way its deployable does (`profileBuildEnv`, in
+`apps/www/build.profiles.ts`; not the
 capture-only `snips`), plus `--manifest` and
 hidden sourcemaps, so the code checked is byte-for-byte what ships. It runs in root `pnpm lint`,
 and in `pr.yml`'s Node job, which runs for any change that is not Markdown

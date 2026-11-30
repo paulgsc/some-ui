@@ -15,7 +15,7 @@ import type { RuntimeMode } from "@some-ui/fetch-kit"
  * mDNS host and a localhost preview), and not `import.meta.env.PROD` (true for
  * both Docker and Pages). `VITE_STATIC_DATA` is set only for the viewer's
  * builds: by those two workflows, and wherever a check builds one
- * (build.paths.ts's `profileBuildEnv`, pr.yml, the local-mode and composer
+ * (build.profiles.ts's `profileBuildEnv`, pr.yml, the local-mode and composer
  * test harnesses). So "unset" means "this build serves public/".
  */
 export const DATA_MODE: RuntimeMode =
