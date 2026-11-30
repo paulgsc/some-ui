@@ -1,6 +1,9 @@
 /**
  * What the mailbox keeps, and the one adapter that keeps it in D1.
  *
+ * MB1 (retired): an item never changes, and leaves `item` only into
+ * `archived`; MB5 carries it, with home's index's exception.
+ *
  * MB5: an item never changes, and leaves `item` only into `archived`, or, in
  * a view folder (`VIEWS`: home's index), once a newer item of its kind is
  * live; no code may issue `INSERT OR REPLACE`, which the
@@ -49,7 +52,7 @@ export function isView(folder: Folder): folder is View {
 /** Who put an item. A restored item keeps its first putter. */
 export type Putter = "routine" | "home"
 
-/** The name of each token, and what it may do (`ROLES` in `core.ts`). */
+/** The name of each token, and what it may do (`ROLES` in `roles.ts`). */
 export type Role = Putter | "archive"
 
 export type ItemMeta = {
