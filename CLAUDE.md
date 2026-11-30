@@ -193,7 +193,7 @@ If you need a snapshot the bot hasn't delivered yet, follow
 `migrations/*.up.sql` files to a throwaway SQLite db (Python's built-in `sqlite3`
 module works fine and avoids needing `sqlx-cli`), set `DATABASE_URL` to it, run
 `cargo run --bin dump-routes -p file_host` into one file and `-- --ts` into another,
-then pass both to `scripts/sync-server-routes.sh <json> <ts> --verify`. The diff it
+then pass both to `scripts/sync-server-routes.sh <json> <ts> --verify` (a third, the `dump-types` output, is optional). The diff it
 prints should be exactly the routes that changed, nothing else. Never hand-edit
 `routes.server.json` or `routes.ts` to add a route; both are generated, and a
 hand-written entry can silently drift from what the server actually serves.

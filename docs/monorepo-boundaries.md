@@ -233,8 +233,9 @@ SN1 landed; 106 are left as debt.
 >   inside the `Grandfathered:` group; that adds an entry, or raises a count,
 >   under an `Apart:` line that names no reason, or one whose file's
 >   workspace `package.json` (the nearest one above the file, which this
->   falsifier names) declares `@some-ui/core-utils` in `dependencies`,
->   `devDependencies` or `peerDependencies`; that puts any path but
+>   falsifier names) declares `@some-ui/core-utils` in any of its dependency fields
+>   (`dependencies`, `devDependencies`, `peerDependencies` or
+>   `optionalDependencies`); that puts any path but
 >   `packages/core-utils/src/lib/listeners.ts` in any group headed `Owner:`; or
 >   that rewords or deletes an `Apart:` line, or splits a group, so an entry
 >   loses its reason. Also by a `package.json` hunk that gives the workspace
