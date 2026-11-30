@@ -15,17 +15,24 @@
  *   away and why (`./model`'s `Refusal`), or threw. A throw is home not
  *   answering (`unanswered`), the phone blocked from reaching it
  *   (`blockedOf`, NA1), or a fault on this phone, which its caller reports.
+ * - **A pairing's end** (`pairRefusalOf`, `thrownFailureOf`): an answer
+ *   other than 200, or the request throwing, made the `./model`
+ *   `PairFailure` the pairing form says.
  */
+import type { HomeAnswer } from "@some-ui/core-utils"
 import { assertNever, isRecord } from "@some-ui/core-utils"
 
 import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answer"
 import {
+  blockedReason,
   HomeBlockedError,
   HomeNoAnswerError,
+  phoneOnline,
 } from "@/lib/device-backend/native-http/no-answer"
 import { isFileHostTimeout } from "@/lib/file-host-config/client"
 
-import type { HomeLinkEvent, Run } from "./model"
+import { errorCodeOf, overloaded } from "./answers"
+import type { HomeLinkEvent, PairFailure, Run } from "./model"
 
 /**
  * The pairing record on the phone. `phoneId` is home's id for this phone
@@ -179,4 +186,43 @@ export function blockedOf(error: unknown): HomeBlockedReason | null {
     if (cause instanceof HomeBlockedError) return cause.reason
   }
   return null
+}
+
+/**
+ * What a pairing answer other than 200 says. A 503 is read by its code
+ * (#3099): `service_overloaded` with a `Retry-After` is home shedding load
+ * for a while; without one, it is home's cap on pairing attempts, which no
+ * wait lifts soon; anything else is pairing not set up there.
+ */
+export function pairRefusalOf(answer: HomeAnswer): PairFailure {
+  const { status } = answer
+  if (status === 422) return "bad-code"
+  if (status === 429) return "too-many"
+  if (status === 503) {
+    if (overloaded(answer)) return "busy"
+    // Overloaded with no wait to keep: home's cap on tries (#3099).
+    return errorCodeOf(answer) === "service_overloaded"
+      ? "too-many"
+      : "not-set-up"
+  }
+  // A www host without the proxy path, say: nothing there pairs.
+  if (status === 404 || status === 405) return "not-home"
+  return "other"
+}
+
+/**
+ * What a pairing request that threw says: a certificate this phone doesn't
+ * trust, a name it can't find (NA1, `native-http`'s `blockedReason`), or no
+ * answer.
+ */
+export function thrownFailureOf(error: unknown): PairFailure {
+  // A silence first: offline, every name fails as a blocked one would.
+  if (unanswered(error)) return "unreachable"
+  const blocked =
+    error instanceof HomeBlockedError
+      ? error.reason
+      : blockedReason(error, phoneOnline())
+  if (blocked === "trust") return "untrusted"
+  if (blocked === "name") return "no-name"
+  return "unreachable"
 }
