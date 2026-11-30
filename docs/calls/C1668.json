@@ -8,13 +8,7 @@
     "server:crates/db/engagement/src/repository.rs",
     "server:docs/study-nudge.md"
   ],
-  "chose": "The nudge's history is never swept. The owner's words: \"Stop deleting, keep all.\" activity_outcome (was 365 days) and intervention_log (was 90 days) keep every row.",
-  "options": [
-    "Keep all (taken)",
-    "Keep the sweeps",
-    "Export a durable copy, then delete"
-  ],
-  "gray": "The waker deleted study history against \"Never lose the record\".",
+  "chose": "The owner's words: \"Stop deleting, keep all.\" As Claude restates them, the nudge waker's history sweep goes: activity_outcome (swept at 365 days) and intervention_log (swept at 90 days) are no longer swept by age.",
   "undo": "Restore sweep_history and the two prunes.",
   "refs": ["server#492", "server#1291"]
 }

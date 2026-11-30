@@ -1646,18 +1646,18 @@
           "id": "NW3",
           "kind": "RE9",
           "property": "work",
-          "claim": "What the study nudge keeps stays within its stated bounds, and it deletes no history.",
-          "requirement": "The nudge deletes no history: intervention_log and activity_outcome keep every row (owner, 2026-11-29). Presence leases are at most 16 per person, and the charge and gate one row per person and class.",
+          "claim": "What the study nudge keeps stays within its stated bounds, and none of its history is swept by age.",
+          "requirement": "No row of intervention_log or activity_outcome is swept by age (owner, 2026-11-29); EngagementRepository::release removes only a claimed intervention_log row nothing was delivered for, and an account's delete takes its rows. Presence leases are at most 16 per person, and the charge and gate one row per person and class.",
           "verdict": "holds",
           "proof": [
             "server:apps/servers/file_host/src/nudge/waker/tests.rs#a_pass_keeps_every_row_of_the_nudge_history",
             "some-ui:apps/www/src/lib/device-backend/__tests__/storage-bounds.test.ts#keeps the latest 16 contexts"
           ],
-          "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
+          "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row except release()'s undelivered claims, whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
           "evidence": [
             {
               "class": "structural",
-              "says": "OutcomeRepository::prune, EngagementRepository::prune_intervention_log and their retention constants are deleted, and activity_outcome has an append-only trigger (migration 20261129000100), so nothing on home deletes the nudge's history.",
+              "says": "OutcomeRepository::prune, EngagementRepository::prune_intervention_log and their retention constants are deleted, so no row is swept by age; activity_outcome's trigger (migration 20261129000100) refuses an update, so a kept outcome is never rewritten.",
               "ref": "server:crates/db/outcome/src/repository.rs"
             },
             {
@@ -1679,7 +1679,7 @@
             },
             {
               "on": "2026-11-29",
-              "change": "The sweeps are gone; intervention_log and activity_outcome keep every row, whether the nudge is on or off.",
+              "change": "The sweeps are gone: no row of intervention_log or activity_outcome is swept by age, whether the nudge is on or off.",
               "why": "The owner chose to keep the record over a horizon: \"Stop deleting, keep all.\" (C1668).",
               "decision": "https://github.com/paulgsc/server/issues/492"
             }
