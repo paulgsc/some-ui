@@ -7,7 +7,7 @@
     "server:crates/db/cards_essay/src/lib.rs",
     "server:migrations/20261130000100_add_superseded_to_cards_essay_video_deletion.up.sql"
   ],
-  "chose": "C1642's \"retire old\" read as: once home holds a later essay of a slug, the older is let go for good whatever its state (refused, waiting, or given and not yet made), as a recorded let-go, cause superseded in cards_essay_video_deletion, so every list obeys it at once; a made video is never let go. This rebuilds an append-only table for the new CHECK value, every row and trigger kept and a test holding both.",
+  "chose": "C1642's \"retire old\" read as: once home holds a later essay of a slug, the older is let go for good whatever its state (refused, waiting, or given and not yet made), unless a render of it is under way, it has a recorded link, or its folders can't be read, as a recorded let-go, cause superseded in cards_essay_video_deletion, so every list obeys it at once; a made video is never let go. This rebuilds an append-only table for the new CHECK value, every row and trigger kept and a test holding both.",
   "options": [
     "Any older essay of the slug with no video, as a superseded receipt",
     "Only an older essay refused page-gone or walk-gone, derived and filtered at each list",
