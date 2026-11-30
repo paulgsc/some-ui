@@ -11,7 +11,7 @@ import type { Dispatch } from "@soundbites/components/studio/parts"
 import { WORDS } from "@soundbites/components/studio/parts"
 import type { Project } from "@soundbites/lib/project/model"
 import { ideasAnswering } from "@soundbites/lib/studio/selectors"
-import type { StudioState } from "@soundbites/lib/studio/state"
+import type { StudioState, WatchScreen } from "@soundbites/lib/studio/state"
 import type { OriginView } from "@soundbites/lib/studio/view"
 import { originView } from "@soundbites/lib/studio/view"
 import {
@@ -21,8 +21,6 @@ import {
   shotAt,
 } from "@soundbites/lib/studio/watch"
 import { Mic, Square } from "lucide-react"
-
-type WatchScreen = Extract<StudioState["screen"], { kind: "watch" }>
 
 /** The picked render, played from the file where it is: never copied in. */
 const ReviewVideo = ({
