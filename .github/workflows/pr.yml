@@ -525,7 +525,7 @@ jobs:
             "FROM $base" \
             'WORKDIR /opt/some-ui' \
             'COPY . .' \
-            'RUN corepack enable && sh infra/render/build.sh && test -f apps/www/out/stage/index.html' \
+            'RUN npm uninstall --global yarn && npm install --global corepack@0.36.0 && corepack enable && sh infra/render/build.sh && test -f apps/www/out/stage/index.html' \
             > "$RUNNER_TEMP/stage.Dockerfile"
           cp infra/render/Dockerfile.dockerignore "$RUNNER_TEMP/stage.Dockerfile.dockerignore"
           docker build --file "$RUNNER_TEMP/stage.Dockerfile" .

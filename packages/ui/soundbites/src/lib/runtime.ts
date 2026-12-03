@@ -54,6 +54,12 @@ export type SoundbitesPorts = {
   marks?: MarkOwing | undefined
   /** The microphone's deadlines unless a test gives its own. */
   deadlines?: TakeDeadlines | undefined
+  /**
+   * How often a take's level and time left are read (`TAKE_TICK_MS`) unless
+   * a test gives its own: one that runs a whole minute ticks less often, so
+   * it renders a few dozen times rather than hundreds (#3644).
+   */
+  tickMs?: number | undefined
 }
 
 export type SoundbitesOptions = {
@@ -109,7 +115,7 @@ export function createSoundbites(
       owner: ports.owner,
       deadlines: ports.deadlines,
       player: ports.player,
-      tickMs: TAKE_TICK_MS,
+      tickMs: ports.tickMs ?? TAKE_TICK_MS,
       // A kept take is stamped here with what the app knew as it was
       // handed over.
       keep: (take, _answers, supersedes, done) => {
