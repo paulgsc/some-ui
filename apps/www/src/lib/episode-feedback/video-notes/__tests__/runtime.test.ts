@@ -179,7 +179,7 @@ describe("the video notes runtime", () => {
     await settle()
     notes.keep({ ...open("b", 2000), picked: ["pacing"] })
     const { state, sending } = notes.getSnapshot()
-    expect(sending).toEqual({ kind: "sent", count: 1 })
+    expect(sending).toEqual({ kind: "sent", count: 1, left: 0 })
     expect(state.working).toMatchObject({ downloaded: ["a"] })
   })
 
@@ -234,10 +234,14 @@ describe("the video notes runtime", () => {
     await settle()
     expect(clear).not.toHaveBeenCalled()
     expect(notes.getSnapshot().state.asking?.name).toBe("other.mp4")
-    expect(notes.getSnapshot().sending).toEqual({ kind: "sent", count: 1 })
+    expect(notes.getSnapshot().sending).toEqual({
+      kind: "sent",
+      count: 1,
+      left: 0,
+    })
   })
 
-  it("names no clip it couldn't read, and still downloads", async () => {
+  it("names no clip it couldn't read, and leaves its note waiting", async () => {
     const { notes, say, share } = made({
       audio: () => Promise.reject(new Error("unreadable")),
     })
@@ -247,7 +251,13 @@ describe("the video notes runtime", () => {
     notes.download()
     await settle()
     expect(share).toHaveBeenCalledOnce()
-    expect(notes.getSnapshot().sending).toEqual({ kind: "sent", count: 1 })
+    // The note whose clip was left out still waits to be downloaded.
+    expect(notes.getSnapshot().sending).toEqual({
+      kind: "sent",
+      count: 0,
+      left: 1,
+    })
+    expect(notes.getSnapshot().state.working).toMatchObject({ downloaded: [] })
   })
 
   it("starts over after a download, letting the takes go and keeping the video", async () => {

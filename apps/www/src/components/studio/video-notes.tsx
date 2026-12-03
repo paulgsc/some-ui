@@ -513,7 +513,7 @@ const SendingNotice = ({
       return <Notice>{WORDS.sending.making}</Notice>
     }
     case "sent": {
-      return <Notice>{WORDS.sending.sent(sending.count)}</Notice>
+      return <Notice>{WORDS.sending.sent(sending.count, sending.left)}</Notice>
     }
     case "cancelled": {
       return <Notice>{WORDS.sending.cancelled}</Notice>

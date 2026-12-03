@@ -43,7 +43,8 @@ export type Refused = "video" | "restart"
 export type Sending =
   | { readonly kind: "idle" }
   | { readonly kind: "making" }
-  | { readonly kind: "sent"; readonly count: number }
+  /** `left`: notes whose clip couldn't be read, still waiting. */
+  | { readonly kind: "sent"; readonly count: number; readonly left: number }
   | { readonly kind: "cancelled" }
   /** `summary` in the person's terms, from the share sheet; null when the zip couldn't be made. */
   | { readonly kind: "failed"; readonly summary: string | null }
@@ -188,6 +189,10 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     )
     const clips = read.filter((clip) => clip !== null)
     const heard = new Set(clips.map((clip) => clip.name))
+    // A take the phone holds but couldn't read: its note isn't carried.
+    const unread = new Set(
+      files.filter(({ name }) => !heard.has(name)).map(({ take }) => take)
+    )
     const indexed = {
       ...index,
       notes: index.notes.map((note) =>
@@ -202,11 +207,18 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
       new Blob([new Uint8Array(zip)], { type: "application/zip" })
     )
     if (came.status === "succeeded" && came.value === "shared") {
-      const ids = working.notes.map((note) => note.id)
-      // A mark the phone couldn't store leaves those notes waiting: the
-      // download went out, and they are offered again.
+      const ids = working.notes
+        .filter((note) => note.take === null || !unread.has(note.take))
+        .map((note) => note.id)
+      // Only the notes the zip carried are marked, so one whose clip was
+      // left out still waits and is never let go unasked. A mark the phone
+      // couldn't store leaves them waiting too, offered again.
       move(step(state, { type: "downloaded", ids }), null)
-      sending = { kind: "sent", count: ids.length }
+      sending = {
+        kind: "sent",
+        count: ids.length,
+        left: working.notes.length - ids.length,
+      }
       publish()
       return "sent"
     }

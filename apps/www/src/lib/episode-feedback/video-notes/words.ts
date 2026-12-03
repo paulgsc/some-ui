@@ -73,8 +73,10 @@ export const VIDEO_NOTES_WORDS = {
     "Every note here is downloaded. Starting over lets them and what you said go from this phone, and keeps the video.",
   sending: {
     making: "Making the zip…",
-    sent: (n: number): string =>
-      `${notes(n)} went to the share sheet as one zip.`,
+    sent: (n: number, left: number): string =>
+      left === 0
+        ? `${notes(n)} went to the share sheet as one zip.`
+        : `${notes(n)} went to the share sheet as one zip. The phone couldn't read what was said on ${notes(left)}, so ${left === 1 ? "it waits" : "they wait"} to be downloaded again.`,
     cancelled: "Nothing was downloaded.",
     failed: (summary: string | null): string =>
       `Nothing was downloaded. ${summary ?? "The phone couldn't make the zip. Try again."}`,
