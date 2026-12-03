@@ -47,7 +47,8 @@ export function testDesk(
   owner: MicOwner,
   limits: TakeLimits,
   marks?: MarkOwing,
-  shape?: DeskShape
+  shape?: DeskShape,
+  tickMs?: number
 ): TestDesk {
   desks += 1
   const takes = deskList(`test-desk-${String(desks)}`, limits.max)
@@ -85,6 +86,7 @@ export function testDesk(
       kept,
       marks,
       from: "leetype",
+      tickMs,
     },
     limits,
     shape
