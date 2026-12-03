@@ -42,7 +42,10 @@ export const VIDEO_NOTES_WORDS = {
   refused: {
     unwritable:
       "The phone couldn't keep this note. What you said and picked is still here; try again.",
-    full: "This video already has two hundred notes, so the phone can't keep another. Download them and load the video again to start over.",
+    full: "This video already has two hundred notes, so the phone can't keep another. Download them, then start over on this video.",
+    /** The desk keeps sixty takes, said again ones and unkept ones included. */
+    takesFull:
+      "The phone already keeps sixty takes on this video, each one said again included, so it can't keep another. Download the notes, then start over on this video.",
   },
   menu: {
     noteHere: "Speak a note here",
@@ -70,6 +73,10 @@ export const VIDEO_NOTES_WORDS = {
     close: "Close",
   },
   download: (n: number): string => `Download all (${n})`,
+  /** Once every note is downloaded: the notes and what was said go. */
+  restart: "Start over on this video",
+  restartLine:
+    "Every note here is downloaded. Starting over lets them and what you said go from this phone, and keeps the video.",
   sending: {
     making: "Making the zip…",
     sent: (n: number): string =>

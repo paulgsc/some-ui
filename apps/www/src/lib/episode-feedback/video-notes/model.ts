@@ -87,6 +87,11 @@ export type Event =
   | { readonly type: "replaced" }
   /** The asked replacement is called off: the video stays. */
   | { readonly type: "stayed" }
+  /**
+   * Start over on the same video: its notes go, once every one of them was
+   * downloaded. With any still waiting, nothing changes.
+   */
+  | { readonly type: "restarted" }
 
 export const sameVideo = (a: VideoFile, b: VideoFile): boolean =>
   a.name === b.name && a.bytes === b.bytes
@@ -136,6 +141,11 @@ export function step(state: State, event: Event): State {
     }
     case "stayed": {
       return { ...state, asking: null }
+    }
+    case "restarted": {
+      return working.kind === "working" && waiting(working).length === 0
+        ? { ...fresh(working.video), open: state.open }
+        : state
     }
     default: {
       return assertNever(event)

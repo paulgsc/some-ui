@@ -192,7 +192,9 @@ const PauseNote = ({
         takes={takes}
         label={WORDS.speak}
         full={
-          full ? <p className="text-sm">{WORDS.refused.full}</p> : undefined
+          full ? (
+            <p className="text-sm">{WORDS.refused.takesFull}</p>
+          ) : undefined
         }
       />
       <fieldset className="flex flex-col gap-2">
@@ -567,6 +569,14 @@ const NoteList = ({
           {WORDS.download(kept.length)}
         </Button>
       )}
+      {kept.length > 0 && waitingNow === 0 && (
+        <>
+          <p className="text-muted-foreground text-sm">{WORDS.restartLine}</p>
+          <Button size="sm" variant="outline" onClick={notes.restart}>
+            {WORDS.restart}
+          </Button>
+        </>
+      )}
     </section>
   )
 }
@@ -608,7 +618,14 @@ export const VideoNotesScreen = ({
     notes.getSnapshot
   )
   const zoom = useMemo(() => createPinchZoom(), [])
-  useEffect(() => notes.close, [notes])
+  // Leaving lets the video's address go, and stops a note's clip playing.
+  useEffect(
+    () => (): void => {
+      notes.close()
+      videoNoteTakes().pattern.stopPlaying()
+    },
+    [notes]
+  )
   const { working } = state
   const kept = working.kind === "working" ? working.notes : []
   const waitingNow = working.kind === "working" ? waiting(working).length : 0

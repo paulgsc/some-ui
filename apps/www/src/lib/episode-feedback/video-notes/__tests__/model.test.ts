@@ -137,4 +137,19 @@ describe("notes on a video file", () => {
       }).success
     ).toBe(true)
   })
+
+  it("starts over on the same video only once every note was downloaded", () => {
+    const kept = run(
+      { type: "picked", file: essay },
+      { type: "kept", note: note("a", 3000) }
+    )
+    expect(step(kept, { type: "restarted" })).toBe(kept)
+    const downloaded = step(kept, { type: "downloaded", ids: ["a"] })
+    expect(step(downloaded, { type: "restarted" }).working).toEqual({
+      kind: "working",
+      video: essay,
+      notes: [],
+      downloaded: [],
+    })
+  })
 })

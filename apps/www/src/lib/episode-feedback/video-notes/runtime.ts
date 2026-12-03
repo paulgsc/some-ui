@@ -103,6 +103,8 @@ export type VideoNotes = {
   readonly replace: () => void
   /** Keeps the old video. */
   readonly stay: () => void
+  /** Starts over on this video once every note was downloaded: notes and takes go. */
+  readonly restart: () => void
   /** The screen left: the address goes. */
   readonly close: () => void
 }
@@ -275,6 +277,13 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
       })
     },
     replace,
+    restart: (): void => {
+      const next = step(state, { type: "restarted" })
+      if (next === state) return
+      // The same video stays, so `move` lets no takes go: the notes' do here.
+      if (move(next)) ports.takes.clear()
+      publish()
+    },
     stay: (): void => {
       asked = null
       state = step(state, { type: "stayed" })
