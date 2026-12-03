@@ -7,9 +7,10 @@ import type { JSX } from "react"
 import { dayOf, median } from "@some-ui/core-utils"
 
 import { useMinuteClock } from "@/lib/clock"
+import { applicationsOf, courseOf } from "@/lib/jobs/course"
 import { kindJourney } from "@/lib/jobs/journey"
-import { applicationsOf, courseOf, lastDelivered } from "@/lib/jobs/model"
 import { rowOf } from "@/lib/jobs/record-view"
+import { lastDelivered } from "@/lib/jobs/sent"
 import { FILE_NAMES } from "@/lib/jobs/words"
 
 import { Applications } from "./applications"

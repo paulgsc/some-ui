@@ -21,7 +21,7 @@ import { ExternalLink } from "lucide-react"
 
 import { phoneJobs } from "@/lib/jobs"
 import { eventJourney } from "@/lib/jobs/journey"
-import { draftVoice, SCOUT_OWNER } from "@/lib/jobs/model"
+import { draftVoice, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
 import {
   cantOpenLink,
   FILE_NAMES,

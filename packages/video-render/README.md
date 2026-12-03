@@ -56,11 +56,15 @@ Each module's header says why it is the way it is.
   by side on SOLO's whole scale, and two deep dives, then the weeks and next
   week, from one essay's data (`EssaySchema`, `some-ui.rust-essay/1`). Its
   format is pinned under `src/templates/rust-essay/`, beside its sample
-  essay; `essayScenes` gives the scenes in order, a group per ticket. www's
-  `/essay` stage draws it in template A, the call's two bubbles.
-  `essayCutList` lays a recording on a timeline (RR16, #2691): the tutor in
-  the voice its version gives each chapter (`essaySceneVoices`, C840), each answer the owner's own take, played whole and
-  named as theirs, not the speaker's; www's `record:essay` records it.
+  essay. `essay.ts` keeps that versioned schema, its parsing and the
+  sample; its pure readings and shared problem checks are `src/essay-reads.ts`,
+  its speakers and voices `src/essay-voices.ts`, and its scenes
+  `src/essay-scenes.ts`, where `essayScenes` gives them in order, a group
+  per ticket. www's `/essay` stage draws it in template A, the call's two
+  bubbles. `essayCutList` lays a recording on a timeline (RR16, #2691): the
+  tutor in the voice its version gives each chapter (`essaySceneVoices`,
+  C840), each answer the owner's own take, played whole and named as
+  theirs, not the speaker's; www's `record:essay` records it.
 - `src/clip.ts`: clips (SFEED7), what a user-facing change built, kept in
   `paulgsc/testing`'s `clips/` and listed for Studio's Library. A walked side
   is `motion walk`'s own folder. `render clip-check <folder>` checks it
@@ -109,6 +113,10 @@ Each module's header says why it is the way it is.
   the cut list (`CARDS-ROUTINE.md`), and code and home do the rest.
 - `src/timeline-v1.ts`: the build-journal skill's `timeline.json` shorts as
   cut list v2.
+- `src/cli-files.ts`, `src/cli-timeline.ts`, `src/cli-clones.ts` and
+  `src/cli-call-facts.ts`: what the command reads, by job: its input files, a
+  v1 short's timeline for `from-timeline`, the clones behind `cards-check`
+  and `cards-stale`, and the GitHub searches behind `call-facts`.
 - `src/cli.ts`: the command, and its usage:
 
 ```sh

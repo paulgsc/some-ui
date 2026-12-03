@@ -10,7 +10,7 @@ import {
 } from "@video-render/cards-essay"
 import { parseCutList } from "@video-render/cut-list"
 import type { CutList } from "@video-render/cut-list"
-import { ESSAY_VOICES } from "@video-render/essay"
+import { ESSAY_VOICES } from "@video-render/essay-voices"
 import { readSeries } from "@video-render/node"
 import type { Series } from "@video-render/series"
 import {

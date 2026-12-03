@@ -11,9 +11,9 @@ import type { HomeAnswer } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
+import type { HomeLink } from "@/lib/home-link/contract"
 import type { HomeLinkEvent, HomeLinkState } from "@/lib/home-link/model"
 import { drainFree, INITIAL, mayPair, step } from "@/lib/home-link/model"
-import type { HomeLink } from "@/lib/home-link/runtime"
 import { createHomeLink } from "@/lib/home-link/runtime"
 
 const HOME = { base: "https://home.example/api/v1", host: "home.example" }

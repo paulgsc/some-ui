@@ -10,7 +10,7 @@ import { callForeign, reportFailure } from "@some-ui/intent-kit"
 
 import { foreignValue, isMissingPlugin } from "@/lib/intent/foreign"
 
-import type { CredentialPort } from "./runtime"
+import type { CredentialPort } from "./contract"
 
 type HomeCredentialPlugin = {
   read: () => Promise<{ record: string | null; lost: boolean }>

@@ -12,9 +12,9 @@ import { addFailureSink } from "@some-ui/intent-kit"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
+import type { HomeLink } from "@/lib/home-link/contract"
 import type { RoutinePorts, RoutineReads } from "@/lib/home-link/routine"
 import { createRoutineReads } from "@/lib/home-link/routine"
-import type { HomeLink } from "@/lib/home-link/runtime"
 
 const FILES = { files: [{ folder: "drama", name: "d.json", file: {} }] }
 const NO_FILES = { files: [] }
