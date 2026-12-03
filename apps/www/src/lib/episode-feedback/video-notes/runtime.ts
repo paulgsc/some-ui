@@ -5,7 +5,7 @@
  * and calls the actions; it never awaits.
  *
  * - **Notes that leave take their takes** (C1672): every step that lets
- *   notes go (`notesLeft`: a video replaced, or started over) clears the
+ *   notes go (`takesGo`: a video replaced, or started over) clears the
  *   desk, once the new state is stored. A store refused changes nothing.
  * - **A download is one at a time.** A second while one runs is ignored. Its
  *   end marks the notes it carried as downloaded only if they are still
@@ -29,10 +29,10 @@ import type { FileNote, State, VideoFile, Working } from "./model"
 import {
   fileNoteLine,
   fileNoteOf,
-  notesLeft,
   sameVideo,
   START,
   step,
+  takesGo,
   waiting,
 } from "./model"
 
@@ -73,7 +73,7 @@ export type VideoNotesPorts = {
     /** Every take's id and kind of audio. */
     readonly clips: () => ReadonlyMap<string, Clip>
     readonly audio: (id: string) => Promise<Blob | null>
-    /** Lets every take on the desk go, with its audio. */
+    /** Lets every take on the desk go, with its audio, stopping one playing. */
     readonly clear: () => void
   }
   /** Where a failure goes: logged, never shown. */
@@ -139,7 +139,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
    * is said as `change` when there is one to say; says whether it moved.
    */
   const move = (next: State, change: Refused | null): boolean => {
-    const left = notesLeft(state.working, next.working)
+    const left = takesGo(state.working, next.working)
     const stored =
       next.working === state.working || ports.store.write(next.working)
     refused = stored ? null : change

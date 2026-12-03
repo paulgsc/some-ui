@@ -9,9 +9,9 @@ import { describe, expect, it } from "vitest"
 import type { FileNote, State } from "@/lib/episode-feedback/video-notes"
 import {
   fileNoteOf,
-  notesLeft,
   START,
   step,
+  takesGo,
   waiting,
   WorkingSchema,
 } from "@/lib/episode-feedback/video-notes"
@@ -80,7 +80,7 @@ describe("notes on a video file", () => {
       notes: [],
       downloaded: [],
     })
-    expect(notesLeft(kept.working, replaced.working)).toBe(true)
+    expect(takesGo(kept.working, replaced.working)).toBe(true)
   })
 
   it("replaces at once when every note was downloaded", () => {
@@ -108,14 +108,16 @@ describe("notes on a video file", () => {
     expect(waiting(state.working).map(({ id }) => id)).toEqual(["b"])
   })
 
-  it("lets notes go when the video changes or starts over, and only then", () => {
+  it("lets takes go when the video changes or starts over, and only then", () => {
     const empty = run({ type: "picked", file: essay })
     const kept = step(empty, { type: "kept", note: note("a", 3000) })
-    expect(notesLeft(START.working, empty.working)).toBe(false)
-    // A video with no notes yet leaves nothing to let go.
-    expect(notesLeft(empty.working, START.working)).toBe(false)
-    expect(notesLeft(kept.working, kept.working)).toBe(false)
-    expect(notesLeft(kept.working, empty.working)).toBe(true)
+    const another = run({ type: "picked", file: other })
+    expect(takesGo(START.working, empty.working)).toBe(false)
+    expect(takesGo(kept.working, kept.working)).toBe(false)
+    expect(takesGo(empty.working, kept.working)).toBe(false)
+    // A video with no kept notes may still hold a cancelled draft's takes.
+    expect(takesGo(empty.working, another.working)).toBe(true)
+    expect(takesGo(kept.working, empty.working)).toBe(true)
   })
 
   it("makes a note from a draft, its tags in the set's order", () => {

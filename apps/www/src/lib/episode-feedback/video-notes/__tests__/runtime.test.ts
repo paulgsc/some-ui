@@ -265,4 +265,13 @@ describe("the video notes runtime", () => {
     expect(notes.getSnapshot().src).toBe("blob:1")
     expect(notes.getSnapshot().state.working).toMatchObject({ notes: [] })
   })
+
+  it("lets a cancelled draft's takes go with its video, though no note was kept", () => {
+    const { notes, say, clear } = made()
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.pick(file("other.mp4"))
+    expect(notes.getSnapshot().state.asking).toBeNull()
+    expect(clear).toHaveBeenCalledOnce()
+  })
 })

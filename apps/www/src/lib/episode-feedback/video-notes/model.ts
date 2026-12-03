@@ -156,16 +156,15 @@ export function step(state: State, event: Event): State {
 }
 
 /**
- * Whether going from `before` to `after` let notes go: a video replaced, or
- * the same one started over. Then every take on the desk goes too, each a
- * note's or a draft's never kept.
+ * Whether going from `before` to `after` lets the desk's takes go: a video
+ * replaced, kept notes or not (a draft's takes never kept are its too), or
+ * the same one started over.
  */
-export const notesLeft = (before: Working, after: Working): boolean =>
+export const takesGo = (before: Working, after: Working): boolean =>
   before.kind === "working" &&
-  before.notes.length > 0 &&
   (after.kind === "empty" ||
     !sameVideo(before.video, after.video) ||
-    after.notes.length === 0)
+    (before.notes.length > 0 && after.notes.length === 0))
 
 /** The note an open draft becomes, made `now`, naming `take` if one was said. */
 export function fileNoteOf(

@@ -41,6 +41,8 @@ export function videoNotes(): VideoNotes {
         ),
       audio: videoNoteTakesDesk.audio,
       clear: () => {
+        // A clip of a note that is going may be playing: it stops with it.
+        videoNoteTakes().pattern.stopPlaying()
         videoNoteTakesDesk
           .phone()
           .letGo(videoNoteTakesDesk.kept().map((take) => take.id))
