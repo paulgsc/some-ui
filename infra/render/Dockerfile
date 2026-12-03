@@ -53,8 +53,11 @@ WORKDIR /opt/some-ui
 COPY . .
 
 # One install and one build for all of it (infra/render/build.sh says what it
-# builds, and who else runs it), then the stage into /opt/stage.
-RUN corepack enable \
+# builds, and who else runs it), then the stage into /opt/stage. The base's
+# Node (26 from Playwright 1.65) no longer bundles corepack, so it is
+# installed at a pinned version first.
+RUN npm install --global corepack@0.36.0 \
+    && corepack enable \
     && sh infra/render/build.sh \
     && mv apps/www/out/stage /opt/stage \
     && rm -rf apps/www/out /root/.cache /root/.local/share/pnpm/store
