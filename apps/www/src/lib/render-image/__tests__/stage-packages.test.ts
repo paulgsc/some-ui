@@ -150,15 +150,17 @@ describe("the render image's stage packages (RI3)", () => {
     expect(read("infra/render/build.sh")).toMatch(
       /^\s*pnpm exec tsx apps\/www\/scripts\/stage-packages\.ts --filters \|\| exit 1$/m
     )
-    const corepack = "npm install --global corepack@0.36.0"
+    const corepack = [
+      "npm uninstall --global yarn",
+      "npm install --global corepack@0.36.0",
+      "corepack enable",
+    ]
     const dockerfile = read("infra/render/Dockerfile")
-    expect(dockerfile).toContain(
-      `RUN ${corepack} \\\n    && corepack enable \\\n`
-    )
+    expect(dockerfile).toContain(`RUN ${corepack.join(" \\\n    && ")} \\\n`)
     expect(dockerfile).toMatch(/^\s*&& sh infra\/render\/build\.sh \\$/m)
     const job = read(".github/workflows/pr.yml")
     expect(job).toContain(
-      `'RUN ${corepack} && corepack enable && sh infra/render/build.sh`
+      `'RUN ${corepack.join(" && ")} && sh infra/render/build.sh`
     )
     // Through the image's own ignore file, not the root .dockerignore.
     expect(job).toMatch(
