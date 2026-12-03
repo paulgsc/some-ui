@@ -17,12 +17,6 @@ export const STRIP_KIND_WORDS = {
 const notes = (n: number): string => counted(n, "note")
 
 export const VIDEO_NOTES_WORDS = {
-  title: "Notes on a video",
-  intro:
-    "Load a video, watch it, and at any moment say what you think. Download the notes as one zip to share.",
-  /** On Studio's Feedback page, the way here. */
-  open: "Notes on a video file",
-  openLine: "Watch a video from the phone and talk over it",
   kept: "These notes stay on this phone and leave only in the zip you download. A new video replaces this one and its notes.",
   pick: "Pick a video",
   pickOther: "Load another video",

@@ -1,7 +1,7 @@
 import type { JSX } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { VIDEO_NOTES_WORDS } from "@/lib/episode-feedback/video-notes/words"
+import { STUDIO_INDEX_WORDS } from "@/lib/studio-index"
 import { StudioPage } from "@/components/studio/layout"
 import { VideoNotesScreen } from "@/components/studio/video-notes"
 
@@ -16,8 +16,8 @@ const Screen =
  */
 const VideoNotes = (): JSX.Element => (
   <StudioPage
-    heading={VIDEO_NOTES_WORDS.title}
-    intro={VIDEO_NOTES_WORDS.intro}
+    heading={STUDIO_INDEX_WORDS.videoNotes.heading}
+    intro={STUDIO_INDEX_WORDS.videoNotes.intro}
     back="feedback"
   >
     {Screen !== null && <Screen />}

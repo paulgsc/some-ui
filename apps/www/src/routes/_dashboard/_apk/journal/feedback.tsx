@@ -1,7 +1,6 @@
 import type { JSX } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { VIDEO_NOTES_WORDS } from "@/lib/episode-feedback/video-notes/words"
 import { KIND_WORDS, STUDIO_INDEX_WORDS } from "@/lib/studio-index"
 import { CardRoute } from "@/components/card-route"
 import { FeedbackNotes } from "@/components/studio/episode-feedback"
@@ -27,8 +26,8 @@ const Feedback = (): JSX.Element => (
     {Notes !== null && (
       <CardRoute to="/journal/video-notes">
         <TileBody
-          title={VIDEO_NOTES_WORDS.open}
-          line={VIDEO_NOTES_WORDS.openLine}
+          title={STUDIO_INDEX_WORDS.videoNotes.open}
+          line={STUDIO_INDEX_WORDS.videoNotes.openLine}
         />
       </CardRoute>
     )}
