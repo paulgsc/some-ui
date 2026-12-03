@@ -4,8 +4,9 @@
  * the download, and steps `./model`'s state. A screen reads `getSnapshot`
  * and calls the actions; it never awaits.
  *
- * - **A video that leaves takes its takes** (C1672): every step whose video
- *   is let go (`videoLeft`) clears the desk, after the new state is stored.
+ * - **Notes that leave take their takes** (C1672): every step that lets
+ *   notes go (`notesLeft`: a video replaced, or started over) clears the
+ *   desk, once the new state is stored. A store refused changes nothing.
  * - **A download is one at a time.** A second while one runs is ignored. Its
  *   end marks the notes it carried as downloaded only if they are still
  *   kept; and "download, then load the other" goes on to load only while
@@ -28,12 +29,15 @@ import type { FileNote, State, VideoFile, Working } from "./model"
 import {
   fileNoteLine,
   fileNoteOf,
+  notesLeft,
   sameVideo,
   START,
   step,
-  videoLeft,
   waiting,
 } from "./model"
+
+/** A change the phone couldn't store: of video, or starting over on it. */
+export type Refused = "video" | "restart"
 
 /** Where a download stands. */
 export type Sending =
@@ -49,8 +53,8 @@ export type Snapshot = {
   /** Where the player reads the open video from; null while none is open. */
   readonly src: string | null
   readonly sending: Sending
-  /** The phone couldn't store the last change of video, so nothing changed. */
-  readonly unsaved: boolean
+  /** What the phone couldn't store last, so nothing changed; null when it could. */
+  readonly refused: Refused | null
 }
 
 /** A file the phone handed over, as far as this reads it. */
@@ -116,11 +120,11 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
   let sending: Sending = { kind: "idle" }
   /** The file asked about, kept until it is loaded or called off. */
   let asked: PickedFile | null = null
-  let unsaved = false
-  let snapshot: Snapshot = { state, src, sending, unsaved }
+  let refused: Refused | null = null
+  let snapshot: Snapshot = { state, src, sending, refused }
 
   const publish = (): void => {
-    snapshot = { state, src, sending, unsaved }
+    snapshot = { state, src, sending, refused }
     listeners.notify()
   }
 
@@ -130,19 +134,26 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
   }
 
   /**
-   * Moves to `next` once the phone stored it, and lets the takes go with a
-   * video that left. A store refused changes nothing, screen or takes, and
-   * says so (`unsaved`); says whether it moved.
+   * Moves to `next` once the phone stored it, and lets the takes go with
+   * notes that left. A store refused changes nothing, screen or takes, and
+   * is said as `change` when there is one to say; says whether it moved.
    */
-  const move = (next: State): boolean => {
-    const left = videoLeft(state.working, next.working)
+  const move = (next: State, change: Refused | null): boolean => {
+    const left = notesLeft(state.working, next.working)
     const stored =
       next.working === state.working || ports.store.write(next.working)
-    unsaved = !stored
+    refused = stored ? null : change
     if (!stored) return false
     state = next
     if (left) ports.takes.clear()
     return true
+  }
+
+  /** Moves to `next` and plays `file`, once the phone stored it. */
+  const load = (next: State, file: Blob): void => {
+    if (!move(next, "video")) return
+    asked = null
+    openFile(file)
   }
 
   const said = (draft: Draft): string | null =>
@@ -169,15 +180,13 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
             ? null
             : { name, bytes: new Uint8Array(await audio.arrayBuffer()) }
         } catch (error) {
-          // A clip the phone can't read is named by no note in the index,
-          // which says so to whoever reads it; the failure is logged.
+          // A clip the phone can't read is named by no note in the index.
           ports.report(error)
           return null
         }
       })
     )
     const clips = read.filter((clip) => clip !== null)
-    // A clip that couldn't be read is named by no note in the index.
     const heard = new Set(clips.map((clip) => clip.name))
     const indexed = {
       ...index,
@@ -194,7 +203,9 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     )
     if (came.status === "succeeded" && came.value === "shared") {
       const ids = working.notes.map((note) => note.id)
-      move(step(state, { type: "downloaded", ids }))
+      // A mark the phone couldn't store leaves those notes waiting: the
+      // download went out, and they are offered again.
+      move(step(state, { type: "downloaded", ids }), null)
       sending = { kind: "sent", count: ids.length }
       publish()
       return "sent"
@@ -215,7 +226,6 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
         if (came === "sent") then?.()
       })
       .catch((error: unknown) => {
-        // The zip couldn't be made: logged, and said in the screen's words.
         ports.report(error)
         sending = { kind: "failed", summary: null }
         publish()
@@ -224,11 +234,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
 
   const replace = (): void => {
     if (state.asking === null || asked === null) return
-    const file = asked
-    if (move(step(state, { type: "replaced" }))) {
-      asked = null
-      openFile(file)
-    }
+    load(step(state, { type: "replaced" }), asked)
     publish()
   }
 
@@ -238,12 +244,11 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     pick: (file): void => {
       const picked: VideoFile = { name: file.name, bytes: file.size }
       const next = step(state, { type: "picked", file: picked })
-      if (next.asking !== null) {
+      refused = null
+      if (next.asking === null) load(next, file)
+      else {
         asked = file
         state = next
-      } else if (move(next)) {
-        asked = null
-        openFile(file)
       }
       publish()
     },
@@ -280,12 +285,12 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     restart: (): void => {
       const next = step(state, { type: "restarted" })
       if (next === state) return
-      // The same video stays, so `move` lets no takes go: the notes' do here.
-      if (move(next)) ports.takes.clear()
+      move(next, "restart")
       publish()
     },
     stay: (): void => {
       asked = null
+      refused = null
       state = step(state, { type: "stayed" })
       publish()
     },

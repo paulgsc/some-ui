@@ -205,7 +205,7 @@ describe("the video notes runtime", () => {
     notes.replace()
     const snapshot = notes.getSnapshot()
     expect(clear).not.toHaveBeenCalled()
-    expect(snapshot.unsaved).toBe(true)
+    expect(snapshot.refused).toBe("video")
     expect(snapshot.src).toBe("blob:1")
     expect(snapshot.state.working).toMatchObject({
       video: { name: "essay.mp4" },
@@ -261,6 +261,7 @@ describe("the video notes runtime", () => {
     await settle()
     notes.restart()
     expect(clear).toHaveBeenCalledOnce()
+    expect(notes.getSnapshot().refused).toBeNull()
     expect(notes.getSnapshot().src).toBe("blob:1")
     expect(notes.getSnapshot().state.working).toMatchObject({ notes: [] })
   })

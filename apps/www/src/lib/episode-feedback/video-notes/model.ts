@@ -89,7 +89,7 @@ export type Event =
   | { readonly type: "stayed" }
   /**
    * Start over on the same video: its notes go, once every one of them was
-   * downloaded. With any still waiting, nothing changes.
+   * downloaded and no other video is asked about. Otherwise nothing changes.
    */
   | { readonly type: "restarted" }
 
@@ -143,7 +143,9 @@ export function step(state: State, event: Event): State {
       return { ...state, asking: null }
     }
     case "restarted": {
-      return working.kind === "working" && waiting(working).length === 0
+      return working.kind === "working" &&
+        state.asking === null &&
+        waiting(working).length === 0
         ? { ...fresh(working.video), open: state.open }
         : state
     }
@@ -154,12 +156,16 @@ export function step(state: State, event: Event): State {
 }
 
 /**
- * Whether going from `before` to `after` let a video go: then every take on
- * the desk goes too, each a note's on that video or a draft's never kept.
+ * Whether going from `before` to `after` let notes go: a video replaced, or
+ * the same one started over. Then every take on the desk goes too, each a
+ * note's or a draft's never kept.
  */
-export const videoLeft = (before: Working, after: Working): boolean =>
+export const notesLeft = (before: Working, after: Working): boolean =>
   before.kind === "working" &&
-  (after.kind === "empty" || !sameVideo(before.video, after.video))
+  before.notes.length > 0 &&
+  (after.kind === "empty" ||
+    !sameVideo(before.video, after.video) ||
+    after.notes.length === 0)
 
 /** The note an open draft becomes, made `now`, naming `take` if one was said. */
 export function fileNoteOf(

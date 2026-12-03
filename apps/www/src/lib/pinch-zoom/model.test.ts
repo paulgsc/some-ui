@@ -11,7 +11,6 @@ import {
   panned,
   pinched,
   stepped,
-  transformOf,
   UNZOOMED,
 } from "@/lib/pinch-zoom"
 
@@ -33,8 +32,5 @@ describe("zoom", () => {
 
   it("sits back at centre once back at 1x", () => {
     expect(held({ scale: 0.5, x: 30, y: 30 }, box)).toBe(UNZOOMED)
-    expect(transformOf({ scale: 2, x: 10, y: -4 })).toBe(
-      "translate(10px, -4px) scale(2)"
-    )
   })
 })

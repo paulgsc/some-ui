@@ -11,32 +11,34 @@ const PLAY_DEADLINE_MS = 10_000
 
 const PORT: ForeignPort = {
   name: "video player (play)",
-  classify: (error) =>
-    error instanceof DOMException && error.name === "NotSupportedError"
-      ? {
-          kind: "unavailable",
-          retryable: false,
-          summary: "The phone can't play this video.",
-        }
-      : {
-          kind: "unknown",
-          retryable: true,
-          summary: "The video didn't start. Try again.",
-        },
+  classify: (error) => ({
+    kind:
+      error instanceof DOMException && error.name === "NotSupportedError"
+        ? "unavailable"
+        : "unknown",
+    retryable: true,
+    summary: "play() rejected",
+  }),
   report: (failure) => {
-    // A pause before the play began: the person's own act.
-    if (failure.error.cause instanceof DOMException) {
-      if (failure.error.cause.name === "AbortError") return
-    }
+    const { cause } = failure.error
+    if (cause instanceof DOMException && cause.name === "AbortError") return
     reportFailure(failure)
   },
 }
 
-/** Plays `video`; what came of it is reported, never thrown. */
-export function playVideo(video: HTMLMediaElement): void {
-  callForeign({
+/**
+ * Plays `video`; `failed` hears when it didn't start, other than by a pause
+ * the person made, so the screen can say so.
+ */
+export function playVideo(video: HTMLMediaElement, failed: () => void): void {
+  void callForeign({
     port: PORT,
     deadlineMs: PLAY_DEADLINE_MS,
     start: () => video.play(),
+  }).outcome.then((outcome) => {
+    if (outcome.status !== "failed") return
+    const { cause } = outcome.error
+    if (cause instanceof DOMException && cause.name === "AbortError") return
+    failed()
   })
 }

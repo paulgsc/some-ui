@@ -163,17 +163,19 @@ const PickButton = ({
 const PauseNote = ({
   draft,
   notes,
+  recording,
   onDraft,
-  onKept,
+  onKeep,
 }: {
   draft: Extract<Draft, { kind: "open" }>
   notes: VideoNotes
+  /** A take under way: the note waits for it. */
+  recording: boolean
   onDraft: (event: Parameters<typeof draftStep>[1]) => void
-  onKept: (atMs: number) => void
+  onKeep: () => void
 }): JSX.Element => {
   const desk = videoNoteTakes()
   const { takes, full } = useSyncExternalStore(desk.subscribe, desk.getSnapshot)
-  const recording = useTakePattern(desk.pattern).take.kind !== "idle"
   const [all, setAll] = useState(false)
   const line = fileNoteLine(draft.id)
   // A take under way when the note closes is kept; one playing stops.
@@ -228,12 +230,7 @@ const PauseNote = ({
         <Button
           size="sm"
           disabled={!notes.keepable(draft) || recording}
-          onClick={() => {
-            const came = notes.keep(draft)
-            if (came === null) return
-            onDraft({ type: "kept", came })
-            if (came === "kept") onKept(draft.atMs)
-          }}
+          onClick={onKeep}
         >
           {WORDS.keep}
         </Button>
@@ -289,6 +286,7 @@ const Player = ({
   const [full, setFull] = useState(false)
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const [keptAt, setKeptAt] = useState<number | null>(null)
+  const [cantPlay, setCantPlay] = useState(false)
   const scale = useSyncExternalStore(zoom.subscribe, zoom.getSnapshot)
   const recording =
     useTakePattern(videoNoteTakes().pattern).take.kind !== "idle"
@@ -313,6 +311,11 @@ const Player = ({
       dispatch({ type: "cancelled" })
       return true
     }
+    return keep()
+  }
+  /** Keeps the open note; says whether it was kept, the refusal said if not. */
+  const keep = (): boolean => {
+    if (draft.kind !== "open") return false
     const came = notes.keep(draft)
     if (came === null) return false
     dispatch({ type: "kept", came })
@@ -332,7 +335,7 @@ const Player = ({
     const element = video.current
     if (element === null) return
     if (!element.paused) element.pause()
-    else if (settle()) playVideo(element)
+    else if (settle()) playVideo(element, () => setCantPlay(true))
   }
   const onContextMenu = (event: MouseEvent<HTMLButtonElement>): void => {
     event.preventDefault()
@@ -348,6 +351,11 @@ const Player = ({
         full ? "fixed inset-0 z-50" : "rounded-lg"
       )}
     >
+      {cantPlay && (
+        <Notice tone="danger" onDismiss={() => setCantPlay(false)}>
+          {WORDS.cantPlay}
+        </Notice>
+      )}
       {keptAt !== null && (
         <Notice key={keptAt} onDismiss={() => setKeptAt(null)}>
           {WORDS.keptAt(keptAt)}
@@ -361,7 +369,6 @@ const Player = ({
           className="absolute inset-0 overflow-hidden"
           style={{ touchAction: "none" }}
         >
-          {/* The video's own subtitles are drawn into it; there is no track. */}
           {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Captions: burned into every essay this plays. */}
           <video
             ref={video}
@@ -434,8 +441,9 @@ const Player = ({
             <PauseNote
               draft={draft}
               notes={notes}
+              recording={recording}
               onDraft={dispatch}
-              onKept={setKeptAt}
+              onKeep={keep}
             />
             <Button
               size="sm"
@@ -613,12 +621,11 @@ export const VideoNotesScreen = ({
   notes?: VideoNotes
 }): JSX.Element => {
   const notes = given ?? videoNotes()
-  const { state, src, sending, unsaved } = useSyncExternalStore(
+  const { state, src, sending, refused } = useSyncExternalStore(
     notes.subscribe,
     notes.getSnapshot
   )
   const zoom = useMemo(() => createPinchZoom(), [])
-  // Leaving lets the video's address go, and stops a note's clip playing.
   useEffect(
     () => (): void => {
       notes.close()
@@ -632,7 +639,9 @@ export const VideoNotesScreen = ({
   return (
     <div className="flex flex-col gap-3">
       <SendingNotice sending={sending} />
-      {unsaved && <Notice tone="danger">{WORDS.unsaved}</Notice>}
+      {refused !== null && (
+        <Notice tone="danger">{WORDS.notSaved[refused]}</Notice>
+      )}
       {state.asking !== null && (
         <Replacing notes={notes} count={kept.length} waitingNow={waitingNow} />
       )}

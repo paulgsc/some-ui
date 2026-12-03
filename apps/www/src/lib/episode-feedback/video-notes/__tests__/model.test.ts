@@ -9,9 +9,9 @@ import { describe, expect, it } from "vitest"
 import type { FileNote, State } from "@/lib/episode-feedback/video-notes"
 import {
   fileNoteOf,
+  notesLeft,
   START,
   step,
-  videoLeft,
   waiting,
   WorkingSchema,
 } from "@/lib/episode-feedback/video-notes"
@@ -80,7 +80,7 @@ describe("notes on a video file", () => {
       notes: [],
       downloaded: [],
     })
-    expect(videoLeft(kept.working, replaced.working)).toBe(true)
+    expect(notesLeft(kept.working, replaced.working)).toBe(true)
   })
 
   it("replaces at once when every note was downloaded", () => {
@@ -108,11 +108,14 @@ describe("notes on a video file", () => {
     expect(waiting(state.working).map(({ id }) => id)).toEqual(["b"])
   })
 
-  it("lets a video go only when it changes", () => {
-    const one = run({ type: "picked", file: essay }).working
-    expect(videoLeft(START.working, one)).toBe(false)
-    expect(videoLeft(one, one)).toBe(false)
-    expect(videoLeft(one, START.working)).toBe(true)
+  it("lets notes go when the video changes or starts over, and only then", () => {
+    const empty = run({ type: "picked", file: essay })
+    const kept = step(empty, { type: "kept", note: note("a", 3000) })
+    expect(notesLeft(START.working, empty.working)).toBe(false)
+    // A video with no notes yet leaves nothing to let go.
+    expect(notesLeft(empty.working, START.working)).toBe(false)
+    expect(notesLeft(kept.working, kept.working)).toBe(false)
+    expect(notesLeft(kept.working, empty.working)).toBe(true)
   })
 
   it("makes a note from a draft, its tags in the set's order", () => {
@@ -145,6 +148,12 @@ describe("notes on a video file", () => {
     )
     expect(step(kept, { type: "restarted" })).toBe(kept)
     const downloaded = step(kept, { type: "downloaded", ids: ["a"] })
+    // Downloaded while another video is asked about: that waits for its answer.
+    const asked = step(step(kept, { type: "picked", file: other }), {
+      type: "downloaded",
+      ids: ["a"],
+    })
+    expect(step(asked, { type: "restarted" })).toBe(asked)
     expect(step(downloaded, { type: "restarted" }).working).toEqual({
       kind: "working",
       video: essay,

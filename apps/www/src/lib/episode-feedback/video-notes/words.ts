@@ -79,8 +79,12 @@ export const VIDEO_NOTES_WORDS = {
     failed: (summary: string | null): string =>
       `Nothing was downloaded. ${summary ?? "The phone couldn't make the zip. Try again."}`,
   },
-  unsaved:
-    "The phone couldn't keep the change of video, so this one stays. Try again.",
+  notSaved: {
+    video:
+      "The phone couldn't keep the change of video, so this one stays. Try again.",
+    restart: "The phone couldn't start over, so these notes stay. Try again.",
+  },
+  cantPlay: "The phone couldn't play this video. Try another file.",
   replace: {
     title: "Load another video?",
     body: (n: number, waiting: number): string =>
