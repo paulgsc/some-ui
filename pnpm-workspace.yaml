@@ -17,9 +17,16 @@ overrides:
   # cannot bump it without a direct dependency to move. < 3.1.9 is
   # advisory-affected.
   fast-uri: ^3.1.9
-  # Transitive via @capacitor/cli (tar ^7); same Dependabot gap as
-  # fast-uri. < 7.5.21 is advisory-affected.
-  tar: ^7.5.21
+  # Transitive via @capacitor/cli (asks tar ^7); same Dependabot gap as
+  # fast-uri. Every 7.x is advisory-affected; 8.0.2 is the first fix for all
+  # of them. The CLI's only calls are `extract({ file, cwd })` on its own
+  # bundled templates (util/template.js, util/spm.js), which 8.x's CJS build
+  # still serves; `cap sync android` was run against it.
+  tar: ^8.0.2
+  # Transitive via @capacitor/cli, whose rimraf ^6.0.1 admits 6.1.4: that
+  # brings glob 14 and minimatch 11, past the glob < 13.0.7 and
+  # minimatch <= 11.0.7 advisories that rimraf 6.0's glob 11 carried.
+  "rimraf@6": ^6.1.4
   # Scoped to the 1.x line (minimatch@3); 2.x/5.x consumers are untouched.
   # Same Dependabot gap as fast-uri/tar. 1.x < 1.1.18 is advisory-affected.
   "brace-expansion@1": ^1.1.18
@@ -44,7 +51,12 @@ overrides:
   #   uuid@7: xcode (via @capacitor/cli) asks ^7.0.3 and the fix is 11.1.1. The
   #     only call is `uuid.v4()` in xcode's pbxProject.js, which the 11.x CJS
   #     build still serves; the advisory is v3/v5/v6 given a `buf`.
-  # node-forge (web-ext > adbkit): no patched release yet.
+  #   cross-spawn@7: < 7.1.0 is affected (Windows batch-file injection);
+  #     eslint, capacitor's subprocess utils and others ask ^7.0.x.
+  #   terser: < 5.51.3 is affected. It is only vite's optional peer, which
+  #     no build here uses (www minifies with oxc); with the floor in place
+  #     pnpm no longer auto-installs it at all.
+  #   node-forge (web-ext > adbkit): <= 1.4.3 is affected.
   seroval: ^1.6.3
   seroval-plugins: ^1.6.3
   source-map-js: ^1.2.2
@@ -52,6 +64,9 @@ overrides:
   "undici@7": ^7.30.1
   sharp: ^0.35.5
   "uuid@7": ^11.1.1
+  "cross-spawn@7": ^7.1.0
+  terser: ^5.51.3
+  node-forge: ^1.4.4
   # Workspaces take zod from the catalog below, which an override does not
   # reach; this moves the copies knip, TanStack router and
   # eslint-plugin-react-hooks bring.
