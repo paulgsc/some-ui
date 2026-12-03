@@ -5,6 +5,8 @@
  * runtime over them (`./runtime`), made once on the phone here. Phone-only
  * (`build.paths.ts`).
  */
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+
 import { shareFiles } from "@/lib/share-files"
 
 import type { Clip } from "./bundle"
@@ -17,6 +19,7 @@ export * from "./model"
 export * from "./strip"
 export * from "./words"
 export type { PickedFile, Sending, Snapshot, VideoNotes } from "./runtime"
+export { playVideo } from "./player"
 export { sweepVideoNoteTakes, videoNoteTakes } from "./takes"
 
 /** Where the share sheet's zip is written, one share at a time. */
@@ -43,6 +46,11 @@ export function videoNotes(): VideoNotes {
           .letGo(videoNoteTakesDesk.kept().map((take) => take.id))
       },
     },
+    report: (error) =>
+      reportFailure({
+        port: "video notes download",
+        error: toIntentError(error),
+      }),
     share: (name, zip) => shareFiles(SHARE_DIR, name, [{ name, data: zip }]),
     address: {
       open: (file) => URL.createObjectURL(file),

@@ -36,6 +36,7 @@ import type {
 import {
   fileNoteLine,
   fullest,
+  playVideo,
   strip,
   STRIP_KIND_WORDS,
   STRIP_KINDS,
@@ -287,6 +288,8 @@ const Player = ({
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const [keptAt, setKeptAt] = useState<number | null>(null)
   const scale = useSyncExternalStore(zoom.subscribe, zoom.getSnapshot)
+  const recording =
+    useTakePattern(videoNoteTakes().pattern).take.kind !== "idle"
   useEffect(() => {
     const surface = stage.current
     return surface === null ? undefined : zoom.attach(surface)
@@ -295,21 +298,39 @@ const Player = ({
   const now = (): number => momentOf(video.current?.currentTime ?? 0)
   const openNote = (): void =>
     dispatch({ type: "opened", id: crypto.randomUUID(), atMs: now() })
+  /**
+   * Before the video moves on: an open note with something said or picked is
+   * kept, and an empty one closes. False while that can't be done (a take
+   * under way, or the phone refused the note, which then says why), so the
+   * video stays where the note is.
+   */
+  const settle = (): boolean => {
+    if (draft.kind !== "open") return true
+    if (recording) return false
+    if (!notes.keepable(draft)) {
+      dispatch({ type: "cancelled" })
+      return true
+    }
+    const came = notes.keep(draft)
+    if (came === null) return false
+    dispatch({ type: "kept", came })
+    if (came === "kept") setKeptAt(draft.atMs)
+    return came === "kept"
+  }
   /** Goes to `ms`, paused there with a note open at it. */
   const seek = (ms: number): void => {
     const element = video.current
-    if (element === null) return
+    if (element === null || !settle()) return
     element.currentTime = ms / 1000
     element.pause()
     setAtMs(ms)
-    dispatch({ type: "cancelled" })
     dispatch({ type: "opened", id: crypto.randomUUID(), atMs: ms })
   }
   const toggle = (): void => {
     const element = video.current
     if (element === null) return
-    if (element.paused) void element.play()
-    else element.pause()
+    if (!element.paused) element.pause()
+    else if (settle()) playVideo(element)
   }
   const onContextMenu = (event: MouseEvent<HTMLButtonElement>): void => {
     event.preventDefault()
@@ -330,50 +351,48 @@ const Player = ({
           {WORDS.keptAt(keptAt)}
         </Notice>
       )}
-      <div
-        ref={stage}
-        data-claims-pointer="both"
-        className={cn(
-          "relative overflow-hidden",
-          full ? "flex-1" : "aspect-video"
-        )}
-        style={{ touchAction: "none" }}
-      >
-        {/* The video's own subtitles are drawn into it; there is no track. */}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Captions: burned into every essay this plays. */}
-        <video
-          ref={video}
-          src={src}
-          playsInline
-          className="size-full object-contain"
-          style={{ transform: transformOf(scale) }}
-          onPlay={() => {
-            setPlaying(true)
-            setMenu(null)
-            dispatch({ type: "cancelled" })
-          }}
-          onPause={() => {
-            setPlaying(false)
-            openNote()
-          }}
-          onTimeUpdate={(event) =>
-            setAtMs(momentOf(event.currentTarget.currentTime))
-          }
-          onLoadedMetadata={(event) =>
-            setDurationMs(momentOf(event.currentTarget.duration))
-          }
-        />
-        {/* A tap plays or pauses; a long press opens the menu. */}
-        <button
-          type="button"
-          className="absolute inset-0"
-          aria-label={playing ? WORDS.pause : WORDS.play}
-          onClick={() => {
-            if (menu !== null) setMenu(null)
-            else toggle()
-          }}
-          onContextMenu={onContextMenu}
-        />
+      <div className={cn("relative", full ? "min-h-0 flex-1" : "aspect-video")}>
+        {/* Only the picture is pinched: the menu and the note sit beside it. */}
+        <div
+          ref={stage}
+          data-claims-pointer="both"
+          className="absolute inset-0 overflow-hidden"
+          style={{ touchAction: "none" }}
+        >
+          {/* The video's own subtitles are drawn into it; there is no track. */}
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Captions: burned into every essay this plays. */}
+          <video
+            ref={video}
+            src={src}
+            className="size-full object-contain"
+            style={{ transform: transformOf(scale) }}
+            onPlay={() => {
+              setPlaying(true)
+              setMenu(null)
+            }}
+            onPause={() => {
+              setPlaying(false)
+              openNote()
+            }}
+            onTimeUpdate={(event) =>
+              setAtMs(momentOf(event.currentTarget.currentTime))
+            }
+            onLoadedMetadata={(event) =>
+              setDurationMs(momentOf(event.currentTarget.duration))
+            }
+          />
+          {/* A tap plays or pauses; a long press opens the menu. */}
+          <button
+            type="button"
+            className="absolute inset-0"
+            aria-label={playing ? WORDS.pause : WORDS.play}
+            onClick={() => {
+              if (menu !== null) setMenu(null)
+              else toggle()
+            }}
+            onContextMenu={onContextMenu}
+          />
+        </div>
         {menu !== null && (
           <div
             role="menu"
@@ -420,6 +439,7 @@ const Player = ({
               size="sm"
               variant="outline"
               className="mt-3"
+              disabled={recording}
               onClick={toggle}
             >
               {WORDS.watch}
@@ -583,7 +603,7 @@ export const VideoNotesScreen = ({
   notes?: VideoNotes
 }): JSX.Element => {
   const notes = given ?? videoNotes()
-  const { state, src, sending } = useSyncExternalStore(
+  const { state, src, sending, unsaved } = useSyncExternalStore(
     notes.subscribe,
     notes.getSnapshot
   )
@@ -595,6 +615,7 @@ export const VideoNotesScreen = ({
   return (
     <div className="flex flex-col gap-3">
       <SendingNotice sending={sending} />
+      {unsaved && <Notice tone="danger">{WORDS.unsaved}</Notice>}
       {state.asking !== null && (
         <Replacing notes={notes} count={kept.length} waitingNow={waitingNow} />
       )}

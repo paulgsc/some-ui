@@ -31,8 +31,16 @@ type Made = {
   readonly stored: () => Working
 }
 
-function made(options: { share?: () => Promise<Shared> } = {}): Made {
+type Options = {
+  share?: () => Promise<Shared>
+  /** Whether the phone stores a write; true unless a test says. */
+  writes?: () => boolean
+  audio?: () => Promise<Blob | null>
+}
+
+function made(options: Options = {}): Made {
   let stored: Working = { kind: "empty" }
+  const writes = options.writes ?? ((): boolean => true)
   let listed: Array<PatternTake> = []
   const clear = vi.fn(() => {
     listed = []
@@ -48,6 +56,7 @@ function made(options: { share?: () => Promise<Shared> } = {}): Made {
     store: {
       read: () => stored,
       write: (working) => {
+        if (!writes()) return false
         stored = working
         return true
       },
@@ -60,9 +69,12 @@ function made(options: { share?: () => Promise<Shared> } = {}): Made {
       listed: () => listed,
       clips: () =>
         new Map(listed.map((t) => [t.id, { mimeType: "audio/webm" }])),
-      audio: () => Promise.resolve(new Blob([new Uint8Array([7])])),
+      audio:
+        options.audio ??
+        ((): Promise<Blob> => Promise.resolve(new Blob([new Uint8Array([7])]))),
       clear,
     },
+    report: () => undefined,
     share,
     address: {
       open: () => `blob:${(n += 1)}`,
@@ -180,5 +192,61 @@ describe("the video notes runtime", () => {
     expect(notes.getSnapshot().state.asking).toBeNull()
     expect(notes.getSnapshot().src).toBe("blob:2")
     expect(clear).not.toHaveBeenCalled()
+  })
+
+  it("changes nothing, takes included, when the phone refuses the new video", () => {
+    let room = true
+    const { notes, say, clear } = made({ writes: () => room })
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.pick(file("other.mp4"))
+    room = false
+    notes.replace()
+    const snapshot = notes.getSnapshot()
+    expect(clear).not.toHaveBeenCalled()
+    expect(snapshot.unsaved).toBe(true)
+    expect(snapshot.src).toBe("blob:1")
+    expect(snapshot.state.working).toMatchObject({
+      video: { name: "essay.mp4" },
+    })
+    expect(snapshot.state.asking?.name).toBe("other.mp4")
+  })
+
+  it("keeps asking when a note was kept while the zip was made", async () => {
+    let finish: (shared: Shared) => void = () => undefined
+    const { notes, say, clear } = made({
+      share: () =>
+        new Promise<Shared>((done) => {
+          finish = done
+        }),
+    })
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.pick(file("other.mp4"))
+    notes.downloadThenReplace()
+    await settle()
+    // A second download while one is made is ignored, as is a pick's reset.
+    notes.download()
+    notes.keep({ ...open("b", 2000), picked: ["pacing"] })
+    finish({ status: "succeeded", value: "shared" })
+    await settle()
+    expect(clear).not.toHaveBeenCalled()
+    expect(notes.getSnapshot().state.asking?.name).toBe("other.mp4")
+    expect(notes.getSnapshot().sending).toEqual({ kind: "sent", count: 1 })
+  })
+
+  it("names no clip it couldn't read, and still downloads", async () => {
+    const { notes, say, share } = made({
+      audio: () => Promise.reject(new Error("unreadable")),
+    })
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.download()
+    await settle()
+    expect(share).toHaveBeenCalledOnce()
+    expect(notes.getSnapshot().sending).toEqual({ kind: "sent", count: 1 })
   })
 })
