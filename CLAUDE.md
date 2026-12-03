@@ -301,10 +301,11 @@ shows one card of several (a question, a scene, a page of a list) turns it by a 
 `usePager` (`@some-ui/shared`; its policy and family tests are `packages/ui/shared/src/lib/pager`),
 beside the visible control that does the same, and nothing else carries touch or pointer code:
 the pull down from a page's top (`apps/www/src/lib/pull-refresh`) is the other gesture, and it
-reads the pager's one direction lock. A surface that claims the pointer for itself (a
-drag-and-drop list) carries `data-claims-pointer`. `pnpm check:gestures`
+reads the pager's one direction lock. A pinch to zoom (`apps/www/src/lib/pinch-zoom`, C1673) is
+the third, on a surface that claims the pointer. A surface that claims the pointer for itself (a
+drag-and-drop list, a zoomable video) carries `data-claims-pointer`. `pnpm check:gestures`
 (`scripts/check-gestures.ts`, rule in `packages/eslint/src/gestures.ts`; also in root `pnpm lint`)
-fails a touch or pointer handler on a phone source outside those two runtimes, and a
+fails a touch or pointer handler on a phone source outside those three runtimes, and a
 `PageControls` rendered without `usePager` beside it. A paged surface built from neither (buttons
 stepping an index) is review's.
 

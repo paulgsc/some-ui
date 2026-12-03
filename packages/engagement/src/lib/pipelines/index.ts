@@ -79,6 +79,10 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
     why: "Studio's Spoken (W5): a spoken card pasted and read aloud, each take kept for an essay to play. What it offers back is measured once an essay plays the takes (WALK7).",
   })),
   {
+    route: "/journal/video-notes",
+    why: "Notes on a video file (C1671): a video loaded from the phone, talked over and downloaded as one zip. Nothing goes home, so nothing it offers back can be measured there.",
+  },
+  {
     route: "/journal/cards/$key",
     why: "A cards essay home made (CARDS7): its video to watch, with nothing offered back.",
   },

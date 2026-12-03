@@ -65,6 +65,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/leetype-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/idea-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/library-takes/index.ts#MAX_MS": ONE_ITEM,
+  "apps/www/src/lib/episode-feedback/video-notes/takes.ts#MAX_MS": ONE_ITEM,
+  "apps/www/src/lib/pinch-zoom/model.ts#MAX_SCALE": NOT_A_BOUND,
   "apps/www/src/lib/session-reflection/policy.ts#REFLECTION_TEXT_MAX": ONE_ITEM,
   "apps/www/src/lib/file-host-config/client.ts#DETAIL_LIMIT": ONE_ITEM,
   "packages/ui/aph/src/lib/draft.ts#MAX_DIGITS": ONE_ITEM,
