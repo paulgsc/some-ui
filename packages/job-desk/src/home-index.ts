@@ -31,7 +31,7 @@ const HomeIndexSchema = z.object({
  * The first day the phone files every Jobs file home: a file named for an
  * earlier day may be one only Drive holds, which the mailbox takes as the
  * backfill (paulgsc/some-ui#2393). The Worker holds the same day
- * (`DRIVE_ONLY_ENDED` in `apps/mailbox/src/core.ts`), which cannot import
+ * (`DRIVE_ONLY_ENDED` in `apps/mailbox/src/folders.ts`), which cannot import
  * this package.
  */
 const DRIVE_ONLY_ENDED = "2026-11-04"

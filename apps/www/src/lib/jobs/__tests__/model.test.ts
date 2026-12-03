@@ -1,31 +1,25 @@
 import { describe, expect, it } from "vitest"
 
+import type { Course } from "@/lib/jobs/course"
+import { applicationsOf, courseOf } from "@/lib/jobs/course"
+import { kitOf } from "@/lib/jobs/digests"
 import type {
-  Course,
   Draft,
   JobsState,
   Outcome,
   PickRef,
   VoiceNote,
 } from "@/lib/jobs/model"
+import { DIGESTS_KEPT, EMPTY, RUNS_KEPT, step } from "@/lib/jobs/model"
+import { untouchedReported } from "@/lib/jobs/sent"
 import {
-  applicationsOf,
-  courseOf,
   decisionOf,
-  DIGESTS_KEPT,
-  draftVoice,
-  EMPTY,
-  formTakes,
-  kitOf,
   openOf,
-  pickOwner,
   progressOf,
-  RUNS_KEPT,
   standingOf,
-  step,
   timedMinutes,
-  untouchedReported,
-} from "@/lib/jobs/model"
+} from "@/lib/jobs/standing"
+import { draftVoice, formTakes, pickOwner } from "@/lib/jobs/voice-forms"
 
 import { digest, OPENED_AT, run } from "./fixture"
 

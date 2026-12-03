@@ -17,16 +17,9 @@ import {
 } from "@some-ui/job-desk"
 
 import type { JobEvent, JobsState, ShareKind, VoiceNote } from "./model"
-import {
-  carriesPickVoice,
-  debriefOf,
-  decisionOf,
-  deliveredThrough,
-  fitNotesOf,
-  isPickStep,
-  sharesOn,
-  untouchedReported,
-} from "./model"
+import { deliveredThrough, sharesOn, untouchedReported } from "./sent"
+import { debriefOf, decisionOf, fitNotesOf, isPickStep } from "./standing"
+import { carriesPickVoice } from "./voice-forms"
 
 export type OutgoingFile = {
   kind: ShareKind

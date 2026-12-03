@@ -122,6 +122,6 @@ describe("the backfill's last day", () => {
       )?.[1]
     const routine = bound("../home-index.ts")
     expect(routine).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(bound("../../../../apps/mailbox/src/core.ts")).toBe(routine)
+    expect(bound("../../../../apps/mailbox/src/folders.ts")).toBe(routine)
   })
 })

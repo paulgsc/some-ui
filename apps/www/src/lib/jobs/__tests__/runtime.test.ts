@@ -5,10 +5,11 @@ import { describe, expect, it, vi } from "vitest"
 import { isFile } from "@/lib/jobs/files"
 import { exchangeJobs } from "@/lib/jobs/home"
 import type { PickRef } from "@/lib/jobs/model"
-import { draftVoice, EMPTY, formTakes } from "@/lib/jobs/model"
+import { EMPTY } from "@/lib/jobs/model"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
 import { STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
+import { draftVoice, formTakes } from "@/lib/jobs/voice-forms"
 
 import { digest, ports, run } from "./fixture"
 

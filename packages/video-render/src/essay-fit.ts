@@ -49,14 +49,10 @@
  */
 
 import type { Essay, EssayTicket } from "./essay"
-import {
-  citeOf,
-  essayScenes,
-  markOf,
-  pointAnsweredBy,
-  SOLO_LEVELS,
-} from "./essay"
+import { SOLO_LEVELS } from "./essay"
 import { CARD, inline, lines, list, SNUG, TAG, tight } from "./essay-card"
+import { citeOf, markOf, pointAnsweredBy } from "./essay-reads"
+import { essayScenes } from "./essay-scenes"
 import { lineOf, px, stack, widthOf } from "./frame-text"
 import type { Part } from "./frame-text"
 

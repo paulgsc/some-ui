@@ -7,7 +7,7 @@
 import type { Pick } from "@some-ui/job-desk"
 
 import type { JobEvent, JobsState } from "./model"
-import { openOf, progressOf } from "./model"
+import { openOf, progressOf } from "./standing"
 
 /**
  * The pick Today opens on, Pacific day `today`: one I took and haven't

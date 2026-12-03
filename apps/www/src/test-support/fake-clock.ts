@@ -1,4 +1,4 @@
-import type { HomeLinkPorts } from "@/lib/home-link/runtime"
+import type { HomeLinkPorts } from "@/lib/home-link/contract"
 
 /**
  * A clock a test moves, for the ports that take `now` and `after`. `pass`

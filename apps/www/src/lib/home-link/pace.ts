@@ -40,7 +40,7 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, jsonOf, writeRecord } from "@some-ui/core-utils"
 
-import type { HomeLinkPorts } from "./runtime"
+import type { HomeLinkPorts } from "./contract"
 
 export const BURST = 20
 export const MS_PER_REQUEST = 2_000

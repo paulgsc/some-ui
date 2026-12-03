@@ -1,0 +1,136 @@
+/**
+ * The home link's contract, types only: the ports `./runtime`'s
+ * `createHomeLink` is handed (`HomeLinkPorts`, the credential's among them)
+ * and the link it hands out (`HomeLink`), whose methods' comments say what
+ * each may send (LA8, docs/learner-data-authority.md). The runtime is the
+ * one implementation; nothing here sends.
+ */
+import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
+import type { ForeignFailure } from "@some-ui/intent-kit"
+
+import type { HomeGet } from "@/lib/device-backend/home-sync"
+import type { HomeRequest } from "@/lib/device-backend/native-http"
+
+import type { HomeAddress } from "./address"
+import type { HomeLinkState, Run } from "./model"
+import type { PaceMemory } from "./pace"
+
+/** The phone's sealed record (`HomeCredentialPlugin`): read, kept, forgotten. */
+export type CredentialPort = {
+  read: () => Promise<{ record: string | null; lost: boolean }>
+  write: (record: string) => Promise<void>
+  clear: () => Promise<void>
+}
+
+export type HomeLinkPorts = {
+  credential: CredentialPort
+  request: (call: HomeRequest) => Promise<HomeAnswer>
+  /**
+   * Calls `listener` when the app goes to the background, and at once if it
+   * already is; returns an unsubscribe.
+   */
+  onHidden: (listener: () => void) => () => void
+  now: () => number
+  /**
+   * A clock that only moves forward, from 0 at the page's load: what the
+   * pace measures its waits by (HERD1), where the wall clock (`now`) can be
+   * frozen, set back or jump. `now` stands in when absent.
+   */
+  since?: () => number
+  /** Runs `run` once, `ms` from now; returns the cancel. */
+  after: (ms: number, run: () => void) => () => void
+  /** Where a stretch away from home is told, once as it starts (AW1). */
+  report?: (failure: ForeignFailure) => void
+  /**
+   * Calls `listener` when the phone's network comes back or changes;
+   * returns an unsubscribe. Held for the page's life.
+   */
+  onNetwork?: (listener: () => void) => () => void
+  /** Where the pace is kept between page loads (HERD1, `./pace`). */
+  paceMemory?: PaceMemory | null
+  /**
+   * Told each pairing's scope (MP1, `./sent`'s `notePairingScope`): as the
+   * phone's record is read, and as a pairing is made.
+   */
+  noteScope?: (id: string, scope: string | null) => void
+}
+
+export type HomeLink = {
+  getSnapshot: () => HomeLinkState
+  subscribe: (listener: () => void) => () => void
+  /** Reads the phone's own record, once. Sends nothing. */
+  load: () => Promise<void>
+  /**
+   * Asks home once whether it still knows this phone (SIGNIN1): one
+   * `GET /auth/session` with the key, on the drain's turn of the pace and
+   * holding no activity, so it goes beside anything else. Nothing while
+   * unpaired, already forgotten, held away (AW1) or while home is busy
+   * (AD3). Only `./standing`'s watch calls it.
+   */
+  check: () => Promise<void>
+  /**
+   * Pairs with `address` by `code`, sending `name` too when the owner typed
+   * one (SIGNIN2; only where home takes one, `./naming`): unpaired, or over
+   * a pairing home has forgotten, which it replaces (SIGNIN3, `mayPair`).
+   */
+  pair: (address: HomeAddress, code: string, name?: string) => Promise<void>
+  unpair: () => Promise<void>
+  /**
+   * Runs `run` with a `get` that stops sending once `stop` is pressed or the
+   * app goes to the background. Credential-free: the sync reads published
+   * content only.
+   */
+  sync: <T>(
+    /** The API base the sync reads from, whose busy it keeps (#3127). */
+    base: string,
+    run: (get: HomeGet) => Promise<T>
+  ) => Promise<Run<T>>
+  /**
+   * Runs `run` with a `send` to the paired home; `refused` when unpaired or
+   * busy (`./model`'s `Refusal`).
+   */
+  send: <T>(run: (send: HomeCall) => Promise<T>) => Promise<Run<T>>
+  /**
+   * As `send`, for a screen's read (Korean's look at the routine's files,
+   * `./routine`; an idea answer's words, `./heard`; My data), which goes
+   * beside a drain run. `onItsOwn`: a read the screen makes without the
+   * person asking just then, held away from home as a drain is (AW1).
+   */
+  keep: <T>(
+    run: (send: HomeCall) => Promise<T>,
+    options?: { readonly onItsOwn?: boolean }
+  ) => Promise<Run<T>>
+  /**
+   * As `send`, for one lane's run of the drain (`./lanes`, LA15);
+   * `refused: preempted` also when a send, a pairing or an Unpair stopped
+   * it to go first (`./model`).
+   */
+  drain: <T>(run: (send: HomeCall) => Promise<T>) => Promise<Run<T>>
+  /**
+   * One `GET` of `path` at the paired home's own address, outside the API
+   * and without the credential: home's word on itself, which it answers
+   * anyone (`/compat`, `./compat-read`). It takes the drain's turn on the
+   * pace and holds no activity, so it goes beside anything the person or a
+   * lane is doing; `refused` when unpaired or its record is gone, and
+   * `stopped` when its turn was let go.
+   */
+  look: (path: string) => Promise<Run<HomeAnswer>>
+  /**
+   * Calls `listener` each time a request with the credential is answered
+   * not found other than as home's JSON error, which is how home answers a
+   * route it doesn't have (`./serves`); returns an unsubscribe.
+   */
+  onMissing: (listener: () => void) => () => void
+  /** Stops the person's sync, send or read. */
+  stop: () => void
+  /**
+   * Ends a hold away from home (AW1), so the next ask goes at once: the
+   * person pulled to check again (`AwayEvent`'s `lookAgain`).
+   */
+  lookAgain: () => void
+  /**
+   * Tells the link home answered a way to it other than a request (Game
+   * day's live socket, LA21), ending a stretch away as an answer would.
+   */
+  answered: () => void
+}

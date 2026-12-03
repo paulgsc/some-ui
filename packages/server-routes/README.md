@@ -1,13 +1,13 @@
 # @some-ui/server-routes
 
-The server's HTTP route surface, generated and checked in — nothing else.
+The server's HTTP route surface and, once the server sends them, its app-side payload types (C1665), generated and checked in — nothing else.
 
 ## What's here
 
 `src/generated/routes.ts` is produced verbatim by `paulgsc/server`'s
 `cargo run --bin dump-routes -- --ts` (server#266) and never hand-edited —
 the `@generated` banner at its top says so. `src/index.ts` re-exports it and
-is the only hand-written source in this package.
+is the only hand-written source in this package. `src/generated/types.ts`, when present, is `paulgsc/server`'s `dump-types` output (ts-rs), written by the same script; contracts stay hand-written (server#254).
 
 It arrives through `scripts/sync-server-routes.sh`, run by the server's CI:
 checked against this repo on every server PR, and delivered as a PR on

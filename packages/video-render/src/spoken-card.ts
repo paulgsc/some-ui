@@ -24,7 +24,7 @@ import { z } from "zod"
 
 import type { CutList, Parsed, Shot, SpokenTurn } from "./cut-list"
 import { problemsOf, SPOKEN_EXCHANGES_MOST, SPOKEN_TAKE_ID } from "./cut-list"
-import type { Speaker } from "./essay"
+import type { Speaker } from "./essay-voices"
 import { CastIdSchema, ThemeIdSchema, words } from "./format"
 import type { CastId } from "./format"
 import { askProblems, wordCount } from "./opening"

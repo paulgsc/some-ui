@@ -21,7 +21,8 @@ const LINE = 1.56
  * (`SANS_BOLD`). The frame names no face of its own (`ui-sans-serif,
  * system-ui, sans-serif`), so each host draws its own: Inter in a cloud
  * session, and WenQuanYi Zen Hei in home's render image (the Playwright
- * 1.62.1 noble image `infra/render/Dockerfile` pins), measured 2026-11-14.
+ * 1.62.1 noble image `infra/render/Dockerfile` pinned then), measured 2026-11-14;
+ * 1.65.1's noble image carries the same font packages.
  */
 // prettier-ignore
 const SANS = [

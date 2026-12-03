@@ -6,9 +6,10 @@
 import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
-import type { Course, Standing } from "@/lib/jobs/model"
+import type { Course } from "@/lib/jobs/course"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import { PIVOTS } from "@/lib/jobs/record-view"
+import type { Standing } from "@/lib/jobs/standing"
 import * as words from "@/lib/jobs/words"
 
 const DAY = "2026-10-18"

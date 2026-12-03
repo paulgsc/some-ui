@@ -3,7 +3,7 @@
  * turn (RR31, #3288; calls C795, C796): `@some-ui/video-motion`'s
  * `screen-zoom` composition, given a screen of a `some-ui.screens/1` record
  * (`./screen`) and the regions to point at. Any cut list may place it: the
- * Rust essay's question scenes (`essay.ts`), or a general essay's scene on
+ * Rust essay's question scenes (`essay-scenes.ts`), or a general essay's scene on
  * any screen with named parts.
  */
 

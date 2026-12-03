@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest"
 
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { FileHostUnreachableError } from "@/lib/file-host-config"
+import type { HomeLink } from "@/lib/home-link/contract"
 import type { KeptState } from "@/lib/home-link/kept-model"
 import { INITIAL_KEPT, stepKept } from "@/lib/home-link/kept-model"
 import type { Kept, KeptPorts } from "@/lib/home-link/kept-runtime"
@@ -27,7 +28,6 @@ import {
   step,
   UNPAIRED,
 } from "@/lib/home-link/model"
-import type { HomeLink } from "@/lib/home-link/runtime"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
 import { ForeignCallError } from "@/lib/intent/foreign"
 

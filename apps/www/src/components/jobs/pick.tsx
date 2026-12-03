@@ -24,23 +24,21 @@ import { ExternalLink } from "lucide-react"
 import { useMinuteClock } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
+import { digestOf, kitOf } from "@/lib/jobs/digests"
 import type { DebriefDraft, PassDraft } from "@/lib/jobs/drafts"
 import { draftOf } from "@/lib/jobs/drafts"
 import type { JobsState, PickRef } from "@/lib/jobs/model"
+import { fitNoteSays } from "@/lib/jobs/model"
+import { pickAffordanceOf, pickPlaceAt, pickPlaces } from "@/lib/jobs/offers"
+import type { PickAffordance } from "@/lib/jobs/offers"
 import {
   decisionOf,
-  digestOf,
-  draftVoice,
-  fitNoteSays,
   fitNotesOf,
-  kitOf,
-  pickOwner,
   progressOf,
   standingOf,
   timedMinutes,
-} from "@/lib/jobs/model"
-import { pickAffordanceOf, pickPlaceAt, pickPlaces } from "@/lib/jobs/offers"
-import type { PickAffordance } from "@/lib/jobs/offers"
+} from "@/lib/jobs/standing"
+import { draftVoice, pickOwner } from "@/lib/jobs/voice-forms"
 import {
   addHowItWent,
   archivedIt,

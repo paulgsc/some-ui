@@ -1580,7 +1580,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `practice-reads.ts`, `voice.ts`,
   `drain.ts`, `going.ts`, `voice-held.ts`'s `holdNotes`, `leetype-log.ts`,
   `notes.ts`, `lens-record.ts`,
-  `sent.ts`, `model.ts`, `runtime.ts`, `routine.ts`,
+  `sent.ts`, `model.ts`, `runtime.ts`, `answers.ts`, `routine.ts`,
   `routine-model.ts`, `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,

@@ -40,7 +40,8 @@ import type {
   ScoutDraft,
   ShareKind,
 } from "./model"
-import { EMPTY, readOn, step } from "./model"
+import { EMPTY, step } from "./model"
+import { readOn } from "./standing"
 import { openStored, writeStored } from "./stored"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */

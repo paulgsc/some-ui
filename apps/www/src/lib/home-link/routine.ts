@@ -32,10 +32,10 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import { ForeignCallError } from "@/lib/intent/foreign"
 
+import type { HomeLink } from "./contract"
 import { homeLink } from "./index"
 import type { ReadEvent, ReadState, Under } from "./routine-model"
 import { heldFor, INITIAL_READ, mayRead, stepRead } from "./routine-model"
-import type { HomeLink } from "./runtime"
 import { blockedOf, unanswered } from "./settle"
 
 /** What `list` answers when nothing was read under the pairing held now. */

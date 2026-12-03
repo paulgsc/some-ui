@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import type { Application, Course, Outcome } from "@/lib/jobs/model"
+import type { Application, Course } from "@/lib/jobs/course"
+import type { Outcome } from "@/lib/jobs/model"
 import type { Row } from "@/lib/jobs/record-view"
 import {
   countStands,
