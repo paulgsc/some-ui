@@ -18,9 +18,9 @@ import { videoNoteTakes, videoNoteTakesDesk } from "./takes"
 export * from "./model"
 export * from "./strip"
 export * from "./words"
-export type { PickedFile, Sending, Snapshot, VideoNotes } from "./runtime"
+export type { Sending, VideoNotes } from "./runtime"
 export { playVideo } from "./player"
-export { sweepVideoNoteTakes, videoNoteTakes } from "./takes"
+export { videoNoteTakes } from "./takes"
 
 /** Where the share sheet's zip is written, one share at a time. */
 const SHARE_DIR = "video-notes"

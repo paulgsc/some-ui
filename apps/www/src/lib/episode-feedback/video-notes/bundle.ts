@@ -17,7 +17,7 @@ import type { FileNote, VideoFile } from "./model"
 export type Clip = { readonly mimeType: string }
 
 /** What `notes.json` says of one note. */
-export type IndexedNote = {
+type IndexedNote = {
   readonly atMs: number
   /** The moment as the player shows it, e.g. `1:23`. */
   readonly at: string

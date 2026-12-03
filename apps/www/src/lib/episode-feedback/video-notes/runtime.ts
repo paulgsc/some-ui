@@ -37,7 +37,7 @@ import {
 } from "./model"
 
 /** A change the phone couldn't store: of video, or starting over on it. */
-export type Refused = "video" | "restart"
+type Refused = "video" | "restart"
 
 /** Where a download stands. */
 export type Sending =
@@ -49,7 +49,7 @@ export type Sending =
   /** `summary` in the person's terms, from the share sheet; null when the zip couldn't be made. */
   | { readonly kind: "failed"; readonly summary: string | null }
 
-export type Snapshot = {
+type Snapshot = {
   readonly state: State
   /** Where the player reads the open video from; null while none is open. */
   readonly src: string | null

@@ -21,14 +21,14 @@ import type { Category } from "@/lib/episode-feedback/model"
 import { CATEGORIES } from "@/lib/episode-feedback/model"
 
 /** A video file as the phone was handed it: what tells it from another. */
-export const VideoFileSchema = z.object({
+const VideoFileSchema = z.object({
   name: z.string().min(1),
   bytes: z.number().int().nonnegative(),
 })
 
 export type VideoFile = z.infer<typeof VideoFileSchema>
 
-export const FileNoteSchema = z.object({
+const FileNoteSchema = z.object({
   id: z.string().min(1),
   /** The moment in the video, from its start. */
   atMs: z.number().int().nonnegative(),

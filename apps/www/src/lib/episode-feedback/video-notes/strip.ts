@@ -21,7 +21,7 @@ export const STRIP_KINDS = [...DESTINATIONS, "untagged"] as const
 export type StripKind = (typeof STRIP_KINDS)[number]
 
 /** How many bars the strip draws, whatever the video's length. */
-export const STRIP_BINS = 30
+const STRIP_BINS = 30
 
 export type Bin = {
   /** Each kind's share of the bin, in notes. */
