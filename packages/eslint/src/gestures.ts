@@ -5,7 +5,8 @@
 //
 // Two rules, over every source file a phone build can carry (below):
 //
-// - **A touch or pointer handler lives in the pager's runtime or the pull's.**
+// - **A touch or pointer handler lives in a gesture's runtime** (the pager's,
+//   the pull's or the pinch's).
 //   A React `onTouch*`/`onPointer*` prop, a `"touchmove"`-style event name
 //   (what `addEventListener` takes), or an import of a gesture library fails
 //   anywhere else: each is a gesture with its own thresholds, which is how a
@@ -15,17 +16,18 @@
 //   and Next turns by a swipe too (MOB-GESTURE: a gesture supplements a
 //   visible control).
 //
-// Over the phone's sources (`./phone-sources.ts`), less the two gesture
+// Over the phone's sources (`./phone-sources.ts`), less the gesture
 // runtimes. Comment lines are skipped, so a module can say what it does. Not seen: a paged surface built with neither
 // `PageControls` nor the pager (buttons that step an index), which review
 // holds (REVIEW.md, "Second implementations and code left behind").
 
 import { phoneSources } from "./phone-sources.ts"
 
-/** Where the phone's two gestures live. */
+/** Where the phone's three gestures live: the swipe, the pull and the pinch (C1673). */
 const GESTURE_MODULES: ReadonlySet<string> = new Set([
   "packages/ui/shared/src/lib/pager/runtime/index.ts",
   "apps/www/src/lib/pull-refresh/runtime.ts",
+  "apps/www/src/lib/pinch-zoom/runtime.ts",
 ])
 
 type Token = { readonly name: string; readonly pattern: RegExp }

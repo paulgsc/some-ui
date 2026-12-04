@@ -294,6 +294,38 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
+    id: "videoNotes",
+    concern: "phone",
+    words: PHONE_LIMITS.videoNotes,
+    unit: "count",
+    sources: [`${WWW}/episode-feedback/video-notes/store.ts#VIDEO_NOTES_MAX`],
+    read: async (): Promise<LimitCount> => {
+      const { readWorking, VIDEO_NOTES_MAX } = await import(
+        "@/lib/episode-feedback/video-notes/store"
+      )
+      const working = readWorking()
+      return {
+        kept: working.kind === "working" ? working.notes.length : 0,
+        limit: VIDEO_NOTES_MAX,
+      }
+    },
+  },
+  {
+    id: "videoNoteTakes",
+    concern: "phone",
+    words: PHONE_LIMITS.videoNoteTakes,
+    unit: "count",
+    sources: [
+      `${WWW}/episode-feedback/video-notes/takes.ts#VIDEO_NOTE_TAKES_MAX`,
+    ],
+    read: async (): Promise<LimitCount> => {
+      const { videoNoteTakesDesk, VIDEO_NOTE_TAKES_MAX } = await import(
+        "@/lib/episode-feedback/video-notes/takes"
+      )
+      return deskCount(videoNoteTakesDesk, VIDEO_NOTE_TAKES_MAX)
+    },
+  },
+  {
     id: "wordSets",
     concern: "phone",
     words: PHONE_LIMITS.wordSets,

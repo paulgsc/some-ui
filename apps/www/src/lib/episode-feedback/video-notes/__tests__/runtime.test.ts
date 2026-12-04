@@ -1,0 +1,287 @@
+/**
+ * @vitest-environment node
+ *
+ * The runtime over its ports: a replaced video takes its takes, a download
+ * marks what it carried, and "download first" loads the other only after.
+ */
+import type { ForeignOutcome } from "@some-ui/intent-kit"
+import type { PatternTake } from "@some-ui/voice-capture"
+import { describe, expect, it, vi } from "vitest"
+
+import type { Draft } from "@/lib/episode-feedback"
+import type { Working } from "@/lib/episode-feedback/video-notes"
+import { fileNoteLine } from "@/lib/episode-feedback/video-notes"
+import type {
+  PickedFile,
+  VideoNotes,
+} from "@/lib/episode-feedback/video-notes/runtime"
+import { createVideoNotes } from "@/lib/episode-feedback/video-notes/runtime"
+
+const file = (name: string, size = 10): PickedFile =>
+  Object.assign(new Blob([new Uint8Array(size)]), { name })
+
+type Shared = ForeignOutcome<"shared" | "cancelled">
+
+type Made = {
+  readonly notes: VideoNotes
+  readonly say: (id: string) => void
+  readonly clear: ReturnType<typeof vi.fn>
+  readonly share: ReturnType<typeof vi.fn>
+  readonly closed: ReadonlyArray<string>
+  readonly stored: () => Working
+}
+
+type Options = {
+  share?: () => Promise<Shared>
+  /** Whether the phone stores a write; true unless a test says. */
+  writes?: () => boolean
+  audio?: () => Promise<Blob | null>
+}
+
+function made(options: Options = {}): Made {
+  let stored: Working = { kind: "empty" }
+  const writes = options.writes ?? ((): boolean => true)
+  let listed: Array<PatternTake> = []
+  const clear = vi.fn(() => {
+    listed = []
+  })
+  const share = vi.fn(
+    options.share ??
+      ((): Promise<Shared> =>
+        Promise.resolve({ status: "succeeded", value: "shared" }))
+  )
+  const closed: Array<string> = []
+  let n = 0
+  const notes = createVideoNotes({
+    store: {
+      read: () => stored,
+      write: (working) => {
+        if (!writes()) return false
+        stored = working
+        return true
+      },
+      keep: (_before, next) => {
+        stored = next
+        return "kept"
+      },
+    },
+    takes: {
+      listed: () => listed,
+      clips: () =>
+        new Map(listed.map((t) => [t.id, { mimeType: "audio/webm" }])),
+      audio:
+        options.audio ??
+        ((): Promise<Blob> => Promise.resolve(new Blob([new Uint8Array([7])]))),
+      clear,
+    },
+    report: () => undefined,
+    share,
+    address: {
+      open: () => `blob:${(n += 1)}`,
+      close: (src) => closed.push(src),
+    },
+    now: () => new Date("2026-12-03T20:00:00Z"),
+  })
+  const say = (id: string): void => {
+    listed = [
+      {
+        id: `take-${id}`,
+        answers: fileNoteLine(id),
+        durationMs: 2000,
+        recordedAt: "2026-12-03T20:00:00.000Z",
+        standing: "current",
+        kept: { place: "phone" },
+      },
+      ...listed,
+    ]
+  }
+  return { notes, say, clear, share, closed, stored: () => stored }
+}
+
+const open = (id: string, atMs: number): Extract<Draft, { kind: "open" }> => ({
+  kind: "open",
+  id,
+  atMs,
+  picked: [],
+  refused: null,
+})
+
+const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
+
+describe("the video notes runtime", () => {
+  it("keeps a note with something said, naming its take", () => {
+    const { notes, say, stored } = made()
+    notes.pick(file("essay.mp4"))
+    expect(notes.getSnapshot().src).toBe("blob:1")
+    expect(notes.keepable(open("a", 1000))).toBe(false)
+    expect(notes.keep(open("a", 1000))).toBeNull()
+    say("a")
+    expect(notes.keep(open("a", 1000))).toBe("kept")
+    const working = stored()
+    expect(working.kind === "working" && working.notes[0]?.take).toBe("take-a")
+  })
+
+  it("asks before another video, and lets the takes go with the old one", () => {
+    const { notes, say, clear, closed } = made()
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.pick(file("other.mp4"))
+    expect(notes.getSnapshot().state.asking?.name).toBe("other.mp4")
+    expect(clear).not.toHaveBeenCalled()
+    notes.replace()
+    expect(clear).toHaveBeenCalledOnce()
+    expect(closed).toEqual(["blob:1"])
+    expect(notes.getSnapshot().src).toBe("blob:2")
+    expect(notes.getSnapshot().state.working).toMatchObject({
+      video: { name: "other.mp4" },
+      notes: [],
+    })
+  })
+
+  it("downloads first, then loads the other video", async () => {
+    const { notes, say, share, clear } = made()
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.pick(file("other.mp4"))
+    notes.downloadThenReplace()
+    await settle()
+    expect(share).toHaveBeenCalledOnce()
+    expect(share.mock.calls[0]?.[0]).toBe("essay-notes.zip")
+    expect(clear).toHaveBeenCalledOnce()
+    expect(notes.getSnapshot().state.working).toMatchObject({
+      video: { name: "other.mp4" },
+    })
+  })
+
+  it("stays on the old video when the download is backed out of", async () => {
+    const { notes, say, clear } = made({
+      share: () => Promise.resolve({ status: "succeeded", value: "cancelled" }),
+    })
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.pick(file("other.mp4"))
+    notes.downloadThenReplace()
+    await settle()
+    expect(clear).not.toHaveBeenCalled()
+    expect(notes.getSnapshot().sending).toEqual({ kind: "cancelled" })
+    expect(notes.getSnapshot().state.asking?.name).toBe("other.mp4")
+  })
+
+  it("marks what a download carried, and nothing kept after", async () => {
+    const { notes, say } = made()
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.download()
+    await settle()
+    notes.keep({ ...open("b", 2000), picked: ["pacing"] })
+    const { state, sending } = notes.getSnapshot()
+    expect(sending).toEqual({ kind: "sent", count: 1, left: 0 })
+    expect(state.working).toMatchObject({ downloaded: ["a"] })
+  })
+
+  it("reopens the same video without asking, after a relaunch", () => {
+    const { notes, clear } = made()
+    notes.pick(file("essay.mp4"))
+    notes.close()
+    expect(notes.getSnapshot().src).toBeNull()
+    notes.pick(file("essay.mp4"))
+    expect(notes.getSnapshot().state.asking).toBeNull()
+    expect(notes.getSnapshot().src).toBe("blob:2")
+    expect(clear).not.toHaveBeenCalled()
+  })
+
+  it("changes nothing, takes included, when the phone refuses the new video", () => {
+    let room = true
+    const { notes, say, clear } = made({ writes: () => room })
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.pick(file("other.mp4"))
+    room = false
+    notes.replace()
+    const snapshot = notes.getSnapshot()
+    expect(clear).not.toHaveBeenCalled()
+    expect(snapshot.refused).toBe("video")
+    expect(snapshot.src).toBe("blob:1")
+    expect(snapshot.state.working).toMatchObject({
+      video: { name: "essay.mp4" },
+    })
+    expect(snapshot.state.asking?.name).toBe("other.mp4")
+  })
+
+  it("keeps asking when a note was kept while the zip was made", async () => {
+    let finish: (shared: Shared) => void = () => undefined
+    const { notes, say, clear } = made({
+      share: () =>
+        new Promise<Shared>((done) => {
+          finish = done
+        }),
+    })
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.pick(file("other.mp4"))
+    notes.downloadThenReplace()
+    await settle()
+    // A second download while one is made is ignored, as is a pick's reset.
+    notes.download()
+    notes.keep({ ...open("b", 2000), picked: ["pacing"] })
+    finish({ status: "succeeded", value: "shared" })
+    await settle()
+    expect(clear).not.toHaveBeenCalled()
+    expect(notes.getSnapshot().state.asking?.name).toBe("other.mp4")
+    expect(notes.getSnapshot().sending).toEqual({
+      kind: "sent",
+      count: 1,
+      left: 0,
+    })
+  })
+
+  it("names no clip it couldn't read, and leaves its note waiting", async () => {
+    const { notes, say, share } = made({
+      audio: () => Promise.reject(new Error("unreadable")),
+    })
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.download()
+    await settle()
+    expect(share).toHaveBeenCalledOnce()
+    // The note whose clip was left out still waits to be downloaded.
+    expect(notes.getSnapshot().sending).toEqual({
+      kind: "sent",
+      count: 0,
+      left: 1,
+    })
+    expect(notes.getSnapshot().state.working).toMatchObject({ downloaded: [] })
+  })
+
+  it("starts over after a download, letting the takes go and keeping the video", async () => {
+    const { notes, say, clear } = made()
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.keep(open("a", 1000))
+    notes.restart()
+    expect(clear).not.toHaveBeenCalled()
+    notes.download()
+    await settle()
+    notes.restart()
+    expect(clear).toHaveBeenCalledOnce()
+    expect(notes.getSnapshot().refused).toBeNull()
+    expect(notes.getSnapshot().src).toBe("blob:1")
+    expect(notes.getSnapshot().state.working).toMatchObject({ notes: [] })
+  })
+
+  it("lets a cancelled draft's takes go with its video, though no note was kept", () => {
+    const { notes, say, clear } = made()
+    notes.pick(file("essay.mp4"))
+    say("a")
+    notes.pick(file("other.mp4"))
+    expect(notes.getSnapshot().state.asking).toBeNull()
+    expect(clear).toHaveBeenCalledOnce()
+  })
+})

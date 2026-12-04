@@ -1,0 +1,23 @@
+{
+  "id": "C1671",
+  "made": "2026-12-03",
+  "by": "claude",
+  "agreed": "2026-12-03",
+  "paths": [
+    "apps/www/src/lib/episode-feedback/model.ts",
+    "apps/www/src/lib/episode-feedback/video-notes",
+    "apps/www/src/components/studio/video-notes.tsx",
+    "apps/www/src/routes/_dashboard/_apk/journal/video-notes.tsx",
+    "apps/www/package.json"
+  ],
+  "chose": "Reach for the owner's story of 2026-12-03 (a video essay a cloud session made, loaded on the phone, talked over at moments, the notes downloaded as one zip, nothing home). Inward first: it is a new case of episode feedback (lib/episode-feedback), whose draft machine, fixed categories and take-pattern spoken part it reuses as they are; the family's keepable widens to a compile-time NoteCase union ('episode', whose notes go home and need a category; 'file', whose notes leave only in a download and are voice first). The episode Note schema home reads is unchanged. Each part reuses: the take pattern and a pattern desk with no lane (lib/takes-desk) for what is said; core-utils' openKept/writeKept for the kept notes; lib/share-files for the share sheet; video-render's destinations for the strip's colours. Outward: rung 1 for the zip, fflate (MIT, no dependencies, offline), storing each file as is. The player and its annotation layer are built (rung 3): open-source annotation players (Video.js with its annotation plugins, Mux's or Plyr's markers, the web-annotation players) are desktop and mouse first, mostly expect a server or a W3C annotation store, and none records a voice clip on Android's WebView offline into a zip; what is ours is the note family's own schema and the owner's voice-first, nothing-home rule, so the player is a native <video> with a thin overlay over that family.",
+  "options": [
+    "a new case of episode feedback, with a native <video>, the take pattern and fflate for the zip",
+    "a parallel video-annotation module of its own",
+    "fold in an open-source annotation player (Video.js annotations, Plyr markers)",
+    "send the notes home and let home bundle them"
+  ],
+  "gray": "Whether the story is a new tool or a case of one the owner already has is the session's to find, and a player with an overlay is the kind of machinery a reach is owed for. The owner sees the result: a screen under Studio's Feedback, notes that stay on the phone, and a zip on the share sheet.",
+  "undo": "Remove lib/episode-feedback/video-notes, the screen and its route, the Feedback page's tile and the fflate dependency; restore keepable to take only the draft.",
+  "refs": ["#2745"]
+}

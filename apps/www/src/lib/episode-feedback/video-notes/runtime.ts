@@ -1,0 +1,316 @@
+/**
+ * Notes on a video file, run: owns the picked file and the address the
+ * player plays it from, the kept copy (`./store`), the takes (`./takes`) and
+ * the download, and steps `./model`'s state. A screen reads `getSnapshot`
+ * and calls the actions; it never awaits.
+ *
+ * - **Notes that leave take their takes** (C1672): every step that lets
+ *   notes go (`takesGo`: a video replaced, or started over) clears the
+ *   desk, once the new state is stored. A store refused changes nothing.
+ * - **A download is one at a time.** A second while one runs is ignored. Its
+ *   end marks the notes it carried as downloaded only if they are still
+ *   kept; and "download, then load the other" goes on to load only while
+ *   the same video is still the one asked about.
+ * - **The address is the runtime's**: made for each file opened and let go
+ *   when another is, or when the screen leaves (`close`).
+ */
+import { createListeners } from "@some-ui/core-utils"
+import type { ForeignOutcome } from "@some-ui/intent-kit"
+import { currentTakeOf } from "@some-ui/voice-capture"
+import type { PatternTake } from "@some-ui/voice-capture"
+
+import type { Appended } from "@/lib/bounded-list"
+import type { Draft } from "@/lib/episode-feedback/model"
+import { keepable } from "@/lib/episode-feedback/model"
+
+import { bundleOf, zipName, zipOf } from "./bundle"
+import type { Clip } from "./bundle"
+import type { FileNote, State, VideoFile, Working } from "./model"
+import {
+  fileNoteLine,
+  fileNoteOf,
+  sameVideo,
+  START,
+  step,
+  takesGo,
+  waiting,
+} from "./model"
+
+/** A change the phone couldn't store: of video, or starting over on it. */
+type Refused = "video" | "restart"
+
+/** Where a download stands. */
+export type Sending =
+  | { readonly kind: "idle" }
+  | { readonly kind: "making" }
+  /** `left`: notes whose clip couldn't be read, still waiting. */
+  | { readonly kind: "sent"; readonly count: number; readonly left: number }
+  | { readonly kind: "cancelled" }
+  /** `summary` in the person's terms, from the share sheet; null when the zip couldn't be made. */
+  | { readonly kind: "failed"; readonly summary: string | null }
+
+type Snapshot = {
+  readonly state: State
+  /** Where the player reads the open video from; null while none is open. */
+  readonly src: string | null
+  readonly sending: Sending
+  /** What the phone couldn't store last, so nothing changed; null when it could. */
+  readonly refused: Refused | null
+}
+
+/** A file the phone handed over, as far as this reads it. */
+export type PickedFile = Blob & { readonly name: string }
+
+export type VideoNotesPorts = {
+  readonly store: {
+    readonly read: () => Working
+    readonly write: (working: Working) => boolean
+    /** Keeps `next`, which adds a note to `before`; what that came to. */
+    readonly keep: (before: Working, next: Working, note: FileNote) => Appended
+  }
+  readonly takes: {
+    /** The desk's takes as the pattern lists them. */
+    readonly listed: () => ReadonlyArray<PatternTake>
+    /** Every take's id and kind of audio. */
+    readonly clips: () => ReadonlyMap<string, Clip>
+    readonly audio: (id: string) => Promise<Blob | null>
+    /** Lets every take on the desk go, with its audio, stopping one playing. */
+    readonly clear: () => void
+  }
+  /** Where a failure goes: logged, never shown. */
+  readonly report: (error: unknown) => void
+  /** Hands the zip to the share sheet. */
+  readonly share: (
+    name: string,
+    zip: Blob
+  ) => Promise<ForeignOutcome<"shared" | "cancelled">>
+  readonly address: {
+    readonly open: (file: Blob) => string
+    readonly close: (src: string) => void
+  }
+  readonly now: () => Date
+}
+
+export type VideoNotes = {
+  readonly subscribe: (listener: () => void) => () => void
+  readonly getSnapshot: () => Snapshot
+  /** A file picked on the phone. */
+  readonly pick: (file: PickedFile) => void
+  /** Keeps `draft` as a note; what that came to, or null when it can't be kept. */
+  readonly keep: (draft: Draft) => Appended | null
+  /** Whether `draft` could be kept now, with what was said for it. */
+  readonly keepable: (draft: Draft) => boolean
+  /** Downloads every note, as one zip, through the share sheet. */
+  readonly download: () => void
+  /** Downloads the waiting notes, then loads the video asked about. */
+  readonly downloadThenReplace: () => void
+  /** Loads the video asked about; the notes waiting go with the old one. */
+  readonly replace: () => void
+  /** Keeps the old video. */
+  readonly stay: () => void
+  /** Starts over on this video once every note was downloaded: notes and takes go. */
+  readonly restart: () => void
+  /** The screen left: the address goes. */
+  readonly close: () => void
+}
+
+export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
+  const listeners = createListeners()
+  let state: State = { ...START, working: ports.store.read() }
+  let src: string | null = null
+  let sending: Sending = { kind: "idle" }
+  /** The file asked about, kept until it is loaded or called off. */
+  let asked: PickedFile | null = null
+  let refused: Refused | null = null
+  let snapshot: Snapshot = { state, src, sending, refused }
+
+  const publish = (): void => {
+    snapshot = { state, src, sending, refused }
+    listeners.notify()
+  }
+
+  const openFile = (file: Blob): void => {
+    if (src !== null) ports.address.close(src)
+    src = ports.address.open(file)
+  }
+
+  /**
+   * Moves to `next` once the phone stored it, and lets the takes go with
+   * notes that left. A store refused changes nothing, screen or takes, and
+   * is said as `change` when there is one to say; says whether it moved.
+   */
+  const move = (next: State, change: Refused | null): boolean => {
+    const left = takesGo(state.working, next.working)
+    const stored =
+      next.working === state.working || ports.store.write(next.working)
+    refused = stored ? null : change
+    if (!stored) return false
+    state = next
+    if (left) ports.takes.clear()
+    return true
+  }
+
+  /** Moves to `next` and plays `file`, once the phone stored it. */
+  const load = (next: State, file: Blob): void => {
+    if (!move(next, "video")) return
+    asked = null
+    openFile(file)
+  }
+
+  const said = (draft: Draft): string | null =>
+    draft.kind === "open"
+      ? (currentTakeOf(ports.takes.listed(), fileNoteLine(draft.id))?.id ??
+        null)
+      : null
+
+  const send = async (): Promise<"sent" | "not"> => {
+    const { working } = state
+    if (working.kind === "empty" || working.notes.length === 0) return "not"
+    sending = { kind: "making" }
+    publish()
+    const { index, files } = bundleOf(
+      working.video,
+      working.notes,
+      ports.takes.clips()
+    )
+    const read = await Promise.all(
+      files.map(async ({ name, take }) => {
+        try {
+          const audio = await ports.takes.audio(take)
+          return audio === null
+            ? null
+            : { name, bytes: new Uint8Array(await audio.arrayBuffer()) }
+        } catch (error) {
+          // A clip the phone can't read is named by no note in the index.
+          ports.report(error)
+          return null
+        }
+      })
+    )
+    const clips = read.filter((clip) => clip !== null)
+    const heard = new Set(clips.map((clip) => clip.name))
+    // A take the phone holds but couldn't read: its note isn't carried.
+    const unread = new Set(
+      files.filter(({ name }) => !heard.has(name)).map(({ take }) => take)
+    )
+    const indexed = {
+      ...index,
+      notes: index.notes.map((note) =>
+        note.clip !== null && !heard.has(note.clip)
+          ? { ...note, clip: null }
+          : note
+      ),
+    }
+    const zip = zipOf(indexed, clips)
+    const came = await ports.share(
+      zipName(working.video),
+      new Blob([new Uint8Array(zip)], { type: "application/zip" })
+    )
+    if (came.status === "succeeded" && came.value === "shared") {
+      const ids = working.notes
+        .filter((note) => note.take === null || !unread.has(note.take))
+        .map((note) => note.id)
+      // Only the notes the zip carried are marked, so one whose clip was
+      // left out still waits and is never let go unasked. A mark the phone
+      // couldn't store leaves them waiting too, offered again.
+      move(step(state, { type: "downloaded", ids }), null)
+      sending = {
+        kind: "sent",
+        count: ids.length,
+        left: working.notes.length - ids.length,
+      }
+      publish()
+      return "sent"
+    }
+    sending =
+      came.status === "failed"
+        ? { kind: "failed", summary: came.error.summary }
+        : { kind: "cancelled" }
+    publish()
+    return "not"
+  }
+
+  /** Runs `send` unless one runs; `then` after a download that went out. */
+  const download = (then?: () => void): void => {
+    if (sending.kind === "making") return
+    send()
+      .then((came) => {
+        if (came === "sent") then?.()
+      })
+      .catch((error: unknown) => {
+        ports.report(error)
+        sending = { kind: "failed", summary: null }
+        publish()
+      })
+  }
+
+  const replace = (): void => {
+    if (state.asking === null || asked === null) return
+    load(step(state, { type: "replaced" }), asked)
+    publish()
+  }
+
+  return {
+    subscribe: listeners.add,
+    getSnapshot: () => snapshot,
+    pick: (file): void => {
+      const picked: VideoFile = { name: file.name, bytes: file.size }
+      const next = step(state, { type: "picked", file: picked })
+      refused = null
+      if (next.asking === null) load(next, file)
+      else {
+        asked = file
+        state = next
+      }
+      publish()
+    },
+    keep: (draft): Appended | null => {
+      const take = said(draft)
+      if (!keepable(draft, "file", take !== null)) return null
+      const note = fileNoteOf(draft, take, ports.now())
+      const next = step(state, { type: "kept", note })
+      const came = ports.store.keep(state.working, next.working, note)
+      if (came === "kept") {
+        state = next
+        publish()
+      }
+      return came
+    },
+    keepable: (draft): boolean => keepable(draft, "file", said(draft) !== null),
+    download: (): void => download(),
+    downloadThenReplace: (): void => {
+      const about = state.asking
+      if (about === null) return
+      download(() => {
+        // Still the same video asked about (a later pick may have changed
+        // it), and every note went in the zip: one kept while it was made
+        // still waits, so the question stays.
+        if (
+          state.asking !== null &&
+          sameVideo(state.asking, about) &&
+          waiting(state.working).length === 0
+        )
+          replace()
+      })
+    },
+    replace,
+    restart: (): void => {
+      const next = step(state, { type: "restarted" })
+      if (next === state) return
+      move(next, "restart")
+      publish()
+    },
+    stay: (): void => {
+      asked = null
+      refused = null
+      state = step(state, { type: "stayed" })
+      publish()
+    },
+    close: (): void => {
+      if (src !== null) ports.address.close(src)
+      src = null
+      state = { ...state, open: false }
+      publish()
+    },
+  }
+}

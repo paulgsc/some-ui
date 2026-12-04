@@ -12,6 +12,7 @@ import ReactDOM from "react-dom/client"
 import { seedDemo } from "@/lib/demo"
 import { bootDeviceBackend } from "@/lib/device-backend/boot"
 import { driveFiling } from "@/lib/drive-filing"
+import { sweepVideoNoteTakes } from "@/lib/episode-feedback/video-notes/takes"
 import { sweepHunchTakes } from "@/lib/hunch-takes"
 import { sweepIdeaTakes } from "@/lib/idea-takes"
 import { sweepInterviewTakes } from "@/lib/interview-week"
@@ -53,7 +54,8 @@ bootDeviceBackend()
 // Voice reflections, scene notes, grammar-lens takes, the shop's spoken
 // hunches, LeetType takes, Rust
 // Rounds' notes, the interview week's takes, Studio's idea takes and takes
-// with no scene, and their audio, each without the other.
+// with no scene, the notes on a video file, and their audio, each without
+// the other.
 if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
   sweepOrphans()
   sweepLensTakes()
@@ -63,6 +65,7 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
   sweepInterviewTakes()
   sweepIdeaTakes()
   sweepLibraryTakes()
+  sweepVideoNoteTakes()
   sweepSceneVoice()
   installShareSidecar(driveFiling())
 }

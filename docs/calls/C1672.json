@@ -1,0 +1,20 @@
+{
+  "id": "C1672",
+  "made": "2026-12-03",
+  "by": "claude",
+  "agreed": "2026-12-03",
+  "paths": [
+    "apps/www/src/lib/episode-feedback/video-notes/model.ts",
+    "apps/www/src/lib/episode-feedback/video-notes/runtime.ts",
+    "docs/discard-sites.md"
+  ],
+  "chose": "Notes on a video file are scratch working notes, not the owner's record: one video at a time, and loading a different video replaces the old video and its notes, its takes and their audio going with them. The download is the only copy kept. Before a replacement while any note has not been downloaded, the screen asks, offering 'Download these N notes first' (the zip, then the new video), 'Let them go and load another', or 'Keep this video'. The video file itself is never copied to the phone's storage: after a relaunch the notes are still there and the screen asks for the same file again by name. The owner's words, relayed by the coordinator on 2026-12-03: 'It's never persisted: you can't work on more than one video at a time, and to work on a new video you must get rid of the old one', and on the prototype that proposed this default with the reminder: 'I like it … otherwise it's good.'",
+  "options": [
+    "scratch notes: a new video replaces the old and its notes, with a download reminder first",
+    "keep each video's notes on the phone until the owner clears them",
+    "replace with no reminder"
+  ],
+  "gray": "It deletes what the owner said on the phone, which CLAUDE.md's 'Never lose the record' asks to be given a durable copy or asked about first; the owner's story says these notes are never persisted, and the reminder offers the durable copy (the zip) before anything goes.",
+  "undo": "Keep earlier videos' notes beside the new video's (a list of Working entries keyed by video) and drop videoLeft's clearing of the desk.",
+  "refs": ["#2745"]
+}
