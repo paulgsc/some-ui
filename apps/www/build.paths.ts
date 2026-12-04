@@ -1,17 +1,3 @@
-import type { PathRules } from "@some-ui/vite-config/bundle-paths"
-import { definePaths } from "@some-ui/vite-config/bundle-paths"
-
-import {
-  CAPTURE_PROFILE,
-  MOBILE_PROFILE,
-  profiles,
-  routeGates,
-} from "./build.profiles.ts"
-import {
-  DEFAULT_RESUME_TEMPLATE,
-  RESUME_TEMPLATES,
-} from "./src/lib/resume-files.ts"
-
 /**
  * What each profile's output may carry, checked against a real build of it
  * by `pnpm --filter www check:bundle-paths` (check-bundle-paths.ts;
@@ -24,51 +10,23 @@ import {
  * workspaces. These rules say it for what audiences cannot see: www's own
  * modules, npm packages, and chunks the bundler emits that nothing loads.
  */
-type Profile = keyof typeof profiles
 
-function isProfile(name: string): name is Profile {
-  return name in profiles
-}
+import type { PathRules } from "@some-ui/vite-config/bundle-paths"
+import { definePaths } from "@some-ui/vite-config/bundle-paths"
 
-/**
- * Every profile build.profiles.ts defines that ships somewhere, in its order:
- * the ones these rules and check-bundle-paths.ts hold. The capture profile
- * (`CAPTURE_PROFILE`) is left out: Snips Capture photographs it and nothing
- * deploys it, so no visit to a deployable can load what it carries.
- */
-type Deployable = Exclude<Profile, typeof CAPTURE_PROFILE>
-
-function isDeployable(profile: Profile): profile is Deployable {
-  return profile !== CAPTURE_PROFILE
-}
-
-export const PROFILES: ReadonlyArray<Deployable> = Object.keys(profiles)
-  .filter(isProfile)
-  .filter(isDeployable)
-
-/**
- * The environment each deployable builds with, beside `SOME_UI_PROFILE`, so
- * the check builds what ships. Kept in step by hand with where each is set:
- * the Dockerfile (`lan`), .github/workflows/pages.yml (`pages`; its base path
- * is the repository's name), and apps/mobile's `build:web` (`mobile`). Every
- * profile sets all three, so none of them exported in the caller's shell
- * (Vite prefers it to any .env file) can change which modules are checked.
- */
-export const profileBuildEnv: Readonly<
-  Record<Deployable, Readonly<Record<string, string>>>
-> = {
-  lan: { VITE_DEVICE_BACKEND: "", VITE_STATIC_DATA: "", VITE_BASE_PATH: "/" },
-  pages: {
-    VITE_DEVICE_BACKEND: "",
-    VITE_STATIC_DATA: "true",
-    VITE_BASE_PATH: "/some-ui/",
-  },
-  [MOBILE_PROFILE]: {
-    VITE_DEVICE_BACKEND: "true",
-    VITE_STATIC_DATA: "false",
-    VITE_BASE_PATH: "/",
-  },
-}
+import type { Deployable, Profile } from "./build.profiles.ts"
+import {
+  CAPTURE_PROFILE,
+  isProfile,
+  MOBILE_PROFILE,
+  profiles,
+  PROFILES,
+  routeGates,
+} from "./build.profiles.ts"
+import {
+  DEFAULT_RESUME_TEMPLATE,
+  RESUME_TEMPLATES,
+} from "./src/lib/resume-files.ts"
 
 /**
  * Files Vite copies from public/ that a profile never loads, by name at the

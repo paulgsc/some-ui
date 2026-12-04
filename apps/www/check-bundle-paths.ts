@@ -1,5 +1,5 @@
 // Builds every profile in build.profiles.ts the way its deployable does
-// (build.paths.ts, `profileBuildEnv`), and fails when an output carries code
+// (build.profiles.ts, `profileBuildEnv`), and fails when an output carries code
 // off that profile's path (build.paths.ts, `paths`). The rule and what it
 // can and cannot see: packages/some-vite-config/AUDIENCES.md, "Paths".
 //
@@ -24,9 +24,8 @@ import {
   ALLOWLISTED_PROFILES,
   offPathPublicFiles,
   paths,
-  profileBuildEnv,
-  PROFILES,
 } from "./build.paths.ts"
+import { profileBuildEnv, PROFILES } from "./build.profiles.ts"
 
 const appRoot = import.meta.dirname
 const out = (line: string): void => void process.stdout.write(`${line}\n`)
