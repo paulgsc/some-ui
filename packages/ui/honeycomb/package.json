@@ -30,7 +30,7 @@
     "@some-ui/speech": "workspace:*",
     "@some-ui/wasm-loader": "workspace:*",
     "lucide-react": "catalog:",
-    "sonner": "^2.0.7",
+    "sonner": "^2.0.8",
     "zod": "catalog:"
   },
   "devDependencies": {
