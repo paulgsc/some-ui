@@ -7,7 +7,7 @@
     "some-ui:packages/some-styles/src/brand/host-cover.ts",
     "some-ui:packages/some-styles/src/brand/host-role.ts"
   ],
-  "chose": "On main: the pose machine is its own module beside host-live (host-exposure), and the cover's drawing and scene are another (host-cover), while the COVERS union and GENRE_COVERS sit with host-role's other closed sets, one job a file. Every genre but sports has no cover until the owner picks one, so a genre without one draws Mochi as before. The dummy carries no team's mark: the preview's \"SF\" lettering is left out, and the dummy keeps its colours and bands.",
+  "chose": "On main: the pose machine is its own module beside host-live (host-exposure), and the cover's drawing and scene are another (host-cover), while the COVERS union and GENRE_COVERS sit with host-role's other closed sets, one job a file. Every genre but sports has no cover until the owner picks one, so a genre without one draws Mochi as before. The dummy is v2's drawing, path for path, without its \"SF\" lettering: a team's mark, and text a frame would draw with whatever font it has; a team's mark, if wanted, comes from a team theme, not the cover.",
   "options": [
     "separate modules, other genres none until picked, no team mark (taken)",
     "the machine and the cover inside host-live and host-role",

@@ -1,22 +1,23 @@
 /**
- * How loud each word of a take is said (#3659): the speech fact a cover's
+ * How loud each word of a turn is said (#3659): the speech fact a cover's
  * pose follows (`@some-ui/styles/brand/host-exposure`), set on a spoken
  * word as `level` beside its `stress`. A pure function of the take's
- * samples: the word's own level over its times, placed between the take's
- * speaking level (`speakingDb`, 1) and `rangeDb` under it (0), so a word
- * that trails off reads lower than the words before it, whatever the
- * take's gain.
+ * samples, as the preview the owner approved (B v2) reads it: each word's
+ * own level, placed against the turn's own loud end, the 95th percentile
+ * of its words (1), down `rangeDb` under it (0). So a line that tapers by
+ * a few decibels reads as falling, whatever the take's gain.
  */
 
 import type { TimedWord } from "./cut-list"
-import { framesOf, SILENT_DB, speakingDb, TAKE_POLICY } from "./owner-takes"
+import { framesOf, SILENT_DB, TAKE_POLICY } from "./owner-takes"
 
-/** How a word's level is read (C1674): the preview's floor, 42 dB under the voice. */
+/** How a word's level is read (C1674): v2's 12 dB under the turn's loud end, and that end's percentile. */
 const LEVEL_POLICY = {
-  rangeDb: 42,
+  rangeDb: 12,
+  loudPercentile: 0.95,
 } as const
 
-/** Each of `words`' level in the take `samples` at `rate`, 0 to 1, in order. */
+/** Each of one turn's `words`' level in the take `samples` at `rate`, 0 to 1, in order. */
 export function wordLevels(
   samples: Float32Array,
   rate: number,
@@ -24,18 +25,26 @@ export function wordLevels(
 ): ReadonlyArray<number> {
   const f = TAKE_POLICY.frameMs
   const frames = framesOf(samples, rate, f)
-  const speaking = speakingDb(frames)
-  return words.map((w) => {
-    const own = frames.slice(
-      Math.floor(w.startMs / f),
-      Math.max(Math.floor(w.startMs / f) + 1, Math.ceil(w.endMs / f))
-    )
+  const dbs = words.map((w) => {
+    const from = Math.floor(w.startMs / f)
+    const own = frames.slice(from, Math.max(from + 1, Math.ceil(w.endMs / f)))
     const energy =
       own.reduce(
         (sum, fr) => sum + (fr.db > SILENT_DB ? 10 ** (fr.db / 10) : 0),
         0
       ) / Math.max(1, own.length)
-    const db = energy > 0 ? 10 * Math.log10(energy) : -Infinity
-    return Math.min(1, Math.max(0, 1 + (db - speaking) / LEVEL_POLICY.rangeDb))
+    return energy > 0 ? 10 * Math.log10(energy) : -Infinity
   })
+  const heard = dbs.filter(Number.isFinite).sort((a, b) => a - b)
+  const loud =
+    heard[
+      Math.min(
+        heard.length - 1,
+        Math.floor(LEVEL_POLICY.loudPercentile * heard.length)
+      )
+    ]
+  if (loud === undefined) return dbs.map(() => 0)
+  return dbs.map((db) =>
+    Math.min(1, Math.max(0, 1 + (db - loud) / LEVEL_POLICY.rangeDb))
+  )
 }

@@ -1,6 +1,7 @@
 /**
- * A word's level in its take (#3659): read against a synthetic take that
- * trails off, as the owner's answers do, at two gains, with hiss under it.
+ * A word's level in its turn (#3659): read against a synthetic turn that
+ * tapers as the owner's do (a median 2.6 dB, up to 11), at two gains, with
+ * hiss under it.
  */
 import { wordLevels } from "@video-render/word-levels"
 import { describe, expect, it } from "vitest"
@@ -39,7 +40,7 @@ const WORDS = (n: number): ReadonlyArray<{ startMs: number; endMs: number }> =>
   }))
 
 describe("a word's level (#3659)", () => {
-  const drops = [0, 0, 0, 0, 0, 0, 2, 5, 8, 11, 16, 24, 30]
+  const drops = [0, 0, 0, 0, 0, 0, 1, 2.6, 4, 6, 8, 11]
 
   it.each([1, 0.2])("falls as an answer trails off, at gain %s", (gain) => {
     const levels = wordLevels(trailing(drops, gain), RATE, WORDS(drops.length))
