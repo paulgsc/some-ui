@@ -151,7 +151,6 @@ const DESTINATIONS: ReadonlyArray<Destination> = [
     purpose: "study",
     channel: "Pages",
   },
-
   {
     to: "/extensions",
     title: "Browser extensions",

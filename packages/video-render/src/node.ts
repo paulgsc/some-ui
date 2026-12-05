@@ -497,8 +497,7 @@ export async function renderFolder(
 
 /**
  * The folder every show's format is pinned in, one folder per format
- * (`templates.ts`): the call's and Playoff Delta's, whose tests read their
- * pins here.
+ * (`templates.ts`), whose tests read their pins here.
  */
 export const TEMPLATES_DIR = join(import.meta.dirname, "templates")
 

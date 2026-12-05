@@ -82,7 +82,7 @@ export const reportFacts = (report: {
 }): ThumbnailFacts<"report"> => ({ genre: "report", week: report.week })
 
 /** A Playoff Delta episode's season, and its week or the legend (week 0). */
-export const playoffDeltaFacts = (
+const playoffDeltaFacts = (
   season: string,
   week: number
 ): ThumbnailFacts<"playoff-delta"> => ({

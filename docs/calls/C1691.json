@@ -3,12 +3,12 @@
   "made": "2026-12-05",
   "by": "claude",
   "paths": ["packages/ui/playoff-delta"],
-  "chose": "Keep @some-ui/playoff-delta, narrowed to what the new episodes read: the engine's season contract (story.ts) and where a week leaves the team (clinch.ts: each objective's standing, the wins still needed and the losses still affordable, and the playoff ladder), with the 2025 season as its sample. The scenario solving itself is paulgsc/server's crates/playoff_delta; these are the comparisons over its output that name the result. Everything that only phrased it for the legacy slides goes.",
+  "chose": "Keep @some-ui/playoff-delta, narrowed to what the new episodes will read: the engine's season contract (story.ts) and where a week leaves the team (clinch.ts: each objective's standing, the wins still needed and the losses still affordable, and the playoff ladder), with the 2025 season as its sample. The scenario solving itself is paulgsc/server's crates/playoff_delta; these are the comparisons over its output that name the result. Nothing imports it yet: it is kept ahead of its consumer, the episode format's analysis (PDG2, #3599), which writes an episode's cards from it, on the phone and in the render, hence audience public. If that story drops it, it is a vestige and goes. Everything that only phrased the numbers for the legacy slides goes now.",
   "options": [
     "narrow it to the contract and the clinch readings the new door imports",
     "delete the workspace whole; the new door restores what it reads from git history"
   ],
   "gray": "The owner's guard keeps the playoff-scenario engine, which is server-side; the client's readings of its output (clinched, in our hands, needs help, out) are what the new format puts on screen as clinch scenarios and stakes, and no check or earlier decision says whether they count as part of the engine. The coordinator asked to keep them (2026-12-05).",
   "undo": "Delete packages/ui/playoff-delta; restore story.ts and the readings from git history where the new door needs them.",
-  "refs": ["#3598"]
+  "refs": ["#3598", "#3599"]
 }

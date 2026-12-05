@@ -2,8 +2,7 @@
  * @vitest-environment jsdom
  *
  * The door (A4, packages/some-vite-config/AUDIENCES.md): the web builds get
- * Hangul Honeycomb's panel, the extensions comb, the Playoff Delta stage,
- * the burn-ins' preview and recorder page, the weekly call's stage, the
+ * Hangul Honeycomb's panel, the extensions comb, the burn-ins' preview and recorder page, the weekly call's stage, the
  * Rust Rounds essay's and one of its scenes, and a build without a web
  * surface gets something inert in their place. Vitest builds the `lan`
  * profile; the Android app's build is stood in for by its flag, and a

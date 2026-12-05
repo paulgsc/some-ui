@@ -1,4 +1,4 @@
-import { isOrdinal, tokenized } from "@video-render/heard"
+import { tokenized } from "@video-render/heard"
 import { describe, expect, it } from "vitest"
 
 const words = (text: string): Array<string> =>
@@ -45,13 +45,6 @@ describe("tokenized", () => {
       "30",
       "second",
     ])
-  })
-
-  it("tells an ordinal from a cardinal", () => {
-    for (const word of ["first", "third", "eleventh", "twentieth", "21st"])
-      expect(isOrdinal(word), word).toBe(true)
-    for (const word of ["second", "eleven", "21", "fifth-wheel"])
-      expect(isOrdinal(word), word).toBe(false)
   })
 
   it("keeps where each token came from in the raw words", () => {

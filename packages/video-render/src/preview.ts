@@ -11,7 +11,7 @@
  * brand outro. Slides keep their length; the said scenes share the rest.
  * Every frame carries the preview mark (`PREVIEW_MARK`) as well as the title.
  *
- * A scene's role is read from the ids the call and Playoff Delta give it
+ * A scene's role is read from the ids the call gives it
  * (`intro`, `brand-in`, `chapter-<section>`, `brand-out`; anything else is a
  * section). No type ties those ids together, so a template that renames one
  * changes what its preview shows.
