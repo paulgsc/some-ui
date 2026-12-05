@@ -6,6 +6,33 @@
  */
 
 export const SHA256_HEX = /^[0-9a-f]{64}$/
+/** A git commit: its 40 lower-case hex digits. */
+export const COMMIT = /^[0-9a-f]{40}$/
+// eslint-disable-next-line no-control-regex -- the point is to find control characters
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
+/** A line or paragraph separator: text with one runs over more than one line. */
+export const LINE_BREAK = /[\u2028\u2029]/
+/**
+ * Space at either end, as Rust's `str::trim` takes it (Unicode White_Space,
+ * which leaves out U+FEFF, unlike JavaScript's `trim`): home trims text so.
+ */
+const EDGE_SPACE = /^\p{White_Space}|\p{White_Space}$/u
+
+/** A count on home: a whole number from 1. */
+/** Text home keeps: 1 to `max` characters, printable, with no space at either end. */
+export function isLine(value: unknown, max: number): value is string {
+  return (
+    typeof value === "string" &&
+    value !== "" &&
+    !EDGE_SPACE.test(value) &&
+    [...value].length <= max &&
+    !CONTROL.test(value)
+  )
+}
+
+export function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1
+}
 
 export const AUDIO_KEY =
   /audio|sound|wav|webm|ogg|opus|m4a|mp3|base64|bytes|blob/i
