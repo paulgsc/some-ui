@@ -8,7 +8,7 @@ import { addDays, clockOf, isoWeeksIn } from "@some-ui/core-utils"
 import { WEEK_ID, weekNumber } from "@some-ui/rust-rounds/entry"
 
 import { essayName, isEssayKey } from "@/lib/cards-essay-key"
-import { FEED_FACTS } from "@/lib/studio-index/words"
+import { FEED_FACTS, PLAYOFF_DELTA_ENDED } from "@/lib/studio-index/words"
 
 import type { Produced, ShownAsset } from "./assets"
 import type { Episode, Feed, FetchFailure } from "./model"
@@ -43,11 +43,14 @@ const notLegacy: FeedWords["legacy"] = () => null
 
 /**
  * What a week of Playoff Delta's weekly story is, now that the story is
- * retired (#3598): home keeps its video and the week's data, and nothing
- * makes another.
+ * retired (#3598): nothing makes another. Said whether home still keeps its
+ * video or the owner let it go.
+ *
+ * A week is told by its key's shape, `<season>-<TEAM>-<NN>`, which only the
+ * retired weekly story's intake made. So a Playoff Delta conversation episode
+ * (#3599) must never be keyed in that shape, or it would read as legacy.
  */
-const PLAYOFF_DELTA_LEGACY =
-  "Legacy: a week of the weekly story, which ended on Dec 5, 2026. Home keeps its video and the week's data, and nothing can make it again."
+const PLAYOFF_DELTA_LEGACY = `Legacy: a week of the weekly story, which ended on ${PLAYOFF_DELTA_ENDED}. Nothing can make it again.`
 
 /**
  * An ISO week by its year and number, or `null`, in each feed's own
@@ -129,7 +132,7 @@ export const FEED_WORDS = {
   "playoff-delta": {
     heading: FEED_FACTS["playoff-delta"].name,
     intro:
-      "Watch each episode here, share it to YouTube, then save its link, and the episode can be let go from My data. The weekly story it started as is kept as legacy.",
+      "Watch each episode here, share it to YouTube, then save its link, and the episode can be let go from My data. Playoff Delta began as a weekly story; those weeks are kept as legacy.",
     voice: null,
     unpaired: "Pair this phone with home to see Playoff Delta's videos.",
     older:

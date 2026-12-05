@@ -57,7 +57,7 @@ const UNREAD: Record<Feed, ReadonlyArray<string>> = {
 const named = (feed: Feed, key: string): Array<string> => [
   FEED_WORDS[feed].label(key),
   FEED_WORDS[feed].shareTitle(key),
-  ...[FEED_WORDS[feed].legacy(key) ?? []].flat(),
+  ...[FEED_WORDS[feed].legacy(key)].filter((line) => line !== null),
 ]
 
 describe("VIDEOS_WORDS and FEED_WORDS", () => {
