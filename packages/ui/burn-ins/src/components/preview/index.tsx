@@ -6,6 +6,7 @@ import {
   frameAt,
   isKind,
   KINDS,
+  layoutsOfKind,
   prepare,
   runtimeMs,
   type Kind,
@@ -16,7 +17,12 @@ import {
   GAME_CARD_TEMPLATES,
   type GameCardTemplate,
 } from "@burn-ins/lib/game-card"
-import { geometryOf, PORTRAIT } from "@burn-ins/lib/geometry"
+import {
+  geometryOf,
+  LANDSCAPE,
+  PORTRAIT,
+  type AnyGeometry,
+} from "@burn-ins/lib/geometry"
 import {
   GAME_CARD_SAMPLES,
   SAMPLES,
@@ -30,12 +36,20 @@ const designsOf = (kind: Kind): ReadonlyArray<string> => DESIGNS[kind]
 const designFor = (kind: Kind, asked: string | undefined): string =>
   designsOf(kind).find((d) => d === asked) ?? designsOf(kind)[0] ?? ""
 
-/** The frame the preview draws in: the short's. */
-const GEOMETRY = geometryOf(PORTRAIT)
+/**
+ * The frame the preview draws a kind in: the short's for a cards kind, the
+ * 16:9 video's in the first layout of any other (a sideline kind's).
+ */
+const geometryFor = (kind: Kind): AnyGeometry => {
+  const layout = layoutsOfKind(kind)[0] ?? "cards"
+  return layout === "cards"
+    ? geometryOf(PORTRAIT)
+    : geometryOf(LANDSCAPE, layout)
+}
 
 /**
  * A kind's sample in a design, a game card's for the template picked, in
- * the short's frame. The samples are checked in tests, so a refusal here is
+ * the frame `geometryFor` gives it. The samples are checked in tests, so a refusal here is
  * a bug.
  */
 const sampleOf = (
@@ -45,7 +59,8 @@ const sampleOf = (
 ): Prepared => {
   const params =
     kind === "game-card" ? GAME_CARD_SAMPLES[template] : SAMPLES[kind]
-  const prepared = prepare({ kind, design, params }, GEOMETRY.frame)
+  const g = geometryFor(kind)
+  const prepared = prepare({ kind, design, params }, g.frame, g.layout)
   if (!prepared.ok) throw new Error(prepared.problems.join("; "))
   return prepared.value
 }
@@ -214,7 +229,7 @@ export const BurnInsPreview = ({
         <div className="md:sticky md:top-8 md:self-start">
           <BurnInStage
             frames={[frame]}
-            geometry={GEOMETRY}
+            geometry={geometryFor(kind)}
             outline={outline}
             label={WORDS.stageLabel}
           />

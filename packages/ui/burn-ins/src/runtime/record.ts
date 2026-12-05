@@ -5,8 +5,9 @@
  *
  * - `load(burnIn)` checks a burn-in as the cut list carries it, for the
  *   video's `frame` (its width and height; the 9:16 short when it names
- *   none), and shows it on a stage that size, or gives every reason it
- *   can't be drawn;
+ *   none) in its scene's `layout` (the cards layout when it names none),
+ *   and shows it on a stage that size, or gives every reason it can't be
+ *   drawn;
  * - `seek(atMs)` shows the moment `atMs` ms into it and resolves once that
  *   moment is painted with its fonts loaded and its pictures decoded, with
  *   a key for the picture:
@@ -16,8 +17,8 @@
  *   those frames is captured);
  * - `check({ burnIns, fps, frame })`, before any is recorded, gives every
  *   pair of a video's burn-ins that would draw in one region at one moment
- *   of that frame (`lib/clash.ts`; the short when it names none), so the
- *   renderer refuses the video instead.
+ *   of that frame (`lib/clash.ts`; the short when it names none), each in
+ *   its own `layout`, so the renderer refuses the video instead.
  *
  * The frame is `frameAt`'s, so the recording is the preview at that moment.
  * This runtime owns the waiting; the component only draws the snapshot and
@@ -36,9 +37,10 @@ import type { PlacedBurnIn } from "@burn-ins/lib/clash"
 import { clashes } from "@burn-ins/lib/clash"
 import {
   geometryOf,
+  isLayout,
   PORTRAIT,
+  type AnyGeometry,
   type FrameSize,
-  type Geometry,
 } from "@burn-ins/lib/geometry"
 import type { Parsed } from "@burn-ins/lib/parsed"
 
@@ -56,11 +58,17 @@ type RecordSnapshot = {
   readonly seq: number
   readonly frame: BurnInFrame | null
   /** The frame the stage is drawn at: the loaded burn-in's. */
-  readonly geometry: Geometry
+  readonly geometry: AnyGeometry
 }
 
-/** What the page is asked to load: a burn-in, and the video's frame. */
-type LoadRequest = BurnInData & { readonly frame?: FrameSize }
+/**
+ * What the page is asked to load: a burn-in, the video's frame, and the
+ * layout of the scene it is drawn over, by name, as the cut list says it.
+ */
+type LoadRequest = BurnInData & {
+  readonly frame?: FrameSize
+  readonly layout?: string
+}
 
 export type Recorder = {
   readonly load: (
@@ -96,7 +104,7 @@ export function createRecorder(ports: RecordPorts): Recorder {
 
   const show = (
     frame: BurnInFrame | null,
-    geometry: Geometry = snapshot.geometry
+    geometry: AnyGeometry = snapshot.geometry
   ): number => {
     snapshot = { seq: snapshot.seq + 1, frame, geometry }
     shown = null
@@ -112,11 +120,17 @@ export function createRecorder(ports: RecordPorts): Recorder {
   return {
     load: ({
       frame = PORTRAIT,
+      layout = "cards",
       ...burnIn
     }): Parsed<{ readonly runtimeMs: number | null }> => {
-      const p = prepare(burnIn, frame)
+      if (!isLayout(layout)) {
+        prepared = null
+        show(null)
+        return { ok: false, problems: [`no such layout: ${layout}`] }
+      }
+      const p = prepare(burnIn, frame, layout)
       prepared = p.ok ? p.value : null
-      show(null, p.ok ? geometryOf(frame) : snapshot.geometry)
+      show(null, p.ok ? geometryOf(frame, layout) : snapshot.geometry)
       return p.ok ? { ok: true, value: { runtimeMs: runtimeMs(p.value) } } : p
     },
     seek: async (atMs): Promise<string> => {

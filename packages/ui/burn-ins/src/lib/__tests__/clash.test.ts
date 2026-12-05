@@ -4,8 +4,10 @@ import { clashes } from "@burn-ins/lib/clash"
 import {
   frameName,
   FRAMES,
+  LANDSCAPE,
   PORTRAIT,
   type FrameSize,
+  type Layout,
 } from "@burn-ins/lib/geometry"
 import {
   CARD_WITHOUT_NOTE,
@@ -115,5 +117,37 @@ describe("a frame burn-ins aren't drawn for", () => {
         { width: 1280, height: 720 }
       )
     ).toEqual([])
+  })
+})
+
+describe("burn-ins over a conversation essay's sideline scenes", () => {
+  const bar = (layout: Layout): PlacedBurnIn => ({
+    ...placed("title-bar", "sideline-v1", SAMPLES["title-bar"], WHOLE),
+    layout,
+  })
+  const disclosure = (layout: Layout): PlacedBurnIn => ({
+    ...placed("disclosure", "lower-third-v1", SAMPLES.disclosure, {
+      startFrame: 30,
+      frames: 60,
+    }),
+    layout,
+  })
+
+  it("lets the title bar over the whole video share a moment with a scene's disclosure", () => {
+    expect(
+      clashes(
+        [bar("sideline-talk"), disclosure("sideline-card")],
+        FPS,
+        LANDSCAPE
+      )
+    ).toEqual([])
+  })
+
+  it("refuses two title bars, read in different scenes' layouts, by the one region they share", () => {
+    expect(
+      clashes([bar("sideline-talk"), bar("sideline-moment")], FPS, LANDSCAPE)
+    ).toEqual([
+      "the title-bar burn-in (sideline-v1) and the title-bar burn-in (sideline-v1) both draw in the title-bar at 0.00 s",
+    ])
   })
 })

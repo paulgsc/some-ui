@@ -23,6 +23,44 @@ describe("the recording protocol", () => {
     expect(r.load({ kind: "card", design: "v9", params: {} }).ok).toBe(false)
   })
 
+  it("draws in the scene's layout, and refuses a layout it doesn't know or a kind not drawn there", () => {
+    const r = drawing()
+    const frame = { width: 1920, height: 1080 }
+    expect(
+      r.load({
+        kind: "title-bar",
+        design: "sideline-v1",
+        params: SAMPLES["title-bar"],
+        frame,
+        layout: "sideline-talk",
+      })
+    ).toEqual({ ok: true, value: { runtimeMs: null } })
+    expect(r.getSnapshot().geometry.layout).toBe("sideline-talk")
+    expect(
+      r.load({
+        kind: "title-bar",
+        design: "sideline-v1",
+        params: {},
+        frame,
+        layout: "sideline",
+      })
+    ).toEqual({ ok: false, problems: ["no such layout: sideline"] })
+    expect(
+      r.load({
+        kind: "headline",
+        design: "v1",
+        params: SAMPLES.headline,
+        frame,
+        layout: "sideline-card",
+      })
+    ).toEqual({
+      ok: false,
+      problems: [
+        "the headline burn-in (v1): it is drawn in the cards layout, not sideline-card",
+      ],
+    })
+  })
+
   it("waits for the moment to be drawn before answering", async () => {
     const r = createRecorder(ports)
     expect(

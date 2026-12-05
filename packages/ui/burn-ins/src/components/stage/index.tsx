@@ -13,7 +13,7 @@ import { TerminalLayer } from "@burn-ins/components/stage/terminal"
 import { TextLayer } from "@burn-ins/components/stage/text"
 import { unitsOf, type Units } from "@burn-ins/components/stage/units"
 import type { BurnInFrame } from "@burn-ins/lib/burn-in"
-import type { Geometry } from "@burn-ins/lib/geometry"
+import type { AnyGeometry } from "@burn-ins/lib/geometry"
 import { assertNever } from "@some-ui/intent-kit"
 
 import "./index.css"
@@ -33,7 +33,9 @@ const Layer = ({
     }
     case "headline":
     case "card":
-    case "preview-mark": {
+    case "preview-mark":
+    case "title-bar":
+    case "disclosure": {
       return <TextLayer frame={frame.frame} units={units} />
     }
     case "authorship": {
@@ -95,7 +97,7 @@ export const BurnInStage = ({
   label,
 }: {
   frames: ReadonlyArray<BurnInFrame>
-  geometry: Geometry
+  geometry: AnyGeometry
   outline?: boolean
   bare?: boolean
   ground?: string
