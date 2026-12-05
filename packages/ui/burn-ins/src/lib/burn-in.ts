@@ -327,11 +327,13 @@ export function spanProblems(
   )
 }
 
-/** What a prepared burn-in draws, as a key: its geometry left out, since layouts differ in regions it may not use. */
-const sameness = (p: Prepared): string =>
-  JSON.stringify(p, (key, value: unknown) =>
-    key === "geometry" ? undefined : value
-  )
+/**
+ * What a prepared burn-in draws, as a key. Its geometry is kept: captions
+ * carry one and draw from its band, so leaving it out could call two
+ * bands the same; a kind drawn from its own region alone carries none, so
+ * it compares equal wherever that region keeps its box.
+ */
+const sameness = (p: Prepared): string => JSON.stringify(p)
 
 /** The regions `kind` draws in, in `layout`; empty when it isn't drawn there. */
 export const regionsOfKind = (

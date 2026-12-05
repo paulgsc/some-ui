@@ -131,6 +131,27 @@ describe("the recording protocol", () => {
     })
   })
 
+  it("lets a whole-video Tin Bird host span a talk and a card scene, where its sideline keeps one box", () => {
+    const r = drawing()
+    expect(
+      r.check({
+        burnIns: [
+          {
+            kind: "host",
+            design: "cast-v1",
+            params: SIDELINE_HOSTS[1],
+            startFrame: 0,
+            frames: 30,
+            layout: "sideline-talk",
+            layouts: ["sideline-talk", "sideline-card"],
+          },
+        ],
+        fps: 30,
+        frame: { width: 1920, height: 1080 },
+      })
+    ).toEqual([])
+  })
+
   it("refuses a whole-video host over scenes it would be drawn differently in, recorded once", () => {
     const r = drawing()
     expect(
