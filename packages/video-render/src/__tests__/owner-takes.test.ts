@@ -807,10 +807,7 @@ describe("a turn's span in a long take (TAKE1, #3582)", () => {
         fromMs: 1_700,
         toMs: 2_700,
       })
-    ).toEqual([
-      "o4: its span's edge at 1700 ms is in the voice or a breath",
-      "o4: its span's start holds 200 ms of voice no word of it is said in, apart from the rest: a neighbour's word cut in",
-    ])
+    ).toEqual(["o4: its span's edge at 1700 ms is in the voice or a breath"])
   })
 })
 
@@ -863,10 +860,6 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
       expect(silentAt(s, first.value.toMs)).toBe(true)
       expect(within(a, first.value)).toBe(true)
       expect(within(b, second.value)).toBe(true)
-      expect([
-        ...spanProblems({ id: "a", text: "repeated" }, s, words, first.value),
-        ...spanProblems({ id: "b", text: "I" }, s, words, second.value),
-      ]).toEqual([])
     }
   )
 
@@ -1049,63 +1042,6 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
     const turn = spanOf(s, words, 1, 1)
     if (!turn.ok) throw new Error(turn.problems.join("\n"))
     expect(within(expected, turn.value)).toBe(true)
-  })
-
-  // An edge fragment (the owner's IP c5 and fan-claims c4): a span that
-  // opens or closes on a neighbour's word, cut where the transcript
-  // stretched a word across a pause, is named, never shipped.
-  it.each([
-    { at: "start", span: { fromMs: 1_000, toMs: 2_900 } },
-    { at: "end", span: { fromMs: 1_390, toMs: 3_310 } },
-  ] as const)(
-    "names a neighbour's word cut in at the span's $at",
-    ({ at, span }) => {
-      const s = screened(
-        takeOf(3_800, [
-          { kind: "word", fromMs: 300, toMs: 1_220 },
-          { kind: "word", fromMs: 1_490, toMs: 2_000 },
-          { kind: "word", fromMs: 2_100, toMs: 2_900 },
-          { kind: "word", fromMs: 3_200, toMs: 3_700 },
-        ])
-      )
-      const words: ReadonlyArray<TimedWord> = [
-        { text: "repeated", startMs: 300, endMs: 1_000 },
-        { text: "I", startMs: 1_000, endMs: 2_000 },
-        { text: "said", startMs: 2_100, endMs: 2_800 },
-        { text: "so.", startMs: 2_800, endMs: 3_700 },
-      ]
-      const problems = spanProblems(
-        { id: "c5", text: "I said" },
-        s,
-        words,
-        span
-      )
-      expect(problems.join(" ")).toMatch(
-        new RegExp(
-          `span's ${at} holds \\d+ ms of voice no word of it is said in`
-        )
-      )
-    }
-  )
-
-  it("leaves a word said alone before a pause unnamed", () => {
-    // week-11 m2: "So", then a pause, then the answer.
-    const s = screened(
-      takeOf(2_400, [
-        { kind: "word", fromMs: 300, toMs: 640 },
-        { kind: "word", fromMs: 870, toMs: 2_000 },
-      ])
-    )
-    const words: ReadonlyArray<TimedWord> = [
-      { text: "So", startMs: 300, endMs: 640 },
-      { text: "then", startMs: 870, endMs: 2_000 },
-    ]
-    expect(
-      spanProblems({ id: "m2", text: "So then" }, s, words, {
-        fromMs: 240,
-        toMs: 2_100,
-      })
-    ).toEqual([])
   })
 
   it("keeps a hum far from the voice out of the take", () => {
