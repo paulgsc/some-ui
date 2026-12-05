@@ -10,7 +10,7 @@ presence and the web nudge" (#3691, #3690). A browser nudges nothing.
 apps/www/src/lib/study-nudge/index.ts            the decision (pure, tested)
 apps/www/src/lib/study-nudge/schedule.ts         when the decision next says "nudge"
 apps/www/src/lib/study-nudge/native.ts           the phone's local notifications
-apps/www/src/lib/study-nudge/permission.ts       the settings switch's permission and test
+apps/www/src/lib/study-nudge/permission.ts       the settings switch's permission prompt and test
 apps/www/src/lib/study-nudge/nudge-record.ts     the cooldown and the permission, as kept
 apps/www/src/lib/study-nudge/use-study-nudge.ts  schedules on leaving, takes back on return
 apps/www/src/components/settings/study-nudge-section.tsx

@@ -165,8 +165,7 @@ An account whose session ends (an expiry, another device signing out
 everywhere) stays in place: the page keeps working on the device, a line says
 the session ended, and nothing is wiped, uploaded or redirected. Only a page
 that is the account's alone, with nothing to show without it, sends the person to
-sign in. Reporting is off for every new sign-in, every sign-out and every move
-back to the device; it survives an expiry and a reload for the same person.
+sign in.
 
 Corpus reads still reach the host and are visible to it and to the network: a
 request for a lesson is a request. What they do not carry is a cookie, so the

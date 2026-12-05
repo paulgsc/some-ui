@@ -44,7 +44,7 @@ function remembered(storage: KeyedStorage | null): Remembered {
   return openKept(storage, STORAGE_KEY, readRemembered, NOTHING).value
 }
 
-/** Browser storage as the runtime's port. Both facts share one record. */
+/** Browser storage as the runtime's port: the remembered choice. */
 export function browserPorts(
   storage: KeyedStorage | null = localStorageOrNull()
 ): AuthorityPorts {
