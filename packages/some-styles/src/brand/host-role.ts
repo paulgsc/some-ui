@@ -32,6 +32,7 @@
  */
 
 import { el, INK, type CastNode, type Character } from "./cast"
+import type { Genre } from "./genres"
 import { clamp, num, smooth, TAU } from "./host-draw"
 
 /** A table of named colours, keyed only by the cast's characters. */
@@ -103,6 +104,39 @@ export type CostumePiece = (typeof COSTUME_PIECES)[number]
 /** What a character can hold at its side. */
 export const PROPS = ["clipboard", "microphone", "pennant"] as const
 export type Prop = (typeof PROPS)[number]
+
+/**
+ * What a character hides behind (#3659): the owner's tapering voice as a
+ * visual brand, keyed by genre, since a prop belongs to its context. Each
+ * cover shares one grammar (bigger than the character, standing on the
+ * ground, the character drawn behind it), drawn in `./host-cover`. A new
+ * cover is a member here, an entry in `GENRE_COVERS` and its drawing there,
+ * which the compiler asks for.
+ */
+export const COVERS = ["tackling-dummy"] as const
+export type Cover = (typeof COVERS)[number]
+
+/**
+ * Each genre's cover, or none yet: a genre with none shows its character
+ * as it is. The owner picked the tackling dummy for sports (#3659).
+ */
+export const GENRE_COVERS = {
+  call: null,
+  "cards-essay": null,
+  "interview-essay": null,
+  "playoff-delta": "tackling-dummy",
+  report: null,
+  "rust-essay": null,
+} as const satisfies Readonly<Record<Genre, Cover | null>>
+
+/** The cover a beat in `genre` hides behind, if it has one. */
+export const coverOf = (genre: Genre): Cover | null => GENRE_COVERS[genre]
+
+/**
+ * The colour of hiding: a ghost yellow over the anxious face, at full
+ * strength when wholly hidden (#3659, the preview the owner approved).
+ */
+export const HIDING_TINT = { toward: "#fff1a0", amount: 0.6 } as const
 
 /** A role's look: its theme, what it wears, and what it holds, if anything. */
 export type RoleLookOf<C extends Who> = {

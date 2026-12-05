@@ -10,6 +10,8 @@
  *    beak opens on each word; the body springs on a stressed word, sways and
  *    tilts; sustained talk tires it (a sweat bead), and silence rests it; in a
  *    pause it plays, in its own way (`PLAY_ACTS`).
+ *    Behind a cover, how much of it shows follows its words' loudness
+ *    (`./host-exposure`, #3659).
  * 2. Attention (`pointAt`): a point fires only toward a target the beat
  *    names, on a word tied to it (`cue`), at most once per `pointEveryMs`. No
  *    motion here is without a cause.
@@ -44,12 +46,15 @@ export type NoteOf<C extends HostCharacter> = {
  * A word as said, on the video's clock (milliseconds from the video's start,
  * the same clock as a beat's `atMs`, not from the beat's own start): when, how stressed (0 to 1, from the
  * take's prosody; a synthetic line's from its punctuation and emphasis),
- * the notes it carries, and whether it refers to the beat's target (`cue`).
+ * how loud (0 to 1, the take's own, which a cover's pose follows,
+ * `./host-exposure`), the notes it carries, and whether it refers to the
+ * beat's target (`cue`).
  */
 export type SpokenWordOf<C extends HostCharacter> = {
   readonly startMs: number
   readonly endMs: number
   readonly stress?: number
+  readonly level?: number
   readonly notes?: ReadonlyArray<NoteOf<C>>
   readonly cue?: boolean
 }

@@ -56,6 +56,7 @@ import {
   type CastNode,
   type Character,
 } from "./cast"
+import { behindCover } from "./host-cover"
 import {
   clamp,
   lerp,
@@ -68,6 +69,7 @@ import {
   type Redraw,
   type Spot,
 } from "./host-draw"
+import { exposureAt, type Exposure } from "./host-exposure"
 import {
   livenessAt,
   notesAt,
@@ -78,7 +80,14 @@ import {
   type WordSpan,
 } from "./host-live"
 import { MOCHI_CEREMONIES, MOCHI_EMOTIONS } from "./host-mochi"
-import { dressed, roleLookOf, tintAt, type RoleOf } from "./host-role"
+import {
+  dressed,
+  HIDING_TINT,
+  roleLookOf,
+  tintAt,
+  type Cover,
+  type RoleOf,
+} from "./host-role"
 import { TIN_OWLET_EMOTIONS } from "./host-tin-owlet"
 
 /** The host's characters: Tin Bird and Mochi, and no other. */
@@ -196,6 +205,13 @@ export type BeatOf<C extends HostCharacter> = {
   readonly target?: Spot
   /** Its bubble at a corner; a circle when none is named. */
   readonly frame?: Frame
+  /**
+   * What it hides behind while it says its words (#3659): Mochi alone, on
+   * a beat that speaks the owner's own take. How far out it shows follows
+   * its words' loudness (`./host-exposure`); anxious and ghostly while
+   * hidden (`./host-cover`).
+   */
+  readonly cover?: C extends "mochi" ? Cover : never
 }
 
 /** A beat of either character: the `character` decides which emotions it may name. */
@@ -275,9 +291,10 @@ function redrawsOf(beat: Beat): ReadonlyArray<Redraw> {
 function inRole(
   beat: Beat,
   nodes: ReadonlyArray<CastNode>,
-  loopMs: number
+  loopMs: number,
+  hiding: boolean
 ): ReadonlyArray<CastNode> {
-  const tint = tintAt(beat.emotion, loopMs)
+  const tint = hiding ? HIDING_TINT : tintAt(beat.emotion, loopMs)
   switch (beat.character) {
     case "tin-owlet": {
       const look = roleLookOf("tin-owlet", beat.role ?? "default")
@@ -430,6 +447,8 @@ export type HostFrame = {
   readonly bubble: number
   /** What the living layer gave it: every beat lives, speaking or not. */
   readonly live: Liveness
+  /** How much shows from behind its cover, on a beat that names one. */
+  readonly exposure: Exposure | null
   /** The emotion showing over the calm self, and how strongly (`emotion` null when calm). */
   readonly note: {
     readonly emotion: Emotion | null
@@ -484,7 +503,8 @@ function floorNodes(
   aim: Spot,
   idPrefix: string,
   emotionFromMs: number,
-  ceremonyFromMs: number
+  ceremonyFromMs: number,
+  hiding = false
 ): ReadonlyArray<CastNode> {
   const idle = idleAt(seed, tMs)
   const who = beat.character
@@ -507,7 +527,7 @@ function floorNodes(
   if (emotion !== undefined) nodes = emotion(nodes, tMs - emotionFromMs, moment)
   for (const ceremony of ceremonies)
     nodes = ceremony(nodes, tMs - ceremonyFromMs, moment)
-  return inRole(beat, nodes, tMs - emotionFromMs)
+  return inRole(beat, nodes, tMs - emotionFromMs, hiding)
 }
 
 /** The breath under every drawing, from the idle. */
@@ -834,7 +854,7 @@ function drawingOf(
   const body = plainNodes(nodes, { ground: "none", glow: false })
   const inner = el(
     "g",
-    { transform: breath },
+    breath === "" ? {} : { transform: breath },
     motion === "" ? body : [el("g", { transform: motion }, body)]
   )
   const root = {
@@ -1009,7 +1029,7 @@ function poseOf(
   if (beat === undefined) throw new Error(`no beat ${String(i)}`)
   const starts = runStartsOf(beats, i)
   const idPrefix = `host-${beat.character}`
-  const calm = floorNodes(
+  const neutral = floorNodes(
     { ...beat, emotion: "neutral" },
     tMs,
     seed,
@@ -1018,6 +1038,25 @@ function poseOf(
     starts.emotion,
     starts.ceremony
   )
+  // Behind a cover, its calm self is anxious and ghost-yellow as far as it hides (#3659).
+  const ghost = exposureOf(beat, seed, tMs)?.ghost ?? 0
+  const calm =
+    ghost <= 0.01
+      ? neutral
+      : blendNodes(
+          neutral,
+          floorNodes(
+            { ...beat, emotion: "anxious" },
+            tMs,
+            seed,
+            aim,
+            idPrefix,
+            starts.emotion,
+            starts.ceremony,
+            true
+          ),
+          ghost
+        )
   const pulses = pulseList(beats, i, starts.emotion, sceneEnd(beats, i))
   const note = notesAt(pulses, tMs)
   const pulse = [...pulses].reverse().find((p) => p.atMs <= tMs)
@@ -1103,6 +1142,17 @@ function feeling(beat: Beat, emotion: Emotion): Beat {
   }
 }
 
+/**
+ * How much of `beat` shows from behind its cover at `tMs`, seeded by the
+ * beat's own start; null for a beat with no cover or no words.
+ */
+function exposureOf(beat: Beat, seed: number, tMs: number): Exposure | null {
+  if (beat.character !== "mochi" || beat.cover === undefined) return null
+  const words = beat.words ?? NO_WORDS
+  if (words.length === 0) return null
+  return exposureAt(words, (seed ^ Math.round(beat.atMs)) >>> 0, tMs)
+}
+
 /** One empty list for a beat that says nothing, so the living layer's merge (`conversationOf`) is kept once per beat, not made again every frame. */
 const NO_WORDS: ReadonlyArray<never> = []
 
@@ -1141,20 +1191,33 @@ export function hostAt(
   const point = pointAt(words, beat.target !== undefined, tMs)
   const drawn = livened(beat.character, nodes, live, point, toward)
   const motion = `${playTransform(live.play)} translate(${num(live.body.dx)} ${num(live.body.dy)}) translate(48 88) rotate(${num(live.body.rot)}) scale(${num(live.body.sx)} ${num(live.body.sy)}) translate(-48 -88)`
-  const drawing = drawingOf(
-    drawn,
-    box.width,
-    breathOf(seed, tMs),
-    motion,
-    bubble,
-    beat
-  )
+  const exposure = exposureOf(beat, seed, tMs)
+  const cover = beat.character === "mochi" ? beat.cover : undefined
+  // Behind a cover the breath and motion move the character alone, never its cover.
+  const drawing =
+    exposure === null || cover === undefined
+      ? drawingOf(drawn, box.width, breathOf(seed, tMs), motion, bubble, beat)
+      : drawingOf(
+          behindCover(
+            cover,
+            drawn,
+            `${breathOf(seed, tMs)} ${motion}`,
+            exposure,
+            `host-${beat.character}`
+          ),
+          box.width,
+          "",
+          "",
+          bubble,
+          beat
+        )
   return {
     beat,
     box,
     opacity: clamp(opacity, 0, 1),
     bubble: clamp(bubble, 0, 1),
     live,
+    exposure,
     note: pose.note,
     drawing,
     // Written out only when asked: a React page draws `drawing` and never reads it.

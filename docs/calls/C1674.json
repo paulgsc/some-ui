@@ -1,0 +1,20 @@
+{
+  "id": "C1674",
+  "made": "2026-12-05",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/some-styles/src/brand/host-exposure.ts",
+    "some-ui:packages/some-styles/src/brand/host-cover.ts",
+    "some-ui:packages/some-styles/src/brand/host-role.ts",
+    "some-ui:packages/some-styles/src/brand/host.ts"
+  ],
+  "chose": "Mochi hides behind a cover and peeks out guided by the loudness of the owner's own take, as a brand for the videos the owner voices. The owner, close paraphrase (relayed from CONVO-PD on #3659): \"My voice is low, it tapers … Make that a visual brand: I'm hiding behind a prop, you can see my visage, I pop out to show my face for a moment, then disappear.\" Picked cover B, the tackling dummy, \"bigger than Mochi … easy, obvious that they're hiding\", drawn with depth, a shadow and more detail; anxious and ghost-yellow with a slight tremor while hiding; loudness guiding the pose but not wholly explaining it, with temperature and a debounce. Approved preview B v2 (\"100% approves\") and scoped it: \"This should be part of the branding of a lot of my videos that are voiced by me … In other contexts it wouldn't be a football prop, but some prop with the same visual grammar.\" So the cover is keyed by genre, and the pose machine's numbers are v2's (EXPOSURE_POLICY).",
+  "options": [
+    "B v2: a tackling dummy, the anxious hide loop with dwell, debounce and seeded temperature (taken)",
+    "the session's other covers: a play sheet, a sideline wall",
+    "exposure as a plain function of loudness, without the pose machine"
+  ],
+  "gray": "A look the owner sees in every video they voice, and how often and how long Mochi shows its face is a matter of taste the numbers set.",
+  "undo": "A later owner call that moves this one: a beat without `cover` draws Mochi as before; a genre's entry in GENRE_COVERS set to null removes its cover.",
+  "refs": ["#3659", "#3521"]
+}

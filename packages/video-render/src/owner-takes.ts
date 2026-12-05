@@ -140,7 +140,8 @@ export type TakeFrame = {
   readonly broadband: number
 }
 
-const SILENT_DB = -120
+/** The level of a frame with no sound in it. */
+export const SILENT_DB = -120
 
 const dbOf = (meanSquare: number): number =>
   meanSquare > 0 ? Math.max(SILENT_DB, 10 * Math.log10(meanSquare)) : SILENT_DB
