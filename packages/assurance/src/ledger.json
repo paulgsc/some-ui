@@ -1563,7 +1563,7 @@
     {
       "id": "study-nudge",
       "name": "Study nudges stay bounded",
-      "why": "Home decides when to nudge you to study from the phone's presence and signals, and sends the nudge by push.",
+      "why": "Home decides when to nudge you to study and sends the nudge by push; since #3691 no client sends it presence, signals or a push address, and this family retires with home's half.",
       "paths": [
         "some-ui:apps/www/src/lib/study-nudge",
         "server:apps/servers/file_host/src/nudge",

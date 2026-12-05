@@ -280,6 +280,8 @@ test.describe("the lan build, with an account", () => {
       "/settings/appearance",
       "/settings/account",
       "/practice/settings",
+      // A session's screen, where the presence lease was sent from.
+      "/sessions/session-probe",
     ]) {
       await page.goto(`${app().origin}${route}`)
       await page.waitForLoadState("networkidle")

@@ -3,10 +3,16 @@
  * behind in a browser that registered the old one.
  *
  * `public/sw.js` is a plain `public/` asset, never bundled or type-checked,
- * so only a real browser can say it runs. This serves it as shipped from a
- * throwaway origin (`http://127.0.0.1` is a secure context), registers it as
- * the old app did, and checks that the registration is gone once it has
- * activated.
+ * so only a real browser can say it runs. This serves a stand-in for the old
+ * worker from a throwaway origin (`http://127.0.0.1` is a secure context),
+ * registers it as the old app did and shows a nudge from it, then serves the
+ * retired worker as shipped and lets the browser update to it, as a returning
+ * visit does. The registration must be gone.
+ *
+ * Not reached here, and said rather than implied: the push subscription it
+ * drops (headless Chromium has no push service to subscribe with) and the
+ * nudge it closes (once a registration is gone, Chromium lists none of its
+ * notifications whether they were closed or not, so no assertion could tell).
  */
 
 import { readFileSync } from "node:fs"
@@ -17,16 +23,25 @@ import { fileURLToPath } from "node:url"
 import { expect, test } from "@playwright/test"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const WORKER = readFileSync(resolve(HERE, "../../public/sw.js"), "utf8")
+const RETIRED = readFileSync(resolve(HERE, "../../public/sw.js"), "utf8")
+/** The old worker, as far as this test needs it: it installs and stays. */
+const OLD = `self.addEventListener("install", () => self.skipWaiting())
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()))`
+/** The tag the old worker showed every nudge under. */
+const NUDGE_TAG = "some-ui.study-nudge"
 
 let server: Server
 let origin = ""
+let worker = OLD
 
 test.beforeAll(async () => {
   server = createServer((request, response) => {
     if (request.url?.startsWith("/sw.js")) {
-      response.writeHead(200, { "Content-Type": "text/javascript" })
-      response.end(WORKER)
+      response.writeHead(200, {
+        "Content-Type": "text/javascript",
+        "Cache-Control": "no-store",
+      })
+      response.end(worker)
       return
     }
     response.writeHead(200, { "Content-Type": "text/html" })
@@ -46,27 +61,26 @@ test.afterAll(async () => {
   await new Promise<void>((done) => server.close(() => done()))
 })
 
-test("the retired worker unregisters itself once it activates", async ({
+test("an old worker, updated to the retired one, unregisters", async ({
+  context,
   page,
 }) => {
+  worker = OLD
+  await context.grantPermissions(["notifications"], { origin })
   await page.goto(origin)
-  const settled = await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.register("/sw.js", {
-      scope: "/",
-    })
-    const worker =
-      registration.installing ?? registration.waiting ?? registration.active
-    if (!worker) return false
-    const done = (): boolean =>
-      worker.state === "activated" || worker.state === "redundant"
-    if (done()) return true
-    return new Promise<boolean>((resolve) => {
-      worker.addEventListener("statechange", () => {
-        if (done()) resolve(true)
-      })
-    })
+  const shown = await page.evaluate(async (tag) => {
+    await navigator.serviceWorker.register("/sw.js", { scope: "/" })
+    const registration = await navigator.serviceWorker.ready
+    await registration.showNotification("A session is waiting", { tag })
+    return (await registration.getNotifications({ tag })).length
+  }, NUDGE_TAG)
+  expect(shown).toBe(1)
+
+  worker = RETIRED
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration("/")
+    await registration?.update()
   })
-  expect(settled).toBe(true)
 
   await expect
     .poll(() =>

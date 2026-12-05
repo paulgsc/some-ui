@@ -72,8 +72,6 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
 // A viewer starts from sample drafts (lib/demo).
 seedDemo()
 
-// A browser subscribed to push while signed in must not stay subscribed once
-// the learner's data is no longer the account's. No request is made to do it.
 const router = createRouter({
   routeTree,
   basepath: import.meta.env.BASE_URL,

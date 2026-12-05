@@ -15,7 +15,6 @@ apps/www/src/lib/study-nudge/nudge-record.ts     the cooldown and the permission
 apps/www/src/lib/study-nudge/use-study-nudge.ts  schedules on leaving, takes back on return
 apps/www/src/components/settings/study-nudge-section.tsx
 apps/www/public/sw.js                            the retired web worker, which removes itself
-apps/www/src/lib/study-nudge/presence.ts         the presence lease, retiring next (#3690)
 ```
 
 `index.ts` decides _whether now is a good time_ and knows nothing about the
