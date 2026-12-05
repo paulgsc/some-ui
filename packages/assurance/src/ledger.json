@@ -2586,10 +2586,10 @@
           "id": "HD2",
           "kind": "OA6",
           "property": "outcome",
-          "claim": "Once home has taken the app's ask or an agent's ask in the mailbox, a deploy that fails, or that never starts, reaches the owner.",
+          "claim": "Once home has taken the app's ask, or its relay has taken an agent's ask from the mailbox by writing its marker, a deploy that fails, or that never starts, reaches the owner.",
           "requirement": "While home's server runs, an alert fires when a deploy the app or the deploy relay asked for rolled back or failed in the last hour (DeployFailed), and when an ask home has taken, the app's or the relay's, has waited 30 minutes with no deploy answering it (DeployStuck); both are tested by promtool and sent to Slack as every home alert is. A deploy cut short before it records anything is reported as home's server being down or as stuck. An ask home could not take (it could not write it down) fires an alert for the hour after (DeployCannotRequest), tested by promtool and sent the same way. A relay that cannot read the mailbox's asks or main's release, write its marker, or post what a deploy did fails three times in an hour (a tick that fails both its check and its report counts two) and fires DeployRelayFailing, tested by promtool and sent the same way.",
           "verdict": "holds",
-          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you. A deploy the relay starts is counted for DeployFailed as the app's is, tested; that DeployStuck sees a relay's marker holds by structure (envctl writes the marker under the name file_host ages), with no test of its own. A relay that never runs (its unit stopped, or its build step failing) counts nothing and no alert sees it, and an unreadable deploy record reaches the owner only by HomeFailuresOpen after about two hours: both are server#1326's. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
+          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you. A deploy the relay starts is counted for DeployFailed as the app's is, tested; that DeployStuck sees a relay's marker holds by structure (envctl writes the marker under the name file_host ages), with no test of its own. An ask a relay never reads (its unit stopped, or its build step failing) is not yet home's, so it is outside this promise: it counts nothing, no alert sees it, and the coordinator sees only that no record answers it; and an unreadable deploy record reaches the owner only by HomeFailuresOpen after about two hours: both are server#1326's. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#a deploy that rolled back is DeployFailed for the hour after",
             "server:infra/prometheus/rules/home.test.yml#a deploy-wanted marker unanswered for 30 minutes is DeployStuck",
@@ -2628,7 +2628,7 @@
             },
             {
               "on": "2026-12-05",
-              "change": "HD2 covers a deploy the deploy relay starts as well as the app's, and adds DeployRelayFailing for a relay that cannot read its asks or post what a deploy did.",
+              "change": "HD2 covers a deploy the deploy relay starts, from when the relay writes its marker, as well as the app's, and adds DeployRelayFailing for a relay that cannot read its asks or post what a deploy did. An ask a relay never reads is outside it (server#1326).",
               "why": "The owner's deploy relay (C1701, paulgsc/server#1325). This raises the promise; nothing is loosened.",
               "decision": "https://github.com/paulgsc/some-ui/issues/3677"
             }
