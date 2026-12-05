@@ -83,55 +83,76 @@ describe("the recording protocol", () => {
     ])
   })
 
-  it("counts a burn-in's own layout, the cards layout when it names none, among those it must be drawn in", () => {
+  it("leaves a burn-in that can't be drawn in its own layout to load, which says why (and marks a refusal for fit)", () => {
+    const r = drawing()
+    const frame = { width: 1920, height: 1080 }
+    const bar = {
+      kind: "title-bar",
+      design: "sideline-v1",
+      params: SAMPLES["title-bar"],
+      startFrame: 0,
+      frames: 30,
+    }
+    expect(r.check({ burnIns: [bar], fps: 30, frame })).toEqual([])
+    expect(r.load({ ...bar, frame }).ok).toBe(false)
+  })
+
+  it("refuses a whole-video Mochi host recorded in a talk scene's layout over a card's scene", () => {
+    const r = drawing()
+    const frame = { width: 1920, height: 1080 }
+    const mochi = {
+      kind: "host",
+      design: "cast-v1",
+      params: SIDELINE_HOSTS[0],
+      startFrame: 0,
+      frames: 30,
+    }
+    expect(
+      r.check({
+        burnIns: [
+          {
+            ...mochi,
+            layout: "sideline-talk",
+            layouts: ["sideline-talk", "sideline-card"],
+          },
+        ],
+        fps: 30,
+        frame,
+      })
+    ).toEqual([
+      "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands (in the sideline-card layout of a scene under it)",
+    ])
+    // Recorded in the card's layout, it is load that refuses it.
+    expect(r.load({ ...mochi, frame, layout: "sideline-card" })).toEqual({
+      ok: false,
+      problems: [
+        "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands",
+      ],
+    })
+  })
+
+  it("refuses a whole-video host over scenes it would be drawn differently in, recorded once", () => {
     const r = drawing()
     expect(
       r.check({
         burnIns: [
           {
-            kind: "title-bar",
-            design: "sideline-v1",
-            params: SAMPLES["title-bar"],
+            kind: "host",
+            design: "cast-v1",
+            params: SIDELINE_HOSTS[1],
             startFrame: 0,
             frames: 30,
+            layout: "cards",
+            layouts: ["cards", "sideline-talk"],
           },
         ],
         fps: 30,
         frame: { width: 1920, height: 1080 },
       })
     ).toEqual([
-      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards (in the cards layout of a scene under it)",
+      "the host burn-in (cast-v1): it is drawn differently there than in the cards layout it is recorded in (in the sideline-talk layout of a scene under it)",
     ])
   })
-
-  it.each([
-    ["sideline-talk", "sideline-card"],
-    ["sideline-card", "sideline-talk"],
-  ] as const)(
-    "refuses a whole-video Mochi host over a card's scene, whichever comes first (%s, %s)",
-    (first, then) => {
-      const r = drawing()
-      expect(
-        r.check({
-          burnIns: [
-            {
-              kind: "host",
-              design: "cast-v1",
-              params: SIDELINE_HOSTS[0],
-              startFrame: 0,
-              frames: 30,
-              layout: first,
-              layouts: [first, then],
-            },
-          ],
-          fps: 30,
-          frame: { width: 1920, height: 1080 },
-        })
-      ).toEqual([
-        "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands (in the sideline-card layout of a scene under it)",
-      ])
-    }
-  )
 
   it("refuses a burn-in over scenes in a layout it isn't drawn in, naming the layout", () => {
     const r = drawing()

@@ -286,32 +286,52 @@ export const layoutsOfKind = (kind: Kind): ReadonlyArray<Layout> => {
 }
 
 /**
- * Why a burn-in drawn over scenes in `spans` (a whole video's: every
- * scene's layout) can't be: every reason it can't be prepared in one of
- * them, each saying which layout; empty when it can be in all of them. It
- * is prepared in each, not read from `REGIONS_OF`, since whether a kind
- * draws there can turn on its params (a Mochi host has no sideline in
- * `sideline-card`). One that can be holds still across them, since a
- * region's name keeps one box in every layout of a frame (`./geometry`).
+ * Why a burn-in drawn in `own` layout over scenes in `spans` (a whole
+ * video's: every scene's layout) can't be. It is recorded once, in its own
+ * layout, so in each other layout it must be drawn, and drawn the same:
+ * every reason it can't be prepared there, and every layout it would be
+ * drawn differently in (a host stands on its sideline in one, floats in
+ * another), each said once with the layouts it comes up in. It is prepared
+ * in each, not read from `REGIONS_OF`, since whether a kind draws there
+ * turns on its params (a Mochi host has no sideline in `sideline-card`).
+ * One that can't be drawn in its own layout is left to the recorder's
+ * `load`, which says why and marks a refusal for fit (`./parsed`).
  */
 export function spanProblems(
   b: BurnInData,
+  own: Layout,
   spans: ReadonlyArray<Layout>,
   frame: FrameSize
 ): ReadonlyArray<string> {
+  const mine = prepare(b, frame, own)
+  if (!mine.ok) return []
+  const drawn = sameness(mine.value)
   // Each problem once, with every layout it comes up in.
   const layoutsOf = new Map<string, Array<Layout>>()
+  const add = (problem: string, layout: Layout): void => {
+    layoutsOf.set(problem, [...(layoutsOf.get(problem) ?? []), layout])
+  }
   for (const layout of new Set(spans)) {
+    if (layout === own) continue
     const p = prepare(b, frame, layout)
-    if (p.ok) continue
-    for (const problem of p.problems)
-      layoutsOf.set(problem, [...(layoutsOf.get(problem) ?? []), layout])
+    if (!p.ok) for (const problem of p.problems) add(problem, layout)
+    else if (sameness(p.value) !== drawn)
+      add(
+        `${burnInName(b)}: it is drawn differently there than in the ${own} layout it is recorded in`,
+        layout
+      )
   }
   return [...layoutsOf].map(
     ([problem, layouts]) =>
       `${problem} (in the ${layouts.join(" and ")} layout of a scene under it)`
   )
 }
+
+/** What a prepared burn-in draws, as a key: its geometry left out, since layouts differ in regions it may not use. */
+const sameness = (p: Prepared): string =>
+  JSON.stringify(p, (key, value: unknown) =>
+    key === "geometry" ? undefined : value
+  )
 
 /** The regions `kind` draws in, in `layout`; empty when it isn't drawn there. */
 export const regionsOfKind = (

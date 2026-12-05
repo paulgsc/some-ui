@@ -176,7 +176,8 @@ export function createRecorder(ports: RecordPorts): Recorder {
       const unspanned = burnIns.flatMap((b) =>
         spanProblems(
           b,
-          [b.layout ?? "cards", ...(b.layouts ?? [])].filter(isLayout),
+          isLayout(b.layout) ? b.layout : "cards",
+          (b.layouts ?? []).filter(isLayout),
           frame
         )
       )
