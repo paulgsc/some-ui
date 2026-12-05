@@ -2,10 +2,13 @@ import type { JSX } from "react"
 import { Badge } from "@burn-ins/components/stage/badge"
 import { MonoCommand, Stamp } from "@burn-ins/components/stage/card"
 import { TextLayer } from "@burn-ins/components/stage/text"
-import { withAlpha, type Units } from "@burn-ins/components/stage/units"
+import {
+  fadedBlock,
+  withAlpha,
+  type Units,
+} from "@burn-ins/components/stage/units"
 import { COMMAND_TYPE, type CheatSheetFrame } from "@burn-ins/lib/cheat-sheet"
 import { INK } from "@burn-ins/lib/journal"
-import type { TextBlock } from "@burn-ins/lib/text"
 
 /** The cheat sheet: its heading, then each row that has appeared. */
 export const CheatSheetLayer = ({
@@ -22,10 +25,6 @@ export const CheatSheetLayer = ({
       {frame.rows.map((r) => {
         // Faded by its own colours, never a layer's opacity (C312).
         const faded = (colour: string): string => withAlpha(colour, r.opacity)
-        const fade = (b: TextBlock): TextBlock => ({
-          ...b,
-          style: { ...b.style, colour: faded(b.style.colour) },
-        })
         return (
           <div key={r.row} style={{ display: "contents" }}>
             <TextLayer
@@ -40,7 +39,7 @@ export const CheatSheetLayer = ({
                   },
                 ],
                 blocks: (r.note === null ? [r.task] : [r.task, r.note]).map(
-                  fade
+                  (b) => fadedBlock(b, r.opacity)
                 ),
               }}
               units={units}

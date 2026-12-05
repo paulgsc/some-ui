@@ -1,9 +1,15 @@
 /** @vitest-environment node */
-import { axisStep, BAR_COLOURS, type BarsFrame } from "@burn-ins/lib/bars"
+import {
+  axisStep,
+  BAR_BACK,
+  BAR_COLOURS,
+  type BarsFrame,
+} from "@burn-ins/lib/bars"
 import { frameAt, prepare } from "@burn-ins/lib/burn-in"
 import { cardBody, ITEM } from "@burn-ins/lib/cards"
 import {
   geometryOf,
+  inside,
   LANDSCAPE,
   PORTRAIT,
   type FrameSize,
@@ -12,12 +18,13 @@ import { describe, expect, it } from "vitest"
 
 const bars = (
   params: object,
-  frame: FrameSize = LANDSCAPE
+  frame: FrameSize = LANDSCAPE,
+  design = "bars-v1"
 ): ReturnType<typeof prepare> =>
   prepare(
     {
       kind: "bars",
-      design: "bars-v1",
+      design,
       params: {
         title: "T",
         stamp: { sources: ["paulgsc/some-ui@7a3dc3f"], date: "2026-11-21" },
@@ -191,5 +198,76 @@ describe("the bars card", () => {
 
   it("refuses more series than its palette holds", () => {
     expect(refused({ ...JOBS, series: ["a", "b", "c", "d", "e"] })).not.toBe("")
+  })
+})
+
+describe("the highlighted bars card (bars-v2)", () => {
+  const RANKED = {
+    series: ["share"],
+    rows: [
+      { label: "Harbor Owls", values: [0.13], note: "13%" },
+      { label: "Mesa Foxes", values: [0.127], note: "12.7%" },
+      {
+        label: "Delta Herons",
+        values: [0.123],
+        note: "12.3%",
+        highlight: true,
+      },
+    ],
+  }
+  const v2 = (params: object): BarsFrame => {
+    const p = bars(params, LANDSCAPE, "bars-v2")
+    if (!p.ok) throw new Error(p.problems.join("; "))
+    const f = frameAt(p.value, 60_000)
+    if (f.kind !== "bars") throw new Error(f.kind)
+    return f.frame
+  }
+
+  it("keeps the highlighted row's colours, and every other row steps back", () => {
+    const f = v2(RANKED)
+    expect(f.rows.map((r) => r.parts.map((p) => p.fill))).toEqual([
+      [BAR_BACK],
+      [BAR_BACK],
+      [BAR_COLOURS[0]],
+    ])
+    const [first, , lit] = f.rows
+    expect(lit?.label.style.colour).not.toBe(first?.label.style.colour)
+    expect(lit?.note?.style.colour).not.toBe(first?.note?.style.colour)
+  })
+
+  it("keeps a highlighted chart inside the card's body in both frames", () => {
+    for (const frame of [LANDSCAPE, PORTRAIT]) {
+      const p = bars(RANKED, frame, "bars-v2")
+      if (!p.ok) throw new Error(p.problems.join("; "))
+      const f = frameAt(p.value, 60_000)
+      if (f.kind !== "bars") throw new Error(f.kind)
+      const body = cardBody(geometryOf(frame))
+      for (const r of f.frame.rows)
+        for (const b of [r.label.box, ...r.parts.map((q) => q.box)])
+          expect(inside(b, body)).toBe(true)
+    }
+  })
+
+  it("draws as bars-v1 without a highlight", () => {
+    const plain = { ...JOBS }
+    const p1 = bars(plain)
+    const p2 = bars(plain, LANDSCAPE, "bars-v2")
+    if (!p1.ok || !p2.ok) throw new Error("refused")
+    expect(frameAt(p2.value, 60_000)).toEqual({
+      ...frameAt(p1.value, 60_000),
+      design: "bars-v2",
+    })
+  })
+
+  it("is refused in bars-v1, and with two highlighted rows", () => {
+    expect(refused(RANKED)).toContain("bars-v1 highlights no row")
+    const two = {
+      ...RANKED,
+      rows: RANKED.rows.map((r) => ({ ...r, highlight: true })),
+    }
+    const p = bars(two, LANDSCAPE, "bars-v2")
+    expect(p.ok ? "" : p.problems.join("\n")).toContain(
+      "3 rows are highlighted; one is"
+    )
   })
 })

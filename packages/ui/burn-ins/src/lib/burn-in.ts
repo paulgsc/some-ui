@@ -131,6 +131,24 @@ import {
   type RuleFrame,
 } from "./rule"
 import {
+  drawScatter,
+  SCATTER_DESIGNS,
+  scatterAt,
+  scatterBoxes,
+  ScatterParamsSchema,
+  type ScatterDrawing,
+  type ScatterFrame,
+} from "./scatter"
+import {
+  drawStatPair,
+  STAT_PAIR_DESIGNS,
+  statPairAt,
+  statPairBoxes,
+  StatPairParamsSchema,
+  type StatPairDrawing,
+  type StatPairFrame,
+} from "./stat-pair"
+import {
   drawTerminal,
   TERMINAL_DESIGNS,
   terminalAt,
@@ -154,6 +172,8 @@ export const KINDS = [
   "rule",
   "flow",
   "bars",
+  "stat-pair",
+  "scatter",
   "host",
 ] as const
 export type Kind = (typeof KINDS)[number]
@@ -175,6 +195,8 @@ export const DESIGNS = {
   rule: RULE_DESIGNS,
   flow: FLOW_DESIGNS,
   bars: BARS_DESIGNS,
+  "stat-pair": STAT_PAIR_DESIGNS,
+  scatter: SCATTER_DESIGNS,
   host: HOST_DESIGNS,
 } as const satisfies Record<Kind, ReadonlyArray<string>>
 
@@ -199,6 +221,8 @@ export const REGIONS_OF = {
   rule: ["header", "body"],
   flow: ["header", "body"],
   bars: ["header", "body"],
+  "stat-pair": ["header", "body"],
+  scatter: ["header", "body"],
   // None: the host floats over the card, wherever it sits (C1485, `./host`).
   host: [],
 } as const satisfies Record<Kind, ReadonlyArray<Region>>
@@ -291,6 +315,16 @@ export type Prepared =
       readonly drawing: BarsDrawing
     }
   | {
+      readonly kind: "stat-pair"
+      readonly design: (typeof STAT_PAIR_DESIGNS)[number]
+      readonly drawing: StatPairDrawing
+    }
+  | {
+      readonly kind: "scatter"
+      readonly design: (typeof SCATTER_DESIGNS)[number]
+      readonly drawing: ScatterDrawing
+    }
+  | {
       readonly kind: "host"
       readonly design: (typeof HOST_DESIGNS)[number]
       readonly drawing: HostDrawing
@@ -359,6 +393,16 @@ export type BurnInFrame =
       readonly kind: "bars"
       readonly design: (typeof BARS_DESIGNS)[number]
       readonly frame: BarsFrame
+    }
+  | {
+      readonly kind: "stat-pair"
+      readonly design: (typeof STAT_PAIR_DESIGNS)[number]
+      readonly frame: StatPairFrame
+    }
+  | {
+      readonly kind: "scatter"
+      readonly design: (typeof SCATTER_DESIGNS)[number]
+      readonly frame: ScatterFrame
     }
   | {
       readonly kind: "host"
@@ -590,6 +634,38 @@ export function prepare(b: BurnInData, frame: FrameSize): Parsed<Prepared> {
           }
         : c
     }
+    case "stat-pair": {
+      const c = checked(
+        name,
+        STAT_PAIR_DESIGNS,
+        b,
+        StatPairParamsSchema,
+        drawStatPair,
+        g
+      )
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
+          }
+        : c
+    }
+    case "scatter": {
+      const c = checked(
+        name,
+        SCATTER_DESIGNS,
+        b,
+        ScatterParamsSchema,
+        drawScatter,
+        g
+      )
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
+          }
+        : c
+    }
     case "host": {
       const c = checked(name, HOST_DESIGNS, b, HostParamsSchema, drawHost, g)
       return c.ok
@@ -662,6 +738,16 @@ export function frameAt(p: Prepared, t: number): BurnInFrame {
     case "bars": {
       return { kind: p.kind, design: p.design, frame: barsAt(p.drawing, t) }
     }
+    case "stat-pair": {
+      return {
+        kind: p.kind,
+        design: p.design,
+        frame: statPairAt(p.drawing, t),
+      }
+    }
+    case "scatter": {
+      return { kind: p.kind, design: p.design, frame: scatterAt(p.drawing, t) }
+    }
     case "host": {
       return { kind: p.kind, design: p.design, frame: hostAt(p.drawing, t) }
     }
@@ -713,6 +799,12 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
     }
     case "bars": {
       return barsBoxes(f.frame)
+    }
+    case "stat-pair": {
+      return statPairBoxes(f.frame)
+    }
+    case "scatter": {
+      return scatterBoxes(f.frame)
     }
     case "host": {
       // None: the host claims no region and covers what it covers (C1485).

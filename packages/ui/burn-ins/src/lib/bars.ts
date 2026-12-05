@@ -11,6 +11,10 @@
  * every word is in the cards' ink, never a part's colour. Its values come
  * from the cut list, which names their source in its stamp.
  *
+ * Design `bars-v2` (#3665) may highlight one row (`highlight`); without
+ * one it draws as `bars-v1`, which refuses one. A ranked chart is its rows
+ * in rank order, so a rank is the row's place.
+ *
  * It never cuts text and never carries a value in its words (`./cards`'
  * values rule): `prepare` refuses, naming the row, a label or note that
  * doesn't fit, and a row whose parts aren't one per series.
@@ -28,7 +32,7 @@ import {
   ItemAtSchema,
   itemTimes,
   movedBlock,
-  wordsProblem,
+  plainWordsProblem,
   type StampLine,
 } from "./cards"
 import type { Box, Geometry } from "./geometry"
@@ -36,7 +40,8 @@ import { INK, textBoxes, type Panel, type TextFrame } from "./journal"
 import type { Parsed } from "./parsed"
 import { barlow, setText, widthOf, type TextBlock } from "./text"
 
-export const BARS_DESIGNS = ["bars-v1"] as const
+export const BARS_DESIGNS = ["bars-v1", "bars-v2"] as const
+export type BarsDesign = (typeof BARS_DESIGNS)[number]
 
 /**
  * The parts' colours, in order: the dataviz skill's dark categorical slots
@@ -47,12 +52,20 @@ export const BARS_DESIGNS = ["bars-v1"] as const
  */
 export const BAR_COLOURS = ["#3987e5", "#d95926", "#199e70", "#c98500"] as const
 
+/**
+ * `bars-v2`: every part of a row that steps back under a highlight, one
+ * slate, the colour the owner saw in "Playoff Delta IP" (#3665).
+ */
+export const BAR_BACK = "#3a4d63"
+
 const RowSchema = z.strictObject({
   label: z.string().min(1),
   /** One per series, in the series' order; a part of 0 draws nothing. */
   values: z.array(z.number().nonnegative()).min(1).max(BAR_COLOURS.length),
   note: z.string().default(""),
   atMs: ItemAtSchema,
+  /** The row the card is about (`bars-v2`): it keeps its colours, and every other row steps back. */
+  highlight: z.boolean().default(false),
 })
 
 export const BarsParamsSchema = z
@@ -82,6 +95,9 @@ export type BarsParams = z.infer<typeof BarsParamsSchema>
 /** In the frame's pixels; both frames' shorter side is 1080 (`./geometry`). */
 const LABEL = barlow(800, 28, INK.text, 1.2)
 const NOTE = barlow(600, 24, INK.muted, 1.2)
+/** `bars-v2`: a row that steps back under a highlight, and the highlighted row's note. */
+const LABEL_BACK = barlow(800, 28, INK.muted, 1.2)
+const NOTE_LIT = barlow(800, 24, INK.text, 1.2)
 const KEY = barlow(600, 22, INK.muted, 1.2)
 const TICK = barlow(600, 20, INK.muted, 1.2)
 const SWATCH = 22
@@ -145,7 +161,8 @@ export function axisStep(top: number): number {
 const tickText = (n: number): string =>
   n.toLocaleString("en-US", { maximumFractionDigits: 2 })
 
-const panel = (box: Box, fill: string, radiusPx: number): Panel => ({
+/** A filled panel with no edge. */
+export const panel = (box: Box, fill: string, radiusPx: number): Panel => ({
   box,
   fill,
   edge: fill,
@@ -153,7 +170,22 @@ const panel = (box: Box, fill: string, radiusPx: number): Panel => ({
   radiusPx,
 })
 
-export function drawBars(p: BarsParams, g: Geometry): Parsed<BarsDrawing> {
+export function drawBars(
+  p: BarsParams,
+  g: Geometry,
+  design: BarsDesign
+): Parsed<BarsDrawing> {
+  const lit = p.rows.filter((r) => r.highlight).length
+  if (lit > 0 && design === "bars-v1")
+    return {
+      ok: false,
+      problems: ["bars-v1 highlights no row: draw the card in bars-v2"],
+    }
+  if (lit > 1)
+    return { ok: false, problems: [`${lit} rows are highlighted; one is`] }
+  /** Under a highlight, whether row `r` steps back. */
+  const back = (r: BarsParams["rows"][number]): boolean =>
+    lit > 0 && !r.highlight
   const heading = cardHeading(p, g)
   if (!heading.ok) return heading
   const stamp = drawStamp(p.stamp, g)
@@ -161,12 +193,12 @@ export function drawBars(p: BarsParams, g: Geometry): Parsed<BarsDrawing> {
   const box = cardBody(g)
   const problems: Array<string> = []
   // Nothing on this card is set in the monospace, so only the values rule applies.
-  const plain = (what: string, text: string): string | null =>
-    wordsProblem(what, text, { what, text: "" })
   const words = [
-    ...p.series.map((s, i) => plain(`series ${i + 1}`, s)),
-    plain("the unit", p.unit),
-    ...p.rows.map((r, i) => plain(`row ${i + 1}`, `${r.label}\n${r.note}`)),
+    ...p.series.map((s, i) => plainWordsProblem(`series ${i + 1}`, s)),
+    plainWordsProblem("the unit", p.unit),
+    ...p.rows.map((r, i) =>
+      plainWordsProblem(`row ${i + 1}`, `${r.label}\n${r.note}`)
+    ),
   ].filter((w): w is string => w !== null)
   if (words.length > 0) return { ok: false, problems: words }
 
@@ -272,7 +304,7 @@ export function drawBars(p: BarsParams, g: Geometry): Parsed<BarsDrawing> {
     const lines = rowHeight >= 2 * LABEL.sizePx * LABEL.lineHeight ? 2 : 1
     const label = setText(
       r.label,
-      LABEL,
+      back(r) ? LABEL_BACK : LABEL,
       { x: box.x, y: 0, width: labelWidth - GUTTER },
       lines
     )
@@ -294,7 +326,7 @@ export function drawBars(p: BarsParams, g: Geometry): Parsed<BarsDrawing> {
         : [
             panel(
               { x: from, y: barY, width: drawn, height: barHeight },
-              BAR_COLOURS[k] ?? INK.muted,
+              back(r) ? BAR_BACK : (BAR_COLOURS[k] ?? INK.muted),
               END_RADIUS
             ),
           ]
@@ -304,7 +336,7 @@ export function drawBars(p: BarsParams, g: Geometry): Parsed<BarsDrawing> {
       const noteX = start + NOTE_GAP
       note = setText(
         r.note,
-        NOTE,
+        r.highlight ? NOTE_LIT : NOTE,
         { x: noteX, y: 0, width: box.x + box.width - noteX },
         1
       )
