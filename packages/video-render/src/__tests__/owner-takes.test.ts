@@ -338,6 +338,21 @@ describe("keptStretches (HOST12)", () => {
     ])
   })
 
+  it("keeps the feelings a word was noted with, which tint its caption (PDIP2)", () => {
+    const kept: ReadonlyArray<Stretch> = [{ fromMs: 0, toMs: 1_000 }]
+    const notes: NonNullable<TimedWord["notes"]> = [
+      { emotion: "intuition", weight: 0.9 },
+    ]
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "gut", startMs: 100, endMs: 400, notes },
+      { text: "says.", startMs: 500, endMs: 800 },
+    ]
+    expect(retimed(words, kept, 1).map((w) => w.notes ?? null)).toEqual([
+      notes,
+      null,
+    ])
+  })
+
   it("never drops a word: an edge in cut silence is drawn to the nearest kept edge", () => {
     // The review's probe: a transcript's padded start before the first
     // voiced frame, and a sentence's end padded into a long pause.
