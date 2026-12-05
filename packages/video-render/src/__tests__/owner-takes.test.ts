@@ -810,6 +810,100 @@ describe("a turn's span in a long take (TAKE1, #3582)", () => {
   })
 })
 
+describe("TAKE1's family widened (#3660)", () => {
+  const silentAt = (s: ReturnType<typeof screened>, ms: number): boolean => {
+    const i = Math.floor(ms / TAKE_POLICY.frameMs)
+    return s.voiced[i] === false && s.breath[i] === false
+  }
+
+  // A transcriber that stretches the next word back over the pause before
+  // it (CONVO-PD's bet five: "repeated" ends at 321.56, "I" spans
+  // 321.56–322.40, its voice starts at 322.25), the first word's decay
+  // broken by a short dip nearer that boundary than the pause is.
+  const absorbed = [30, 50].flatMap((dip) =>
+    [400, 600, 900].flatMap((pause) =>
+      [150, 400].flatMap((next) =>
+        [0, 90].map((early) => ({ dip, pause, next, early }))
+      )
+    )
+  )
+
+  it.each(absorbed)(
+    "cuts in the pause a transcript absorbed, not a $dip ms dip in the word's decay: pause $pause ms, next word $next ms, boundary $early ms early",
+    ({ dip, pause, next, early }) => {
+      const a: Stretch = { fromMs: 300, toMs: 1_150 }
+      const dipFrom = a.toMs - 200
+      const b: Stretch = {
+        fromMs: a.toMs + pause,
+        toMs: a.toMs + pause + next,
+      }
+      const s = screened(
+        takeOf(b.toMs + 600, [
+          { kind: "word", fromMs: a.fromMs, toMs: dipFrom },
+          { kind: "word", fromMs: dipFrom + dip, toMs: a.toMs },
+          { kind: "word", ...b },
+        ])
+      )
+      const words: ReadonlyArray<TimedWord> = [
+        { text: "repeated", startMs: a.fromMs, endMs: a.toMs - early },
+        { text: "I", startMs: a.toMs - early, endMs: b.toMs },
+      ]
+      const first = spanOf(s, words, 0, 0)
+      const second = spanOf(s, words, 1, 1)
+      if (!first.ok || !second.ok) throw new Error("no span")
+      expect(silentAt(s, first.value.toMs)).toBe(true)
+      expect(within(a, first.value)).toBe(true)
+      expect(within(b, second.value)).toBe(true)
+    }
+  )
+
+  // An answer that trails off (ARCH-MAP's Satellites: 9 of 13 end 5–11 dB
+  // quieter than they start, the most clipped word 29 dB under the owner's
+  // median): its last word said well under the rest, a pause, then the
+  // next answer.
+  const trailing = [25, 30, 35].flatMap((under) =>
+    [400, 700].flatMap((pause) =>
+      [false, true].map((last) => ({ under, pause, last }))
+    )
+  )
+
+  it.each(trailing)(
+    "keeps a last word said $under dB under the rest whole: pause $pause ms, the take's last word $last",
+    ({ under, pause, last }) => {
+      const loud: Stretch = { fromMs: 300, toMs: 1_380 }
+      const quiet: Stretch = { fromMs: 1_440, toMs: 1_800 }
+      const next: Stretch = {
+        fromMs: quiet.toMs + pause,
+        toMs: quiet.toMs + pause + 900,
+      }
+      const pieces: ReadonlyArray<Piece> = [
+        { kind: "speech", seed: 1, ...loud },
+        {
+          kind: "speech",
+          seed: 2,
+          level: 10 ** (-under / 20),
+          ...quiet,
+        },
+        ...(last ? [] : [{ kind: "speech" as const, seed: 3, ...next }]),
+      ]
+      const s = screened(takeOf((last ? quiet.toMs : next.toMs) + 700, pieces))
+      expect(within(quiet, s.kept)).toBe(true)
+      for (const join of joinsOf(keptStretches(s)))
+        expect(meets(join, quiet)).toBe(false)
+      if (last) return
+      const words: ReadonlyArray<TimedWord> = [
+        { text: "What", startMs: loud.fromMs, endMs: quiet.fromMs },
+        { text: "root.", startMs: quiet.fromMs, endMs: quiet.toMs },
+        { text: "Next", startMs: next.fromMs, endMs: next.toMs },
+      ]
+      const turn = spanOf(s, words, 0, 1)
+      if (!turn.ok) throw new Error(turn.problems.join("\n"))
+      expect(within(quiet, turn.value)).toBe(true)
+      expect(silentAt(s, turn.value.toMs)).toBe(true)
+    }
+  )
+})
+
 /** A 16-bit mono WAV of `samples`, its sizes 0xFFFFFFFF as a stream writes them when `streamed`. */
 function wavOf(samples: Float32Array, streamed = false): Uint8Array {
   const data = samples.length * 2
