@@ -1,0 +1,19 @@
+{
+  "id": "C1730",
+  "made": "2026-12-05",
+  "by": "claude",
+  "paths": [
+    "server:nix/envctl/default.nix",
+    "server:flake.nix",
+    "server:nix/modules/home-deploy.nix"
+  ],
+  "chose": "Home's deploy units (the relay and the on-demand deploy) run envctl as a nix package built from the server flake's own source, the commit the module came from (packages.envctl, set and asserted by nixosModules.home-deploy). Home builds it in its nightly upgrade, never on a tick or a deploy, and never in the owner's checkout. It is built with the dev profile so a panic unwinds into run_deploy's crash guard.",
+  "options": [
+    "envctl as a nix package from the flake input's own source",
+    "build envctl in main's release worktree (C118's /var/lib/home-deploy/releases/<sha>) on each run",
+    "git fetch and build from a worktree of origin/main in the unit"
+  ],
+  "gray": "C118 left the owner's checkout untouched, so a build there was whatever the owner last pulled, and the relay, newer than that, failed every tick (server#1333). The other two options put a cargo build on home's request path, and the relay needs envctl before it can know main's release. The package is built once per flake bump by the upgrade home already runs, with no new process. Cost: an envctl change reaches home only when dotfiles' server input is bumped, not with main's release, and a source nix cannot build fails home's nightly upgrade, which the server's NixOS modules lint job now builds against first. C83 still holds (root, with sops as the user through runuser); only its make is gone. The owner, 2026-12-05, asked for the proper fix: \"expecting me to run the server pull is the whole point.\"",
+  "undo": "In nix/modules/home-deploy.nix, put back an ExecStartPre building envctl (in the release worktree, not the checkout, so server#1333 does not return), point ExecStart at it, and drop the package option and the flake.nix wrapper's assertion.",
+  "refs": ["server#1333", "server#1334", "server#1326", "server#787"]
+}
