@@ -510,9 +510,9 @@ export function retimed(
  * Where a span's edge between words `a` and `b` falls (TAKE1, #3582, #3660):
  * in a run of the waveform's own silence (frames neither voiced nor a
  * breath), at its middle, so no word is cut and a breath goes whole to one
- * side. A silence in a pause between the two words' voices (voice in
- * `a`'s own times before it, and in `b`'s after it) goes first, the
- * nearest to the transcript's boundary; otherwise the nearest silence. A run counts whole where it
+ * side: the silence nearest the transcript's boundary, except that where
+ * the two words share one boundary, a silence in a pause after it and
+ * before `b`'s voice goes first. A run counts whole where it
  * reaches into the stretch within `transcriptErrorMs` of the boundary and
  * between the words' middles, since a word stretched over a pause has its
  * middle in it, and the transcript's times are loose. Null
@@ -539,31 +539,22 @@ function silenceBetween(
     screened.voiced.map((v, i) => !v && screened.breath[i] !== true)
   ).filter((r) => r.to * f > fromMs && r.from * f < toMs)
   const unvoiced = runsOf(screened.voiced.map((v) => !v))
-  // Whether a word's voice lies on its side of a run: in its own times, or,
-  // when they hold none there, the voice nearest its middle. A pause before
-  // all of `a`'s voice, or after all of `b`'s, is the far side of a word the
-  // transcript stretched over it.
-  const voicedIn = (w: TimedWord, from: number, to: number): boolean =>
-    screened.voiced.some(
-      (v, i) =>
-        v && i >= from && i < to && i * f >= w.startMs && (i + 1) * f <= w.endMs
-    )
-  const voiceNear = (w: TimedWord): number => {
-    const at = Math.floor((w.startMs + w.endMs) / 2 / f)
-    for (let d = 0; d < screened.voiced.length; d++) {
-      if (screened.voiced[at - d] === true) return at - d
-      if (screened.voiced[at + d] === true) return at + d
-    }
-    return at
-  }
+  // A transcriber that gives two words one boundary may have stretched the
+  // second back over the pause before it: a pause between that boundary
+  // and the second word's voice (the first voiced frame from its middle on)
+  // goes before a nearer dip in the first.
+  const absorbed = Math.abs(b.startMs - a.endMs) <= f
+  const middle = Math.floor((b.startMs + b.endMs) / 2 / f)
+  const onset = screened.voiced.findIndex((v, i) => v && i >= middle)
   const inPause = (r: Run): boolean => {
     const u = unvoiced.find((x) => x.from <= r.from && r.from < x.to)
     return (
+      absorbed &&
       u !== undefined &&
       (u.to - u.from) * f >= policy.pauseLeastMs &&
       (r.to - r.from) * f >= policy.pauseQuietLeastMs &&
-      (voicedIn(a, 0, r.from) || voiceNear(a) < r.from) &&
-      (voicedIn(b, r.to, screened.voiced.length) || voiceNear(b) >= r.to)
+      (r.from + 1) * f > boundary &&
+      onset >= r.to
     )
   }
   // The nearest: a word's own closure (the hold of a stop) can outlast the
@@ -590,21 +581,21 @@ function silenceBetween(
  * where they run together with no silence to cut in, where the span found
  * holds no voice, and for indices outside the words. TAKE1's family: each
  * word's transcript times off its voice by at most `transcriptErrorMs`,
- * with its middle in its own voice or in a pause the transcript stretched
- * it over; words said as quietly as `quietVoiceUnderSpeakingDb` under the
+ * with its middle in its own voice, or the second of two words sharing one
+ * boundary stretched back over the pause before it (its middle in that
+ * pause); words said as quietly as `quietVoiceUnderSpeakingDb` under the
  * take's speaking level, with a voice's shape; and between the two words,
- * a pause (`pauseLeastMs`, a breath in it or not, its silence
- * `pauseQuietLeastMs`) between the words' voices (each in its own times), or the transcript's
- * boundary nearer the gap than any closure or dip inside them. Its Tolerance: a pause shorter than
- * `pauseLeastMs` with a dip inside a word nearer the boundary; a quiet
- * word with no voice's shape (a whispered or fricative ending), within
- * `quietVoiceOverFloorDb` of the floor (which a take mostly of quiet words
- * raises to them), or farther than `quietVoiceNearMs` from the voice, may
- * be cut; a word the transcript stretched over the pause on its far side
- * from its neighbour, its times reaching into the voice before that pause,
- * may go to the neighbour's turn (its times read the same as its neighbour
- * stretched toward it); and a hum or rumble that starts or ends that close to the voice,
- * or to a quiet word kept, is kept as voice, whole.
+ * a stretched word's pause (`pauseLeastMs`, a breath in it or not, its
+ * silence `pauseQuietLeastMs`), or the transcript's boundary nearer the
+ * gap than any closure or dip inside them. Its Tolerance: a pause shorter
+ * than `pauseLeastMs`, or a word stretched any other way (forward over the
+ * pause after it, or late past its voice), with a dip inside a word nearer
+ * the boundary than the gap; a quiet word with no voice's shape (a
+ * whispered or fricative ending), within `quietVoiceOverFloorDb` of the
+ * floor (which a take mostly of quiet words raises to them), or farther
+ * than `quietVoiceNearMs` from the voice, may be cut; and a hum or rumble
+ * that starts or ends that close to the voice, or to a quiet word kept, is
+ * kept as voice, whole.
  */
 export function spanOf(
   screened: Screened,

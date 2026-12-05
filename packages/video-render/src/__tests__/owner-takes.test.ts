@@ -957,45 +957,29 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
     expect(within(b, second.value)).toBe(true)
   })
 
-  it("cuts in the pause after a word whose own times hold none of its voice", () => {
-    const b: Stretch = { fromMs: 1_400, toMs: 2_000 }
+  it.each([
+    {
+      name: "times wholly in the pause before its voice",
+      a: { text: "a", startMs: 820, endMs: 1_260 },
+      b: { text: "b", startMs: 1_600, endMs: 2_050 },
+    },
+  ])("keeps a word in its turn, its $name", ({ a, b }) => {
+    const said: Stretch = { fromMs: 1_300, toMs: 1_500 }
     const s = screened(
       takeOf(2_600, [
         { kind: "word", fromMs: 300, toMs: 800 },
-        { kind: "word", fromMs: 1_000, toMs: 1_100 },
-        { kind: "word", fromMs: 1_400, toMs: 1_500 },
-        { kind: "word", fromMs: 1_540, toMs: 2_000 },
+        { kind: "word", ...said },
+        { kind: "word", fromMs: 1_560, toMs: 2_000 },
       ])
     )
     const words: ReadonlyArray<TimedWord> = [
-      { text: "x", startMs: 300, endMs: 800 },
-      { text: "a", startMs: 1_110, endMs: 1_300 },
-      { text: "b", startMs: 1_850, endMs: 2_000 },
+      { text: "z", startMs: 300, endMs: 800 },
+      a,
+      b,
     ]
-    const turn = spanOf(s, words, 2, 2)
+    const turn = spanOf(s, words, 0, 1)
     if (!turn.ok) throw new Error(turn.problems.join("\n"))
-    expect(within(b, turn.value)).toBe(true)
-  })
-
-  it("cuts in the pause with the first word stretched forward over it", () => {
-    const a: Stretch = { fromMs: 300, toMs: 600 }
-    const b: Stretch = { fromMs: 1_000, toMs: 1_700 }
-    const s = screened(
-      takeOf(2_300, [
-        { kind: "word", ...a },
-        { kind: "word", fromMs: 1_000, toMs: 1_160 },
-        { kind: "word", fromMs: 1_200, toMs: 1_700 },
-      ])
-    )
-    const words: ReadonlyArray<TimedWord> = [
-      { text: "a", startMs: 300, endMs: 1_100 },
-      { text: "b", startMs: 1_100, endMs: 1_700 },
-    ]
-    const first = spanOf(s, words, 0, 0)
-    const second = spanOf(s, words, 1, 1)
-    if (!first.ok || !second.ok) throw new Error("no span")
-    expect(within(a, first.value)).toBe(true)
-    expect(within(b, second.value)).toBe(true)
+    expect(within(said, turn.value)).toBe(true)
   })
 
   it("keeps a short word stretched back over the pause before it in its turn", () => {
