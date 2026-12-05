@@ -3,8 +3,8 @@
  * pose follows (`@some-ui/styles/brand/host-exposure`), set on a spoken
  * word as `level` beside its `stress`. A pure function of the take's
  * samples, as the preview the owner approved (B v2) reads it: each word's
- * own level, placed against the turn's own loud end, the 95th percentile
- * of its words' frames (1), down `rangeDb` under it (0). So a line that tapers by
+ * own level, placed against the turn's own loud end, the 95th percentile of its
+ * level over v2's 300 ms windows (1), down `rangeDb` under it (0). So a line that tapers by
  * a few decibels reads as falling, whatever the take's gain.
  */
 
@@ -15,6 +15,7 @@ import { framesOf, SILENT_DB, TAKE_POLICY } from "./owner-takes"
 const LEVEL_POLICY = {
   rangeDb: 12,
   loudPercentile: 0.95,
+  windowMs: 300,
 } as const
 
 /** Each of one turn's `words`' level in the take `samples` at `rate`, 0 to 1, in order. */
@@ -35,14 +36,29 @@ export function wordLevels(
       ) / Math.max(1, own.length)
     return energy > 0 ? 10 * Math.log10(energy) : -Infinity
   })
-  // The turn's loud end, over its words' frames as v2 measured it, so one
-  // short loud word does not set it alone.
+  // The turn's loud end, over a window as long as v2's (±150 ms) at each
+  // frame of its words: on the same footing as a word's own mean, and no
+  // single short loud word sets it alone.
+  const energy = frames.map((fr) =>
+    fr.db > SILENT_DB ? 10 ** (fr.db / 10) : 0
+  )
+  const sums = [0]
+  for (const e of energy) sums.push((sums.at(-1) ?? 0) + e)
+  const half = Math.round(LEVEL_POLICY.windowMs / 2 / f)
+  const windowDb = (i: number): number => {
+    const from = Math.max(0, i - half)
+    const to = Math.min(energy.length, i + half)
+    const mean = ((sums[to] ?? 0) - (sums[from] ?? 0)) / Math.max(1, to - from)
+    return mean > 0 ? 10 * Math.log10(mean) : -Infinity
+  }
   const heard = words
-    .flatMap((w) =>
-      frames.slice(Math.floor(w.startMs / f), Math.ceil(w.endMs / f))
-    )
-    .map((fr) => fr.db)
-    .filter((db) => db > SILENT_DB)
+    .flatMap((w) => {
+      const out: Array<number> = []
+      for (let i = Math.floor(w.startMs / f); i < Math.ceil(w.endMs / f); i++)
+        out.push(windowDb(i))
+      return out
+    })
+    .filter(Number.isFinite)
     .sort((a, b) => a - b)
   const loud =
     heard[

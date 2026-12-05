@@ -69,6 +69,22 @@ describe("a word's level (#3659)", () => {
     expect(levels[1]).toBeGreaterThan(0.9)
   })
 
+  it("reads steady words with a syllable's swell as loud", () => {
+    const take = trailing(
+      Array.from({ length: 12 }, () => 0),
+      1
+    )
+    WORDS(12).forEach((w) => {
+      const from = Math.round((w.startMs * RATE) / 1000)
+      const n = Math.round(((w.endMs - w.startMs) * RATE) / 1000)
+      for (let i = 0; i < n; i++)
+        take[from + i] =
+          (take[from + i] ?? 0) * Math.sin((Math.PI * i) / n) ** 2
+    })
+    for (const l of wordLevels(take, RATE, WORDS(12)))
+      expect(l).toBeGreaterThan(0.85)
+  })
+
   it("reads a word in silence as 0", () => {
     const silent = new Float32Array(RATE)
     expect(
