@@ -116,7 +116,7 @@
       "entry": ["src/index.ts", "src/sample.ts"]
     },
     "packages/ui/playoff-delta": {
-      "entry": ["src/index.ts", "src/recording.ts"]
+      "entry": ["src/index.ts"]
     },
     "packages/ui/burn-ins": {
       "entry": ["src/index.ts", "src/contract.ts"]

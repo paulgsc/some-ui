@@ -1,6 +1,6 @@
 /**
  * What was heard in a take, word by word, and how words are compared, by two
- * hearings of a take (`hearings.ts`) and by Playoff Delta's fill check: case,
+ * hearings of a take (`hearings.ts`) and by the number check (`agreement.ts`): case,
  * punctuation and a plural's `s` aside, and each spoken number one token,
  * however it is written (`21`, `twenty-one` and `twenty one` alike; `2,500`
  * and `two thousand five hundred`; `3.5` and `three point five`; `3rd` and

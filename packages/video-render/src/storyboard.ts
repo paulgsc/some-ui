@@ -7,7 +7,7 @@
  * long it holds.
  *
  * Each template's code makes its storyboard from the same scenes it makes an
- * episode from (the call's `callStoryboard`, Playoff Delta's `storyboardFor`),
+ * episode from (the call's `callStoryboard`),
  * so what Studio draws is what home makes.
  */
 

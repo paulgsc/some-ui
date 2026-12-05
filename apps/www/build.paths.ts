@@ -382,7 +382,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "packages/video-render/src/verdict.ts",
       ],
       profiles: ["lan"],
-      why: "the weekly call's template and its sample week, the model of its frame that pages a long scene (call-fit), the Rust Rounds essay's (its schema, its readings, voices and scenes) and the model of what its frame holds (essay-fit), both setting text as frame-text does, in the essays' card (essay-card), the phone's photographed cards the essay zooms into (screen), and the interview essay's with the model of what its frame holds (interview-essay-fit), each with its sample essay, a cards essay's spoken card with its sample (spoken-card), with the opening's limits and word count, which the Rust Rounds essay and the spoken card both read (opening) and what each says over a take home couldn't make out (verdict), and the engagement report's writer, template and sample report, which only their stages draw (src/lib/web-surface/call), and whether a format's shape draws captions (`hasCaptions`), which only Playoff Delta's stage reads (src/lib/web-surface/playoff-delta): desktop pages the Android app's build leaves out",
+      why: "the weekly call's template and its sample week, the model of its frame that pages a long scene (call-fit), the Rust Rounds essay's (its schema, its readings, voices and scenes) and the model of what its frame holds (essay-fit), both setting text as frame-text does, in the essays' card (essay-card), the phone's photographed cards the essay zooms into (screen), and the interview essay's with the model of what its frame holds (interview-essay-fit), each with its sample essay, a cards essay's spoken card with its sample (spoken-card), with the opening's limits and word count, which the Rust Rounds essay and the spoken card both read (opening) and what each says over a take home couldn't make out (verdict), and the engagement report's writer, template and sample report, which only their stages draw (src/lib/web-surface/call): desktop pages the Android app's build leaves out",
     },
     {
       modules: [
@@ -407,11 +407,6 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "a viewer's sample drafts (CLAUDE.md, two mandates): only the capture build Snips photographs seeds them now, and no deployable ships them; the public site is a CV with no app to draft in (C1055, #3401), and the owner's builds keep to their own records",
     },
     {
-      modules: ["apps/www/src/lib/web-surface/playoff-delta/**"],
-      profiles: ["lan"],
-      why: "the Playoff Delta stage's live season, a desktop recording stage for the vlog: only the web door (src/lib/web-surface) binds it, and not in the Android app's build or the public site's (C1055)",
-    },
-    {
       modules: ["apps/www/src/lib/web-surface/burn-ins/**"],
       profiles: ["lan", "pages"],
       why: "what every video carries, its preview, its recorder page and their font, desktop pages for tuning and recording what the renderer lays over a video, and the authorship record every published video's end card links, the one the public site serves (C1055): only the web door (src/lib/web-surface) binds it, and not in the Android app's build",
@@ -419,7 +414,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     {
       modules: ["apps/www/src/lib/testing-data/**"],
       profiles: ["lan"],
-      why: "reading what paulgsc/testing publishes for the desktop stages, Playoff Delta's season and the weekly call's weeks: only those stages read it, through the web door (src/lib/web-surface), and not in the Android app's build or the public site's (C1055)",
+      why: "reading what paulgsc/testing publishes for the desktop stages, the weekly call's weeks: only that stage reads it, through the web door (src/lib/web-surface), and not in the Android app's build or the public site's (C1055)",
     },
     {
       modules: ["apps/www/src/lib/web-surface/call/**"],
@@ -527,11 +522,6 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     },
     {
       profile: "lan",
-      modules: ["apps/www/src/lib/web-surface/playoff-delta/stage.tsx"],
-      why: "the stage records the real season through this; without it /playoff-delta renders nothing. Also what keeps its `exclusive` rule from passing by matching nothing",
-    },
-    {
-      profile: "lan",
       modules: ["apps/www/src/lib/web-surface/burn-ins/preview.tsx"],
       why: "the burn-ins preview renders through this; without it /burn-ins renders nothing. Also what keeps its `exclusive` rule from passing by matching nothing",
     },
@@ -591,7 +581,6 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       "mission.tsx*",
       "assurance.tsx*",
       "extensions.tsx*",
-      "playoff-delta.tsx*",
       "burn-ins.tsx*",
       "call.tsx*",
       "essay.tsx*",

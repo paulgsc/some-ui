@@ -118,6 +118,13 @@ describe("Studio's Episodes, by week", () => {
     ])
   })
 
+  it("marks a week of Playoff Delta's weekly story as legacy, and no other row", () => {
+    draw("all")
+    const legacy = screen.getByRole("link", { name: /2026, week 10/ })
+    expect(legacy.textContent).toContain("Legacy")
+    expect(screen.getAllByText("Legacy")).toHaveLength(1)
+  })
+
   it("shows a week's parts on its row, each opening its part", () => {
     draw("call")
     expect(screen.getByText("2 parts, 1 on YouTube")).toBeTruthy()

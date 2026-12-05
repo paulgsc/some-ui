@@ -70,6 +70,9 @@ type FeedFacts = {
   readonly cadence: string
 }
 
+/** The day Playoff Delta's weekly story ended, as its legacy weeks say it (#3598). */
+export const PLAYOFF_DELTA_ENDED = "Dec 5, 2026"
+
 export const FEED_FACTS = {
   call: {
     name: "The weekly call",
@@ -92,7 +95,7 @@ export const FEED_FACTS = {
     name: "Playoff Delta",
     intuition:
       "How did this week's results move my team's paths to the playoffs?",
-    cadence: "Every Tuesday in season",
+    cadence: `Its weekly story ended on ${PLAYOFF_DELTA_ENDED}, and is kept as legacy`,
   },
   report: {
     name: "The engagement report",

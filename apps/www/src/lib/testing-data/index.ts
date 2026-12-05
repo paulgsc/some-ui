@@ -6,8 +6,8 @@ import { DATA_MODE } from "@/lib/data-mode"
 import { PUBLIC_READ } from "@/lib/file-host-config"
 
 /**
- * What `paulgsc/testing` publishes for the web's stages (Playoff Delta's
- * season, the weekly call's weeks), served with
+ * What `paulgsc/testing` publishes for the web's stages (the weekly call's
+ * weeks), served with
  * `Access-Control-Allow-Origin: *`, so a stage reads it directly where its
  * build reads content. Its base is video-render's, which Studio's Library
  * on the phone reads clips from too.

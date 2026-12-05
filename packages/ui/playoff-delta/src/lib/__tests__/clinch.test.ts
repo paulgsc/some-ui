@@ -1,13 +1,10 @@
 import {
-  blocLine,
   callOf,
-  cleanRun,
   greensOf,
-  ladderLine,
   redsOf,
   rungOf,
   standingOf,
-} from "@playoff-delta/lib/reading"
+} from "@playoff-delta/lib/clinch"
 import { SAMPLE_SEASON } from "@playoff-delta/lib/sample"
 import type { PoleGroup, Poles, StoryWeek } from "@playoff-delta/lib/story"
 import { describe, expect, it } from "vitest"
@@ -78,40 +75,5 @@ describe("the ladder", () => {
     expect(callOf(week({ best: 5, worst: 7 }))).toBe("arrived")
     expect(callOf(week({ best: 2, worst: 5 }))).toBe("keep-driving")
     expect(callOf(week({ best: null, worst: null }))).toBe("dead-end")
-    expect(ladderLine(week({ best: 5, worst: 6 }).poles.after)).toBe(
-      "A wild card, whatever happens."
-    )
-  })
-})
-
-describe("the floor's proof", () => {
-  it("names a few rivals and counts many", () => {
-    expect(
-      blocLine(
-        group(3, 17, 15, { teams: ["LAR", "SEA", "ARI"], banked: 2, games: 6 })
-      )
-    ).toBe(
-      "LAR, SEA and ARI: 2 wins banked and 6 games left against each other. However those go, one of them reaches 3."
-    )
-    expect(
-      blocLine(
-        group(7, 17, 17, {
-          teams: ["DAL", "WAS", "NYG", "DET", "GB"],
-          banked: 20.5,
-          games: 9,
-        })
-      )
-    ).toMatch(/^Five rivals: 20½ wins banked/)
-    expect(blocLine(group(12, 14, 13))).toBe(
-      "LAR has 12 wins already: the floor is 12."
-    )
-  })
-})
-
-describe("the bundled season", () => {
-  it("has clean runs and weeks that are not", () => {
-    const clean = SAMPLE_SEASON.weeks.filter(cleanRun)
-    expect(clean.length).toBeGreaterThan(0)
-    expect(clean.length).toBeLessThan(SAMPLE_SEASON.weeks.length)
   })
 })

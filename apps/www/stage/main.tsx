@@ -1,8 +1,8 @@
 /**
- * The recording stage (`pnpm --filter www build:stage`): the six pages the
+ * The recording stage (`pnpm --filter www build:stage`): the five pages the
  * recorders capture (`tests/record`), `/call`, `/essay`, `/report`,
- * `/playoff-delta`, `/burn-ins` and `/rust-screen` (the phone's Rust Rounds
- * card, RR31), and nothing else of the app
+ * `/burn-ins` and `/rust-screen` (the phone's Rust Rounds card, RR31), and
+ * nothing else of the app
  * (infra/render/Dockerfile). Held to the recorders by RI2
  * (`src/lib/render-image/__tests__/stage-routes.test.ts`).
  *
@@ -20,7 +20,6 @@ import { ThemeProvider } from "@/providers/theme"
 import { Route as BurnInsRoute } from "@/routes/burn-ins"
 import { Route as CallRoute } from "@/routes/call"
 import { Route as EssayRoute } from "@/routes/essay"
-import { Route as PlayoffDeltaRoute } from "@/routes/playoff-delta"
 import { Route as ReportRoute } from "@/routes/report"
 import { Route as RustScreenRoute } from "@/routes/rust-screen"
 import {
@@ -52,7 +51,6 @@ const stageRoutes = [
   [CallRoute, "/call"],
   [EssayRoute, "/essay"],
   [ReportRoute, "/report"],
-  [PlayoffDeltaRoute, "/playoff-delta"],
   [BurnInsRoute, "/burn-ins"],
   [RustScreenRoute, "/rust-screen"],
 ] as const
