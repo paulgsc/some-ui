@@ -46,9 +46,12 @@ const BarsHeldSchema = z.object({
 
 type DataCardKind = "bars"
 
+/** A number a card holds, and whether its words mark it a percent. */
+type Held = { readonly value: number; readonly percent: boolean }
+
 /** The numbers each data card kind holds, read from its params' own shape. */
 const DATA_CARDS: Readonly<
-  Record<DataCardKind, (params: unknown) => ReadonlyArray<number>>
+  Record<DataCardKind, (params: unknown) => ReadonlyArray<Held>>
 > = {
   bars: (params) => {
     const p = BarsHeldSchema.safeParse(params)
@@ -60,11 +63,13 @@ const DATA_CARDS: Readonly<
       ...p.data.rows.flatMap((r) => [r.label, r.note ?? ""]),
     ]
     return [
-      ...p.data.rows.flatMap((r) => [
-        ...r.values,
-        r.values.reduce((a, b) => a + b, 0),
-      ]),
-      ...words.flatMap((w) => numbersIn(w, true).map((n) => n.value)),
+      ...p.data.rows
+        .flatMap((r) => [...r.values, r.values.reduce((a, b) => a + b, 0)])
+        .map((value) => ({ value, percent: false })),
+      ...numbersIn(words.join("; "), true).map(({ value, percent }) => ({
+        value,
+        percent,
+      })),
     ]
   },
 }
@@ -86,7 +91,7 @@ type Number_ = {
 /** One number said, or a ratio of two (`n in m`, `n of m`, `n for m`). */
 type Said = Number_ & { readonly of: Number_ | null }
 
-/** The words a ratio's two numbers are joined by. */
+/** The words a ratio's two numbers are joined by; `for` only with nothing beside it. */
 const JOINTS: ReadonlySet<string> = new Set(["in", "of", "for"])
 
 /** A raw word lower-cased, punctuation off its ends (a `%` kept). */
@@ -223,6 +228,8 @@ function clauseNumbers(clause: string, every = false): Array<Said> {
     if (m === undefined || years.has(k) || years.has(k + 1)) return
     const between = tokens.slice(s.at + 1, m.at).map((t) => t.word)
     const joint = between.findIndex((w) => JOINTS.has(w))
+    // `for` joins only `19 for 20`: `7 passes for 112 yards` is no ratio.
+    if (between[joint] === "for" && between.length !== 1) return
     if (
       joint >= 0 &&
       joint <= RATIO_GAP_WORDS &&
@@ -261,19 +268,19 @@ const numbersIn = (text: string, every = false): ReadonlyArray<Said> =>
 const near = (held: number, value: number, places: number): boolean =>
   Math.abs(held - value) <= 0.5 * 10 ** -places + 1e-9
 
-function agrees(said: Said, held: ReadonlyArray<number>): boolean {
+function agrees(said: Said, held: ReadonlyArray<Held>): boolean {
   const one = (s: Number_): boolean =>
     held.some(
-      (h) =>
+      ({ value: h }) =>
         near(h, s.value, s.places) ||
         (s.percent && near(h * 100, s.value, s.places)) ||
         (s.unscaled !== null && near(h, s.unscaled, s.places))
     )
   const ratio = said.of
   if (ratio === null) return one(said)
-  // A share, as a fraction or in percent, at the denominator's precision.
-  const share = (h: number): number | null =>
-    h > 0 && h <= 1 ? h : h > 1 && h <= 100 ? h / 100 : null
+  // A share, as a fraction, or in percent where the card's words say so.
+  const share = (h: Held): number | null =>
+    h.percent ? h.value / 100 : h.value > 0 && h.value <= 1 ? h.value : null
   return (
     (one(said) && one(ratio)) ||
     held.some((h) => {

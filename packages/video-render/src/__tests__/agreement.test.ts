@@ -231,8 +231,29 @@ describe("what is checked (C1676)", () => {
       problems("Four of four.", bars([{ label: "A", values: [1] }]))
     ).toEqual([])
     expect(
-      problems("Three plays in four.", bars([{ label: "A", values: [75] }]))
+      problems(
+        "Three plays in four.",
+        bars([{ label: "A", values: [75], note: "75%" }])
+      )
     ).toEqual([])
+  })
+
+  it("never reads a count with `for` as a ratio, or a plain count as a percent share", () => {
+    const yards = bars([{ label: "A", values: [112] }])
+    const lines = [
+      "He caught 7 passes for 112 yards.",
+      "He ran 9 times for 112 yards.",
+    ]
+    expect(each(lines, yards)).toEqual(lines.map((l) => [l, []]))
+    expect(
+      problems(
+        "One in ten drives ends in a score.",
+        bars([{ label: "A", values: [13] }])
+      )
+    ).toHaveLength(1)
+    expect(problems("One in forty drives ends in a score.", CARD)).toHaveLength(
+      1
+    )
   })
 
   it("keeps a leading point and a sign behind punctuation or a dash", () => {
