@@ -105,6 +105,16 @@ export const WORDS = {
       about:
         "A chart card: a row per thing measured, each a bar stacked from up to four parts, a row at a time, with a legend and an axis.",
     },
+    "stat-pair": {
+      name: "Stat pair",
+      about:
+        "A card of two numbers side by side, each big over its label, the one it is about in full ink, then a line under both.",
+    },
+    scatter: {
+      name: "Scatter",
+      about:
+        "A chart card of up to forty points on two named axes, the one it is about in colour and a few named beside them.",
+    },
     host: {
       name: "Host",
       about:
@@ -181,6 +191,21 @@ export const WORDS = {
       about:
         "Horizontal bars in the chart palette's fixed order, parted by a thin gap of ground, over a faint grid; every word in the card's ink.",
     },
+    "bars-v2": {
+      name: "Highlighted bars",
+      about:
+        "The same bars; the row the card is about keeps its colours, and every other row steps back to slate.",
+    },
+    "pair-v1": {
+      name: "Two numbers",
+      about:
+        "Two numbers big in the card's ink over their labels; the other one muted when one is the card's point.",
+    },
+    "scatter-v1": {
+      name: "Dots",
+      about:
+        "Slate dots over two faint axes, a named dot in the card's ink, the one the card is about larger in the chart palette's first colour.",
+    },
     "cast-v1": {
       name: "The cast",
       about:
@@ -205,6 +230,9 @@ export const WORDS = {
     | "rule-v1"
     | "flow-v1"
     | "bars-v1"
+    | "bars-v2"
+    | "pair-v1"
+    | "scatter-v1"
     | "cast-v1",
     { name: string; about: string }
   >,

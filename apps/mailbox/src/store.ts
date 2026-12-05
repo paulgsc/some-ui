@@ -28,6 +28,8 @@ export type Folder =
   | "pickup"
   | "picked"
   | "snips"
+  | "deploy"
+  | "deployed"
 
 /**
  * The folders that are views, not records: each keeps only the newest item

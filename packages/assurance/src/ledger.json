@@ -2523,7 +2523,8 @@
         "server:apps/envctl/src/deploy.rs",
         "server:nix/modules/home-deploy.nix",
         "server:infra/prometheus/rules/home.yml",
-        "server:nix/modules/test.nix"
+        "server:nix/modules/test.nix",
+        "some-ui:apps/mailbox/src/deploy-shapes.ts"
       ],
       "modules": ["compat"],
       "objectives": [
@@ -2531,8 +2532,8 @@
           "id": "HD1",
           "kind": "RE3",
           "property": "work",
-          "claim": "Home pulls a newer server only when the app asks for one, and never more than its bounds allow.",
-          "requirement": "Nothing on home pulls a newer server by itself: the on-demand deploy starts only when the app asks for a server that works with newer apps than the one home runs. It runs one deploy at a time, each pull fetching one image and each run stopped after 30 minutes; it pulls at most once every 10 minutes, and, when the last pull could tell which apps the newest server works with and the newest server it found does not work with the app, it waits 6 hours before pulling again; it refuses an ask from an app more than 1000 steps ahead in which apps it works with, and puts up a newer server only when it works with newer apps than the one running.",
+          "claim": "Home's on-demand deploy pulls a newer server only when the app asks for one, and never more than its bounds allow.",
+          "requirement": "Nothing on home pulls a newer server by itself: the on-demand deploy starts only when the app asks for a server that works with newer apps than the one home runs. A deploy an agent asks for through the mailbox's deploy relay is HD3's and HD4's. It runs one deploy at a time, each pull fetching one image and each run stopped after 30 minutes; it pulls at most once every 10 minutes, and, when the last pull could tell which apps the newest server works with and the newest server it found does not work with the app, it waits 6 hours before pulling again; it refuses an ask from an app more than 1000 steps ahead in which apps it works with, and puts up a newer server only when it works with newer apps than the one running.",
           "verdict": "holds",
           "conclusion": "Each bound is tested on the server, and so is that nothing starts the deploy on a timer; for the 30-minute stop, the unit's configured value is what is checked. Where the last pull could not tell which apps the newest server works with, only the 10-minute gap holds, so an app nothing serves can cause a pull every 10 minutes while it keeps asking. Nothing in the app asks yet (some-ui#2843 adds that).",
           "proof": [
@@ -2558,7 +2559,7 @@
             },
             {
               "class": "structural",
-              "says": "Only the app's ask starts the deploy: no timer does; tested in Lint's NixOS modules job (the marker starts the deploy, nothing runs on a timer).",
+              "says": "Only the app's ask starts the on-demand deploy: no timer starts its unit; tested in Lint's NixOS modules job (the marker starts the deploy, nothing runs on a timer).",
               "ref": "server:nix/modules/test.nix"
             },
             {
@@ -2571,7 +2572,14 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/lib/deploy-panels.libsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "HD1 covers the app's on-demand deploy; a deploy an agent asks for through the mailbox (the deploy relay) is HD3's and its idle cost HD4's.",
+              "why": "The owner's deploy relay (C1701), which changes their pick of 2026-11-11 on paulgsc/server#787 (\"wait for manual deploy\"): an agent asks for main's current release in the mailbox and home deploys it on a lazy timer, so the app's ask is no longer the only way a deploy starts.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3677"
+            }
+          ]
         },
         {
           "id": "HD2",
@@ -2610,6 +2618,53 @@
               "decision": "https://github.com/paulgsc/some-ui/issues/2918#issuecomment-6866439996"
             }
           ]
+        },
+        {
+          "id": "HD3",
+          "kind": "RE3",
+          "property": "work",
+          "claim": "On an agent's ask in the mailbox, home deploys only main's current release, and only when it is newer than the release home applied.",
+          "requirement": "Home's relay acts on an ask in the mailbox's deploy folder only when the ask's serial is exactly the serial of main's current deploy/home/release.json and greater than the serial of the release home last applied; it then deploys that release as make home-deploy does, whatever its contract epoch. An ask names nothing but a serial and a commit, so a stolen routine token can at most deploy the release main already carries, sooner than the owner would have.",
+          "verdict": "unproven",
+          "conclusion": "The mailbox's half holds an ask to a serial and a commit and nothing else; home's relay, its (asked, main, applied) rule and whether HD2's alerts reach a deploy it starts arrive with paulgsc/server's half.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The mailbox takes an ask only as a release's serial and server commit, when and by whom: an image, a digest, a command or any other key is refused; tested (the deploy relay, in the mailbox's core tests).",
+              "ref": "some-ui:apps/mailbox/src/deploy-shapes.ts"
+            }
+          ],
+          "tracked": "some-ui#3677",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "HD4",
+          "kind": "RE7",
+          "property": "work",
+          "claim": "When no new ask waits, the deploy relay's own work stays small and counted.",
+          "requirement": "With no new ask, home's relay makes one mailbox listing a tick, from a cursor past the asks it has read, and ticks at most every 15 minutes: at most 96 requests a day, plus one tick after each deploy, which is work; a change that raises it needs an amendment.",
+          "bound": {
+            "value": 96,
+            "unit": "requests a day",
+            "tighter": "lower"
+          },
+          "verdict": "unproven",
+          "conclusion": "The bound is the relay timer's design (envctl relay, every 15 minutes); no test counts its requests yet.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "An ask rings nothing: the deploy folder is not among the folders home's pass reads, so the relay's timer is the only reader and the bell adds no pass for it; tested (the deploy relay, in the mailbox's core tests).",
+              "ref": "some-ui:apps/mailbox/src/roles.ts"
+            }
+          ],
+          "tracked": "some-ui#3677",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
         }
       ]
     },
@@ -4693,8 +4748,8 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips, deploy, deployed), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
     {

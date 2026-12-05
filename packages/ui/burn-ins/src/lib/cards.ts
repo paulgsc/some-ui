@@ -238,6 +238,10 @@ export function wordsProblem(
   return name === null ? null : givesValue(what, name)
 }
 
+/** `wordsProblem` for words with no part in the monospace. */
+export const plainWordsProblem = (what: string, text: string): string | null =>
+  wordsProblem(what, text, { what, text: "" })
+
 /** A name being given something: `NAME=` at a word's start. */
 const ASSIGNED = /(?:^|[\s;'"`(])([A-Za-z_][A-Za-z0-9_]*)=/g
 
