@@ -982,6 +982,30 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
     expect(within(said, turn.value)).toBe(true)
   })
 
+  it.each([
+    { gapTo: 900, boundary: 800 },
+    { gapTo: 1_050, boundary: 900 },
+  ])(
+    "cuts in the gap, not a closure inside the next word, at a shared boundary $boundary ms",
+    ({ gapTo, boundary }) => {
+      const b: Stretch = { fromMs: gapTo, toMs: gapTo + 1_100 }
+      const s = screened(
+        takeOf(b.toMs + 600, [
+          { kind: "word", fromMs: 300, toMs: 800 },
+          { kind: "word", fromMs: gapTo, toMs: gapTo + 200 },
+          { kind: "word", fromMs: gapTo + 450, toMs: b.toMs },
+        ])
+      )
+      const words: ReadonlyArray<TimedWord> = [
+        { text: "a", startMs: 300, endMs: boundary },
+        { text: "b", startMs: boundary, endMs: b.toMs },
+      ]
+      const turn = spanOf(s, words, 1, 1)
+      if (!turn.ok) throw new Error(turn.problems.join("\n"))
+      expect(within(b, turn.value)).toBe(true)
+    }
+  )
+
   it("keeps a short word stretched back over the pause before it in its turn", () => {
     const i: Stretch = { fromMs: 1_000, toMs: 1_080 }
     const s = screened(

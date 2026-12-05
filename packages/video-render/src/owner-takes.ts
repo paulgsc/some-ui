@@ -511,8 +511,8 @@ export function retimed(
  * in a run of the waveform's own silence (frames neither voiced nor a
  * breath), at its middle, so no word is cut and a breath goes whole to one
  * side: the silence nearest the transcript's boundary, except that where
- * the two words share one boundary, a silence in a pause after it and
- * before `b`'s voice goes first. A run counts whole where it
+ * the two words share one boundary inside the voice, the first silence
+ * after it goes first when it is a pause. A run counts whole where it
  * reaches into the stretch within `transcriptErrorMs` of the boundary and
  * between the words' middles, since a word stretched over a pause has its
  * middle in it, and the transcript's times are loose. Null
@@ -539,24 +539,22 @@ function silenceBetween(
     screened.voiced.map((v, i) => !v && screened.breath[i] !== true)
   ).filter((r) => r.to * f > fromMs && r.from * f < toMs)
   const unvoiced = runsOf(screened.voiced.map((v) => !v))
-  // A transcriber that gives two words one boundary may have stretched the
-  // second back over the pause before it: a pause between that boundary
-  // and the second word's voice (the first voiced frame from its middle on)
-  // goes before a nearer dip in the first.
-  const absorbed = Math.abs(b.startMs - a.endMs) <= f
-  const middle = Math.floor((b.startMs + b.endMs) / 2 / f)
-  const onset = screened.voiced.findIndex((v, i) => v && i >= middle)
-  const inPause = (r: Run): boolean => {
+  // A transcriber that gives two words one boundary, inside the voice, may
+  // have stretched the second back over the pause before it: the first
+  // silence after that boundary, when it is a pause, goes before a nearer
+  // dip in the first word.
+  const absorbed =
+    Math.abs(b.startMs - a.endMs) <= f &&
+    screened.voiced[Math.floor(boundary / f)] === true
+  const isPause = (r: Run): boolean => {
     const u = unvoiced.find((x) => x.from <= r.from && r.from < x.to)
     return (
-      absorbed &&
       u !== undefined &&
       (u.to - u.from) * f >= policy.pauseLeastMs &&
-      (r.to - r.from) * f >= policy.pauseQuietLeastMs &&
-      (r.from + 1) * f > boundary &&
-      onset >= r.to
+      (r.to - r.from) * f >= policy.pauseQuietLeastMs
     )
   }
+  const after = runs.find((r) => r.from * f >= boundary)
   // The nearest: a word's own closure (the hold of a stop) can outlast the
   // gap after it, and the transcript, loose as it is, is nearer the gap.
   const away = (r: Run): number =>
@@ -568,7 +566,8 @@ function silenceBetween(
       if (nearer !== 0) return nearer > 0 ? run : kept
       return run.to - run.from > kept.to - kept.from ? run : kept
     }, undefined)
-  const best = nearest(runs.filter(inPause)) ?? nearest(runs)
+  const best =
+    absorbed && after !== undefined && isPause(after) ? after : nearest(runs)
   return best === undefined ? null : Math.round(((best.from + best.to) / 2) * f)
 }
 
@@ -582,8 +581,8 @@ function silenceBetween(
  * holds no voice, and for indices outside the words. TAKE1's family: each
  * word's transcript times off its voice by at most `transcriptErrorMs`,
  * with its middle in its own voice, or the second of two words sharing one
- * boundary stretched back over the pause before it (its middle in that
- * pause); words said as quietly as `quietVoiceUnderSpeakingDb` under the
+ * boundary, inside the voice, stretched back over the pause before it
+ * (the first silence after that boundary); words said as quietly as `quietVoiceUnderSpeakingDb` under the
  * take's speaking level, with a voice's shape; and between the two words,
  * a stretched word's pause (`pauseLeastMs`, a breath in it or not, its
  * silence `pauseQuietLeastMs`), or the transcript's boundary nearer the
