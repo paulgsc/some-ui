@@ -1562,14 +1562,10 @@
     },
     {
       "id": "study-nudge",
-      "name": "Study nudges stay bounded",
-      "why": "Home decides when to nudge you to study and sends the nudge by push; since #3691 no client sends it presence, signals or a push address, and this family retires with home's half.",
-      "paths": [
-        "some-ui:apps/www/src/lib/study-nudge",
-        "server:apps/servers/file_host/src/nudge",
-        "server:docs/study-nudge.md"
-      ],
-      "modules": ["presence", "signals", "push", "outcomes"],
+      "name": "Study nudges stayed bounded, while home sent them",
+      "why": "Home decided when to nudge you to study and sent the nudge to the browser by web push. The owner retired that on 2026-12-05 (#3690, #3691): the phone schedules its own reminders, and home's waker, push and presence are gone. What it kept stays, and NW3, now under what-is-kept, still promises it is never swept. Its three route modules stay placed here only until home's route snapshot stops listing them.",
+      "paths": ["server:docs/study-nudge.md"],
+      "modules": ["presence", "signals", "push"],
       "objectives": [
         {
           "id": "NW1",
@@ -1583,7 +1579,7 @@
             {
               "class": "measured",
               "says": "A pass that reaches its deadline leaves the subjects it never reached untouched and still due; subjects beyond a batch are finished by later passes.",
-              "ref": "server:apps/servers/file_host/src/nudge/waker/tests.rs"
+              "ref": "https://github.com/paulgsc/server/blob/4466064f91d3fb4b9309841123207e540c810863/apps/servers/file_host/src/nudge/waker/tests.rs"
             },
             {
               "class": "structural",
@@ -1599,7 +1595,18 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/dashboard.jsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer runs a nudge pass: the waker is retired with the web study nudge.",
+              "why": "The owner retired presence and the web study nudge on 2026-12-05: \"Phone only, retire presence and the web nudge\" (#3690, #3691). The phone's reminders are its own, scheduled on the device; home's waker, its push and the presence that held it back are gone.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3691"
+            }
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer runs a nudge pass: the waker is retired with the web study nudge. (some-ui#3690, some-ui#3691)"
+          }
         },
         {
           "id": "NW2",
@@ -1633,63 +1640,24 @@
           ],
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#NudgeWakerStale",
-            "server:infra/prometheus/rules/home.test.yml#NudgeWakerMetricsMissing",
-            "server:infra/prometheus/rules/home.test.yml#FileHostDown"
+            "server:infra/prometheus/rules/home.test.yml#NudgeWakerMetricsMissing"
           ],
           "watch": {
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": []
-        },
-        {
-          "id": "NW3",
-          "kind": "RE9",
-          "property": "work",
-          "claim": "What the study nudge keeps stays within its stated bounds, and none of its history is swept by age.",
-          "requirement": "No row of intervention_log or activity_outcome is swept by age (owner, 2026-11-29); EngagementRepository::release removes only a claimed intervention_log row nothing was delivered for, and an account's delete takes its rows. Presence leases are at most 16 per person, and the charge and gate one row per person and class.",
-          "verdict": "holds",
-          "proof": [
-            "server:apps/servers/file_host/src/nudge/waker/tests.rs#a_pass_keeps_every_row_of_the_nudge_history",
-            "server:crates/db/presence/src/repository.rs#a_subject_is_capped_at_max_leases_keeping_the_freshest"
-          ],
-          "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row except release()'s undelivered claims and an account's delete, whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
-          "evidence": [
-            {
-              "class": "structural",
-              "says": "OutcomeRepository::prune, EngagementRepository::prune_intervention_log and their retention constants are deleted, so no row is swept by age; activity_outcome's trigger (migration 20261129000100) refuses an update, so a kept outcome is never rewritten.",
-              "ref": "server:crates/db/outcome/src/repository.rs"
-            },
-            {
-              "class": "structural",
-              "says": "Presence leases are trimmed to the 16 newest per person on every write, on home; the phone keeps none since device migration 8.",
-              "ref": "server:crates/db/presence/src/repository.rs"
-            }
-          ],
-          "watch": {
-            "by": "dashboard",
-            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
-          },
           "amendments": [
             {
-              "on": "2026-11-03",
-              "change": "The horizons hold while the nudge is on; with it off, intervention_log and activity_outcome keep every row. The requirement no longer asks for the horizons whether or not the nudge is on.",
-              "why": "Running both sweeps whatever the nudge's setting would delete old study rows that today's code keeps while the nudge is off. Asked under \"Never lose the record\", the owner chose to state the sweeps as they run rather than discard more.",
-              "decision": "https://github.com/paulgsc/server/issues/556#issuecomment-6595864337"
-            },
-            {
-              "on": "2026-11-29",
-              "change": "The sweeps are gone: no row of intervention_log or activity_outcome is swept by age, whether the nudge is on or off.",
-              "why": "The owner chose to keep the record over a horizon: \"Stop deleting, keep all.\" (C1668).",
-              "decision": "https://github.com/paulgsc/server/issues/492"
-            },
-            {
               "on": "2026-12-05",
-              "change": "The phone's half of the lease bound goes: the phone stops writing presence leases and drops its table (device migration 8), so its test leaves the proof and home's own test of the bound takes its place, until home's route is retired too.",
-              "why": "The owner retired presence: nothing on the phone ever read a lease, and only home's web push, which is retired beside it (#3691), did.",
-              "decision": "https://github.com/paulgsc/some-ui/issues/3690"
+              "change": "Retired: The nudge waker it watched is retired with the web study nudge.",
+              "why": "The owner retired presence and the web study nudge on 2026-12-05: \"Phone only, retire presence and the web nudge\" (#3690, #3691). The phone's reminders are its own, scheduled on the device; home's waker, its push and the presence that held it back are gone.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3691"
             }
-          ]
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "The nudge waker it watched is retired with the web study nudge. (some-ui#3690, some-ui#3691)"
+          }
         }
       ]
     },
@@ -2401,6 +2369,56 @@
               "change": "The Build Journal's takes cap (phone:journal) doubles to 2,880,000 B, twice six minutes at 4,000 B/s, so the phone's audio caps add up to about 2.22 times the pool instead of 2.17.",
               "why": "Primer version 2 runs up to six minutes (STUDIO ST2); a save past the pool is still refused, so nothing is lost, and this store stays about a tenth of the pool.",
               "decision": "https://github.com/paulgsc/some-ui/issues/2250"
+            }
+          ]
+        },
+        {
+          "id": "NW3",
+          "kind": "RE9",
+          "property": "work",
+          "claim": "What the study nudge kept, intervention_log and activity_outcome, is never swept by age.",
+          "requirement": "No row of intervention_log or activity_outcome is swept by age (owner, 2026-11-29); an account's delete takes its rows. intervention_log has no writer since the web study nudge retired (#3691); activity_outcome gains a row per block home is told of, and a kept outcome is never rewritten.",
+          "verdict": "holds",
+          "proof": [
+            "server:crates/db/outcome/src/lib.rs#an_outcome_is_never_rewritten",
+            "server:crates/db/outcome/src/lib.rs#the_append_only_migration_round_trips"
+          ],
+          "conclusion": "No sweep is left for either table: the waker that wrote intervention_log is retired with the web nudge, so the table stays as it was, and activity_outcome's trigger refuses an update; an account's delete takes both. Reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so a kept row is never lost, only no longer counted.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "OutcomeRepository::prune, EngagementRepository::prune_intervention_log and their retention constants are deleted, so no row is swept by age; activity_outcome's trigger (migration 20261129000100) refuses an update, so a kept outcome is never rewritten.",
+              "ref": "server:crates/db/outcome/src/repository.rs"
+            }
+          ],
+          "watch": {
+            "by": "dashboard",
+            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
+          },
+          "amendments": [
+            {
+              "on": "2026-11-03",
+              "change": "The horizons hold while the nudge is on; with it off, intervention_log and activity_outcome keep every row. The requirement no longer asks for the horizons whether or not the nudge is on.",
+              "why": "Running both sweeps whatever the nudge's setting would delete old study rows that today's code keeps while the nudge is off. Asked under \"Never lose the record\", the owner chose to state the sweeps as they run rather than discard more.",
+              "decision": "https://github.com/paulgsc/server/issues/556#issuecomment-6595864337"
+            },
+            {
+              "on": "2026-11-29",
+              "change": "The sweeps are gone: no row of intervention_log or activity_outcome is swept by age, whether the nudge is on or off.",
+              "why": "The owner chose to keep the record over a horizon: \"Stop deleting, keep all.\" (C1668).",
+              "decision": "https://github.com/paulgsc/server/issues/492"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "The phone's half of the lease bound goes: the phone stops writing presence leases and drops its table (device migration 8), so its test leaves the proof and home's own test of the bound takes its place, until home's route is retired too.",
+              "why": "The owner retired presence: nothing on the phone ever read a lease, and only home's web push, which is retired beside it (#3691), did.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3690"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "Narrowed to the two tables that stay: the presence leases, the charge and the gate are dropped with home's nudge engine, so their bounds leave the requirement, and the waker's test leaves the proof for activity_outcome's own. It moves from study-nudge, which retires, to what-is-kept, since the record outlives the nudge.",
+              "why": "The owner retired presence and the web study nudge on 2026-12-05: \"Phone only, retire presence and the web nudge\" (#3690, #3691). The owner's \"Stop deleting, keep all\" (C1668, server#492) is about the record, not the nudge, so it stays a promise.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3691"
             }
           ]
         }
@@ -4603,7 +4621,7 @@
           "claim": "A host that stops answering a worker that asks it at least three times in 30 minutes is heard about 30 minutes after its last answer.",
           "requirement": "Three requests or more by one caller to its host in 30 minutes, none answered (timeout or no connection), fires OutboundNoAnswer, naming the worker and the host.",
           "verdict": "holds",
-          "conclusion": "Tested in CI with promtool. It fires once the last answer leaves the 30-minute window, and Prometheus and Grafana add about 80 s more. A worker asking fewer than three times in 30 minutes is not judged: call_weeks and cards_essays retry at 10 and 20 minutes then hourly, the game feed between games backs off to 15 minutes, and the nudge is rare, so for them this alert fires briefly or not at all, and their own failing alerts are what tell. A refusal is an answer, so it does not fire this. Grafana itself is not yet watched.",
+          "conclusion": "Tested in CI with promtool. It fires once the last answer leaves the 30-minute window, and Prometheus and Grafana add about 80 s more. A worker asking fewer than three times in 30 minutes is not judged: call_weeks and cards_essays retry at 10 and 20 minutes then hourly, the game feed between games backs off to 15 minutes, and the Jobs notice is rare, so for them this alert fires briefly or not at all, and their own failing alerts are what tell. A refusal is an answer, so it does not fire this. Grafana itself is not yet watched.",
           "evidence": [
             {
               "class": "measured",
@@ -4646,7 +4664,7 @@
           "evidence": [
             {
               "class": "measured",
-              "says": "ESPN refusing every request fires it, refusals mixed with timeouts fire it, one ok answer clears it, and the nudge's 410s never fire it.",
+              "says": "ESPN refusing every request fires it, refusals mixed with timeouts fire it, one ok answer clears it, and the Jobs notice's and a poller's refusals never fire it.",
               "ref": "server:infra/prometheus/rules/home.test.yml"
             },
             {
@@ -4729,6 +4747,11 @@
     {
       "module": "mood_events",
       "why": "Mood events in and out; each write answers with what it kept."
+    },
+    {
+      "module": "outcomes",
+      "why": "Takes how one block of a session went and keeps it in activity_outcome; the answer is the outcome. It left study-nudge when that family retired, since nothing reads it to nudge any more.",
+      "decision": "https://github.com/paulgsc/some-ui/issues/3691"
     },
     {
       "module": "phrases",
@@ -5067,14 +5090,14 @@
       "store": "phone:nudge-last-shown",
       "class": "telemetry",
       "growth": "bounded: one timestamp, when the last study nudge went out, replaced each time (`some-ui.study-nudge.last-shown.v1`).",
-      "family": "study-nudge"
+      "family": "what-is-kept"
     },
     {
       "store": "phone:nudge-scheduled-at",
       "class": "telemetry",
       "growth": "bounded: one timestamp, when the pending native nudge is due (`some-ui.study-nudge.native-scheduled-at.v1`).",
       "horizon": "removed when no nudge is pending (written null on coming back or cancelling)",
-      "family": "study-nudge"
+      "family": "what-is-kept"
     },
     {
       "store": "phone:pasted-lesson",
@@ -5332,7 +5355,7 @@
       "class": "record",
       "growth": "Per activity block played (one row per block, idempotent on (session_id, block_index)); \"a daily learner writes a few thousand rows a year\" (outcome_repo constant doc); grows with use, unbounded.",
       "horizon": "none: kept for good (owner, 2026-11-29, server#492); reads count the last 365 days (ACTIVITY_OUTCOME_READ_DAYS); leaves with its account",
-      "family": "study-nudge"
+      "family": "what-is-kept"
     },
     {
       "store": "server:admin_setting",
@@ -5426,24 +5449,6 @@
       "family": "what-is-kept"
     },
     {
-      "store": "server:curriculum_publication",
-      "class": "derived",
-      "growth": "Per publication detected (a new activity row or version bump, a new or changed lesson), plus up to MANIFEST_CEILING baseline rows on a corpus's first import; small rows, append-only, nothing deletes.",
-      "family": "study-nudge"
-    },
-    {
-      "store": "server:engagement_charge",
-      "class": "derived",
-      "growth": "bounded: one row per (subject, engagement class), upserted with level/as_of on every signal.",
-      "family": "study-nudge"
-    },
-    {
-      "store": "server:engagement_gate",
-      "class": "derived",
-      "growth": "bounded: one row per subject (eligible_at, last intervention, curriculum_epoch), upserted.",
-      "family": "study-nudge"
-    },
-    {
       "store": "server:game_bite",
       "class": "record",
       "growth": "Per game bite (a voice note said while watching an NFL game): scenario, screen text, timing; append-only.",
@@ -5482,9 +5487,9 @@
     {
       "store": "server:intervention_log",
       "class": "telemetry",
-      "growth": "Per nudge the waker decides to send: one small row (JSON StudyAction), at most one per subject per REFRACTORY (20 h); grows with use, unbounded.",
-      "horizon": "none: kept for good (owner, 2026-11-29, server#492); release() deletes a claimed row nothing was delivered for",
-      "family": "study-nudge"
+      "growth": "One small row (JSON StudyAction) per nudge home's waker decided to send, at most one per subject per 20 hours, until the web study nudge retired (#3691); no writer since, so it no longer grows.",
+      "horizon": "none: kept for good, with no writer (owner, 2026-11-29, S12 call 1, server#492); leaves with its account",
+      "family": "what-is-kept"
     },
     {
       "store": "server:jobs_event",
@@ -5603,20 +5608,6 @@
       "growth": "Per hunch the owner asked KPLAY's shop that no phrase did (KP4, paulgsc/server#1261): one row (the phone's name for the hunch <= 64 chars, the owner's words <= 200 chars, when), at most one per hunch however often it is sent; append-only (UPDATE aborts); a hit writes nothing. A few a day at most, by hand.",
       "horizon": "kept for good: the owner's history, read by KP5's routine; it goes only with the account",
       "family": "what-is-kept"
-    },
-    {
-      "store": "server:presence_leases",
-      "class": "telemetry",
-      "growth": "bounded: at most MAX_LEASES_PER_SUBJECT = 16 contexts per subject; a renewal upserts observed_at, a 17th context trims the oldest.",
-      "horizon": "no time horizon (freshness is computed at read); trimmed to the 16 newest contexts per subject by PresenceLeaseRepository::observe",
-      "family": "study-nudge"
-    },
-    {
-      "store": "server:push_subscriptions",
-      "class": "cache",
-      "growth": "Per browser that subscribed to web push (endpoint is the key); upserted; tiny rows.",
-      "horizon": "deleted on the push service's 410 Gone or an unsubscribe (delete_by_endpoint); no time horizon",
-      "family": "study-nudge"
     },
     {
       "store": "server:rust_round",
@@ -6518,51 +6509,6 @@
           "says": "A pass that reconciled or failed a game logs its counts; a pass whose storage failed logs that it failed.",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/reconcile.rs"
-        }
-      ],
-      "checks": []
-    },
-    {
-      "id": "study-nudge",
-      "name": "Study nudges",
-      "why": "Home's waker decides when to nudge and sends the nudge by push. Since #3691 and #3690 no client feeds it, and it retires with home's half.",
-      "serves": ["study-nudge"],
-      "witnesses": ["NW1", "NW2"],
-      "segments": [
-        {
-          "id": "signals",
-          "name": "What a client once sent it (signals, presence, a push address): nothing since #3691 and #3690. Ours.",
-          "owner": "ours",
-          "on": "phone",
-          "paths": ["some-ui:apps/www/src/lib/study-nudge"]
-        },
-        {
-          "id": "home-network",
-          "name": "A client reached home over the home network; none does for this since #3691. Network.",
-          "owner": "network",
-          "on": "between",
-          "paths": []
-        },
-        {
-          "id": "waker",
-          "name": "Home's waker reads who is due and decides, within its batch and deadline. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": ["server:apps/servers/file_host/src/nudge"]
-        },
-        {
-          "id": "push",
-          "name": "The push service carries the nudge to the device. Someone else's.",
-          "owner": "foreign",
-          "on": "outside",
-          "paths": []
-        }
-      ],
-      "signals": [
-        {
-          "says": "Each waker pass stamps when it started, and Slack is told if the waker stops (NW2).",
-          "status": "live",
-          "ref": "server:infra/prometheus/rules/home.yml"
         }
       ],
       "checks": []
