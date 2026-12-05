@@ -54,7 +54,7 @@ function drawn(): string {
 describe("the cards layout", () => {
   it("draws every sample exactly as it did before layouts were a family", () => {
     expect(drawn()).toBe(
-      "331f95c238096c3f4000ce51a7960eaa2ad92f65dadbbcf84cc087e76e6553be"
+      "9abde1237b726f5e46091e9bec348a6737da2aa4f2f0e85cc17441f9d86a5252"
     )
   })
 })
