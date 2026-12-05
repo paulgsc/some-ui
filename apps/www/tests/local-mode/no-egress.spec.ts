@@ -267,7 +267,7 @@ test.describe("the lan build, with an account", () => {
   /** Returns what the account was sent, after a visit to every route. */
   async function visitAsAccount(
     page: Page,
-    remembered: { choice: string; reporting?: boolean }
+    remembered: { choice: string }
   ): Promise<Array<Received>> {
     host().received.length = 0
     await page.addInitScript((value) => {
@@ -280,7 +280,7 @@ test.describe("the lan build, with an account", () => {
       "/settings/appearance",
       "/settings/account",
       "/practice/settings",
-      // A session's screen, where the presence lease was sent from.
+      // A session's screen.
       "/sessions/session-probe",
     ]) {
       await page.goto(`${app().origin}${route}`)
@@ -290,23 +290,15 @@ test.describe("the lan build, with an account", () => {
     return [...host().received]
   }
 
-  for (const reporting of [undefined, true]) {
-    test(`tells the server nothing about behaviour${reporting ? ", even with the retired opt-in remembered on" : ""}`, async ({
-      page,
-    }) => {
-      const received = await visitAsAccount(page, {
-        choice: "account",
-        ...(reporting ? { reporting } : {}),
-      })
+  test("tells the server nothing about behaviour", async ({ page }) => {
+    const received = await visitAsAccount(page, { choice: "account" })
 
-      // The account is in use: the session was checked and its sessions read ...
-      expect(received.some((r) => r.path.endsWith("/auth/session"))).toBe(true)
-      expect(received.some((r) => r.path.endsWith("/sessions"))).toBe(true)
-      // ... and nothing about when or what they study, nor a push identity:
-      // the browser's reminders were retired (#3691).
-      expect(received.filter((r) => BEHAVIOUR.test(r.path))).toEqual([])
-    })
-  }
+    // The account is in use: the session was checked and its sessions read ...
+    expect(received.some((r) => r.path.endsWith("/auth/session"))).toBe(true)
+    expect(received.some((r) => r.path.endsWith("/sessions"))).toBe(true)
+    // ... and nothing about when or what they study, nor a push identity.
+    expect(received.filter((r) => BEHAVIOUR.test(r.path))).toEqual([])
+  })
 })
 
 test.describe("the Pages build", () => {

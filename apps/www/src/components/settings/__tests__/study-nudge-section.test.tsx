@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { NudgePreferences } from "@/lib/study-nudge"
 import { DEFAULT_NUDGE_PREFERENCES } from "@/lib/study-nudge"
+import type * as NudgeRecordModule from "@/lib/study-nudge/nudge-record"
 import type * as PermissionModule from "@/lib/study-nudge/permission"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
@@ -29,8 +30,15 @@ vi.mock("sonner", () => ({
   },
 }))
 
+vi.mock(
+  "@/lib/study-nudge/nudge-record",
+  async (importOriginal): Promise<typeof NudgeRecordModule> => ({
+    ...(await importOriginal<typeof NudgeRecordModule>()),
+    nativeNudgePermission: () => "granted",
+  })
+)
+
 vi.mock("@/lib/study-nudge/permission", (): typeof PermissionModule => ({
-  nudgePermission: () => "granted",
   requestNudgePermission: () => requestNudgePermission(),
   showTestNudge: () => showTestNudge(),
 }))

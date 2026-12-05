@@ -32,7 +32,7 @@ export function recordNudgeShown(at: Date): void {
 
 /**
  * The Android app's notification permission, as last read from the OS.
- * Android's answer is asynchronous and `nudgePermission` is not, so
+ * Android's answer is asynchronous and the settings switch reads it at once, so
  * `./native` writes it here whenever it asks, and `useStudyNudge` asks on
  * mount.
  */

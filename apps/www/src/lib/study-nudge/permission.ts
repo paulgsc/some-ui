@@ -6,12 +6,6 @@
  */
 
 import type { NudgeDecision } from "./index"
-import { nativeNudgePermission } from "./nudge-record"
-
-/** As last read from the OS: Android answers asynchronously. */
-export function nudgePermission(): NotificationPermission {
-  return nativeNudgePermission()
-}
 
 /** From the settings switch, the gesture Android's prompt wants. */
 export async function requestNudgePermission(): Promise<NotificationPermission> {

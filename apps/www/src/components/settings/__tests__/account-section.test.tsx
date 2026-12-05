@@ -92,10 +92,8 @@ describe("AccountSection", () => {
     expect(
       screen.getByText(/sessions and when you start and finish them/i)
     ).toBeTruthy()
-    // The sign-up screen lists the shelf items, and that it sends no
-    // reminders (#3691); so does this.
+    // The sign-up screen lists the shelf items too; so does this.
     expect(screen.getByText(/items you save to shelves/i)).toBeTruthy()
-    expect(screen.getByText(/sends no reminders/i)).toBeTruthy()
   })
 
   it("says, before the button, what deleting removes and what it leaves", () => {

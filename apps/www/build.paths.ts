@@ -49,9 +49,7 @@ const OFF_PATH_PUBLIC_FILES: Readonly<Record<Profile, ReadonlyArray<RegExp>>> =
       ),
       // The app's service worker and install manifest, and the manifest's
       // icons: the public site carries no app (C1055, #3401), so nothing
-      // registers the worker. One a browser registered on an earlier deploy
-      // is replaced by public/sw.js, which unregisters itself, only on an
-      // origin that serves it.
+      // registers the worker.
       /^sw\.js$/,
       /^manifest\.json$/,
       /^logo(192|512)\.png$/,

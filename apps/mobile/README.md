@@ -770,8 +770,7 @@ allowlist would also have to name that origin. Two consequences:
 ## Study nudges
 
 An Android WebView has no web `Notification` API and no push. On the phone,
-the client's own nudge policy decides (the only one: the web's was retired,
-#3691), and the
+the client's own nudge policy decides, and the
 OS delivers the nudge as a **scheduled local notification**
 (`@capacitor/local-notifications`), which fires with the app closed:
 

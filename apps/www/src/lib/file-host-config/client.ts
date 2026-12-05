@@ -149,7 +149,7 @@ function resolveTimeoutMs(): number {
  *   handed out refuses to send once the authority changes.
  * - `"reporting"`: behaviour rather than content. `"account"`'s conditions
  *   plus the person's separate opt-in (`lib/authority`, "Reporting"). No
- *   caller since the web nudge was retired (#3691); it goes next.
+ *   caller; it goes next.
  * - `"ceremony"`: signing in, out, adding a passkey, or checking a chosen
  *   session still exists. Explicit acts that carry no learner state.
  */

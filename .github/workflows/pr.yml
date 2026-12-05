@@ -283,8 +283,8 @@ jobs:
 
       # public/sw.js is the one file in apps/www that nothing else checks: a
       # plain public/ asset, never bundled, never imported, never type-checked,
-      # and unreachable from vitest. It is the retired study-nudge worker
-      # (#3691), and this runs it in a real Chromium, so a typo in it fails
+      # and unreachable from vitest. It is the retired study-nudge worker,
+      # and this runs it in a real Chromium, so a typo in it fails
       # here instead of leaving an old worker registered.
       - name: E2E — study-nudge service worker (www)
         if: contains(fromJSON(needs.changes.outputs.e2e), 'sw')

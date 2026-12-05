@@ -15,8 +15,8 @@ import { useAsyncIntent } from "@/lib/intent"
 import { IntentButton, IntentFailure } from "@/lib/intent/render"
 import type { NudgePreferences } from "@/lib/study-nudge"
 import { decideNudge, SILENT_REASON_LABEL } from "@/lib/study-nudge"
+import { nativeNudgePermission } from "@/lib/study-nudge/nudge-record"
 import {
-  nudgePermission,
   requestNudgePermission,
   showTestNudge,
 } from "@/lib/study-nudge/permission"
@@ -74,7 +74,7 @@ export const StudyNudgeSection = ({
   preferences: NudgePreferences
   onChange: (next: NudgePreferences) => void
 }): JSX.Element => {
-  const permission = nudgePermission()
+  const permission = nativeNudgePermission()
 
   // Enabling is the user gesture that earns the permission prompt. A refusal
   // leaves the switch off.

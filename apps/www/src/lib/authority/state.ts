@@ -139,8 +139,7 @@ export function authorityOf(state: AuthorityState): Authority {
 }
 
 /**
- * Whether behaviour may be sent to the account right now (nothing sends any
- * since #3691; this goes next): the account is the authority and the person opted in. The
+ * Whether behaviour may be sent to the account right now: the account is the authority and the person opted in. The
  * device build's backend is on the phone, so there it is always allowed.
  */
 export function reportingAllowed(state: AuthorityState): boolean {
