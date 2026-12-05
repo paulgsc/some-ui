@@ -6353,7 +6353,7 @@
         },
         {
           "id": "home-network",
-          "name": "A client reached home over the home network; none does for this since #3691. Network.",
+          "name": "The phone reaches home over the home network.",
           "owner": "network",
           "on": "between",
           "paths": []
@@ -7283,7 +7283,7 @@
         },
         {
           "id": "home-network",
-          "name": "A client reached home over the home network; none does for this since #3691. Network.",
+          "name": "The phone reaches home over the home network.",
           "owner": "network",
           "on": "between",
           "paths": []
