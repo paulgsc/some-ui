@@ -44,10 +44,6 @@ vi.mock(
   }
 )
 
-vi.mock("@/lib/study-nudge/use-presence-lease", () => ({
-  usePresenceLease: (): undefined => undefined,
-}))
-
 vi.mock(
   "@tanstack/react-router",
   async (importOriginal): Promise<typeof ReactRouterModule> => {
