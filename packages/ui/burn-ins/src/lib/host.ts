@@ -257,6 +257,6 @@ export function drawHost(
 export const hostAt = (d: HostDrawing, t: number): HostFrame =>
   castHostAt(d.beats, d.seed, t, d.area)
 
-/** Where the host is drawn at a moment, for its own checks; it claims no region (C1485). */
+/** Where the host is drawn at a moment: what it claims on a sideline (PDIP2); in the cards layout it claims nothing (C1485). */
 export const hostBox = (f: HostFrame): ReadonlyArray<Box> =>
   f === null ? [] : [f.box]

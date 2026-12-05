@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { frameName, FRAMES, PORTRAIT } from "@burn-ins/lib/geometry"
-import { SAMPLES } from "@burn-ins/lib/samples"
+import { SAMPLES, SIDELINE_HOSTS } from "@burn-ins/lib/samples"
 import { createRecorder, type RecordPorts } from "@burn-ins/runtime/record"
 import { describe, expect, it } from "vitest"
 
@@ -100,9 +100,38 @@ describe("the recording protocol", () => {
         frame: { width: 1920, height: 1080 },
       })
     ).toEqual([
-      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards, which a scene under it uses",
+      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards (a scene under it is in the cards layout)",
     ])
   })
+
+  it.each([
+    ["sideline-talk", "sideline-card"],
+    ["sideline-card", "sideline-talk"],
+  ] as const)(
+    "refuses a whole-video Mochi host over a card's scene, whichever comes first (%s, %s)",
+    (first, then) => {
+      const r = drawing()
+      expect(
+        r.check({
+          burnIns: [
+            {
+              kind: "host",
+              design: "cast-v1",
+              params: SIDELINE_HOSTS[0],
+              startFrame: 0,
+              frames: 30,
+              layout: first,
+              layouts: [first, then],
+            },
+          ],
+          fps: 30,
+          frame: { width: 1920, height: 1080 },
+        })
+      ).toEqual([
+        "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands (a scene under it is in the sideline-card layout)",
+      ])
+    }
+  )
 
   it("refuses a burn-in over scenes in a layout it isn't drawn in, naming the layout", () => {
     const r = drawing()
@@ -122,7 +151,7 @@ describe("the recording protocol", () => {
         frame,
       })
     ).toEqual([
-      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards, which a scene under it uses",
+      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards (a scene under it is in the cards layout)",
     ])
     expect(
       r.check({

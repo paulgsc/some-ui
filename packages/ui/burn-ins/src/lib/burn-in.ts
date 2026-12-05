@@ -286,24 +286,28 @@ export const layoutsOfKind = (kind: Kind): ReadonlyArray<Layout> => {
 }
 
 /**
- * Why a burn-in drawn over scenes in `spans` (a whole video's, every
- * scene's layout) can't be: each layout it isn't drawn in, by name; empty
- * when it is drawn in all of them. One drawn in every layout it spans holds
- * still across them, since a region's name keeps one box in every layout
- * of a frame (`./geometry`).
+ * Why a burn-in drawn over scenes in `spans` (a whole video's: every
+ * scene's layout) can't be: every reason it can't be prepared in one of
+ * them, each saying which layout; empty when it can be in all of them. It
+ * is prepared in each, not read from `REGIONS_OF`, since whether a kind
+ * draws there can turn on its params (a Mochi host has no sideline in
+ * `sideline-card`). One that can be holds still across them, since a
+ * region's name keeps one box in every layout of a frame (`./geometry`).
  */
 export function spanProblems(
   b: BurnInData,
-  spans: ReadonlyArray<Layout>
+  spans: ReadonlyArray<Layout>,
+  frame: FrameSize
 ): ReadonlyArray<string> {
-  if (!isKind(b.kind)) return []
-  const drawn = layoutsOfKind(b.kind)
-  const missing = spans.filter((l) => !drawn.includes(l))
-  return missing.length === 0
-    ? []
-    : [
-        `${burnInName(b)}: it is drawn in the ${drawn.join(" or ")} layout, not ${missing.join(" or ")}, which a scene under it uses`,
-      ]
+  return [...new Set(spans)].flatMap((layout) => {
+    const p = prepare(b, frame, layout)
+    return p.ok
+      ? []
+      : p.problems.map(
+          (problem) =>
+            `${problem} (a scene under it is in the ${layout} layout)`
+        )
+  })
 }
 
 /** The regions `kind` draws in, in `layout`; empty when it isn't drawn there. */
