@@ -1044,6 +1044,20 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
     expect(within(expected, turn.value)).toBe(true)
   })
 
+  it.each([140, 150])(
+    "keeps a quiet word %s ms after the voice, at the nearness limit",
+    (gap) => {
+      const quiet: Stretch = { fromMs: 1_300 + gap, toMs: 1_660 + gap }
+      const s = screened(
+        takeOf(2_600, [
+          { kind: "speech", seed: 1, fromMs: 300, toMs: 1_300 },
+          { kind: "speech", seed: 2, level: 10 ** (-30 / 20), ...quiet },
+        ])
+      )
+      expect(within(quiet, s.kept)).toBe(true)
+    }
+  )
+
   it("keeps a hum far from the voice out of the take", () => {
     const out = takeOf(4_000, [{ kind: "word", fromMs: 300, toMs: 1_500 }])
     const without = screened(out).kept

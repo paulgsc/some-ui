@@ -358,7 +358,7 @@ export function screenEdges(
     readonly from: number
     readonly to: number
   }): boolean =>
-    voiced.slice(Math.max(0, r.from - near), r.to + near).some(Boolean)
+    voiced.slice(Math.max(0, r.from - near - 1), r.to + near + 1).some(Boolean)
   for (let grew = true; grew; ) {
     grew = false
     for (const r of candidates)
