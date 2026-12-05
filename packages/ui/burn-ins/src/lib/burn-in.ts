@@ -106,6 +106,7 @@ import {
   drawHost,
   HOST_DESIGNS,
   hostAt,
+  hostBox,
   HostParamsSchema,
   type HostDrawing,
   type HostFrame,
@@ -257,8 +258,14 @@ const REGIONS_OF = {
   bars: { cards: ["header", "body"] },
   "stat-pair": { cards: ["header", "body"] },
   scatter: { cards: ["header", "body"] },
-  // None: the host floats over the card, wherever it sits (C1485, `./host`).
-  host: { cards: [] },
+  // None in the cards layout: the host floats over the card, wherever it
+  // sits (C1485, `./host`). On the sideline it stands on its character's
+  // own sideline, and claims it; a card's panel covers the left one.
+  host: {
+    cards: [],
+    "sideline-talk": ["stage-left", "stage-right"],
+    "sideline-card": ["stage-right"],
+  },
   // Over the whole video: one box in every sideline layout (`./geometry`).
   "title-bar": {
     "sideline-talk": ["title-bar"],
@@ -521,6 +528,8 @@ export type BurnInFrame =
       readonly kind: "host"
       readonly design: (typeof HOST_DESIGNS)[number]
       readonly frame: HostFrame
+      /** On a sideline (PDIP2): it claims the box it is drawn in; absent, it floats (C1485). */
+      readonly staged?: true
     }
   | {
       readonly kind: "title-bar"
@@ -684,6 +693,16 @@ function prepareSideline(
       if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
       return prepareCaptions(name, b, g)
     }
+    case "host": {
+      if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
+      const c = checked(name, HOST_DESIGNS, b, HostParamsSchema, drawHost, g)
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
+          }
+        : c
+    }
     case "headline":
     case "card":
     case "authorship":
@@ -697,8 +716,7 @@ function prepareSideline(
     case "flow":
     case "bars":
     case "stat-pair":
-    case "scatter":
-    case "host": {
+    case "scatter": {
       return notIn(name, kind, g.layout)
     }
     default: {
@@ -983,7 +1001,12 @@ export function frameAt(p: Prepared, t: number): BurnInFrame {
       return { kind: p.kind, design: p.design, frame: scatterAt(p.drawing, t) }
     }
     case "host": {
-      return { kind: p.kind, design: p.design, frame: hostAt(p.drawing, t) }
+      return {
+        kind: p.kind,
+        design: p.design,
+        frame: hostAt(p.drawing, t),
+        ...(p.drawing.stage === null ? {} : { staged: true as const }),
+      }
     }
     case "title-bar": {
       return {
@@ -1052,8 +1075,9 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
       return scatterBoxes(f.frame)
     }
     case "host": {
-      // None: the host claims no region and covers what it covers (C1485).
-      return []
+      // None in the cards layout: the host claims no region and covers what
+      // it covers (C1485). On a sideline it claims where it stands.
+      return f.staged === true ? hostBox(f.frame) : []
     }
     default: {
       return assertNever(f)

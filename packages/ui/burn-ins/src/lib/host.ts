@@ -177,7 +177,32 @@ export type HostDrawing = {
   readonly seed: number
   readonly beats: ReadonlyArray<Beat>
   readonly area: Box
+  /**
+   * The sideline it stands on, in a sideline layout (PDIP2), where it claims
+   * that region; null in the cards layout, where it floats (C1485).
+   */
+  readonly stage: SidelineStage | null
 }
+
+/** The sidelines a host may stand on. */
+type SidelineStage = "stage-left" | "stage-right"
+
+/**
+ * Where each character stands in a conversation essay's sideline (PDIP2,
+ * the owner's layout on #3668): Mochi, the owner, on the left behind the
+ * cover; Tin Bird, the agent, on the right. Keyed by the host's closed
+ * characters, so a new one is given a side here.
+ */
+const SIDELINE_SIDES = {
+  mochi: "stage-left",
+  "tin-owlet": "stage-right",
+} as const satisfies Readonly<Record<HostCharacter, SidelineStage>>
+
+/** The layouts the host is drawn in. */
+export type HostGeometry =
+  | Geometry
+  | Geometry<"sideline-talk">
+  | Geometry<"sideline-card">
 
 /** What the host shows at a moment; null before it has anything to show. */
 export type HostFrame = CastHostFrame | null
@@ -188,14 +213,45 @@ const aboveCaptions = (g: Geometry): Box => {
   return { ...g.safeArea, height: Math.max(0, band.y - g.safeArea.y) }
 }
 
-/** The host's params set over the frame's safe area above the captions. */
-export const drawHost = (
+/**
+ * The host's params set over its area: in the cards layout, the frame's
+ * safe area above the captions; in a sideline layout, its character's own
+ * sideline (`SIDELINE_SIDES`), so a host there is one character. A card's
+ * panel covers the left sideline, so Mochi isn't drawn in `sideline-card`.
+ */
+export function drawHost(
   params: HostParams,
-  g: Geometry
-): Parsed<HostDrawing> => ({
-  ok: true,
-  value: { seed: params.seed, beats: params.beats, area: aboveCaptions(g) },
-})
+  g: HostGeometry
+): Parsed<HostDrawing> {
+  const { seed, beats } = params
+  if (g.layout === "cards")
+    return {
+      ok: true,
+      value: { seed, beats, area: aboveCaptions(g), stage: null },
+    }
+  const characters = new Set(beats.map((b) => b.character))
+  const character = beats[0]?.character
+  if (character === undefined || characters.size > 1)
+    return {
+      ok: false,
+      problems: ["on the sideline a host is one character, on its own side"],
+    }
+  const stage = SIDELINE_SIDES[character]
+  const area =
+    stage === "stage-right"
+      ? g.regions["stage-right"]
+      : g.layout === "sideline-talk"
+        ? g.regions["stage-left"]
+        : null
+  if (area === null)
+    return {
+      ok: false,
+      problems: [
+        `the card's panel covers the left sideline, where ${character} stands`,
+      ],
+    }
+  return { ok: true, value: { seed, beats, area, stage } }
+}
 
 /** What the host shows `t` ms into its run. */
 export const hostAt = (d: HostDrawing, t: number): HostFrame =>

@@ -11,6 +11,7 @@ import { frameName, FRAMES } from "@burn-ins/lib/geometry"
 import {
   samplesOf,
   SIDELINE_CAPTIONS,
+  SIDELINE_HOSTS,
   STILL_SAMPLE_MS,
 } from "@burn-ins/lib/samples"
 import { describe, expect, it } from "vitest"
@@ -45,7 +46,7 @@ function drawn(): string {
     for (const kind of CARDS_KINDS)
       for (const design of DESIGNS[kind].filter((d) => !LATER.includes(d)))
         for (const [i, params] of samplesOf(kind)
-          .filter((p) => p !== SIDELINE_CAPTIONS)
+          .filter((p) => p !== SIDELINE_CAPTIONS && !SIDELINE_HOSTS.includes(p))
           .entries()) {
           const p = prepare({ kind, design, params }, frame)
           const at = `${frameName(frame)} ${kind} ${design} ${i}`

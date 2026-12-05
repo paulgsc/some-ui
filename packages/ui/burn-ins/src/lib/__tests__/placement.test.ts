@@ -410,12 +410,31 @@ describe("what doesn't fit", () => {
     expect(p.ok).toBe(false)
   })
 
-  it.each(["sideline-talk", "sideline-card", "sideline-moment"] as const)(
-    "is nothing in the %s layout: every sample draws",
-    (layout) => {
-      expect(every(LANDSCAPE, layout).filter(({ p }) => !p.ok)).toEqual([])
-    }
-  )
+  it("is, on the sideline, the host's sample of both characters, each refused with the reason, and Mochi under a card's panel", () => {
+    const refused = (layout: Layout): ReadonlyArray<unknown> =>
+      every(LANDSCAPE, layout).flatMap(({ kind, sample, p }) =>
+        p.ok ? [] : [[kind, sample, p.problems]]
+      )
+    const both = [
+      "host",
+      0,
+      [
+        "the host burn-in (cast-v1): on the sideline a host is one character, on its own side",
+      ],
+    ]
+    expect(refused("sideline-talk")).toEqual([both])
+    expect(refused("sideline-card")).toEqual([
+      both,
+      [
+        "host",
+        1,
+        [
+          "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands",
+        ],
+      ],
+    ])
+    expect(refused("sideline-moment")).toEqual([])
+  })
 
   it("is nothing in the short: every sample draws", () => {
     expect(every(PORTRAIT).filter(({ p }) => !p.ok)).toEqual([])
