@@ -510,9 +510,9 @@ export function retimed(
  * Where a span's edge between words `a` and `b` falls (TAKE1, #3582, #3660):
  * in a run of the waveform's own silence (frames neither voiced nor a
  * breath), at its middle, so no word is cut and a breath goes whole to one
- * side. A silence in a pause between the two words' voices (the voice
- * nearest each word's middle) goes first, the nearest to the transcript's
- * boundary; otherwise the nearest silence. A run counts whole where it
+ * side. A silence in a pause between the two words' voices (voice in
+ * `a`'s own times before it, and in `b`'s after it) goes first, the
+ * nearest to the transcript's boundary; otherwise the nearest silence. A run counts whole where it
  * reaches into the stretch within `transcriptErrorMs` of the boundary and
  * between the words' middles, since a word stretched over a pause has its
  * middle in it, and the transcript's times are loose. Null
@@ -539,25 +539,22 @@ function silenceBetween(
     screened.voiced.map((v, i) => !v && screened.breath[i] !== true)
   ).filter((r) => r.to * f > fromMs && r.from * f < toMs)
   const unvoiced = runsOf(screened.voiced.map((v) => !v))
-  // Each word's voice: the voiced frame nearest its middle.
-  const voiceNear = (w: TimedWord): number => {
-    const at = Math.floor((w.startMs + w.endMs) / 2 / f)
-    for (let d = 0; d < screened.voiced.length; d++) {
-      if (screened.voiced[at - d] === true) return at - d
-      if (screened.voiced[at + d] === true) return at + d
-    }
-    return at
-  }
-  const fromVoice = voiceNear(a)
-  const toVoice = voiceNear(b)
+  // Whether a word's own times hold voice on its side of a run: a pause
+  // before all of `a`'s voice, or after all of `b`'s, is the far side of a
+  // word the transcript stretched over it.
+  const voicedIn = (w: TimedWord, from: number, to: number): boolean =>
+    screened.voiced.some(
+      (v, i) =>
+        v && i >= from && i < to && i * f >= w.startMs && (i + 1) * f <= w.endMs
+    )
   const inPause = (r: Run): boolean => {
     const u = unvoiced.find((x) => x.from <= r.from && r.from < x.to)
     return (
       u !== undefined &&
       (u.to - u.from) * f >= policy.pauseLeastMs &&
       (r.to - r.from) * f >= policy.pauseQuietLeastMs &&
-      r.from > fromVoice &&
-      r.to <= toVoice
+      voicedIn(a, 0, r.from) &&
+      voicedIn(b, r.to, screened.voiced.length)
     )
   }
   // The nearest: a word's own closure (the hold of a stop) can outlast the
@@ -588,7 +585,7 @@ function silenceBetween(
  * it over; words said as quietly as `quietVoiceUnderSpeakingDb` under the
  * take's speaking level, with a voice's shape; and between the two words,
  * a pause (`pauseLeastMs`, a breath in it or not, its silence
- * `pauseQuietLeastMs`) between the words' voices, or the transcript's
+ * `pauseQuietLeastMs`) between the words' voices (each in its own times), or the transcript's
  * boundary nearer the gap than any closure or dip inside them. Its Tolerance: a pause shorter than
  * `pauseLeastMs` with a dip inside a word nearer the boundary; a quiet
  * word with no voice's shape (a whispered or fricative ending), within

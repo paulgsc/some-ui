@@ -926,6 +926,58 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
     expect(within(a, turn.value)).toBe(true)
   })
 
+  // The transcript stretching a word over the pause beside it, its middle
+  // nearer the other word's voice than its own, a dip in that other word
+  // nearer the boundary than the pause.
+  it.each([
+    { stretched: "the next word back", bEnd: 1_450, bFrom: 1_400 },
+    {
+      stretched: "the next word back, its middle as near both",
+      bEnd: 1_480,
+      bFrom: 1_390,
+    },
+  ])("cuts in the pause with $stretched over it", ({ bEnd, bFrom }) => {
+    const a: Stretch = { fromMs: 300, toMs: 1_000 }
+    const b: Stretch = { fromMs: bFrom, toMs: 1_700 }
+    const s = screened(
+      takeOf(2_300, [
+        { kind: "word", fromMs: 300, toMs: 800 },
+        { kind: "word", fromMs: 840, toMs: 1_000 },
+        { kind: "word", ...b },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "a", startMs: 300, endMs: 900 },
+      { text: "b", startMs: 900, endMs: bEnd },
+    ]
+    const first = spanOf(s, words, 0, 0)
+    const second = spanOf(s, words, 1, 1)
+    if (!first.ok || !second.ok) throw new Error("no span")
+    expect(within(a, first.value)).toBe(true)
+    expect(within(b, second.value)).toBe(true)
+  })
+
+  it("cuts in the pause with the first word stretched forward over it", () => {
+    const a: Stretch = { fromMs: 300, toMs: 600 }
+    const b: Stretch = { fromMs: 1_000, toMs: 1_700 }
+    const s = screened(
+      takeOf(2_300, [
+        { kind: "word", ...a },
+        { kind: "word", fromMs: 1_000, toMs: 1_160 },
+        { kind: "word", fromMs: 1_200, toMs: 1_700 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "a", startMs: 300, endMs: 1_100 },
+      { text: "b", startMs: 1_100, endMs: 1_700 },
+    ]
+    const first = spanOf(s, words, 0, 0)
+    const second = spanOf(s, words, 1, 1)
+    if (!first.ok || !second.ok) throw new Error("no span")
+    expect(within(a, first.value)).toBe(true)
+    expect(within(b, second.value)).toBe(true)
+  })
+
   it("keeps a short word stretched back over the pause before it in its turn", () => {
     const i: Stretch = { fromMs: 1_000, toMs: 1_080 }
     const s = screened(
