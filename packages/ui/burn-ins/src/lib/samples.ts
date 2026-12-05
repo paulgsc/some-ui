@@ -207,6 +207,31 @@ export const SAMPLES: Readonly<
       { label: "End to end", values: [210, 30], note: "30 of 240" },
     ],
   },
+  "stat-pair": {
+    kicker: "STAT PAIR · A SAMPLE",
+    title: "Touches in a hundred-yard game",
+    stamp: SAMPLE_STAMP,
+    stats: [
+      { value: "13", label: "HARBOR OWLS", highlight: true },
+      { value: "17", label: "THE LEAGUE" },
+    ],
+    line: "Their big games come on fewer touches.",
+  },
+  scatter: {
+    kicker: "SCATTER · A SAMPLE",
+    title: "Off script against on it",
+    stamp: SAMPLE_STAMP,
+    x: { name: "OFF SCRIPT MORE →", from: 0, to: 0.2 },
+    y: { name: "MORE FROM THE PLAY AS DRAWN →", from: -0.1, to: 0.4 },
+    points: [
+      { x: 0.04, y: 0.31, label: "Harbor Owls", highlight: true },
+      { x: 0.02, y: 0.12, label: "Mesa Foxes" },
+      { x: 0.11, y: 0.05 },
+      { x: 0.15, y: 0.18 },
+      { x: 0.08, y: -0.02 },
+      { x: 0.12, y: 0.22, label: "Delta Herons" },
+    ],
+  },
   rule: {
     kicker: "RULE · A SAMPLE",
     title: "How stale is this card?",
