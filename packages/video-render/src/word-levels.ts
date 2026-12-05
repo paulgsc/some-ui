@@ -37,27 +37,31 @@ export function wordLevels(
     return energy > 0 ? 10 * Math.log10(energy) : -Infinity
   })
   // The turn's loud end, over a window as long as v2's (±150 ms) at each
-  // frame of its words: on the same footing as a word's own mean, and no
-  // single short loud word sets it alone.
-  const energy = frames.map((fr) =>
-    fr.db > SILENT_DB ? 10 ** (fr.db / 10) : 0
+  // frame of its words, counting only the words' own frames: on the same
+  // footing as a word's own mean, so no silence between short words lowers
+  // it and no single short loud word sets it alone.
+  const inWord = frames.map((_, i) =>
+    words.some(
+      (w) => i >= Math.floor(w.startMs / f) && i < Math.ceil(w.endMs / f)
+    )
   )
   const sums = [0]
-  for (const e of energy) sums.push((sums.at(-1) ?? 0) + e)
+  const counts = [0]
+  frames.forEach((fr, i) => {
+    const on = inWord[i] === true && fr.db > SILENT_DB
+    sums.push((sums.at(-1) ?? 0) + (on ? 10 ** (fr.db / 10) : 0))
+    counts.push((counts.at(-1) ?? 0) + (inWord[i] === true ? 1 : 0))
+  })
   const half = Math.round(LEVEL_POLICY.windowMs / 2 / f)
   const windowDb = (i: number): number => {
     const from = Math.max(0, i - half)
-    const to = Math.min(energy.length, i + half)
-    const mean = ((sums[to] ?? 0) - (sums[from] ?? 0)) / Math.max(1, to - from)
+    const to = Math.min(frames.length, i + half)
+    const n = (counts[to] ?? 0) - (counts[from] ?? 0)
+    const mean = n > 0 ? ((sums[to] ?? 0) - (sums[from] ?? 0)) / n : 0
     return mean > 0 ? 10 * Math.log10(mean) : -Infinity
   }
-  const heard = words
-    .flatMap((w) => {
-      const out: Array<number> = []
-      for (let i = Math.floor(w.startMs / f); i < Math.ceil(w.endMs / f); i++)
-        out.push(windowDb(i))
-      return out
-    })
+  const heard = frames
+    .flatMap((_, i) => (inWord[i] === true ? [windowDb(i)] : []))
     .filter(Number.isFinite)
     .sort((a, b) => a - b)
   const loud =

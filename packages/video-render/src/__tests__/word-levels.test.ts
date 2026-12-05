@@ -85,6 +85,34 @@ describe("a word's level (#3659)", () => {
       expect(l).toBeGreaterThan(0.85)
   })
 
+  it("reads a gentle taper of short words between pauses as falling", () => {
+    const words = Array.from({ length: 6 }, (_, k) => ({
+      startMs: 200 + k * 600,
+      endMs: 300 + k * 600,
+    }))
+    const take = new Float32Array(Math.round((4_000 * RATE) / 1000))
+    words.forEach((w, k) => {
+      const from = Math.round((w.startMs * RATE) / 1000)
+      const amp = 0.3 * 10 ** (-k / 20)
+      for (let i = 0; i < Math.round((100 * RATE) / 1000); i++)
+        take[from + i] = amp * Math.sin((2 * Math.PI * 150 * i) / RATE)
+    })
+    const levels = wordLevels(take, RATE, words)
+    levels.slice(1).forEach((l, k) => expect(l).toBeLessThan(levels[k] ?? 1))
+  })
+
+  it("reads a turn whose last word runs past the take's end", () => {
+    const take = trailing([0, 0, 3], 1)
+    const end = (take.length * 1000) / RATE
+    const levels = wordLevels(take, RATE, [
+      ...WORDS(3),
+      { startMs: end - 50, endMs: end + 400 },
+    ])
+    expect(levels[0]).toBeCloseTo(1, 3)
+    expect(levels[1]).toBeCloseTo(1, 3)
+    expect(levels[2]).toBeLessThan(0.9)
+  })
+
   it("reads a word in silence as 0", () => {
     const silent = new Float32Array(RATE)
     expect(
