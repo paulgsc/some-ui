@@ -2587,9 +2587,9 @@
           "kind": "OA6",
           "property": "outcome",
           "claim": "Once home has taken the app's ask or an agent's ask in the mailbox, a deploy that fails, or that never starts, reaches the owner.",
-          "requirement": "While home's server runs, an alert fires when a deploy the app or the deploy relay asked for rolled back or failed in the last hour (DeployFailed), and when an ask home has taken, the app's or the relay's, has waited 30 minutes with no deploy answering it (DeployStuck); both are tested by promtool and sent to Slack as every home alert is. A deploy cut short before it records anything is reported as home's server being down or as stuck. An ask home could not take (it could not write it down) fires an alert for the hour after (DeployCannotRequest), tested by promtool and sent the same way. A relay that cannot read the mailbox's asks or main's release, write its marker, or post what a deploy did fails three ticks in an hour and fires DeployRelayFailing, tested by promtool and sent the same way.",
+          "requirement": "While home's server runs, an alert fires when a deploy the app or the deploy relay asked for rolled back or failed in the last hour (DeployFailed), and when an ask home has taken, the app's or the relay's, has waited 30 minutes with no deploy answering it (DeployStuck); both are tested by promtool and sent to Slack as every home alert is. A deploy cut short before it records anything is reported as home's server being down or as stuck. An ask home could not take (it could not write it down) fires an alert for the hour after (DeployCannotRequest), tested by promtool and sent the same way. A relay that cannot read the mailbox's asks or main's release, write its marker, or post what a deploy did fails three times in an hour (a tick that fails both its check and its report counts two) and fires DeployRelayFailing, tested by promtool and sent the same way.",
           "verdict": "holds",
-          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you. A deploy the relay starts is covered the same way, and so is a relay that cannot reach the mailbox. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running; the gaps left are server#1326.",
+          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you. A deploy the relay starts is counted for DeployFailed as the app's is, tested; that DeployStuck sees a relay's marker holds by structure (envctl writes the marker under the name file_host ages), with no test of its own. A relay that never runs (its unit stopped, or its build step failing) counts nothing and no alert sees it, and an unreadable deploy record reaches the owner only by HomeFailuresOpen after about two hours: both are server#1326's. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#a deploy that rolled back is DeployFailed for the hour after",
             "server:infra/prometheus/rules/home.test.yml#a deploy-wanted marker unanswered for 30 minutes is DeployStuck",
@@ -2611,7 +2611,7 @@
             },
             {
               "class": "structural",
-              "says": "A deploy the relay starts writes the same record and counts as the app's does, so DeployFailed and DeployStuck read it too; DeployRelayFailing fires after three failed relay ticks in an hour, carries objective HD2, and promtool tests it.",
+              "says": "A deploy the relay starts writes the same record and counts as the app's does, so DeployFailed reads it (tested: the_relays_rollback_is_counted_for_deploy_failed, the_relays_marker_for_a_failed_release_is_refused); DeployRelayFailing fires at three relay failures in an hour, a tick that fails both steps counting two, carries objective HD2, and promtool tests it.",
               "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
@@ -2641,7 +2641,7 @@
           "claim": "On an agent's ask in the mailbox, home deploys only main's current release, and only when it is newer than the release home applied.",
           "requirement": "Home's relay acts on an ask in the mailbox's deploy folder only when the ask's serial is exactly the serial of main's current deploy/home/release.json and greater than the serial of the release home last applied; it then deploys that release as make home-deploy does, whatever its contract epoch. An ask names nothing but a serial and a commit, so a stolen routine token can at most deploy the release main already carries, sooner than the owner would have.",
           "verdict": "holds",
-          "conclusion": "The mailbox holds an ask to a serial and a commit, and envctl relay deploys only main's current release when it is newer than the one applied, whatever its epoch; both are tested. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running; the gaps left are server#1326.",
+          "conclusion": "The mailbox holds an ask to a serial and a commit, and envctl relay deploys only main's current release when it is newer than the one applied; the epoch rule's absence is tested at the same epoch only, and holds for a lower or unreadable one by structure (the branch reads none). Where the applied release cannot be read, the relay refuses but the deploy's branch applies as asked; that window is server#1326's. No alert watches this promise. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "evidence": [
             {
               "class": "structural",
@@ -2650,19 +2650,25 @@
             },
             {
               "class": "structural",
-              "says": "envctl relay acts on an ask only when (asked, main, applied) says main's serial is the asked one and above the applied one, and its marker goes to a branch of the deploy that reads no contract epoch and applies nothing once main has moved on; tested (only_mains_current_release_newer_than_homes_deploys, the_relays_marker_applies_mains_release_of_the_same_epoch, the_relays_marker_for_a_release_main_no_longer_holds_applies_nothing).",
+              "says": "envctl relay acts on an ask only when (asked, main, applied) says main's serial is the asked one and above the applied one, and consumes any other ask without a marker; tested over a table of twelve cases (only_mains_current_release_newer_than_homes_deploys, an_ask_that_is_not_mains_or_not_newer_is_consumed_without_a_marker).",
               "ref": "server:apps/envctl/src/relay.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The relay's marker goes to a branch of the deploy that reads no contract epoch, applies main's release at the same epoch, and applies nothing once main has moved on or the release is already applied; tested (the_relays_marker_applies_mains_release_of_the_same_epoch, the_relays_marker_for_a_release_main_no_longer_holds_applies_nothing, the_relays_marker_for_a_release_already_applied_does_nothing).",
+              "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
           "watch": {
-            "by": "alert",
-            "ref": "server:infra/prometheus/rules/home.yml"
+            "by": "none"
           },
           "amendments": [],
           "proof": [
             "server:apps/envctl/src/relay.rs#only_mains_current_release_newer_than_homes_deploys",
             "server:apps/envctl/src/deploy.rs#the_relays_marker_applies_mains_release_of_the_same_epoch",
-            "server:apps/envctl/src/deploy.rs#the_relays_marker_for_a_release_main_no_longer_holds_applies_nothing"
+            "server:apps/envctl/src/deploy.rs#the_relays_marker_for_a_release_main_no_longer_holds_applies_nothing",
+            "server:apps/envctl/src/relay.rs#an_ask_that_is_not_mains_or_not_newer_is_consumed_without_a_marker",
+            "server:apps/envctl/src/deploy.rs#the_relays_marker_for_a_release_already_applied_does_nothing"
           ]
         },
         {
@@ -2676,8 +2682,8 @@
             "unit": "requests a day",
             "tighter": "lower"
           },
-          "verdict": "holds",
-          "conclusion": "Each tick's one listing and the 15-minute timer are tested, so the bound holds by count of ticks; no test counts a real day's requests. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running; the gaps left are server#1326.",
+          "verdict": "unproven",
+          "conclusion": "The timer's cadence is tested, so a day has at most 96 ticks plus one per deploy and one per boot; that an idle tick makes exactly one listing is untested (server#1326). On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "evidence": [
             {
               "class": "structural",
@@ -2686,7 +2692,12 @@
             },
             {
               "class": "structural",
-              "says": "The relay's timer starts it 15 minutes after the last run ends (OnUnitInactiveSec), so ticks never stack and a day has at most 96, and a tick with no new ask makes one listing from its cursor and nothing else; tested (the relay ticks every 15 minutes, never stacking; no_ask_reads_nothing_else).",
+              "says": "The relay's timer starts it 15 minutes after its last run ends (OnUnitInactiveSec), so ticks never stack and a day has at most 96, and a deploy pass ending starts one more; tested (the relay ticks every 15 minutes, never stacking; a deploy pass starts a relay tick when it ends). A boot adds one tick 5 minutes in (OnBootSec).",
+              "ref": "server:nix/modules/test.nix"
+            },
+            {
+              "class": "structural",
+              "says": "A tick with no new ask fetches no release and writes no marker (no_ask_reads_nothing_else); that it makes one listing from its cursor rests on RealSide::asks stopping at the first page that is not full, and no test counts its listings.",
               "ref": "server:apps/envctl/src/relay.rs"
             }
           ],
@@ -2694,10 +2705,7 @@
             "by": "none"
           },
           "amendments": [],
-          "proof": [
-            "server:nix/modules/test.nix#the relay ticks every 15 minutes, never stacking",
-            "server:apps/envctl/src/relay.rs#no_ask_reads_nothing_else"
-          ]
+          "tracked": "server#1326"
         }
       ]
     },
