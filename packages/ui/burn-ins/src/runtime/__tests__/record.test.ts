@@ -152,6 +152,29 @@ describe("the recording protocol", () => {
     ).toEqual([])
   })
 
+  it("refuses captions over scenes whose caption bands differ, recorded once", () => {
+    const r = drawing()
+    expect(
+      r.check({
+        burnIns: [
+          {
+            kind: "captions",
+            design: "sideline",
+            params: SAMPLES.captions,
+            startFrame: 0,
+            frames: 30,
+            layout: "cards",
+            layouts: ["cards", "sideline-talk"],
+          },
+        ],
+        fps: 30,
+        frame: { width: 1920, height: 1080 },
+      })
+    ).toEqual([
+      "the captions burn-in (sideline): it is drawn differently there than in the cards layout it is recorded in (in the sideline-talk layout of a scene under it)",
+    ])
+  })
+
   it("refuses a whole-video host over scenes it would be drawn differently in, recorded once", () => {
     const r = drawing()
     expect(
