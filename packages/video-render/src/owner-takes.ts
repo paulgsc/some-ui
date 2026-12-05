@@ -105,12 +105,11 @@ export const TAKE_POLICY = {
   /** How far under the speaking level a frame is still voiced. */
   voicedUnderSpeakingDb: 30,
   /**
-   * How far under the speaking level a quiet word is still voice (TAKE1,
-   * #3660): the owner's answers trail off, 9 of 13 ending 5 to 11 dB
-   * quieter than they start, the most clipped word 29 dB under their
-   * median, which `voicedUnderSpeakingDb` alone took for silence. A quiet
-   * word is told from a breath or hiss by its shape, not its level
-   * (`quietVoiceBroadbandMost`).
+   * How far under the speaking level a quiet word trailing the voice is
+   * still voice (TAKE1): the owner's answers trail off, their most clipped
+   * word about 30 dB under their median. Told from a breath by its shape
+   * (`quietVoiceBroadbandMost`), and from a hum by keeping near the voice
+   * (`quietVoiceNearMs`).
    */
   quietVoiceUnderSpeakingDb: 50,
   /** How far over the take's floor a quiet word sits. */
@@ -119,6 +118,8 @@ export const TAKE_POLICY = {
   quietVoiceBroadbandMost: 0.3,
   /** The shortest a quiet word lasts. */
   quietVoiceLeastMs: 50,
+  /** How near the voice, or a quiet word kept, a quiet word starts or ends. */
+  quietVoiceNearMs: 150,
   /** How near an edge a record button's transient lies. */
   edgeWindowMs: 300,
   /** The longest a transient lasts. */
@@ -143,12 +144,14 @@ export const TAKE_POLICY = {
    */
   transcriptErrorMs: 500,
   /**
-   * The shortest silence a span's edge prefers (TAKE1, #3660): a pause
-   * between phrases, longer than any closure or dip inside a word. A
+   * The shortest pause (unvoiced, a breath in it or not) a span's edge
+   * prefers to a nearer silence, a dip or closure inside a word, and how
+   * much farther from the transcript's boundary it may be (TAKE1): a
    * transcriber that stretches a word back over the pause before it puts
    * its boundary as near a dip in the word before as the pause.
    */
   pauseLeastMs: 200,
+  pauseSlackMs: 150,
   /** The loudest a take's silences may be before it is flagged. */
   noiseFloorMostDb: -50,
 } as const
@@ -231,7 +234,7 @@ export type Screened = {
     readonly end: Stretch | null
   }
   readonly speakingDb: number
-  /** What is left in the kept stretch's silences. */
+  /** What is left in the silences of the take bounded to its loud voice. */
   readonly floorDb: number
   /** Whether that floor is above `noiseFloorMostDb`. */
   readonly noisy: boolean
@@ -337,9 +340,10 @@ export function screenEdges(
     .map((fr) => fr.db)
     .sort((a, b) => a - b)
   const floorDb = quiet[Math.floor(quiet.length / 2)] ?? SILENT_DB
-  // Quiet words (TAKE1, #3660): runs of frames under the voiced level,
-  // over the floor, with a voice's shape, long enough to be said.
-  const quietWords = runsOf(
+  // Quiet words (TAKE1): runs of frames under the voiced level, over the
+  // floor, with a voice's shape, long enough to be said, each near the
+  // voice or a quiet word kept.
+  const candidates = runsOf(
     frames.map(
       (fr, i) =>
         !loud[i] &&
@@ -348,9 +352,21 @@ export function screenEdges(
         fr.broadband <= policy.quietVoiceBroadbandMost
     )
   ).filter((r) => (r.to - r.from) * f >= policy.quietVoiceLeastMs)
-  const voiced = loudVoice.map(
-    (v, i) => v || quietWords.some((r) => r.from <= i && i < r.to)
-  )
+  const near = Math.round(policy.quietVoiceNearMs / f)
+  const voiced = [...loudVoice]
+  const touches = (r: {
+    readonly from: number
+    readonly to: number
+  }): boolean =>
+    voiced.slice(Math.max(0, r.from - near), r.to + near).some(Boolean)
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const r of candidates)
+      if (voiced[r.from] !== true && touches(r)) {
+        voiced.fill(true, r.from, r.to)
+        grew = true
+      }
+  }
   return {
     kept: bound(runsOf(voiced)),
     clicks: { start: stretch(startClick), end: stretch(endClick) },
@@ -494,9 +510,11 @@ export function retimed(
  * Where a span's edge between words `a` and `b` falls (TAKE1, #3582, #3660):
  * in a run of the waveform's own silence (frames neither voiced nor a
  * breath), at its middle, so no word is cut and a breath goes whole to one
- * side: the pause nearest the transcript's boundary, or with none, the
- * nearest silence. A run counts whole where it reaches into the stretch
- * within `transcriptErrorMs` of the boundary and between the words' middles,
+ * side: the silence nearest the transcript's boundary, or a silence in a
+ * pause (`pauseLeastMs`) no more than `pauseSlackMs` farther. A run counts
+ * whole where it reaches into the stretch within `transcriptErrorMs` of
+ * the boundary and between the words' middles, since a word stretched
+ * over a pause has its middle in it,
  * since the transcript's times are loose and its words often abut. Null
  * when the words run together there, with no silence to cut in.
  */
@@ -516,29 +534,33 @@ function silenceBetween(
     boundary + policy.transcriptErrorMs,
     (b.startMs + b.endMs) / 2
   )
-  // Each run of silence that reaches into the window, whole: a word the
-  // transcript stretched over the pause before it has its middle in that
-  // pause, and the window stops there (#3660).
+  type Run = { readonly from: number; readonly to: number }
   const runs = runsOf(
     screened.voiced.map((v, i) => !v && screened.breath[i] !== true)
   ).filter((r) => r.to * f > fromMs && r.from * f < toMs)
-  // The silence nearest the transcript's boundary, not the longest: a
-  // word's own closure (the hold of a stop) can outlast the gap after it,
-  // and the transcript, loose as it is, is nearer the gap. But a pause
-  // (`pauseLeastMs`) goes before any shorter silence: a transcriber that
-  // absorbs a pause into the next word puts its boundary as near a dip in
-  // the word before (#3660).
-  const away = (r: { readonly from: number; readonly to: number }): number =>
+  const unvoiced = runsOf(screened.voiced.map((v) => !v))
+  const inPause = (r: Run): boolean =>
+    unvoiced.some(
+      (u) =>
+        u.from <= r.from &&
+        r.to <= u.to &&
+        (u.to - u.from) * f >= policy.pauseLeastMs
+    )
+  // The nearest: a word's own closure (the hold of a stop) can outlast the
+  // gap after it, and the transcript, loose as it is, is nearer the gap.
+  const away = (r: Run): number =>
     Math.max(0, r.from * f - boundary, boundary - r.to * f)
-  const pauses = runs.filter((r) => (r.to - r.from) * f >= policy.pauseLeastMs)
-  const best = (pauses.length > 0 ? pauses : runs).reduce<
-    (typeof runs)[number] | undefined
-  >((kept, run) => {
-    if (kept === undefined) return run
-    const nearer = away(kept) - away(run)
-    if (nearer !== 0) return nearer > 0 ? run : kept
-    return run.to - run.from > kept.to - kept.from ? run : kept
-  }, undefined)
+  const nearest = (among: ReadonlyArray<Run>): Run | undefined =>
+    among.reduce<Run | undefined>((kept, run) => {
+      if (kept === undefined) return run
+      const nearer = away(kept) - away(run)
+      if (nearer !== 0) return nearer > 0 ? run : kept
+      return run.to - run.from > kept.to - kept.from ? run : kept
+    }, undefined)
+  const near = nearest(runs)
+  const reach = near === undefined ? -1 : away(near) + policy.pauseSlackMs
+  const best =
+    nearest(runs.filter((r) => inPause(r) && away(r) <= reach)) ?? near
   return best === undefined ? null : Math.round(((best.from + best.to) / 2) * f)
 }
 
@@ -554,12 +576,14 @@ function silenceBetween(
  * with its middle in its own voice or in a pause the transcript stretched
  * it over; words said as quietly as `quietVoiceUnderSpeakingDb` under the
  * take's speaking level, with a voice's shape; and between the two words,
- * a pause (`pauseLeastMs`) in reach, or the transcript's boundary nearer
- * the gap than any closure or dip inside them. Its Tolerance: a pause
- * shorter than `pauseLeastMs` with a dip inside a word nearer the
- * boundary, and a quiet word with no voice's shape (a whispered or
- * fricative ending) or within `quietVoiceOverFloorDb` of the floor, may
- * still be cut.
+ * a pause (`pauseLeastMs`, a breath in it or not) within `pauseSlackMs`
+ * of the nearest silence, or the transcript's boundary nearer the gap than
+ * any closure or dip inside them. Its Tolerance: a pause shorter than
+ * `pauseLeastMs` with a dip inside a word nearer the boundary; a quiet
+ * word with no voice's shape (a whispered or fricative ending), within
+ * `quietVoiceOverFloorDb` of the floor (which a take mostly of quiet words
+ * raises to them), or farther than `quietVoiceNearMs` from the voice, may
+ * be cut; and a hum or rumble that close to the voice is kept as voice.
  */
 export function spanOf(
   screened: Screened,

@@ -183,6 +183,12 @@ const within = (inner: Stretch, outer: Stretch): boolean =>
 const meets = (a: Stretch, b: Stretch): boolean =>
   a.fromMs < b.toMs && b.fromMs < a.toMs
 
+/** Whether `ms` is in the waveform's silence: neither voice nor breath. */
+const silentAt = (s: ReturnType<typeof screened>, ms: number): boolean => {
+  const i = Math.floor(ms / TAKE_POLICY.frameMs)
+  return s.voiced[i] === false && s.breath[i] === false
+}
+
 describe("screenEdges (HOST12)", () => {
   const words: ReadonlyArray<Piece> = [
     { kind: "word", fromMs: 400, toMs: 1400 },
@@ -506,11 +512,6 @@ describe("a turn's span in a long take (TAKE1, #3582)", () => {
       }
     })
   const pieces: ReadonlyArray<Piece> = REAL.map((w) => ({ kind: "word", ...w }))
-  /** Whether `ms` is in the waveform's silence: neither voice nor breath. */
-  const silentAt = (s: ReturnType<typeof screened>, ms: number): boolean => {
-    const i = Math.floor(ms / TAKE_POLICY.frameMs)
-    return s.voiced[i] === false && s.breath[i] === false
-  }
 
   const family = (["abut", "overlap", "gap"] as const).flatMap((relation) =>
     [1, 0.05].flatMap((scale) =>
@@ -810,27 +811,23 @@ describe("a turn's span in a long take (TAKE1, #3582)", () => {
   })
 })
 
-describe("TAKE1's family widened (#3660)", () => {
-  const silentAt = (s: ReturnType<typeof screened>, ms: number): boolean => {
-    const i = Math.floor(ms / TAKE_POLICY.frameMs)
-    return s.voiced[i] === false && s.breath[i] === false
-  }
-
+describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () => {
   // A transcriber that stretches the next word back over the pause before
-  // it (CONVO-PD's bet five: "repeated" ends at 321.56, "I" spans
-  // 321.56–322.40, its voice starts at 322.25), the first word's decay
-  // broken by a short dip nearer that boundary than the pause is.
+  // it, the first word's decay broken by a short dip as near that boundary
+  // as the pause, the pause clear or with a breath in it.
   const absorbed = [30, 50].flatMap((dip) =>
     [400, 600, 900].flatMap((pause) =>
       [150, 400].flatMap((next) =>
-        [0, 90].map((early) => ({ dip, pause, next, early }))
+        [0, 90].flatMap((early) =>
+          [false, true].map((breath) => ({ dip, pause, next, early, breath }))
+        )
       )
     )
   )
 
   it.each(absorbed)(
-    "cuts in the pause a transcript absorbed, not a $dip ms dip in the word's decay: pause $pause ms, next word $next ms, boundary $early ms early",
-    ({ dip, pause, next, early }) => {
+    "cuts in the pause a transcript absorbed, not a $dip ms dip in the word's decay: pause $pause ms (a breath in it $breath), next word $next ms, boundary $early ms early",
+    ({ dip, pause, next, early, breath }) => {
       const a: Stretch = { fromMs: 300, toMs: 1_150 }
       const dipFrom = a.toMs - 200
       const b: Stretch = {
@@ -841,6 +838,15 @@ describe("TAKE1's family widened (#3660)", () => {
         takeOf(b.toMs + 600, [
           { kind: "word", fromMs: a.fromMs, toMs: dipFrom },
           { kind: "word", fromMs: dipFrom + dip, toMs: a.toMs },
+          ...(breath
+            ? [
+                {
+                  kind: "breath" as const,
+                  fromMs: a.toMs + 140,
+                  toMs: b.fromMs - 80,
+                },
+              ]
+            : []),
           { kind: "word", ...b },
         ])
       )
@@ -857,10 +863,8 @@ describe("TAKE1's family widened (#3660)", () => {
     }
   )
 
-  // An answer that trails off (ARCH-MAP's Satellites: 9 of 13 end 5–11 dB
-  // quieter than they start, the most clipped word 29 dB under the owner's
-  // median): its last word said well under the rest, a pause, then the
-  // next answer.
+  // An answer that trails off: its last word said well under the rest, a
+  // pause, then the next answer.
   const trailing = [25, 30, 35].flatMap((under) =>
     [400, 700].flatMap((pause) =>
       [false, true].map((last) => ({ under, pause, last }))
@@ -902,6 +906,33 @@ describe("TAKE1's family widened (#3660)", () => {
       expect(silentAt(s, turn.value.toMs)).toBe(true)
     }
   )
+
+  it("keeps a word stretched back over the pause before it, the gap after it short", () => {
+    const a: Stretch = { fromMs: 1_460, toMs: 1_800 }
+    const s = screened(
+      takeOf(3_200, [
+        { kind: "word", fromMs: 300, toMs: 1_000 },
+        { kind: "word", ...a },
+        { kind: "word", fromMs: 1_920, toMs: 2_600 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "x", startMs: 300, endMs: 1_000 },
+      { text: "a", startMs: 1_000, endMs: 1_800 },
+      { text: "b", startMs: 1_800, endMs: 2_600 },
+    ]
+    const turn = spanOf(s, words, 0, 1)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(a, turn.value)).toBe(true)
+  })
+
+  it("keeps a hum far from the voice out of the take", () => {
+    const out = takeOf(4_000, [{ kind: "word", fromMs: 300, toMs: 1_500 }])
+    const without = screened(out).kept
+    for (let i = at(2_500); i < at(3_400); i++)
+      out[i] = (out[i] ?? 0) + 0.004 * Math.sin((2 * Math.PI * 80 * i) / RATE)
+    expect(screened(out).kept).toEqual(without)
+  })
 })
 
 /** A 16-bit mono WAV of `samples`, its sizes 0xFFFFFFFF as a stream writes them when `streamed`. */
