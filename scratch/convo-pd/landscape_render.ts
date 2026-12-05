@@ -37,10 +37,14 @@ const ms = (x: number) => Math.round(x * 1000)
 const mochiWords = LINES.filter((l) => l.who === "mochi").flatMap((l) => l.words.map((w) => {
   const n = noteOf(w.w); return { startMs: ms(w.s), endMs: ms(w.e), ...(n ? { notes: [{ emotion: n[0], weight: n[1] }] } : {}) }
 }))
-const MOCHI: Beat[] = (P.segs as [number, string][]).map(([s, pose]) => ({
-  atMs: ms(s), character: "mochi", emotion: pose === "out" || pose === "glance" ? "neutral" : "anxious",
-  shot: "close-up", placement: "center", speaking: true, words: mochiWords,
-})) as unknown as Beat[]
+const MOMENTS = (TL.scenes as Scene[]).filter((x) => x.kind === "moment")
+const MOCHI: Beat[] = (P.segs as [number, string][]).map(([s, pose]) => {
+  const m = MOMENTS.find((x) => s >= x.start && s < x.end)
+  const out = pose === "out" || pose === "glance"
+  const react = m && out ? (m.mark === "right" ? { emotion: "ceremonious", animation: "nfl-celebration" } : m.mark === "wrong" ? { emotion: "angry" } : { emotion: "perplexed" }) : undefined
+  return { atMs: ms(s), character: "mochi", emotion: out ? "neutral" : "anxious", ...(react ?? {}),
+    shot: "close-up", placement: "center", speaking: !react, words: mochiWords }
+}) as unknown as Beat[]
 const TIN: Beat[] = []
 {
   let t = 0
@@ -60,7 +64,8 @@ const cast = (beats: Beat[], seed: number, tS: number, size: number) => {
 
 
 // ---- the stadium board: germane, dated call-outs in the stands (preview; items are the owner's examples) ----
-const BOARD = process.env.BOARD as "A" | "B" | undefined
+const BOARD = (process.env.BOARD ?? "A") as "A" | "B" | "none"
+const FIT = JSON.parse(readFileSync(`${S}/ipep/board_fit.json`, "utf8")) as Record<string, { lines: string[]; size: number }>
 const ITEMS = [
   { tag: "GAME DAY", text: "SUNDAY · NINERS vs GIANTS" },
   { tag: "THE STAKES", text: "A WIN KEEPS THE PLAYOFF PATH OPEN" },
@@ -68,15 +73,47 @@ const ITEMS = [
   { tag: "INSIGHT", text: "MOTION ON 77% OF PLAYS · MOST IN THE NFL" },
   { tag: "", text: "GO NINERS!" },
 ]
-const LED = `<pattern id="led" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#000" opacity="0.45"/><circle cx="1.5" cy="1.5" r="1" fill="#000" opacity="0"/><rect x="0.6" y="0.6" width="1.8" height="1.8" fill="#fff" opacity="0.06"/></pattern>`
-function boardA(tS: number): string { // a jumbotron above the stands, one item at a time, a slow crossfade every 8 s
-  const x = 318, y = 52, w = 324, h = 120, per = 8, k = Math.floor(tS / per), e = smooth((tS - k * per) / 0.8)
+const LED = `<pattern id="ledfine" width="1" height="1" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#000" opacity="0.18"/><rect x="0.2" y="0.2" width="0.6" height="0.6" fill="#fff" opacity="0.05"/></pattern><pattern id="led" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#000" opacity="0.45"/><circle cx="1.5" cy="1.5" r="1" fill="#000" opacity="0"/><rect x="0.6" y="0.6" width="1.8" height="1.8" fill="#fff" opacity="0.06"/></pattern>`
+const BX = 336, BY = 46, BW = 288, BH = 162 // the jumbotron, 16:9, above the stands
+const BIG: Record<string, number> = { "td-run": 1.75, backflip: 1.45, goalpost: 0.2, fumble: 1.05, laptop: 1.18, "flag-stomp": 0.85, offset: 0.9 }
+function ceremonyFace(sc: Scene, mt: number): string { // drawn at 960x540, then fitted into the board
+  const mk = sc.mark!
+  return `<rect width="960" height="540" fill="${NAVY}"/>${T(125, 230, 26, (sc.section ?? "").replace(" OF 6", ""), STEEL, 900)}<g transform="translate(125 290) scale(0.78) translate(-125 -290)">${stamp(mk, smooth(mt / 0.3), 125, 290)}</g>` +
+    `<svg x="250" y="0" width="460" height="540" viewBox="0 190 540 634" preserveAspectRatio="xMidYMid slice">${M[sc.moment!]!.frame(Math.max(0, mt))}</svg>` +
+    T(835, 230, 22, "THE CALLS SO FAR", STEEL, 900) + T(835, 280, 26, `${sc.score![0]} TD`, "#3ddc84", 900) + T(835, 315, 26, `${sc.score![1]} FLAG`, "#ffd200", 900) + T(835, 350, 26, `${sc.score![2]} OFFSET`, "#c3a6ff", 900)
+}
+function boardA(tS: number, cer?: { sc: Scene; t: number }): string {
+  const x = BX, y = BY, w = BW, h = BH
+  let s = `<rect x="${x + 44}" y="${y + h}" width="8" height="${200 - y - h}" fill="#1c3024"/><rect x="${x + w - 52}" y="${y + h}" width="8" height="${200 - y - h}" fill="#1c3024"/>`
+  if (cer) { // flashy: a halo, chaser bulbs, full brightness and a flash on the payoff
+    const { sc, t } = cer, mt = t - 0.35, pay = mt - (BIG[sc.moment!] ?? 1)
+    const col = sc.mark === "right" ? "#ffd76a" : sc.mark === "wrong" ? "#ffd200" : "#c3a6ff"
+    s += `<radialGradient id="halo"><stop offset="0.45" stop-color="${col}" stop-opacity="0.5"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w * 0.8}" ry="${h * 0.95}" fill="url(#halo)" opacity="${(0.35 + 0.2 * Math.abs(Math.sin(t * 6))).toFixed(3)}"/>`
+    s += `<rect x="${x - 9}" y="${y - 9}" width="${w + 18}" height="${h + 18}" rx="7" fill="#16241b"/>`
+    const per = 2 * (w + h) + 72, nB = 56
+    for (let i = 0; i < nB; i++) { // bulbs round the frame, a chase that runs
+      const d = (i / nB) * per, lit = (i + Math.floor(t * 14)) % 3 === 0
+      const [bx, by] = d < w + 18 ? [x - 9 + d, y - 6] : d < w + h + 36 ? [x + w + 6, y - 9 + (d - w - 18)] : d < 2 * w + h + 54 ? [x + w + 9 - (d - w - h - 36), y + h + 6] : [x - 6, y + h + 9 - (d - 2 * w - h - 54)]
+      s += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="2.2" fill="${lit ? (i % 2 ? col : "#fff6e0") : "#3a3020"}"/>`
+    }
+    s += `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 960 540">${ceremonyFace(sc, mt)}</svg>`
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#ledfine)"/>`
+    if (pay > 0 && pay < 0.45) s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" opacity="${(0.55 * (1 - pay / 0.45)).toFixed(3)}"/>`
+    return s
+  }
+  const per = 8, k = Math.floor(tS / per), e = smooth((tS - k * per) / 0.8)
   const it = (i: number) => ITEMS[((i % ITEMS.length) + ITEMS.length) % ITEMS.length]!
-  const face = (i: number, o: number) => { const t = it(i); return `<g opacity="${o.toFixed(3)}">${t.tag ? T(x + w / 2, y + 44, 13, t.tag, GOLD, 800) : ""}${T(x + w / 2, y + (t.tag ? 78 : 72), t.text.length > 30 ? 14 : t.text.length > 24 ? 16 : 20, t.text, "#f5f1e6", 800)}</g>` }
-  return `<rect x="${x + 40}" y="${y + h}" width="8" height="${190 - y - h + 10}" fill="#1c3024"/><rect x="${x + w - 48}" y="${y + h}" width="8" height="${190 - y - h + 10}" fill="#1c3024"/>` +
-    `<rect x="${x - 6}" y="${y - 6}" width="${w + 12}" height="${h + 12}" rx="6" fill="#16241b"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#06100b"/>` +
+  const face = (i: number, o: number) => {
+    const t = it(i), f = FIT[t.text]
+    if (!f) throw new Error(`the board refuses "${t.text}": no allowed size fits it (fit.py)`)
+    const lh = f.size * 1.2, top = y + 18 + (h - 18) / 2 - ((t.tag ? 18 : 0) + lh * f.lines.length) / 2
+    const tag = t.tag ? T(x + w / 2, top + 13, 13, t.tag, GOLD, 800) : ""
+    const body = f.lines.map((l, j) => T(x + w / 2, top + (t.tag ? 18 : 0) + lh * (j + 0.8), f.size, l, "#f5f1e6", 800)).join("")
+    return `<g opacity="${o.toFixed(3)}" class="fitbox" data-box="${x + 14} ${y + 18} ${w - 28} ${h - 18}">${tag}${body}</g>`
+  }
+  return s + `<rect x="${x - 6}" y="${y - 6}" width="${w + 12}" height="${h + 12}" rx="6" fill="#16241b"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#06100b"/>` +
     `<g opacity="0.82">${face(k - 1, 1 - e)}${face(k, e)}</g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#led)"/>` +
-    `<rect x="${x}" y="${y}" width="${w}" height="16" fill="#aa0000" opacity="0.55"/>${T(x + w / 2, y + 12, 10, "NINERS FAITHFUL", "#ffe9e9", 800)}`
+    `<rect x="${x}" y="${y}" width="${w}" height="18" fill="#aa0000" opacity="0.55"/>${T(x + w / 2, y + 13, 10, "NINERS FAITHFUL", "#ffe9e9", 800)}`
 }
 function boardB(tS: number): string { // a ribbon board along the front of the stands, scrolling slowly
   const y = 300, h = 24, speed = 34
@@ -109,9 +146,9 @@ const STANDS = (() => {
   for (const x of [120, 480, 840]) s += `<rect x="${x - 2}" y="40" width="4" height="150" fill="#28402f"/><rect x="${x - 26}" y="34" width="52" height="16" rx="3" fill="#fff6cc"/><circle cx="${x}" cy="42" r="90" fill="url(#lamp)"/>`
   return s
 })()
-function stage(tS = 0): string {
+function stage(tS = 0, cer?: { sc: Scene; t: number }): string {
   let s = `<rect width="${W}" height="${H}" fill="url(#Lsky)"/>${STANDS}`
-  if (BOARD === "A") s += boardA(tS)
+  if (BOARD === "A") s += boardA(tS, cer)
   if (BOARD === "B") s += boardB(tS)
   s += `<path d="M0 330 L${W} 330 L${W} ${H} L0 ${H} Z" fill="url(#Lturf)"/>`
   for (let i = -6; i <= 12; i++) s += `<path d="M${480 + i * 70} 330 L${480 + i * 140} ${H}" stroke="#e9f5e9" stroke-opacity="0.13" stroke-width="2"/>`
@@ -227,15 +264,34 @@ function scatter(r: number): string {
   return s
 }
 
+
+function fieldFx(sc: Scene, t: number): string {
+  let s = ""
+  if (sc.mark === "right") {
+    for (let k = 0; k < 3; k++) { const t0 = 0.6 + k * 0.9, e = t - t0; if (e < 0 || e > 1.6) continue
+      const cxk = [170, 800, 650][k]!, cyk = [90, 80, 150][k]!
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, r = 70 * smooth(e / 0.8)
+        s += `<circle cx="${(cxk + Math.cos(a) * r).toFixed(1)}" cy="${(cyk + Math.sin(a) * r + 18 * e * e).toFixed(1)}" r="2.6" fill="${i % 2 ? GOLD : "#ff5a4f"}" opacity="${(1 - e / 1.6).toFixed(3)}"/>` } }
+    if (t > 2.6) for (let i = 0; i < 70; i++) { const e = t - 2.6 - hash(i + 50) * 0.6; if (e < 0) continue
+      s += `<rect x="${(hash(i) * W + Math.sin(e * 3 + i) * 12).toFixed(1)}" y="${(-10 + e * (160 + hash(i + 9) * 120)).toFixed(1)}" width="6" height="10" fill="${[GOLD, RED, "#fff"][i % 3]}" transform="rotate(${((e * 300 + i * 40) % 360).toFixed(0)} ${(hash(i) * W).toFixed(1)} ${(e * 200).toFixed(1)})"/>` }
+  } else {
+    const flags = sc.mark === "split" ? [[300, -1], [560, 1]] : [[330, -1]]
+    for (const [fx0, dir] of flags) { const e = smooth((t - 2.9) / 0.7); if (t < 2.9) continue
+      const fx = lerp(dir! < 0 ? -40 : W + 40, fx0!, e), fy = lerp(300, 420, e) - Math.sin(e * Math.PI) * 120
+      s += `<g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)}) rotate(${(dir! * (1 - e) * 540).toFixed(0)})"><path d="M-22 -15 Q0 -24 22 -15 L22 13 Q0 5 -22 13 Z" fill="#ffd200" stroke="#8a6d00" stroke-width="2"/></g>` }
+  }
+  return s
+}
 // ---- scenes ----
 function draw(sc: Scene, tS: number): string {
   const line = LINES.find((l) => l.id === sc.id)
   if (sc.kind === "moment") {
-    const t = tS - sc.start, mk = sc.mark!
-    const word = mk === "right" ? "TOUCHDOWN" : mk === "wrong" ? "FLAG" : "OFFSETTING"
-    return `<rect width="${W}" height="${H}" fill="${NAVY}"/>${T(164, 250, 22, (sc.section ?? "").replace(" OF 6", ""), STEEL, 900)}${stamp(mk, smooth(t / 0.3), 164, 300)}` +
-      `<svg x="328" y="43" width="304" height="497" viewBox="0 0 540 883" preserveAspectRatio="xMidYMid slice">${M[sc.moment!]!.frame(t)}</svg>` +
-      T(796, 250, 22, "THE CALLS SO FAR", STEEL, 900) + T(796, 300, 26, `${sc.score![0]} TD · ${sc.score![1]} FLAG · ${sc.score![2]} OFF`, "#fff", 900)
+    const t = tS - sc.start, dur = sc.end - sc.start
+    const z = t < 0.5 ? smooth(t / 0.5) : t > dur - 0.7 ? 1 - smooth((t - (dur - 0.7)) / 0.6) : 1
+    const Z = (0.9 * W) / BW, sZ = 1 + (Z - 1) * z, cx = BX + BW / 2, cy = BY + BH / 2
+    const tx = lerp(cx, W / 2, z), ty = lerp(cy, 43 + (H - 43) / 2, z)
+    const world = stage(tS, { sc, t }) + fieldFx(sc, t) + mochiSide(tS, 40) + tinSide(tS)
+    return `<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${sZ.toFixed(4)}) translate(${-cx} ${-cy})">${world}</g>`
   }
   let s = stage(tS)
   if (sc.kind === "title") {
