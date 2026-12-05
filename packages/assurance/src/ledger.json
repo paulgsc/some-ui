@@ -6353,7 +6353,7 @@
         },
         {
           "id": "home-network",
-          "name": "The phone reaches home over the home network.",
+          "name": "A client reached home over the home network; none does for this since #3691. Network.",
           "owner": "network",
           "on": "between",
           "paths": []
@@ -6525,20 +6525,20 @@
     {
       "id": "study-nudge",
       "name": "Study nudges",
-      "why": "The phone tells home when it is present and what it did; home's waker decides when to nudge and sends the nudge by push.",
+      "why": "Home's waker decides when to nudge and sends the nudge by push. Since #3691 and #3690 no client feeds it, and it retires with home's half.",
       "serves": ["study-nudge"],
       "witnesses": ["NW1", "NW2"],
       "segments": [
         {
           "id": "signals",
-          "name": "The phone's signals. Ours, on the phone.",
+          "name": "What a client once sent it (signals, presence, a push address): nothing since #3691 and #3690. Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": ["some-ui:apps/www/src/lib/study-nudge"]
         },
         {
           "id": "home-network",
-          "name": "The phone reaches home over the home network.",
+          "name": "A client reached home over the home network; none does for this since #3691. Network.",
           "owner": "network",
           "on": "between",
           "paths": []
@@ -7283,7 +7283,7 @@
         },
         {
           "id": "home-network",
-          "name": "The phone reaches home over the home network.",
+          "name": "A client reached home over the home network; none does for this since #3691. Network.",
           "owner": "network",
           "on": "between",
           "paths": []

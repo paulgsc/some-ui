@@ -117,14 +117,9 @@ request goes to the real network.
   `@some-ui/contract-harness` contract for a route the device serves against
   it (`device-backend/__tests__/conformance.test.ts`). It also checks that the
   device serves no route the server does not.
-- **It differs from the server on purpose in three places** (named in that
-  test):
-
-  - `/auth/session` is always signed in. There is one person, and the phone's
-    lock screen is the lock.
-  - `/push/*` answers `503 feature_not_configured`. There is no VAPID identity
-    on a phone.
-  - The server's engagement fold behind `/signals` is not ported.
+- **It differs from the server on purpose in one place** (named in that
+  test): `/auth/session` is always signed in. There is one person, and the
+  phone's lock screen is the lock.
 
   And in two that no contract exercises, both from the storage budget below:
   a session save or shelf keep past it is refused with
