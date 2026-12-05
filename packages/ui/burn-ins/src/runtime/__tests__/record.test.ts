@@ -83,6 +83,40 @@ describe("the recording protocol", () => {
     ])
   })
 
+  it("refuses a burn-in over scenes in a layout it isn't drawn in, naming the layout", () => {
+    const r = drawing()
+    const bar = {
+      kind: "title-bar",
+      design: "sideline-v1",
+      params: SAMPLES["title-bar"],
+      startFrame: 0,
+      frames: 30,
+      layout: "sideline-talk",
+    }
+    const frame = { width: 1920, height: 1080 }
+    expect(
+      r.check({
+        burnIns: [{ ...bar, layouts: ["sideline-talk", "cards"] }],
+        fps: 30,
+        frame,
+      })
+    ).toEqual([
+      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards, which a scene under it uses",
+    ])
+    expect(
+      r.check({
+        burnIns: [
+          {
+            ...bar,
+            layouts: ["sideline-talk", "sideline-card", "sideline-moment"],
+          },
+        ],
+        fps: 30,
+        frame,
+      })
+    ).toEqual([])
+  })
+
   it("waits for the moment to be drawn before answering", async () => {
     const r = createRecorder(ports)
     expect(

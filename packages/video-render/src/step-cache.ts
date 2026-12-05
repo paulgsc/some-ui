@@ -235,8 +235,9 @@ export function withCachedFfmpeg(
  * `ports` with every burn-in it records kept in `cache`, keyed by what the
  * recording draws: its kind, its design (a design is frozen once a video
  * used it, `@some-ui/burn-ins`), its params (for a scene's captions, its
- * words and their times), how many frames it lasts and the frame it is drawn
- * in. Where it is laid, and the file it is written to, are not in the key,
+ * words and their times), how many frames it lasts, the frame it is drawn
+ * in, and its layout unless it is `cards` (so a key made before layouts
+ * existed still finds its recording). Where it is laid, and the file it is written to, are not in the key,
  * so a scene that moves in the video still finds its recording.
  */
 export function withCachedBurnIns(
@@ -256,6 +257,7 @@ export function withCachedBurnIns(
         params: r.params,
         frames: r.frames,
         frame: r.frame,
+        ...(r.layout === "cards" ? {} : { layout: r.layout }),
       })
       const kept = await keptStep(
         cache,

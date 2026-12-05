@@ -171,6 +171,14 @@ export const BurnInKindSchema = z.string().regex(/^[a-z][a-z-]{0,31}$/)
 export const BurnInDesignSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
 
 /**
+ * How a scene's frame is arranged for its burn-ins (PDIP2, #3668), as a
+ * name `@some-ui/burn-ins` knows (its `LAYOUTS`): `cards` unless a series
+ * version or the scene names another. The recorder's page refuses a name it
+ * doesn't know, as it refuses a kind.
+ */
+export const BurnInLayoutSchema = z.string().regex(/^[a-z][a-z-]{0,31}$/)
+
+/**
  * A layer code draws into the frame (STUDIO ST15): its kind, the frozen
  * design it is drawn in, and this video's data for it. A burn-in that names
  * no design is drawn in the one its series version names for the kind
@@ -376,6 +384,8 @@ export const ShotSchema = z.object({
     })
     .default({}),
   burnIns: z.array(BurnInSchema).default([]),
+  /** This scene's layout for its burn-ins, over its series version's. */
+  layout: BurnInLayoutSchema.optional(),
   idea: IdeaSchema.default({ origin: "agent" }),
   /** What is said over it, in a spoken cards essay (EXPLAIN6). */
   spoken: SpokenSchema.optional(),

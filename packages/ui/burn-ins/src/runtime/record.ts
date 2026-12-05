@@ -18,7 +18,8 @@
  * - `check({ burnIns, fps, frame })`, before any is recorded, gives every
  *   pair of a video's burn-ins that would draw in one region at one moment
  *   of that frame (`lib/clash.ts`; the short when it names none), each in
- *   its own `layout`, so the renderer refuses the video instead.
+ *   its own `layout`, and every burn-in not drawn in each layout of the
+ *   scenes it spans (`layouts`), so the renderer refuses the video instead.
  *
  * The frame is `frameAt`'s, so the recording is the preview at that moment.
  * This runtime owns the waiting; the component only draws the snapshot and
@@ -30,6 +31,7 @@ import {
   frameAt,
   prepare,
   runtimeMs,
+  spanProblems,
   type BurnInData,
   type BurnInFrame,
   type Prepared,
@@ -71,8 +73,15 @@ type LoadRequest = BurnInData & {
   readonly layout?: string
 }
 
-/** A burn-in placed in the video, its layout by name, as the cut list says it. */
-type CheckRequest = Omit<PlacedBurnIn, "layout"> & { readonly layout?: string }
+/**
+ * A burn-in placed in the video, its layout by name, and the layouts of the
+ * scenes it is drawn over (every scene's, for one over the whole video), as
+ * the cut list says them.
+ */
+type CheckRequest = Omit<PlacedBurnIn, "layout"> & {
+  readonly layout?: string
+  readonly layouts?: ReadonlyArray<string>
+}
 
 export type Recorder = {
   readonly load: (
@@ -156,13 +165,20 @@ export function createRecorder(ports: RecordPorts): Recorder {
       // A layout the page doesn't know is refused here, by name, rather
       // than skipped as a burn-in `clashes` can't prepare.
       const unknown = burnIns.flatMap((b) =>
-        b.layout === undefined || isLayout(b.layout)
-          ? []
-          : [`${burnInName(b)}: no such layout: ${b.layout}`]
+        [b.layout, ...(b.layouts ?? [])].flatMap((l) =>
+          l === undefined || isLayout(l)
+            ? []
+            : [`${burnInName(b)}: no such layout: ${l}`]
+        )
       )
-      if (unknown.length > 0) return unknown
+      if (unknown.length > 0) return [...new Set(unknown)]
+      // One over scenes of several layouts is drawn in each of them.
+      const unspanned = burnIns.flatMap((b) =>
+        spanProblems(b, (b.layouts ?? []).filter(isLayout))
+      )
+      if (unspanned.length > 0) return unspanned
       return clashes(
-        burnIns.map(({ layout, ...b }) =>
+        burnIns.map(({ layout, layouts: _spans, ...b }) =>
           isLayout(layout) ? { ...b, layout } : b
         ),
         fps,

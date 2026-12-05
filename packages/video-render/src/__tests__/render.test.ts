@@ -686,6 +686,38 @@ describe("render", () => {
       "captions over S1",
     ])
 
+    // Each is asked for in its scene's layout (PDIP2): the scene's own, or
+    // its series version's; one over the whole video in every scene's.
+    const laid: Array<string> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s, i) =>
+          i === 1 ? { ...s, layout: "sideline-card" } : s
+        ),
+      },
+      { ...series(), layout: "sideline-talk" },
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          laid.push(
+            ...requests.map(
+              (r) => `${r.kind} in ${r.layout} over ${r.layouts.join(", ")}`
+            )
+          )
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b5", out: "out-b5/video.mp4" }
+    )
+    expect(laid).toEqual([
+      "authorship in sideline-talk over sideline-talk, sideline-card",
+      "headline in sideline-talk over sideline-talk",
+      "headline in sideline-card over sideline-card",
+      "captions in sideline-talk over sideline-talk",
+    ])
+
     const recorded: Array<string> = []
     const marks: Array<unknown> = []
     const captions: Array<unknown> = []
