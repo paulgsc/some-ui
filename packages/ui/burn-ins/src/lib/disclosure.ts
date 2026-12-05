@@ -81,7 +81,8 @@ export function drawDisclosure(
   const inner = {
     x: band.x + PAD.x,
     y: band.y,
-    width: band.width - 2 * PAD.x,
+    // One pixel short, for the pixel the plate adds past its longest line.
+    width: band.width - 2 * PAD.x - 1,
     height: band.height,
   }
   for (let size = SIZE_PX; size >= FLOOR_PX; size -= 2) {

@@ -7,9 +7,11 @@
  *
  * Each burn-in is read in its own scene's layout (`./geometry`). Burn-ins of
  * two scenes are never up together, but one over the whole video is up with
- * every scene's, so names are compared across layouts: that compares places
- * because a region's name keeps one box in every layout of a frame (the
- * family test in `__tests__/placement.test.ts`).
+ * every scene's, whatever layouts they are in. So two burn-ins clash when a
+ * region one draws in overlaps a region the other draws in, each region
+ * taken in its own burn-in's layout. Within one layout that is the same
+ * region, since a layout's regions never overlap; across layouts it is any
+ * two that share ground (a cards caption band under a sideline disclosure).
  */
 
 import type { BurnInData, Prepared } from "./burn-in"
@@ -18,6 +20,7 @@ import {
   geometryOf,
   overlaps,
   type AnyGeometry,
+  type Box,
   type FrameSize,
   type Layout,
 } from "./geometry"
@@ -31,18 +34,33 @@ export type PlacedBurnIn = BurnInData & {
   readonly layout?: Layout
 }
 
-/** The regions a burn-in draws in, `atMs` into its run. */
+type Claimed = { readonly name: string; readonly box: Box }
+
+/** The regions a burn-in draws in, `atMs` into its run, with their boxes. */
 function regionsAt(
   g: AnyGeometry,
   p: Prepared,
   atMs: number
-): ReadonlySet<string> {
+): ReadonlyArray<Claimed> {
   const boxes = boxesOf(frameAt(p, atMs))
-  return new Set(
-    Object.entries(g.regions)
-      .filter(([, region]) => boxes.some((box) => overlaps(box, region)))
-      .map(([name]) => name)
-  )
+  return Object.entries(g.regions)
+    .filter(([, region]) => boxes.some((box) => overlaps(box, region)))
+    .map(([name, box]) => ({ name, box }))
+}
+
+/** The names of the regions either claims where the two share ground. */
+function sharedGround(
+  mine: ReadonlyArray<Claimed>,
+  theirs: ReadonlyArray<Claimed>
+): ReadonlyArray<string> {
+  const names = new Set<string>()
+  for (const m of mine)
+    for (const t of theirs)
+      if (overlaps(m.box, t.box)) {
+        names.add(m.name)
+        names.add(t.name)
+      }
+  return [...names]
 }
 
 /**
@@ -80,7 +98,7 @@ export function clashes(
           other.p,
           ((f - other.b.startFrame) * 1000) / fps
         )
-        const shared = [...mine].filter((r) => theirs.has(r))
+        const shared = sharedGround(mine, theirs)
         if (shared.length > 0) {
           problems.push(
             `${burnInName(one.b)} and ${burnInName(other.b)} both draw in the ${shared.join(" and ")} at ${(f / fps).toFixed(2)} s`

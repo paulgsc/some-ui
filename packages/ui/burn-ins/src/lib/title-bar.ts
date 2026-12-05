@@ -51,7 +51,7 @@ export const TitleBarParamsSchema = z
       )
       .min(1)
       .max(MAX_CHIPS),
-    /** What the bar shows from each moment on, the first from the start. */
+    /** What the bar shows from each moment on, in ms after it starts, the first from the start. */
     states: z
       .array(
         z.strictObject({
@@ -224,7 +224,7 @@ export function drawTitleBar(
   }
 }
 
-/** The bar `t` ms into the video: the last state that has begun. */
+/** The bar `t` ms after it starts: the last state that has begun. */
 export function titleBarAt(d: TitleBarDrawing, t: number): TitleBarFrame {
   const state =
     [...d.states].reverse().find((s) => s.fromMs <= t) ?? d.states[0]

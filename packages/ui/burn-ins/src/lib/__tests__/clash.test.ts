@@ -143,6 +143,25 @@ describe("burn-ins over a conversation essay's sideline scenes", () => {
     ).toEqual([])
   })
 
+  it("refuses cards captions over the whole video with a sideline scene's disclosure, whose bands share ground", () => {
+    const captions = placed("captions", "gridiron", SAMPLES.captions, WHOLE)
+    expect(
+      clashes([captions, disclosure("sideline-talk")], FPS, LANDSCAPE).join()
+    ).toMatch(
+      /both draw in the (lower-third and disclosure|disclosure and lower-third)/
+    )
+  })
+
+  it("refuses a sideline title bar over the whole video with a cards scene's headline, whose bands share ground", () => {
+    const headline = placed("headline", "v1", SAMPLES.headline, {
+      startFrame: 30,
+      frames: 60,
+    })
+    expect(
+      clashes([bar("sideline-talk"), headline], FPS, LANDSCAPE).join()
+    ).toMatch(/both draw in the (title-bar and header|header and title-bar)/)
+  })
+
   it("refuses two title bars, read in different scenes' layouts, by the one region they share", () => {
     expect(
       clashes([bar("sideline-talk"), bar("sideline-moment")], FPS, LANDSCAPE)

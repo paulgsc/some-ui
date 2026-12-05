@@ -501,24 +501,23 @@ export function prepare(
     return { ok: false, problems: [`${name}: ${unsupported}`] }
   if (!isKind(b.kind)) return { ok: false, problems: [`${name}: no such kind`] }
   const kind = b.kind
-  const layouts = layoutsOfKind(kind)
-  if (!layouts.includes(layout))
-    return {
-      ok: false,
-      problems: [
-        `${name}: it is drawn in the ${layouts.join(" or ")} layout, not ${layout}`,
-      ],
-    }
+  if (!layoutsOfKind(kind).includes(layout)) return notIn(name, kind, layout)
   const g = geometryOf(frame, layout)
   return g.layout === "cards"
     ? prepareCards(name, kind, b, g)
     : prepareSideline(name, kind, b, g)
 }
 
-/** Why `kind` can't be drawn in `layout`, for a branch `REGIONS_OF` rules out. */
-const notIn = (name: string, layout: Layout): Parsed<Prepared> => ({
+/**
+ * Why `kind` can't be drawn in `layout`, from `REGIONS_OF`. `prepare` asks
+ * it first; the switches' own branches for a kind out of their family only
+ * keep them total, and say the same.
+ */
+const notIn = (name: string, kind: Kind, layout: Layout): Parsed<Prepared> => ({
   ok: false,
-  problems: [`${name}: it isn't drawn in the ${layout} layout`],
+  problems: [
+    `${name}: it is drawn in the ${layoutsOfKind(kind).join(" or ")} layout, not ${layout}`,
+  ],
 })
 
 /** A kind drawn in a sideline layout: the conversation essay's (PDIP2). */
@@ -546,7 +545,7 @@ function prepareSideline(
         : c
     }
     case "disclosure": {
-      if (g.layout === "sideline-moment") return notIn(name, g.layout)
+      if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
       const c = checked(
         name,
         DISCLOSURE_DESIGNS,
@@ -576,7 +575,7 @@ function prepareSideline(
     case "flow":
     case "bars":
     case "host": {
-      return notIn(name, g.layout)
+      return notIn(name, kind, g.layout)
     }
     default: {
       return assertNever(kind)
@@ -766,7 +765,7 @@ function prepareCards(
     }
     case "title-bar":
     case "disclosure": {
-      return notIn(name, g.layout)
+      return notIn(name, kind, g.layout)
     }
     default: {
       return assertNever(kind)
