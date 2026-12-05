@@ -147,6 +147,11 @@ export const WORDS = {
       name: "Chalk",
       about: "Soft white words that pop in one by one, with no colour change.",
     },
+    sideline: {
+      name: "Sideline",
+      about:
+        "A dark plate with who says it on a chip above, in their colour; words still to come dim, the word being said bright, and a word carrying a feeling in that feeling's colour from the moment it is said.",
+    },
     v1: {
       name: "Build Journal",
       about:

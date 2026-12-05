@@ -1,0 +1,20 @@
+{
+  "id": "C1712",
+  "made": "2026-12-05",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/burn-ins/src/lib/captions/theme.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/captions/layout.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/whose.ts"
+  ],
+  "chose": "The sideline captions are a fourth caption look, `sideline`, in the existing family, not a kind of their own. It draws a speaker chip in whose colour, owner gold or agent steel, the disclosure's two tones from one shared table. Words still to come show dim, and a said word takes its feeling's colour from a table keyed by the host's emotions. The colours are the reference essay's: intuition gold, curious blue, frustrated red, perplexed violet, ceremonious amber. Its type is Barlow Condensed 48 px, the burn-ins' one embeddable font and Studio's smallest size, not the reference's Inter. Captions sit in the sideline `captions` band, 8 px above its foot. The look is in THEME_IDS, so the phone's Studio offers it too.",
+  "options": [
+    "a fourth look in the caption family, offered in Studio (taken)",
+    "a sideline-only captions kind",
+    "keep the look out of Studio's list",
+    "reuse EMOTION_TINTS, which leaves intuition, curious and perplexed untinted"
+  ],
+  "gray": "The owner would see the captions in a condensed face rather than the essay's Inter, a fourth caption look in Studio, and which feelings colour their words.",
+  "undo": "Edit THEMES.sideline (a new look id once a published video used it), or filter it from Studio's list in apps/www's caption-look.",
+  "refs": ["#3668"]
+}

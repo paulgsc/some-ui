@@ -6,11 +6,13 @@
  * moment without a clock.
  */
 
-import type { Geometry } from "@burn-ins/lib/geometry"
-
-import { layoutCaption, type CaptionLayout } from "./layout"
+import {
+  layoutCaption,
+  type CaptionGeometry,
+  type CaptionLayout,
+} from "./layout"
 import type { CaptionTheme } from "./theme"
-import type { Caption } from "./timing"
+import type { Caption, WordNote } from "./timing"
 
 /** Said already, being said, or still to come. */
 type WordState = "said" | "now" | "ahead"
@@ -22,6 +24,21 @@ type FrameWord = {
   readonly state: WordState
   /** Pop-in progress, 0 (not shown) to 1 (settled). */
   readonly pop: number
+  /**
+   * Its colour once said, for the feeling it carries most, when the look
+   * has one for it (`CaptionTheme.tints`); absent, it takes the look's.
+   */
+  readonly tint?: string
+}
+
+/** The colour `theme` gives the feeling `notes` carry most, if any. */
+function tintOf(
+  notes: ReadonlyArray<WordNote> | undefined,
+  theme: CaptionTheme
+): string | undefined {
+  if (notes === undefined || theme.tints === undefined) return undefined
+  const strongest = [...notes].sort((a, b) => b.weight - a.weight)[0]
+  return strongest === undefined ? undefined : theme.tints[strongest.emotion]
 }
 
 export type CaptionFrame =
@@ -39,7 +56,7 @@ export const clamp01 = (x: number): number => Math.max(0, Math.min(1, x))
 export function frameAt(
   captions: ReadonlyArray<Caption>,
   theme: CaptionTheme,
-  geometry: Geometry,
+  geometry: CaptionGeometry,
   t: number
 ): CaptionFrame {
   const index = captions.findIndex((c) => c.startMs <= t && t < c.endMs)
@@ -57,18 +74,20 @@ export function frameAt(
   const rows = caption.rows.map((row) =>
     row.map((w): FrameWord => {
       const at = i++
+      const tint = tintOf(w.notes, theme)
       return {
         text: w.text,
         startMs: w.startMs,
         state: at < now ? "said" : at === now ? "now" : "ahead",
         pop: popInMs === 0 ? 1 : clamp01((t - w.startMs) / popInMs),
+        ...(tint === undefined ? {} : { tint }),
       }
     })
   )
   return {
     caption: index,
     rows,
-    layout: layoutCaption(caption.rows, theme, geometry),
+    layout: layoutCaption(caption.rows, theme, geometry, caption.speaker),
   }
 }
 

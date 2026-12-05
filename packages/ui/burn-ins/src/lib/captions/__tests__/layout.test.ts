@@ -7,6 +7,7 @@ import {
   FRAMES,
   geometryOf,
   inside,
+  LANDSCAPE,
   PORTRAIT,
 } from "@burn-ins/lib/geometry"
 import { breakLines } from "@burn-ins/lib/lines"
@@ -59,14 +60,42 @@ describe("the safe area", () => {
     }
   )
 
+  it.each(
+    THEME_IDS.flatMap((id) =>
+      (["sideline-talk", "sideline-card"] as const).map((layout) => ({
+        id,
+        layout,
+      }))
+    )
+  )(
+    "holds two full rows of a look and its speaker's chip in a sideline's captions band ($id, $layout)",
+    ({ id, layout }) => {
+      const g = geometryOf(LANDSCAPE, layout)
+      if (g.layout === "cards" || g.layout === "sideline-moment")
+        throw new Error("no captions band")
+      const theme = sizedFor(THEMES[id], g)
+      const row = [{ text: "MMMM" }]
+      const { box, chip } = layoutCaption([row, row], theme, g, {
+        name: "WWWWWWWWWWWWWWWW",
+        whose: "owner",
+      })
+      expect(inside(box, g.regions.captions)).toBe(true)
+      if (theme.speaker !== undefined) {
+        expect(chip).toBeDefined()
+        expect(chip && inside(chip.box, g.regions.captions)).toBe(true)
+      }
+    }
+  )
+
   it.each(CASES)(
     "shrinks a word too long for a line to fit ($id, $frame)",
     ({ id, g }) => {
       const theme = sizedFor(THEMES[id], g)
-      // Twice over in the 16:9 video, whose lines run nearly twice as wide.
+      // Three times over in the 16:9 video, whose lines run nearly twice as
+      // wide, so it overruns even the smallest look's (sideline's) type.
       const word = "Supercalifragilisticexpialidocious-and-then-some"
       const layout = layoutCaption(
-        [[{ text: g.frame === PORTRAIT ? word : word.repeat(2) }]],
+        [[{ text: g.frame === PORTRAIT ? word : word.repeat(3) }]],
         theme,
         g
       )
