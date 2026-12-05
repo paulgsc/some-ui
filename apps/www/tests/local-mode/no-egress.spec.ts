@@ -250,11 +250,10 @@ test.describe("the lan build, with an account", () => {
 
   test.beforeAll(async () => {
     served = await serveBuild(skipUnlessBuilt("lan").dir, "/")
-    // A live session, a push identity, and nothing else.
+    // A live session, and nothing else.
     stub = await startFileHost(app().origin, {
       "/auth/session": { expiresAt: Date.now() + 3_600_000 },
       "/sessions": [],
-      "/push/vapid-key": { public_key: "", topics: ["lesson-ready"] },
     })
   })
 
@@ -289,33 +288,23 @@ test.describe("the lan build, with an account", () => {
     return [...host().received]
   }
 
-  test("tells the server nothing about behaviour until the person opts in", async ({
-    page,
-  }) => {
-    const received = await visitAsAccount(page, { choice: "account" })
+  for (const reporting of [undefined, true]) {
+    test(`tells the server nothing about behaviour${reporting ? ", even with the retired opt-in remembered on" : ""}`, async ({
+      page,
+    }) => {
+      const received = await visitAsAccount(page, {
+        choice: "account",
+        ...(reporting ? { reporting } : {}),
+      })
 
-    // The account is in use: the session was checked and its sessions read ...
-    expect(received.some((r) => r.path.endsWith("/auth/session"))).toBe(true)
-    expect(received.some((r) => r.path.endsWith("/sessions"))).toBe(true)
-    // ... and nothing about when or what they study, nor a push identity.
-    expect(received.filter((r) => BEHAVIOUR.test(r.path))).toEqual([])
-    await expect(
-      page.getByRole("switch", { name: /reminders and progress sync/i })
-    ).not.toBeChecked()
-  })
-
-  test("reaches for push once the person has opted in, which is the control for the test above", async ({
-    page,
-  }) => {
-    const received = await visitAsAccount(page, {
-      choice: "account",
-      reporting: true,
+      // The account is in use: the session was checked and its sessions read ...
+      expect(received.some((r) => r.path.endsWith("/auth/session"))).toBe(true)
+      expect(received.some((r) => r.path.endsWith("/sessions"))).toBe(true)
+      // ... and nothing about when or what they study, nor a push identity:
+      // the browser's reminders were retired (#3691).
+      expect(received.filter((r) => BEHAVIOUR.test(r.path))).toEqual([])
     })
-    expect(received.some((r) => r.path.endsWith("/push/vapid-key"))).toBe(true)
-    await expect(
-      page.getByRole("switch", { name: /reminders and progress sync/i })
-    ).toBeChecked()
-  })
+  }
 })
 
 test.describe("the Pages build", () => {

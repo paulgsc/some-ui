@@ -282,7 +282,7 @@ What it cannot see, by construction:
 - **Code with no mapping** (a JSON module, a virtual module) belongs to its chunk only.
 - **Files copied from `public/`**, which are not chunks, so no module rule reaches them. They
   are checked by name instead: `build.paths.ts`'s `offPathPublicFiles` lists what a profile
-  never loads (the APK's résumé PDFs and the web-push service worker `sw.js`), `vite.config.ts`
+  never loads (the APK's résumé PDFs and the retired study-nudge worker `sw.js`), `vite.config.ts`
   removes those from its output, and the check fails on one still there or on a name that
   matches nothing in `public/`. A file not on that list ships in every profile unexamined.
 - **A module every profile ships**, but one of them never runs: the comparison has nothing to

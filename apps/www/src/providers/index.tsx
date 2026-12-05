@@ -16,10 +16,8 @@ export const AppProviders = ({
 }): JSX.Element => {
   // This tree renders on the public landing page and the passkey screen too,
   // not just the dashboard. `StudyNudgeWatcher` waits until the learner's data
-  // authority is decided, then runs for both: on the account the server
-  // delivers and the watcher reconciles its push subscription, on the device
-  // the client's own policy reminds them while a tab is open, and nothing is
-  // sent to anyone (`clientOwnsNudgeDelivery`).
+  // authority is decided; it schedules reminders on the phone and does
+  // nothing in a browser (#3691).
   const decided = useAuthority().kind !== "pending"
 
   return (

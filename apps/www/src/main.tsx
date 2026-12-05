@@ -24,7 +24,6 @@ import { sweepOrphans } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
 import { sweepSceneVoice } from "@/lib/scene-voice"
 import { installShareSidecar } from "@/lib/share-files"
-import { releasePushWhenLeavingTheAccount } from "@/lib/study-nudge/leave-account"
 import { listenForWingEntry } from "@/lib/wings/entry"
 import { ErrorState, NotFound, RoutePending } from "@/components/housekeeping"
 
@@ -75,8 +74,6 @@ seedDemo()
 
 // A browser subscribed to push while signed in must not stay subscribed once
 // the learner's data is no longer the account's. No request is made to do it.
-releasePushWhenLeavingTheAccount()
-
 const router = createRouter({
   routeTree,
   basepath: import.meta.env.BASE_URL,

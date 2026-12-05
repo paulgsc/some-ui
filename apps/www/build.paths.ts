@@ -50,7 +50,8 @@ const OFF_PATH_PUBLIC_FILES: Readonly<Record<Profile, ReadonlyArray<RegExp>>> =
       // The app's service worker and install manifest, and the manifest's
       // icons: the public site carries no app (C1055, #3401), so nothing
       // registers the worker. One a browser registered on an earlier deploy
-      // has no fetch handler (public/sw.js), so it serves no page.
+      // is replaced by public/sw.js, which unregisters itself, only on an
+      // origin that serves it.
       /^sw\.js$/,
       /^manifest\.json$/,
       /^logo(192|512)\.png$/,
@@ -60,8 +61,8 @@ const OFF_PATH_PUBLIC_FILES: Readonly<Record<Profile, ReadonlyArray<RegExp>>> =
       // What scripts/sync-resume.mjs copies in for /resume, which is not on
       // the Android app's surface (src/lib/app-surface).
       /^resume.*\.pdf$/,
-      // The web-push service worker: src/lib/study-nudge/service-worker.ts
-      // never registers it in this build, which nudges natively.
+      // The retired study-nudge worker (#3691): only a browser that
+      // registered the old one ever fetches it, and this build never did.
       /^sw\.js$/,
     ],
   }

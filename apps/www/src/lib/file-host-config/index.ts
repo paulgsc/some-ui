@@ -35,9 +35,8 @@ export const DEFAULT_FILE_HOST_PORT = 3000
 
 /**
  * Same-origin prefix that reverse-proxies to `file_host`. Kept in step by
- * hand with nginx.https.conf's `location` blocks, vite.config.ts's
- * `server.proxy`, and `public/sw.js` (which rebuilds it from
- * `self.registration.scope`; see the note beside `NUDGE_TAG` there).
+ * hand with nginx.https.conf's `location` blocks and vite.config.ts's
+ * `server.proxy`.
  */
 export const FILE_HOST_PROXY_PATH = "/api/file-host"
 

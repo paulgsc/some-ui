@@ -7,6 +7,9 @@
  * failures injected by spying on `SettingsRepository.prototype.save`; there
  * is no `fetch` to sabotage. A non-`FileHost*Error` maps to
  * `toIntentError`'s `kind: "unknown"`, always retryable.
+ *
+ * As the phone renders it: only the phone has a form here (#3691), and its
+ * voice picker is stubbed, since these tests edit the reminders.
  */
 
 import type { JSX } from "react"
@@ -74,10 +77,15 @@ vi.mock("@/components/settings/study-nudge-section", () => ({
   ),
 }))
 
+vi.mock("@/components/settings/device-voice-field", () => ({
+  DeviceVoiceField: (): null => null,
+}))
+
 const { Route } = await import("@/routes/_dashboard/practice/settings")
 const SettingsRoute = routeComponent(Route)
 
 beforeEach(() => {
+  vi.stubEnv("VITE_DEVICE_BACKEND", "true")
   toastSpy.mockClear()
   saveSettingsSpy.mockClear()
   window.localStorage.clear()
@@ -87,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllEnvs()
 })
 
 afterAll(() => {
@@ -194,5 +203,23 @@ describe("settings: save keeps what it does not edit", () => {
     expect(saved.audio.speech.enabled).toBe(false)
     // And the form's own edit goes with it.
     expect(saved.notifications.enabled).toBe(!DEFAULT_NUDGE_PREFERENCES.enabled)
+  })
+})
+
+describe("settings: in a browser", () => {
+  it("offers nothing to edit, and says reminders come from the phone (#3691)", async () => {
+    vi.stubEnv("VITE_DEVICE_BACKEND", "false")
+    render(
+      withQueryClient(
+        <ThemeProvider>
+          <SettingsRoute />
+        </ThemeProvider>
+      )
+    )
+    expect(
+      await screen.findByText(/study reminders come from the phone app/i)
+    ).toBeTruthy()
+    expect(screen.queryByText("Toggle reminders")).toBeNull()
+    expect(screen.queryByRole("button", { name: /save changes/i })).toBeNull()
   })
 })

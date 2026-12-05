@@ -2,8 +2,8 @@
  * Should the app interrupt you right now to say a session is waiting?
  *
  * Pure (no `Notification`, `navigator`, `localStorage` or clock of its own),
- * so when an interruption is welcome can be tested at any hour; the browser
- * plumbing lives in `service-worker.ts`.
+ * so when an interruption is welcome can be tested at any hour; the phone's
+ * plumbing lives in `native.ts`.
  *
  * A badly timed nudge teaches people to dismiss the app's notifications on
  * sight, so every reason to stay quiet is named (`NudgeSilentReason`): the
