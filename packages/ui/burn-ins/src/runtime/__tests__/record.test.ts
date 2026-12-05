@@ -100,7 +100,7 @@ describe("the recording protocol", () => {
         frame: { width: 1920, height: 1080 },
       })
     ).toEqual([
-      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards (a scene under it is in the cards layout)",
+      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards (in the cards layout of a scene under it)",
     ])
   })
 
@@ -128,7 +128,7 @@ describe("the recording protocol", () => {
           frame: { width: 1920, height: 1080 },
         })
       ).toEqual([
-        "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands (a scene under it is in the sideline-card layout)",
+        "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands (in the sideline-card layout of a scene under it)",
       ])
     }
   )
@@ -151,7 +151,7 @@ describe("the recording protocol", () => {
         frame,
       })
     ).toEqual([
-      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards (a scene under it is in the cards layout)",
+      "the title-bar burn-in (sideline-v1): it is drawn in the sideline-talk or sideline-card or sideline-moment layout, not cards (in the cards layout of a scene under it)",
     ])
     expect(
       r.check({

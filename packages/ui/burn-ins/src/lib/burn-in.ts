@@ -299,15 +299,18 @@ export function spanProblems(
   spans: ReadonlyArray<Layout>,
   frame: FrameSize
 ): ReadonlyArray<string> {
-  return [...new Set(spans)].flatMap((layout) => {
+  // Each problem once, with every layout it comes up in.
+  const layoutsOf = new Map<string, Array<Layout>>()
+  for (const layout of new Set(spans)) {
     const p = prepare(b, frame, layout)
-    return p.ok
-      ? []
-      : p.problems.map(
-          (problem) =>
-            `${problem} (a scene under it is in the ${layout} layout)`
-        )
-  })
+    if (p.ok) continue
+    for (const problem of p.problems)
+      layoutsOf.set(problem, [...(layoutsOf.get(problem) ?? []), layout])
+  }
+  return [...layoutsOf].map(
+    ([problem, layouts]) =>
+      `${problem} (in the ${layouts.join(" and ")} layout of a scene under it)`
+  )
 }
 
 /** The regions `kind` draws in, in `layout`; empty when it isn't drawn there. */
