@@ -303,7 +303,7 @@ function buckets(
 const ROUTES = [
   { route: "/api/sessions", share: 0.45, p95: 0.06 },
   { route: "/api/jobs/digest", share: 0.25, p95: 0.12 },
-  { route: "/api/signals", share: 0.2, p95: 0.03 },
+  { route: "/api/studio/sittings", share: 0.2, p95: 0.03 },
   { route: "/ws", share: 0.1, p95: 0.02 },
 ] as const
 
@@ -317,7 +317,7 @@ const CALLERS = [
     p95: 0.35,
     bytes: 4000,
   },
-  { caller: "nudge", host: "web_push", perMin: 1.5, p95: 0.25, bytes: 800 },
+  { caller: "notice", host: "googleapis", perMin: 1.5, p95: 0.25, bytes: 800 },
   { caller: "snips", host: "github_api", perMin: 0.4, p95: 0.6, bytes: 25_000 },
 ] as const
 
@@ -832,7 +832,7 @@ function allSeries(): ReadonlyArray<Series> {
           "outbound_requests_total",
           { caller, host, outcome: "refused_5xx" },
           (t) =>
-            caller === "nudge" && hourOf(t) >= 12 && hourOf(t) < 12.1
+            caller === "notice" && hourOf(t) >= 12 && hourOf(t) < 12.1
               ? rate(t)
               : 0
         ),
