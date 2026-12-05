@@ -57,11 +57,19 @@ const RECORDS: ReadonlyArray<Folder> = [
 ]
 
 /**
- * Every folder: the records, home's index, and `snips`, a capture's list,
- * which nothing archives or asks back: home keeps no copy of what a capture
- * can make again (owner, 2026-11-21, #3114; `docs/calls/C946.json`).
+ * Every folder: the records, home's index, `snips`, a capture's list, which
+ * nothing archives or asks back: home keeps no copy of what a capture can make
+ * again (owner, 2026-11-21, #3114; `docs/calls/C946.json`), and the deploy
+ * relay's `deploy` and `deployed`, small files whose whole history stays live
+ * so a deploy that went back stays in sight (README, "The deploy relay").
  */
-const ALL: ReadonlyArray<Folder> = [...RECORDS, "index", "snips"]
+const ALL: ReadonlyArray<Folder> = [
+  ...RECORDS,
+  "index",
+  "snips",
+  "deploy",
+  "deployed",
+]
 
 /** Every record but `reflection`, `prompt`, `feedback` and `pickup`, which the routine never asks back (README, "Who may do what"; MI6). */
 export const ASKED: ReadonlyArray<Folder> = RECORDS.filter(
@@ -93,7 +101,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
     role: "routine",
     token: (tokens) => tokens.routine,
     get: ALL,
-    put: ["brief", "scene", "drama", "run", "leetype", "picked"],
+    put: ["brief", "scene", "drama", "run", "leetype", "picked", "deploy"],
     ask: ASKED,
     move: [],
     listen: false,
@@ -101,7 +109,9 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
   home: {
     role: "home",
     token: (tokens) => tokens.home,
-    get: HOME_READS,
+    // The deploy asks too, which home's own timer reads, so a put there rings
+    // nothing (`RINGS` is `HOME_READS`; README, "The deploy relay").
+    get: [...HOME_READS, "deploy"],
     put: [
       "decisions",
       "scout",
@@ -114,6 +124,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
       "feedback",
       "pickup",
       "snips",
+      "deployed",
     ],
     ask: [],
     move: [],

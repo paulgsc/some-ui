@@ -7,6 +7,11 @@
  *   beyond its own (full text: README.md, "Gray-area invariants").
  */
 
+import {
+  deployAppliedRefusal,
+  deployName,
+  deployWantedRefusal,
+} from "./deploy-shapes"
 import { indexRefusal } from "./index-shapes"
 import { isCalendarDay } from "./shape-checks"
 import {
@@ -285,6 +290,22 @@ const FOLDERS: {
     name: /^snips-[0-9a-f]{40}-[1-9]\d{0,19}\.json$/,
     schema: "some-ui.snips/1",
     refuses: snipsRefusal,
+  },
+  deploy: {
+    // An ask that home deploy a release, named for its serial; `-2` and on
+    // for a later ask of the same one (README, "The deploy relay").
+    folder: "deploy",
+    name: deployName("deploy"),
+    schema: "some-ui.deploy-wanted/1",
+    refuses: deployWantedRefusal,
+  },
+  deployed: {
+    // Home's word on a deploy it ran, named for the release's serial; `-2`
+    // and on for a later deploy of the same one.
+    folder: "deployed",
+    name: deployName("deployed"),
+    schema: "some-ui.deploy-applied/1",
+    refuses: deployAppliedRefusal,
   },
 }
 

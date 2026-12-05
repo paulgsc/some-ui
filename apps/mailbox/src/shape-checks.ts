@@ -6,6 +6,8 @@
  */
 
 export const SHA256_HEX = /^[0-9a-f]{64}$/
+/** A git commit: its 40 lower-case hex digits (a capture's, or the server commit carrying a release). */
+export const COMMIT = /^[0-9a-f]{40}$/
 
 export const AUDIO_KEY =
   /audio|sound|wav|webm|ogg|opus|m4a|mp3|base64|bytes|blob/i

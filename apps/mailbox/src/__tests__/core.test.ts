@@ -3624,6 +3624,243 @@ describe("a capture's snip list (SNIPS2, #3116)", () => {
   })
 })
 
+describe("the deploy relay (#3677)", () => {
+  const RELEASE = "7e6a39418502209d9a7f2ea16dc7cbc1ae8db998"
+  const ASK = {
+    schema: "some-ui.deploy-wanted/1",
+    serial: 205,
+    commit: RELEASE,
+    askedAt: "2026-12-05T09:14:00.000Z",
+    by: "coordinator",
+  }
+  const READY = {
+    schema: "some-ui.deploy-applied/1",
+    serial: 205,
+    commit: RELEASE,
+    at: "2026-12-05T09:31:12.000Z",
+    outcome: "ready",
+  }
+  const ROLLED_BACK = {
+    ...READY,
+    outcome: "rolled-back",
+    reason: "file-host did not become healthy in 120 s",
+  }
+  const asking = (
+    d: Deps,
+    body: unknown = ASK,
+    name = "deploy-205.json"
+  ): Promise<Response> => put(d, "deploy", name, { body: JSON.stringify(body) })
+  const telling = (
+    d: Deps,
+    body: unknown = READY,
+    name = "deployed-205.json"
+  ): Promise<Response> =>
+    put(d, "deployed", name, { token: HOME, body: JSON.stringify(body) })
+  const refused = async (
+    response: Promise<Response>,
+    why: string
+  ): Promise<void> => {
+    const answer = await response
+    expect([answer.status, await answer.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  }
+
+  it("the routine asks, home reads the ask and says how it went, and the routine reads that", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await asking(d)).status).toBe(201)
+    expect((await asking(d)).status).toBe(200)
+    // A lazy timer on home reads the asks: nothing rings for one (MB6).
+    expect(rings).toEqual([])
+    const listed = await send(d, "GET", "/v1/deploy/items", { token: HOME })
+    expect(listed.status).toBe(200)
+    const read = await send(d, "GET", "/v1/deploy/items/deploy-205.json", {
+      token: HOME,
+    })
+    expect(await read.text()).toBe(JSON.stringify(ASK))
+
+    expect((await telling(d, ROLLED_BACK)).status).toBe(201)
+    expect((await telling(d, READY, "deployed-205-2.json")).status).toBe(201)
+    expect(rings).toEqual([])
+    const told = await send(d, "GET", "/v1/deployed/items")
+    expect(told.status).toBe(200)
+    expect(await json(told)).toMatchObject({
+      items: [{ name: "deployed-205.json" }, { name: "deployed-205-2.json" }],
+    })
+  })
+
+  it("only the routine asks, only home tells, and home reads no record", async () => {
+    const d = deps()
+    expect(
+      (
+        await put(d, "deploy", "deploy-205.json", {
+          token: HOME,
+          body: JSON.stringify(ASK),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await put(d, "deploy", "deploy-205.json", {
+          token: ARCHIVE,
+          body: JSON.stringify(ASK),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await put(d, "deployed", "deployed-205.json", {
+          body: JSON.stringify(READY),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (await send(d, "GET", "/v1/deployed/items", { token: HOME })).status
+    ).toBe(403)
+    for (const folder of ["deploy", "deployed"]) {
+      expect(
+        (await send(d, "GET", `/v1/${folder}/items`, { token: ARCHIVE })).status
+      ).toBe(200)
+    }
+  })
+
+  it("an earlier outcome stays: a record is never rewritten, and nothing archives or asks one back", async () => {
+    let now = NOW
+    const d: Deps = { ...deps(), now: () => now }
+    expect((await telling(d, ROLLED_BACK)).status).toBe(201)
+    expect((await telling(d, READY)).status).toBe(409)
+    expect((await asking(d)).status).toBe(201)
+    now = new Date(NOW.getTime() + ARCHIVE_MIN_AGE_DAYS * 10 * 86_400_000)
+    const files = [
+      ["deployed", "deployed-205.json", JSON.stringify(ROLLED_BACK)],
+      ["deploy", "deploy-205.json", JSON.stringify(ASK)],
+    ] as const
+    for (const [folder, name, body] of files) {
+      const sha = createHash("sha256").update(body).digest("hex")
+      for (const token of [ROUTINE, HOME, ARCHIVE]) {
+        expect(
+          (
+            await send(d, "DELETE", `/v1/${folder}/items/${name}`, {
+              token,
+              headers: { "if-match": `"${sha}"` },
+            })
+          ).status
+        ).toBe(403)
+        expect(
+          (await send(d, "GET", `/v1/${folder}/archived`, { token })).status
+        ).toBe(403)
+        expect(
+          (await send(d, "PUT", `/v1/${folder}/wanted/${name}`, { token }))
+            .status
+        ).toBe(403)
+      }
+    }
+  })
+
+  it.each([
+    [
+      "an image",
+      { ...ASK, image: "pgathondu/server@sha256:00" },
+      "image is not part of a deploy ask",
+    ],
+    [
+      "a command",
+      { ...ASK, command: "make home-deploy" },
+      "command is not part of a deploy ask",
+    ],
+    ["no serial", { ...ASK, serial: undefined }, "serial must be"],
+    ["a serial of 0", { ...ASK, serial: 0 }, "serial must be"],
+    ["a serial as text", { ...ASK, serial: "205" }, "serial must be"],
+    ["a short commit", { ...ASK, commit: "7e6a394" }, "commit must be"],
+    [
+      "an upper-case commit",
+      { ...ASK, commit: RELEASE.toUpperCase() },
+      "commit must be",
+    ],
+    [
+      "another serial than its name's",
+      { ...ASK, serial: 206 },
+      "the name must carry the serial",
+    ],
+    ["no time", { ...ASK, askedAt: "today" }, "askedAt must be"],
+    ["no asker", { ...ASK, by: "" }, "by must name who asked"],
+    [
+      "an asker with a space",
+      { ...ASK, by: "the coordinator" },
+      "by must name who asked",
+    ],
+  ] as const)("refuses an ask with %s", async (_what, body, why) => {
+    await refused(asking(deps(), body), why)
+  })
+
+  it.each([
+    [
+      "an image",
+      { ...READY, image: "x" },
+      "image is not part of a deploy record",
+    ],
+    [
+      "an outcome home has no word for",
+      { ...READY, outcome: "failed" },
+      "outcome must be",
+    ],
+    [
+      "a reason on a ready deploy",
+      { ...READY, reason: "fine" },
+      "a ready deploy carries no reason",
+    ],
+    [
+      "no reason for a rollback",
+      { ...ROLLED_BACK, reason: undefined },
+      "reason must say why",
+    ],
+    ["a blank reason", { ...ROLLED_BACK, reason: "  " }, "reason must say why"],
+    [
+      "a reason over two lines",
+      { ...ROLLED_BACK, reason: "a\nb" },
+      "reason must say why",
+    ],
+    [
+      "a reason too long",
+      { ...ROLLED_BACK, reason: "no ".repeat(167) },
+      "reason must say why",
+    ],
+    ["no time", { ...READY, at: 7 }, "at must be"],
+    [
+      "another serial than its name's",
+      { ...READY, serial: 204 },
+      "the name must carry the serial",
+    ],
+  ] as const)("refuses a record with %s", async (_what, body, why) => {
+    await refused(telling(deps(), body), why)
+  })
+
+  it("takes a refusal with its reason, and a later ask of the same release under its number", async () => {
+    const d = deps()
+    expect(
+      (
+        await telling(d, {
+          ...READY,
+          outcome: "refused",
+          reason: "serial 205 is not main's current release (206)",
+        })
+      ).status
+    ).toBe(201)
+    expect((await asking(d, ASK, "deploy-205-2.json")).status).toBe(201)
+    for (const name of [
+      "deploy-205-1.json",
+      "deploy-205-100.json",
+      "deploy-0205.json",
+      "deploy-205",
+      "wanted.json",
+    ]) {
+      expect((await asking(d, ASK, name)).status).toBe(422)
+    }
+  })
+})
+
 /**
  * MB7: every body home's mailbox pass puts, as paulgsc/server's
  * `mailbox::pass::transcript_body` and `pickup_body` build it, is taken

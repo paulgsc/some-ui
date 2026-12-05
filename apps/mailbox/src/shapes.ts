@@ -14,6 +14,7 @@
 
 import {
   AUDIO_KEY,
+  COMMIT,
   DRIVE_KEY,
   isInstant,
   isRecord,
@@ -528,8 +529,6 @@ const PICTURE_KEY = /image|picture|png|pixel|frame|audio|bytes|base64|blob/i
 /** The capture's run, as its manifest names it: its id ends the address. */
 const RUN =
   /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/actions\/runs\/([1-9]\d{0,19})$/
-/** A capture's commit: its 40 hex digits, as the bundle's name carries them. */
-const COMMIT = /^[0-9a-f]{40}$/
 const NO_PICTURE = "a snip list carries no picture: a capture makes it again"
 const NO_DRIVE_SNIP = "a snip list names no Drive file"
 
