@@ -727,6 +727,7 @@ function captionRequests(
   if (!asked) return []
   return scenes.flatMap(({ shot, placed }, i) => {
     const words = heardWords(shot)
+    const speaker = speakerOf(shot.shot)
     if (words.length === 0) return []
     const id = shot.shot.id
     return [
@@ -736,10 +737,9 @@ function captionRequests(
           kind: asked.kind,
           design: design(asked, series),
           params: {
-            lines: spokenLines(words).map((line) => {
-              const speaker = speakerOf(shot.shot)
-              return speaker === undefined ? line : { ...line, speaker }
-            }),
+            lines: spokenLines(words).map((line) =>
+              speaker === undefined ? line : { ...line, speaker }
+            ),
           },
           startFrame: placed.startFrame,
           frames: framesUntilNext(placement, i),

@@ -485,6 +485,8 @@ export function retimed(
       text: w.text,
       startMs,
       endMs: Math.max(startMs, on(w.endMs)),
+      // The feelings a conversation's notes gave it, which tint its caption.
+      ...(w.notes === undefined ? {} : { notes: w.notes }),
     }
   })
   // Forward: each at least `least`, starting no sooner than the last ends.
