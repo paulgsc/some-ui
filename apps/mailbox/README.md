@@ -28,7 +28,10 @@ records as the take's pickup (CONVEYOR3, #2875). For the video essays: each **sn
 (`snips`), the manifest of a capture of the app's screens that home fetched (SNIPS2, #3116),
 so the routine can name a snip in an essay without ever seeing a picture. For the Build Journal:
 the build-journal session's **list of the Studio takes Drive holds** (`drive-takes-…` in
-`brief`), SHA-256s only, so home can tell the phone which takes Drive has too. Each side
+`brief`), SHA-256s only, so home can tell the phone which takes Drive has too. For home's
+releases: an agent's **ask that home deploy** `main`'s current release (`deploy`), its serial
+and commit only, and home's **word on each deploy** it ran (`deployed`), so the coordinator
+learns what home runs without reaching home (#3677). Each side
 reaches it with its own token, so the files move between them without a hand-carried step.
 
 ## Why it exists
@@ -51,6 +54,8 @@ cloud routine ◀──GET pickup── [ mailbox ] ◀──PUT pickup── ho
 cloud routine ──PUT picked──▶ [ mailbox ] ◀──GET picked── home ──▶ phone (picked up, with its issue)
 cloud routine ◀──GET snips── [ mailbox ] ◀──PUT snips── home ◀── GitHub (a capture's bundle it fetched)
 build journal ──PUT brief (drive-takes)──▶ [ mailbox ] ◀──GET brief── home ──▶ phone (Drive has it)
+coordinator ──PUT deploy──▶ [ mailbox ] ◀──GET deploy── home (a lazy timer) ──▶ deploys main's release
+coordinator ◀──GET deployed── [ mailbox ] ◀──PUT deployed── home (after every deploy it ran)
                                            [ mailbox ] ──ring──▶ home (a socket home holds open)
 ```
 
@@ -125,7 +130,7 @@ Every request needs `Authorization: Bearer <token>`. Every answer is JSON, or th
 | anything else                                            | `404`; a method the path does not take is `405` with `Allow`. A missing or wrong token is `401`, a token that may not do this is `403`, and storage failing is `503`.                                                                                                                                                                                   |
 
 The folders are `brief`, `decisions`, `scout`, `scene`, `drama`, `run`, `opened`, `leetype`,
-`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked` and `snips`. `brief` also holds the
+`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy` and `deployed`. `brief` also holds the
 build-journal session's lists of the takes Drive holds (`drive-takes-…`) and the Monday
 routine's weeks of Rust Rounds (`rust-week-…`) and the essays that answer them
 (`rust-essay-…`), and the interview week's routine's weeks (`interview-week-…`), which home finds in the listing it makes of
@@ -146,7 +151,7 @@ WebSocket open on `GET /v1/bell`, and the mailbox rings it there (MBP1,
 [#2142](https://github.com/paulgsc/some-ui/issues/2142); the owner chose push on 2026-10-26).
 
 - **A ring** is the text `{"ring":"<folder>"}` and nothing else (MB6). It goes out after a put
-  that adds a file (`201`, never an `unchanged` repeat) to a folder home reads (`brief`,
+  that adds a file (`201`, never an `unchanged` repeat) to a folder home's pass reads (`brief`,
   `scene`, `drama`, `run`, `leetype` and `picked`, as paulgsc/server's `mailbox::pass::READS`,
   which takes `picked` with home's half of CONVEYOR3), and after
   the routine opens an ask for an archived file (`202`), with the ask's folder. A ring does
@@ -162,13 +167,44 @@ WebSocket open on `GET /v1/bell`, and the mailbox rings it there (MBP1,
   (`setWebSocketAutoResponse`). Any other message is ignored. The bell takes the socket
   with the hibernation API (`acceptWebSocket`), so an open socket bills no duration.
 
+### The deploy relay
+
+Home deploys `main`'s release without the owner at a keyboard (the owner, 2026-12-05, #3677,
+close paraphrase: "The coordinator knows a new release is out and writes it to the mailbox.
+Home, on a lazy cron, sees the ask and runs the deploy itself. When it runs a release, home
+writes to the mailbox which release it's running, and the coordinator just checks the
+mailbox"; `docs/calls/C1701.json`).
+
+- **The ask** goes in `deploy`, put with the routine's token (the coordinator holds it): a
+  release's `serial` and the paulgsc/server `main` commit that carries it, when it was asked and
+  by whom. Home's own timer lists `deploy`, so a put there rings nothing: the bell stays for the
+  folders home's pass reads.
+- **Home's word** goes in `deployed`, put with home's token after every deploy home runs,
+  whatever started it (an ask, a client's `/compat`, a `make home-deploy`): the release, when,
+  and `ready`, `rolled-back`, `stuck` or `refused`, with the reason unless it is `ready`. The
+  coordinator reads the newest.
+- **Nothing is rewritten or archived.** Each ask and each outcome is a file of its own, and a
+  name holds one body for good, so a rollback stays in sight after the deploy that follows it.
+  Neither folder is archived
+  or asked back: both are a few hundred bytes a deploy.
+- **What a stolen token can do.** An ask names a release by its serial and commit and nothing
+  else, never an image, digest or command. Home acts on an
+  ask only when its serial is exactly `main`'s current `deploy/home/release.json` serial and
+  newer than the release home applied (paulgsc/server's half, `envctl relay`). Home reads only the
+  serial: `main` moves with merges that leave the serial as it is, so the ask's commit is for the
+  record, not the check. So the routine's token, stolen, can at most make home deploy the release
+  `main` already carries, sooner than the owner would have. That is wider than a client's
+  `/compat` ask, which deploys only a release that raises the contract epoch: the relay deploys
+  any newer serial, as `make home-deploy` does (HD3 in the assurance ledger). Home's token can
+  only report.
+
 ### Who may do what
 
-| Secret          | Role      | May                                                                                                                                                                                                                   |
-| --------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype` and `picked`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup` and `snips`     |
-| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype` and `picked`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup` and `snips`; listen on the bell |
-| `ARCHIVE_TOKEN` | `archive` | read every folder; archive a file, put an archived one back and list the open asks, in every folder but `index` and `snips`                                                                                           |
+| Secret          | Role      | May                                                                                                                                                                                                                                               |
+| --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy` and `deployed` |
+| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell       |
+| `ARCHIVE_TOKEN` | `archive` | read every folder; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                                 |
 
 A fourth role, `pages` (`PAGES_TOKEN`), read the site's pictures from 2026-11-22 (C1071) until
 the owner moved that story (paulgsc/some-ui#3401, comment of 2026-11-23); it is removed with
@@ -235,7 +271,10 @@ role, and it is the owner's call, so it is not built.
   (from 1, no leading zero), so a take moved to ready again later goes under a new name and an
   answer is named as the pickup it answers; and `snips` takes `snips-<commit>-<run>.json`, named
   for the captured commit's 40 lower-case hex digits, which is its `commit`, and the id of the
-  run that captured it, which ends its `run`, so a second capture of a commit has a list of its own. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
+  run that captured it, which ends its `run`, so a second capture of a commit has a list of its own; and `deploy` takes
+  `deploy-<serial>.json` and `deployed` takes `deployed-<serial>.json`, named for the release's
+  serial (from 1, no leading zero), which is the body's `serial`, with `-<n>` (2 to 99) before
+  `.json` for a later ask or outcome of the same release. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
@@ -255,7 +294,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1` or `some-ui.snips/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1` or `some-ui.deploy-applied/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
 scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -488,6 +527,22 @@ Drive file: home keeps the audio`.
   in the list, a snip's record or a file, a `data:` URI or a run of 256 or more base64 characters anywhere is
   refused with `a snip list carries no picture: a capture makes it again`. The owner's marks on
   a snip are not in it: they are home's, kept by the snip's id (SNIPS3).
+- **A deploy ask** is
+  `{"schema":"some-ui.deploy-wanted/1","serial","commit","askedAt","by"}`: the release's serial
+  (a whole number from 1, the name's), the paulgsc/server `main` commit that carries that
+  `deploy/home/release.json` (40 lower-case hex digits), when it was asked (an instant) and who
+  asked (1 to 64 letters, digits or `_.:-`). Every key is required and no other is taken, so an
+  image, a digest or a command is `422` (`<key> is not part of a deploy ask`), and so is a body
+  that carries a `data:` URI or a long base64 run (`a deploy ask names a release by its serial
+and commit, nothing else`). Home acts on it only as "The deploy relay" says.
+- **A deploy record** is
+  `{"schema":"some-ui.deploy-applied/1","serial","commit","at","outcome","reason"}`: the
+  release the deploy tried (`main`'s current one, which for `refused` may not be the one an ask
+  named), when the deploy ended, its `outcome` and, unless it is `ready`, why, in 1 to 500
+  characters on one line with no space at either end. The outcome is `ready` (home serves it),
+  `rolled-back` (it did not come up, and the release before it serves), `stuck` (it did not come
+  up and nothing could be put back, so it needs the owner) or `refused` (nothing was replaced: an
+  ask home did not act on, a pull or a set that failed). A `ready` record carries no `reason`. No other key is taken.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -549,7 +604,7 @@ not spend D1 quota. Opening the bell runs no query at all.
 
 Each is written for review, one hunk at a time (`REVIEW.md`; `CLAUDE.md`, "Gray-area
 invariants"). One line of each is in the doc comment of the module that holds its fact: MB2's
-in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/shapes.ts`, `src/routes.ts` and
+in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/shapes.ts`, `src/deploy-shapes.ts`, `src/routes.ts` and
 `src/core.ts`; MB3's in `src/authenticate.ts`; MB4's in `src/core.ts`; MB5's in `src/store.ts`
 and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/shapes.ts` and
 `src/index-shapes.ts`. The sections below say how each was checked when this workspace landed.
@@ -699,11 +754,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   may do, `listen` is `true` for `home` and only `home` (the bell, MBP1,
   [#2142](https://github.com/paulgsc/some-ui/issues/2142): "the bell is `home`'s only"), and
   it holds exactly three roles: `routine` (get every folder, put `brief`, `scene`,
-  `drama`, `run`, `leetype` and `picked`, ask every folder but `index`, `reflection`, `prompt`,
-  `feedback`, `pickup` and `snips`), `home`
-  (get `brief`, `scene`, `drama`, `run`, `leetype` and `picked`, put `decisions`, `scout`, `opened`,
-  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup` and `snips`) and `archive` (get every folder,
-  move every folder but `index` and `snips`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
+  `drama`, `run`, `leetype`, `picked` and `deploy`, ask every folder but `index`, `reflection`, `prompt`,
+  `feedback`, `pickup`, `snips`, `deploy` and `deployed`), `home`
+  (get `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`, put `decisions`, `scout`, `opened`,
+  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder,
+  move every folder but `index`, `snips`, `deploy` and `deployed`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
   `opened` 2026-10-24; `leetype` and `leetype-log` 2026-10-24 too; `transcript` 2026-10-25;
   `index` 2026-10-31, paulgsc/server#509, and kept out of `ask` and `move` the same day, since
   it is a view and not a record; `reflection` 2026-10-26, paulgsc/some-ui#2174 decision D2, and
@@ -718,7 +773,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   2026-11-22, the owner's "yes" on #3415 that home sends pictures of its dashboards to GitHub for
   the public site, kept out of `ALL`, `ask` and `move` because the pictures are a view, C1071,
   and both removed 2026-11-23 when the owner moved that story, #3401, so a GitHub job draws the
-  pictures from mock telemetry).
+  pictures from mock telemetry); `deploy` and `deployed` 2026-12-05, #3677, `C1701` (above, "The
+  deploy relay"), kept out of `ask`, `move` and `HOME_READS`).
   The routine's `brief` also takes its one-time backfill: a Jobs decisions or
   scouts file under its Drive name, only as the phone names one (`sharedDay`: a real calendar
   day, a decisions share number from 2 to 99, a scouts stamp at a real time) and only for a
@@ -742,7 +798,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
 - _Falsified by_ a hunk that adds, removes or renames a role; adds a folder to, or removes one
-  from, any role's `get`, `put`, `ask` or `move` list (`HOME_READS` is home's `get`); sets
+  from, any role's `get`, `put`, `ask` or `move` list (`HOME_READS` and `deploy` are home's `get`); sets
   `listen` to `true` for any role but `home`, or loosens or removes `listen`'s `grant.listen`
   check, or lets `handle` reach `deps.bell` other than through `listen` and `ring`; changes which secret a role reads, or
   lets `authenticate` read another secret or accept an unset, empty or shared one; edits,
@@ -759,7 +815,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   loosens the `picked` name or `pickedRefusal` (a key beyond `schema`, `note`, `seq` and
   `issue`), loosens the `snips` name or `snipsRefusal` (a key beyond the manifest's, a
   record's or a file's own, a name that does not carry `commit` and the run, or a `data` other than
-  `sample`), or adds `snips` to `RECORDS`, `ASKED` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
+  `sample`), or adds `snips` to `RECORDS`, `ASKED` or the archive role's `move`, loosens the `deploy` or
+  `deployed` name or `deployWantedRefusal` or `deployAppliedRefusal` (`deploy-shapes.ts`: a key
+  beyond `schema`, `serial`, `commit`, `askedAt` and `by` in an ask, or beyond `schema`,
+  `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
+  carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), or adds `deploy` or
+  `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
   `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
@@ -768,7 +829,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   decision to do so.
 - _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
   `core.ts` (`serve`, `listen`, `handle`), `routes.ts` (`METHODS`), `ring.ts` (`ring`),
-  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts` (each kind's refusal),
+  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts` and `deploy-shapes.ts` (each kind's refusal),
   `index-shapes.ts`, `shape-checks.ts`, `body.ts` (`bodyOf`), `items.ts` (`read`, `write`)
   and `archiving.ts` (`archive`, `restore`, `ask`); and `wrangler.jsonc`.
 - _Why not enforced:_ `__tests__/core.test.ts` pins today's matrix (every role against every
@@ -917,6 +978,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   moved to `folders.ts` unchanged, `FOLDERS` now keyed by `Folder`, so a folder with no rules does
   not compile; each kind's refusal moved to `shapes.ts` (home's index's to `index-shapes.ts`)
   unchanged; `core.test.ts` passes unchanged but for its imports.
+  _Checked at the deploy relay amendment (2026-12-05, #3677, `C1701`):_ `ROLES` has three
+  entries; the routine puts `deploy` and home may not, home puts `deployed` and the routine may
+  not, home reads `deploy` and not `deployed`, the archive role reads both and moves neither,
+  and no role lists either as archived or asks one back; `RINGS` is unchanged;
+  `core.test.ts`' "the deploy relay" pins each of those and every refusal.
 
 **MB3: No token reaches the repo or a log.**
 

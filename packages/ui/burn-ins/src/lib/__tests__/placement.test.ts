@@ -219,7 +219,7 @@ describe("the layouts a frame is drawn in", () => {
 })
 
 describe("the regions each kind draws in", () => {
-  it("shares a region only between a scene's headline and its card, one or the other, the authorship mark's bare cards, a game card or a status badge in the body, and a full card (terminal, cheat sheet, legend, rule, flow, bars) in both", () => {
+  it("shares a region only between a scene's headline and its card, one or the other, the authorship mark's bare cards, a game card or a status badge in the body, and a full card (terminal, cheat sheet, legend, rule, flow, bars, stat pair, scatter) in both", () => {
     const sharing = KINDS.flatMap((a, i) =>
       KINDS.slice(i + 1).flatMap((b) =>
         shared(a, b).length > 0 ? [[a, b]] : []
@@ -234,6 +234,8 @@ describe("the regions each kind draws in", () => {
       ["headline", "rule"],
       ["headline", "flow"],
       ["headline", "bars"],
+      ["headline", "stat-pair"],
+      ["headline", "scatter"],
       ["card", "authorship"],
       ["card", "game-card"],
       ["card", "status-badge"],
@@ -243,6 +245,8 @@ describe("the regions each kind draws in", () => {
       ["card", "rule"],
       ["card", "flow"],
       ["card", "bars"],
+      ["card", "stat-pair"],
+      ["card", "scatter"],
       ["authorship", "game-card"],
       ["authorship", "status-badge"],
       ["authorship", "terminal"],
@@ -251,6 +255,8 @@ describe("the regions each kind draws in", () => {
       ["authorship", "rule"],
       ["authorship", "flow"],
       ["authorship", "bars"],
+      ["authorship", "stat-pair"],
+      ["authorship", "scatter"],
       ["game-card", "status-badge"],
       ["game-card", "terminal"],
       ["game-card", "cheat-sheet"],
@@ -258,27 +264,44 @@ describe("the regions each kind draws in", () => {
       ["game-card", "rule"],
       ["game-card", "flow"],
       ["game-card", "bars"],
+      ["game-card", "stat-pair"],
+      ["game-card", "scatter"],
       ["status-badge", "terminal"],
       ["status-badge", "cheat-sheet"],
       ["status-badge", "legend"],
       ["status-badge", "rule"],
       ["status-badge", "flow"],
       ["status-badge", "bars"],
+      ["status-badge", "stat-pair"],
+      ["status-badge", "scatter"],
       ["terminal", "cheat-sheet"],
       ["terminal", "legend"],
       ["terminal", "rule"],
       ["terminal", "flow"],
       ["terminal", "bars"],
+      ["terminal", "stat-pair"],
+      ["terminal", "scatter"],
       ["cheat-sheet", "legend"],
       ["cheat-sheet", "rule"],
       ["cheat-sheet", "flow"],
       ["cheat-sheet", "bars"],
+      ["cheat-sheet", "stat-pair"],
+      ["cheat-sheet", "scatter"],
       ["legend", "rule"],
       ["legend", "flow"],
       ["legend", "bars"],
+      ["legend", "stat-pair"],
+      ["legend", "scatter"],
       ["rule", "flow"],
       ["rule", "bars"],
+      ["rule", "stat-pair"],
+      ["rule", "scatter"],
       ["flow", "bars"],
+      ["flow", "stat-pair"],
+      ["flow", "scatter"],
+      ["bars", "stat-pair"],
+      ["bars", "scatter"],
+      ["stat-pair", "scatter"],
     ])
   })
 })

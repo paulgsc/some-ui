@@ -66,6 +66,15 @@
  * comparison as JSON: home's transcript as the Jobs mailbox holds it
  * (`transcript-<note>-<n>.json`), and the session's words (`WordsSchema`).
  *
+ *   pnpm --filter @some-ui/video-render render align <script> <session words> [<take ms>]
+ *
+ * times a script's words from a hearing of its take (PDIP6, `aligned.ts`),
+ * for a voice that gives none: the script is a text file, the hearing the
+ * session's words (`WordsSchema`), and the take's length in ms, so words
+ * the hearing missed at the end still get their time. It prints the timed words and where the
+ * two differ as JSON, and exits 1 when they differ: the short-line guard,
+ * so a misread line is re-worded or re-seeded before it is used.
+ *
  *   pnpm --filter @some-ui/video-render render music-bed --out <file>
  *
  * writes the music bed (`music-bed.ts`), refusing bytes its pin doesn't name.
@@ -89,12 +98,13 @@
 
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
-import { mkdir, readdir, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 import { parseArgs } from "node:util"
 import { assertNever } from "@some-ui/core-utils"
 import { z } from "zod"
 
+import { aligned } from "./aligned"
 import { callFolderProblems, callParts, parseCallWeek } from "./call"
 import {
   CARDS_SERIES,
@@ -143,6 +153,7 @@ const COMMANDS = [
   "music-bed",
   "sounds",
   "compare-hearings",
+  "align",
   "pending",
   "call-facts",
   "call-check",
@@ -229,6 +240,23 @@ async function main(): Promise<void> {
       process.stdout.write(
         `${JSON.stringify(compareHearings(home, session), null, 1)}\n`
       )
+      return
+    }
+    case "align": {
+      const takeMs = fourth === undefined ? undefined : Number(fourth)
+      if (
+        !second ||
+        !third ||
+        (takeMs !== undefined && !(Number.isFinite(takeMs) && takeMs >= 0))
+      )
+        fail(["usage: render align <script> <session words> [<take ms>]"])
+      const timed = aligned(
+        await readFile(here(second), "utf8"),
+        await readAs(HeardSchema, here(third)),
+        takeMs
+      )
+      process.stdout.write(`${JSON.stringify(timed, null, 1)}\n`)
+      if (timed.differs.length > 0) process.exitCode = 1
       return
     }
     case "pending": {

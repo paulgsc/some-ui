@@ -11,7 +11,7 @@ import { frameName, FRAMES } from "@burn-ins/lib/geometry"
 import { samplesOf, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
 import { describe, expect, it } from "vitest"
 
-/** Every kind the cards layout held before the sideline layouts (PDIP2, #3668). */
+/** Every kind the cards layout holds, all drawn there before the sideline layouts (PDIP2, #3668). */
 const CARDS_KINDS: ReadonlyArray<Kind> = [
   "captions",
   "headline",
@@ -26,6 +26,8 @@ const CARDS_KINDS: ReadonlyArray<Kind> = [
   "rule",
   "flow",
   "bars",
+  "stat-pair",
+  "scatter",
   "host",
 ]
 
@@ -52,7 +54,7 @@ function drawn(): string {
 describe("the cards layout", () => {
   it("draws every sample exactly as it did before layouts were a family", () => {
     expect(drawn()).toBe(
-      "331f95c238096c3f4000ce51a7960eaa2ad92f65dadbbcf84cc087e76e6553be"
+      "9abde1237b726f5e46091e9bec348a6737da2aa4f2f0e85cc17441f9d86a5252"
     )
   })
 })

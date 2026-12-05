@@ -9,6 +9,8 @@ import { GameCardLayer } from "@burn-ins/components/stage/game-card"
 import { HostLayer } from "@burn-ins/components/stage/host"
 import { LegendLayer } from "@burn-ins/components/stage/legend"
 import { RuleLayer } from "@burn-ins/components/stage/rule"
+import { ScatterLayer } from "@burn-ins/components/stage/scatter"
+import { StatPairLayer } from "@burn-ins/components/stage/stat-pair"
 import { TerminalLayer } from "@burn-ins/components/stage/terminal"
 import { TextLayer } from "@burn-ins/components/stage/text"
 import { unitsOf, type Units } from "@burn-ins/components/stage/units"
@@ -64,6 +66,12 @@ const Layer = ({
     }
     case "bars": {
       return <BarsLayer frame={frame.frame} units={units} />
+    }
+    case "stat-pair": {
+      return <StatPairLayer frame={frame.frame} units={units} />
+    }
+    case "scatter": {
+      return <ScatterLayer frame={frame.frame} units={units} />
     }
     case "host": {
       return <HostLayer frame={frame.frame} units={units} />
