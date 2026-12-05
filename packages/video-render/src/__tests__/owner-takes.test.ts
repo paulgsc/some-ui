@@ -183,6 +183,12 @@ const within = (inner: Stretch, outer: Stretch): boolean =>
 const meets = (a: Stretch, b: Stretch): boolean =>
   a.fromMs < b.toMs && b.fromMs < a.toMs
 
+/** Whether `ms` is in the waveform's silence: neither voice nor breath. */
+const silentAt = (s: ReturnType<typeof screened>, ms: number): boolean => {
+  const i = Math.floor(ms / TAKE_POLICY.frameMs)
+  return s.voiced[i] === false && s.breath[i] === false
+}
+
 describe("screenEdges (HOST12)", () => {
   const words: ReadonlyArray<Piece> = [
     { kind: "word", fromMs: 400, toMs: 1400 },
@@ -506,11 +512,6 @@ describe("a turn's span in a long take (TAKE1, #3582)", () => {
       }
     })
   const pieces: ReadonlyArray<Piece> = REAL.map((w) => ({ kind: "word", ...w }))
-  /** Whether `ms` is in the waveform's silence: neither voice nor breath. */
-  const silentAt = (s: ReturnType<typeof screened>, ms: number): boolean => {
-    const i = Math.floor(ms / TAKE_POLICY.frameMs)
-    return s.voiced[i] === false && s.breath[i] === false
-  }
 
   const family = (["abut", "overlap", "gap"] as const).flatMap((relation) =>
     [1, 0.05].flatMap((scale) =>
@@ -807,6 +808,262 @@ describe("a turn's span in a long take (TAKE1, #3582)", () => {
         toMs: 2_700,
       })
     ).toEqual(["o4: its span's edge at 1700 ms is in the voice or a breath"])
+  })
+})
+
+describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () => {
+  // A transcriber that stretches the next word back over the pause before
+  // it, the first word's decay broken by a short dip as near that boundary
+  // as the pause, the pause clear or with a breath in it.
+  const absorbed = [30, 50].flatMap((dip) =>
+    [400, 600, 900].flatMap((pause) =>
+      [150, 400].flatMap((next) =>
+        [0, 90].flatMap((early) =>
+          [false, true].map((breath) => ({ dip, pause, next, early, breath }))
+        )
+      )
+    )
+  )
+
+  it.each(absorbed)(
+    "cuts in the pause a transcript absorbed, not a $dip ms dip in the word's decay: pause $pause ms (a breath in it $breath), next word $next ms, boundary $early ms early",
+    ({ dip, pause, next, early, breath }) => {
+      const a: Stretch = { fromMs: 300, toMs: 1_150 }
+      const dipFrom = a.toMs - 200
+      const b: Stretch = {
+        fromMs: a.toMs + pause,
+        toMs: a.toMs + pause + next,
+      }
+      const s = screened(
+        takeOf(b.toMs + 600, [
+          { kind: "word", fromMs: a.fromMs, toMs: dipFrom },
+          { kind: "word", fromMs: dipFrom + dip, toMs: a.toMs },
+          ...(breath
+            ? [
+                {
+                  kind: "breath" as const,
+                  fromMs: a.toMs + 140,
+                  toMs: b.fromMs - 80,
+                },
+              ]
+            : []),
+          { kind: "word", ...b },
+        ])
+      )
+      const words: ReadonlyArray<TimedWord> = [
+        { text: "repeated", startMs: a.fromMs, endMs: a.toMs - early },
+        { text: "I", startMs: a.toMs - early, endMs: b.toMs },
+      ]
+      const first = spanOf(s, words, 0, 0)
+      const second = spanOf(s, words, 1, 1)
+      if (!first.ok || !second.ok) throw new Error("no span")
+      expect(silentAt(s, first.value.toMs)).toBe(true)
+      expect(within(a, first.value)).toBe(true)
+      expect(within(b, second.value)).toBe(true)
+    }
+  )
+
+  // An answer that trails off: its last word said well under the rest, a
+  // pause, then the next answer.
+  const trailing = [25, 30, 35].flatMap((under) =>
+    [400, 700].flatMap((pause) =>
+      [false, true].map((last) => ({ under, pause, last }))
+    )
+  )
+
+  it.each(trailing)(
+    "keeps a last word said $under dB under the rest whole: pause $pause ms, the take's last word $last",
+    ({ under, pause, last }) => {
+      const loud: Stretch = { fromMs: 300, toMs: 1_380 }
+      const quiet: Stretch = { fromMs: 1_440, toMs: 1_800 }
+      const next: Stretch = {
+        fromMs: quiet.toMs + pause,
+        toMs: quiet.toMs + pause + 900,
+      }
+      const pieces: ReadonlyArray<Piece> = [
+        { kind: "speech", seed: 1, ...loud },
+        {
+          kind: "speech",
+          seed: 2,
+          level: 10 ** (-under / 20),
+          ...quiet,
+        },
+        ...(last ? [] : [{ kind: "speech" as const, seed: 3, ...next }]),
+      ]
+      const s = screened(takeOf((last ? quiet.toMs : next.toMs) + 700, pieces))
+      expect(within(quiet, s.kept)).toBe(true)
+      for (const join of joinsOf(keptStretches(s)))
+        expect(meets(join, quiet)).toBe(false)
+      if (last) return
+      const words: ReadonlyArray<TimedWord> = [
+        { text: "What", startMs: loud.fromMs, endMs: quiet.fromMs },
+        { text: "root.", startMs: quiet.fromMs, endMs: quiet.toMs },
+        { text: "Next", startMs: next.fromMs, endMs: next.toMs },
+      ]
+      const turn = spanOf(s, words, 0, 1)
+      if (!turn.ok) throw new Error(turn.problems.join("\n"))
+      expect(within(quiet, turn.value)).toBe(true)
+      expect(silentAt(s, turn.value.toMs)).toBe(true)
+    }
+  )
+
+  it("keeps a word stretched back over the pause before it, the gap after it short", () => {
+    const a: Stretch = { fromMs: 1_460, toMs: 1_800 }
+    const s = screened(
+      takeOf(3_200, [
+        { kind: "word", fromMs: 300, toMs: 1_000 },
+        { kind: "word", ...a },
+        { kind: "word", fromMs: 1_920, toMs: 2_600 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "x", startMs: 300, endMs: 1_000 },
+      { text: "a", startMs: 1_000, endMs: 1_800 },
+      { text: "b", startMs: 1_800, endMs: 2_600 },
+    ]
+    const turn = spanOf(s, words, 0, 1)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(a, turn.value)).toBe(true)
+  })
+
+  // The transcript stretching a word over the pause beside it, its middle
+  // nearer the other word's voice than its own, a dip in that other word
+  // nearer the boundary than the pause.
+  it.each([
+    { stretched: "the next word back", bEnd: 1_450, bFrom: 1_400 },
+    {
+      stretched: "the next word back, its middle as near both",
+      bEnd: 1_480,
+      bFrom: 1_390,
+    },
+  ])("cuts in the pause with $stretched over it", ({ bEnd, bFrom }) => {
+    const a: Stretch = { fromMs: 300, toMs: 1_000 }
+    const b: Stretch = { fromMs: bFrom, toMs: 1_700 }
+    const s = screened(
+      takeOf(2_300, [
+        { kind: "word", fromMs: 300, toMs: 800 },
+        { kind: "word", fromMs: 840, toMs: 1_000 },
+        { kind: "word", ...b },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "a", startMs: 300, endMs: 900 },
+      { text: "b", startMs: 900, endMs: bEnd },
+    ]
+    const first = spanOf(s, words, 0, 0)
+    const second = spanOf(s, words, 1, 1)
+    if (!first.ok || !second.ok) throw new Error("no span")
+    expect(within(a, first.value)).toBe(true)
+    expect(within(b, second.value)).toBe(true)
+  })
+
+  it.each([
+    {
+      name: "times wholly in the pause before its voice",
+      a: { text: "a", startMs: 820, endMs: 1_260 },
+      b: { text: "b", startMs: 1_600, endMs: 2_050 },
+    },
+  ])("keeps a word in its turn, its $name", ({ a, b }) => {
+    const said: Stretch = { fromMs: 1_300, toMs: 1_500 }
+    const s = screened(
+      takeOf(2_600, [
+        { kind: "word", fromMs: 300, toMs: 800 },
+        { kind: "word", ...said },
+        { kind: "word", fromMs: 1_560, toMs: 2_000 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "z", startMs: 300, endMs: 800 },
+      a,
+      b,
+    ]
+    const turn = spanOf(s, words, 0, 1)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(said, turn.value)).toBe(true)
+  })
+
+  it.each([
+    { gapTo: 900, boundary: 800 },
+    { gapTo: 1_050, boundary: 900 },
+  ])(
+    "cuts in the gap, not a closure inside the next word, at a shared boundary $boundary ms",
+    ({ gapTo, boundary }) => {
+      const b: Stretch = { fromMs: gapTo, toMs: gapTo + 1_100 }
+      const s = screened(
+        takeOf(b.toMs + 600, [
+          { kind: "word", fromMs: 300, toMs: 800 },
+          { kind: "word", fromMs: gapTo, toMs: gapTo + 200 },
+          { kind: "word", fromMs: gapTo + 450, toMs: b.toMs },
+        ])
+      )
+      const words: ReadonlyArray<TimedWord> = [
+        { text: "a", startMs: 300, endMs: boundary },
+        { text: "b", startMs: boundary, endMs: b.toMs },
+      ]
+      const turn = spanOf(s, words, 1, 1)
+      if (!turn.ok) throw new Error(turn.problems.join("\n"))
+      expect(within(b, turn.value)).toBe(true)
+    }
+  )
+
+  it("keeps a short word stretched back over the pause before it in its turn", () => {
+    const i: Stretch = { fromMs: 1_000, toMs: 1_080 }
+    const s = screened(
+      takeOf(2_000, [
+        { kind: "word", fromMs: 300, toMs: 600 },
+        { kind: "word", ...i },
+        { kind: "word", fromMs: 1_160, toMs: 1_500 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "So", startMs: 300, endMs: 600 },
+      { text: "I", startMs: 600, endMs: 1_080 },
+      { text: "then", startMs: 1_080, endMs: 1_500 },
+    ]
+    const turn = spanOf(s, words, 0, 1)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(i, turn.value)).toBe(true)
+  })
+
+  it("never takes closures around a fricative inside a word for a pause", () => {
+    const expected: Stretch = { fromMs: 600, toMs: 1_200 }
+    const s = screened(
+      takeOf(1_800, [
+        { kind: "word", fromMs: 300, toMs: 500 },
+        { kind: "word", fromMs: 600, toMs: 680 },
+        { kind: "breath", fromMs: 750, toMs: 860 },
+        { kind: "word", fromMs: 920, toMs: 1_200 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "the", startMs: 300, endMs: 500 },
+      { text: "expected", startMs: 600, endMs: 1_200 },
+    ]
+    const turn = spanOf(s, words, 1, 1)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(expected, turn.value)).toBe(true)
+  })
+
+  it.each([140, 150])(
+    "keeps a quiet word %s ms after the voice, at the nearness limit",
+    (gap) => {
+      const quiet: Stretch = { fromMs: 1_300 + gap, toMs: 1_660 + gap }
+      const s = screened(
+        takeOf(2_600, [
+          { kind: "speech", seed: 1, fromMs: 300, toMs: 1_300 },
+          { kind: "speech", seed: 2, level: 10 ** (-30 / 20), ...quiet },
+        ])
+      )
+      expect(within(quiet, s.kept)).toBe(true)
+    }
+  )
+
+  it("keeps a hum far from the voice out of the take", () => {
+    const out = takeOf(4_000, [{ kind: "word", fromMs: 300, toMs: 1_500 }])
+    const without = screened(out).kept
+    for (let i = at(2_500); i < at(3_400); i++)
+      out[i] = (out[i] ?? 0) + 0.004 * Math.sin((2 * Math.PI * 80 * i) / RATE)
+    expect(screened(out).kept).toEqual(without)
   })
 })
 
