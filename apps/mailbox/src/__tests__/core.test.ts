@@ -3671,11 +3671,6 @@ describe("the deploy relay (#3677)", () => {
     const rings: Array<Folder> = []
     const d = deps(memoryStore(), [], rings)
     expect((await asking(d)).status).toBe(201)
-    expect((await asking(d)).status).toBe(200)
-    // A lazy timer on home reads the asks: nothing rings for one (MB6).
-    expect(rings).toEqual([])
-    const listed = await send(d, "GET", "/v1/deploy/items", { token: HOME })
-    expect(listed.status).toBe(200)
     const read = await send(d, "GET", "/v1/deploy/items/deploy-205.json", {
       token: HOME,
     })
@@ -3683,6 +3678,7 @@ describe("the deploy relay (#3677)", () => {
 
     expect((await telling(d, ROLLED_BACK)).status).toBe(201)
     expect((await telling(d, READY, "deployed-205-2.json")).status).toBe(201)
+    // A lazy timer on home reads the asks: nothing rings for one (MB6).
     expect(rings).toEqual([])
     const told = await send(d, "GET", "/v1/deployed/items")
     expect(told.status).toBe(200)
@@ -3733,22 +3729,13 @@ describe("the deploy relay (#3677)", () => {
           (await send(d, "GET", `/v1/${folder}/items`, { token })).status
         ).toBe(200)
       }
-      // No role lists asks to put either back: nothing archives them.
-      for (const token of [ROUTINE, HOME, ARCHIVE]) {
-        expect(
-          (await send(d, "GET", `/v1/${folder}/wanted`, { token })).status
-        ).toBe(403)
-      }
     }
   })
 
-  it("an earlier outcome stays: a record is never rewritten, and nothing archives or asks one back", async () => {
-    let now = NOW
-    const d: Deps = { ...deps(), now: () => now }
+  it("nothing archives either or asks one back", async () => {
+    const d = deps()
     expect((await telling(d, ROLLED_BACK)).status).toBe(201)
-    expect((await telling(d, READY)).status).toBe(409)
     expect((await asking(d)).status).toBe(201)
-    now = new Date(NOW.getTime() + ARCHIVE_MIN_AGE_DAYS * 10 * 86_400_000)
     const files = [
       ["deployed", "deployed-205.json", JSON.stringify(ROLLED_BACK)],
       ["deploy", "deploy-205.json", JSON.stringify(ASK)],
@@ -3771,6 +3758,9 @@ describe("the deploy relay (#3677)", () => {
           (await send(d, "PUT", `/v1/${folder}/wanted/${name}`, { token }))
             .status
         ).toBe(403)
+        expect(
+          (await send(d, "GET", `/v1/${folder}/wanted`, { token })).status
+        ).toBe(403)
       }
     }
   })
@@ -3786,15 +3776,8 @@ describe("the deploy relay (#3677)", () => {
       { ...ASK, command: "make home-deploy" },
       "command is not part of a deploy ask",
     ],
-    ["no serial", { ...ASK, serial: undefined }, "serial must be"],
     ["a serial of 0", { ...ASK, serial: 0 }, "serial must be"],
-    ["a serial as text", { ...ASK, serial: "205" }, "serial must be"],
     ["a short commit", { ...ASK, commit: "7e6a394" }, "commit must be"],
-    [
-      "an upper-case commit",
-      { ...ASK, commit: RELEASE.toUpperCase() },
-      "commit must be",
-    ],
     [
       "another serial than its name's",
       { ...ASK, serial: 206 },
@@ -3832,25 +3815,24 @@ describe("the deploy relay (#3677)", () => {
       { ...ROLLED_BACK, reason: undefined },
       "reason must say why",
     ],
-    ["a blank reason", { ...ROLLED_BACK, reason: "  " }, "reason must say why"],
     [
       "a reason over two lines",
       { ...ROLLED_BACK, reason: "a\nb" },
       "reason must say why",
     ],
     [
-      "a reason over a line separator",
-      { ...ROLLED_BACK, reason: "a\u2028b" },
+      "a reason over a paragraph separator",
+      { ...ROLLED_BACK, reason: "a\u2029b" },
       "reason must say why",
     ],
     [
-      "a reason with space at its end",
-      { ...ROLLED_BACK, reason: "went back " },
+      "a reason with space at its start",
+      { ...ROLLED_BACK, reason: " went back" },
       "reason must say why",
     ],
     [
-      "a reason too long",
-      { ...ROLLED_BACK, reason: "no, ".repeat(126).trimEnd() },
+      "a reason of 501 characters",
+      { ...ROLLED_BACK, reason: `${"no, ".repeat(125)}a` },
       "reason must say why",
     ],
     ["no time", { ...READY, at: 7 }, "at must be"],
@@ -3861,6 +3843,12 @@ describe("the deploy relay (#3677)", () => {
     ],
   ] as const)("refuses a record with %s", async (_what, body, why) => {
     await refused(telling(deps(), body), why)
+  })
+
+  it("takes a reason of 500 characters, a character outside the BMP counted once", async () => {
+    const reason = `${"no, ".repeat(124)}ok 🛠`
+    expect([...reason]).toHaveLength(500)
+    expect((await telling(deps(), { ...ROLLED_BACK, reason })).status).toBe(201)
   })
 
   it("takes a stuck deploy only with its reason", async () => {

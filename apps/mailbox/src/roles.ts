@@ -60,8 +60,8 @@ const RECORDS: ReadonlyArray<Folder> = [
  * Every folder: the records, home's index, `snips`, a capture's list, which
  * nothing archives or asks back: home keeps no copy of what a capture can make
  * again (owner, 2026-11-21, #3114; `docs/calls/C946.json`), and the deploy
- * relay's `deploy` and `deployed`, small files whose whole history stays live
- * so a deploy that went back stays in sight (README, "The deploy relay").
+ * relay's `deploy` and `deployed`, which nothing archives either (README,
+ * "The deploy relay").
  */
 const ALL: ReadonlyArray<Folder> = [
   ...RECORDS,
@@ -84,8 +84,7 @@ export const ASKED: ReadonlyArray<Folder> = RECORDS.filter(
  * What home's mailbox pass reads: the folders paulgsc/server's `mailbox::pass::READS` lists,
  * and `picked`, which home's half of CONVEYOR3 adds there once this is
  * deployed (paulgsc/some-ui#2875).
- * A file added to one rings the bell (`RINGS`). Home also reads `deploy`, on
- * a timer of its own, which is no part of the pass and rings nothing (`ROLES`).
+ * A file added to one rings the bell (`RINGS`).
  */
 export const HOME_READS: ReadonlyArray<Folder> = [
   "brief",

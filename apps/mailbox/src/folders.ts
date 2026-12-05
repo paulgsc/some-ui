@@ -8,8 +8,9 @@
  */
 
 import {
+  DEPLOY_NAME,
   deployAppliedRefusal,
-  deployName,
+  DEPLOYED_NAME,
   deployWantedRefusal,
 } from "./deploy-shapes"
 import { indexRefusal } from "./index-shapes"
@@ -292,18 +293,16 @@ const FOLDERS: {
     refuses: snipsRefusal,
   },
   deploy: {
-    // An ask that home deploy a release, named for its serial; `-2` and on
-    // for a later ask of the same one (README, "The deploy relay").
+    // An ask that home deploy a release (README, "The deploy relay").
     folder: "deploy",
-    name: deployName("deploy"),
+    name: DEPLOY_NAME,
     schema: "some-ui.deploy-wanted/1",
     refuses: deployWantedRefusal,
   },
   deployed: {
-    // Home's word on a deploy it ran, named for the release's serial; `-2`
-    // and on for a later deploy of the same one.
+    // Home's word on a deploy it ran.
     folder: "deployed",
-    name: deployName("deployed"),
+    name: DEPLOYED_NAME,
     schema: "some-ui.deploy-applied/1",
     refuses: deployAppliedRefusal,
   },

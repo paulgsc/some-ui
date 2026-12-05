@@ -6,35 +6,32 @@
  * rules in `folders.ts`.
  *
  * - MB2: loosening either refusal is a change to what a folder takes (full
- *   text: README.md, "Gray-area invariants"). An ask names a release by its
- *   serial and commit and nothing else, never an image or a command: home
- *   acts on it only when the serial is main's current release and newer than
- *   the one it runs, so the token's reach stays what a client's `/compat` ask
- *   already has (README, "The deploy relay").
+ *   text: README.md, "Gray-area invariants"; why an ask holds only a serial
+ *   and commit: README, "The deploy relay").
  */
 
 import {
   COMMIT,
-  CONTROL,
-  EDGE_SPACE,
   isCount,
   isInstant,
+  isLine,
   LINE_BREAK,
   NOTE_ID,
   shapeRefusal,
 } from "./shape-checks"
 
-/** A deploy file's name: `<prefix>-<serial>.json`, then `-<n>` from 2 to 99 for a later one of the same serial. */
-export function deployName(prefix: "deploy" | "deployed"): RegExp {
+/** `<prefix>-<serial>.json`, then `-<n>` from 2 to 99 for a later one of the same serial. */
+function deployName(prefix: "deploy" | "deployed"): RegExp {
   return new RegExp(
     `^${prefix}-([1-9]\\d{0,8})(?:-(?:[2-9]|[1-9]\\d))?\\.json$`
   )
 }
 
-const WANTED_NAME = deployName("deploy")
-const APPLIED_NAME = deployName("deployed")
+/** The names `deploy` takes. */
+export const DEPLOY_NAME = deployName("deploy")
+/** The names `deployed` takes. */
+export const DEPLOYED_NAME = deployName("deployed")
 
-/** The keys of a `some-ui.deploy-wanted/1` body; any other is refused. */
 const WANTED_KEYS: ReadonlySet<string> = new Set([
   "schema",
   "serial",
@@ -43,7 +40,6 @@ const WANTED_KEYS: ReadonlySet<string> = new Set([
   "by",
 ])
 
-/** The keys of a `some-ui.deploy-applied/1` body; any other is refused. */
 const APPLIED_KEYS: ReadonlySet<string> = new Set([
   "schema",
   "serial",
@@ -68,17 +64,30 @@ const OUTCOMES: ReadonlySet<unknown> = new Set([
 /** The longest reason home gives, in characters. */
 const REASON_CHARS_MAX = 500
 
-const NO_IMAGE_ASK =
-  "a deploy ask names a release by its serial and commit, nothing else"
-const NO_IMAGE_APPLIED =
-  "a deploy record names a release by its serial and commit, nothing else"
-
-/** Why the serial and commit, and the name's serial, are refused, or `null`. */
+/**
+ * Why a deploy file's keys, serial and commit, or the name's serial, are
+ * refused, or `null`.
+ */
 function releaseRefusal(
   body: Readonly<Record<string, unknown>>,
+  text: string,
   name: string,
-  pattern: RegExp
+  rule: {
+    readonly keys: ReadonlySet<string>
+    readonly what: "ask" | "record"
+    readonly name: RegExp
+  }
 ): string | null {
+  const only = `a deploy ${rule.what} names a release by its serial and commit, nothing else`
+  const shape = shapeRefusal(
+    body,
+    text,
+    rule.keys,
+    only,
+    only,
+    `deploy ${rule.what}`
+  )
+  if (shape !== null) return shape
   const { serial, commit } = body
   if (!isCount(serial)) {
     return "serial must be the release's serial, a whole number from 1"
@@ -86,7 +95,7 @@ function releaseRefusal(
   if (typeof commit !== "string" || !COMMIT.test(commit)) {
     return "commit must be the release's commit, its 40 hex digits"
   }
-  if (pattern.exec(name)?.[1] !== String(serial)) {
+  if (rule.name.exec(name)?.[1] !== String(serial)) {
     return "the name must carry the serial"
   }
   return null
@@ -101,16 +110,11 @@ export function deployWantedRefusal(
   text: string,
   name: string
 ): string | null {
-  const shape = shapeRefusal(
-    body,
-    text,
-    WANTED_KEYS,
-    NO_IMAGE_ASK,
-    NO_IMAGE_ASK,
-    "deploy ask"
-  )
-  if (shape !== null) return shape
-  const release = releaseRefusal(body, name, WANTED_NAME)
+  const release = releaseRefusal(body, text, name, {
+    keys: WANTED_KEYS,
+    what: "ask",
+    name: DEPLOY_NAME,
+  })
   if (release !== null) return release
   if (!isInstant(body.askedAt)) return "askedAt must be when it was asked"
   if (typeof body.by !== "string" || !NOTE_ID.test(body.by)) {
@@ -128,16 +132,11 @@ export function deployAppliedRefusal(
   text: string,
   name: string
 ): string | null {
-  const shape = shapeRefusal(
-    body,
-    text,
-    APPLIED_KEYS,
-    NO_IMAGE_APPLIED,
-    NO_IMAGE_APPLIED,
-    "deploy record"
-  )
-  if (shape !== null) return shape
-  const release = releaseRefusal(body, name, APPLIED_NAME)
+  const release = releaseRefusal(body, text, name, {
+    keys: APPLIED_KEYS,
+    what: "record",
+    name: DEPLOYED_NAME,
+  })
   if (release !== null) return release
   if (!isInstant(body.at)) return "at must be when the deploy ended"
   if (!OUTCOMES.has(body.outcome)) {
@@ -147,14 +146,7 @@ export function deployAppliedRefusal(
   if (body.outcome === "ready") {
     return reason === undefined ? null : "a ready deploy carries no reason"
   }
-  if (
-    typeof reason !== "string" ||
-    reason === "" ||
-    EDGE_SPACE.test(reason) ||
-    [...reason].length > REASON_CHARS_MAX ||
-    CONTROL.test(reason) ||
-    LINE_BREAK.test(reason)
-  ) {
+  if (!isLine(reason, REASON_CHARS_MAX) || LINE_BREAK.test(reason)) {
     return `reason must say why, in 1 to ${String(REASON_CHARS_MAX)} characters on one line with no space at either end`
   }
   return null

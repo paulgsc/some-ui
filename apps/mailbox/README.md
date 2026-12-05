@@ -185,16 +185,18 @@ mailbox"; `docs/calls/C1701.json`).
   coordinator reads the newest.
 - **Nothing is rewritten or archived.** Each ask and each outcome is a file of its own, and a
   name holds one body for good, so a rollback stays in sight after the deploy that follows it.
-  A later ask or outcome of the same serial goes under `-2` and on. Neither folder is archived
+  Neither folder is archived
   or asked back: both are a few hundred bytes a deploy.
 - **What a stolen token can do.** An ask names a release by its serial and commit and nothing
-  else, never an image, digest or command, and the Worker refuses any other key. Home acts on an
+  else, never an image, digest or command. Home acts on an
   ask only when its serial is exactly `main`'s current `deploy/home/release.json` serial and
   newer than the release home applied (paulgsc/server's half, `envctl relay`). Home reads only the
   serial: `main` moves with merges that leave the serial as it is, so the ask's commit is for the
-  record, not the check. So the routine's token, stolen,
-  can at most make home deploy the release `main` already carries, the reach a client's
-  `/compat` ask already has. Home's token can only report.
+  record, not the check. So the routine's token, stolen, can at most make home deploy the release
+  `main` already carries, sooner than the owner would have. That is wider than a client's
+  `/compat` ask, which deploys only a release that raises the contract epoch: the relay deploys
+  any newer serial, as `make home-deploy` does (HD3 in the assurance ledger). Home's token can
+  only report.
 
 ### Who may do what
 
@@ -771,10 +773,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   2026-11-22, the owner's "yes" on #3415 that home sends pictures of its dashboards to GitHub for
   the public site, kept out of `ALL`, `ask` and `move` because the pictures are a view, C1071,
   and both removed 2026-11-23 when the owner moved that story, #3401, so a GitHub job draws the
-  pictures from mock telemetry); `deploy` and `deployed` 2026-12-05, #3677, the owner's deploy
-  relay ("the coordinator knows a new release is out and writes it to the mailbox … home writes
-  to the mailbox which release it's running", `C1701`), kept out of `ask` and `move` so their
-  whole history stays live, and `deploy` kept out of `HOME_READS` so an ask rings nothing).
+  pictures from mock telemetry); `deploy` and `deployed` 2026-12-05, #3677, `C1701` (above, "The
+  deploy relay"), kept out of `ask`, `move` and `HOME_READS`).
   The routine's `brief` also takes its one-time backfill: a Jobs decisions or
   scouts file under its Drive name, only as the phone names one (`sharedDay`: a real calendar
   day, a decisions share number from 2 to 99, a scouts stamp at a real time) and only for a
@@ -981,8 +981,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   _Checked at the deploy relay amendment (2026-12-05, #3677, `C1701`):_ `ROLES` has three
   entries; the routine puts `deploy` and home may not, home puts `deployed` and the routine may
   not, home reads `deploy` and not `deployed`, the archive role reads both and moves neither,
-  and no role lists either as archived or asks one back; `RINGS` is unchanged, so an ask rings
-  nothing; `core.test.ts`' "the deploy relay" pins each of those and every refusal.
+  and no role lists either as archived or asks one back; `RINGS` is unchanged;
+  `core.test.ts`' "the deploy relay" pins each of those and every refusal.
 
 **MB3: No token reaches the repo or a log.**
 

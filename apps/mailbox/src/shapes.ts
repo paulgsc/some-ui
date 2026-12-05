@@ -15,11 +15,10 @@
 import {
   AUDIO_KEY,
   COMMIT,
-  CONTROL,
   DRIVE_KEY,
-  EDGE_SPACE,
   isCount,
   isInstant,
+  isLine,
   isRecord,
   LANGUAGE,
   NOTE_ID,
@@ -400,14 +399,7 @@ const NO_DRIVE_TAKE = "a take names no Drive file: home keeps the audio"
 /** Labels as home keeps them: at most 8, each 1 to 32 printable characters with no space at either end. */
 function isLabels(value: unknown): boolean {
   if (!Array.isArray(value) || value.length > LABELS_MAX) return false
-  return value.every(
-    (label) =>
-      typeof label === "string" &&
-      label !== "" &&
-      !EDGE_SPACE.test(label) &&
-      [...label].length <= LABEL_CHARS_MAX &&
-      !CONTROL.test(label)
-  )
+  return value.every((label) => isLine(label, LABEL_CHARS_MAX))
 }
 
 /** The note and move a pickup or its answer is named for: `<folder>-<note>-<seq>.json`. */
