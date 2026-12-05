@@ -9,9 +9,11 @@
  * named here (apps/www, `lib/web-surface/captions`).
  */
 
+import type { Emotion } from "@some-ui/styles/brand/host"
+
 const FONT_STACK = '"Barlow Condensed", "Arial Narrow", sans-serif'
 
-export const THEME_IDS = ["gridiron", "broadcast", "chalk"] as const
+export const THEME_IDS = ["gridiron", "broadcast", "chalk", "sideline"] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
 export type CaptionTheme = {
@@ -31,6 +33,31 @@ export type CaptionTheme = {
     /** The word being said, when `effects.highlight` is on. */
     readonly highlight: string
     readonly stroke: string
+    /**
+     * Words still to come, shown dim in this colour before they are said;
+     * absent, they show as `text` does (PDIP2).
+     */
+    readonly ahead?: string
+  }
+  /**
+   * A said word's colour for the feeling its notes carry most, by the
+   * host's emotions (`@some-ui/styles/brand/host`); a feeling with no colour
+   * here leaves the word as it is. Absent, no word is tinted (PDIP2).
+   */
+  readonly tints?: Partial<Readonly<Record<Emotion, string>>>
+  /**
+   * A chip over the caption naming who says it, in whose colour
+   * (`../whose`), when the line names a speaker; absent, none (PDIP2).
+   */
+  readonly speaker?: {
+    readonly sizePx: number
+    readonly heightPx: number
+    readonly padXPx: number
+    readonly radiusPx: number
+    /** Between the chip and the caption under it. */
+    readonly gapPx: number
+    /** The name's colour, over whose colour. */
+    readonly ink: string
   }
   /** The outline's width, as `font.sizePx` is; 0 for none. */
   readonly strokePx: number
@@ -104,6 +131,51 @@ export const THEMES: Readonly<Record<ThemeId, CaptionTheme>> = {
     plate: null,
     effects: { highlight: false, popInMs: 220 },
   },
+  // A conversation essay's sideline (PDIP2, the owner's "Playoff Delta IP"):
+  // a dark plate, the speaker's chip over it, words still to come dim,
+  // the word being said bright, the owner's tinted by what they feel.
+  sideline: {
+    id: "sideline",
+    font: {
+      family: FONT_STACK,
+      weight: 600,
+      // Studio's smallest (apps/www's LOOK_RANGES), so it can tune it.
+      sizePx: 48,
+      lineHeight: 1.2,
+      letterSpacingEm: 0,
+      uppercase: false,
+    },
+    colours: {
+      text: "#e8efe9",
+      highlight: "#ffffff",
+      stroke: "#000000",
+      ahead: "#6f8478",
+    },
+    strokePx: 0,
+    plate: {
+      colour: "#07120c",
+      opacity: 0.88,
+      radiusPx: 28,
+      padXPx: 24,
+      padYPx: 12,
+    },
+    effects: { highlight: true, popInMs: 0 },
+    tints: {
+      intuition: "#f2c14e",
+      curious: "#7fb7e6",
+      frustrated: "#ef6b57",
+      perplexed: "#c3a6ff",
+      ceremonious: "#ffb300",
+    },
+    speaker: {
+      sizePx: 24,
+      heightPx: 36,
+      padXPx: 16,
+      radiusPx: 18,
+      gapPx: 8,
+      ink: "#0f1720",
+    },
+  },
 }
 
 /** A look at the size it draws in a frame: every length times its `typeScale` (`../geometry`). */
@@ -125,6 +197,18 @@ export function sizedFor(
             padXPx: theme.plate.padXPx * k,
             padYPx: theme.plate.padYPx * k,
           },
+    ...(theme.speaker === undefined
+      ? {}
+      : {
+          speaker: {
+            ...theme.speaker,
+            sizePx: theme.speaker.sizePx * k,
+            heightPx: theme.speaker.heightPx * k,
+            padXPx: theme.speaker.padXPx * k,
+            radiusPx: theme.speaker.radiusPx * k,
+            gapPx: theme.speaker.gapPx * k,
+          },
+        }),
   }
 }
 

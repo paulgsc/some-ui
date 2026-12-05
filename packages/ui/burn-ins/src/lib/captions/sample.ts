@@ -6,7 +6,7 @@
  * word timings come from the transcriber (README, "Word timings").
  */
 
-import type { SpokenLine, TimedWord } from "./timing"
+import type { Speaker, SpokenLine, TimedWord, WordNote } from "./timing"
 
 const SAMPLE_LINES: ReadonlyArray<string> = [
   "Third and eleven, Niners backed up at their own eighteen.",
@@ -36,3 +36,37 @@ function timeLines(lines: ReadonlyArray<string>): ReadonlyArray<SpokenLine> {
 }
 
 export const SAMPLE: ReadonlyArray<SpokenLine> = timeLines(SAMPLE_LINES)
+
+/**
+ * A made-up exchange for the sideline look (PDIP2): the owner's hunch, a
+ * word of it carrying a feeling, then the agent's reply, each line naming
+ * its speaker. Synthetic, never the owner's own take.
+ */
+const EXCHANGE: ReadonlyArray<{
+  readonly speaker: Speaker
+  readonly line: string
+  readonly feel?: { readonly word: string; readonly note: WordNote }
+}> = [
+  {
+    speaker: { name: "Mochi", whose: "owner" },
+    line: "My gut says they win when the play breaks down.",
+    feel: { word: "gut", note: { emotion: "intuition", weight: 0.9 } },
+  },
+  {
+    speaker: { name: "Tin Bird", whose: "agent" },
+    line: "The numbers agree, but only on third down.",
+  },
+]
+
+export const SIDELINE_SAMPLE: ReadonlyArray<SpokenLine> = timeLines(
+  EXCHANGE.map((e) => e.line)
+).map((line, i) => {
+  const e = EXCHANGE[i]
+  if (e === undefined) return line
+  return {
+    speaker: e.speaker,
+    words: line.words.map((w) =>
+      e.feel?.word === w.text ? { ...w, notes: [e.feel.note] } : w
+    ),
+  }
+})

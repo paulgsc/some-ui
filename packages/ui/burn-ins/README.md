@@ -31,6 +31,10 @@ it is; each module's header does the same for its part:
   advance widths, subtitles' lines included.
 - `src/lib/captions/`: the subtitles (GWB11, #2085), every feed's captions
   (SFEED11, #2707), and `captionSpace`, the band a stage leaves for them.
+  In a sideline layout they sit in its own `captions` band (PDIP2). The
+  `sideline` look names who says each line on a chip in whose colour
+  (`src/lib/whose.ts`, shared with the disclosure), shows words still to
+  come dim, and tints a said word by the feeling its notes carry most.
 - `src/lib/journal.ts`: the Build Journal headline and card, design `v1`.
 - `src/lib/authorship.ts`: whose idea and whose hands, design `cells-v1`:
   an intro and an end card over the bare cards that open and close the

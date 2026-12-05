@@ -12,26 +12,40 @@
  * order, and lines in time order.
  */
 
-import type { Geometry } from "@burn-ins/lib/geometry"
 import { breakLines, type Measure } from "@burn-ins/lib/lines"
+import type { Whose } from "@burn-ins/lib/whose"
+import type { Emotion } from "@some-ui/styles/brand/host"
 
-import { measureFor } from "./layout"
+import { measureFor, type CaptionGeometry } from "./layout"
 import type { CaptionTheme } from "./theme"
+
+/** A feeling a word carries, and how much, in the host's terms (HOST7). */
+export type WordNote = { readonly emotion: Emotion; readonly weight: number }
 
 export type TimedWord = {
   readonly text: string
   readonly startMs: number
   readonly endMs: number
+  /** What the speaker feels as they say it, when the cut list says (PDIP2). */
+  readonly notes?: ReadonlyArray<WordNote>
 }
 
+/** Who says a line: the name its chip shows, and whose part it is (`../whose`). */
+export type Speaker = { readonly name: string; readonly whose: Whose }
+
 /** One of the speaker's lines: a sentence or phrase said in one go. */
-export type SpokenLine = { readonly words: ReadonlyArray<TimedWord> }
+export type SpokenLine = {
+  readonly words: ReadonlyArray<TimedWord>
+  readonly speaker?: Speaker
+}
 
 export type Caption = {
   readonly startMs: number
   readonly endMs: number
   /** One or two lines of words, as they are drawn. */
   readonly rows: ReadonlyArray<ReadonlyArray<TimedWord>>
+  /** Who says it: its line's speaker, when the line names one. */
+  readonly speaker?: Speaker
 }
 
 export type GroupingRules = {
@@ -54,6 +68,8 @@ export function groupCaptions(
   rules: GroupingRules = GROUPING
 ): ReadonlyArray<Caption> {
   const groups: Array<ReadonlyArray<TimedWord>> = []
+  /** Each group's speaker, by its index; a caption never spans two lines. */
+  const speakers: Array<Speaker | undefined> = []
   for (const line of lines) {
     let group: Array<TimedWord> = []
     for (const word of line.words) {
@@ -67,11 +83,15 @@ export function groupCaptions(
           breakLines([...group, word], measure).length > MAX_ROWS)
       ) {
         groups.push(group)
+        speakers.push(line.speaker)
         group = []
       }
       group.push(word)
     }
-    if (group.length > 0) groups.push(group)
+    if (group.length > 0) {
+      groups.push(group)
+      speakers.push(line.speaker)
+    }
   }
   return groups.flatMap((words, i) => {
     const first = words[0]
@@ -79,11 +99,13 @@ export function groupCaptions(
     if (first === undefined || last === undefined) return []
     const next = groups[i + 1]?.[0]
     const linger = last.endMs + rules.lingerMs
+    const speaker = speakers[i]
     return [
       {
         startMs: first.startMs,
         endMs: next === undefined ? linger : Math.min(linger, next.startMs),
         rows: breakLines(words, measure),
+        ...(speaker === undefined ? {} : { speaker }),
       },
     ]
   })
@@ -93,7 +115,7 @@ export function groupCaptions(
 export const captionsFor = (
   lines: ReadonlyArray<SpokenLine>,
   theme: CaptionTheme,
-  geometry: Geometry
+  geometry: CaptionGeometry
 ): ReadonlyArray<Caption> => groupCaptions(lines, measureFor(theme, geometry))
 
 /** When the last caption leaves the screen; 0 for none. */
