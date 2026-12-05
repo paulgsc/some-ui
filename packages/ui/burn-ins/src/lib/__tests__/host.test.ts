@@ -24,7 +24,7 @@ import {
   PLACEMENTS,
   SHOTS,
 } from "@some-ui/styles/brand/host"
-import { ROLES } from "@some-ui/styles/brand/host-role"
+import { COVERS, ROLES } from "@some-ui/styles/brand/host-role"
 import { describe, expect, it } from "vitest"
 
 const beat = {
@@ -90,6 +90,33 @@ describe("the host's params", () => {
       ).toHaveLength(1)
     }
   )
+
+  it("take every cover on Mochi with words' levels, and refuse one on Tin Bird (#3659)", () => {
+    const words = [{ startMs: 0, endMs: 200, level: 0.4 }]
+    for (const cover of COVERS)
+      expect(
+        problems({
+          seed: 1,
+          beats: [
+            { ...beat, character: "mochi", speaking: true, words, cover },
+          ],
+        }),
+        cover
+      ).toEqual([])
+    expect(
+      problems({
+        seed: 1,
+        beats: [{ ...beat, character: "tin-owlet", cover: COVERS[0] }],
+      })
+    ).toHaveLength(1)
+    for (const words of [undefined, [], [{ startMs: 0, endMs: 200 }]])
+      expect(
+        problems({
+          seed: 1,
+          beats: [{ ...beat, character: "mochi", words, cover: COVERS[0] }],
+        }).join(" ")
+      ).toMatch(/behind a cover names its words/)
+  })
 
   it("take the sample: Mochi asks, Tin Bird answers", () => {
     expect(problems(SAMPLES.host)).toEqual([])

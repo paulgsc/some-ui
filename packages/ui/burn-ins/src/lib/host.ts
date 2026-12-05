@@ -29,7 +29,7 @@ import {
   type HostCharacter,
 } from "@some-ui/styles/brand/host"
 import type { SpokenWordOf } from "@some-ui/styles/brand/host-live"
-import { ROLES } from "@some-ui/styles/brand/host-role"
+import { COVERS, ROLES } from "@some-ui/styles/brand/host-role"
 import { z } from "zod"
 
 import type { Box, Geometry } from "./geometry"
@@ -84,6 +84,7 @@ const wordsOf = <C extends HostCharacter>(
         startMs: z.number().nonnegative(),
         endMs: z.number().nonnegative(),
         stress: z.number().min(0).max(1).optional(),
+        level: z.number().min(0).max(1).optional(),
         notes: z
           .array(
             z.strictObject({
@@ -128,6 +129,8 @@ const BeatSchema = z.discriminatedUnion("character", [
     words: wordsOf<"mochi">(EMOTIONS.mochi).optional(),
     role: z.enum(ROLES.mochi).optional(),
     animation: z.enum(CEREMONIES.mochi).optional(),
+    /** What Mochi hides behind while it speaks the owner's own take (#3659). */
+    cover: z.enum(COVERS).optional(),
   }),
 ])
 
@@ -148,6 +151,21 @@ export const HostParamsSchema = z.object({
       {
         message:
           "a speaking beat names its words (HOST5): the mouth moves with them",
+      }
+    )
+    .refine(
+      (beats) =>
+        beats.every(
+          (b) =>
+            b.character !== "mochi" ||
+            b.cover === undefined ||
+            (b.words !== undefined &&
+              b.words.length > 0 &&
+              b.words.every((w) => w.level !== undefined))
+        ),
+      {
+        message:
+          "a beat behind a cover names its words, each with its level (#3659): how far out it shows follows them",
       }
     ),
 })

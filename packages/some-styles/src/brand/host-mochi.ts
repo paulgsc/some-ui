@@ -14,6 +14,7 @@ import { INK, type CastNode } from "./cast"
 import type { CeremonyOf, EmotionOf } from "./host"
 import {
   clamp,
+  easeOutBack,
   lerp,
   moved,
   num,
@@ -154,10 +155,8 @@ const wave = (s: number, period: number, offset = 0): number =>
   Math.sin(TAU * (s / period + offset))
 
 /** A sign's arrival: 0 to 1 over `dur` s from `at`, overshooting a little as it lands. */
-const pop = (s: number, at: number, dur: number): number => {
-  const p = clamp((s - at) / dur, 0, 1) - 1
-  return 1 + 2.4 * p * p * p + 1.4 * p * p
-}
+const pop = (s: number, at: number, dur: number): number =>
+  easeOutBack((s - at) / dur, 1.4)
 
 /** An emotion arriving over the time a beat takes to arrive (`BEAT_BLEND_MS`, `./host`). */
 const arrive = (s: number): number => smooth(s / 0.38)
