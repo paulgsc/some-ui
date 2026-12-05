@@ -73,7 +73,7 @@ export type HearingsCompared = {
 export const DRIFT_MS = 1_000
 
 /** Words that carry nothing, which one engine writes and another leaves out. */
-const FILLERS: ReadonlySet<string> = new Set([
+export const FILLERS: ReadonlySet<string> = new Set([
   "ah",
   "eh",
   "er",
