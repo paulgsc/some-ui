@@ -1,0 +1,173 @@
+[
+ {
+  "id": "m0",
+  "who": "host",
+  "text": "Mochi, you say the Niners' offense is different. Start with everyone else."
+ },
+ {
+  "id": "h2a",
+  "who": "mochi"
+ },
+ {
+  "id": "h2b",
+  "who": "mochi"
+ },
+ {
+  "id": "m1",
+  "who": "host",
+  "text": "So most quarterbacks are improvising. And the Niners?"
+ },
+ {
+  "id": "h3",
+  "who": "mochi"
+ },
+ {
+  "id": "m2",
+  "who": "host",
+  "text": "Say a quarterback scrambles and finds someone for a touchdown. Whose play is that?"
+ },
+ {
+  "id": "sand",
+  "who": "mochi"
+ },
+ {
+  "id": "m3",
+  "who": "host",
+  "text": "So where's the line between the coach's play and the quarterback's?"
+ },
+ {
+  "id": "rule1",
+  "who": "mochi"
+ },
+ {
+  "id": "m4",
+  "who": "host",
+  "text": "Quarterbacks scramble every week, though. Is that really a failure?"
+ },
+ {
+  "id": "rule2",
+  "who": "mochi"
+ },
+ {
+  "id": "m5",
+  "who": "host",
+  "text": "Sum it up for me."
+ },
+ {
+  "id": "big",
+  "who": "mochi"
+ },
+ {
+  "id": "dmid",
+  "who": "mochi"
+ },
+ {
+  "id": "m6",
+  "who": "host",
+  "text": "Then let's go to the tape. Your bets."
+ },
+ {
+  "id": "k1",
+  "who": "host",
+  "text": "Here's bet one."
+ },
+ {
+  "id": "c1",
+  "who": "mochi"
+ },
+ {
+  "id": "v1",
+  "who": "verdict",
+  "mark": "right",
+  "text": "Touchdown! Only nine percent of their throws travel twenty yards in the air, the fewest in football. Yet they're third in plays of twenty yards or more."
+ },
+ {
+  "id": "k2",
+  "who": "host",
+  "text": "Here's bet two."
+ },
+ {
+  "id": "c2",
+  "who": "mochi"
+ },
+ {
+  "id": "v2",
+  "who": "verdict",
+  "mark": "right",
+  "text": "Touchdown! Pre-snap motion on three plays in four, the most in the league, with more snaps under center and more two-back sets than almost anyone. A style that holds week to week."
+ },
+ {
+  "id": "k3",
+  "who": "host",
+  "text": "Here's bet three."
+ },
+ {
+  "id": "c3",
+  "who": "mochi"
+ },
+ {
+  "id": "v3",
+  "who": "verdict",
+  "mark": "wrong",
+  "text": "Flag! Purdy breaks structure on about one dropback in ten: a scramble, or a throw on the run nobody called. Seventeenth of twenty-eight starters. The Rams' Stafford? One in forty."
+ },
+ {
+  "id": "k4",
+  "who": "host",
+  "text": "Here's bet four."
+ },
+ {
+  "id": "c4",
+  "who": "mochi"
+ },
+ {
+  "id": "v4",
+  "who": "verdict",
+  "mark": "wrong",
+  "text": "Flag! Seven of their forty-one touchdowns came off scrambles and broken plays. Seventeen percent, against a league average of eleven. Twenty-sixth."
+ },
+ {
+  "id": "k5",
+  "who": "host",
+  "text": "On to bet five."
+ },
+ {
+  "id": "c5",
+  "who": "mochi"
+ },
+ {
+  "id": "v5",
+  "who": "verdict",
+  "mark": "right",
+  "text": "Touchdown! When the play runs as drawn, Purdy gains more expected points per dropback than any starter in football, and it isn't close."
+ },
+ {
+  "id": "k6",
+  "who": "host",
+  "text": "Here's bet six."
+ },
+ {
+  "id": "c6",
+  "who": "mochi"
+ },
+ {
+  "id": "v6",
+  "who": "verdict",
+  "mark": "split",
+  "text": "Offsetting penalties! Kittle draws nearly a quarter of the targets, so there is a number-one guy. But their hundred-yard games come on about thirteen touches. The league needs seventeen."
+ },
+ {
+  "id": "t9",
+  "who": "verdict",
+  "text": "Upon further review: the Niners are not the most obedient offense. The Rams and the Lions stay in the play more. But when a Niners play runs as drawn, nobody gets more out of it. The best design in football, and a quarterback who wins when it runs out."
+ },
+ {
+  "id": "dend",
+  "who": "mochi"
+ },
+ {
+  "id": "t10",
+  "who": "verdict",
+  "text": "Final: three touchdowns, two flags, one offset."
+ }
+]
