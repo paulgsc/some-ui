@@ -147,13 +147,10 @@ function resolveTimeoutMs(): number {
  * - `"account"`: *learner state* (sessions, the shelf). `null` unless the data
  *   authority is the account (`lib/authority`, invariant LA1); a transport
  *   handed out refuses to send once the authority changes.
- * - `"reporting"`: behaviour rather than content. `"account"`'s conditions
- *   plus the person's separate opt-in (`lib/authority`, "Reporting"). No
- *   caller; it goes next.
  * - `"ceremony"`: signing in, out, adding a passkey, or checking a chosen
  *   session still exists. Explicit acts that carry no learner state.
  */
-export type TransportPurpose = "account" | "ceremony" | "reporting"
+export type TransportPurpose = "account" | "ceremony"
 
 /**
  * Build the default transport for wherever this page is served from.
@@ -175,9 +172,6 @@ export function createFileHostTransport(
   const { baseUrl } = resolution
   if (baseUrl === undefined) return null
   if (purpose === "account" && !authority.is("account")) return null
-  if (purpose === "reporting" && !authority.getSnapshot().reportingAllowed) {
-    return null
-  }
   // The authority this transport was issued under. It is checked again on every
   // send, so a transport kept across a sign-out, a switch or another account's
   // sign-in cannot carry a request into the new authority.
@@ -185,11 +179,6 @@ export function createFileHostTransport(
 
   return async (route, init) => {
     if (purpose !== "ceremony" && !authority.isCurrent(issued)) {
-      throw new StaleAuthorityError(route)
-    }
-    // Checked again on every send: turning reporting off stops a transport that
-    // was issued while it was on.
-    if (purpose === "reporting" && !authority.getSnapshot().reportingAllowed) {
       throw new StaleAuthorityError(route)
     }
     const url = `${baseUrl.replace(/\/+$/, "")}/${route.replace(/^\/+/, "")}`

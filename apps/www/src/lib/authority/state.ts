@@ -18,11 +18,6 @@
  * to `local` until a session is back, so an expiry wipes, uploads or merges
  * nothing.
  *
- * Reporting was a second, narrower consent for behaviour (canon Remark 7.6):
- * when the person studies, what is open and which browser to wake. Since the
- * web nudge was retired (#3691) no browser sends any, so `reporting` gates
- * nothing and goes next.
- *
  * `epoch` changes whenever the authority could mean a different store or
  * account. Work begun under epoch N drops its result if the runtime has moved
  * on (`isCurrent`).
@@ -64,16 +59,12 @@ export type AuthorityState = {
   readonly backend: Backend
   readonly choice: Choice
   readonly session: SessionBelief
-  /** The person's opt-in to reporting behaviour to the account. See above. */
-  readonly reporting: boolean
   readonly epoch: number
 }
 
 export type AuthorityEvent =
   /** The person picked where their data lives. */
   | { readonly type: "chose"; readonly choice: Choice }
-  /** The person turned reporting on or off. It changes no authority. */
-  | { readonly type: "reporting-set"; readonly on: boolean }
   /** A probe answered. It learns about a session; it does not start one. */
   | {
       readonly type: "session-learned"
@@ -100,14 +91,12 @@ export type StepResult = {
 
 export function initialState(
   backend: Backend,
-  stored: Choice | null,
-  reporting = false
+  stored: Choice | null
 ): AuthorityState {
   return {
     backend,
     choice: effectiveChoice(backend, stored ?? defaultChoice(backend)),
     session: "unknown",
-    reporting: backend === "remote" && reporting,
     epoch: 0,
   }
 }
@@ -138,17 +127,6 @@ export function authorityOf(state: AuthorityState): Authority {
   return { kind: "local", epoch }
 }
 
-/**
- * Whether behaviour may be sent to the account right now: the account is the authority and the person opted in. The
- * device build's backend is on the phone, so there it is always allowed.
- */
-export function reportingAllowed(state: AuthorityState): boolean {
-  return (
-    authorityOf(state).kind === "account" &&
-    (state.backend === "in-process" || state.reporting)
-  )
-}
-
 /** The person chose the account but there is no session to use it with. */
 export function accountUnavailable(state: AuthorityState): boolean {
   return state.choice === "account" && state.session === "signed-out"
@@ -160,7 +138,6 @@ export function sameState(a: AuthorityState, b: AuthorityState): boolean {
     a.backend === b.backend &&
     a.choice === b.choice &&
     a.session === b.session &&
-    a.reporting === b.reporting &&
     a.epoch === b.epoch
   )
 }
@@ -186,27 +163,15 @@ export function step(state: AuthorityState, event: AuthorityEvent): StepResult {
 function apply(state: AuthorityState, event: AuthorityEvent): AuthorityState {
   switch (event.type) {
     case "chose": {
-      const choice = effectiveChoice(state.backend, event.choice)
-      // Moving to the device ends the account relationship's consents.
-      return {
-        ...state,
-        choice,
-        reporting: choice === "account" ? state.reporting : false,
-      }
-    }
-    case "reporting-set": {
-      return { ...state, reporting: state.backend === "remote" && event.on }
+      return { ...state, choice: effectiveChoice(state.backend, event.choice) }
     }
     case "session-learned": {
       return { ...state, session: event.session }
     }
     case "session-started": {
-      // Possibly another account's: whatever was agreed for the last one is not
-      // agreed for this one.
       return {
         ...state,
         session: "signed-in",
-        reporting: false,
         choice: event.adopt
           ? effectiveChoice(state.backend, "account")
           : state.choice,
@@ -216,7 +181,6 @@ function apply(state: AuthorityState, event: AuthorityEvent): AuthorityState {
       return {
         ...state,
         session: "signed-out",
-        reporting: event.forget ? false : state.reporting,
         choice: event.forget ? "local" : state.choice,
       }
     }

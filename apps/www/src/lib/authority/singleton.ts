@@ -28,19 +28,15 @@ function isChoice(value: unknown): value is Choice {
   return value === "local" || value === "account"
 }
 
-type Remembered = { choice: Choice | null; reporting: boolean }
+type Remembered = { choice: Choice | null }
 
-const NOTHING: Remembered = { choice: null, reporting: false }
+const NOTHING: Remembered = { choice: null }
 
 /** Each fact read on its own; a value that is not an object is moved aside. */
 const readRemembered = readJson((parsed): Remembered | null => {
   if (typeof parsed !== "object" || parsed === null) return null
   const choice = "choice" in parsed ? parsed.choice : undefined
-  const reporting = "reporting" in parsed ? parsed.reporting : undefined
-  return {
-    choice: isChoice(choice) ? choice : null,
-    reporting: reporting === true,
-  }
+  return { choice: isChoice(choice) ? choice : null }
 })
 
 /** What this browser remembered. Unreadable or absent storage is "nothing". */
@@ -65,10 +61,6 @@ export function browserPorts(
     readChoice: (): Choice | null => remembered(storage).choice,
     writeChoice: (choice): void => {
       write({ choice })
-    },
-    readReporting: (): boolean => remembered(storage).reporting,
-    writeReporting: (reporting): void => {
-      write({ reporting })
     },
     onRemoteChange: (listener): (() => void) => {
       if (typeof window === "undefined") return () => undefined

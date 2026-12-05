@@ -4836,7 +4836,7 @@
     {
       "store": "phone:data-authority",
       "class": "record",
-      "growth": "bounded: one value (the data authority chosen and the reporting flag), replaced on each change (`some-ui.authority.v1`).",
+      "growth": "bounded: one value (the data authority chosen), replaced on each change (`some-ui.authority.v1`).",
       "family": "what-is-kept"
     },
     {

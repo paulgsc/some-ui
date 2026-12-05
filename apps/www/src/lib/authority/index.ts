@@ -15,8 +15,7 @@
  *   LA3  A sessions-store result that outlives its authority is dropped
  *        (`StaleAuthorityError`), not shown.
  *   LA4  A corpus read carries no credentials (`PUBLIC_READ`).
- *   LA6  (retired, #3691) A browser sends no behaviour at all, so the opt-in
- *        it named gates nothing; `reporting` here goes next.
+ *   LA6  (retired, #3691) A browser sends no behaviour at all.
  */
 export type { Authority, SessionBelief } from "./state"
 export { StaleAuthorityError } from "./runtime"

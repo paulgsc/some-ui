@@ -89,37 +89,15 @@ describe("createFileHostTransport: what each purpose needs", () => {
     authority.resetForTests()
   })
 
-  it("hands out neither an account nor a reporting transport while learning on the device", () => {
+  it("hands out no account transport while learning on the device", () => {
     expect(createFileHostTransport("account", resolution)).toBeNull()
-    expect(createFileHostTransport("reporting", resolution)).toBeNull()
     // A ceremony is the person's own act and needs no authority.
     expect(createFileHostTransport("ceremony", resolution)).not.toBeNull()
   })
 
-  it("hands out an account transport on the account, and a reporting one only once the person opted in", () => {
+  it("hands out an account transport on the account", () => {
     authority.dispatch({ type: "session-started", adopt: true })
     expect(createFileHostTransport("account", resolution)).not.toBeNull()
-    expect(createFileHostTransport("reporting", resolution)).toBeNull()
-
-    authority.setReporting(true)
-    expect(createFileHostTransport("reporting", resolution)).not.toBeNull()
-  })
-
-  it("stops a reporting transport that was issued while reporting was on", async () => {
-    const spy = vi.fn(() => Promise.resolve(new Response("{}")))
-    vi.stubGlobal("fetch", spy)
-    authority.dispatch({ type: "session-started", adopt: true })
-    authority.setReporting(true)
-    const transport = createFileHostTransport("reporting", resolution)
-
-    await transport?.("signals")
-    expect(spy).toHaveBeenCalledTimes(1)
-
-    authority.setReporting(false)
-    await expect(transport?.("signals")).rejects.toBeInstanceOf(
-      StaleAuthorityError
-    )
-    expect(spy).toHaveBeenCalledTimes(1)
   })
 
   it("stops an account transport once another account has signed in", async () => {
