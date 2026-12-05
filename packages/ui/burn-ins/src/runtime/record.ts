@@ -174,7 +174,10 @@ export function createRecorder(ports: RecordPorts): Recorder {
       if (unknown.length > 0) return [...new Set(unknown)]
       // One over scenes of several layouts is drawn in each of them.
       const unspanned = burnIns.flatMap((b) =>
-        spanProblems(b, (b.layouts ?? []).filter(isLayout))
+        spanProblems(
+          b,
+          [b.layout ?? "cards", ...(b.layouts ?? [])].filter(isLayout)
+        )
       )
       if (unspanned.length > 0) return unspanned
       return clashes(

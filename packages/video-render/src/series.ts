@@ -75,6 +75,8 @@ const SeriesSceneSchema = z.object({
   durationMs: ms.min(100),
   transitionIn: z.enum(TRANSITIONS).optional(),
   burnIns: z.array(BurnInSchema).default([]),
+  /** Its layout for its burn-ins, over the version's own (PDIP2). */
+  layout: BurnInLayoutSchema.optional(),
 })
 
 export type SeriesScene = z.infer<typeof SeriesSceneSchema>
@@ -225,6 +227,7 @@ const sceneOf = (id: string, scene: SeriesScene, series: Series): Shot => ({
   voiceInMs: 0,
   overrides: scene.transitionIn ? { transitionIn: scene.transitionIn } : {},
   burnIns: scene.burnIns,
+  ...(scene.layout === undefined ? {} : { layout: scene.layout }),
   idea: { origin: "agent" },
 })
 

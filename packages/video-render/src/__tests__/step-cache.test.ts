@@ -355,6 +355,19 @@ describe("burn-ins through the step cache", () => {
       })
     )
     expect(drawn).toHaveLength(2)
+    // A cards recording keeps the key it had before layouts existed, so
+    // what home already kept still hits.
+    const preLayout = keyOf({
+      burnIn: 1,
+      kind: caption().kind,
+      design: caption().design,
+      params: caption().params,
+      frames: caption().frames,
+      frame: caption().frame,
+    })
+    expect(
+      (await readdir(join(root, "steps"))).some((f) => f.startsWith(preLayout))
+    ).toBe(true)
     // The same burn-in in another layout draws differently: recorded again.
     await cached.recordBurnIn?.(
       caption({ layout: "sideline-talk", layouts: ["sideline-talk"] })

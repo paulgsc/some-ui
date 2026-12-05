@@ -718,6 +718,30 @@ describe("render", () => {
       "captions in sideline-talk over sideline-talk",
     ])
 
+    // Even a video with one burn-in is checked: it must be drawn in every
+    // layout of the scenes under it.
+    const checked: Array<number> = []
+    await render(
+      {
+        ...withLayers,
+        burnIns: [],
+        shots: withLayers.shots.map((s, i) =>
+          i === 0 ? s : { ...s, burnIns: [] }
+        ),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          checked.push(requests.length)
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b6", out: "out-b6/video.mp4" }
+    )
+    expect(checked).toEqual([1])
+
     const recorded: Array<string> = []
     const marks: Array<unknown> = []
     const captions: Array<unknown> = []
