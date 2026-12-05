@@ -1,9 +1,8 @@
 /**
  * Where this build's `file_host` backend (paulgsc/server) lives: the base URL
- * to prefix `/sessions` and `/push` with.
+ * to prefix `/sessions` and the rest with.
  *
- * The study origin is necessarily HTTPS (service workers, `Notification` and
- * `PushManager` need a secure context) and `file_host` serves plain HTTP on
+ * The study origin is HTTPS (passkeys need a secure context) and `file_host` serves plain HTTP on
  * 3000, so a direct request is mixed content, blocked before it leaves the
  * page. It looks like the server being down or CORS, but **no server-side
  * CORS change can fix mixed content**.

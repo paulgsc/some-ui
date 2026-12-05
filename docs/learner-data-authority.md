@@ -190,8 +190,9 @@ declared (checked by reading every call site and by the tests named).
   send once the authority has become a different one (`StaleAuthorityError`). The
   other purposes are `"ceremony"`, for the passkey ceremonies and the session
   probe, which carry no learner state, and `"reporting"`, which no caller uses:
-  the behaviour it gated (signals, the presence lease, a push subscription) is
-  no longer sent at all (#3691; LA6, retired). The network globals (`fetch`,
+  no request to `file_host` carries the behaviour it gated (signals, the
+  presence lease, a push subscription) through any purpose (#3691; LA6,
+  retired). The network globals (`fetch`,
   `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`) are
   restricted by lint in `apps/www/src` except in the files that are the choke
   point: `lib/file-host-config/client.ts` and `lib/device-backend/interceptor/index.ts`,
@@ -202,7 +203,8 @@ declared (checked by reading every call site and by the tests named).
   `EventSource` or `sendBeacon` to a path under `apps/www/src` that carries
   sessions, signals, presence, a shelf item or a push subscription and does not
   go through `createFileHostTransport("account")`; one that sends signals, a
-  presence lease or a push subscription at all, through any purpose (#3691); one
+  presence lease or a push subscription to `file_host` through any purpose
+  (#3691; the phone's in-process backend is not `file_host`); one
   that passes `"ceremony"` for such a request; one that makes
   `createFileHostTransport`'s `purpose` optional, or deletes its authority check
   or the per-send `isCurrent` check; one that adds an `eslint-disable` for
