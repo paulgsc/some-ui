@@ -1,7 +1,11 @@
 import type { JSX } from "react"
 import { Stamp } from "@burn-ins/components/stage/card"
 import { TextLayer } from "@burn-ins/components/stage/text"
-import { withAlpha, type Units } from "@burn-ins/components/stage/units"
+import {
+  fadedBlock,
+  withAlpha,
+  type Units,
+} from "@burn-ins/components/stage/units"
 import type { ScatterFrame } from "@burn-ins/lib/scatter"
 
 /**
@@ -26,13 +30,9 @@ export const ScatterLayer = ({
           fill: withAlpha(p.fill, frame.dots.opacity),
           edge: withAlpha(p.edge, frame.dots.opacity),
         })),
-        blocks: frame.names.blocks.map((b) => ({
-          ...b,
-          style: {
-            ...b.style,
-            colour: withAlpha(b.style.colour, frame.names.opacity),
-          },
-        })),
+        blocks: frame.names.blocks.map((b) =>
+          fadedBlock(b, frame.names.opacity)
+        ),
       }}
       units={units}
     />

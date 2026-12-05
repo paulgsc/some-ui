@@ -1,7 +1,15 @@
 /** @vitest-environment node */
 import { BAR_BACK, BAR_COLOURS } from "@burn-ins/lib/bars"
 import { frameAt, prepare } from "@burn-ins/lib/burn-in"
-import { LANDSCAPE, PORTRAIT, type FrameSize } from "@burn-ins/lib/geometry"
+import { cardBody } from "@burn-ins/lib/cards"
+import {
+  geometryOf,
+  inside,
+  LANDSCAPE,
+  overlaps,
+  PORTRAIT,
+  type FrameSize,
+} from "@burn-ins/lib/geometry"
 import { INK } from "@burn-ins/lib/journal"
 import { SAMPLES } from "@burn-ins/lib/samples"
 import { describe, expect, it } from "vitest"
@@ -58,6 +66,25 @@ describe("the stat pair card", () => {
     ])
   })
 
+  it("refuses a value said across a number and its label, and blank words", () => {
+    expect(
+      refused("stat-pair", {
+        stats: [
+          { value: "PORT=", label: "8080" },
+          { value: "17", label: "LEAGUE" },
+        ],
+      })
+    ).toContain("gives PORT a value")
+    expect(
+      refused("stat-pair", {
+        stats: [
+          { value: " ", label: "OWLS" },
+          { value: "17", label: "LEAGUE" },
+        ],
+      })
+    ).not.toBe("")
+  })
+
   it("refuses a number, a label or a line that doesn't fit, and two highlights", () => {
     expect(
       refused("stat-pair", {
@@ -111,9 +138,57 @@ describe("the scatter card", () => {
     ])
   })
 
-  it("draws the same in both frames, every label inside the body", () => {
-    for (const frame of [LANDSCAPE, PORTRAIT])
-      expect(card("scatter", SCATTER, frame).ok).toBe(true)
+  it("keeps a dot at its axes' bounds, and every name, inside the body, clear of each other", () => {
+    const corners = {
+      x: { name: "OFF SCRIPT MORE →", from: 0, to: 1 },
+      y: { name: "MORE FROM THE PLAY AS DRAWN →", from: 0, to: 1 },
+      points: [
+        { x: 1, y: 1, highlight: true },
+        { x: 0, y: 0 },
+        { x: 0, y: 1, label: "Owls" },
+        { x: 1, y: 0 },
+        { x: 0.5, y: 0.5, label: "Foxes" },
+      ],
+    }
+    for (const frame of [LANDSCAPE, PORTRAIT]) {
+      const p = card("scatter", corners, frame)
+      if (!p.ok) throw new Error(p.problems.join("; "))
+      const f = frameAt(p.value, 60_000)
+      if (f.kind !== "scatter") throw new Error(f.kind)
+      const body = cardBody(geometryOf(frame))
+      const boxes = [
+        ...f.frame.axes.blocks.map((b) => b.box),
+        ...f.frame.dots.panels.map((d) => d.box),
+        ...f.frame.names.blocks.map((b) => b.box),
+      ]
+      for (const b of boxes)
+        expect(inside(b, body), JSON.stringify(b)).toBe(true)
+      const words = [
+        ...f.frame.axes.blocks.map((b) => b.box),
+        ...f.frame.names.blocks.map((b) => b.box),
+      ]
+      const dots = f.frame.dots.panels.map((d) => d.box)
+      const clashes = words.flatMap((w) =>
+        [...dots, ...words]
+          .filter((o) => o !== w && overlaps(w, o))
+          .map((o) => JSON.stringify([w, o]))
+      )
+      expect(clashes).toEqual([])
+    }
+  })
+
+  it("refuses a name with no room beside its dot clear of another", () => {
+    expect(
+      refused("scatter", {
+        x: { name: "X →", from: 0, to: 1 },
+        y: { name: "Y →", from: 0, to: 1 },
+        points: [
+          { x: 0.49, y: 0.5 },
+          { x: 0.5, y: 0.5, label: "Alpha" },
+          { x: 0.51, y: 0.5 },
+        ],
+      })
+    ).toContain("its label doesn't fit beside it")
   })
 
   it("refuses a point outside its axes, a label that doesn't fit, and two highlights", () => {

@@ -11,12 +11,9 @@
  * every word is in the cards' ink, never a part's colour. Its values come
  * from the cut list, which names their source in its stamp.
  *
- * Design `bars-v2` (#3665) draws the same chart, and may highlight one row
- * (`highlight`), the one the card is about: it keeps its colours and its
- * note is set in the text's ink, while every other row's parts take
- * `BAR_BACK` and its label the muted ink. A ranked chart is its rows in
- * rank order, so a rank is the row's place. Without a highlight it draws
- * as `bars-v1`, which refuses one.
+ * Design `bars-v2` (#3665) may highlight one row (`highlight`); without
+ * one it draws as `bars-v1`, which refuses one. A ranked chart is its rows
+ * in rank order, so a rank is the row's place.
  *
  * It never cuts text and never carries a value in its words (`./cards`'
  * values rule): `prepare` refuses, naming the row, a label or note that
@@ -35,7 +32,7 @@ import {
   ItemAtSchema,
   itemTimes,
   movedBlock,
-  wordsProblem,
+  plainWordsProblem,
   type StampLine,
 } from "./cards"
 import type { Box, Geometry } from "./geometry"
@@ -164,7 +161,8 @@ export function axisStep(top: number): number {
 const tickText = (n: number): string =>
   n.toLocaleString("en-US", { maximumFractionDigits: 2 })
 
-const panel = (box: Box, fill: string, radiusPx: number): Panel => ({
+/** A filled panel with no edge. */
+export const panel = (box: Box, fill: string, radiusPx: number): Panel => ({
   box,
   fill,
   edge: fill,
@@ -195,12 +193,12 @@ export function drawBars(
   const box = cardBody(g)
   const problems: Array<string> = []
   // Nothing on this card is set in the monospace, so only the values rule applies.
-  const plain = (what: string, text: string): string | null =>
-    wordsProblem(what, text, { what, text: "" })
   const words = [
-    ...p.series.map((s, i) => plain(`series ${i + 1}`, s)),
-    plain("the unit", p.unit),
-    ...p.rows.map((r, i) => plain(`row ${i + 1}`, `${r.label}\n${r.note}`)),
+    ...p.series.map((s, i) => plainWordsProblem(`series ${i + 1}`, s)),
+    plainWordsProblem("the unit", p.unit),
+    ...p.rows.map((r, i) =>
+      plainWordsProblem(`row ${i + 1}`, `${r.label}\n${r.note}`)
+    ),
   ].filter((w): w is string => w !== null)
   if (words.length > 0) return { ok: false, problems: words }
 

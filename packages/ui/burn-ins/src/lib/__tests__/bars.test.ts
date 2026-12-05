@@ -9,6 +9,7 @@ import { frameAt, prepare } from "@burn-ins/lib/burn-in"
 import { cardBody, ITEM } from "@burn-ins/lib/cards"
 import {
   geometryOf,
+  inside,
   LANDSCAPE,
   PORTRAIT,
   type FrameSize,
@@ -232,6 +233,19 @@ describe("the highlighted bars card (bars-v2)", () => {
     const [first, , lit] = f.rows
     expect(lit?.label.style.colour).not.toBe(first?.label.style.colour)
     expect(lit?.note?.style.colour).not.toBe(first?.note?.style.colour)
+  })
+
+  it("keeps a highlighted chart inside the card's body in both frames", () => {
+    for (const frame of [LANDSCAPE, PORTRAIT]) {
+      const p = bars(RANKED, frame, "bars-v2")
+      if (!p.ok) throw new Error(p.problems.join("; "))
+      const f = frameAt(p.value, 60_000)
+      if (f.kind !== "bars") throw new Error(f.kind)
+      const body = cardBody(geometryOf(frame))
+      for (const r of f.frame.rows)
+        for (const b of [r.label.box, ...r.parts.map((q) => q.box)])
+          expect(inside(b, body)).toBe(true)
+    }
   })
 
   it("draws as bars-v1 without a highlight", () => {

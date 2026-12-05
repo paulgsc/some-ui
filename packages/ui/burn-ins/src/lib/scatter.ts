@@ -10,14 +10,14 @@
  * panels' edge colour, and every word is in the cards' ink. Its values come
  * from the cut list, which names their source in its stamp.
  *
- * It never cuts text: `prepare` refuses, naming it, an axis name or a
- * point's label that doesn't fit inside the body, and a point outside its
- * axes' bounds.
+ * It never cuts text or covers it: `prepare` refuses, naming it, an axis
+ * name that doesn't fit, a point's label with no room beside its dot clear
+ * of every other dot and name, and a point outside its axes' bounds.
  */
 
 import { z } from "zod"
 
-import { BAR_BACK, BAR_COLOURS } from "./bars"
+import { BAR_BACK, BAR_COLOURS, panel } from "./bars"
 import {
   appearing,
   cardBody,
@@ -27,13 +27,19 @@ import {
   ItemAtSchema,
   itemTimes,
   movedBlock,
-  wordsProblem,
+  plainWordsProblem,
   type StampLine,
 } from "./cards"
-import type { Box, Geometry } from "./geometry"
+import { inside, overlaps, type Box, type Geometry } from "./geometry"
 import { INK, textBoxes, type Panel, type TextFrame } from "./journal"
 import type { Parsed } from "./parsed"
-import { barlow, setText, widthOf, type TextBlock } from "./text"
+import {
+  barlow,
+  setText,
+  widthOf,
+  type TextBlock,
+  type TextStyle,
+} from "./text"
 
 export const SCATTER_DESIGNS = ["scatter-v1"] as const
 
@@ -79,9 +85,9 @@ const NAME = barlow(800, 26, INK.text, 1.2)
 const DOT = 18
 const DOT_LIT = 28
 const AXIS_PX = 2
-/** Room kept left of the plot for the y axis's name, and under it for the x's. */
-const MARGIN = 44
 const LABEL_GAP = 10
+/** The band above the plot the y axis's name sits in, and the one under it for the x's. */
+const NAME_BAND = AXIS_NAME.sizePx * AXIS_NAME.lineHeight + LABEL_GAP
 
 /** The scatter drawn once, for `scatterAt` to time. */
 export type ScatterDrawing = {
@@ -109,19 +115,14 @@ export type ScatterFrame = {
   }
 }
 
-const dot = (cx: number, cy: number, size: number, fill: string): Panel => ({
-  box: { x: cx - size / 2, y: cy - size / 2, width: size, height: size },
-  fill,
-  edge: fill,
-  edgePx: 0,
-  radiusPx: size / 2,
-})
-
-const inside = (b: Box, outer: Box): boolean =>
-  b.x >= outer.x &&
-  b.y >= outer.y &&
-  b.x + b.width <= outer.x + outer.width &&
-  b.y + b.height <= outer.y + outer.height
+/** `text` on one row at its own width, at `x`, `y`. */
+const oneRow = (
+  text: string,
+  style: TextStyle,
+  x: number,
+  y: number
+): TextBlock | null =>
+  setText(text, style, { x, y, width: Math.ceil(widthOf(text, style)) + 1 }, 1)
 
 export function drawScatter(
   p: ScatterParams,
@@ -131,130 +132,131 @@ export function drawScatter(
   if (!heading.ok) return heading
   const stamp = drawStamp(p.stamp, g)
   if (!stamp.ok) return stamp
-  const plain = (what: string, text: string): string | null =>
-    wordsProblem(what, text, { what, text: "" })
   const words = [
-    plain("the x axis", p.x.name),
-    plain("the y axis", p.y.name),
-    ...p.points.map((pt, i) => plain(`point ${i + 1}`, pt.label)),
+    plainWordsProblem("the x axis", p.x.name),
+    plainWordsProblem("the y axis", p.y.name),
+    ...p.points.map((pt, i) => plainWordsProblem(`point ${i + 1}`, pt.label)),
   ].filter((w): w is string => w !== null)
   if (words.length > 0) return { ok: false, problems: words }
 
   const box = cardBody(g)
   const problems: Array<string> = []
-  const plot: Box = {
-    x: box.x + MARGIN,
-    y: box.y,
-    width: box.width - MARGIN,
-    height: box.height - MARGIN,
+  // The axes: the y's name in a band above them, the x's in one below.
+  const area: Box = {
+    x: box.x,
+    y: box.y + NAME_BAND,
+    width: box.width,
+    height: box.height - 2 * NAME_BAND,
   }
-  const at = (pt: { x: number; y: number }): { cx: number; cy: number } => ({
-    cx: plot.x + ((pt.x - p.x.from) / (p.x.to - p.x.from)) * plot.width,
-    cy:
-      plot.y +
-      plot.height -
-      ((pt.y - p.y.from) / (p.y.to - p.y.from)) * plot.height,
-  })
-
-  const axes: { panels: Array<Panel>; blocks: Array<TextBlock> } = {
-    panels: [
-      {
-        box: {
-          x: plot.x,
-          y: plot.y + plot.height - AXIS_PX / 2,
-          width: plot.width,
-          height: AXIS_PX,
-        },
-        fill: INK.edge,
-        edge: INK.edge,
-        edgePx: 0,
-        radiusPx: 0,
-      },
-      {
-        box: {
-          x: plot.x - AXIS_PX / 2,
-          y: plot.y,
-          width: AXIS_PX,
-          height: plot.height,
-        },
-        fill: INK.edge,
-        edge: INK.edge,
-        edgePx: 0,
-        radiusPx: 0,
-      },
-    ],
-    blocks: [],
-  }
-  // The x axis's name under its far end; the y axis's beside its top.
+  const yName = oneRow(p.y.name, AXIS_NAME, area.x, box.y)
   const xWidth = Math.ceil(widthOf(p.x.name, AXIS_NAME)) + 1
-  const xName = setText(
+  const xName = oneRow(
     p.x.name,
     AXIS_NAME,
-    {
-      x: plot.x + plot.width - xWidth,
-      y: plot.y + plot.height + LABEL_GAP,
-      width: xWidth,
-    },
-    1
+    area.x + area.width - xWidth,
+    area.y + area.height + LABEL_GAP
   )
-  if (xName === null || xWidth > plot.width)
-    problems.push("the x axis's name doesn't fit")
-  else axes.blocks.push(xName)
-  const yWidth = Math.ceil(widthOf(p.y.name, AXIS_NAME)) + 1
-  const yName = setText(
-    p.y.name,
-    AXIS_NAME,
-    { x: plot.x + LABEL_GAP, y: plot.y, width: yWidth },
-    1
-  )
-  if (yName === null || yWidth > plot.width - LABEL_GAP)
+  if (yName === null || !inside(yName.box, box))
     problems.push("the y axis's name doesn't fit")
-  else axes.blocks.push(yName)
+  if (xName === null || !inside(xName.box, box))
+    problems.push("the x axis's name doesn't fit")
+  // The plot keeps half the largest dot inside the axes' area on every side.
+  const plot: Box = {
+    x: area.x + DOT_LIT / 2,
+    y: area.y + DOT_LIT / 2,
+    width: area.width - DOT_LIT,
+    height: area.height - DOT_LIT,
+  }
+  const axes: TextFrame = {
+    panels: [
+      panel(
+        {
+          x: area.x,
+          y: area.y + area.height - AXIS_PX,
+          width: area.width,
+          height: AXIS_PX,
+        },
+        INK.edge,
+        0
+      ),
+      panel(
+        {
+          x: area.x,
+          y: area.y,
+          width: AXIS_PX,
+          height: area.height,
+        },
+        INK.edge,
+        0
+      ),
+    ],
+    blocks: [yName, xName].filter((b): b is TextBlock => b !== null),
+  }
 
-  const dots: Array<Panel> = []
+  const placed = p.points.map((pt, i) => {
+    const out =
+      pt.x < p.x.from || pt.x > p.x.to || pt.y < p.y.from || pt.y > p.y.to
+    if (out) problems.push(`point ${i + 1}: it lies outside the axes`)
+    const cx = plot.x + ((pt.x - p.x.from) / (p.x.to - p.x.from)) * plot.width
+    const cy =
+      plot.y +
+      plot.height -
+      ((pt.y - p.y.from) / (p.y.to - p.y.from)) * plot.height
+    const size = pt.highlight ? DOT_LIT : DOT
+    const fill = pt.highlight
+      ? BAR_COLOURS[0]
+      : pt.label === ""
+        ? BAR_BACK
+        : INK.text
+    return {
+      pt,
+      i,
+      cx,
+      cy,
+      size,
+      dot: panel(
+        { x: cx - size / 2, y: cy - size / 2, width: size, height: size },
+        fill,
+        size / 2
+      ),
+    }
+  })
+  // Each name right of its dot, else left of it: inside the body, clear of
+  // the axes' names, every dot and every name placed before it.
+  const taken: Array<Box> = [
+    ...axes.blocks.map((b) => b.box),
+    ...placed.map((d) => d.dot.box),
+  ]
   const names: Array<TextBlock> = []
-  // The highlighted point last, so it is drawn over the rest.
-  const order = p.points
-    .map((pt, i) => ({ pt, i }))
-    .sort((a, b) => Number(a.pt.highlight) - Number(b.pt.highlight))
-  for (const { pt, i } of order) {
-    if (pt.x < p.x.from || pt.x > p.x.to || pt.y < p.y.from || pt.y > p.y.to) {
-      problems.push(`point ${i + 1}: it lies outside the axes`)
+  for (const { pt, i, cx, cy, size, dot } of placed) {
+    if (pt.label === "") continue
+    const width = Math.ceil(widthOf(pt.label, NAME)) + 1
+    const height = NAME.sizePx * NAME.lineHeight
+    const y = Math.min(
+      Math.max(cy - height / 2, box.y),
+      box.y + box.height - height
+    )
+    const name = [cx + size / 2 + LABEL_GAP, cx - size / 2 - LABEL_GAP - width]
+      .map((x) => oneRow(pt.label, NAME, x, y))
+      .find(
+        (b): b is TextBlock =>
+          b !== null &&
+          inside(b.box, box) &&
+          taken.every((t) => t === dot.box || !overlaps(b.box, t))
+      )
+    if (name === undefined) {
+      problems.push(`point ${i + 1}: its label doesn't fit beside it`)
       continue
     }
-    const { cx, cy } = at(pt)
-    const size = pt.highlight ? DOT_LIT : DOT
-    dots.push(
-      dot(
-        cx,
-        cy,
-        size,
-        pt.highlight ? BAR_COLOURS[0] : pt.label === "" ? BAR_BACK : INK.text
-      )
-    )
-    if (pt.label === "") continue
-    // Right of the dot, else left of it, wholly inside the body.
-    const width = Math.ceil(widthOf(pt.label, NAME)) + 1
-    const y = cy - (NAME.sizePx * NAME.lineHeight) / 2
-    const right = setText(
-      pt.label,
-      NAME,
-      { x: cx + size / 2 + LABEL_GAP, y, width },
-      1
-    )
-    const left = setText(
-      pt.label,
-      NAME,
-      { x: cx - size / 2 - LABEL_GAP - width, y, width },
-      1
-    )
-    const name =
-      [right, left].find((b) => b !== null && inside(b.box, box)) ?? null
-    if (name === null) problems.push(`point ${i + 1}: its label doesn't fit`)
-    else names.push(name)
+    names.push(name)
+    taken.push(name.box)
   }
   if (problems.length > 0) return { ok: false, problems }
   const [dotsAtMs = 0, namesAtMs = 0] = itemTimes([p.atMs, undefined])
+  // The highlighted point last, so it is drawn over the rest.
+  const dots = [...placed]
+    .sort((a, b) => Number(a.pt.highlight) - Number(b.pt.highlight))
+    .map((d) => d.dot)
   return {
     ok: true,
     value: {
@@ -271,18 +273,13 @@ export function drawScatter(
 
 /** The scatter `t` ms into its scene: the points, then their names, once each has appeared. */
 export function scatterAt(d: ScatterDrawing, t: number): ScatterFrame {
-  const shown = (atMs: number): { opacity: number; risePx: number } =>
-    t < atMs ? { opacity: 0, risePx: 0 } : appearing(t, atMs)
-  const dots = shown(d.dotsAtMs)
-  const names = shown(d.namesAtMs)
+  const dots = appearing(t, d.dotsAtMs)
+  const names = appearing(t, d.namesAtMs)
   return {
     heading: d.heading,
     stamp: d.stamp,
     axes: d.axes,
-    dots: {
-      opacity: dots.opacity,
-      panels: t < d.dotsAtMs ? [] : d.dots,
-    },
+    dots: { opacity: dots.opacity, panels: t < d.dotsAtMs ? [] : d.dots },
     names: {
       opacity: names.opacity,
       blocks:

@@ -24,7 +24,7 @@ import {
   ItemAtSchema,
   itemTimes,
   movedBlock,
-  wordsProblem,
+  plainWordsProblem,
   type StampLine,
 } from "./cards"
 import type { Box, Geometry } from "./geometry"
@@ -36,8 +36,8 @@ export const STAT_PAIR_DESIGNS = ["pair-v1"] as const
 
 const StatSchema = z.strictObject({
   /** The number as shown: "13", "1 in 40", "+0.31". */
-  value: z.string().min(1),
-  label: z.string().min(1),
+  value: z.string().trim().min(1),
+  label: z.string().trim().min(1),
   highlight: z.boolean().default(false),
   atMs: ItemAtSchema,
 })
@@ -95,7 +95,8 @@ function centred(
   column: Box,
   y: number
 ): TextBlock | null {
-  const width = Math.min(column.width, Math.ceil(widthOf(text, style)) + 1)
+  const width = Math.ceil(widthOf(text, style)) + 1
+  if (width > column.width) return null
   return setText(
     text,
     style,
@@ -112,24 +113,23 @@ export function drawStatPair(
   if (!heading.ok) return heading
   const stamp = drawStamp(p.stamp, g)
   if (!stamp.ok) return stamp
+  // Each number with its label as the eye reads them, so `PORT=` over
+  // `8080` gives a value as `PORT=8080` would.
   const words = [
     ...p.stats.map((s, i) =>
-      wordsProblem(`number ${i + 1}`, `${s.value}\n${s.label}`, {
-        what: `number ${i + 1}`,
-        text: "",
-      })
+      plainWordsProblem(`number ${i + 1}`, `${s.value}${s.label}`)
     ),
-    wordsProblem("the line", p.line, { what: "the line", text: "" }),
+    plainWordsProblem("the line", p.line),
   ].filter((w): w is string => w !== null)
   if (words.length > 0) return { ok: false, problems: words }
 
   const box = cardBody(g)
-  const lineHeight = p.line === "" ? 0 : LINE.sizePx * LINE.lineHeight
+  const lineHeight = p.line === "" ? 0 : LINE.sizePx * LINE.lineHeight + GUTTER
   const pairHeight =
     VALUE.sizePx * VALUE.lineHeight +
     LABEL_GAP +
     LABEL.sizePx * LABEL.lineHeight
-  const top = box.y + (box.height - pairHeight - lineHeight - GUTTER) / 2
+  const top = box.y + (box.height - pairHeight - lineHeight) / 2
   const columnWidth = (box.width - GUTTER) / 2
   const lit = p.stats.some((s) => s.highlight)
   const problems: Array<string> = []
@@ -169,7 +169,6 @@ export function drawStatPair(
     if (line === null) problems.push("the line doesn't fit")
     else items.push({ blocks: [line], atMs: times[2] ?? 0 })
   }
-  if (top < box.y) problems.push("the pair doesn't fit")
   if (problems.length > 0) return { ok: false, problems }
   return {
     ok: true,
