@@ -1563,7 +1563,7 @@
     {
       "id": "study-nudge",
       "name": "Study nudges stayed bounded, while home sent them",
-      "why": "Home decided when to nudge you to study and sent the nudge to the browser by web push. The owner retired that on 2026-12-05 (#3690, #3691): the phone schedules its own reminders, and home's waker, push and presence are gone. What it kept stays: intervention_log with no writer, and activity_outcome, which home still takes. Its three route modules stay placed here only until home's route snapshot stops listing them.",
+      "why": "Home decided when to nudge you to study and sent the nudge to the browser by web push. The owner retired that on 2026-12-05 (#3690, #3691): the phone schedules its own reminders, and home's waker, push and presence are gone. What it kept stays, and NW3, now under what-is-kept, still promises it is never swept. Its three route modules stay placed here only until home's route snapshot stops listing them.",
       "paths": ["server:docs/study-nudge.md"],
       "modules": ["presence", "signals", "push"],
       "objectives": [
@@ -1657,65 +1657,6 @@
           "retired": {
             "on": "2026-12-05",
             "why": "The nudge waker it watched is retired with the web study nudge. (some-ui#3690, some-ui#3691)"
-          }
-        },
-        {
-          "id": "NW3",
-          "kind": "RE9",
-          "property": "work",
-          "claim": "What the study nudge keeps stays within its stated bounds, and none of its history is swept by age.",
-          "requirement": "No row of intervention_log or activity_outcome is swept by age (owner, 2026-11-29); EngagementRepository::release removes only a claimed intervention_log row nothing was delivered for, and an account's delete takes its rows. Presence leases are at most 16 per person, and the charge and gate one row per person and class.",
-          "verdict": "holds",
-          "proof": [
-            "server:apps/servers/file_host/src/nudge/waker/tests.rs#a_pass_keeps_every_row_of_the_nudge_history",
-            "server:crates/db/presence/src/repository.rs#a_subject_is_capped_at_max_leases_keeping_the_freshest"
-          ],
-          "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row except release()'s undelivered claims and an account's delete, whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
-          "evidence": [
-            {
-              "class": "structural",
-              "says": "OutcomeRepository::prune, EngagementRepository::prune_intervention_log and their retention constants are deleted, so no row is swept by age; activity_outcome's trigger (migration 20261129000100) refuses an update, so a kept outcome is never rewritten.",
-              "ref": "server:crates/db/outcome/src/repository.rs"
-            },
-            {
-              "class": "structural",
-              "says": "Presence leases are trimmed to the 16 newest per person on every write, on home; the phone keeps none since device migration 8.",
-              "ref": "https://github.com/paulgsc/server/blob/4466064f91d3fb4b9309841123207e540c810863/crates/db/presence/src/repository.rs"
-            }
-          ],
-          "watch": {
-            "by": "dashboard",
-            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
-          },
-          "amendments": [
-            {
-              "on": "2026-11-03",
-              "change": "The horizons hold while the nudge is on; with it off, intervention_log and activity_outcome keep every row. The requirement no longer asks for the horizons whether or not the nudge is on.",
-              "why": "Running both sweeps whatever the nudge's setting would delete old study rows that today's code keeps while the nudge is off. Asked under \"Never lose the record\", the owner chose to state the sweeps as they run rather than discard more.",
-              "decision": "https://github.com/paulgsc/server/issues/556#issuecomment-6595864337"
-            },
-            {
-              "on": "2026-11-29",
-              "change": "The sweeps are gone: no row of intervention_log or activity_outcome is swept by age, whether the nudge is on or off.",
-              "why": "The owner chose to keep the record over a horizon: \"Stop deleting, keep all.\" (C1668).",
-              "decision": "https://github.com/paulgsc/server/issues/492"
-            },
-            {
-              "on": "2026-12-05",
-              "change": "The phone's half of the lease bound goes: the phone stops writing presence leases and drops its table (device migration 8), so its test leaves the proof and home's own test of the bound takes its place, until home's route is retired too.",
-              "why": "The owner retired presence: nothing on the phone ever read a lease, and only home's web push, which is retired beside it (#3691), did.",
-              "decision": "https://github.com/paulgsc/some-ui/issues/3690"
-            },
-            {
-              "on": "2026-12-05",
-              "change": "Retired: Home no longer writes the nudge's charge, gate, presence or history: the engine is retired, and intervention_log stays as it was, with no writer.",
-              "why": "The owner retired presence and the web study nudge on 2026-12-05: \"Phone only, retire presence and the web nudge\" (#3690, #3691). The phone's reminders are its own, scheduled on the device; home's waker, its push and the presence that held it back are gone.",
-              "decision": "https://github.com/paulgsc/some-ui/issues/3691"
-            }
-          ],
-          "retired": {
-            "on": "2026-12-05",
-            "why": "Home no longer writes the nudge's charge, gate, presence or history: the engine is retired, and intervention_log stays as it was, with no writer. (some-ui#3690, some-ui#3691)"
           }
         }
       ]
@@ -2428,6 +2369,56 @@
               "change": "The Build Journal's takes cap (phone:journal) doubles to 2,880,000 B, twice six minutes at 4,000 B/s, so the phone's audio caps add up to about 2.22 times the pool instead of 2.17.",
               "why": "Primer version 2 runs up to six minutes (STUDIO ST2); a save past the pool is still refused, so nothing is lost, and this store stays about a tenth of the pool.",
               "decision": "https://github.com/paulgsc/some-ui/issues/2250"
+            }
+          ]
+        },
+        {
+          "id": "NW3",
+          "kind": "RE9",
+          "property": "work",
+          "claim": "What the study nudge kept, intervention_log and activity_outcome, is never swept by age.",
+          "requirement": "No row of intervention_log or activity_outcome is swept by age (owner, 2026-11-29); an account's delete takes its rows. intervention_log has no writer since the web study nudge retired (#3691); activity_outcome gains a row per block home is told of, and a kept outcome is never rewritten.",
+          "verdict": "holds",
+          "proof": [
+            "server:crates/db/outcome/src/lib.rs#an_outcome_is_never_rewritten",
+            "server:crates/db/outcome/src/lib.rs#the_append_only_migration_round_trips"
+          ],
+          "conclusion": "No sweep is left for either table: the waker that wrote intervention_log is retired with the web nudge, so the table stays as it was, and activity_outcome's trigger refuses an update; an account's delete takes both. Reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so a kept row is never lost, only no longer counted.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "OutcomeRepository::prune, EngagementRepository::prune_intervention_log and their retention constants are deleted, so no row is swept by age; activity_outcome's trigger (migration 20261129000100) refuses an update, so a kept outcome is never rewritten.",
+              "ref": "server:crates/db/outcome/src/repository.rs"
+            }
+          ],
+          "watch": {
+            "by": "dashboard",
+            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
+          },
+          "amendments": [
+            {
+              "on": "2026-11-03",
+              "change": "The horizons hold while the nudge is on; with it off, intervention_log and activity_outcome keep every row. The requirement no longer asks for the horizons whether or not the nudge is on.",
+              "why": "Running both sweeps whatever the nudge's setting would delete old study rows that today's code keeps while the nudge is off. Asked under \"Never lose the record\", the owner chose to state the sweeps as they run rather than discard more.",
+              "decision": "https://github.com/paulgsc/server/issues/556#issuecomment-6595864337"
+            },
+            {
+              "on": "2026-11-29",
+              "change": "The sweeps are gone: no row of intervention_log or activity_outcome is swept by age, whether the nudge is on or off.",
+              "why": "The owner chose to keep the record over a horizon: \"Stop deleting, keep all.\" (C1668).",
+              "decision": "https://github.com/paulgsc/server/issues/492"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "The phone's half of the lease bound goes: the phone stops writing presence leases and drops its table (device migration 8), so its test leaves the proof and home's own test of the bound takes its place, until home's route is retired too.",
+              "why": "The owner retired presence: nothing on the phone ever read a lease, and only home's web push, which is retired beside it (#3691), did.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3690"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "Narrowed to the two tables that stay: the presence leases, the charge and the gate are dropped with home's nudge engine, so their bounds leave the requirement, and the waker's test leaves the proof for activity_outcome's own. It moves from study-nudge, which retires, to what-is-kept, since the record outlives the nudge.",
+              "why": "The owner retired presence and the web study nudge on 2026-12-05: \"Phone only, retire presence and the web nudge\" (#3690, #3691). The owner's \"Stop deleting, keep all\" (C1668, server#492) is about the record, not the nudge, so it stays a promise.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3691"
             }
           ]
         }

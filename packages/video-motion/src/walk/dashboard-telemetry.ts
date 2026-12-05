@@ -317,7 +317,7 @@ const CALLERS = [
     p95: 0.35,
     bytes: 4000,
   },
-  { caller: "notice", host: "googleapis", perMin: 1.5, p95: 0.25, bytes: 800 },
+  { caller: "notice", host: "googleapis", perMin: 0.05, p95: 0.25, bytes: 800 },
   { caller: "snips", host: "github_api", perMin: 0.4, p95: 0.6, bytes: 25_000 },
 ] as const
 
