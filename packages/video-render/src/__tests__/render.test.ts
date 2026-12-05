@@ -742,6 +742,63 @@ describe("render", () => {
     )
     expect(checked).toEqual([1])
 
+    // A scene's captions name who says it and carry the feelings its words
+    // were noted with (PDIP2), for the sideline look's chip and tints.
+    const asked2: Array<unknown> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s, i) =>
+          i === 0 && s.take
+            ? {
+                ...s,
+                saidBy: "Mochi",
+                take: {
+                  ...s.take,
+                  words: (s.take.words ?? []).map((w, k) =>
+                    k === 0
+                      ? { ...w, notes: [{ emotion: "intuition", weight: 0.9 }] }
+                      : w
+                  ),
+                },
+              }
+            : s
+        ),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          asked2.push(
+            ...requests
+              .filter((r) => r.kind === "captions")
+              .map((r) => r.params)
+          )
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b7", out: "out-b7/video.mp4" }
+    )
+    const mochi = { name: "Mochi", whose: "owner" }
+    expect(asked2).toEqual([
+      {
+        lines: [
+          {
+            words: [
+              {
+                ...word("Every", 100, 350),
+                notes: [{ emotion: "intuition", weight: 0.9 }],
+              },
+              word("word.", 400, 600),
+            ],
+            speaker: mochi,
+          },
+          { words: [word("Next", 700, 1000)], speaker: mochi },
+        ],
+      },
+    ])
+
     const recorded: Array<string> = []
     const marks: Array<unknown> = []
     const captions: Array<unknown> = []
