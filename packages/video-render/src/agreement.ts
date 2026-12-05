@@ -94,9 +94,19 @@ type Said = Number_ & { readonly of: Number_ | null }
 /** The words a ratio's two numbers are joined by; `for` only with nothing beside it. */
 const JOINTS: ReadonlySet<string> = new Set(["in", "of", "for"])
 
+/** `text` with the characters `drop` matches taken off its end, by a loop: no pattern backtracks. */
+function trimmedEnd(text: string, drop: (c: string) => boolean): string {
+  let end = text.length
+  while (end > 0 && drop(text.charAt(end - 1))) end -= 1
+  return text.slice(0, end)
+}
+
 /** A raw word lower-cased, punctuation off its ends (a `%` kept). */
 const bare = (w: string): string =>
-  w.toLowerCase().replace(/^[^\p{L}\p{N}%-]+|[^\p{L}\p{N}%]+$/gu, "")
+  trimmedEnd(
+    w.toLowerCase().replace(/^[^\p{L}\p{N}%-]+/u, ""),
+    (c) => !/[\p{L}\p{N}%]/u.test(c)
+  )
 
 /**
  * Clauses, cut where a stop is followed by a space (never inside `2.4`),
@@ -181,7 +191,7 @@ function clauseNumbers(clause: string, every = false): Array<Said> {
       places: t.word.split(".")[1]?.length ?? 0,
       percent,
       unscaled: scale === undefined ? null : value / scale,
-      as: words.join(" ").replace(/[.,;:!?)\]"\u201d]+$/u, ""),
+      as: trimmedEnd(words.join(" "), (c) => '.,;:!?)]"\u201d'.includes(c)),
       at: i,
       first: t.first,
       last: t.last,
