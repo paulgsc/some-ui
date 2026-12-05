@@ -3863,6 +3863,15 @@ describe("the deploy relay (#3677)", () => {
     await refused(telling(deps(), body), why)
   })
 
+  it("takes a stuck deploy only with its reason", async () => {
+    const stuck = { ...ROLLED_BACK, outcome: "stuck" }
+    expect((await telling(deps(), stuck)).status).toBe(201)
+    await refused(
+      telling(deps(), { ...stuck, reason: undefined }),
+      "reason must say why"
+    )
+  })
+
   it("takes a refusal with its reason, and a later ask of the same release under its number", async () => {
     const d = deps()
     expect(

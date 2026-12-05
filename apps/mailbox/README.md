@@ -181,8 +181,8 @@ mailbox"; `docs/calls/C1701.json`).
   folders home's pass reads.
 - **Home's word** goes in `deployed`, put with home's token after every deploy home runs,
   whatever started it (an ask, a client's `/compat`, a `make home-deploy`): the release, when,
-  and `ready`, `rolled-back` or `refused`, with the reason unless it is `ready`. The coordinator
-  reads the newest.
+  and `ready`, `rolled-back`, `stuck` or `refused`, with the reason unless it is `ready`. The
+  coordinator reads the newest.
 - **Nothing is rewritten or archived.** Each ask and each outcome is a file of its own, and a
   name holds one body for good, so a rollback stays in sight after the deploy that follows it.
   A later ask or outcome of the same serial goes under `-2` and on. Neither folder is archived
@@ -190,7 +190,9 @@ mailbox"; `docs/calls/C1701.json`).
 - **What a stolen token can do.** An ask names a release by its serial and commit and nothing
   else, never an image, digest or command, and the Worker refuses any other key. Home acts on an
   ask only when its serial is exactly `main`'s current `deploy/home/release.json` serial and
-  newer than the release home applied (paulgsc/server's half). So the routine's token, stolen,
+  newer than the release home applied (paulgsc/server's half, `envctl relay`). Home reads only the
+  serial: `main` moves with merges that leave the serial as it is, so the ask's commit is for the
+  record, not the check. So the routine's token, stolen,
   can at most make home deploy the release `main` already carries, the reach a client's
   `/compat` ask already has. Home's token can only report.
 
@@ -533,9 +535,12 @@ Drive file: home keeps the audio`.
 and commit, nothing else`). Home acts on it only as "The deploy relay" says.
 - **A deploy record** is
   `{"schema":"some-ui.deploy-applied/1","serial","commit","at","outcome","reason"}`: the
-  release home deployed, or for `refused` the one the ask named, when the deploy ended, its
-  `outcome` (`ready`, `rolled-back` or `refused`) and, unless it is `ready`, why, in 1 to 500
-  characters on one line. A `ready` record carries no `reason`. No other key is taken.
+  release the deploy tried (`main`'s current one, which for `refused` may not be the one an ask
+  named), when the deploy ended, its `outcome` and, unless it is `ready`, why, in 1 to 500
+  characters on one line with no space at either end. The outcome is `ready` (home serves it),
+  `rolled-back` (it did not come up, and the release before it serves), `stuck` (it did not come
+  up and nothing could be put back, so it needs the owner) or `refused` (nothing was replaced: an
+  ask home did not act on, a pull or a set that failed). A `ready` record carries no `reason`. No other key is taken.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -814,7 +819,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `deployed` name or `deployWantedRefusal` or `deployAppliedRefusal` (`deploy-shapes.ts`: a key
   beyond `schema`, `serial`, `commit`, `askedAt` and `by` in an ask, or beyond `schema`,
   `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
-  carry, or an outcome beyond `ready`, `rolled-back` and `refused`), or adds `deploy` or
+  carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in

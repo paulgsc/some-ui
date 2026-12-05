@@ -53,10 +53,15 @@ const APPLIED_KEYS: ReadonlySet<string> = new Set([
   "reason",
 ])
 
-/** What home says of a deploy: it serves the release, it went back, or it did not act on the ask. */
+/**
+ * What home says of a deploy: it serves the release; it went back to the one
+ * before; it came up neither way and needs the owner (envctl's exit 3); or it
+ * replaced nothing (an ask it did not act on, a pull or set that failed).
+ */
 const OUTCOMES: ReadonlySet<unknown> = new Set([
   "ready",
   "rolled-back",
+  "stuck",
   "refused",
 ])
 
@@ -136,7 +141,7 @@ export function deployAppliedRefusal(
   if (release !== null) return release
   if (!isInstant(body.at)) return "at must be when the deploy ended"
   if (!OUTCOMES.has(body.outcome)) {
-    return "outcome must be ready, rolled-back or refused"
+    return "outcome must be ready, rolled-back, stuck or refused"
   }
   const { reason } = body
   if (body.outcome === "ready") {
