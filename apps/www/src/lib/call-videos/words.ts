@@ -38,6 +38,17 @@ function playoffDeltaWeek(key: string): string | null {
   return n === 0 ? `${season}, the legend` : `${season}, week ${String(n)}`
 }
 
+/** Every feed's episodes are its own: none was made by a retired show. */
+const notLegacy: FeedWords["legacy"] = () => null
+
+/**
+ * What a week of Playoff Delta's weekly story is, now that the story is
+ * retired (#3598): home keeps its video and the week's data, and nothing
+ * makes another.
+ */
+const PLAYOFF_DELTA_LEGACY =
+  "Legacy: a week of the weekly story, which ended on Dec 5, 2026. Home keeps its video and the week's data, and nothing can make it again."
+
 /**
  * An ISO week by its year and number, or `null`, in each feed's own
  * spelling: a week of Rust Rounds or of the interview essay is
@@ -82,6 +93,12 @@ type FeedWords = {
   readonly linkSaved: string
   readonly letGo: string
   readonly shareTitle: (key: string) => string
+  /**
+   * What an episode a retired show made is, said wherever it is listed, or
+   * `null` for one of the feed's own: home keeps its video and data, and
+   * nothing can make it again.
+   */
+  readonly legacy: (key: string) => string | null
   /** What a drag down couldn't read again. */
   readonly what: string
 }
@@ -106,12 +123,13 @@ export const FEED_WORDS = {
       callWeek(key) === null
         ? "The weekly call"
         : `The weekly call, the week of ${key}`,
+    legacy: notLegacy,
     what: "the call's videos",
   },
   "playoff-delta": {
     heading: FEED_FACTS["playoff-delta"].name,
     intro:
-      "Home makes each week's episode. Watch it here, share it to YouTube, then save its link, and the episode can be let go from My data.",
+      "Watch each episode here, share it to YouTube, then save its link, and the episode can be let go from My data. The weekly story it started as is kept as legacy.",
     voice: null,
     unpaired: "Pair this phone with home to see Playoff Delta's videos.",
     older:
@@ -127,6 +145,9 @@ export const FEED_WORDS = {
       const week = playoffDeltaWeek(key)
       return week === null ? "Playoff Delta" : `Playoff Delta, ${week}`
     },
+    legacy: (key: string): string | null =>
+      playoffDeltaWeek(key) === null ? null : PLAYOFF_DELTA_LEGACY,
+
     what: "Playoff Delta's videos",
   },
   "rust-essay": {
@@ -149,6 +170,7 @@ export const FEED_WORDS = {
       const week = isoWeek(key, "w")
       return week === null ? "Rust Rounds" : `Rust Rounds, ${week}`
     },
+    legacy: notLegacy,
     what: "the Rust Rounds essays",
   },
   "interview-essay": {
@@ -173,6 +195,7 @@ export const FEED_WORDS = {
         ? "The interview essay"
         : `The interview essay, ${week}`
     },
+    legacy: notLegacy,
     what: "the interview essays",
   },
   report: {
@@ -196,6 +219,7 @@ export const FEED_WORDS = {
         ? "The engagement report"
         : `The engagement report, ${week}`
     },
+    legacy: notLegacy,
     what: "your engagement reports",
   },
   "cards-essay": {
@@ -218,6 +242,7 @@ export const FEED_WORDS = {
       const name = cardsEssay(key)
       return name === null ? "A cards essay" : `A cards essay: ${name}`
     },
+    legacy: notLegacy,
     what: "the cards essays",
   },
 } as const satisfies Record<Feed, FeedWords>

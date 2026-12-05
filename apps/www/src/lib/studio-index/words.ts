@@ -92,7 +92,7 @@ export const FEED_FACTS = {
     name: "Playoff Delta",
     intuition:
       "How did this week's results move my team's paths to the playoffs?",
-    cadence: "Every Tuesday in season",
+    cadence: "Its weekly story ended on Dec 5, 2026, and is kept as legacy",
   },
   report: {
     name: "The engagement report",

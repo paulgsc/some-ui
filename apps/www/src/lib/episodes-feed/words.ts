@@ -63,6 +63,8 @@ export const EPISODES_FEED_WORDS = {
   /** How long it runs, where home says. */
   length: (ms: number): string => formatTimecode(ms),
   voice: "Your voice",
+  /** Beside an episode a retired show made (`FEED_WORDS[feed].legacy`). */
+  legacy: "Legacy",
   /**
    * Where a feed couldn't be read: beside the episodes shown, or `alone`,
    * with none shown.
