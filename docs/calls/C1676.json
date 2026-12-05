@@ -1,0 +1,16 @@
+{
+  "id": "C1676",
+  "made": "2026-12-05",
+  "by": "claude",
+  "paths": ["packages/video-render/src/agreement.ts"],
+  "chose": "A scene that shows a data card may say only numbers the card holds, at the precision said (a percent also against a share). The numbers checked are those with a fraction, any percent, and whole numbers from ten up that are not years (1900 to 2100). Small counts and ordinals are not checked. It runs in parseCutList beside the stamp check, so every essay that shows a data card is held to it, not only a conversation essay's verdict lines.",
+  "options": [
+    "every number said, counts and ordinals included",
+    "fractions, percents and whole numbers from ten up, not years (chosen)",
+    "only fractions and percents",
+    "only a verdict line's numbers, in the conversation record"
+  ],
+  "gray": "Which spoken numbers are data and which are ways of speaking ('the third bet', 'one of six', 'the 2025 season') can't be decided from the words alone. Checking every number would refuse ordinary lines, and checking too few would miss the disagreements CONVO-PD caught by hand.",
+  "undo": "Move AGREEMENT_POLICY's bounds, or remove agreementProblems from parseCutList.",
+  "refs": ["#3664", "#3598"]
+}
