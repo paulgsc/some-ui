@@ -103,7 +103,7 @@ const bare = (w: string): string =>
  * and at a dash between words, so no number runs across two.
  */
 const clausesOf = (text: string): ReadonlyArray<string> =>
-  text.split(/(?<=[.?!;])\s+|\s*\u2014\s*/u)
+  text.split(/(?<=[.?!;])\s+|\u2014/u).map((clause) => clause.trim())
 
 const isYear = (n: number): boolean =>
   Number.isInteger(n) && n >= YEARS.from && n <= YEARS.to
