@@ -3,14 +3,14 @@
   "made": "2026-12-05",
   "by": "claude",
   "paths": ["packages/video-render/src/agreement.ts"],
-  "chose": "A scene that shows a data card may say only numbers the card holds, at the precision said (a percent also against a share). The numbers checked are those with a fraction, any percent, and whole numbers from ten up that are not years (1900 to 2100). Small counts and ordinals are not checked. It runs in parseCutList beside the stamp check, so every essay that shows a data card is held to it, not only a conversation essay's verdict lines.",
+  "chose": "A scene that shows a data card may say only numbers the card holds: in its values, a row's total, or its own words (kicker, title, series, labels, notes), at the precision said. A percent also agrees with a share, and a ratio ('three plays in four', 'one in forty', 'seventeenth of twenty-eight') agrees with a share at its denominator's precision, or with both its numbers held. Every number is checked, ordinals and small counts included, except years and clock times. It runs in parseCutList beside the stamp check, so every essay that shows a data card is held to it, not only a conversation essay's verdict lines. An owner's own take in a spoken card has no script, so it isn't read.",
   "options": [
-    "every number said, counts and ordinals included",
-    "fractions, percents and whole numbers from ten up, not years (chosen)",
+    "every number but years and clock times, ratios read as shares (chosen)",
+    "fractions, percents and whole numbers from ten up only",
     "only fractions and percents",
     "only a verdict line's numbers, in the conversation record"
   ],
-  "gray": "Which spoken numbers are data and which are ways of speaking ('the third bet', 'one of six', 'the 2025 season') can't be decided from the words alone. Checking every number would refuse ordinary lines, and checking too few would miss the disagreements CONVO-PD caught by hand.",
-  "undo": "Move AGREEMENT_POLICY's bounds, or remove agreementProblems from parseCutList.",
+  "gray": "Which spoken numbers are data can't be fully decided from the words alone. CONVO-PD's three hand-caught disagreements in 'Playoff Delta IP' were a rank ('Seventeenth of twenty-eight'), a rate said as a ratio ('one dropback in ten') and a count of touches. A policy that skipped ordinals and small counts would have missed two of them. A threshold a definition names ('twenty yards in the air') must then be written on the card, in its title or a note.",
+  "undo": "Narrow sentenceNumbers' filter (skip ordinals or counts under ten again), or remove agreementProblems from parseCutList.",
   "refs": ["#3664", "#3598"]
 }

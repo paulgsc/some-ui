@@ -1,113 +1,222 @@
 /**
  * A number a scene says agrees with the data card it shows (PDIP4, #3664).
- * In "Playoff Delta IP" three cards disagreed with their lines until they
- * were caught by hand; this catches it in the cut list instead.
  *
- * - **What a scene says** is its script (`spoken`) and its take's words,
- *   read as `heard.ts` reads them, so `21`, `twenty-one` and `21st` alike.
- * - **What a card holds** is every number in its params: a number, a number
- *   written in its words ("605 of 625"), and the sum of a list of numbers (a
- *   stacked bar's total). A key ending `Ms` is a time, not data.
- * - **Agrees** means equal at the precision said: `0.6` agrees with `0.62`,
- *   `0.62` doesn't with `0.6`. A number said as a percent agrees with a
- *   share too (`62 percent` with `0.62`).
- * - **What is checked** is policy (`AGREEMENT_POLICY`, C1676): a number
- *   with a fraction, any percent, and a whole number from ten up that is
- *   not a year. A small count and an ordinal are ways of speaking ("the
- *   third bet", "one of six"), never refused.
- *
- * Only a scene that shows a data card is checked; a chapter's card in
- * another scene is that scene's.
+ * - **What a scene says** is its script (`spoken`) and its take's words, each
+ *   sentence read on its own as `heard.ts` reads words (`2.4`, `two point
+ *   four` and `24th` alike), so no number runs across two sentences.
+ * - **What a card holds** is read from its params by its kind's own shape
+ *   (`DATA_CARDS`): for bars, each row's values and their total, and every
+ *   number written in its words (kicker, title, series, labels, notes).
+ * - **Agrees** means equal at the precision said, half a unit of its last
+ *   place either way: `2.4` agrees with `2.4167`, `2.5` doesn't. A percent
+ *   (`62 percent`, `62%`, `12 percentage points`) agrees with a share too,
+ *   and a ratio (`three plays in four`, `one in forty`) with a share at the
+ *   denominator's precision, or with both its numbers held.
+ * - **What is checked** is C1676's policy: every number but a year (`2025`,
+ *   `twenty twenty-five`, `2025-26`) and a clock time (`12:30`).
  */
 
+import { z } from "zod"
+
 import type { BurnIn, CutList, Shot } from "./cut-list"
-import type { Token } from "./heard"
-import { isOrdinal, tokenized } from "./heard"
+import { tokenized } from "./heard"
 
-/** The burn-in kinds that draw data the scene's lines may cite. */
-const DATA_CARD_KINDS: ReadonlySet<string> = new Set(["bars"])
+/** The years a whole number said may be read as, not checked (C1676). */
+const YEARS = { from: 1900, to: 2100 } as const
 
-/** Which said numbers must agree with the card (C1676). */
-const AGREEMENT_POLICY = {
-  /** A whole number under this is a count of speech, not checked. */
-  wholeFrom: 10,
-  /** A whole number said in this span is read as a year, not checked. */
-  years: { from: 1900, to: 2100 },
-} as const
+/** How many words may sit between a ratio's numerator and its `in` or `of`: `one dropback in ten`. */
+const RATIO_GAP_WORDS = 2
 
-const PERCENT = /^percent$/u
+const BarsHeldSchema = z.object({
+  kicker: z.string().optional(),
+  title: z.string().optional(),
+  series: z.array(z.string()).default([]),
+  rows: z.array(
+    z.object({
+      label: z.string(),
+      values: z.array(z.number()),
+      note: z.string().optional(),
+    })
+  ),
+})
 
-/** One number said: its value, its decimal places, and whether it is a percent. */
+type DataCardKind = "bars"
+
+/** The numbers each data card kind holds, read from its params' own shape. */
+const DATA_CARDS: Readonly<
+  Record<DataCardKind, (params: unknown) => ReadonlyArray<number>>
+> = {
+  bars: (params) => {
+    const p = BarsHeldSchema.safeParse(params)
+    if (!p.success) return []
+    const words = [
+      p.data.kicker ?? "",
+      p.data.title ?? "",
+      ...p.data.series,
+      ...p.data.rows.flatMap((r) => [r.label, r.note ?? ""]),
+    ]
+    return [
+      ...p.data.rows.flatMap((r) => [
+        ...r.values,
+        r.values.reduce((a, b) => a + b, 0),
+      ]),
+      ...words.flatMap((w) =>
+        numbersIn(w).flatMap((n) => [n.value, ...(n.of ? [n.of.value] : [])])
+      ),
+    ]
+  },
+}
+
+const isDataCard = (b: BurnIn): b is BurnIn & { readonly kind: DataCardKind } =>
+  Object.hasOwn(DATA_CARDS, b.kind)
+
+/** One number said, as read. */
 type Said = {
   readonly value: number
+  /** Its decimal places as written or spoken. */
   readonly places: number
   readonly percent: boolean
+  /** Its value before a scale word (`2.4` of `2.4 million`), if it had one. */
+  readonly unscaled: number | null
+  /** The ratio's denominator, when it is said as `n in m` or `n of m`. */
+  readonly of: Said | null
+  /** Its words as said, for the problem line. */
   readonly as: string
 }
 
-/** The decimal places a numeral is written to. */
-const placesOf = (numeral: string): number => numeral.split(".")[1]?.length ?? 0
+const NUMERIC = /^-?\d+(\.\d+)?$/u
+const SCALES: Readonly<Record<string, number>> = {
+  thousand: 1e3,
+  million: 1e6,
+  billion: 1e9,
+}
 
-/** The numbers `text` says, as compared. */
-function numbersIn(text: string): ReadonlyArray<Said> {
-  const raw = text.split(/\s+/u).filter((w) => w !== "")
-  const tokens: ReadonlyArray<Token> = tokenized(raw)
-  return tokens.flatMap((t, i) => {
-    if (!/^-?\d+(\.\d+)?$/u.test(t.word)) return []
-    // An ordinal ends in its last word: `third`, `twenty-first`, `21st`.
-    const last = (raw[t.last] ?? "").toLowerCase().split(/[-\u2013\u2014]/u)
-    if (isOrdinal((last.at(-1) ?? "").replace(/[^\p{L}\p{N}]/gu, ""))) return []
+/** A raw word lower-cased, punctuation off its ends (a `%` kept). */
+const bare = (w: string): string =>
+  w.toLowerCase().replace(/^[^\p{L}\p{N}%-]+|[^\p{L}\p{N}%]+$/gu, "")
+
+/** Sentences, cut where a stop is followed by a space: never inside `2.4`. */
+const sentencesOf = (text: string): ReadonlyArray<string> =>
+  text.split(/(?<=[.?!;])\s+/u)
+
+const isYear = (n: number): boolean =>
+  Number.isInteger(n) && n >= YEARS.from && n <= YEARS.to
+
+/**
+ * The numbers one sentence says, as compared. Hyphens between words are
+ * split first, so each raw piece is one word: `21st-ranked` is `21st` and
+ * `ranked`.
+ */
+function sentenceNumbers(sentence: string): Array<Said> {
+  const raw = sentence
+    .replace(/\b\d{1,2}:\d{2}\b/gu, " ")
+    .replace(/\b\d{4}[-–]\d{2}\b/gu, " ")
+    .split(/\s+/u)
+    .flatMap((w) => w.split(/(?<=[\p{L}\p{N}])[-–—](?=[\p{L}\p{N}])/u))
+    .filter((w) => w !== "")
+  const tokens = tokenized(raw)
+  const found: Array<Said & { readonly at: number }> = []
+  tokens.forEach((t, i) => {
+    if (!NUMERIC.test(t.word)) return
+    let value = Number(t.word)
+    const pieces = raw.slice(t.first, t.last + 1).map(bare)
+    // `twenty-second`: heard.ts keeps `second` a word (a unit of time).
+    const after = tokens[i + 1]
+    if (
+      after?.word === "second" &&
+      after.first === t.last + 1 &&
+      value >= 20 &&
+      value < 100 &&
+      value % 10 === 0
+    )
+      value += 2
+    const next = (k: number): string => bare(raw[t.last + k] ?? "")
     const percent =
-      (raw[t.last] ?? "").includes("%") ||
-      PERCENT.test(tokens[i + 1]?.word ?? "")
-    return [
-      {
-        value: Number(t.word),
-        places: placesOf(t.word),
-        percent,
-        as: raw.slice(t.first, t.last + 1).join(" "),
-      },
-    ]
+      pieces.some((p) => p.endsWith("%")) ||
+      next(1) === "%" ||
+      next(1) === "percent" ||
+      next(1) === "percentage" ||
+      (next(1) === "per" && next(2) === "cent")
+    const scale = pieces.map((p) => SCALES[p]).find((s) => s !== undefined)
+    found.push({
+      value,
+      places: t.word.split(".")[1]?.length ?? 0,
+      percent,
+      unscaled: scale === undefined ? null : value / scale,
+      of: null,
+      as: raw
+        .slice(t.first, t.last + 1)
+        .join(" ")
+        .replace(/[.,;:!?]+$/u, ""),
+      at: i,
+    })
+  })
+  const years = new Set<number>()
+  found.forEach((s, k) => {
+    if (isYear(s.value)) years.add(k)
+    // `twenty twenty-five`, `nineteen ninety`: two numbers said as one year.
+    const after = found[k + 1]
+    if (
+      (s.value === 19 || s.value === 20) &&
+      after?.at === s.at + 1 &&
+      Number.isInteger(after.value) &&
+      after.value >= 10 &&
+      after.value < 100
+    ) {
+      years.add(k)
+      years.add(k + 1)
+    }
+  })
+  // A ratio: `n`, at most RATIO_GAP_WORDS words, `in` or `of`, then `m`.
+  const ratios = new Map<number, number>()
+  found.forEach((s, k) => {
+    const m = found[k + 1]
+    if (m === undefined || years.has(k) || years.has(k + 1)) return
+    const between = tokens.slice(s.at + 1, m.at).map((t) => t.word)
+    const joint = between.at(-1)
+    if (
+      (joint === "in" || joint === "of") &&
+      between.length - 1 <= RATIO_GAP_WORDS &&
+      m.value > s.value
+    )
+      ratios.set(k, k + 1)
+  })
+  const denominators = new Set(ratios.values())
+  return found.flatMap(({ at: _at, ...s }, k) => {
+    if (years.has(k) || denominators.has(k)) return []
+    const d = ratios.get(k)
+    const ratio = d === undefined ? undefined : found[d]
+    if (ratio === undefined) return [s]
+    const { at: _of, ...of } = ratio
+    return [{ ...s, of, as: `${s.as} … ${of.as}` }]
   })
 }
 
-/** Whether `said` is checked against the card (`AGREEMENT_POLICY`). */
-function checked(said: Said): boolean {
-  if (said.places > 0 || said.percent) return true
-  const { wholeFrom, years } = AGREEMENT_POLICY
-  const n = Math.abs(said.value)
-  return n >= wholeFrom && !(n >= years.from && n <= years.to)
-}
+const numbersIn = (text: string): ReadonlyArray<Said> =>
+  sentencesOf(text).flatMap(sentenceNumbers)
 
-/** Every number a burn-in's params hold (see the module's comment). */
-function heldIn(value: unknown, key = ""): ReadonlyArray<number> {
-  if (key.endsWith("Ms")) return []
-  if (typeof value === "number") return [value]
-  if (typeof value === "string") return numbersIn(value).map((s) => s.value)
-  if (Array.isArray(value)) {
-    const items: ReadonlyArray<unknown> = value
-    const own = items.flatMap((v) => heldIn(v))
-    const numbers = items.filter((v): v is number => typeof v === "number")
-    const sum = numbers.length > 1 ? [numbers.reduce((a, b) => a + b, 0)] : []
-    return [...own, ...sum]
-  }
-  if (typeof value === "object" && value !== null)
-    return Object.entries(value).flatMap(([k, v]) => heldIn(v, k))
-  return []
-}
+/** Equal to `value` at `places`, half a unit of the last place either way. */
+const near = (held: number, value: number, places: number): boolean =>
+  Math.abs(held - value) <= 0.5 * 10 ** -places + 1e-9
 
-/** Equal at the precision `said` is written to. */
-const agrees = (said: Said, held: number): boolean => {
-  const scale = 10 ** said.places
-  const at = (x: number): number => Math.round(x * scale)
+function agrees(said: Said, held: ReadonlyArray<number>): boolean {
+  const one = (s: Said): boolean =>
+    held.some(
+      (h) =>
+        near(h, s.value, s.places) ||
+        (s.percent && near(h * 100, s.value, s.places)) ||
+        (s.unscaled !== null && near(h, s.unscaled, s.places))
+    )
+  const ratio = said.of
+  if (ratio === null) return one(said)
   return (
-    at(held) === at(said.value) ||
-    (said.percent && at(held * 100) === at(said.value))
+    (one(said) && one(ratio)) ||
+    held.some((h) => h > 0 && h < 1 && near(h * ratio.value, said.value, 0))
   )
 }
 
-/** What a scene says: its script and its take's words. */
-function saidIn(shot: Shot): string {
+/** What a scene says: its script's lines and its take's words, each apart. */
+function saidIn(shot: Shot): ReadonlyArray<string> {
   const spoken = shot.spoken
   const script =
     spoken === undefined
@@ -123,30 +232,30 @@ function saidIn(shot: Shot): string {
                 )
               )
             : [spoken.said]
-  const heard = (shot.take?.words ?? []).map((w) => w.text)
-  return [...script, heard.join(" ")].join(" ")
+  const heard = (shot.take?.words ?? []).map((w) => w.text).join(" ")
+  return [...script, heard]
 }
-
-const isDataCard = (b: BurnIn): boolean => DATA_CARD_KINDS.has(b.kind)
 
 /**
  * Every number a scene of `cut` says that the data card it shows doesn't
- * hold, one line each, naming the scene and the number as said.
+ * hold, one line for each, naming the scene and the number as said.
  */
 export function agreementProblems(cut: CutList): Array<string> {
   return cut.shots.flatMap((shot) => {
     const cards = shot.burnIns.filter(isDataCard)
     if (cards.length === 0) return []
-    const held = cards.flatMap((c) => heldIn(c.params))
-    const unheld = new Set(
-      numbersIn(saidIn(shot))
-        .filter(checked)
-        .filter((s) => !held.some((h) => agrees(s, h)))
-        .map((s) => s.as)
-    )
-    return [...unheld].map(
-      (as) =>
-        `${shot.id}: it says "${as}", and its card holds no such number: say the card's number, or fix the card (PDIP4)`
-    )
+    const held = cards.flatMap((c) => DATA_CARDS[c.kind](c.params))
+    const told = new Set<string>()
+    return saidIn(shot)
+      .flatMap(numbersIn)
+      .filter((s) => !agrees(s, held))
+      .flatMap((s) => {
+        const key = `${String(s.value)}/${String(s.of?.value ?? "")}`
+        if (told.has(key)) return []
+        told.add(key)
+        return [
+          `${shot.id}: it says "${s.as}", and its card holds no such number: say the card's number, or fix the card (PDIP4)`,
+        ]
+      })
   })
 }
