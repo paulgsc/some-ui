@@ -33,6 +33,24 @@ export const smooth = (p: number): number => {
   return q * q * (3 - 2 * q)
 }
 
+/** Ease-out-back at `u` (0 to 1): past 1 by as much as `c` gives, and back, a pop. */
+export const easeOutBack = (u: number, c: number): number => {
+  const p = clamp(u, 0, 1) - 1
+  return 1 + (c + 1) * p * p * p + c * p * p
+}
+
+/** The last of `items` (in order of `atMs`) at or before `tMs`. */
+export const lastAt = <T extends { readonly atMs: number }>(
+  items: ReadonlyArray<T>,
+  tMs: number
+): T | undefined => {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]
+    if (item !== undefined && item.atMs <= tMs) return item
+  }
+  return undefined
+}
+
 /** The way from `a` to `b`, `e` of it (0 to 1). */
 export const lerp = (a: number, b: number, e: number): number => a + (b - a) * e
 
