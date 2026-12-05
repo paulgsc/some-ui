@@ -49,7 +49,7 @@ const POINTS_MOST = 40
 const AxisSchema = z
   .strictObject({
     /** What grows along it, said at its far end. */
-    name: z.string().min(1),
+    name: z.string().trim().min(1),
     from: z.number(),
     to: z.number(),
   })
@@ -59,7 +59,7 @@ const PointSchema = z.strictObject({
   x: z.number(),
   y: z.number(),
   /** Its name, drawn beside it; a point without one is drawn unnamed. */
-  label: z.string().default(""),
+  label: z.string().trim().default(""),
   highlight: z.boolean().default(false),
 })
 
@@ -221,9 +221,10 @@ export function drawScatter(
       ),
     }
   })
-  // Each name right of its dot, else left of it: inside the body, clear of
-  // the axes' names, every dot and every name placed before it.
+  // Each name right of its dot, else left, else raised: inside the body, clear of
+  // the axes, every dot and every name placed before it.
   const taken: Array<Box> = [
+    ...axes.panels.map((a) => a.box),
     ...axes.blocks.map((b) => b.box),
     ...placed.map((d) => d.dot.box),
   ]
@@ -232,12 +233,11 @@ export function drawScatter(
     if (pt.label === "") continue
     const width = Math.ceil(widthOf(pt.label, NAME)) + 1
     const height = NAME.sizePx * NAME.lineHeight
-    const y = Math.min(
-      Math.max(cy - height / 2, box.y),
-      box.y + box.height - height
-    )
-    const name = [cx + size / 2 + LABEL_GAP, cx - size / 2 - LABEL_GAP - width]
-      .map((x) => oneRow(pt.label, NAME, x, y))
+    const xs = [cx + size / 2 + LABEL_GAP, cx - size / 2 - LABEL_GAP - width]
+    // Level with the dot, else raised above it (a point on the x axis).
+    const ys = [cy - height / 2, cy - size / 2 - height]
+    const name = ys
+      .flatMap((y) => xs.map((x) => oneRow(pt.label, NAME, x, y)))
       .find(
         (b): b is TextBlock =>
           b !== null &&

@@ -47,7 +47,7 @@ export const StatPairParamsSchema = z
     ...CardHeadSchema.shape,
     stats: z.tuple([StatSchema, StatSchema]),
     /** A line under both: what the pair says. */
-    line: z.string().default(""),
+    line: z.string().trim().default(""),
     lineAtMs: ItemAtSchema,
   })
   .refine((p) => p.stats.filter((s) => s.highlight).length <= 1, {
@@ -113,11 +113,13 @@ export function drawStatPair(
   if (!heading.ok) return heading
   const stamp = drawStamp(p.stamp, g)
   if (!stamp.ok) return stamp
-  // Each number with its label as the eye reads them, so `PORT=` over
-  // `8080` gives a value as `PORT=8080` would.
+  // Each number and label alone, and joined as the eye reads them, so
+  // `PORT=` over `8080` gives a value as `PORT=8080` would.
   const words = [
-    ...p.stats.map((s, i) =>
-      plainWordsProblem(`number ${i + 1}`, `${s.value}${s.label}`)
+    ...p.stats.map(
+      (s, i) =>
+        plainWordsProblem(`number ${i + 1}`, `${s.value}\n${s.label}`) ??
+        plainWordsProblem(`number ${i + 1}`, `${s.value}${s.label}`)
     ),
     plainWordsProblem("the line", p.line),
   ].filter((w): w is string => w !== null)

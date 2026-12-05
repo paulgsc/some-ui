@@ -78,6 +78,14 @@ describe("the stat pair card", () => {
     expect(
       refused("stat-pair", {
         stats: [
+          { value: "17", label: "RATE=5" },
+          { value: "17", label: "LEAGUE" },
+        ],
+      })
+    ).toContain("gives RATE a value")
+    expect(
+      refused("stat-pair", {
+        stats: [
           { value: " ", label: "OWLS" },
           { value: "17", label: "LEAGUE" },
         ],
@@ -148,6 +156,7 @@ describe("the scatter card", () => {
         { x: 0, y: 1, label: "Owls" },
         { x: 1, y: 0 },
         { x: 0.5, y: 0.5, label: "Foxes" },
+        { x: 0.3, y: 0, label: "Herons" },
       ],
     }
     for (const frame of [LANDSCAPE, PORTRAIT]) {
@@ -167,7 +176,10 @@ describe("the scatter card", () => {
         ...f.frame.axes.blocks.map((b) => b.box),
         ...f.frame.names.blocks.map((b) => b.box),
       ]
-      const dots = f.frame.dots.panels.map((d) => d.box)
+      const dots = [
+        ...f.frame.dots.panels.map((d) => d.box),
+        ...f.frame.axes.panels.map((a) => a.box),
+      ]
       const clashes = words.flatMap((w) =>
         [...dots, ...words]
           .filter((o) => o !== w && overlaps(w, o))
@@ -186,6 +198,8 @@ describe("the scatter card", () => {
           { x: 0.49, y: 0.5 },
           { x: 0.5, y: 0.5, label: "Alpha" },
           { x: 0.51, y: 0.5 },
+          { x: 0.49, y: 0.56 },
+          { x: 0.51, y: 0.56 },
         ],
       })
     ).toContain("its label doesn't fit beside it")
