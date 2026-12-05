@@ -3336,7 +3336,7 @@
             {
               "class": "measured",
               "says": "A pass fetches only the fills home lacks, oldest first, and each season once; a refusal, a timeout, an unreadable, changed or oversized body are each counted by kind, the good fills are still kept, and the failed ones are asked again.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/pass.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/pass.rs"
             }
           ],
           "proof": [
@@ -3416,7 +3416,7 @@
             {
               "class": "measured",
               "says": "A second pass over the same index asks for the index alone, a season is fetched once a pass, and a failing source is asked again after 600, 1200 and 2400 s, then hourly.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/pass.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/pass.rs"
             }
           ],
           "watch": {
@@ -3485,7 +3485,7 @@
             {
               "class": "measured",
               "says": "A voiced fill is written to the worker's folder once, byte for byte with its season, through a temporary folder; a version 1 fill is never written; an episode already written is left alone.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/render.rs"
             },
             {
               "class": "structural",
@@ -3500,7 +3500,7 @@
             {
               "class": "structural",
               "says": "file_host reads each minute which voiced fills have no video and which last failed, from the worker's folders on the same drive; PlayoffDeltaRenderFailed and PlayoffDeltaRenderOverdue fire on them, each tested by promtool in CI, and CallRenderWorkerStale covers the worker that runs both jobs.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/render.rs"
             },
             {
               "class": "structural",
