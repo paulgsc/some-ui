@@ -52,7 +52,7 @@ const isLazy = (component: unknown): boolean =>
   Reflect.get(component, "$$typeof") === Symbol.for("react.lazy")
 
 describe("a web build", () => {
-  it("binds Hangul Honeycomb's panel, the extensions comb, the Playoff Delta stage, the burn-ins' pages and the call's and essay's stages and an essay's scene", async () => {
+  it("binds Hangul Honeycomb's panel, the extensions comb, the burn-ins' pages and the call's and essay's stages and an essay's scene", async () => {
     const {
       BurnInRecord,
       BurnInsPreview,
@@ -60,13 +60,11 @@ describe("a web build", () => {
       EssaySceneFrame,
       EssayStage,
       ExtensionsComb,
-      PlayoffDeltaStage,
       WEB_PANELS,
     } = await loadDoor()
 
     expect(Object.keys(WEB_PANELS)).toEqual(["hangul"])
     expect(isLazy(ExtensionsComb)).toBe(true)
-    expect(isLazy(PlayoffDeltaStage)).toBe(true)
     expect(isLazy(BurnInsPreview)).toBe(true)
     expect(isLazy(BurnInRecord)).toBe(true)
     expect(isLazy(CallStage)).toBe(true)
@@ -85,7 +83,6 @@ describe("the public site (a CV; C1055)", () => {
       EssaySceneFrame,
       EssayStage,
       ExtensionsComb,
-      PlayoffDeltaStage,
       WEB_PANELS,
     } = await loadDoor({ pagesSite: true })
 
@@ -94,7 +91,6 @@ describe("the public site (a CV; C1055)", () => {
     const { container } = render(
       <>
         <ExtensionsComb />
-        <PlayoffDeltaStage />
         <BurnInsPreview />
         <BurnInRecord />
         <CallStage />
@@ -119,7 +115,6 @@ describe("a build with no web surface", () => {
       EssaySceneFrame,
       EssayStage,
       ExtensionsComb,
-      PlayoffDeltaStage,
       WEB_PANELS,
     } = await loadDoor(build)
 
@@ -127,7 +122,6 @@ describe("a build with no web surface", () => {
     const { container } = render(
       <>
         <ExtensionsComb />
-        <PlayoffDeltaStage />
         <BurnInsPreview />
         <BurnInRecord />
         <CallStage />

@@ -91,10 +91,10 @@ describe("the site launcher", () => {
     expect(screen.queryByText("Passkey")).toBeNull()
   })
 
-  it("offers the viewer build Playoff Delta, no LAN tool and no administration", async () => {
+  it("offers the viewer build the extensions and the mission, no LAN tool and no administration", async () => {
     const { SiteLauncher } = await load({ audiences: ["public", "web"] })
     render(<SiteLauncher />)
-    expect(openTiles()).toEqual(["/playoff-delta", "/extensions", "/mission"])
+    expect(openTiles()).toEqual(["/extensions", "/mission"])
     expect(screen.queryByText("Home network")).toBeNull()
   })
 

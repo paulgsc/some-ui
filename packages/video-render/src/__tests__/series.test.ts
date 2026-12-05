@@ -189,12 +189,7 @@ describe("a series' versions", () => {
 
 describe("the sample series", () => {
   it("are each a series", async () => {
-    for (const id of [
-      "build-journal-short",
-      "playoff-delta-week",
-      "long-episode",
-      "cheat-sheet",
-    ]) {
+    for (const id of ["build-journal-short", "long-episode", "cheat-sheet"]) {
       const s = await readSeries(join(__dirname, "../sample/series", id), 1)
       expect(s.ok ? s.value.id : s.problems).toBe(id)
     }

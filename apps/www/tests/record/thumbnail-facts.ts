@@ -23,7 +23,6 @@
 
 import { readFile } from "node:fs/promises"
 import { basename, join } from "node:path"
-import { kindOf } from "@some-ui/playoff-delta/recording"
 import type { Genre } from "@some-ui/styles/brand/genres"
 import {
   callParts,
@@ -82,14 +81,14 @@ export const reportFacts = (report: {
   readonly week: string
 }): ThumbnailFacts<"report"> => ({ genre: "report", week: report.week })
 
-/** A Playoff Delta episode's season, and its week or the legend. */
+/** A Playoff Delta episode's season, and its week or the legend (week 0). */
 export const playoffDeltaFacts = (
   season: string,
   week: number
 ): ThumbnailFacts<"playoff-delta"> => ({
   genre: "playoff-delta",
   season,
-  week: kindOf(week) === "legend" ? "legend" : week,
+  week: week === 0 ? "legend" : week,
 })
 
 /**

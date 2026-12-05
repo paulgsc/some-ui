@@ -74,7 +74,7 @@ LABEL org.opencontainers.image.source="https://github.com/paulgsc/some-ui" \
 # from the published digest and refuses a release whose file_host does not
 # provide what render requires.
 # - render-folders: the layout of the folders file_host writes and this image
-#   reads (call-weeks, playoff-delta-episodes, preview-requests, rust-essays),
+#   reads (call-weeks, preview-requests, rust-essays),
 #   RENDER_FOLDERS_EPOCH in server's apps/servers/file_host/src/contract.rs.
 #   Raise it here in the same change that makes the recorders read a new
 #   layout. 2 (RR24, #3248): an essay's takes/ may hold a take of one
