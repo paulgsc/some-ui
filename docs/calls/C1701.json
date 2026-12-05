@@ -1,0 +1,16 @@
+{
+  "id": "C1701",
+  "made": "2026-12-05",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/mailbox/src/deploy-shapes.ts",
+    "some-ui:apps/mailbox/src/roles.ts",
+    "some-ui:apps/mailbox/src/folders.ts",
+    "some-ui:apps/mailbox/README.md",
+    "server:apps/envctl/src/deploy.rs",
+    "server:nix/modules/home-deploy.nix"
+  ],
+  "chose": "A deploy relay through the mailbox: an agent that knows a new release is out asks for it in the mailbox's `deploy` folder (the release's serial and server commit only), home reads the asks on a lazy timer and deploys main's current release itself, and after every deploy it runs home says in `deployed` which release it runs and how the deploy ended. This changes the owner's pick of 2026-11-11 on server#787 (\"wait for manual deploy\": a release that does not raise the contract epoch waited for a manual `make home-deploy`), which no call recorded. The owner, 2026-12-05, verbatim as relayed by the coordinator: \"...a kind of relay pattern where suppose I'm not available... the mailbox knows about it... home knows to automatically trigger make home-deploy... updates the mailbox... If that is possible, you can start the choir on that.\"",
+  "undo": "Take `deploy` out of the routine's put and home's get in apps/mailbox's ROLES and stop home's relay timer; a release then waits for `make home-deploy` again. The files already in both folders stay, as every mailbox record does.",
+  "refs": ["#3677", "server#787"]
+}
