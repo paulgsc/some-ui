@@ -23,21 +23,7 @@ export type NudgePreferences = {
   quietHoursEnd: number
   /** Floor on the gap between two nudges, measured from when one was shown. */
   minHoursBetweenNudges: number
-  /**
-   * What they agreed to be pushed about, by the server's topic names: a
-   * consent record. The server holds the authoritative copy; this is re-sent
-   * when a subscription is replaced. An empty list means "receives nothing",
-   * so nothing defaults it to the full set.
-   */
-  pushTopics: Array<string>
 }
-
-/**
- * The topic the settings toggle's own words describe ("nudge me when a
- * session is prepared"), granted when reminders are turned on without
- * opening the topic list.
- */
-const DEFAULT_PUSH_TOPIC = "lesson-ready"
 
 export const DEFAULT_NUDGE_PREFERENCES: NudgePreferences = {
   // Off until asked for: an unrequested permission prompt is the fastest way
@@ -46,7 +32,6 @@ export const DEFAULT_NUDGE_PREFERENCES: NudgePreferences = {
   quietHoursStart: 22,
   quietHoursEnd: 8,
   minHoursBetweenNudges: 4,
-  pushTopics: [DEFAULT_PUSH_TOPIC],
 }
 
 /**
@@ -237,15 +222,17 @@ export function decideNudge(input: NudgeInput): NudgeDecision {
 
 /**
  * Fill in fields a browser stored before they existed (settings persist as
- * one blob), like `withAudioDefaults`.
+ * one blob), like `withAudioDefaults`, and keep only the fields there are: a
+ * blob stored before the web nudge was retired also carries its push topics.
  */
 export function withNudgeDefaults(
   stored: Partial<NudgePreferences> | undefined
 ): NudgePreferences {
   const merged = { ...DEFAULT_NUDGE_PREFERENCES, ...stored }
-  // Stored before topics existed with the toggle on: grant the one topic the
-  // toggle named, not everything. An explicitly empty list survives.
-  return Array.isArray(merged.pushTopics)
-    ? merged
-    : { ...merged, pushTopics: [DEFAULT_PUSH_TOPIC] }
+  return {
+    enabled: merged.enabled,
+    quietHoursStart: merged.quietHoursStart,
+    quietHoursEnd: merged.quietHoursEnd,
+    minHoursBetweenNudges: merged.minHoursBetweenNudges,
+  }
 }
