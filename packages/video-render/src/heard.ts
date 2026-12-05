@@ -51,7 +51,7 @@ const SMALL: Readonly<Record<string, number>> = {
 }
 
 /** Number words that multiply what came before them. */
-const SCALE: Readonly<Record<string, number>> = {
+export const SCALE: Readonly<Record<string, number>> = {
   hundred: 100,
   thousand: 1_000,
   million: 1_000_000,
@@ -188,7 +188,7 @@ function normalized(word: string): string {
 
 /** Words that sign the number after them. */
 const NEGATIVE: ReadonlySet<string> = new Set(["minus", "negative"])
-const NUMERAL = /^\d+(\.\d+)?$/
+export const NUMERAL = /^\d+(\.\d+)?$/
 
 /** The cardinal an ordinal word names (`third` as `three`), or null. */
 function cardinalOf(word: string): string | null {
