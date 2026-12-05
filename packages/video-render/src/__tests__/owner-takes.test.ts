@@ -926,6 +926,44 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
     expect(within(a, turn.value)).toBe(true)
   })
 
+  it("keeps a short word stretched back over the pause before it in its turn", () => {
+    const i: Stretch = { fromMs: 1_000, toMs: 1_080 }
+    const s = screened(
+      takeOf(2_000, [
+        { kind: "word", fromMs: 300, toMs: 600 },
+        { kind: "word", ...i },
+        { kind: "word", fromMs: 1_160, toMs: 1_500 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "So", startMs: 300, endMs: 600 },
+      { text: "I", startMs: 600, endMs: 1_080 },
+      { text: "then", startMs: 1_080, endMs: 1_500 },
+    ]
+    const turn = spanOf(s, words, 0, 1)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(i, turn.value)).toBe(true)
+  })
+
+  it("never takes closures around a fricative inside a word for a pause", () => {
+    const expected: Stretch = { fromMs: 600, toMs: 1_200 }
+    const s = screened(
+      takeOf(1_800, [
+        { kind: "word", fromMs: 300, toMs: 500 },
+        { kind: "word", fromMs: 600, toMs: 680 },
+        { kind: "breath", fromMs: 750, toMs: 860 },
+        { kind: "word", fromMs: 920, toMs: 1_200 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "the", startMs: 300, endMs: 500 },
+      { text: "expected", startMs: 600, endMs: 1_200 },
+    ]
+    const turn = spanOf(s, words, 1, 1)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(expected, turn.value)).toBe(true)
+  })
+
   it("keeps a hum far from the voice out of the take", () => {
     const out = takeOf(4_000, [{ kind: "word", fromMs: 300, toMs: 1_500 }])
     const without = screened(out).kept
