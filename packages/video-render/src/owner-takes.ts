@@ -581,15 +581,16 @@ function silenceBetween(
  * holds no voice, and for indices outside the words. TAKE1's family: each
  * word's transcript times off its voice by at most `transcriptErrorMs`,
  * with its middle in its own voice, or the second of two words sharing one
- * boundary, inside the voice, stretched back over the pause before it
- * (the first silence after that boundary); words said as quietly as `quietVoiceUnderSpeakingDb` under the
+ * boundary, inside the voice, stretched back over the pause before it,
+ * that pause the first silence after the boundary; words said as quietly as `quietVoiceUnderSpeakingDb` under the
  * take's speaking level, with a voice's shape; and between the two words,
  * a stretched word's pause (`pauseLeastMs`, a breath in it or not, its
  * silence `pauseQuietLeastMs`), or the transcript's boundary nearer the
  * gap than any closure or dip inside them. Its Tolerance: a pause shorter
- * than `pauseLeastMs`, or a word stretched any other way (forward over the
- * pause after it, or late past its voice), with a dip inside a word nearer
- * the boundary than the gap; a quiet word with no voice's shape (a
+ * than `pauseLeastMs`, a word stretched any other way (forward over the
+ * pause after it, or late past its voice), or a dip inside the first word
+ * between a shared boundary and the pause, with a dip nearer the boundary
+ * than the gap, where the edge falls as on main; a quiet word with no voice's shape (a
  * whispered or fricative ending), within `quietVoiceOverFloorDb` of the
  * floor (which a take mostly of quiet words raises to them), or farther
  * than `quietVoiceNearMs` from the voice, may be cut; and a hum or rumble
