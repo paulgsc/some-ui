@@ -2640,8 +2640,8 @@
           "property": "work",
           "claim": "On an agent's ask in the mailbox, home deploys only main's current release, and only when it is newer than the release home applied.",
           "requirement": "Home's relay acts on an ask in the mailbox's deploy folder only when the ask's serial is exactly the serial of main's current deploy/home/release.json and greater than the serial of the release home last applied; it then deploys that release as make home-deploy does, whatever its contract epoch. An ask names nothing but a serial and a commit, so a stolen routine token can at most deploy the release main already carries, sooner than the owner would have.",
-          "verdict": "holds",
-          "conclusion": "The mailbox holds an ask to a serial and a commit, and envctl relay deploys only main's current release when it is newer than the one applied; the epoch rule's absence is tested at the same epoch only, and holds for a lower or unreadable one by structure (the branch reads none). Where the applied release cannot be read, the relay refuses but the deploy's branch applies as asked; that window is server#1326's. No alert watches this promise. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
+          "verdict": "unproven",
+          "conclusion": "The mailbox holds an ask to a serial and a commit, and envctl relay deploys only main's current release when it is newer than the one applied; the epoch rule's absence is tested at the same epoch only, and holds for a lower or unreadable one by structure (the branch reads none). It is not yet a promise that holds: where the applied release cannot be read, the relay refuses but the deploy's branch applies as asked, so \"newer than the one applied\" is unproven there until that branch fails closed and a test covers it (server#1326). No alert watches this promise. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "evidence": [
             {
               "class": "structural",
@@ -2663,13 +2663,7 @@
             "by": "none"
           },
           "amendments": [],
-          "proof": [
-            "server:apps/envctl/src/relay.rs#only_mains_current_release_newer_than_homes_deploys",
-            "server:apps/envctl/src/deploy.rs#the_relays_marker_applies_mains_release_of_the_same_epoch",
-            "server:apps/envctl/src/deploy.rs#the_relays_marker_for_a_release_main_no_longer_holds_applies_nothing",
-            "server:apps/envctl/src/relay.rs#an_ask_that_is_not_mains_or_not_newer_is_consumed_without_a_marker",
-            "server:apps/envctl/src/deploy.rs#the_relays_marker_for_a_release_already_applied_does_nothing"
-          ]
+          "tracked": "server#1326"
         },
         {
           "id": "HD4",
