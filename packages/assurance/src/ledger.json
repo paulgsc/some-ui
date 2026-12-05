@@ -1651,7 +1651,7 @@
           "verdict": "holds",
           "proof": [
             "server:apps/servers/file_host/src/nudge/waker/tests.rs#a_pass_keeps_every_row_of_the_nudge_history",
-            "some-ui:apps/www/src/lib/device-backend/__tests__/storage-bounds.test.ts#keeps the latest 16 contexts"
+            "server:crates/db/presence/src/repository.rs#a_subject_is_capped_at_max_leases_keeping_the_freshest"
           ],
           "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row except release()'s undelivered claims and an account's delete, whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
           "evidence": [
@@ -1662,8 +1662,8 @@
             },
             {
               "class": "structural",
-              "says": "Presence leases are trimmed to the 16 newest per person on every write, on home and on the phone.",
-              "ref": "some-ui:apps/www/src/lib/device-backend/handlers/account/index.ts"
+              "says": "Presence leases are trimmed to the 16 newest per person on every write, on home; the phone keeps none since device migration 8.",
+              "ref": "server:crates/db/presence/src/repository.rs"
             }
           ],
           "watch": {
@@ -1682,6 +1682,12 @@
               "change": "The sweeps are gone: no row of intervention_log or activity_outcome is swept by age, whether the nudge is on or off.",
               "why": "The owner chose to keep the record over a horizon: \"Stop deleting, keep all.\" (C1668).",
               "decision": "https://github.com/paulgsc/server/issues/492"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "The phone's half of the lease bound goes: the phone stops writing presence leases and drops its table (device migration 8), so its test leaves the proof and home's own test of the bound takes its place, until home's route is retired too.",
+              "why": "The owner retired presence: nothing on the phone ever read a lease, and only home's web push, which is retired beside it (#3691), did.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3690"
             }
           ]
         }
@@ -5084,13 +5090,6 @@
       "family": "what-is-kept"
     },
     {
-      "store": "phone:presence_leases",
-      "class": "telemetry",
-      "growth": "bounded: 16 contexts (MAX_LEASES_PER_SUBJECT), oldest trimmed.",
-      "horizon": "trimmed to 16 newest",
-      "family": "study-nudge"
-    },
-    {
       "store": "phone:read-aloud-feedback",
       "class": "record",
       "growth": "bounded: the two end-of-sitting answers ('Too easy', 'Too many repeats'), each null or a time (`topik:read-aloud-feedback`).",
@@ -6526,20 +6525,20 @@
     {
       "id": "study-nudge",
       "name": "Study nudges",
-      "why": "The phone tells home when it is present and what it did; home's waker decides when to nudge and sends the nudge by push.",
+      "why": "Home's waker decides when to nudge and sends the nudge by push. Since #3691 and #3690 no client feeds it, and it retires with home's half.",
       "serves": ["study-nudge"],
       "witnesses": ["NW1", "NW2"],
       "segments": [
         {
           "id": "signals",
-          "name": "The phone's presence and signals. Ours, on the phone.",
+          "name": "What a client once sent it (signals, presence, a push address): nothing since #3691 and #3690. Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": ["some-ui:apps/www/src/lib/study-nudge"]
         },
         {
           "id": "home-network",
-          "name": "The phone reaches home over the home network.",
+          "name": "A client reached home over the home network; none does for this since #3691. Network.",
           "owner": "network",
           "on": "between",
           "paths": []

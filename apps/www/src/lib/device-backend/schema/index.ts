@@ -11,7 +11,8 @@
  * `device_home_answer` (6), the `ETag` the sync from home last read at each
  * address (`home-sync`). Migration 7 drops the phone's copy of home's
  * Leetype rounds (`leetype_round` and the tables beside it, from 1 and 2),
- * which nothing on the phone read.
+ * which nothing on the phone read. Migration 8 drops `presence_leases`
+ * (from 1), which nothing on the phone read either.
  *
  * Migrations are append-only, numbered by `PRAGMA user_version`. Never edit a
  * shipped entry: a phone that ran it will not run it again.
@@ -174,6 +175,14 @@ const MIGRATIONS: ReadonlyArray<string> = [
   DROP TABLE leetype_round_run;
   DROP TABLE leetype_round_witness;
   DROP TABLE leetype_round;
+  `,
+  // 8 - the phone's presence leases go (owner, 2026-12-05: "Phone only,
+  // retire presence and the web nudge"). Nothing on the phone ever read one:
+  // the phone's nudge is its own local notification, and only home's web
+  // push read a lease. Each row was a session id and when it was last on
+  // screen, never a record the person made.
+  `
+  DROP TABLE IF EXISTS presence_leases;
   `,
 ]
 

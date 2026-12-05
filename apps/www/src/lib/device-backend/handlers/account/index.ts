@@ -1,31 +1,16 @@
 /**
- * The routes around the person rather than their content (auth, presence),
- * as the device answers them.
+ * The routes around the person rather than their content (auth), as the
+ * device answers them.
  *
  * **Auth.** One person, no passkey store: `GET /auth/session` always answers
  * signed in, and the ceremony routes answer `503 feature_not_configured`, as
  * `file_host` does with passkeys unconfigured. The lock screen is the phone's.
  *
- * **Presence** keeps its wire shape (snake_case) and `presence_leases` is
- * written, and trimmed to the server's cap, as the server does it. Signals
- * and push were retired with the web nudge (#3691): the phone schedules its
- * own reminders and never sent either anywhere.
+ * Signals, push and presence were retired with the web nudge (#3691, #3690):
+ * the phone schedules its own reminders and never sent any of them.
  */
-import { isRecord } from "@some-ui/core-utils"
-
-import { DEVICE_SUBJECT, rfc3339 } from "@/lib/device-backend/common"
 import type { DeviceRoute } from "@/lib/device-backend/router"
-import {
-  errorResponse,
-  json,
-  readJson,
-  shapeRejected,
-  unprocessable,
-} from "@/lib/device-backend/router"
-import { budgeted, OverBudgetError } from "@/lib/device-backend/storage"
-
-/** The server's own cap and trim (paulgsc/server `crates/db/presence`). */
-const MAX_LEASES_PER_SUBJECT = 16
+import { errorResponse, json } from "@/lib/device-backend/router"
 
 /** How far ahead the device's always-live session says it runs. */
 const SESSION_HORIZON_MS = 30 * 24 * 60 * 60 * 1000
@@ -64,45 +49,4 @@ export const accountRoutes: ReadonlyArray<DeviceRoute> = [
   ...CEREMONIES.map(
     (path): DeviceRoute => ({ method: "POST", path, handler: notConfigured })
   ),
-  {
-    method: "POST",
-    path: "/presence/lease",
-    handler: async ({ body }, { db, now, budget }): Promise<Response> => {
-      const read = readJson(body)
-      if (!read.ok) return read.response
-      const contextKey = isRecord(read.value)
-        ? read.value.context_key
-        : undefined
-      if (typeof contextKey !== "string") {
-        return shapeRejected("missing field `context_key`")
-      }
-      if (contextKey.trim() === "") {
-        return unprocessable({ context_key: ["must not be empty"] })
-      }
-      const observedAt = rfc3339(now())
-      // Nothing on the phone reads a lease, so one that would not fit the
-      // budget is skipped rather than refused.
-      await budgeted(db, budget, async () => {
-        await db.run(
-          `INSERT INTO presence_leases (subject_id, context_key, observed_at) VALUES (?, ?, ?)
-           ON CONFLICT(subject_id, context_key) DO UPDATE SET observed_at = excluded.observed_at`,
-          [DEVICE_SUBJECT, contextKey, observedAt]
-        )
-        await db.run(
-          `DELETE FROM presence_leases
-           WHERE subject_id = ?
-             AND context_key NOT IN (
-                 SELECT context_key FROM presence_leases
-                 WHERE subject_id = ?
-                 ORDER BY observed_at DESC
-                 LIMIT ?
-             )`,
-          [DEVICE_SUBJECT, DEVICE_SUBJECT, MAX_LEASES_PER_SUBJECT]
-        )
-      }).catch((error: unknown) => {
-        if (!(error instanceof OverBudgetError)) throw error
-      })
-      return json(200, { context_key: contextKey, observed_at: observedAt })
-    },
-  },
 ]
