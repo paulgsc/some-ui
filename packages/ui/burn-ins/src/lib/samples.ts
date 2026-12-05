@@ -9,7 +9,7 @@
  */
 
 import type { BurnInData, Kind } from "./burn-in"
-import { SAMPLE } from "./captions/sample"
+import { SAMPLE, SIDELINE_SAMPLE } from "./captions/sample"
 import type { GameCardParams, GameCardTemplate } from "./game-card"
 
 /** How long the preview plays a kind whose text holds still. */
@@ -319,5 +319,12 @@ export const SAMPLES: Readonly<
   },
 }
 
+/** A conversation's captions, each line naming its speaker (PDIP2). */
+export const SIDELINE_CAPTIONS = { lines: SIDELINE_SAMPLE }
+
 export const samplesOf = (kind: Kind): ReadonlyArray<BurnInData["params"]> =>
-  kind === "game-card" ? Object.values(GAME_CARD_SAMPLES) : [SAMPLES[kind]]
+  kind === "game-card"
+    ? Object.values(GAME_CARD_SAMPLES)
+    : kind === "captions"
+      ? [SAMPLES.captions, SIDELINE_CAPTIONS]
+      : [SAMPLES[kind]]

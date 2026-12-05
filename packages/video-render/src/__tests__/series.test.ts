@@ -258,6 +258,22 @@ describe("a series' intro and outro", () => {
     ])
   })
 
+  it("take a layout of their own when they name one, and the version's otherwise (PDIP2)", () => {
+    const drawn = withSeries(cutList([shot("S1")]), {
+      ...framed,
+      layout: "sideline-talk",
+      intro: { picture: card, durationMs: 600, burnIns: [], layout: "cards" },
+    })
+    expect(
+      drawn.ok &&
+        drawn.value.shots.map((s) => [s.id, s.layout ?? "the version's"])
+    ).toEqual([
+      [SERIES_INTRO, "cards"],
+      ["S1", "the version's"],
+      [SERIES_OUTRO, "the version's"],
+    ])
+  })
+
   it("open and close a video without the mark", () => {
     const drawn = withSeries(cutList([shot("S1")]), framed)
     expect(drawn.ok && ids(drawn.value.shots)).toEqual([

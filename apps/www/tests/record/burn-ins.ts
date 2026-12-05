@@ -8,7 +8,7 @@
  * The page holds `@some-ui/burn-ins`' recording protocol (its
  * `runtime/record.ts`): `check` finds any two of a video's burn-ins that
  * would draw in one place at once in its frame, `load` checks a burn-in for
- * the video's frame and shows it on a stage that size,
+ * the video's frame in its scene's layout and shows it on a stage that size,
  * `seek` shows a moment and answers once it is painted with its fonts, with
  * a key for the picture. For each frame of the burn-in this seeks to that frame's exact
  * time (`frame / fps`, never rounded), captures the picture with
@@ -91,6 +91,7 @@ async function load(page: Page, r: BurnInRequest): Promise<Loaded> {
     design: r.design,
     params: r.params,
     frame: { width: r.frame.width, height: r.frame.height },
+    layout: r.layout,
   })
   if (!isLoaded(loaded)) throw new Error("the recorder's page did not answer")
   return loaded
@@ -120,6 +121,8 @@ function burnInChecker(
         params: r.params,
         startFrame: r.startFrame,
         frames: r.frames,
+        layout: r.layout,
+        layouts: r.layouts,
       })),
       fps: first.frame.fps,
       frame: { width: first.frame.width, height: first.frame.height },

@@ -14,6 +14,7 @@ import type {
   Composition,
   CutList,
   Parsed,
+  Shot,
   TimedWord,
 } from "./cut-list"
 import {
@@ -53,6 +54,10 @@ export type BurnInRequest = BurnIn & {
   readonly startFrame: number
   readonly frames: number
   readonly frame: Series["frame"]
+  /** The layout it is drawn in: its scene's, or the first scene's for one over the whole video. */
+  readonly layout: string
+  /** The layouts of the scenes it is drawn over, each once: one, or every scene's. */
+  readonly layouts: ReadonlyArray<string>
   /** Where the recording is to be written, relative to the video's folder. */
   readonly out: string
   /** The ids of the scenes it is drawn over: one, or every scene for one over the whole video. */
@@ -340,7 +345,9 @@ export async function render(
         "them drawn by `pnpm --filter www record:short`",
     ])
   }
-  if (ports.recordBurnIn && ports.checkBurnIns && requests.length > 1) {
+  // Even one is checked: one over the whole video must be drawn in every
+  // layout its scenes use.
+  if (ports.recordBurnIn && ports.checkBurnIns && requests.length > 0) {
     const clashing = await ports.checkBurnIns(requests)
     if (clashing.length > 0) return refused(clashing)
   }
@@ -598,6 +605,10 @@ async function checkInputs(
   return problems.length ? { ok: false, problems } : { ok: true, value: facts }
 }
 
+/** The layout a scene's burn-ins are drawn in: its own, or its series'. */
+const layoutOf = (shot: Pick<Shot, "layout">, series: Series): string =>
+  shot.layout ?? series.layout
+
 /** The design a burn-in is drawn in, its own or its series'. */
 function design(b: BurnIn, series: Series): string {
   const d = designOf(b, series)
@@ -631,6 +642,7 @@ function burnInRequests(
   work: string
 ): ReadonlyArray<BurnInRequest> {
   // Captions are recorded a scene at a time (`captionRequests`).
+  const layouts = [...new Set(cutList.shots.map((s) => layoutOf(s, series)))]
   const whole = cutList.burnIns.flatMap((b, i) =>
     isCaptions(b)
       ? []
@@ -646,6 +658,8 @@ function burnInRequests(
             startFrame: 0,
             frames: placement.totalFrames,
             frame: series.frame,
+            layout: layouts[0] ?? series.layout,
+            layouts,
             out: `${work}/burn-in-${i}-${b.kind}.mov`,
             scenes: cutList.shots.map((s) => s.id),
           },
@@ -669,6 +683,8 @@ function burnInRequests(
       startFrame: at.startFrame,
       frames: framesUntilNext(placement, i),
       frame: series.frame,
+      layout: layoutOf(s, series),
+      layouts: [layoutOf(s, series)],
       out: `${work}/burn-in-${s.id}-${k}-${b.kind}.mov`,
       scenes: [s.id],
     }))
@@ -706,6 +722,8 @@ function captionRequests(
           startFrame: placed.startFrame,
           frames: framesUntilNext(placement, i),
           frame: series.frame,
+          layout: layoutOf(shot.shot, series),
+          layouts: [layoutOf(shot.shot, series)],
           out: `${work}/burn-in-${id}-captions.mov`,
           scenes: [id],
         },

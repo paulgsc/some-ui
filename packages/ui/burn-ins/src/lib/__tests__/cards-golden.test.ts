@@ -8,7 +8,11 @@ import {
   type Kind,
 } from "@burn-ins/lib/burn-in"
 import { frameName, FRAMES } from "@burn-ins/lib/geometry"
-import { samplesOf, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
+import {
+  samplesOf,
+  SIDELINE_CAPTIONS,
+  STILL_SAMPLE_MS,
+} from "@burn-ins/lib/samples"
 import { describe, expect, it } from "vitest"
 
 /** Every kind the cards layout holds, all drawn there before the sideline layouts (PDIP2, #3668). */
@@ -31,13 +35,18 @@ const CARDS_KINDS: ReadonlyArray<Kind> = [
   "host",
 ]
 
+/** Designs added since the pin, which it leaves out (with the sideline captions sample): the sideline caption look (PDIP2). */
+const LATER: ReadonlyArray<string> = ["sideline"]
+
 /** Every sample of every cards kind, in every design, drawn every 50 ms. */
 function drawn(): string {
   const out: Array<unknown> = []
   for (const frame of FRAMES)
     for (const kind of CARDS_KINDS)
-      for (const design of DESIGNS[kind])
-        for (const [i, params] of samplesOf(kind).entries()) {
+      for (const design of DESIGNS[kind].filter((d) => !LATER.includes(d)))
+        for (const [i, params] of samplesOf(kind)
+          .filter((p) => p !== SIDELINE_CAPTIONS)
+          .entries()) {
           const p = prepare({ kind, design, params }, frame)
           const at = `${frameName(frame)} ${kind} ${design} ${i}`
           if (!p.ok) {

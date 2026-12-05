@@ -30,6 +30,7 @@ export function series(over: Partial<Series> = {}): Series {
     },
     soundGainDb: -8,
     designs: {},
+    layout: "cards",
     ...over,
   }
 }

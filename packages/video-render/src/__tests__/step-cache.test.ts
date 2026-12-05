@@ -314,6 +314,8 @@ describe("burn-ins through the step cache", () => {
     startFrame: 0,
     frames: 45,
     frame: { width: 1920, height: 1080, fps: 30 },
+    layout: "cards",
+    layouts: ["cards"],
     out: "burn-in-open-captions.mov",
     scenes: ["open"],
     ...over,
@@ -353,6 +355,24 @@ describe("burn-ins through the step cache", () => {
       })
     )
     expect(drawn).toHaveLength(2)
+    // A cards recording keeps the key it had before layouts existed, so
+    // what home already kept still hits.
+    const preLayout = keyOf({
+      burnIn: 1,
+      kind: caption().kind,
+      design: caption().design,
+      params: caption().params,
+      frames: caption().frames,
+      frame: caption().frame,
+    })
+    expect(
+      (await readdir(join(root, "steps"))).some((f) => f.startsWith(preLayout))
+    ).toBe(true)
+    // The same burn-in in another layout draws differently: recorded again.
+    await cached.recordBurnIn?.(
+      caption({ layout: "sideline-talk", layouts: ["sideline-talk"] })
+    )
+    expect(drawn).toHaveLength(3)
   })
 
   it("draws a composition once for its inputs, again when one changes (HYPER2)", async () => {

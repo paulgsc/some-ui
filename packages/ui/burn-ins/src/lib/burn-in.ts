@@ -19,6 +19,7 @@
  */
 
 import { assertNever } from "@some-ui/intent-kit"
+import { EMOTIONS } from "@some-ui/styles/brand/host"
 import { z } from "zod"
 
 import {
@@ -49,6 +50,7 @@ import {
   type BarsFrame,
 } from "./bars"
 import { frameAt as captionFrameAt, type CaptionFrame } from "./captions/frame"
+import type { CaptionGeometry } from "./captions/layout"
 import {
   isThemeId,
   sizedFor,
@@ -176,6 +178,7 @@ import {
   type TitleBarDrawing,
   type TitleBarFrame,
 } from "./title-bar"
+import { WHOSE } from "./whose"
 
 export const KINDS = [
   "captions",
@@ -228,7 +231,12 @@ type RegionsByLayout = { readonly [L in Layout]?: ReadonlyArray<RegionOf<L>> }
 
 /** Where each kind draws, layout by layout; a layout it doesn't name, it isn't drawn in. */
 const REGIONS_OF = {
-  captions: { cards: ["lower-third"] },
+  // In a sideline scene's own band, under the disclosure; a moment has none.
+  captions: {
+    cards: ["lower-third"],
+    "sideline-talk": ["captions"],
+    "sideline-card": ["captions"],
+  },
   headline: { cards: ["header"] },
   card: { cards: ["header", "body"] },
   // The intro and end card hold a bare card's header and body; between
@@ -270,6 +278,27 @@ export const layoutsOfKind = (kind: Kind): ReadonlyArray<Layout> => {
   return LAYOUTS.filter((l) => by[l] !== undefined)
 }
 
+/**
+ * Why a burn-in drawn over scenes in `spans` (a whole video's, every
+ * scene's layout) can't be: each layout it isn't drawn in, by name; empty
+ * when it is drawn in all of them. One drawn in every layout it spans holds
+ * still across them, since a region's name keeps one box in every layout
+ * of a frame (`./geometry`).
+ */
+export function spanProblems(
+  b: BurnInData,
+  spans: ReadonlyArray<Layout>
+): ReadonlyArray<string> {
+  if (!isKind(b.kind)) return []
+  const drawn = layoutsOfKind(b.kind)
+  const missing = spans.filter((l) => !drawn.includes(l))
+  return missing.length === 0
+    ? []
+    : [
+        `${burnInName(b)}: it is drawn in the ${drawn.join(" or ")} layout, not ${missing.join(" or ")}, which a scene under it uses`,
+      ]
+}
+
 /** The regions `kind` draws in, in `layout`; empty when it isn't drawn there. */
 export const regionsOfKind = (
   kind: Kind,
@@ -284,14 +313,36 @@ const TimedWordSchema = z
     text: z.string().min(1),
     startMs: z.number().nonnegative(),
     endMs: z.number().nonnegative(),
+    /**
+     * What the speaker feels saying it, in the host's emotions (HOST7):
+     * Mochi's, which hold every shared one and the owner's own beats.
+     */
+    notes: z
+      .array(
+        z.strictObject({
+          emotion: z.enum(EMOTIONS.mochi),
+          weight: z.number().min(0).max(1),
+        })
+      )
+      .optional(),
   })
   .refine((w) => w.endMs >= w.startMs, {
     message: "a word ends after it starts",
   })
 
 const CaptionParamsSchema = z.object({
-  /** The speaker's lines, each word with when it is said. */
-  lines: z.array(z.object({ words: z.array(TimedWordSchema).min(1) })),
+  /** The speaker's lines, each word with when it is said, and who says it. */
+  lines: z.array(
+    z.object({
+      words: z.array(TimedWordSchema).min(1),
+      speaker: z
+        .strictObject({
+          name: z.string().trim().min(1).max(16),
+          whose: z.enum(WHOSE),
+        })
+        .optional(),
+    })
+  ),
 })
 
 /** A burn-in as the cut list carries it. */
@@ -308,7 +359,7 @@ export type Prepared =
       readonly design: ThemeId
       /** The design's look, sized for the frame. */
       readonly theme: CaptionTheme
-      readonly geometry: Geometry
+      readonly geometry: CaptionGeometry
       readonly captions: ReadonlyArray<Caption>
     }
   | {
@@ -564,6 +615,30 @@ const notIn = (name: string, kind: Kind, layout: Layout): Parsed<Prepared> => ({
   ],
 })
 
+/** Captions in a layout that has a band for them (`./captions/layout`). */
+function prepareCaptions(
+  name: string,
+  b: BurnInData,
+  g: CaptionGeometry
+): Parsed<Prepared> {
+  if (!isThemeId(b.design))
+    return { ok: false, problems: [`${name}: no such design`] }
+  const params = CaptionParamsSchema.safeParse(b.params)
+  if (!params.success)
+    return { ok: false, problems: issues(name, params.error) }
+  const theme = sizedFor(THEMES[b.design], g)
+  return {
+    ok: true,
+    value: {
+      kind: "captions",
+      design: b.design,
+      theme,
+      geometry: g,
+      captions: captionsFor(params.data.lines, theme, g),
+    },
+  }
+}
+
 /** A kind drawn in a sideline layout: the conversation essay's (PDIP2). */
 function prepareSideline(
   name: string,
@@ -605,7 +680,10 @@ function prepareSideline(
           }
         : c
     }
-    case "captions":
+    case "captions": {
+      if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
+      return prepareCaptions(name, b, g)
+    }
     case "headline":
     case "card":
     case "authorship":
@@ -638,22 +716,7 @@ function prepareCards(
 ): Parsed<Prepared> {
   switch (kind) {
     case "captions": {
-      if (!isThemeId(b.design))
-        return { ok: false, problems: [`${name}: no such design`] }
-      const params = CaptionParamsSchema.safeParse(b.params)
-      if (!params.success)
-        return { ok: false, problems: issues(name, params.error) }
-      const theme = sizedFor(THEMES[b.design], g)
-      return {
-        ok: true,
-        value: {
-          kind,
-          design: b.design,
-          theme,
-          geometry: g,
-          captions: captionsFor(params.data.lines, theme, g),
-        },
-      }
+      return prepareCaptions(name, b, g)
     }
     case "headline": {
       return journal(name, kind, b, HeadlineParamsSchema, headlineFrame, g)
@@ -944,7 +1007,9 @@ export function runtimeMs(p: Prepared): number | null {
 export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
   switch (f.kind) {
     case "captions": {
-      return f.frame.caption === null ? [] : [f.frame.layout.box]
+      if (f.frame.caption === null) return []
+      const { box, chip } = f.frame.layout
+      return chip === undefined ? [box] : [box, chip.box]
     }
     case "headline":
     case "card":
