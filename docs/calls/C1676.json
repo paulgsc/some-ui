@@ -3,14 +3,14 @@
   "made": "2026-12-05",
   "by": "claude",
   "paths": ["packages/video-render/src/agreement.ts"],
-  "chose": "A scene that shows a data card may say only numbers the card holds: in its values, a row's total, or its own words (kicker, title, series, labels, notes), at the precision said. A percent also agrees with a share, and a ratio ('three plays in four', 'one in forty', 'seventeenth of twenty-eight') agrees with a share at its denominator's precision, or with both its numbers held. Every number is checked, ordinals and small counts included, except years and clock times. It runs in parseCutList beside the stamp check, so every essay that shows a data card is held to it, not only a conversation essay's verdict lines. An owner's own take in a spoken card has no script, so it isn't read.",
+  "chose": "A scene that shows a data card may say only numbers the card holds: in its values, a row's total, or its own words (kicker, title, series, labels, notes), at the precision said. The checked shapes are a fraction, a percent, a ratio ('three plays in four', 'one in forty', 'seventeenth of twenty-eight', '19 for 20'; it agrees with a share at the denominator's precision, or with both its numbers held), and a lone whole number from ten up that isn't a year or a clock time. A lone ordinal ('third down', 'the fourth quarter') and a lone count under ten ('one of them') are ways of speaking and are not checked. It runs in parseCutList beside the stamp check, so every essay that shows a data card is held to it, not only a conversation essay's verdict lines. An owner's own take in a spoken card has no script, so it isn't read.",
   "options": [
-    "every number but years and clock times, ratios read as shares (chosen)",
-    "fractions, percents and whole numbers from ten up only",
-    "only fractions and percents",
+    "fractions, percents, ratios, and lone whole numbers from ten up that aren't years (chosen)",
+    "every number but years and clock times, ordinals and small counts included",
+    "fractions and percents only",
     "only a verdict line's numbers, in the conversation record"
   ],
-  "gray": "Which spoken numbers are data can't be fully decided from the words alone. CONVO-PD's three hand-caught disagreements in 'Playoff Delta IP' were a rank ('Seventeenth of twenty-eight'), a rate said as a ratio ('one dropback in ten') and a count of touches. A policy that skipped ordinals and small counts would have missed two of them. A threshold a definition names ('twenty yards in the air') must then be written on the card, in its title or a note.",
-  "undo": "Narrow sentenceNumbers' filter (skip ordinals or counts under ten again), or remove agreementProblems from parseCutList.",
+  "gray": "Which spoken numbers are data can't be decided from the words alone. CONVO-PD's three hand-caught disagreements in 'Playoff Delta IP' were a rank said with its count ('Seventeenth of twenty-eight'), a rate said as a ratio ('one dropback in ten'), and a count of touches ('thirteen'), all checked here. Checking every number refused ordinary football lines (downs, quarters, 'one of them') in review, so the cost of the chosen policy is a lone rank ('they're third') that goes unchecked. A threshold a definition names ('twenty yards in the air') must be written on the card, in its title or a note.",
+  "undo": "Move WHOLE_FROM, or the `checked` predicate in clauseNumbers (agreement.ts), or remove agreementProblems from parseCutList.",
   "refs": ["#3664", "#3598"]
 }

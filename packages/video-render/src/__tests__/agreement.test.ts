@@ -15,9 +15,9 @@ const bars = (
 ): BurnIn => ({
   kind: "bars",
   params: {
-    kicker: "Week 9",
+    kicker: "Pick-em",
     title: "Points per drive",
-    series: rows[0]?.values.map((_, i) => `part ${String(i + 1)}`) ?? [],
+    series: rows[0]?.values.map(() => "points") ?? [],
     rows: rows.map((r, i) => ({
       label: r.label,
       values: [...r.values],
@@ -66,7 +66,7 @@ describe("a number a scene says", () => {
     expect(problems("The Owls score 2.5 points a drive.", CARD)).toEqual([
       'verdict-1: it says "2.5", and its card holds no such number: say the card\'s number, or fix the card (PDIP4)',
     ])
-    expect(problems("They lost three of them.", CARD)).toHaveLength(1)
+    expect(problems("They lost 13 of them.", CARD)).toHaveLength(1)
   })
 
   it("agrees half a unit either way, never by a float's rounding", () => {
@@ -174,6 +174,88 @@ describe("a number a scene says", () => {
       spoken: { role: "scene", narration: "They score 9.9." },
     })
     expect(agreementProblems(cutList([bare]))).toEqual([])
+  })
+})
+
+describe("what is checked (C1676)", () => {
+  const SEVEN = bars([{ label: "Owls", values: [7] }])
+
+  it("isn't a lone ordinal or a small count, ways of speaking", () => {
+    const lines = [
+      "Third-down conversions are down.",
+      "In the fourth quarter they scored.",
+      "Fourth-and-1.",
+      "At least one of them.",
+    ]
+    expect(each(lines, SEVEN)).toEqual(lines.map((l) => [l, []]))
+  })
+
+  it("is a score or a run of counts, never read as a year", () => {
+    for (const line of [
+      "A 20-15 win.",
+      "He threw 20 15-yard passes.",
+      "Twenty 12-yard gains.",
+      "Nineteen twenty-yard runs.",
+      "He ran for 2,000 yards.",
+    ])
+      expect([line, problems(line, SEVEN).length > 0]).toEqual([line, true])
+  })
+
+  it("reads `seconds` as time, not as `twenty-second`", () => {
+    expect(
+      problems(
+        "Twenty seconds left, 20 points.",
+        bars([{ label: "A", values: [20] }])
+      )
+    ).toEqual([])
+    expect(
+      problems("It took twenty seconds.", bars([{ label: "A", values: [22] }]))
+    ).toHaveLength(1)
+  })
+
+  it("reads a ratio with words around its joint, and `for`", () => {
+    const lines = [
+      "Seven of their forty-one touchdowns.",
+      "Five of the last six.",
+      "He went 19 for 20.",
+      "He went 7-for-10.",
+    ]
+    const shares = [0.1707, 0.833, 0.95, 0.7]
+    expect(
+      lines.map((l, i) => [
+        l,
+        problems(l, bars([{ label: "A", values: [shares[i] ?? 0] }])),
+      ])
+    ).toEqual(lines.map((l) => [l, []]))
+    expect(
+      problems("Four of four.", bars([{ label: "A", values: [1] }]))
+    ).toEqual([])
+    expect(
+      problems("Three plays in four.", bars([{ label: "A", values: [75] }]))
+    ).toEqual([])
+  })
+
+  it("keeps a leading point and a sign behind punctuation or a dash", () => {
+    expect(
+      problems("They're above .500.", bars([{ label: "A", values: [0.5] }]))
+    ).toEqual([])
+    expect(
+      problems("They're above .500.", bars([{ label: "A", values: [500] }]))
+    ).toHaveLength(1)
+    for (const line of ["The EPA was (-3.5).", "The EPA was \u20133.5."])
+      expect([
+        line,
+        problems(line, bars([{ label: "A", values: [0.1], note: "-3.5" }])),
+      ]).toEqual([line, []])
+  })
+
+  it("never joins two numbers across a dash between words", () => {
+    expect(
+      problems(
+        "They won twenty\u2014five were close.",
+        bars([{ label: "A", values: [20, 5] }])
+      )
+    ).toEqual([])
   })
 })
 
