@@ -72,6 +72,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "packages/ui/aph/src/lib/draft.ts#MAX_DIGITS": ONE_ITEM,
   "packages/ui/auth/src/lib/schemas.ts#MAX_PASSWORD_LENGTH": ONE_ITEM,
   "packages/ui/burn-ins/src/lib/captions/timing.ts#MAX_ROWS": ONE_ITEM,
+  "packages/ui/burn-ins/src/lib/title-bar.ts#MAX_CHIPS": ONE_ITEM,
   "packages/ui/interview-week/src/lib/faults/read.ts#READ_WORDS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/faults/words.ts#WORDS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/week/index.ts#SLUG_MAX": ONE_ITEM,
