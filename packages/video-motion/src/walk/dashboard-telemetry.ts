@@ -483,11 +483,6 @@ function allSeries(): ReadonlyArray<Series> {
       gauge("dependency_up", { dependency }, one)
     ),
     gauge("dependency_up", { dependency: "nats" }, natsUp),
-    // The nudge waker, passing every minute.
-    gauge("nudge_waker_enabled", {}, one),
-    gauge("nudge_waker_interval_seconds", {}, () => 60),
-    gauge("nudge_waker_last_attempt_timestamp_seconds", {}, (t) => t - 20),
-    gauge("nudge_waker_pass_failing", { error: "none" }, zero),
     // Traffic, latency and errors.
     ...ROUTES.flatMap(({ route, share, p95 }) => [
       counter(
