@@ -1,6 +1,6 @@
 /**
  * What was heard in a take, word by word, and how words are compared, by two
- * hearings of a take (`hearings.ts`): case,
+ * hearings of a take (`hearings.ts`) and by the number check (`agreement.ts`): case,
  * punctuation and a plural's `s` aside, and each spoken number one token,
  * however it is written (`21`, `twenty-one` and `twenty one` alike; `2,500`
  * and `two thousand five hundred`; `3.5` and `three point five`; `3rd` and
@@ -200,6 +200,13 @@ function cardinalOf(word: string): string | null {
     (word.endsWith("th") ? word.slice(0, -2) : null)
   return named !== null && (named in SMALL || named in SCALE) ? named : null
 }
+
+/**
+ * Whether `word` (lowercase, unpunctuated) names an order as the reader
+ * reads one: `third`, `eleventh`, `twentieth`, `21st`.
+ */
+export const isOrdinal = (word: string): boolean =>
+  cardinalOf(word) !== null || /^\d+(?:st|nd|rd|th)$/.test(word)
 
 /**
  * The number spoken by the words from `from` on (`two hundred`, `twenty
