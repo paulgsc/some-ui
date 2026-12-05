@@ -2524,7 +2524,8 @@
         "server:nix/modules/home-deploy.nix",
         "server:infra/prometheus/rules/home.yml",
         "server:nix/modules/test.nix",
-        "some-ui:apps/mailbox/src/deploy-shapes.ts"
+        "some-ui:apps/mailbox/src/deploy-shapes.ts",
+        "server:apps/envctl/src/relay.rs"
       ],
       "modules": ["compat"],
       "objectives": [
@@ -2585,14 +2586,17 @@
           "id": "HD2",
           "kind": "OA6",
           "property": "outcome",
-          "claim": "Once home has taken the app's ask, a deploy that fails, or that never starts, reaches the owner.",
-          "requirement": "While home's server runs, an alert fires when a deploy the app asked for rolled back or failed in the last hour (DeployFailed), and when an ask home has taken has waited 30 minutes with no deploy answering it (DeployStuck); both are tested by promtool and sent to Slack as every home alert is. A deploy cut short before it records anything is reported as home's server being down or as stuck. An ask home could not take (it could not write it down) fires an alert for the hour after (DeployCannotRequest), tested by promtool and sent the same way.",
+          "claim": "Once home has taken the app's ask, or its relay has taken an agent's ask from the mailbox by writing its marker, a deploy that fails, or that never starts, reaches the owner.",
+          "requirement": "While home's server runs, an alert fires when a deploy the app or the deploy relay asked for rolled back or failed in the last hour (DeployFailed), and when an ask home has taken, the app's or the relay's, has waited 30 minutes with no deploy answering it (DeployStuck); both are tested by promtool and sent to Slack as every home alert is. A deploy cut short before it records anything is reported as home's server being down or as stuck. An ask home could not take (it could not write it down) fires an alert for the hour after (DeployCannotRequest), tested by promtool and sent the same way. A relay that cannot read the mailbox's asks or main's release, write its marker, or post what a deploy did fails three times in an hour (a tick that fails both its check and its report counts two) and fires DeployRelayFailing, tested by promtool and sent the same way.",
           "verdict": "holds",
-          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you.",
+          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you. A deploy the relay starts is counted for DeployFailed as the app's is, tested; that DeployStuck sees a relay's marker holds by structure (envctl writes the marker under the name file_host ages), with no test of its own. An ask a relay never reads (its unit stopped, or its build step failing) is not yet home's, so it is outside this promise: it counts nothing, no alert sees it, and the coordinator sees only that no record answers it; and an unreadable deploy record reaches the owner only by HomeFailuresOpen after about two hours: both are server#1326's. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#a deploy that rolled back is DeployFailed for the hour after",
             "server:infra/prometheus/rules/home.test.yml#a deploy-wanted marker unanswered for 30 minutes is DeployStuck",
-            "server:infra/prometheus/rules/home.test.yml#an ask home could not record is DeployCannotRequest for the hour after"
+            "server:infra/prometheus/rules/home.test.yml#an ask home could not record is DeployCannotRequest for the hour after",
+            "server:infra/prometheus/rules/home.test.yml#a relay failing three ticks in an hour is DeployRelayFailing",
+            "server:apps/envctl/src/deploy.rs#the_relays_rollback_is_counted_for_deploy_failed",
+            "server:apps/envctl/src/deploy.rs#the_relays_marker_for_a_failed_release_is_refused"
           ],
           "evidence": [
             {
@@ -2604,6 +2608,11 @@
               "class": "structural",
               "says": "Home's server reads the deploy's record every 10 s and exports it, with how long the app's ask has waited, for those alerts to read.",
               "ref": "server:apps/servers/file_host/src/metrics/deploy.rs"
+            },
+            {
+              "class": "structural",
+              "says": "A deploy the relay starts writes the same record and counts as the app's does, so DeployFailed reads it (tested: the_relays_rollback_is_counted_for_deploy_failed, the_relays_marker_for_a_failed_release_is_refused); DeployRelayFailing fires at three relay failures in an hour, a tick that fails both steps counting two, carries objective HD2, and promtool tests it.",
+              "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
           "watch": {
@@ -2616,6 +2625,12 @@
               "change": "An ask home could not take now fires DeployCannotRequest for the hour after, tested by promtool and sent to Slack, where before it was counted on the dashboard only.",
               "why": "paulgsc/server#782 asked that a cannot_request ask reach the owner, and paulgsc/server#849 added the alert. This raises the promise; nothing is loosened. The owner's standing grant for the Nov 13 run: go with the recommended where a choice is open.",
               "decision": "https://github.com/paulgsc/some-ui/issues/2918#issuecomment-6866439996"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "HD2 covers a deploy the deploy relay starts, from when the relay writes its marker, as well as the app's, and adds DeployRelayFailing for a relay that cannot read its asks or post what a deploy did. An ask a relay never reads is outside it (server#1326).",
+              "why": "The owner's deploy relay (C1701, paulgsc/server#1325). This raises the promise; nothing is loosened.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3677"
             }
           ]
         },
@@ -2626,19 +2641,29 @@
           "claim": "On an agent's ask in the mailbox, home deploys only main's current release, and only when it is newer than the release home applied.",
           "requirement": "Home's relay acts on an ask in the mailbox's deploy folder only when the ask's serial is exactly the serial of main's current deploy/home/release.json and greater than the serial of the release home last applied; it then deploys that release as make home-deploy does, whatever its contract epoch. An ask names nothing but a serial and a commit, so a stolen routine token can at most deploy the release main already carries, sooner than the owner would have.",
           "verdict": "unproven",
-          "conclusion": "The mailbox's half holds an ask to a serial and a commit and nothing else; home's relay, its (asked, main, applied) rule and whether HD2's alerts reach a deploy it starts arrive with paulgsc/server's half.",
+          "conclusion": "The mailbox holds an ask to a serial and a commit, and envctl relay deploys only main's current release when it is newer than the one applied; the epoch rule's absence is tested at the same epoch only, and holds for a lower or unreadable one by structure (the branch reads none). It is not yet a promise that holds: where the applied release cannot be read, the relay refuses but the deploy's branch applies as asked, so \"newer than the one applied\" is unproven there until that branch fails closed and a test covers it (server#1326). No alert watches this promise. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "evidence": [
             {
               "class": "structural",
               "says": "The mailbox takes an ask only as a release's serial and server commit, when and by whom: an image, a digest, a command or any other key is refused; tested (the deploy relay, in the mailbox's core tests).",
               "ref": "some-ui:apps/mailbox/src/deploy-shapes.ts"
+            },
+            {
+              "class": "structural",
+              "says": "envctl relay acts on an ask only when (asked, main, applied) says main's serial is the asked one and above the applied one, and consumes any other ask without a marker; tested over a table of twelve cases (only_mains_current_release_newer_than_homes_deploys, an_ask_that_is_not_mains_or_not_newer_is_consumed_without_a_marker).",
+              "ref": "server:apps/envctl/src/relay.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The relay's marker goes to a branch of the deploy that reads no contract epoch, applies main's release at the same epoch, and applies nothing once main has moved on or the release is already applied; tested (the_relays_marker_applies_mains_release_of_the_same_epoch, the_relays_marker_for_a_release_main_no_longer_holds_applies_nothing, the_relays_marker_for_a_release_already_applied_does_nothing).",
+              "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
-          "tracked": "some-ui#3677",
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [],
+          "tracked": "server#1326"
         },
         {
           "id": "HD4",
@@ -2652,19 +2677,29 @@
             "tighter": "lower"
           },
           "verdict": "unproven",
-          "conclusion": "The bound is the relay timer's design (envctl relay, every 15 minutes); no test counts its requests yet.",
+          "conclusion": "The timer's cadence is tested, so a day has at most 96 ticks plus one per deploy and one per boot; that an idle tick makes exactly one listing is untested (server#1326). On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "evidence": [
             {
               "class": "structural",
               "says": "An ask rings nothing: the deploy folder is not among the folders home's pass reads, so the relay's timer is the only reader and the bell adds no pass for it; tested (the deploy relay, in the mailbox's core tests).",
               "ref": "some-ui:apps/mailbox/src/roles.ts"
+            },
+            {
+              "class": "structural",
+              "says": "The relay's timer starts it 15 minutes after its last run ends (OnUnitInactiveSec), so ticks never stack and a day has at most 96, and a deploy pass ending starts one more; tested (the relay ticks every 15 minutes, never stacking; a deploy pass starts a relay tick when it ends). A boot adds one tick 5 minutes in (OnBootSec).",
+              "ref": "server:nix/modules/test.nix"
+            },
+            {
+              "class": "structural",
+              "says": "A tick with no new ask fetches no release and writes no marker (no_ask_reads_nothing_else); that it makes one listing from its cursor rests on RealSide::asks stopping at the first page that is not full, and no test counts its listings.",
+              "ref": "server:apps/envctl/src/relay.rs"
             }
           ],
-          "tracked": "some-ui#3677",
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [],
+          "tracked": "server#1326"
         }
       ]
     },
