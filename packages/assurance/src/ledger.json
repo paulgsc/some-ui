@@ -3593,7 +3593,7 @@
     {
       "id": "template-preview",
       "name": "A preview of a template, made by home and gone by itself",
-      "why": "The call and Playoff Delta render once a week, so a change to a template (its look, captions, music bed, mark) was first seen in a real episode. A preview lets the owner see it the same day: Preview on the template's page asks home, home makes a 15-30 s video of the template from its sample through the same steps as an episode, and the phone brings it over to play. It is a derived throwaway from sample data, never an episode, so home deletes it on its own (the owner, #2757).",
+      "why": "The call and the essays render once a week, so a change to a template (its look, captions, music bed, mark) was first seen in a real episode. A preview lets the owner see it the same day: Preview on the template's page asks home, home makes a 15-30 s video of the template from its sample through the same steps as an episode, and the phone brings it over to play. It is a derived throwaway from sample data, never an episode, so home deletes it on its own (the owner, #2757).",
       "paths": [
         "some-ui:packages/video-render/src/preview.ts",
         "some-ui:apps/www/tests/record/preview.ts",
@@ -3627,7 +3627,7 @@
             },
             {
               "class": "structural",
-              "says": "The recorder renders each template's preview from its sample in code, Playoff Delta's said from a fixed fill that passes the narration's check, and marks every frame as a preview of sample data.",
+              "says": "The recorder renders each template's preview from its sample in code and marks every frame as a preview of sample data.",
               "ref": "some-ui:apps/www/tests/record/preview.ts"
             },
             {
@@ -5315,7 +5315,7 @@
     {
       "store": "server:pd_fill",
       "class": "record",
-      "growth": "One row per fill of Playoff Delta home takes from paulgsc/testing (a legend and one per played week, about 18 a season per team): the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), each with its SHA-256; append-only, triggers abort UPDATE and DELETE.",
+      "growth": "One row per fill of Playoff Delta's legacy show home took from paulgsc/testing until the show retired on 2026-12-05 (a legend and one per played week), no longer growing: the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), each with its SHA-256; append-only, triggers abort UPDATE and DELETE.",
       "family": "pd-kept"
     },
     {
