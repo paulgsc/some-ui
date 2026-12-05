@@ -40,7 +40,8 @@ export type CaptionTheme = {
     readonly ahead?: string
   }
   /**
-   * A said word's colour for the feeling its notes carry most, by the
+   * A word's colour, from the moment it is said (the reference essay's,
+   * PDIP2), for the feeling its notes carry most, by the
    * host's emotions (`@some-ui/styles/brand/host`); a feeling with no colour
    * here leaves the word as it is. Absent, no word is tinted (PDIP2).
    */
@@ -133,7 +134,8 @@ export const THEMES: Readonly<Record<ThemeId, CaptionTheme>> = {
   },
   // A conversation essay's sideline (PDIP2, the owner's "Playoff Delta IP"):
   // a dark plate, the speaker's chip over it, words still to come dim,
-  // the word being said bright, the owner's tinted by what they feel.
+  // the word being said bright, and a word carrying a feeling in its
+  // colour from the moment it is said.
   sideline: {
     id: "sideline",
     font: {

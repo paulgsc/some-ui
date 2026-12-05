@@ -7,6 +7,7 @@ import {
   FRAMES,
   geometryOf,
   inside,
+  LANDSCAPE,
   PORTRAIT,
 } from "@burn-ins/lib/geometry"
 import { breakLines } from "@burn-ins/lib/lines"
@@ -56,6 +57,33 @@ describe("the safe area", () => {
       const row = [{ text: "MMMM" }]
       const { box } = layoutCaption([row, row], theme, g)
       expect(inside(box, g.regions["lower-third"])).toBe(true)
+    }
+  )
+
+  it.each(
+    THEME_IDS.flatMap((id) =>
+      (["sideline-talk", "sideline-card"] as const).map((layout) => ({
+        id,
+        layout,
+      }))
+    )
+  )(
+    "holds two full rows of a look and its speaker's chip in a sideline's captions band ($id, $layout)",
+    ({ id, layout }) => {
+      const g = geometryOf(LANDSCAPE, layout)
+      if (g.layout === "cards" || g.layout === "sideline-moment")
+        throw new Error("no captions band")
+      const theme = sizedFor(THEMES[id], g)
+      const row = [{ text: "MMMM" }]
+      const { box, chip } = layoutCaption([row, row], theme, g, {
+        name: "WWWWWWWWWWWWWWWW",
+        whose: "owner",
+      })
+      expect(inside(box, g.regions.captions)).toBe(true)
+      if (theme.speaker !== undefined) {
+        expect(chip).toBeDefined()
+        expect(chip && inside(chip.box, g.regions.captions)).toBe(true)
+      }
     }
   )
 
