@@ -241,7 +241,24 @@ function heardWords(shot: ResolvedShot): ReadonlyArray<TimedWord> {
       text: w.text,
       startMs: atMs + Math.max(w.startMs, take.inMs) - take.inMs,
       endMs: atMs + Math.min(w.endMs, take.outMs) - take.inMs,
+      // The feelings a conversation's notes gave it, which tint its caption.
+      ...(w.notes === undefined ? {} : { notes: w.notes }),
     }))
+}
+
+/**
+ * Who says a scene's words, as its caption's chip names them (PDIP2): its
+ * `saidBy`, the owner's part when no speech model said it (as the
+ * authorship mark counts it), the agent's otherwise; none when unnamed.
+ */
+function speakerOf(
+  shot: Pick<Shot, "saidBy" | "speaker">
+): { readonly name: string; readonly whose: "owner" | "agent" } | undefined {
+  if (shot.saidBy === undefined) return undefined
+  return {
+    name: shot.saidBy,
+    whose: shot.speaker === undefined ? "owner" : "agent",
+  }
 }
 
 /** A word that ends a sentence ends the speaker's line. */
@@ -718,7 +735,12 @@ function captionRequests(
         request: {
           kind: asked.kind,
           design: design(asked, series),
-          params: { lines: spokenLines(words) },
+          params: {
+            lines: spokenLines(words).map((line) => {
+              const speaker = speakerOf(shot.shot)
+              return speaker === undefined ? line : { ...line, speaker }
+            }),
+          },
           startFrame: placed.startFrame,
           frames: framesUntilNext(placement, i),
           frame: series.frame,

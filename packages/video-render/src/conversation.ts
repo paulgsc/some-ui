@@ -70,7 +70,12 @@ import { ROLES } from "@some-ui/styles/brand/host-role"
 import { z } from "zod"
 
 import { ClaimSourceSchema } from "./claims"
-import { problemsOf, SayableSchema, SpokenTurnSchema } from "./cut-list"
+import {
+  EmotionNoteSchema,
+  problemsOf,
+  SayableSchema,
+  SpokenTurnSchema,
+} from "./cut-list"
 import type { Parsed, TimedWord } from "./cut-list"
 import { showId, words } from "./format"
 import { KOKORO_VOICES } from "./voices"
@@ -248,12 +253,6 @@ const isHost = (character: string): character is HostCharacter =>
 
 /** Every role any character plays (HOST7); which are a character's own is `rolesOf`. */
 const RoleSchema = z.union([z.enum(ROLES["tin-owlet"]), z.enum(ROLES.mochi)])
-
-/** Every emotion any character has (HOST1); which are a character's own is `emotionsOf`. */
-const EmotionSchema = z.union([
-  z.enum(EMOTIONS["tin-owlet"]),
-  z.enum(EMOTIONS.mochi),
-])
 
 /** A character's emotions: its own in the cast, else the shared ones. */
 export const emotionsOf = (character: string): ReadonlyArray<string> =>
@@ -516,12 +515,7 @@ export const WordNoteSchema = z
     at: z.number().int().nonnegative(),
     stress: z.number().min(0).max(1).optional(),
     notes: z
-      .array(
-        z.strictObject({
-          emotion: EmotionSchema,
-          weight: z.number().min(0).max(1),
-        })
-      )
+      .array(EmotionNoteSchema)
       .min(1)
       .max(CONVERSATION_POLICY.notesPerWordMost)
       .optional(),
