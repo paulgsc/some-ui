@@ -1,0 +1,19 @@
+{
+  "id": "C1677",
+  "made": "2026-12-05",
+  "by": "claude",
+  "paths": [
+    "packages/ui/burn-ins/src/lib/bars.ts",
+    "packages/ui/burn-ins/src/lib/stat-pair.ts",
+    "packages/ui/burn-ins/src/lib/scatter.ts"
+  ],
+  "chose": "The data cards of 'Playoff Delta IP' land as members of the burn-in card union, not as a second card renderer: ranked bars with a highlighted row as design bars-v2 of the bars kind (bars-v1 is published and frozen, and refuses a highlight), and the stat pair (pair-v1) and the scatter (scatter-v1) as new kinds. A highlight is drawn by stepping the rest back, as the owner saw it: other rows' parts in one slate (#3a4d63, the essay's), their labels in the muted ink; the highlighted stat in full ink against a muted one; the highlighted point larger in the chart palette's first colour, named points in the text's ink, the rest slate. A ranked chart is its rows in rank order, so a rank is a row's place, not a field.",
+  "options": [
+    "members of the burn-in card union: a bars design and two kinds (chosen)",
+    "a highlight param on bars-v1",
+    "the essay's own SVG cards as a separate renderer"
+  ],
+  "gray": "The owner approved the video's cards by watching them, not each rule of their look. Drawing the highlight in the essay's gold rather than the chart palette, and whether a rank is a field or a row's place, are choices the owner would see on screen.",
+  "undo": "Remove bars-v2 from BARS_DESIGNS and the stat-pair and scatter kinds from KINDS, with their drawings, words and samples.",
+  "refs": ["#3665", "#3598"]
+}

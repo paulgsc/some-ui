@@ -3,8 +3,8 @@
  * card's foot, so a video that goes stale says how stale it is. It is
  * written once, as the cut list's `stamp` (the commits its cards were
  * checked against, and the day), and the renderer gives it to each card
- * (`@some-ui/burn-ins`' terminal, cheat sheet, legend, rule, flow and bars
- * cards) as
+ * (`@some-ui/burn-ins`' terminal, cheat sheet, legend, rule, flow, bars,
+ * stat pair and scatter cards) as
  * its `stamp` param. Changing the pin re-stamps every card; nothing is
  * typed per card (`stampProblems`).
  */
@@ -22,6 +22,8 @@ export const CARD_KINDS: ReadonlySet<string> = new Set([
   "rule",
   "flow",
   "bars",
+  "stat-pair",
+  "scatter",
 ])
 
 const isCard = (b: BurnIn): boolean => CARD_KINDS.has(b.kind)
