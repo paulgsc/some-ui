@@ -957,6 +957,26 @@ describe("a span edge in an absorbed pause; a quiet last word kept (TAKE1)", () 
     expect(within(b, second.value)).toBe(true)
   })
 
+  it("cuts in the pause after a word whose own times hold none of its voice", () => {
+    const b: Stretch = { fromMs: 1_400, toMs: 2_000 }
+    const s = screened(
+      takeOf(2_600, [
+        { kind: "word", fromMs: 300, toMs: 800 },
+        { kind: "word", fromMs: 1_000, toMs: 1_100 },
+        { kind: "word", fromMs: 1_400, toMs: 1_500 },
+        { kind: "word", fromMs: 1_540, toMs: 2_000 },
+      ])
+    )
+    const words: ReadonlyArray<TimedWord> = [
+      { text: "x", startMs: 300, endMs: 800 },
+      { text: "a", startMs: 1_110, endMs: 1_300 },
+      { text: "b", startMs: 1_850, endMs: 2_000 },
+    ]
+    const turn = spanOf(s, words, 2, 2)
+    if (!turn.ok) throw new Error(turn.problems.join("\n"))
+    expect(within(b, turn.value)).toBe(true)
+  })
+
   it("cuts in the pause with the first word stretched forward over it", () => {
     const a: Stretch = { fromMs: 300, toMs: 600 }
     const b: Stretch = { fromMs: 1_000, toMs: 1_700 }

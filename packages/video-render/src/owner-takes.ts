@@ -539,22 +539,31 @@ function silenceBetween(
     screened.voiced.map((v, i) => !v && screened.breath[i] !== true)
   ).filter((r) => r.to * f > fromMs && r.from * f < toMs)
   const unvoiced = runsOf(screened.voiced.map((v) => !v))
-  // Whether a word's own times hold voice on its side of a run: a pause
-  // before all of `a`'s voice, or after all of `b`'s, is the far side of a
-  // word the transcript stretched over it.
+  // Whether a word's voice lies on its side of a run: in its own times, or,
+  // when they hold none there, the voice nearest its middle. A pause before
+  // all of `a`'s voice, or after all of `b`'s, is the far side of a word the
+  // transcript stretched over it.
   const voicedIn = (w: TimedWord, from: number, to: number): boolean =>
     screened.voiced.some(
       (v, i) =>
         v && i >= from && i < to && i * f >= w.startMs && (i + 1) * f <= w.endMs
     )
+  const voiceNear = (w: TimedWord): number => {
+    const at = Math.floor((w.startMs + w.endMs) / 2 / f)
+    for (let d = 0; d < screened.voiced.length; d++) {
+      if (screened.voiced[at - d] === true) return at - d
+      if (screened.voiced[at + d] === true) return at + d
+    }
+    return at
+  }
   const inPause = (r: Run): boolean => {
     const u = unvoiced.find((x) => x.from <= r.from && r.from < x.to)
     return (
       u !== undefined &&
       (u.to - u.from) * f >= policy.pauseLeastMs &&
       (r.to - r.from) * f >= policy.pauseQuietLeastMs &&
-      voicedIn(a, 0, r.from) &&
-      voicedIn(b, r.to, screened.voiced.length)
+      (voicedIn(a, 0, r.from) || voiceNear(a) < r.from) &&
+      (voicedIn(b, r.to, screened.voiced.length) || voiceNear(b) >= r.to)
     )
   }
   // The nearest: a word's own closure (the hold of a stop) can outlast the
@@ -591,7 +600,10 @@ function silenceBetween(
  * word with no voice's shape (a whispered or fricative ending), within
  * `quietVoiceOverFloorDb` of the floor (which a take mostly of quiet words
  * raises to them), or farther than `quietVoiceNearMs` from the voice, may
- * be cut; and a hum or rumble that starts or ends that close to the voice,
+ * be cut; a word the transcript stretched over the pause on its far side
+ * from its neighbour, its times reaching into the voice before that pause,
+ * may go to the neighbour's turn (its times read the same as its neighbour
+ * stretched toward it); and a hum or rumble that starts or ends that close to the voice,
  * or to a quiet word kept, is kept as voice, whole.
  */
 export function spanOf(
