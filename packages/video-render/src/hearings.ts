@@ -29,11 +29,10 @@
  * thousand cells for a take of a scene.
  */
 
-import type { LcsStep } from "@some-ui/core-utils"
 import { lcsAlignment, median } from "@some-ui/core-utils"
 
 import type { HeardWord, Token } from "./heard"
-import { tokenized } from "./heard"
+import { differs, rawOf, segmentsOf, tokenized } from "./heard"
 
 /** Who heard a take: home's transcriber, or the session's. */
 export type Hearer = "home" | "session"
@@ -72,21 +71,6 @@ export type HearingsCompared = {
 /** How far apart two engines may place one word and still agree on it. */
 export const DRIFT_MS = 1_000
 
-/** Words that carry nothing, which one engine writes and another leaves out. */
-export const FILLERS: ReadonlySet<string> = new Set([
-  "ah",
-  "eh",
-  "er",
-  "erm",
-  "hm",
-  "hmm",
-  "mm",
-  "mhm",
-  "uh",
-  "uhm",
-  "um",
-])
-
 /** A compared word of one hearing, with its time. */
 type Timed = Token & { readonly startMs: number; readonly endMs: number }
 
@@ -97,9 +81,6 @@ function timed(heard: ReadonlyArray<HeardWord>): Array<Timed> {
     endMs: heard[token.last]?.endMs ?? 0,
   }))
 }
-
-/** One place in the alignment: a word both heard (`a` home's, `b` the session's), or one only one heard. */
-type Pairing = LcsStep<Timed>
 
 /** How much later the session places the words both heard alike, by word alone. */
 function offsetOf(
@@ -122,53 +103,6 @@ function shifted<
     endMs: Math.max(0, span.endMs - byMs),
   }
 }
-
-/** A stretch of words only one hearing heard, between two both heard. */
-type Gap = {
-  readonly home: Array<Timed>
-  readonly session: Array<Timed>
-  /** Its place among the take's gaps. */
-  readonly side: number
-}
-
-/** The alignment in the take's order: each word both heard, and each gap. */
-type Segment =
-  | { readonly kind: "both"; readonly home: Timed }
-  | ({ readonly kind: "gap" } & Gap)
-
-function segmentsOf(steps: ReadonlyArray<Pairing>): Array<Segment> {
-  const segments: Array<Segment> = []
-  let open: Gap | null = null
-  let sides = 0
-  for (const step of steps) {
-    if (step.kind === "both") {
-      open = null
-      segments.push({ kind: "both", home: step.a })
-      continue
-    }
-    if (open === null) {
-      open = { home: [], session: [], side: sides }
-      sides += 1
-      segments.push({ kind: "gap", ...open })
-    }
-    if (step.kind === "a") open.home.push(step.a)
-    else open.session.push(step.b)
-  }
-  return segments
-}
-
-/** Every raw word index `tokens` came from, in order, each once. */
-function rawOf(tokens: ReadonlyArray<Timed>): Array<number> {
-  const indices = new Set<number>()
-  for (const token of tokens) {
-    for (let at = token.first; at <= token.last; at += 1) indices.add(at)
-  }
-  return [...indices].sort((a, b) => a - b)
-}
-
-/** Whether a gap holds more than fillers. */
-const differs = (gap: Gap): boolean =>
-  [...gap.home, ...gap.session].some((token) => !FILLERS.has(token.word))
 
 /** A word the take check reads as a number. */
 const isNumber = (token: Timed): boolean => /^-?\d/.test(token.word)
@@ -283,14 +217,14 @@ export function compareHearings(
       tokens: steps.flatMap((step) => (step.kind === "both" ? [step.a] : [])),
       side: -1,
     },
-    ...gaps.map((gap) => ({ tokens: gap.home, side: gap.side })),
+    ...gaps.map((gap) => ({ tokens: gap.a, side: gap.side })),
   ])
   const sessionSides = sidesOf([
     {
       tokens: steps.flatMap((step) => (step.kind === "both" ? [step.b] : [])),
       side: -1,
     },
-    ...gaps.map((gap) => ({ tokens: gap.session, side: gap.side })),
+    ...gaps.map((gap) => ({ tokens: gap.b, side: gap.side })),
   ])
   const homeWent: Went = new Map()
   const sessionWent: Went = new Map()
@@ -298,7 +232,7 @@ export function compareHearings(
   for (const segment of segments) {
     if (segment.kind === "both") {
       words.push(
-        ...wordsOf([segment.home], home, {
+        ...wordsOf([segment.a], home, {
           whole: (at) => homeSides.get(at) === -1,
           went: homeWent,
           numerals: false,
@@ -308,12 +242,12 @@ export function compareHearings(
     }
     const unsure = differs(segment)
     words.push(
-      ...wordsOf(segment.home, home, {
+      ...wordsOf(segment.a, home, {
         whole: (at) => homeSides.get(at) === segment.side,
         went: homeWent,
         numerals: true,
       }).map((word) => compared(word, "home", unsure)),
-      ...wordsOf(segment.session, session, {
+      ...wordsOf(segment.b, session, {
         whole: (at) => sessionSides.get(at) === segment.side,
         went: sessionWent,
         numerals: true,
@@ -327,15 +261,12 @@ export function compareHearings(
       .filter((text) => text !== "")
       .join(" ")
   const disagreements = gaps.filter(differs).map((gap) => {
-    const spans = [
-      ...gap.home,
-      ...gap.session.map((token) => shifted(token, offsetMs)),
-    ]
+    const spans = [...gap.a, ...gap.b.map((token) => shifted(token, offsetMs))]
     return {
       startMs: Math.min(...spans.map((token) => token.startMs)),
       endMs: Math.max(...spans.map((token) => token.endMs)),
-      home: textOf(home, rawOf(gap.home)),
-      session: textOf(session, rawOf(gap.session)),
+      home: textOf(home, rawOf(gap.a)),
+      session: textOf(session, rawOf(gap.b)),
     }
   })
 

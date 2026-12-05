@@ -66,11 +66,12 @@
  * comparison as JSON: home's transcript as the Jobs mailbox holds it
  * (`transcript-<note>-<n>.json`), and the session's words (`WordsSchema`).
  *
- *   pnpm --filter @some-ui/video-render render align <script> <session words>
+ *   pnpm --filter @some-ui/video-render render align <script> <session words> [<take ms>]
  *
  * times a script's words from a hearing of its take (PDIP6, `aligned.ts`),
  * for a voice that gives none: the script is a text file, the hearing the
- * session's words (`WordsSchema`). It prints the timed words and where the
+ * session's words (`WordsSchema`), and the take's length in ms, so words
+ * the hearing missed at the end still get their time. It prints the timed words and where the
  * two differ as JSON, and exits 1 when they differ: the short-line guard,
  * so a misread line is re-worded or re-seeded before it is used.
  *
@@ -242,11 +243,17 @@ async function main(): Promise<void> {
       return
     }
     case "align": {
-      if (!second || !third)
-        fail(["usage: render align <script> <session words>"])
+      const takeMs = fourth === undefined ? undefined : Number(fourth)
+      if (
+        !second ||
+        !third ||
+        (takeMs !== undefined && !(Number.isFinite(takeMs) && takeMs >= 0))
+      )
+        fail(["usage: render align <script> <session words> [<take ms>]"])
       const timed = aligned(
         await readFile(here(second), "utf8"),
-        await readAs(HeardSchema, here(third))
+        await readAs(HeardSchema, here(third)),
+        takeMs
       )
       process.stdout.write(`${JSON.stringify(timed, null, 1)}\n`)
       if (timed.differs.length > 0) process.exitCode = 1
