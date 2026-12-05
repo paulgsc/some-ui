@@ -74,7 +74,7 @@ export const EXPOSURE_POLICY = {
   /** Wholly ghostly at this reach and under, and how far the ghost lags the reach. */
   ghostFullBelow: 0.8,
   ghostLagMs: 350,
-  /** A tremor: while this ghostly, about this many bursts a second, each this long, this wide (in the 96 box's units), this fast, then a rest. */
+  /** A tremor: while this ghostly, one burst in each slot of a rest, the longest burst and 1 / `tremorPerS` s (about one each two seconds), each this long, this wide (in the 96 box's units), this fast. */
   tremorFrom: 0.45,
   tremorPerS: 0.9,
   tremorLeastMs: 180,

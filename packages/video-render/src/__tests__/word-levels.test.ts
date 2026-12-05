@@ -59,6 +59,16 @@ describe("a word's level (#3659)", () => {
     soft.forEach((l, k) => expect(l).toBeCloseTo(loud[k] ?? 0, 1))
   })
 
+  it("lets one short loud word set no turn's loud end alone", () => {
+    const words = [
+      { startMs: 200, endMs: 260 },
+      ...WORDS(drops.length).slice(1),
+    ]
+    const take = trailing([-8, ...drops.slice(1)], 1)
+    const levels = wordLevels(take, RATE, words)
+    expect(levels[1]).toBeGreaterThan(0.9)
+  })
+
   it("reads a word in silence as 0", () => {
     const silent = new Float32Array(RATE)
     expect(

@@ -4,7 +4,7 @@
  * word as `level` beside its `stress`. A pure function of the take's
  * samples, as the preview the owner approved (B v2) reads it: each word's
  * own level, placed against the turn's own loud end, the 95th percentile
- * of its words (1), down `rangeDb` under it (0). So a line that tapers by
+ * of its words' frames (1), down `rangeDb` under it (0). So a line that tapers by
  * a few decibels reads as falling, whatever the take's gain.
  */
 
@@ -35,7 +35,15 @@ export function wordLevels(
       ) / Math.max(1, own.length)
     return energy > 0 ? 10 * Math.log10(energy) : -Infinity
   })
-  const heard = dbs.filter(Number.isFinite).sort((a, b) => a - b)
+  // The turn's loud end, over its words' frames as v2 measured it, so one
+  // short loud word does not set it alone.
+  const heard = words
+    .flatMap((w) =>
+      frames.slice(Math.floor(w.startMs / f), Math.ceil(w.endMs / f))
+    )
+    .map((fr) => fr.db)
+    .filter((db) => db > SILENT_DB)
+    .sort((a, b) => a - b)
   const loud =
     heard[
       Math.min(

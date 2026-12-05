@@ -77,6 +77,19 @@ describe("a covered beat on the rig (#3659)", () => {
     expect(start?.svg).toContain('data-part="cover-tackling-dummy"')
   })
 
+  it.each([
+    ["behind", { ...covered, cover: undefined }, covered],
+    ["out from", covered, { ...covered, cover: undefined }],
+  ] as const)("cuts stepping %s a cover, never gliding", (_, from, to) => {
+    const beats: ReadonlyArray<Beat> = [
+      { ...from, atMs: 0, shot: "long", placement: "bottom-left" },
+      { ...to, atMs: 1_000 },
+    ]
+    const arrived = hostAt(beats, 1, 1_001, AREA)
+    const settled = hostAt(beats, 1, 3_000, AREA)
+    expect(arrived?.box).toEqual(settled?.box)
+  })
+
   it("draws the same bytes from the same beats, seed and t", () => {
     for (const t of [600, 2_000, 5_000, 9_000, 14_000])
       expect(hostAt([covered], 7, t, AREA)?.svg).toBe(

@@ -904,6 +904,14 @@ function drawingOf(
 /** A drawing (`drawingOf`) as SVG text: it is already standalone. */
 const svgText = (drawing: CastNode): string => textOf([drawing])
 
+/** The cover a beat stands behind, if any: only Mochi's beats name one. */
+const coverOn = (beat: Beat): Cover | undefined =>
+  beat.character === "mochi" ? beat.cover : undefined
+
+/** Whether one beat arrives from another, or cuts: a change of character or of cover cuts. */
+const sameStage = (a: Beat, b: Beat): boolean =>
+  a.character === b.character && coverOn(a) === coverOn(b)
+
 /** Where the host is drawn, how solid, and how much of its bubble shows. */
 type Placed = {
   readonly box: Area
@@ -916,7 +924,7 @@ type Placed = {
  * where the beat before had it when this one started, so a beat that comes
  * before the last has finished arriving starts from what was on screen; the
  * bubble grows in as it reaches a corner and dissolves as it leaves. A
- * change of character cuts. Cost: recurses only through beats less than
+ * change of character or of cover cuts. Cost: recurses only through beats less than
  * `BEAT_BLEND_MS` apart, so a run of beats on top of each other.
  */
 function placedAt(
@@ -933,7 +941,7 @@ function placedAt(
     bubble: framed(beat) ? 1 : 0,
   }
   const before = beats[i - 1]
-  if (before?.character !== beat.character) return to
+  if (before === undefined || !sameStage(before, beat)) return to
   const from =
     beat.atMs - before.atMs >= BEAT_BLEND_MS
       ? {
@@ -1224,7 +1232,7 @@ export function hostAt(
   const before = beats[i - 1]
   const e = smooth((tMs - beat.atMs) / BEAT_BLEND_MS)
   const nodes =
-    before?.character === beat.character && e < 1
+    before !== undefined && sameStage(before, beat) && e < 1
       ? blendNodes(poseOf(beats, i - 1, seed, tMs, aim).nodes, pose.nodes, e)
       : pose.nodes
   const words = beat.words ?? NO_WORDS
@@ -1235,7 +1243,7 @@ export function hostAt(
   const drawn = livened(beat.character, nodes, live, point, toward)
   const motion = `${playTransform(live.play)} translate(${num(live.body.dx)} ${num(live.body.dy)}) translate(48 88) rotate(${num(live.body.rot)}) scale(${num(live.body.sx)} ${num(live.body.sy)}) translate(-48 -88)`
   const exposure = exposureOf(beats, i, seed, tMs)
-  const cover = beat.character === "mochi" ? beat.cover : undefined
+  const cover = coverOn(beat)
   // Behind a cover the breath and motion move the character alone, never its cover.
   const drawing =
     exposure === null || cover === undefined
