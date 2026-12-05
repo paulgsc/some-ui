@@ -66,13 +66,7 @@ const cast = (beats: Beat[], seed: number, tS: number, size: number) => {
 // ---- the stadium board: germane, dated call-outs in the stands (preview; items are the owner's examples) ----
 const BOARD = (process.env.BOARD ?? "A") as "A" | "B" | "none"
 const FIT = JSON.parse(readFileSync(`${S}/ipep/board_fit.json`, "utf8")) as Record<string, { lines: string[]; size: number }>
-const ITEMS = [
-  { tag: "GAME DAY", text: "SUNDAY · NINERS vs GIANTS" },
-  { tag: "THE STAKES", text: "A WIN KEEPS THE PLAYOFF PATH OPEN" },
-  { tag: "TEAM NEWS", text: "CONGRATS BROCK: BABY NO. 2 ON THE WAY" },
-  { tag: "INSIGHT", text: "MOTION ON 77% OF PLAYS · MOST IN THE NFL" },
-  { tag: "", text: "GO NINERS!" },
-]
+const ITEMS = [{"tag": "INSIGHT", "text": "MOTION ON 77% OF PLAYS \u00b7 MOST IN THE NFL"}, {"tag": "INSIGHT", "text": "FEWEST DEEP THROWS \u00b7 3RD IN 20-YARD PASSES"}, {"tag": "", "text": "GO NINERS!"}, {"tag": "INSIGHT", "text": "PURDY: NO. 1 WHEN THE PLAY RUNS AS DRAWN"}, {"tag": "WEEKS 1-12", "text": "2026 REGULAR SEASON \u00b7 NFLVERSE + FTN"}]
 const LED = `<pattern id="ledfine" width="1" height="1" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#000" opacity="0.18"/><rect x="0.2" y="0.2" width="0.6" height="0.6" fill="#fff" opacity="0.05"/></pattern><pattern id="led" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#000" opacity="0.45"/><circle cx="1.5" cy="1.5" r="1" fill="#000" opacity="0"/><rect x="0.6" y="0.6" width="1.8" height="1.8" fill="#fff" opacity="0.06"/></pattern>`
 const BX = 336, BY = 46, BW = 288, BH = 162 // the jumbotron, 16:9, above the stands
 const BIG: Record<string, number> = { "td-run": 1.75, backflip: 1.45, goalpost: 0.2, fumble: 1.05, laptop: 1.18, "flag-stomp": 0.85, offset: 0.9 }

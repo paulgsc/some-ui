@@ -1,7 +1,7 @@
 # The IP essay's landscape timeline: title, the conversation, a moment after each call, the end card.
 import json, math, random, re, numpy as np, soundfile as sf
 S='/tmp/claude-0/-home-user-some-ui/d9516fe1-5e15-587b-8708-6e33141da641/scratchpad'
-R=48000; FPS=24; T0=3.0; MOM=3.2; END=8.0
+R=48000; FPS=24; T0=6.0; MOM=4.0; END=8.0
 lines=json.load(open(f'{S}/ip/podcast-v3.json')); W=json.load(open(f'{S}/ipep/words.json'))
 turns={t['id']:t for t in json.load(open(f'{S}/ip/turns.json'))}
 pod,_=sf.read(f'{S}/ip/podcast-v3.wav',dtype='float32')

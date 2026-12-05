@@ -26,6 +26,11 @@ for t in T['turns']:
     seg=sm[f0:f1]; hi=np.percentile(seg,95); lo=hi-12
     lev[f0:f1]=np.clip((seg-lo)/(hi-lo),0,1); inturn[f0:f1]=True
     for w in t['words']: lastword[int(w['startMs']/1000*FPS):int(w['endMs']/1000*FPS)+1]=w['endMs']/1000
+# the ceremony: in a moment Mochi comes out to react (a forced, loud "turn" with no words)
+for sc in TL['scenes']:
+    if sc['kind']=='moment':
+        f0=int((sc['start']+0.2)*FPS); f1=int((sc['end']-0.3)*FPS)
+        lev[f0:f1]=1.0; inturn[f0:f1]=True; lastword[f0:f1]=np.arange(f0,f1)/FPS
 # silence tracker
 pose='hide'; since=0.0; dwell=P['dwell']['hide']; wish=None; wishSince=0; pending=None
 segs=[(0.0,'hide')]; lastSpoke=-9

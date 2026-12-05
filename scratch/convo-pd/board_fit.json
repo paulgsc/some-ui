@@ -1,27 +1,4 @@
 {
- "SUNDAY \u00b7 NINERS vs GIANTS": {
-  "lines": [
-   "SUNDAY \u00b7 NINERS vs GIANTS"
-  ],
-  "size": 18,
-  "widest": 258.234375
- },
- "A WIN KEEPS THE PLAYOFF PATH OPEN": {
-  "lines": [
-   "A WIN KEEPS THE",
-   "PLAYOFF PATH OPEN"
-  ],
-  "size": 16,
-  "widest": 167.40625
- },
- "CONGRATS BROCK: BABY NO. 2 ON THE WAY": {
-  "lines": [
-   "CONGRATS BROCK:",
-   "BABY NO. 2 ON THE WAY"
-  ],
-  "size": 16,
-  "widest": 198.109375
- },
  "MOTION ON 77% OF PLAYS \u00b7 MOST IN THE NFL": {
   "lines": [
    "MOTION ON 77% OF",
@@ -30,11 +7,35 @@
   "size": 16,
   "widest": 205.140625
  },
+ "FEWEST DEEP THROWS \u00b7 3RD IN 20-YARD PASSES": {
+  "lines": [
+   "FEWEST DEEP THROWS",
+   "3RD IN 20-YARD PASSES"
+  ],
+  "size": 16,
+  "widest": 195.546875
+ },
  "GO NINERS!": {
   "lines": [
    "GO NINERS!"
   ],
   "size": 20,
   "widest": 117.03125
+ },
+ "PURDY: NO. 1 WHEN THE PLAY RUNS AS DRAWN": {
+  "lines": [
+   "PURDY: NO. 1 WHEN THE",
+   "PLAY RUNS AS DRAWN"
+  ],
+  "size": 16,
+  "widest": 193.5625
+ },
+ "2026 REGULAR SEASON \u00b7 NFLVERSE + FTN": {
+  "lines": [
+   "2026 REGULAR SEASON",
+   "NFLVERSE + FTN"
+  ],
+  "size": 16,
+  "widest": 192.515625
  }
 }
