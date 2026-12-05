@@ -32,7 +32,7 @@ export const DisclosureParamsSchema = z.strictObject({
   lines: z
     .array(
       z.strictObject({
-        text: z.string().min(1).max(80),
+        text: z.string().trim().min(1).max(80),
         tone: z.enum(TONES),
       })
     )

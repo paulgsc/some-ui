@@ -374,6 +374,19 @@ describe.each(FRAME_LAYOUTS)(
 )
 
 describe("what doesn't fit", () => {
+  it("refuses words that are only spaces, by name, rather than drawing an empty plate", () => {
+    const p = prepare(
+      {
+        kind: "disclosure",
+        design: "lower-third-v1",
+        params: { lines: [{ text: "   ", tone: "owner" }] },
+      },
+      LANDSCAPE,
+      "sideline-talk"
+    )
+    expect(p.ok).toBe(false)
+  })
+
   it.each(["sideline-talk", "sideline-card", "sideline-moment"] as const)(
     "is nothing in the %s layout: every sample draws",
     (layout) => {

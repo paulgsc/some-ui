@@ -61,6 +61,28 @@ describe("the recording protocol", () => {
     })
   })
 
+  it("refuses a video whose burn-in names a layout it doesn't know, rather than checking around it", () => {
+    const r = drawing()
+    expect(
+      r.check({
+        burnIns: [
+          {
+            kind: "disclosure",
+            design: "lower-third-v1",
+            params: SAMPLES.disclosure,
+            startFrame: 0,
+            frames: 30,
+            layout: "sideline-tlak",
+          },
+        ],
+        fps: 30,
+        frame: { width: 1920, height: 1080 },
+      })
+    ).toEqual([
+      "the disclosure burn-in (lower-third-v1): no such layout: sideline-tlak",
+    ])
+  })
+
   it("waits for the moment to be drawn before answering", async () => {
     const r = createRecorder(ports)
     expect(

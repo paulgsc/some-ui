@@ -26,6 +26,7 @@
  */
 
 import {
+  burnInName,
   frameAt,
   prepare,
   runtimeMs,
@@ -70,13 +71,16 @@ type LoadRequest = BurnInData & {
   readonly layout?: string
 }
 
+/** A burn-in placed in the video, its layout by name, as the cut list says it. */
+type CheckRequest = Omit<PlacedBurnIn, "layout"> & { readonly layout?: string }
+
 export type Recorder = {
   readonly load: (
     burnIn: LoadRequest
   ) => Parsed<{ readonly runtimeMs: number | null }>
   readonly seek: (atMs: number) => Promise<string>
   readonly check: (video: {
-    readonly burnIns: ReadonlyArray<PlacedBurnIn>
+    readonly burnIns: ReadonlyArray<CheckRequest>
     readonly fps: number
     readonly frame?: FrameSize
   }) => ReadonlyArray<string>
@@ -148,8 +152,23 @@ export function createRecorder(ports: RecordPorts): Recorder {
       if (snapshot.seq === seq) shown = key
       return key
     },
-    check: ({ burnIns, fps, frame = PORTRAIT }): ReadonlyArray<string> =>
-      clashes(burnIns, fps, frame),
+    check: ({ burnIns, fps, frame = PORTRAIT }): ReadonlyArray<string> => {
+      // A layout the page doesn't know is refused here, by name, rather
+      // than skipped as a burn-in `clashes` can't prepare.
+      const unknown = burnIns.flatMap((b) =>
+        b.layout === undefined || isLayout(b.layout)
+          ? []
+          : [`${burnInName(b)}: no such layout: ${b.layout}`]
+      )
+      if (unknown.length > 0) return unknown
+      return clashes(
+        burnIns.map(({ layout, ...b }) =>
+          isLayout(layout) ? { ...b, layout } : b
+        ),
+        fps,
+        frame
+      )
+    },
     subscribe: (listener) => {
       listeners.add(listener)
       return (): void => {

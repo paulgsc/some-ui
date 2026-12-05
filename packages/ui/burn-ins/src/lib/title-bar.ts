@@ -41,11 +41,11 @@ const MAX_CHIPS = 4
 
 export const TitleBarParamsSchema = z
   .strictObject({
-    title: z.string().min(1).max(120),
+    title: z.string().trim().min(1).max(120),
     chips: z
       .array(
         z.strictObject({
-          label: z.string().min(1).max(12),
+          label: z.string().trim().min(1).max(12),
           tone: z.enum(TONES),
         })
       )
@@ -56,7 +56,7 @@ export const TitleBarParamsSchema = z
       .array(
         z.strictObject({
           fromMs: z.number().nonnegative(),
-          section: z.string().min(1).max(60),
+          section: z.string().trim().min(1).max(60),
           counts: z.array(z.number().int().nonnegative().max(999)),
         })
       )
