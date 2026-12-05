@@ -52,7 +52,7 @@ describe("a script timed from a hearing of its take", () => {
       hearing("That", "one", "goes", "to", "the", "Owls.")
     )
     expect(got.differs).toEqual([{ said: "Bet", heard: "That", atMs: 0 }])
-    expect(got.words[0]).toEqual({ text: "Bet", startMs: 0, endMs: 500 })
+    expect(got.words[0]).toEqual({ text: "Bet", startMs: 0, endMs: 400 })
   })
 
   it("shares an unheard run by letters between the words around it", () => {
@@ -77,6 +77,26 @@ describe("a script timed from a hearing of its take", () => {
       [900, 1389],
       [1389, 2000],
     ])
+  })
+
+  it("lays a misheard run where the hearing heard it, never across silence", () => {
+    const at = (text: string, startMs: number, endMs: number): HeardWord => ({
+      text,
+      startMs,
+      endMs,
+    })
+    const start = align(
+      "Bet one yard",
+      [at("That", 2000, 2300), at("one", 2300, 2500), at("yard", 2500, 2800)],
+      6_000
+    )
+    expect(start.words[0]).toEqual({ text: "Bet", startMs: 2000, endMs: 2300 })
+    const end = align(
+      "one yard",
+      [at("one", 2300, 2500), at("yarn", 2500, 2800)],
+      6_000
+    )
+    expect(end.words[1]).toEqual({ text: "yard", startMs: 2500, endMs: 2800 })
   })
 
   it("keeps extra heard words out of the script, and lists them", () => {

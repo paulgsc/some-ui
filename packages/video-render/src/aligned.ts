@@ -13,9 +13,13 @@
  *   words it matched. Script words one heard word matched (`nine percent`
  *   as `9%`) share its stretch by letters.
  * - **A run nothing matched** shares, by letters and in order, the stretch
- *   between the timed words around it: from the take's start before the
- *   first, and up to `takeMs` after the last. Without `takeMs` a run after
- *   the last heard word has no stretch, and its words are zero-length.
+ *   the hearing heard other words in there (`That` for `Bet`), or else the
+ *   stretch between the timed words around it: from the take's start
+ *   before the first, and up to `takeMs` (else the hearing's end) after the
+ *   last.
+ * - **A word one side says and the other doesn't** is a difference, `%`
+ *   included: `9%` is said `nine percent`, so a hearing of only `9` missed a
+ *   word.
  * - **Where the two differ**, fillers aside, it is listed (`differs`), with
  *   where it starts in the take: the short-line guard. Turbo read "Bet one"
  *   as "That one"; a line with a difference is re-worded or re-seeded
@@ -68,10 +72,20 @@ export function aligned(
     lcsAlignment(tokenized(words), tokenized(said), (a, b) => a.word === b.word)
   )
 
-  // Each script word's times, from the heard words its tokens matched.
+  // Each script word's times, from the heard words its tokens matched; and
+  // for a word in a gap, the stretch the gap's heard words take, if any.
   const span = words.map(() => ({ startMs: Infinity, endMs: -Infinity }))
+  const gapOf = new Map<number, { from: number; to: number }>()
   for (const segment of segments) {
-    if (segment.kind !== "both") continue
+    if (segment.kind !== "both") {
+      const theirs = rawOf(segment.b)
+      const first = heard[theirs[0] ?? -1]
+      const last = heard[theirs.at(-1) ?? -1]
+      if (first !== undefined && last !== undefined)
+        for (const at of rawOf(segment.a))
+          gapOf.set(at, { from: first.startMs, to: last.endMs })
+      continue
+    }
     const from = heard[segment.b.first]?.startMs ?? 0
     const to = heard[segment.b.last]?.endMs ?? from
     for (let i = segment.a.first; i <= segment.a.last; i += 1) {
@@ -92,7 +106,7 @@ export function aligned(
     const s = span[i]
     const before = timed.at(-1)?.endMs ?? 0
     let j = i + 1
-    let from = before
+    let from: number
     let to: number
     if (s !== undefined && isTimed(i)) {
       while (
@@ -105,7 +119,11 @@ export function aligned(
       to = Math.max(s.endMs, from)
     } else {
       while (j < words.length && !isTimed(j)) j += 1
-      to = Math.max(from, span[j]?.startMs ?? end)
+      // Where the hearing heard something else there, the run takes its
+      // stretch; else the stretch between the timed words around it.
+      const heardThere = gapOf.get(i)
+      from = Math.max(before, heardThere?.from ?? before)
+      to = Math.max(from, heardThere?.to ?? span[j]?.startMs ?? end)
     }
     const run = words.slice(i, j)
     const letters = run.reduce((n, w) => n + w.length, 0)
