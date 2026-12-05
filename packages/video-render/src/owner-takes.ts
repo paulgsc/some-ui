@@ -152,6 +152,16 @@ export const TAKE_POLICY = {
   pauseLeastMs: 200,
   /** The shortest silence of a pause that edge falls in: longer than a stop's closure beside a fricative. */
   pauseQuietLeastMs: 100,
+  /**
+   * An edge fragment (TAKE1): voice at a span's edge at least this long,
+   * this much silence from the rest of the span, that no word of the
+   * transcript is mostly said in, is a neighbour's word cut into the turn.
+   * Voice closer than `fragmentJoinMs` is one stretch; shorter than
+   * `fragmentLeastMs` it is a click, the screener's.
+   */
+  fragmentLeastMs: 60,
+  fragmentGapLeastMs: 150,
+  fragmentJoinMs: 50,
   /** The loudest a take's silences may be before it is flagged. */
   noiseFloorMostDb: -50,
 } as const
@@ -590,7 +600,8 @@ function silenceBetween(
  * than `pauseLeastMs`, a word stretched any other way (forward over the
  * pause after it, or late past its voice), or a dip inside the first word
  * between a shared boundary and the pause, with a dip nearer the boundary
- * than the gap, where the edge falls as on main; a quiet word with no voice's shape (a
+ * than the gap, where the edge falls as on main and `spanProblems` names the
+ * fragment it leaves; a quiet word with no voice's shape (a
  * whispered or fricative ending), within `quietVoiceOverFloorDb` of the
  * floor (which a take mostly of quiet words raises to them), or farther
  * than `quietVoiceNearMs` from the voice, may be cut; and a hum or rumble
@@ -721,7 +732,8 @@ const spanWords = (
 /**
  * Every way a turn cut from a long take disagrees with its words: an edge
  * that falls in the waveform's voice or a breath (TAKE1: never judged by the
- * transcript's loose times), and a turn whose text isn't what the span's
+ * transcript's loose times), a neighbour's word cut in at an edge
+ * (`edgeFragments`), and a turn whose text isn't what the span's
  * words say (the third pain point's sentence moved into the fourth's turn),
  * allowing a word within `transcriptErrorMs` of an edge on either side.
  */
@@ -744,6 +756,10 @@ export function spanProblems(
         `${turn.id}: its span's edge at ${String(edge)} ms is in the voice or a breath`
       )
   }
+  for (const { at, ms } of edgeFragments(screened, words, span, policy))
+    problems.push(
+      `${turn.id}: its span's ${at} holds ${String(ms)} ms of voice no word of it is said in, apart from the rest: a neighbour's word cut in`
+    )
   const said = spanWords(words, span)
     .map((w) => bare(w.text))
     .filter(Boolean)
@@ -753,6 +769,58 @@ export function spanProblems(
       `${turn.id}: its span says "${said.join(" ")}", and the turn "${meant.join(" ")}"`
     )
   return problems
+}
+
+/**
+ * The voice at `span`'s edges that is a neighbour's (TAKE1): at each edge,
+ * the first stretch of voice, when it is `fragmentLeastMs` or longer,
+ * `fragmentGapLeastMs` of silence from the rest, and no transcript word is
+ * mostly said within it. Read from the take's own frames, so it holds
+ * whatever chose the edge.
+ */
+function edgeFragments(
+  screened: Screened,
+  words: ReadonlyArray<TimedWord>,
+  span: Stretch,
+  policy: TakePolicy
+): ReadonlyArray<{ readonly at: "start" | "end"; readonly ms: number }> {
+  const f = policy.frameMs
+  const runs: Array<{ from: number; to: number }> = []
+  for (const r of runsOf(
+    screened.voiced.map(
+      (v, i) => v && i * f >= span.fromMs && (i + 1) * f <= span.toMs
+    )
+  )) {
+    const last = runs.at(-1)
+    if (last !== undefined && (r.from - last.to) * f < policy.fragmentJoinMs)
+      last.to = r.to
+    else runs.push({ ...r })
+  }
+  const mostlyIn = (r: { from: number; to: number }): boolean =>
+    words.some((w) => {
+      const over = Math.min(w.endMs, r.to * f) - Math.max(w.startMs, r.from * f)
+      return over > (w.endMs - w.startMs) / 2
+    })
+  const fragment = (
+    r: { from: number; to: number } | undefined,
+    gap: number
+  ): number | null =>
+    r !== undefined &&
+    (r.to - r.from) * f >= policy.fragmentLeastMs &&
+    gap * f >= policy.fragmentGapLeastMs &&
+    !mostlyIn(r)
+      ? (r.to - r.from) * f
+      : null
+  if (runs.length < 2) return []
+  const head = fragment(runs[0], (runs[1]?.from ?? 0) - (runs[0]?.to ?? 0))
+  const tail = fragment(
+    runs.at(-1),
+    (runs.at(-1)?.from ?? 0) - (runs.at(-2)?.to ?? 0)
+  )
+  return [
+    ...(head === null ? [] : [{ at: "start" as const, ms: head }]),
+    ...(tail === null ? [] : [{ at: "end" as const, ms: tail }]),
+  ]
 }
 
 /**
