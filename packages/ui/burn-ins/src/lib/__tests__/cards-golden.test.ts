@@ -11,7 +11,7 @@ import { frameName, FRAMES } from "@burn-ins/lib/geometry"
 import { samplesOf, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
 import { describe, expect, it } from "vitest"
 
-/** Every kind the cards layout held before the sideline layouts (PDIP2, #3668). */
+/** Every kind the cards layout holds, all drawn there before the sideline layouts (PDIP2, #3668). */
 const CARDS_KINDS: ReadonlyArray<Kind> = [
   "captions",
   "headline",
@@ -26,6 +26,8 @@ const CARDS_KINDS: ReadonlyArray<Kind> = [
   "rule",
   "flow",
   "bars",
+  "stat-pair",
+  "scatter",
   "host",
 ]
 

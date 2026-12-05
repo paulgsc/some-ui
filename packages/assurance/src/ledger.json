@@ -2523,7 +2523,8 @@
         "server:apps/envctl/src/deploy.rs",
         "server:nix/modules/home-deploy.nix",
         "server:infra/prometheus/rules/home.yml",
-        "server:nix/modules/test.nix"
+        "server:nix/modules/test.nix",
+        "some-ui:apps/mailbox/src/deploy-shapes.ts"
       ],
       "modules": ["compat"],
       "objectives": [
@@ -2531,8 +2532,8 @@
           "id": "HD1",
           "kind": "RE3",
           "property": "work",
-          "claim": "Home pulls a newer server only when the app asks for one, and never more than its bounds allow.",
-          "requirement": "Nothing on home pulls a newer server by itself: the on-demand deploy starts only when the app asks for a server that works with newer apps than the one home runs. It runs one deploy at a time, each pull fetching one image and each run stopped after 30 minutes; it pulls at most once every 10 minutes, and, when the last pull could tell which apps the newest server works with and the newest server it found does not work with the app, it waits 6 hours before pulling again; it refuses an ask from an app more than 1000 steps ahead in which apps it works with, and puts up a newer server only when it works with newer apps than the one running.",
+          "claim": "Home's on-demand deploy pulls a newer server only when the app asks for one, and never more than its bounds allow.",
+          "requirement": "Nothing on home pulls a newer server by itself: the on-demand deploy starts only when the app asks for a server that works with newer apps than the one home runs. A deploy an agent asks for through the mailbox's deploy relay is HD3's and HD4's. It runs one deploy at a time, each pull fetching one image and each run stopped after 30 minutes; it pulls at most once every 10 minutes, and, when the last pull could tell which apps the newest server works with and the newest server it found does not work with the app, it waits 6 hours before pulling again; it refuses an ask from an app more than 1000 steps ahead in which apps it works with, and puts up a newer server only when it works with newer apps than the one running.",
           "verdict": "holds",
           "conclusion": "Each bound is tested on the server, and so is that nothing starts the deploy on a timer; for the 30-minute stop, the unit's configured value is what is checked. Where the last pull could not tell which apps the newest server works with, only the 10-minute gap holds, so an app nothing serves can cause a pull every 10 minutes while it keeps asking. Nothing in the app asks yet (some-ui#2843 adds that).",
           "proof": [
@@ -2558,7 +2559,7 @@
             },
             {
               "class": "structural",
-              "says": "Only the app's ask starts the deploy: no timer does; tested in Lint's NixOS modules job (the marker starts the deploy, nothing runs on a timer).",
+              "says": "Only the app's ask starts the on-demand deploy: no timer starts its unit; tested in Lint's NixOS modules job (the marker starts the deploy, nothing runs on a timer).",
               "ref": "server:nix/modules/test.nix"
             },
             {
@@ -2571,7 +2572,14 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/lib/deploy-panels.libsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "HD1 covers the app's on-demand deploy; a deploy an agent asks for through the mailbox (the deploy relay) is HD3's and its idle cost HD4's.",
+              "why": "The owner's deploy relay (C1701), which changes their pick of 2026-11-11 on paulgsc/server#787 (\"wait for manual deploy\"): an agent asks for main's current release in the mailbox and home deploys it on a lazy timer, so the app's ask is no longer the only way a deploy starts.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3677"
+            }
+          ]
         },
         {
           "id": "HD2",
@@ -2610,6 +2618,53 @@
               "decision": "https://github.com/paulgsc/some-ui/issues/2918#issuecomment-6866439996"
             }
           ]
+        },
+        {
+          "id": "HD3",
+          "kind": "RE3",
+          "property": "work",
+          "claim": "On an agent's ask in the mailbox, home deploys only main's current release, and only when it is newer than the release home applied.",
+          "requirement": "Home's relay acts on an ask in the mailbox's deploy folder only when the ask's serial is exactly the serial of main's current deploy/home/release.json and greater than the serial of the release home last applied; it then deploys that release as make home-deploy does, whatever its contract epoch. An ask names nothing but a serial and a commit, so a stolen routine token can at most deploy the release main already carries, sooner than the owner would have.",
+          "verdict": "unproven",
+          "conclusion": "The mailbox's half holds an ask to a serial and a commit and nothing else; home's relay, its (asked, main, applied) rule and whether HD2's alerts reach a deploy it starts arrive with paulgsc/server's half.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The mailbox takes an ask only as a release's serial and server commit, when and by whom: an image, a digest, a command or any other key is refused; tested (the deploy relay, in the mailbox's core tests).",
+              "ref": "some-ui:apps/mailbox/src/deploy-shapes.ts"
+            }
+          ],
+          "tracked": "some-ui#3677",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "HD4",
+          "kind": "RE7",
+          "property": "work",
+          "claim": "When no new ask waits, the deploy relay's own work stays small and counted.",
+          "requirement": "With no new ask, home's relay makes one mailbox listing a tick, from a cursor past the asks it has read, and ticks at most every 15 minutes: at most 96 requests a day, plus one tick after each deploy, which is work; a change that raises it needs an amendment.",
+          "bound": {
+            "value": 96,
+            "unit": "requests a day",
+            "tighter": "lower"
+          },
+          "verdict": "unproven",
+          "conclusion": "The bound is the relay timer's design (envctl relay, every 15 minutes); no test counts its requests yet.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "An ask rings nothing: the deploy folder is not among the folders home's pass reads, so the relay's timer is the only reader and the bell adds no pass for it; tested (the deploy relay, in the mailbox's core tests).",
+              "ref": "some-ui:apps/mailbox/src/roles.ts"
+            }
+          ],
+          "tracked": "some-ui#3677",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
         }
       ]
     },
@@ -3309,19 +3364,10 @@
     },
     {
       "id": "pd-kept",
-      "name": "Home keeps every fill of Playoff Delta, and makes its video",
-      "why": "Playoff Delta's narration routine writes each week's fill (what is said over each scene) to paulgsc/testing, and the owner watches the week on the phone once home has made it (FEED4, #2647). Home keeps each fill and the season it was said over: a timer on home reads the repository's index of fills and stores each fill it lacks, with its season file as served then. Then home makes each voiced fill's video, as it makes the call's: its own Kokoro speaker says each scene, and its render worker records the pinned stage and renders it.",
+      "name": "Home keeps every fill of Playoff Delta's legacy show, and its videos until I let them go",
+      "why": "Playoff Delta's legacy show had a narration routine write each week's fill to paulgsc/testing, and home kept each fill with its season and made the voiced ones into videos (FEED4, #2647). The owner retired that show on 2026-12-05 (#3598): home no longer takes fills or renders them. What it took stays: every fill, each episode's YouTube link and the receipts of what the owner let go, and each video until the owner lets it go from My data.",
       "paths": [
-        "server:apps/servers/file_host/src/pd_fills",
         "server:crates/db/pd_fill",
-        "some-ui:packages/ui/playoff-delta/NARRATION-ROUTINE.md",
-        "some-ui:packages/ui/playoff-delta/scripts/narration.ts",
-        "server:apps/servers/file_host/src/call_weeks/render.rs",
-        "server:infra/render",
-        "server:infra/compose/call-render.yml",
-        "some-ui:infra/render/Dockerfile",
-        "some-ui:apps/www/stage",
-        "some-ui:apps/www/tests/record/playoff-delta.ts",
         "server:apps/servers/file_host/src/feeds",
         "server:apps/servers/file_host/src/handlers/feed_videos.rs",
         "server:apps/servers/file_host/src/routes/feed_videos.rs"
@@ -3345,7 +3391,7 @@
             {
               "class": "measured",
               "says": "A pass fetches only the fills home lacks, oldest first, and each season once; a refusal, a timeout, an unreadable, changed or oversized body are each counted by kind, the good fills are still kept, and the failed ones are asked again.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/pass.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/pass.rs"
             }
           ],
           "proof": [
@@ -3358,7 +3404,18 @@
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer takes fills: the legacy narration and its intake are retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer takes fills: the legacy narration and its intake are retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK2",
@@ -3384,11 +3441,22 @@
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": [],
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: The fills worker it watched is retired with the legacy show.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#PlayoffDeltaFillsStale",
             "server:infra/prometheus/rules/home.test.yml#PlayoffDeltaFillsFailing"
-          ]
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "The fills worker it watched is retired with the legacy show. (some-ui#3598)"
+          }
         },
         {
           "id": "PK3",
@@ -3403,22 +3471,33 @@
             {
               "class": "measured",
               "says": "A second pass over the same index asks for the index alone, a season is fetched once a pass, and a failing source is asked again after 600, 1200 and 2400 s, then hourly.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/pass.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/pass.rs"
             }
           ],
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer reads the repository's fills: the intake is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer reads the repository's fills: the intake is retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK4",
           "kind": "RE9",
           "property": "work",
-          "claim": "What home keeps of Playoff Delta's fills grows by one fill a week in season, with its season, and is kept for good.",
-          "requirement": "pd_fill gains one row per fill (a legend and one per played week, per season and team), the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), never updated or deleted; nothing else is kept.",
+          "claim": "What home kept of Playoff Delta's legacy fills, each with its season, is kept for good, and no longer grows.",
+          "requirement": "pd_fill holds one row per fill home took before the legacy show retired on 2026-12-05 (a legend and one per played week, per season and team), the fill as served and its season file as served then, never updated or deleted; nothing adds a row any more.",
           "verdict": "holds",
-          "conclusion": "One row per episode, keyed by season, team and week, append-only by trigger: about 18 rows and 1.3 MB a season for one team. Shown in the store's tests.",
+          "conclusion": "One row per episode, keyed by season, team and week, append-only by trigger; the intake that added them is retired, so the table stays at the rows it holds. Shown in the store's tests.",
           "evidence": [
             {
               "class": "structural",
@@ -3439,7 +3518,14 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/storage.jsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "The claim and requirement say the table no longer grows: the intake that added a fill a week is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ]
         },
         {
           "id": "PK5",
@@ -3454,7 +3540,7 @@
             {
               "class": "measured",
               "says": "A voiced fill is written to the worker's folder once, byte for byte with its season, through a temporary folder; a version 1 fill is never written; an episode already written is left alone.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/render.rs"
             },
             {
               "class": "structural",
@@ -3469,7 +3555,7 @@
             {
               "class": "structural",
               "says": "file_host reads each minute which voiced fills have no video and which last failed, from the worker's folders on the same drive; PlayoffDeltaRenderFailed and PlayoffDeltaRenderOverdue fire on them, each tested by promtool in CI, and CallRenderWorkerStale covers the worker that runs both jobs.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/render.rs"
             },
             {
               "class": "structural",
@@ -3514,8 +3600,18 @@
               "change": "A video refused because a scene or a burn-in doesn't fit the frame is held until what it is made with changes, as server#977 has held a scene that doesn't fit since 2026-11-17; a burn-in that doesn't fit now says so with its scenes (#3451), so the same hold reaches it. Every other failure keeps the hourly retry.",
               "why": "Whether a scene or a burn-in fits is the input's bytes and the image alone, so the hourly retry re-recorded every scene to get the same refusal; the recorder this job shares with the cards essay already holds it since #3451.",
               "decision": "https://github.com/paulgsc/some-ui/issues/3452#issuecomment-7089630995"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer renders the legacy show's fills: its render lane is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
             }
-          ]
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer renders the legacy show's fills: its render lane is retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK6",
@@ -3552,7 +3648,7 @@
     {
       "id": "template-preview",
       "name": "A preview of a template, made by home and gone by itself",
-      "why": "The call and Playoff Delta render once a week, so a change to a template (its look, captions, music bed, mark) was first seen in a real episode. A preview lets the owner see it the same day: Preview on the template's page asks home, home makes a 15-30 s video of the template from its sample through the same steps as an episode, and the phone brings it over to play. It is a derived throwaway from sample data, never an episode, so home deletes it on its own (the owner, #2757).",
+      "why": "The call and the essays render once a week, so a change to a template (its look, captions, music bed, mark) was first seen in a real episode. A preview lets the owner see it the same day: Preview on the template's page asks home, home makes a 15-30 s video of the template from its sample through the same steps as an episode, and the phone brings it over to play. It is a derived throwaway from sample data, never an episode, so home deletes it on its own (the owner, #2757).",
       "paths": [
         "some-ui:packages/video-render/src/preview.ts",
         "some-ui:apps/www/tests/record/preview.ts",
@@ -3586,7 +3682,7 @@
             },
             {
               "class": "structural",
-              "says": "The recorder renders each template's preview from its sample in code, Playoff Delta's said from a fixed fill that passes the narration's check, and marks every frame as a preview of sample data.",
+              "says": "The recorder renders each template's preview from its sample in code and marks every frame as a preview of sample data.",
               "ref": "some-ui:apps/www/tests/record/preview.ts"
             },
             {
@@ -4652,8 +4748,8 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips, deploy, deployed), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
     {
@@ -5274,7 +5370,7 @@
     {
       "store": "server:pd_fill",
       "class": "record",
-      "growth": "One row per fill of Playoff Delta home takes from paulgsc/testing (a legend and one per played week, about 18 a season per team): the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), each with its SHA-256; append-only, triggers abort UPDATE and DELETE.",
+      "growth": "One row per fill of Playoff Delta's legacy show home took from paulgsc/testing until the show retired on 2026-12-05 (a legend and one per played week), no longer growing: the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), each with its SHA-256; append-only, triggers abort UPDATE and DELETE.",
       "family": "pd-kept"
     },
     {
@@ -6701,69 +6797,11 @@
     },
     {
       "id": "pd-fills",
-      "name": "Keeping every fill of Playoff Delta on home, and making its video",
-      "why": "The narration routine writes each week's fill and the index of fills to paulgsc/testing, home reads the index hourly and keeps each fill it lacks with its season, home's render worker makes each voiced fill's video, and the owner watches it on the phone, shares it to the YouTube app, records its link and lets home's copy go from My data (FEED4, #2647).",
+      "name": "Watching, linking and letting go of Playoff Delta's legacy videos",
+      "why": "The legacy show's videos stay on home after it retired (#3598): the owner watches one on the phone, shares it to the YouTube app, records its link and lets home's copy go from My data.",
       "serves": ["pd-kept"],
-      "witnesses": ["PK1", "PK2", "PK5"],
+      "witnesses": ["PK6"],
       "segments": [
-        {
-          "id": "routine",
-          "name": "Playoff Delta's narration routine, at Anthropic, writes each week's fill and the index of fills to paulgsc/testing. Someone else's.",
-          "owner": "foreign",
-          "on": "outside",
-          "paths": ["some-ui:packages/ui/playoff-delta/NARRATION-ROUTINE.md"]
-        },
-        {
-          "id": "github",
-          "name": "GitHub serves paulgsc/testing's playoff-delta folder. Someone else's.",
-          "owner": "foreign",
-          "on": "outside",
-          "paths": []
-        },
-        {
-          "id": "internet",
-          "name": "Home reaches GitHub over the internet.",
-          "owner": "network",
-          "on": "between",
-          "paths": []
-        },
-        {
-          "id": "keeper",
-          "name": "The Playoff Delta fills worker reads the index and keeps each fill home lacks, with its season. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": [
-            "server:apps/servers/file_host/src/pd_fills",
-            "server:crates/db/pd_fill"
-          ]
-        },
-        {
-          "id": "speaker",
-          "name": "Home's Kokoro speaker says each scene, the same audio for the same words. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": ["server:infra/kokoro"]
-        },
-        {
-          "id": "stage",
-          "name": "The published home-network app, pinned by digest, serves Playoff Delta's stage to the worker. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": ["server:infra/compose/call-render.yml"]
-        },
-        {
-          "id": "render",
-          "name": "The render worker's playoff-delta job records the stage, renders each voiced fill without a video, and keeps it. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": [
-            "server:infra/render",
-            "some-ui:infra/render/Dockerfile",
-            "some-ui:apps/www/stage",
-            "server:apps/servers/file_host/src/pd_fills/render.rs",
-            "some-ui:apps/www/tests/record/playoff-delta.ts"
-          ]
-        },
         {
           "id": "videos",
           "name": "Home lists the episodes it holds, serves each episode's video in parts, keeps its YouTube link and lets it go from My data, by the call's code. Ours, on home.",
@@ -6807,14 +6845,9 @@
       ],
       "signals": [
         {
-          "says": "Slack is told when home stops reading the fills or every read fails (PK2); a fill the routine never wrote is not seen here.",
+          "says": "The phone's Playoff Delta list shows each video home keeps, with its link once recorded, and My data each let-go's receipt; nothing tells me if a let-go step stops working.",
           "status": "live",
-          "ref": "server:infra/prometheus/rules/home.yml"
-        },
-        {
-          "says": "Slack is told when a voiced fill's render fails or waits 3 hours unattempted (PK5), and when the render worker stops passing (CW5); it does not say why a render failed, which the worker's log file on the drive does.",
-          "status": "live",
-          "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+          "ref": "some-ui:apps/www/src/components/call-videos.tsx"
         }
       ],
       "checks": []

@@ -10,6 +10,7 @@
 
 import { z } from "zod"
 
+import { agreementProblems } from "./agreement"
 import { badgeProblems } from "./badges"
 import { ClaimSourcesSchema } from "./claims"
 import { LOOKS, VOICES } from "./plans"
@@ -476,6 +477,7 @@ export function parseCutList(raw: unknown): Parsed<CutList> {
     ...authorshipProblems(parsed.data),
     ...badgeProblems(parsed.data),
     ...stampProblems(parsed.data),
+    ...agreementProblems(parsed.data),
     ...wholeVideoProblems(
       parsed.data,
       isCaptions,
