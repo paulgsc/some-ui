@@ -34,7 +34,7 @@
  */
 
 import type { Emotion, EmotionOf, HostCharacter } from "./host"
-import { clamp, smooth, TAU } from "./host-draw"
+import { clamp, lastAt, smooth, TAU } from "./host-draw"
 
 /** A note a word carries: an emotion, and how strongly, 0 to 1. */
 export type NoteOf<C extends HostCharacter> = {
@@ -467,7 +467,7 @@ export function notesAt<E extends Emotion>(
   pulses: ReadonlyArray<Pulse<E>>,
   tMs: number
 ): { readonly emotion: E | null; readonly weight: number } {
-  const p = [...pulses].reverse().find((x) => x.atMs <= tMs)
+  const p = lastAt(pulses, tMs)
   if (p === undefined) return { emotion: null, weight: 0 }
   const w = pulseEnvelope(tMs - p.atMs, NOTES_POLICY.holdMs)
   return { emotion: w > 0 ? p.emotion : null, weight: w }

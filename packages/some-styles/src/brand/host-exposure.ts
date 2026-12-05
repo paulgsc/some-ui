@@ -13,8 +13,8 @@
  *   the next state, drawing its randomness from the seeded stream it is
  *   handed (`unitIntervalsBySeed`), never `Math.random`.
  * - **The schedule** (`exposureScheduleOf`) is `step` folded over the
- *   beat's ticks: each change of pose, and each tremor burst. It is kept per
- *   word list and seed, since every frame asks again.
+ *   beat's ticks: each change of pose. It is kept per word list and seed,
+ *   since every frame asks again.
  * - **Exposure at a moment** (`exposureAt`) reads the schedule: how far out
  *   the character is (a pop out, a slink back), how ghostly it shows while
  *   hidden (lagging behind its position), and its tremor.
@@ -24,13 +24,12 @@
  * preview the owner approved (B v2, #3659), recorded in C1674.
  */
 
-import { unitIntervalsBySeed } from "@some-ui/core-utils"
+import { fnv1a, unitIntervalsBySeed } from "@some-ui/core-utils"
 
-import { clamp, smooth, TAU } from "./host-draw"
+import { clamp, easeOutBack, lastAt, smooth, TAU } from "./host-draw"
 
 /** Where a character stands to its cover: hidden, peeking, out, or glancing out from a long peek. */
-export const POSES = ["hide", "peek", "out", "glance"] as const
-export type Pose = (typeof POSES)[number]
+export type Pose = "hide" | "peek" | "out" | "glance"
 
 /** How far out each pose stands, 0 (hidden) to 1 (wholly out). */
 export const POSE_REACH: Readonly<Record<Pose, number>> = {
@@ -75,7 +74,7 @@ export const EXPOSURE_POLICY = {
   /** Wholly ghostly at this reach and under, and how far the ghost lags the reach. */
   ghostFullBelow: 0.8,
   ghostLagMs: 350,
-  /** A tremor: while this ghostly, a burst at this chance a second, this long, this wide (in the 96 box's units), this fast, then a rest. */
+  /** A tremor: while this ghostly, about this many bursts a second, each this long, this wide (in the 96 box's units), this fast, then a rest. */
   tremorFrom: 0.45,
   tremorPerS: 0.9,
   tremorLeastMs: 180,
@@ -176,6 +175,9 @@ export function step(
     level,
     quietSinceMs: level >= P.silenceBelow ? null : (s.quietSinceMs ?? e.tMs),
   }
+  // Once the turn is over, only a hide still lands.
+  if (!e.inTurn && heard.pending !== null && heard.pending.pose !== "hide")
+    return { ...heard, pending: null }
   if (heard.pending !== null && e.tMs >= heard.pending.atMs) {
     const pose = heard.pending.pose
     return {
@@ -209,45 +211,18 @@ type PoseChange = {
   readonly fromReach: number
 }
 
-/** A tremor burst: when, how long, how wide. */
-type Tremor = {
-  readonly atMs: number
-  readonly ms: number
-  readonly units: number
-}
-
-/** The beat's schedule: each change of pose, in order, and each tremor burst. */
+/** The beat's schedule: each change of pose, in order. */
 export type ExposureSchedule = {
   readonly changes: ReadonlyArray<PoseChange>
-  readonly tremors: ReadonlyArray<Tremor>
 }
 
 /** The loudness of the word said at `tMs`, or 0 between words. */
 const levelAt = (words: ReadonlyArray<HeardWord>, tMs: number): number =>
   words.find((w) => tMs >= w.startMs && tMs < w.endMs)?.level ?? 0
 
-/** ease-out-back: past 1 and back, a pop. */
-const popOf = (u: number): number => {
-  const c = P.revealOvershoot
-  const v = u - 1
-  return 1 + (c + 1) * v * v * v + c * v * v
-}
-
-/** The last of `items` at or before `tMs`. */
-const lastBy = <T extends { readonly atMs: number }>(
-  items: ReadonlyArray<T>,
-  tMs: number
-): T | undefined => {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i]
-    if (item !== undefined && item.atMs <= tMs) return item
-  }
-  return undefined
-}
-
 /** How far out the character stands `tMs` into `changes`. */
 function reachIn(changes: ReadonlyArray<PoseChange>, tMs: number): number {
-  const at = lastBy(changes, tMs)
+  const at = lastAt(changes, tMs)
   if (at === undefined) return 0
   const to = POSE_REACH[at.pose]
   if (to === at.fromReach) return to
@@ -257,7 +232,11 @@ function reachIn(changes: ReadonlyArray<PoseChange>, tMs: number): number {
     0,
     1
   )
-  return at.fromReach + (to - at.fromReach) * (revealing ? popOf(u) : smooth(u))
+  return (
+    at.fromReach +
+    (to - at.fromReach) *
+      (revealing ? easeOutBack(u, P.revealOvershoot) : smooth(u))
+  )
 }
 
 /** How ghostly a reach shows, before the lag. */
@@ -285,9 +264,9 @@ const schedules = new WeakMap<
 
 /**
  * The beat's schedule for `words`, seeded by `seed`: `step` folded over
- * each tick from the first word to past the hide after the last, then the
- * tremor bursts over the ghost it leaves. Cost: O(ticks × words) once per
- * word list and seed, then kept.
+ * each tick from the first word until it has hidden after the last. Cost:
+ * O(ticks × words) once per word list and seed, then kept; a frame then
+ * reads it in O(changes), its ghost and tremor sixteen times over.
  */
 export function exposureScheduleOf(
   words: ReadonlyArray<HeardWord>,
@@ -298,13 +277,17 @@ export function exposureScheduleOf(
   const first = words[0]
   const last = words.at(-1)
   const changes: Array<PoseChange> = []
-  const tremors: Array<Tremor> = []
   if (first !== undefined && last !== undefined) {
     const draw = unitIntervalsBySeed(seed)
     const endMs = last.endMs + P.endHideAfterMs
     let s = exposureStart(first.startMs, draw)
-    const until = endMs + P.endDwellMs + P.reactMostMs + P.tickMs
-    for (let t = first.startMs; t <= until; t += P.tickMs) {
+    // On past the turn's end until it has hidden, however late a change landed.
+    const until = endMs + P.endDwellMs + P.debounceMs + P.reactMostMs
+    for (
+      let t = first.startMs;
+      t <= until || s.pose !== "hide" || s.pending !== null;
+      t += P.tickMs
+    ) {
       const next = step(
         s,
         { tMs: t, level: levelAt(words, t), inTurn: t < endMs },
@@ -318,20 +301,8 @@ export function exposureScheduleOf(
         })
       s = next
     }
-    const shake = unitIntervalsBySeed(seed + 1)
-    const doneMs = until + P.retreatMs + 4 * P.ghostLagMs
-    let restUntil = -Infinity
-    for (let t = first.startMs; t <= doneMs; t += P.tickMs) {
-      if (t < restUntil || ghostIn(changes, t) <= P.tremorFrom) continue
-      if (shake() >= (P.tremorPerS * P.tickMs) / 1000) continue
-      const ms = P.tremorLeastMs + (P.tremorMostMs - P.tremorLeastMs) * shake()
-      const units =
-        P.tremorLeastUnits + (P.tremorMostUnits - P.tremorLeastUnits) * shake()
-      tremors.push({ atMs: t, ms, units })
-      restUntil = t + ms + P.tremorRestMs
-    }
   }
-  const schedule = { changes, tremors }
+  const schedule = { changes }
   const bySeed = schedules.get(words) ?? new Map<number, ExposureSchedule>()
   bySeed.set(seed, schedule)
   schedules.set(words, bySeed)
@@ -349,25 +320,50 @@ export type Exposure = {
   readonly tremor: number
 }
 
+/**
+ * The tremor's shake at `tMs`: one burst in each slot of time (a rest, the
+ * longest burst and a second's share of `tremorPerS`), at a seeded moment
+ * in it, shaking only when the character is ghostly enough as it starts.
+ * Pure in t, so it shakes before the first word and long after the last.
+ */
+function tremorAt(
+  changes: ReadonlyArray<PoseChange>,
+  seed: number,
+  tMs: number
+): number {
+  const slot = P.tremorRestMs + P.tremorMostMs + 1000 / P.tremorPerS
+  const k = Math.floor(tMs / slot)
+  for (const j of [k, k - 1]) {
+    const draw = unitIntervalsBySeed(
+      fnv1a(`tremor ${String(seed)} ${String(j)}`)
+    )
+    const atMs = j * slot + draw() * (1000 / P.tremorPerS)
+    const ms = P.tremorLeastMs + (P.tremorMostMs - P.tremorLeastMs) * draw()
+    const into = tMs - atMs
+    if (into < 0 || into >= ms) continue
+    if (ghostIn(changes, atMs) <= P.tremorFrom) return 0
+    const units =
+      P.tremorLeastUnits + (P.tremorMostUnits - P.tremorLeastUnits) * draw()
+    return (
+      units *
+      Math.sin((Math.PI * into) / ms) *
+      Math.sin((TAU * P.tremorHz * into) / 1000)
+    )
+  }
+  return 0
+}
+
 /** The exposure `tMs` into the beat that says `words`, seeded by `seed`. */
 export function exposureAt(
   words: ReadonlyArray<HeardWord>,
   seed: number,
   tMs: number
 ): Exposure {
-  const { changes, tremors } = exposureScheduleOf(words, seed)
-  const burst = lastBy(tremors, tMs)
-  const into = burst === undefined ? Infinity : tMs - burst.atMs
-  const tremor =
-    burst !== undefined && into < burst.ms
-      ? burst.units *
-        Math.sin((Math.PI * into) / burst.ms) *
-        Math.sin((TAU * P.tremorHz * into) / 1000)
-      : 0
+  const { changes } = exposureScheduleOf(words, seed)
   return {
-    pose: lastBy(changes, tMs)?.pose ?? "hide",
+    pose: lastAt(changes, tMs)?.pose ?? "hide",
     reach: reachIn(changes, tMs),
     ghost: ghostIn(changes, tMs),
-    tremor,
+    tremor: tremorAt(changes, seed, tMs),
   }
 }

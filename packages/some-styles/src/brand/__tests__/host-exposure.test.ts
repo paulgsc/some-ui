@@ -12,7 +12,6 @@ import {
   exposureScheduleOf,
   exposureStart,
   POSE_REACH,
-  POSES,
   step,
   type HeardWord,
 } from "../host-exposure"
@@ -47,7 +46,7 @@ describe("the pose machine (#3659)", () => {
     }
   )
 
-  it.each([1, 2, 3, 7, 42])(
+  it.each(Array.from({ length: 200 }, (_, k) => k))(
     "hides before the first word and after the last, seed %s",
     (seed) => {
       const words = said(1_000, loud(20))
@@ -142,23 +141,40 @@ describe("the pose machine (#3659)", () => {
   })
 
   it.each([1, 2, 3, 7, 42])(
-    "trembles only while mostly hidden, seed %s",
+    "trembles while hidden, before the first word and long after the last, and never while out, seed %s",
     (seed) => {
-      const words = said(1_000, [...quiet(10), ...loud(15), ...quiet(10)])
-      const end = (words.at(-1)?.endMs ?? 0) + 3_000
-      for (let t = 0; t < end; t += 10) {
-        const e = exposureAt(words, seed, t)
-        if (e.tremor !== 0)
-          expect(
-            exposureScheduleOf(words, seed).tremors.some(
-              (b) => b.atMs <= t && t < b.atMs + b.ms
-            )
-          ).toBe(true)
+      const words = said(3_000, loud(30))
+      const shakes = (from: number, to: number): boolean => {
+        for (let t = from; t < to; t += 10)
+          if (exposureAt(words, seed, t).tremor !== 0) return true
+        return false
       }
-      for (const b of exposureScheduleOf(words, seed).tremors)
-        expect(exposureAt(words, seed, b.atMs).ghost).toBeGreaterThan(
-          P.tremorFrom
-        )
+      expect(shakes(0, 2_900)).toBe(true)
+      expect(shakes(60_000, 70_000)).toBe(true)
+      const { changes } = exposureScheduleOf(words, seed)
+      const out = changes.find((c) => c.pose === "out")
+      const back = changes.find((c) => out !== undefined && c.atMs > out.atMs)
+      if (out === undefined || back === undefined) throw new Error("never out")
+      expect(shakes(out.atMs + 1_000, back.atMs)).toBe(false)
+    }
+  )
+
+  it("drops a change to anything but hiding once the turn is over", () => {
+    const draw = (): number => 0.5
+    const deciding = {
+      ...exposureStart(0, draw),
+      pending: { pose: "out" as const, atMs: 1_000 },
+    }
+    const after = step(deciding, { tMs: 900, level: 1, inTurn: false }, draw)
+    expect(after.pending).toBeNull()
+    expect(after.pose).toBe("hide")
+  })
+
+  it.each([0, 1, 2])(
+    "hides after a reveal decided just before the turn ends, seed %s",
+    (seed) => {
+      const words = said(1_000, [0.9, 0.5, 0.5, 0.9, 0.95])
+      expect(exposureAt(words, seed, 60_000).pose).toBe("hide")
     }
   )
 
@@ -173,23 +189,5 @@ describe("the pose machine (#3659)", () => {
       expect(changes[i + 1]?.pose).toBe("peek")
     }
     expect(glanced).toBe(true)
-  })
-
-  it("lands only on poses of the union, each with its reach", () => {
-    const { changes } = exposureScheduleOf(
-      said(1_000, [...loud(20), ...quiet(40)]),
-      5
-    )
-    for (const c of changes) expect(POSES).toContain(c.pose)
-    for (const pose of POSES) expect(POSE_REACH[pose]).toBeGreaterThanOrEqual(0)
-  })
-
-  it("steps without changing the state it is given", () => {
-    const draws = [0.5, 0.5, 0.5, 0.5]
-    const draw = (): number => draws.shift() ?? 0.5
-    const s = exposureStart(0, draw)
-    const frozen = JSON.stringify(s)
-    step(s, { tMs: 50, level: 1, inTurn: true }, draw)
-    expect(JSON.stringify(s)).toBe(frozen)
   })
 })

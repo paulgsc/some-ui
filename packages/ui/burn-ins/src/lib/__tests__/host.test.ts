@@ -109,6 +109,13 @@ describe("the host's params", () => {
         beats: [{ ...beat, character: "tin-owlet", cover: COVERS[0] }],
       })
     ).toHaveLength(1)
+    for (const words of [undefined, [], [{ startMs: 0, endMs: 200 }]])
+      expect(
+        problems({
+          seed: 1,
+          beats: [{ ...beat, character: "mochi", words, cover: COVERS[0] }],
+        }).join(" ")
+      ).toMatch(/behind a cover names its words/)
   })
 
   it("take the sample: Mochi asks, Tin Bird answers", () => {

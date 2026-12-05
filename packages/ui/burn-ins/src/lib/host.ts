@@ -152,6 +152,21 @@ export const HostParamsSchema = z.object({
         message:
           "a speaking beat names its words (HOST5): the mouth moves with them",
       }
+    )
+    .refine(
+      (beats) =>
+        beats.every(
+          (b) =>
+            b.character !== "mochi" ||
+            b.cover === undefined ||
+            (b.words !== undefined &&
+              b.words.length > 0 &&
+              b.words.every((w) => w.level !== undefined))
+        ),
+      {
+        message:
+          "a beat behind a cover names its words, each with its level (#3659): how far out it shows follows them",
+      }
     ),
 })
 

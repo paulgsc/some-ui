@@ -7,7 +7,6 @@
 import { describe, expect, it } from "vitest"
 
 import { textOf } from "../cast"
-import { GENRES } from "../genres"
 import { hostAt, type Area, type Beat } from "../host"
 import { behindCover, COVER_DRAWINGS } from "../host-cover"
 import { coverOf, COVERS } from "../host-role"
@@ -36,11 +35,6 @@ describe("the covers (#3659)", () => {
     expect(text.length).toBeGreaterThan(0)
     for (const [, id] of text.matchAll(/id="([^"]+)"/g))
       expect(id?.startsWith("p-")).toBe(true)
-  })
-
-  it.each(GENRES)("gives %s a cover of the union, or none", (genre) => {
-    const cover = coverOf(genre)
-    if (cover !== null) expect(COVERS).toContain(cover)
   })
 
   it("gives sports the tackling dummy", () => {

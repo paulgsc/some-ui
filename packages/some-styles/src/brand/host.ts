@@ -59,6 +59,7 @@ import {
 import { behindCover } from "./host-cover"
 import {
   clamp,
+  lastAt,
   lerp,
   moved,
   num,
@@ -69,7 +70,7 @@ import {
   type Redraw,
   type Spot,
 } from "./host-draw"
-import { exposureAt, type Exposure } from "./host-exposure"
+import { exposureAt, type Exposure, type HeardWord } from "./host-exposure"
 import {
   livenessAt,
   notesAt,
@@ -208,8 +209,10 @@ export type BeatOf<C extends HostCharacter> = {
   /**
    * What it hides behind while it says its words (#3659): Mochi alone, on
    * a beat that speaks the owner's own take. How far out it shows follows
-   * its words' loudness (`./host-exposure`); anxious and ghostly while
-   * hidden (`./host-cover`).
+   * the words of its run of beats behind the same cover
+   * (`./host-exposure`); anxious and ghostly while hidden (`./host-cover`).
+   * Stepping behind a cover, or out from one, cuts, as a change of
+   * character does: the stage is the cover's.
    */
   readonly cover?: C extends "mochi" ? Cover : never
 }
@@ -1039,7 +1042,7 @@ function poseOf(
     starts.ceremony
   )
   // Behind a cover, its calm self is anxious and ghost-yellow as far as it hides (#3659).
-  const ghost = exposureOf(beat, seed, tMs)?.ghost ?? 0
+  const ghost = exposureOf(beats, i, seed, tMs)?.ghost ?? 0
   const calm =
     ghost <= 0.01
       ? neutral
@@ -1059,7 +1062,7 @@ function poseOf(
         )
   const pulses = pulseList(beats, i, starts.emotion, sceneEnd(beats, i))
   const note = notesAt(pulses, tMs)
-  const pulse = [...pulses].reverse().find((p) => p.atMs <= tMs)
+  const pulse = lastAt(pulses, tMs)
   if (note.emotion === null || pulse === undefined) return { nodes: calm, note }
   const felt = floorNodes(
     feeling(beat, note.emotion),
@@ -1146,11 +1149,51 @@ function feeling(beat: Beat, emotion: Emotion): Beat {
  * How much of `beat` shows from behind its cover at `tMs`, seeded by the
  * beat's own start; null for a beat with no cover or no words.
  */
-function exposureOf(beat: Beat, seed: number, tMs: number): Exposure | null {
-  if (beat.character !== "mochi" || beat.cover === undefined) return null
-  const words = beat.words ?? NO_WORDS
+function exposureOf(
+  beats: ReadonlyArray<Beat>,
+  i: number,
+  seed: number,
+  tMs: number
+): Exposure | null {
+  const beat = beats[i]
+  if (beat?.character !== "mochi" || beat.cover === undefined) return null
+  const { from, to } = runBounds(
+    beats,
+    i,
+    (b, here) =>
+      b.character === "mochi" &&
+      here.character === "mochi" &&
+      b.cover === here.cover
+  )
+  const words = runWordsOf(beats, from, to)
   if (words.length === 0) return null
-  return exposureAt(words, (seed ^ Math.round(beat.atMs)) >>> 0, tMs)
+  const start = beats[from]?.atMs ?? beat.atMs
+  return exposureAt(words, (seed ^ Math.round(start)) >>> 0, tMs)
+}
+
+/** Each covered run's words, kept per beat list and run, so its schedule is folded once (`./host-exposure`). */
+const runWords = new WeakMap<
+  ReadonlyArray<Beat>,
+  Map<string, ReadonlyArray<HeardWord>>
+>()
+
+/** The words of beats `from` to `to`, one list per beat list and run. */
+function runWordsOf(
+  beats: ReadonlyArray<Beat>,
+  from: number,
+  to: number
+): ReadonlyArray<HeardWord> {
+  const key = `${String(from)} ${String(to)}`
+  const byRun =
+    runWords.get(beats) ?? new Map<string, ReadonlyArray<HeardWord>>()
+  runWords.set(beats, byRun)
+  const kept = byRun.get(key)
+  if (kept !== undefined) return kept
+  const words = beats
+    .slice(from, to + 1)
+    .flatMap((b): ReadonlyArray<HeardWord> => b.words ?? NO_WORDS)
+  byRun.set(key, words)
+  return words
 }
 
 /** One empty list for a beat that says nothing, so the living layer's merge (`conversationOf`) is kept once per beat, not made again every frame. */
@@ -1191,7 +1234,7 @@ export function hostAt(
   const point = pointAt(words, beat.target !== undefined, tMs)
   const drawn = livened(beat.character, nodes, live, point, toward)
   const motion = `${playTransform(live.play)} translate(${num(live.body.dx)} ${num(live.body.dy)}) translate(48 88) rotate(${num(live.body.rot)}) scale(${num(live.body.sx)} ${num(live.body.sy)}) translate(-48 -88)`
-  const exposure = exposureOf(beat, seed, tMs)
+  const exposure = exposureOf(beats, i, seed, tMs)
   const cover = beat.character === "mochi" ? beat.cover : undefined
   // Behind a cover the breath and motion move the character alone, never its cover.
   const drawing =
