@@ -9,4 +9,4 @@
  * still exposed", is the source of truth for what the server stores.
  */
 export const ACCOUNT_KEEPS =
-  "An account is a random ID and the public keys of its passkeys, with no name, email or phone number asked for. While you're signed in, the server stores under that ID your sessions and when you start and finish them, and the items you save to shelves. It keeps nothing about when or how you study beyond that, and sends no reminders: those come from the phone app."
+  "An account is a random ID and the public keys of its passkeys, with no name, email or phone number asked for. While you're signed in, the server stores under that ID your sessions and when you start and finish them, and the items you save to shelves. This app sends it nothing about when or how you study beyond that, and sends no reminders: those come from the phone app."

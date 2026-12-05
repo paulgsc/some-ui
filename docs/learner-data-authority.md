@@ -35,16 +35,16 @@ Each invariant below still describes the code, and holds until the change that
 moves its code retires or rewords it in the same PR; a hunk that moves code
 toward this frame without doing so is a finding.
 
-| Invariant                                                                                                                                                                                        | Moved by          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| LA7 (a reflection reaches no server) (done: LA7 retired, LA16 declared)                                                                                                                          | HF3, #2178        |
-| LA8's "only on a tap"; LA9–LA11 and LA13's consent; LA12 (consent to read) (done: LA9–LA12 retired, LA15 declared)                                                                               | HF8, #2182        |
-| LA6's reporting reset on every sign-in, on the owner's `lan` build                                                                                                                               | HF8, #2182 (open) |
-| LA13's scene notes copied only once a drama prompt is shared (done: copied once kept)                                                                                                            | HF2, #2177        |
-| Every share sheet's let-go (done: HF1, #2176, promise LG1); the Jobs share sheet itself and the archive's (done)                                                                                 | HF2, #2177        |
-| The drama prompt's share sheet, and its scene notes let go on a share (done: LA18 declared, LA13 reworded)                                                                                       | HF4, #2179        |
-| LA13's notes (done: soundbites, lens and LeetType takes); LA15's drain (done: their notes); the archive (done: gone); LA8's one tap (done: the study list's "Let it go" keeps a home copy first) | HF5, #2180        |
-| LG1's Studio takes, which left the phone as soon as home held them (done: they wait on the owner's choice)                                                                                       | HF11, #2401       |
+| Invariant                                                                                                                                                                                        | Moved by    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| LA7 (a reflection reaches no server) (done: LA7 retired, LA16 declared)                                                                                                                          | HF3, #2178  |
+| LA8's "only on a tap"; LA9–LA11 and LA13's consent; LA12 (consent to read) (done: LA9–LA12 retired, LA15 declared)                                                                               | HF8, #2182  |
+| LA6's reporting reset on every sign-in, on the owner's `lan` build (done: LA6 retired, #3691)                                                                                                    | HF8, #2182  |
+| LA13's scene notes copied only once a drama prompt is shared (done: copied once kept)                                                                                                            | HF2, #2177  |
+| Every share sheet's let-go (done: HF1, #2176, promise LG1); the Jobs share sheet itself and the archive's (done)                                                                                 | HF2, #2177  |
+| The drama prompt's share sheet, and its scene notes let go on a share (done: LA18 declared, LA13 reworded)                                                                                       | HF4, #2179  |
+| LA13's notes (done: soundbites, lens and LeetType takes); LA15's drain (done: their notes); the archive (done: gone); LA8's one tap (done: the study list's "Let it go" keeps a home copy first) | HF5, #2180  |
+| LG1's Studio takes, which left the phone as soon as home held them (done: they wait on the owner's choice)                                                                                       | HF11, #2401 |
 
 HF8 (#2182, owner's decision D3: no per-domain switch, and no consent log told
 to home or enforced by home) removed the phone's consent machinery: the
@@ -56,7 +56,8 @@ word are the clear of finished sessions home holds, the study list's "Let
 it go" and the phone-full offer's "Remove it" (LA8). The server half (paulgsc/server#598)
 removed `handlers/sharing.rs`, the `sharing_choice` table and every `409
 sharing_stopped`, so HF2 (#2177) removed the phone's transitional reading of
-that answer (`stoppedOnHome`). LA6's reporting reset is still to move.
+that answer (`stoppedOnHome`). LA6 retired with the web nudge (#3691), so its
+reporting reset no longer has anything to move.
 
 HF2 (#2177) sends every voice note home when it is kept, a drama's scene
 notes included, and files every Jobs decisions and scouts file with home
@@ -188,9 +189,9 @@ declared (checked by reading every call site and by the tests named).
   which answers `null` unless the authority is the account, and which refuses to
   send once the authority has become a different one (`StaleAuthorityError`). The
   other purposes are `"ceremony"`, for the passkey ceremonies and the session
-  probe, which carry no learner state, and `"reporting"`, for behaviour (signals,
-  the presence lease, a push subscription), which needs the account _and_ the
-  person's separate opt-in (LA6). The network globals (`fetch`,
+  probe, which carry no learner state, and `"reporting"`, which no caller uses:
+  the behaviour it gated (signals, the presence lease, a push subscription) is
+  no longer sent at all (#3691; LA6, retired). The network globals (`fetch`,
   `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`) are
   restricted by lint in `apps/www/src` except in the files that are the choke
   point: `lib/file-host-config/client.ts` and `lib/device-backend/interceptor/index.ts`,
@@ -200,8 +201,8 @@ declared (checked by reading every call site and by the tests named).
 - _Falsified by:_ a hunk that adds a `fetch`, `XMLHttpRequest`, `WebSocket`,
   `EventSource` or `sendBeacon` to a path under `apps/www/src` that carries
   sessions, signals, presence, a shelf item or a push subscription and does not
-  go through `createFileHostTransport("account")`
-  (or `"reporting"`, for behaviour; LA6); one
+  go through `createFileHostTransport("account")`; one that sends signals, a
+  presence lease or a push subscription at all, through any purpose (#3691); one
   that passes `"ceremony"` for such a request; one that makes
   `createFileHostTransport`'s `purpose` optional, or deletes its authority check
   or the per-send `isCurrent` check; one that adds an `eslint-disable` for

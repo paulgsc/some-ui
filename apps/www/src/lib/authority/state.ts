@@ -18,11 +18,10 @@
  * to `local` until a session is back, so an expiry wipes, uploads or merges
  * nothing.
  *
- * Reporting is a second, narrower consent: when the person studies, what is
- * open and which browser to wake are behaviour, not content (canon Remark
- * 7.6). They leave only with `reporting` on: off by default, per device, and
- * forgotten at every boundary (sign-in, sign-out, switch to the device). The
- * device build's in-process backend is exempt.
+ * Reporting was a second, narrower consent for behaviour (canon Remark 7.6):
+ * when the person studies, what is open and which browser to wake. Since the
+ * web nudge was retired (#3691) no browser sends any, so `reporting` gates
+ * nothing and goes next.
  *
  * `epoch` changes whenever the authority could mean a different store or
  * account. Work begun under epoch N drops its result if the runtime has moved
