@@ -2,8 +2,8 @@
  * Emits the conversation record's step as a corpus (`conversationCorpus`,
  * `packages/video-render/src/conversation-corpus.ts`) as JSON on stdout.
  *
- * Mirrors `dump-activity-catalog.ts` in this same directory, for a like
- * reason: the server ports the record's structural rules into Rust
+ * Mirrors `dump-session-duration-policy.ts` in this same directory, for the
+ * same reason: the server ports the record's structural rules into Rust
  * (`paulgsc/server` `conversation_repo::step`, HOST16-S) rather than
  * importing TypeScript, and a port with no way to notice drift is a hope.
  * The server keeps a copy at
