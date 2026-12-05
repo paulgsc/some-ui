@@ -3309,19 +3309,10 @@
     },
     {
       "id": "pd-kept",
-      "name": "Home keeps every fill of Playoff Delta, and makes its video",
-      "why": "Playoff Delta's narration routine writes each week's fill (what is said over each scene) to paulgsc/testing, and the owner watches the week on the phone once home has made it (FEED4, #2647). Home keeps each fill and the season it was said over: a timer on home reads the repository's index of fills and stores each fill it lacks, with its season file as served then. Then home makes each voiced fill's video, as it makes the call's: its own Kokoro speaker says each scene, and its render worker records the pinned stage and renders it.",
+      "name": "Home keeps every fill of Playoff Delta's legacy show, and its videos until I let them go",
+      "why": "Playoff Delta's legacy show had a narration routine write each week's fill to paulgsc/testing, and home kept each fill with its season and made the voiced ones into videos (FEED4, #2647). The owner retired that show on 2026-12-05 (#3598): home no longer takes fills or renders them. What it took stays: every fill, each episode's YouTube link and the receipts of what the owner let go, and each video until the owner lets it go from My data.",
       "paths": [
-        "server:apps/servers/file_host/src/pd_fills",
         "server:crates/db/pd_fill",
-        "some-ui:packages/ui/playoff-delta/NARRATION-ROUTINE.md",
-        "some-ui:packages/ui/playoff-delta/scripts/narration.ts",
-        "server:apps/servers/file_host/src/call_weeks/render.rs",
-        "server:infra/render",
-        "server:infra/compose/call-render.yml",
-        "some-ui:infra/render/Dockerfile",
-        "some-ui:apps/www/stage",
-        "some-ui:apps/www/tests/record/playoff-delta.ts",
         "server:apps/servers/file_host/src/feeds",
         "server:apps/servers/file_host/src/handlers/feed_videos.rs",
         "server:apps/servers/file_host/src/routes/feed_videos.rs"
@@ -3358,7 +3349,18 @@
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer takes fills: the legacy narration and its intake are retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer takes fills: the legacy narration and its intake are retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK2",
@@ -3384,11 +3386,22 @@
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": [],
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: The fills worker it watched is retired with the legacy show.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#PlayoffDeltaFillsStale",
             "server:infra/prometheus/rules/home.test.yml#PlayoffDeltaFillsFailing"
-          ]
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "The fills worker it watched is retired with the legacy show. (some-ui#3598)"
+          }
         },
         {
           "id": "PK3",
@@ -3409,16 +3422,27 @@
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer reads the repository's fills: the intake is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer reads the repository's fills: the intake is retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK4",
           "kind": "RE9",
           "property": "work",
-          "claim": "What home keeps of Playoff Delta's fills grows by one fill a week in season, with its season, and is kept for good.",
-          "requirement": "pd_fill gains one row per fill (a legend and one per played week, per season and team), the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), never updated or deleted; nothing else is kept.",
+          "claim": "What home kept of Playoff Delta's legacy fills, each with its season, is kept for good, and no longer grows.",
+          "requirement": "pd_fill holds one row per fill home took before the legacy show retired on 2026-12-05 (a legend and one per played week, per season and team), the fill as served and its season file as served then, never updated or deleted; nothing adds a row any more.",
           "verdict": "holds",
-          "conclusion": "One row per episode, keyed by season, team and week, append-only by trigger: about 18 rows and 1.3 MB a season for one team. Shown in the store's tests.",
+          "conclusion": "One row per episode, keyed by season, team and week, append-only by trigger; the intake that added them is retired, so the table stays at the rows it holds. Shown in the store's tests.",
           "evidence": [
             {
               "class": "structural",
@@ -3439,7 +3463,14 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/storage.jsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "The claim and requirement say the table no longer grows: the intake that added a fill a week is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ]
         },
         {
           "id": "PK5",
@@ -3514,8 +3545,18 @@
               "change": "A video refused because a scene or a burn-in doesn't fit the frame is held until what it is made with changes, as server#977 has held a scene that doesn't fit since 2026-11-17; a burn-in that doesn't fit now says so with its scenes (#3451), so the same hold reaches it. Every other failure keeps the hourly retry.",
               "why": "Whether a scene or a burn-in fits is the input's bytes and the image alone, so the hourly retry re-recorded every scene to get the same refusal; the recorder this job shares with the cards essay already holds it since #3451.",
               "decision": "https://github.com/paulgsc/some-ui/issues/3452#issuecomment-7089630995"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer renders the legacy show's fills: its render lane is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
             }
-          ]
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer renders the legacy show's fills: its render lane is retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK6",
@@ -6701,69 +6742,11 @@
     },
     {
       "id": "pd-fills",
-      "name": "Keeping every fill of Playoff Delta on home, and making its video",
-      "why": "The narration routine writes each week's fill and the index of fills to paulgsc/testing, home reads the index hourly and keeps each fill it lacks with its season, home's render worker makes each voiced fill's video, and the owner watches it on the phone, shares it to the YouTube app, records its link and lets home's copy go from My data (FEED4, #2647).",
+      "name": "Watching, linking and letting go of Playoff Delta's legacy videos",
+      "why": "The legacy show's videos stay on home after it retired (#3598): the owner watches one on the phone, shares it to the YouTube app, records its link and lets home's copy go from My data.",
       "serves": ["pd-kept"],
-      "witnesses": ["PK1", "PK2", "PK5"],
+      "witnesses": ["PK6"],
       "segments": [
-        {
-          "id": "routine",
-          "name": "Playoff Delta's narration routine, at Anthropic, writes each week's fill and the index of fills to paulgsc/testing. Someone else's.",
-          "owner": "foreign",
-          "on": "outside",
-          "paths": ["some-ui:packages/ui/playoff-delta/NARRATION-ROUTINE.md"]
-        },
-        {
-          "id": "github",
-          "name": "GitHub serves paulgsc/testing's playoff-delta folder. Someone else's.",
-          "owner": "foreign",
-          "on": "outside",
-          "paths": []
-        },
-        {
-          "id": "internet",
-          "name": "Home reaches GitHub over the internet.",
-          "owner": "network",
-          "on": "between",
-          "paths": []
-        },
-        {
-          "id": "keeper",
-          "name": "The Playoff Delta fills worker reads the index and keeps each fill home lacks, with its season. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": [
-            "server:apps/servers/file_host/src/pd_fills",
-            "server:crates/db/pd_fill"
-          ]
-        },
-        {
-          "id": "speaker",
-          "name": "Home's Kokoro speaker says each scene, the same audio for the same words. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": ["server:infra/kokoro"]
-        },
-        {
-          "id": "stage",
-          "name": "The published home-network app, pinned by digest, serves Playoff Delta's stage to the worker. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": ["server:infra/compose/call-render.yml"]
-        },
-        {
-          "id": "render",
-          "name": "The render worker's playoff-delta job records the stage, renders each voiced fill without a video, and keeps it. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": [
-            "server:infra/render",
-            "some-ui:infra/render/Dockerfile",
-            "some-ui:apps/www/stage",
-            "server:apps/servers/file_host/src/pd_fills/render.rs",
-            "some-ui:apps/www/tests/record/playoff-delta.ts"
-          ]
-        },
         {
           "id": "videos",
           "name": "Home lists the episodes it holds, serves each episode's video in parts, keeps its YouTube link and lets it go from My data, by the call's code. Ours, on home.",
@@ -6807,14 +6790,9 @@
       ],
       "signals": [
         {
-          "says": "Slack is told when home stops reading the fills or every read fails (PK2); a fill the routine never wrote is not seen here.",
+          "says": "The phone's Playoff Delta list shows each video home keeps, with its link once recorded, and My data each let-go's receipt; nothing tells me if a let-go step stops working.",
           "status": "live",
-          "ref": "server:infra/prometheus/rules/home.yml"
-        },
-        {
-          "says": "Slack is told when a voiced fill's render fails or waits 3 hours unattempted (PK5), and when the render worker stops passing (CW5); it does not say why a render failed, which the worker's log file on the drive does.",
-          "status": "live",
-          "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+          "ref": "some-ui:apps/www/src/components/call-videos.tsx"
         }
       ],
       "checks": []
