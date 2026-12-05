@@ -133,12 +133,12 @@ request goes to the real network.
   where the server would still serve it. Nothing on the phone loads a lesson
   by a key it saved: a session stores a level.
 
-| Served on the device                                      | From                                                     |
-| --------------------------------------------------------- | -------------------------------------------------------- |
-| `/sessions*`                                              | the `sessions` table                                     |
-| `/shelf/:activity[/:key]`                                 | `learner_shelf` (keep a pasted lesson or your own round) |
-| `/curriculum/manifest[.json]`, `/curriculum/:key`         | `curriculum`, filled by a sync from home                 |
-| `/auth/session`, `/signals`, `/presence/lease`, `/push/*` | see above                                                |
+| Served on the device                              | From                                                     |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| `/sessions*`                                      | the `sessions` table                                     |
+| `/shelf/:activity[/:key]`                         | `learner_shelf` (keep a pasted lesson or your own round) |
+| `/curriculum/manifest[.json]`, `/curriculum/:key` | `curriculum`, filled by a sync from home                 |
+| `/auth/session`                                   | see above                                                |
 
 Anything else answers `file_host`'s plain-text `404`, which is what a server
 too old to have that route would answer.
@@ -207,7 +207,6 @@ holds the APK to it).
   on the phone.
 - **Published content follows its source.** A sync deletes the lessons home
   stopped listing, and skips what would not fit. All of it is reported.
-- **Presence leases** are trimmed to the server's own 16.
 
 The database runs with `auto_vacuum = FULL`, so deleted rows leave the file
 Android backs up.
