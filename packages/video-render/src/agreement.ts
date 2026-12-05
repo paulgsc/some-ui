@@ -228,12 +228,14 @@ function clauseNumbers(clause: string, every = false): Array<Said> {
     if (m === undefined || years.has(k) || years.has(k + 1)) return
     const between = tokens.slice(s.at + 1, m.at).map((t) => t.word)
     const joint = between.findIndex((w) => JOINTS.has(w))
-    // `for` joins only `19 for 20`: `7 passes for 112 yards` is no ratio.
-    if (between[joint] === "for" && between.length !== 1) return
+    // `for` joins only `19 for 20` and `one for every ten`: `7 passes for
+    // 112 yards` is no ratio.
+    const every = between[joint + 1] === "every"
+    if (between[joint] === "for" && !every && between.length !== 1) return
     if (
       joint >= 0 &&
       joint <= RATIO_GAP_WORDS &&
-      between.length - joint - 1 <= RATIO_GAP_WORDS &&
+      between.length - joint - (every ? 2 : 1) <= RATIO_GAP_WORDS &&
       m.value >= s.value
     )
       ratios.set(k, k + 1)
