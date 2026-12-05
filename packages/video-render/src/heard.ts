@@ -7,6 +7,8 @@
  * `third`).
  */
 
+import type { LcsStep } from "@some-ui/core-utils"
+
 /** One word as home heard it (`some-ui.voice-transcript/1`, `words`). */
 export type HeardWord = {
   readonly text: string
@@ -321,6 +323,21 @@ function spokenNumber(
       }
 }
 
+/** Words that carry nothing, which one hearing writes and another leaves out. */
+const FILLERS: ReadonlySet<string> = new Set([
+  "ah",
+  "eh",
+  "er",
+  "erm",
+  "hm",
+  "hmm",
+  "mm",
+  "mhm",
+  "uh",
+  "uhm",
+  "um",
+])
+
 /** A word as compared, and the first and last of the raw words it came from. */
 export type Token = {
   readonly word: string
@@ -337,6 +354,8 @@ export function tokenized(raw: ReadonlyArray<string>): Array<Token> {
     text
       // A minus before a numeral is a sign, not a hyphen between words.
       .replace(/^[-\u2212](?=\d)/, "minus-")
+      // A percent sign is the word it is said as: `9%` is `9 percent`.
+      .replaceAll("%", "-percent-")
       .split(/[-\u2013\u2014]/)
       .map(normalized)
       .filter((word) => word !== "")
@@ -360,3 +379,51 @@ export function tokenized(raw: ReadonlyArray<string>): Array<Token> {
   }
   return out
 }
+
+/** A stretch of two word lists' alignment where they part: `a`'s words, `b`'s, and its place among the gaps. */
+export type Gap<T> = {
+  readonly a: Array<T>
+  readonly b: Array<T>
+  readonly side: number
+}
+
+/** An alignment in order: each word both have, and each gap. */
+export type Segment<T> =
+  | { readonly kind: "both"; readonly a: T; readonly b: T }
+  | ({ readonly kind: "gap" } & Gap<T>)
+
+/** `steps` as segments: each word both have, and each run where they part. */
+export function segmentsOf<T>(
+  steps: ReadonlyArray<LcsStep<T>>
+): Array<Segment<T>> {
+  const segments: Array<Segment<T>> = []
+  let open: Gap<T> | null = null
+  let sides = 0
+  for (const step of steps) {
+    if (step.kind === "both") {
+      open = null
+      segments.push(step)
+      continue
+    }
+    if (open === null) {
+      open = { a: [], b: [], side: sides }
+      sides += 1
+      segments.push({ kind: "gap", ...open })
+    }
+    if (step.kind === "a") open.a.push(step.a)
+    else open.b.push(step.b)
+  }
+  return segments
+}
+
+/** Every raw word index `tokens` came from, in order, each once. */
+export function rawOf(tokens: ReadonlyArray<Token>): Array<number> {
+  const indices = new Set<number>()
+  for (const token of tokens)
+    for (let at = token.first; at <= token.last; at += 1) indices.add(at)
+  return [...indices].sort((a, b) => a - b)
+}
+
+/** Whether a gap holds more than fillers. */
+export const differs = (gap: Gap<Token>): boolean =>
+  [...gap.a, ...gap.b].some((token) => !FILLERS.has(token.word))
