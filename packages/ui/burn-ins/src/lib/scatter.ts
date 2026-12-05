@@ -54,6 +54,10 @@ const AxisSchema = z
     to: z.number(),
   })
   .refine((a) => a.from < a.to, "an axis ends before it starts")
+  .refine(
+    (a) => Number.isFinite(a.to - a.from),
+    "an axis spans too far to draw"
+  )
 
 const PointSchema = z.strictObject({
   x: z.number(),

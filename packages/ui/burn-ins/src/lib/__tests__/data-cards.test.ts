@@ -216,6 +216,13 @@ describe("the scatter card", () => {
     expect(
       refused("scatter", {
         ...axes,
+        x: { name: "X", from: -1e308, to: 1e308 },
+        points: [{ x: 1e308, y: 0.5 }],
+      })
+    ).toContain("an axis spans too far to draw")
+    expect(
+      refused("scatter", {
+        ...axes,
         points: [{ x: 0.5, y: 0.5, label: "name ".repeat(40).trim() }],
       })
     ).toContain("point 1: its label doesn't fit")
