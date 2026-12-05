@@ -297,6 +297,26 @@ export const SAMPLES: Readonly<
       },
     ],
   },
+  // A made-up conversation essay's bar: three tallies, counting up.
+  "title-bar": {
+    title: "Does a fan's hunch beat the numbers?",
+    chips: [
+      { label: "TD", tone: "green" },
+      { label: "FLAG", tone: "yellow" },
+      { label: "OFFSET", tone: "violet" },
+    ],
+    states: [
+      { fromMs: 0, section: "The hunch", counts: [0, 0, 0] },
+      { fromMs: 2000, section: "Bet 1 of 3", counts: [1, 0, 0] },
+      { fromMs: 4000, section: "Bet 2 of 3", counts: [1, 1, 0] },
+    ],
+  },
+  disclosure: {
+    lines: [
+      { text: "The hunch: Mochi, the owner", tone: "owner" },
+      { text: "The numbers and Tin Bird: an agent", tone: "agent" },
+    ],
+  },
 }
 
 export const samplesOf = (kind: Kind): ReadonlyArray<BurnInData["params"]> =>

@@ -120,6 +120,16 @@ export const WORDS = {
       about:
         "Tin Bird or Mochi over the card, in a corner or the center, close up or far off, feeling what the scene asks; it covers what it covers.",
     },
+    "title-bar": {
+      name: "Title bar",
+      about:
+        "Across the top of a conversation essay: its title, the section it is in, and a chip for each tally, which counts up as the video goes.",
+    },
+    disclosure: {
+      name: "Disclosure",
+      about:
+        "Who made what, in the lower third above the captions: a line for the owner's part and a line for the agent's, each in its own colour.",
+    },
   } satisfies Record<Kind, { name: string; about: string }>,
   lookHeading: "Look",
   looks: {
@@ -211,6 +221,16 @@ export const WORDS = {
       about:
         "Tin Bird and Mochi drawn from the cast, breathing, blinking and glancing on a seed, so the same moment always looks the same.",
     },
+    "sideline-v1": {
+      name: "Sideline",
+      about:
+        "A dark green bar with a red rule under it: the title in white, the section in steel, each chip a pill in its tone.",
+    },
+    "lower-third-v1": {
+      name: "Lower third",
+      about:
+        "A dark plate as wide as its longest line: the owner's part in gold, the agent's in steel.",
+    },
     "badge-v1": {
       name: "Badge",
       about:
@@ -233,7 +253,9 @@ export const WORDS = {
     | "bars-v2"
     | "pair-v1"
     | "scatter-v1"
-    | "cast-v1",
+    | "cast-v1"
+    | "sideline-v1"
+    | "lower-third-v1",
     { name: string; about: string }
   >,
   templateHeading: "Which card",

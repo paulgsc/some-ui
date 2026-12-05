@@ -1,0 +1,60 @@
+/** @vitest-environment node */
+import { createHash } from "node:crypto"
+import {
+  DESIGNS,
+  frameAt,
+  prepare,
+  runtimeMs,
+  type Kind,
+} from "@burn-ins/lib/burn-in"
+import { frameName, FRAMES } from "@burn-ins/lib/geometry"
+import { samplesOf, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
+import { describe, expect, it } from "vitest"
+
+/** Every kind the cards layout holds, all drawn there before the sideline layouts (PDIP2, #3668). */
+const CARDS_KINDS: ReadonlyArray<Kind> = [
+  "captions",
+  "headline",
+  "card",
+  "authorship",
+  "game-card",
+  "preview-mark",
+  "status-badge",
+  "terminal",
+  "cheat-sheet",
+  "legend",
+  "rule",
+  "flow",
+  "bars",
+  "stat-pair",
+  "scatter",
+  "host",
+]
+
+/** Every sample of every cards kind, in every design, drawn every 50 ms. */
+function drawn(): string {
+  const out: Array<unknown> = []
+  for (const frame of FRAMES)
+    for (const kind of CARDS_KINDS)
+      for (const design of DESIGNS[kind])
+        for (const [i, params] of samplesOf(kind).entries()) {
+          const p = prepare({ kind, design, params }, frame)
+          const at = `${frameName(frame)} ${kind} ${design} ${i}`
+          if (!p.ok) {
+            out.push([at, p.problems])
+            continue
+          }
+          const total = runtimeMs(p.value) ?? STILL_SAMPLE_MS
+          for (let t = 0; t <= total; t += 50)
+            out.push([at, t, frameAt(p.value, t)])
+        }
+  return createHash("sha256").update(JSON.stringify(out)).digest("hex")
+}
+
+describe("the cards layout", () => {
+  it("draws every sample exactly as it did before layouts were a family", () => {
+    expect(drawn()).toBe(
+      "9abde1237b726f5e46091e9bec348a6737da2aa4f2f0e85cc17441f9d86a5252"
+    )
+  })
+})
