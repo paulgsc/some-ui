@@ -13,7 +13,16 @@
  *   already has (README, "The deploy relay").
  */
 
-import { COMMIT, isInstant, NOTE_ID, shapeRefusal } from "./shape-checks"
+import {
+  COMMIT,
+  CONTROL,
+  EDGE_SPACE,
+  isCount,
+  isInstant,
+  LINE_BREAK,
+  NOTE_ID,
+  shapeRefusal,
+} from "./shape-checks"
 
 /** A deploy file's name: `<prefix>-<serial>.json`, then `-<n>` from 2 to 99 for a later one of the same serial. */
 export function deployName(prefix: "deploy" | "deployed"): RegExp {
@@ -53,8 +62,6 @@ const OUTCOMES: ReadonlySet<unknown> = new Set([
 
 /** The longest reason home gives, in characters. */
 const REASON_CHARS_MAX = 500
-// eslint-disable-next-line no-control-regex -- the point is to find control characters
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
 
 const NO_IMAGE_ASK =
   "a deploy ask names a release by its serial and commit, nothing else"
@@ -68,11 +75,7 @@ function releaseRefusal(
   pattern: RegExp
 ): string | null {
   const { serial, commit } = body
-  if (
-    typeof serial !== "number" ||
-    !Number.isSafeInteger(serial) ||
-    serial < 1
-  ) {
+  if (!isCount(serial)) {
     return "serial must be the release's serial, a whole number from 1"
   }
   if (typeof commit !== "string" || !COMMIT.test(commit)) {
@@ -141,11 +144,13 @@ export function deployAppliedRefusal(
   }
   if (
     typeof reason !== "string" ||
-    reason.trim() === "" ||
+    reason === "" ||
+    EDGE_SPACE.test(reason) ||
     [...reason].length > REASON_CHARS_MAX ||
-    CONTROL.test(reason)
+    CONTROL.test(reason) ||
+    LINE_BREAK.test(reason)
   ) {
-    return `reason must say why, in 1 to ${String(REASON_CHARS_MAX)} characters on one line`
+    return `reason must say why, in 1 to ${String(REASON_CHARS_MAX)} characters on one line with no space at either end`
   }
   return null
 }

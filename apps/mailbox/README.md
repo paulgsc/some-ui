@@ -151,7 +151,7 @@ WebSocket open on `GET /v1/bell`, and the mailbox rings it there (MBP1,
 [#2142](https://github.com/paulgsc/some-ui/issues/2142); the owner chose push on 2026-10-26).
 
 - **A ring** is the text `{"ring":"<folder>"}` and nothing else (MB6). It goes out after a put
-  that adds a file (`201`, never an `unchanged` repeat) to a folder home reads (`brief`,
+  that adds a file (`201`, never an `unchanged` repeat) to a folder home's pass reads (`brief`,
   `scene`, `drama`, `run`, `leetype` and `picked`, as paulgsc/server's `mailbox::pass::READS`,
   which takes `picked` with home's half of CONVEYOR3), and after
   the routine opens an ask for an archived file (`202`), with the ask's folder. A ring does
@@ -597,7 +597,7 @@ not spend D1 quota. Opening the bell runs no query at all.
 
 Each is written for review, one hunk at a time (`REVIEW.md`; `CLAUDE.md`, "Gray-area
 invariants"). One line of each is in the doc comment of the module that holds its fact: MB2's
-in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/shapes.ts`, `src/routes.ts` and
+in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/shapes.ts`, `src/deploy-shapes.ts`, `src/routes.ts` and
 `src/core.ts`; MB3's in `src/authenticate.ts`; MB4's in `src/core.ts`; MB5's in `src/store.ts`
 and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/shapes.ts` and
 `src/index-shapes.ts`. The sections below say how each was checked when this workspace landed.

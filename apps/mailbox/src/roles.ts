@@ -81,10 +81,11 @@ export const ASKED: ReadonlyArray<Folder> = RECORDS.filter(
 )
 
 /**
- * What home reads: the folders paulgsc/server's `mailbox::pass::READS` lists,
+ * What home's mailbox pass reads: the folders paulgsc/server's `mailbox::pass::READS` lists,
  * and `picked`, which home's half of CONVEYOR3 adds there once this is
  * deployed (paulgsc/some-ui#2875).
- * A file added to one rings the bell (`RINGS`).
+ * A file added to one rings the bell (`RINGS`). Home also reads `deploy`, on
+ * a timer of its own, which is no part of the pass and rings nothing (`ROLES`).
  */
 export const HOME_READS: ReadonlyArray<Folder> = [
   "brief",

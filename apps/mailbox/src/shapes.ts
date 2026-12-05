@@ -15,7 +15,10 @@
 import {
   AUDIO_KEY,
   COMMIT,
+  CONTROL,
   DRIVE_KEY,
+  EDGE_SPACE,
+  isCount,
   isInstant,
   isRecord,
   LANGUAGE,
@@ -389,22 +392,10 @@ const PICKED_KEYS: ReadonlySet<string> = new Set([
 /** Home's bounds on a take's labels (`conveyor::MAX_LABELS`, `MAX_LABEL_CHARS` in paulgsc/server). */
 const LABELS_MAX = 8
 const LABEL_CHARS_MAX = 32
-// eslint-disable-next-line no-control-regex -- the point is to find control characters
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
-/**
- * Space at either end, as Rust's `str::trim` takes it (Unicode White_Space,
- * which leaves out U+FEFF, unlike JavaScript's `trim`): home trims a label so.
- */
-const EDGE_SPACE = /^\p{White_Space}|\p{White_Space}$/u
 /** `<owner>/<repo>#<n>`, as home's `conveyor::is_issue` reads it. */
 const ISSUE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}#[1-9]\d{0,8}$/
 const NO_AUDIO_TAKE = "a take carries no audio: home keeps the audio"
 const NO_DRIVE_TAKE = "a take names no Drive file: home keeps the audio"
-
-/** A move's number on home: a whole number from 1. */
-function isMoveSeq(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1
-}
 
 /** Labels as home keeps them: at most 8, each 1 to 32 printable characters with no space at either end. */
 function isLabels(value: unknown): boolean {
@@ -428,7 +419,7 @@ function moveNameRefusal(
   if (typeof body.note !== "string" || !NOTE_ID.test(body.note)) {
     return "note must be the take's id"
   }
-  if (!isMoveSeq(body.seq)) {
+  if (!isCount(body.seq)) {
     return "seq must be the ready-for-pickup move's number"
   }
   if (name !== `${folder}-${body.note}-${String(body.seq)}.json`) {

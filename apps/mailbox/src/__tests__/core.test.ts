@@ -3719,10 +3719,26 @@ describe("the deploy relay (#3677)", () => {
     expect(
       (await send(d, "GET", "/v1/deployed/items", { token: HOME })).status
     ).toBe(403)
+    expect(
+      (
+        await put(d, "deployed", "deployed-205.json", {
+          token: ARCHIVE,
+          body: JSON.stringify(READY),
+        })
+      ).status
+    ).toBe(403)
     for (const folder of ["deploy", "deployed"]) {
-      expect(
-        (await send(d, "GET", `/v1/${folder}/items`, { token: ARCHIVE })).status
-      ).toBe(200)
+      for (const token of [ROUTINE, ARCHIVE]) {
+        expect(
+          (await send(d, "GET", `/v1/${folder}/items`, { token })).status
+        ).toBe(200)
+      }
+      // No role lists asks to put either back: nothing archives them.
+      for (const token of [ROUTINE, HOME, ARCHIVE]) {
+        expect(
+          (await send(d, "GET", `/v1/${folder}/wanted`, { token })).status
+        ).toBe(403)
+      }
     }
   })
 
@@ -3823,8 +3839,18 @@ describe("the deploy relay (#3677)", () => {
       "reason must say why",
     ],
     [
+      "a reason over a line separator",
+      { ...ROLLED_BACK, reason: "a\u2028b" },
+      "reason must say why",
+    ],
+    [
+      "a reason with space at its end",
+      { ...ROLLED_BACK, reason: "went back " },
+      "reason must say why",
+    ],
+    [
       "a reason too long",
-      { ...ROLLED_BACK, reason: "no ".repeat(167) },
+      { ...ROLLED_BACK, reason: "no, ".repeat(126).trimEnd() },
       "reason must say why",
     ],
     ["no time", { ...READY, at: 7 }, "at must be"],
