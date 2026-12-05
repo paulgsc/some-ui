@@ -11,6 +11,7 @@
 import type { BurnInData, Kind } from "./burn-in"
 import { SAMPLE, SIDELINE_SAMPLE } from "./captions/sample"
 import type { GameCardParams, GameCardTemplate } from "./game-card"
+import type { HostParams } from "./host"
 
 /** How long the preview plays a kind whose text holds still. */
 export const STILL_SAMPLE_MS = 6000
@@ -72,6 +73,65 @@ const SAMPLE_STAMP = {
   sources: ["paulgsc/some-ui@5f3dd29"],
   date: "2026-11-14",
 }
+
+/** The host's sample: both characters, a beat each way (HOST1). */
+const HOST_SAMPLE = {
+  seed: 7,
+  beats: [
+    {
+      atMs: 0,
+      character: "mochi",
+      emotion: "question",
+      shot: "medium",
+      placement: "bottom-left",
+      speaking: true,
+      words: [
+        { startMs: 200, endMs: 460, stress: 0.8 },
+        { startMs: 530, endMs: 790 },
+        { startMs: 860, endMs: 1120 },
+        { startMs: 1190, endMs: 1450 },
+        { startMs: 1520, endMs: 1780, stress: 0.8 },
+      ],
+    },
+    {
+      atMs: 2000,
+      character: "tin-owlet",
+      emotion: "curious",
+      shot: "long",
+      placement: "bottom-right",
+      speaking: true,
+      lookAt: { x: 0.3, y: 0.3 },
+      target: { x: 0.3, y: 0.3 },
+      words: [
+        { startMs: 2200, endMs: 2460, stress: 0.8 },
+        { startMs: 2530, endMs: 2790, cue: true },
+        { startMs: 2860, endMs: 3120 },
+        { startMs: 3190, endMs: 3450 },
+        { startMs: 3520, endMs: 3780, stress: 0.8 },
+      ],
+    },
+    {
+      atMs: 4000,
+      character: "tin-owlet",
+      emotion: "happy",
+      shot: "close-up",
+      placement: "center",
+      speaking: true,
+      opacity: 0.85,
+      words: [
+        { startMs: 4200, endMs: 4460, stress: 0.8 },
+        { startMs: 4530, endMs: 4790 },
+        {
+          startMs: 4860,
+          endMs: 5120,
+          notes: [{ emotion: "curious", weight: 0.9 }],
+        },
+        { startMs: 5190, endMs: 5450 },
+        { startMs: 5520, endMs: 5780, stress: 0.8 },
+      ],
+    },
+  ],
+} satisfies HostParams
 
 /** One sample for each kind but a game card, which has one per template. */
 export const SAMPLES: Readonly<
@@ -240,63 +300,7 @@ export const SAMPLES: Readonly<
     wins: "the README",
   },
   // Mochi asks, Tin Bird answers from the corner, pointing at the card, then comes in close.
-  host: {
-    seed: 7,
-    beats: [
-      {
-        atMs: 0,
-        character: "mochi",
-        emotion: "question",
-        shot: "medium",
-        placement: "bottom-left",
-        speaking: true,
-        words: [
-          { startMs: 200, endMs: 460, stress: 0.8 },
-          { startMs: 530, endMs: 790 },
-          { startMs: 860, endMs: 1120 },
-          { startMs: 1190, endMs: 1450 },
-          { startMs: 1520, endMs: 1780, stress: 0.8 },
-        ],
-      },
-      {
-        atMs: 2000,
-        character: "tin-owlet",
-        emotion: "curious",
-        shot: "long",
-        placement: "bottom-right",
-        speaking: true,
-        lookAt: { x: 0.3, y: 0.3 },
-        target: { x: 0.3, y: 0.3 },
-        words: [
-          { startMs: 2200, endMs: 2460, stress: 0.8 },
-          { startMs: 2530, endMs: 2790, cue: true },
-          { startMs: 2860, endMs: 3120 },
-          { startMs: 3190, endMs: 3450 },
-          { startMs: 3520, endMs: 3780, stress: 0.8 },
-        ],
-      },
-      {
-        atMs: 4000,
-        character: "tin-owlet",
-        emotion: "happy",
-        shot: "close-up",
-        placement: "center",
-        speaking: true,
-        opacity: 0.85,
-        words: [
-          { startMs: 4200, endMs: 4460, stress: 0.8 },
-          { startMs: 4530, endMs: 4790 },
-          {
-            startMs: 4860,
-            endMs: 5120,
-            notes: [{ emotion: "curious", weight: 0.9 }],
-          },
-          { startMs: 5190, endMs: 5450 },
-          { startMs: 5520, endMs: 5780, stress: 0.8 },
-        ],
-      },
-    ],
-  },
+  host: HOST_SAMPLE,
   // A made-up conversation essay's bar: three tallies, counting up.
   "title-bar": {
     title: "Does a fan's hunch beat the numbers?",
@@ -322,9 +326,22 @@ export const SAMPLES: Readonly<
 /** A conversation's captions, each line naming its speaker (PDIP2). */
 export const SIDELINE_CAPTIONS = { lines: SIDELINE_SAMPLE }
 
+/**
+ * The host's sample cut to one character each, as a conversation essay's
+ * sideline draws it (PDIP2): Mochi on the left, Tin Bird on the right.
+ */
+export const SIDELINE_HOSTS: ReadonlyArray<BurnInData["params"]> = (
+  ["mochi", "tin-owlet"] as const
+).map((character) => ({
+  ...HOST_SAMPLE,
+  beats: HOST_SAMPLE.beats.filter((b) => b.character === character),
+}))
+
 export const samplesOf = (kind: Kind): ReadonlyArray<BurnInData["params"]> =>
   kind === "game-card"
     ? Object.values(GAME_CARD_SAMPLES)
     : kind === "captions"
       ? [SAMPLES.captions, SIDELINE_CAPTIONS]
-      : [SAMPLES[kind]]
+      : kind === "host"
+        ? [SAMPLES.host, ...SIDELINE_HOSTS]
+        : [SAMPLES[kind]]

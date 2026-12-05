@@ -106,6 +106,7 @@ import {
   drawHost,
   HOST_DESIGNS,
   hostAt,
+  hostBox,
   HostParamsSchema,
   type HostDrawing,
   type HostFrame,
@@ -257,8 +258,14 @@ const REGIONS_OF = {
   bars: { cards: ["header", "body"] },
   "stat-pair": { cards: ["header", "body"] },
   scatter: { cards: ["header", "body"] },
-  // None: the host floats over the card, wherever it sits (C1485, `./host`).
-  host: { cards: [] },
+  // None in the cards layout: the host floats over the card, wherever it
+  // sits (C1485, `./host`). On the sideline it stands on its character's
+  // own sideline, and claims it; a card's panel covers the left one.
+  host: {
+    cards: [],
+    "sideline-talk": ["stage-left", "stage-right"],
+    "sideline-card": ["stage-right"],
+  },
   // Over the whole video: one box in every sideline layout (`./geometry`).
   "title-bar": {
     "sideline-talk": ["title-bar"],
@@ -279,25 +286,54 @@ export const layoutsOfKind = (kind: Kind): ReadonlyArray<Layout> => {
 }
 
 /**
- * Why a burn-in drawn over scenes in `spans` (a whole video's, every
- * scene's layout) can't be: each layout it isn't drawn in, by name; empty
- * when it is drawn in all of them. One drawn in every layout it spans holds
- * still across them, since a region's name keeps one box in every layout
- * of a frame (`./geometry`).
+ * Why a burn-in drawn in `own` layout over scenes in `spans` (a whole
+ * video's: every scene's layout) can't be. It is recorded once, in its own
+ * layout, so in each other layout it must be drawn, and drawn the same:
+ * every reason it can't be prepared there, and every layout it would be
+ * drawn differently in (a host stands on its sideline in one, floats in
+ * another), each said once with the layouts it comes up in. It is prepared
+ * in each, not read from `REGIONS_OF`, since whether a kind draws there
+ * turns on its params (a Mochi host has no sideline in `sideline-card`).
+ * One that can't be drawn in its own layout is left to the recorder's
+ * `load`, which says why and marks a refusal for fit (`./parsed`).
  */
 export function spanProblems(
   b: BurnInData,
-  spans: ReadonlyArray<Layout>
+  own: Layout,
+  spans: ReadonlyArray<Layout>,
+  frame: FrameSize
 ): ReadonlyArray<string> {
-  if (!isKind(b.kind)) return []
-  const drawn = layoutsOfKind(b.kind)
-  const missing = spans.filter((l) => !drawn.includes(l))
-  return missing.length === 0
-    ? []
-    : [
-        `${burnInName(b)}: it is drawn in the ${drawn.join(" or ")} layout, not ${missing.join(" or ")}, which a scene under it uses`,
-      ]
+  const mine = prepare(b, frame, own)
+  if (!mine.ok) return []
+  const drawn = sameness(mine.value)
+  // Each problem once, with every layout it comes up in.
+  const layoutsOf = new Map<string, Array<Layout>>()
+  const add = (problem: string, layout: Layout): void => {
+    layoutsOf.set(problem, [...(layoutsOf.get(problem) ?? []), layout])
+  }
+  for (const layout of new Set(spans)) {
+    if (layout === own) continue
+    const p = prepare(b, frame, layout)
+    if (!p.ok) for (const problem of p.problems) add(problem, layout)
+    else if (sameness(p.value) !== drawn)
+      add(
+        `${burnInName(b)}: it is drawn differently there than in the ${own} layout it is recorded in`,
+        layout
+      )
+  }
+  return [...layoutsOf].map(
+    ([problem, layouts]) =>
+      `${problem} (in the ${layouts.join(" and ")} layout of a scene under it)`
+  )
 }
+
+/**
+ * What a prepared burn-in draws, as a key. Its geometry is kept: captions
+ * carry one and draw from its band, so leaving it out could call two
+ * bands the same; a kind drawn from its own region alone carries none, so
+ * it compares equal wherever that region keeps its box.
+ */
+const sameness = (p: Prepared): string => JSON.stringify(p)
 
 /** The regions `kind` draws in, in `layout`; empty when it isn't drawn there. */
 export const regionsOfKind = (
@@ -521,6 +557,8 @@ export type BurnInFrame =
       readonly kind: "host"
       readonly design: (typeof HOST_DESIGNS)[number]
       readonly frame: HostFrame
+      /** On a sideline (PDIP2): it claims the box it is drawn in; absent, it floats (C1485). */
+      readonly staged?: true
     }
   | {
       readonly kind: "title-bar"
@@ -684,6 +722,16 @@ function prepareSideline(
       if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
       return prepareCaptions(name, b, g)
     }
+    case "host": {
+      if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
+      const c = checked(name, HOST_DESIGNS, b, HostParamsSchema, drawHost, g)
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
+          }
+        : c
+    }
     case "headline":
     case "card":
     case "authorship":
@@ -697,8 +745,7 @@ function prepareSideline(
     case "flow":
     case "bars":
     case "stat-pair":
-    case "scatter":
-    case "host": {
+    case "scatter": {
       return notIn(name, kind, g.layout)
     }
     default: {
@@ -983,7 +1030,12 @@ export function frameAt(p: Prepared, t: number): BurnInFrame {
       return { kind: p.kind, design: p.design, frame: scatterAt(p.drawing, t) }
     }
     case "host": {
-      return { kind: p.kind, design: p.design, frame: hostAt(p.drawing, t) }
+      return {
+        kind: p.kind,
+        design: p.design,
+        frame: hostAt(p.drawing, t),
+        ...(p.drawing.stage === null ? {} : { staged: true as const }),
+      }
     }
     case "title-bar": {
       return {
@@ -1052,8 +1104,9 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
       return scatterBoxes(f.frame)
     }
     case "host": {
-      // None: the host claims no region and covers what it covers (C1485).
-      return []
+      // None in the cards layout: the host claims no region and covers what
+      // it covers (C1485). On a sideline it claims where it stands.
+      return f.staged === true ? hostBox(f.frame) : []
     }
     default: {
       return assertNever(f)
