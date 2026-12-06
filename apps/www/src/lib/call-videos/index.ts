@@ -46,9 +46,9 @@ function create(feed: Feed): Made {
       if (asked.kind === "unreachable") return { kind: "away" }
       return readEpisodes(asked.answer)
     },
-    async part(key, start, end) {
+    async part(key, start, end, cut) {
       const asked = await askWhileBusy(() =>
-        askVideoPart(feed, key, start, end)
+        askVideoPart(feed, key, start, end, cut)
       )
       return partOf(asked)
     },

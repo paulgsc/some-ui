@@ -98,6 +98,34 @@ export const EPISODES_FIXTURES = {
   "episodes-trouble": routed(
     shown({ ...LISTS, "playoff-delta": { kind: "away" } }, "all")
   ),
+  // A conversation's episode in both cuts above the weekly story's legacy
+  // weeks (PDG2 d3, the owner's prototype).
+  "episodes-playoff-delta": routed(
+    shown(
+      {
+        ...LISTS,
+        "playoff-delta": {
+          kind: "read",
+          episodes: [
+            episode("week-12-2026-12-06", {
+              title:
+                "Does the 49ers offense have an author, or only a schedule that flatters it?",
+              origin: "conversation",
+              cuts: [
+                { cut: "portrait", videoBytes: 1_000, durationMs: 300_000 },
+                { cut: "landscape", videoBytes: 1_200, durationMs: 300_000 },
+              ],
+              durationMs: 300_000,
+            }),
+            ...(LISTS["playoff-delta"].kind === "read"
+              ? LISTS["playoff-delta"].episodes
+              : []),
+          ],
+        },
+      },
+      "playoff-delta"
+    )
+  ),
   "episodes-unpaired": routed(
     shown({ ...LISTS, call: { kind: "unpaired" } }, "all")
   ),

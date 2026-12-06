@@ -13,6 +13,7 @@ import type { EpisodesId } from "./phone-page/episodes"
 const FIXTURES: ReadonlyArray<EpisodesId> = [
   "episodes-all",
   "episodes-call",
+  "episodes-playoff-delta",
   "episodes-trouble",
   "episodes-unpaired",
 ]

@@ -12,6 +12,7 @@ import type { JSX, ReactNode } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import { cn, dayOf, weekOf } from "@some-ui/core-utils"
 import { Button, Dot, Reading } from "@some-ui/shared"
+import type { Cut } from "@some-ui/video-render"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
@@ -22,7 +23,7 @@ import {
   videosRefresher,
 } from "@/lib/call-videos"
 import type { Feed } from "@/lib/call-videos/model"
-import { FEEDS } from "@/lib/call-videos/model"
+import { cutsOf, FEEDS } from "@/lib/call-videos/model"
 import { FEED_WORDS } from "@/lib/call-videos/words"
 import { useMinuteClock } from "@/lib/clock"
 import type { Chip, FeedView, Row, Trouble } from "@/lib/episodes-feed"
@@ -102,6 +103,25 @@ const Thumb = ({ row }: { row: Row }): JSX.Element => {
   )
 }
 
+/** A cut's shape: the phone held upright or sideways. */
+const CutShape = ({ cut }: { cut: Cut }): JSX.Element => (
+  <svg
+    aria-hidden
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+  >
+    {cut === "portrait" ? (
+      <rect x="7" y="2" width="10" height="20" rx="2" />
+    ) : (
+      <rect x="2" y="7" width="20" height="10" rx="2" />
+    )}
+  </svg>
+)
+
 /** What a row's dot says: its standing, or how many of its parts are up. */
 function statusWords(row: Row): string {
   if (row.parts.length === 1) return WORDS.status[rowStatus(row)]
@@ -144,6 +164,23 @@ const EpisodeRow = ({ row }: { row: Row }): JSX.Element => {
               </span>
             )}
           </span>
+          {cutsOf(first).length > 1 && (
+            <span
+              aria-label={WORDS.cuts(cutsOf(first).map((c) => WORDS.cut[c]))}
+              className="flex flex-wrap gap-1.5"
+            >
+              {cutsOf(first).map((c) => (
+                <span
+                  key={c}
+                  aria-hidden
+                  className="bg-card inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold"
+                >
+                  <CutShape cut={c} />
+                  {WORDS.cut[c]}
+                </span>
+              ))}
+            </span>
+          )}
         </span>
       </Link>
       {row.parts.length > 1 && (

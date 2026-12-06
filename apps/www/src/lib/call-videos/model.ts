@@ -7,7 +7,7 @@
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { assertNever, readAs } from "@some-ui/core-utils"
-import { CUTS } from "@some-ui/video-render"
+import { CUTS, type Cut } from "@some-ui/video-render"
 import { z } from "zod"
 
 import type { Feed } from "@/lib/feeds"
@@ -103,6 +103,54 @@ const EpisodesSchema = z.object({ episodes: z.array(EpisodeSchema) })
 
 /** An episode of a feed, as home lists it (`GET /feeds/:feed/videos`). */
 export type Episode = z.infer<typeof EpisodeSchema>
+
+/** The cuts home keeps an episode's video in, in `CUTS`' order: none named by a home before cuts. */
+export const cutsOf = (episode: Pick<Episode, "cuts">): ReadonlyArray<Cut> =>
+  (episode.cuts ?? []).map((c) => c.cut)
+
+/**
+ * The cut an episode plays on a phone held `landscape` or not (PDG2 d3):
+ * the one cut for the way it is held where home keeps it, else its first;
+ * `null` for an episode whose home names no cut, its one video.
+ */
+export function cutFor(
+  episode: Pick<Episode, "cuts">,
+  landscape: boolean
+): Cut | null {
+  const cuts = cutsOf(episode)
+  const held: Cut = landscape ? "landscape" : "portrait"
+  return cuts.includes(held) ? held : (cuts[0] ?? null)
+}
+
+/**
+ * What the phone calls one cut's file of an episode: the episode's own key
+ * for its first cut, or none named, as every copy kept before cuts is; and
+ * `<key>.<cut>` for another, a name no key takes (keys hold no `.`).
+ */
+export function fileKey(
+  episode: Pick<Episode, "key" | "cuts">,
+  cut: Cut | null
+): string {
+  return cut === null || cut === cutsOf(episode)[0]
+    ? episode.key
+    : `${episode.key}.${cut}`
+}
+
+/** Every file the phone may keep of an episode, one per cut, its first first. */
+export const fileKeysOf = (
+  episode: Pick<Episode, "key" | "cuts">
+): ReadonlyArray<string> => {
+  const cuts = cutsOf(episode)
+  return cuts.length === 0
+    ? [episode.key]
+    : cuts.map((cut) => fileKey(episode, cut))
+}
+
+/** How many bytes one cut's video is, while home has it; the episode's own for none named. */
+export function cutBytes(episode: Episode, cut: Cut | null): number | null {
+  if (cut === null) return episode.videoBytes
+  return episode.cuts?.find((c) => c.cut === cut)?.videoBytes ?? null
+}
 
 /** What home's list says. */
 export type EpisodesRead =

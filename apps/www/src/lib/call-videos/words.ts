@@ -6,6 +6,7 @@
  */
 import { addDays, clockOf, isoWeeksIn } from "@some-ui/core-utils"
 import { WEEK_ID, weekNumber } from "@some-ui/rust-rounds/entry"
+import type { Cut } from "@some-ui/video-render"
 
 import { essayName, isEssayKey } from "@/lib/cards-essay-key"
 import { FEED_FACTS, PLAYOFF_DELTA_ENDED } from "@/lib/studio-index/words"
@@ -273,7 +274,21 @@ export function episodeName(
   return of > 1 ? `${label}, ${partOf(part, of)}` : label
 }
 
+/**
+ * Each cut of an episode's video, as the owner holds the phone to watch it
+ * (PDG2 d3, the owner's prototype): never the frame's name.
+ */
+export const CUT_WORDS: Readonly<Record<Cut, string>> = {
+  portrait: "Upright",
+  landscape: "Sideways",
+}
+
 export const VIDEOS_WORDS = {
+  /** Which cut plays, and that turning the phone plays the other. */
+  playing: (cut: Cut): string =>
+    cut === "portrait"
+      ? "Playing upright. Turn the phone to watch it sideways."
+      : "Playing sideways. Turn the phone upright to watch it that way.",
   reading: "Reading what home has…",
   away: "Home didn't answer. Try again in a moment.",
   busy: "This phone was busy with home just then. Try again in a moment.",

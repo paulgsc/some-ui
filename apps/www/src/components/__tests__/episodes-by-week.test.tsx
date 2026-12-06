@@ -125,6 +125,27 @@ describe("Studio's Episodes, by week", () => {
     expect(screen.getAllByText("Legacy")).toHaveLength(1)
   })
 
+  it("shows the two cuts an episode home keeps in both, and none on one kept in one (PDG2 d3)", () => {
+    const talk = episode("week-12-2026-12-06", {
+      cuts: [
+        { cut: "portrait", videoBytes: 6, durationMs: 1_000 },
+        { cut: "landscape", videoBytes: 8, durationMs: 1_000 },
+      ],
+    })
+    const week = episode("2026-SF-10", {
+      cuts: [{ cut: "portrait", videoBytes: 6, durationMs: 1_000 }],
+    })
+    draw("playoff-delta", {
+      ...LISTS,
+      "playoff-delta": { kind: "read", episodes: [talk, week] },
+    })
+    expect(
+      screen.getByLabelText("Made to watch upright or sideways")
+    ).toBeTruthy()
+    expect(screen.getAllByText("Upright")).toHaveLength(1)
+    expect(screen.getAllByText("Sideways")).toHaveLength(1)
+  })
+
   it("shows a week's parts on its row, each opening its part", () => {
     draw("call")
     expect(screen.getByText("2 parts, 1 on YouTube")).toBeTruthy()

@@ -55,6 +55,9 @@ describe("keyDay", () => {
     expect(keyDay("cards-essay", "zfs-2026-11-12")).toBe("2026-11-12")
     expect(keyDay("report", "2026-W46")).toBe("2026-11-09")
     expect(keyDay("playoff-delta", "2026-SF-10")).toBeNull()
+    // A conversation's episode is dated by its key (PDG2 d2).
+    expect(keyDay("playoff-delta", "week-12-2026-12-06")).toBe("2026-12-06")
+    expect(keyDay("playoff-delta", "week-12-2026-02-31")).toBeNull()
   })
 
   it("reads none from a key that isn't one", () => {

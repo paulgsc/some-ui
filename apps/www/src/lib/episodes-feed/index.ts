@@ -89,7 +89,14 @@ export function keyDay(feed: Feed, week: string): string | null {
       return isEssayKey(week) ? week.slice(-10) : null
     }
     case "playoff-delta": {
-      return null
+      // A conversation's `<id>-<YYYY-MM-DD>` (PDG2 d2); a legacy week's
+      // `<season>-<TEAM>-<NN>` names no day.
+      const day = week.slice(-10)
+      return week.length > 11 &&
+        week.charAt(week.length - 11) === "-" &&
+        isDay(day)
+        ? day
+        : null
     }
     default: {
       return assertNever(feed)

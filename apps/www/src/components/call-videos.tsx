@@ -14,7 +14,9 @@
 import type { JSX, ReactNode } from "react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { assertNever, formatSize } from "@some-ui/core-utils"
+import { useMediaQuery } from "@some-ui/react-hooks"
 import { Button, Input, Notice, Reading } from "@some-ui/shared"
+import type { Cut } from "@some-ui/video-render"
 
 import type { Feed, FeedVideos } from "@/lib/call-videos"
 import {
@@ -31,7 +33,15 @@ import type {
   ListState,
   VideosState,
 } from "@/lib/call-videos/model"
-import { homeBytes, listedEpisode, standing } from "@/lib/call-videos/model"
+import {
+  cutBytes,
+  cutFor,
+  cutsOf,
+  fileKey,
+  homeBytes,
+  listedEpisode,
+  standing,
+} from "@/lib/call-videos/model"
 import { isLinked } from "@/lib/feeds"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { EpisodeFiles } from "@/components/episode-files"
@@ -44,18 +54,24 @@ const WORDS = VIDEOS_WORDS
  * `src` starting at `ms`, by a media fragment (`#t=`), so the player opens
  * there with no seek of ours to time.
  */
+/** A phone held sideways: the window wider than tall. */
+const LANDSCAPE = "(orientation: landscape)"
+
 const atMoment = (src: string, ms: number): string =>
   `${src}#t=${String(Math.floor(ms / 1000))}`
 
 const Watching = ({
   feed,
   episode,
+  cut,
   fetch,
   videos,
   startAt,
 }: {
   feed: Feed
   episode: Episode
+  /** The cut the phone held as it is plays (`cutFor`), or none named. */
+  cut: Cut | null
   fetch: Fetch | undefined
   videos: FeedVideos
   /** Where the video starts, from its start: a note's moment (TAKES2). */
@@ -73,7 +89,10 @@ const Watching = ({
           playsInline
           className="w-full rounded-lg"
         />
-        <Button size="sm" onClick={() => void videos.share(episode.key)}>
+        {cut !== null && cutsOf(episode).length > 1 && (
+          <p className="text-muted-foreground text-xs">{WORDS.playing(cut)}</p>
+        )}
+        <Button size="sm" onClick={() => void videos.share(episode.key, cut)}>
           {WORDS.share}
         </Button>
         <EpisodeNote feed={feed} episode={episode.key} video={video} />
@@ -83,8 +102,8 @@ const Watching = ({
   return (
     <VideoFetch
       fetch={fetch}
-      bytes={episode.videoBytes}
-      onWatch={() => void videos.watch(episode.key)}
+      bytes={cutBytes(episode, cut)}
+      onWatch={() => void videos.watch(episode.key, cut)}
     />
   )
 }
@@ -137,6 +156,7 @@ const LinkField = ({
 const EpisodeRow = ({
   feed,
   episode,
+  cut,
   fetch,
   save,
   videos,
@@ -144,6 +164,7 @@ const EpisodeRow = ({
 }: {
   feed: Feed
   episode: Episode
+  cut: Cut | null
   fetch: Fetch | undefined
   save: LinkSave | undefined
   videos: FeedVideos
@@ -166,6 +187,7 @@ const EpisodeRow = ({
         <Watching
           feed={feed}
           episode={episode}
+          cut={cut}
           fetch={fetch}
           videos={videos}
           startAt={startAt}
@@ -293,6 +315,9 @@ export const EpisodeScreen = ({
   const { videos, state } = useFeedVideos(feed)
   const { list, said } = state
   const episode = listedEpisode(list, episodeKey)
+  // Turning the phone picks the cut it plays (PDG2 d3, C1721).
+  const landscape = useMediaQuery(LANDSCAPE)
+  const cut = episode === null ? null : cutFor(episode, landscape)
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground text-sm">{FEED_WORDS[feed].intro}</p>
@@ -322,7 +347,8 @@ export const EpisodeScreen = ({
               <EpisodeRow
                 feed={feed}
                 episode={episode}
-                fetch={state.fetches[episode.key]}
+                cut={cut}
+                fetch={state.fetches[fileKey(episode, cut)]}
                 save={state.links[episode.key]}
                 videos={videos}
                 startAt={startAt}
