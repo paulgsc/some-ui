@@ -7,6 +7,7 @@ import {
   PODCAST_POLICY,
   podcastPlan,
   PodcastTimedSchema,
+  TITLE_MOST,
   type MadeTurn,
 } from "@video-render/conversation-podcast"
 import type { TimedWord } from "@video-render/cut-list"
@@ -100,7 +101,7 @@ describe("podcastPlan: what the job makes of a version (HOST13)", () => {
 
 describe("laidPodcast: the turns end to end, on the podcast's clock", () => {
   it("lays the turns in the version's order, a gap between each, each word with who says it", () => {
-    const laid = laidPodcast(VERSION, MADE)
+    const laid = laidPodcast(VERSION, "kokoro", MADE)
     if (!laid.ok) throw new Error(laid.problems.join("\n"))
     const gap = PODCAST_POLICY.gapMs
     expect(laid.value.ms).toBe(900 + gap + 2_000 + gap + 700)
@@ -114,11 +115,25 @@ describe("laidPodcast: the turns end to end, on the podcast's clock", () => {
     expect(laid.value.turns[1]?.words).toEqual([
       word("The", 1_000 + gap, 1_200 + gap),
     ])
+    expect(laid.value.said).toEqual({ model: "kokoro" })
     expect(PodcastTimedSchema.safeParse(laid.value).success).toBe(true)
   })
 
+  it("lays each turn on its exact length, so roundings don't add up", () => {
+    const thirds = MADE.map((m) => ({ ...m, ms: m.ms + 1 / 3 }))
+    const laid = laidPodcast(VERSION, "kokoro", thirds)
+    if (!laid.ok) throw new Error(laid.problems.join("\n"))
+    const gap = PODCAST_POLICY.gapMs
+    expect(laid.value.turns.map((t) => t.startMs)).toEqual([
+      0,
+      Math.round(900 + 1 / 3 + gap),
+      Math.round(2_900 + 2 / 3 + 2 * gap),
+    ])
+    expect(laid.value.ms).toBe(3_600 + 1 + 2 * gap)
+  })
+
   it("names each turn whose audio wasn't made", () => {
-    expect(laidPodcast(VERSION, MADE.slice(1))).toEqual({
+    expect(laidPodcast(VERSION, "kokoro", MADE.slice(1))).toEqual({
       ok: false,
       problems: ["o1: its audio wasn't made"],
     })
@@ -145,10 +160,19 @@ describe("episodeTitle: an episode's title, in the topic's own words", () => {
     expect(episodeTitle("Week twelve\n pick-em")).toBe("Week twelve pick-em")
   })
 
-  it("cuts a long one on a word, and says it was cut", () => {
-    const long = `${"word ".repeat(30)}end.`
-    const title = episodeTitle(long)
-    expect(title.length).toBeLessThanOrEqual(80)
+  it("goes on past an abbreviation", () => {
+    expect(episodeTitle("Why did the U.S. lose? It was close.")).toBe(
+      "Why did the U.S. lose?"
+    )
+    expect(episodeTitle("Cuts, e.g. this one")).toBe("Cuts, e.g. this one")
+  })
+
+  it("cuts a long one on a word, never inside a character, and says it was cut", () => {
+    const title = episodeTitle(`${"word ".repeat(30)}end.`)
+    expect(Array.from(title).length).toBeLessThanOrEqual(TITLE_MOST)
     expect(title.endsWith("word…")).toBe(true)
+    const emoji = episodeTitle("🏈".repeat(70))
+    expect(Array.from(emoji)).toHaveLength(TITLE_MOST)
+    expect(Array.from(emoji).every((c) => c === "🏈" || c === "…")).toBe(true)
   })
 })

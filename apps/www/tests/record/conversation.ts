@@ -21,13 +21,15 @@
  * - **`--stage video`**: the green-lit version, from the podcast's own turn
  *   files in `--out`, as both cuts (`conversationCutLists`): `portrait.mp4`
  *   and `landscape.mp4` in `--out`, each from its own folder `<cut>/`
- *   (its cut list, its cache), and the portrait cut's thumbnail and
- *   description beside them.
+ *   (its cut list, its cache), and the portrait cut's thumbnail beside
+ *   them. It writes no description yet: a conversation's chapters come with
+ *   d3's Episodes row (#3599).
  *
  * It takes the flags every home recorder takes (`CALL_OPTIONS`). Needs
  * `ffmpeg` and `ffprobe` on `PATH`.
  */
 
+import { existsSync } from "node:fs"
 import {
   copyFile,
   mkdir,
@@ -142,7 +144,7 @@ async function madeTurns(
       ])
     made.push({
       turn: turn.id,
-      ms: Math.floor(facts.durationMs),
+      ms: facts.durationMs,
       words: await wordsIn(join(root, turnWordsFile(turn.id))),
     })
   }
@@ -187,9 +189,7 @@ async function podcast(state: ConversationState, root: string): Promise<void> {
         unheard: [],
         noun: "take",
       },
-      (await readdir(at)).filter((name) =>
-        spans.some((s) => name.startsWith(`${s.take}.`))
-      )
+      await readdir(at)
     )
     if (!files.ok)
       fail([`The takes in ${at} don't fit the version:`, ...files.problems])
@@ -222,7 +222,7 @@ async function podcast(state: ConversationState, root: string): Promise<void> {
       console.log(`recorded ${s.file}`)
     }
   }
-  const laid = laidPodcast(version, await madeTurns(root, version))
+  const laid = laidPodcast(version, voice, await madeTurns(root, version))
   if (!laid.ok) fail(laid.problems)
   const ms = await layAudio(
     ports,
@@ -237,7 +237,7 @@ async function podcast(state: ConversationState, root: string): Promise<void> {
   )
   await writeFile(
     join(root, "podcast.timed.json"),
-    `${JSON.stringify({ ...laid.value, ms: Math.min(ms, laid.value.ms) }, null, 1)}\n`
+    `${JSON.stringify({ ...laid.value, ms }, null, 1)}\n`
   )
   console.log(`wrote ${join(root, "podcast.wav")}`)
 }
@@ -297,11 +297,11 @@ async function video(state: ConversationState, root: string): Promise<void> {
       })
       await rename(join(folder, `${cut}.mp4`), join(root, `${cut}.mp4`))
     }
-    // The episode's one thumbnail is its portrait cut's.
-    await copyFile(
-      join(root, "portrait", "thumbnail.png"),
-      join(root, "thumbnail.png")
-    )
+    // The episode's one thumbnail is its portrait cut's: none when its title
+    // didn't fit, as a cards essay's (`writeThumbnail` said why).
+    const thumbnail = join(root, "portrait", "thumbnail.png")
+    if (existsSync(thumbnail))
+      await copyFile(thumbnail, join(root, "thumbnail.png"))
   } finally {
     await browser.close()
     await site.close()

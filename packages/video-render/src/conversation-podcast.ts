@@ -139,7 +139,7 @@ export function podcastPlan(
   return { ok: true, value: { lines, spans } }
 }
 
-/** One turn as made: its audio's length, and its words in ms into it. */
+/** One turn as made: its audio's exact length in ms, and its words in whole ms into it. */
 export type MadeTurn = {
   readonly turn: string
   readonly ms: number
@@ -162,6 +162,13 @@ export const PodcastTimedSchema = z.strictObject({
   schema: z.literal(PODCAST_TIMED_SCHEMA),
   version: z.number().int().min(1),
   ms: z.number().int().positive(),
+  /** Which speaker said the agent's lines, as pinned (`LINE_VOICE_RECIPES`): the credits name it. */
+  said: z.strictObject({
+    model: z.enum(LINE_VOICES),
+    git: z.string().optional(),
+    weights: z.string().optional(),
+    seed: z.number().int().optional(),
+  }),
   turns: z.array(LaidTurnSchema).min(1),
 })
 
@@ -174,6 +181,7 @@ export type PodcastTimed = z.infer<typeof PodcastTimedSchema>
  */
 export function laidPodcast(
   version: PodcastVersion,
+  voice: LineVoice,
   made: ReadonlyArray<MadeTurn>
 ): Parsed<PodcastTimed> {
   const madeOf = new Map(made.map((m) => [m.turn, m]))
@@ -183,18 +191,21 @@ export function laidPodcast(
       ok: false,
       problems: missing.map((t) => `${t.id}: its audio wasn't made`),
     }
+  // Laid on each turn's exact length, as ffmpeg lays them, each start
+  // rounded once, so no turn drifts by the roundings before it.
   let at = 0
   const turns = version.turns.flatMap((t, i) => {
     const m = madeOf.get(t.id)
     if (m === undefined) return []
-    const startMs = at + (i === 0 ? 0 : PODCAST_POLICY.gapMs)
-    at = startMs + m.ms
+    at += i === 0 ? 0 : PODCAST_POLICY.gapMs
+    const startMs = Math.round(at)
+    at += m.ms
     return [
       {
         turn: t.id,
         speaker: t.speaker,
         startMs,
-        endMs: at,
+        endMs: Math.round(at),
         words: m.words.map((w) => ({
           ...w,
           startMs: startMs + w.startMs,
@@ -205,7 +216,13 @@ export function laidPodcast(
   })
   return {
     ok: true,
-    value: { schema: PODCAST_TIMED_SCHEMA, version: version.n, ms: at, turns },
+    value: {
+      schema: PODCAST_TIMED_SCHEMA,
+      version: version.n,
+      ms: Math.round(at),
+      said: LINE_VOICE_RECIPES[voice],
+      turns,
+    },
   }
 }
 
@@ -217,22 +234,29 @@ export const heardTurnTakes = (
     turn: m.turn,
     file: turnFile(m.turn),
     inMs: 0,
-    outMs: m.ms,
+    outMs: Math.floor(m.ms),
     words: m.words,
   }))
 
-/** The most characters an episode's title runs. Policy (C771). */
-export const TITLE_MOST = 80
+/**
+ * The most characters an episode's title runs, as other titles here do
+ * (`OfferSchema`'s): its thumbnail draws it large. Policy (C771).
+ */
+export const TITLE_MOST = 60
+
+/** A sentence's end: `.`, `?` or `!` before a capital, a digit or the end, so "U.S. lose" goes on. */
+const SENTENCE_END = /^.+?[.?!](?=\s+[\p{Lu}\p{N}]|\s*$)/su
 
 /**
  * An episode's title from its topic, in the owner's words: the topic's first
- * sentence, cut on a word to `TITLE_MOST` characters.
+ * sentence, cut on a word to `TITLE_MOST` characters, never inside one.
  */
 export function episodeTitle(topic: string): string {
-  const first = /^.+?[.?!](?=\s|$)/su.exec(topic.trim())?.[0] ?? topic.trim()
-  const flat = first.replace(/\s+/gu, " ")
-  if (flat.length <= TITLE_MOST) return flat
-  const cut = flat.slice(0, TITLE_MOST - 1)
+  const said = topic.trim()
+  const flat = (SENTENCE_END.exec(said)?.[0] ?? said).replace(/\s+/gu, " ")
+  const chars = Array.from(flat)
+  if (chars.length <= TITLE_MOST) return flat
+  const cut = chars.slice(0, TITLE_MOST - 1).join("")
   const space = cut.lastIndexOf(" ")
   return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/u, "")}…`
 }

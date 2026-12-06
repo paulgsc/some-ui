@@ -27,7 +27,6 @@ import {
   CONVERSATION_RECORD_SCHEMA,
   CONVERSATION_RECORD_SCHEMA_V1,
   ConversationEventSchema,
-  conversationFeed,
   FLAG_KINDS,
   FLAG_SCOPES,
   FLAG_VOICE,
@@ -1852,22 +1851,25 @@ describe("conversation/2", () => {
   })
 })
 
-describe("conversationFeed: the feed a conversation's episode joins (PDG2 d2)", () => {
+describe("a topic's feed (PDG2 d2)", () => {
   const topic = ALPHABET.topic
   if (topic?.event !== "topic") throw new Error("the alphabet has a topic")
-  const fed = (feed?: "cards-essay" | "playoff-delta"): ConversationState => {
-    const replayed = replayConversation([
-      { ...topic, topic: { ...topic.topic, ...(feed ? { feed } : {}) } },
-    ])
-    if (!replayed.ok) throw new Error(JSON.stringify(replayed.refusal))
-    return replayed.state
-  }
+  const withFeed = (feed: string): unknown => ({
+    ...topic,
+    topic: { ...topic.topic, feed },
+  })
 
-  it("is the topic's, either feed, and the cards essays' for a topic kept before it", () => {
-    expect(conversationFeed(fed("playoff-delta"))).toBe("playoff-delta")
-    expect(conversationFeed(fed("cards-essay"))).toBe("cards-essay")
-    expect(conversationFeed(fed())).toBe("cards-essay")
-    expect(conversationFeed(NEW_CONVERSATION)).toBe("cards-essay")
+  it("is either feed, or none, and nothing else", () => {
+    expect(
+      ConversationEventSchema.safeParse(withFeed("playoff-delta")).success
+    ).toBe(true)
+    expect(
+      ConversationEventSchema.safeParse(withFeed("cards-essay")).success
+    ).toBe(true)
+    expect(ConversationEventSchema.safeParse(topic).success).toBe(true)
+    expect(ConversationEventSchema.safeParse(withFeed("call")).success).toBe(
+      false
+    )
   })
 
   it("is never lowered to /1, which kept no feed", () => {

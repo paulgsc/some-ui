@@ -499,8 +499,8 @@ export type PodcastVersion = z.infer<typeof PodcastVersionSchema>
 /**
  * The feed a conversation's episode joins once it is rendered (PDG2 d2,
  * #3599): a Playoff Delta episode, or any other essay among the cards
- * essays. A closed union; `conversationFeed` reads a topic kept before it as
- * a cards essay's.
+ * essays. A closed union; home reads a topic kept before it, which names
+ * none, as a cards essay's.
  */
 export const CONVERSATION_FEEDS = ["cards-essay", "playoff-delta"] as const
 export type ConversationFeed = (typeof CONVERSATION_FEEDS)[number]
@@ -513,10 +513,6 @@ export const ConversationTopicSchema = z.strictObject({
 })
 
 export type ConversationTopic = z.infer<typeof ConversationTopicSchema>
-
-/** The feed a conversation joins: its topic's, or the cards essays'. */
-export const conversationFeed = (state: ConversationState): ConversationFeed =>
-  state.phase === "new" ? "cards-essay" : (state.topic.feed ?? "cards-essay")
 
 /**
  * A word's emotion notes (#3567, for HOST5 #3526): how hard it is stressed,
