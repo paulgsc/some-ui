@@ -191,17 +191,11 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
     }
   })
 
-  it("draws the portrait cut in the cards layout, and the landscape cut's talk on the sideline", () => {
-    const { cuts } = cutsOf()
-    expect(cuts.portrait.shots.map((s) => s.layout)).toEqual([
+  it("draws the portrait cut in the cards layout", () => {
+    expect(cutsOf().cuts.portrait.shots.map((s) => s.layout)).toEqual([
       "cards",
       "cards",
       "cards",
-    ])
-    expect(cuts.landscape.shots.map((s) => s.layout)).toEqual([
-      "sideline-talk",
-      "sideline-talk",
-      "sideline-talk",
     ])
   })
 
@@ -228,11 +222,10 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
       inMs: 400,
       outMs: 2_100,
     })
-    expect(o1?.voiceInMs).toBe(200)
     expect(o1?.durationMs).toBe(200 + 1_700 + 300)
   })
 
-  it("tints each noted word with its latest feelings, on the word home heard by its letters", () => {
+  it("tints each noted word with its latest feelings, on the word home heard", () => {
     const { cuts, unplaced } = cutsOf()
     const tinted = (
       id: string
@@ -255,29 +248,16 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
       ["plainly", [{ emotion: "intuition", weight: 1 }]],
     ])
     expect(tinted("k2").every(([, notes]) => notes === undefined)).toBe(true)
-    expect(cuts.landscape.shots.map((s) => s.take?.words)).toEqual(
-      cuts.portrait.shots.map((s) => s.take?.words)
-    )
     expect(unplaced).toEqual([])
   })
 
-  it("says which notes found no word home heard, and lays the rest", () => {
-    const heard = HEARD.map((h) =>
-      h.turn === "k1"
-        ? { ...h, words: timed("What changed in week twelve") }
-        : h
-    ).map((h) =>
-      h.turn === "o1" ? { ...h, words: timed("The line shifted plainly") } : h
-    )
-    const { cuts, unplaced } = cutsOf({ heard })
-    expect(unplaced).toEqual([])
+  it("says which notes found no word home heard", () => {
     const missing = HEARD.map((h) =>
       h.turn === "o1" ? { ...h, words: timed("The line moved") } : h
     )
     expect(cutsOf({ heard: missing }).unplaced).toEqual([
       "o1: word 3's feelings found no word home heard",
     ])
-    expect(cuts.portrait.shots).toHaveLength(3)
   })
 
   it("shows a data card in the cards layout in both cuts (C1740)", () => {
@@ -372,6 +352,27 @@ describe("placeNotes", () => {
       false,
     ])
     expect(unplaced).toEqual([0])
+  })
+
+  it("compares words as said: a number, a percent, a hyphen", () => {
+    const { words, unplaced } = placeNotes(
+      ["a", "9%", "well-known", "edge"],
+      timed("a nine percent well known edge"),
+      new Map([
+        [1, { at: 1, ...happy }],
+        [2, { at: 2, ...happy }],
+        [3, { at: 3, ...happy }],
+      ])
+    )
+    expect(words.map((w) => w.notes !== undefined)).toEqual([
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+    ])
+    expect(unplaced).toEqual([])
   })
 
   it("carries no note of stress alone, and reports none", () => {

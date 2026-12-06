@@ -4,13 +4,6 @@
  * render. It is the cards-essay family's way from a conversation to a
  * video, for every conversation essay, never one show's (C1741).
  *
- * A cut is one of the frames burn-ins draws (`PORTRAIT`, `LANDSCAPE` in
- * `@some-ui/burn-ins`' `geometry.ts`), by the same names: `portrait`, the
- * 9:16 short, every scene in the `cards` layout; `landscape`, the 16:9
- * video, every talking scene on the sideline (`sideline-talk`). A scene that
- * shows a data card is drawn in `cards` in both, since no sideline region
- * takes one yet (C1740).
- *
  * Each turn of the green-lit version is one scene, in order, playing what
  * home heard of it (`HeardTurnTake`: the turn's audio and its words, timed)
  * over the series' ground. The splice fills what nothing filled before it:
@@ -20,15 +13,16 @@
  *   absent for the owner's take, which the chip's tone and the authorship
  *   mark read;
  * - each word's feelings (`TimedWord.notes`), from the agent's notes on the
- *   green-lit version (`WordNote`), placed on the word home heard by its
- *   text in order (`placeNotes`), since home's word list and the record's
- *   need not split a line alike;
- * - the layout, by the cut and the scene.
+ *   green-lit version (`WordNote`), placed on the word home heard
+ *   (`placeNotes`), since home's word list and the record's need not split
+ *   a line alike;
+ * - the layout, by the cut and the scene (`CUT_LAYOUTS`).
  *
  * It is pure: home's recorder hands it the heard turns and writes what it
  * returns (d2).
  */
 
+import { lcsAlignment } from "@some-ui/core-utils"
 import { CHARACTER_NAMES } from "@some-ui/styles/brand/cast"
 
 import { greenLitVersion, lineNotes, turnWords } from "./conversation"
@@ -37,8 +31,9 @@ import type {
   PodcastVersion,
   WordNote,
 } from "./conversation"
-import { CUT_LIST_SCHEMA, parseCutList } from "./cut-list"
+import { CUT_LIST_SCHEMA, once, parseCutList } from "./cut-list"
 import type { BurnIn, CutList, Parsed, Shot, TimedWord } from "./cut-list"
+import { tokenized } from "./heard"
 import type { Series } from "./series"
 import { CARD_KINDS } from "./stamp"
 
@@ -114,46 +109,25 @@ export type ConversationCuts = {
   readonly unplaced: ReadonlyArray<string>
 }
 
-/** A word as compared across the record and home: its letters and digits. */
-const bare = (word: string): string =>
-  word.toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]/gu, "")
-
 /**
- * Which heard word each word of the record is, by the longest run of words
- * the two share in order (their letters and digits alike), so a word home
- * heard differently costs only its own place, never the rest of the line.
+ * Which heard word each word of the record is, by one longest alignment of
+ * the two as words are compared (`tokenized`: `9%` and `nine percent`
+ * alike), so a word home heard differently costs only its own place.
  */
 function aligned(
   said: ReadonlyArray<string>,
   heard: ReadonlyArray<TimedWord>
 ): ReadonlyMap<number, number> {
-  const a = said.map(bare)
-  const b = heard.map((w) => bare(w.text))
-  // run[i][k]: the most words a[i..] and b[k..] share in order.
-  const run = Array.from({ length: a.length + 1 }, () =>
-    new Array<number>(b.length + 1).fill(0)
-  )
-  const at = (i: number, k: number): number => run[i]?.[k] ?? 0
-  for (let i = a.length - 1; i >= 0; i--)
-    for (let k = b.length - 1; k >= 0; k--) {
-      const row = run[i]
-      if (row === undefined) continue
-      row[k] =
-        a[i] !== "" && a[i] === b[k]
-          ? at(i + 1, k + 1) + 1
-          : Math.max(at(i + 1, k), at(i, k + 1))
-    }
   const placed = new Map<number, number>()
-  let i = 0
-  let k = 0
-  while (i < a.length && k < b.length) {
-    if (a[i] !== "" && a[i] === b[k]) {
-      placed.set(i, k)
-      i++
-      k++
-    } else if (at(i + 1, k) >= at(i, k + 1)) i++
-    else k++
-  }
+  const steps = lcsAlignment(
+    tokenized(said),
+    tokenized(heard.map((w) => w.text)),
+    (a, b) => a.word === b.word
+  )
+  for (const step of steps)
+    if (step.kind === "both")
+      for (let i = step.a.first; i <= step.a.last; i++)
+        if (!placed.has(i)) placed.set(i, step.b.first)
   return placed
 }
 
@@ -195,9 +169,8 @@ function inputProblems(
   const turns = new Set(version.turns.map((t) => t.id))
   const heard = input.heard.map((h) => h.turn)
   const cards = (input.cards ?? []).map((c) => c.turn)
-  const twice = (ids: ReadonlyArray<string>): ReadonlyArray<string> => [
-    ...new Set(ids.filter((id, i) => ids.indexOf(id) !== i)),
-  ]
+  const twice = (ids: ReadonlyArray<string>): ReadonlyArray<string> =>
+    once(ids.filter((id, i) => ids.indexOf(id) !== i))
   return [
     ...CUTS.flatMap((cut) => {
       const { frame } = input.series[cut]
@@ -228,22 +201,27 @@ function inputProblems(
   ]
 }
 
+/** A turn of the green-lit version with what home heard of it, its words tinted. */
+type LaidTurn = {
+  readonly turn: PodcastVersion["turns"][number]
+  readonly heard: HeardTurnTake
+  readonly words: ReadonlyArray<TimedWord>
+}
+
 /** The scenes of one cut: a turn each, in the version's order. */
 function scenesOf(
   cut: Cut,
   version: PodcastVersion,
-  input: ConversationCutInput,
-  words: ReadonlyMap<string, ReadonlyArray<TimedWord>>
+  laid: ReadonlyArray<LaidTurn>,
+  cards: ReadonlyArray<TurnCard>
 ): Array<Shot> {
-  const heardOf = new Map(input.heard.map((h) => [h.turn, h]))
-  const cardOf = new Map((input.cards ?? []).map((c) => [c.turn, c.card]))
+  const cardOf = new Map(cards.map((c) => [c.turn, c.card]))
   const characterOf = new Map(version.speakers.map((s) => [s.id, s.character]))
   const { voiceInMs, tailMs } = CONVERSATION_CUT_POLICY
-  return version.turns.flatMap((turn) => {
-    const heard = heardOf.get(turn.id)
+  return laid.flatMap(({ turn, heard, words }) => {
     // A version's every turn names one of its speakers (`speaker-unknown`).
     const character = characterOf.get(turn.speaker)
-    if (heard === undefined || character === undefined) return []
+    if (character === undefined) return []
     const card = cardOf.get(turn.id)
     const shot: Shot = {
       id: turn.id,
@@ -253,7 +231,7 @@ function scenesOf(
         file: heard.file,
         inMs: heard.inMs,
         outMs: heard.outMs,
-        words: [...(words.get(turn.id) ?? heard.words)],
+        words: [...words],
       },
       ...(turn.voice === "kokoro" ? { speaker: "kokoro" } : {}),
       saidBy: CHARACTER_NAMES[character],
@@ -290,26 +268,26 @@ export function conversationCutLists(
     }
   const problems = inputProblems(input, version)
   if (problems.length > 0) return { ok: false, problems }
+  const heardOf = new Map(input.heard.map((h) => [h.turn, h]))
   const unplaced: Array<string> = []
-  const words = new Map<string, ReadonlyArray<TimedWord>>()
-  for (const turn of version.turns) {
-    const heard = input.heard.find((h) => h.turn === turn.id)
-    if (heard === undefined) continue
+  const turns: Array<LaidTurn> = version.turns.flatMap((turn) => {
+    const heard = heardOf.get(turn.id)
+    if (heard === undefined) return []
     // The green-lit version is the newest: a green light names no other.
     const placed = placeNotes(
       turnWords(turn) ?? [],
       heard.words,
       lineNotes(input.state, turn.id)
     )
-    words.set(turn.id, placed.words)
     unplaced.push(
       ...placed.unplaced.map(
         (at) =>
           `${turn.id}: word ${String(at)}'s feelings found no word home heard`
       )
     )
-  }
-  const laid = (cut: Cut): Parsed<CutList> => {
+    return [{ turn, heard, words: placed.words }]
+  })
+  const cutOf = (cut: Cut): Parsed<CutList> => {
     const series = input.series[cut]
     const parsed = parseCutList({
       schema: CUT_LIST_SCHEMA,
@@ -317,7 +295,7 @@ export function conversationCutLists(
       series: { id: series.id, version: series.version },
       look: series.defaultLook,
       voice: "mixed",
-      shots: scenesOf(cut, version, input, words),
+      shots: scenesOf(cut, version, turns, input.cards ?? []),
       burnIns: [{ kind: "captions", params: {} }],
       ...(input.stamp === undefined ? {} : { stamp: input.stamp }),
     })
@@ -325,8 +303,8 @@ export function conversationCutLists(
       ? parsed
       : { ok: false, problems: parsed.problems.map((p) => `${cut}: ${p}`) }
   }
-  const portrait = laid("portrait")
-  const landscape = laid("landscape")
+  const portrait = cutOf("portrait")
+  const landscape = cutOf("landscape")
   if (!portrait.ok || !landscape.ok)
     return {
       ok: false,

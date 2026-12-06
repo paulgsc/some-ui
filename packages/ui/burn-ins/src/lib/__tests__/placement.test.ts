@@ -144,8 +144,6 @@ describe("the layouts a frame is drawn in", () => {
   })
 
   it("hold every layout the renderer's cuts draw a scene in (PDG2 d1)", () => {
-    // The splice names each cut by its frame, PORTRAIT or LANDSCAPE here,
-    // and draws each scene in a layout that frame has.
     expect(CUT_FRAMES).toEqual({ portrait: PORTRAIT, landscape: LANDSCAPE })
     for (const cut of CUTS)
       for (const layout of Object.values(CUT_LAYOUTS[cut]))
