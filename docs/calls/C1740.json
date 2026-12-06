@@ -1,0 +1,18 @@
+{
+  "id": "C1740",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": [
+    "packages/ui/playoff-delta/src/lib/cards.ts",
+    "packages/ui/playoff-delta/src/lib/card-words.ts"
+  ],
+  "chose": "Playoff Delta's conversation episodes show the engine's numbers as three cards, built by code from the season: a group's poles as bars-v2 (us winning out, us losing out, the best rival's floor and its ceiling, ours highlighted); an objective's countdown as a stat pair (its standing as the title, the wins to clinch highlighted beside the losses to spare); and the playoff ladder as a stat pair (the best seed still open beside the worst already ours, the best rung in the title). Each card's words say where the week left the team, never what will happen.",
+  "options": [
+    "the three cards above, one per question the engine answers",
+    "one dense table card per week",
+    "no engine cards: each episode's cards hand-made by the session"
+  ],
+  "gray": "The owner wants clinch scenarios and stakes on screen (#3598), and no check or earlier call settles which cards say them or in what words; the owner sees them in every episode.",
+  "undo": "Change or drop a builder in cards.ts, or its words in card-words.ts; a pinned episode keeps the cards it was cut with.",
+  "refs": ["#3598", "#3599"]
+}

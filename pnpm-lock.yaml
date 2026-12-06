@@ -1518,6 +1518,9 @@ importers:
 
   packages/ui/playoff-delta:
     dependencies:
+      '@some-ui/video-render':
+        specifier: workspace:*
+        version: link:../../video-render
       zod:
         specifier: 'catalog:'
         version: 4.6.6

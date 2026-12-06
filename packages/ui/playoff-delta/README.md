@@ -11,6 +11,11 @@ conversation essays Playoff Delta is made of (PDGAME, #3598).
   poles: each objective's standing (clinched, in our hands, needs help, out)
   and how far it is from changing, and the best and worst playoff rung still
   open.
+- `src/lib/cards.ts`: where a week left the team, as the burn-in cards an
+  episode shows (PDG2, #3599): a group's poles as bars, an objective's
+  countdown and the playoff ladder as stat pairs. Every number is the
+  engine's or one comparison over it, and every word is in
+  `src/lib/card-words.ts`.
 - `src/fixtures/season-2025.json`: the 2025 season as the engine evaluates it.
 
 The engine runs in `paulgsc/testing`'s weekly workflow, which commits each

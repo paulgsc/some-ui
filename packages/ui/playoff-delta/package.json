@@ -18,6 +18,7 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@some-ui/video-render": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
