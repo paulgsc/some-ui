@@ -27,6 +27,7 @@ import {
   CONVERSATION_RECORD_SCHEMA,
   CONVERSATION_RECORD_SCHEMA_V1,
   ConversationEventSchema,
+  conversationFeed,
   FLAG_KINDS,
   FLAG_SCOPES,
   FLAG_VOICE,
@@ -34,6 +35,7 @@ import {
   heardMs,
   latestVersion,
   lineNotes,
+  lowerToV1,
   NEW_CONVERSATION,
   openFlags,
   ownerSpans,
@@ -1847,5 +1849,33 @@ describe("conversation/2", () => {
       ok: false,
       problems: ["lifted: it claims 9 events were lifted, and it holds 2"],
     })
+  })
+})
+
+describe("conversationFeed: the feed a conversation's episode joins (PDG2 d2)", () => {
+  const topic = ALPHABET.topic
+  if (topic?.event !== "topic") throw new Error("the alphabet has a topic")
+  const fed = (feed?: "cards-essay" | "playoff-delta"): ConversationState => {
+    const replayed = replayConversation([
+      { ...topic, topic: { ...topic.topic, ...(feed ? { feed } : {}) } },
+    ])
+    if (!replayed.ok) throw new Error(JSON.stringify(replayed.refusal))
+    return replayed.state
+  }
+
+  it("is the topic's, either feed, and the cards essays' for a topic kept before it", () => {
+    expect(conversationFeed(fed("playoff-delta"))).toBe("playoff-delta")
+    expect(conversationFeed(fed("cards-essay"))).toBe("cards-essay")
+    expect(conversationFeed(fed())).toBe("cards-essay")
+    expect(conversationFeed(NEW_CONVERSATION)).toBe("cards-essay")
+  })
+
+  it("is never lowered to /1, which kept no feed", () => {
+    expect(
+      lowerToV1({
+        ...topic,
+        topic: { ...topic.topic, feed: "playoff-delta" },
+      })
+    ).toBeNull()
   })
 })

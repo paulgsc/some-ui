@@ -1,0 +1,48 @@
+{
+  "schema": "some-ui.video-series/1",
+  "id": "conversation-wide",
+  "version": 1,
+  "title": "Conversation essay, sideways",
+  "frame": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "theme": "dark",
+  "cast": "cast-v1",
+  "ground": "#111821",
+  "window": {
+    "x": 0,
+    "y": 0,
+    "width": 1920,
+    "height": 1080
+  },
+  "defaultLook": "plain",
+  "music": {
+    "bed": {
+      "file": "brand/music-bed-v1.wav",
+      "sha256": "f815f02a429d5efb5db39e03a175f17ae1d09b3ddea1c935555d06687b9bd89f"
+    },
+    "gainDb": -14
+  },
+  "sounds": {},
+  "soundGainDb": -8,
+  "designs": {
+    "captions": "sideline"
+  },
+  "layout": "sideline-talk",
+  "intro": {
+    "picture": {
+      "kind": "brand",
+      "motion": "brand-v1"
+    },
+    "durationMs": 3000
+  },
+  "outro": {
+    "picture": {
+      "kind": "brand",
+      "motion": "brand-v1"
+    },
+    "durationMs": 3000
+  }
+}

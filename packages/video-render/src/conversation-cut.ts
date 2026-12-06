@@ -25,6 +25,7 @@
 import { lcsAlignment } from "@some-ui/core-utils"
 import { CHARACTER_NAMES } from "@some-ui/styles/brand/cast"
 
+import type { SeriesId } from "./bookends"
 import { greenLitVersion, lineNotes, turnWords } from "./conversation"
 import type {
   ConversationState,
@@ -47,6 +48,17 @@ type EmotionName = NonNullable<TimedWord["notes"]>[number]["emotion"]
  */
 export const CUTS = ["portrait", "landscape"] as const
 export type Cut = (typeof CUTS)[number]
+
+/**
+ * The series version each cut pins (`sample/series/`): a version is never
+ * edited once a video pins it, so a newer look is a newer version here.
+ */
+export const CONVERSATION_SERIES = {
+  portrait: { id: "conversation-short", version: 1 },
+  landscape: { id: "conversation-wide", version: 1 },
+} as const satisfies Readonly<
+  Record<Cut, { readonly id: SeriesId; readonly version: number }>
+>
 
 /** Each cut's frame, in pixels: burn-ins' `PORTRAIT` and `LANDSCAPE`. */
 export const CUT_FRAMES = {

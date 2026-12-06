@@ -1,0 +1,154 @@
+import type { PodcastVersion } from "@video-render/conversation"
+import {
+  episodeTitle,
+  heardTurnTakes,
+  laidPodcast,
+  LINE_VOICES,
+  PODCAST_POLICY,
+  podcastPlan,
+  PodcastTimedSchema,
+  type MadeTurn,
+} from "@video-render/conversation-podcast"
+import type { TimedWord } from "@video-render/cut-list"
+import { describe, expect, it } from "vitest"
+
+const VERSION: PodcastVersion = {
+  n: 2,
+  speakers: [
+    { id: "tin", character: "tin-owlet", voice: { kind: "kokoro" } },
+    {
+      id: "coach",
+      character: "tin-owlet",
+      role: "coach",
+      voice: { kind: "kokoro", id: "am_adam" },
+    },
+    { id: "mochi", character: "mochi", voice: { kind: "owner" } },
+  ],
+  turns: [
+    { id: "k1", speaker: "tin", voice: "kokoro", said: "Who wins?" },
+    {
+      id: "o1",
+      speaker: "mochi",
+      voice: "owner",
+      take: "take-a",
+      span: { fromMs: 1_000, toMs: 4_000 },
+      conditioning: { tempo: 1.2, loudnessLufs: -16, gapMostMs: 280 },
+    },
+    { id: "k2", speaker: "coach", voice: "kokoro", said: "Prove it." },
+  ],
+  answers: [],
+}
+
+const word = (text: string, startMs: number, endMs: number): TimedWord => ({
+  text,
+  startMs,
+  endMs,
+})
+
+const MADE: ReadonlyArray<MadeTurn> = [
+  { turn: "o1", ms: 2_000, words: [word("The", 100, 300)] },
+  {
+    turn: "k1",
+    ms: 900,
+    words: [word("Who", 0, 200), word("wins?", 250, 800)],
+  },
+  { turn: "k2", ms: 700, words: [word("Prove", 0, 300)] },
+]
+
+describe("podcastPlan: what the job makes of a version (HOST13)", () => {
+  it("says each line in its speaker's voice, or the policy's, and conditions each span of the owner's", () => {
+    expect(podcastPlan(VERSION, "kokoro")).toEqual({
+      ok: true,
+      value: {
+        lines: [
+          {
+            turn: "k1",
+            file: "turns/k1.wav",
+            said: "Who wins?",
+            voice: PODCAST_POLICY.kokoroVoice,
+          },
+          {
+            turn: "k2",
+            file: "turns/k2.wav",
+            said: "Prove it.",
+            voice: "am_adam",
+          },
+        ],
+        spans: [
+          {
+            turn: "o1",
+            file: "turns/o1.wav",
+            take: "take-a",
+            span: { fromMs: 1_000, toMs: 4_000 },
+            conditioning: { tempo: 1.2, loudnessLufs: -16, gapMostMs: 280 },
+          },
+        ],
+      },
+    })
+  })
+
+  it("refuses a line voice home's speaker doesn't say yet, by name, and never falls back", () => {
+    expect(LINE_VOICES).toEqual(["kokoro", "chatterbox-turbo"])
+    expect(podcastPlan(VERSION, "chatterbox-turbo")).toEqual({
+      ok: false,
+      problems: [
+        "the lines are asked in chatterbox-turbo, and home's speaker says only kokoro until it takes chatterbox-turbo (#3661)",
+      ],
+    })
+  })
+})
+
+describe("laidPodcast: the turns end to end, on the podcast's clock", () => {
+  it("lays the turns in the version's order, a gap between each, each word with who says it", () => {
+    const laid = laidPodcast(VERSION, MADE)
+    if (!laid.ok) throw new Error(laid.problems.join("\n"))
+    const gap = PODCAST_POLICY.gapMs
+    expect(laid.value.ms).toBe(900 + gap + 2_000 + gap + 700)
+    expect(
+      laid.value.turns.map((t) => [t.turn, t.speaker, t.startMs, t.endMs])
+    ).toEqual([
+      ["k1", "tin", 0, 900],
+      ["o1", "mochi", 900 + gap, 2_900 + gap],
+      ["k2", "coach", 2_900 + 2 * gap, 3_600 + 2 * gap],
+    ])
+    expect(laid.value.turns[1]?.words).toEqual([
+      word("The", 1_000 + gap, 1_200 + gap),
+    ])
+    expect(PodcastTimedSchema.safeParse(laid.value).success).toBe(true)
+  })
+
+  it("names each turn whose audio wasn't made", () => {
+    expect(laidPodcast(VERSION, MADE.slice(1))).toEqual({
+      ok: false,
+      problems: ["o1: its audio wasn't made"],
+    })
+  })
+})
+
+describe("heardTurnTakes: the podcast's turns, as the video plays them", () => {
+  it("plays each turn's own file whole, so the video says what was green-lit", () => {
+    expect(heardTurnTakes(MADE)[1]).toEqual({
+      turn: "k1",
+      file: "turns/k1.wav",
+      inMs: 0,
+      outMs: 900,
+      words: MADE[1]?.words,
+    })
+  })
+})
+
+describe("episodeTitle: an episode's title, in the topic's own words", () => {
+  it("is the topic's first sentence, whitespace made plain", () => {
+    expect(
+      episodeTitle("Does the 49ers offense have an author?  Week 12.")
+    ).toBe("Does the 49ers offense have an author?")
+    expect(episodeTitle("Week twelve\n pick-em")).toBe("Week twelve pick-em")
+  })
+
+  it("cuts a long one on a word, and says it was cut", () => {
+    const long = `${"word ".repeat(30)}end.`
+    const title = episodeTitle(long)
+    expect(title.length).toBeLessThanOrEqual(80)
+    expect(title.endsWith("word…")).toBe(true)
+  })
+})
