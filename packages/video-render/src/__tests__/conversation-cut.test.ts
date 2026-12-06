@@ -10,14 +10,13 @@ import {
 import {
   CONVERSATION_SERIES,
   conversationCutLists,
-  CUTS,
   placeNotes,
   type ConversationCutInput,
   type ConversationCuts,
-  type Cut,
   type HeardTurnTake,
 } from "@video-render/conversation-cut"
 import type { TimedWord } from "@video-render/cut-list"
+import { CUTS, type Cut } from "@video-render/cuts"
 import { parseSeries, type Series } from "@video-render/series"
 import { describe, expect, it } from "vitest"
 

@@ -34,20 +34,13 @@ import type {
 } from "./conversation"
 import { CUT_LIST_SCHEMA, once, parseCutList } from "./cut-list"
 import type { BurnIn, CutList, Parsed, Shot, TimedWord } from "./cut-list"
+import { CUTS, type Cut } from "./cuts"
 import { tokenized } from "./heard"
 import type { Series } from "./series"
 import { CARD_KINDS } from "./stamp"
 
 /** A feeling a word carries (`EmotionNoteSchema`). */
 type EmotionName = NonNullable<TimedWord["notes"]>[number]["emotion"]
-
-/**
- * The cuts a conversation is rendered in, each by the name of the frame it
- * is drawn in (burn-ins' `PORTRAIT` and `LANDSCAPE`). A closed union: home's
- * feed names each file of an episode by one (d2).
- */
-export const CUTS = ["portrait", "landscape"] as const
-export type Cut = (typeof CUTS)[number]
 
 /**
  * The series version each cut pins (`sample/series/`): a version is never
