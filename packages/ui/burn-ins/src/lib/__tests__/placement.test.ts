@@ -29,6 +29,7 @@ import {
   type Layout,
 } from "@burn-ins/lib/geometry"
 import { samplesOf, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
+import { CUT_FRAMES, CUT_LAYOUTS, CUTS } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
 const ready = (
@@ -140,6 +141,15 @@ describe("the layouts a frame is drawn in", () => {
       "sideline-card",
       "sideline-moment",
     ])
+  })
+
+  it("hold every layout the renderer's cuts draw a scene in (PDG2 d1)", () => {
+    // The splice names each cut by its frame, PORTRAIT or LANDSCAPE here,
+    // and draws each scene in a layout that frame has.
+    expect(CUT_FRAMES).toEqual({ portrait: PORTRAIT, landscape: LANDSCAPE })
+    for (const cut of CUTS)
+      for (const layout of Object.values(CUT_LAYOUTS[cut]))
+        expect(layoutsOf(CUT_FRAMES[cut])).toContain(layout)
   })
 
   it("refuse a sideline layout in the short, naming the frame it is drawn in", () => {
