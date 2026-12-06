@@ -344,7 +344,8 @@ describe("createFeedVideos", () => {
     await calls.share("2026-10-30")
     expect(ports.share).toHaveBeenCalledWith(
       "file:///2026-10-30.mp4",
-      "2026-10-30"
+      "2026-10-30",
+      null
     )
     expect(calls.getSnapshot().said).toEqual({
       kind: "shareFailed",

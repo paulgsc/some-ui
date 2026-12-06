@@ -146,6 +146,16 @@ export const fileKeysOf = (
     : cuts.map((cut) => fileKey(episode, cut))
 }
 
+/**
+ * How many bytes of an episode's video home keeps: every cut's together, or
+ * its one video's for a home that names no cut (`videoBytes` is the first
+ * cut's alone, for a phone before cuts).
+ */
+export const videoBytesOf = (episode: Episode): number | null =>
+  episode.cuts !== undefined && episode.cuts.length > 0
+    ? episode.cuts.reduce((sum, c) => sum + c.videoBytes, 0)
+    : episode.videoBytes
+
 /** How many bytes one cut's video is, while home has it; the episode's own for none named. */
 export function cutBytes(episode: Episode, cut: Cut | null): number | null {
   if (cut === null) return episode.videoBytes
@@ -240,7 +250,7 @@ export function readLinkSaved(feed: Feed, answer: HomeAnswer): LinkSaved {
  */
 export function homeBytes(episodes: ReadonlyArray<Episode>): number | null {
   const sum = episodes.reduce(
-    (total, one) => total + (one.videoBytes ?? 0) + (one.restBytes ?? 0),
+    (total, one) => total + (videoBytesOf(one) ?? 0) + (one.restBytes ?? 0),
     0
   )
   return sum === 0 ? null : sum

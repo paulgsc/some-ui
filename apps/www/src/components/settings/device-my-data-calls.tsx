@@ -26,7 +26,7 @@ import {
 import type { Feed } from "@/lib/call-videos"
 import { FEED_WORDS } from "@/lib/call-videos"
 import type { Episode } from "@/lib/call-videos/model"
-import { standing } from "@/lib/call-videos/model"
+import { standing, videoBytesOf } from "@/lib/call-videos/model"
 import { LET_GO_FEEDS } from "@/lib/feeds"
 import { phoneCallDeleting } from "@/lib/my-data"
 import type { CallAsk, CallSheet } from "@/lib/my-data/call-deleting"
@@ -48,8 +48,9 @@ function offer(feed: Feed, episode: Episode): CallAsk | null {
   if (episode.link === null) return null
   const { key } = episode
   const videoWent = standing(episode) === "letGo"
-  if (!videoWent && episode.videoBytes !== null) {
-    return { feed, key, step: "video", bytes: episode.videoBytes }
+  const bytes = videoBytesOf(episode)
+  if (!videoWent && bytes !== null) {
+    return { feed, key, step: "video", bytes }
   }
   if (videoWent && !allGone(episode) && episode.restBytes !== null) {
     return { feed, key, step: "rest", bytes: episode.restBytes }

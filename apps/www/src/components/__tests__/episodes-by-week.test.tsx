@@ -139,9 +139,7 @@ describe("Studio's Episodes, by week", () => {
       ...LISTS,
       "playoff-delta": { kind: "read", episodes: [talk, week] },
     })
-    expect(
-      screen.getByLabelText("Made to watch upright or sideways")
-    ).toBeTruthy()
+    expect(screen.getByText("Made to watch upright or sideways")).toBeTruthy()
     expect(screen.getAllByText("Upright")).toHaveLength(1)
     expect(screen.getAllByText("Sideways")).toHaveLength(1)
   })

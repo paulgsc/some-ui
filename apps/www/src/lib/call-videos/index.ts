@@ -27,7 +27,7 @@ import { FEEDS, partOf, readEpisodes, readLinkSaved } from "./model"
 import { PART_BYTES } from "./parts"
 import type { FeedVideos } from "./runtime"
 import { createFeedVideos } from "./runtime"
-import { FEED_WORDS } from "./words"
+import { cutTitle, FEED_WORDS } from "./words"
 
 export type { Feed } from "./model"
 export type { FeedVideos } from "./runtime"
@@ -53,8 +53,8 @@ function create(feed: Feed): Made {
       return partOf(asked)
     },
     files: videoFiles(feed),
-    async share(uri, key) {
-      const title = FEED_WORDS[feed].shareTitle(key)
+    async share(uri, key, cut) {
+      const title = cutTitle(FEED_WORDS[feed].shareTitle(key), cut)
       const shared = await shareUris(DIR, title, [uri])
       return shared.status === "succeeded" ? shared.value : "failed"
     },

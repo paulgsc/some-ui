@@ -64,7 +64,8 @@ export type VideosPorts = {
   files: VideoFiles
   share: (
     uri: string,
-    key: string
+    key: string,
+    cut: Cut | null
   ) => Promise<"shared" | "cancelled" | "failed">
   saveLink: (
     key: string,
@@ -230,7 +231,10 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
       const now =
         state.fetches[episode === undefined ? key : fileKey(episode, cut)]
       if (now?.kind !== "ready") return
-      const shared = await ports.share(now.uri, key)
+      // A cut is named only where the episode has two.
+      const named =
+        episode !== undefined && cutsOf(episode).length > 1 ? cut : null
+      const shared = await ports.share(now.uri, key, named)
       if (shared === "failed") dispatch({ type: "shareFailed", key })
     },
 

@@ -5,12 +5,15 @@
  * in the person's terms"): none of it names the machinery behind it, and an
  * episode is named by its days or its season and week, never its key's code.
  */
+import { CUTS } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
 import type { Feed } from "@/lib/call-videos/model"
 import { FEEDS } from "@/lib/call-videos/model"
 import {
   ASSET_WORDS,
+  CUT_WORDS,
+  cutTitle,
   episodeName,
   FEED_WORDS,
   share,
@@ -60,6 +63,15 @@ const named = (feed: Feed, key: string): Array<string> => [
   ...[FEED_WORDS[feed].legacy(key)].filter((line) => line !== null),
 ]
 
+describe("cutTitle (PDG2 d3)", () => {
+  it("names the cut a shared video is, and nothing for an episode of one", () => {
+    expect(cutTitle("Playoff Delta", "landscape")).toBe(
+      "Playoff Delta (sideways)"
+    )
+    expect(cutTitle("Playoff Delta", null)).toBe("Playoff Delta")
+  })
+})
+
 describe("VIDEOS_WORDS and FEED_WORDS", () => {
   it("name no machinery, in any line they can say", () => {
     const said = [
@@ -70,6 +82,12 @@ describe("VIDEOS_WORDS and FEED_WORDS", () => {
         [...KEYS[feed], ...UNREAD[feed]].flatMap((key) => named(feed, key))
       ),
       ...[0, 1, 50, 99, 100].map((done) => VIDEOS_WORDS.bringing(done, 100)),
+      ...CUTS.flatMap((cut) => [
+        VIDEOS_WORDS.playing(cut),
+        VIDEOS_WORDS.bringCut(cut),
+        cutTitle("Playoff Delta", cut),
+        CUT_WORDS[cut],
+      ]),
     ]
     for (const line of said) expect(line).not.toMatch(MACHINERY)
   })

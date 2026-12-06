@@ -6,7 +6,7 @@
  * its test; the page (`components/studio/episodes-by-week`) only draws it.
  *
  * An episode is placed by the day home knows for it (`Episode.date`, C416),
- * else by the day its key names (`keyDay`); a Playoff Delta key names none,
+ * else by the day its key names (`keyDay`); a legacy Playoff Delta week's key names none,
  * so such a one is listed after the dated weeks, never at a guessed one. Nothing here makes
  * up a length: a row shows one only where home sends it.
  */

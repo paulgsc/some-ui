@@ -283,8 +283,17 @@ export const CUT_WORDS: Readonly<Record<Cut, string>> = {
   landscape: "Sideways",
 }
 
+/** A shared video's title, naming its cut where the episode has two. */
+export const cutTitle = (title: string, cut: Cut | null): string =>
+  cut === null ? title : `${title} (${CUT_WORDS[cut].toLowerCase()})`
+
 export const VIDEOS_WORDS = {
   /** Which cut plays, and that turning the phone plays the other. */
+  /** The other cut, not on the phone yet: what Watch would bring. */
+  bringCut: (cut: Cut): string =>
+    cut === "portrait"
+      ? "To watch it upright, bring the upright cut to this phone."
+      : "To watch it sideways, bring the sideways cut to this phone.",
   playing: (cut: Cut): string =>
     cut === "portrait"
       ? "Playing upright. Turn the phone to watch it sideways."

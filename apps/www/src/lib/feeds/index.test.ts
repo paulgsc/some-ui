@@ -40,7 +40,7 @@ const KEYS: Record<Feed, string> = {
   "rust-essay": "2026-w46",
 }
 
-/** The feeds whose keys name no day: Playoff Delta's, until home says. */
+/** The feeds some of whose keys name no day: Playoff Delta's legacy weeks. */
 const UNDATED: ReadonlyArray<Feed> = ["playoff-delta"]
 
 describe("FEED8: every feed the phone knows has a name and a page", () => {

@@ -165,10 +165,10 @@ const EpisodeRow = ({ row }: { row: Row }): JSX.Element => {
             )}
           </span>
           {cutsOf(first).length > 1 && (
-            <span
-              aria-label={WORDS.cuts(cutsOf(first).map((c) => WORDS.cut[c]))}
-              className="flex flex-wrap gap-1.5"
-            >
+            <span className="flex flex-wrap gap-1.5">
+              <span className="sr-only">
+                {WORDS.cuts(cutsOf(first).map((c) => WORDS.cut[c]))}
+              </span>
               {cutsOf(first).map((c) => (
                 <span
                   key={c}

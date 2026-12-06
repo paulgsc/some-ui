@@ -22,6 +22,7 @@ import {
   readPart,
   standing,
   step,
+  videoBytesOf,
 } from "@/lib/call-videos/model"
 
 const episode = (over: Partial<Episode> = {}): Episode => ({
@@ -161,6 +162,9 @@ describe("an episode's cuts (PDG2 d3)", () => {
   })
 
   it("says each cut's bytes, and the episode's own for none named", () => {
+    expect(videoBytesOf(talk)).toBe(14)
+    expect(videoBytesOf(episode())).toBe(10)
+    expect(homeBytes([talk])).toBe(14 + 5)
     expect(cutBytes(talk, "landscape")).toBe(8)
     expect(cutBytes(week, "landscape")).toBeNull()
     expect(cutBytes(episode(), null)).toBe(10)

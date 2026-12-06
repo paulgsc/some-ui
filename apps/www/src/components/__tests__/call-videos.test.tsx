@@ -193,6 +193,37 @@ describe("a conversation's episode, in two cuts (PDG2 d3)", () => {
     ])
   })
 
+  it("keeps playing the cut on the phone when it turns, and offers to bring the other (HS1)", () => {
+    read("playoff-delta", [talk], {
+      fetches: {
+        "week-12-2026-12-06": {
+          kind: "ready",
+          uri: "file:///x.mp4",
+          src: "/x.mp4",
+        },
+      },
+    })
+    draw(
+      <EpisodeScreen
+        feed="playoff-delta"
+        episodeKey="week-12-2026-12-06"
+        pair={<span />}
+      />
+    )
+    const playing = document.querySelector("video")
+    turnViewport(true)
+    expect(document.querySelector("video")).toBe(playing)
+    expect(
+      screen.getByText(
+        "To watch it sideways, bring the sideways cut to this phone."
+      )
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: /watch/i }))
+    expect(lists.watched).toEqual([
+      "playoff-delta/week-12-2026-12-06/landscape",
+    ])
+  })
+
   it("says which cut plays once it is on the phone", () => {
     read("playoff-delta", [talk], {
       fetches: {

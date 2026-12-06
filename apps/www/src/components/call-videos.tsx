@@ -28,7 +28,6 @@ import {
 } from "@/lib/call-videos"
 import type {
   Episode,
-  Fetch,
   LinkSave,
   ListState,
   VideosState,
@@ -50,47 +49,104 @@ import { VideoFetch } from "@/components/video-fetch"
 
 const WORDS = VIDEOS_WORDS
 
+/** A phone held sideways: the window wider than tall. */
+const LANDSCAPE = "(orientation: landscape)"
+
 /**
  * `src` starting at `ms`, by a media fragment (`#t=`), so the player opens
  * there with no seek of ours to time.
  */
-/** A phone held sideways: the window wider than tall. */
-const LANDSCAPE = "(orientation: landscape)"
-
 const atMoment = (src: string, ms: number): string =>
   `${src}#t=${String(Math.floor(ms / 1000))}`
+
+/**
+ * The cut the page shows (PDG2 d3): the one for the way the phone is held
+ * where it is on the phone, or none is; else one that is, so turning the
+ * phone never takes away a video being watched (HS1).
+ */
+function shownCut(
+  episode: Episode,
+  fetches: VideosState["fetches"],
+  landscape: boolean
+): { readonly shown: Cut | null; readonly wanted: Cut | null } {
+  const wanted = cutFor(episode, landscape)
+  const ready = (cut: Cut | null): boolean =>
+    fetches[fileKey(episode, cut)]?.kind === "ready"
+  if (ready(wanted)) return { shown: wanted, wanted }
+  const kept = cutsOf(episode).find(ready)
+  return { shown: kept ?? wanted, wanted }
+}
 
 const Watching = ({
   feed,
   episode,
   cut,
-  fetch,
+  wanted,
+  fetches,
   videos,
   startAt,
 }: {
   feed: Feed
   episode: Episode
-  /** The cut the phone held as it is plays (`cutFor`), or none named. */
+  /** The cut shown (`shownCut`), or none named. */
   cut: Cut | null
-  fetch: Fetch | undefined
+  /** The cut for the way the phone is held, brought on Watch where it isn't the one shown. */
+  wanted: Cut | null
+  fetches: VideosState["fetches"]
   videos: FeedVideos
   /** Where the video starts, from its start: a note's moment (TAKES2). */
   startAt?: number | undefined
 }): JSX.Element => {
   const video = useRef<HTMLVideoElement>(null)
+  // Where the last cut played to, and whether it was playing, so turning
+  // the phone to a cut it keeps goes on from there.
+  const played = useRef({ seconds: 0, playing: false })
+  const fetch = fetches[fileKey(episode, cut)]
   if (fetch?.kind === "ready") {
+    const other = wanted !== cut ? wanted : null
+    // Never ready: `shownCut` shows the wanted cut once it is.
+    const otherFetch =
+      other === null ? undefined : fetches[fileKey(episode, other)]
     return (
       <div className="flex flex-col gap-2">
         {/* eslint-disable-next-line jsx-a11y/media-has-caption -- the words are drawn on screen (the call's in every scene, Playoff Delta's where its shape draws captions), and home makes no caption file */}
         <video
+          key={cut ?? "video"}
           ref={video}
           src={startAt === undefined ? fetch.src : atMoment(fetch.src, startAt)}
           controls
           playsInline
           className="w-full rounded-lg"
+          onTimeUpdate={(event) => {
+            played.current.seconds = event.currentTarget.currentTime
+          }}
+          onPlay={() => {
+            played.current.playing = true
+          }}
+          onPause={() => {
+            played.current.playing = false
+          }}
+          onLoadedMetadata={(event) => {
+            const { seconds, playing } = played.current
+            if (seconds <= 0) return
+            event.currentTarget.currentTime = seconds
+            if (playing) void event.currentTarget.play()
+          }}
         />
         {cut !== null && cutsOf(episode).length > 1 && (
           <p className="text-muted-foreground text-xs">{WORDS.playing(cut)}</p>
+        )}
+        {other !== null && (
+          <div className="flex flex-col gap-1">
+            <p className="text-muted-foreground text-xs">
+              {WORDS.bringCut(other)}
+            </p>
+            <VideoFetch
+              fetch={otherFetch?.kind === "ready" ? undefined : otherFetch}
+              bytes={cutBytes(episode, other)}
+              onWatch={() => void videos.watch(episode.key, other)}
+            />
+          </div>
         )}
         <Button size="sm" onClick={() => void videos.share(episode.key, cut)}>
           {WORDS.share}
@@ -157,7 +213,8 @@ const EpisodeRow = ({
   feed,
   episode,
   cut,
-  fetch,
+  wanted,
+  fetches,
   save,
   videos,
   startAt,
@@ -165,7 +222,8 @@ const EpisodeRow = ({
   feed: Feed
   episode: Episode
   cut: Cut | null
-  fetch: Fetch | undefined
+  wanted: Cut | null
+  fetches: VideosState["fetches"]
   save: LinkSave | undefined
   videos: FeedVideos
   startAt?: number | undefined
@@ -188,7 +246,8 @@ const EpisodeRow = ({
           feed={feed}
           episode={episode}
           cut={cut}
-          fetch={fetch}
+          wanted={wanted}
+          fetches={fetches}
           videos={videos}
           startAt={startAt}
         />
@@ -317,7 +376,10 @@ export const EpisodeScreen = ({
   const episode = listedEpisode(list, episodeKey)
   // Turning the phone picks the cut it plays (PDG2 d3, C1721).
   const landscape = useMediaQuery(LANDSCAPE)
-  const cut = episode === null ? null : cutFor(episode, landscape)
+  const { shown, wanted } =
+    episode === null
+      ? { shown: null, wanted: null }
+      : shownCut(episode, state.fetches, landscape)
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground text-sm">{FEED_WORDS[feed].intro}</p>
@@ -347,8 +409,9 @@ export const EpisodeScreen = ({
               <EpisodeRow
                 feed={feed}
                 episode={episode}
-                cut={cut}
-                fetch={state.fetches[fileKey(episode, cut)]}
+                cut={shown}
+                wanted={wanted}
+                fetches={state.fetches}
                 save={state.links[episode.key]}
                 videos={videos}
                 startAt={startAt}
