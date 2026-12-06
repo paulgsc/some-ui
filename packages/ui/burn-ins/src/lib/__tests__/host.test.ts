@@ -16,7 +16,7 @@ import {
   type FrameSize,
 } from "@burn-ins/lib/geometry"
 import { hostBox } from "@burn-ins/lib/host"
-import { SAMPLES, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
+import { SAMPLES, SIDELINE_HOSTS, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
 import {
   CEREMONIES,
   EMOTIONS,
@@ -302,3 +302,41 @@ describe.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
     })
   }
 )
+
+describe("the cast on the sideline (PDIP2)", () => {
+  it.each([
+    { sample: 0, character: "mochi", stage: "stage-left" },
+    { sample: 1, character: "tin-owlet", stage: "stage-right" },
+  ] as const)(
+    "keeps $character to its own sideline, and claims it",
+    ({ sample, stage }) => {
+      const g = geometryOf(LANDSCAPE, "sideline-talk")
+      if (g.layout !== "sideline-talk") throw new Error("not the talk layout")
+      const params = SIDELINE_HOSTS[sample]
+      const p = prepare(
+        { kind: "host", design: "cast-v1", params },
+        LANDSCAPE,
+        "sideline-talk"
+      )
+      if (!p.ok) throw new Error(p.problems.join("; "))
+      let seen = 0
+      for (let t = 0; t <= STILL_SAMPLE_MS; t += 100) {
+        const f = frameAt(p.value, t)
+        for (const box of boxesOf(f)) {
+          seen += 1
+          expect(inside(box, g.regions[stage]), `${t} ms`).toBe(true)
+        }
+      }
+      expect(seen).toBeGreaterThan(0)
+    }
+  )
+
+  it("still floats in the cards layout, claiming nothing (C1485)", () => {
+    const p = prepare(
+      { kind: "host", design: "cast-v1", params: SAMPLES.host },
+      LANDSCAPE
+    )
+    if (!p.ok) throw new Error(p.problems.join("; "))
+    expect(boxesOf(frameAt(p.value, 1000))).toEqual([])
+  })
+})

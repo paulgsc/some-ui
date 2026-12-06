@@ -239,4 +239,15 @@ describe("withNudgeDefaults", () => {
       quietHoursStart: 21,
     })
   })
+
+  it("drops the push topics a browser stored before the web nudge was retired", () => {
+    const stored: Partial<NudgePreferences> & { pushTopics: Array<string> } = {
+      enabled: true,
+      pushTopics: ["lesson-ready"],
+    }
+    expect(withNudgeDefaults(stored)).toEqual({
+      ...DEFAULT_NUDGE_PREFERENCES,
+      enabled: true,
+    })
+  })
 })

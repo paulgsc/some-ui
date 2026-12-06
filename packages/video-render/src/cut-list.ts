@@ -8,6 +8,7 @@
  * Takes, footage and backgrounds stay out of the repo (Drive, or home).
  */
 
+import { EMOTIONS } from "@some-ui/styles/brand/host"
 import { z } from "zod"
 
 import { agreementProblems } from "./agreement"
@@ -217,11 +218,26 @@ export const IdeaSchema = z.discriminatedUnion("origin", [
   }),
 ])
 
-/** A word said, and when, in ms: what home's speaker gives (`/timed`). */
+/**
+ * A feeling a word carries, and how much (HOST7): one of any character's
+ * emotions (`@some-ui/styles/brand/host`; Mochi's hold every shared one and
+ * the owner's own beats).
+ */
+export const EmotionNoteSchema = z.strictObject({
+  emotion: z.enum(EMOTIONS.mochi),
+  weight: z.number().min(0).max(1),
+})
+
+/**
+ * A word said, and when, in ms: what home's speaker gives (`/timed`), and,
+ * where a conversation's notes reached it, the feelings it carries (PDIP2),
+ * which its caption tints it by.
+ */
 export const TimedWordSchema = z.object({
   text: z.string().min(1),
   startMs: z.number().int().nonnegative(),
   endMs: z.number().int().nonnegative(),
+  notes: z.array(EmotionNoteSchema).min(1).optional(),
 })
 
 export type TimedWord = Readonly<z.infer<typeof TimedWordSchema>>
@@ -369,6 +385,12 @@ export const ShotSchema = z.object({
    * absent when the owner said it: whose voice the authorship mark reports.
    */
   speaker: z.string().min(1).optional(),
+  /**
+   * Who says this scene's words as a viewer reads it, on its caption's
+   * chip (PDIP2): a cast member's name, the owner's when `speaker` is
+   * absent and the agent's otherwise. Absent, the caption names no one.
+   */
+  saidBy: z.string().trim().min(1).max(16).optional(),
   /** This scene's voice under a Mixed plan: the point said, or the line read. */
   voice: z.enum(["ad-lib", "read"]).optional(),
   /** When the take starts, after the scene does. */

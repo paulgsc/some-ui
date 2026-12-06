@@ -1,17 +1,16 @@
 /**
- * What this browser keeps about nudges: when the last one went out, and the
- * Android app's notification permission as last read from the OS.
+ * What the phone keeps about nudges: when the last one went out, and the
+ * notification permission as last read from the OS.
  *
- * Its own module because both `./service-worker` and `./native` write it, and
- * `./service-worker` loads `./native` lazily (device build only): were it
- * kept in `./service-worker`, `./native` would import it back, a cycle.
+ * Its own module because `./native` writes it and `./permission` and
+ * `./use-study-nudge` read it without loading the plugin.
  */
 
 import { localStorageOrNull } from "@some-ui/core-utils"
 
 /**
  * Runtime state, not preference, so not in `UserSettings`: the cooldown is a
- * fact about this browser, where quiet hours are about the person.
+ * fact about this phone, where quiet hours are about the person.
  */
 const LAST_NUDGE_KEY = "some-ui.study-nudge.last-shown.v1"
 
@@ -33,7 +32,7 @@ export function recordNudgeShown(at: Date): void {
 
 /**
  * The Android app's notification permission, as last read from the OS.
- * Android's answer is asynchronous and `nudgePermission` is not, so
+ * Android's answer is asynchronous and the settings switch reads it at once, so
  * `./native` writes it here whenever it asks, and `useStudyNudge` asks on
  * mount.
  */

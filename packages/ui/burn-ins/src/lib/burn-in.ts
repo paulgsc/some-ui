@@ -19,6 +19,7 @@
  */
 
 import { assertNever } from "@some-ui/intent-kit"
+import { EMOTIONS } from "@some-ui/styles/brand/host"
 import { z } from "zod"
 
 import {
@@ -49,6 +50,7 @@ import {
   type BarsFrame,
 } from "./bars"
 import { frameAt as captionFrameAt, type CaptionFrame } from "./captions/frame"
+import type { CaptionGeometry } from "./captions/layout"
 import {
   isThemeId,
   sizedFor,
@@ -104,6 +106,7 @@ import {
   drawHost,
   HOST_DESIGNS,
   hostAt,
+  hostBox,
   HostParamsSchema,
   type HostDrawing,
   type HostFrame,
@@ -176,6 +179,7 @@ import {
   type TitleBarDrawing,
   type TitleBarFrame,
 } from "./title-bar"
+import { WHOSE } from "./whose"
 
 export const KINDS = [
   "captions",
@@ -228,7 +232,12 @@ type RegionsByLayout = { readonly [L in Layout]?: ReadonlyArray<RegionOf<L>> }
 
 /** Where each kind draws, layout by layout; a layout it doesn't name, it isn't drawn in. */
 const REGIONS_OF = {
-  captions: { cards: ["lower-third"] },
+  // In a sideline scene's own band, under the disclosure; a moment has none.
+  captions: {
+    cards: ["lower-third"],
+    "sideline-talk": ["captions"],
+    "sideline-card": ["captions"],
+  },
   headline: { cards: ["header"] },
   card: { cards: ["header", "body"] },
   // The intro and end card hold a bare card's header and body; between
@@ -249,8 +258,14 @@ const REGIONS_OF = {
   bars: { cards: ["header", "body"] },
   "stat-pair": { cards: ["header", "body"] },
   scatter: { cards: ["header", "body"] },
-  // None: the host floats over the card, wherever it sits (C1485, `./host`).
-  host: { cards: [] },
+  // None in the cards layout: the host floats over the card, wherever it
+  // sits (C1485, `./host`). On the sideline it stands on its character's
+  // own sideline, and claims it; a card's panel covers the left one.
+  host: {
+    cards: [],
+    "sideline-talk": ["stage-left", "stage-right"],
+    "sideline-card": ["stage-right"],
+  },
   // Over the whole video: one box in every sideline layout (`./geometry`).
   "title-bar": {
     "sideline-talk": ["title-bar"],
@@ -271,25 +286,54 @@ export const layoutsOfKind = (kind: Kind): ReadonlyArray<Layout> => {
 }
 
 /**
- * Why a burn-in drawn over scenes in `spans` (a whole video's, every
- * scene's layout) can't be: each layout it isn't drawn in, by name; empty
- * when it is drawn in all of them. One drawn in every layout it spans holds
- * still across them, since a region's name keeps one box in every layout
- * of a frame (`./geometry`).
+ * Why a burn-in drawn in `own` layout over scenes in `spans` (a whole
+ * video's: every scene's layout) can't be. It is recorded once, in its own
+ * layout, so in each other layout it must be drawn, and drawn the same:
+ * every reason it can't be prepared there, and every layout it would be
+ * drawn differently in (a host stands on its sideline in one, floats in
+ * another), each said once with the layouts it comes up in. It is prepared
+ * in each, not read from `REGIONS_OF`, since whether a kind draws there
+ * turns on its params (a Mochi host has no sideline in `sideline-card`).
+ * One that can't be drawn in its own layout is left to the recorder's
+ * `load`, which says why and marks a refusal for fit (`./parsed`).
  */
 export function spanProblems(
   b: BurnInData,
-  spans: ReadonlyArray<Layout>
+  own: Layout,
+  spans: ReadonlyArray<Layout>,
+  frame: FrameSize
 ): ReadonlyArray<string> {
-  if (!isKind(b.kind)) return []
-  const drawn = layoutsOfKind(b.kind)
-  const missing = spans.filter((l) => !drawn.includes(l))
-  return missing.length === 0
-    ? []
-    : [
-        `${burnInName(b)}: it is drawn in the ${drawn.join(" or ")} layout, not ${missing.join(" or ")}, which a scene under it uses`,
-      ]
+  const mine = prepare(b, frame, own)
+  if (!mine.ok) return []
+  const drawn = sameness(mine.value)
+  // Each problem once, with every layout it comes up in.
+  const layoutsOf = new Map<string, Array<Layout>>()
+  const add = (problem: string, layout: Layout): void => {
+    layoutsOf.set(problem, [...(layoutsOf.get(problem) ?? []), layout])
+  }
+  for (const layout of new Set(spans)) {
+    if (layout === own) continue
+    const p = prepare(b, frame, layout)
+    if (!p.ok) for (const problem of p.problems) add(problem, layout)
+    else if (sameness(p.value) !== drawn)
+      add(
+        `${burnInName(b)}: it is drawn differently there than in the ${own} layout it is recorded in`,
+        layout
+      )
+  }
+  return [...layoutsOf].map(
+    ([problem, layouts]) =>
+      `${problem} (in the ${layouts.join(" and ")} layout of a scene under it)`
+  )
 }
+
+/**
+ * What a prepared burn-in draws, as a key. Its geometry is kept: captions
+ * carry one and draw from its band, so leaving it out could call two
+ * bands the same; a kind drawn from its own region alone carries none, so
+ * it compares equal wherever that region keeps its box.
+ */
+const sameness = (p: Prepared): string => JSON.stringify(p)
 
 /** The regions `kind` draws in, in `layout`; empty when it isn't drawn there. */
 export const regionsOfKind = (
@@ -305,14 +349,36 @@ const TimedWordSchema = z
     text: z.string().min(1),
     startMs: z.number().nonnegative(),
     endMs: z.number().nonnegative(),
+    /**
+     * What the speaker feels saying it, in the host's emotions (HOST7):
+     * Mochi's, which hold every shared one and the owner's own beats.
+     */
+    notes: z
+      .array(
+        z.strictObject({
+          emotion: z.enum(EMOTIONS.mochi),
+          weight: z.number().min(0).max(1),
+        })
+      )
+      .optional(),
   })
   .refine((w) => w.endMs >= w.startMs, {
     message: "a word ends after it starts",
   })
 
 const CaptionParamsSchema = z.object({
-  /** The speaker's lines, each word with when it is said. */
-  lines: z.array(z.object({ words: z.array(TimedWordSchema).min(1) })),
+  /** The speaker's lines, each word with when it is said, and who says it. */
+  lines: z.array(
+    z.object({
+      words: z.array(TimedWordSchema).min(1),
+      speaker: z
+        .strictObject({
+          name: z.string().trim().min(1).max(16),
+          whose: z.enum(WHOSE),
+        })
+        .optional(),
+    })
+  ),
 })
 
 /** A burn-in as the cut list carries it. */
@@ -329,7 +395,7 @@ export type Prepared =
       readonly design: ThemeId
       /** The design's look, sized for the frame. */
       readonly theme: CaptionTheme
-      readonly geometry: Geometry
+      readonly geometry: CaptionGeometry
       readonly captions: ReadonlyArray<Caption>
     }
   | {
@@ -491,6 +557,8 @@ export type BurnInFrame =
       readonly kind: "host"
       readonly design: (typeof HOST_DESIGNS)[number]
       readonly frame: HostFrame
+      /** On a sideline (PDIP2): it claims the box it is drawn in; absent, it floats (C1485). */
+      readonly staged?: true
     }
   | {
       readonly kind: "title-bar"
@@ -585,6 +653,30 @@ const notIn = (name: string, kind: Kind, layout: Layout): Parsed<Prepared> => ({
   ],
 })
 
+/** Captions in a layout that has a band for them (`./captions/layout`). */
+function prepareCaptions(
+  name: string,
+  b: BurnInData,
+  g: CaptionGeometry
+): Parsed<Prepared> {
+  if (!isThemeId(b.design))
+    return { ok: false, problems: [`${name}: no such design`] }
+  const params = CaptionParamsSchema.safeParse(b.params)
+  if (!params.success)
+    return { ok: false, problems: issues(name, params.error) }
+  const theme = sizedFor(THEMES[b.design], g)
+  return {
+    ok: true,
+    value: {
+      kind: "captions",
+      design: b.design,
+      theme,
+      geometry: g,
+      captions: captionsFor(params.data.lines, theme, g),
+    },
+  }
+}
+
 /** A kind drawn in a sideline layout: the conversation essay's (PDIP2). */
 function prepareSideline(
   name: string,
@@ -626,7 +718,20 @@ function prepareSideline(
           }
         : c
     }
-    case "captions":
+    case "captions": {
+      if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
+      return prepareCaptions(name, b, g)
+    }
+    case "host": {
+      if (g.layout === "sideline-moment") return notIn(name, kind, g.layout)
+      const c = checked(name, HOST_DESIGNS, b, HostParamsSchema, drawHost, g)
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
+          }
+        : c
+    }
     case "headline":
     case "card":
     case "authorship":
@@ -640,8 +745,7 @@ function prepareSideline(
     case "flow":
     case "bars":
     case "stat-pair":
-    case "scatter":
-    case "host": {
+    case "scatter": {
       return notIn(name, kind, g.layout)
     }
     default: {
@@ -659,22 +763,7 @@ function prepareCards(
 ): Parsed<Prepared> {
   switch (kind) {
     case "captions": {
-      if (!isThemeId(b.design))
-        return { ok: false, problems: [`${name}: no such design`] }
-      const params = CaptionParamsSchema.safeParse(b.params)
-      if (!params.success)
-        return { ok: false, problems: issues(name, params.error) }
-      const theme = sizedFor(THEMES[b.design], g)
-      return {
-        ok: true,
-        value: {
-          kind,
-          design: b.design,
-          theme,
-          geometry: g,
-          captions: captionsFor(params.data.lines, theme, g),
-        },
-      }
+      return prepareCaptions(name, b, g)
     }
     case "headline": {
       return journal(name, kind, b, HeadlineParamsSchema, headlineFrame, g)
@@ -941,7 +1030,12 @@ export function frameAt(p: Prepared, t: number): BurnInFrame {
       return { kind: p.kind, design: p.design, frame: scatterAt(p.drawing, t) }
     }
     case "host": {
-      return { kind: p.kind, design: p.design, frame: hostAt(p.drawing, t) }
+      return {
+        kind: p.kind,
+        design: p.design,
+        frame: hostAt(p.drawing, t),
+        ...(p.drawing.stage === null ? {} : { staged: true as const }),
+      }
     }
     case "title-bar": {
       return {
@@ -965,7 +1059,9 @@ export function runtimeMs(p: Prepared): number | null {
 export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
   switch (f.kind) {
     case "captions": {
-      return f.frame.caption === null ? [] : [f.frame.layout.box]
+      if (f.frame.caption === null) return []
+      const { box, chip } = f.frame.layout
+      return chip === undefined ? [box] : [box, chip.box]
     }
     case "headline":
     case "card":
@@ -1008,8 +1104,9 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
       return scatterBoxes(f.frame)
     }
     case "host": {
-      // None: the host claims no region and covers what it covers (C1485).
-      return []
+      // None in the cards layout: the host claims no region and covers what
+      // it covers (C1485). On a sideline it claims where it stands.
+      return f.staged === true ? hostBox(f.frame) : []
     }
     default: {
       return assertNever(f)

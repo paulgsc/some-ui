@@ -41,7 +41,6 @@ import { contracts as rustWorkSpanContracts } from "../contracts/rust-work-spans
 import { contracts as sessionContracts } from "../contracts/sessions.contract"
 import { contracts as shelfContracts } from "../contracts/shelf.contract"
 import { contracts as studioVideoContracts } from "../contracts/studio-videos.contract"
-import { contracts as studyNudgeContracts } from "../contracts/study-nudge.contract"
 import { contracts as subjectContracts } from "../contracts/subjects.contract"
 import { contracts as tabContracts } from "../contracts/tabs.contract"
 import { contracts as voiceContracts } from "../contracts/voice.contract"
@@ -79,7 +78,6 @@ export const allContracts: ReadonlyArray<Contract> = [
   ...sessionContracts,
   ...shelfContracts,
   ...studioVideoContracts,
-  ...studyNudgeContracts,
   ...subjectContracts,
   ...tabContracts,
   ...voiceContracts,

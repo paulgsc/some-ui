@@ -31,6 +31,10 @@ it is; each module's header does the same for its part:
   advance widths, subtitles' lines included.
 - `src/lib/captions/`: the subtitles (GWB11, #2085), every feed's captions
   (SFEED11, #2707), and `captionSpace`, the band a stage leaves for them.
+  In a sideline layout they sit in its own `captions` band (PDIP2). The
+  `sideline` look names who says each line on a chip in whose colour
+  (`src/lib/whose.ts`, shared with the disclosure), shows words still to
+  come dim, and tints a said word by the feeling its notes carry most.
 - `src/lib/journal.ts`: the Build Journal headline and card, design `v1`.
 - `src/lib/authorship.ts`: whose idea and whose hands, design `cells-v1`:
   an intro and an end card over the bare cards that open and close the
@@ -79,7 +83,11 @@ it is; each module's header does the same for its part:
   seeded drawing live beside the cast in `@some-ui/styles/brand/host`,
   where the phone reads them too; this kind checks a cut list's beats
   against them. It claims no region: it floats over the safe area and covers
-  what it covers (C1485), so it never clashes with another kind.
+  what it covers (C1485), so it never clashes with another kind. On a
+  conversation essay's sideline (PDIP2) a host is one character on its
+  own side, Mochi on the left and Tin Bird on the right, and claims that
+  region; a card's panel covers the left sideline, so Mochi isn't drawn in
+  `sideline-card`.
 - `src/lib/title-bar.ts`: the title bar (PDIP2, #3668), design
   `sideline-v1`: a conversation essay's title, section and tally chips
   across the top of every sideline scene, changing at the moments its

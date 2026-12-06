@@ -18,7 +18,6 @@ import {
   accountUnavailable,
   authorityOf,
   initialState,
-  reportingAllowed,
   sameState,
   step,
 } from "./state"
@@ -28,9 +27,6 @@ export type AuthorityPorts = {
   /** The choice this browser remembered, or `null` for none or unreadable. */
   readChoice: () => Choice | null
   writeChoice: (choice: Choice) => void
-  /** Whether this browser remembered the person's opt-in to reporting. */
-  readReporting: () => boolean
-  writeReporting: (on: boolean) => void
   /**
    * Calls `listener` when another tab of this browser changed what is
    * remembered. Returns the unsubscribe.
@@ -46,10 +42,6 @@ export type AuthoritySnapshot = {
   readonly backend: Backend
   /** Chose the account, but there is no session to use it with right now. */
   readonly accountUnavailable: boolean
-  /** The person's opt-in to reporting behaviour to the account. */
-  readonly reporting: boolean
-  /** Behaviour may be sent to the account right now (account authority and opted in). */
-  readonly reportingAllowed: boolean
 }
 
 export type AuthorityRuntime = {
@@ -74,8 +66,6 @@ export type AuthorityRuntime = {
   settled: () => Promise<void>
   chooseAccount: () => void
   chooseLocal: () => void
-  /** Turn reporting on or off. Off is also what every sign-in and sign-out does. */
-  setReporting: (on: boolean) => void
   /** Back to a fresh page load's state, keeping listeners. For tests only. */
   resetForTests: () => void
 }
@@ -97,8 +87,6 @@ function snapshotOf(
     session: state.session,
     backend: state.backend,
     accountUnavailable: accountUnavailable(state),
-    reporting: state.reporting,
-    reportingAllowed: reportingAllowed(state),
   })
 }
 
@@ -106,7 +94,7 @@ export function createAuthority(
   backend: Backend,
   ports: AuthorityPorts
 ): AuthorityRuntime {
-  let state = initialState(backend, ports.readChoice(), ports.readReporting())
+  let state = initialState(backend, ports.readChoice())
   let snapshot = snapshotOf(state)
   const listeners = new Set<() => void>()
   const changeListeners = new Set<(authority: Authority) => void>()
@@ -115,14 +103,11 @@ export function createAuthority(
     const result = step(state, event)
     if (sameState(state, result.state)) return
     const choiceChanged = state.choice !== result.state.choice
-    const reportingChanged = state.reporting !== result.state.reporting
     state = result.state
     snapshot = snapshotOf(state, snapshot)
     // Only a build where the person has a real choice remembers one.
     if (choiceChanged && state.backend === "remote")
       ports.writeChoice(state.choice)
-    if (reportingChanged && state.backend === "remote")
-      ports.writeReporting(state.reporting)
     // Authority listeners first: a cache must be emptied before any component
     // re-renders against the new snapshot and reads it.
     if (result.authorityChanged)
@@ -131,15 +116,12 @@ export function createAuthority(
   }
 
   // Another tab's decision binds this one only toward less: a switch to the
-  // device or a turned-off opt-in applies at once. Signing or opting in is
-  // that tab's own act, with no session belief here to go with it.
+  // device applies at once. Signing in is that tab's own act, with no
+  // session belief here to go with it.
   ports.onRemoteChange(() => {
     if (state.backend !== "remote") return
     if (state.choice === "account" && ports.readChoice() === "local") {
       dispatch({ type: "chose", choice: "local" })
-    }
-    if (state.reporting && !ports.readReporting()) {
-      dispatch({ type: "reporting-set", on: false })
     }
   })
 
@@ -177,9 +159,8 @@ export function createAuthority(
     },
     chooseAccount: () => dispatch({ type: "chose", choice: "account" }),
     chooseLocal: () => dispatch({ type: "chose", choice: "local" }),
-    setReporting: (on) => dispatch({ type: "reporting-set", on }),
     resetForTests: (): void => {
-      state = initialState(backend, ports.readChoice(), ports.readReporting())
+      state = initialState(backend, ports.readChoice())
       snapshot = snapshotOf(state)
       for (const listener of listeners) listener()
     },

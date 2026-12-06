@@ -17,23 +17,16 @@ import type { Box, Geometry } from "./geometry"
 import type { Panel, TextFrame } from "./journal"
 import type { Parsed } from "./parsed"
 import { barlow, setText, widthOf, type TextBlock } from "./text"
+import { WHOSE, WHOSE_TONES } from "./whose"
 
 export const DISCLOSURE_DESIGNS = ["lower-third-v1"] as const
-
-/** Whose part a line names, and the colour it is said in. */
-const TONES = ["owner", "agent"] as const
-type DisclosureTone = (typeof TONES)[number]
-const DISCLOSURE_TONES: Readonly<Record<DisclosureTone, string>> = {
-  owner: "#d9b25a",
-  agent: "#9fb7c8",
-}
 
 export const DisclosureParamsSchema = z.strictObject({
   lines: z
     .array(
       z.strictObject({
         text: z.string().trim().min(1).max(80),
-        tone: z.enum(TONES),
+        tone: z.enum(WHOSE),
       })
     )
     .min(1)
@@ -60,7 +53,7 @@ function linesAt(
 ): ReadonlyArray<TextBlock> | null {
   const blocks: Array<TextBlock> = []
   for (const [i, line] of p.lines.entries()) {
-    const style = barlow(800, sizePx, DISCLOSURE_TONES[line.tone], LINE_HEIGHT)
+    const style = barlow(800, sizePx, WHOSE_TONES[line.tone], LINE_HEIGHT)
     const block = setText(
       line.text,
       style,
