@@ -352,6 +352,38 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
 })
 
 describe("placeNotes", () => {
+  const happy = { notes: [{ emotion: "happy" as const, weight: 1 }] }
+
+  it("costs a word home heard differently only its own place", () => {
+    const { words, unplaced } = placeNotes(
+      ["the", "cat", "sat", "on", "the", "mat"],
+      timed("a cat sat on the mat"),
+      new Map([
+        [0, { at: 0, ...happy }],
+        [1, { at: 1, ...happy }],
+      ])
+    )
+    expect(words.map((w) => w.notes !== undefined)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ])
+    expect(unplaced).toEqual([0])
+  })
+
+  it("carries no note of stress alone, and reports none", () => {
+    const { words, unplaced } = placeNotes(
+      ["so", "it", "moved"],
+      timed("it moved"),
+      new Map([[0, { at: 0, stress: 0.9 }]])
+    )
+    expect(words.every((w) => w.notes === undefined)).toBe(true)
+    expect(unplaced).toEqual([])
+  })
+
   it("matches in order, so a repeated word takes its own place", () => {
     const heard = timed("the line and the line")
     const { words, unplaced } = placeNotes(

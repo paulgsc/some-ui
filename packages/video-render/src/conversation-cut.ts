@@ -31,10 +31,9 @@
 
 import { CHARACTER_NAMES } from "@some-ui/styles/brand/cast"
 
-import { greenLitVersion } from "./conversation"
+import { greenLitVersion, lineNotes, turnWords } from "./conversation"
 import type {
   ConversationState,
-  ConversationTurn,
   PodcastVersion,
   WordNote,
 } from "./conversation"
@@ -115,40 +114,54 @@ export type ConversationCuts = {
   readonly unplaced: ReadonlyArray<string>
 }
 
-/** The green-lit version's notes on each turn, word by word: each word's latest. */
-function notesOf(
-  state: ConversationState,
-  version: PodcastVersion
-): ReadonlyMap<string, ReadonlyMap<number, WordNote>> {
-  const out = new Map<string, Map<number, WordNote>>()
-  if (state.phase === "new") return out
-  for (const kept of state.notes) {
-    if (kept.version !== version.n) continue
-    const words = out.get(kept.turn) ?? new Map<number, WordNote>()
-    for (const word of kept.words) words.set(word.at, word)
-    out.set(kept.turn, words)
-  }
-  return out
-}
-
-/** A turn's words as its notes count them (`wordsOf` in `./conversation`). */
-const saidWords = (turn: ConversationTurn): ReadonlyArray<string> =>
-  (turn.voice === "kokoro"
-    ? turn.said
-    : (turn.transcript ?? turn.reads?.said ?? "")
-  )
-    .split(/\s+/)
-    .filter(Boolean)
-
 /** A word as compared across the record and home: its letters and digits. */
 const bare = (word: string): string =>
   word.toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]/gu, "")
 
 /**
- * The heard words with the notes' feelings on them. Each noted word of the
- * record is matched, in order, to the next heard word with the same letters
- * and digits after the last word matched; a noted word that matches none is
- * returned in `unplaced`, by its index, and the words after it still match.
+ * Which heard word each word of the record is, by the longest run of words
+ * the two share in order (their letters and digits alike), so a word home
+ * heard differently costs only its own place, never the rest of the line.
+ */
+function aligned(
+  said: ReadonlyArray<string>,
+  heard: ReadonlyArray<TimedWord>
+): ReadonlyMap<number, number> {
+  const a = said.map(bare)
+  const b = heard.map((w) => bare(w.text))
+  // run[i][k]: the most words a[i..] and b[k..] share in order.
+  const run = Array.from({ length: a.length + 1 }, () =>
+    new Array<number>(b.length + 1).fill(0)
+  )
+  const at = (i: number, k: number): number => run[i]?.[k] ?? 0
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let k = b.length - 1; k >= 0; k--) {
+      const row = run[i]
+      if (row === undefined) continue
+      row[k] =
+        a[i] !== "" && a[i] === b[k]
+          ? at(i + 1, k + 1) + 1
+          : Math.max(at(i + 1, k), at(i, k + 1))
+    }
+  const placed = new Map<number, number>()
+  let i = 0
+  let k = 0
+  while (i < a.length && k < b.length) {
+    if (a[i] !== "" && a[i] === b[k]) {
+      placed.set(i, k)
+      i++
+      k++
+    } else if (at(i + 1, k) >= at(i, k + 1)) i++
+    else k++
+  }
+  return placed
+}
+
+/**
+ * The heard words with the notes' feelings on them, each noted word of the
+ * record on the heard word it aligns with (`aligned`). A note with feelings
+ * whose word aligns with none is returned in `unplaced`, by its index. A
+ * note's stress alone is not carried: a caption is tinted by feeling only.
  */
 export function placeNotes(
   said: ReadonlyArray<string>,
@@ -158,16 +171,7 @@ export function placeNotes(
   readonly words: ReadonlyArray<TimedWord>
   readonly unplaced: ReadonlyArray<number>
 } {
-  const placed = new Map<number, number>()
-  let from = 0
-  said.forEach((word, i) => {
-    const want = bare(word)
-    if (want === "") return
-    const at = heard.findIndex((w, k) => k >= from && bare(w.text) === want)
-    if (at < 0) return
-    placed.set(i, at)
-    from = at + 1
-  })
+  const placed = aligned(said, heard)
   const tints = new Map<number, WordNote>()
   const unplaced: Array<number> = []
   for (const [i, note] of notes) {
@@ -237,6 +241,7 @@ function scenesOf(
   const { voiceInMs, tailMs } = CONVERSATION_CUT_POLICY
   return version.turns.flatMap((turn) => {
     const heard = heardOf.get(turn.id)
+    // A version's every turn names one of its speakers (`speaker-unknown`).
     const character = characterOf.get(turn.speaker)
     if (heard === undefined || character === undefined) return []
     const card = cardOf.get(turn.id)
@@ -285,16 +290,16 @@ export function conversationCutLists(
     }
   const problems = inputProblems(input, version)
   if (problems.length > 0) return { ok: false, problems }
-  const notes = notesOf(input.state, version)
   const unplaced: Array<string> = []
   const words = new Map<string, ReadonlyArray<TimedWord>>()
   for (const turn of version.turns) {
     const heard = input.heard.find((h) => h.turn === turn.id)
     if (heard === undefined) continue
+    // The green-lit version is the newest: a green light names no other.
     const placed = placeNotes(
-      saidWords(turn),
+      turnWords(turn) ?? [],
       heard.words,
-      notes.get(turn.id) ?? new Map()
+      lineNotes(input.state, turn.id)
     )
     words.set(turn.id, placed.words)
     unplaced.push(
