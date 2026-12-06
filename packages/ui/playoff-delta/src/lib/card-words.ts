@@ -51,11 +51,12 @@ export const CARD_WORDS = {
       best === "out" ? "Out of the playoffs" : `At best, ${RUNG[best]}`,
     best: "Best seed still open",
     worst: "Worst seed already ours",
-    /** The best seed still open, or none. */
-    bestSeed: (seed: number | null): string =>
-      seed === null ? "Out" : `#${String(seed)}`,
-    /** The worst seed already ours, or none guaranteed yet. */
-    worstSeed: (seed: number | null): string =>
-      seed === null ? "None" : `#${String(seed)}`,
+    /** A seed as its number shows it, or what none means where it stands. */
+    seed: (seed: number | null, none: string): string =>
+      seed === null ? none : `#${String(seed)}`,
+    /** No best seed still open: out of the playoffs. */
+    noBest: "Out",
+    /** No worst seed guaranteed yet. */
+    noWorst: "None",
   },
 } as const

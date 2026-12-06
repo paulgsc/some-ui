@@ -132,12 +132,12 @@ export function ladderCard(week: StoryWeek): StatPairCard {
       title: words.title(ladderOf(week.poles.after).best),
       stats: [
         {
-          value: words.bestSeed(seeds.best),
+          value: words.seed(seeds.best, words.noBest),
           label: words.best,
           highlight: true,
         },
         {
-          value: words.worstSeed(seeds.worst),
+          value: words.seed(seeds.worst, words.noWorst),
           label: words.worst,
           highlight: false,
         },
