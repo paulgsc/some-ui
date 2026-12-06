@@ -5,6 +5,7 @@ import {
   laidPodcast,
   PODCAST_POLICY,
   podcastPlan,
+  shownWords,
   TITLE_MOST,
   type MadeTurn,
 } from "@video-render/conversation-podcast"
@@ -93,6 +94,36 @@ describe("podcastPlan: what the job makes of a version (HOST13)", () => {
         "the lines are asked in chatterbox-turbo, and home's speaker says only kokoro until it takes chatterbox-turbo (#3661)",
       ],
     })
+  })
+})
+
+describe("shownWords: an owner's turn shows the words the owner corrected", () => {
+  const heard = [
+    word("The", 0, 200),
+    word("lion", 250, 500),
+    word("moved", 550, 900),
+  ]
+
+  it("times the corrected words from what home heard, and keeps what home heard when nothing was corrected", () => {
+    expect(
+      shownWords({ shown: "The line moved" }, heard, 1_000).map((w) => w.text)
+    ).toEqual(["The", "line", "moved"])
+    expect(shownWords({ shown: "The line moved" }, heard, 1_000)[2]).toEqual(
+      word("moved", 550, 900)
+    )
+    expect(shownWords({}, heard, 1_000)).toBe(heard)
+  })
+
+  it("is planned from a turn's corrected transcript", () => {
+    const corrected: PodcastVersion = {
+      ...VERSION,
+      turns: VERSION.turns.map((t) =>
+        t.voice === "owner" ? { ...t, transcript: "The line moved." } : t
+      ),
+    }
+    const plan = podcastPlan(corrected, "kokoro")
+    if (!plan.ok) throw new Error(plan.problems.join("\n"))
+    expect(plan.value.spans[0]?.shown).toBe("The line moved.")
   })
 })
 

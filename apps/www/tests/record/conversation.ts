@@ -54,6 +54,8 @@ import {
   parseConversationRecord,
   PODCAST_POLICY,
   podcastPlan,
+  shownWords,
+  spanWords,
   takeFilesOf,
   TimedWordSchema,
   turnFile,
@@ -199,14 +201,17 @@ async function podcast(state: ConversationState, root: string): Promise<void> {
       if (take === undefined) fail([`${s.turn}: home handed no take ${s.take}`])
       const work = join("cache", "condition", s.turn)
       await mkdir(join(root, work), { recursive: true })
+      // Only the turn's own words: a span of a longer take shows none of the rest.
+      const heard =
+        take.words === null ? null : await wordsIn(join(at, take.words))
       const conditioned = await conditionTake(
         ports,
         {
           file: join(at, take.audio),
           ...(s.span === undefined ? {} : { span: s.span }),
-          ...(take.words === null
+          ...(heard === null
             ? {}
-            : { words: await wordsIn(join(at, take.words)) }),
+            : { words: s.span ? spanWords(heard, s.span) : heard }),
         },
         s.conditioning ?? DEFAULT_CONDITIONING,
         work,
@@ -215,9 +220,16 @@ async function podcast(state: ConversationState, root: string): Promise<void> {
         rnnoiseModel()
       )
       if (!conditioned.ok) fail(conditioned.problems)
+      const facts = await ports.probe(s.file)
+      if (facts === null) fail([`${s.file} can't be read once conditioned`])
+      const words = shownWords(
+        s,
+        conditioned.value.words ?? [],
+        facts.durationMs
+      )
       await writeFile(
         join(root, turnWordsFile(s.turn)),
-        `${JSON.stringify(conditioned.value.words ?? [])}\n`
+        `${JSON.stringify(words)}\n`
       )
       console.log(`recorded ${s.file}`)
     }

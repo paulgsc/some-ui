@@ -20,6 +20,7 @@
 
 import { z } from "zod"
 
+import { aligned } from "./aligned"
 import { ownerSpans } from "./conversation"
 import type {
   Conditioning,
@@ -89,6 +90,8 @@ export type PodcastSpan = {
   readonly take: string
   readonly span?: Span
   readonly conditioning?: Conditioning
+  /** The words shown for it where home's transcript has them wrong (a `corrected` answer). */
+  readonly shown?: string
 }
 
 export type PodcastPlan = {
@@ -133,12 +136,35 @@ export function podcastPlan(
         ]
       : []
   )
-  const spans = ownerSpans(version).map((s) => ({
-    ...s,
-    file: turnFile(s.turn),
-  }))
+  const shownOf = new Map(
+    version.turns.flatMap((t) =>
+      t.voice === "owner" && t.transcript !== undefined
+        ? [[t.id, t.transcript] as const]
+        : []
+    )
+  )
+  const spans = ownerSpans(version).map((s) => {
+    const shown = shownOf.get(s.turn)
+    return {
+      ...s,
+      file: turnFile(s.turn),
+      ...(shown === undefined ? {} : { shown }),
+    }
+  })
   return { ok: true, value: { lines, spans } }
 }
+
+/**
+ * A conditioned turn's words as shown: its corrected words (`shown`) timed
+ * from what home heard (`aligned`), so a caption says what the owner
+ * corrected it to; else what home heard, as conditioned.
+ */
+export const shownWords = (
+  span: Pick<PodcastSpan, "shown">,
+  heard: ReadonlyArray<TimedWord>,
+  ms: number
+): ReadonlyArray<TimedWord> =>
+  span.shown === undefined ? heard : aligned(span.shown, heard, ms).words
 
 /** One turn as made: its audio's exact length in ms, and its words in whole ms into it. */
 export type MadeTurn = {
