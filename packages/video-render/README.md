@@ -22,8 +22,8 @@ Each module's header says why it is the way it is.
 - `src/cut-list.ts`, `src/series.ts`: cut list v2, and a series (ST11): a
   folder of versions, `v1.json`, `v2.json`, …, which a video pins one of and
   which names the design each burn-in kind is drawn in. The first three are
-  sampled in `src/sample/series/` (a Build Journal short, a Playoff Delta
-  week, a long episode); their real content stays in Drive. A version may
+  sampled in `src/sample/series/` (a Build Journal short, a long episode,
+  a cheat sheet); their real content stays in Drive. A version may
   carry an `intro` and an `outro` (a card or a checked still, with its
   burn-ins), which the renderer adds to every video pinning it
   (`withSeries`): just inside the authorship mark's bare cards, so the mark
@@ -37,10 +37,8 @@ Each module's header says why it is the way it is.
   format, period and the data's sum.
   Only tests write and read an episode file (`src/episode-file.ts`, on
   `./testing`); Studio keeps the pins of the episodes a phone holds
-  (`src/episode.ts`). Playoff Delta's
-  formats come from its own workspace (`packages/ui/playoff-delta/src/lib/show.ts`),
-  and its voiced episodes from `src/stills.ts`, each scene's take marked with
-  the speech model that said it (`speaker`).
+  (`src/episode.ts`). A voiced episode's stills come from `src/stills.ts`,
+  each scene's take marked with the speech model that said it (`speaker`).
 - `src/call.ts`: the weekly call (ST29's first template): the agents'
   stand-up for the owner, the same sections every week (the week, the
   ledger's board, where each epic is, what landed in batches, gray-area
@@ -74,15 +72,15 @@ Each module's header says why it is the way it is.
   read by the weekly call's routine. `render session-check <folder>` checks
   the folder before it is pushed.
 - `src/templates.ts`: every template Studio lists (SFEED1, #2731), each
-  the newest version pinned under `src/templates/<id>/`, Playoff Delta's
-  included, and the Rust Rounds essay's (`src/essay.ts`).
+  the newest version pinned under `src/templates/<id>/`, the Rust Rounds
+  essay's included (`src/essay.ts`).
 - `src/synth.ts`, `src/music-bed.ts`: the sounds we make ourselves
   (#2673); `render music-bed --out <file>.wav` writes the music bed.
 - `src/storyboard.ts`: a template's storyboard (SFEED3, #2744), every frame
   of one episode drawn from its sample before the fill, the fill's words
   left as bars. Each is pinned as `storyboard.json` beside its formats,
   since the phone can't carry the code that makes it (the call's
-  `callStoryboard`, Playoff Delta's `storyboardFor`), and that code's test
+  `callStoryboard`), and that code's test
   holds the pin to it.
 - `src/preview.ts`: a template's preview, its sample cut to 15–30 s (SFEED12,
   #2757).
@@ -133,8 +131,7 @@ and sends the one chosen as a new GitHub issue holding it in one ` ```json mark-
 (SFEED14, #2766; www's `lib/mark-theme`). A template's shape is built in code, and its pinned
 file is held equal to what the code builds, so a session lands it:
 
-1. In the code that builds the template's shape (`shapeOf` in `src/call.ts`, or in
-   `packages/ui/playoff-delta/src/lib/show.ts`), make the next version set `brand.theme` to the
+1. In the code that builds the template's shape (`shapeOf` in `src/call.ts`), make the next version set `brand.theme` to the
    theme, keeping the scenes' `theme` as it was (`inTheme` sets both). Leave every earlier
    version as it builds now: videos already made pin it.
 2. Move the template to that version (`CALL_VERSION`, or `FORMAT_VERSION`), pin it as the code

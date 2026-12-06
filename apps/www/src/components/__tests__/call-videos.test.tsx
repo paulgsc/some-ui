@@ -135,3 +135,18 @@ describe("a cards essay in Studio's Episodes", () => {
     expect(screen.queryByRole("button", { name: /watch/i })).toBeNull()
   })
 })
+
+describe("a week of Playoff Delta's weekly story", () => {
+  it("says it is legacy, and nothing can make it again", () => {
+    read("playoff-delta", [episode({ key: "2026-SF-10" })])
+    draw(
+      <EpisodeScreen
+        feed="playoff-delta"
+        episodeKey="2026-SF-10"
+        pair={<span />}
+      />
+    )
+    expect(screen.getByText(/^Legacy: a week of the weekly story/)).toBeTruthy()
+    expect(screen.getByRole("button", { name: /watch/i })).toBeTruthy()
+  })
+})

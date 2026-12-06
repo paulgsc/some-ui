@@ -1,5 +1,5 @@
 import { SAMPLE_SEASON } from "@playoff-delta/lib/sample"
-import { steps, wins, type Poles } from "@playoff-delta/lib/story"
+import type { Poles } from "@playoff-delta/lib/story"
 import { describe, expect, it } from "vitest"
 
 /** A seed as a rung number, out last. */
@@ -35,25 +35,5 @@ describe("the contract", () => {
       games: 6,
     })
     expect(first?.conference.floor).toBe(6)
-  })
-})
-
-describe("wins as said", () => {
-  it.each([
-    [0, "0"],
-    [0.5, "½"],
-    [6, "6"],
-    [6.5, "6½"],
-  ] as const)("%s is %s", (x, said) => {
-    expect(wins(x)).toBe(said)
-  })
-
-  it.each([
-    [0, "0"],
-    [1, "+1"],
-    [-0.5, "−½"],
-    [-2, "−2"],
-  ] as const)("a change of %s is %s", (x, said) => {
-    expect(steps(x)).toBe(said)
   })
 })

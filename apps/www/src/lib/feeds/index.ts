@@ -55,8 +55,9 @@ export const isFeed = (value: unknown): value is Feed =>
 
 /**
  * The templates each feed's episodes are made with (SFEED1): the call's one,
- * Playoff Delta's week and its legend, the season's opening, and the Rust
- * Rounds essay's (RR15). A cards essay is drawn in a series of cards
+ * the season's opening, and the Rust Rounds essay's (RR15). Playoff Delta's
+ * legacy week and legend are retired (#3598), and its conversation essays
+ * name none yet. A cards essay is drawn in a series of cards
  * (`CARDS_SERIES`), which Studio's Templates doesn't list, so it names none
  * (C379).
  */
@@ -67,7 +68,7 @@ export const FEED_TEMPLATES: Readonly<Record<Feed, ReadonlyArray<TemplateId>>> =
     // Drawn with `@some-ui/video-render`'s interview essay, which Studio's
     // Templates doesn't list yet.
     "interview-essay": [],
-    "playoff-delta": ["playoff-delta-legend", "playoff-delta-week"],
+    "playoff-delta": [],
     report: ["engagement-report"],
     "rust-essay": ["rust-essay"],
   }

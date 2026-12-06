@@ -282,10 +282,6 @@ describe("RENDERS_WORDS and what it says of each render", () => {
       kind: "preview",
       template: "conference-call",
     })
-    // The longest template that fits, where one id begins another.
-    expect(
-      subjectOf({ feed: "preview", key: "playoff-delta-week-20261112T024837Z" })
-    ).toEqual({ kind: "preview", template: "playoff-delta-week" })
     expect(subjectOf({ feed: "preview", key: "nothing-known-1" })).toEqual({
       kind: "preview",
       template: null,

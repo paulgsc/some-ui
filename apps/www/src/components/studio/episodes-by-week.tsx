@@ -138,6 +138,11 @@ const EpisodeRow = ({ row }: { row: Row }): JSX.Element => {
                 {WORDS.voice}
               </span>
             )}
+            {FEED_WORDS[feed].legacy(first.key) !== null && (
+              <span className="bg-card inline-flex items-center rounded-full px-2 py-0.5 text-xs">
+                {WORDS.legacy}
+              </span>
+            )}
           </span>
         </span>
       </Link>

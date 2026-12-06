@@ -83,7 +83,6 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     ONE_ITEM,
   "packages/ui/leetype/src/lib/leetype/exercises/corpus-lint.ts#MAX_PRESENTABLE_DIFFS":
     ONE_ITEM,
-  "packages/ui/playoff-delta/src/lib/narration.ts#SAID_MAX": ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/lint/index.ts#LINE_WIDTH_CAP": ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/lint/index.ts#PROGRAM_LINE_CAP": ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/formats/index.ts#MAX_ID_CHARS": ONE_ITEM,

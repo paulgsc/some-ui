@@ -45,7 +45,7 @@ export type Wing = {
   settings: Path | null
   /**
    * The wing on the desktop web: its Home and what you come in for there,
-   * which differ from the phone's (Studio records the Playoff Delta stage on
+   * which differ from the phone's (Studio records the weekly call's stage on
    * the desktop, voice takes on the phone). Null where the web has none.
    */
   web: { home: Path; job: string; purpose: Purpose; lanOnly?: true } | null
@@ -103,8 +103,8 @@ export const WINGS: ReadonlyArray<Wing> = [
     home: "/journal",
     settings: null,
     web: {
-      home: "/playoff-delta",
-      job: "Record what gets published: the Playoff Delta stage",
+      home: "/call",
+      job: "Record what gets published: the weekly call's stage",
       purpose: "making",
     },
   },
@@ -184,7 +184,6 @@ export const ROOMS: ReadonlyArray<Room> = [
   // the path keeps its old name, since a path is never said.
   { id: "journal", wing: "studio", roots: ["/journal"], tab: "Studio" },
   { id: "game-week", wing: "studio", roots: ["/game-week"], tab: "Game day" },
-  { id: "playoff-delta", wing: "studio", roots: ["/playoff-delta"] },
   { id: "burn-ins", wing: "studio", roots: ["/burn-ins", "/captions"] },
   { id: "call", wing: "studio", roots: ["/call"] },
   { id: "essay", wing: "studio", roots: ["/essay"] },

@@ -32,7 +32,6 @@
     "record:cards": "tsx tests/record/cards.ts",
     "record:essay": "tsx tests/record/essay.ts",
     "record:pages": "tsx tests/record/pages.ts",
-    "record:playoff-delta": "tsx tests/record/playoff-delta.ts",
     "record:preview": "tsx tests/record/preview.ts",
     "record:report": "tsx tests/record/report.ts",
     "record:short": "tsx tests/record/short.ts"
@@ -67,7 +66,6 @@
     "@some-ui/job-desk": "workspace:*",
     "@some-ui/leetype": "workspace:*",
     "@some-ui/lesson-crm": "workspace:*",
-    "@some-ui/playoff-delta": "workspace:*",
     "@some-ui/react-hooks": "workspace:*",
     "@some-ui/resume": "workspace:*",
     "@some-ui/rust-rounds": "workspace:*",
