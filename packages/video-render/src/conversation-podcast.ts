@@ -30,6 +30,7 @@ import type {
 import type { HeardTurnTake } from "./conversation-cut"
 import type { Parsed, TimedWord } from "./cut-list"
 import { TimedWordSchema } from "./cut-list"
+import { SENTENCE_END } from "./speaker"
 import type { KokoroVoice } from "./voices"
 
 /**
@@ -42,7 +43,7 @@ import type { KokoroVoice } from "./voices"
 export const LINE_VOICES = ["kokoro", "chatterbox-turbo"] as const
 export type LineVoice = (typeof LINE_VOICES)[number]
 
-/** How each line voice is pinned, so the same line says the same take. */
+/** How each line voice is pinned (#3661's bake-off). */
 export const LINE_VOICE_RECIPES = {
   kokoro: { model: "kokoro" },
   "chatterbox-turbo": {
@@ -191,8 +192,8 @@ export function laidPodcast(
       ok: false,
       problems: missing.map((t) => `${t.id}: its audio wasn't made`),
     }
-  // Laid on each turn's exact length, as ffmpeg lays them, each start
-  // rounded once, so no turn drifts by the roundings before it.
+  // Each turn's exact length, as ffmpeg lays them; an end is floored, so
+  // nothing runs past the laid audio.
   let at = 0
   const turns = version.turns.flatMap((t, i) => {
     const m = madeOf.get(t.id)
@@ -205,7 +206,7 @@ export function laidPodcast(
         turn: t.id,
         speaker: t.speaker,
         startMs,
-        endMs: Math.round(at),
+        endMs: Math.floor(at),
         words: m.words.map((w) => ({
           ...w,
           startMs: startMs + w.startMs,
@@ -219,7 +220,7 @@ export function laidPodcast(
     value: {
       schema: PODCAST_TIMED_SCHEMA,
       version: version.n,
-      ms: Math.round(at),
+      ms: Math.floor(at),
       said: LINE_VOICE_RECIPES[voice],
       turns,
     },
@@ -244,16 +245,13 @@ export const heardTurnTakes = (
  */
 export const TITLE_MOST = 60
 
-/** A sentence's end: `.`, `?` or `!` before a capital, a digit or the end, so "U.S. lose" goes on. */
-const SENTENCE_END = /^.+?[.?!](?=\s+[\p{Lu}\p{N}]|\s*$)/su
-
 /**
  * An episode's title from its topic, in the owner's words: the topic's first
  * sentence, cut on a word to `TITLE_MOST` characters, never inside one.
  */
 export function episodeTitle(topic: string): string {
   const said = topic.trim()
-  const flat = (SENTENCE_END.exec(said)?.[0] ?? said).replace(/\s+/gu, " ")
+  const flat = (said.split(SENTENCE_END)[0] ?? said).replace(/\s+/gu, " ")
   const chars = Array.from(flat)
   if (chars.length <= TITLE_MOST) return flat
   const cut = chars.slice(0, TITLE_MOST - 1).join("")

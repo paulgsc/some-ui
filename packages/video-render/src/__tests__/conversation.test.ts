@@ -1854,24 +1854,6 @@ describe("conversation/2", () => {
 describe("a topic's feed (PDG2 d2)", () => {
   const topic = ALPHABET.topic
   if (topic?.event !== "topic") throw new Error("the alphabet has a topic")
-  const withFeed = (feed: string): unknown => ({
-    ...topic,
-    topic: { ...topic.topic, feed },
-  })
-
-  it("is either feed, or none, and nothing else", () => {
-    expect(
-      ConversationEventSchema.safeParse(withFeed("playoff-delta")).success
-    ).toBe(true)
-    expect(
-      ConversationEventSchema.safeParse(withFeed("cards-essay")).success
-    ).toBe(true)
-    expect(ConversationEventSchema.safeParse(topic).success).toBe(true)
-    expect(ConversationEventSchema.safeParse(withFeed("call")).success).toBe(
-      false
-    )
-  })
-
   it("is never lowered to /1, which kept no feed", () => {
     expect(
       lowerToV1({

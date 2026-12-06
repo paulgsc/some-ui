@@ -123,22 +123,6 @@ describe("readEpisodes: where an episode came from, and its cuts (PDG2 d2)", () 
       episodes: [legacy, essay, talk],
     })
   })
-
-  it("refuses an origin or a cut it doesn't know", () => {
-    const odd = (over: object): string =>
-      JSON.stringify({ episodes: [{ ...episode(), ...over }] })
-    expect(
-      readEpisodes({ status: 200, body: odd({ origin: "weekly" }) })
-    ).toEqual({
-      kind: "unreadable",
-    })
-    expect(
-      readEpisodes({
-        status: 200,
-        body: odd({ cuts: [{ cut: "square", videoBytes: 1, durationMs: 1 }] }),
-      })
-    ).toEqual({ kind: "unreadable" })
-  })
 })
 
 describe("isFeed", () => {

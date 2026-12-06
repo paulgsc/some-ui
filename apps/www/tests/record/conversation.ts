@@ -22,8 +22,7 @@
  *   files in `--out`, as both cuts (`conversationCutLists`): `portrait.mp4`
  *   and `landscape.mp4` in `--out`, each from its own folder `<cut>/`
  *   (its cut list, its cache), and the portrait cut's thumbnail beside
- *   them. It writes no description yet: a conversation's chapters come with
- *   d3's Episodes row (#3599).
+ *   them.
  *
  * It takes the flags every home recorder takes (`CALL_OPTIONS`). Needs
  * `ffmpeg` and `ffprobe` on `PATH`.
@@ -80,6 +79,7 @@ import { z } from "zod"
 
 import { CALL_OPTIONS } from "./call-recording"
 import { fail, here, jsonOr, launchChromium, runCommand } from "./command"
+import { clearThumbnail } from "./thumbnail"
 import { cardsEssayFacts } from "./thumbnail-facts"
 import { placeBed, policyOf, renderCut, siteOf } from "./voiced"
 
@@ -274,6 +274,8 @@ async function video(state: ConversationState, root: string): Promise<void> {
   const policy = policyOf(values)
   const site = await siteOf(values)
   const browser = await launchChromium()
+  // A render that fails leaves no thumbnail of an earlier run beside it.
+  await clearThumbnail(root)
   try {
     for (const cut of CUTS) {
       // Each cut in its own folder: its cut list, cache and brand files.

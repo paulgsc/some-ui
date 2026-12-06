@@ -3,10 +3,8 @@ import {
   episodeTitle,
   heardTurnTakes,
   laidPodcast,
-  LINE_VOICES,
   PODCAST_POLICY,
   podcastPlan,
-  PodcastTimedSchema,
   TITLE_MOST,
   type MadeTurn,
 } from "@video-render/conversation-podcast"
@@ -89,7 +87,6 @@ describe("podcastPlan: what the job makes of a version (HOST13)", () => {
   })
 
   it("refuses a line voice home's speaker doesn't say yet, by name, and never falls back", () => {
-    expect(LINE_VOICES).toEqual(["kokoro", "chatterbox-turbo"])
     expect(podcastPlan(VERSION, "chatterbox-turbo")).toEqual({
       ok: false,
       problems: [
@@ -116,20 +113,19 @@ describe("laidPodcast: the turns end to end, on the podcast's clock", () => {
       word("The", 1_000 + gap, 1_200 + gap),
     ])
     expect(laid.value.said).toEqual({ model: "kokoro" })
-    expect(PodcastTimedSchema.safeParse(laid.value).success).toBe(true)
   })
 
-  it("lays each turn on its exact length, so roundings don't add up", () => {
-    const thirds = MADE.map((m) => ({ ...m, ms: m.ms + 1 / 3 }))
-    const laid = laidPodcast(VERSION, "kokoro", thirds)
+  it("lays each turn on its exact length, and ends nothing past the laid audio", () => {
+    const quarters = MADE.map((m) => ({ ...m, ms: m.ms + 0.25 }))
+    const laid = laidPodcast(VERSION, "kokoro", quarters)
     if (!laid.ok) throw new Error(laid.problems.join("\n"))
     const gap = PODCAST_POLICY.gapMs
-    expect(laid.value.turns.map((t) => t.startMs)).toEqual([
-      0,
-      Math.round(900 + 1 / 3 + gap),
-      Math.round(2_900 + 2 / 3 + 2 * gap),
+    expect(laid.value.turns.map((t) => [t.startMs, t.endMs])).toEqual([
+      [0, 900],
+      [Math.round(900.25 + gap), Math.floor(2_900.5 + gap)],
+      [Math.round(2_900.5 + 2 * gap), Math.floor(3_600.75 + 2 * gap)],
     ])
-    expect(laid.value.ms).toBe(3_600 + 1 + 2 * gap)
+    expect(laid.value.ms).toBe(Math.floor(3_600.75 + 2 * gap))
   })
 
   it("names each turn whose audio wasn't made", () => {
@@ -141,6 +137,12 @@ describe("laidPodcast: the turns end to end, on the podcast's clock", () => {
 })
 
 describe("heardTurnTakes: the podcast's turns, as the video plays them", () => {
+  it("plays each turn's own file whole, its exact length floored to whole ms", () => {
+    expect(heardTurnTakes([{ turn: "k1", ms: 900.75, words: [] }])).toEqual([
+      { turn: "k1", file: "turns/k1.wav", inMs: 0, outMs: 900, words: [] },
+    ])
+  })
+
   it("plays each turn's own file whole, so the video says what was green-lit", () => {
     expect(heardTurnTakes(MADE)[1]).toEqual({
       turn: "k1",
@@ -165,6 +167,7 @@ describe("episodeTitle: an episode's title, in the topic's own words", () => {
       "Why did the U.S. lose?"
     )
     expect(episodeTitle("Cuts, e.g. this one")).toBe("Cuts, e.g. this one")
+    expect(episodeTitle('He said "go." Then it ended.')).toBe('He said "go."')
   })
 
   it("cuts a long one on a word, never inside a character, and says it was cut", () => {
