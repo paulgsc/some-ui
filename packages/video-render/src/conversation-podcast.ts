@@ -21,7 +21,7 @@
 import { z } from "zod"
 
 import { aligned } from "./aligned"
-import { ownerSpans } from "./conversation"
+import { CONVERSATION_FEEDS, ownerSpans } from "./conversation"
 import type {
   Conditioning,
   ConversationSpeaker,
@@ -43,6 +43,26 @@ import type { KokoroVoice } from "./voices"
  */
 export const LINE_VOICES = ["kokoro", "chatterbox-turbo"] as const
 export type LineVoice = (typeof LINE_VOICES)[number]
+
+/** The stages of home's conversation job: the podcast, then the video. */
+export const RENDER_STAGES = ["podcast", "video"] as const
+export type RenderStage = (typeof RENDER_STAGES)[number]
+
+/**
+ * What home hands the conversation job for one stage (`--record-file`):
+ * the stage, the line voice, the feed the topic names, the version to say
+ * or cut, the video's key once green-lit, and the record as home keeps it.
+ */
+export const ConversationJobSchema = z.strictObject({
+  stage: z.enum(RENDER_STAGES),
+  voice: z.enum(LINE_VOICES),
+  feed: z.enum(CONVERSATION_FEEDS),
+  version: z.number().int().min(1),
+  key: z.string().min(1).optional(),
+  record: z.unknown(),
+})
+
+export type ConversationJob = z.infer<typeof ConversationJobSchema>
 
 /** How each line voice is pinned (#3661's bake-off). */
 export const LINE_VOICE_RECIPES = {

@@ -2,27 +2,30 @@
  * Records one conversation essay (PDG2 d2 #3599, HOST13 #3555): home's
  * `conversation` job, in two stages over one record.
  *
- *   pnpm --filter www record:conversation --record-file <conversation>.json --stage podcast --voice kokoro --speaker http://kokoro:8880 --takes <dir> --out <dir>
- *   pnpm --filter www record:conversation --record-file <conversation>.json --stage video --dist /opt/stage --brand /brand --out <dir>
+ *   pnpm --filter www record:conversation --record-file <key>.json --stage podcast --voice kokoro --speaker http://kokoro:8880 --takes <dir> --out <dir>
+ *   pnpm --filter www record:conversation --record-file <key>.json --stage video --podcast <dir> --dist /opt/stage --brand /brand --out <dir>
  *
- * `--record-file` is the conversation's record as home keeps it
- * (`GET /conversations/:id`, `parseConversationRecord`).
+ * `--record-file` is what home hands the job for one stage
+ * (`ConversationJobSchema`): the stage, the line voice, the feed, the
+ * version, the video's key, and the record as home keeps it
+ * (`GET /conversations/:id`). `--stage` and `--voice` must say what it says.
+ * Every file is written straight into `--out`.
  *
- * - **`--stage podcast`**: the newest version as audio only, before any
- *   picture (`@some-ui/video-render`'s `podcastPlan`). Each agent's line is
- *   said by home's speaker in `--voice` (`LINE_VOICES`; a voice home's
- *   speaker doesn't say is refused, never said in another), and each span of
- *   the owner's takes conditioned (`conditionTake`) from `--takes`, the
- *   folder home hands them in (`<id>.<ext>`, `<id>.words.json`). It writes
+ * - **`--stage podcast`**: the version as audio only, before any picture
+ *   (`@some-ui/video-render`'s `podcastPlan`). Each agent's line is said by
+ *   home's speaker in the job's voice (`LINE_VOICES`; a voice home's speaker
+ *   doesn't say is refused, never said in another), and each span of the
+ *   owner's takes conditioned (`conditionTake`) from `--takes`, the folder
+ *   home hands them in (`<id>.<ext>`, `<id>.words.json`). It writes
  *   `turns/<turn>.wav` and `turns/<turn>.words.json` per turn, then
  *   `podcast.wav`, the turns laid end to end, and `podcast.timed.json`, who
- *   says each word when (`laidPodcast`), into `--out`. Home reads
- *   `podcast.wav`'s length into the record's `heard`.
- * - **`--stage video`**: the green-lit version, from the podcast's own turn
- *   files in `--out`, as both cuts (`conversationCutLists`): `portrait.mp4`
- *   and `landscape.mp4` in `--out`, each from its own folder `<cut>/`
- *   (its cut list, its cache), and the portrait cut's thumbnail beside
- *   them.
+ *   says each word when (`laidPodcast`). Home reads `podcast.wav`'s length
+ *   into the record's `heard`.
+ * - **`--stage video`**: the green-lit version, from the turn files of its
+ *   podcast in `--podcast`, as both cuts (`conversationCutLists`):
+ *   `portrait.mp4` and `landscape.mp4`, each rendered in its own folder
+ *   `<cut>/` and its cut list kept as `cut-list.<cut>.json`, and the
+ *   portrait cut's thumbnail beside them.
  *
  * It takes the flags every home recorder takes (`CALL_OPTIONS`). Needs
  * `ffmpeg` and `ffprobe` on `PATH`.
@@ -43,14 +46,13 @@ import {
   conditionTake,
   CONVERSATION_SERIES,
   conversationCutLists,
+  ConversationJobSchema,
   CUTS,
   DEFAULT_CONDITIONING,
   episodeTitle,
   greenLitVersion,
   heardTurnTakes,
   laidPodcast,
-  latestVersion,
-  LINE_VOICES,
   parseConversationRecord,
   PODCAST_POLICY,
   podcastPlan,
@@ -62,9 +64,9 @@ import {
   turnWordsFile,
 } from "@some-ui/video-render"
 import type {
+  ConversationJob,
   ConversationState,
   Cut,
-  LineVoice,
   MadeTurn,
   PodcastVersion,
   Series,
@@ -95,23 +97,15 @@ const { values } = parseArgs({
   options: {
     "record-file": { type: "string" },
     stage: { type: "string" },
-    voice: { type: "string", default: "kokoro" },
+    voice: { type: "string" },
     takes: { type: "string" },
+    podcast: { type: "string" },
     out: { type: "string", default: "out/conversation" },
     ...CALL_OPTIONS,
   },
 })
 
-const STAGES = ["podcast", "video"] as const
-type Stage = (typeof STAGES)[number]
-
 const WordsSchema = z.array(TimedWordSchema)
-
-const isStage = (value: unknown): value is Stage =>
-  STAGES.some((s) => s === value)
-
-const isLineVoice = (value: unknown): value is LineVoice =>
-  LINE_VOICES.some((v) => v === value)
 
 /** A words file home or the speaker wrote, or the reason it can't be read. */
 async function wordsIn(file: string): Promise<ReadonlyArray<TimedWord>> {
@@ -122,13 +116,40 @@ async function wordsIn(file: string): Promise<ReadonlyArray<TimedWord>> {
   return parsed.data
 }
 
-/** The record's state, or why it can't be read. */
-async function stateOf(file: string): Promise<ConversationState> {
+/** What home handed for this stage, and the record's state, or why it can't be read. */
+async function jobOf(file: string): Promise<{
+  readonly job: ConversationJob
+  readonly state: ConversationState
+  readonly version: PodcastVersion
+}> {
   const text = await readFile(here(file), "utf8")
-  const parsed = parseConversationRecord(jsonOr(text, file))
+  const job = ConversationJobSchema.safeParse(jsonOr(text, file))
+  if (!job.success) fail([`${file} isn't a stage home handed the job`])
+  const parsed = parseConversationRecord(job.data.record)
   if (!parsed.ok)
-    fail([`${file} isn't a conversation home keeps:`, ...parsed.problems])
-  return parsed.value.state
+    fail([`${file} holds no conversation home keeps:`, ...parsed.problems])
+  const { state } = parsed.value
+  if (state.phase === "new") fail([`${file}: the conversation has no topic`])
+  const differs = (flag: "stage" | "voice"): ReadonlyArray<string> => {
+    const value = values[flag]
+    return value === undefined || value === job.data[flag]
+      ? []
+      : [`--${flag} ${value}, and the stage home handed says ${job.data[flag]}`]
+  }
+  const problems = [
+    ...differs("stage"),
+    ...differs("voice"),
+    ...((state.topic.feed ?? "cards-essay") === job.data.feed
+      ? []
+      : [
+          `it is handed for ${job.data.feed}, and its topic names ${state.topic.feed ?? "cards-essay"}`,
+        ]),
+  ]
+  if (problems.length > 0) fail(problems)
+  const version = state.versions.find((v) => v.n === job.data.version)
+  if (version === undefined)
+    fail([`the conversation has no version ${String(job.data.version)}`])
+  return { job: job.data, state, version }
 }
 
 /** Each turn's audio and words, as the podcast stage left them in `root`. */
@@ -154,11 +175,11 @@ async function madeTurns(
 }
 
 /** The podcast stage: each turn said or conditioned, then laid as one. */
-async function podcast(state: ConversationState, root: string): Promise<void> {
-  const version = latestVersion(state)
-  if (version === null) fail(["the conversation has no version to say yet"])
-  const voice = values.voice
-  if (!isLineVoice(voice)) fail([`--voice is one of ${LINE_VOICES.join(", ")}`])
+async function podcast(
+  { voice }: ConversationJob,
+  version: PodcastVersion,
+  root: string
+): Promise<void> {
   const plan = podcastPlan(version, voice)
   if (!plan.ok) fail(plan.problems)
   const { lines, spans } = plan.value
@@ -264,12 +285,20 @@ async function seriesOf(cut: Cut): Promise<Series> {
 }
 
 /** The video stage: the green-lit version as both cuts, from the podcast's turns. */
-async function video(state: ConversationState, root: string): Promise<void> {
-  const version = greenLitVersion(state)
-  if (version === null)
-    fail(["the conversation isn't green-lit: only a green-lit one is cut"])
+async function video(
+  state: ConversationState,
+  version: PodcastVersion,
+  root: string
+): Promise<void> {
+  if (greenLitVersion(state)?.n !== version.n)
+    fail([
+      `version ${String(version.n)} isn't the one green-lit: only a green-lit version is cut`,
+    ])
   if (state.phase === "new") fail(["the conversation has no topic"])
-  const made = await madeTurns(root, version)
+  if (values.podcast === undefined)
+    fail(["--podcast names the folder its podcast was made in"])
+  const said = here(values.podcast)
+  const made = await madeTurns(said, version)
   const series = {
     portrait: await seriesOf("portrait"),
     landscape: await seriesOf("landscape"),
@@ -295,7 +324,7 @@ async function video(state: ConversationState, root: string): Promise<void> {
       await mkdir(join(folder, "turns"), { recursive: true })
       for (const turn of version.turns)
         await copyFile(
-          join(root, turnFile(turn.id)),
+          join(said, turnFile(turn.id)),
           join(folder, turnFile(turn.id))
         )
       const { id, version: pinned } = CONVERSATION_SERIES[cut]
@@ -310,6 +339,10 @@ async function video(state: ConversationState, root: string): Promise<void> {
         origin: site.origin,
       })
       await rename(join(folder, `${cut}.mp4`), join(root, `${cut}.mp4`))
+      await copyFile(
+        join(folder, "cut-list.json"),
+        join(root, `cut-list.${cut}.json`)
+      )
     }
     // The episode's one thumbnail is its portrait cut's: none when its title
     // didn't fit, as a cards essay's (`writeThumbnail` said why).
@@ -324,16 +357,13 @@ async function video(state: ConversationState, root: string): Promise<void> {
 
 async function main(): Promise<void> {
   const file = values["record-file"]
-  const stage = values.stage
-  if (file === undefined || !isStage(stage))
-    fail([
-      "usage: record:conversation --record-file <conversation>.json --stage podcast|video",
-    ])
-  const state = await stateOf(file)
+  if (file === undefined)
+    fail(["usage: record:conversation --record-file <key>.json"])
+  const { job, state, version } = await jobOf(file)
   const root = here(values.out)
   await mkdir(root, { recursive: true })
-  if (stage === "podcast") await podcast(state, root)
-  else await video(state, root)
+  if (job.stage === "podcast") await podcast(job, version, root)
+  else await video(state, version, root)
 }
 
 await runCommand(main)
