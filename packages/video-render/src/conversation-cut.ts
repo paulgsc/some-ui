@@ -37,6 +37,9 @@ import { tokenized } from "./heard"
 import type { Series } from "./series"
 import { CARD_KINDS } from "./stamp"
 
+/** A feeling a word carries (`EmotionNoteSchema`). */
+type EmotionName = NonNullable<TimedWord["notes"]>[number]["emotion"]
+
 /**
  * The cuts a conversation is rendered in, each by the name of the frame it
  * is drawn in (burn-ins' `PORTRAIT` and `LANDSCAPE`). A closed union: home's
@@ -146,17 +149,33 @@ export function placeNotes(
   readonly unplaced: ReadonlyArray<number>
 } {
   const placed = aligned(said, heard)
-  const tints = new Map<number, WordNote>()
+  // Several words of the record may be one heard word ("well known" heard
+  // as "well-known"): it carries each feeling once, at its strongest.
+  const tints = new Map<number, Map<EmotionName, number>>()
   const unplaced: Array<number> = []
   for (const [i, note] of notes) {
     if (note.notes === undefined) continue
     const at = placed.get(i)
-    if (at === undefined) unplaced.push(i)
-    else tints.set(at, note)
+    if (at === undefined) {
+      unplaced.push(i)
+      continue
+    }
+    const feelings = tints.get(at) ?? new Map<EmotionName, number>()
+    for (const { emotion, weight } of note.notes)
+      feelings.set(emotion, Math.max(weight, feelings.get(emotion) ?? 0))
+    tints.set(at, feelings)
   }
   const words = heard.map((w, k) => {
-    const feelings = tints.get(k)?.notes
-    return feelings === undefined ? w : { ...w, notes: feelings }
+    const feelings = tints.get(k)
+    return feelings === undefined
+      ? w
+      : {
+          ...w,
+          notes: [...feelings].map(([emotion, weight]) => ({
+            emotion,
+            weight,
+          })),
+        }
   })
   return { words, unplaced: unplaced.sort((a, b) => a - b) }
 }

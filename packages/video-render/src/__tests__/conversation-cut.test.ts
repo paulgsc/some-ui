@@ -375,6 +375,31 @@ describe("placeNotes", () => {
     expect(unplaced).toEqual([])
   })
 
+  it("merges the feelings of several words home heard as one, each at its strongest", () => {
+    const { words, unplaced } = placeNotes(
+      ["well", "known"],
+      timed("well-known"),
+      new Map([
+        [0, { at: 0, notes: [{ emotion: "happy" as const, weight: 0.4 }] }],
+        [
+          1,
+          {
+            at: 1,
+            notes: [
+              { emotion: "happy" as const, weight: 0.7 },
+              { emotion: "curious" as const, weight: 0.2 },
+            ],
+          },
+        ],
+      ])
+    )
+    expect(words[0]?.notes).toEqual([
+      { emotion: "happy", weight: 0.7 },
+      { emotion: "curious", weight: 0.2 },
+    ])
+    expect(unplaced).toEqual([])
+  })
+
   it("carries no note of stress alone, and reports none", () => {
     const { words, unplaced } = placeNotes(
       ["so", "it", "moved"],
