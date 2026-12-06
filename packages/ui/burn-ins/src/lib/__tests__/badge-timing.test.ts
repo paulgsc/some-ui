@@ -121,5 +121,7 @@ describe("the renderer's badge timing", () => {
         LANDSCAPE
       ).ok
     ).toBe(true)
-  })
+    // It lays out every design of every sample and samples each to 20 s:
+    // about 3 s on a CI runner, twice that on a busy one, past vitest's 5 s.
+  }, 20_000)
 })
