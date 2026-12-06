@@ -14,6 +14,7 @@ const STAMP = { sources: ["paulgsc/some-ui@7a3dc3f"], date: "2026-12-06" }
 describe("Playoff Delta's season cards (C1740)", () => {
   it("prepares every card of every week, in both frames' cards layout", () => {
     const refused: Array<string> = []
+    let prepared = 0
     for (const week of SAMPLE_SEASON.weeks) {
       const cards = [
         polesCard(week, "division"),
@@ -21,10 +22,10 @@ describe("Playoff Delta's season cards (C1740)", () => {
         countdownCard(week, "division"),
         countdownCard(week, "conference"),
         ladderCard(week),
-      ]
+      ].filter((card) => card !== null)
       for (const card of cards)
         for (const frame of [PORTRAIT, LANDSCAPE]) {
-          if (card === null) continue
+          prepared += 1
           const p = prepare(
             { ...card, params: { ...card.params, stamp: STAMP } },
             frame
@@ -36,5 +37,6 @@ describe("Playoff Delta's season cards (C1740)", () => {
         }
     }
     expect(refused).toEqual([])
+    expect(prepared).toBeGreaterThan(0)
   })
 })
