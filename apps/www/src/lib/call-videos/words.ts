@@ -46,11 +46,12 @@ const notLegacy: FeedWords["legacy"] = () => null
  * retired (#3598): nothing makes another. Said whether home still keeps its
  * video or the owner let it go.
  *
- * A week is told by its key's shape, `<season>-<TEAM>-<NN>`: home's list
- * sends only the key, and every Playoff Delta episode it lists today came
- * from the retired weekly story's intake. The new door's PR (#3599) gives
- * the episode a closed `origin` from home and reads that instead (C1721).
- * Until then, no conversation episode may take this key shape.
+ * A week is told by its key's shape, `<season>-<TEAM>-<NN>`: nothing in
+ * home's list says where an episode came from, and every Playoff Delta
+ * episode it lists today came from the retired weekly story's intake. The
+ * new door's PR (#3599) gives the episode a closed `origin` from home and
+ * reads that instead (C1722). Until then, no conversation episode may take
+ * this key shape.
  */
 const PLAYOFF_DELTA_LEGACY = `Legacy: a week of the weekly story, which ended on ${PLAYOFF_DELTA_ENDED}. Nothing can make it again.`
 
