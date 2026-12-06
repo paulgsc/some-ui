@@ -38,6 +38,8 @@ export const SERIES_IDS = [
   "build-journal-short",
   "cheat-sheet",
   "conference-call",
+  "conversation-short",
+  "conversation-wide",
   "long-episode",
   "vertical",
 ] as const

@@ -97,6 +97,34 @@ describe("readEpisodes", () => {
   })
 })
 
+describe("readEpisodes: where an episode came from, and its cuts (PDG2 d2)", () => {
+  it("reads each origin, a conversation's two cuts and a week's one", () => {
+    const legacy = episode({
+      key: "2026-SF-08",
+      origin: "weekly-legacy",
+      cuts: [{ cut: "portrait", videoBytes: 10, durationMs: 60_000 }],
+    })
+    const essay = episode({
+      key: "zfs-2026-11-02",
+      origin: "cut-list",
+      cuts: [{ cut: "landscape", videoBytes: 10, durationMs: null }],
+    })
+    const talk = episode({
+      key: "week-12-2026-12-06",
+      origin: "conversation",
+      cuts: [
+        { cut: "portrait", videoBytes: 10, durationMs: 300_000 },
+        { cut: "landscape", videoBytes: 12, durationMs: 300_000 },
+      ],
+    })
+    const body = JSON.stringify({ episodes: [legacy, essay, talk] })
+    expect(readEpisodes({ status: 200, body })).toEqual({
+      kind: "read",
+      episodes: [legacy, essay, talk],
+    })
+  })
+})
+
 describe("isFeed", () => {
   it("names the call and Playoff Delta, and nothing else", () => {
     expect(["call", "playoff-delta", "calls", "", true].map(isFeed)).toEqual([

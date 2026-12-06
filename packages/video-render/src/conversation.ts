@@ -496,10 +496,20 @@ export const PodcastVersionSchema = z.strictObject({
 
 export type PodcastVersion = z.infer<typeof PodcastVersionSchema>
 
-/** What the conversation is about, as the owner set it, and the Claude conversation it was set in. */
+/**
+ * The feed a conversation's episode joins once it is rendered (PDG2 d2,
+ * #3599): a Playoff Delta episode, or any other essay among the cards
+ * essays. A closed union; home reads a topic kept before it, which names
+ * none, as a cards essay's.
+ */
+export const CONVERSATION_FEEDS = ["cards-essay", "playoff-delta"] as const
+export type ConversationFeed = (typeof CONVERSATION_FEEDS)[number]
+
+/** What the conversation is about, as the owner set it, the Claude conversation it was set in, and the feed it joins. */
 export const ConversationTopicSchema = z.strictObject({
   said: NoteSchema,
   chat: z.url().optional(),
+  feed: z.enum(CONVERSATION_FEEDS).optional(),
 })
 
 export type ConversationTopic = z.infer<typeof ConversationTopicSchema>

@@ -4364,6 +4364,45 @@
       ]
     },
     {
+      "id": "conversation-rendered",
+      "name": "Home makes each conversation essay into a podcast, then a video",
+      "why": "The owner and the agent settle a conversation essay as audio before any video (the owner, 2026-11-25, #3521): home says each version as a podcast, from Kokoro's lines and the owner's conditioned takes, and keeps its measured length in the record; once the owner green-lights a version, home renders it in both cuts, upright and sideways, and lists it in the feed its topic names (#3555, #3599, C1741).",
+      "paths": [
+        "some-ui:packages/video-render/src/conversation.ts",
+        "some-ui:packages/video-render/src/conversation-podcast.ts",
+        "some-ui:packages/video-render/src/conversation-cut.ts",
+        "some-ui:packages/video-render/src/owner-takes.ts",
+        "some-ui:apps/www/tests/record/conversation.ts",
+        "some-ui:apps/www/tests/record/voiced.ts",
+        "server:apps/servers/file_host/src/conversations",
+        "server:infra/render"
+      ],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "CR1",
+          "kind": "OA2",
+          "property": "outcome",
+          "claim": "Every podcast version of a conversation becomes one podcast on home whose measured length the record keeps as heard, and every green-lit version becomes both of its cuts, listed in the feed its topic names, or the job is refused and said.",
+          "requirement": "The render worker's conversation job runs record:conversation: the podcast stage says each agent's line in the job's line voice (refusing one home's speaker doesn't say, never falling back), conditions each span of the owner's takes, writes each turn's audio and words, podcast.wav and podcast.timed.json; home appends heard from podcast.wav's length; the video stage renders portrait.mp4 and landscape.mp4 from those same turn files through the splice (conversationCutLists), refusing a conversation that isn't green-lit.",
+          "verdict": "unproven",
+          "conclusion": "The recorder and its pure steps exist and are tested in some-ui; home's poller, its store and the job that runs them are paulgsc/server's half of #3599, not yet built.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "podcastPlan, laidPodcast, heardTurnTakes and conversationCutLists are pure and tested; record:conversation carries them out.",
+              "ref": "some-ui:packages/video-render/src/conversation-podcast.ts"
+            }
+          ],
+          "tracked": "some-ui#3599",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        }
+      ]
+    },
+    {
       "id": "home-compute",
       "name": "Home's one machine is shared, and what it costs is heard",
       "why": "Home is one machine with no swap. Several services share it, and each has its own clock, cap and retries. Renders are the lowest class, run only when there is room and give way when anything else needs it (the owner, 2026-11-07: no clock, no window), and every kill the kernel makes for memory reaches the owner.",
@@ -7182,6 +7221,45 @@
           "says": "Slack is told when an essay's render fails or an essay waits unrendered, as the essay worker's alerts do; it comes with home's cards-essay job.",
           "status": "planned",
           "tracked": "some-ui#2979"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "conversation-renders",
+      "name": "Making each conversation essay into a podcast, then a video, on home",
+      "why": "A conversation's record is kept on home (conversation_event); home's job says its newest version as a podcast for the owner to hear and flag, and renders the green-lit one in both cuts for its feed (#3555, #3599).",
+      "serves": ["conversation-rendered"],
+      "witnesses": ["CR1"],
+      "segments": [
+        {
+          "id": "record",
+          "name": "The owner and the agent keep the conversation's record on home, a version, flags and the green light at a time, through file_host's conversations routes. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/conversations",
+            "some-ui:packages/video-render/src/conversation.ts"
+          ]
+        },
+        {
+          "id": "render",
+          "name": "The render worker's conversation job says the podcast, and after the green light renders both cuts. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:infra/render",
+            "some-ui:apps/www/tests/record/conversation.ts",
+            "some-ui:packages/video-render/src/conversation-podcast.ts",
+            "some-ui:packages/video-render/src/conversation-cut.ts"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Slack is told when a conversation's podcast or video fails to render, as the cards essays' alerts do; it comes with home's conversation job.",
+          "status": "planned",
+          "tracked": "some-ui#3599"
         }
       ],
       "checks": []
