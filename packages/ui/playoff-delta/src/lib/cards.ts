@@ -1,50 +1,42 @@
 /**
  * The season's data cards (PDG2, #3599): where a week left the team, as the
- * burn-in cards a Playoff Delta conversation episode shows, built by code
- * from the engine's season and nothing else. Every number on a card is one
- * the engine computed (`./story`) or one comparison over it (`./clinch`), so
- * a line that says a card's number agrees with the card (video-render's
- * `agreement.ts`).
+ * burn-in cards a Playoff Delta episode shows, built by code from the
+ * engine's season and nothing else. Every number on a card is one the
+ * engine computed (`./story`) or one comparison over it (`./clinch`).
  *
- * - `polesCard`: a group's poles as bars (design `bars-v2`): our best and
- *   worst finish against the best rival's floor and ceiling, ours
- *   highlighted.
- * - `countdownCard`: an objective's standing, with the wins still needed
- *   and the losses still affordable (`stat-pair`).
- * - `ladderCard`: the best playoff rung still open and the worst already
- *   ours (`stat-pair`).
+ * - `polesCard`: a group's poles as bars, in pairs: our finish winning out
+ *   beside the best rival's floor, which holds only then, and our finish
+ *   losing out beside the most a rival can reach, which holds only then.
+ * - `countdownCard`: an objective in our hands or needing help, with what
+ *   it still takes and the losses still affordable; none once it is
+ *   clinched or out of reach, where nothing is left to count.
+ * - `ladderCard`: the best seed still open beside the worst already ours.
  *
- * A card carries no stamp: the cut list gives every card its stamp.
+ * Each is drawn in `@some-ui/burn-ins`' cards layout, whose test prepares
+ * every card of the sample season in both frames. The sideline layouts
+ * take no data card yet. A card carries no stamp: the cut list stamps it.
  */
-
-import type { BurnIn } from "@some-ui/video-render"
 
 import { CARD_WORDS } from "./card-words"
 import { greensOf, ladderOf, redsOf, standingOf, type GroupKey } from "./clinch"
 import type { StoryWeek } from "./story"
 
-/** A count of wins as a card shows it: halves as `.5`, never a fraction sign. */
-const shown = (n: number): string => String(n)
-
-/** A bars row: one series, so one value. */
 type Row = {
   readonly label: string
   readonly values: readonly [number]
   readonly note: string
-  readonly highlight: boolean
 }
 
-/** One number of a stat pair, as shown. */
 type Stat = {
   readonly value: string
   readonly label: string
   readonly highlight: boolean
 }
 
-/** A bars card, as `@some-ui/burn-ins`' `bars-v2` takes it. */
+/** A bars card, in `@some-ui/burn-ins`' `bars-v1` design. */
 export type BarsCard = {
   readonly kind: "bars"
-  readonly design: "bars-v2"
+  readonly design: "bars-v1"
   readonly params: {
     readonly kicker: string
     readonly title: string
@@ -54,9 +46,10 @@ export type BarsCard = {
   }
 }
 
-/** A stat-pair card, as `@some-ui/burn-ins`' `pair-v1` takes it. */
+/** A stat-pair card, in `@some-ui/burn-ins`' `pair-v1` design. */
 export type StatPairCard = {
   readonly kind: "stat-pair"
+  readonly design: "pair-v1"
   readonly params: {
     readonly kicker: string
     readonly title: string
@@ -64,57 +57,61 @@ export type StatPairCard = {
   }
 }
 
-/** A card the compiler holds to a burn-in a cut list takes as it is. */
-type Burned<T extends BurnIn> = T
-
-/** Every card the season gives. */
-export type SeasonCard = Burned<BarsCard> | Burned<StatPairCard>
+export type SeasonCard = BarsCard | StatPairCard
 
 /** `group`'s poles after `week`, as bars. */
 export function polesCard(week: StoryWeek, group: GroupKey): BarsCard {
   const { us, [group]: rivals } = week.poles.after
   const words = CARD_WORDS.poles
-  const row = (label: string, wins: number, highlight = false): Row => ({
+  const row = (label: string, wins: number): Row => ({
     label,
     values: [wins],
     note: "",
-    highlight,
   })
   return {
     kind: "bars",
-    design: "bars-v2",
+    design: "bars-v1",
     params: {
       kicker: CARD_WORDS.group[group],
       title: words.title,
       series: [words.series],
       unit: words.unit,
       rows: [
-        row(words.usHigh, us.high, true),
-        row(words.usLow, us.low),
+        row(words.usHigh, us.high),
         row(words.floor, rivals.floor),
+        row(words.usLow, us.low),
         row(words.ceiling, rivals.ceiling.lose),
       ],
     },
   }
 }
 
-/** Where `group`'s objective stands after `week`, and how far it is from changing. */
-export function countdownCard(week: StoryWeek, group: GroupKey): StatPairCard {
+/**
+ * What `group`'s objective still takes after `week`, while it is in our
+ * hands or needs help; `null` once it is clinched or out of reach.
+ */
+export function countdownCard(
+  week: StoryWeek,
+  group: GroupKey
+): StatPairCard | null {
   const poles = week.poles.after
+  const standing = standingOf(poles, group)
+  if (standing === "clinched" || standing === "out") return null
   const words = CARD_WORDS.countdown
   return {
     kind: "stat-pair",
+    design: "pair-v1",
     params: {
       kicker: CARD_WORDS.group[group],
-      title: CARD_WORDS.standing[standingOf(poles, group)],
+      title: CARD_WORDS.standing[standing],
       stats: [
         {
-          value: shown(greensOf(poles, group)),
+          value: String(greensOf(poles, group)),
           label: words.greens,
           highlight: true,
         },
         {
-          value: shown(Math.max(0, redsOf(poles, group))),
+          value: String(redsOf(poles, group)),
           label: words.reds,
           highlight: false,
         },
@@ -123,19 +120,24 @@ export function countdownCard(week: StoryWeek, group: GroupKey): StatPairCard {
   }
 }
 
-/** The best rung still open after `week`, and the worst already ours. */
+/** The best seed still open after `week`, and the worst already ours. */
 export function ladderCard(week: StoryWeek): StatPairCard {
   const { seeds } = week.poles.after
   const words = CARD_WORDS.ladder
   return {
     kind: "stat-pair",
+    design: "pair-v1",
     params: {
       kicker: words.kicker,
       title: words.title(ladderOf(week.poles.after).best),
       stats: [
-        { value: words.seed(seeds.best), label: words.best, highlight: true },
         {
-          value: words.seed(seeds.worst),
+          value: words.bestSeed(seeds.best),
+          label: words.best,
+          highlight: true,
+        },
+        {
+          value: words.worstSeed(seeds.worst),
           label: words.worst,
           highlight: false,
         },

@@ -20,26 +20,27 @@ export const CARD_WORDS = {
     division: "Our division",
     conference: "Our conference",
   } satisfies Record<GroupKey, string>,
-  /** An objective's standing, as its card's title says it. */
+  /** An objective's standing, as its countdown card's title says it. */
   standing: {
-    clinched: "Clinched",
     hands: "In our hands",
     help: "Needs help",
-    out: "Out of reach",
-  } satisfies Record<Standing, string>,
-  /** The poles card: what its one series counts, and each row. */
+  } satisfies Partial<Record<Standing, string>>,
+  /**
+   * The poles card, its rows in pairs: each rival's number holds only
+   * beside the finish of ours it is paired with.
+   */
   poles: {
     title: "Where the week left us",
     series: "Wins",
     unit: "wins",
     usHigh: "Us, winning out",
-    usLow: "Us, losing out",
     floor: "Best rival, held to",
-    ceiling: "Best rival, at most",
+    usLow: "Us, losing out",
+    ceiling: "Most a rival can reach",
   },
   /** The countdown card's two numbers. */
   countdown: {
-    greens: "Wins to clinch",
+    greens: "Our wins or rival losses to clinch",
     reds: "Losses to spare",
   },
   /** The ladder card. */
@@ -50,8 +51,11 @@ export const CARD_WORDS = {
       best === "out" ? "Out of the playoffs" : `At best, ${RUNG[best]}`,
     best: "Best seed still open",
     worst: "Worst seed already ours",
-    /** A seed as its number shows it, or none. */
-    seed: (seed: number | null): string =>
+    /** The best seed still open, or none. */
+    bestSeed: (seed: number | null): string =>
       seed === null ? "Out" : `#${String(seed)}`,
+    /** The worst seed already ours, or none guaranteed yet. */
+    worstSeed: (seed: number | null): string =>
+      seed === null ? "None" : `#${String(seed)}`,
   },
 } as const

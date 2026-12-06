@@ -27,3 +27,4 @@ export {
   polesCard,
   type SeasonCard,
 } from "./lib/cards"
+export { SAMPLE_SEASON } from "./lib/sample"

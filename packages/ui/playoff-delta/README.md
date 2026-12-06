@@ -13,7 +13,8 @@ conversation essays Playoff Delta is made of (PDGAME, #3598).
   open.
 - `src/lib/cards.ts`: where a week left the team, as the burn-in cards an
   episode shows (PDG2, #3599): a group's poles as bars, an objective's
-  countdown and the playoff ladder as stat pairs. Every number is the
+  countdown and the playoff ladder as stat pairs, drawn in burn-ins' cards
+  layout (its `season-cards` test prepares each one). Every number is the
   engine's or one comparison over it, and every word is in
   `src/lib/card-words.ts`.
 - `src/fixtures/season-2025.json`: the 2025 season as the engine evaluates it.
