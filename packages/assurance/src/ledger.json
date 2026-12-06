@@ -4380,7 +4380,7 @@
       "modules": [],
       "objectives": [
         {
-          "id": "CV1",
+          "id": "CR1",
           "kind": "OA2",
           "property": "outcome",
           "claim": "Every podcast version of a conversation becomes one podcast on home whose measured length the record keeps as heard, and every green-lit version becomes both of its cuts, listed in the feed its topic names, or the job is refused and said.",
@@ -7230,7 +7230,7 @@
       "name": "Making each conversation essay into a podcast, then a video, on home",
       "why": "A conversation's record is kept on home (conversation_event); home's job says its newest version as a podcast for the owner to hear and flag, and renders the green-lit one in both cuts for its feed (#3555, #3599).",
       "serves": ["conversation-rendered"],
-      "witnesses": ["CV1"],
+      "witnesses": ["CR1"],
       "segments": [
         {
           "id": "record",
