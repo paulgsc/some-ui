@@ -88,10 +88,10 @@ const PARKED_PREFIX = "parked:"
 const parkedBlob = (bite: KeptBite): Blob =>
   new Blob([JSON.stringify(bite)], { type: "application/json" })
 
-/** How long a bite the phone could not keep waits before another try. */
 /** The longest a timer waits (2^31 - 1 ms); a longer one fires at once. */
 export const LONGEST_WAIT_MS = 2_147_483_647
 
+/** How long a bite the phone could not keep waits before another try. */
 export const RETRY_MS = 30_000
 
 export type GameBitesPorts = {
