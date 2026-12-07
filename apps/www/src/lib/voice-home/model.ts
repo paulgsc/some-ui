@@ -27,7 +27,7 @@
  *   wrote × tried again twice, with other audio offered under its id, or
  *   with no recording its store can give × a store that lists it only once
  *   read (Studio or the soundbites before their screens hand them in, a
- *   Rust week line before home's routes are known), or never again
+ *   Rust week line until home says it serves this build), or never again
  *   (deleted where it was recorded).
  * - _Proof:_ `__tests__/model.test.ts` "a refusal tried again",
  *   `__tests__/runtime.test.ts` "a note home refused, tried again",
@@ -42,8 +42,8 @@
  *   is said only as "a voice note"; a refusal stays listed after its note
  *   is deleted where it was recorded (a way to clear it is the owner's);
  *   Try again on a note in a store not read yet (Studio or the soundbites
- *   before their screens hand them in, a Rust week line before home's
- *   routes are known) is set back at the next send, to be tried once it is.
+ *   before their screens hand them in, a Rust week line until home says
+ *   it serves this build) is set back at the next send, to be tried once it is.
  *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
