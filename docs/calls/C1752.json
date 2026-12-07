@@ -1,0 +1,15 @@
+{
+  "id": "C1752",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/records.ts"],
+  "chose": "The phone keeps at most 10,000 Clock records, about eight months at forty a day. Past that a new record is refused, never made room for; nothing on the phone is let go, even once home holds it.",
+  "options": [
+    "a cap that refuses, nothing let go (the record stays whole on the phone)",
+    "let go of records home holds past an offline window, as the written reflections do",
+    "no cap, until the page's storage itself refuses"
+  ],
+  "gray": "A phone copy without a let-go eventually fills; letting go of what home holds is a discard site the owner rules on (`docs/discard-sites.md`), and no check picks the size.",
+  "undo": "Raise `CLOCK_RECORDS_MAX`, or add a let-go of records home holds past an offline window, with its entry in `docs/discard-sites.md`.",
+  "refs": ["#3705"]
+}

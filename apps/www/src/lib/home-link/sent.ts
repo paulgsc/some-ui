@@ -68,6 +68,8 @@ export type Sent = {
   /** What home said of each work span event (RR26), `held` or `refused`. */
   readonly rustSpans: Readonly<Record<string, string>>
   readonly events: Readonly<Record<string, string>>
+  /** Clock's records home holds, by id (`./clock`). */
+  readonly clock: Readonly<Record<string, string>>
 }
 
 type Store = KeyedStorage | null
@@ -94,6 +96,7 @@ const emptyFor = (pairing: string, scope: string | null): Sent => ({
   roundLog: {},
   rustSpans: {},
   events: {},
+  clock: {},
 })
 
 /** The string entries of `value`, and whether every entry was one. */
@@ -136,6 +139,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
   const roundLog = stringsOf(parsed.roundLog)
   const rustSpans = stringsOf(parsed.rustSpans)
   const events = stringsOf(parsed.events)
+  const clock = stringsOf(parsed.clock)
   return {
     value: {
       pairing: parsed.pairing,
@@ -161,6 +165,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       roundLog: roundLog.value,
       rustSpans: rustSpans.value,
       events: events.value,
+      clock: clock.value,
     },
     whole: [
       sessions,
@@ -182,6 +187,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       roundLog,
       rustSpans,
       events,
+      clock,
     ].every((kind) => kind.whole),
   }
 })
@@ -333,6 +339,7 @@ export function rememberSent(
     roundLog: { ...sent.roundLog, ...more.roundLog },
     rustSpans: { ...sent.rustSpans, ...more.rustSpans },
     events: keptOnly({ ...sent.events, ...more.events }, stays.events),
+    clock: { ...sent.clock, ...more.clock },
   }
   // Unwritten (full): the next send carries these again, and home says
   // unchanged.

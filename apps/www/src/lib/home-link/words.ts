@@ -214,6 +214,26 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     clash: null,
     unread: null,
   },
+  clock: {
+    markLabel: "Where Clock's record is kept",
+    title: "Clock and home",
+    rows: [
+      {
+        kind: "clock",
+        label: "What you told Clock, and each plan it made",
+        one: "entry",
+        many: "entries",
+      },
+    ],
+    waits: waits("entry", "entries"),
+    phoneOnly: `Clock's record is only on this phone. ${PAIR}`,
+    partly:
+      "Some of Clock's record is on home. What you tell Clock stays on this phone until it is paired again.",
+    footnote:
+      "Each thing you tell Clock (what you were doing, an hour you skipped and why, a shift or an appointment) and each plan it made for a day goes to home, which keeps it for good. A correction is kept beside what it corrects. This phone keeps its own copy of all of it.",
+    clash: null,
+    unread: null,
+  },
 }
 
 /** The words every lane's sheet shares. */
@@ -234,7 +254,7 @@ export function unsentLines({ gone }: Unsendable): Array<string> {
 
 /** Settings' Home server block, once paired: what goes, and when. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again.",
+  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, what you tell Clock and the plans it makes, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */
@@ -257,6 +277,7 @@ export const KEPT_ON_HOME = {
     voice: "Voice notes",
     "rust-rounds": "Rust Rounds",
     "app-events": "How each recording ended",
+    clock: "Clock",
   } satisfies Record<LaneId, string>,
   neverTitle: "Never sent",
   never: [
@@ -281,6 +302,7 @@ export const KEPT_ON_HOME = {
     voice: "Settings",
     "rust-rounds": "Rust Rounds",
     "app-events": "Settings",
+    clock: "Clock",
   } satisfies Record<LaneId, string>,
 } as const
 
