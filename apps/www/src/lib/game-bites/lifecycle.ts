@@ -6,16 +6,11 @@
  * nothing naming it is no bite's place; the shelf only says where a bite
  * home holds has its audio.
  *
- * The stores, as `./runtime` holds them (`BiteStores`):
- * - the record (`./model`), in this device's storage, which names a bite
- *   once it is kept, and since when home holds it (`homeSince`);
- * - the keeping notes, written before a bite's audio, so a launch after the
- *   app was stopped between the two writes can find it (`recover`);
- * - the bites the phone could not keep, held in memory to try again;
- * - the audio shelf (IndexedDB), as far as this page load has read it,
- *   which colours `home-holds` only.
+ * The stores are `BiteStores`'.
  *
  * A bite's places, in the order it moves through them:
+ * - `queued`: handed to the store, its keep waiting its turn behind another
+ *   call, in memory only;
  * - `unkept`: recorded, refused by storage, held in memory to try again;
  * - `keeping`: noted, its audio being written;
  * - `held-back`: kept, its Undo still open (`holdUntil` to come);
@@ -32,6 +27,7 @@ import type { KeptBite, StoredBite } from "@some-ui/game-week"
 import { isReady } from "./model"
 
 export type BitePlace =
+  | { readonly kind: "queued"; readonly bite: KeptBite }
   | { readonly kind: "unkept"; readonly bite: KeptBite }
   | { readonly kind: "keeping"; readonly bite: KeptBite }
   | { readonly kind: "held-back"; readonly bite: StoredBite }
@@ -48,9 +44,14 @@ type HomeAudio = "here" | "gone" | "unread"
 
 /** The stores a bite can be in, as `./runtime` holds them now. */
 export type BiteStores = {
+  /** In this device's storage: each bite once kept, and since when home holds it (`homeSince`). */
   readonly record: ReadonlyArray<StoredBite>
+  /** Noted before a bite's audio is written, so a launch after a stop between the two finds it. */
   readonly keeping: ReadonlyArray<KeptBite>
+  /** Refused by storage, held in memory to try again. */
   readonly unkept: ReadonlyArray<KeptBite>
+  /** Handed to the store, waiting for their keep's turn, in memory. */
+  readonly queued: ReadonlyArray<KeptBite>
   /**
    * The bites whose audio is on the shelf, as far as this page load knows:
    * null until it has read the shelf.
@@ -78,7 +79,7 @@ function recorded(
 /**
  * Every bite any store names, each once, at its place at `now`: the
  * record's in its order, then those only noted as being kept, then those
- * held to try again.
+ * held to try again, then those waiting for their keep.
  */
 export function placesOf(
   stores: BiteStores,
@@ -100,6 +101,9 @@ export function placesOf(
     ...stores.unkept
       .filter(once)
       .map((bite): BitePlace => ({ kind: "unkept", bite })),
+    ...stores.queued
+      .filter(once)
+      .map((bite): BitePlace => ({ kind: "queued", bite })),
   ]
 }
 
@@ -113,22 +117,23 @@ export type Gone = "undone" | "lost"
  * every store (`undone`, by Undo while it is held back; `lost`, see below).
  * Staying put is always allowed.
  *
- * `keeping` → `unkept` is a keep whose audio or record write failed.
- * `on-its-way` → `held-back` is the device's clock going back before home
- * holds the bite: its Undo opens again, though the voice lane may already
- * have sent it (`./model`'s `isReady`; GWB25, #3726, a defect, kept here so
- * the table says what the code does).
+ * `keeping` → `unkept` is a keep whose audio or record write failed;
+ * `queued` → `unkept` one refused before it noted the bite.
  *
- * `lost` happens only when the page goes (`mayMove`'s `relaunch`): from
- * `keeping`, a note whose audio never reached the shelf, which names
- * nothing to keep; from `unkept`, a bite held only in memory. Both are the
- * phone losing a bite (GWB20, #3719, a defect, kept here so the table says
- * what the code does).
+ * The table says what the code does, defects included:
+ * - `lost` happens only when the page goes (`mayMove`'s `relaunch`): a
+ *   queued or unkept bite, held only in memory, and a keeping note whose
+ *   audio never reached the shelf, which names nothing to keep (GWB20,
+ *   #3719);
+ * - `on-its-way` → `held-back` is the device's clock going back before home
+ *   holds the bite: its Undo opens again, though the voice lane may already
+ *   have sent it (`./model`'s `isReady`; GWB25, #3726).
  */
 export const MOVES: Readonly<
   Record<PlaceKind, ReadonlyArray<PlaceKind | Gone>>
 > = {
-  // A try notes the bite before anything else, so it passes through keeping.
+  // A keep notes the bite before anything else, so it passes through keeping.
+  queued: ["keeping", "unkept", "lost"],
   unkept: ["keeping", "undone", "lost"],
   keeping: ["unkept", "held-back", "on-its-way", "lost"],
   "held-back": ["on-its-way", "undone"],

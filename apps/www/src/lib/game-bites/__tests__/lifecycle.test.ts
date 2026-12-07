@@ -10,16 +10,26 @@
  * GB2 (promise): every bite said is on this phone or on home, across any
  * kill or reload.
  * - Family: a kill at any tick of any call × storage and shelf refusing ×
- *   home's word × an entry the record can't read (`a malformed entry`).
+ *   home's word × what the record holds (an entry a newer build wrote; a
+ *   whole record or keeping notes an earlier build set aside, never read
+ *   back; a bite undone since).
  * - Proof: this walk, whose table allows a loss only with its page, and
- *   only as `MOVES` documents it; `../__tests__/store.test.ts`'s "GB2".
+ *   only as `MOVES` documents it, with a newer build's entry read at a
+ *   relaunch; `../__tests__/store.test.ts`'s "GB2" for the earlier builds'
+ *   copies and undone bites; KR1's harness over the store
+ *   (`lib/__tests__/kept-records.test.ts`).
  * - Tolerance: until GWB20 (#3719), a bite held only in memory, or noted
  *   with its audio not yet on the shelf, is lost with its page; until GWB25
- *   (#3726), a clock stepping back reopens a sent bite's Undo.
+ *   (#3726), a clock stepping back reopens a sent bite's Undo. A copy that
+ *   is no list at all (a write cut short) keeps its bites in the copy,
+ *   unread, and is said as part of the record that can't be read.
  */
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
+import { unitIntervalsBySeed } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
+import type { MemoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
+import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
 import { describe, expect, it } from "vitest"
@@ -49,13 +59,10 @@ const bite = (id: string, holdUntil: number): KeptBite => ({
   holdUntil,
 })
 
-/** A seeded generator, so a failing walk can be run again. */
+/** A whole number below `n`, seeded, so a failing walk can be run again. */
 function random(seed: number): (n: number) => number {
-  let state = seed >>> 0
-  return (n) => {
-    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0
-    return state % n
-  }
+  const draw = unitIntervalsBySeed(seed)
+  return (n) => Math.floor(draw() * n)
 }
 
 type PagePorts = {
@@ -66,19 +73,18 @@ type PagePorts = {
 
 /** The device: storage and a shelf that outlive a page, and can refuse a write. */
 function device(): {
-  readonly map: Map<string, string>
+  readonly storage: MemoryStorage
   readonly audio: Map<string, Blob>
-  full: { storage: boolean; shelf: boolean }
+  shelfFull: boolean
   /** The ports of one page load, dead once `kill` is called on them. */
   readonly page: () => PagePorts
 } {
-  const map = new Map<string, string>()
+  const storage = memoryStorage()
   const audio = new Map<string, Blob>()
-  const full = { storage: false, shelf: false }
-  return {
-    map,
+  const phone = {
+    storage,
     audio,
-    full,
+    shelfFull: false,
     page: (): PagePorts => {
       let alive = true
       // A dead page's call never comes back: its process is gone.
@@ -88,20 +94,19 @@ function device(): {
           alive = false
         },
         storage: {
-          getItem: (key) => map.get(key) ?? null,
+          getItem: (key) => storage.getItem(key),
           setItem(key, value): void {
             if (!alive) throw new Error("the page is gone")
-            if (full.storage) throw new Error("quota")
-            map.set(key, value)
+            storage.setItem(key, value)
           },
           removeItem(key): void {
-            if (alive) map.delete(key)
+            if (alive) storage.removeItem(key)
           },
         },
         shelf: {
           put(id, blob): Promise<void> {
             if (!alive) return hang()
-            if (full.shelf) return Promise.reject(new ShelfFullError())
+            if (phone.shelfFull) return Promise.reject(new ShelfFullError())
             audio.set(id, blob)
             return Promise.resolve()
           },
@@ -116,6 +121,7 @@ function device(): {
       }
     },
   }
+  return phone
 }
 
 type Walk = {
@@ -141,6 +147,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   const gone = new Set<string>()
   const undone = new Set<string>()
   let count = 0
+  /** The id of an entry a newer build just wrote, until the relaunch reads it. */
+  let malformed: string | null = null
 
   type Page = { store: GameBites; kill: () => void; shown: () => void }
   const open = (): Page => {
@@ -179,13 +187,12 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       undone.has(id) ? "undone" : "lost"
     for (const move of forbiddenMoves(before, after, goneAs, relaunch))
       problems.push(`${step}: ${move}`)
-    for (const { bite } of after) said.add(bite.id)
     // A note is dropped only when its audio never reached the shelf.
-    const there = new Set(after.map(({ bite: { id } }) => id))
+    const placed = new Set(after.map(({ bite: { id } }) => id))
     for (const place of before)
       if (
         place.kind === "keeping" &&
-        !there.has(place.bite.id) &&
+        !placed.has(place.bite.id) &&
         phone.audio.has(place.bite.id)
       )
         problems.push(
@@ -193,7 +200,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         )
     // Every bite said is somewhere until it leaves for good, and never
     // comes back once it has.
-    const placed = new Set(after.map(({ bite: { id } }) => id))
+    // Reaches what `forbiddenMoves` can't: a bite said and never placed.
     for (const id of said)
       if (!placed.has(id) && !gone.has(id)) {
         if (!relaunch && !undone.has(id))
@@ -215,7 +222,9 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const keeping = after.filter(({ kind }) => kind === "keeping").length
     // Held bites read unkept, or keeping while a try writes them.
     if (held > unkept + keeping)
-      problems.push(`${step}: ${String(held)} held, ${String(unkept)} unkept`)
+      problems.push(
+        `${step}: ${String(held)} held, ${String(unkept)} unkept, ${String(keeping)} keeping`
+      )
     const now = new Map(after.map((place) => [place.bite.id, place]))
     for (const place of before) {
       const next = now.get(place.bite.id)
@@ -271,15 +280,20 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     switch (pick(11)) {
       case 0:
       case 1: {
-        count += 1
-        const id = `b${String(count)}`
-        step = `keep ${id}`
-        // Said once the store has it, or its keep has answered: kept, or
-        // refused and held. Before that the call is only queued.
-        page.store.keep(bite(id, clock.now() + HOLD_MS), new Blob([id])).then(
-          () => said.add(id),
-          () => said.add(id)
-        )
+        // One bite, or two said back to back, the second queued behind the
+        // first's keep.
+        const ids = Array.from({ length: 1 + pick(2) }, () => {
+          count += 1
+          return `b${String(count)}`
+        })
+        step = `keep ${ids.join(", ")}`
+        for (const id of ids) {
+          // Handed over: queued at once, so somewhere from here on.
+          said.add(id)
+          page.store
+            .keep(bite(id, clock.now() + HOLD_MS), new Blob([id]))
+            .catch(() => undefined)
+        }
         break
       }
       case 2: {
@@ -316,13 +330,13 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         break
       }
       case 6: {
-        phone.full.storage = !phone.full.storage
-        step = `storage ${phone.full.storage ? "full" : "room"}`
+        phone.storage.full = !phone.storage.full
+        step = `storage ${phone.storage.full ? "full" : "room"}`
         break
       }
       case 7: {
-        phone.full.shelf = !phone.full.shelf
-        step = `shelf ${phone.full.shelf ? "full" : "room"}`
+        phone.shelfFull = !phone.shelfFull
+        step = `shelf ${phone.shelfFull ? "full" : "room"}`
         break
       }
       case 8: {
@@ -337,18 +351,18 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         break
       }
       case 10: {
-        // An entry this build can't read lands in the record (a newer
-        // build's field, a write cut short); the next launch reads it.
-        const raw = phone.map.get(RECORD)
-        step = "a malformed entry"
-        if (raw !== undefined) {
-          const entries: unknown = JSON.parse(raw)
-          if (Array.isArray(entries))
-            phone.map.set(
-              RECORD,
-              JSON.stringify([...entries, { id: `bad${String(n)}` }])
-            )
+        // A newer build wrote an entry this one can't read, and this build
+        // opens next: a relaunch, below.
+        const raw = phone.storage.map.get(RECORD)
+        const entries: unknown = raw === undefined ? [] : JSON.parse(raw)
+        if (Array.isArray(entries)) {
+          malformed = `bad${String(n)}`
+          phone.storage.map.set(
+            RECORD,
+            JSON.stringify([...entries, { id: malformed }])
+          )
         }
+        step = "a newer build's entry"
         break
       }
       default: {
@@ -357,8 +371,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     }
     const label = `${String(n)} ${step}`
     // A third of the time the page dies before the call is done.
-    if (pick(3) === 0) {
-      const ticks = pick(10)
+    if (malformed !== null || pick(3) === 0) {
+      const ticks = malformed === null ? pick(10) : 0
       const mid = await watch(before, ticks, `${label}, before a kill`)
       trace.push(`${step}, killed after ${String(ticks)} ticks`)
       page.kill()
@@ -367,6 +381,19 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       // The new page's recovery is the kill's too: a note whose audio never
       // reached the shelf is dropped there.
       await watch(page.store.places(), 20, `${label} (after the kill)`, true)
+      if (malformed !== null) {
+        // Copied aside whole and counted; or, with storage full, left in
+        // the record untouched. Never dropped.
+        const id = malformed
+        const copied = [...phone.storage.map].some(
+          ([key, value]) =>
+            key.startsWith(`${RECORD}.unreadable.`) && value.includes(id)
+        )
+        const left = phone.storage.map.get(RECORD)?.includes(id) === true
+        if (copied ? page.store.setAside().bites === 0 : !left)
+          problems.push(`${label}: ${id} is dropped, or not counted`)
+        malformed = null
+      }
     } else {
       trace.push(step)
       await watch(before, 20, label)
@@ -383,6 +410,7 @@ describe("where a game bite is", () => {
         record: [kept, { ...bite("b2", T0), homeSince: T0 }],
         keeping: [kept, bite("b3", T0)],
         unkept: [bite("b3", T0), bite("b4", T0)],
+        queued: [bite("b4", T0), bite("b5", T0)],
         shelved: new Set(["b1", "b3"]),
       },
       T0
@@ -392,6 +420,7 @@ describe("where a game bite is", () => {
       "b2 home-holds",
       "b3 keeping",
       "b4 unkept",
+      "b5 queued",
     ])
   })
 
@@ -399,7 +428,7 @@ describe("where a game bite is", () => {
     const held = { ...bite("b1", T0), homeSince: T0 }
     const at = (shelved: ReadonlySet<string> | null): string | undefined => {
       const place = placesOf(
-        { record: [held], keeping: [], unkept: [], shelved },
+        { record: [held], keeping: [], unkept: [], queued: [], shelved },
         T0
       ).at(0)
       return place?.kind === "home-holds" ? place.audio : place?.kind
@@ -410,13 +439,10 @@ describe("where a game bite is", () => {
   })
 
   it("moves a bite back only as the clock does, and loses one only with its page", () => {
-    expect(mayMove("held-back", "home-holds")).toBe(false)
+    expect(mayMove("on-its-way", "held-back")).toBe(true)
     // A bite is lost only with its page, never on a live one.
     expect(mayMove("unkept", "lost")).toBe(false)
     expect(mayMove("unkept", "lost", true)).toBe(true)
-    expect(mayMove("home-holds", "on-its-way")).toBe(false)
-    expect(mayMove("home-holds", "lost")).toBe(false)
-    expect(mayMove("held-back", "lost")).toBe(false)
   })
 
   it("moves every bite only as the table allows, over every walk", async () => {

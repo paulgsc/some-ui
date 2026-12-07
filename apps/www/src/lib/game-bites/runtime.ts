@@ -31,8 +31,8 @@
  *
  * Where each bite is across all of these is one closed union
  * (`./lifecycle`, `places`); `ready` and `unkept` are its on-its-way bites
- * and its held ones, read straight from the stores, as cheap as before
- * (the walk in `__tests__/lifecycle.test.ts` holds them to the union).
+ * and its held ones, read straight from the stores (the walk in
+ * `__tests__/lifecycle.test.ts` holds them to the union).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { openKept, writeRecord } from "@some-ui/core-utils"
@@ -126,6 +126,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   const setAsideCount = storage === null ? 0 : unreadableCount(storage)
   const listeners = new Set<() => void>()
   let held: ReadonlyArray<Held> = []
+  /** Bites handed to `keep`, waiting for their turn. */
+  const queued = new Map<string, KeptBite>()
   let queue: Promise<unknown> = Promise.resolve()
   let cancelWake: (() => void) | null = null
   let cancelRetry: (() => void) | null = null
@@ -134,8 +136,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   /**
    * The bites whose audio is on the shelf, once this page load has read it
    * (`recover` when it has notes to match, `letGo` when a bite is due to
-   * go); kept as it puts and
-   * removes. Null until then, so a bite home holds reads its audio unread.
+   * go); kept as it puts and removes. Null until then, so a bite home holds
+   * reads its audio unread.
    */
   let shelved: Set<string> | null = null
 
@@ -151,6 +153,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         record: bites,
         keeping: readKeeping(),
         unkept: held.map(({ bite }) => bite),
+        queued: [...queued.values()],
         shelved,
       },
       ports.now()
@@ -194,8 +197,17 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       throw new BiteRefusedError("storage would not keep it")
     }
     bites = next
-    wakeAtNextHold()
-    notify()
+    // Written: nothing after it may throw, or a keep would take back audio
+    // the record names.
+    try {
+      wakeAtNextHold()
+      notify()
+    } catch (error: unknown) {
+      reportFailure({
+        port: "game bites (after a write)",
+        error: toIntentError(error),
+      })
+    }
   }
 
   /** Steps the record and writes it; throws, changing nothing, if either refuses. */
@@ -218,6 +230,16 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     )
   }
 
+  const unhold = (id: string): void => {
+    held = held.filter((each) => each.bite.id !== id)
+  }
+
+  async function readShelf(): Promise<ReadonlySet<string>> {
+    const read = new Set(await shelf.ids())
+    shelved = read
+    return read
+  }
+
   /** Holds `bite` here to try again, once. */
   function hold(bite: KeptBite, audio: Blob): void {
     if (held.some((each) => each.bite.id === bite.id)) return
@@ -236,10 +258,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     }
     if (!writable) refused()
     if (bites.some(({ id }) => id === bite.id)) {
-      if (held.some((each) => each.bite.id === bite.id)) {
-        held = held.filter((each) => each.bite.id !== bite.id)
-        notify()
-      }
+      unhold(bite.id)
       return
     }
     const notes = readKeeping().filter(({ id }) => id !== bite.id)
@@ -249,7 +268,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       onShelf([bite.id], true)
       try {
         // Kept the same moment it stops being held, so it is in one store.
-        held = held.filter((each) => each.bite.id !== bite.id)
+        unhold(bite.id)
         apply({ kind: "kept", bite })
       } catch (error) {
         await shelf.remove([bite.id])
@@ -324,8 +343,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     const notes = readKeeping()
     if (!writable || notes.length === 0) return
     // The first work in turn, so nothing puts or removes while it reads.
-    const read = new Set(await shelf.ids())
-    shelved = read
+    const read = await readShelf()
     const found = notes.filter(
       (bite) => read.has(bite.id) && !bites.some(({ id }) => id === bite.id)
     )
@@ -346,8 +364,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       (bite) => bite.homeSince !== undefined && !letGone.has(bite.id)
     )
     if (due.length === 0) return
-    const onIt = new Set(await shelf.ids())
-    shelved = onIt
+    const onIt = await readShelf()
     const ids = due.map(({ id }) => id).filter((id) => onIt.has(id))
     if (ids.length > 0) await shelf.remove(ids)
     onShelf(ids, false)
@@ -407,15 +424,19 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     setAside: () => setAsideCount,
     isKept: (id) => bites.some((bite) => bite.id === id),
     audio: (id) => shelf.get(id),
-    keep: (bite, audio) =>
-      inTurn(async () => {
+    keep: (bite, audio): Promise<void> => {
+      queued.set(bite.id, bite)
+      return inTurn(async () => {
+        // Noted, held or kept in the same step, so never in no store.
+        queued.delete(bite.id)
         try {
           await keepNow(bite, audio)
         } catch (error) {
           retrySoon()
           throw error
         }
-      }),
+      })
+    },
     amend: (id, fields, holdUntil) =>
       inTurn(() => {
         try {
