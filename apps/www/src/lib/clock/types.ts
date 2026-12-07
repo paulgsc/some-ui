@@ -1,0 +1,142 @@
+/**
+ * Clock's state as closed types (#3703, CLK1). Time is whole minutes from a
+ * fixed local midnight (`Minute`); a day is `Math.floor(minute / DAY)`.
+ * Whole minutes, never fractional hours: a time picked from a list must equal
+ * the time saved, or a quick pick ("1 h ago") lands on no option at all.
+ */
+
+/** Minutes in a day. */
+export const DAY = 1440
+/** The plan's resolution: five minutes. */
+export const STEP = 5
+/** Steps in a day. */
+export const STEPS = DAY / STEP
+
+/** Whole minutes from the epoch's local midnight. */
+export type Minute = number
+/** Whole days from the epoch's local midnight. */
+export type Day = number
+
+/** A half-open span of time, `[from, until)`. */
+export type Span = { readonly from: Minute; readonly until: Minute }
+
+/** What the owner can say they were doing: a closed set of buckets, with free text only in a note. */
+export type Kind =
+  | "sleep"
+  | "work"
+  | "drive"
+  | "leisure"
+  | "rest"
+  | "appointment"
+  | "practice"
+  | "other"
+  | "unknown"
+
+/** The practice Clock plans (the engagement registry's pipelines it queues). */
+export type PracticeId = "topik" | "rust-rounds" | "interview"
+
+/** How far a recorded session got, as the practice app reports it. */
+type Reached = "opened" | "stayed" | "exercised" | "finished"
+
+/** A shift from the timesheet photo, or the owner's correction of one day. */
+export type Shift = Span & { readonly source: "timesheet" | "corrected" }
+
+/** An appointment Clock guesses around, or an errand that takes only its own time. */
+type ClockEvent = Span & {
+  readonly id: string
+  readonly kind: "appointment" | "errand"
+  readonly note: string
+}
+
+/** A game from the schedule: its kickoff, and how long a game runs. */
+type Game = {
+  readonly id: string
+  readonly kickoff: Minute
+  readonly minutes: number
+}
+
+/** What Clock knows for a stretch of days. */
+export type Facts = {
+  /** The shift on a day, or null for a day off. */
+  readonly shiftOn: (day: Day) => Shift | null
+  readonly events: ReadonlyArray<ClockEvent>
+  readonly games: ReadonlyArray<Game>
+}
+
+/** A session a practice app recorded. The app's own record, so Clock never edits it. */
+export type Recorded = {
+  readonly from: Minute
+  readonly minutes: number
+  readonly practice: PracticeId
+  readonly reached: Reached
+}
+
+/**
+ * What the owner said. Live (no `until`) when said as it happens, and it runs
+ * until something ends it; recalled (`until` set) when said afterwards about a
+ * span. `seq` orders two entries made at the same `recordedAt`.
+ */
+export type CheckIn = {
+  readonly from: Minute
+  readonly until?: Minute
+  readonly kind: Kind
+  /** Set when `kind` is `practice`: which one. */
+  readonly practice?: PracticeId
+  readonly note?: string
+  readonly via: "tap" | "text" | "voice"
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
+/** Planned practice the owner skipped, and why, in their words or a chosen reason. */
+type Skip = {
+  /** The planned hour's first minute. */
+  readonly hour: Minute
+  readonly practice: PracticeId
+  readonly why: string
+}
+
+/** Everything recorded about what happened. Only ever added to. */
+export type Happened = {
+  readonly recorded: ReadonlyArray<Recorded>
+  readonly checkIns: ReadonlyArray<CheckIn>
+  readonly skips: ReadonlyArray<Skip>
+  /** Guesses a correction contradicted (`around`), no longer shown as Clock's guess. */
+  readonly dropped: ReadonlyArray<Span>
+}
+
+/** Which predictor a guess came from: the closed set whose bias is kept (CLK11). */
+type PredictorId = "sleep" | "windDown" | "around" | "shows"
+
+/** One five-minute step of a day's plan. */
+export type Cell =
+  | null
+  | {
+      readonly k: "fact"
+      readonly kind: Kind
+      readonly label: "Work" | "Drive" | "Niners game" | string
+      readonly source:
+        | "timesheet"
+        | "corrected"
+        | "shift"
+        | "schedule"
+        | "event"
+    }
+  | {
+      readonly k: "guess"
+      readonly kind: Kind
+      readonly label: string
+      readonly predictor: PredictorId
+    }
+  | { readonly k: "planned"; readonly practice: PracticeId }
+
+/** A day's plan: `STEPS` cells. */
+export type DayPlan = ReadonlyArray<Cell>
+
+/** A plan as made at a moment and kept: the day's hypothesis (C1770). */
+export type PlanVersion = {
+  readonly day: Day
+  readonly v: number
+  readonly madeAt: Minute
+  readonly cells: DayPlan
+}

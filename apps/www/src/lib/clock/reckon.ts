@@ -1,0 +1,213 @@
+/**
+ * Reckoning a day against its kept plan (#3703, CLK1): what is still unsaid,
+ * how the plan held up, and what a correction does to the guesses beside it.
+ * Pure, over `World` and the day's kept `PlanVersion`.
+ */
+import type { Observed, World } from "@/lib/clock/observed"
+import { liveFacts, observed } from "@/lib/clock/observed"
+import { cellOf } from "@/lib/clock/plan"
+import type {
+  Cell,
+  Day,
+  Kind,
+  Minute,
+  PlanVersion,
+  Span,
+} from "@/lib/clock/types"
+import { DAY, STEP } from "@/lib/clock/types"
+
+const skippedAt = (world: World, m: Minute): boolean =>
+  world.happened.skips.some((k) => m >= k.hour && m < k.hour + 60)
+
+const droppedAt = (world: World, m: Minute): boolean =>
+  world.happened.dropped.some((r) => m >= r.from && m < r.until)
+
+/** Stretches of a day before now that nothing answers: not said, not a fact, not a skipped hour. */
+export function gaps(
+  day: Day,
+  world: World,
+  atLeast = 15
+): ReadonlyArray<Span> {
+  const factAt = liveFacts(world)
+  const out: Array<{ from: Minute; until: Minute }> = []
+  for (let m = day * DAY; m < (day + 1) * DAY && m < world.now; m += STEP) {
+    const o = observed(m, world, factAt)
+    if (o?.src !== "none" || skippedAt(world, m)) continue
+    const last = out.at(-1)
+    if (last?.until === m) last.until = m + STEP
+    else out.push({ from: m, until: m + STEP })
+  }
+  return out.filter((g) => g.until - g.from >= atLeast)
+}
+
+/** The kind a plan cell expects, for comparing with what happened. */
+const expected = (c: Exclude<Cell, null>): Kind | "practice" =>
+  c.k === "planned" ? "practice" : c.kind
+
+const happenedKind = (o: Observed): Kind | null =>
+  o.src === "practice" ? "practice" : o.src === "said" ? o.checkIn.kind : null
+
+type Different = {
+  readonly from: Minute
+  readonly until: Minute
+  readonly planned: Kind
+  readonly was: Kind
+}
+
+export type HeldUp = {
+  /** Minutes said or practiced as the plan expected. */
+  readonly asPlanned: number
+  readonly different: number
+  readonly differentSpans: ReadonlyArray<Different>
+  readonly notSaid: number
+  readonly dontRemember: number
+  /** Minutes the plan had no guess for, said or not: counted neither way. */
+  readonly unguessed: number
+  /** Minutes covered by facts: counted neither way. */
+  readonly facts: number
+  readonly practice: {
+    readonly planned: number
+    readonly done: number
+    readonly inPlannedHour: number
+    readonly skipped: number
+  }
+}
+
+/** How the kept plan held up, up to now: only what was said or practiced is compared. */
+export function heldUp(kept: PlanVersion, world: World): HeldUp {
+  const factAt = liveFacts(world)
+  let asPlanned = 0
+  let different = 0
+  let notSaid = 0
+  let dontRemember = 0
+  let unguessed = 0
+  let facts = 0
+  const spans: Array<{
+    from: Minute
+    until: Minute
+    planned: Kind
+    was: Kind
+  }> = []
+  const start = kept.day * DAY
+  for (let m = start; m < start + DAY && m < world.now; m += STEP) {
+    const o = observed(m, world, factAt)
+    if (o === null) break
+    if (o.src === "none") {
+      if (!skippedAt(world, m)) notSaid += STEP
+      continue
+    }
+    if (o.src === "fact") {
+      facts += STEP
+      continue
+    }
+    const was = happenedKind(o)
+    if (was === "unknown") {
+      dontRemember += STEP
+      continue
+    }
+    const c = cellOf(kept.cells, m)
+    if (c === null || was === null) {
+      unguessed += STEP
+      continue
+    }
+    const planned = expected(c)
+    if (was === planned) {
+      asPlanned += STEP
+      continue
+    }
+    different += STEP
+    const last = spans.at(-1)
+    if (last?.until === m && last.planned === planned && last.was === was)
+      last.until = m + STEP
+    else spans.push({ from: m, until: m + STEP, planned, was })
+  }
+  const onDay = (m: Minute): boolean => Math.floor(m / DAY) === kept.day
+  const sessions: Array<Minute> = [
+    ...world.happened.recorded.map((r) => r.from),
+    ...world.happened.checkIns
+      .filter((c) => c.kind === "practice")
+      .map((c) => c.from),
+  ].filter(onDay)
+  const isPlanned = (m: Minute): boolean =>
+    cellOf(kept.cells, m)?.k === "planned"
+  let planned = 0
+  for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
+  return {
+    asPlanned,
+    different,
+    differentSpans: spans,
+    notSaid,
+    dontRemember,
+    unguessed,
+    facts,
+    practice: {
+      planned,
+      done: sessions.length,
+      inPlannedHour: sessions.filter(isPlanned).length,
+      skipped: world.happened.skips.filter((k) => onDay(k.hour)).length,
+    },
+  }
+}
+
+/** A guess the owner can still see: in the kept plan, not answered, not dropped. */
+function openGuess(
+  kept: PlanVersion,
+  world: World,
+  m: Minute
+): Extract<Cell, { k: "guess" }> | null {
+  const c = cellOf(kept.cells, m)
+  if (c?.k !== "guess" || droppedAt(world, m)) return null
+  const o = observed(m, world)
+  return o?.src === "none" ? c : null
+}
+
+export type Around = {
+  /** The span to save, widened over slivers beside it. */
+  readonly save: Span
+  /** Guesses of the same kind past the edges given: no longer shown as guesses. */
+  readonly drop: ReadonlyArray<Span>
+}
+
+/**
+ * What saving `kind` over `span` does to Clock's guesses beside it, within the
+ * day: a guess of the same kind past an edge the owner gave is contradicted
+ * and dropped; a guess shorter than the policy's sliver is taken in.
+ */
+export function around(
+  span: Span,
+  kind: Kind,
+  kept: PlanVersion,
+  world: World
+): Around {
+  let { from, until } = span
+  const drop: Array<Span> = []
+  const dayStart = kept.day * DAY
+  // The run of one open guess beside an edge, going forward (1) or back (-1).
+  const run = (
+    edge: Minute,
+    dir: 1 | -1
+  ): { readonly span: Span; readonly kind: Kind } | null => {
+    const first = openGuess(kept, world, dir > 0 ? edge : edge - STEP)
+    if (first === null) return null
+    let x = edge
+    for (;;) {
+      const next = dir > 0 ? x : x - STEP
+      if (next < dayStart || next >= dayStart + DAY || next >= world.now) break
+      const c = openGuess(kept, world, next)
+      if (c?.label !== first.label) break
+      x += dir * STEP
+    }
+    const r = dir > 0 ? { from: edge, until: x } : { from: x, until: edge }
+    return r.until > r.from ? { span: r, kind: first.kind } : null
+  }
+  for (const dir of [1, -1] as const) {
+    const r = run(dir > 0 ? span.until : span.from, dir)
+    if (r === null) continue
+    if (r.kind === kind) drop.push(r.span)
+    else if (r.span.until - r.span.from < world.policy.sliverMinutes) {
+      if (dir > 0) until = r.span.until
+      else from = r.span.from
+    }
+  }
+  return { save: { from, until }, drop }
+}

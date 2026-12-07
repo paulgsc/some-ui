@@ -1,0 +1,74 @@
+/**
+ * A sample week for Clock's tests: day 0 is a Monday, shifts 09:00–17:00 on
+ * weekdays, the weekend off, a Niners game on Sunday at 13:25.
+ */
+import type { World } from "@/lib/clock/observed"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type {
+  CheckIn,
+  Day,
+  Facts,
+  Happened,
+  Minute,
+  Shift,
+} from "@/lib/clock/types"
+import { DAY } from "@/lib/clock/types"
+
+/** Minute `hh:mm` of `day`. */
+export const at = (day: Day, hh: number, mm = 0): Minute =>
+  day * DAY + hh * 60 + mm
+
+export const SUNDAY: Day = 6
+
+export function facts(over: Partial<Facts> = {}): Facts {
+  return {
+    shiftOn: (day: Day): Shift | null => {
+      const wd = ((day % 7) + 7) % 7
+      return wd < 5
+        ? { from: at(day, 9), until: at(day, 17), source: "timesheet" }
+        : null
+    },
+    events: [],
+    games: [{ id: "g1", kickoff: at(SUNDAY, 13, 25), minutes: 210 }],
+    ...over,
+  }
+}
+
+const NOTHING: Happened = {
+  recorded: [],
+  checkIns: [],
+  skips: [],
+  dropped: [],
+}
+
+export function world(
+  now: Minute,
+  happened: Partial<Happened> = {},
+  over: Partial<Facts> = {}
+): World {
+  return {
+    facts: facts(over),
+    happened: { ...NOTHING, ...happened },
+    policy: CLOCK_POLICY,
+    now,
+  }
+}
+
+let seq = 0
+/** A check-in, given a fresh `seq` unless one is passed. */
+export function said(
+  c: Omit<CheckIn, "seq" | "via" | "recordedAt"> & Partial<CheckIn>
+): CheckIn {
+  return { via: "tap", recordedAt: c.from, seq: ++seq, ...c }
+}
+
+/** Every ordering of `xs`. */
+export function orderings<T>(xs: ReadonlyArray<T>): Array<Array<T>> {
+  if (xs.length <= 1) return [[...xs]]
+  return xs.flatMap((x, i) =>
+    orderings([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [
+      x,
+      ...rest,
+    ])
+  )
+}
