@@ -65,7 +65,7 @@ import {
   TextSchema,
   WhenSchema,
 } from "@rust-rounds/lib/formats"
-import { CONVERSATION_MOST } from "@some-ui/video-render"
+import { CONVERSATION_MOST } from "@some-ui/video-render/opening"
 import { z } from "zod"
 
 import { WEEK_ID } from "./week-id"

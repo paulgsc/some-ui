@@ -11,6 +11,7 @@ import {
   formatDay,
   formatTimecode,
 } from "@some-ui/core-utils"
+import { playClockWords } from "@some-ui/game-scenarios"
 
 import type {
   Compartment,
@@ -36,8 +37,7 @@ export const ABOUT_WORDS: AboutPortWords = {
   read: "Read aloud",
   gameOn: (day) => `A game on ${day}`,
   aGame: "A game",
-  atPlay: (period, clock) =>
-    [period > 4 ? "OT" : `Q${String(period)}`, clock].filter(Boolean).join(" "),
+  atPlay: playClockWords,
   noPlay: "Not matched to a play",
   soundbiteFrom: (source) =>
     source === "direct" ? "Recorded on Soundbites" : "Recorded from a lesson",

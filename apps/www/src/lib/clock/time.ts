@@ -1,0 +1,37 @@
+/**
+ * Clock's time on the wall (#3706, CLK3; C1754): a `Minute` is a whole
+ * minute of local wall-clock time since midnight on Monday 1 January 2024,
+ * so a day is always 1440 minutes and day 0 is a Monday. "19:00" is 19:00 on
+ * the phone's clock, whatever the offset that day. What the wall clock does,
+ * this does: the hour skipped when the clocks go forward has no minutes, and
+ * the hour repeated when they go back is the same minutes twice. Pure: the
+ * caller passes the moment.
+ */
+import type { Day, Minute } from "@/lib/clock/types"
+import { DAY } from "@/lib/clock/types"
+
+/** Clock's day 0, as a calendar date: a Monday. */
+const EPOCH_UTC = Date.UTC(2024, 0, 1)
+const DAY_MS = 86_400_000
+
+/** The minute `at` falls in, on this phone's wall clock. */
+export function minuteOf(at: Date): Minute {
+  const day = Math.round(
+    (Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) - EPOCH_UTC) /
+      DAY_MS
+  )
+  return day * DAY + at.getHours() * 60 + at.getMinutes()
+}
+
+/** The local date of `day`, at its midnight. */
+export function dateOf(day: Day): Date {
+  const utc = new Date(EPOCH_UTC + day * DAY_MS)
+  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate())
+}
+
+/** `m` as the wall clock shows it, `HH:MM`. */
+export function hm(m: Minute): string {
+  const within = ((m % DAY) + DAY) % DAY
+  const h = Math.floor(within / 60)
+  return `${String(h).padStart(2, "0")}:${String(within % 60).padStart(2, "0")}`
+}

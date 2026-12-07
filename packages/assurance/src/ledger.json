@@ -5007,6 +5007,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:clock-records",
+      "class": "record",
+      "growth": "Per thing told to Clock and per plan it makes (CLK2, some-ui#3705), about forty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:journal",
       "class": "record",
       "growth": "Studio's projects (every revision, note, take and sitting, append-only, and each revision queued for home to make with its DNA as sent, at most 256 KiB each, ST33), and one row per sitting saying how it went (`friction`); the Journal tab's one episode, if a build before Studio kept one, is moved into a project the first time Studio opens, and every row of the Journal tab's stores it doesn't move is let go, unless the episode reads but can't become a project, when it all stays (owner, 2026-10-30, #2251). JOURNAL_TAKES_MAX_BYTES = 2 x 360 s x 4,000 B/s = 2,880,000 B covers the projects' takes' audio and what the Journal tab's stores still hold, together; a few notices a closed screen couldn't say wait in `notices` until the next Start says them.",
