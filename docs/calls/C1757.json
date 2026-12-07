@@ -1,0 +1,19 @@
+{
+  "id": "C1757",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/record.ts",
+    "apps/www/src/lib/clock/fold.ts",
+    "apps/www/src/lib/clock/facts.ts"
+  ],
+  "chose": "Removing an appointment or errand is a newer record of the same event id, marked `removed`. The newest record of an event holds, as with skips (C1756). The event and its removal are both kept, and home needs no new kind of record.",
+  "options": [
+    "a newer record of the event marked removed",
+    "a new kind of record (removal), which home would have to learn first",
+    "deleting the event record"
+  ],
+  "gray": "The removal is part of the owner's record. Each option keeps or loses different history, and makes Clock and home change in a different order. No check or earlier decision settles which.",
+  "undo": "Read `removed` as an ordinary event again (fold.ts). The removal records stay, and the events they removed show again.",
+  "refs": ["#3703", "#3708"]
+}

@@ -32,12 +32,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Clapperboard,
+  ClipboardList,
   Clock,
   Database,
   Ellipsis,
   House,
   Settings,
   Smartphone,
+  TrendingUp,
   Trophy,
 } from "lucide-react"
 
@@ -57,6 +59,8 @@ const GLYPHS: Partial<Record<string, Glyph>> = {
   "game-week": Trophy,
   clock: Clock,
   "clock-week": CalendarDays,
+  "clock-facts": ClipboardList,
+  "clock-over-time": TrendingUp,
   status: Activity,
   phone: Smartphone,
   home: House,

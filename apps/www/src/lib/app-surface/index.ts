@@ -37,6 +37,8 @@ const MOBILE_SURFACE: ReadonlyArray<keyof FileRoutesByTo> = [
         "/cast",
         "/clock",
         "/clock-week",
+        "/clock-facts",
+        "/clock-over-time",
       ] as const)
     : []),
   "/settings",

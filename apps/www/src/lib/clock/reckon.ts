@@ -122,12 +122,6 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
       last.until = m + STEP
     else spans.push({ from: m, until: m + STEP, planned, was })
   }
-  const onDay = (m: Minute): boolean => dayOf(m) === kept.day
-  const sessions = sessionsOn(kept.day, world, factAt)
-  const isPlanned = (m: Minute): boolean =>
-    cellOf(kept.cells, m)?.k === "planned"
-  let planned = 0
-  for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
   return {
     asPlanned,
     different: spans,
@@ -135,12 +129,32 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
     dontRemember,
     unguessed,
     facts,
-    practice: {
-      planned,
-      done: sessions.length,
-      inPlannedHour: sessions.filter(isPlanned).length,
-      skipped: world.happened.skips.filter((k) => onDay(k.hour)).length,
-    },
+    practice: practiceOn(kept, world, factAt),
+  }
+}
+
+/**
+ * The practice of the kept plan's day, up to now: hours planned, sessions
+ * started (`sessionsOn`), how many of those in a planned hour, and hours
+ * skipped. Over time reads it for every day it shows.
+ */
+export function practiceOn(
+  kept: PlanVersion,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): HeldUp["practice"] {
+  const sessions = sessionsOn(kept.day, world, factAt)
+  const isPlanned = (m: Minute): boolean =>
+    cellOf(kept.cells, m)?.k === "planned"
+  const start = kept.day * DAY
+  let planned = 0
+  for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
+  return {
+    planned,
+    done: sessions.length,
+    inPlannedHour: sessions.filter(isPlanned).length,
+    skipped: world.happened.skips.filter((k) => dayOf(k.hour) === kept.day)
+      .length,
   }
 }
 
