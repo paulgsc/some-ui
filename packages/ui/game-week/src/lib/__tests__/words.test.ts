@@ -91,7 +91,11 @@ function everyPhrase(): Array<string> {
     keptLine(4_200),
     ago(40_000),
     ago(150_000),
-    ...LINKS.flatMap((link) => [noOfferLine(link), noGamesLine(link)]),
+    ...LINKS.flatMap((link) => [
+      noOfferLine(link),
+      noGamesLine(link, "none"),
+      noGamesLine(link, "over"),
+    ]),
     gameLabel("SF", "SEA"),
     wantLine("SF"),
     ...Object.values(TIER_TITLES),
@@ -161,7 +165,12 @@ describe("the recorder's words", () => {
     expect(noOfferLine("away")).toBe(
       "Home is out of reach, so nothing is offered live. Say it first, or pick from every scenario. Your bites wait on this phone until home has them."
     )
-    expect(noGamesLine("not-following")).toMatch(/^Home isn't following games/)
+    expect(noGamesLine("not-following", "none")).toMatch(
+      /^Home isn't following games/
+    )
+    expect(noGamesLine("live", "over")).toMatch(
+      /^This week's games on this phone are over\. A bite said now is about a game today/
+    )
     expect(gameLabel("SF", "SEA")).toBe("SEA at SF")
     expect([wantLine("SF"), wantLine(null)]).toEqual(["SF win", ""])
   })

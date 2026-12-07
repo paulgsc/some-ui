@@ -76,7 +76,6 @@ export const NOTICES = {
   askClosed: "Noted as Later: home works it out from what you said.",
   tooLateToNote:
     "Too late to note what that was about: that bite is on its way home as Later.",
-  pickFirst: "Pick a game first.",
   notStarted: "The screen went away before the microphone opened.",
   // The take pattern's own words for a take stopped while it opened.
   early: TAKE_ENDING_WORDS.early,
@@ -111,15 +110,21 @@ export function noOfferLine(link: FeedLink): string {
   return `${WHY_NOT_LIVE[link]} Say it first, or pick from every scenario. Your bites wait on this phone until home has them.`
 }
 
-/** The line where the games would be, when the phone has none this week. */
-export function noGamesLine(link: FeedLink): string {
-  const why =
-    link === "live"
-      ? "Home has no games this week."
-      : link === "away" || link === "asking"
-        ? "This phone hasn't had this week's games from home yet."
-        : WHY_NOT_LIVE[link]
-  return `${why} Recording opens with a game; every scenario is listed under Every scenario meanwhile.`
+/**
+ * The line where the games would be, when none is on screen: the phone has
+ * no week (`none`), or only one whose games are all over (`over`). A bite
+ * is then about a game today, and home finds which by its time (GWB22).
+ */
+export function noGamesLine(link: FeedLink, why: "none" | "over"): string {
+  const reason =
+    why === "over"
+      ? "This week's games on this phone are over."
+      : link === "live"
+        ? "Home has no games this week."
+        : link === "away" || link === "asking"
+          ? "This phone hasn't had this week's games from home yet."
+          : WHY_NOT_LIVE[link]
+  return `${reason} A bite said now is about a game today: home finds which game by when you said it.`
 }
 
 /** What a kept bite's toast says. */

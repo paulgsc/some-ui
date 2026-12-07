@@ -1,0 +1,19 @@
+{
+  "id": "C1823",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "packages/ui/game-week/src/lib/day.ts",
+    "packages/ui/game-week/src/lib/machine.ts",
+    "packages/ui/game-week/src/lib/bite.ts"
+  ],
+  "chose": "With no game on screen (no week on the phone, or only one whose games are all over), a bite is about a game today: its ref is the day on the phone's calendar (day:YYYY-MM-DD) with the phone's offset from UTC, and home places it by time, leaving it unplaced, with a reason, when no game or several were in play and none is a followed team's.",
+  "options": [
+    "a day-only ref that home places by time",
+    "a matchup the person types or picks before saying the bite",
+    "refuse the bite until a week arrives (as before)"
+  ],
+  "gray": "GWB22 (#3721) left the choice open; a day ref asks nothing of the person at the moment of the bite, and a typed matchup asks for words mid-play. Taken under the owner's standing word this run, go with the recommendations, as the coordinator relayed, with the coordinator's guard that home leaves a bite unplaced rather than guess.",
+  "undo": "Restore start's refusal with no current game, and drop day.ts and the tz field; home's placement then sees no day refs.",
+  "refs": ["#3721", "#2074"]
+}
