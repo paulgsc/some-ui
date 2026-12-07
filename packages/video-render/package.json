@@ -22,6 +22,7 @@
     "./cues": "./src/cues.ts",
     "./feedback": "./src/feedback.ts",
     "./node": "./src/node.ts",
+    "./opening": "./src/opening.ts",
     "./snip": "./src/snip.ts",
     "./spoken-line": "./src/spoken-line.ts",
     "./walk": "./src/walk.ts",

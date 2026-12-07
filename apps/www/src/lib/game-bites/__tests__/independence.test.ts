@@ -6,35 +6,29 @@
  * Takes' workspace only through its contract, so a change to how videos are
  * made can't reach a bite being said.
  *
- * What it may read from a rendering workspace is a leaf with no imports of
- * its own: `@some-ui/video-render/spoken-line` (how a take's line names a
- * spoken card) and `@some-ui/video-render/feedback` (an episode note's
- * categories). A type-only import is erased, so it is allowed.
+ * What it may read from a rendering workspace is a leaf, a module that
+ * imports nothing (today `@some-ui/video-render/spoken-line`, `/feedback`
+ * and `/opening`), so it reaches no rendering code. A type-only import is
+ * erased, so it is allowed.
  *
  * The walk parses each file with TypeScript and follows every value import
- * it can resolve inside this repository's sources (`@/`, relative paths,
- * and `@some-ui/game-week`'s own `src`). Another workspace is checked by
- * its specifier only, not followed: none of the ones the lane reaches
- * (`@some-ui/shared`, `core-utils`, `voice-capture`, `game-scenarios`,
- * `topik`) imports a rendering workspace today.
+ * it can resolve to source in this repository: relative paths, each
+ * workspace's own path aliases (its `tsconfig.json` `paths`, as www's `@/`
+ * and game-week's `@game-week/`), and every workspace package by its
+ * `exports`, into its `src`. A specifier it can't resolve (a third-party
+ * package, a workspace outside `packages/` and `apps/`) is checked by its
+ * name only.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
+import { z } from "zod"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../../..")
-const WWW_SRC = join(ROOT, "apps/www/src")
-const GAME_WEEK_SRC = join(ROOT, "packages/ui/game-week/src")
-
 /** The rendering workspaces, any of their paths. */
 const RENDERING = /^@some-ui\/(video-render|video-motion|burn-ins)(\/|$)/u
-/** The leaves the lane may read from a rendering workspace. */
-const MAY_READ: ReadonlySet<string> = new Set([
-  "@some-ui/video-render/spoken-line",
-  "@some-ui/video-render/feedback",
-])
 /** Takes' workspace: its root carries its components and rendering. */
 const SOUNDBITES_ROOT = "@some-ui/soundbites"
 
@@ -58,8 +52,8 @@ const LANE: ReadonlyArray<string> = [
 type Imported = { readonly from: string; readonly typeOnly: boolean }
 
 /** Every module a source imports or re-exports, as TypeScript reads it. */
-function importsOf(text: string): Array<Imported> {
-  const file = ts.createSourceFile("x.tsx", text, ts.ScriptTarget.Latest)
+function importsOf(text: string, name = "x.ts"): Array<Imported> {
+  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest)
   const found: Array<Imported> = []
   const visit = (node: ts.Node): void => {
     if (
@@ -85,26 +79,110 @@ function importsOf(text: string): Array<Imported> {
   return found
 }
 
+type Workspace = {
+  readonly dir: string
+  readonly exports: Readonly<Record<string, unknown>>
+  /** Its `tsconfig.json` `paths`, each resolved to a directory or file. */
+  readonly paths: ReadonlyArray<readonly [string, string]>
+}
+
+const ManifestSchema = z.object({
+  name: z.string(),
+  exports: z.record(z.string(), z.unknown()).optional(),
+})
+const TsconfigSchema = z
+  .object({
+    compilerOptions: z
+      .object({ paths: z.record(z.string(), z.array(z.string())).optional() })
+      .optional(),
+  })
+  .optional()
+
+/** Every workspace under `packages/` and `apps/`, by its package name. */
+const WORKSPACES: ReadonlyMap<string, Workspace> = new Map(
+  ["packages", "packages/ui", "apps"].flatMap((parent) =>
+    readdirSync(join(ROOT, parent), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(ROOT, parent, entry.name))
+      .filter((dir) => existsSync(join(dir, "package.json")))
+      .map((dir): [string, Workspace] => {
+        const manifest = ManifestSchema.parse(
+          JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
+        )
+        const config = TsconfigSchema.parse(
+          ts.readConfigFile(join(dir, "tsconfig.json"), (path) =>
+            existsSync(path) ? readFileSync(path, "utf8") : undefined
+          ).config
+        )
+        const paths = Object.entries(config?.compilerOptions?.paths ?? {})
+          .flatMap(([alias, targets]) =>
+            targets
+              .slice(0, 1)
+              .map((target) => [alias, join(dir, target)] as const)
+          )
+          // Exact aliases before a wildcard that would also take them.
+          .sort(([a], [b]) => Number(a.endsWith("*")) - Number(b.endsWith("*")))
+        return [manifest.name, { dir, exports: manifest.exports ?? {}, paths }]
+      })
+  )
+)
+
+/** The file a path names, as TypeScript would find it, or null. */
+const fileAt = (base: string): string | null =>
+  ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
+    .map((ext) => base + ext)
+    .find((path) => /\.tsx?$/u.test(path) && existsSync(path)) ?? null
+
+/** The workspace a file belongs to: the one whose directory holds it. */
+const workspaceOf = (file: string): Workspace | undefined =>
+  [...WORKSPACES.values()]
+    .filter(({ dir }) => file.startsWith(`${dir}/`))
+    .sort((a, b) => b.dir.length - a.dir.length)[0]
+
+/** A workspace package's entry, in its source: `exports` to `./src` as is, a built one to `src` by its name. */
+function packageEntry(from: string): string | null {
+  const match = /^(@[^/]+\/[^/]+)(\/.*)?$/u.exec(from)
+  const name = match?.at(1)
+  const sub = match?.at(2)
+  const workspace = name === undefined ? undefined : WORKSPACES.get(name)
+  if (workspace === undefined) return null
+  const key = sub === undefined ? "." : `.${sub}`
+  const target: unknown = workspace.exports[key]
+  const named =
+    typeof target === "string"
+      ? target
+      : typeof target === "object" && target !== null && "import" in target
+        ? target.import
+        : undefined
+  if (typeof named === "string" && named.startsWith("./src/"))
+    return fileAt(join(workspace.dir, named.replace(/\.tsx?$/u, "")))
+  return fileAt(
+    join(workspace.dir, "src", key === "." ? "index" : key.slice(2))
+  )
+}
+
 /** The source file a specifier names inside this repository, if the walk follows it. */
 function resolved(from: string, importer: string): string | null {
-  const base = from.startsWith("@/")
-    ? join(WWW_SRC, from.slice(2))
-    : from.startsWith(".")
-      ? join(dirname(importer), from)
-      : from === "@some-ui/game-week"
-        ? join(GAME_WEEK_SRC, "index")
-        : null
-  if (base === null) return null
+  if (from.startsWith(".")) return fileAt(join(dirname(importer), from))
+  for (const [alias, target] of workspaceOf(importer)?.paths ?? []) {
+    if (alias === from) return fileAt(target.replace(/\.tsx?$/u, ""))
+    if (alias.endsWith("/*") && from.startsWith(alias.slice(0, -1)))
+      return fileAt(target.replace(/\*$/u, from.slice(alias.length - 1)))
+  }
+  return packageEntry(from)
+}
+
+/** A module that imports nothing: a leaf of a rendering workspace reaches no rendering code. */
+function isLeaf(from: string): boolean {
+  const file = packageEntry(from)
   return (
-    ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
-      .map((ext) => base + ext)
-      .find((path) => /\.tsx?$/u.test(path) && existsSync(path)) ?? null
+    file !== null && importsOf(readFileSync(file, "utf8"), file).length === 0
   )
 }
 
 /** Each rendering or Takes-root import reached from the lane, with the path to it. */
 function reached(): {
-  readonly walked: number
+  readonly walked: ReadonlySet<string>
   readonly problems: Array<string>
 } {
   const seen = new Set<string>()
@@ -117,19 +195,22 @@ function reached(): {
     if (seen.has(file)) continue
     seen.add(file)
     const chain = [...via, relative(ROOT, file)]
-    for (const { from, typeOnly } of importsOf(readFileSync(file, "utf8"))) {
+    for (const { from, typeOnly } of importsOf(
+      readFileSync(file, "utf8"),
+      file
+    )) {
       if (typeOnly) continue
-      if (
-        (RENDERING.test(from) && !MAY_READ.has(from)) ||
-        from === SOUNDBITES_ROOT
-      )
+      if ((RENDERING.test(from) && !isLeaf(from)) || from === SOUNDBITES_ROOT)
         problems.push(`${chain.join(" → ")} imports ${from}`)
       const target = resolved(from, file)
       if (target !== null && !isTest(target))
         queue.push({ file: target, via: chain })
     }
   }
-  return { walked: seen.size, problems }
+  return {
+    walked: new Set([...seen].map((file) => relative(ROOT, file))),
+    problems,
+  }
 }
 
 describe("the game bite's lane", () => {
@@ -144,8 +225,14 @@ describe("the game bite's lane", () => {
       "apps/www/src/lib/home-link/live.ts",
     ])
       expect(named).toContain(file)
-    // The walk follows the lane into what it imports, well past the lane.
-    expect(walked).toBeGreaterThan(LANE.length)
+    // The walk follows the lane across its own aliases and into other
+    // workspaces' source: each of these is reached only that way.
+    for (const deep of [
+      "apps/www/src/lib/episode-feedback/model.ts",
+      "packages/ui/rust-rounds/src/lib/formats/week.ts",
+      "packages/game-scenarios/src/catalog.ts",
+    ])
+      expect(walked).toContain(deep)
   })
 
   it("reaches no rendering workspace and Takes only through its contract", () => {
