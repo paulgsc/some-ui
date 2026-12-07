@@ -117,7 +117,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   const letGone = new Set<string>()
   /**
    * The bites whose audio is on the shelf, once this page load has read it
-   * (`recover` when it has notes to match, `letGo`); kept as it puts and
+   * (`recover` when it has notes to match, `letGo` when a bite is due to
+   * go); kept as it puts and
    * removes. Null until then, so a bite home holds reads its audio unread.
    */
   let shelved: Set<string> | null = null
@@ -223,7 +224,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     }
     if (!writable) refused()
     if (bites.some(({ id }) => id === bite.id)) {
-      held = held.filter((each) => each.bite.id !== bite.id)
+      if (held.some((each) => each.bite.id === bite.id)) {
+        held = held.filter((each) => each.bite.id !== bite.id)
+        notify()
+      }
       return
     }
     const notes = readKeeping().filter(({ id }) => id !== bite.id)

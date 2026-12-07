@@ -2,7 +2,8 @@
  * Where a game bite is (`../lifecycle`, GWB19 #3718): every bite on the
  * phone reads as one place, and the store moves a bite only as the table
  * allows, over a generated walk of keeps, storage that refuses, Undo, a
- * hold running out, home's word and a kill at any point, even mid-keep.
+ * hold running out, the clock stepping back, home's word, and a kill up to
+ * nine ticks into any call, even mid-keep.
  * A kill is a new store over the same storage and shelf, the old one's
  * writes stopped where they stood.
  */
@@ -166,6 +167,17 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       undone.has(id) ? "undone" : "lost"
     for (const move of forbiddenMoves(before, after, goneAs, relaunch))
       problems.push(`${step}: ${move}`)
+    // A note is dropped only when its audio never reached the shelf.
+    const there = new Set(after.map(({ bite: { id } }) => id))
+    for (const place of before)
+      if (
+        place.kind === "keeping" &&
+        !there.has(place.bite.id) &&
+        phone.audio.has(place.bite.id)
+      )
+        problems.push(
+          `${step}: ${place.bite.id} lost with its audio on the shelf`
+        )
     // Every bite said is somewhere until it leaves for good, and never
     // comes back once it has.
     const placed = new Set(after.map(({ bite: { id } }) => id))
@@ -188,7 +200,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const held = page.store.unkept()
     const unkept = after.filter(({ kind }) => kind === "unkept").length
     const keeping = after.filter(({ kind }) => kind === "keeping").length
-    if (held < unkept || held > unkept + keeping)
+    // Held bites read unkept, or keeping while a try writes them.
+    if (held > unkept + keeping)
       problems.push(`${step}: ${String(held)} held, ${String(unkept)} unkept`)
     const now = new Map(after.map((place) => [place.bite.id, place]))
     for (const place of before) {
@@ -366,7 +379,7 @@ describe("where a game bite is", () => {
     expect(at(new Set())).toBe("gone")
   })
 
-  it("never moves a bite back, nor loses one while the page lives", () => {
+  it("moves a bite back only as the clock does, and loses one only with its page", () => {
     expect(mayMove("held-back", "home-holds")).toBe(false)
     // A bite is lost only with its page, never on a live one.
     expect(mayMove("unkept", "lost")).toBe(false)

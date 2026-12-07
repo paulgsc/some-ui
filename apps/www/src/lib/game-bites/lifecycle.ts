@@ -116,7 +116,8 @@ export type Gone = "undone" | "lost"
  * `keeping` → `unkept` is a keep whose audio or record write failed.
  * `on-its-way` → `held-back` is the device's clock going back before home
  * holds the bite: its Undo opens again, though the voice lane may already
- * have sent it (`./model`'s `isReady`).
+ * have sent it (`./model`'s `isReady`; GWB25, #3726, a defect, kept here so
+ * the table says what the code does).
  *
  * `lost` happens only when the page goes (`mayMove`'s `relaunch`): from
  * `keeping`, a note whose audio never reached the shelf, which names
