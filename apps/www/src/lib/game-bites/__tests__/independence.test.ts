@@ -1,8 +1,9 @@
 /**
  * Collecting game bites stands apart from rendering them (#2074; the owner,
  * 2026-12-07: the two layers "truly independent"). The lane a bite travels
- * on its way home (the recorder in `@some-ui/game-week`, this store, and
- * home-link's voice and live modules) reaches no rendering workspace, and
+ * on its way home (the recorder in `@some-ui/game-week`, this store,
+ * home-link's voice and live modules, and the Game day route that mounts
+ * the recorder) reaches no rendering workspace, and
  * enters Takes' workspace only at its contract, so a change to how videos
  * are made can't reach a bite being said.
  *
@@ -141,9 +142,15 @@ function beyond(specifier: string, from: string): string | null {
       throw new Error(`cannot resolve "${specifier}" from ${from}`)
     return found
   }
-  const match = /^((?:@[^/]+\/)?[^@./][^/]*)(\/.*)?$/u.exec(specifier)
+  // A query is no part of a package's name: `@x/y?url` names `@x/y`.
+  const match = /^((?:@[^/?]+\/)?[^@./?][^/?]*)(\/[^?]*)?(\?.*)?$/u.exec(
+    specifier
+  )
   const workspace = WORKSPACES.get(match?.at(1) ?? "")
   if (workspace === undefined) return null
+  // A workspace's code under a query (`?url`, `?worker`) runs unwalked.
+  if (match?.at(3) !== undefined)
+    throw new Error(`cannot follow "${specifier}" from ${from}`)
   const key = `.${match?.at(2) ?? ""}`
   const target: unknown = workspace.exports[key]
   const entry =

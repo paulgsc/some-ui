@@ -26,7 +26,7 @@ export type SourceGraph = {
    */
   readonly beyond?: (specifier: string, from: string) => string | null
   /**
-   * Leave an asset (JSON, a stylesheet, media, fonts, `?raw` or `?url`) or a
+   * Leave an asset (JSON, a stylesheet, media, fonts, a `?raw` text) or a
    * Vite virtual module alone as a package, rather than fail to resolve it.
    */
   readonly assets?: boolean

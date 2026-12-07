@@ -45,6 +45,9 @@ describe("reachedFrom", () => {
     ])
     expect(reached.via.get("other/y.ts")).toBe("other/x.ts")
     expect(reached.via.get("other/x.ts")).toBe("app/a.ts")
+    expect(reached.imports.get("app/a.ts")).toEqual(
+      new Set(["app/b.ts", "other/x.ts"])
+    )
     expect([...reached.packages]).toEqual(["left-alone"])
   })
 
@@ -64,5 +67,21 @@ describe("reachedFrom", () => {
     )
     expect([...reached.files]).toEqual(["a.ts"])
     expect(reached.unreadable).toEqual(["a.ts:3", "a.ts:4", "a.ts:5"])
+  })
+
+  it("walks several entries in one walk, and fails a code file's ?url", () => {
+    const root = tree({
+      "a.ts": "export {}",
+      "b.ts": 'import "./c"',
+      "c.ts": "export {}",
+      "d.ts": 'import w from "./c.ts?url"',
+    })
+    const graph = { src: root, aliases: {}, assets: true }
+    expect([...reachedFrom(graph, ["a.ts", "b.ts"]).files].sort()).toEqual([
+      "a.ts",
+      "b.ts",
+      "c.ts",
+    ])
+    expect(() => reachedFrom(graph, "d.ts")).toThrow(/cannot resolve/)
   })
 })
