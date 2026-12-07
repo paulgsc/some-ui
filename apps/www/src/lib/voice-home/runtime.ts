@@ -205,9 +205,11 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
           })
           return "unkept"
         }
-        await shelf.put(note.id, audio)
+        // The same audio a refusal's copy already holds is that copy: never
+        // written again, nor taken away when the record can't be kept.
+        if (kept === null) await shelf.put(note.id, audio)
         if (apply({ kind: "copied", note })) return "copied"
-        await shelf.remove([note.id])
+        if (kept === null) await shelf.remove([note.id])
         return "unkept"
       } catch (error) {
         if (!(error instanceof ShelfFullError)) throw error
