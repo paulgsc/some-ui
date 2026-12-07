@@ -39,12 +39,22 @@ describe("boundedList", () => {
     expect(list.read()).toEqual([5, 20, 10])
   })
 
+  it("says full from the put that fills the list, before the oldest goes", () => {
+    expect([1, 2].map((n) => list.put(n, is(n)))).toEqual(["kept", "kept"])
+    expect(list.put(3, is(3))).toBe("full")
+    expect(list.read()).toEqual([3, 2, 1])
+    expect(list.put(4, is(4))).toBe("full")
+    expect(list.read()).toEqual([4, 3, 2])
+    list.remove(is(4))
+    expect(list.put(3, is(3))).toBe("kept")
+  })
+
   it("says whether the device stored each write", () => {
-    expect(list.put(1, is(1))).toBe(true)
+    expect(list.put(1, is(1))).toBe("kept")
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError")
     })
-    expect(list.put(2, is(2))).toBe(false)
+    expect(list.put(2, is(2))).toBe("unwritable")
     expect(list.remove(is(1))).toBe(false)
     expect(list.read()).toEqual([1])
   })

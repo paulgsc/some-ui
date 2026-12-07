@@ -107,7 +107,8 @@ function migrateLegacy(now: number): void {
   // time, and `legacy-<sessionId>` ids keep the move idempotent.
   let movedAll = true
   for (const reflection of [...moved].reverse()) {
-    movedAll &&= list.put(reflection, (r) => r.id === reflection.id)
+    movedAll &&=
+      list.put(reflection, (r) => r.id === reflection.id) !== "unwritable"
   }
   if (!movedAll) return
   // A row it could not move over goes nowhere: the old list is copied
@@ -142,7 +143,7 @@ function onStorage(event: StorageEvent): void {
 function put(next: ReadonlyArray<Reflection>, id: string): KeepResult {
   const incoming = next.find((r) => r.id === id)
   const written = incoming
-    ? list.put(incoming, (r) => r.id === id)
+    ? list.put(incoming, (r) => r.id === id) !== "unwritable"
     : list.remove((r) => r.id === id)
   changed()
   return written ? "kept" : "failed"

@@ -42,7 +42,7 @@ const notes: SceneVoicePorts["notes"] = {
       ({ id }) => id === note.id,
       (other) =>
         other.id === supersedes ? { ...other, standing: "earlier" } : other
-    ),
+    ) !== "unwritable",
   remove: (ids): boolean => list.remove(({ id }) => ids.includes(id)),
   prompted: (ids): boolean =>
     list.update((note) =>

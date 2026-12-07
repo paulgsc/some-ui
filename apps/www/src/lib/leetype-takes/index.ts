@@ -149,7 +149,7 @@ export function phoneSpokenTakes(): SpokenTakes {
         () => false
       )
       notesMoved()
-      return kept
+      return kept !== "unwritable"
     },
   }
   return port

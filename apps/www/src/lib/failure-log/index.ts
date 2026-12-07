@@ -65,7 +65,7 @@ export function keepFailure(
 ): void {
   const entry = { at: now.toISOString(), line: failureLine(failure) }
   // Every entry is its own: none replaces another.
-  if (!log.put(entry, () => false)) return
+  if (log.put(entry, () => false) === "unwritable") return
   snapshot = null
   for (const listener of listeners) listener()
 }

@@ -189,7 +189,8 @@ export function subscribeAppEvents(listener: () => void): () => void {
 /** Keeps `event` to wait for home; false when full or storage refuses. */
 export function keepAppEvent(event: AppEvent): boolean {
   if (appEventsWaiting().length >= APP_EVENTS_WAITING) return false
-  if (!waiting.put(event, (other) => other.id === event.id)) return false
+  if (waiting.put(event, (other) => other.id === event.id) === "unwritable")
+    return false
   changed()
   return true
 }
