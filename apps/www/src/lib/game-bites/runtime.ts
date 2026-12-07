@@ -6,10 +6,11 @@
  *
  * A bite counts as kept only once both are written: the audio first, then
  * the record that names it, and audio the record could not name is taken
- * back (but for a reader that throws once the record is written, #3733,
- * when audio the record names is taken back too). A bite the phone could not keep is held here, by the store and not
- * by the screen that recorded it, and tried again on a timer and whenever
- * the page comes back, for as long as the page is loaded (`unkept`); Undo,
+ * back (but #3733: when a reader or the store's wake throws once the
+ * record is written, audio the record names is taken back too). A bite the
+ * phone could not keep is held here, by the store and not by the screen
+ * that recorded it, and tried again on a timer and whenever the page comes
+ * back, for as long as the page is loaded (`unkept`); Undo,
  * and what it was about, apply to it as they do to a kept one, and the
  * listeners hear when a try keeps it (`isKept`). Calls run one after
  * another, in the order made.
@@ -34,8 +35,8 @@
  * (`./lifecycle`, `places`); `ready` and `unkept` are its on-its-way bites
  * and its held ones, read straight from the stores (the walk in
  * `__tests__/lifecycle.test.ts` holds them to the union). Until #3733, a
- * reader that throws once a keep's record is written leaves that bite both
- * kept and held, which `unkept` counts and `places` shows only as kept.
+ * reader or the wake that throws once a keep's record is written leaves
+ * that bite both kept and held, which `unkept` counts and `places` shows only as kept.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { createListeners, openRecord, writeRecord } from "@some-ui/core-utils"
@@ -230,8 +231,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   /**
-   * Keeps `bite` and its audio, both or neither (but #3733); throws if
-   * not, the bite held here first, so it is never in no store
+   * Keeps `bite` and its audio, both or neither, and throws only if neither
+   * (but #3733), the bite held here first, so it is never in no store
    * (`./lifecycle`).
    */
   async function keepNow(bite: KeptBite, audio: Blob): Promise<void> {
@@ -254,7 +255,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       onShelf([bite.id], true)
       try {
         // Kept the same moment it stops being held, so it is in one store
-        // (unless a reader then throws, #3733).
+        // (unless a reader or the wake then throws, #3733).
         unhold(bite.id)
         apply({ kind: "kept", bite })
       } catch (error) {
