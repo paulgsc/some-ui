@@ -286,7 +286,8 @@ export const REFUSED = {
   tryAgain: "Try again",
   /** Tried again: it goes once its recording is copied for home again. */
   retrying: "Goes again with the next send.",
-  remove: "Delete one where you recorded it, and it leaves this list.",
+  remove:
+    "Each stays listed here. To remove a recording for good, delete it where you recorded it.",
 } as const
 
 /** One refused note's line: what it is, when it was recorded, and why. */

@@ -8,33 +8,37 @@
  * so letting it go from the screen it was recorded on never loses it before
  * home has it. The copy goes once home holds the note; `held` only grows,
  * and `refused` loses a note only once the owner asked to try it again
- * (`retried`) and its store offered it again (`copied`), or once its store
- * lists it no more (`delisted`), so a note is never copied twice unasked. A copy pass says
+ * (`retried`) and its store offered it again (`copied`), so a note is never
+ * copied twice unasked. A copy pass says
  * what it could not copy (`CopyPass`), and the run after it says why
  * (`runEnd`, LA14).
  *
  * **VO2 (promise): a note home refused is never stuck unseen.**
  * - _Claim:_ every note in `refused` keeps why, and, refused by this build,
  *   what kind of refusal it was and the note as it waited; Settings lists
- *   each (`components/settings/device-kept-on-home.tsx`, `REFUSED`) until
- *   its store lists it no more (`delisted`, the owner deleted it where it
- *   was recorded). `retried` marks it to go again: it stays refused, its
- *   copy here kept, until its store offers it again, as it is now, and only
- *   then waits; a copy already here is copied over only by the same audio.
+ *   each (`components/settings/device-kept-on-home.tsx`, `REFUSED`), and
+ *   nothing here forgets it. `retried` marks it to go again: it stays
+ *   refused, its copy here kept, until its store offers it again, as it is
+ *   now, and only then waits; a copy already here is copied over only by
+ *   the same audio, and a store with no recording of it leaves it refused.
  * - _Family:_ each refusal kind (`REFUSAL_KINDS`) × a refusal an earlier
  *   build kept (no kind, no note), or one whose kind or note a newer build
- *   wrote × tried again twice, before or after its store lists it no more,
- *   or with other audio offered under its id.
+ *   wrote × tried again twice, with other audio offered under its id, or
+ *   with no recording its store can give × a store that lists it only once
+ *   read (Studio before its screen hands it in), or never again (deleted
+ *   where it was recorded).
  * - _Proof:_ `__tests__/model.test.ts` "a refusal tried again",
  *   `__tests__/runtime.test.ts` "a note home refused, tried again",
  *   `lib/home-link/__tests__/voice-send.test.ts` "VO2" (through the copy
- *   pass: delisted, and tried again),
+ *   pass: kept while its store lists it not, tried again, and tried again
+ *   with no recording),
  *   `__tests__/home.test.ts`'s refusals (each carries its kind and note),
  *   `lib/home-link/__tests__/words.test.ts` and
  *   `components/settings/__tests__/device-kept-on-home.test.tsx`.
  * - _Tolerance:_ a note longer than home keeps is listed with no Try
  *   again, since it would be refused again; one refused by an earlier build
- *   is said only as "a voice note".
+ *   is said only as "a voice note"; a refusal stays listed after its note
+ *   is deleted where it was recorded (a way to clear it is the owner's).
  *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
@@ -293,11 +297,10 @@ export type VoiceHomeEvent =
   | { readonly kind: "retried"; readonly id: string }
   /**
    * A note tried again could not be copied (other audio is kept under its
-   * id): it stays refused, as before the ask.
+   * id, or its store has no recording of it): it stays refused, as before
+   * the ask.
    */
   | { readonly kind: "unretried"; readonly id: string }
-  /** Refused notes their stores, read, list no more: deleted where recorded. */
-  | { readonly kind: "delisted"; readonly ids: ReadonlyArray<string> }
   /** The owner set this note aside at `at`, kept in `from`. */
   | {
       readonly kind: "aside"
@@ -518,12 +521,6 @@ export function stepVoiceHome(
         ...state,
         refused: state.refused.map((each) => (each === refusal ? kept : each)),
       }
-    }
-    case "delisted": {
-      const ids = new Set(event.ids)
-      const refused = state.refused.filter(({ id }) => !ids.has(id))
-      if (refused.length === state.refused.length) return state
-      return { ...state, refused }
     }
     case "aside": {
       const { owed, answered } = state.aside

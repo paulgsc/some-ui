@@ -258,7 +258,7 @@ describe("what this phone keeps on home", () => {
     expect(home.retried).toEqual(["n1"])
     expect(
       screen.getByText(
-        "Delete one where you recorded it, and it leaves this list."
+        "Each stays listed here. To remove a recording for good, delete it where you recorded it."
       )
     ).toBeTruthy()
     // Nothing here deletes.

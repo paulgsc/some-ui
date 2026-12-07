@@ -333,8 +333,8 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(waiting()).toBe(0)
   })
 
-  it("VO2: lists a refused note until its store lists it no more, and Try again sends it as its store offers it", async () => {
-    setUp(5, { v1: new Blob(["a"]), v2: new Blob(["b"]) })
+  it("VO2: keeps a refused note listed while its store lists it not, and Try again sends it as its store offers it, or leaves it refused with no recording", async () => {
+    setUp(5, { v1: new Blob(["a"]), v2: new Blob(["b"]), v3: new Blob(["c"]) })
     const refuseAll: HomeCall = () =>
       Promise.resolve({
         status: 422,
@@ -343,12 +343,23 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     await sendVoice(refuseAll, AT_PAIRING)
     const home = fakes.home
     if (home === null) throw new Error("no home")
-    expect(home.getSnapshot().refused.map(({ id }) => id)).toEqual(["v1", "v2"])
-    // The owner deletes v2 where it was recorded, and tries v1 again.
-    fakes.jobs = record(["v1"])
+    const refused = (): ReadonlyArray<string> =>
+      home.getSnapshot().refused.map(({ id }) => id)
+    expect(refused()).toEqual(["v1", "v2", "v3"])
+    // v2's store lists it no more (deleted, or not read yet): still listed.
+    fakes.jobs = record(["v1", "v3"])
+    // v3's recording is gone from its store.
+    fakes.audio.delete("v3")
     home.retry("v1")
+    home.retry("v3")
     await sendVoice(send, AT_PAIRING)
-    expect(home.getSnapshot()).toMatchObject({ refused: [], held: ["v1"] })
+    expect(home.getSnapshot().held).toEqual(["v1"])
+    expect(refused()).toEqual(["v2", "v3"])
+    expect(home.getSnapshot().refused.some(({ retrying }) => retrying)).toBe(
+      false
+    )
+    // A refusal is never named among the notes this phone can't send.
+    expect(renderHook(() => useUnsendable()).result.current.gone).toBe(0)
   })
 
   it("fails as the phone's fault when a note's audio can't be read, and goes on to the next", async () => {

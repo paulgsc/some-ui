@@ -342,15 +342,31 @@ describe("a note home refused, tried again (GWB23)", () => {
     expect(home.getSnapshot().waiting.map(({ id }) => id)).toEqual(["n1"])
   })
 
-  it("forgets a refusal its store lists no more, and its copy goes at the next sweep", async () => {
-    const { home, s } = await refused("fields")
-    home.retry("n1")
-    home.delist(["n1"])
-    expect(home.getSnapshot().refused).toEqual([])
-    home.sweep()
-    await vi.waitFor(() => {
-      expect(s.held.has("n1")).toBe(false)
+  it("copies a note never refused over a copy nothing names, whatever it holds", async () => {
+    const s = shelf()
+    s.held.set("n1", new Blob(["left from a launch that never named it"]))
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: s,
+      encode: byText,
+      now,
     })
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("copied")
+    await expect(s.held.get("n1")?.text()).resolves.toBe("a")
+  })
+
+  it("leaves a note tried again refused when its store has no recording of it", async () => {
+    const { home, s } = await refused("gone")
+    home.retry("n1")
+    home.unretry("n1")
+    expect(home.settled("n1")).toBe(true)
+    expect(home.getSnapshot().refused[0]?.retrying).toBeUndefined()
+    // Nothing for a note not tried again.
+    const before = home.getSnapshot()
+    home.unretry("n1")
+    home.unretry("other")
+    expect(home.getSnapshot()).toBe(before)
+    expect(s.held.has("n1")).toBe(true)
   })
 
   it("is offered again by its store when its recording was gone", async () => {

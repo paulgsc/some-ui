@@ -543,19 +543,6 @@ describe("a refusal tried again (GWB23)", () => {
     }
   })
 
-  it("forgets the refusals of notes their stores list no more, tried again or not", () => {
-    const refused = refusedAs("fields")
-    const retried = stepVoiceHome(refused, { kind: "retried", id: NOTE.id })
-    for (const state of [refused, retried]) {
-      expect(
-        stepVoiceHome(state, { kind: "delisted", ids: [NOTE.id] }).refused
-      ).toEqual([])
-      expect(stepVoiceHome(state, { kind: "delisted", ids: ["other"] })).toBe(
-        state
-      )
-    }
-  })
-
   it("reads a refusal an earlier build kept, and tries it again, its copy still named", () => {
     const earlier = parseVoiceHome(
       JSON.stringify({

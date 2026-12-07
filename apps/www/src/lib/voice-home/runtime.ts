@@ -80,10 +80,10 @@ export type VoiceHome = {
    */
   retry: (id: string) => void
   /**
-   * Forgets the refusals of `ids`, notes their stores, read, list no more:
-   * the owner deleted them where they were recorded.
+   * A refused note tried again whose store has no recording of it to copy:
+   * it stays refused, as before the ask. Nothing for any other note.
    */
-  delist: (ids: ReadonlyArray<string>) => void
+  unretry: (id: string) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
   /** The notes home answered deleted for good that this launch holds back. */
@@ -220,8 +220,8 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     retry(id): void {
       apply({ kind: "retried", id })
     },
-    delist(ids): void {
-      if (ids.length > 0) apply({ kind: "delisted", ids })
+    unretry(id): void {
+      apply({ kind: "unretried", id })
     },
     deletedHeldBack: new Map(),
     keeping: {
