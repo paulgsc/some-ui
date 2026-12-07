@@ -13,6 +13,7 @@
 import { contracts as activityContracts } from "../contracts/activities.contract"
 import { contracts as adminSettingContracts } from "../contracts/admin-settings.contract"
 import { contracts as aphContracts } from "../contracts/aph.contract"
+import { contracts as appEventContracts } from "../contracts/app-events.contract"
 import { contracts as authContracts } from "../contracts/auth.contract"
 import { contracts as cardsEssayContracts } from "../contracts/cards-essays.contract"
 import { contracts as clipContracts } from "../contracts/clips.contract"
@@ -50,6 +51,7 @@ import type { Contract } from "./contract"
 export const allContracts: ReadonlyArray<Contract> = [
   ...activityContracts,
   ...adminSettingContracts,
+  ...appEventContracts,
   ...aphContracts,
   ...authContracts,
   ...cardsEssayContracts,
