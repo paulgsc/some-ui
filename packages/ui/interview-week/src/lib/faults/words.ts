@@ -24,7 +24,7 @@ export const HeardWordsSchema = z
   .array(HeardWordSchema)
   .max(WORDS_MAX)
   .refine((words) => words.every((word) => word.endMs >= word.startMs), {
-    message: "a word ends before it starts",
+    error: "a word ends before it starts",
   })
 
 /** The parts of a transcript file the measures read; the rest is ignored. */

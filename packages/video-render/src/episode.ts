@@ -32,7 +32,7 @@ export const UploadCopySchema = z.object({
   title: words
     .regex(NO_ANGLES, "YouTube refuses < and > in a title")
     .refine((title) => [...title].length <= UPLOAD_TITLE_MAX_CHARS, {
-      message: `a title has at most ${UPLOAD_TITLE_MAX_CHARS} characters`,
+      error: `a title has at most ${UPLOAD_TITLE_MAX_CHARS} characters`,
     }),
   description: words
     .regex(NO_ANGLES, "YouTube refuses < and > in a description")
@@ -40,7 +40,7 @@ export const UploadCopySchema = z.object({
       (text) =>
         new TextEncoder().encode(text).length <= UPLOAD_DESCRIPTION_MAX_BYTES,
       {
-        message: `a description has at most ${UPLOAD_DESCRIPTION_MAX_BYTES} bytes`,
+        error: `a description has at most ${UPLOAD_DESCRIPTION_MAX_BYTES} bytes`,
       }
     ),
 })

@@ -37,7 +37,7 @@ export const FORMAT_SCHEMA = "some-ui.show-format/1"
 /** One of the app's themes, by its id (`@some-ui/styles`). */
 export const ThemeIdSchema = z.custom<SessionThemeId>(
   (id) => SESSION_THEME_IDS.some((theme) => theme === id),
-  { message: "names no theme of the app's" }
+  { error: "names no theme of the app's" }
 )
 
 /** A primer cut's id names its take's file: short, lowercase, unique. */
@@ -147,7 +147,7 @@ export const ShapeSchema = z.strictObject({
       aimMs: z.number().int().positive(),
     })
     .refine((parts) => parts.aimMs <= parts.mostMs, {
-      message: "a part's aim is longer than its most",
+      error: "a part's aim is longer than its most",
     })
     .optional(),
 })
@@ -215,7 +215,7 @@ export const FormatSchema = z
     shape: ShapeSchema.optional(),
   })
   .refine((f) => new Set(f.scenes.map((s) => s.id)).size === f.scenes.length, {
-    message: "two scenes share an id",
+    error: "two scenes share an id",
     path: ["scenes"],
   })
   .refine(
@@ -226,7 +226,7 @@ export const FormatSchema = z
           (s.skip === undefined && s.id.length <= REPEATED_ID_MAX)
       ),
     {
-      message: `a repeated scene has no skip and an id of at most ${REPEATED_ID_MAX} characters`,
+      error: `a repeated scene has no skip and an id of at most ${REPEATED_ID_MAX} characters`,
       path: ["scenes"],
     }
   )
@@ -239,14 +239,14 @@ export const FormatSchema = z
             new RegExp(`^${other.id}-[0-9]+$`).test(scene.id)
         )
       ),
-    { message: "a scene takes a repeated scene's id", path: ["scenes"] }
+    { error: "a scene takes a repeated scene's id", path: ["scenes"] }
   )
   .refine(
     (f) =>
       (f.shape?.chapters ?? []).every((id) =>
         f.scenes.some((scene) => scene.id === id)
       ),
-    { message: "a chapter names no scene of the format", path: ["shape"] }
+    { error: "a chapter names no scene of the format", path: ["shape"] }
   )
 
 export type Format = z.infer<typeof FormatSchema>

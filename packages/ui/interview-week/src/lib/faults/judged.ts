@@ -17,7 +17,7 @@ const Quote = z.string().trim().min(1).max(280)
 const JudgedPartSchema = z
   .object({ mark: PartMarkSchema, quote: Quote.nullable() })
   .refine((part) => (part.mark === "missing") === (part.quote === null), {
-    message: "a missing part quotes nothing; any other quotes the answer",
+    error: "a missing part quotes nothing; any other quotes the answer",
   })
 export type JudgedPart = z.infer<typeof JudgedPartSchema>
 

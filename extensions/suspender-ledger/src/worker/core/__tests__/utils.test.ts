@@ -43,11 +43,9 @@ describe("match", () => {
 describe("query", () => {
   it("resolves with the tabs returned by chrome.tabs.query", async () => {
     const tabs: Array<chrome.tabs.Tab> = []
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-    vi.mocked(chrome.tabs.query).mockImplementation(((
-      _opts: unknown,
-      cb: (t: Array<chrome.tabs.Tab>) => void
-    ) => cb(tabs)) as never)
+    vi.mocked(chrome.tabs.query).mockImplementation(
+      (_opts: unknown, cb: (t: Array<chrome.tabs.Tab>) => void) => cb(tabs)
+    )
 
     await expect(query({ currentWindow: true })).resolves.toBe(tabs)
   })

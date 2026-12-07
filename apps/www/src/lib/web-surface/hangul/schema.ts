@@ -40,7 +40,7 @@ export const WordEntrySchema = z
     pedagogy: WordPedagogySchema.optional(),
   })
   .refine((entry) => entry.answerKeys.length === entry.answerGlyphs.length, {
-    message:
+    error:
       "answerKeys and answerGlyphs must be the same length - one QWERTY key per glyph, in order",
     path: ["answerGlyphs"],
   })
