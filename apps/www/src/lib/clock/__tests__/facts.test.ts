@@ -8,6 +8,7 @@ import {
   eventsAhead,
   gamesAhead,
   removalRecord,
+  restoreRecord,
   shiftRecord,
 } from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
@@ -15,7 +16,7 @@ import { plan } from "@/lib/clock/plan"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
-import type { Game, Minute } from "@/lib/clock/types"
+import type { Game, Minute, Shift } from "@/lib/clock/types"
 
 import { at, facts } from "./world"
 
@@ -110,6 +111,9 @@ describe("CLF2: an appointment or errand holds until the owner removes it (C1757
     expect(removed.body).toMatchObject({ id: added.id, removed: true })
     expect(fold([added, removed]).facts.events).toEqual([])
     expect(fold([removed, added]).facts.events).toEqual([])
+    const back = restoreRecord(event, stamp())
+    expect(isClockRecord(back)).toBe(true)
+    expect(fold([added, removed, back]).facts.events).toEqual([event])
   })
 })
 
@@ -158,6 +162,32 @@ describe("CLF3: adding an event says what it does to its day", () => {
     expect(
       on({ kind: "errand", from: at(SAT, 9), until: at(SAT, 10) })
     ).toEqual([{ k: "errand" }])
+  })
+  it("covering the whole shift, it says no work is counted that day", () => {
+    expect(on({ from: at(TUE, 8), until: at(TUE, 18) })[0]).toEqual({
+      k: "covers-shift",
+    })
+  })
+  it("meets an overnight shift filed under the day either side", () => {
+    const overnight = {
+      ...facts(),
+      shiftOn: (day: number): Shift | null =>
+        day === TUE
+          ? {
+              from: at(TUE, 0) - 8 * 60,
+              until: at(TUE, 4),
+              source: "corrected" as const,
+            }
+          : null,
+    }
+    // Monday 18:00, inside Tuesday's shift that began Monday 16:00.
+    expect(
+      effectsOf(
+        { kind: "errand", note: "", from: at(MON, 18), until: at(MON, 19) },
+        overnight,
+        CLOCK_POLICY
+      )[0]
+    ).toEqual({ k: "work-stops", at: at(MON, 18), resumes: at(MON, 19) })
   })
   it("an end not after the start says only that", () => {
     expect(on({ until: at(TUE, 14) })).toEqual([{ k: "empty" }])

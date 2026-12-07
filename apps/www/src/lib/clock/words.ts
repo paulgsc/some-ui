@@ -126,6 +126,9 @@ function effect(e: Effect, hm: (m: Minute) => string): string {
     case "empty": {
       return "The end has to be after the start."
     }
+    case "covers-shift": {
+      return "It takes the whole shift: Clock counts no work that day. Correct the shift if that's not right."
+    }
     case "work-after": {
       return `Work that day starts after it, at ${hm(e.at)}.`
     }
@@ -350,7 +353,10 @@ export const CLOCK_WORDS = {
     unnamed: "(no name)",
     add: "Add an appointment or errand",
     remove: "Remove",
-    removed: "Removed",
+    removeOne: (what: string): string => `Remove ${what}`,
+    removed: (what: string): string => `Removed ${what}`,
+    undo: "Undo",
+    restored: (what: string): string => `${what} is back`,
     guesses: "How Clock guesses",
     guessesAbout:
       "Nothing to fill in. Each guess and its rule; how far off each one runs shows once Clock has learned from what you've said.",

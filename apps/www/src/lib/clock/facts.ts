@@ -64,6 +64,17 @@ export function eventRecord(draft: EventDraft, stamp: Stamp): ClockRecord {
   }
 }
 
+/** The record that puts `event` back after its removal: a newer record of its id, as it was. */
+export function restoreRecord(event: ClockEvent, stamp: Stamp): ClockRecord {
+  return {
+    id: stamp.id,
+    kind: "event",
+    day: dayOf(event.from),
+    recordedAt: stamp.at,
+    body: { ...event },
+  }
+}
+
 /** The record that removes `event` (C1757): a newer record of its id, `removed`. */
 export function removalRecord(event: ClockEvent, stamp: Stamp): ClockRecord {
   return {
@@ -78,6 +89,8 @@ export function removalRecord(event: ClockEvent, stamp: Stamp): ClockRecord {
 /** One thing adding an event does to its day, as the sheet says it before Add. */
 export type Effect =
   | { readonly k: "empty" }
+  /** It covers the whole shift: Clock counts no work that day. */
+  | { readonly k: "covers-shift" }
   /** It runs into the start of the day's shift: work starts after it. */
   | { readonly k: "work-after"; readonly at: Minute }
   /** It falls in the day's shift: work stops at its start, and picks up after it unless it runs past the shift's end. */
@@ -102,16 +115,25 @@ export function effectsOf(
   if (draft.until <= draft.from) return [{ k: "empty" }]
   const out: Array<Effect> = []
   const day = dayOf(draft.from)
-  const shift = facts.shiftOn(day)
-  if (shift !== null && draft.from < shift.until && draft.until > shift.from)
+  // A shift can start the day before or run past midnight, so the shift it
+  // meets may be filed under the day either side.
+  const shift = [day, day - 1, day + 1]
+    .map((d) => facts.shiftOn(d))
+    .find(
+      (s): s is Shift =>
+        s !== null && draft.from < s.until && draft.until > s.from
+    )
+  if (shift !== undefined)
     out.push(
-      draft.from <= shift.from
-        ? { k: "work-after", at: Math.max(draft.until, shift.from) }
-        : {
-            k: "work-stops",
-            at: draft.from,
-            resumes: draft.until < shift.until ? draft.until : null,
-          }
+      draft.from <= shift.from && draft.until >= shift.until
+        ? { k: "covers-shift" }
+        : draft.from <= shift.from
+          ? { k: "work-after", at: draft.until }
+          : {
+              k: "work-stops",
+              at: draft.from,
+              resumes: draft.until < shift.until ? draft.until : null,
+            }
     )
   const appt = policy.around.appointment
   if (draft.kind === "errand") out.push({ k: "errand" })

@@ -16,6 +16,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as Records from "@/lib/clock/records"
+import { minuteOf } from "@/lib/clock/time"
+import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import type * as FactsScreen from "@/components/clock/facts"
 
@@ -68,6 +70,24 @@ describe("CLF5: Facts gives a day's shift or marks it off", () => {
     expect(today.textContent).toContain(W.facts.off)
   })
 
+  it("an overnight shift from the afternoon before says so on its row (CLK13)", async () => {
+    await mount()
+    const today = within(shifts()).getByRole("button", {
+      name: new RegExp(`^${W.day.today}`),
+    })
+    fireEvent.click(today)
+    const midnight = dayOf(minuteOf(new Date())) * DAY
+    fireEvent.change(screen.getByLabelText(W.shiftSheet.start), {
+      target: { value: String(midnight - 8 * 60) },
+    })
+    fireEvent.change(screen.getByLabelText(W.shiftSheet.end), {
+      target: { value: String(midnight + 4 * 60) },
+    })
+    fireEvent.click(button(W.shiftSheet.save))
+    expect(today.textContent).toContain(W.time("16:00", true))
+    expect(today.textContent).toContain("04:00")
+  })
+
   it("an end before the start can't be saved, and says why", async () => {
     await mount()
     fireEvent.click(
@@ -85,8 +105,8 @@ describe("CLF5: Facts gives a day's shift or marks it off", () => {
   })
 })
 
-describe("CLF6: an appointment is added with what it does said first, and removed", () => {
-  it("adds tomorrow's dentist, says it takes the day, then removes it", async () => {
+describe("CLF6: an appointment is added with what it does said first, removed, and can be put back", () => {
+  it("adds tomorrow's dentist, says it takes the day, removes it, then puts it back", async () => {
     await mount()
     fireEvent.click(button(W.facts.add))
     fireEvent.change(screen.getByLabelText(W.eventSheet.what), {
@@ -98,9 +118,19 @@ describe("CLF6: an appointment is added with what it does said first, and remove
     const events = screen.getByRole("region", { name: W.facts.events })
     expect(within(events).getByText("Dentist")).toBeTruthy()
     fireEvent.click(
-      within(events).getByRole("button", { name: W.facts.remove })
+      within(events).getByRole("button", {
+        name: W.facts.removeOne("Dentist"),
+      })
     )
     expect(within(events).queryByText("Dentist")).toBeNull()
-    expect(M.clockRecords().map((r) => r.kind)).toEqual(["event", "event"])
+    expect(screen.getByText(W.facts.removed("Dentist"))).toBeTruthy()
+    fireEvent.click(button(W.facts.undo))
+    expect(within(events).getByText("Dentist")).toBeTruthy()
+    expect(screen.getByText(W.facts.restored("Dentist"))).toBeTruthy()
+    expect(M.clockRecords().map((r) => r.kind)).toEqual([
+      "event",
+      "event",
+      "event",
+    ])
   })
 })

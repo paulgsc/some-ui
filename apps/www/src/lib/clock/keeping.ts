@@ -14,7 +14,12 @@ import {
   undoRecords,
 } from "@/lib/clock/correct"
 import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
-import { eventRecord, removalRecord, shiftRecord } from "@/lib/clock/facts"
+import {
+  eventRecord,
+  removalRecord,
+  restoreRecord,
+  shiftRecord,
+} from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -80,3 +85,7 @@ export const keepEvent = (draft: EventDraft): Kept =>
 /** Keeps the removal of `event` (C1757): a newer record of it, `removed`. */
 export const keepRemoval = (event: ClockEvent): Kept =>
   keepAll([removalRecord(event, stampNow())])
+
+/** Keeps `event` back as it was, after its removal: a newer record of it. */
+export const keepRestore = (event: ClockEvent): Kept =>
+  keepAll([restoreRecord(event, stampNow())])

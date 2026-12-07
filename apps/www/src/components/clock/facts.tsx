@@ -32,7 +32,12 @@ import {
 import type { EventDraft } from "@/lib/clock/facts"
 import { effectsOf, eventsAhead, gamesAhead, shiftsOf } from "@/lib/clock/facts"
 import type { Kept } from "@/lib/clock/keeping"
-import { keepEvent, keepRemoval, keepShift } from "@/lib/clock/keeping"
+import {
+  keepEvent,
+  keepRemoval,
+  keepRestore,
+  keepShift,
+} from "@/lib/clock/keeping"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { dateOf, hm } from "@/lib/clock/time"
@@ -58,9 +63,28 @@ function whenOf(day: Day, today: Day): string {
   })
 }
 
+/** What the screen says over itself: a line, a refusal, or a removal it can take back. */
+type Said = {
+  readonly line: string
+  readonly refused: boolean
+  readonly undo?: ClockEvent
+}
+
 /** What a keep says: the line on success, or why not. */
-const sayKept = (kept: Kept, line: string): string =>
-  kept === "kept" ? line : W.notKept(kept)
+const sayKept = (kept: Kept, line: string, undo?: ClockEvent): Said =>
+  kept === "kept"
+    ? { line, refused: false, ...(undo === undefined ? {} : { undo }) }
+    : { line: W.notKept(kept), refused: true }
+
+/** A shift's times, each saying so when it falls the day before or after. */
+const shiftTimes = (shift: Shift, day: Day): string =>
+  W.facts.shift(
+    W.time(hm(shift.from), shift.from < day * DAY),
+    W.time(hm(shift.until), false, shift.until > (day + 1) * DAY)
+  )
+
+const nameOf = (e: ClockEvent): string =>
+  e.note === "" ? W.facts.unnamed : e.note
 
 const Section = ({
   title,
@@ -315,18 +339,37 @@ export const ClockFacts = (): JSX.Element => {
   const { facts } = known
   const today = dayOf(now)
   const [open, setOpen] = useState<Open>(null)
-  const [said, setSaid] = useState<string | null>(null)
+  const [said, setSaid] = useState<Said | null>(null)
   const close = (): void => setOpen(null)
   const saidThen = (line: string): void => {
     setOpen(null)
-    setSaid(line)
+    setSaid({ line, refused: false })
   }
   const remove = (event: ClockEvent): void =>
-    setSaid(sayKept(keepRemoval(event), W.facts.removed))
+    setSaid(sayKept(keepRemoval(event), W.facts.removed(nameOf(event)), event))
+  const restore = (event: ClockEvent): void =>
+    setSaid(sayKept(keepRestore(event), W.facts.restored(nameOf(event))))
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
-      {said !== null && <Notice onDismiss={() => setSaid(null)}>{said}</Notice>}
+      {said !== null && (
+        <Notice
+          tone={said.refused ? "danger" : "neutral"}
+          onDismiss={() => setSaid(null)}
+          action={
+            said.undo === undefined
+              ? undefined
+              : {
+                  label: W.facts.undo,
+                  onClick: (): void => {
+                    if (said.undo !== undefined) restore(said.undo)
+                  },
+                }
+          }
+        >
+          {said.line}
+        </Notice>
+      )}
       <header>
         <h1 className="text-xl font-bold tracking-tight">{W.facts.title}</h1>
         <p className="text-muted-foreground text-sm">{W.facts.about}</p>
@@ -349,9 +392,7 @@ export const ClockFacts = (): JSX.Element => {
                     >
                       <span className="font-medium">{whenOf(day, today)}</span>
                       <span className="text-muted-foreground">
-                        {shift === null
-                          ? W.facts.off
-                          : W.facts.shift(hm(shift.from), hm(shift.until))}{" "}
+                        {shift === null ? W.facts.off : shiftTimes(shift, day)}{" "}
                         ›
                       </span>
                     </button>
@@ -392,7 +433,7 @@ export const ClockFacts = (): JSX.Element => {
             >
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-medium">
-                  {e.note === "" ? W.facts.unnamed : e.note}
+                  {nameOf(e)}
                 </span>
                 <span className="text-muted-foreground text-xs">
                   {W.facts.event(
@@ -406,6 +447,7 @@ export const ClockFacts = (): JSX.Element => {
               <Button
                 variant="outline"
                 className="h-11"
+                aria-label={W.facts.removeOne(nameOf(e))}
                 onClick={() => remove(e)}
               >
                 {W.facts.remove}
