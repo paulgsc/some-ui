@@ -49,8 +49,12 @@ export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
     for (let i = a; i < b; i++) cells[i] ??= cell
   }
   const rel = (m: Minute): number => m - base
-  // Yesterday's shift can run past midnight into today.
-  const shifts = [facts.shiftOn(day - 1), facts.shiftOn(day)]
+  // A shift can cross midnight either way: yesterday's into today, tomorrow's drive into tonight.
+  const shifts = [
+    facts.shiftOn(day - 1),
+    facts.shiftOn(day),
+    facts.shiftOn(day + 1),
+  ]
 
   for (const e of facts.events)
     put(rel(e.from), rel(e.until), {

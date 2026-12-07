@@ -4,7 +4,7 @@
  * Pure, over `World` and the day's kept `PlanVersion`.
  */
 import type { Observed, World } from "@/lib/clock/observed"
-import { liveFacts, observed } from "@/lib/clock/observed"
+import { liveFacts, observed, spanEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type {
   Cell,
@@ -121,14 +121,15 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
   }
   const onDay = (m: Minute): boolean => dayOf(m) === kept.day
   const { recorded, checkIns } = world.happened
-  // Practice said by the owner counts only where no app recorded a session.
-  const recordedCovers = (from: Minute, until: Minute): boolean =>
+  // Practice said by the owner counts only where no app recorded a session
+  // inside it: a live check-in runs to where it ends on its own.
+  const recordedIn = (from: Minute, until: Minute): boolean =>
     recorded.some((r) => r.from < until && from < r.from + r.minutes)
   const sessions: Array<Minute> = [
     ...recorded.map((r) => r.from),
     ...checkIns
       .filter((c) => c.kind === "practice")
-      .filter((c) => !recordedCovers(c.from, c.until ?? c.from + STEP))
+      .filter((c) => !recordedIn(c.from, spanEnd(c, world, factAt)))
       .map((c) => c.from),
   ].filter(onDay)
   const isPlanned = (m: Minute): boolean =>

@@ -70,6 +70,7 @@ export type Facts = {
 /** A session a practice app recorded. The app's own record, so Clock never edits it. */
 export type Recorded = {
   readonly from: Minute
+  /** How long so far: a session still running reports the minutes up to now. */
   readonly minutes: number
   readonly practice: PracticeId
   readonly reached: Reached

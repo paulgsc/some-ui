@@ -65,6 +65,29 @@ describe("CLO6: how the plan held up compares only what was said or practiced; f
     expect(h.facts).toBe(9 * 60)
   })
 
+  it("practice tapped live, then recorded a few minutes later, counts once", () => {
+    const tapped = said({
+      from: at(MON, 19),
+      kind: "practice",
+      practice: "topik",
+    })
+    const h = heldUp(
+      kept,
+      world(at(MON, 21), {
+        checkIns: [tapped],
+        recorded: [
+          {
+            from: at(MON, 19, 6),
+            minutes: 30,
+            practice: "topik",
+            reached: "finished",
+          },
+        ],
+      })
+    )
+    expect(h.practice).toMatchObject({ done: 1 })
+  })
+
   it("practice said and recorded at once counts once", () => {
     const tapped = said({
       from: at(MON, 19),
@@ -99,6 +122,14 @@ describe("CLO8: a gap is time nothing answers: facts and skipped hours are not g
       [at(MON, 0), at(MON, 8, 30)],
       [at(MON, 17, 30), at(MON, 19)],
     ])
+  })
+})
+
+describe("CLO8: a gap never runs past now", () => {
+  it("now between five-minute steps", () => {
+    expect(gaps(MON, world(at(MON, 19, 52))).at(-1)?.until).toBe(
+      at(MON, 19, 52)
+    )
   })
 })
 

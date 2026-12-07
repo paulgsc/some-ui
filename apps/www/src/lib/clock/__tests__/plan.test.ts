@@ -57,6 +57,18 @@ describe("CLO9: practice is planned only into whole free hours, at most the dose
     )
   })
 
+  it("puts the drive before a shift starting just after midnight on the day before", () => {
+    const early = facts({
+      shiftOn: (d) =>
+        d === 1
+          ? { from: at(1, 0, 15), until: at(1, 8), source: "timesheet" }
+          : null,
+    })
+    expect(label(cellOf(plan(0, early, CLOCK_POLICY), at(0, 23, 50)))).toBe(
+      "fact:Drive"
+    )
+  })
+
   it("puts the game as a fact and the hours around it as a guess", () => {
     const p = plan(SUNDAY, facts(), CLOCK_POLICY)
     expect(label(cellOf(p, at(SUNDAY, 14)))).toBe("fact:Niners game")
@@ -110,7 +122,8 @@ describe("CLO5: the kept plan changes only by a re-plan, and only from then on",
       expect(cellOf(v2.cells, now - STEP)).toEqual(
         cellOf(kept.cells, now - STEP)
       )
-      expect(cellOf(v2.cells, now)).toEqual(cellOf(fresh, now))
+      for (let m = now; m < at(1, 0); m += STEP)
+        expect(cellOf(v2.cells, m)).toEqual(cellOf(fresh, m))
       expect(factsChangedSince(kept, corrected, CLOCK_POLICY, now)).toBe(
         now < at(0, 17, 30)
       )

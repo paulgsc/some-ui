@@ -83,9 +83,12 @@ export function spanEnd(
 const later = (a: CheckIn, b: CheckIn): boolean =>
   a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.seq > b.seq
 
+// A session reported up to now runs through now: its end is not yet known.
 const sessionAt = (world: World, m: Minute): Recorded | undefined =>
-  world.happened.recorded.find((r) =>
-    covers({ from: r.from, until: r.from + r.minutes }, m)
+  world.happened.recorded.find(
+    (r) =>
+      covers({ from: r.from, until: r.from + r.minutes }, m) ||
+      (m === world.now && r.from + r.minutes === world.now && r.from < m)
   )
 
 /** The live check-in running at `m`, if one is: never a span said afterwards. */

@@ -142,6 +142,18 @@ describe("CLO4: Now is never a span said afterwards", () => {
       src: "none",
     })
   })
+  it("a session still being recorded, reported up to now, is Now", () => {
+    const running = {
+      from: at(MON, 19, 30),
+      minutes: 10,
+      practice: "topik" as const,
+      reached: "opened" as const,
+    }
+    expect(liveNow(world(at(MON, 19, 40), { recorded: [running] }))).toEqual({
+      src: "practice",
+      recorded: running,
+    })
+  })
   it("a check-in tapped at this minute is Now at once", () => {
     const rest = said({ from: at(MON, 20), kind: "rest" })
     expect(liveNow(world(at(MON, 20), { checkIns: [rest] }))).toEqual({
