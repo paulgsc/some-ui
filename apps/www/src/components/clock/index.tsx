@@ -5,6 +5,10 @@
  * kept plan held up; a day before shows what happened against its plan, a
  * day ahead the plan Clock would make now.
  *
+ * A tap on a block opens what it asks (CLK4): "What happened here?" before
+ * now, a skip or its undo for planned practice, an app's own record as it is;
+ * the not-said line opens Fill in.
+ *
  * It reads a snapshot and says what was done: the records
  * (`lib/clock/records`) and the season home last gave (`lib/clock/season-home`,
  * asked each time the screen opens or the day turns), read with `lib/clock`'s pure views. The one thing
@@ -25,6 +29,8 @@ import { Button, Notice, PageControls, usePager } from "@some-ui/shared"
 import { useMinuteClock } from "@/lib/clock"
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
+import type { FillLine } from "@/lib/clock/correct"
+import { askOf, fillLines } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import { dayView } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
@@ -51,6 +57,9 @@ import {
 import { dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
+import type { Asking } from "./correct-sheet"
+import { CorrectSheet } from "./correct-sheet"
+import { FillSheet } from "./fill-sheet"
 import { NowSheet } from "./now-sheet"
 
 const W = CLOCK_WORDS
@@ -93,12 +102,8 @@ function nowLine(world: World): string {
   }
 }
 
-const BlockRow = ({ block }: { block: Block }): JSX.Element => (
-  <li
-    className={
-      block.past ? "flex gap-3 py-1.5" : "flex gap-3 py-1.5 opacity-80"
-    }
-  >
+const BlockLines = ({ block }: { block: Block }): JSX.Element => (
+  <>
     <time className="text-muted-foreground w-24 shrink-0 text-xs tabular-nums">
       {hm(block.from)}–{hm(block.until)}
     </time>
@@ -110,6 +115,31 @@ const BlockRow = ({ block }: { block: Block }): JSX.Element => (
         </span>
       )}
     </span>
+  </>
+)
+
+/** A block, a button when tapping it asks something. */
+const BlockRow = ({
+  block,
+  onTap,
+}: {
+  block: Block
+  onTap: (() => void) | null
+}): JSX.Element => (
+  <li className={block.past ? undefined : "opacity-80"}>
+    {onTap === null ? (
+      <div className="flex gap-3 py-1.5">
+        <BlockLines block={block} />
+      </div>
+    ) : (
+      <button
+        type="button"
+        onClick={onTap}
+        className="flex min-h-11 w-full gap-3 py-1.5 text-left"
+      >
+        <BlockLines block={block} />
+      </button>
+    )}
   </li>
 )
 
@@ -137,6 +167,8 @@ const DayCard = ({
   refused,
   onNow,
   onReplan,
+  onAsk,
+  onFill,
 }: {
   view: DayView
   offset: number
@@ -144,6 +176,8 @@ const DayCard = ({
   refused: boolean
   onNow: () => void
   onReplan: () => void
+  onAsk: (asking: Asking) => void
+  onFill: () => void
 }): JSX.Element => {
   const { world, kept } = view
   const blocks = blocksOf(view)
@@ -181,13 +215,20 @@ const DayCard = ({
         </button>
       )}
       {notSaidMinutes >= world.policy.notSaidLine && (
-        <p className="text-sm">
-          {W.notSaid(
-            notSaidMinutes,
-            notSaid.slice(0, 2).map((g) => `${hm(g.from)}–${hm(g.until)}`),
-            notSaid.length > 2
-          )}
-        </p>
+        <Button
+          variant="outline"
+          className="h-auto min-h-11 justify-between gap-2 py-2 text-left whitespace-normal"
+          onClick={onFill}
+        >
+          <span>
+            {W.notSaid(
+              notSaidMinutes,
+              notSaid.slice(0, 2).map((g) => `${hm(g.from)}–${hm(g.until)}`),
+              notSaid.length > 2
+            )}
+          </span>
+          <span className="shrink-0">{W.fill.open}</span>
+        </Button>
       )}
       {view.when === "future" ? (
         <p className="text-muted-foreground text-sm">
@@ -221,13 +262,19 @@ const DayCard = ({
       )}
       <section aria-label={W.timeline.label}>
         <ol className="divide-y">
-          {blocks.map((b, i) => (
-            <BlockAndMark
-              key={b.from}
-              block={b}
-              mark={today && i === firstAhead ? hm(world.now) : null}
-            />
-          ))}
+          {blocks.map((b, i) => {
+            const ask = askOf(b, view)
+            return (
+              <BlockAndMark
+                key={b.from}
+                block={b}
+                mark={today && i === firstAhead ? hm(world.now) : null}
+                onTap={
+                  ask === null ? null : (): void => onAsk({ block: b, ask })
+                }
+              />
+            )
+          })}
         </ol>
       </section>
       {held !== null && <HeldUpLines h={held} today={today} />}
@@ -238,9 +285,11 @@ const DayCard = ({
 const BlockAndMark = ({
   block,
   mark,
+  onTap,
 }: {
   block: Block
   mark: string | null
+  onTap: (() => void) | null
 }): JSX.Element => (
   <>
     {mark !== null && (
@@ -248,7 +297,7 @@ const BlockAndMark = ({
         {W.timeline.nowMark(mark)}
       </li>
     )}
-    <BlockRow block={block} />
+    <BlockRow block={block} onTap={onTap} />
   </>
 )
 
@@ -268,6 +317,8 @@ export const ClockToday = ({
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, CLOCK_POLICY)
   const [sheet, setSheet] = useState(false)
+  const [asking, setAsking] = useState<Asking | null>(null)
+  const [filling, setFilling] = useState<ReadonlyArray<FillLine> | null>(null)
   const [said, setSaid] = useState<string | null>(null)
 
   // Today's plan is kept the first time Clock opens the day (C1755).
@@ -309,6 +360,8 @@ export const ClockToday = ({
           refused={refused}
           onNow={() => setSheet(true)}
           onReplan={onReplan}
+          onAsk={setAsking}
+          onFill={() => setFilling(fillLines(view))}
         />
       </div>
       <PageControls
@@ -317,6 +370,24 @@ export const ClockToday = ({
         onPrevious={previous}
         onNext={next}
         label={W.day.pagerLabel}
+      />
+      <CorrectSheet
+        asking={asking}
+        view={view}
+        onClose={() => setAsking(null)}
+        onSaved={(line) => {
+          setAsking(null)
+          setSaid(line)
+        }}
+      />
+      <FillSheet
+        lines={filling}
+        view={view}
+        onClose={() => setFilling(null)}
+        onSaved={(line) => {
+          setFilling(null)
+          setSaid(line)
+        }}
       />
       <NowSheet
         open={sheet}

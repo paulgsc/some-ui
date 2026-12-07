@@ -1,0 +1,19 @@
+{
+  "id": "C1756",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/record.ts",
+    "apps/www/src/lib/clock/fold.ts",
+    "apps/www/src/lib/clock/correct.ts"
+  ],
+  "chose": "Undoing a skip is a newer skip record of the same hour and practice, marked `undone`. The newest skip record of an hour holds, as the newest record of each thing holds elsewhere in Clock. The skip and its undo are both kept, and home needs no new kind of record.",
+  "options": [
+    "a newer skip record marked undone",
+    "a new kind of record (unskip), which home would have to learn first",
+    "deleting the skip record"
+  ],
+  "gray": "The undo is part of the owner's record. Each option keeps or loses different history, and makes Clock and home change in a different order. No check or earlier decision settles which.",
+  "undo": "Read `undone` as an ordinary skip again (fold.ts). The undo records stay, and the hours they took back show as skipped.",
+  "refs": ["#3703", "#3707"]
+}

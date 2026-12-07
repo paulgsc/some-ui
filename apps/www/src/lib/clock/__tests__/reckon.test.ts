@@ -257,7 +257,15 @@ describe("CLO7: saving a span drops a same-kind guess past its edge and takes in
       kept,
       w
     )
-    expect(r.drop).toEqual([{ from: at(MON, 7), until: at(MON, 7, 30) }])
+    expect(r.drop).toEqual([
+      {
+        from: at(MON, 7),
+        until: at(MON, 7, 30),
+        label: "Sleep",
+        predictor: "sleep",
+        side: "after",
+      },
+    ])
     expect(r.save).toEqual({ from: at(MON, 0, 30), until: at(MON, 7) })
   })
   it("a guess of another kind shorter than the sliver is taken in", () => {
@@ -270,6 +278,15 @@ describe("CLO7: saving a span drops a same-kind guess past its edge and takes in
     )
     expect(r.save.until).toBe(at(MON, 8, 30))
     expect(r.drop).toEqual([])
+    expect(r.takenIn).toEqual([
+      {
+        from: at(MON, 8, 10),
+        until: at(MON, 8, 30),
+        label: "Getting ready",
+        predictor: "sleep",
+        side: "after",
+      },
+    ])
   })
   it("a longer guess of another kind is left alone", () => {
     const w = world(at(MON, 20))
