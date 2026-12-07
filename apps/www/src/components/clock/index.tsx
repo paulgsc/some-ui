@@ -6,12 +6,19 @@
  * day ahead the plan Clock would make now.
  *
  * It reads a snapshot and says what was done: the records
- * (`lib/clock/records`), read with `lib/clock`'s pure views. The one thing
+ * (`lib/clock/records`) and the season home last gave (`lib/clock/season-home`,
+ * asked each time the screen opens or the day turns), read with `lib/clock`'s pure views. The one thing
  * it writes on its own is today's plan, kept the first time Clock opens the
  * day (`planToKeep`, C1755), and a re-plan when the owner asks.
  */
 import type { JSX } from "react"
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { assertNever } from "@some-ui/core-utils"
 import { Button, Notice, PageControls, usePager } from "@some-ui/shared"
 
@@ -29,6 +36,11 @@ import { CLOCK_REACH } from "@/lib/clock/reach"
 import type { HeldUp } from "@/lib/clock/reckon"
 import { gaps, heldUp } from "@/lib/clock/reckon"
 import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
+import {
+  refreshSeason,
+  seasonGames,
+  subscribeSeason,
+} from "@/lib/clock/season-home"
 import { dateOf, hm, minuteOf } from "@/lib/clock/time"
 import {
   keepTodaysPlan,
@@ -251,7 +263,8 @@ export const ClockToday = ({
 }): JSX.Element => {
   const now = minuteOf(useMinuteClock())
   const records = useSyncExternalStore(subscribeClockRecords, clockRecords)
-  const known = useMemo(() => fold(records), [records])
+  const games = useSyncExternalStore(subscribeSeason, seasonGames)
+  const known = useMemo(() => fold(records, games), [records, games])
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, CLOCK_POLICY)
   const [sheet, setSheet] = useState(false)
@@ -260,6 +273,11 @@ export const ClockToday = ({
   // Today's plan is kept the first time Clock opens the day (C1755).
   // Before paint, so the first open never shows the plan as not yet kept.
   useLayoutEffect(keepTodaysPlan, [today])
+  // The season, asked of home each time the screen opens or the day turns; a
+  // newer one shows as changed facts, which offers a re-plan.
+  useEffect(() => {
+    void refreshSeason()
+  }, [today])
   const refused =
     useSyncExternalStore(subscribeTodaysPlan, planRefusedOn) === today
 

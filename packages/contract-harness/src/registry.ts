@@ -16,6 +16,7 @@ import { contracts as aphContracts } from "../contracts/aph.contract"
 import { contracts as authContracts } from "../contracts/auth.contract"
 import { contracts as cardsEssayContracts } from "../contracts/cards-essays.contract"
 import { contracts as clipContracts } from "../contracts/clips.contract"
+import { contracts as clockContracts } from "../contracts/clock.contract"
 import { contracts as compatContracts } from "../contracts/compat.contract"
 import { contracts as conversationContracts } from "../contracts/conversations.contract"
 import { contracts as curriculumOperatorContracts } from "../contracts/curriculum-operator.contract"
@@ -53,6 +54,7 @@ export const allContracts: ReadonlyArray<Contract> = [
   ...authContracts,
   ...cardsEssayContracts,
   ...clipContracts,
+  ...clockContracts,
   ...compatContracts,
   ...conversationContracts,
   ...curriculumContracts,

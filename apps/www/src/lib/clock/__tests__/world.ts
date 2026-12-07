@@ -25,7 +25,14 @@ export function facts(over: Partial<Facts> = {}): Facts {
         : null
     },
     events: [],
-    games: [{ id: "g1", kickoff: at(SUNDAY, 13, 25), minutes: 210 }],
+    games: [
+      {
+        id: "g1",
+        label: "Niners game",
+        kickoff: at(SUNDAY, 13, 25),
+        minutes: 210,
+      },
+    ],
     ...over,
   }
 }

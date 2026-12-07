@@ -221,6 +221,9 @@ const HOME_LINK_CALLERS = new Set([
   // game's moment log as it opens and each minute while the game is on. It
   // sends nothing of its own but the game's id.
   "lib/game-moments/read.ts",
+  // LA8 (CLK8): Clock, which asks home for the followed teams' seasons each
+  // time a day opens. It sends nothing of the phone's.
+  "lib/clock/season-home.ts",
   // LA8 (SFEED12): a template's preview, which asks home to make one, reads
   // the newest, and asks for its video a part at a time on Watch.
   "lib/template-preview/index.ts",
@@ -274,6 +277,8 @@ const KEEPERS = new Set([
   "lib/home-link/call-videos.ts",
   "lib/home-link/renders.ts",
   "lib/home-link/game-moments.ts",
+  // CLK8: Clock's read of the followed teams' seasons.
+  "lib/home-link/game-schedule.ts",
   "lib/home-link/previews.ts",
   "lib/home-link/cards-essays.ts",
   "lib/home-link/clips.ts",
@@ -296,6 +301,10 @@ const RENDERS_SENDS = [['"GET"', '"/renders"']]
 /** GWB14 D15: a game's moment log, and the one request it may send. */
 const MOMENTS_READ = "lib/home-link/game-moments.ts"
 const MOMENTS_SENDS = [['"GET"', "gameMomentsPath(gameId)"]]
+
+/** CLK8: the followed teams' seasons, and the one request it may send. */
+const SCHEDULE_READ = "lib/home-link/game-schedule.ts"
+const SCHEDULE_SENDS = [['"GET"', '"/games/schedule"']]
 
 /** SFEED6: the Feedback page's read, and the one request it may send. */
 const NOTES_READ = "lib/home-link/episode-notes-read.ts"
@@ -1076,6 +1085,20 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual(["lib/game-moments/read.ts"])
+  })
+
+  it("sends nothing for the season but one GET of it, and only Clock asks it (CLK8)", () => {
+    expect(sendCalls(SCHEDULE_READ, read(SCHEDULE_READ))).toEqual(
+      SCHEDULE_SENDS
+    )
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/game-schedule"|from "@\/lib\/home-link\/game-schedule"/.test(
+          read(f)
+        )
+      )
+    expect(readers).toEqual(["lib/clock/season-home.ts"])
   })
 
   it("sends nothing from a clip's frame but its one GET, and only the clips' read asks it (server#801)", () => {

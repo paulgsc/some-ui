@@ -26,6 +26,8 @@ export type ClockPolicy = {
   }
   /** After the drive home, this long winding down. */
   readonly windDownMinutes: number
+  /** How long Clock takes a game from the schedule to run, kickoff to final whistle. */
+  readonly gameMinutes: number
   /** The hours around an event (C1767): a game, an appointment. */
   readonly around: {
     readonly game: { readonly before: number; readonly after: number }
@@ -73,6 +75,7 @@ export const CLOCK_POLICY: ClockPolicy = {
     readyMinutes: 60,
   },
   windDownMinutes: 60,
+  gameMinutes: 195,
   around: {
     game: { before: 120, after: 120 },
     appointment: {
