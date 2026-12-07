@@ -6,7 +6,7 @@ import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
-import { isClockRecord } from "@/lib/clock/record"
+import { cellsOf, isClockRecord } from "@/lib/clock/record"
 import { dateOf, hm, minuteOf } from "@/lib/clock/time"
 import type { DayPlan } from "@/lib/clock/types"
 import { weekday } from "@/lib/clock/types"
@@ -118,8 +118,9 @@ describe("CLT3: today's plan is kept once, the first time Clock opens the day", 
     // Before today's plan is kept, Today shows the plan Clock would make now.
     const unkept = dayView(2, fold([]), now, CLOCK_POLICY)
     expect(unkept.kept).toBeNull()
-    expect(unkept.shown).toEqual(
-      freeze(2, fold([]).facts, CLOCK_POLICY, now).cells
+    const wouldKeep = planToKeep([], CLOCK_POLICY, stamp(now))
+    expect(wouldKeep?.kind === "plan" && cellsOf(wouldKeep.body.cells)).toEqual(
+      unkept.shown
     )
     const ahead = dayView(3, known, now, CLOCK_POLICY)
     expect(ahead.when).toBe("future")
@@ -136,8 +137,8 @@ describe("CLT7: a plan kept late plans no practice in hours already gone", () =>
     const plannedFrom = (cells: DayPlan): number =>
       cells.findIndex((c) => c?.k === "planned")
     expect(plannedFrom(early.cells)).toBeLessThan((21 * 60) / 5)
-    const first = plannedFrom(late.cells)
-    expect(first === -1 || first >= (21 * 60) / 5).toBe(true)
+    // Saturday's evening is free: the dose goes at 21:00 and 22:00.
+    expect(plannedFrom(late.cells)).toBe((21 * 60) / 5)
   })
 })
 

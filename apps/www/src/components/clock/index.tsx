@@ -265,10 +265,9 @@ export const ClockToday = ({
 
   const onReplan = (): void => {
     if (view.kept === null) return
+    const madeAt = replanToday(view.kept, known.facts)
     setSaid(
-      replanToday(view.kept, known.facts)
-        ? W.plan.replanned(hm(now))
-        : W.plan.notReplanned
+      madeAt === null ? W.plan.notReplanned : W.plan.replanned(hm(madeAt))
     )
   }
 

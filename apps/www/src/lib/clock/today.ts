@@ -12,7 +12,7 @@ import { replan } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { stampNow } from "@/lib/clock/stamp"
-import type { Day, Facts, PlanVersion } from "@/lib/clock/types"
+import type { Day, Facts, Minute, PlanVersion } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
 const listeners = createListeners()
@@ -38,8 +38,8 @@ export function keepTodaysPlan(): void {
   if (refusedOn !== was) listeners.notify()
 }
 
-/** Re-plans the rest of today from `kept`; whether the phone kept the new version. */
-export function replanToday(kept: PlanVersion, facts: Facts): boolean {
+/** Re-plans the rest of today from `kept`: the minute it was made, or null when the phone didn't keep it. */
+export function replanToday(kept: PlanVersion, facts: Facts): Minute | null {
   const stamp = stampNow()
   const outcome = keepClockRecord(
     planRecord(
@@ -49,7 +49,7 @@ export function replanToday(kept: PlanVersion, facts: Facts): boolean {
     )
   )
   if (outcome !== "kept") refused("a re-plan", outcome)
-  return outcome === "kept"
+  return outcome === "kept" ? stamp.now : null
 }
 
 export const subscribeTodaysPlan = listeners.add
