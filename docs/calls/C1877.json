@@ -12,6 +12,6 @@
     "t past the newest calendar is no_game_in_play at once, as the Off Season is"
   ],
   "gray": "Both readings are consistent with the calendar: past its last week either no game was scheduled or home has not yet seen the next season's calendar. Waiting risks an overdue count; deciding at once risks a final no_game_in_play for a bite said in a game home had not yet read. No check or earlier decision settled it.",
-  "undo": "Record a call that moves this one; in Calendars::lookup, read a t past the newest calendar as Lookup::NoGame instead of Lookup::Unknown, and bump ENGINE_VERSION if bites already decided should be placed again.",
+  "undo": "Record a call that moves this one; in Calendars::lookup, read a t past the newest calendar as Lookup::NoGame instead of Lookup::Unknown.",
   "refs": ["server#1400", "server#1388", "#2074", "#3721"]
 }
