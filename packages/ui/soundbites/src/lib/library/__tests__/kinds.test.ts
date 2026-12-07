@@ -89,21 +89,21 @@ describe("what each kind's take is about, through its port", () => {
     expect(unplaced("several_in_play")).toMatch(
       /· Several games were on when it was said$/
     )
-    // Not placed, on this phone or on home: home keeps day bites but places
-    // none in a game yet, so the line promises nothing.
+    // Not placed, on this phone or on home: the line says only that, true
+    // whether or not home places day bites yet.
     expect(line("game", "day:2026-11-16", { started })).toMatch(
-      /^A game on [^·]+ · Home doesn't place these in a game yet$/
+      /^A game on [^·]+ · Not placed in a game yet$/
     )
     expect(
       line("game", "day:2026-11-16", {
         started,
         placedFrom: "day:2026-11-16",
       })
-    ).toMatch(/· Home doesn't place these in a game yet$/)
+    ).toMatch(/· Not placed in a game yet$/)
     // A way of matching this phone doesn't know reads as not matched yet.
     expect(
       line("game", "day:2026-11-16", { started, matchedBy: "later" })
-    ).toMatch(/· Home doesn't place these in a game yet$/)
+    ).toMatch(/· Not placed in a game yet$/)
     // Home's day, sent beside an unplaced bite, never says it was placed.
     expect(
       line("game", "day:2026-11-16", {

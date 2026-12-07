@@ -116,8 +116,9 @@ export type AboutPortWords = {
   /** A bite about a game today that home placed in its game by time (GWB22). */
   readonly placedByTime: string
   /**
-   * One home hasn't placed: home keeps day bites but doesn't place them in
-   * a game yet (GWB22). The placed and unplaced lines stay for when it does.
+   * One home hasn't placed (GWB22): only what the phone knows, so it stays
+   * true whether or not home places day bites yet, which a phone not
+   * updated can't tell.
    */
   readonly notPlacedYet: string
   /** One home couldn't place, by why; `notPlaced` when it said no reason. */

@@ -75,7 +75,10 @@ export const MAX_LINE_CHARS = 500
 /** A bite kept on the phone until home holds it. */
 export type KeptBite = {
   readonly id: string
-  /** ESPN's id for the game. */
+  /**
+   * ESPN's id for the game, or for a bite said with no game on screen, its
+   * day (`day:YYYY-MM-DD`, `./day`, GWB22).
+   */
   readonly gameId: string
   /** When it was kept, ISO 8601. */
   readonly at: string
