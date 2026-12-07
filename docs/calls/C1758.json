@@ -1,0 +1,19 @@
+{
+  "id": "C1758",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "packages/engagement/src/lib/pipelines/practice.ts",
+    "packages/engagement/src/lib/pipelines/jobs.ts",
+    "packages/engagement/src/lib/reach.ts"
+  ],
+  "chose": "For each affordance Clock queues, which places mean finished, exercise done, or left part-way. A read-aloud set ends at its summary; your turn, listening, saying it back and its meaning are exercises; the letters are part-way. A Rust Rounds card's exercise is saying it, and reading is part-way. Leaving the week's last ticket finishes the week, and an earlier ticket is a ticket done. In the interview week, saying an answer finishes a question; reading it aloud, or a script, is an exercise; the way in, the lists, a question, its reading and how a week goes are part-way. Past weeks is none of these. A session that ends at no exercise place counts as stayed once it has run the minutes Clock asks.",
+  "options": [
+    "these places, by what the owner does there",
+    "only a finished place per affordance, everything else part-way",
+    "no flow, so time alone decides how far a session got"
+  ],
+  "gray": "It decides what counts as practice done in Clock's reckoning, and the owner would see it in how the plan held up. No check or earlier decision says which places count.",
+  "undo": "Edit the affordance's flow lists in the pipelines. Events keep their place ids, so past sessions read again under the new lists.",
+  "refs": ["#3703", "#3709"]
+}

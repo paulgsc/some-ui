@@ -191,7 +191,7 @@ describe("the registry", () => {
           affordance({
             emits: ["offered", "taken", "left"],
             places: [{ id: "here", name: "Here" }],
-            flow: { finishedAt: ["there"], partWayAt: [] },
+            flow: { finishedAt: ["there"], exercisedAt: [], partWayAt: [] },
           }),
         ]),
       ],
@@ -204,11 +204,45 @@ describe("the registry", () => {
           affordance({
             emits: ["offered", "taken", "left"],
             places: [{ id: "here", name: "Here" }],
-            flow: { finishedAt: ["here"], partWayAt: ["here"] },
+            flow: {
+              finishedAt: ["here"],
+              exercisedAt: [],
+              partWayAt: ["here"],
+            },
           }),
         ]),
       ],
       "a flow names a place once",
+    ],
+    [
+      "a flow naming a place both finished and exercised",
+      [
+        pipeline([
+          affordance({
+            emits: ["offered", "taken", "left"],
+            places: [{ id: "here", name: "Here" }],
+            flow: {
+              finishedAt: ["here"],
+              exercisedAt: ["here"],
+              partWayAt: [],
+            },
+          }),
+        ]),
+      ],
+      "a flow names a place once",
+    ],
+    [
+      "a flow's exercise at a place it doesn't have",
+      [
+        pipeline([
+          affordance({
+            emits: ["offered", "taken", "left"],
+            places: [{ id: "here", name: "Here" }],
+            flow: { finishedAt: [], exercisedAt: ["there"], partWayAt: [] },
+          }),
+        ]),
+      ],
+      "flow place there is not one of its places",
     ],
     [
       "a pipeline whose every affordance is retired",
@@ -235,5 +269,25 @@ describe("the registry", () => {
         [{ route: "/somewhere", why: "a setting" }]
       ).join("\n")
     ).toContain("unmeasured, yet")
+  })
+})
+
+describe("CLK6: every affordance Clock queues declares its flow", () => {
+  // Clock plans TOPIK, Rust Rounds and Interview (`apps/www/src/lib/clock`'s
+  // PracticeId); these are what each one's planned hour is taken on.
+  const QUEUED: ReadonlyArray<readonly [string, string]> = [
+    ["topik", "routine-read-aloud"],
+    ["topik", "routine-lens"],
+    ["topik", "ready-set"],
+    ["rust-rounds", "card"],
+    ["rust-rounds", "week-ticket"],
+    ["jobs", "interview-week"],
+  ]
+
+  it.each(QUEUED)("%s's %s has a flow", (pipelineId, affordanceId) => {
+    const affordance = PIPELINES.find(
+      (p) => p.id === pipelineId
+    )?.affordances.find((a) => a.id === affordanceId && a.surface === "apk")
+    expect(affordance?.flow).toBeDefined()
   })
 })

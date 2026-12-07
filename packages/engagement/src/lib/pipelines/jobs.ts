@@ -18,7 +18,21 @@ const PICK_STEPS: ReadonlyArray<Choice> = [
  */
 const PICK_FLOW = {
   finishedAt: ["ending"],
+  exercisedAt: [],
   partWayAt: ["read", "resume", "apply"],
+} as const
+
+/**
+ * The interview week as a flow Clock reads (CLK6, C1758): saying an answer
+ * is finishing a question; reading one aloud, or a script, is an exercise
+ * done; the way in, the lists, a question before it is studied, its reading
+ * and how a week goes are leaving it part-way. Past weeks is neither: it
+ * looks back, not at practice.
+ */
+const INTERVIEW_FLOW = {
+  finishedAt: ["say"],
+  exercisedAt: ["aloud", "read"],
+  partWayAt: ["way-in", "questions", "question", "study", "reads", "how"],
 } as const
 
 /**
@@ -127,6 +141,7 @@ const jobs: Pipeline = {
       emits: ["taken", "left"],
       touches: true,
       places: INTERVIEW_PLACES,
+      flow: INTERVIEW_FLOW,
     },
     // The desktop: one morning's run, what it picked and why.
     {

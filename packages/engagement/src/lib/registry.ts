@@ -77,11 +77,14 @@ export type Affordance = {
   readonly places?: ReadonlyArray<Choice>
   /**
    * For an affordance that is a flow, what leaving one of its places for
-   * another screen means: it ended there (`finishedAt`), or was left
-   * part-way (`partWayAt`). A place in neither says neither.
+   * another screen means: it ended there (`finishedAt`), it was left after
+   * doing one of its exercises (`exercisedAt`, CLK6: Clock reads it as
+   * practice done), or it was left part-way (`partWayAt`). A place in none
+   * says none.
    */
   readonly flow?: {
     readonly finishedAt: ReadonlyArray<string>
+    readonly exercisedAt: ReadonlyArray<string>
     readonly partWayAt: ReadonlyArray<string>
   }
   /** What a `said` can answer. */
@@ -238,7 +241,11 @@ function affordanceProblems(here: string, a: Affordance): Array<string> {
       `${here}: no place is ${ELSEWHERE}, which a left's next keeps`
     )
   if (a.flow !== undefined) {
-    const named = [...a.flow.finishedAt, ...a.flow.partWayAt]
+    const named = [
+      ...a.flow.finishedAt,
+      ...a.flow.exercisedAt,
+      ...a.flow.partWayAt,
+    ]
     if (named.length === 0) problems.push(`${here}: a flow names a place`)
     if (new Set(named).size !== named.length)
       problems.push(`${here}: a flow names a place once`)
