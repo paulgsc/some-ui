@@ -41,22 +41,31 @@ const kept = (page: Page): Locator => page.getByText(/^Kept, /)
 const recording = (page: Page): Locator =>
   page.getByRole("button", { name: "Stop, and keep it" })
 
+const undo = (page: Page): Locator => page.getByRole("button", { name: "Undo" })
+
+/** The recording's meter, as the take last read it. */
+const level =
+  (value: string) =>
+  (page: Page): Locator =>
+    page.locator(`[role=meter][aria-label="Level"][aria-valuenow="${value}"]`)
+
 const DRIVE: ReadonlyArray<Tap> = [
   happens("script", "the next bite talks, then falls quiet", QUIETS),
   {
     ...button(/3rd & 9 at the SEA 38/, "says the likeliest, before the snap"),
     reflows: "step: the bite records in place of the offers",
   },
-  passes(500, "talks a while", { then: recording }),
-  passes(1_000, "the talking stops", { then: recording }),
+  // Each step waits on the meter, so the take has read the clock it moved
+  // to before the next move: heard, then quiet.
+  passes(500, "talks a while", { then: level("0.4") }),
+  passes(1_000, "the talking stops", { then: level("0") }),
   passes(3_000, "stays quiet, and the bite stops itself", {
     then: kept,
     reflows: "step: back to the offers, the bite's row below",
   }),
-  passes(6_000, "Undo's moment passes", {
-    then: (page) => page.getByRole("button", { name: "Undo" }),
-    hidden: true,
-  }),
+  waitsFor(undo, "Undo is offered"),
+  passes(3_000, "Undo is still offered, its moment not over", { then: undo }),
+  passes(3_000, "Undo's moment passes", { then: undo, hidden: true }),
   {
     ...happens("advance", "the third down is converted"),
     reflows: "step: home's next offer, during the drive",
@@ -67,8 +76,11 @@ const DRIVE: ReadonlyArray<Tap> = [
     ...button(/1st & 10 at the SEA 22/, "says it, during the drive"),
     reflows: "step: the bite records in place of the offers",
   },
-  passes(61_000, "the minute runs out, and the bite stops itself", {
-    then: kept,
+  passes(59_000, "still recording, short of the minute", {
+    then: recording,
+  }),
+  passes(2_000, "the minute runs out, and the bite stops itself", {
+    then: (page) => page.getByText(/^Kept, 6[01] s\.$/),
     reflows: "step: back to the offers, the bite's row below",
   }),
   {

@@ -225,8 +225,16 @@ const walk = (
   panel: string,
   ready: RegExp,
   taps: ReadonlyArray<Tap>,
-  label: string
-): Walk => ({ panel, ready, taps, label, freshStorage: true })
+  label: string,
+  clock?: number
+): Walk => ({
+  panel,
+  ready,
+  taps,
+  label,
+  freshStorage: true,
+  ...(clock === undefined ? {} : { clock }),
+})
 
 // Each walk opens on an empty phone: what an earlier walk kept is gone.
 walkEachPhone("a tap moves nothing it leaves on the screen (HS1, rounds)", [
@@ -238,6 +246,14 @@ walkEachPhone("a tap moves nothing it leaves on the screen (HS1, rounds)", [
   walk("rounds-rust", /^Start$/, RUST_DESK_FULL, "rust rounds, desk, no room"),
   walk("rounds-rust", /^Tutor$/, RUST_TUTOR, "rust rounds, tutor"),
   walk("rounds-rust-refine", /^borrowing/, RUST_REFINE, "rust rounds, refine"),
-  walk("rounds-game-week", /^Say it first$/, GAME_WEEK, "game week"),
   walk("rounds-rust", /^Start$/, RUST_REOPEN, "rust rounds, reopen"),
+  // Last, on a held clock (GWB24): its Undo and what just happened don't
+  // run out while the walk is measured, and the walks before keep their own.
+  walk(
+    "rounds-game-week",
+    /^Say it first$/,
+    GAME_WEEK,
+    "game week",
+    Date.UTC(2026, 10, 1, 21)
+  ),
 ])

@@ -29,6 +29,19 @@ describe("the made-up Sunday (GWB24)", () => {
     expect(heard).toHaveLength(FIXTURE_DRIVE.length)
   })
 
+  it("tells every watcher each beat, and none once it stops watching", () => {
+    const feed = fixtureFeed(() => Date.UTC(2026, 10, 1, 21))
+    const first: Array<Feed> = []
+    const second: Array<Feed> = []
+    const stopFirst = feed.watch((each) => first.push(each))
+    feed.watch((each) => second.push(each))
+    feed.advance()
+    stopFirst()
+    feed.advance()
+    expect(first.map(({ offer }) => offer?.seq)).toEqual([41, 42])
+    expect(second.map(({ offer }) => offer?.seq)).toEqual([41, 42, 43])
+  })
+
   it("names only scenarios the catalog has", () => {
     const named = FIXTURE_DRIVE.flatMap(({ cards, happened }) => [
       ...cards.map(([scenario]) => scenario),

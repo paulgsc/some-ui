@@ -5,9 +5,17 @@
  * a snap to halftime, so a browser test can walk a game. Never the Android
  * app's source: its game ids are not ESPN's.
  */
+import { createListeners } from "@some-ui/core-utils"
 import type { ScenarioId } from "@some-ui/game-scenarios"
 
-import type { FeedPort, Game, JustHappened, Offer, OfferCard } from "./feed"
+import type {
+  Feed,
+  FeedPort,
+  Game,
+  JustHappened,
+  Offer,
+  OfferCard,
+} from "./feed"
 import type { RankedEntry } from "./ranked"
 
 const MINUTE = 60_000
@@ -155,46 +163,45 @@ export function fixtureFeed(
   now: () => number = Date.now
 ): FeedPort & { readonly advance: () => boolean } {
   let beat = 0
-  let listener: Parameters<FeedPort["watch"]>[0] | null = null
-  let games: ReadonlyArray<Game> = []
-  const tell = (): void => {
-    listener?.({
-      games,
-      link: "live",
-      offsetMs: 0,
-      offer: offerOf(FIXTURE_DRIVE[beat] ?? FIXTURE_DRIVE[0], beat, now()),
-    })
+  // The week, from the first watch: its games timed from then.
+  let games: ReadonlyArray<Game> | null = null
+  const listeners = createListeners()
+  const weekFrom = (at: number): ReadonlyArray<Game> => {
+    const iso = (ms: number): string => new Date(ms).toISOString()
+    return [
+      {
+        id: GAME_ID,
+        label: "SF vs SEA",
+        want: "SF win",
+        teams: { home: "SF", away: "SEA" },
+        kickoff: iso(at - 70 * MINUTE),
+      },
+      {
+        id: "fixture-2",
+        label: "LAR at ARI",
+        want: "LAR loss",
+        kickoff: iso(at + 180 * MINUTE),
+      },
+    ]
   }
+  const feed = (week: ReadonlyArray<Game>): Feed => ({
+    games: week,
+    link: "live",
+    offsetMs: 0,
+    offer: offerOf(FIXTURE_DRIVE[beat] ?? FIXTURE_DRIVE[0], beat, now()),
+  })
   return {
     choose: () => undefined,
     watch(heard): () => void {
-      const at = now()
-      const iso = (ms: number): string => new Date(ms).toISOString()
-      games = [
-        {
-          id: GAME_ID,
-          label: "SF vs SEA",
-          want: "SF win",
-          teams: { home: "SF", away: "SEA" },
-          kickoff: iso(at - 70 * MINUTE),
-        },
-        {
-          id: "fixture-2",
-          label: "LAR at ARI",
-          want: "LAR loss",
-          kickoff: iso(at + 180 * MINUTE),
-        },
-      ]
-      listener = heard
-      tell()
-      return () => {
-        if (listener === heard) listener = null
-      }
+      const week = games ?? weekFrom(now())
+      games = week
+      heard(feed(week))
+      return listeners.add(() => heard(feed(week)))
     },
     advance(): boolean {
       if (beat >= FIXTURE_DRIVE.length - 1) return false
       beat += 1
-      tell()
+      listeners.notify()
       return true
     },
   }
