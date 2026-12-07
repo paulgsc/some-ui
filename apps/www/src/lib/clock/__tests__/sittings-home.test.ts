@@ -42,7 +42,7 @@ const NOW = new Date("2026-12-07T15:00:00.000Z")
 type Left = {
   readonly pipeline: string
   readonly affordance: string
-  readonly surface: string
+  readonly surface: "apk" | "web"
   readonly at: string
   readonly startedAt: string
   readonly place: string
