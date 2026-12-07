@@ -65,9 +65,11 @@ export const ClockOverTime = (): JSX.Element => {
   const monday = weekStart(today, 0)
   // Weeks before this one are worked out when the records or the week change,
   // not each minute. They are counted at the real minute, since a check-in
-  // across Sunday midnight is in force past it; between record changes a
-  // past week's count holds, since a check-in gains minutes in force only
-  // from a newer record, which changes `known`.
+  // across Sunday midnight is in force past it. Between record changes a past
+  // week's count holds, but for one case: a live check-in running across
+  // Sunday midnight that a span said afterwards covers up to the very minute
+  // of the last change counts from the next minute on, so until the records
+  // change or the screen opens again, that week shows one session fewer.
   const past = useMemo(
     () =>
       first === null
