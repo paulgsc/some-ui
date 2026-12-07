@@ -47,6 +47,22 @@ describe("CLR2: every record Clock keeps reads back as a record, and nothing els
     expect(isClockRecord({ ...ONE_OF_EACH[0], ...change })).toBe(false)
   })
 
+  it("refuses a plan whose runs claim more steps than a day without building them", () => {
+    const plan = ONE_OF_EACH.find((r) => r.kind === "plan")
+    expect(
+      isClockRecord({ ...plan, body: { ...plan?.body, cells: [[1e10, null]] } })
+    ).toBe(false)
+  })
+
+  it("refuses a time not written as an ISO instant, and a day off that says more", () => {
+    expect(isClockRecord({ ...ONE_OF_EACH[0], recordedAt: "Dec 7 2026" })).toBe(
+      false
+    )
+    expect(
+      isClockRecord({ ...ONE_OF_EACH[3], body: { off: true, from: 0 } })
+    ).toBe(false)
+  })
+
   it("refuses a span that ends before it starts", () => {
     expect(
       isClockRecord({
@@ -75,5 +91,20 @@ describe("CLR3: the phone only adds records: one id holds one record for good", 
     }
     expect(keepClockRecord(rewritten)).toBe("taken")
     expect(clockRecords()).toEqual(ONE_OF_EACH)
+  })
+
+  it("refuses a record that would not read back, rather than keep it and lose it", () => {
+    const first = ONE_OF_EACH[0]
+    if (first.kind !== "check-in") throw new Error("fixture")
+    const empty: ClockRecord = {
+      ...first,
+      id: "c2",
+      body: { ...first.body, until: first.body.from },
+    }
+    expect(keepClockRecord(empty)).toBe("malformed")
+    expect(keepClockRecord({ ...first, id: "x".repeat(65) })).toBe("malformed")
+    const ids = clockRecords().map((r) => r.id)
+    expect(ids).not.toContain("c2")
+    expect(ids).not.toContain("x".repeat(65))
   })
 })

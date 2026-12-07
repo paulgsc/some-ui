@@ -18,8 +18,7 @@ import { sentUnder } from "./sent"
 /** How many records home holds as they are now, and how many wait. */
 function counts(sent: Sent | null): { held: number; waiting: number } {
   const all = clockRecords()
-  const held =
-    sent === null ? 0 : all.filter((record) => heldNow(sent, record)).length
+  const held = sent === null ? 0 : all.filter(heldNow(sent)).length
   return { held, waiting: all.length - held }
 }
 

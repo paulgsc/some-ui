@@ -8,11 +8,11 @@
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { canonicalJson, inMemoryStorage } from "@some-ui/core-utils"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ONE_OF_EACH } from "@/lib/clock/__tests__/one-of-each"
 import { isClockRecord } from "@/lib/clock/record"
-import { sendClockRecords } from "@/lib/home-link/clock-send"
+import type * as ClockSend from "@/lib/home-link/clock-send"
 import { readSent } from "@/lib/home-link/sent"
 
 type Home = {
@@ -76,6 +76,13 @@ function home(): Home {
   return made
 }
 
+// A fresh module each test: the refusals kept for the page load are its own.
+let sendClockRecords: typeof ClockSend.sendClockRecords
+beforeEach(async () => {
+  vi.resetModules()
+  ;({ sendClockRecords } = await import("@/lib/home-link/clock-send"))
+})
+
 const dayOn = async (at: Home, day: number): Promise<unknown> => {
   const back = await at.send(
     "GET",
@@ -95,7 +102,10 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
     )
     const day0 = ONE_OF_EACH.filter((r) => r.day === 0)
     expect(await dayOn(at, 0)).toEqual({
-      records: [...day0].sort((a, b) => a.id.localeCompare(b.id)),
+      records: [...day0].sort(
+        (a, b) =>
+          a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)
+      ),
     })
     expect(Object.keys(readSent(storage, "p1").clock)).toHaveLength(
       ONE_OF_EACH.length
@@ -116,7 +126,7 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
 })
 
 describe("CLR5: what home doesn't take stays on the phone, waiting", () => {
-  it("a home with no Clock records yet is asked once a run, and nothing counts as held", async () => {
+  it("a home with no Clock records yet ends the run quietly: asked once, nothing refused or held, every record waiting", async () => {
     const at = home()
     at.keeps = false
     const storage = inMemoryStorage()
@@ -146,6 +156,14 @@ describe("CLR5: what home doesn't take stays on the phone, waiting", () => {
     const held = readSent(storage, "p1").clock
     expect(held[first.id]).toBeUndefined()
     expect(Object.keys(held)).toHaveLength(ONE_OF_EACH.length - 1)
+    // Never rewritten, so never taken: not offered again this page load.
+    at.calls.length = 0
+    expect(await sendClockRecords(at.send, ONE_OF_EACH, storage, "p1")).toEqual(
+      {
+        kind: "synced",
+      }
+    )
+    expect(at.calls).toEqual([])
   })
 
   it("only PUTs to a record's own path: no route rewrites or deletes one", async () => {

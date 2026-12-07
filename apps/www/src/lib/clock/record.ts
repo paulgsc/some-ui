@@ -72,10 +72,8 @@ export function runsOf(cells: DayPlan): Array<Run> {
 
 /** Runs back to a day's cells, or null when they don't make one day. */
 export function cellsOf(runs: ReadonlyArray<Run>): DayPlan | null {
-  const cells = runs.flatMap(([n, cell]) =>
-    Array.from({ length: n }, () => cell)
-  )
-  return cells.length === STEPS ? cells : null
+  if (runs.reduce((n, [count]) => n + count, 0) !== STEPS) return null
+  return runs.flatMap(([n, cell]) => Array.from({ length: n }, () => cell))
 }
 
 const sameCell = (a: Cell, b: Cell): boolean =>
@@ -151,7 +149,7 @@ const BODY: {
     int(v.seq),
   skip: (v) => int(v.hour) && has(PRACTICES, v.practice) && str(v.why),
   shift: (v) =>
-    v.off === true ||
+    (v.off === true && Object.keys(v).length === 1) ||
     (span(v) && (v.source === "timesheet" || v.source === "corrected")),
   event: (v) =>
     span(v) &&
@@ -167,6 +165,10 @@ const BODY: {
     cellsOf(v.cells) !== null,
 }
 
+/** An ISO 8601 instant as `Date.prototype.toISOString` writes one. */
+const isInstant = (v: unknown): v is string =>
+  str(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v
+
 const isKind = (v: unknown): v is RecordKind =>
   typeof v === "string" && Object.hasOwn(BODY, v)
 
@@ -179,8 +181,7 @@ export function isClockRecord(value: unknown): value is ClockRecord {
     value.id.length <= 64 &&
     isKind(value.kind) &&
     int(value.day) &&
-    str(value.recordedAt) &&
-    !Number.isNaN(Date.parse(value.recordedAt)) &&
+    isInstant(value.recordedAt) &&
     isRecord(value.body) &&
     BODY[value.kind](value.body)
   )

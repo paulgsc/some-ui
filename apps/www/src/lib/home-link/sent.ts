@@ -13,7 +13,8 @@
  * (`./episode-notes`, held or refused), each Studio video kept for home to make as
  * home answered it (`./videos`), each Rust Rounds week sent, paste and
  * card-log sitting as home answered or read it back (`./rust-kept`), what home
- * said of each work span event (`./rust-spans`), the events of a log home took
+ * said of each work span event (`./rust-spans`), each Clock record as home
+ * answered it (`./clock-send`), the events of a log home took
  * (`events`, `./leetype-log`'s `TakenEvents`), and the digests home refused, so the drain does not offer an unchanged refused item again
  * (it goes once its bytes change). Kept for one pairing (`pairing`, the
  * link's id for it), and for its scope (`scope`, home's address and the

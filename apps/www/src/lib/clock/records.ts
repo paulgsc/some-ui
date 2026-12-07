@@ -33,16 +33,21 @@ export const subscribeClockRecords = listeners.add
 
 /**
  * Keeps `record`. An id already kept is kept already: it is not added twice,
- * and a different record under it is refused (`taken`).
+ * and a different record under it is refused (`taken`). One that would not
+ * read back as a record (`isClockRecord`) is refused (`malformed`) rather
+ * than kept and then lost to the next read.
  */
-export function keepClockRecord(record: ClockRecord): Appended | "taken" {
+export function keepClockRecord(
+  record: ClockRecord
+): Appended | "taken" | "malformed" {
+  if (!isClockRecord(record)) return "malformed"
+  // Read afresh: another tab, or a test, may have written since the snapshot.
+  snapshot = null
   const same = clockRecords().find((r) => r.id === record.id)
   if (same !== undefined)
     return canonicalJson(same) === canonicalJson(record) ? "kept" : "taken"
   const kept = list.append(record)
-  if (kept === "kept") {
-    snapshot = null
-    listeners.notify()
-  }
+  snapshot = null
+  if (kept === "kept") listeners.notify()
   return kept
 }

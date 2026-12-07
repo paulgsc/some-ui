@@ -50,6 +50,12 @@ export type WholeLane<T> = {
   readonly key: string
   /** The item's id: the last part of its path, and its key in `sent`. */
   readonly id: (item: T) => string
+  /**
+   * For a kind home may not keep yet: a `404` ends the run, said here, with
+   * the item and every one after it still waiting (Clock, #3705). Absent, a
+   * `404` counts as any other answer.
+   */
+  readonly unkept?: (id: string) => void
 }
 
 /** Whether `held` (the lane's map in `./sent`) says home holds `item` as it is now. */
@@ -61,7 +67,8 @@ export const heldBy =
 /**
  * Sends `going` through `send`, one PUT each, into `report` (a refusal or
  * an answer that does not hold what was sent is counted, and that item
- * stays on the phone, to go again with the next run); `held` hears each one
+ * stays on the phone, to go again with the next run; a `404` ends the run
+ * where the lane says home keeps none yet); `held` hears each one
  * home holds as sent, by its id and fingerprint (`fingerprintOf`), and
  * `refused` each id home refused.
  */
@@ -84,6 +91,10 @@ export async function sendWhole<T>(
       JSON.stringify(wire)
     )
     if (answer === null) return
+    if (answer.status === 404 && lane.unkept !== undefined) {
+      lane.unkept(id)
+      return
+    }
     const bucket = bucketOf(answer.status)
     if (bucket !== "held") {
       report[bucket] += 1

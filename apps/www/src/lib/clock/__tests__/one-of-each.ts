@@ -14,7 +14,7 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
     id: "c1",
     kind: "check-in",
     day: 0,
-    recordedAt: AT,
+    recordedAt: "2026-12-07T10:00:00.000Z",
     body: said({ from: at(0, 19), kind: "practice", practice: "topik" }),
   },
   {
