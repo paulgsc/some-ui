@@ -15,6 +15,6 @@
     "no route: Clock counts only what the phone holds locally"
   ],
   "gray": "Invariant 34 said app_event is readable only as counts; serving the subject's own events widens the shape it gets back without widening who reads it, which lefts make a sitting is the phone's classification, and counting only what the phone holds loses the sittings a reinstalled or second phone no longer has, so no check settles which side should do the work.",
-  "undo": "Drop GET /api/v1/app-events/lefts with its handler (handlers::app_events::get_lefts and its query), tests and contract entry, and restore invariant 34's wording in docs/identity.md; app_event_repo::lefts can stay, since Rust Rounds' week record reads its ticket opens through it.",
+  "undo": "Drop GET /api/v1/app-events/lefts with its handler (handlers::app_events::get_lefts and its query) and tests, bring contract.rs's route fingerprint back in line, drop some-ui's contract for it if one has landed, and restore invariant 34's wording in docs/identity.md; app_event_repo::lefts can stay, since Rust Rounds' week record reads its ticket opens through it.",
   "refs": ["#3703", "#3761"]
 }
