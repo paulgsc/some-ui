@@ -53,6 +53,8 @@ export type ClockPolicy = {
   }
   /** A guess shorter than this beside a correction is taken into it. */
   readonly sliverMinutes: number
+  /** Today says how long is not said once it reaches this many minutes (CLK3). */
+  readonly notSaidLine: number
 }
 
 export const CLOCK_POLICY: ClockPolicy = {
@@ -86,4 +88,5 @@ export const CLOCK_POLICY: ClockPolicy = {
   ],
   checkInCap: { sleepBeforeWork: 360, sleepBeforeOff: 480, other: 240 },
   sliverMinutes: 30,
+  notSaidLine: 30,
 }

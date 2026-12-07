@@ -1,6 +1,6 @@
 import type { ComponentType, JSX } from "react"
 import { StudyGlyph, TalkGlyph, TrendGlyph } from "@some-ui/shared"
-import { Briefcase, Drama, Wrench } from "lucide-react"
+import { Briefcase, Clock, Drama, Wrench } from "lucide-react"
 
 import type { WingId } from "@/lib/wings"
 
@@ -16,6 +16,7 @@ export const WING_GLYPHS: Partial<
   studio: TalkGlyph,
   jobs: Briefcase,
   cast: Drama,
+  clock: Clock,
   operate: Wrench,
 }
 
