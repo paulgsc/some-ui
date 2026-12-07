@@ -137,6 +137,29 @@ describe("CLV1: Over time counts each week's sessions in a planned hour and at o
     expect(sum.skipped).toBe(1)
   })
 
+  it("a session across Sunday midnight, partly said over, counts the same at any later now", () => {
+    const SUN = 13
+    const across = said({
+      from: at(SUN, 23, 50),
+      until: at(SUN + 1, 0, 20),
+      kind: "practice",
+      practice: "topik",
+      recordedAt: at(SUN + 1, 0, 25),
+    })
+    const over = said({
+      from: at(SUN, 23, 50),
+      until: at(SUN + 1, 0, 0),
+      kind: "rest",
+      recordedAt: at(SUN + 1, 0, 30),
+    })
+    const { known: k, records } = known([7], [across, over])
+    const first = firstPlanDay(records)
+    if (first === null) throw new Error("no plan")
+    const soon = weekTally(7, k, first, at(SUN + 1, 0, 40), CLOCK_POLICY)
+    expect(soon.inPlan + soon.other).toBe(1)
+    expect(weekTally(7, k, first, at(SUN + 3, 12), CLOCK_POLICY)).toEqual(soon)
+  })
+
   it("a past week comes out the same for any later now", () => {
     const { known: k, records } = known([7, 8], [practice(at(8, 6))])
     const first = firstPlanDay(records)

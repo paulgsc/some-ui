@@ -12,7 +12,7 @@ import { firstPlanDay, weekStarts, weekTally } from "@/lib/clock/over-time"
 import type { WeekTally } from "@/lib/clock/over-time"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { dateOf } from "@/lib/clock/time"
-import { DAY, dayOf } from "@/lib/clock/types"
+import { dayOf } from "@/lib/clock/types"
 import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -62,24 +62,28 @@ export const ClockOverTime = (): JSX.Element => {
   const { now, known, records } = useClockKnown()
   const first = useMemo(() => firstPlanDay(records), [records])
   const today = dayOf(now)
-  const starts = useMemo(() => weekStarts(first, today), [first, today])
   const monday = weekStart(today, 0)
-  // Weeks before this one can't change: worked out once a week, not each minute.
+  // Weeks before this one are worked out when the records or the week change,
+  // not each minute. They are counted at the real minute, since a check-in
+  // across Sunday midnight is in force past it; between record changes a
+  // past week's count holds, since a check-in gains minutes in force only
+  // from a newer record, which changes `known`.
   const past = useMemo(
     () =>
       first === null
         ? []
-        : starts
+        : weekStarts(first, monday)
             .filter((s) => s < monday)
-            .map((s) => weekTally(s, known, first, monday * DAY, CLOCK_POLICY)),
-    [starts, known, first, monday]
+            .map((s) => weekTally(s, known, first, now, CLOCK_POLICY)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` is read when these change, as said above
+    [known, first, monday]
   )
   const thisWeek = useMemo(
     () =>
-      first === null || !starts.includes(monday)
+      first === null
         ? []
         : [weekTally(monday, known, first, now, CLOCK_POLICY)],
-    [starts, known, first, monday, now]
+    [known, first, monday, now]
   )
   const weeks = [...past, ...thisWeek]
   const most = Math.max(1, ...weeks.map((w) => w.inPlan + w.other))

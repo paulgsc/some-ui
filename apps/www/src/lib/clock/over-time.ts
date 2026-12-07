@@ -58,9 +58,9 @@ export function weekStarts(first: Day | null, today: Day): ReadonlyArray<Day> {
 }
 
 /**
- * One week's practice up to `now`. A week wholly before `now` comes out the
- * same for any later `now`, so Over time works out past weeks once a week
- * and only this one each minute.
+ * One week's practice up to `now`. For a week before this one, a later `now`
+ * gives the same count while the records are the same, so Over time works
+ * out past weeks only when the records or the week change.
  */
 export function weekTally(
   start: Day,
