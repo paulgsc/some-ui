@@ -1,13 +1,13 @@
 /**
  * Over time (#3708, CLK5): does planning help? Practice sessions each week,
  * done in a planned hour against done at another time, beside the hours
- * planned. Each week sums `heldUp` over its days, so it counts exactly what
- * Today's "How the plan held up" counts. "Before" is the week before Clock's
+ * planned. Each week sums `practiceOn` over its days, the count Today's "How
+ * the plan held up" gives (`heldUp`). "Before" is the week before Clock's
  * first kept plan, when nothing was planned. Pure.
  */
 import type { Known } from "@/lib/clock/fold"
 import type { ClockPolicy } from "@/lib/clock/policy"
-import { heldUp } from "@/lib/clock/reckon"
+import { practiceOn } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
 import type { Day, Minute, PlanVersion } from "@/lib/clock/types"
 import { DAY, dayOf, STEPS } from "@/lib/clock/types"
@@ -73,7 +73,7 @@ export function weeksOf(
     let done = 0
     let skipped = 0
     for (let day = start; day < start + 7 && day <= today; day++) {
-      const p = heldUp(known.planOn(day) ?? unplanned(day), world).practice
+      const p = practiceOn(known.planOn(day) ?? unplanned(day), world)
       planned += p.planned
       inPlan += p.inPlannedHour
       done += p.done

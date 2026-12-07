@@ -26,7 +26,7 @@ const Bar = ({
   most,
 }: {
   week: WeekTally
-  /** The largest count across the weeks: the bar's full width. */
+  /** The most sessions in any week shown: the bar's full width. */
   most: number
 }): JSX.Element => {
   const done = week.inPlan + week.other
@@ -63,10 +63,7 @@ export const ClockOverTime = (): JSX.Element => {
     () => weeksOf(known, first, now, CLOCK_POLICY),
     [known, first, now]
   )
-  const most = Math.max(
-    1,
-    ...weeks.map((w) => Math.max(w.planned, w.inPlan + w.other))
-  )
+  const most = Math.max(1, ...weeks.map((w) => w.inPlan + w.other))
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
       <header>

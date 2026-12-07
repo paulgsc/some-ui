@@ -6,6 +6,7 @@ import { firstPlanDay, WEEKS_SHOWN, weeksOf } from "@/lib/clock/over-time"
 import { cellOf } from "@/lib/clock/plan"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { heldUp } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
 import { runsOf } from "@/lib/clock/record"
 import type { CheckIn, Day, Minute } from "@/lib/clock/types"
@@ -83,6 +84,47 @@ describe("CLV1: Over time counts each week's sessions in a planned hour and at o
     expect(weeks[0]).toMatchObject({ planned: 0, inPlan: 0, other: 1 })
     expect(weeks[1]).toMatchObject({ inPlan: 1, other: 1 })
     expect(weeks[1]?.planned).toBeGreaterThan(0)
+  })
+
+  it("gives each week exactly the practice heldUp gives its days, skips included", () => {
+    const MON2 = 7
+    const hour = plannedHour(MON2 + 1)
+    const { known: base, records } = known(
+      [MON2, MON2 + 1],
+      [practice(plannedHour(MON2)), practice(at(MON2 + 1, 6))]
+    )
+    const k: Known = {
+      ...base,
+      happened: {
+        ...base.happened,
+        skips: [{ hour, practice: "topik", why: "No time" }],
+      },
+    }
+    const now = at(MON2 + 1, 23)
+    const world = {
+      facts: k.facts,
+      happened: k.happened,
+      policy: CLOCK_POLICY,
+      now,
+    }
+    const sum = { planned: 0, done: 0, inPlannedHour: 0, skipped: 0 }
+    for (const day of [MON2, MON2 + 1]) {
+      const kept = k.planOn(day)
+      if (kept === null) throw new Error("no plan kept")
+      const p = heldUp(kept, world).practice
+      sum.planned += p.planned
+      sum.done += p.done
+      sum.inPlannedHour += p.inPlannedHour
+      sum.skipped += p.skipped
+    }
+    const week = weeksOf(k, firstPlanDay(records), now, CLOCK_POLICY).at(-1)
+    expect(week).toMatchObject({
+      planned: sum.planned,
+      inPlan: sum.inPlannedHour,
+      other: sum.done - sum.inPlannedHour,
+      skipped: 1,
+    })
+    expect(sum.skipped).toBe(1)
   })
 
   it("shows at most the newest weeks", () => {

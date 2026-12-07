@@ -122,6 +122,29 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
       last.until = m + STEP
     else spans.push({ from: m, until: m + STEP, planned, was })
   }
+  return {
+    asPlanned,
+    different: spans,
+    notSaid,
+    dontRemember,
+    unguessed,
+    facts,
+    practice: practiceOn(kept, world, factAt),
+  }
+}
+
+/**
+ * The practice of the kept plan's day, up to now: hours planned, sessions
+ * started (recorded, or said and not recorded), how many of those in a
+ * planned hour, and hours skipped. Only the day's own sessions are read, so
+ * its cost follows the day, not the whole record (Over time reads it for
+ * every day it shows).
+ */
+export function practiceOn(
+  kept: PlanVersion,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): HeldUp["practice"] {
   const onDay = (m: Minute): boolean => dayOf(m) === kept.day
   const { recorded, checkIns } = world.happened
   // Practice the owner said counts only where the app recorded no session of
@@ -145,28 +168,24 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
     return false
   }
   const sessions: Array<Minute> = [
-    ...recorded.map((r) => r.from),
+    ...recorded.map((r) => r.from).filter(onDay),
     ...checkIns
-      .filter((c) => c.kind === "practice" && inForce(c) && !recordedIn(c))
+      .filter(
+        (c) =>
+          c.kind === "practice" && onDay(c.from) && inForce(c) && !recordedIn(c)
+      )
       .map((c) => c.from),
-  ].filter(onDay)
+  ]
   const isPlanned = (m: Minute): boolean =>
     cellOf(kept.cells, m)?.k === "planned"
+  const start = kept.day * DAY
   let planned = 0
   for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
   return {
-    asPlanned,
-    different: spans,
-    notSaid,
-    dontRemember,
-    unguessed,
-    facts,
-    practice: {
-      planned,
-      done: sessions.length,
-      inPlannedHour: sessions.filter(isPlanned).length,
-      skipped: world.happened.skips.filter((k) => onDay(k.hour)).length,
-    },
+    planned,
+    done: sessions.length,
+    inPlannedHour: sessions.filter(isPlanned).length,
+    skipped: world.happened.skips.filter((k) => onDay(k.hour)).length,
   }
 }
 

@@ -341,7 +341,7 @@ export const CLOCK_WORDS = {
     tally: (done: number, planned: number, before: boolean): string =>
       before
         ? `${counted(done, "session")}`
-        : `${counted(done, "session")} · ${String(planned)} planned`,
+        : `${counted(done, "session")} · ${counted(planned, "hour")} planned`,
     skipped: (n: number): string => `${String(n)} skipped`,
     none: "Nothing yet: weeks show here once Clock has kept a day's plan.",
     guesses: "How close the guesses were",
