@@ -14,7 +14,8 @@
  *   home's word × what the record or the keeping notes hold (an entry a
  *   newer build wrote) × a reader that throws when told, or a timer (the
  *   store's wake, its retry) that can't be set (GWB27, #3733) × the
- *   device's clock going back (GWB25, #3726).
+ *   device's clock going back (GWB25, #3726) × a record an earlier build
+ *   set aside whole (GWB26, #3731).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
@@ -27,10 +28,17 @@
  *   with its page; one storage refused is saved on the shelf and is not
  *   (GWB20, #3719); a bite noted on its way while storage refused the
  *   note is read off the clock again by a launch before a write kept it
- *   (GWB25); until GWB26
- *   (#3731), the bites in a copy an earlier build set aside whole stay in
- *   that copy, kept and unsent, and only its entries this build can't read
- *   are counted, so its readable bites are not shown; keeping notes left
+ *   (GWB25); a bite in a copy an earlier build set aside whole comes back
+ *   only with its audio on the shelf, or once home holds it, so one undone
+ *   with no mark of it anywhere (before Undo left one, C1826, or a bite
+ *   held in memory, whose Undo writes none, still in a keeping notes copy)
+ *   whose audio's removal was refused may come back (GWB26, #3731); a bite
+ *   saved on the shelf that the record doesn't name and no copy set aside
+ *   brings back shows on no screen while the shelf won't read its saved
+ *   copy or audio (said to the log) or this build can't read the copy as
+ *   that bite (another build's, say: said nowhere), its copy, audio and
+ *   any set-aside note of it kept (a live note is not: #3769); keeping
+ *   notes left
  *   as found at launch (they can't be read whole and copied aside, or the
  *   record can't be) keep their bites `keeping`, on the phone and not
  *   counted on screen, until a launch with room. A copy that is no list at
@@ -189,6 +197,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   let noted: string | null = null
   /** What the store counted as unread before that entry was written. */
   let unreadBefore = 0
+  /** An earlier build just set the record aside whole, until the relaunch reads it. */
+  let setAside = false
 
   /** Whether the store's readers throw when told, and its timers can't be set. */
   let readersThrow = false
@@ -339,7 +349,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const some = (): string | undefined =>
       ids.length === 0 ? undefined : ids[pick(ids.length)]
     let step: string
-    switch (pick(14)) {
+    switch (pick(15)) {
       case 0:
       case 1: {
         // One bite, or two said back to back, the second queued behind the
@@ -477,14 +487,32 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         step = `timers ${wakeThrows ? "can't be set" : "can be set"}`
         break
       }
+      case 14: {
+        // An earlier build (before GWB21) set the whole record aside and
+        // started empty, and this build opens next: a relaunch, below. Its
+        // bites come back, and none it marked undone (GWB26, #3731).
+        const raw = phone.storage.map.get(RECORD)
+        if (raw !== undefined) {
+          let slot = 1
+          while (phone.storage.map.has(`${RECORD}.unreadable.${String(slot)}`))
+            slot += 1
+          phone.storage.map.set(`${RECORD}.unreadable.${String(slot)}`, raw)
+          phone.storage.map.delete(RECORD)
+          setAside = true
+        }
+        step = "an earlier build set the record aside whole"
+        break
+      }
       default: {
-        throw new Error("pick(14) is below 14")
+        throw new Error("pick(15) is below 15")
       }
     }
     const label = `${String(n)} ${step}`
     // A third of the time the page dies before the call is done.
-    if (malformed !== null || pick(3) === 0) {
-      const ticks = malformed === null ? pick(10) : 0
+    if (malformed !== null || setAside || pick(3) === 0) {
+      // Straight to the new page when storage was changed under the old one.
+      const ticks = malformed === null && !setAside ? pick(10) : 0
+      setAside = false
       const watched = await watch(before, ticks, `${label}, before a kill`)
       // The page ran on while the watch returned: seen at the kill itself.
       // Not when a newer build's entry was just written: the old page's
