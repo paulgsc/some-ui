@@ -63,6 +63,7 @@ import type { BitePlace } from "./lifecycle"
 import { placesOf } from "./lifecycle"
 import type { GameBitesEvent } from "./model"
 import {
+  isDue,
   isReady,
   readBite,
   readGameBites,
@@ -171,17 +172,14 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   const places = (): ReadonlyArray<BitePlace> =>
-    placesOf(
-      {
-        record: bites,
-        keeping: readKeeping(),
-        unkept: held.flatMap(({ bite }) => (parked.has(bite.id) ? [] : [bite])),
-        parked: held.flatMap(({ bite }) => (parked.has(bite.id) ? [bite] : [])),
-        queued: [...queued.values()],
-        shelved,
-      },
-      ports.now()
-    )
+    placesOf({
+      record: bites,
+      keeping: readKeeping(),
+      unkept: held.flatMap(({ bite }) => (parked.has(bite.id) ? [] : [bite])),
+      parked: held.flatMap(({ bite }) => (parked.has(bite.id) ? [bite] : [])),
+      queued: [...queued.values()],
+      shelved,
+    })
 
   const notify = (): void => {
     listeners.notify()
@@ -196,6 +194,35 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     return turn
   }
 
+  /**
+   * Notes on its way every bite whose hold has run out (GWB25): written once,
+   * so the clock going back after it changes nothing. Storage that won't
+   * keep it notes them here, so they still go, and the record keeps them
+   * from the next write it takes; a relaunch before that reads the clock
+   * again (GB2's Tolerance). Says whether it noted any, which told the
+   * readers.
+   */
+  function settleHolds(): boolean {
+    const now = ports.now()
+    if (!bites.some((bite) => isDue(bite, now))) return false
+    try {
+      apply({ kind: "went" })
+    } catch (error) {
+      if (!(error instanceof BiteRefusedError)) throw error
+      // Noted here all the same, so it goes, and the clock can't take it
+      // back while the page is open; the record keeps it from the next
+      // write storage takes. Said to the log, as storage refusing is.
+      const next = stepGameBites(bites, { kind: "went" }, now)
+      if (typeof next !== "string") bites = next
+      reportFailure({
+        port: "game bites (on its way)",
+        error: toIntentError(error),
+      })
+      notify()
+    }
+    return true
+  }
+
   /** Wakes the listeners when the earliest hold still to come runs out. */
   function wakeAtNextHold(): void {
     cancelWake?.()
@@ -207,7 +234,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     if (!Number.isFinite(next)) return
     cancelWake = ports.after(next - now, () => {
       cancelWake = null
-      notify()
+      // A write tells the readers itself.
+      if (!settleHolds()) notify()
       wakeAtNextHold()
     })
   }
@@ -370,7 +398,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    * held back again after its release).
    */
   async function applyHeld(
-    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" }>
+    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" | "went" }>
   ): Promise<void> {
     const entry = held.find(({ bite }) => bite.id === event.id)
     if (entry === undefined) throw new BiteRefusedError("unknown")
@@ -409,7 +437,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /** Applies `event` to the record, or to the held bite it names. */
   async function change(
-    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" }>
+    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" | "went" }>
   ): Promise<void> {
     if (held.some(({ bite }) => bite.id === event.id)) await applyHeld(event)
     else apply(event)
@@ -425,6 +453,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /** Tries every held bite again, in the order they were held. */
   function retry(): void {
+    settleHolds()
     if (held.length === 0) return
     void inTurn(async () => {
       for (const { bite } of held) {
@@ -532,7 +561,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     for (const { id } of due) letGone.add(id)
   }
 
-  inTurn(recover).catch((error: unknown) => {
+  inTurn(async () => {
+    await recover()
+    settleHolds()
+  }).catch((error: unknown) => {
     reportFailure({ port: "game bites recover", error: toIntentError(error) })
   })
   wakeAtNextHold()
@@ -547,9 +579,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     getSnapshot: () => bites,
     subscribe: (listener) => listeners.add(listener),
     ready: () =>
-      bites.filter(
-        (bite) => bite.homeSince === undefined && isReady(bite, ports.now())
-      ),
+      bites.filter((bite) => bite.homeSince === undefined && isReady(bite)),
     letGo: (homeHolds) =>
       inTurn(async () => {
         if (!writable) return false
