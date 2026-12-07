@@ -125,8 +125,7 @@ export const UNIT_WORDS: Readonly<Record<Unit, string>> = {
 /**
  * A play's moment as the screen says it: its quarter and game clock, "Q3
  * 4:12", overtime as "OT", and the quarter alone when the clock is unknown.
- * One wording for every screen that names a play's moment (the recorder's
- * missed moments, Takes' matched bites).
+ * One wording for every screen that names a play's moment.
  */
 export const playClockWords = (
   period: number,
