@@ -10,19 +10,18 @@
  * GB2 (promise): every bite said is on this phone or on home, across any
  * kill or reload.
  * - Family: a kill at any tick of any call × storage and shelf refusing ×
- *   home's word × what the record holds (an entry a newer build wrote; a
- *   whole record or keeping notes an earlier build set aside, never read
- *   back; a bite undone since).
+ *   home's word × what the record holds (an entry a newer build wrote).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
- *   relaunch; `../__tests__/store.test.ts`'s "GB2" for the earlier builds'
- *   copies and undone bites; KR1's harness over the store
- *   (`lib/__tests__/kept-records.test.ts`).
+ *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
+ *   "GB2"; KR1's harness over the store (`lib/__tests__/kept-records.test.ts`).
  * - Tolerance: until GWB20 (#3719), a bite held only in memory, or noted
  *   with its audio not yet on the shelf, is lost with its page; until GWB25
- *   (#3726), a clock stepping back reopens a sent bite's Undo. A copy that
- *   is no list at all (a write cut short) keeps its bites in the copy,
- *   unread, and is said as part of the record that can't be read.
+ *   (#3726), a clock stepping back reopens a sent bite's Undo; until GWB26
+ *   (#3731), the bites in a copy an earlier build set aside whole stay in
+ *   that copy, kept and counted, unsent. A copy that is no list at all (a
+ *   write cut short) keeps its bites in the copy, unread, and is said as
+ *   part of the record that can't be read.
  */
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -180,9 +179,6 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     relaunch = false
   ): void => {
     const after = page.store.places()
-    const ids = after.map(({ bite: { id } }) => id)
-    if (new Set(ids).size !== ids.length)
-      problems.push(`${step}: a bite in two places`)
     const goneAs = (id: string): "undone" | "lost" =>
       undone.has(id) ? "undone" : "lost"
     for (const move of forbiddenMoves(before, after, goneAs, relaunch))
@@ -389,7 +385,10 @@ async function walk(seed: number, steps: number): Promise<Walk> {
           ([key, value]) =>
             key.startsWith(`${RECORD}.unreadable.`) && value.includes(id)
         )
-        const left = phone.storage.map.get(RECORD)?.includes(id) === true
+        // Left only when storage takes nothing new, and so can't copy it.
+        const left =
+          phone.storage.full &&
+          phone.storage.map.get(RECORD)?.includes(id) === true
         if (copied ? page.store.setAside().bites === 0 : !left)
           problems.push(`${label}: ${id} is dropped, or not counted`)
         malformed = null

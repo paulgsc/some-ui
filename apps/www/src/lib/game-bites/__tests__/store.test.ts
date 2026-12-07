@@ -142,7 +142,7 @@ function world(start = T0): {
 describe("GB2: a record with entries this build can't read", () => {
   const RECORD = "some-ui:game-bites"
   const ASIDE = "some-ui:game-bites.unreadable."
-  const NOTES_ASIDE = "some-ui:game-bites.keeping.unreadable."
+  const NOTES = "some-ui:game-bites.keeping"
   const settle = async (): Promise<void> => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve()
   }
@@ -160,50 +160,38 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(store.setAside()).toEqual({ bites: 1, whole: 0 })
   })
 
+  it("leaves the bites in a copy an earlier build set aside whole in that copy, and counts what it can't read", async () => {
+    const storage = memoryStorage()
+    // An earlier build moved the whole record aside and started empty. Its
+    // readable bites stay in the copy (GB2's Tolerance, #3731).
+    const copy = JSON.stringify([bite("b1"), { id: "x" }])
+    storage.map.set(`${ASIDE}1`, copy)
+    const store = open(storage)
+    await settle()
+    expect(store.getSnapshot()).toEqual([])
+    expect(storage.map.get(`${ASIDE}1`)).toBe(copy)
+    expect(store.setAside()).toEqual({ bites: 1, whole: 0 })
+  })
+
+  it("never writes over keeping notes it can neither read whole nor copy aside", async () => {
+    const storage = memoryStorage()
+    const notes = JSON.stringify([bite("k0"), { id: "newer" }])
+    storage.map.set(NOTES, notes)
+    // Storage takes nothing new: the notes can't be copied aside.
+    storage.refuse = true
+    const store = open(storage)
+    await store.keep(bite("b1"), new Blob(["said"])).catch(() => undefined)
+    await settle()
+    expect(storage.map.get(NOTES)).toBe(notes)
+    expect(store.unkept()).toBe(1)
+  })
+
   it("counts a copy it can't read at all apart, and an entry by its id once across copies", () => {
     const storage = memoryStorage()
     storage.map.set(`${ASIDE}1`, '[{"id":"n","v":1}')
     storage.map.set(`${ASIDE}2`, JSON.stringify([{ id: "n", v: 1 }]))
     storage.map.set(`${ASIDE}3`, JSON.stringify([{ id: "n", v: 2 }, {}]))
     expect(open(storage).setAside()).toEqual({ bites: 2, whole: 1 })
-  })
-
-  it("brings back the bites an earlier build set aside with its whole record, never one undone here", async () => {
-    const storage = memoryStorage()
-    // An earlier build moved the whole record aside and started empty.
-    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1"), { id: "x" }]))
-    const first = open(storage)
-    await settle()
-    expect(first.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
-    expect(first.setAside()).toEqual({ bites: 1, whole: 0 })
-    // Undone while held back: no later launch brings it back.
-    await first.undo("b1")
-    await settle()
-    expect(open(storage).getSnapshot()).toEqual([])
-    expect(open(storage).getSnapshot()).toEqual([])
-  })
-
-  it("refuses an Undo it can't remember, and keeps the bite", async () => {
-    const storage = memoryStorage()
-    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1")]))
-    const store = open(storage)
-    await settle()
-    storage.refuse = true
-    await expect(store.undo("b1")).rejects.toThrow()
-    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
-  })
-
-  it("brings back a noted bite an earlier build set aside, once its audio is on the shelf", async () => {
-    const storage = memoryStorage()
-    const shelf = memoryShelf()
-    await shelf.put("k1", new Blob(["said"]))
-    storage.map.set(
-      `${NOTES_ASIDE}1`,
-      JSON.stringify([bite("k1"), { id: "x" }])
-    )
-    const store = open(storage, shelf)
-    await settle()
-    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["k1"])
   })
 })
 

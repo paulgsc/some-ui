@@ -146,8 +146,3 @@ export function unreadableEntries(raw: string): ReadonlyArray<string> | null {
         : JSON.stringify(entry)
     )
 }
-
-/** A stored list of ids, entry by entry. */
-export const readIds: (raw: string) => Salvaged<Array<string>> | null = onJson(
-  salvageList(isString)
-)

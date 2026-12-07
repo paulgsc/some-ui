@@ -180,7 +180,7 @@ export function forbiddenMoves(
       if (relaunch && into === "unread" && from !== "unread") return []
       return [`${bite.id}: audio ${from} → ${into}`]
     }),
-    // A bite appears only as said: unkept, keeping, or kept.
+    // A bite appears only as said: queued, unkept, keeping, or kept.
     ...after.flatMap(({ bite, kind }) =>
       was.has(bite.id) || kind !== "home-holds"
         ? []

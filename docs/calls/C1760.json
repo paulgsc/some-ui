@@ -1,0 +1,19 @@
+{
+  "id": "C1760",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/plan.ts",
+    "apps/www/src/lib/clock/observed.ts",
+    "apps/www/src/lib/clock/reckon.ts"
+  ],
+  "chose": "Reach for Clock (#3703): inward first, then rung 3 for the gap only. Inward, the session reaches the following. Study nudges' decideNudge is already 'when should I study', so Clock's slot reminder becomes a case of it (CLK10). ENGAGE's taken/left events and the registry's flow are the practice ground truth, so Clock adds no telemetry (CLK6). The registry's pipelines are what can be queued. The VoiceOf family gains a `day` case (CLK9). Game Week's feed carries SF kickoffs (CLK8). core-utils holds the ISO-week helpers. Outward: Reclaim.ai and Motion habits do the generic free-time fill but are third parties holding the personal schedule, so the mandates rule them out untried; Google Calendar is the same. Cal.com is the wrong shape. Radicale with DAVx5 could hold a weekly template, but the design has no template: facts plus predictors replaced it. ActivityWatch sees less than ENGAGE. What is ours: the day's plan frozen as a hypothesis, the predictors and their bias, and the reconciliation over ENGAGE. Optional rung 1: an .ics export of the plan.",
+  "options": [
+    "build the gap only, wired into nudge, ENGAGE and voice",
+    "a third-party time-blocking app (Reclaim.ai, Motion)",
+    "a self-hosted CalDAV server (Radicale) holding a weekly template"
+  ],
+  "gray": "A new app with its own record and schedule; CLAUDE.md's 'Reach before you build' owes the reach before its first PR, and no earlier call settles it.",
+  "undo": "Delete apps/www/src/lib/clock and close #3703's stories; nothing else reads the module yet.",
+  "refs": ["#3703", "#3704"]
+}
