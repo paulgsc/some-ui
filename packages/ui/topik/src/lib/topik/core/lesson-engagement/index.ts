@@ -21,19 +21,17 @@ import type {
 } from "@topik/lib/topik/core/lesson-feed"
 import type { SetPractice } from "@topik/lib/topik/read-aloud/content"
 
-/** The affordances a word set is offered as. */
-type SetAffordance = "routine-read-aloud" | "routine-lens" | "ready-set"
+/** The places a set's read-aloud sitting is told in (CLK14). */
+const placesOf = (affordance: "routine-read-aloud" | "ready-set"): PlaceOf => ({
+  pipeline: "topik",
+  affordance,
+  surface: "apk",
+})
 
-const AFFORDANCE_OF: Record<SetPractice, SetAffordance> = {
+const AFFORDANCE_OF: Record<SetPractice, string> = {
   "read-aloud": "routine-read-aloud",
   lens: "routine-lens",
 }
-
-/** The places of a set offered as `affordance`; none for the lens's. */
-const placesOf = (affordance: SetAffordance): PlaceOf | null =>
-  affordance === "routine-lens"
-    ? null
-    : { pipeline: "topik", affordance, surface: "apk" }
 
 const offer = (affordance: string, item: string): Offer => ({
   pipeline: "topik",
@@ -82,20 +80,25 @@ function cardOfSet(
   return null
 }
 
-/** The places a routine scene's set opened on `practice` is read in (CLK14). */
-export const routinePlaces = (
-  practice: SetPractice | undefined
-): PlaceOf | null => placesOf(AFFORDANCE_OF[practice ?? "read-aloud"])
+/**
+ * The places a routine scene's set is read aloud in (CLK14), whichever
+ * practice it opened on: the grammar lens's session runs no set machine and
+ * tells none, and a scene opened on the lens and then read aloud is reading
+ * the scene's read-aloud set.
+ */
+export const routinePlaces = (): PlaceOf => placesOf("routine-read-aloud")
 
-/** The places an added set `id` is read in: those of what it is offered as (`offerOfSet`). */
+/**
+ * The places an added set `id` is read in: those of what it is offered as
+ * (`offerOfSet`), and none for a lens set, which is never read aloud.
+ */
 export function placesOfSet(
   items: ReadonlyArray<LessonItem>,
   id: string
 ): PlaceOf | null {
   const held = cardOfSet(items, id)
-  return held === null
-    ? placesOf("ready-set")
-    : routinePlaces(held.session.practice)
+  if (held === null) return placesOf("ready-set")
+  return held.session.practice === "lens" ? null : routinePlaces()
 }
 
 /** What the "From the routine" cards shown offer. */

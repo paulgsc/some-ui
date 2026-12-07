@@ -11,7 +11,7 @@
  * shown and the session plays (Prop. 6.4 (i)). Where the set was opened as
  * an affordance (`placesOf`, CLK14), ENGAGE's places runtime is told the
  * set's place after each step (`read-aloud/set-places`), and the app put
- * away or the drill gone (`watchPlaces`).
+ * away (`hide`, `show`) or the drill gone (`watch`'s stop).
  *
  * Nothing starts until `begin`: a phone plays no audio before the learner's
  * first tap, and a drill that talks before being asked is its own way to lose
@@ -23,12 +23,7 @@ import type { RefObject } from "react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { assertNever, dayOf } from "@some-ui/core-utils"
 import type { EngagementEvent, PlaceOf, VisitPage } from "@some-ui/engagement"
-import {
-  createPlaces,
-  engage,
-  SCREEN_HANDOFF,
-  watchPlaces,
-} from "@some-ui/engagement"
+import { createPlaces, engage, SCREEN_HANDOFF } from "@some-ui/engagement"
 import type { Speaker, Urgency } from "@some-ui/speech"
 import { holdOrShow, useHeld } from "@topik/lib/topik/adapter/hooks/use-held"
 import { SPOKEN_LANGUAGE } from "@topik/lib/topik/core/spoken-language"
@@ -357,9 +352,21 @@ function createRunner(
       state = { ...state, paces: options().paces ?? {} }
       drawSet()
     },
-    hide: (): void => dispatch({ type: "hidden", at: now() }),
-    hold: (): void => dispatch({ type: "held", at: now() }),
-    show: (): void => dispatch({ type: "shown", at: now() }),
+    // The places are put away and shown with the rep itself, after the step:
+    // shown again, the rep's own place (its letters) is the one taken, with
+    // no visit to where it was put away.
+    hide: (): void => {
+      dispatch({ type: "hidden", at: now() })
+      places?.hidden(true)
+    },
+    hold: (): void => {
+      dispatch({ type: "held", at: now() })
+      places?.hidden(false)
+    },
+    show: (): void => {
+      dispatch({ type: "shown", at: now() })
+      places?.hidden(false)
+    },
     dispose: (): void => {
       dispatch({ type: "hidden", at: now() })
       clearTimer()
@@ -367,10 +374,14 @@ function createRunner(
     },
     watch: (page): (() => void) => {
       if (places === null) return (): void => undefined
-      const stop = watchPlaces(places, page)
+      // Hidden and shown again through `hide` and `show` (`useHeld`), never
+      // a listener of its own, which would show the place before the rep.
+      places.hidden(page.visibilityState === "hidden")
       // Back on screen after a stop (a remount): the place it was left in.
       places.at(place)
-      return stop
+      return (): void => {
+        places.at(null)
+      }
     },
   }
 }

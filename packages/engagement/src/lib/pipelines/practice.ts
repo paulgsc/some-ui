@@ -272,7 +272,8 @@ const topik: Pipeline = {
     },
     // "From the routine": the same scene's grammar lens set. Its session
     // (`lens-session`) runs no set machine, so none of these places fires
-    // for it yet, and it declares no flow.
+    // for it yet and it declares no flow; the scene read aloud after it is
+    // told in its read-aloud set's places (CLK14).
     {
       id: "routine-lens",
       surface: "apk",

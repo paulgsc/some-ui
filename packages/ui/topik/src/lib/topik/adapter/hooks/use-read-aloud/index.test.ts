@@ -409,11 +409,14 @@ describe("CLP1: read-aloud tells ENGAGE where the set is", () => {
     const before = engaged.length
     act(() => setVisibility("hidden"))
     expect(told(engaged).slice(before)).toEqual(["left listening > away"])
+    const away = engaged.length
     act(() => setVisibility("visible"))
-    // Shown again, the rep starts over from its letters.
-    expect(told(engaged).at(-1)).toBe("taken")
+    // Shown again, the rep starts over from its letters: one take, of them,
+    // with no visit to where it was put away.
+    expect(told(engaged).slice(away)).toEqual(["taken"])
     expect(result.current.state.phase.name).toBe("glyphs")
-    expect(told(engaged)).toContain("left listening > letters")
+    act(() => setVisibility("hidden"))
+    expect(told(engaged).at(-1)).toBe("left letters > away")
   })
 
   it("is time up once the sitting ran its time", async () => {

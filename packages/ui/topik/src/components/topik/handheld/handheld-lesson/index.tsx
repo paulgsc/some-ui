@@ -405,7 +405,7 @@ export const HandheldLesson = ({
       set: chosen,
       begin: true,
       ...(session ? { practice: session.practice } : {}),
-      places: routinePlaces(session?.practice),
+      places: routinePlaces(),
     })
     return true
   }

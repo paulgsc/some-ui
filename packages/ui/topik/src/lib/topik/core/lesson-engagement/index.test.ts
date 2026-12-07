@@ -64,8 +64,7 @@ describe("CLP1: a set is read in the places of what it is offered as", () => {
       affordance: "routine-read-aloud",
       surface: "apk",
     })
-    expect(routinePlaces("read-aloud")).toEqual(placesOfSet(items, "scene/a-r"))
-    expect(routinePlaces(undefined)).toEqual(placesOfSet(items, "scene/a-r"))
+    expect(routinePlaces()).toEqual(placesOfSet(items, "scene/a-r"))
     expect(placesOfSet(items, "picked")).toEqual({
       pipeline: "topik",
       affordance: "ready-set",
@@ -81,8 +80,8 @@ describe("CLP1: a set is read in the places of what it is offered as", () => {
     }
   })
 
-  it("gives the grammar lens none: its session runs no set machine", () => {
+  it("gives a lens set none, its session running no set machine; a scene read aloud after the lens is its read-aloud set", () => {
     expect(placesOfSet(items, "scene/a-l")).toBeNull()
-    expect(routinePlaces("lens")).toBeNull()
+    expect(routinePlaces()).toMatchObject({ affordance: "routine-read-aloud" })
   })
 })
