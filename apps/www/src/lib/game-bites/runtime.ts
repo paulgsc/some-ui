@@ -600,13 +600,29 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
           // Refused, changing nothing, unless the bite may still be undone.
           const step = stepGameBites(bites, { kind: "undone", id }, ports.now())
           if (typeof step === "string") throw new BiteRefusedError(step)
-          // A saved copy left behind (`unpark` refused) goes first: a kill
-          // after the record lets the bite go must find no copy to bring
-          // it back from.
+          // A saved copy or a keeping note left behind (`unpark` or a note
+          // clear refused) goes first: a kill after the record lets the
+          // bite go must find nothing to bring it back from. Refused,
+          // changing nothing, if either can't go.
           await shelf.remove([`${PARKED_PREFIX}${id}`])
+          const notes = readKeeping()
+          if (
+            notes.some((note) => note.id === id) &&
+            !writeKeeping(notes.filter((note) => note.id !== id))
+          )
+            throw new BiteRefusedError("storage would not let it go")
           apply({ kind: "undone", id })
-          await shelf.remove([id])
-          onShelf([id], false)
+          // Undone from here: audio the shelf won't let go stays, named by
+          // nothing, and is said to the log.
+          try {
+            await shelf.remove([id])
+            onShelf([id], false)
+          } catch (error) {
+            reportFailure({
+              port: "game bites (an undone bite's audio)",
+              error: toIntentError(error),
+            })
+          }
           return "undone"
         } catch (error) {
           if (error instanceof BiteRefusedError && error.why === "on-its-way")

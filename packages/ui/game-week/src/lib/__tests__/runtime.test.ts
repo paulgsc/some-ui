@@ -24,6 +24,8 @@ type MemoryStore = BiteStore & {
   failKeep: boolean
   /** A refused keep could still save the bite on the phone. */
   saves: boolean
+  /** What `undo` answers: thrown away, too late, or refused by the phone. */
+  undoAs: "undone" | "on-its-way" | "refused"
   /** What `amend` answers for a bite it knows. */
   amendAs: "noted" | "on-its-way"
   /** A later try keeps every held bite, and the listeners hear of it. */
@@ -37,6 +39,7 @@ function memoryStore(failKeep = false): MemoryStore {
     held: new Map(),
     failKeep,
     saves: false,
+    undoAs: "undone",
     amendAs: "noted",
     retry(): void {
       for (const [id, bite] of store.held) store.kept.set(id, bite)
@@ -61,7 +64,10 @@ function memoryStore(failKeep = false): MemoryStore {
       return Promise.resolve(store.amendAs)
     },
     release: () => Promise.resolve(),
-    undo: (id): Promise<"undone"> => {
+    undo: (id): Promise<"undone" | "on-its-way"> => {
+      if (store.undoAs === "refused")
+        return Promise.reject(new Error("blocked"))
+      if (store.undoAs === "on-its-way") return Promise.resolve("on-its-way")
       store.kept.delete(id)
       store.held.delete(id)
       return Promise.resolve("undone")
@@ -229,6 +235,27 @@ describe("createGameWeek", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(store.kept.size).toBe(0)
     detach()
+  })
+
+  it("says why an Undo didn't throw the bite away: too late, or the phone wouldn't", async () => {
+    vi.useFakeTimers()
+    for (const [undoAs, notice] of [
+      ["on-its-way", NOTICES.tooLateToUndo],
+      ["refused", NOTICES.notUndone],
+    ] as const) {
+      const store = memoryStore()
+      store.undoAs = undoAs
+      const runtime = createGameWeek(ports(store))
+      const detach = runtime.attach()
+      runtime.dispatch({ type: "say", said: { how: "said-first" } })
+      await vi.advanceTimersByTimeAsync(0)
+      runtime.dispatch({ type: "done" })
+      await vi.advanceTimersByTimeAsync(0)
+      runtime.dispatch({ type: "undo" })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(runtime.getSnapshot().notice, undoAs).toBe(notice)
+      detach()
+    }
   })
 
   it("Undo throws away a bite the store still holds", async () => {

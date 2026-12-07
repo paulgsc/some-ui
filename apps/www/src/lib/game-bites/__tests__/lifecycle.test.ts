@@ -330,9 +330,14 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         // returns. A refused Undo leaves the bite where it was.
         if (id !== undefined) {
           undone.add(id)
-          page.store.undo(id).catch(() => {
-            undone.delete(id)
-          })
+          page.store.undo(id).then(
+            (outcome) => {
+              if (outcome === "on-its-way") undone.delete(id)
+            },
+            () => {
+              undone.delete(id)
+            }
+          )
         }
         break
       }

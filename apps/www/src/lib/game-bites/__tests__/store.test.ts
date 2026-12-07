@@ -485,6 +485,42 @@ describe("GB2: a bite storage refused, across a restart (GWB20)", () => {
     expect(store.places().map(({ bite: { id } }) => id)).toEqual(["b2"])
   })
 
+  it("lets an undone bite go though the shelf won't let its audio go", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const store = createGameBites({ storage, shelf, ...world().ports })
+    await store.keep(bite("b1", T0 + 600_000), new Blob(["said"]))
+    shelf.remove = (ids): Promise<void> =>
+      ids.includes("b1")
+        ? Promise.reject(new Error("blocked"))
+        : Promise.resolve()
+    await expect(store.undo("b1")).resolves.toBe("undone")
+    expect(store.getSnapshot()).toEqual([])
+  })
+
+  it("takes a kept bite's leftover keeping note off before Undo lets it go", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    storage.map.set(
+      "some-ui:game-bites",
+      JSON.stringify([bite("b1", T0 + 600_000)])
+    )
+    await shelf.put("b1", new Blob(["said"]))
+    const store = createGameBites({ storage, shelf, ...world().ports })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // Left after launch by a keep whose note clear storage refused.
+    storage.map.set(
+      "some-ui:game-bites.keeping",
+      JSON.stringify([bite("b1", T0 + 600_000)])
+    )
+    // Killed after the record lets the bite go, before its audio goes.
+    shelf.remove = (ids): Promise<void> =>
+      ids.includes("b1") ? new Promise(() => undefined) : Promise.resolve()
+    void store.undo("b1")
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(storage.map.get("some-ui:game-bites.keeping")).toBe("[]")
+  })
+
   it("leaves a saved copy whose audio is gone as found, and holds nothing for it", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()

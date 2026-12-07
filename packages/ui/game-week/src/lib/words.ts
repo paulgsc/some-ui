@@ -69,7 +69,8 @@ export const NOTICES = {
     "That bite is saved on this phone, but couldn't be added to your bites yet. The app keeps trying, and it can go home once it's added.",
   thrownAway: "Thrown away. Nothing kept.",
   tooLateToUndo: "Too late to undo: that bite is on its way home.",
-  notUndone: "Couldn't throw that bite away. It's still on this phone.",
+  notUndone:
+    "Couldn't throw that bite away, so it stays and goes home as it is. Undo can't be tried again.",
   notNoted:
     "Couldn't note what that was about. Home works it out from what you said.",
   keptNow: "That bite is kept on this phone now.",
