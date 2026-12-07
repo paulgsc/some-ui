@@ -167,10 +167,14 @@ function gameFields(
   if (about == null) return undefined
   const fields: Record<string, string> = {}
   if (about.label != null) fields.label = about.label
-  // Placed by its time: the game it was placed in, and that it was (GWB22).
+  // A bite about a game today (GWB22): its day, and, once home placed it by
+  // its time, the game; unplaced or not looked at yet, home names its day
+  // again where the game would be.
   if (about.placedFrom != null) {
     fields.placedFrom = about.placedFrom
-    if (about.game != null) fields.placedGame = about.game
+    if (about.game != null && !about.game.startsWith("day:")) {
+      fields.placedGame = about.game
+    }
   }
   const { scenario, strip, started, unit, unitSide } = about.bite ?? {}
   if (scenario != null) fields.scenario = scenario

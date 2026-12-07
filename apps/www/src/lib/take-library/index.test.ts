@@ -375,16 +375,17 @@ describe("one home for every take", () => {
               match: { method: "nearest", reason: null, play: null },
             },
           },
-          // One home couldn't place, and why; a day that isn't one reads as none.
+          // One home couldn't place, and why: home names its day where the
+          // game would be.
           {
             ...studio,
             id: "b6",
             kind: "game",
             ref: "day:2026-12-07",
             about: {
-              key: null,
-              game: null,
-              placedFrom: "day:someday",
+              key: "game:day:2026-12-07",
+              game: "day:2026-12-07",
+              placedFrom: "day:2026-12-07",
               label: null,
               bite: null,
               match: { method: "unplaced", reason: "several_in_play" },
@@ -456,6 +457,7 @@ describe("one home for every take", () => {
       },
     })
     expect(page?.takes[9]?.fields).toEqual({
+      placedFrom: "day:2026-12-07",
       matchedBy: "unplaced",
       matchReason: "several_in_play",
     })
