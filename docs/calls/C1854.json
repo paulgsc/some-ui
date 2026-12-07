@@ -1,0 +1,20 @@
+{
+  "id": "C1854",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:docs/identity.md",
+    "server:apps/servers/file_host/src/routes/app_events.rs",
+    "server:apps/servers/file_host/src/handlers/app_events.rs",
+    "server:crates/db/app_event/src/lib.rs"
+  ],
+  "chose": "Amend app_event's privacy invariant (34) so its subject may read back its own `left` events of the affordances asked (ids, place, next and instants only, at most 35 days, 16 affordances and WINDOW_READ events a read) at GET /api/v1/app-events/lefts, so Clock finds its sittings on the phone; who may read the table does not move, only the shape: its own events beside its counts.",
+  "options": [
+    "amend invariant 34 so the subject reads back its own lefts",
+    "home returns sittings, computed from the lefts",
+    "no route: Clock counts only what the phone holds locally"
+  ],
+  "gray": "Invariant 34 said app_event is readable only as counts; serving the subject's own events widens the shape it gets back without widening who reads it, and which lefts make a sitting is the phone's classification, so no check settles which side should do the work.",
+  "undo": "Drop GET /app-events/lefts from routes::app_events and restore invariant 34's wording in docs/identity.md; app_event_repo::lefts can stay, since Rust Rounds' week record reads its ticket opens through it.",
+  "refs": ["#3703", "#3761"]
+}
