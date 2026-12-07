@@ -82,6 +82,10 @@ import type { RankedEntry } from "./ranked"
 import { nextUnit, otherSide, rankedList, unitOf } from "./ranked"
 import { keptLine, NOTICES } from "./words"
 
+/** Whether `notice` says a bite isn't kept yet, which news of it being kept replaces. */
+const notYetKept = (notice: string | null): boolean =>
+  notice === NOTICES.notKept || notice === NOTICES.savedNotKept
+
 /**
  * How many of the game's bites show under the recorder, newest first
  * (GWB14, #3039): enough to see the last few just said, while the screen
@@ -242,13 +246,23 @@ type GameWeekSignal =
     }
   | { readonly type: "takeFailed" }
   | { readonly type: "kept"; readonly id: string }
-  | { readonly type: "keepFailed"; readonly id: string }
+  | {
+      readonly type: "keepFailed"
+      readonly id: string
+      /** Saved on this phone with its audio; otherwise held in memory only. */
+      readonly saved: boolean
+    }
   | {
       readonly type: "amendFailed"
       /** The bite was already on its way home, as it was. */
       readonly onItsWay: boolean
     }
-  | { readonly type: "undoFailed"; readonly id: string }
+  | {
+      readonly type: "undoFailed"
+      readonly id: string
+      /** Too late: on its way home. Otherwise the phone wouldn't let it go. */
+      readonly onItsWay: boolean
+    }
   /** What the store keeps now, after a change. */
   | { readonly type: "stored"; readonly bites: ReadonlyArray<StoredBite> }
   | Extract<TakePatternEvent, { type: "loaded" | "played" }>
@@ -813,8 +827,7 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
       if (entry.held)
         return stay({
           ...settled,
-          notice:
-            state.notice === NOTICES.notKept ? NOTICES.keptNow : state.notice,
+          notice: notYetKept(state.notice) ? NOTICES.keptNow : state.notice,
         })
       // Kept after the next bite was taken: Undo offers only the bite on
       // screen, so this one may go home now.
@@ -837,14 +850,11 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
           each === entry ? { ...each, held: true } : each
         ),
       }
+      const notice = event.saved ? NOTICES.savedNotKept : NOTICES.notKept
       // Not the bite on screen any more: no Undo for it either.
-      if (state.lastTaken !== event.id)
-        return stay({ ...held, notice: NOTICES.notKept })
+      if (state.lastTaken !== event.id) return stay({ ...held, notice })
       const offered = offerUndo(held, entry)
-      return {
-        ...offered,
-        state: { ...offered.state, notice: NOTICES.notKept },
-      }
+      return { ...offered, state: { ...offered.state, notice } }
     }
 
     case "answer": {
@@ -922,7 +932,7 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
 
     case "amendFailed": {
       // That the bite itself isn't kept yet is the news that matters more.
-      if (state.notice === NOTICES.notKept) return stay(state)
+      if (notYetKept(state.notice)) return stay(state)
       return stay({
         ...state,
         notice: event.onItsWay ? NOTICES.tooLateToNote : NOTICES.notNoted,
@@ -940,11 +950,12 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     }
 
     case "undoFailed": {
-      // Still kept, and on its way home: its row comes back.
+      // Still kept, on its way home or still on this phone: its row comes
+      // back.
       return stay({
         ...state,
         undoing: state.undoing.filter((id) => id !== event.id),
-        notice: NOTICES.tooLateToUndo,
+        notice: event.onItsWay ? NOTICES.tooLateToUndo : NOTICES.notUndone,
       })
     }
 

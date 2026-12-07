@@ -11,7 +11,10 @@
  * A bite's places, in the order it moves through them:
  * - `queued`: handed to the store, its keep waiting its turn behind another
  *   call, in memory only;
- * - `unkept`: recorded, refused by storage, held in memory to try again;
+ * - `unkept`: recorded, refused by storage and by the shelf, held in memory
+ *   only to try again, so closing the app loses it;
+ * - `parked`: refused by storage, saved with its audio on the shelf to try
+ *   again, so a relaunch finds it (GWB20, #3719);
  * - `keeping`: noted, its audio being written;
  * - `held-back`: kept, its Undo still open (`holdUntil` to come);
  * - `on-its-way`: kept, for the voice lane to copy for home;
@@ -29,6 +32,7 @@ import { isReady } from "./model"
 export type BitePlace =
   | { readonly kind: "queued"; readonly bite: KeptBite }
   | { readonly kind: "unkept"; readonly bite: KeptBite }
+  | { readonly kind: "parked"; readonly bite: KeptBite }
   | { readonly kind: "keeping"; readonly bite: KeptBite }
   | { readonly kind: "held-back"; readonly bite: StoredBite }
   | { readonly kind: "on-its-way"; readonly bite: StoredBite }
@@ -48,8 +52,10 @@ export type BiteStores = {
   readonly record: ReadonlyArray<StoredBite>
   /** Noted before a bite's audio is written, so a launch after a stop between the two finds it. */
   readonly keeping: ReadonlyArray<KeptBite>
-  /** Refused by storage, held in memory to try again. */
+  /** Refused by storage and the shelf, held in memory only to try again. */
   readonly unkept: ReadonlyArray<KeptBite>
+  /** Refused by storage, saved on the shelf with its audio to try again. */
+  readonly parked: ReadonlyArray<KeptBite>
   /** Handed to the store, waiting for their keep's turn, in memory. */
   readonly queued: ReadonlyArray<KeptBite>
   /**
@@ -79,7 +85,8 @@ function recorded(
 /**
  * Every bite any store names, each once, at its place at `now`: the
  * record's in its order, then those only noted as being kept, then those
- * held to try again, then those waiting for their keep.
+ * saved on the shelf to try again, then those held in memory to try again,
+ * then those waiting for their keep.
  */
 export function placesOf(
   stores: BiteStores,
@@ -98,6 +105,9 @@ export function placesOf(
     ...stores.keeping
       .filter(once)
       .map((bite): BitePlace => ({ kind: "keeping", bite })),
+    ...stores.parked
+      .filter(once)
+      .map((bite): BitePlace => ({ kind: "parked", bite })),
     ...stores.unkept
       .filter(once)
       .map((bite): BitePlace => ({ kind: "unkept", bite })),
@@ -118,13 +128,17 @@ export type Gone = "undone" | "lost"
  * Staying put is always allowed.
  *
  * `keeping` → `unkept` is a keep whose audio or record write failed;
- * `queued` → `unkept` one refused before it noted the bite.
+ * `queued` → `unkept` one refused before it noted the bite. Either goes on
+ * to `parked` once the shelf takes it; `keeping` → `parked` is a parked
+ * bite's try that failed again.
+ * A parked bite is never lost: only Undo or its keep takes it off the
+ * shelf.
  *
  * The table says what the code does, defects included:
  * - `lost` happens only when the page goes (`mayMove`'s `relaunch`): a
- *   queued or unkept bite, held only in memory, and a keeping note whose
- *   audio never reached the shelf, which names nothing to keep (GWB20,
- *   #3719);
+ *   queued bite, or an unkept one the shelf refused too, both in memory
+ *   only, and a keeping note whose audio never reached the shelf, which
+ *   names nothing to keep (GB2's Tolerance);
  * - `on-its-way` → `held-back` is the device's clock going back before home
  *   holds the bite: its Undo opens again, though the voice lane may already
  *   have sent it (`./model`'s `isReady`; GWB25, #3726).
@@ -134,8 +148,9 @@ export const MOVES: Readonly<
 > = {
   // A keep notes the bite before anything else, so it passes through keeping.
   queued: ["keeping", "unkept", "lost"],
-  unkept: ["keeping", "undone", "lost"],
-  keeping: ["unkept", "held-back", "on-its-way", "lost"],
+  unkept: ["keeping", "parked", "undone", "lost"],
+  parked: ["keeping", "undone"],
+  keeping: ["unkept", "parked", "held-back", "on-its-way", "lost"],
   "held-back": ["on-its-way", "undone"],
   "on-its-way": ["home-holds", "held-back"],
   "home-holds": [],
@@ -180,7 +195,7 @@ export function forbiddenMoves(
       if (relaunch && into === "unread" && from !== "unread") return []
       return [`${bite.id}: audio ${from} → ${into}`]
     }),
-    // A bite appears only as said: queued, unkept, keeping, or kept.
+    // A bite appears only as said: queued, unkept, parked, keeping, or kept.
     ...after.flatMap(({ bite, kind }) =>
       was.has(bite.id) || kind !== "home-holds"
         ? []

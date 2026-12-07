@@ -83,18 +83,18 @@ function phone(feed = fixtureFeed(() => NOW)): Phone {
       player,
       store: {
         audio: () => Promise.resolve(new Blob(["said"])),
-        keep: (bite): Promise<void> => {
+        keep: (bite): Promise<"kept"> => {
           if (store.failKeep) return Promise.reject(new Error("full"))
           store.bites = [...store.bites, bite]
           store.changed()
-          return Promise.resolve()
+          return Promise.resolve("kept")
         },
         amend: () => Promise.resolve("noted"),
         release: () => Promise.resolve(),
-        undo: (id): Promise<void> => {
+        undo: (id): Promise<"undone"> => {
           store.bites = store.bites.filter((bite) => bite.id !== id)
           store.changed()
-          return Promise.resolve()
+          return Promise.resolve("undone")
         },
         isKept: () => !store.failKeep,
         getSnapshot: () => store.bites,
@@ -138,6 +138,7 @@ const playOnRow = (): HTMLElement | null =>
 
 const WAITING = {
   notKept: 0,
+  saved: 0,
   unread: { bites: 0, whole: 0 },
   waiting: 2,
   refused: 0,

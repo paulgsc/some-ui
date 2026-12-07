@@ -63,9 +63,13 @@ export const NOTICES = {
   tooShort: TAKE_ENDING_WORDS.short,
   notTaken: "That one couldn't be kept. Try again?",
   notKept:
-    "That bite couldn't be kept on this phone yet. The app holds it and keeps trying while it's open.",
+    "That bite couldn't be kept on this phone yet. The app keeps trying while it's open, and the line below says whether closing it would lose the bite.",
+  savedNotKept:
+    "That bite is saved on this phone, but couldn't be added to your bites yet. The app keeps trying, and it can go home once it's added.",
   thrownAway: "Thrown away. Nothing kept.",
   tooLateToUndo: "Too late to undo: that bite is on its way home.",
+  notUndone:
+    "Couldn't throw that bite away, so it stays and goes home as it is. Undo can't be tried again.",
   notNoted:
     "Couldn't note what that was about. Home works it out from what you said.",
   keptNow: "That bite is kept on this phone now.",
@@ -181,8 +185,15 @@ export function outboxLine(view: OutboxView): string {
   if (view.notKept > 0) {
     lines.push(
       view.notKept === 1
-        ? "1 bite couldn't be kept on this phone yet. The app keeps trying while it's open."
-        : `${view.notKept} bites couldn't be kept on this phone yet. The app keeps trying while it's open.`
+        ? "1 bite is held only while the app is open: closing it loses the bite."
+        : `${view.notKept} bites are held only while the app is open: closing it loses them.`
+    )
+  }
+  if (view.saved > 0) {
+    lines.push(
+      view.saved === 1
+        ? "1 bite is saved on this phone but isn't among your bites yet. It goes home once the app can add it."
+        : `${view.saved} bites are saved on this phone but aren't among your bites yet. They go home once the app can add them.`
     )
   }
   const { bites: unread, whole } = view.unread

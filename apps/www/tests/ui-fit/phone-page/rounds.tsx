@@ -146,6 +146,7 @@ const RustFixture = ({ refine }: { refine: boolean }): JSX.Element => {
 
 const WAITING = {
   notKept: 0,
+  saved: 0,
   unread: { bites: 0, whole: 0 },
   waiting: 2,
   refused: 0,
@@ -180,13 +181,15 @@ function gameWeekPorts(): { ports: GameWeekPorts; actions: FitActions } {
     player: simulatedPlayer(),
     store: {
       audio: () => Promise.resolve(new Blob(["said"])),
-      keep: (bite) => keepNow([...kept, bite]),
+      keep: (bite) => keepNow([...kept, bite]).then(() => "kept" as const),
       amend: () => Promise.resolve("noted"),
       release: () => Promise.resolve(),
       undo: (id) =>
         undoes
-          ? keepNow(kept.filter((bite) => bite.id !== id))
-          : Promise.reject(new Error("on its way")),
+          ? keepNow(kept.filter((bite) => bite.id !== id)).then(
+              () => "undone" as const
+            )
+          : Promise.resolve("on-its-way" as const),
       isKept: () => true,
       getSnapshot: () => kept,
       subscribe: (listener) => {
