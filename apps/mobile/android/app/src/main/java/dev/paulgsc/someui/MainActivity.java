@@ -50,6 +50,7 @@ public class MainActivity extends BridgeActivity {
             case "WingStudio": return "/journal";
             case "WingJobs": return "/jobs";
             case "WingCast": return "/cast";
+            case "WingClock": return "/clock";
             default: return null;
         }
     }

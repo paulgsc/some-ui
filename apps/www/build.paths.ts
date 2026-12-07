@@ -576,6 +576,13 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       module: "apps/www/src/routes/_dashboard/_apk**",
       why: SHARED_ROUTE_TREE,
     },
+    // Clock's page chunk (CLK3) keeps its records: off lan's path, as its route is.
+    ...[
+      "apps/www/src/lib/clock/record.ts",
+      "apps/www/src/lib/clock/records.ts",
+    ].map(
+      (module): Debt => ({ profile: "lan", module, why: SHARED_ROUTE_TREE })
+    ),
     ...(["lan"] as const).flatMap(
       (profile): Array<Debt> =>
         [
