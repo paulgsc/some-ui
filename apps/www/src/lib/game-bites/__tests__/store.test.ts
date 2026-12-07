@@ -850,7 +850,7 @@ describe("createGameBites", () => {
     }
   })
 
-  it("tries a held bite again, and sets its retry, though noting holds failed when the page came back (GWB25)", async () => {
+  it("tries a held bite again when the page comes back, though noting holds failed (GWB25)", async () => {
     const storage = memoryStorage(true)
     const clock = world()
     // The next two clock reads fail: the wake's, then the noting's.
@@ -868,12 +868,12 @@ describe("createGameBites", () => {
     await expect(store.keep(bite("b1"), new Blob(["x"]))).resolves.toBe("saved")
     const said: Array<string> = []
     const stop = addFailureSink(({ port }) => said.push(port))
+    storage.refuse = false
     broken = 2
     await clock.show()
     stop()
     expect(said).toEqual(["game bites wake", "game bites (on its way)"])
-    storage.refuse = false
-    await clock.advance(RETRY_MS)
+    // Tried at once, not left to its retry.
     expect(store.isKept("b1")).toBe(true)
   })
 
