@@ -73,6 +73,11 @@ const bite = (id: string, holdUntil: number): KeptBite => ({
   holdUntil,
 })
 
+/** Lets a new page read its stores: the device's shelf answers within a tick. */
+async function settle(): Promise<void> {
+  for (let tick = 0; tick < 200; tick++) await Promise.resolve()
+}
+
 /** A whole number below `n`, seeded, so a failing walk can be run again. */
 function random(seed: number): (n: number) => number {
   const draw = unitIntervalsBySeed(seed)
@@ -438,32 +443,30 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       const ticks = malformed === null ? pick(10) : 0
       const watched = await watch(before, ticks, `${label}, before a kill`)
       // The page ran on while the watch returned: seen at the kill itself.
-      check(watched, `${label}, at the kill`)
-      const mid = page.store.places()
+      // Not when a newer build's entry was just written: the old page's
+      // read would copy it aside, which is the new page's work to do.
+      let mid = watched
+      if (malformed === null) {
+        check(watched, `${label}, at the kill`)
+        mid = page.store.places()
+      }
       trace.push(`${step}, killed after ${String(ticks)} ticks`)
       page.kill()
       page = open()
-      // The new page reads what was saved on the shelf before it says where
-      // each bite is (the device's shelf answers within a tick); a bite
-      // saved there was never gone.
-      for (let tick = 0; tick < 200; tick++) await Promise.resolve()
-      check(mid, `${label} (relaunch)`, true)
       if (malformed !== null && pick(2) === 0) {
-        // Killed again partway through the new page's recovery of it.
+        // Killed again partway through the new page's recovery of it,
+        // before it has settled, and another opened.
         const again = pick(10)
-        const during = await watch(
-          page.store.places(),
-          again,
-          `${label} (recovering)`,
-          true
-        )
+        for (let tick = 0; tick < again; tick++) await Promise.resolve()
         trace.push(`killed again after ${String(again)} ticks of recovery`)
         page.kill()
         page = open()
-        // As at the first relaunch: the shelf is read before places are.
-        for (let tick = 0; tick < 200; tick++) await Promise.resolve()
-        check(during, `${label} (relaunch again)`, true)
       }
+      // The new page reads what was saved on the shelf before it says where
+      // each bite is (the device's shelf answers within a tick); a bite
+      // saved there was never gone.
+      await settle()
+      check(mid, `${label} (relaunch)`, true)
       // The new page's recovery is the kill's too: a note whose audio never
       // reached the shelf is dropped there.
       await watch(page.store.places(), 20, `${label} (after the kill)`, true)
