@@ -83,6 +83,9 @@ const parkedBlob = (bite: KeptBite): Blob =>
   new Blob([JSON.stringify(bite)], { type: "application/json" })
 
 /** How long a bite the phone could not keep waits before another try. */
+/** The longest a timer waits (2^31 - 1 ms); a longer one fires at once. */
+export const LONGEST_WAIT_MS = 2_147_483_647
+
 export const RETRY_MS = 30_000
 
 export type GameBitesPorts = {
@@ -226,8 +229,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   /**
    * Wakes the listeners when the earliest hold still to come runs out. A
    * bite already on its way has no hold left to wait for, whatever the
-   * clock says: the record keeps it for good, and a clock set far back
-   * would otherwise wake the store over and over for it.
+   * clock says, so it sets no wake. A hold a clock set far back puts
+   * weeks away is waited for in steps a timer can take
+   * (`LONGEST_WAIT_MS`), never one it overflows into firing at once.
    */
   function wakeAtNextHold(): void {
     cancelWake?.()
@@ -240,14 +244,16 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         .filter((at) => at > now)
     )
     if (!Number.isFinite(next)) return
-    cancelWake = ports.after(next - now, () => {
+    // A timer can't wait longer than this; past it, the wake comes early,
+    // notes nothing, and is set again.
+    cancelWake = ports.after(Math.min(next - now, LONGEST_WAIT_MS), () => {
       cancelWake = null
       try {
         // A write tells the readers itself.
         if (!settleHolds()) notify()
       } catch (error) {
         reportFailure({
-          port: "game bites (on its way)",
+          port: "game bites (wake)",
           error: toIntentError(error),
         })
       } finally {
