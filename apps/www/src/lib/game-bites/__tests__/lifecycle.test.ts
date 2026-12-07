@@ -6,6 +6,29 @@
  * nine ticks into any call, even mid-keep.
  * A kill is a new store over the same storage and shelf, the old one's
  * writes stopped where they stood.
+ *
+ * GB2 (promise): every bite said is on this phone or on home, across any
+ * kill or reload.
+ * - Family: a kill at any tick of any call × storage and shelf refusing ×
+ *   home's word × what the record or the keeping notes hold (an entry a
+ *   newer build wrote).
+ * - Proof: this walk, whose table allows a loss only with its page, and
+ *   only as `MOVES` documents it, with a newer build's entry read at a
+ *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
+ *   "GB2", which holds the keeping notes too (copied aside, counted, and
+ *   never written over when storage is too full to copy them); KR1's harness
+ *   over the store (`lib/__tests__/kept-records.test.ts`).
+ * - Tolerance: until GWB20 (#3719), a bite held only in memory, or noted
+ *   with its audio not yet on the shelf, is lost with its page; until GWB25
+ *   (#3726), a clock stepping back reopens a sent bite's Undo; until GWB26
+ *   (#3731), the bites in a copy an earlier build set aside whole stay in
+ *   that copy, kept and unsent, and only its entries this build can't read
+ *   are counted, so its readable bites are not shown; keeping notes left
+ *   as found at launch (they can't be read whole and copied aside, or the
+ *   record can't be) keep their bites `keeping`, on the phone and not
+ *   counted on screen, until a launch with room. A copy that is no list at all (a
+ *   write cut short) keeps its bites in the copy, unread, and is said as
+ *   part of the record that can't be read.
  */
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -28,6 +51,10 @@ import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites } from "@/lib/game-bites/runtime"
 
 const T0 = Date.UTC(2026, 11, 7, 21)
+/** Where the store keeps its record (`../runtime`). */
+const RECORD = "some-ui:game-bites"
+/** Where it notes a bite whose audio is being written (`../runtime`). */
+const NOTES = "some-ui:game-bites.keeping"
 const HOLD_MS = 5_000
 
 const bite = (id: string, holdUntil: number): KeptBite => ({
@@ -128,6 +155,14 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   const gone = new Set<string>()
   const undone = new Set<string>()
   let count = 0
+  /** The id of an entry a newer build just wrote, until the relaunch reads it. */
+  let malformed: string | null = null
+  /** Which key that entry was written into. */
+  let malformedIn = RECORD
+  /** The bite noted beside it in the notes, whose audio is on the shelf. */
+  let noted: string | null = null
+  /** What the store counted as unread before that entry was written. */
+  let unreadBefore = 0
 
   type Page = { store: GameBites; kill: () => void; shown: () => void }
   const open = (): Page => {
@@ -253,7 +288,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const some = (): string | undefined =>
       ids.length === 0 ? undefined : ids[pick(ids.length)]
     let step: string
-    switch (pick(10)) {
+    switch (pick(11)) {
       case 0:
       case 1: {
         // One bite, or two said back to back, the second queued behind the
@@ -326,22 +361,89 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         clock.pass(-2 * HOLD_MS)
         break
       }
+      case 10: {
+        // A newer build wrote an entry this one can't read, in the record
+        // or in the keeping notes, and this build opens next: a relaunch,
+        // below. In the notes it sits beside a bite noted with its audio on
+        // the shelf, which recovery must not lose.
+        const into = pick(2) === 0 ? RECORD : NOTES
+        const raw = phone.storage.map.get(into)
+        const entries: unknown = raw === undefined ? [] : JSON.parse(raw)
+        if (Array.isArray(entries)) {
+          unreadBefore = page.store.unread().bites
+          malformed = `bad${String(n)}`
+          malformedIn = into
+          const beside: Array<unknown> = []
+          if (into === NOTES) {
+            count += 1
+            noted = `b${String(count)}`
+            said.add(noted)
+            phone.audio.set(noted, new Blob([noted]))
+            beside.push(bite(noted, clock.now() + HOLD_MS))
+          }
+          phone.storage.map.set(
+            into,
+            JSON.stringify([...entries, ...beside, { id: malformed }])
+          )
+        }
+        step = `a newer build's entry in the ${into === RECORD ? "record" : "notes"}`
+        break
+      }
       default: {
-        throw new Error("pick(10) is below 10")
+        throw new Error("pick(11) is below 11")
       }
     }
     const label = `${String(n)} ${step}`
     // A third of the time the page dies before the call is done.
-    if (pick(3) === 0) {
-      const ticks = pick(10)
+    if (malformed !== null || pick(3) === 0) {
+      const ticks = malformed === null ? pick(10) : 0
       const mid = await watch(before, ticks, `${label}, before a kill`)
       trace.push(`${step}, killed after ${String(ticks)} ticks`)
       page.kill()
       page = open()
       check(mid, `${label} (relaunch)`, true)
+      if (malformed !== null && pick(2) === 0) {
+        // Killed again partway through the new page's recovery of it.
+        const again = pick(10)
+        const during = await watch(
+          page.store.places(),
+          again,
+          `${label} (recovering)`,
+          true
+        )
+        trace.push(`killed again after ${String(again)} ticks of recovery`)
+        page.kill()
+        page = open()
+        check(during, `${label} (relaunch again)`, true)
+      }
       // The new page's recovery is the kill's too: a note whose audio never
       // reached the shelf is dropped there.
       await watch(page.store.places(), 20, `${label} (after the kill)`, true)
+      // The bite noted beside a newer build's entry is somewhere once the
+      // new page has recovered: never lost while its audio is on the shelf.
+      if (noted !== null) {
+        const id = noted
+        if (!page.store.places().some(({ bite: { id: at } }) => at === id))
+          problems.push(`${label}: ${id}, noted with its audio, is lost`)
+        noted = null
+      }
+      if (malformed !== null) {
+        // Copied aside whole and counted; or, with storage full, left where
+        // it was written, untouched. Never dropped.
+        const id = malformed
+        const copied = [...phone.storage.map].some(
+          ([key, value]) =>
+            key.startsWith(`${malformedIn}.unreadable.`) && value.includes(id)
+        )
+        // Left only when storage takes nothing new, and so can't copy it.
+        const left =
+          phone.storage.full &&
+          phone.storage.map.get(malformedIn)?.includes(id) === true
+        // Counted: one more than before it was written.
+        if (!(copied || left) || page.store.unread().bites <= unreadBefore)
+          problems.push(`${label}: ${id} is dropped, or not counted`)
+        malformed = null
+      }
     } else {
       trace.push(step)
       await watch(before, 20, label)
@@ -412,5 +514,7 @@ describe("where a game bite is", () => {
         (move) => !seenAudio.has(move)
       )
     ).toEqual([])
-  })
+    // Seconds here, several on a busy CI runner: 300 walks, each logging
+    // every refusal it makes.
+  }, 30_000)
 })

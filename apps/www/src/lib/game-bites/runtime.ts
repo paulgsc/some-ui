@@ -25,8 +25,10 @@
  * or note names stays on the shelf. Once home holds a bite (its voice note
  * and `game_bite` row, kept for good), the record notes since when and the
  * bite's audio leaves the phone; the record of the bite stays (owner,
- * 2026-10-29, #2080; docs/discard-sites.md). An unreadable record is moved
- * aside, never written over, and lets nothing go.
+ * 2026-10-29, #2080; docs/discard-sites.md). A record or keeping notes
+ * this build can't read whole are copied aside before anything writes over
+ * them (GB2); the bites it can read stay, and the rest is counted (`unread`)
+ * and never sent.
  *
  * The store wakes itself when the earliest hold runs out, so the voice lane
  * copies a bite whose Undo closed with nobody on the screen.
@@ -40,15 +42,30 @@
  * only as kept.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { createListeners, openRecord, writeRecord } from "@some-ui/core-utils"
-import type { BiteStore, KeptBite, StoredBite } from "@some-ui/game-week"
+import {
+  createListeners,
+  openKept,
+  quarantined,
+  writeKept,
+} from "@some-ui/core-utils"
+import type {
+  BiteStore,
+  KeptBite,
+  StoredBite,
+  Unread,
+} from "@some-ui/game-week"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 
 import type { BitePlace } from "./lifecycle"
 import { placesOf } from "./lifecycle"
 import type { GameBitesEvent } from "./model"
-import { isReady, parseGameBites, stepGameBites } from "./model"
+import {
+  isReady,
+  readGameBites,
+  stepGameBites,
+  unreadableEntries,
+} from "./model"
 
 const STORAGE_KEY = "some-ui:game-bites"
 const QUARANTINE_PREFIX = "some-ui:game-bites.unreadable."
@@ -87,6 +104,8 @@ export type GameBites = BiteStore & {
   unkept: () => number
   /** Where each bite on this phone is (`./lifecycle`), once each. */
   places: () => ReadonlyArray<BitePlace>
+  /** What of the record and the keeping notes this build couldn't read, kept aside on this phone. */
+  unread: () => Unread
   audio: (id: string) => Promise<Blob | null>
 }
 
@@ -104,15 +123,18 @@ type Held = { bite: KeptBite; audio: Blob }
 
 export function createGameBites(ports: GameBitesPorts): GameBites {
   const { storage, shelf } = ports
-  const opened =
-    storage === null
-      ? null
-      : openRecord(storage, STORAGE_KEY, parseGameBites, QUARANTINE_PREFIX)
-  let bites: ReadonlyArray<StoredBite> =
-    opened?.kind === "kept" ? opened.value : []
-  // Storage that threw, or a record that could not be moved aside, is
+  // What can't be read is copied aside first; every bite that can stays.
+  const opened = openKept(
+    storage,
+    STORAGE_KEY,
+    readGameBites,
+    [],
+    QUARANTINE_PREFIX
+  )
+  let bites: ReadonlyArray<StoredBite> = opened.value
+  // Storage that threw, or a record that could not be copied aside, is
   // written to by no one: a keep then fails, and the bite is held here.
-  const writable = storage !== null && opened?.kind !== "unreadable"
+  const writable = opened.writable
   const listeners = createListeners()
   let held: ReadonlyArray<Held> = []
   /** Bites handed to `keep`, waiting for their turn. */
@@ -178,9 +200,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   function writeBites(next: ReadonlyArray<StoredBite>): void {
+    // `writeKept` opens the record again first: nothing is written over
+    // what can't be read and copied aside, whatever this page load found.
     if (
       !writable ||
-      !writeRecord(storage, STORAGE_KEY, JSON.stringify(next), parseGameBites)
+      !writeKept(storage, STORAGE_KEY, next, readGameBites, QUARANTINE_PREFIX)
     ) {
       throw new BiteRefusedError("storage would not keep it")
     }
@@ -199,23 +223,16 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     if (next !== bites) writeBites(next)
   }
 
-  function readKeeping(): ReadonlyArray<KeptBite> {
-    if (storage === null) return []
-    const notes = openRecord(
-      storage,
-      KEEPING_KEY,
-      parseGameBites,
-      KEEPING_QUARANTINE
-    )
-    return notes.kind === "kept" ? notes.value : []
-  }
+  const readKeeping = (): ReadonlyArray<KeptBite> =>
+    openKept(storage, KEEPING_KEY, readGameBites, [], KEEPING_QUARANTINE).value
 
-  function writeKeeping(notes: ReadonlyArray<KeptBite>): boolean {
-    return (
-      storage !== null &&
-      writeRecord(storage, KEEPING_KEY, JSON.stringify(notes), parseGameBites)
-    )
-  }
+  const keepingWritable = (): boolean =>
+    openKept(storage, KEEPING_KEY, readGameBites, [], KEEPING_QUARANTINE)
+      .writable
+
+  /** Writes the notes; false when storage refused, or the notes there couldn't be copied aside. */
+  const writeKeeping = (notes: ReadonlyArray<KeptBite>): boolean =>
+    writeKept(storage, KEEPING_KEY, notes, readGameBites, KEEPING_QUARANTINE)
 
   const unhold = (id: string): void => {
     held = held.filter((each) => each.bite.id !== id)
@@ -333,7 +350,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    */
   async function recover(): Promise<void> {
     const notes = readKeeping()
-    if (!writable || notes.length === 0) return
+    // Only notes it can clear after: a note left behind brings its bite
+    // back into the record at a later launch if an Undo since was cut short
+    // before its audio went. Notes left in place stay on the phone, their
+    // bites `keeping` (GB2's Tolerance).
+    if (!writable || notes.length === 0 || !keepingWritable()) return
     // The first work in turn, so nothing puts or removes while it reads.
     const read = await readShelf()
     const found = notes.filter(
@@ -395,6 +416,18 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       }),
     unkept: () => held.length,
     places,
+    // Read each time: a copy can be made after launch (`recover` copies
+    // the keeping notes in its turn).
+    // The live keys too: what couldn't be copied aside stays there.
+    unread: () =>
+      unreadableIn([
+        ...[STORAGE_KEY, KEEPING_KEY].flatMap((key) => {
+          const raw = readOrNull(storage, key)
+          return raw === null ? [] : [raw]
+        }),
+        ...quarantined(storage, QUARANTINE_PREFIX),
+        ...quarantined(storage, KEEPING_QUARANTINE),
+      ]),
     isKept: (id) => bites.some((bite) => bite.id === id),
     audio: (id) => shelf.get(id),
     keep: (bite, audio): Promise<void> => {
@@ -436,5 +469,27 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         await shelf.remove([id])
         onShelf([id], false)
       }),
+  }
+}
+
+/** What the copies hold that this build can't read (`OutboxView`'s `unread`). */
+function unreadableIn(copies: ReadonlyArray<string>): Unread {
+  const entries = new Set<string>()
+  // A value still in place and its copy aside are one value.
+  const whole = new Set<string>()
+  for (const raw of copies) {
+    const found = unreadableEntries(raw)
+    if (found === null) whole.add(raw)
+    else for (const key of found) entries.add(key)
+  }
+  return { bites: entries.size, whole: whole.size }
+}
+
+/** What `key` holds, or null when nothing, or storage threw. */
+function readOrNull(storage: KeyedStorage | null, key: string): string | null {
+  try {
+    return storage?.getItem(key) ?? null
+  } catch {
+    return null
   }
 }
