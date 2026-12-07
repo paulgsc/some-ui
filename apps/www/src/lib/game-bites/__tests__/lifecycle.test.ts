@@ -23,10 +23,10 @@
  *   (#3726), a clock stepping back reopens a sent bite's Undo; until GWB26
  *   (#3731), the bites in a copy an earlier build set aside whole stay in
  *   that copy, kept and unsent, and only its entries this build can't read
- *   are counted, so its readable bites are not shown; keeping notes this
- *   build can't read whole or copy aside are left as found, their bites
- *   `keeping` and on the phone, not counted on screen until storage has
- *   room. A copy that is no list at all (a
+ *   are counted, so its readable bites are not shown; keeping notes left
+ *   as found at launch (they can't be read whole and copied aside, or the
+ *   record can't be) keep their bites `keeping`, on the phone and not
+ *   counted on screen, until a launch with room. A copy that is no list at all (a
  *   write cut short) keeps its bites in the copy, unread, and is said as
  *   part of the record that can't be read.
  */
