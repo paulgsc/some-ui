@@ -1,0 +1,14 @@
+{
+  "id": "C1753",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/record.ts"],
+  "chose": "Home checks a Clock record's shape (its kind of record, each field's type, spans that end after they start, a plan's runs making one day), not the words the phone uses inside it: what was being done, which practice, which predictor, how it was said, where a shift came from. The phone's own guard (`isClockRecord`) holds those closed sets, so a new practice or predictor needs no change on home.",
+  "options": [
+    "home checks the shape; the phone holds the vocabularies",
+    "home checks the vocabularies too, as the phone does"
+  ],
+  "gray": "Either keeps a malformed record out; which side owns the vocabulary decides whether a new practice from the registry waits on a home release, and no check settles that.",
+  "undo": "Have home's `clock_record` check the phone's closed sets as `isClockRecord` does.",
+  "refs": ["#3705"]
+}

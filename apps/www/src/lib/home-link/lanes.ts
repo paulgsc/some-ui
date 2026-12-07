@@ -39,6 +39,7 @@ export type LaneId =
   | "voice"
   | "rust-rounds"
   | "app-events"
+  | "clock"
 
 /** What a lane's record holds of one kind, as the sheet names it. */
 export type LaneKind =
@@ -57,6 +58,7 @@ export type LaneKind =
   | "rustPastes"
   | "roundLog"
   | "endings"
+  | "clock"
 
 /** What a lane's sheet counts, as its record says. */
 export type LaneCounts = {

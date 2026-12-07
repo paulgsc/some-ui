@@ -4695,6 +4695,10 @@
       "why": "Pairing, passkeys and the account: each step answers at once, or the ceremony starts again."
     },
     {
+      "module": "clock",
+      "why": "Clock's records (some-ui#3705, CLK2): each write answers with the record home kept under its id, or why it refused it, and each read with the records home holds for a range of days. Home keeps every record and rewrites none."
+    },
+    {
       "module": "conversations",
       "why": "A conversation essay's record and its previews (paulgsc/server#1243, HOST16-S): each read answers with the record or the previews home holds now, and each write with where the event was kept, or why the record's step refused it, in which case nothing is kept."
     },
