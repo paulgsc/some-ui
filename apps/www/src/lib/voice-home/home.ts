@@ -28,7 +28,8 @@
  *   another hash, an unreadable body).
  * - _Proof:_ the "VO1" tests in `__tests__/home.test.ts`: a failing note
  *   ahead of held ones, failures interleaved with held notes, two in a row,
- *   two with only a refused note between them, another hash among held
+ *   two with only a refused or let-go note between them, an unreadable
+ *   answer ahead of a held note, another hash among held
  *   notes, which failure is reported, a `429` ending it at once, and a
  *   `429` or body-only `422` after a failure reporting the failure.
  * - _Tolerance:_ two failing notes with no held note between them hold back

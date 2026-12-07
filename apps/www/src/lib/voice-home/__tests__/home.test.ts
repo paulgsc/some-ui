@@ -315,6 +315,44 @@ describe("sending voice notes home", () => {
     }
   })
 
+  it("VO1: counts two failures with only a let-go note between them as in a row", async () => {
+    const p = port([note("n1"), note("n2"), note("n3"), note("n4")])
+    const { send, sent } = home((id) =>
+      id === "n2" ? deletedForGood : { status: 500, body: "" }
+    )
+    await expect(
+      exchange(p, send, {
+        letGo: () => Promise.resolve(true),
+        ready: allReady,
+        heldBack: new Map(),
+      })
+    ).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+    expect(sent).toHaveLength(3)
+  })
+
+  it("VO1: lets a note whose answer it can't read wait, and sends the notes behind it", async () => {
+    const p = port([note("n1"), note("n2")])
+    const { send, sent } = home((id, body) =>
+      id === "n1"
+        ? { status: 200, body: "not json" }
+        : {
+            status: 200,
+            body: JSON.stringify({
+              note: { id, sha256: `sha-of-${atob(body.base64)}` },
+            }),
+          }
+    )
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 200",
+    })
+    expect(sent).toHaveLength(2)
+    expect(p.current().held).toEqual(["n2"])
+  })
+
   it("VO1: ends at once when home is busy, encoding nothing more", async () => {
     const p = port([note("n1"), note("n2")])
     const { send, sent } = home(() => ({ status: 429, body: "" }))
