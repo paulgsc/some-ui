@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@some-ui/core-utils": "workspace:*",
+    "@some-ui/engagement": "workspace:*",
     "@some-ui/eslint-kit": "workspace:*",
     "@some-ui/game-scenarios": "workspace:*",
     "@some-ui/styles": "workspace:*",

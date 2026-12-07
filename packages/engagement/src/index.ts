@@ -23,6 +23,10 @@ export type {
   WingId,
 } from "./lib/registry"
 export { findAffordance, findRegistryProblems } from "./lib/registry"
+export type { FlowEnding, NextStep } from "./lib/flow"
+export { flowEnding, nextStep } from "./lib/flow"
+export type { Sitting, SittingLeft } from "./lib/sittings"
+export { sittingsOf } from "./lib/sittings"
 export type { OpenPlace, PlaceOf, Places } from "./lib/places"
 export {
   createPlaces,

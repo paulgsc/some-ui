@@ -151,12 +151,33 @@ describe("CLO4: Now is never a span said afterwards", () => {
       from: at(MON, 19, 30),
       minutes: 10,
       practice: "topik" as const,
-      reached: "opened" as const,
+      reached: "stayed" as const,
+      running: true as const,
     }
     expect(liveNow(world(at(MON, 19, 40), { recorded: [running] }))).toEqual({
       src: "practice",
       recorded: running,
     })
+  })
+  it("a sitting home recorded, already left, is not Now though it covers this minute", () => {
+    // As recordedOf makes it: 19:30 through 19:40, the minute it was left.
+    const left: Recorded = {
+      from: at(MON, 19, 30),
+      minutes: 11,
+      practice: "topik",
+      reached: "exercised",
+    }
+    const now = at(MON, 19, 40)
+    expect(liveNow(world(now, { recorded: [left] }))).toEqual({ src: "none" })
+    // A live check-in said as it was left shows instead.
+    const commute = said({ from: now, kind: "drive" })
+    expect(
+      liveNow(world(now, { recorded: [left], checkIns: [commute] }))
+    ).toMatchObject({ src: "said", checkIn: commute })
+    // Before now it still covers the minutes it ran.
+    expect(observed(at(MON, 19, 39), world(now, { recorded: [left] }))).toEqual(
+      { src: "practice", recorded: left }
+    )
   })
   it("a session that finished at this minute is not Now", () => {
     const done = {
@@ -182,9 +203,14 @@ describe("CLO4: Now is never a span said afterwards", () => {
       src: "said",
       checkIn: rest,
     })
-    expect(liveNow(world(at(MON, 19, 20), { recorded: [session] }))).toEqual({
+    const recording: Recorded = { ...session, reached: "stayed", running: true }
+    expect(liveNow(world(at(MON, 19, 20), { recorded: [recording] }))).toEqual({
       src: "practice",
-      recorded: session,
+      recorded: recording,
+    })
+    // One already over is no longer Now, though it covers this minute.
+    expect(liveNow(world(at(MON, 19, 20), { recorded: [session] }))).toEqual({
+      src: "none",
     })
   })
 })
