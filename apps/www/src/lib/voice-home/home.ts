@@ -13,6 +13,13 @@
  * did not arrive (Android 7's native request sends none): not the note's
  * fault, so it ends the exchange and the note waits.
  * A `409` coded `deleted_for_good` is let go instead (`DeletedPort`, LA8).
+ *
+ * VO1: a note home answers otherwise (a `5xx`, another hash, an answer it
+ * can't read) waits, and the exchange goes on to the next, so one note
+ * never holds back every note behind it; a second such answer in a row is
+ * home's trouble, not the note's, and ends the exchange there. The
+ * exchange still ends failed, saying why, so the run is asked again as
+ * before.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
@@ -96,6 +103,10 @@ export async function exchangeVoice(
   deleted: DeletedPort,
   pairing: string
 ): Promise<HomeExchanged> {
+  // The first answer home gave otherwise this run, and whether the last
+  // note sent got one (VO1).
+  let failed: HomeExchanged | null = null
+  let failedLast = false
   for (const note of port.state().waiting) {
     if (heldBack(deleted, note)) continue
     const blob = await port.audio(note.id)
@@ -149,13 +160,19 @@ export async function exchangeVoice(
       continue
     }
     const held = readAs(NoteAnswer, answer.body)?.note ?? null
-    if (answer.status !== 200 || held?.id !== note.id) {
-      return unexpectedAnswer("a voice note", answer.status)
+    if (
+      answer.status !== 200 ||
+      held?.id !== note.id ||
+      held.sha256 !== sha256
+    ) {
+      const end = unexpectedAnswer("a voice note", answer.status)
+      if (failedLast) return failed ?? end
+      failed ??= end
+      failedLast = true
+      continue
     }
-    if (held.sha256 !== sha256) {
-      return unexpectedAnswer("a voice note", answer.status)
-    }
+    failedLast = false
     port.answered({ kind: "held", id: note.id, pairing })
   }
-  return { kind: "synced" }
+  return failed ?? { kind: "synced" }
 }
