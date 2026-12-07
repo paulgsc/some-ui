@@ -107,7 +107,7 @@ export const ACCOUNT_ERASES = {
     },
     {
       label: "Clock's record",
-      text: "Everything you told Clock: what you were doing and when, each hour you skipped and why, the shifts and appointments you gave it with their notes, and each plan it made for a day.",
+      text: "Everything you told Clock: what you were doing and when, each hour you skipped and why, the shifts, appointments and errands you gave it, your notes on them, and each plan it made for a day.",
     },
     {
       label: "What your phones share",

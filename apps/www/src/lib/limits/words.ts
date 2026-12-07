@@ -66,7 +66,7 @@ export const PHONE_LIMITS = {
     then: "Your newest are always kept, and an older one stays until home has it. A new one is never turned away for lack of room.",
   },
   clock: {
-    what: "What you told Clock",
+    what: "What you told Clock, and its plans",
     standing: kept,
     atLimit: "refused",
     then: "Past it, a new entry isn't kept, and nothing already kept goes. A paired phone sends each one home, which keeps it for good.",
