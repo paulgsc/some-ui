@@ -41,7 +41,7 @@ const ON_HOME_SINCE = Date.UTC(2026, 9, 28, 12)
 
 const NONE = {
   notKept: 0,
-  setAside: 0,
+  setAside: { bites: 0, whole: 0 },
   waiting: 0,
   refused: 0,
   sending: true,
@@ -50,14 +50,14 @@ const NONE = {
 
 function everyPhrase(): Array<string> {
   const views = [0, 1, 2].flatMap((notKept) =>
-    [0, 1, 2].flatMap((setAside) =>
+    [0, 1, 2].flatMap((unread) =>
       [0, 1, 3].flatMap((waiting) =>
         [0, 1, 2].flatMap((refused) =>
           [true, false].flatMap((sending) =>
             [0, 1, 12].map((count) =>
               outboxLine({
                 notKept,
-                setAside,
+                setAside: { bites: unread, whole: unread === 2 ? 1 : 0 },
                 waiting,
                 refused,
                 sending,
@@ -120,8 +120,11 @@ describe("the recorder's words", () => {
     expect(outboxLine({ ...none, waiting: 2, sending: null })).toBe(
       "2 bites wait on this phone."
     )
-    expect(outboxLine({ ...none, setAside: 1 })).toBe(
-      "This phone holds 1 bite it can't read. It stays on this phone."
+    expect(outboxLine({ ...none, setAside: { bites: 1, whole: 0 } })).toBe(
+      "This phone holds 1 bite it can't read. It stays here and doesn't go home."
+    )
+    expect(outboxLine({ ...none, setAside: { bites: 0, whole: 1 } })).toBe(
+      "Part of this phone's record of bites can't be read. It stays here and doesn't go home."
     )
     expect(outboxLine({ ...none, notKept: 2, waiting: 1 })).toBe(
       "2 bites couldn't be kept on this phone yet. The app keeps trying while it's open. 1 bite waits on this phone until home has it."

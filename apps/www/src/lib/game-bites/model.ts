@@ -130,11 +130,24 @@ export const readGameBites: (
   raw: string
 ) => Salvaged<Array<StoredBite>> | null = onJson(salvageList(isBite))
 
-/** The entries of a stored value this build can't read as a bite: all of it, if it is no list. */
-export function unreadableEntries(raw: string): ReadonlyArray<string> {
+/**
+ * The entries of a stored list this build can't read as a bite, each once,
+ * by its id where it has one; null for a value that is no list at all (not
+ * JSON, or cut short), whose bites can't be counted.
+ */
+export function unreadableEntries(raw: string): ReadonlyArray<string> | null {
   const value = jsonOf(raw)
-  if (!Array.isArray(value)) return [raw]
+  if (!Array.isArray(value)) return null
   return value
     .filter((entry) => !isBite(entry))
-    .map((entry) => JSON.stringify(entry))
+    .map((entry) =>
+      isRecord(entry) && typeof entry.id === "string"
+        ? `id:${entry.id}`
+        : JSON.stringify(entry)
+    )
 }
+
+/** A stored list of ids, entry by entry. */
+export const readIds: (raw: string) => Salvaged<Array<string>> | null = onJson(
+  salvageList(isString)
+)

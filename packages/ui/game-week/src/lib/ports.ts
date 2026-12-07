@@ -62,6 +62,14 @@ export type BiteStore = {
   subscribe: (listener: () => void) => () => void
 }
 
+/**
+ * What of the record of bites this build couldn't read, kept aside on this
+ * phone and never sent: bites in a shape it doesn't know (a newer build's),
+ * and whole copies it can't read at all (a write cut short), whose bites
+ * can't be counted.
+ */
+export type SetAside = { readonly bites: number; readonly whole: number }
+
 /** What of the kept bites is still only on this phone, in the person's terms. */
 export type OutboxView = {
   /**
@@ -69,11 +77,8 @@ export type OutboxView = {
    * the app holds them and tries again while it is open.
    */
   readonly notKept: number
-  /**
-   * Entries of this phone's record of bites the app couldn't read (a newer
-   * build's, a write cut short), each kept aside on this phone.
-   */
-  readonly setAside: number
+  /** What of this phone's record of bites the app couldn't read, kept aside on it. */
+  readonly setAside: SetAside
   /** Kept here, not yet held by home. */
   readonly waiting: number
   /** Home said it can't take these; each stays on this phone. */

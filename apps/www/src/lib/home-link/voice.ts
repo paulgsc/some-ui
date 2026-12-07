@@ -14,7 +14,12 @@
  */
 import { useEffect, useSyncExternalStore } from "react"
 import { localStorageOrNull } from "@some-ui/core-utils"
-import type { OutboxPort, OutboxView, StoredBite } from "@some-ui/game-week"
+import type {
+  OutboxPort,
+  OutboxView,
+  SetAside,
+  StoredBite,
+} from "@some-ui/game-week"
 
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { phoneGameBites } from "@/lib/game-bites"
@@ -201,7 +206,7 @@ export function useVoiceHome(): KeptState {
  */
 export function outboxView(
   notKept: number,
-  setAside: number,
+  setAside: SetAside,
   bites: ReadonlyArray<StoredBite>,
   home: VoiceHomeState,
   sending: boolean | null
@@ -239,7 +244,8 @@ let last: OutboxView | null = null
 function sameView(a: OutboxView, b: OutboxView): boolean {
   return (
     a.notKept === b.notKept &&
-    a.setAside === b.setAside &&
+    a.setAside.bites === b.setAside.bites &&
+    a.setAside.whole === b.setAside.whole &&
     a.waiting === b.waiting &&
     a.refused === b.refused &&
     a.sending === b.sending &&

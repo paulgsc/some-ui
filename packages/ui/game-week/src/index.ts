@@ -20,6 +20,7 @@ export type {
   BiteStore,
   OutboxPort,
   OutboxView,
+  SetAside,
   PrefsPort,
   StoredBite,
 } from "./lib/ports"

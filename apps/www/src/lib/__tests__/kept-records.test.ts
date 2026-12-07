@@ -14,10 +14,12 @@ import type {
   KeptStore,
 } from "@some-ui/vite-config/vitest/kept-records"
 import { describeKeptRecords } from "@some-ui/vite-config/vitest/kept-records"
+import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { vi } from "vitest"
 
 import { browserPorts } from "@/lib/authority/singleton"
 import { boundedList } from "@/lib/bounded-list"
+import { createGameBites } from "@/lib/game-bites/runtime"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import {
   readDurableFailure,
@@ -73,7 +75,42 @@ const STOP: Stop = {
 
 const isNumber = (value: unknown): value is number => typeof value === "number"
 
+/** A game bite as the recorder keeps it (`@some-ui/game-week`). */
+const GAME_BITE = {
+  id: "b1",
+  gameId: "401772981",
+  at: "2026-12-07T21:00:00.000Z",
+  contentType: "audio/webm",
+  durationMs: 4_000,
+  fields: { how: "said-first", strip: "", watching: "1" },
+  holdUntil: 0,
+}
+
 const stores: ReadonlyArray<KeptStore> = [
+  {
+    // GB2: the game bites' record, read entry by entry (GWB21, #3720).
+    name: "the game bites kept on this phone",
+    key: "some-ui:game-bites",
+    older: '{"v":0,"bites":[]}',
+    partly: JSON.stringify([GAME_BITE, { id: "newer" }]),
+    open: (storage): KeptHandle => {
+      const store = createGameBites({
+        storage,
+        shelf: memoryShelf(),
+        now: () => 0,
+        after: (): (() => void) => () => undefined,
+        onVisibility: (): (() => void) => () => undefined,
+      })
+      return {
+        write: (): Promise<boolean> =>
+          store.keep({ ...GAME_BITE, id: "b2" }, new Blob(["said"])).then(
+            () => true,
+            () => false
+          ),
+        read: (): unknown => store.getSnapshot(),
+      }
+    },
+  },
   {
     name: "the device's study sessions",
     key: "some-ui.tenant.sessions.v1",
