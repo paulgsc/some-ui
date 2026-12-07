@@ -5,7 +5,13 @@
  * copied aside under `<key>:unreadable:` before anything is written over it,
  * and the items it could read stay. Where nothing can be read or copied
  * aside (no storage, or a full one), every write is refused and said so
- * (`false`): a store built on it decides whether that matters.
+ * (`false`, or `unwritable` from a `put`): a store built on it decides
+ * whether that matters.
+ *
+ * A `put` at the limit makes room by dropping the oldest, so it answers
+ * `full` (`Put`) from the write that fills the list on: each caller says so
+ * before the first one goes (paulgsc/some-ui#2122, SM3), or says why it never
+ * reaches the limit.
  */
 import type { Kept } from "@some-ui/core-utils"
 import {
@@ -16,6 +22,13 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 
+/**
+ * What a `put` came to: `kept` with room for more; `full`, kept, with the list
+ * at its limit, so the next new item replaces the oldest (and one new while it
+ * already was full just did); `unwritable`, not kept (full or missing storage).
+ */
+export type Put = "kept" | "full" | "unwritable"
+
 export function boundedList<T>(
   key: string,
   limit: number,
@@ -24,14 +37,9 @@ export function boundedList<T>(
   read: () => Array<T>
   /**
    * Puts `item` first, replacing the one `same` matches, and rewrites the
-   * others with `others` in the same write. Says whether the device stored
-   * it (false: full or missing storage).
+   * others with `others` in the same write, dropping the oldest past `limit`.
    */
-  put: (
-    item: T,
-    same: (other: T) => boolean,
-    others?: (other: T) => T
-  ) => boolean
+  put: (item: T, same: (other: T) => boolean, others?: (other: T) => T) => Put
   remove: (same: (other: T) => boolean) => boolean
   /** Rewrites each item in place, keeping the order. Says whether it stored. */
   update: (change: (item: T) => T) => boolean
@@ -47,8 +55,16 @@ export function boundedList<T>(
     write(next(open().value))
   return {
     read: () => open().value,
-    put: (item, same, others = (other): T => other) =>
-      change((kept) => [item, ...kept.filter((x) => !same(x)).map(others)]),
+    put: (item, same, others = (other): T => other): Put => {
+      const next = [
+        item,
+        ...open()
+          .value.filter((x) => !same(x))
+          .map(others),
+      ]
+      if (!write(next)) return "unwritable"
+      return next.length >= limit ? "full" : "kept"
+    },
     remove: (same) => change((kept) => kept.filter((x) => !same(x))),
     update: (each) => change((kept) => kept.map(each)),
   }

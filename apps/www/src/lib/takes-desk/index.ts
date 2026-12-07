@@ -222,7 +222,7 @@ export function deskList(key: string, max: number): DeskList {
         ({ id }) => id === take.id,
         (other) =>
           other.id === supersedes ? { ...other, standing: "earlier" } : other
-      ),
+      ) !== "unwritable",
     remove: (ids): boolean => list.remove(({ id }) => ids.includes(id)),
     // Only a take that never left the phone can be deleted for good (ST26):
     // this is the one place that holds it.
