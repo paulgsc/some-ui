@@ -122,8 +122,21 @@ describe("CLO5: the kept plan changes only by a re-plan, and only from then on",
       expect(cellOf(v2.cells, now - STEP)).toEqual(
         cellOf(kept.cells, now - STEP)
       )
-      for (let m = now; m < at(1, 0); m += STEP)
-        expect(cellOf(v2.cells, m)).toEqual(cellOf(fresh, m))
+      const hours = new Set<number>()
+      for (let m = 0; m < at(1, 0); m += STEP) {
+        const c = cellOf(v2.cells, m)
+        if (c?.k === "planned") hours.add(Math.floor(m / 60))
+        const f = cellOf(fresh, m)
+        if (m >= now && c?.k !== "planned" && f?.k !== "planned")
+          expect(c).toEqual(f)
+        if (
+          m >= now &&
+          c?.k === "planned" &&
+          cellOf(kept.cells, now - STEP)?.k !== "planned"
+        )
+          expect(m).toBeGreaterThanOrEqual(Math.ceil(now / 60) * 60)
+      }
+      expect(hours.size).toBeLessThanOrEqual(CLOCK_POLICY.dose.perDay)
       expect(factsChangedSince(kept, corrected, CLOCK_POLICY, now)).toBe(
         now < at(0, 17, 30)
       )
@@ -145,6 +158,30 @@ describe("CLO5: the kept plan changes only by a re-plan, and only from then on",
       if (c?.k === "planned") hours.add(Math.floor((i * STEP) / 60))
     })
     expect(hours.size).toBeLessThanOrEqual(CLOCK_POLICY.dose.perDay)
+  })
+
+  it("a re-plan keeps an hour already under way whole, and plans the rest of the day after now", () => {
+    const sat = 5
+    const off = freeze(sat, facts(), CLOCK_POLICY, at(sat, 6))
+    expect(cellOf(off.cells, at(sat, 9))).toEqual({
+      k: "planned",
+      practice: expect.any(String),
+    })
+    const shifted = facts({
+      shiftOn: (d) =>
+        d === sat
+          ? { from: at(sat, 11), until: at(sat, 17), source: "corrected" }
+          : facts().shiftOn(d),
+    })
+    const v2 = replan(off, shifted, CLOCK_POLICY, at(sat, 9, 30))
+    const plannedHours = new Set<number>()
+    v2.cells.forEach((c, i) => {
+      if (c?.k === "planned") plannedHours.add(Math.floor((i * STEP) / 60))
+    })
+    expect([...plannedHours].sort((a, b) => a - b)).toEqual([9, 19])
+    expect(cellOf(v2.cells, at(sat, 9, 45))).toEqual(
+      cellOf(off.cells, at(sat, 9, 45))
+    )
   })
 
   it("nothing changes when the facts didn't", () => {

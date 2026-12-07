@@ -42,29 +42,25 @@ export function replan(
   policy: ClockPolicy,
   now: Minute
 ): PlanVersion {
-  const live = plan(kept.day, facts, policy)
   const cut = stepFrom(kept.day, now)
   const perHour = 60 / STEP
   const hourOf = (i: number): number => Math.floor(i / perHour)
-  // The dose holds across the versions: hours already planned before now count against it.
+  // The dose holds across versions: hours planned before now, an hour under
+  // way included, count against it and stay as planned.
   const retained = new Set<number>()
   kept.cells.forEach((c, i) => {
     if (i < cut && c?.k === "planned") retained.add(hourOf(i))
   })
-  const added = new Set<number>()
+  const fresh = plan(kept.day, facts, policy, {
+    fromHour: Math.ceil((cut * STEP) / 60),
+    used: retained.size,
+  })
   return {
     day: kept.day,
     v: kept.v + 1,
     madeAt: now,
-    cells: kept.cells.map((c, i) => {
-      if (i < cut) return c
-      const n = live[i] ?? null
-      if (n?.k !== "planned") return n
-      const h = hourOf(i)
-      if (retained.has(h) || added.has(h)) return retained.has(h) ? c : n
-      if (retained.size + added.size >= policy.dose.perDay) return null
-      added.add(h)
-      return n
-    }),
+    cells: kept.cells.map((c, i) =>
+      i < cut || retained.has(hourOf(i)) ? c : (fresh[i] ?? null)
+    ),
   }
 }

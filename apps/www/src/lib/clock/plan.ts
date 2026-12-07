@@ -39,7 +39,18 @@ const DRIVE: Cell = {
   source: "shift",
 }
 
-export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
+/** For a re-plan: practice only from this hour on, with this many hours of the dose already used. */
+export type PracticeLeft = {
+  readonly fromHour: number
+  readonly used: number
+}
+
+export function plan(
+  day: Day,
+  facts: Facts,
+  policy: ClockPolicy,
+  left: PracticeLeft = { fromHour: 0, used: 0 }
+): DayPlan {
   const cells: Array<Cell> = Array.from({ length: STEPS }, () => null)
   const base = day * DAY
   // Minutes relative to the day's midnight; anything outside the day is clipped.
@@ -136,9 +147,13 @@ export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
   // Practice: whole free hours, rotating from the day, at most the dose.
   const { order, perDay, firstHour, lastHour } = policy.dose
   const perHour = 60 / STEP
-  let used = 0
-  let turn = day
-  for (let h = firstHour; h < lastHour && used < perDay; h++) {
+  let used = left.used
+  let turn = day + left.used
+  for (
+    let h = Math.max(firstHour, left.fromHour);
+    h < lastHour && used < perDay;
+    h++
+  ) {
     const hour = cells.slice(h * perHour, (h + 1) * perHour)
     if (!hour.every((c) => c === null)) continue
     const at = ((turn % order.length) + order.length) % order.length

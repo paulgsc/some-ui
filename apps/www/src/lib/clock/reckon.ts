@@ -133,10 +133,14 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
         c.from < r.from + r.minutes
     )
   }
-  // Only a check-in still in force where it starts counts: a later save over it supersedes it.
+  // A check-in counts while some of it is still in force: a later save over all of it supersedes it.
   const inForce = (c: CheckIn): boolean => {
-    const o = observed(c.from, world, factAt)
-    return o?.src === "said" && o.checkIn === c
+    const until = Math.min(c.until ?? saidUntil(c, world, factAt), world.now)
+    for (let m = c.from; m < until; m += STEP) {
+      const o = observed(m, world, factAt)
+      if (o?.src === "said" && o.checkIn === c) return true
+    }
+    return false
   }
   const sessions: Array<Minute> = [
     ...recorded.map((r) => r.from),
