@@ -344,9 +344,18 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         for (const id of ids) {
           // Handed over: queued at once, so somewhere from here on.
           said.add(id)
-          page.store
+          const keptOn = page
+          keptOn.store
             .keep(bite(id, clock.now() + HOLD_MS), new Blob([id]))
-            .catch(() => undefined)
+            .catch(() => {
+              // A keep refused saves the bite on the shelf, so it fails
+              // only when the shelf has no room either: never because a
+              // reader or a timer threw after its record was written (#3733).
+              if (keptOn === page && !phone.shelfFull)
+                problems.push(
+                  `${step}: ${id}'s keep failed with room on the shelf`
+                )
+            })
         }
         break
       }
