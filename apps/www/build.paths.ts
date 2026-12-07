@@ -267,11 +267,26 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     },
     {
       modules: [
+        "apps/www/src/components/clock/**",
+        "apps/www/src/lib/clock/blocks.ts",
+        "apps/www/src/lib/clock/day.ts",
+        "apps/www/src/lib/clock/fold.ts",
+        "apps/www/src/lib/clock/observed.ts",
+        "apps/www/src/lib/clock/plan.ts",
+        "apps/www/src/lib/clock/plan-version.ts",
+        "apps/www/src/lib/clock/policy.ts",
+        "apps/www/src/lib/clock/reckon.ts",
         "apps/www/src/lib/clock/record.ts",
         "apps/www/src/lib/clock/records.ts",
+        "apps/www/src/lib/clock/season.ts",
+        "apps/www/src/lib/clock/season-home.ts",
+        "apps/www/src/lib/clock/stamp.ts",
+        "apps/www/src/lib/clock/time.ts",
+        "apps/www/src/lib/clock/today.ts",
+        "apps/www/src/lib/clock/types.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "Clock's records, kept on the phone and sent home (CLK2, #3705): only the Android app has Clock and sends its records home",
+      why: "Clock (CLK2, CLK3, CLK8): its records, kept on the phone and sent home, its Today screen and the season it asks home for. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [
@@ -576,13 +591,6 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       module: "apps/www/src/routes/_dashboard/_apk**",
       why: SHARED_ROUTE_TREE,
     },
-    // Clock's page chunk (CLK3) keeps its records: off lan's path, as its route is.
-    ...[
-      "apps/www/src/lib/clock/record.ts",
-      "apps/www/src/lib/clock/records.ts",
-    ].map(
-      (module): Debt => ({ profile: "lan", module, why: SHARED_ROUTE_TREE })
-    ),
     ...(["lan"] as const).flatMap(
       (profile): Array<Debt> =>
         [

@@ -21,6 +21,7 @@ import type {
   CheckIn,
   Day,
   DayPlan,
+  Game,
   Kind,
   Minute,
   PlanVersion,
@@ -75,10 +76,11 @@ export type Stamp = {
 export function planToKeep(
   records: ReadonlyArray<ClockRecord>,
   policy: ClockPolicy,
-  stamp: Stamp
+  stamp: Stamp,
+  games: ReadonlyArray<Game> = []
 ): ClockRecord | null {
   const day = dayOf(stamp.now)
-  const known = fold(records)
+  const known = fold(records, games)
   if (known.planOn(day) !== null) return null
   return planRecord(freeze(day, known.facts, policy, stamp.now), policy, stamp)
 }

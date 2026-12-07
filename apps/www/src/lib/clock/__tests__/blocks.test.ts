@@ -72,3 +72,19 @@ describe("CLT5: the timeline covers the day once, what happened before now and t
     expect(early).toMatchObject({ source: "not-said", past: true })
   })
 })
+
+describe("CLS3: a game from the season shows on Clock's day as from the NFL schedule", () => {
+  it("is a fact on the timeline of its day, with Clock's guess around it", () => {
+    const SUN = 6
+    const game = { id: "401", kickoff: at(SUN, 13, 25), minutes: 195 }
+    const view = dayView(SUN, fold([], [game]), at(SUN - 2, 12), CLOCK_POLICY)
+    const during = blocksOf(view).find(
+      (b) => b.from <= at(SUN, 14) && at(SUN, 14) < b.until
+    )
+    expect(during).toMatchObject({ source: "schedule", past: false })
+    const before = blocksOf(view).find(
+      (b) => b.from <= at(SUN, 12) && at(SUN, 12) < b.until
+    )
+    expect(before).toMatchObject({ source: "guess", label: "Game day" })
+  })
+})

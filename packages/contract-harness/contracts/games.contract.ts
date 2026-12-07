@@ -6,6 +6,10 @@
  * reads it in Takes filtered to a game (`apps/www/src/lib/home-link/game-moments`)
  * and reads it with `@some-ui/game-week`'s `readMoments`.
  *
+ * The season of each team home follows (CLK8, paulgsc/server#1346): Clock
+ * reads it to plan around a game ahead of its week
+ * (`apps/www/src/lib/home-link/game-schedule`).
+ *
  * **Who may call.** A paired phone only (`subject::Paired`), as the live
  * socket: no session is a `401`, a browser's cookie session a `403`.
  *
@@ -60,6 +64,33 @@ const Moment = z.object({
   clock: z.string().nullable(),
 })
 
+/** One game of a team's season (CLK8, paulgsc/server#1346): kickoff set or not. */
+const ScheduledGame = z.object({
+  id: z.string(),
+  kickoff: z.iso.datetime().nullable(),
+  kickoffKnown: z.boolean(),
+  week: z.number().int().nullable(),
+  seasonType: z.number().int().nullable(),
+  home: z.string().nullable(),
+  away: z.string().nullable(),
+  state: z.enum(["pre", "in", "post"]).nullable(),
+  final: z.boolean(),
+})
+
+/** Each followed team's season, as home last kept it. */
+const SeasonsSchema = z.object({
+  teams: z.array(
+    z.object({
+      team: z.string(),
+      fetchedAt: z.iso.datetime(),
+      season: z.number().int().nullable(),
+      seasonType: z.number().int().nullable(),
+      byeWeek: z.number().int().nullable(),
+      games: z.array(ScheduledGame),
+    })
+  ),
+})
+
 const MomentLogSchema = z.object({
   gameId: z.string(),
   engineVersion: z.number().int().positive(),
@@ -69,6 +100,25 @@ const MomentLogSchema = z.object({
 })
 
 export const contracts = [
+  defineContract({
+    id: "games.schedule",
+    module: "games",
+    paired: true,
+    method: "GET",
+    path: "/games/schedule",
+    summary:
+      "the season of each team home follows, as it last kept it: every game with its kickoff, or that the league hasn't set it, and when home fetched it; no teams when it follows every game",
+    request: {},
+    expect: { status: 200, schema: SeasonsSchema },
+  }),
+  ...pairedPhoneOnly(
+    "games",
+    "games.schedule",
+    "GET",
+    "/games/schedule",
+    "the followed teams' seasons",
+    {}
+  ),
   defineContract({
     id: "games.moments",
     module: "games",
