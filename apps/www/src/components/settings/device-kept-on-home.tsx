@@ -36,10 +36,12 @@ import {
 } from "@/lib/home-link/lanes"
 import { practiceLane } from "@/lib/home-link/practice"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
-import { useUnsendable, voiceLane } from "@/lib/home-link/voice"
+import { useRefusals, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import {
   KEPT_ON_HOME,
   lookedAt,
+  REFUSED,
+  refusedLine,
   SHEET,
   unsentLines,
 } from "@/lib/home-link/words"
@@ -215,13 +217,51 @@ const JobsRow = (): JSX.Element => (
   </Row>
 )
 
+/**
+ * Each voice note home will never take, why, and Try again where trying
+ * again can change the answer (GWB23). Nothing here deletes: a note home
+ * never held is deleted where it was recorded.
+ */
+const RefusedNotes = (): JSX.Element | null => {
+  const { refused, retry } = useRefusals()
+  if (refused.length === 0) return null
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-medium">{REFUSED.title}</p>
+      <ul className="space-y-1">
+        {refused.map((refusal) => (
+          <li
+            key={refusal.id}
+            className="text-muted-foreground flex items-center justify-between gap-2 text-xs"
+          >
+            <span>{refusedLine(refusal)}</span>
+            {refusal.because === "too-long" ? null : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => retry(refusal.id)}
+              >
+                {REFUSED.tryAgain}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground text-xs">{REFUSED.remove}</p>
+    </div>
+  )
+}
+
 const VoiceRow = (): JSX.Element => (
   <Row
     id="voice"
     reading={useLaneView(voiceLane)}
     lane={voiceLane}
     more={unsentLines(useUnsendable())}
-  />
+  >
+    <RefusedNotes />
+  </Row>
 )
 
 const RustRoundsRow = (): JSX.Element => (

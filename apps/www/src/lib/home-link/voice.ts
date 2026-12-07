@@ -34,7 +34,11 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { Unsendable, VoiceHomeState } from "@/lib/voice-home/model"
+import type {
+  Unsendable,
+  VoiceHomeState,
+  VoiceRefusal,
+} from "@/lib/voice-home/model"
 
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
 import { ideasWaiting } from "./ideas"
@@ -178,6 +182,19 @@ export function useUnsendable(): Unsendable {
     copyPasses.getSnapshot
   )
   return unsendable(pass, home.settled)
+}
+
+/**
+ * The voice notes home will never take, and the owner's way to try one again
+ * (GWB23): Settings' list reads this, never the record itself.
+ */
+export function useRefusals(): {
+  readonly refused: ReadonlyArray<VoiceRefusal>
+  readonly retry: (id: string) => void
+} {
+  const home = phoneVoiceHome()
+  const { refused } = useSyncExternalStore(home.subscribe, home.getSnapshot)
+  return { refused, retry: home.retry }
 }
 
 /**

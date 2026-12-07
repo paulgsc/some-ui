@@ -117,7 +117,12 @@ describe("the voice notes on their way home", () => {
     await home.copy(note("n1"), new Blob(["a"]))
     await home.copy(note("n2"), new Blob(["b"]))
     home.keeping.answered({ kind: "held", id: "n1", pairing: PAIRING })
-    home.keeping.answered({ kind: "refused", id: "n2", why: "x" })
+    home.keeping.answered({
+      kind: "refused",
+      id: "n2",
+      why: "x",
+      because: "fields",
+    })
     await Promise.resolve()
     expect([...s.held.keys()]).toEqual(["n2"])
     expect(await home.keeping.audio("n2")).not.toBeNull()
@@ -130,7 +135,12 @@ describe("the voice notes on their way home", () => {
     const first = createVoiceHome({ storage, shelf: s, encode, now })
     await first.copy(note("n1"), new Blob(["a"]))
     await first.copy(note("n2"), new Blob(["b"]))
-    first.keeping.answered({ kind: "refused", id: "n2", why: "x" })
+    first.keeping.answered({
+      kind: "refused",
+      id: "n2",
+      why: "x",
+      because: "fields",
+    })
     s.held.set("stray", new Blob(["c"]))
 
     const next = createVoiceHome({ storage, shelf: s, encode, now })
@@ -262,5 +272,74 @@ describe("the voice notes on their way home", () => {
     await Promise.resolve()
     expect(home.getSnapshot().waiting).toEqual([note("n1")])
     expect(await home.keeping.audio("n1")).not.toBeNull()
+  })
+})
+
+describe("a note home refused, tried again (GWB23)", () => {
+  /** Hashes a blob by its text, so two recordings tell apart. */
+  const byText = async (
+    blob: Blob
+  ): Promise<{ base64: string; sha256: string }> => ({
+    base64: "",
+    sha256: `sha-of-${await blob.text()}`,
+  })
+
+  it("waits again with the copy it kept, at the owner's ask", async () => {
+    const s = shelf()
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: s,
+      encode,
+      now,
+    })
+    await home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "n1",
+      why: "x",
+      because: "fields",
+    })
+    expect(home.settled("n1")).toBe(true)
+    home.retry("n1")
+    expect(home.getSnapshot().refused).toEqual([])
+    expect(home.getSnapshot().waiting).toEqual([note("n1")])
+    await expect(home.keeping.audio("n1")).resolves.not.toBeNull()
+  })
+
+  it("is offered again by its store when its recording was gone", async () => {
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: shelf(),
+      encode,
+      now,
+    })
+    await home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "n1",
+      why: "gone",
+      because: "gone",
+    })
+    home.retry("n1")
+    expect(home.getSnapshot().waiting).toEqual([])
+    expect(home.settled("n1")).toBe(false)
+  })
+
+  it("never copies over a different recording kept under the same id", async () => {
+    const s = shelf()
+    s.held.set("n1", new Blob(["the first"]))
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: s,
+      encode: byText,
+      now,
+    })
+    await expect(home.copy(note("n1"), new Blob(["another"]))).resolves.toBe(
+      "unkept"
+    )
+    await expect(s.held.get("n1")?.text()).resolves.toBe("the first")
+    await expect(home.copy(note("n1"), new Blob(["the first"]))).resolves.toBe(
+      "copied"
+    )
   })
 })

@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
 import type { SessionRecord } from "@/lib/tenant/types"
-import type { Unsendable } from "@/lib/voice-home/model"
+import type { Unsendable, VoiceRefusal } from "@/lib/voice-home/model"
 
 const home = vi.hoisted(
   (): {
@@ -29,6 +29,9 @@ const home = vi.hoisted(
     noticeOffered: boolean
     wanted: Array<boolean>
     unsent: Unsendable
+    /** What home refused, and the notes Try again was pressed on (GWB23). */
+    refused: Array<VoiceRefusal>
+    retried: Array<string>
     voiceWaiting: number
     /** Runs the voice lane's exchange made. */
     runs: number
@@ -42,6 +45,8 @@ const home = vi.hoisted(
     noticeOffered: false,
     wanted: [],
     unsent: { gone: 0 },
+    refused: [],
+    retried: [],
     voiceWaiting: 0,
     runs: 0,
     voiceAnswers: true,
@@ -125,6 +130,12 @@ vi.mock("@/lib/home-link/voice", () => {
   } as const
   return {
     useUnsendable: (): Unsendable => home.unsent,
+    useRefusals: (): unknown => ({
+      refused: home.refused,
+      retry: (id: string): void => {
+        home.retried.push(id)
+      },
+    }),
     voiceLane,
     useVoiceHome: (): unknown => home.watchVoice?.() ?? null,
   }
@@ -142,6 +153,8 @@ afterEach(() => {
   home.noticeOffered = false
   home.wanted = []
   home.unsent = { gone: 0 }
+  home.refused = []
+  home.retried = []
   home.voiceWaiting = 0
   home.runs = 0
   home.voiceAnswers = true
@@ -208,6 +221,39 @@ describe("what this phone keeps on home", () => {
     ).toBeTruthy()
     expect(screen.queryByText(/wait/)).toBeNull()
     expect(sendable()).toEqual([])
+  })
+
+  it("lists each voice note home didn't take, says why, and offers Try again where it can help (GWB23)", async () => {
+    const note = {
+      id: "n1",
+      of: "game" as const,
+      ref: "401772981",
+      at: "2026-12-07T21:04:00.000Z",
+      contentType: "audio/webm",
+    }
+    home.refused = [
+      { id: "n1", why: "x", because: "fields", note },
+      { id: "n2", why: "x", because: "too-long", note: { ...note, id: "n2" } },
+    ]
+    await mount()
+    expect(screen.getByText("Voice notes home didn't take")).toBeTruthy()
+    expect(
+      screen.getByText(/home couldn't read what it's about\.$/)
+    ).toBeTruthy()
+    const tryAgain = screen.getAllByRole("button", { name: "Try again" })
+    // A note longer than home keeps would be refused again.
+    expect(tryAgain).toHaveLength(1)
+    act(() => {
+      tryAgain[0]?.click()
+    })
+    expect(home.retried).toEqual(["n1"])
+    expect(
+      screen.getByText(
+        "To remove one for good, delete it where you recorded it."
+      )
+    ).toBeTruthy()
+    // Nothing here deletes.
+    expect(screen.queryByRole("button", { name: /delete/i })).toBeNull()
   })
 
   it("offers the arrival notice under the Jobs record, where this build can be told", async () => {
