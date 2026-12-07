@@ -1,8 +1,8 @@
 import type { JSX } from "react"
 import { useEffect } from "react"
 import {
+  gameOfTopic,
   halfName,
-  isDayRef,
   MissedMoment,
   momentsWithNoBite,
   readMoments,
@@ -110,16 +110,6 @@ const toEpisode = (take: LibraryTake): JSX.Element | null => {
   )
 }
 
-const GAME_TOPIC = "game:"
-
-/** The game a topic is, as home keys it (`game:<id>`); null for another topic. */
-/** The game a topic names; none for a day's (GWB22), which has no moments. */
-const gameOf = (about: string | undefined): string | null => {
-  if (about?.startsWith(GAME_TOPIC) !== true) return null
-  const game = about.slice(GAME_TOPIC.length)
-  return game === "" || isDayRef(game) ? null : game
-}
-
 /**
  * The game's big moments no bite was said about, as rows among its bites
  * (GWB14 D15): a bite home matched to a play covers every moment of it.
@@ -165,7 +155,7 @@ const KindPage = (): JSX.Element => {
   const game =
     MOMENTS === null || (kind !== "bite" && kind !== "all")
       ? null
-      : gameOf(about)
+      : gameOfTopic(about)
   const moments = useQuery(
     MOMENTS === null || game === null ? NO_MOMENTS : MOMENTS(game)
   )

@@ -37,6 +37,19 @@ export function dayRef(now: number, zone: number): string {
 /** Whether `ref` names a day, not a game. */
 export const isDayRef = (ref: string): boolean => ref.startsWith(DAY_REF_PREFIX)
 
+/** How Takes keys a game's topic (`game:<ref>`, `@some-ui/soundbites`). */
+const GAME_TOPIC = "game:"
+
+/**
+ * The game a Takes topic is (`game:<id>`), for its moments; null for another
+ * topic, and for a day's, which names no game with moments.
+ */
+export function gameOfTopic(about: string | undefined): string | null {
+  if (about?.startsWith(GAME_TOPIC) !== true) return null
+  const game = about.slice(GAME_TOPIC.length)
+  return game === "" || isDayRef(game) ? null : game
+}
+
 /**
  * Every game of `games` kicked off long enough before `now` to be over; one
  * whose kickoff doesn't read counts as over, so it never holds a week open.
