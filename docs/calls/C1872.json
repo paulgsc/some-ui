@@ -8,7 +8,7 @@
   ],
   "chose": "The contract epoch rose from 34 to 35 by hand for the tune payload, so a phone built to send tunes makes home pull an image that takes them.",
   "options": ["raise the epoch by hand", "leave it: no route changed"],
-  "gray": "contract.rs says to raise it for a payload change a client needs; a phone that sends a tune to an older home gets a 422 its drain would retry, so whether it 'needs' it is judgement.",
+  "gray": "contract.rs says to raise it for a payload change a client needs; a phone that sends a tune to an older home gets a 422 its drain would retry on the next load, so whether it 'needs' it is judgement.",
   "undo": "No undo: the epoch only rises. A later change may decide it was not needed and leave it.",
   "refs": ["#3714", "server#1403"]
 }
