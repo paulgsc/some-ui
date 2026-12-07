@@ -327,7 +327,27 @@ export const CLOCK_WORDS = {
   time: (at: string, dayBefore: boolean, dayAfter = false): string =>
     dayBefore ? `${at} (day before)` : dayAfter ? `${at} (next day)` : at,
   /** The wing's tabs (CLK5). */
-  tabs: { today: "Today", week: "Week", facts: "Facts" },
+  tabs: { today: "Today", week: "Week", facts: "Facts", overTime: "Over time" },
+  /** The Over time tab (CLK5): does planning help? */
+  overTime: {
+    title: "Over time",
+    question: "Does planning help?",
+    about:
+      'Practice sessions a week: done in a planned hour, and done at another time. "Before" is the week before Clock planned anything.',
+    before: "Before",
+    week: (monday: string): string => `Week of ${monday}`,
+    inPlan: "In a planned hour",
+    other: "At another time",
+    tally: (done: number, planned: number, before: boolean): string =>
+      before
+        ? `${counted(done, "session")}`
+        : `${counted(done, "session")} · ${String(planned)} planned`,
+    skipped: (n: number): string => `${String(n)} skipped`,
+    none: "Nothing yet: weeks show here once Clock has kept a day's plan.",
+    guesses: "How close the guesses were",
+    guessesAbout:
+      "Shows once Clock has learned from what you've said, guess by guess.",
+  },
   /** The Facts tab (CLK5): what Clock knows, and how it guesses. */
   facts: {
     title: "Facts",

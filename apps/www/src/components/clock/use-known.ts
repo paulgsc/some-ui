@@ -8,6 +8,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { useMinuteClock } from "@/lib/clock"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
+import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
 import {
   refreshSeason,
@@ -21,6 +22,8 @@ import { dayOf } from "@/lib/clock/types"
 export function useClockKnown(): {
   readonly now: Minute
   readonly known: Known
+  /** Every record, oldest first, for what reads them whole (Over time's first plan). */
+  readonly records: ReadonlyArray<ClockRecord>
 } {
   const now = minuteOf(useMinuteClock())
   const records = useSyncExternalStore(subscribeClockRecords, clockRecords)
@@ -31,5 +34,5 @@ export function useClockKnown(): {
   useEffect(() => {
     void refreshSeason()
   }, [today])
-  return { now, known }
+  return { now, known, records }
 }
