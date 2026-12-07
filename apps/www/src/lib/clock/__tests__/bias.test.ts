@@ -376,6 +376,29 @@ describe("CLB1: a night broken by a short wake is one night, measured by the tim
   })
 })
 
+describe("CLB1: a recalled span awake that cuts a live night weighs as recalled", () => {
+  it("live 00:00–09:00, corrected days later to up at 07:00: measured from the recall, at its weight", () => {
+    const k = known([
+      said({ from: at(SAT, 0), kind: "sleep" }),
+      said({ from: at(SAT, 9), kind: "other" }),
+      said({
+        from: at(SAT, 7),
+        until: at(SAT, 9),
+        kind: "other",
+        recordedAt: at(SAT + 3, 12),
+      }),
+    ])
+    expect(on(k, SAT, "sleep.offWake")).toEqual([
+      expect.objectContaining({
+        bias: -60,
+        said: "recalled",
+        lag: at(SAT + 3, 12) - at(SAT, 7),
+        weight: P.tune.recalledWeight,
+      }),
+    ])
+  })
+})
+
 describe("CLB1: a lie-in past the window is looked on to its end", () => {
   const lie = (until: number): CheckIn =>
     said({ from: at(SAT, 2), until, kind: "sleep", recordedAt: until + 30 })
@@ -405,6 +428,27 @@ describe("CLB1: a lie-in past the window is looked on to its end", () => {
 })
 
 describe("CLB1: winding down is measured by when the owner said something else", () => {
+  it("home after a late shift, the guess past the first bedtime: not measured", () => {
+    // Friday 15:15–Saturday 00:15: home at 00:45, Saturday's night guessed from 01:00.
+    const k: Known = {
+      ...known([
+        said({ from: at(SAT, 0, 50), kind: "leisure" }),
+        said({ from: at(SAT, 3), kind: "sleep" }),
+      ]),
+      facts: facts({
+        shiftOn: (day) =>
+          day === SAT - 1
+            ? {
+                from: at(SAT - 1, 15, 15),
+                until: at(SAT, 0, 15),
+                source: "timesheet",
+              }
+            : null,
+      }),
+    }
+    expect(on(k, SAT - 1, "windDownMinutes")).toEqual([])
+  })
+
   // Home at 17:30 after a 09:00–17:00 shift; the guess runs to 18:30.
   it("leisure from getting home until practice said at 19:00: half an hour longer", () => {
     const wind = said({ from: at(TUE, 17, 35), kind: "leisure" })

@@ -17,7 +17,8 @@
  * - **Winding down** (`windDownMinutes`): when the owner, having said they
  *   were at leisure or resting on getting home, said something else (or an
  *   app recorded practice), against the guess's end. It ends at the next
- *   thing said, however long after, up to the next night's guessed start:
+ *   thing said, however long after, up to the first night's guessed start
+ *   after getting home (a guess running past that start is not measured):
  *   Clock's cap on a live check-in (`checkInCap.other`) is a guess of its
  *   end, as for a night. Leisure with nothing said after it before that
  *   start is not measured. Something else said within 30 minutes of getting
@@ -70,7 +71,7 @@
  *
  * **Live and recalled.** A guess is "recalled" when any span said afterwards
  * gives part of it, and keeps its lag: the longest `recordedAt − from` of
- * those spans. A recall said within `tune.freshLag` (a day) weighs as a live
+ * those spans, a span said awake that cuts a live night among them. A recall said within `tune.freshLag` (a day) weighs as a live
  * one; said later, `tune.recalledWeight` (a half), since a memory days old
  * rounds toward the usual. A week's bias is the weighted mean of its
  * measured guesses, in whole minutes, once it has `tune.perWeek` of them.
@@ -194,7 +195,8 @@ function nearOf(world: World, window: Span): World {
  */
 type SleepStep =
   | { readonly k: "sleep"; readonly by: CheckIn }
-  | { readonly k: "awake" }
+  /** Awake; `by` when a recalled span says so over a live sleep, and so shapes the night. */
+  | { readonly k: "awake"; readonly by?: CheckIn }
   | { readonly k: "unsure" }
   | { readonly k: "unsaid" }
 
@@ -261,13 +263,25 @@ function sleepSteps(
     for (const c of recalled)
       if (c.until !== undefined && covers({ from: c.from, until: c.until }, m))
         if (top === null || laterSaid(c, top)) top = c
+    const said = liveStep(m)
     if (top !== null) {
       out.push({
         m,
-        step: top.kind === "sleep" ? { k: "sleep", by: top } : { k: "awake" },
+        step:
+          top.kind === "sleep"
+            ? { k: "sleep", by: top }
+            : said.k === "sleep" || said.k === "unsure"
+              ? { k: "awake", by: top }
+              : { k: "awake" },
       })
       continue
     }
+    out.push({ m, step: said })
+  }
+  return out
+
+  /** The step at `m` as the live check-ins alone say it. */
+  function liveStep(m: Minute): SleepStep {
     let last: CheckIn | null = null
     for (const c of live)
       if (
@@ -280,15 +294,10 @@ function sleepSteps(
     const end = last === null ? undefined : ends.get(last)
     // Nothing said here, or the last live check-in ran past its own end: not said as awake.
     if (last === null || end === undefined || m >= end.end)
-      out.push({ m, step: { k: "unsaid" } })
-    else if (last.kind !== "sleep") out.push({ m, step: { k: "awake" } })
-    else
-      out.push({
-        m,
-        step: end.said ? { k: "sleep", by: last } : { k: "unsure" },
-      })
+      return { k: "unsaid" }
+    if (last.kind !== "sleep") return { k: "awake" }
+    return end.said ? { k: "sleep", by: last } : { k: "unsure" }
   }
-  return out
 }
 
 /** A night said: its span, the time asleep in it, and what gave it. */
@@ -377,8 +386,30 @@ function nightOf(
       until = last
       continue
     }
-    return boundedBySaid(night.span, night.asleep, guess, all) ? night : null
+    if (!boundedBySaid(night.span, night.asleep, guess, all)) return null
+    return { ...night, by: [...night.by, ...shapedBy(night.span, all)] }
   }
+}
+
+/**
+ * The recalled spans awake that cut a live sleep at, or inside, `span`'s
+ * ends: they shape the night as much as its sleep does, so their lag counts.
+ */
+function shapedBy(
+  span: Span,
+  all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>
+): ReadonlyArray<CheckIn> {
+  const out: Array<CheckIn> = []
+  for (const { m, step } of all)
+    if (
+      step.k === "awake" &&
+      step.by !== undefined &&
+      m >= span.from - STEP &&
+      m <= span.until &&
+      !out.includes(step.by)
+    )
+      out.push(step.by)
+  return out
 }
 
 /**
@@ -562,9 +593,11 @@ export function measure(
     if (shift !== null) {
       const home = shift.until + driveMinutes
       const guessed = policy.windDownMinutes
-      const bedtime = bedtimeAfter(home + guessed, known, policy)
+      // The first night after getting home bounds it; a guess running past that bedtime is not measured.
+      const bedtime = bedtimeAfter(home, known, policy)
       const down =
         bedtime === null ||
+        bedtime < home + guessed ||
         clipped({ from: home, until: home + guessed }, factAt)
           ? null
           : windDownEnd(home, bedtime, world, factAt)
