@@ -136,8 +136,9 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
 /**
  * The practice of the kept plan's day, up to now: hours planned, sessions
  * started (recorded, or said and not recorded), how many of those in a
- * planned hour, and hours skipped. Only the day's own sessions are read, so
- * its cost follows the day, not the whole record (Over time reads it for
+ * planned hour, and hours skipped. Only the day's own sessions are checked
+ * for whether they still hold, so the record's size enters only through
+ * `observed`'s own scan at each of their minutes (Over time reads this for
  * every day it shows).
  */
 export function practiceOn(

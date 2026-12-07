@@ -6,6 +6,7 @@
  * first kept plan, when nothing was planned. Pure.
  */
 import type { Known } from "@/lib/clock/fold"
+import { liveFacts } from "@/lib/clock/observed"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { practiceOn } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -45,10 +46,54 @@ const unplanned = (day: Day): PlanVersion => ({
   cells: Array.from({ length: STEPS }, () => null),
 })
 
+/** The Mondays of the weeks shown: from the one before Clock's first plan to this one, at most `WEEKS_SHOWN`. */
+export function weekStarts(first: Day | null, today: Day): ReadonlyArray<Day> {
+  if (first === null) return []
+  const earliest = weekStart(first, -1)
+  const latest = weekStart(today, 0)
+  const from = Math.max(earliest, latest - 7 * (WEEKS_SHOWN - 1))
+  const out: Array<Day> = []
+  for (let start = from; start <= latest; start += 7) out.push(start)
+  return out
+}
+
 /**
- * Each week from the one before Clock's first plan to this one, at most
- * `WEEKS_SHOWN` of the newest; none before Clock has kept a plan.
+ * One week's practice up to `now`. A week wholly before `now` comes out the
+ * same for any later `now`, so Over time works out past weeks once a week
+ * and only this one each minute.
  */
+export function weekTally(
+  start: Day,
+  known: Known,
+  first: Day,
+  now: Minute,
+  policy: ClockPolicy
+): WeekTally {
+  const world = { facts: known.facts, happened: known.happened, policy, now }
+  const factAt = liveFacts(world)
+  const today = dayOf(now)
+  let planned = 0
+  let inPlan = 0
+  let done = 0
+  let skipped = 0
+  for (let day = start; day < start + 7 && day <= today; day++) {
+    const p = practiceOn(known.planOn(day) ?? unplanned(day), world, factAt)
+    planned += p.planned
+    inPlan += p.inPlannedHour
+    done += p.done
+    skipped += p.skipped
+  }
+  return {
+    start,
+    before: start === weekStart(first, -1),
+    planned,
+    inPlan,
+    other: done - inPlan,
+    skipped,
+  }
+}
+
+/** Each week shown (`weekStarts`), as Clock knows it at `now`; none before Clock has kept a plan. */
 export function weeksOf(
   known: Known,
   first: Day | null,
@@ -56,37 +101,7 @@ export function weeksOf(
   policy: ClockPolicy
 ): ReadonlyArray<WeekTally> {
   if (first === null) return []
-  const world = {
-    facts: known.facts,
-    happened: known.happened,
-    policy,
-    now,
-  }
-  const today = dayOf(now)
-  const earliest = weekStart(first, -1)
-  const latest = weekStart(today, 0)
-  const from = Math.max(earliest, latest - 7 * (WEEKS_SHOWN - 1))
-  const out: Array<WeekTally> = []
-  for (let start = from; start <= latest; start += 7) {
-    let planned = 0
-    let inPlan = 0
-    let done = 0
-    let skipped = 0
-    for (let day = start; day < start + 7 && day <= today; day++) {
-      const p = practiceOn(known.planOn(day) ?? unplanned(day), world)
-      planned += p.planned
-      inPlan += p.inPlannedHour
-      done += p.done
-      skipped += p.skipped
-    }
-    out.push({
-      start,
-      before: start === earliest,
-      planned,
-      inPlan,
-      other: done - inPlan,
-      skipped,
-    })
-  }
-  return out
+  return weekStarts(first, dayOf(now)).map((start) =>
+    weekTally(start, known, first, now, policy)
+  )
 }

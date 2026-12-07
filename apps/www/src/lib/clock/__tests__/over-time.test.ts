@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
-import { firstPlanDay, WEEKS_SHOWN, weeksOf } from "@/lib/clock/over-time"
+import {
+  firstPlanDay,
+  WEEKS_SHOWN,
+  weeksOf,
+  weekTally,
+} from "@/lib/clock/over-time"
 import { cellOf } from "@/lib/clock/plan"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -91,7 +96,12 @@ describe("CLV1: Over time counts each week's sessions in a planned hour and at o
     const hour = plannedHour(MON2 + 1)
     const { known: base, records } = known(
       [MON2, MON2 + 1],
-      [practice(plannedHour(MON2)), practice(at(MON2 + 1, 6))]
+      // A session in a later week too, which this week doesn't count.
+      [
+        practice(plannedHour(MON2)),
+        practice(at(MON2 + 1, 6)),
+        practice(at(MON2 + 8, 6)),
+      ]
     )
     const k: Known = {
       ...base,
@@ -125,6 +135,15 @@ describe("CLV1: Over time counts each week's sessions in a planned hour and at o
       skipped: 1,
     })
     expect(sum.skipped).toBe(1)
+  })
+
+  it("a past week comes out the same for any later now", () => {
+    const { known: k, records } = known([7, 8], [practice(at(8, 6))])
+    const first = firstPlanDay(records)
+    if (first === null) throw new Error("no plan")
+    expect(weekTally(7, k, first, at(14, 0), CLOCK_POLICY)).toEqual(
+      weekTally(7, k, first, at(20, 13), CLOCK_POLICY)
+    )
   })
 
   it("shows at most the newest weeks", () => {

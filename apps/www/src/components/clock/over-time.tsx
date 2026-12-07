@@ -8,10 +8,12 @@
 import type { JSX } from "react"
 import { useMemo } from "react"
 
-import { firstPlanDay, weeksOf } from "@/lib/clock/over-time"
+import { firstPlanDay, weekStarts, weekTally } from "@/lib/clock/over-time"
 import type { WeekTally } from "@/lib/clock/over-time"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { dateOf } from "@/lib/clock/time"
+import { DAY, dayOf } from "@/lib/clock/types"
+import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import { useClockKnown } from "./use-known"
@@ -59,10 +61,27 @@ const Bar = ({
 export const ClockOverTime = (): JSX.Element => {
   const { now, known, records } = useClockKnown()
   const first = useMemo(() => firstPlanDay(records), [records])
-  const weeks = useMemo(
-    () => weeksOf(known, first, now, CLOCK_POLICY),
-    [known, first, now]
+  const today = dayOf(now)
+  const starts = useMemo(() => weekStarts(first, today), [first, today])
+  const monday = weekStart(today, 0)
+  // Weeks before this one can't change: worked out once a week, not each minute.
+  const past = useMemo(
+    () =>
+      first === null
+        ? []
+        : starts
+            .filter((s) => s < monday)
+            .map((s) => weekTally(s, known, first, monday * DAY, CLOCK_POLICY)),
+    [starts, known, first, monday]
   )
+  const thisWeek = useMemo(
+    () =>
+      first === null || !starts.includes(monday)
+        ? []
+        : [weekTally(monday, known, first, now, CLOCK_POLICY)],
+    [starts, known, first, monday, now]
+  )
+  const weeks = [...past, ...thisWeek]
   const most = Math.max(1, ...weeks.map((w) => w.inPlan + w.other))
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
