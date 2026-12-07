@@ -204,7 +204,19 @@ export const ROOMS: ReadonlyArray<Room> = [
   { id: "jobs", wing: "jobs", roots: ["/jobs"] },
   { id: "job-run", wing: "jobs", roots: ["/job-run"], nav: "Morning run" },
   { id: "cast", wing: "cast", roots: ["/cast"] },
-  { id: "clock", wing: "clock", roots: ["/clock"] },
+  {
+    id: "clock",
+    wing: "clock",
+    roots: ["/clock"],
+    tab: CLOCK_WORDS.tabs.today,
+  },
+  // CLK5 (#3708): beside Today, not under it, so each tab is current only on its own page.
+  {
+    id: "clock-week",
+    wing: "clock",
+    roots: ["/clock-week"],
+    tab: CLOCK_WORDS.tabs.week,
+  },
   { id: "lessons", wing: "operate", roots: ["/lessons"], nav: "Lessons" },
   // Administration (#2357): offered from the home network's launcher and
   // front page (`lib/site-map`), not a sidebar, since Operate's web side is

@@ -8,6 +8,7 @@ import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
+import type { Look } from "@/lib/clock/week"
 
 const KINDS: Readonly<Record<Kind, string>> = {
   sleep: "Sleep",
@@ -67,6 +68,17 @@ const REFUSED: Readonly<Record<Refusal, string>> = {
   malformed: "Clock couldn't keep that as it is. What you typed is still here.",
   taken:
     "Clock couldn't keep it just now. What you typed is still here: try Save again.",
+}
+
+const LOOK_WORDS: Readonly<Record<Look, string>> = {
+  practice: "Practice done",
+  said: "What you said",
+  fact: "Fixed: a shift, the drive, a game, an appointment",
+  guess: "Clock's guess",
+  planned: "Practice planned",
+  skipped: "Skipped",
+  "not-said": "Not said",
+  free: "Free",
 }
 
 const lower = (text: string): string =>
@@ -235,6 +247,22 @@ export const CLOCK_WORDS = {
   /** A time a picker offers; one before the day's midnight, or after the next, says so. */
   time: (at: string, dayBefore: boolean, dayAfter = false): string =>
     dayBefore ? `${at} (day before)` : dayAfter ? `${at} (next day)` : at,
+  /** The wing's tabs (CLK5). */
+  tabs: { today: "Today", week: "Week" },
+  /** The Week tab (CLK5): seven days of hours. */
+  week: {
+    title: (offset: number): string =>
+      offset === 0 ? "This week" : offset > 0 ? "Next week" : "Last week",
+    range: (from: string, until: string): string => `${from} – ${until}`,
+    hint: "Solid is what happened or is fixed, hatched is Clock's guess, and colour ahead of now is planned practice. Tap a day to open it, or an hour to see what's there.",
+    look: (look: Look): string => LOOK_WORDS[look],
+    session: "A practice session started",
+    tapHour: "Tap an hour to see what's there.",
+    hour: (when: string, label: string, from: string): string =>
+      from === "" ? `${when}: ${label}` : `${when}: ${label} (${lower(from)})`,
+    pagerLabel: "weeks",
+    key: "Key",
+  },
   /** "What happened here?", from a tap on any block before now (CLK4). */
   correct: {
     title: "What happened here?",

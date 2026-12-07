@@ -21,6 +21,16 @@ const clock: Pipeline = {
       emits: ["taken"],
       touches: false,
     },
+    // Week (CLK5, #3708): seven days of hours, as Today draws each.
+    {
+      id: "week",
+      surface: "apk",
+      name: "Week",
+      routes: ["/clock-week"],
+      offer: null,
+      emits: ["taken"],
+      touches: false,
+    },
   ],
 }
 
