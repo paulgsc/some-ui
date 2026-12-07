@@ -96,6 +96,39 @@ async function readPager(
   return { page: Number(match[1]), pageCount: Number(match[2]) }
 }
 
+/**
+ * A one-finger swipe across the catalogue's deck, by `dx` pixels, sent as the
+ * browser's own touch input (CDP `Input.dispatchTouchEvent`) so it reaches
+ * the shared pager's listeners the way a finger does. Starts from the deck's
+ * middle and moves in steps, as a finger does past the pager's slop.
+ */
+async function swipeCatalogue(page: Page, dx: number): Promise<void> {
+  const box = await page
+    .locator('[data-scroll-intent="fitted-residue"]')
+    .first()
+    .boundingBox()
+  expect(box, "the catalogue's deck is on screen").not.toBeNull()
+  if (box === null) return
+  const y = box.y + box.height / 2
+  const x0 = box.x + box.width / 2 - dx / 2
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    x: number
+  ): Promise<unknown> =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+    })
+  await touch("touchStart", x0)
+  const steps = 8
+  for (let i = 1; i <= steps; i += 1) {
+    await touch("touchMove", x0 + (dx * i) / steps)
+  }
+  await touch("touchEnd", x0 + dx)
+  await cdp.detach()
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.name} (${viewport.width}x${viewport.height})`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
@@ -127,6 +160,52 @@ for (const viewport of VIEWPORTS) {
         (await readPager(page))?.page,
         "the fit re-measured after paging and moved the reader off the page they asked for"
       ).toBe(before.page + 1)
+    })
+
+    test("a swipe turns the catalogue as Prev and Next do, and stops at either end", async ({
+      page,
+    }) => {
+      // GES2 (#1303): the composer's fitted lists turn by the shared pager
+      // (GES5), beside Prev and Next. The pager's family is held by its own
+      // tests; this holds the wiring on the real screen: the deck it attaches
+      // to, and which way a swipe turns it. The phone only (GES5's Tolerance).
+      test.skip(!isHandheld(viewport), "a swipe is the phone's")
+      await openComposer(page)
+
+      const first = await readPager(page)
+      test.skip(
+        first === null,
+        "the catalogue fits one page at this viewport, so there is no pager to drive"
+      )
+      if (first === null) return
+      expect(first.page).toBe(1)
+
+      // Toward the start on the first page: there is no card there.
+      await swipeCatalogue(page, 200)
+      expect((await readPager(page))?.page).toBe(1)
+
+      // A finger moving left brings in the next card, as Next does.
+      await swipeCatalogue(page, -200)
+      await expect.poll(async () => (await readPager(page))?.page).toBe(2)
+
+      // ...and moving right brings back the one before, as Previous does.
+      await swipeCatalogue(page, 200)
+      await expect.poll(async () => (await readPager(page))?.page).toBe(1)
+
+      // Walk to the last page by swipes, then one more goes nowhere.
+      for (let at = 1; at < first.pageCount; at += 1) {
+        await swipeCatalogue(page, -200)
+        await expect
+          .poll(async () => (await readPager(page))?.page)
+          .toBe(at + 1)
+      }
+      await swipeCatalogue(page, -200)
+      await page.waitForTimeout(300)
+      expect((await readPager(page))?.page).toBe(first.pageCount)
+      // The visible controls stay beside the gesture.
+      await expect(
+        page.getByRole("button", { name: "Next page of activities" })
+      ).toBeDisabled()
     })
 
     test("no page of the catalogue overflows the box it was given", async ({
