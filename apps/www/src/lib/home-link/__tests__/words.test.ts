@@ -14,6 +14,7 @@ import type { LaneFacts } from "@/lib/home-link/words"
 import * as words from "@/lib/home-link/words"
 import { CLEAR, laneView, lastLook, LET_GO, WORDS } from "@/lib/home-link/words"
 import { HOW_ORDER, MARK_WORDS, WHERE_ORDER } from "@/lib/sharing-marks"
+import { REFUSAL_KINDS } from "@/lib/voice-home/model"
 
 import { MACHINERY } from "./machinery"
 
@@ -553,5 +554,40 @@ describe("a request that couldn't reach home, though home may be there (NA1)", (
         blocked: null,
       }).line
     ).toMatch(/^Away from home since/)
+  })
+})
+
+describe("the voice notes home didn't take (GWB23)", () => {
+  const note = {
+    id: "n1",
+    of: "game" as const,
+    ref: "401772981",
+    at: "2026-12-07T21:04:00.000Z",
+    contentType: "audio/webm",
+  }
+
+  it("says what each is, when it was recorded, and why in the person's terms", () => {
+    const lines = [
+      ...REFUSAL_KINDS.map((because) =>
+        words.refusedLine({ id: "n1", why: "x", because, note })
+      ),
+      words.refusedLine({ id: "n2", why: "home answered 422" }),
+    ]
+    expect(lines[0]).toMatch(
+      /^A game bite recorded .+: its copy for home wasn't on this phone\.$/u
+    )
+    // A time that doesn't read is left unsaid.
+    expect(
+      words.refusedLine({
+        id: "n3",
+        why: "x",
+        because: "fields",
+        note: { ...note, at: "later" },
+      })
+    ).toBe("A game bite: home couldn't read what it's about.")
+    expect(lines.at(-1)).toBe("A voice note: home didn't take it.")
+    // Home's own words never reach the screen.
+    expect(lines.filter((line) => MACHINERY.test(line))).toEqual([])
+    expect(lines.some((line) => line.includes("422"))).toBe(false)
   })
 })
