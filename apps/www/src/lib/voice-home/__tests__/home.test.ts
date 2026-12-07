@@ -242,6 +242,45 @@ describe("sending voice notes home", () => {
     expect(p.current().held).toEqual(["n2", "n3"])
   })
 
+  it("VO1: sends every note when failures come between held ones, and reports the first", async () => {
+    const p = port([note("n1"), note("n2"), note("n3"), note("n4")])
+    const answers: Record<string, HomeAnswer> = {
+      n1: { status: 500, body: "" },
+      n3: {
+        status: 200,
+        body: JSON.stringify({ note: { id: "n3", sha256: "another" } }),
+      },
+    }
+    const { send, sent } = home(
+      (id, body) =>
+        answers[id] ?? {
+          status: 200,
+          body: JSON.stringify({
+            note: { id, sha256: `sha-of-${atob(body.base64)}` },
+          }),
+        }
+    )
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+    expect(sent).toHaveLength(4)
+    expect(p.current().waiting.map(({ id }) => id)).toEqual(["n1", "n3"])
+    expect(p.current().held).toEqual(["n2", "n4"])
+  })
+
+  it("VO1: reports the first of two failing notes in a row", async () => {
+    const p = port([note("n1"), note("n2"), note("n3")])
+    const { send } = home((id) => ({
+      status: id === "n1" ? 500 : 501,
+      body: "",
+    }))
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+  })
+
   it("VO1: ends at a second failing note in a row, home's trouble, sending no more", async () => {
     const p = port([note("n1"), note("n2"), note("n3")])
     const { send, sent } = home(() => ({ status: 503, body: "" }))

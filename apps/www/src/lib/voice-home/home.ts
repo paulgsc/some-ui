@@ -14,12 +14,28 @@
  * fault, so it ends the exchange and the note waits.
  * A `409` coded `deleted_for_good` is let go instead (`DeletedPort`, LA8).
  *
- * VO1: a note home answers otherwise (a `5xx`, another hash, an answer it
- * can't read) waits, and the exchange goes on to the next, so one note
- * never holds back every note behind it; a second such answer in a row is
- * home's trouble, not the note's, and ends the exchange there. The
- * exchange still ends failed, saying why, so the run is asked again as
- * before.
+ * **VO1 (promise): a note home fails on holds back no note behind it.**
+ * - _Claim:_ in `exchangeVoice`, a note home answers otherwise (a `500` or
+ *   other status the link hands back, another hash, an answer it can't
+ *   read) waits, and the exchange goes on to the next note; only a second
+ *   such answer in a row, home's trouble rather than the note's, ends it.
+ *   The exchange then ends failed with the first such answer, so the run is
+ *   asked again as before.
+ * - _Family:_ the order of answers across the waiting notes (held, refused,
+ *   let go, failing, one after another in any interleaving) × home's answer
+ *   to a failing note (a status, another hash, an unreadable body).
+ * - _Proof:_ the "VO1" tests in `__tests__/home.test.ts`: a failing note
+ *   ahead of held ones, failures interleaved with held notes, two in a row,
+ *   another hash among held notes, and which failure is reported.
+ * - _Tolerance:_ two failing notes side by side still hold back the notes
+ *   behind them for that run, so a home that is down costs one extra
+ *   request, not one per note. And a run whose exchange failed sends
+ *   nothing after it (`lib/home-link/voice-run`: Drive's word, ideas,
+ *   episode notes, set-aside marks, videos, conveyor moves) until a run's
+ *   notes all go (#3722).
+ *
+ * A `429` (home busy) ends the exchange at once, as before: every request
+ * after it would be answered busy.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
@@ -103,9 +119,9 @@ export async function exchangeVoice(
   deleted: DeletedPort,
   pairing: string
 ): Promise<HomeExchanged> {
-  // The first answer home gave otherwise this run, and whether the last
-  // note sent got one (VO1).
-  let failed: HomeExchanged | null = null
+  // The first answer home gave otherwise this run (VO1), and whether the
+  // last note sent got one too.
+  let first: HomeExchanged | null = null
   let failedLast = false
   for (const note of port.state().waiting) {
     if (heldBack(deleted, note)) continue
@@ -165,14 +181,13 @@ export async function exchangeVoice(
       held?.id !== note.id ||
       held.sha256 !== sha256
     ) {
-      const end = unexpectedAnswer("a voice note", answer.status)
-      if (failedLast) return failed ?? end
-      failed ??= end
+      first ??= unexpectedAnswer("a voice note", answer.status)
+      if (failedLast || answer.status === 429) return first
       failedLast = true
       continue
     }
     failedLast = false
     port.answered({ kind: "held", id: note.id, pairing })
   }
-  return failed ?? { kind: "synced" }
+  return first ?? { kind: "synced" }
 }
