@@ -19,16 +19,18 @@
  *   each (`components/settings/device-kept-on-home.tsx`, `REFUSED`), and
  *   nothing here forgets it. `retried` marks it to go again: it stays
  *   refused, its copy here kept, until its store offers it again, as it is
- *   now, and only then waits; a copy already here is copied over only by
- *   the same audio, and a store with no recording of it, or that lists it
- *   no more, leaves it refused.
+ *   now, and only then waits; a copy already here is the copy only for the
+ *   same audio, kept as it is (never written again, nor taken away when
+ *   the record of it waiting can't be kept), and other audio, a store with
+ *   no recording of it, or one that lists it no more, leaves it refused.
  * - _Family:_ each refusal kind (`REFUSAL_KINDS`) × a refusal an earlier
  *   build kept (no kind, no note), or one whose kind or note a newer build
  *   wrote × tried again twice, with other audio offered under its id, or
  *   with no recording its store can give × a store that lists it only once
  *   read (Studio or the soundbites before their screens hand them in, a
  *   Rust week point or opening line while home hasn't said it serves this
- *   build), or never again (deleted where it was recorded).
+ *   build), or never again (deleted where it was recorded) × storage that
+ *   won't keep the record of it waiting × a shelf with no room.
  * - _Proof:_ `__tests__/model.test.ts` "a refusal tried again",
  *   `__tests__/runtime.test.ts` "a note home refused, tried again",
  *   `lib/home-link/__tests__/voice-send.test.ts` "VO2" (through the copy

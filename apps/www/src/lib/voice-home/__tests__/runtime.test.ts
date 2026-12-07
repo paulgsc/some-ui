@@ -351,6 +351,26 @@ describe("a note home refused, tried again (GWB23)", () => {
     expect(home.getSnapshot().refused.map(({ id }) => id)).toEqual(["n1"])
   })
 
+  it("waits with the copy it kept, the same audio, on a shelf with no room for another", async () => {
+    const s = shelf(1)
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: s,
+      encode: byText,
+      now,
+    })
+    await home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "n1",
+      why: "x",
+      because: "fields",
+    })
+    home.retry("n1")
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("copied")
+    expect(home.getSnapshot().waiting.map(({ id }) => id)).toEqual(["n1"])
+  })
+
   it("stays refused, its copy as it was, when other audio is offered under its id", async () => {
     const { home, s } = await refused("other-recording", "the first")
     home.retry("n1")

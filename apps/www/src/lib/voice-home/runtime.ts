@@ -71,7 +71,9 @@ export type VoiceHome = {
    * Copies `note`'s audio for home, once, and says how that ended. A shelf
    * with no room leaves it `roomless`, and storage that won't keep the
    * record leaves it uncopied (`unkept`): either is tried again when the
-   * note is offered again. Throws what the shelf throws but its lack of room.
+   * note is offered again. A refused note tried again whose copy here holds
+   * the same audio keeps that copy as it is (VO2). Throws what the shelf
+   * throws but its lack of room.
    */
   copy: (note: VoiceOut, audio: Blob) => Promise<CopyEnd>
   /**
