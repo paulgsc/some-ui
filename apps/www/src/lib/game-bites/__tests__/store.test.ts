@@ -728,6 +728,33 @@ describe("createGameBites", () => {
     }
   })
 
+  it("tries a held bite again, and sets its retry, though noting holds failed when the page came back (GWB25)", async () => {
+    const storage = memoryStorage(true)
+    const clock = world()
+    // The next two clock reads fail: the wake's, then the noting's.
+    let broken = 0
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      ...clock.ports,
+      now: (): number => {
+        if (broken === 0) return clock.ports.now()
+        broken -= 1
+        throw new Error("the clock")
+      },
+    })
+    await expect(store.keep(bite("b1"), new Blob(["x"]))).resolves.toBe("saved")
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    broken = 2
+    await clock.show()
+    stop()
+    expect(said).toEqual(["game bites wake", "game bites (on its way)"])
+    storage.refuse = false
+    await clock.advance(RETRY_MS)
+    expect(store.isKept("b1")).toBe(true)
+  })
+
   it("applies an answer and Undo to a bite it holds (A6)", async () => {
     const storage = memoryStorage(true)
     const clock = world()
@@ -1206,7 +1233,7 @@ describe("createGameBites", () => {
     await clock.advance(6_000, false)
     expect(heard).toBe(0)
     await clock.show()
-    expect(heard).toBeGreaterThan(0)
+    expect(heard).toBe(1)
     expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
   })
 

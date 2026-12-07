@@ -260,7 +260,15 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   function wakeAtNextHold(): void {
     cancelWake?.()
     cancelWake = null
-    const now = ports.now()
+    let now: number
+    try {
+      now = ports.now()
+    } catch (error) {
+      // Never thrown to the store's own work (#3733): the next write, wake
+      // or the page coming back sets it again.
+      reportFailure({ port: "game bites wake", error: toIntentError(error) })
+      return
+    }
     const next = Math.min(
       ...bites
         .filter((bite) => !isReady(bite))
@@ -509,7 +517,16 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /** Tries every held bite again, in the order they were held. */
   function retry(): void {
-    settleHolds()
+    try {
+      settleHolds()
+    } catch (error) {
+      // Said to the log; the held bites are tried, and the retry set, all
+      // the same.
+      reportFailure({
+        port: "game bites (on its way)",
+        error: toIntentError(error),
+      })
+    }
     if (held.length === 0) return
     void inTurn(async () => {
       for (const { bite } of held) {
