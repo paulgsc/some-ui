@@ -9,6 +9,6 @@
   "chose": "The rebuild is no discard site and needs no APPEND_ONLY_REWRITES entry or schema.md change: it copies every row unchanged under the same key and recreates the update trigger word for word, as the cards_essay_video_deletion rebuild did.",
   "options": ["treat the rebuild as no rewrite", "list it as a discard site"],
   "gray": "Under schema.md's invariants 2 and 3 as written, a row-preserving copy that keeps its trigger is no discard site; whether such rebuilds should go on at all is the owner's open call on server#512 (S14), and this rebuild is one more instance of it.",
-  "undo": "If the owner rules on server#512 that a rebuild must be listed, add it to APPEND_ONLY_REWRITES (apps/servers/file_host/src/lifecycle.rs) and to some-ui's docs/discard-sites.md, \"On home\".",
+  "undo": "If the owner rules on server#512 that a rebuild must be listed, add it to some-ui's docs/discard-sites.md, \"On home\"; schema.md's invariant 3 would first have to read migrations before an APPEND_ONLY_REWRITES entry could name it.",
   "refs": ["#3714", "server#512", "server#1403"]
 }
