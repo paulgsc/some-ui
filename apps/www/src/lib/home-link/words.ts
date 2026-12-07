@@ -214,6 +214,26 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     clash: null,
     unread: null,
   },
+  clock: {
+    markLabel: "Where Clock's record is kept",
+    title: "Clock and home",
+    rows: [
+      {
+        kind: "clock",
+        label: "What you told Clock, and each plan it made",
+        one: "entry",
+        many: "entries",
+      },
+    ],
+    waits: waits("entry", "entries"),
+    phoneOnly: `Clock's record is only on this phone. ${PAIR}`,
+    partly:
+      "Some of Clock's record is on home. What you tell Clock stays on this phone until it is paired again.",
+    footnote:
+      "Each thing you tell Clock (what you were doing, an hour you skipped and why, a shift or an appointment) and each plan it made for a day goes to home, which keeps it for good. A correction is kept beside what it corrects. This phone keeps its own copy of all of it.",
+    clash: null,
+    unread: null,
+  },
 }
 
 /** The words every lane's sheet shares. */
@@ -257,6 +277,7 @@ export const KEPT_ON_HOME = {
     voice: "Voice notes",
     "rust-rounds": "Rust Rounds",
     "app-events": "How each recording ended",
+    clock: "Clock",
   } satisfies Record<LaneId, string>,
   neverTitle: "Never sent",
   never: [
@@ -281,6 +302,7 @@ export const KEPT_ON_HOME = {
     voice: "Settings",
     "rust-rounds": "Rust Rounds",
     "app-events": "Settings",
+    clock: "Clock",
   } satisfies Record<LaneId, string>,
 } as const
 
