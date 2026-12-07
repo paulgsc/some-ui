@@ -16,24 +16,16 @@
  * day (`planToKeep`, C1755), and a re-plan when the owner asks.
  */
 import type { JSX } from "react"
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react"
+import { useLayoutEffect, useState, useSyncExternalStore } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import { Button, Notice, PageControls, usePager } from "@some-ui/shared"
 
-import { useMinuteClock } from "@/lib/clock"
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
 import type { FillLine } from "@/lib/clock/correct"
 import { askOf, fillLines } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import { dayView } from "@/lib/clock/day"
-import { fold } from "@/lib/clock/fold"
 import type { World } from "@/lib/clock/observed"
 import { liveNow } from "@/lib/clock/observed"
 import { factsChangedSince } from "@/lib/clock/plan-version"
@@ -41,13 +33,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { CLOCK_REACH } from "@/lib/clock/reach"
 import type { HeldUp } from "@/lib/clock/reckon"
 import { gaps, heldUp } from "@/lib/clock/reckon"
-import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
-import {
-  refreshSeason,
-  seasonGames,
-  subscribeSeason,
-} from "@/lib/clock/season-home"
-import { dateOf, hm, minuteOf } from "@/lib/clock/time"
+import { dateOf, hm } from "@/lib/clock/time"
 import {
   keepTodaysPlan,
   planRefusedOn,
@@ -61,6 +47,7 @@ import type { Asking } from "./correct-sheet"
 import { CorrectSheet } from "./correct-sheet"
 import { FillSheet } from "./fill-sheet"
 import { NowSheet } from "./now-sheet"
+import { useClockKnown } from "./use-known"
 
 const W = CLOCK_WORDS
 
@@ -310,10 +297,7 @@ export const ClockToday = ({
   offset: number
   onOffset: (next: number) => void
 }): JSX.Element => {
-  const now = minuteOf(useMinuteClock())
-  const records = useSyncExternalStore(subscribeClockRecords, clockRecords)
-  const games = useSyncExternalStore(subscribeSeason, seasonGames)
-  const known = useMemo(() => fold(records, games), [records, games])
+  const { now, known } = useClockKnown()
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, CLOCK_POLICY)
   const [sheet, setSheet] = useState(false)
@@ -324,11 +308,6 @@ export const ClockToday = ({
   // Today's plan is kept the first time Clock opens the day (C1755).
   // Before paint, so the first open never shows the plan as not yet kept.
   useLayoutEffect(keepTodaysPlan, [today])
-  // The season, asked of home each time the screen opens or the day turns; a
-  // newer one shows as changed facts, which offers a re-plan.
-  useEffect(() => {
-    void refreshSeason()
-  }, [today])
   const refused =
     useSyncExternalStore(subscribeTodaysPlan, planRefusedOn) === today
 
