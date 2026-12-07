@@ -336,7 +336,8 @@ export function currentGame(state: GameWeekState): Game | null {
 
 /**
  * What a bite said now is about: the game on screen, else a game today, by
- * the day on the phone's calendar (`./day`), for home to place by time.
+ * the day on the phone's calendar (`./day`), for home to place by time once
+ * it does.
  */
 function aboutNow(state: GameWeekState): string {
   return currentGame(state)?.id ?? dayRef(state.now, state.zone)

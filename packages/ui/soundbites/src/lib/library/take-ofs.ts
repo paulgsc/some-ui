@@ -49,6 +49,6 @@ export type UnplacedReason = (typeof UNPLACED_REASONS)[number]
 /**
  * The prefix of a game bite's ref when it names a day, not a game (GWB22):
  * `day:YYYY-MM-DD`, a bite said with no game on screen, which home keeps
- * and is to place by its time (not yet: it comes back unplaced).
+ * and is to place by its time (not yet: it comes back with no game).
  */
 export const DAY_REF_PREFIX = "day:"

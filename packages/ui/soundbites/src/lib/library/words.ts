@@ -41,7 +41,7 @@ export const ABOUT_WORDS: AboutPortWords = {
   atPlay: playClockWords,
   noPlay: "Not matched to a play",
   placedByTime: "Placed in its game by when it was said",
-  notPlacedYet: "Kept. Home doesn't place these in a game yet",
+  notPlacedYet: "Home doesn't place these in a game yet",
   unplaced: {
     no_game_in_play: "No game was on when it was said",
     several_in_play: "Several games were on when it was said",

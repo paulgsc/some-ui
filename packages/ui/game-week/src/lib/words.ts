@@ -113,7 +113,8 @@ export function noOfferLine(link: FeedLink): string {
 /**
  * The line where the games would be, when none is on screen: the phone has
  * no week (`none`), or only one whose games are all over (`over`). A bite
- * is then about a game today, and home finds which by its time (GWB22).
+ * is then kept as one about a game today (GWB22); home doesn't place it in
+ * a game yet, so the line promises nothing of the kind.
  */
 export function noGamesLine(link: FeedLink, why: "none" | "over"): string {
   const reason =
@@ -124,7 +125,7 @@ export function noGamesLine(link: FeedLink, why: "none" | "over"): string {
         : link === "away" || link === "asking"
           ? "This phone hasn't had this week's games from home yet."
           : WHY_NOT_LIVE[link]
-  return `${reason} A bite said now is about a game today: home finds the game that was on when you said it, if one was.`
+  return `${reason} A bite said now is kept as one about a game today.`
 }
 
 /** What a kept bite's toast says. */
