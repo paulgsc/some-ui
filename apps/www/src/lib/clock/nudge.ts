@@ -2,7 +2,7 @@
  * Clock's day as the study reminder reads it (CLK10, #3713): the hours ahead
  * planned for practice, whether each one's practice is already done that
  * day, and the hours Clock guesses the owner asleep, today and the next two
- * days. A day's plan is its kept plan, or the whole day's plan: never one
+ * days. An hour the owner skipped is not planned, until the skip is undone. A day's plan is its kept plan, or the whole day's plan: never one
  * remade from now, so an hour let pass doesn't roll forward to the next.
  * Pure over what Clock knows.
  */
@@ -12,7 +12,7 @@ import type { ClockPolicy } from "@/lib/clock/policy"
 import { sessionsOn } from "@/lib/clock/reckon"
 import { instantOf } from "@/lib/clock/time"
 import type { Day, Minute, PracticeId } from "@/lib/clock/types"
-import { DAY, dayOf, STEP } from "@/lib/clock/types"
+import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 import type { ClockDay } from "@/lib/study-nudge"
 
 /** How many days the reminder looks ahead: enough for its two-day horizon. */
@@ -38,6 +38,13 @@ export function clockDay(
   const planned: Array<ClockDay["planned"][number]> = []
   const asleep: Array<ClockDay["asleep"][number]> = []
   const today = dayOf(now)
+  // As Today shows a skipped hour: a skip of the same practice covering it.
+  const skipped = (m: Minute, practice: PracticeId): boolean =>
+    known.happened.skips.some(
+      (k) =>
+        k.practice === practice &&
+        covers({ from: k.hour, until: k.hour + 60 }, m)
+    )
   for (let day = today; day < today + DAYS_AHEAD; day++) {
     const shown = known.planOn(day)?.cells ?? plan(day, known.facts, policy)
     const done = doneOn(day, known, now, policy)
@@ -50,7 +57,8 @@ export function clockDay(
         cell?.k === "planned" &&
         (before?.k !== "planned" ||
           before.practice !== cell.practice ||
-          m % 60 === 0)
+          m % 60 === 0) &&
+        !skipped(m, cell.practice)
       )
         planned.push({
           at: instantOf(m),

@@ -62,6 +62,11 @@ export type BiteMoment = {
    * measured it; null when it never has (GW5).
    */
   readonly offsetMs: number | null
+  /**
+   * For a bite about a game today (`gameId` a day, GWB22): the phone's
+   * offset from UTC when it was said, in minutes east; null for a game's.
+   */
+  readonly zone: number | null
 }
 
 /** Home's limit on the strip and the context line (`MAX_LINE_CHARS`). */
@@ -70,7 +75,10 @@ export const MAX_LINE_CHARS = 500
 /** A bite kept on the phone until home holds it. */
 export type KeptBite = {
   readonly id: string
-  /** ESPN's id for the game. */
+  /**
+   * ESPN's id for the game, or for a bite said with no game on screen, its
+   * day (`day:YYYY-MM-DD`, `./day`, GWB22).
+   */
   readonly gameId: string
   /** When it was kept, ISO 8601. */
   readonly at: string
@@ -100,7 +108,8 @@ export function line(text: string): string {
  * one (every bite but one said first); `seq` and `context` when there was
  * one; `unit`, and `unitSide` for a unit of one team, when it names one
  * (#3049); `offset` (home's clock minus the phone's, whole milliseconds)
- * once the live socket has measured it (GW5).
+ * once the live socket has measured it (GW5); `tz`, the phone's offset
+ * from UTC in minutes east, for a bite about a game today (GWB22).
  */
 export function biteFields(
   said: Said,
@@ -123,6 +132,7 @@ export function biteFields(
   fields.started = new Date(startedAt).toISOString()
   if (moment.offsetMs !== null && Math.abs(moment.offsetMs) <= MAX_OFFSET_MS)
     fields.offset = String(Math.round(moment.offsetMs))
+  if (moment.zone !== null) fields.tz = String(moment.zone)
   fields.mode = moment.mode
   fields.catalog = String(CATALOG_VERSION)
   return fields

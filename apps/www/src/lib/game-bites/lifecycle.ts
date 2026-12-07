@@ -16,7 +16,8 @@
  * - `parked`: refused by storage, saved with its audio on the shelf to try
  *   again, so a relaunch finds it (GWB20, #3719);
  * - `keeping`: noted, its audio being written;
- * - `held-back`: kept, its Undo still open (`holdUntil` to come);
+ * - `held-back`: kept, its Undo still open: not yet noted on its way
+ *   (`wentAt`), though its hold may have run out a moment ago;
  * - `on-its-way`: kept, for the voice lane to copy for home;
  * - `home-holds`: home holds it; its audio is still `here`, or `gone` (let
  *   go, the record of it staying: owner, 2026-10-29, #2080), or `unread`
@@ -65,11 +66,10 @@ export type BiteStores = {
   readonly shelved: ReadonlySet<string> | null
 }
 
-/** Where a bite the record names is at `now`. */
+/** Where a bite the record names is: by what the record says, never the clock. */
 function recorded(
   bite: StoredBite,
-  shelved: ReadonlySet<string> | null,
-  now: number
+  shelved: ReadonlySet<string> | null
 ): BitePlace {
   const since = bite.homeSince
   if (since !== undefined) {
@@ -77,21 +77,18 @@ function recorded(
       shelved === null ? "unread" : shelved.has(bite.id) ? "here" : "gone"
     return { kind: "home-holds", bite, since, audio }
   }
-  return isReady(bite, now)
+  return isReady(bite)
     ? { kind: "on-its-way", bite }
     : { kind: "held-back", bite }
 }
 
 /**
- * Every bite any store names, each once, at its place at `now`: the
+ * Every bite any store names, each once, at its place: the
  * record's in its order, then those only noted as being kept, then those
  * saved on the shelf to try again, then those held in memory to try again,
  * then those waiting for their keep.
  */
-export function placesOf(
-  stores: BiteStores,
-  now: number
-): ReadonlyArray<BitePlace> {
+export function placesOf(stores: BiteStores): ReadonlyArray<BitePlace> {
   const named = new Set<string>()
   const once = (bite: { readonly id: string }): boolean => {
     if (named.has(bite.id)) return false
@@ -99,9 +96,7 @@ export function placesOf(
     return true
   }
   return [
-    ...stores.record
-      .filter(once)
-      .map((bite) => recorded(bite, stores.shelved, now)),
+    ...stores.record.filter(once).map((bite) => recorded(bite, stores.shelved)),
     ...stores.keeping
       .filter(once)
       .map((bite): BitePlace => ({ kind: "keeping", bite })),
@@ -139,9 +134,10 @@ export type Gone = "undone" | "lost"
  *   queued bite, or an unkept one the shelf refused too, both in memory
  *   only, and a keeping note whose audio never reached the shelf, which
  *   names nothing to keep (GB2's Tolerance);
- * - `on-its-way` → `held-back` is the device's clock going back before home
- *   holds the bite: its Undo opens again, though the voice lane may already
- *   have sent it (`./model`'s `isReady`; GWB25, #3726).
+ * - `on-its-way` → `held-back` happens only when the page goes too: a
+ *   bite noted on its way while storage refused the note, its page closed
+ *   before a write kept it, is read off the clock again at the next launch
+ *   (GB2's Tolerance, GWB25).
  */
 export const MOVES: Readonly<
   Record<PlaceKind, ReadonlyArray<PlaceKind | Gone>>
@@ -162,7 +158,10 @@ export const mayMove = (
   to: PlaceKind | Gone,
   relaunch = false
 ): boolean =>
-  from === to || (MOVES[from].includes(to) && (to !== "lost" || relaunch))
+  from === to ||
+  (MOVES[from].includes(to) &&
+    ((to !== "lost" && !(from === "on-its-way" && to === "held-back")) ||
+      relaunch))
 
 /** Audio home holds never comes back once gone; an unread shelf is read, never forgotten mid-page. */
 const AUDIO_MOVES: Readonly<Record<HomeAudio, ReadonlyArray<HomeAudio>>> = {

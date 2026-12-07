@@ -1,6 +1,6 @@
 import type { KeptBite } from "@game-week/lib/bite"
 import type { FeedChoice } from "@game-week/lib/feed"
-import { fixtureFeed } from "@game-week/lib/feed"
+import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import { ASK_HOLD_MS, phaseOf } from "@game-week/lib/machine"
 import type { BiteStore } from "@game-week/lib/ports"
 import { INITIAL_PREFS, parsePrefs, storedPrefs } from "@game-week/lib/ports"
@@ -156,6 +156,35 @@ describe("createGameWeek", () => {
     detach()
     runtime.dispatch({ type: "pickMode", mode: "light" })
     expect(chosen).toHaveLength(3)
+  })
+
+  it("reads the phone's offset from UTC as the clock moves, for a bite about a game today (GWB22)", () => {
+    vi.useFakeTimers()
+    const page: Page = { now: T0, show: () => undefined }
+    const asked: Array<number> = []
+    const runtime = createGameWeek({
+      ...ports(memoryStore(), undefined, page),
+      feed: {
+        choose: () => undefined,
+        watch: (listener): (() => void) => {
+          listener({ games: [], offer: null, link: "away", offsetMs: null })
+          return () => undefined
+        },
+      },
+      // The offset changes on the hour, as summer time does.
+      zone: (at) => {
+        asked.push(at)
+        return at < T0 + 3_600_000 ? 540 : 600
+      },
+    })
+    expect(asked).toEqual([T0])
+    expect(runtime.getSnapshot().zone).toBe(540)
+    const detach = runtime.attach()
+    page.now = T0 + 3_600_000
+    vi.advanceTimersByTime(1_000)
+    expect(asked).toContain(T0 + 3_600_000)
+    expect(runtime.getSnapshot().zone).toBe(600)
+    detach()
   })
 
   it("keeps a bite cut short by leaving the page", async () => {

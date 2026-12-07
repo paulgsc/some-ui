@@ -1,5 +1,5 @@
 import type { FeedPort } from "@game-week/lib/feed"
-import { fixtureFeed } from "@game-week/lib/feed"
+import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import type { OutboxPort, StoredBite } from "@game-week/lib/ports"
 import { storedPrefs } from "@game-week/lib/ports"
 import type { GameWeekPorts } from "@game-week/lib/runtime"
@@ -58,7 +58,7 @@ type Phone = {
   readonly ports: GameWeekPorts
 }
 
-function phone(feed = fixtureFeed(() => NOW)): Phone {
+function phone(feed: FeedPort = fixtureFeed(() => NOW)): Phone {
   // The shared simulated microphone, hearing three seconds of talking.
   const mic = simulatedMicrophone({
     now: () => NOW,
@@ -112,7 +112,7 @@ function phone(feed = fixtureFeed(() => NOW)): Phone {
   }
 }
 
-function ports(feed = fixtureFeed(() => NOW)): GameWeekPorts {
+function ports(feed: FeedPort = fixtureFeed(() => NOW)): GameWeekPorts {
   return phone(feed).ports
 }
 
@@ -155,7 +155,7 @@ describe("GameWeek", () => {
   it("offers the likeliest scenario, and a tap starts saying it", async () => {
     render(<GameWeek ports={ports()} outbox={outbox} />)
     expect(
-      screen.getByText("Q3 8:42 · SF 17, SEA 13 · 3rd & 9 at the SEA 38")
+      screen.getByText("Q2 8:42 · SF 17, SEA 13 · 3rd & 9 at the SEA 38")
     ).toBeTruthy()
     expect(
       screen.getByText("2 bites wait on this phone until home has them.")
@@ -300,9 +300,10 @@ describe("GameWeek", () => {
     expect(screen.getByText(WORDS.teamsFollowedHow)).toBeInTheDocument()
   })
 
-  it("with no games yet, says why", () => {
+  it("with no games yet, says why, and still lets me say it first (GWB22)", () => {
     render(<GameWeek ports={ports(awayFeed)} outbox={outbox} />)
-    expect(screen.getByText(noGamesLine("away"))).toBeTruthy()
+    expect(screen.getByText(noGamesLine("away", "none"))).toBeTruthy()
+    expect(screen.getByRole("button", { name: WORDS.sayItFirst })).toBeTruthy()
   })
 
   it("names who a bite is about while it is said, and one tap moves it on (#3049)", async () => {

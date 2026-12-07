@@ -9,7 +9,9 @@
  * A game's `about` carries home's name for the game (`label`), the
  * bite's moment, which may be left out (`bite: null`), and the play home
  * matched it to, or why none (`match`, null until home has matched it,
- * GWB14 #3039); the rest of a kind's `about` is what its ref already says,
+ * GWB14 #3039), and, for a bite about a game today, the game home placed it
+ * in by its time (`game`, `placedFrom`) or why it couldn't (`match.reason`,
+ * GWB22); the rest of a kind's `about` is what its ref already says,
  * which Takes' ports read. Each take may say whether home hears it again on
  * the owner's ask (`hearAgain`, `lib/hear-again`, #3339).
  */
@@ -17,7 +19,12 @@ import type { HomeAnswer } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
 import type { StoredBite } from "@some-ui/game-week"
 import type { LibraryPage, LibraryRead, PhoneTake } from "@some-ui/soundbites"
-import { MATCH_METHODS, TAKE_OFS } from "@some-ui/soundbites/contract"
+import {
+  DAY_REF_PREFIX,
+  MATCH_METHODS,
+  TAKE_OFS,
+  UNPLACED_REASONS,
+} from "@some-ui/soundbites/contract"
 import { z } from "zod"
 
 import { HearAgainSchema } from "@/lib/hear-again/model"
@@ -50,6 +57,15 @@ const TakeSchema = z.object({
   about: z
     .object({
       label: z.string().min(1).nullable().optional().catch(undefined),
+      // The game a bite about a game today was placed in, and the day it
+      // was about (`day:YYYY-MM-DD`), once home placed it (GWB22).
+      game: z.string().min(1).nullable().optional().catch(undefined),
+      placedFrom: z
+        .string()
+        .regex(new RegExp(`^${DAY_REF_PREFIX}\\d{4}-\\d{2}-\\d{2}$`))
+        .nullable()
+        .optional()
+        .catch(undefined),
       bite: z
         .object({
           scenario: z.string().nullable().optional().catch(undefined),
@@ -66,6 +82,12 @@ const TakeSchema = z.object({
       match: z
         .object({
           method: z.enum(MATCH_METHODS).optional().catch(undefined),
+          // Why home left a bite about a game today unplaced (GWB22).
+          reason: z
+            .enum(UNPLACED_REASONS)
+            .nullable()
+            .optional()
+            .catch(undefined),
           play: z
             .object({
               // ESPN's id for the play: a game's moments of it (GWB14 D15).
@@ -146,6 +168,15 @@ function gameFields(
   if (about == null) return undefined
   const fields: Record<string, string> = {}
   if (about.label != null) fields.label = about.label
+  // A bite about a game today (GWB22): its day, and, once home placed it by
+  // its time, the game; unplaced or not looked at yet, home names its day
+  // again where the game would be.
+  if (about.placedFrom != null) {
+    fields.placedFrom = about.placedFrom
+    if (about.game != null && !about.game.startsWith(DAY_REF_PREFIX)) {
+      fields.placedGame = about.game
+    }
+  }
   const { scenario, strip, started, unit, unitSide } = about.bite ?? {}
   if (scenario != null) fields.scenario = scenario
   if (strip != null) fields.strip = strip
@@ -156,9 +187,10 @@ function gameFields(
     if (unitSide != null) fields.unitSide = unitSide
   }
   if (about.half != null) fields.half = about.half
-  const { method, play } = about.match ?? {}
+  const { method, play, reason } = about.match ?? {}
   if (method != null) {
     fields.matchedBy = method
+    if (reason != null) fields.matchReason = reason
     if (play?.period != null) fields.playPeriod = String(play.period)
     if (play?.clock != null) fields.playClock = play.clock
     if (play?.id != null) fields.playId = play.id
