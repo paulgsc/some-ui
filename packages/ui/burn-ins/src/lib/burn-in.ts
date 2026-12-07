@@ -363,7 +363,7 @@ const TimedWordSchema = z
       .optional(),
   })
   .refine((w) => w.endMs >= w.startMs, {
-    message: "a word ends after it starts",
+    error: "a word ends after it starts",
   })
 
 const CaptionParamsSchema = z.object({

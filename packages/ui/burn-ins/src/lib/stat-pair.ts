@@ -51,7 +51,7 @@ export const StatPairParamsSchema = z
     lineAtMs: ItemAtSchema,
   })
   .refine((p) => p.stats.filter((s) => s.highlight).length <= 1, {
-    message: "both numbers are highlighted; one is",
+    error: "both numbers are highlighted; one is",
     path: ["stats"],
   })
 

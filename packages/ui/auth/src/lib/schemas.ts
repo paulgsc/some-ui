@@ -50,7 +50,7 @@ export const signUpSchema = z
       .refine((accepted) => accepted, "Accept the terms to continue."),
   })
   .refine((values) => values.password === values.confirmPassword, {
-    message: "Passwords do not match.",
+    error: "Passwords do not match.",
     path: ["confirmPassword"],
   })
 
@@ -68,7 +68,7 @@ export const resetPasswordSchema = z
     confirmPassword: z.string().min(1, "Confirm your password."),
   })
   .refine((values) => values.password === values.confirmPassword, {
-    message: "Passwords do not match.",
+    error: "Passwords do not match.",
     path: ["confirmPassword"],
   })
 

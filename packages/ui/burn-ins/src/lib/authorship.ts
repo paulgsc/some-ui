@@ -76,14 +76,14 @@ export const AuthorshipParamsSchema = z
     endMs: z.number().positive(),
   })
   .refine((p) => p.scenes[0]?.startMs === 0, {
-    message: "the first scene starts the video",
+    error: "the first scene starts the video",
   })
   .refine(
     (p) =>
       p.scenes.every(
         (s, i) => i === 0 || s.startMs > (p.scenes[i - 1]?.startMs ?? 0)
       ) && (p.scenes.at(-1)?.startMs ?? 0) < p.endMs,
-    { message: "each scene starts after the one before, and before the end" }
+    { error: "each scene starts after the one before, and before the end" }
   )
 
 export type AuthorshipParams = z.infer<typeof AuthorshipParamsSchema>

@@ -77,7 +77,7 @@ const LineSchema = z
     atMs: ItemAtSchema,
   })
   .refine((l) => (l.prompt + l.keyword + l.text + l.comment).length > 0, {
-    message: "a line says something",
+    error: "a line says something",
   })
 
 export const TerminalParamsSchema = z.strictObject({

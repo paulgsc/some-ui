@@ -116,7 +116,7 @@ export const ClipIndexSchema = z
       clips: z.array(ClipSchemaV1),
     }),
   ])
-  .refine(uniqueIds, { message: "two clips share an id", path: ["clips"] })
+  .refine(uniqueIds, { error: "two clips share an id", path: ["clips"] })
 
 export type ClipIndex = z.infer<typeof ClipIndexSchema>
 
