@@ -79,7 +79,7 @@ describe("decideNudge", () => {
     const result = decide([session({ id: "s1", name: "Hangul drill" })])
     expect(result.kind).toBe("nudge")
     if (result.kind === "nudge") {
-      expect(result.sessionId).toBe("s1")
+      expect(result.for).toEqual({ k: "session", sessionId: "s1" })
       expect(result.title).toBe("Today's session is ready")
       expect(result.body).toContain("Hangul drill")
       expect(result.body).toContain("~10 min")
@@ -189,7 +189,7 @@ describe("decideNudge", () => {
     ])
     expect(result.kind).toBe("nudge")
     if (result.kind === "nudge") {
-      expect(result.sessionId).toBe("paused")
+      expect(result.for).toEqual({ k: "session", sessionId: "paused" })
       expect(result.title).toBe("Pick up where you left off")
       expect(result.body).toBe("TOPIK reading · 12 min left")
     }
@@ -200,7 +200,10 @@ describe("decideNudge", () => {
       session({ id: "draft", status: "draft" }),
       session({ id: "scheduled", status: "scheduled" }),
     ])
-    expect(result.kind === "nudge" && result.sessionId).toBe("scheduled")
+    expect(result.kind === "nudge" && result.for).toEqual({
+      k: "session",
+      sessionId: "scheduled",
+    })
   })
 
   it("breaks a rank tie by most recently updated", () => {
@@ -208,7 +211,10 @@ describe("decideNudge", () => {
       session({ id: "older", updatedAt: "2026-03-14T09:00:00.000Z" }),
       session({ id: "newer", updatedAt: "2026-03-14T18:00:00.000Z" }),
     ])
-    expect(result.kind === "nudge" && result.sessionId).toBe("newer")
+    expect(result.kind === "nudge" && result.for).toEqual({
+      k: "session",
+      sessionId: "newer",
+    })
   })
 
   it("pluralises the activity count", () => {

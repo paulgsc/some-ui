@@ -11,8 +11,16 @@
  *
  * Nothing here schedules: `decideNudge` is asked "is now a good time?", and
  * scheduling stays with the adaptive engine.
+ *
+ * **With Clock** (CLK10, #3713): when the owner uses Clock, its day is part of
+ * the input (`ClockDay`). Quiet hours become the hours Clock guesses they are
+ * asleep, and the nudge comes only at the start of an hour Clock planned for
+ * practice, naming that practice, so Clock is a case of this one notifier and
+ * not a second. "Studied today" and the cooldown still hold.
  */
 
+import type { PracticeId } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant/types"
 
 export type NudgePreferences = {
@@ -42,14 +50,35 @@ export type NudgeSilentReason =
   | "disabled"
   | "page-visible"
   | "quiet-hours"
+  | "asleep"
   | "session-in-progress"
   | "studied-today"
   | "nothing-prepared"
+  | "not-planned-now"
   | "cooling-down"
+
+/** What a nudge is for: a session prepared and waiting, or practice Clock planned for this hour. */
+export type NudgeFor =
+  | { readonly k: "session"; readonly sessionId: string }
+  | { readonly k: "planned"; readonly practice: PracticeId }
 
 export type NudgeDecision =
   | { kind: "silent"; reason: NudgeSilentReason }
-  | { kind: "nudge"; sessionId: string; title: string; body: string }
+  | { kind: "nudge"; for: NudgeFor; title: string; body: string }
+
+/** Clock's day ahead, as the nudge reads it (CLK10): what it planned, and when it guesses the owner asleep. */
+export type ClockDay = {
+  /** The start of each hour planned for practice, and which. */
+  readonly planned: ReadonlyArray<{
+    readonly at: Date
+    readonly practice: PracticeId
+  }>
+  /** When Clock guesses the owner is asleep. */
+  readonly asleep: ReadonlyArray<{ readonly from: Date; readonly until: Date }>
+}
+
+/** How long after a planned hour starts its nudge can still come. */
+export const PLANNED_NUDGE_MINUTES = 15
 
 export type NudgeInput = {
   sessions: ReadonlyArray<SessionRecord>
@@ -59,6 +88,8 @@ export type NudgeInput = {
   /** ISO timestamp of the last nudge actually shown, or null if never. */
   lastNudgeAt: string | null
   preferences: NudgePreferences
+  /** Clock's day, when the owner uses Clock; null otherwise. */
+  clock?: ClockDay | null
 }
 
 /** One line per silent reason, for the settings UI's status row. */
@@ -66,9 +97,11 @@ export const SILENT_REASON_LABEL: Record<NudgeSilentReason, string> = {
   disabled: "Reminders are off.",
   "page-visible": "You're looking at the app right now.",
   "quiet-hours": "It's quiet hours.",
+  asleep: "Clock guesses you're asleep.",
   "session-in-progress": "A session is already running.",
   "studied-today": "You've already studied today.",
   "nothing-prepared": "No session is prepared and waiting.",
+  "not-planned-now": "Clock planned no practice for this hour.",
   "cooling-down": "You were reminded recently.",
 }
 
@@ -186,7 +219,12 @@ export function decideNudge(input: NudgeInput): NudgeDecision {
   // Nothing to nudge someone towards a thing they are already looking at.
   if (pageVisible) return { kind: "silent", reason: "page-visible" }
 
-  if (
+  const { clock = null } = input
+  if (clock !== null) {
+    // Clock's guess of sleep stands in for the fixed quiet hours.
+    if (clock.asleep.some((s) => s.from <= now && now < s.until))
+      return { kind: "silent", reason: "asleep" }
+  } else if (
     isWithinQuietHours(
       now.getHours(),
       preferences.quietHoursStart,
@@ -205,20 +243,47 @@ export function decideNudge(input: NudgeInput): NudgeDecision {
     return { kind: "silent", reason: "studied-today" }
   }
 
+  if (clock !== null) {
+    // Clock plans the day: a nudge comes only as a planned hour starts.
+    const hour = clock.planned.find(
+      (p) =>
+        p.at <= now &&
+        now.getTime() < p.at.getTime() + PLANNED_NUDGE_MINUTES * 60_000
+    )
+    if (hour === undefined) return { kind: "silent", reason: "not-planned-now" }
+    if (coolingDown(lastNudgeAt, now, preferences))
+      return { kind: "silent", reason: "cooling-down" }
+    const practice = CLOCK_WORDS.practice(hour.practice)
+    return {
+      kind: "nudge",
+      for: { k: "planned", practice: hour.practice },
+      title: `${practice} is planned now`,
+      body: "Clock planned this hour for it.",
+    }
+  }
+
   const candidate = pickCandidate(sessions)
   if (!candidate) return { kind: "silent", reason: "nothing-prepared" }
 
   // Last, so the status row shows the specific reason rather than a cooldown
   // masking that nothing is prepared.
-  if (
-    lastNudgeAt !== null &&
-    hoursSince(lastNudgeAt, now) < preferences.minHoursBetweenNudges
-  ) {
+  if (coolingDown(lastNudgeAt, now, preferences))
     return { kind: "silent", reason: "cooling-down" }
-  }
 
-  return { kind: "nudge", sessionId: candidate.id, ...describe(candidate) }
+  return {
+    kind: "nudge",
+    for: { k: "session", sessionId: candidate.id },
+    ...describe(candidate),
+  }
 }
+
+const coolingDown = (
+  lastNudgeAt: string | null,
+  now: Date,
+  preferences: NudgePreferences
+): boolean =>
+  lastNudgeAt !== null &&
+  hoursSince(lastNudgeAt, now) < preferences.minHoursBetweenNudges
 
 /**
  * Fill in fields a browser stored before they existed (settings persist as

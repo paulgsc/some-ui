@@ -42,8 +42,9 @@ export function useStudyNudge(): void {
         await native.reconcileNativeNudge(new Date())
         return
       }
-      const { nextNudge } = await import("./schedule")
-      await native.scheduleNativeNudge(nextNudge(nudgeInput(), new Date()))
+      // With Clock's day when the owner uses Clock (CLK10).
+      const { planNext } = await import("./plan-next")
+      await native.scheduleNativeNudge(planNext(nudgeInput(), new Date()))
     }
 
     void import("./native").then(async (native) => {

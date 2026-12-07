@@ -105,7 +105,7 @@ export const StudyNudgeSection = ({
   const runTest = async (_trigger: undefined): Promise<void> => {
     const shown = await showTestNudge({
       kind: "nudge",
-      sessionId: "test",
+      for: { k: "session", sessionId: "test" },
       title: "Reminders are working",
       body: "This is what a study nudge looks like.",
     })

@@ -1,0 +1,19 @@
+{
+  "id": "C1759",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/study-nudge/index.ts",
+    "apps/www/src/lib/study-nudge/plan-next.ts",
+    "apps/www/src/lib/clock/nudge.ts"
+  ],
+  "chose": "Once the owner keeps anything in Clock, the study reminder reads Clock's day. The hours Clock guesses they sleep replace the fixed quiet hours. The reminder comes only in the first 15 minutes of an hour Clock planned for practice and names that practice; there is no separate reminder for a prepared session. \"Studied today\" and the cooldown hold as before. A tap opens where the practice is done: Practice Home for TOPIK, Rust Rounds, the interview week.",
+  "options": [
+    "with Clock, a reminder only as a planned hour starts",
+    "a Clock reminder at planned hours as well as the session reminder",
+    "keep the fixed quiet hours beside Clock's guessed sleep"
+  ],
+  "gray": "It changes when the phone interrupts the owner. No check or earlier decision says whether a plan should replace the session reminder, or how long into a planned hour a reminder still helps.",
+  "undo": "Pass no Clock day in plan-next.ts (clock: null) and the reminder is as before Clock.",
+  "refs": ["#3703", "#3713"]
+}

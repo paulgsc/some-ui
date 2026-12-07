@@ -22,8 +22,9 @@ import { LocalNotifications } from "@capacitor/local-notifications"
 import { localStorageOrNull } from "@some-ui/core-utils"
 
 import { hasAudience } from "@/lib/build-profile"
+import type { PracticeId } from "@/lib/clock/types"
 
-import type { NudgeDecision } from "./index"
+import type { NudgeDecision, NudgeFor } from "./index"
 import { recordNudgeShown, setNativeNudgePermission } from "./nudge-record"
 import type { ScheduledNudge } from "./schedule"
 
@@ -120,7 +121,7 @@ export async function scheduleNativeNudge(
         // Android 12+ opens "Alarms & reminders" on every schedule() for an
         // app without SCHEDULE_EXACT_ALARM (not requested; AndroidManifest.xml).
         isExactNotification: false,
-        extra: { url: `/sessions/${next.decision.sessionId}` },
+        extra: { url: nudgeUrl(next.decision.for) },
       },
     ],
   })
@@ -165,6 +166,19 @@ export async function showNativeTestNudge(
     ],
   })
   return true
+}
+
+/** Where a tapped nudge opens. */
+export function nudgeUrl(target: NudgeFor): string {
+  if (target.k === "session") return `/sessions/${target.sessionId}`
+  return PRACTICE_URL[target.practice]
+}
+
+/** Where each practice Clock plans is done on the phone. */
+const PRACTICE_URL: Readonly<Record<PracticeId, string>> = {
+  topik: "/practice",
+  "rust-rounds": "/rust-rounds",
+  interview: "/jobs/interview",
 }
 
 /** Where a tap on a nudge, or on its "Not today" button, goes. */
