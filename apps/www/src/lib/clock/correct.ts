@@ -10,6 +10,7 @@ import { assertNever } from "@some-ui/core-utils"
 import type { Block } from "@/lib/clock/blocks"
 import type { DayView, Saying, Stamp } from "@/lib/clock/day"
 import { checkInRecord } from "@/lib/clock/day"
+import { shiftRecord } from "@/lib/clock/facts"
 import type { World } from "@/lib/clock/observed"
 import { liveFacts, observed } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
@@ -234,13 +235,7 @@ export function recordsOf(
     }
     case "shift": {
       return [
-        {
-          id: stamp.id,
-          kind: "shift",
-          day: outcome.day,
-          recordedAt: stamp.at,
-          body: { ...outcome.span, source: "corrected" },
-        },
+        shiftRecord(outcome.day, { k: "shift", span: outcome.span }, stamp),
       ]
     }
     case "said": {
