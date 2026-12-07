@@ -347,6 +347,36 @@ describe("GB2: a record with entries this build can't read", () => {
     const store = open(storage, shelf)
     await settle()
     expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    // The copy it can't read stays as found.
+    await expect(shelf.ids()).resolves.toContain("parked:b1")
+  })
+
+  it("leaves a set-aside note to its saved copy when the shelf won't read the copy at first", async () => {
+    const storage = memoryStorage()
+    const base = memoryShelf()
+    await base.put("b1", new Blob(["1"]))
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    await base.put(
+      "parked:b1",
+      new Blob([JSON.stringify({ ...bite("b1"), fields: PICKED })])
+    )
+    let refusals = 1
+    const shelf: BlobShelf = {
+      ...base,
+      get: (key) => {
+        if (key === "parked:b1" && refusals > 0) {
+          refusals -= 1
+          return Promise.reject(new Error("not now"))
+        }
+        return base.get(key)
+      },
+    }
+    const store = open(storage, shelf)
+    await settle()
+    // The saved copy, with what was said since, is held; nothing is lost.
+    expect(store.getSnapshot()).toEqual([])
+    expect(store.parked()).toBe(1)
+    await expect(base.ids()).resolves.toContain("parked:b1")
   })
 
   it("brings a kept bite back from a set-aside record, its leftover saved copy taken off", async () => {
@@ -357,8 +387,9 @@ describe("GB2: a record with entries this build can't read", () => {
       `${ASIDE}1`,
       JSON.stringify([{ ...bite("b1"), fields: PICKED }])
     )
-    // The copy a keep left behind: older than the record's.
+    // The copy a keep left behind: older than the record's, as is the note.
     await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
     const store = open(storage, shelf)
     await settle()
     expect(store.getSnapshot()).toEqual([{ ...bite("b1"), fields: PICKED }])

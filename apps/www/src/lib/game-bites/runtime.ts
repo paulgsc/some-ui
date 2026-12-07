@@ -376,8 +376,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   /**
    * Which of `ids` have a saved copy on the shelf that reads as that bite,
    * so `recoverParked` holds it, with what was said of it since: a note for
-   * one of them is that copy's to bring back. A copy this build can't read
-   * leaves its note to bring the bite back, so it shows somewhere.
+   * one of them is that copy's to bring back. A copy that reads as another
+   * bite, or as none, leaves its note to bring the bite back, so it shows
+   * somewhere; one the shelf won't read now is left to `recoverParked` too.
    */
   async function savedOf(
     ids: Iterable<string>,
@@ -392,8 +393,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         if (copy !== null && readBite(await copy.text())?.id === id)
           saved.add(id)
       } catch {
-        // Ignored: the note brings the bite back, so nothing is lost, and
-        // `recoverParked` says the copy to the log when it tries it.
+        // Ignored: the copy may be the newer, so it is left to
+        // `recoverParked`, which tries it again and says a failure to the
+        // log; the note stays in its set-aside copy for a later launch.
+        saved.add(id)
       }
     }
     return saved
@@ -722,7 +725,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       const id = key.slice(PARKED_PREFIX.length)
       try {
         if (named(id)) {
-          await shelf.remove([key])
+          // Only a copy that reads as that bite is a keep's leftover; one
+          // this build can't read stays as found.
+          const left = await shelf.get(key)
+          const copy = left === null ? null : readBite(await left.text())
+          if (copy?.id === id) await shelf.remove([key])
           continue
         }
         const saved = await shelf.get(key)
