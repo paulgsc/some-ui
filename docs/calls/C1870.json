@@ -6,7 +6,7 @@
     "server:crates/db/game_feed/src/lib.rs",
     "server:apps/servers/file_host/docs/game-feed.md"
   ],
-  "chose": "The owner (2026-12-07, relayed by the coordinator), verbatim: \"yes to the scoreboard index, let #1388 carry it\". So home adds the partial index game_feed_response (fetched_at, response_id) WHERE kind = 'scoreboard' AND status = 200, and game_feed_repo::week seeks it, in the same pull request as GWB22's placement by ESPN's league calendar (server#1388), not on its own first. An earlier session's attempt to keep the index had been refused by its permission check, so the index waited on the owner (server#1390).",
+  "chose": "The owner (2026-12-07, relayed by the coordinator), verbatim: \"yes to the scoreboard index, let #1388 carry it\". So home adds the partial index game_feed_response (fetched_at, response_id) WHERE kind = 'scoreboard' AND status = 200, and game_feed_repo::week seeks it, in the pull request that closes server#1388 (GWB22's placement by ESPN's league calendar), not on its own first. An earlier session's attempt to keep the index had been refused by its permission check, so the index waited on the owner (server#1390).",
   "options": [
     "add the scoreboard index, carried by server#1388 (chosen)",
     "add it in its own pull request before server#1388",
