@@ -504,5 +504,7 @@ describe("where a game bite is", () => {
         (move) => !seenAudio.has(move)
       )
     ).toEqual([])
-  })
+    // Seconds here, several on a busy CI runner: 300 walks, each logging
+    // every refusal it makes.
+  }, 30_000)
 })
