@@ -15,7 +15,9 @@
  *   newer build wrote) × a reader that throws when told, or a timer (the
  *   store's wake, its retry) that can't be set (GWB27, #3733) × the
  *   device's clock going back (GWB25, #3726) × a record an earlier build
- *   set aside whole (GWB26, #3731).
+ *   set aside whole (GWB26, #3731) × what a saved copy on the shelf holds
+ *   beside a live note: that bite, another or none (another build's), or
+ *   what the shelf won't read now (GWB29, #3769).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
@@ -37,8 +39,9 @@
  *   whose audio's removal was refused may come back (GWB26, #3731); a bite
  *   saved on the shelf that the record doesn't name and no copy set aside
  *   brings back shows on no screen while the shelf won't read its saved
- *   copy or audio (said to the log), its copy, audio and any note of it,
- *   live or set aside, kept; or while this build can't read the copy as
+ *   copy or audio (said to the log), its copy, audio and any set-aside
+ *   note of it kept, and a live note too while the shelf won't read the
+ *   copy; or while this build can't read the copy as
  *   that bite and no note of it brings it back (another build's, say: said
  *   nowhere), its copy and audio kept (GWB29, #3769); keeping
  *   notes left

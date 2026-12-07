@@ -647,7 +647,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
             !named(bite.id)
         )
         if (found.length > 0) writeBites([...bites, ...found])
-        writeKeeping(notes.filter(({ id }) => copies.get(id) === "unread"))
+        writeKeeping(
+          notes.filter(({ id }) => copies.get(id) === "unread" && !named(id))
+        )
       }
     } finally {
       // Whatever the notes did: a refused record write here must not hide
