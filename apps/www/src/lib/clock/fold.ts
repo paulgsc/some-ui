@@ -2,7 +2,7 @@
  * What Clock knows, read from its records (#3706, CLK3): every record kept,
  * none edited, so what holds now is the newest of each. A day's shift is the
  * newest shift record for it (a correction or a day off over the timesheet's);
- * an event is the newest record of its id; a day's plan is its newest
+ * an event is the newest record of its id, unless that removes it (C1757); a day's plan is its newest
  * version; a planned hour's skip is the newest skip record of that hour and
  * practice, unless it takes the skip back (`undone`, C1756). Check-ins and
  * dropped guesses are all kept, and `observed` reads which of them holds at
@@ -84,7 +84,17 @@ export function fold(
   return {
     facts: {
       shiftOn,
-      events: [...events.values()].map((r): ClockEvent => r.body),
+      events: [...events.values()]
+        .filter((r) => r.body.removed !== true)
+        .map(
+          ({ body: { id, kind, from, until, note } }): ClockEvent => ({
+            id,
+            kind,
+            from,
+            until,
+            note,
+          })
+        ),
       games,
     },
     happened: {

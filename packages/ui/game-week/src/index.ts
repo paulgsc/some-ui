@@ -13,7 +13,7 @@ export type {
   Offer,
   OfferCard,
 } from "./lib/feed"
-export { fixtureFeed } from "./lib/feed"
+export { fixtureFeed } from "./lib/fixture-feed"
 export { gameOfTopic } from "./lib/topic"
 export type { HomeMessage } from "./lib/live-wire"
 export { helloText, pingText, readHome } from "./lib/live-wire"

@@ -1,6 +1,6 @@
 import type { KeptBite } from "@game-week/lib/bite"
 import type { FeedChoice } from "@game-week/lib/feed"
-import { fixtureFeed } from "@game-week/lib/feed"
+import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import { ASK_HOLD_MS, phaseOf } from "@game-week/lib/machine"
 import type { BiteStore } from "@game-week/lib/ports"
 import { INITIAL_PREFS, parsePrefs, storedPrefs } from "@game-week/lib/ports"
