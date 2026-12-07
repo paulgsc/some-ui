@@ -1,0 +1,15 @@
+{
+  "id": "C1888",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": ["server:crates/db/clock/src/heard.rs"],
+  "chose": "A leisure, a rest or a drive span may cross midnight: its start also has the evening-before reading, so 'watched TV from 10 till 1' is unread rather than 10:00-13:00. Work keeps the day-shift scope, which the acceptance sentence ('work ran eight to four thirty') needs.",
+  "options": [
+    "leisure, rest and drive may cross; work stays within the day",
+    "no non-sleep span crosses midnight",
+    "every kind may cross"
+  ],
+  "gray": "Leaving the crossing reading out made the other reading look certain; letting work cross would make the spec's own shift ambiguous. Which kinds cross is a judgement.",
+  "undo": "Change the kinds given the evening reading in clock_repo::heard::placed.",
+  "refs": ["#3712"]
+}
