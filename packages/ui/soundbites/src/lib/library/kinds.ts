@@ -16,7 +16,12 @@
 import { assertNever, dayOf, formatDay, weekNumber } from "@some-ui/core-utils"
 
 import type { MatchMethod, UnplacedReason } from "./take-ofs"
-import { MATCH_METHODS, TAKE_OFS, UNPLACED_REASONS } from "./take-ofs"
+import {
+  DAY_REF_PREFIX,
+  MATCH_METHODS,
+  TAKE_OFS,
+  UNPLACED_REASONS,
+} from "./take-ofs"
 
 export { TAKE_OFS }
 
@@ -157,6 +162,10 @@ function dayAtOrNull(iso: string | undefined): string | null {
 /** A ref's words: `-` and `_` read as spaces, as `refOf` wrote them. */
 const spoken = (ref: string): string => ref.replace(/[-_]+/g, " ").trim()
 
+/** Whether home said how it matched the bite, in a word this phone knows. */
+const matchedYet = (fields: Readonly<Record<string, string>>): boolean =>
+  MATCH_METHODS.some((each) => each === fields.matchedBy)
+
 /**
  * A bite's moment: the quarter and clock of the play home matched it to;
  * that no play was found, when home looked and found none; else the clock
@@ -245,9 +254,9 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
       topic: ref === "" ? null : topicOf(`game:${ref}`, label),
       parts: present([
         // A bite about a game today: placed, or waiting on that day's games.
-        fields.placedGame !== undefined && fields.matchedBy !== "unplaced"
+        fields.placedGame !== undefined
           ? words.placedByTime
-          : told.startsWith("day:") && fields.matchedBy === undefined
+          : told.startsWith(DAY_REF_PREFIX) && !matchedYet(fields)
             ? words.waitsForFinals
             : null,
         half,

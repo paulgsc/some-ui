@@ -45,3 +45,10 @@ export type MatchMethod = (typeof MATCH_METHODS)[number]
 export const UNPLACED_REASONS = ["no_game_in_play", "several_in_play"] as const
 
 export type UnplacedReason = (typeof UNPLACED_REASONS)[number]
+
+/**
+ * The prefix of a game bite's ref when it names a day, not a game (GWB22):
+ * `day:YYYY-MM-DD`, a bite said with no game on screen, which home places
+ * by its time.
+ */
+export const DAY_REF_PREFIX = "day:"

@@ -20,6 +20,7 @@ import { readAs } from "@some-ui/core-utils"
 import type { StoredBite } from "@some-ui/game-week"
 import type { LibraryPage, LibraryRead, PhoneTake } from "@some-ui/soundbites"
 import {
+  DAY_REF_PREFIX,
   MATCH_METHODS,
   TAKE_OFS,
   UNPLACED_REASONS,
@@ -172,7 +173,7 @@ function gameFields(
   // again where the game would be.
   if (about.placedFrom != null) {
     fields.placedFrom = about.placedFrom
-    if (about.game != null && !about.game.startsWith("day:")) {
+    if (about.game != null && !about.game.startsWith(DAY_REF_PREFIX)) {
       fields.placedGame = about.game
     }
   }

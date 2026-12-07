@@ -8,10 +8,9 @@
  * with the phone's offset from UTC then (`tz`, minutes east), so home reads
  * the day as the person lived it.
  */
-import type { Game } from "./feed"
+import { DAY_REF_PREFIX } from "@some-ui/soundbites/contract"
 
-/** The prefix of a day bite's ref, as home reads it. */
-const DAY_REF_PREFIX = "day:"
+import type { Game } from "./feed"
 
 /**
  * How long after its kickoff a game counts as over (policy): longer than

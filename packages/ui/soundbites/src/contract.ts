@@ -22,4 +22,8 @@ export { HEARING_TIMING } from "./lib/idea/hearing-timing"
 export { TAKE_OFS } from "./lib/library/take-ofs"
 
 /** How home matched a game bite to its play, or why not (GWB14, GWB22). */
-export { MATCH_METHODS, UNPLACED_REASONS } from "./lib/library/take-ofs"
+export {
+  DAY_REF_PREFIX,
+  MATCH_METHODS,
+  UNPLACED_REASONS,
+} from "./lib/library/take-ofs"
