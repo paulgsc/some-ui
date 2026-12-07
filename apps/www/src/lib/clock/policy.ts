@@ -72,11 +72,35 @@ export type ClockPolicy = {
   readonly stayedMinutes: number
   /** A sitting put away and come back to within this many minutes is one sitting. */
   readonly rejoinMinutes: number
+  /** How Clock learns how far off its guesses run, and when it proposes a move (CLK11). */
+  readonly tune: {
+    /** A week's bias counts only when it is at least this far off, either way. */
+    readonly leastMinutes: number
+    /** A proposal moves a number by whole steps of this. */
+    readonly stepMinutes: number
+    /**
+     * Whole weeks in a row a bias must hold, the same way, before Clock asks.
+     * Home keeps a tune only with 3 or more (its own floor), so it may rise
+     * but not fall below 3 without home's shape moving first.
+     */
+    readonly weeks: number
+    /** Guesses measured in a week before its bias counts. */
+    readonly perWeek: number
+    /** A span said afterwards this long after it started weighs `recalledWeight`; sooner, it weighs as one said live. */
+    readonly freshLag: number
+    readonly recalledWeight: number
+    /** A night said live that ran longer than this, before the owner said anything else, is not taken as said. */
+    readonly longestNight: number
+    /** A wake shorter than this between two sleeps leaves them one night, measured by the time asleep. */
+    readonly nightWake: number
+  }
 }
 
 export const CLOCK_POLICY: ClockPolicy = {
   // 2: practice is also counted from the sittings home recorded (CLK15).
-  version: 2,
+  // 3: how far off the guesses run is measured week by week, and a run of
+  // weeks proposes a move the owner accepts or declines (CLK11, `tune`).
+  version: 3,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -127,4 +151,25 @@ export const CLOCK_POLICY: ClockPolicy = {
   stayedMinutes: 10,
   // As long as stayed: a pause shorter than a sitting that counts is part of it.
   rejoinMinutes: 10,
+  tune: {
+    // Half an hour: less than that is within how loosely a time is said
+    // ("about eleven"), and a quick pick moves by a quarter of an hour.
+    leastMinutes: 30,
+    // A quarter of an hour, a quick pick's step: "about 1 h 15 min", never 1 h 13.
+    stepMinutes: 15,
+    // Three weeks (#3714): one odd week, or two, is a week, not a habit.
+    weeks: 3,
+    // Two: one night is a night, not the week's.
+    perWeek: 2,
+    // A day: said the next day, a span is still remembered as it was.
+    freshLag: 24 * 60,
+    // Said later, half: a memory days old rounds toward the usual.
+    recalledWeight: 0.5,
+    // Sixteen hours: past it, the next thing said came after a gap nobody said, not at waking.
+    longestNight: 16 * 60,
+    // An hour: up for the bathroom or a drink and back to bed is the same
+    // night, which must not be read as its longer half; up for an hour or
+    // more, the night had ended and what follows is a nap.
+    nightWake: 60,
+  },
 }

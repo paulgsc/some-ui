@@ -11,7 +11,6 @@ import { useMemo, useRef, useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import { PageControls, usePager } from "@some-ui/shared"
 
-import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { CLOCK_REACH, WEEK_REACH } from "@/lib/clock/reach"
 import { dateOf, hm } from "@/lib/clock/time"
 import { dayOf } from "@/lib/clock/types"
@@ -88,12 +87,12 @@ export const ClockWeek = ({
   /** Opens a day on Today, by its offset from today. */
   onDay: (offset: number) => void
 }): JSX.Element => {
-  const { now, known } = useClockKnown()
+  const { now, known, policy } = useClockKnown()
   const today = dayOf(now)
   const start = weekStart(today, offset)
   const days = useMemo(
-    () => weekOf(start, known, now, CLOCK_POLICY),
-    [start, known, now]
+    () => weekOf(start, known, now, policy),
+    [start, known, now, policy]
   )
   // The hour tapped, by its start: read from this render's week, so the line
   // says what the grid now draws there.

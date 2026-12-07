@@ -81,10 +81,16 @@ function home(): Home {
 
 // A fresh module each test: the refusals kept for the page load are its own.
 let sendClockRecords: typeof ClockSend.sendClockRecords
+let HOME_KEEPS_TUNES: typeof ClockSend.HOME_KEEPS_TUNES
 beforeEach(async () => {
   vi.resetModules()
-  ;({ sendClockRecords } = await import("@/lib/home-link/clock-send"))
+  ;({ sendClockRecords, HOME_KEEPS_TUNES } = await import(
+    "@/lib/home-link/clock-send"
+  ))
 })
+
+/** What goes home today: every record but a tune, which waits (CLK11). */
+const GOING = ONE_OF_EACH.filter((r) => r.kind !== "tune")
 
 const dayOn = async (at: Home, day: number): Promise<unknown> => {
   const back = await at.send(
@@ -111,7 +117,7 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
       ),
     })
     expect(Object.keys(readSent(storage, "p1").clock)).toHaveLength(
-      ONE_OF_EACH.length
+      GOING.length
     )
   })
 
@@ -124,7 +130,7 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
     expect(at.calls).toEqual([])
     const other = home()
     await sendClockRecords(other.send, ONE_OF_EACH, storage, "p2")
-    expect(other.rows.size).toBe(ONE_OF_EACH.length)
+    expect(other.rows.size).toBe(GOING.length)
   })
 })
 
@@ -142,7 +148,7 @@ describe("CLR5: what home doesn't take stays on the phone, waiting", () => {
     expect(readSent(storage, "p1").clock).toEqual({})
     at.keeps = true
     await sendClockRecords(at.send, ONE_OF_EACH, storage, "p1")
-    expect(at.rows.size).toBe(ONE_OF_EACH.length)
+    expect(at.rows.size).toBe(GOING.length)
   })
 
   it("a record home holds otherwise is refused and not counted as held; the rest go", async () => {
@@ -158,7 +164,7 @@ describe("CLR5: what home doesn't take stays on the phone, waiting", () => {
     )
     const held = readSent(storage, "p1").clock
     expect(held[first.id]).toBeUndefined()
-    expect(Object.keys(held)).toHaveLength(ONE_OF_EACH.length - 1)
+    expect(Object.keys(held)).toHaveLength(GOING.length - 1)
     // Never rewritten, so never taken: not offered again this page load.
     at.calls.length = 0
     expect(await sendClockRecords(at.send, ONE_OF_EACH, storage, "p1")).toEqual(
@@ -171,5 +177,43 @@ describe("CLR5: what home doesn't take stays on the phone, waiting", () => {
     const other = home()
     await sendClockRecords(other.send, ONE_OF_EACH, storage, "p2")
     expect(other.rows.has(first.id)).toBe(true)
+  })
+})
+
+describe("CLB3: a tune waits on the phone until home keeps the kind", () => {
+  const TUNE = ONE_OF_EACH.filter((r) => r.kind === "tune")
+
+  it("home doesn't keep tunes yet", () => {
+    expect(HOME_KEEPS_TUNES).toBe(false)
+  })
+
+  it("held back, the rest go, and the next run asks home nothing: it neither stops on it nor tries it again", async () => {
+    expect(TUNE).toHaveLength(1)
+    const at = home()
+    const storage = inMemoryStorage()
+    // The tune first, so a run that stopped on it would send nothing.
+    const kept = [...TUNE, ...GOING]
+    expect(await sendClockRecords(at.send, kept, storage, "p1")).toEqual({
+      kind: "synced",
+    })
+    expect(at.calls.some((c) => c.includes("/t1"))).toBe(false)
+    expect(at.rows.size).toBe(GOING.length)
+    at.calls.length = 0
+    expect(await sendClockRecords(at.send, kept, storage, "p1")).toEqual({
+      kind: "synced",
+    })
+    expect(at.calls).toEqual([])
+  })
+
+  it("once home keeps them, the tunes kept meanwhile go on the next run", async () => {
+    const at = home()
+    const storage = inMemoryStorage()
+    await sendClockRecords(at.send, ONE_OF_EACH, storage, "p1")
+    at.calls.length = 0
+    await sendClockRecords(at.send, ONE_OF_EACH, storage, "p1", true)
+    expect(at.calls).toEqual(["PUT /clock/records/t1"])
+    expect(Object.keys(readSent(storage, "p1").clock)).toHaveLength(
+      ONE_OF_EACH.length
+    )
   })
 })

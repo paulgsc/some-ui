@@ -9,14 +9,16 @@
  * - **Games** ahead, from the season home gave.
  * - **Appointments and errands**, added with what each does to its day said
  *   before Add, and removed (C1757).
- * - **How Clock guesses**: each guess and its rule. How far off each runs
- *   comes once Clock learns it (CLK11).
+ * - **How Clock guesses**: each guess and its rule, how far off it has run
+ *   lately, and a move Clock proposes when a bias has held for weeks, which
+ *   the owner accepts or declines (CLK11). Accepted, it is the guess from
+ *   then on; either answer is kept (`keepTune`).
  *
  * It reads a snapshot (`useClockKnown`) and keeps through `lib/clock/keeping`.
  * What was kept, or why not, is a Notice over the screen.
  */
 import type { JSX, ReactNode } from "react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   Button,
   Chip,
@@ -37,11 +39,22 @@ import {
   keepRemoval,
   keepRestore,
   keepShift,
+  keepTune,
 } from "@/lib/clock/keeping"
-import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import type { Proposal } from "@/lib/clock/propose"
+import { learned } from "@/lib/clock/propose"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { dateOf, hm } from "@/lib/clock/time"
-import type { ClockEvent, Day, Facts, Minute, Shift } from "@/lib/clock/types"
+import { TUNED } from "@/lib/clock/tune"
+import type {
+  ClockEvent,
+  Day,
+  Facts,
+  Minute,
+  Shift,
+  Tune,
+} from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -212,6 +225,7 @@ const EventBody = ({
   initialDraft,
   today,
   facts,
+  policy,
   onClose,
   onSaid,
 }: {
@@ -219,13 +233,14 @@ const EventBody = ({
   initialDraft: EventDraft
   today: Day
   facts: Facts
+  policy: ClockPolicy
   onClose: () => void
   onSaid: (line: string) => void
 }): JSX.Element => {
   const [draft, setDraft] = useState(initialDraft)
   const [refused, setRefused] = useState<string | null>(null)
   const day = dayOf(draft.from)
-  const effects = effectsOf(draft, facts, CLOCK_POLICY)
+  const effects = effectsOf(draft, facts, policy)
   const empty = draft.until <= draft.from
   const set = (next: Partial<EventDraft>): void =>
     setDraft({ ...draft, ...next })
@@ -328,6 +343,34 @@ const EventBody = ({
   )
 }
 
+/** A move Clock proposes, with Accept and Not now. */
+const Asked = ({
+  proposal,
+  onAnswer,
+}: {
+  proposal: Proposal
+  onAnswer: (decision: Tune["decision"]) => void
+}): JSX.Element => (
+  <div className="bg-muted space-y-2 rounded-xl p-3">
+    <p className="text-sm">{W.facts.proposal(proposal, hm)}</p>
+    <div className="flex gap-2">
+      <Button
+        className="h-11 min-w-0 flex-1"
+        onClick={() => onAnswer("accepted")}
+      >
+        {W.facts.accept}
+      </Button>
+      <Button
+        variant="outline"
+        className="h-11"
+        onClick={() => onAnswer("declined")}
+      >
+        {W.facts.notNow}
+      </Button>
+    </div>
+  </div>
+)
+
 /** One of Facts' sheets, or none. */
 type Open =
   | { readonly k: "shift"; readonly giving: Giving }
@@ -335,9 +378,14 @@ type Open =
   | null
 
 export const ClockFacts = (): JSX.Element => {
-  const { now, known } = useClockKnown()
+  const { now, known, policy } = useClockKnown()
   const { facts } = known
   const today = dayOf(now)
+  // Keyed on the day, not the minute: `learned` reads at the day's start.
+  const learnt = useMemo(
+    () => learned(known, policy, today),
+    [known, policy, today]
+  )
   const [open, setOpen] = useState<Open>(null)
   const [said, setSaid] = useState<Said | null>(null)
   const close = (): void => setOpen(null)
@@ -349,6 +397,15 @@ export const ClockFacts = (): JSX.Element => {
     setSaid(sayKept(keepRemoval(event), W.facts.removed(nameOf(event)), event))
   const restore = (event: ClockEvent): void =>
     setSaid(sayKept(keepRestore(event), W.facts.restored(nameOf(event))))
+  const answer = (p: Proposal, decision: Tune["decision"]): void =>
+    setSaid(
+      sayKept(
+        keepTune(p, decision),
+        decision === "accepted"
+          ? W.facts.accepted(p, hm)
+          : W.facts.declined(p, hm)
+      )
+    )
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
@@ -405,7 +462,7 @@ export const ClockFacts = (): JSX.Element => {
       </Section>
       <Section title={W.facts.drive}>
         <p className="text-muted-foreground text-sm">
-          {W.facts.driveAbout(CLOCK_POLICY.driveMinutes)}
+          {W.facts.driveAbout(policy.driveMinutes)}
         </p>
       </Section>
       <Section title={W.facts.games}>
@@ -465,14 +522,44 @@ export const ClockFacts = (): JSX.Element => {
       <Section title={W.facts.guesses}>
         <p className="text-muted-foreground text-sm">{W.facts.guessesAbout}</p>
         <ul className="space-y-2">
-          {W.facts.guess(CLOCK_POLICY, hm).map((g) => (
-            <li key={g.name} className="text-sm">
-              <span className="font-medium">{g.name}</span>
-              <span className="text-muted-foreground block text-xs">
-                {g.rule}
-              </span>
-            </li>
-          ))}
+          {W.facts.guess(policy, hm).map((g) => {
+            const why = W.facts.unlearned[g.predictor]
+            return (
+              <li key={g.name} className="space-y-1 text-sm">
+                <span className="font-medium">{g.name}</span>
+                <span className="text-muted-foreground block text-xs">
+                  {g.rule}
+                </span>
+                {why !== null && (
+                  <span className="text-muted-foreground block text-xs">
+                    {why}
+                  </span>
+                )}
+                {learnt
+                  .filter((l) => TUNED[l.param].predictor === g.predictor)
+                  .map((l) => (
+                    <div key={l.param} className="space-y-2">
+                      <span className="block text-xs">
+                        {W.facts.lately(
+                          l.param,
+                          l.lately,
+                          policy.tune.leastMinutes
+                        )}
+                      </span>
+                      {l.proposal !== null && (
+                        <Asked
+                          proposal={l.proposal}
+                          onAnswer={(decision) => {
+                            if (l.proposal !== null)
+                              answer(l.proposal, decision)
+                          }}
+                        />
+                      )}
+                    </div>
+                  ))}
+              </li>
+            )
+          })}
         </ul>
       </Section>
       <Sheet
@@ -503,6 +590,7 @@ export const ClockFacts = (): JSX.Element => {
               initialDraft={draftFor(today)}
               today={today}
               facts={facts}
+              policy={policy}
               onClose={close}
               onSaid={saidThen}
             />

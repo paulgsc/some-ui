@@ -1,0 +1,17 @@
+{
+  "id": "C1863",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/bias.ts",
+    "apps/www/src/lib/clock/propose.ts"
+  ],
+  "chose": "The phone measures each guess's bias, from the records it keeps, through Clock's own fold; home only keeps the owner's decisions, as a new kind of Clock record (tune). The issue had home read the bias, but measuring means folding check-ins, supersession, plans and recorded sittings, which only the phone's code does: home doing it would be a second implementation of Clock's reckoning. The phone keeps thousands of records, months of days, and home serves them back by days after a reinstall.",
+  "options": [
+    "the phone measures; home keeps the tunes",
+    "home measures each predictor's bias from the records it holds and serves it"
+  ],
+  "gray": "It decides where Clock's learning lives and what home is asked to do, which the owner sees in whether proposals come and how quickly. The issue's wording and the repo's rule against a second implementation pull apart.",
+  "undo": "Move the measure to home behind a read, and have the phone read it instead of measuring; the tune records stay as they are.",
+  "refs": ["#3703", "#3714"]
+}
