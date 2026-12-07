@@ -36,7 +36,7 @@ describe("nextNudge", () => {
     expect(next?.at).toEqual(at(29, 12, 15))
     expect(next?.decision).toMatchObject({
       kind: "nudge",
-      sessionId: "session-1",
+      for: { k: "session", sessionId: "session-1" },
     })
   })
 

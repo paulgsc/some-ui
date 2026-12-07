@@ -15,6 +15,7 @@ import { useAsyncIntent } from "@/lib/intent"
 import { IntentButton, IntentFailure } from "@/lib/intent/render"
 import type { NudgePreferences } from "@/lib/study-nudge"
 import { decideNudge, SILENT_REASON_LABEL } from "@/lib/study-nudge"
+import { clockDayAt } from "@/lib/study-nudge/clock-source"
 import { nativeNudgePermission } from "@/lib/study-nudge/nudge-record"
 import {
   requestNudgePermission,
@@ -50,19 +51,24 @@ const StatusLine = ({
 }): JSX.Element => {
   const { data: sessions } = useSessions()
 
+  const now = new Date()
   const decision = decideNudge({
     sessions: sessions ?? [],
-    now: new Date(),
+    now,
     pageVisible: false,
     lastNudgeAt: null,
     preferences,
+    // With Clock, its day decides, as it does for the scheduled nudge (CLK10).
+    clock: clockDayAt(now),
   })
 
   return (
     <p className="text-muted-foreground text-sm">
-      {decision.kind === "nudge"
-        ? `Ready to remind you about "${decision.body.split(" · ")[0]}" once you're away.`
-        : SILENT_REASON_LABEL[decision.reason]}
+      {decision.kind !== "nudge"
+        ? SILENT_REASON_LABEL[decision.reason]
+        : decision.for.k === "planned"
+          ? `Ready to remind you: "${decision.title}" once you're away.`
+          : `Ready to remind you about "${decision.body.split(" · ")[0]}" once you're away.`}
     </p>
   )
 }
@@ -105,7 +111,7 @@ export const StudyNudgeSection = ({
   const runTest = async (_trigger: undefined): Promise<void> => {
     const shown = await showTestNudge({
       kind: "nudge",
-      sessionId: "test",
+      for: { k: "session", sessionId: "test" },
       title: "Reminders are working",
       body: "This is what a study nudge looks like.",
     })
