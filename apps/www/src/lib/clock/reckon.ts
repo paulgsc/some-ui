@@ -23,7 +23,8 @@ const skippedAt = (world: World, m: Minute): boolean =>
     covers({ from: k.hour, until: k.hour + 60 }, m)
   )
 
-const droppedAt = (world: World, m: Minute): boolean =>
+/** Whether a correction contradicted Clock's guess at `m`: no longer shown or offered as a guess. */
+export const droppedAt = (world: World, m: Minute): boolean =>
   world.happened.dropped.some((r) => covers(r, m))
 
 /** Stretches of a day before now that nothing answers: not said, not a fact, not a skipped hour. */

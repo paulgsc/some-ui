@@ -14,7 +14,7 @@ import type { World } from "@/lib/clock/observed"
 import { liveFacts, observed } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
-import { around, gaps } from "@/lib/clock/reckon"
+import { around, droppedAt, gaps } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
 import type {
   Cell,
@@ -311,9 +311,12 @@ const keyOf = (c: Cell): string =>
 /** Fill in's lines for `view`'s day: each gap, split where the plan's guess changes. */
 export function fillLines(view: DayView): ReadonlyArray<FillLine> {
   const lines: Array<FillLine> = []
+  // No fact (a gap has none), and no guess a correction dropped.
   const cell = (m: Minute): Exclude<Cell, { k: "fact" }> => {
     const c = view.shown === null ? null : cellOf(view.shown, m)
-    return c?.k === "fact" ? null : c
+    return c?.k === "fact" || (c?.k === "guess" && droppedAt(view.world, m))
+      ? null
+      : c
   }
   const line = (from: Minute, until: Minute): FillLine => {
     const guess = cell(from)

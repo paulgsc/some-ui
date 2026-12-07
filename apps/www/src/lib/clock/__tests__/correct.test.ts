@@ -165,6 +165,26 @@ describe("CLC2: a span said afterwards is kept up to now, with the guesses it co
     expect(new Set(records.map((r) => r.id)).size).toBe(2)
   })
 
+  it("a dropped guess is no longer shown or offered as Clock's guess", () => {
+    const a = answer({
+      kind: "sleep",
+      since: at(MON, 0, 30),
+      until: at(MON, 7),
+    })
+    const records = recordsOf(outcomeOf(a, kept, w, null), a, [], stamp())
+    const after = on(fold(records).happened)
+    expect(blockAt(after.view, at(MON, 7, 10))).toMatchObject({
+      source: "not-said",
+      kind: null,
+    })
+    const line = fillLines(after.view).find((l) => l.from === at(MON, 7))
+    expect(line).toMatchObject({
+      until: at(MON, 7, 30),
+      guess: null,
+      first: { k: "kind", kind: "other" },
+    })
+  })
+
   it("a span running past now is kept only up to now", () => {
     const a = answer({ since: at(MON, 20), until: at(MON, 23) })
     expect(outcomeOf(a, kept, w, null)).toMatchObject({

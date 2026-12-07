@@ -155,6 +155,15 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
     })
   })
 
+  it("a shift's end can move into the next morning", () => {
+    open(monday(), at(MON, 10))
+    const to = screen.getByLabelText<HTMLSelectElement>(W.correct.to)
+    const nextMorning = [...to.options].find(
+      (o) => o.value === String(at(MON + 1, 6, 30))
+    )
+    expect(nextMorning?.textContent).toBe(W.time("06:30", false, true))
+  })
+
   it("an end before the start saves nothing, and says why", () => {
     open(monday(), at(MON, 19))
     pick(W.correct.from, at(MON, 20))

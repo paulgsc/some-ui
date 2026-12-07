@@ -145,8 +145,11 @@ const AnswerBody = ({
   const outcome = outcomeOf(answer, view.kept, world, ask.shiftDay)
   const changes = changesOf(outcome, world, ask.said)
   const dayEnd = (day + 1) * DAY
+  // A shift can end the next morning, so its end reaches half a day past midnight.
   const upTo =
-    ask.shiftDay === null ? Math.min(dayEnd, lastStep(world.now)) : dayEnd
+    ask.shiftDay === null
+      ? Math.min(dayEnd, lastStep(world.now))
+      : dayEnd + DAY / 2
 
   const save = (): void => {
     const kept: Kept = keepAnswer(answer, day, ask.shiftDay, "as-previewed")

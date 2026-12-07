@@ -3,7 +3,8 @@
  * as one block, with what it was and where that came from. Before now a
  * block is what happened (`observed`): a session the app recorded, what the
  * owner said, or a fact. A stretch with none of those shows the plan's
- * guess, tagged as not said. From now on a block is the plan. Planned
+ * guess, tagged as not said, unless a correction dropped that guess
+ * (`droppedAt`): then it is just not said. From now on a block is the plan. Planned
  * practice the owner skipped shows as skipped, before now or after (CLK4).
  * Pure.
  */
@@ -12,6 +13,7 @@ import { assertNever } from "@some-ui/core-utils"
 import type { DayView } from "@/lib/clock/day"
 import type { Observed } from "@/lib/clock/observed"
 import { liveFacts, observed } from "@/lib/clock/observed"
+import { droppedAt } from "@/lib/clock/reckon"
 import type { Cell, Kind, Minute, Skip } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
@@ -115,7 +117,9 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
   const out: Array<{ -readonly [K in keyof Block]: Block[K] }> = []
   for (let i = 0; start + i * STEP < start + DAY; i++) {
     const m = start + i * STEP
-    const cell = view.shown?.[i] ?? null
+    const shown = view.shown?.[i] ?? null
+    // A guess a correction contradicted is no longer Clock's guess.
+    const cell = shown?.k === "guess" && droppedAt(world, m) ? null : shown
     const o = view.when === "future" ? null : observed(m, world, factAt)
     const skip =
       cell?.k === "planned" && (o === null || o.src === "none")
