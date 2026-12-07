@@ -271,6 +271,14 @@ function runCheck(reason: string): void {
 }
 
 /**
+ * Reads a tab's lastAccessed as optional, as Firefox's typings declare it (the
+ * chrome typings call it always set); callers treat undefined as just used.
+ */
+function lastAccessed(tb: { lastAccessed?: number }): number | undefined {
+  return tb.lastAccessed
+}
+
+/**
  * Read the currently-registered check alarm, or `undefined` when none exists.
  *
  * `alarms.get` is promise-shaped on Firefox and promise-or-callback on Chrome;
@@ -278,15 +286,6 @@ function runCheck(reason: string): void {
  * swallows a rejection as "no alarm", which is the safe reading — a scheduler
  * we cannot see is a scheduler we must re-create.
  */
-/**
- * When the tab was last used. The chrome typings call it always set; Firefox's
- * own typings (`tabs.Tab.lastAccessed?`) do not, and a tab without it counts
- * as just used, so it is never discarded on a missing value.
- */
-function lastAccessed(tb: { lastAccessed?: number }): number | undefined {
-  return tb.lastAccessed
-}
-
 async function getCheckAlarm(): Promise<chrome.alarms.Alarm | undefined> {
   try {
     return await chrome.alarms.get(CHECK_ALARM)
