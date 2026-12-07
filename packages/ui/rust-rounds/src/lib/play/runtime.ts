@@ -40,8 +40,8 @@ import {
 
 import type { PlayEffect, PlayEvent, PlayIntent, PlayState } from "./machine"
 import { initialState, step } from "./machine"
-import type { CardPlace } from "./place"
-import { cardPlace } from "./place"
+import type { CardPlace, CardView } from "./place"
+import { cardPlace, viewCard } from "./place"
 import type { RoundsStore } from "./store"
 
 /**
@@ -206,8 +206,11 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       ports.engage,
       SCREEN_HANDOFF
     )
+    // A view starts here: a note the card already holds was said before it.
+    let view: CardView = null
     const look = (): void => {
-      places.at(cardPlace(state))
+      view = viewCard(state, view)
+      places.at(cardPlace(view))
     }
     listeners.add(look)
     const stopSeen = ports.onVisibility(places.hidden)
@@ -259,10 +262,12 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
           busy: notesNow().take.kind !== "idle",
         })
       }
+      // The places hear the page first: put away, the card is left before
+      // the take on it stops, so its stopping tells no visit of its own.
+      const stopPlaces = watchCard()
       const stopVisibility = ports.onVisibility((hidden) => {
         if (hidden) send({ type: "hidden" })
       })
-      const stopPlaces = watchCard()
       // What home sent while the screen was away, then each write after.
       const hear = (): void => {
         send({ type: "held", held: ports.store.held() })

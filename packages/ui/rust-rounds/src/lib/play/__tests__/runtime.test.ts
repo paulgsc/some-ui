@@ -1038,11 +1038,15 @@ describe("CLP2: the session tells ENGAGE where on a card the owner is", () => {
 
   it("leaves the card's place while the app is away, and for another screen", async () => {
     const ports = testPorts()
-    let seen: (hidden: boolean) => void = () => undefined
+    // Every listener, called in the order each was added, as a page does.
+    const heard: Array<(hidden: boolean) => void> = []
+    const seen = (hidden: boolean): void => {
+      for (const listener of heard) listener(hidden)
+    }
     const runtime = opened({
       ...ports,
       onVisibility: (listener): (() => void) => {
-        seen = listener
+        heard.push(listener)
         listener(false)
         return () => undefined
       },
