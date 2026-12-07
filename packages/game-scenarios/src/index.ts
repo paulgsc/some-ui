@@ -31,6 +31,7 @@ export {
   HALF_WORDS,
   OUTCOME_WORDS,
   PHASE_TITLES,
+  playClockWords,
   UNIT_WORDS,
   type ScenarioId,
 } from "./words"

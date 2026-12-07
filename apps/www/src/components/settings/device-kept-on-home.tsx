@@ -19,6 +19,7 @@ import { Button, Label, Notice, Switch } from "@some-ui/shared"
 import type { Pairing } from "@/lib/home-link"
 import { useHomeLink } from "@/lib/home-link"
 import { appEventsLane } from "@/lib/home-link/app-events"
+import { clockLane } from "@/lib/home-link/clock"
 import { jobsLane } from "@/lib/home-link/jobs"
 import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
 import type {
@@ -65,6 +66,7 @@ const PAGES: Readonly<Record<LaneId, BoardPage>> = {
   voice: "home-settings",
   "rust-rounds": "practice",
   "app-events": "home-settings",
+  clock: "home-settings",
 }
 
 /**
@@ -238,6 +240,10 @@ const AppEventsRow = (): JSX.Element => (
   />
 )
 
+const ClockRow = (): JSX.Element => (
+  <Row id="clock" reading={useLaneView(clockLane)} lane={clockLane} />
+)
+
 /**
  * Each record kept on home as the status page shows it (#2165): where it is
  * kept and how its last send went, read without a watch of its own
@@ -259,6 +265,7 @@ export function useLaneRows(): {
       laneRow("voice", useLaneView(voiceLane), unsentLines(useUnsendable())),
       laneRow("rust-rounds", useLaneView(rustRoundsLane)),
       laneRow("app-events", useLaneView(appEventsLane)),
+      laneRow("clock", useLaneView(clockLane)),
     ],
     pairing: practice.pairing,
   }
@@ -277,6 +284,7 @@ export const KeptOnHome = (): JSX.Element => (
       <VoiceRow />
       <RustRoundsRow />
       <AppEventsRow />
+      <ClockRow />
     </ul>
     <div className="space-y-1">
       <p className="text-sm font-medium">{KEPT_ON_HOME.neverTitle}</p>

@@ -11,8 +11,8 @@
  * is kept, never added after.
  */
 import { assertNever } from "@some-ui/core-utils"
-import type { Category } from "@some-ui/video-render"
-import { CATEGORIES } from "@some-ui/video-render"
+import type { Category } from "@some-ui/video-render/feedback"
+import { CATEGORIES } from "@some-ui/video-render/feedback"
 import type { PatternTake } from "@some-ui/voice-capture"
 import { currentTakeOf } from "@some-ui/voice-capture"
 import { z } from "zod"
@@ -21,8 +21,13 @@ import type { Appended } from "@/lib/bounded-list"
 import type { Feed } from "@/lib/feeds"
 import { FEEDS } from "@/lib/feeds"
 
-export type { Category, Destination } from "@some-ui/video-render"
-export { CATEGORIES, destinationsOf, SAID, SHOWN } from "@some-ui/video-render"
+export type { Category, Destination } from "@some-ui/video-render/feedback"
+export {
+  CATEGORIES,
+  destinationsOf,
+  SAID,
+  SHOWN,
+} from "@some-ui/video-render/feedback"
 
 export const NoteSchema = z.object({
   id: z.string().min(1),

@@ -46,7 +46,7 @@ type Reached = "opened" | "stayed" | "exercised" | "finished"
 export type Shift = Span & { readonly source: "timesheet" | "corrected" }
 
 /** An appointment Clock guesses around, or an errand that takes only its own time. */
-type ClockEvent = Span & {
+export type ClockEvent = Span & {
   readonly id: string
   readonly kind: "appointment" | "errand"
   readonly note: string
@@ -94,7 +94,7 @@ export type CheckIn = {
 }
 
 /** Planned practice the owner skipped, and why, in their words or a chosen reason. */
-type Skip = {
+export type Skip = {
   /** The planned hour's first minute. */
   readonly hour: Minute
   readonly practice: PracticeId
@@ -111,7 +111,7 @@ export type Happened = {
 }
 
 /** Which predictor a guess came from: the closed set whose bias is kept (CLK11). */
-type PredictorId = "sleep" | "windDown" | "around" | "shows"
+export type PredictorId = "sleep" | "windDown" | "around" | "shows"
 
 /** One five-minute step of a day's plan. */
 export type Cell =
