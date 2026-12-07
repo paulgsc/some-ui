@@ -278,13 +278,18 @@ function runCheck(reason: string): void {
  * swallows a rejection as "no alarm", which is the safe reading — a scheduler
  * we cannot see is a scheduler we must re-create.
  */
+/**
+ * When the tab was last used. The chrome typings call it always set; Firefox's
+ * own typings (`tabs.Tab.lastAccessed?`) do not, and a tab without it counts
+ * as just used, so it is never discarded on a missing value.
+ */
+function lastAccessed(tb: { lastAccessed?: number }): number | undefined {
+  return tb.lastAccessed
+}
+
 async function getCheckAlarm(): Promise<chrome.alarms.Alarm | undefined> {
   try {
-    const alarm = await chrome.alarms.get(CHECK_ALARM)
-    // The typings mark the result non-optional; at runtime it is absent when
-    // no alarm is registered.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    return alarm ?? undefined
+    return await chrome.alarms.get(CHECK_ALARM)
   } catch {
     return undefined
   }
@@ -716,10 +721,11 @@ const number: NumberMode = {
           icon(tb, "tab is not discardable")
           return
         }
-        if (now - (meta.time ?? tb.lastAccessed) < prefs.period * 1000) {
+        const lastUsed = meta.time ?? lastAccessed(tb) ?? now
+        if (now - lastUsed < prefs.period * 1000) {
           log("discarding aborted", "tab is not old", tb)
           skipped(tb, "too-young", {
-            ageMs: now - (meta.time ?? tb.lastAccessed),
+            ageMs: now - lastUsed,
             thresholdMs: prefs.period * 1000,
             ageSource:
               meta.time !== undefined ? "content-script" : "lastAccessed",
@@ -974,9 +980,6 @@ chrome.idle.onStateChanged.addListener((state) => {
     void storage<{ tmp_disable: number }>({ tmp_disable: 0 }).then((ps) => {
       if (ps.tmp_disable) {
         chrome.alarms.get("tmp.disable", (a) => {
-          // the typings mark the alarm non-optional, but it is absent at runtime
-          // when no timer is installed
-          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
           if (a) {
             exit()
           } else {

@@ -172,6 +172,11 @@ describe("number.check — auto-discard", () => {
       { id: 51, lastAccessed: Date.now() - 60 * 1000 }, // 1 min ago — within period
       { time: undefined },
     ],
+    [
+      "skips a tab whose browser reports no lastAccessed and no content-script time",
+      { id: 52, lastAccessed: undefined },
+      { time: undefined },
+    ],
   ] satisfies Array<
     [string, Partial<chrome.tabs.Tab>, Record<string, unknown>]
   >)("%s", async (_title, tabOver, meta) => {
