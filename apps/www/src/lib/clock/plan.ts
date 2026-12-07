@@ -38,8 +38,11 @@ function labelOf(note: string): string {
     : note
 }
 
-const wholeWord = (note: string, words: ReadonlyArray<string>): boolean =>
-  words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(note))
+/** Whether an appointment's note names one that takes the whole day (a doctor, a dentist). */
+export const wholeWord = (
+  note: string,
+  words: ReadonlyArray<string>
+): boolean => words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(note))
 
 const SLEEP: Cell = {
   k: "guess",

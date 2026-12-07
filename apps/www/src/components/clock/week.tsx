@@ -7,7 +7,7 @@
  * reaches it.
  */
 import type { JSX } from "react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import { PageControls, usePager } from "@some-ui/shared"
 
@@ -98,6 +98,7 @@ export const ClockWeek = ({
   // The hour tapped, by its start: read from this render's week, so the line
   // says what the grid now draws there.
   const [tapped, setTapped] = useState<number | null>(null)
+  const line = useRef<HTMLParagraphElement>(null)
   const shown =
     tapped === null
       ? null
@@ -151,11 +152,17 @@ export const ClockWeek = ({
               key={h}
               hour={h}
               days={days}
-              onTap={(m) => setTapped(m.from)}
+              onTap={(m) => {
+                setTapped(m.from)
+                // The line sits under the grid: bring it into view, as a tap on an early hour leaves it below.
+                const at = line.current
+                if (at !== null && "scrollIntoView" in at)
+                  at.scrollIntoView({ block: "nearest" })
+              }}
             />
           ))}
         </div>
-        <p className="min-h-10 text-sm" aria-live="polite">
+        <p ref={line} className="min-h-10 text-sm" aria-live="polite">
           {shown === null ? W.week.tapHour : hourLine(shown)}
         </p>
         <section aria-label={W.week.key}>
