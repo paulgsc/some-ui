@@ -10,7 +10,7 @@
  * - **The app's record**, for practice an app recorded, shown as it is.
  *
  * It reads `lib/clock/correct` for what to ask and what saving changes, and
- * keeps through `lib/clock/correcting`. When the phone refuses to keep it,
+ * keeps through `lib/clock/keeping`. When the phone refuses to keep it,
  * everything typed stays and a Notice says why.
  */
 import type { JSX } from "react"
@@ -31,16 +31,16 @@ import {
 import type { Block } from "@/lib/clock/blocks"
 import type { Answer, Ask, Planned } from "@/lib/clock/correct"
 import { changesOf, outcomeOf } from "@/lib/clock/correct"
-import type { Kept } from "@/lib/clock/correcting"
-import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/correcting"
 import type { DayView } from "@/lib/clock/day"
+import type { Kept } from "@/lib/clock/keeping"
+import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { hm } from "@/lib/clock/time"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
-import { TimeSelect } from "./time-select"
+import { EVENING, SHIFT_BACK, TimeSelect } from "./time-select"
 
 const W = CLOCK_WORDS
 
@@ -189,7 +189,7 @@ const AnswerBody = ({
             value={draft.from}
             day={day}
             upTo={dayEnd - STEP}
-            dayBefore
+            back={ask.shiftDay === null ? EVENING : SHIFT_BACK}
             onPick={(from) => set({ from })}
           />
         </div>

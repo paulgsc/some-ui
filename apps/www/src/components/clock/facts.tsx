@@ -1,0 +1,472 @@
+/**
+ * Clock's Facts (#3708, CLK5): what Clock knows, and how it guesses.
+ *
+ * - **Work shifts**, this week and next. Tapping a day gives its shift or
+ *   marks it off (CLK12); a start can reach back to noon the day before
+ *   (CLK13). Until the timesheet photo comes (CLK7), these are how Clock
+ *   knows a shift at all.
+ * - **The drive**, from the policy.
+ * - **Games** ahead, from the season home gave.
+ * - **Appointments and errands**, added with what each does to its day said
+ *   before Add, and removed (C1757).
+ * - **How Clock guesses**: each guess and its rule. How far off each runs
+ *   comes once Clock learns it (CLK11).
+ *
+ * It reads a snapshot (`useClockKnown`) and keeps through `lib/clock/keeping`.
+ * What was kept, or why not, is a Notice over the screen.
+ */
+import type { JSX, ReactNode } from "react"
+import { useState } from "react"
+import {
+  Button,
+  Chip,
+  Input,
+  Label,
+  Notice,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@some-ui/shared"
+
+import type { EventDraft } from "@/lib/clock/facts"
+import { effectsOf, eventsAhead, gamesAhead, shiftsOf } from "@/lib/clock/facts"
+import type { Kept } from "@/lib/clock/keeping"
+import { keepEvent, keepRemoval, keepShift } from "@/lib/clock/keeping"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
+import { dateOf, hm } from "@/lib/clock/time"
+import type { ClockEvent, Day, Facts, Minute, Shift } from "@/lib/clock/types"
+import { DAY, dayOf } from "@/lib/clock/types"
+import { weekStart } from "@/lib/clock/week"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+import { SHIFT_BACK, TimeSelect } from "./time-select"
+import { useClockKnown } from "./use-known"
+
+const W = CLOCK_WORDS
+
+/** A day as Facts names it: today, tomorrow, yesterday, or its date. */
+function whenOf(day: Day, today: Day): string {
+  if (day === today) return W.day.today
+  if (day === today + 1) return W.day.tomorrow
+  if (day === today - 1) return W.day.yesterday
+  return dateOf(day).toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  })
+}
+
+/** What a keep says: the line on success, or why not. */
+const sayKept = (kept: Kept, line: string): string =>
+  kept === "kept" ? line : W.notKept(kept)
+
+const Section = ({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}): JSX.Element => (
+  <section aria-label={title} className="bg-card space-y-2 rounded-2xl p-4">
+    <h2 className="text-muted-foreground text-sm font-semibold">{title}</h2>
+    {children}
+  </section>
+)
+
+/** A shift to give, as the sheet opens on it. */
+type Giving = { readonly day: Day; readonly shift: Shift | null }
+
+/** Where a new shift's sheet opens: the usual 09:00–17:00. */
+const usualShift = (day: Day): { from: Minute; until: Minute } => ({
+  from: day * DAY + 9 * 60,
+  until: day * DAY + 17 * 60,
+})
+
+const ShiftBody = ({
+  initialGiving,
+  today,
+  onClose,
+  onSaid,
+}: {
+  /** The day and its shift as the sheet opened: read once, then the owner's to change. */
+  initialGiving: Giving
+  today: Day
+  onClose: () => void
+  onSaid: (line: string) => void
+}): JSX.Element => {
+  const { day } = initialGiving
+  const [span, setSpan] = useState(
+    initialGiving.shift === null
+      ? usualShift(day)
+      : { from: initialGiving.shift.from, until: initialGiving.shift.until }
+  )
+  const [refused, setRefused] = useState<string | null>(null)
+  const name = whenOf(day, today)
+  const keep = (kept: Kept, line: string): void => {
+    if (kept === "kept") onSaid(line)
+    else setRefused(W.notKept(kept))
+  }
+  return (
+    <>
+      <SheetHeader className="px-0 text-left">
+        <SheetTitle className="text-xl">{W.shiftSheet.title(name)}</SheetTitle>
+      </SheetHeader>
+      {refused !== null && (
+        <Notice tone="danger" onDismiss={() => setRefused(null)}>
+          {refused}
+        </Notice>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="clock-shift-start">{W.shiftSheet.start}</Label>
+          <TimeSelect
+            id="clock-shift-start"
+            value={span.from}
+            day={day}
+            upTo={(day + 1) * DAY - 5}
+            back={SHIFT_BACK}
+            onPick={(from) => setSpan({ ...span, from })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="clock-shift-end">{W.shiftSheet.end}</Label>
+          <TimeSelect
+            id="clock-shift-end"
+            value={span.until}
+            day={day}
+            upTo={(day + 1) * DAY + DAY / 2}
+            onPick={(until) => setSpan({ ...span, until })}
+          />
+        </div>
+      </div>
+      {span.until <= span.from && (
+        <p className="text-muted-foreground text-sm">
+          {W.eventSheet.effect({ k: "empty" }, hm)}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          className="h-11 min-w-0 flex-1"
+          disabled={span.until <= span.from}
+          onClick={() =>
+            keep(keepShift(day, { k: "shift", span }), W.shiftSheet.saved(name))
+          }
+        >
+          {W.shiftSheet.save}
+        </Button>
+        <Button
+          variant="outline"
+          className="h-11"
+          onClick={() =>
+            keep(keepShift(day, { k: "off" }), W.shiftSheet.offSaved(name))
+          }
+        >
+          {W.shiftSheet.off}
+        </Button>
+        <Button variant="ghost" className="h-11" onClick={onClose}>
+          {W.shiftSheet.cancel}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/** The days an event can be added on: yesterday to three weeks ahead. */
+const EVENT_DAYS = 21
+
+/** Where a new appointment opens: tomorrow, 10:00–11:00. */
+const draftFor = (today: Day): EventDraft => ({
+  kind: "appointment",
+  note: "",
+  from: (today + 1) * DAY + 10 * 60,
+  until: (today + 1) * DAY + 11 * 60,
+})
+
+const EventBody = ({
+  initialDraft,
+  today,
+  facts,
+  onClose,
+  onSaid,
+}: {
+  /** What the sheet opens with: read once, then the owner's to change. */
+  initialDraft: EventDraft
+  today: Day
+  facts: Facts
+  onClose: () => void
+  onSaid: (line: string) => void
+}): JSX.Element => {
+  const [draft, setDraft] = useState(initialDraft)
+  const [refused, setRefused] = useState<string | null>(null)
+  const day = dayOf(draft.from)
+  const effects = effectsOf(draft, facts, CLOCK_POLICY)
+  const empty = draft.until <= draft.from
+  const set = (next: Partial<EventDraft>): void =>
+    setDraft({ ...draft, ...next })
+  const moveTo = (to: Day): void => {
+    const by = (to - day) * DAY
+    set({ from: draft.from + by, until: draft.until + by })
+  }
+  const add = (): void => {
+    const kept = keepEvent(draft)
+    if (kept === "kept") onSaid(W.eventSheet.added(whenOf(day, today)))
+    else setRefused(W.notKept(kept))
+  }
+  return (
+    <>
+      <SheetHeader className="px-0 text-left">
+        <SheetTitle className="text-xl">{W.eventSheet.title}</SheetTitle>
+      </SheetHeader>
+      {refused !== null && (
+        <Notice tone="danger" onDismiss={() => setRefused(null)}>
+          {refused}
+        </Notice>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {(["appointment", "errand"] as const).map((k) => (
+          <Chip
+            key={k}
+            picked={draft.kind === k}
+            onTap={() => set({ kind: k })}
+          >
+            {W.eventSheet[k]}
+          </Chip>
+        ))}
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="clock-event-what">{W.eventSheet.what}</Label>
+        <Input
+          id="clock-event-what"
+          value={draft.note}
+          maxLength={CLOCK_NOTE_MAX}
+          placeholder={W.eventSheet.whatPlaceholder}
+          onChange={(e) => set({ note: e.target.value })}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="clock-event-day">{W.eventSheet.day}</Label>
+        <select
+          id="clock-event-day"
+          value={day}
+          onChange={(e) => moveTo(Number(e.currentTarget.value))}
+          className="border-border bg-background h-11 w-full rounded-md border px-2 text-base"
+        >
+          {Array.from({ length: EVENT_DAYS }, (_, i) => today - 1 + i).map(
+            (d) => (
+              <option key={d} value={d}>
+                {whenOf(d, today)}
+              </option>
+            )
+          )}
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="clock-event-from">{W.eventSheet.from}</Label>
+          <TimeSelect
+            id="clock-event-from"
+            value={draft.from}
+            day={day}
+            upTo={(day + 1) * DAY - 5}
+            onPick={(from) => set({ from })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="clock-event-to">{W.eventSheet.to}</Label>
+          <TimeSelect
+            id="clock-event-to"
+            value={draft.until}
+            day={day}
+            upTo={(day + 1) * DAY}
+            onPick={(until) => set({ until })}
+          />
+        </div>
+      </div>
+      <ul
+        className="text-muted-foreground space-y-1 text-sm"
+        aria-live="polite"
+      >
+        {effects.map((e) => (
+          <li key={e.k}>{W.eventSheet.effect(e, hm)}</li>
+        ))}
+      </ul>
+      <div className="flex gap-2">
+        <Button className="h-11 min-w-0 flex-1" disabled={empty} onClick={add}>
+          {W.eventSheet.add}
+        </Button>
+        <Button variant="ghost" className="h-11" onClick={onClose}>
+          {W.eventSheet.cancel}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/** One of Facts' sheets, or none. */
+type Open =
+  | { readonly k: "shift"; readonly giving: Giving }
+  | { readonly k: "event" }
+  | null
+
+export const ClockFacts = (): JSX.Element => {
+  const { now, known } = useClockKnown()
+  const { facts } = known
+  const today = dayOf(now)
+  const [open, setOpen] = useState<Open>(null)
+  const [said, setSaid] = useState<string | null>(null)
+  const close = (): void => setOpen(null)
+  const saidThen = (line: string): void => {
+    setOpen(null)
+    setSaid(line)
+  }
+  const remove = (event: ClockEvent): void =>
+    setSaid(sayKept(keepRemoval(event), W.facts.removed))
+
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
+      {said !== null && <Notice onDismiss={() => setSaid(null)}>{said}</Notice>}
+      <header>
+        <h1 className="text-xl font-bold tracking-tight">{W.facts.title}</h1>
+        <p className="text-muted-foreground text-sm">{W.facts.about}</p>
+      </header>
+      <Section title={W.facts.shifts}>
+        <p className="text-muted-foreground text-sm">{W.facts.shiftsAbout}</p>
+        {[0, 1].map((offset) => (
+          <div key={offset} className="space-y-1">
+            <h3 className="text-sm font-medium">{W.facts.week(offset)}</h3>
+            <ul className="divide-y">
+              {shiftsOf(weekStart(today, offset), 7, facts).map(
+                ({ day, shift }) => (
+                  <li key={day}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpen({ k: "shift", giving: { day, shift } })
+                      }
+                      className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm"
+                    >
+                      <span className="font-medium">{whenOf(day, today)}</span>
+                      <span className="text-muted-foreground">
+                        {shift === null
+                          ? W.facts.off
+                          : W.facts.shift(hm(shift.from), hm(shift.until))}{" "}
+                        ›
+                      </span>
+                    </button>
+                  </li>
+                )
+              )}
+            </ul>
+          </div>
+        ))}
+      </Section>
+      <Section title={W.facts.drive}>
+        <p className="text-muted-foreground text-sm">
+          {W.facts.driveAbout(CLOCK_POLICY.driveMinutes)}
+        </p>
+      </Section>
+      <Section title={W.facts.games}>
+        <ul className="text-muted-foreground space-y-1 text-sm">
+          {gamesAhead(facts.games, now).map((g) => (
+            <li key={g.id}>
+              {W.facts.game(
+                g.label,
+                whenOf(dayOf(g.kickoff), today),
+                hm(g.kickoff)
+              )}
+            </li>
+          ))}
+        </ul>
+        {gamesAhead(facts.games, now).length === 0 && (
+          <p className="text-muted-foreground text-sm">{W.facts.noGames}</p>
+        )}
+      </Section>
+      <Section title={W.facts.events}>
+        <ul className="divide-y">
+          {eventsAhead(facts.events, today).map((e) => (
+            <li
+              key={e.id}
+              className="flex items-center justify-between gap-3 py-2"
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-medium">
+                  {e.note === "" ? W.facts.unnamed : e.note}
+                </span>
+                <span className="text-muted-foreground text-xs">
+                  {W.facts.event(
+                    W.eventSheet[e.kind],
+                    whenOf(dayOf(e.from), today),
+                    hm(e.from),
+                    hm(e.until)
+                  )}
+                </span>
+              </span>
+              <Button
+                variant="outline"
+                className="h-11"
+                onClick={() => remove(e)}
+              >
+                {W.facts.remove}
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {eventsAhead(facts.events, today).length === 0 && (
+          <p className="text-muted-foreground text-sm">{W.facts.noEvents}</p>
+        )}
+        <Button className="h-11 w-full" onClick={() => setOpen({ k: "event" })}>
+          {W.facts.add}
+        </Button>
+      </Section>
+      <Section title={W.facts.guesses}>
+        <p className="text-muted-foreground text-sm">{W.facts.guessesAbout}</p>
+        <ul className="space-y-2">
+          {W.facts.guess(CLOCK_POLICY, hm).map((g) => (
+            <li key={g.name} className="text-sm">
+              <span className="font-medium">{g.name}</span>
+              <span className="text-muted-foreground block text-xs">
+                {g.rule}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Sheet
+        open={open !== null}
+        onOpenChange={(next) => {
+          if (!next) close()
+        }}
+      >
+        <SheetContent
+          side="bottom"
+          data-scroll-intent
+          className={
+            // scroll-intent: one ask read top to bottom; its times and words pass a phone's height
+            "max-h-[92dvh] space-y-4 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
+          }
+        >
+          {open?.k === "shift" && (
+            <ShiftBody
+              key={open.giving.day}
+              initialGiving={open.giving}
+              today={today}
+              onClose={close}
+              onSaid={saidThen}
+            />
+          )}
+          {open?.k === "event" && (
+            <EventBody
+              initialDraft={draftFor(today)}
+              today={today}
+              facts={facts}
+              onClose={close}
+              onSaid={saidThen}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}

@@ -45,7 +45,12 @@ type Bodies = {
   readonly skip: Skip & { readonly undone?: true }
   /** The day's shift as corrected, or `off` for a day with none. */
   readonly shift: Shift | { readonly off: true }
-  readonly event: ClockEvent
+  /**
+   * An appointment or errand, or with `removed` the owner's removal of it
+   * (C1757): the newest record of an event's id holds. `removed` is read only
+   * as `=== true`, never checked here.
+   */
+  readonly event: ClockEvent & { readonly removed?: true }
   /** A guess a correction contradicted (`around`), and which predictor made it. */
   readonly dropped: Span & { readonly predictor: PredictorId }
   readonly plan: KeptPlan

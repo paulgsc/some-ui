@@ -7,6 +7,8 @@
 import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
+import type { Effect } from "@/lib/clock/facts"
+import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
 import type { Look } from "@/lib/clock/week"
 
@@ -116,6 +118,80 @@ function change(c: Change, hm: (m: Minute) => string): string {
       return assertNever(c)
     }
   }
+}
+
+/** What adding an appointment or errand does to its day, as the sheet says it before Add. */
+function effect(e: Effect, hm: (m: Minute) => string): string {
+  switch (e.k) {
+    case "empty": {
+      return "The end has to be after the start."
+    }
+    case "work-after": {
+      return `Work that day starts after it, at ${hm(e.at)}.`
+    }
+    case "work-stops": {
+      return e.resumes === null
+        ? `Work that day stops at ${hm(e.at)}. Correct the shift if that's not right.`
+        : `Work that day stops at ${hm(e.at)} and picks up again at ${hm(e.resumes)}. Correct the shift if you're not going back.`
+    }
+    case "whole-day": {
+      return `Clock will guess the rest of that day (${hm(e.span.from)}–${hm(e.span.until)}) is taken, so it plans no practice then.`
+    }
+    case "around": {
+      return e.before === e.after
+        ? `Clock will guess about ${length(e.before)} either side is taken.`
+        : `Clock will guess about ${length(e.before)} before and ${length(e.after)} after are taken.`
+    }
+    case "errand": {
+      return "An errand takes just its own time: Clock guesses nothing around it."
+    }
+    default: {
+      return assertNever(e)
+    }
+  }
+}
+
+/** Each guess Clock makes, named, with its rule as the policy sets it now. */
+function guesses(
+  p: ClockPolicy,
+  hm: (m: Minute) => string
+): ReadonlyArray<{ readonly name: string; readonly rule: string }> {
+  const appt = p.around.appointment
+  const weekdays = [
+    "Mondays",
+    "Tuesdays",
+    "Wednesdays",
+    "Thursdays",
+    "Fridays",
+    "Saturdays",
+    "Sundays",
+  ]
+  return [
+    {
+      name: "How long you sleep",
+      rule: `${length(p.sleep.workdayMinutes)} before a work day, ${length(p.sleep.offMinutes)} before a day off`,
+    },
+    {
+      name: "Winding down after work",
+      rule: `${length(p.windDownMinutes)} after you get home from a shift`,
+    },
+    {
+      name: "Around games and appointments",
+      rule: `Games: ${length(p.around.game.before)} before and ${length(p.around.game.after)} after. Appointments: ${length(appt.before)} either side, or the whole day for a ${appt.wholeDay.join(" or ")}`,
+    },
+    {
+      name: "Shows you watch",
+      rule:
+        p.shows.length === 0
+          ? "None"
+          : p.shows
+              .map(
+                (s) =>
+                  `${s.label}, ${weekdays[s.weekday] ?? ""} at ${hm(s.from)}`
+              )
+              .join("; "),
+    },
+  ]
 }
 
 /** How long, as the owner reads it: "4 h", "45 min", "1 h 30 min". */
@@ -248,7 +324,64 @@ export const CLOCK_WORDS = {
   time: (at: string, dayBefore: boolean, dayAfter = false): string =>
     dayBefore ? `${at} (day before)` : dayAfter ? `${at} (next day)` : at,
   /** The wing's tabs (CLK5). */
-  tabs: { today: "Today", week: "Week" },
+  tabs: { today: "Today", week: "Week", facts: "Facts" },
+  /** The Facts tab (CLK5): what Clock knows, and how it guesses. */
+  facts: {
+    title: "Facts",
+    about: "What Clock knows, and how it guesses",
+    shifts: "Work shifts",
+    shiftsAbout:
+      "Clock plans around the shifts you give here. Tap a day to give its shift or mark it off.",
+    week: (offset: number): string =>
+      offset === 0 ? "This week" : "Next week",
+    shift: (from: string, until: string): string => `${from}–${until}`,
+    off: "Off",
+    drive: "Drive",
+    driveAbout: (minutes: number): string =>
+      `${length(minutes)} each way, before and after each shift.`,
+    games: "Games",
+    game: (label: string, when: string, kickoff: string): string =>
+      `${label}, ${when}, kickoff ${kickoff}`,
+    noGames: "None ahead.",
+    events: "Appointments and errands",
+    event: (kind: string, when: string, from: string, until: string): string =>
+      `${kind} · ${when} ${from}–${until}`,
+    noEvents: "None coming up.",
+    unnamed: "(no name)",
+    add: "Add an appointment or errand",
+    remove: "Remove",
+    removed: "Removed",
+    guesses: "How Clock guesses",
+    guessesAbout:
+      "Nothing to fill in. Each guess and its rule; how far off each one runs shows once Clock has learned from what you've said.",
+    guess: guesses,
+  },
+  /** A day's shift, from Facts (CLK5, CLK12). */
+  shiftSheet: {
+    title: (day: string): string => `Shift on ${day}`,
+    start: "Start",
+    end: "End",
+    save: "Save",
+    off: "Day off",
+    cancel: "Cancel",
+    saved: (day: string): string => `Shift saved for ${day}`,
+    offSaved: (day: string): string => `${day} marked as a day off`,
+  },
+  /** Adding an appointment or errand, from Facts (CLK5). */
+  eventSheet: {
+    title: "Add an appointment or errand",
+    appointment: "Appointment",
+    errand: "Errand",
+    what: "What",
+    whatPlaceholder: "Dentist, haircut, groceries…",
+    day: "Day",
+    from: "From",
+    to: "To",
+    effect,
+    add: "Add",
+    cancel: "Cancel",
+    added: (when: string): string => `Added for ${when}`,
+  },
   /** The Week tab (CLK5): seven days of hours. */
   week: {
     title: (offset: number): string =>
