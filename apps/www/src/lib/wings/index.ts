@@ -223,6 +223,12 @@ export const ROOMS: ReadonlyArray<Room> = [
     roots: ["/clock-facts"],
     tab: CLOCK_WORDS.tabs.facts,
   },
+  {
+    id: "clock-over-time",
+    wing: "clock",
+    roots: ["/clock-over-time"],
+    tab: CLOCK_WORDS.tabs.overTime,
+  },
   { id: "lessons", wing: "operate", roots: ["/lessons"], nav: "Lessons" },
   // Administration (#2357): offered from the home network's launcher and
   // front page (`lib/site-map`), not a sidebar, since Operate's web side is
