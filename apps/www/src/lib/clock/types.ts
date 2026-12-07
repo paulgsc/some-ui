@@ -53,7 +53,7 @@ export type ClockEvent = Span & {
 }
 
 /** A game from the schedule: its kickoff, and how long a game runs. */
-type Game = {
+export type Game = {
   readonly id: string
   readonly kickoff: Minute
   readonly minutes: number
