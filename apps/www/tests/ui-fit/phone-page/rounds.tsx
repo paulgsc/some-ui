@@ -122,6 +122,7 @@ function rustPorts(refine: boolean): {
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
     onVisibility: () => () => undefined,
+    engage: () => undefined,
     home: true,
   }
   return {

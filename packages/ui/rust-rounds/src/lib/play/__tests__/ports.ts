@@ -2,13 +2,14 @@
  * Ports for the session's tests: the phone's microphone as every screen's
  * tests have it (`@some-ui/voice-capture/testing`'s simulated microphone,
  * under the real take pattern, take kit and one-microphone owner), its notes
- * in memory, a clock, ids, a page that is never hidden, and a clipboard that
- * takes whatever is copied. The microphone answers on the timers a test
+ * in memory, a clock, ids, a page that is never hidden, a clipboard that
+ * takes whatever is copied, and an engagement sink that keeps what it is told. The microphone answers on the timers a test
  * fakes (`vi.useFakeTimers`).
  */
 import type { NotesPort, RustRoundsPorts } from "@rust-rounds/lib/play/runtime"
 import { keptRounds, LOG_KEY } from "@rust-rounds/lib/play/store"
 import { inMemoryStorage } from "@some-ui/core-utils"
+import type { EngagementEvent } from "@some-ui/engagement"
 import type { PatternTake } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
@@ -68,6 +69,8 @@ export type TestPorts = RustRoundsPorts & {
   readonly notes: TestNotes
   readonly storage: Storage
   readonly copied: Array<string>
+  /** What the session told the engagement sink, in order. */
+  readonly engaged: Array<EngagementEvent>
 }
 
 /** Ids unique across every opening in a test file, as `crypto.randomUUID` makes them. */
@@ -79,10 +82,12 @@ export function testPorts(
   notes: TestNotes = testNotes()
 ): TestPorts {
   const copied: Array<string> = []
+  const engaged: Array<EngagementEvent> = []
   return {
     storage,
     notes,
     copied,
+    engaged,
     store: keptRounds(storage),
     copy: vi.fn((text: string) => {
       copied.push(text)
@@ -94,6 +99,9 @@ export function testPorts(
       return `session-${ids}`
     },
     onVisibility: () => () => undefined,
+    engage: (event): void => {
+      engaged.push(event)
+    },
     home: true,
   }
 }
