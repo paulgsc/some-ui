@@ -8,7 +8,7 @@
     "@some-ui/shared": "workspace:*",
     "@some-ui/types": "workspace:*",
     "lucide-react": "catalog:",
-    "sonner": "^2.0.7",
+    "sonner": "^2.0.8",
     "zod": "catalog:",
     "zustand": "^5.0.9"
   },
