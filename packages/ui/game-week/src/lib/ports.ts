@@ -15,7 +15,16 @@ import { DEFAULT_MODE, isModeId } from "./modes"
  * it (ms since the epoch) once it does. The record stays when its sound has
  * left for home (#2080).
  */
-export type StoredBite = KeptBite & { readonly homeSince?: number }
+export type StoredBite = KeptBite & {
+  readonly homeSince?: number
+  /**
+   * When the store noted it on its way home, its hold run out (GWB25): at
+   * whichever of the store's steps comes first once it has (its wake, a
+   * launch, a retry, any write, a release). From then on it stays on its
+   * way, whatever the clock.
+   */
+  readonly wentAt?: number
+}
 
 /** What became of an answer: noted, or too late, the bite already on its way. */
 type AmendOutcome = "noted" | "on-its-way"

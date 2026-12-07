@@ -13,7 +13,8 @@
  * - Family: a kill at any tick of any call × storage and shelf refusing ×
  *   home's word × what the record or the keeping notes hold (an entry a
  *   newer build wrote) × a reader that throws when told, or a timer (the
- *   store's wake, its retry) that can't be set (GWB27, #3733).
+ *   store's wake, its retry) that can't be set (GWB27, #3733) × the
+ *   device's clock going back (GWB25, #3726).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
@@ -24,8 +25,9 @@
  *   refused by storage and the shelf both, which the screen says closing
  *   the app loses), or noted with its audio not yet on the shelf, is lost
  *   with its page; one storage refused is saved on the shelf and is not
- *   (GWB20, #3719); until GWB25
- *   (#3726), a clock stepping back reopens a sent bite's Undo; until GWB26
+ *   (GWB20, #3719); a bite noted on its way while storage refused the
+ *   note is read off the clock again by a launch before a write kept it
+ *   (GWB25); until GWB26
  *   (#3731), the bites in a copy an earlier build set aside whole stay in
  *   that copy, kept and unsent, and only its entries this build can't read
  *   are counted, so its readable bites are not shown; keeping notes left
@@ -547,18 +549,15 @@ async function walk(seed: number, steps: number): Promise<Walk> {
 
 describe("where a game bite is", () => {
   it("is one place for each bite, the record's first", () => {
-    const kept = bite("b1", T0)
-    const places = placesOf(
-      {
-        record: [kept, { ...bite("b2", T0), homeSince: T0 }],
-        keeping: [kept, bite("b3", T0)],
-        parked: [bite("b4", T0), bite("b6", T0)],
-        unkept: [bite("b3", T0), bite("b4", T0)],
-        queued: [bite("b4", T0), bite("b5", T0)],
-        shelved: new Set(["b1", "b3"]),
-      },
-      T0
-    )
+    const kept = { ...bite("b1", T0), wentAt: T0 }
+    const places = placesOf({
+      record: [kept, { ...bite("b2", T0), homeSince: T0 }],
+      keeping: [kept, bite("b3", T0)],
+      parked: [bite("b4", T0), bite("b6", T0)],
+      unkept: [bite("b3", T0), bite("b4", T0)],
+      queued: [bite("b4", T0), bite("b5", T0)],
+      shelved: new Set(["b1", "b3"]),
+    })
     expect(places.map(({ kind, bite: { id } }) => `${id} ${kind}`)).toEqual([
       "b1 on-its-way",
       "b2 home-holds",
@@ -572,17 +571,14 @@ describe("where a game bite is", () => {
   it("says where a bite home holds has its audio, once the shelf is read", () => {
     const held = { ...bite("b1", T0), homeSince: T0 }
     const at = (shelved: ReadonlySet<string> | null): string | undefined => {
-      const place = placesOf(
-        {
-          record: [held],
-          keeping: [],
-          parked: [],
-          unkept: [],
-          queued: [],
-          shelved,
-        },
-        T0
-      ).at(0)
+      const place = placesOf({
+        record: [held],
+        keeping: [],
+        parked: [],
+        unkept: [],
+        queued: [],
+        shelved,
+      }).at(0)
       return place?.kind === "home-holds" ? place.audio : place?.kind
     }
     expect(at(null)).toBe("unread")
@@ -590,8 +586,11 @@ describe("where a game bite is", () => {
     expect(at(new Set())).toBe("gone")
   })
 
-  it("moves a bite back only as the clock does, and loses one only with its page", () => {
-    expect(mayMove("on-its-way", "held-back")).toBe(true)
+  it("never moves a bite on its way back, whatever the clock does, and loses one only with its page", () => {
+    // Noted on its way, it stays so (GWB25, #3726); only a note storage
+    // refused, its page gone, is read off the clock again.
+    expect(mayMove("on-its-way", "held-back")).toBe(false)
+    expect(mayMove("on-its-way", "held-back", true)).toBe(true)
     // A bite is lost only with its page, never on a live one, and never
     // once it is saved on the shelf (GWB20).
     expect(mayMove("unkept", "lost")).toBe(false)
