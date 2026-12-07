@@ -221,6 +221,159 @@ describe("sending voice notes home", () => {
     }
   })
 
+  it("VO1: lets a note home fails on wait, and sends the notes behind it", async () => {
+    const p = port([note("n1"), note("n2"), note("n3")])
+    const { send, sent } = home((id, body) =>
+      id === "n1"
+        ? { status: 500, body: "" }
+        : {
+            status: 200,
+            body: JSON.stringify({
+              note: { id, sha256: `sha-of-${atob(body.base64)}` },
+            }),
+          }
+    )
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+    expect(sent).toHaveLength(3)
+    expect(p.current().waiting.map(({ id }) => id)).toEqual(["n1"])
+    expect(p.current().held).toEqual(["n2", "n3"])
+  })
+
+  it("VO1: sends every note when failures come between held ones, and reports the first", async () => {
+    const p = port([note("n1"), note("n2"), note("n3"), note("n4")])
+    const answers: Record<string, HomeAnswer> = {
+      n1: { status: 500, body: "" },
+      n3: {
+        status: 200,
+        body: JSON.stringify({ note: { id: "n3", sha256: "another" } }),
+      },
+    }
+    const { send, sent } = home(
+      (id, body) =>
+        answers[id] ?? {
+          status: 200,
+          body: JSON.stringify({
+            note: { id, sha256: `sha-of-${atob(body.base64)}` },
+          }),
+        }
+    )
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+    expect(sent).toHaveLength(4)
+    expect(p.current().waiting.map(({ id }) => id)).toEqual(["n1", "n3"])
+    expect(p.current().held).toEqual(["n2", "n4"])
+  })
+
+  it("VO1: reports the first of two failing notes in a row", async () => {
+    const p = port([note("n1"), note("n2"), note("n3")])
+    const { send } = home((id) => ({
+      status: id === "n1" ? 500 : 501,
+      body: "",
+    }))
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+  })
+
+  it("VO1: counts two failures with only a refused note between them as in a row", async () => {
+    const p = port([note("n1"), note("n2"), note("n3"), note("n4")])
+    const { send, sent } = home((id) =>
+      id === "n2"
+        ? {
+            status: 409,
+            body: JSON.stringify({ error: { code: "other_audio" } }),
+          }
+        : { status: 500, body: "" }
+    )
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+    expect(sent).toHaveLength(3)
+  })
+
+  it("VO1: reports the run's first failure when home is busy or the bytes don't arrive after it", async () => {
+    for (const then of [
+      { status: 429, body: "" },
+      refusal({ body: ["missing"] }),
+    ]) {
+      const p = port([note("n1"), note("n2"), note("n3")])
+      const { send, sent } = home((id) =>
+        id === "n1" ? { status: 500, body: "" } : then
+      )
+      await expect(exchange(p, send)).resolves.toEqual({
+        kind: "failed",
+        why: "a voice note: home answered 500",
+      })
+      expect(sent).toHaveLength(2)
+    }
+  })
+
+  it("VO1: counts two failures with only a let-go note between them as in a row", async () => {
+    const p = port([note("n1"), note("n2"), note("n3"), note("n4")])
+    const { send, sent } = home((id) =>
+      id === "n2" ? deletedForGood : { status: 500, body: "" }
+    )
+    await expect(
+      exchange(p, send, {
+        letGo: () => Promise.resolve(true),
+        ready: allReady,
+        heldBack: new Map(),
+      })
+    ).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+    expect(sent).toHaveLength(3)
+  })
+
+  it("VO1: lets a note whose answer it can't read wait, and sends the notes behind it", async () => {
+    const p = port([note("n1"), note("n2")])
+    const { send, sent } = home((id, body) =>
+      id === "n1"
+        ? { status: 200, body: "not json" }
+        : {
+            status: 200,
+            body: JSON.stringify({
+              note: { id, sha256: `sha-of-${atob(body.base64)}` },
+            }),
+          }
+    )
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 200",
+    })
+    expect(sent).toHaveLength(2)
+    expect(p.current().held).toEqual(["n2"])
+  })
+
+  it("VO1: ends at once when home is busy, encoding nothing more", async () => {
+    const p = port([note("n1"), note("n2")])
+    const { send, sent } = home(() => ({ status: 429, body: "" }))
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 429",
+    })
+    expect(sent).toHaveLength(1)
+  })
+
+  it("VO1: ends at a second failing note in a row, home's trouble, sending no more", async () => {
+    const p = port([note("n1"), note("n2"), note("n3")])
+    const { send, sent } = home(() => ({ status: 503, body: "" }))
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 503",
+    })
+    expect(sent).toHaveLength(2)
+    expect(p.current().waiting).toHaveLength(3)
+  })
+
   it("refuses, without sending, a note whose copy is gone or longer than home keeps", async () => {
     const big = new Blob([new Uint8Array(NOTE_CEILING + 1)])
     const p = port([note("gone"), note("big")], (id) =>
