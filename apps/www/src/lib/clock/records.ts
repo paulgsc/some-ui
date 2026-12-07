@@ -12,8 +12,10 @@ import {
 
 import type { Appended } from "@/lib/bounded-list"
 import { appendList } from "@/lib/bounded-list"
+import type { Stamp } from "@/lib/clock/day"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
+import { minuteOf } from "@/lib/clock/time"
 
 const CLOCK_RECORDS_KEY = "some-ui:clock-records"
 
@@ -82,6 +84,12 @@ export function clockRecords(): ReadonlyArray<ClockRecord> {
 }
 
 export const subscribeClockRecords = listeners.add
+
+/** A new record's id and the moment it is made, by this phone's clock. */
+export function stampNow(): Stamp {
+  const at = new Date()
+  return { id: crypto.randomUUID(), at: at.toISOString(), now: minuteOf(at) }
+}
 
 /**
  * Keeps `record`, its text made well formed first. An id already kept is kept

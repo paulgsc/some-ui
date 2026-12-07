@@ -85,6 +85,9 @@
     "${applicationId}.WingCast": {
       "reason": "The Cast wing's launcher icon, an activity-alias of MainActivity that opens the app at /cast: the home screen starts it, so it must be exported. MainActivity maps the alias's name to that path through a fixed table and reads nothing else from the intent, so another app starting it can do no more than a tap on the icon."
     },
+    "${applicationId}.WingClock": {
+      "reason": "The Clock wing's launcher icon, an activity-alias of MainActivity that opens the app at /clock: the home screen starts it, so it must be exported. MainActivity maps the alias's name to that path through a fixed table and reads nothing else from the intent, so another app starting it can do no more than a tap on the icon."
+    },
     "androidx.profileinstaller.ProfileInstallReceiver": {
       "reason": "androidx.profileinstaller (via androidx.appcompat and Capacitor) installs baseline profiles when adb or the Play Store asks it to. Guarded by android.permission.DUMP, which only the system and adb hold."
     },

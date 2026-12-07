@@ -76,17 +76,25 @@ export function planToKeep(
   const day = dayOf(stamp.now)
   const known = fold(records)
   if (known.planOn(day) !== null) return null
-  const made = freeze(day, known.facts, policy, stamp.now)
+  return planRecord(freeze(day, known.facts, policy, stamp.now), policy, stamp)
+}
+
+/** A plan version as the record that keeps it. */
+export function planRecord(
+  version: PlanVersion,
+  policy: ClockPolicy,
+  stamp: Stamp
+): ClockRecord {
   return {
     id: stamp.id,
     kind: "plan",
-    day,
+    day: version.day,
     recordedAt: stamp.at,
     body: {
-      v: made.v,
-      madeAt: made.madeAt,
+      v: version.v,
+      madeAt: version.madeAt,
       policy: policy.version,
-      cells: runsOf(made.cells),
+      cells: runsOf(version.cells),
     },
   }
 }
