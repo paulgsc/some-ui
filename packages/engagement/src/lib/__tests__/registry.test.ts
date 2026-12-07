@@ -272,12 +272,47 @@ describe("the registry", () => {
   })
 })
 
-describe("CLK6: the interview week, the one practice Clock plans whose places fire, is a flow", () => {
+describe("CLK6: the interview week is a flow", () => {
   it("names its exercises, each one of its places", () => {
     const interview = PIPELINES.find((p) => p.id === "jobs")?.affordances.find(
       (a) => a.id === "interview-week" && a.surface === "apk"
     )
     expect(interview?.flow?.exercisedAt).toEqual(["study", "aloud", "read"])
+    expect(findRegistryProblems(PIPELINES, UNMEASURED)).toEqual([])
+  })
+})
+
+describe("CLP1, CLP2: the practices whose places fire are flows (CLK14)", () => {
+  const of = (pipeline: string, id: string): Affordance | undefined =>
+    PIPELINES.find((p) => p.id === pipeline)?.affordances.find(
+      (a) => a.id === id && a.surface === "apk"
+    )
+
+  it.each(["routine-read-aloud", "ready-set"])(
+    "reads TOPIK's %s by where its set was left",
+    (id) => {
+      expect(of("topik", id)?.flow).toEqual({
+        finishedAt: ["summary", "time-up"],
+        exercisedAt: ["listening", "echo", "meaning"],
+        partWayAt: ["letters", "your-turn"],
+      })
+      expect(of("topik", id)?.places?.map((place) => place.id)).toContain(
+        "time-up"
+      )
+    }
+  )
+
+  it("reads a Rust Rounds card by whether anything was said on it, and never as finished", () => {
+    expect(of("rust-rounds", "card")?.flow).toEqual({
+      finishedAt: [],
+      exercisedAt: ["say-it"],
+      partWayAt: ["read"],
+    })
+  })
+
+  it("leaves the grammar lens and a week's ticket without a flow", () => {
+    expect(of("topik", "routine-lens")?.flow).toBeUndefined()
+    expect(of("rust-rounds", "week-ticket")?.flow).toBeUndefined()
     expect(findRegistryProblems(PIPELINES, UNMEASURED)).toEqual([])
   })
 })
