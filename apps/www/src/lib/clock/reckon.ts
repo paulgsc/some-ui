@@ -135,18 +135,41 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
 
 /**
  * The practice of the kept plan's day, up to now: hours planned, sessions
- * started (recorded, or said and not recorded), how many of those in a
- * planned hour, and hours skipped. Only the day's own sessions are checked
- * for whether they still hold, so the record's size enters only through
- * `observed`'s own scan at each of their minutes (Over time reads this for
- * every day it shows).
+ * started (`sessionsOn`), how many of those in a planned hour, and hours
+ * skipped. Over time reads it for every day it shows.
  */
 export function practiceOn(
   kept: PlanVersion,
   world: World,
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): HeldUp["practice"] {
-  const onDay = (m: Minute): boolean => dayOf(m) === kept.day
+  const sessions = sessionsOn(kept.day, world, factAt)
+  const isPlanned = (m: Minute): boolean =>
+    cellOf(kept.cells, m)?.k === "planned"
+  const start = kept.day * DAY
+  let planned = 0
+  for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
+  return {
+    planned,
+    done: sessions.length,
+    inPlannedHour: sessions.filter(isPlanned).length,
+    skipped: world.happened.skips.filter((k) => dayOf(k.hour) === kept.day)
+      .length,
+  }
+}
+
+/**
+ * The practice sessions started on `day`, up to now: each one an app
+ * recorded, and each one the owner said that is still in force and that no
+ * recorded session of the same practice falls inside. Only the day's own
+ * check-ins are checked for whether they still hold.
+ */
+export function sessionsOn(
+  day: Day,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): ReadonlyArray<Minute> {
+  const onDay = (m: Minute): boolean => dayOf(m) === day
   const { recorded, checkIns } = world.happened
   // Practice the owner said counts only where the app recorded no session of
   // the same practice inside it.
@@ -168,7 +191,7 @@ export function practiceOn(
     }
     return false
   }
-  const sessions: Array<Minute> = [
+  return [
     ...recorded.map((r) => r.from).filter(onDay),
     ...checkIns
       .filter(
@@ -177,17 +200,6 @@ export function practiceOn(
       )
       .map((c) => c.from),
   ]
-  const isPlanned = (m: Minute): boolean =>
-    cellOf(kept.cells, m)?.k === "planned"
-  const start = kept.day * DAY
-  let planned = 0
-  for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
-  return {
-    planned,
-    done: sessions.length,
-    inPlannedHour: sessions.filter(isPlanned).length,
-    skipped: world.happened.skips.filter((k) => onDay(k.hour)).length,
-  }
 }
 
 /** A guess the owner can still see: in the kept plan, not answered, not dropped. */
