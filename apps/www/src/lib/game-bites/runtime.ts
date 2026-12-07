@@ -395,7 +395,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       } catch {
         // Ignored: the copy may be the newer, so it is left to
         // `recoverParked`, which tries it again and says a failure to the
-        // log; the note stays in its set-aside copy for a later launch.
+        // log; the note stays in its set-aside copy. While the shelf won't
+        // read the copy, launch after launch, the bite shows nowhere but
+        // the log (GB2's Tolerance), and nothing of it goes.
         saved.add(id)
       }
     }

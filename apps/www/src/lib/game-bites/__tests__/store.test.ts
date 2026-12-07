@@ -379,6 +379,27 @@ describe("GB2: a record with entries this build can't read", () => {
     await expect(base.ids()).resolves.toContain("parked:b1")
   })
 
+  it("leaves the saved copy of a kept bite when it can't be read, or reads as another bite", async () => {
+    for (const copy of ["refused", "another"] as const) {
+      const storage = memoryStorage()
+      storage.map.set(RECORD, JSON.stringify([bite("b1")]))
+      const base = memoryShelf()
+      await base.put("b1", new Blob(["1"]))
+      await base.put("parked:b1", new Blob([JSON.stringify(bite("b2"))]))
+      const shelf: BlobShelf = {
+        ...base,
+        get: (key) =>
+          copy === "refused" && key === "parked:b1"
+            ? Promise.reject(new Error("not now"))
+            : base.get(key),
+      }
+      const store = open(storage, shelf)
+      await settle()
+      expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+      await expect(base.ids()).resolves.toContain("parked:b1")
+    }
+  })
+
   it("brings a kept bite back from a set-aside record, its leftover saved copy taken off", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()
