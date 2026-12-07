@@ -351,6 +351,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     // v3's recording is gone from its store.
     fakes.audio.delete("v3")
     home.retry("v1")
+    home.retry("v2")
     home.retry("v3")
     await sendVoice(send, AT_PAIRING)
     expect(home.getSnapshot().held).toEqual(["v1"])

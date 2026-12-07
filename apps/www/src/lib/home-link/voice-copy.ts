@@ -16,6 +16,7 @@ import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
 
 import { pairing } from "./index"
+import type { Candidate } from "./voice-candidates"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
 import { reported } from "./voice-report"
@@ -26,6 +27,21 @@ export function unsendable(
   settled: (id: string) => boolean
 ): Unsendable {
   return { gone: [...pass.gone].filter((id) => !settled(id)).length }
+}
+
+/**
+ * Sets back to refused each note tried again that no store lists now (VO2):
+ * deleted where it was recorded, or in a store not read yet (Studio before
+ * its screen hands it in). Its Try again is offered again, which is all
+ * this undoes, so a store that lists a note only once read costs a tap,
+ * never a refusal. Only once every store this pass could read was read.
+ */
+function settleRetries(listed: ReadonlyArray<Candidate>): void {
+  const home = phoneVoiceHome()
+  const ids = new Set(listed.map(({ note }) => note.id))
+  for (const { id, retrying } of home.getSnapshot().refused) {
+    if (retrying === true && !ids.has(id)) home.unretry(id)
+  }
 }
 
 /**
@@ -45,6 +61,7 @@ async function copyAll(): Promise<CopyPass> {
   const all = candidates()
   oweMarks(all)
   settleMarks(all)
+  if (listed) settleRetries(all)
   for (const { note, audio } of all) {
     if (pairing().kind !== "paired") break
     if (home.settled(note.id)) continue

@@ -20,7 +20,8 @@
  *   nothing here forgets it. `retried` marks it to go again: it stays
  *   refused, its copy here kept, until its store offers it again, as it is
  *   now, and only then waits; a copy already here is copied over only by
- *   the same audio, and a store with no recording of it leaves it refused.
+ *   the same audio, and a store with no recording of it, or that lists it
+ *   no more, leaves it refused.
  * - _Family:_ each refusal kind (`REFUSAL_KINDS`) × a refusal an earlier
  *   build kept (no kind, no note), or one whose kind or note a newer build
  *   wrote × tried again twice, with other audio offered under its id, or
@@ -30,15 +31,17 @@
  * - _Proof:_ `__tests__/model.test.ts` "a refusal tried again",
  *   `__tests__/runtime.test.ts` "a note home refused, tried again",
  *   `lib/home-link/__tests__/voice-send.test.ts` "VO2" (through the copy
- *   pass: kept while its store lists it not, tried again, and tried again
- *   with no recording),
+ *   pass: kept while its store lists it not, tried again, tried again with
+ *   no recording, and tried again while no store lists it),
  *   `__tests__/home.test.ts`'s refusals (each carries its kind and note),
  *   `lib/home-link/__tests__/words.test.ts` and
  *   `components/settings/__tests__/device-kept-on-home.test.tsx`.
  * - _Tolerance:_ a note longer than home keeps is listed with no Try
  *   again, since it would be refused again; one refused by an earlier build
  *   is said only as "a voice note"; a refusal stays listed after its note
- *   is deleted where it was recorded (a way to clear it is the owner's).
+ *   is deleted where it was recorded (a way to clear it is the owner's);
+ *   Try again on a note in a store not read yet (Studio before its screen
+ *   hands it in) is set back at the next send, to be tried once it is.
  *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
