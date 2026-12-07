@@ -81,7 +81,8 @@ describe("CLS3: a Clock screen counts the practice home recorded", () => {
     const { rerender } = renderHook(() => useClockKnown())
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const asked = home.asks.length
-    process.env.TZ = "Europe/Berlin"
+    // Same offset, another zone: the day stays, only the zone moves.
+    process.env.TZ = "America/Toronto"
     rerender()
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(home.asks.length).toBeGreaterThan(asked)
