@@ -1,0 +1,14 @@
+{
+  "id": "C1874",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:migrations/20261207000800_add_tune_to_clock_record.up.sql",
+    "server:docs/schema.md"
+  ],
+  "chose": "The rebuild is no discard site and needs no APPEND_ONLY_REWRITES entry or schema.md change: it copies every row unchanged under the same key and recreates the update trigger word for word, as the cards_essay_video_deletion rebuild did.",
+  "options": ["treat the rebuild as no rewrite", "list it as a discard site"],
+  "gray": "schema.md invariant 2 names a rebuild that keeps its trigger; invariant 3 reads Rust, not migrations. Whether a copy is a rewrite is a reading of the rule, settled by precedent rather than a check.",
+  "undo": "Add an entry to docs/schema.md if the owner rules a rebuild must be listed.",
+  "refs": ["#3714", "server#512", "server#1403"]
+}

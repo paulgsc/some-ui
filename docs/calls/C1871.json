@@ -1,0 +1,15 @@
+{
+  "id": "C1871",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": ["server:crates/db/clock/src/lib.rs"],
+  "chose": "A tune whose from equals its to is a 422 naming body.to, the way a plan's bad runs name body.cells; every other tune refusal names body, as the other kinds' do.",
+  "options": [
+    "name body.to",
+    "name to bare",
+    "name body, as other shape refusals do"
+  ],
+  "gray": "The spec says the refusal names `to`; whether that is the bare key or its path in the record is a spelling no check settles, and body.cells already set the path form.",
+  "undo": "Change the field in clock_repo::body_is's Tune arm and its two tests.",
+  "refs": ["#3714", "#3703", "server#1403"]
+}
