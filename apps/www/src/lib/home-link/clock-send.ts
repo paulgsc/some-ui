@@ -36,8 +36,12 @@ const CLOCK: WholeLane<ClockRecord> = {
 export const heldNow = (sent: Sent): ((record: ClockRecord) => boolean) =>
   heldBy(CLOCK, sent.clock)
 
-/** Ids home refused this page load: kept, not offered again until reload. */
-const refusedThisLoad = new Set<string>()
+/** Ids each pairing's home refused this page load: kept, not offered it again until reload. */
+const refusedThisLoad = new Map<string, Set<string>>()
+
+/** The ids `pairing`'s home refused this page load. */
+export const refusedUnder = (pairing: string): ReadonlySet<string> =>
+  refusedThisLoad.get(pairing) ?? new Set()
 
 /** Sends each record of `kept` home does not hold as it is now, under `pairing`. */
 export async function sendClockRecords(
@@ -48,20 +52,22 @@ export async function sendClockRecords(
 ): Promise<HomeExchanged> {
   const sent = readSent(storage, pairing)
   const held = heldNow(sent)
+  const refused = refusedThisLoad.get(pairing) ?? new Set<string>()
+  refusedThisLoad.set(pairing, refused)
   const report = emptyLogReport()
   const holds: Record<string, string> = {}
   try {
     await sendWhole(
       CLOCK,
-      kept.filter((r) => !held(r) && !refusedThisLoad.has(r.id)),
+      kept.filter((r) => !held(r) && !refused.has(r.id)),
       send,
       report,
       (id, fingerprint) => {
         holds[id] = fingerprint
       },
-      (id) => {
-        refusedThisLoad.add(id)
-        untaken(id, 409)
+      (id, status) => {
+        refused.add(id)
+        untaken(id, status)
       }
     )
   } finally {

@@ -67,8 +67,7 @@ export const heldBy =
 /**
  * Sends `going` through `send`, one PUT each, into `report` (a refusal or
  * an answer that does not hold what was sent is counted, and that item
- * stays on the phone, to go again with the next run; a `404` ends the run
- * where the lane says home keeps none yet); `held` hears each one
+ * stays on the phone, to go again with the next run); `held` hears each one
  * home holds as sent, by its id and fingerprint (`fingerprintOf`), and
  * `refused` each id home refused.
  */
@@ -78,7 +77,7 @@ export async function sendWhole<T>(
   send: HomeCall,
   report: LogReport,
   held: (id: string, fingerprint: string) => void,
-  refused: (id: string) => void = () => undefined
+  refused: (id: string, status: number) => void = () => undefined
 ): Promise<void> {
   for (const item of going) {
     const wire = lane.wire(item)
@@ -98,7 +97,7 @@ export async function sendWhole<T>(
     const bucket = bucketOf(answer.status)
     if (bucket !== "held") {
       report[bucket] += 1
-      if (bucket === "refused") refused(id)
+      if (bucket === "refused") refused(id, answer.status)
       continue
     }
     const parsed = jsonOf(answer.body)

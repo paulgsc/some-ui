@@ -79,7 +79,15 @@ export function cellsOf(runs: ReadonlyArray<Run>): DayPlan | null {
 const sameCell = (a: Cell, b: Cell): boolean =>
   canonicalJson(a) === canonicalJson(b)
 
-const KINDS: ReadonlySet<Kind> = new Set<Kind>([
+/** A guard for one closed set of words. */
+function oneOf<T extends string>(
+  values: ReadonlyArray<T>
+): (v: unknown) => v is T {
+  const set: ReadonlySet<string> = new Set(values)
+  return (v): v is T => typeof v === "string" && set.has(v)
+}
+
+const isKind = oneOf<Kind>([
   "sleep",
   "work",
   "drive",
@@ -90,37 +98,23 @@ const KINDS: ReadonlySet<Kind> = new Set<Kind>([
   "other",
   "unknown",
 ])
-const PRACTICES: ReadonlySet<PracticeId> = new Set<PracticeId>([
-  "topik",
-  "rust-rounds",
-  "interview",
-])
-const PREDICTORS: ReadonlySet<PredictorId> = new Set<PredictorId>([
-  "sleep",
-  "windDown",
-  "around",
-  "shows",
-])
+const isPractice = oneOf<PracticeId>(["topik", "rust-rounds", "interview"])
+const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
+const isVia = oneOf(["tap", "text", "voice"])
+const isSource = oneOf(["timesheet", "corrected", "shift", "schedule", "event"])
 
 const int = (v: unknown): v is number => Number.isSafeInteger(v)
 const str = (v: unknown): v is string => typeof v === "string"
-const has = <T>(set: ReadonlySet<T>, v: unknown): v is T =>
-  [...set].some((x) => x === v)
 const span = (v: Record<string, unknown>): boolean =>
   int(v.from) && int(v.until) && v.until > v.from
 
 function isCell(v: unknown): v is Cell {
   if (v === null) return true
   if (!isRecord(v)) return false
-  if (v.k === "planned") return has(PRACTICES, v.practice)
-  if (!has(KINDS, v.kind) || !str(v.label)) return false
-  if (v.k === "guess") return has(PREDICTORS, v.predictor)
-  return (
-    v.k === "fact" &&
-    ["timesheet", "corrected", "shift", "schedule", "event"].includes(
-      String(v.source)
-    )
-  )
+  if (v.k === "planned") return isPractice(v.practice)
+  if (!isKind(v.kind) || !str(v.label)) return false
+  if (v.k === "guess") return isPredictor(v.predictor)
+  return v.k === "fact" && isSource(v.source)
 }
 
 const isRuns = (v: unknown): v is ReadonlyArray<Run> =>
@@ -141,13 +135,15 @@ const BODY: {
   "check-in": (v) =>
     int(v.from) &&
     (v.until === undefined || (int(v.until) && v.until > v.from)) &&
-    has(KINDS, v.kind) &&
-    (v.practice === undefined || has(PRACTICES, v.practice)) &&
+    isKind(v.kind) &&
+    (v.kind === "practice"
+      ? isPractice(v.practice)
+      : v.practice === undefined) &&
     (v.note === undefined || str(v.note)) &&
-    ["tap", "text", "voice"].includes(String(v.via)) &&
+    isVia(v.via) &&
     int(v.recordedAt) &&
     int(v.seq),
-  skip: (v) => int(v.hour) && has(PRACTICES, v.practice) && str(v.why),
+  skip: (v) => int(v.hour) && isPractice(v.practice) && str(v.why),
   shift: (v) =>
     (v.off === true && Object.keys(v).length === 1) ||
     (span(v) && (v.source === "timesheet" || v.source === "corrected")),
@@ -156,7 +152,7 @@ const BODY: {
     str(v.id) &&
     (v.kind === "appointment" || v.kind === "errand") &&
     str(v.note),
-  dropped: (v) => span(v) && has(PREDICTORS, v.predictor),
+  dropped: (v) => span(v) && isPredictor(v.predictor),
   plan: (v) =>
     int(v.v) &&
     int(v.madeAt) &&
@@ -169,7 +165,7 @@ const BODY: {
 const isInstant = (v: unknown): v is string =>
   str(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v
 
-const isKind = (v: unknown): v is RecordKind =>
+const isRecordKind = (v: unknown): v is RecordKind =>
   typeof v === "string" && Object.hasOwn(BODY, v)
 
 /** Whether `value` is a record Clock keeps, read back from storage or home. */
@@ -179,7 +175,7 @@ export function isClockRecord(value: unknown): value is ClockRecord {
     str(value.id) &&
     value.id.length > 0 &&
     value.id.length <= 64 &&
-    isKind(value.kind) &&
+    isRecordKind(value.kind) &&
     int(value.day) &&
     isInstant(value.recordedAt) &&
     isRecord(value.body) &&

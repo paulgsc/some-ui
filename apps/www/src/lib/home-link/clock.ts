@@ -9,18 +9,10 @@ import { useSyncExternalStore } from "react"
 import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
-import { heldNow, sendClockRecords } from "./clock-send"
+import { heldNow, refusedUnder, sendClockRecords } from "./clock-send"
 import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
-import type { Sent } from "./sent"
 import { sentUnder } from "./sent"
-
-/** How many records home holds as they are now, and how many wait. */
-function counts(sent: Sent | null): { held: number; waiting: number } {
-  const all = clockRecords()
-  const held = sent === null ? 0 : all.filter(heldNow(sent)).length
-  return { held, waiting: all.length - held }
-}
 
 export const clockLane: Lane = {
   id: "clock",
@@ -30,15 +22,19 @@ export const clockLane: Lane = {
   revision: () => clockRecords().length,
   subscribe: subscribeClockRecords,
   useCounts: (): LaneCounts => {
-    useSyncExternalStore(subscribeClockRecords, clockRecords)
+    const all = useSyncExternalStore(subscribeClockRecords, clockRecords)
     // Read again whenever a run ends, which is when home's answers land.
-    const { held, waiting } = counts(
-      sentUnder(browserLocalStorage, usePairing())
-    )
+    const pairing = usePairing()
+    const sent = sentUnder(browserLocalStorage, pairing)
+    const isHeld = sent === null ? (): boolean => false : heldNow(sent)
+    const refusedIds =
+      pairing.kind === "paired" ? refusedUnder(pairing.id) : new Set<string>()
+    const held = all.filter(isHeld).length
+    const refused = all.filter((r) => !isHeld(r) && refusedIds.has(r.id)).length
     return {
       held: { clock: held },
-      refused: {},
-      waiting,
+      refused: { clock: refused },
+      waiting: all.length - held - refused,
       hidden: 0,
       pulled: true,
     }

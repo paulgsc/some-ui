@@ -20,12 +20,16 @@ describe("CLR1: a kept plan's runs make the same day back", () => {
     })
   }
 
-  it("runs that don't make a day are not a plan", () => {
-    expect(cellsOf([[287, null]])).toBeNull()
+  const short: ReadonlyArray<[string, ReadonlyArray<[number, null]>]> = [
+    ["one step short", [[287, null]]],
+    ["far too many, without building them", [[1e10, null]]],
+  ]
+  it.each(short)("runs %s are not a plan", (_, cells) => {
+    expect(cellsOf(cells)).toBeNull()
     const plan = ONE_OF_EACH.find((r) => r.kind === "plan")
-    expect(
-      isClockRecord({ ...plan, body: { ...plan?.body, cells: [[287, null]] } })
-    ).toBe(false)
+    expect(isClockRecord({ ...plan, body: { ...plan?.body, cells } })).toBe(
+      false
+    )
   })
 })
 
@@ -42,34 +46,31 @@ describe("CLR2: every record Clock keeps reads back as a record, and nothing els
     ["no id", { id: "" }],
     ["an id too long", { id: "x".repeat(65) }],
     ["a time that is not one", { recordedAt: "soon" }],
+    ["a time not written as an ISO instant", { recordedAt: "Dec 7 2026" }],
     ["a body of another kind", { kind: "skip" }],
   ])("refuses %s", (_, change) => {
     expect(isClockRecord({ ...ONE_OF_EACH[0], ...change })).toBe(false)
   })
 
-  it("refuses a plan whose runs claim more steps than a day without building them", () => {
-    const plan = ONE_OF_EACH.find((r) => r.kind === "plan")
-    expect(
-      isClockRecord({ ...plan, body: { ...plan?.body, cells: [[1e10, null]] } })
-    ).toBe(false)
-  })
-
-  it("refuses a time not written as an ISO instant, and a day off that says more", () => {
-    expect(isClockRecord({ ...ONE_OF_EACH[0], recordedAt: "Dec 7 2026" })).toBe(
-      false
-    )
-    expect(
-      isClockRecord({ ...ONE_OF_EACH[3], body: { off: true, from: 0 } })
-    ).toBe(false)
-  })
-
-  it("refuses a span that ends before it starts", () => {
-    expect(
-      isClockRecord({
-        ...ONE_OF_EACH[5],
-        body: { from: at(0, 8), until: at(0, 7), predictor: "sleep" },
-      })
-    ).toBe(false)
+  it.each([
+    [
+      "a span that ends before it starts",
+      5,
+      { from: at(0, 8), until: at(0, 7), predictor: "sleep" },
+    ],
+    ["a day off that says more", 3, { off: true, from: 0 }],
+    [
+      "practice without which",
+      0,
+      { ...ONE_OF_EACH[0]?.body, practice: undefined },
+    ],
+    [
+      "a way of saying it as a list",
+      0,
+      { ...ONE_OF_EACH[0]?.body, via: ["tap"] },
+    ],
+  ] as const)("refuses a body with %s", (_, i, body) => {
+    expect(isClockRecord({ ...ONE_OF_EACH[i], body })).toBe(false)
   })
 })
 

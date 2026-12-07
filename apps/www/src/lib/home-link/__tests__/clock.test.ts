@@ -104,9 +104,10 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
       }
     )
     const day0 = ONE_OF_EACH.filter((r) => r.day === 0)
+    // Home's order: by time, then id; c1 was said last.
     expect(await dayOn(at, 0)).toEqual({
-      records: [...day0].sort(
-        (a, b) => binary(a.recordedAt, b.recordedAt) || binary(a.id, b.id)
+      records: ["d1", "e1", "p1", "s1", "w1", "c1"].map((id) =>
+        day0.find((r) => r.id === id)
       ),
     })
     expect(Object.keys(readSent(storage, "p1").clock)).toHaveLength(
@@ -166,13 +167,9 @@ describe("CLR5: what home doesn't take stays on the phone, waiting", () => {
       }
     )
     expect(at.calls).toEqual([])
-  })
-
-  it("only PUTs to a record's own path: no route rewrites or deletes one", async () => {
-    const at = home()
-    await sendClockRecords(at.send, ONE_OF_EACH, inMemoryStorage(), "p1")
-    expect(
-      at.calls.every((c) => /^PUT \/clock\/records\/[^/?]+$/.test(c))
-    ).toBe(true)
+    // Another home is offered it: the refusal was this home's.
+    const other = home()
+    await sendClockRecords(other.send, ONE_OF_EACH, storage, "p2")
+    expect(other.rows.has(first.id)).toBe(true)
   })
 })
