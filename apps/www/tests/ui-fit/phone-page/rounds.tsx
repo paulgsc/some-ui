@@ -159,9 +159,14 @@ const OUTBOX: OutboxPort = {
   subscribe: () => () => undefined,
 }
 
-/** Game Week over the fixture feed, a store that keeps, and the simulated microphone. */
+/**
+ * Game Week over the fixture feed, a store that keeps, and the simulated
+ * microphone, all on the page's clock, which a walk can install and move
+ * (`Walk.clock`, GWB24); `advance` tells the feed's next beat of the drive.
+ */
 function gameWeekPorts(): { ports: GameWeekPorts; actions: FitActions } {
-  const now = (): number => Date.UTC(2026, 10, 1, 21)
+  const now = (): number => Date.now()
+  const feed = fixtureFeed(now)
   const mic = simulatedMicrophone({
     now: Date.now,
     fallback: { ...SPEAKING, level: 0.4, durationMs: 3_000 },
@@ -197,7 +202,7 @@ function gameWeekPorts(): { ports: GameWeekPorts; actions: FitActions } {
         return () => listeners.delete(listener)
       },
     },
-    feed: fixtureFeed(now),
+    feed,
     prefs: storedPrefs(null),
     now,
     newId: () => crypto.randomUUID(),
@@ -209,6 +214,9 @@ function gameWeekPorts(): { ports: GameWeekPorts; actions: FitActions } {
       script: (script: MicScript): void => mic.script(script),
       refuseUndo: (): void => {
         undoes = false
+      },
+      advance: (): void => {
+        feed.advance()
       },
     },
   }
