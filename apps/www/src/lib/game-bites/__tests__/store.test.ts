@@ -1019,8 +1019,13 @@ describe("createGameBites", () => {
         return () => undefined
       },
     })
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
     await clock.advance(0)
+    stop()
     expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    // The failed recovery is said to the log all the same.
+    expect(said).toContain("game bites recover")
   })
 
   it("sends a bite whose hold ran out though storage won't note it, and notes it at the next write (GWB25)", async () => {

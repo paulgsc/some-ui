@@ -234,9 +234,13 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     if (!Number.isFinite(next)) return
     cancelWake = ports.after(next - now, () => {
       cancelWake = null
-      // A write tells the readers itself.
-      if (!settleHolds()) notify()
-      wakeAtNextHold()
+      try {
+        // A write tells the readers itself.
+        if (!settleHolds()) notify()
+      } finally {
+        // Set again whatever a reader did.
+        wakeAtNextHold()
+      }
     })
   }
 
@@ -562,15 +566,17 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   inTurn(async () => {
-    // A launch whose recovery failed still notes what is on its way: a page
-    // opened hidden has no page coming back to do it.
-    try {
-      await recover()
-    } finally {
-      settleHolds()
-    }
+    await recover().catch((error: unknown) => {
+      reportFailure({ port: "game bites recover", error: toIntentError(error) })
+    })
+    // Whether or not recovery failed, the launch notes what is on its way:
+    // a page opened hidden has no page coming back to do it.
+    settleHolds()
   }).catch((error: unknown) => {
-    reportFailure({ port: "game bites recover", error: toIntentError(error) })
+    reportFailure({
+      port: "game bites (on its way)",
+      error: toIntentError(error),
+    })
   })
   wakeAtNextHold()
   ports.onVisibility((hidden) => {
