@@ -498,6 +498,29 @@ describe("GB2: a bite storage refused, across a restart (GWB20)", () => {
     expect(store.getSnapshot()).toEqual([])
   })
 
+  it("refuses an Undo, changing nothing, when storage won't drop the bite's leftover note", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    storage.map.set(
+      "some-ui:game-bites",
+      JSON.stringify([bite("b1", T0 + 600_000)])
+    )
+    await shelf.put("b1", new Blob(["said"]))
+    const store = createGameBites({ storage, shelf, ...world().ports })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    storage.map.set(
+      "some-ui:game-bites.keeping",
+      JSON.stringify([bite("b1", T0 + 600_000)])
+    )
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value): void => {
+      if (key === "some-ui:game-bites.keeping") throw new Error("quota")
+      write(key, value)
+    }
+    await expect(store.undo("b1")).rejects.toThrow()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+  })
+
   it("takes a kept bite's leftover keeping note off before Undo lets it go", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()

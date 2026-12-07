@@ -29,9 +29,11 @@
  *   are counted, so its readable bites are not shown; keeping notes left
  *   as found at launch (they can't be read whole and copied aside, or the
  *   record can't be) keep their bites `keeping`, on the phone and not
- *   counted on screen, until a launch with room. A copy that is no list at all (a
- *   write cut short) keeps its bites in the copy, unread, and is said as
- *   part of the record that can't be read.
+ *   counted on screen, until a launch with room. A copy that is no list at
+ *   all (a write cut short) keeps its bites in the copy, unread, and is
+ *   said as part of the record that can't be read. An undone bite's audio
+ *   the shelf won't let go stays on the phone, named by nothing (said to
+ *   the log), though the screen says nothing was kept.
  */
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -332,7 +334,11 @@ async function walk(seed: number, steps: number): Promise<Walk> {
           undone.add(id)
           page.store.undo(id).then(
             (outcome) => {
-              if (outcome === "on-its-way") undone.delete(id)
+              if (outcome !== "on-its-way") return
+              undone.delete(id)
+              // Answered too late: still placed, never let go.
+              if (gone.has(id))
+                problems.push(`${step}: ${id} answered on its way, but gone`)
             },
             () => {
               undone.delete(id)

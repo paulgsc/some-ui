@@ -350,6 +350,20 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   /**
+   * Drops a keeping note left for `id` (a keep whose note clear storage
+   * refused), so an Undo leaves nothing a later launch's `recover` would
+   * bring the bite back from; throws, changing nothing, if storage won't.
+   */
+  function dropNote(id: string): void {
+    const notes = readKeeping()
+    if (
+      notes.some((note) => note.id === id) &&
+      !writeKeeping(notes.filter((note) => note.id !== id))
+    )
+      throw new BiteRefusedError("storage would not let it go")
+  }
+
+  /**
    * Steps a bite held here, and its saved copy on the shelf first; throws,
    * changing nothing, if it is not held, the step is refused, or the shelf
    * refused the copy (so a relaunch never finds an undone bite, or one
@@ -363,6 +377,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     const next = stepGameBites([entry.bite], event, ports.now())
     if (typeof next === "string") throw new BiteRefusedError(next)
     const changed = next.at(0)
+    if (changed === undefined) dropNote(event.id)
     if (parked.has(event.id)) {
       if (changed === undefined) {
         // Gone from the moment its copy starts to go; back as it was if the
@@ -605,12 +620,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
           // bite go must find nothing to bring it back from. Refused,
           // changing nothing, if either can't go.
           await shelf.remove([`${PARKED_PREFIX}${id}`])
-          const notes = readKeeping()
-          if (
-            notes.some((note) => note.id === id) &&
-            !writeKeeping(notes.filter((note) => note.id !== id))
-          )
-            throw new BiteRefusedError("storage would not let it go")
+          dropNote(id)
           apply({ kind: "undone", id })
           // Undone from here: audio the shelf won't let go stays, named by
           // nothing, and is said to the log.
