@@ -152,7 +152,7 @@ describe("the record of game bites", () => {
 /** A clock the test moves, with the timers it runs and the page's visibility. */
 function world(start = T0): {
   ports: Pick<GameBitesPorts, "now" | "after" | "onVisibility">
-  advance: (ms: number) => Promise<void>
+  advance: (ms: number, timersRun?: boolean) => Promise<void>
   show: () => Promise<void>
 } {
   const clock = fakeClock(start)
@@ -170,8 +170,8 @@ function world(start = T0): {
         return () => visibility.delete(listener)
       },
     },
-    async advance(ms): Promise<void> {
-      clock.pass(ms)
+    async advance(ms, timersRun = true): Promise<void> {
+      clock.pass(ms, timersRun)
       await settle()
     },
     async show(): Promise<void> {
@@ -1028,7 +1028,7 @@ describe("createGameBites", () => {
     expect(said).toContain("game bites recover")
   })
 
-  it("wakes again for the next hold though a reader threw at the last, and says so to the log (GWB25)", async () => {
+  it("wakes again for the next hold though a reader threw at the last (GWB25)", async () => {
     const clock = world()
     const storage = memoryStorage()
     const store = createGameBites({
@@ -1052,7 +1052,8 @@ describe("createGameBites", () => {
     stop()
     expect(heard).toBe(2)
     expect(store.ready().map(({ id }) => id)).toEqual(["b1", "b2"])
-    expect(said).toContain("game bites (wake)")
+    // The reader's throw is said to the log, never to the store's work.
+    expect(said).toContain("game bites readers")
   })
 
   it("sets no wake for a bite on its way, however far back the clock goes (GWB25)", async () => {
@@ -1164,6 +1165,24 @@ describe("createGameBites", () => {
     })
     await hidden.advance(0)
     expect(opened.ready().map(({ id }) => id)).toEqual(["b1"])
+  })
+
+  it("wakes its listeners when the page comes back after a hold ran out in the background (#3733)", async () => {
+    const clock = world()
+    const store = createGameBites({
+      storage: memoryStorage(),
+      shelf: memoryShelf(),
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    let heard = 0
+    store.subscribe(() => (heard += 1))
+    // A WebView in the background runs no timers.
+    await clock.advance(6_000, false)
+    expect(heard).toBe(0)
+    await clock.show()
+    expect(heard).toBeGreaterThan(0)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
   })
 
   it("moves an unreadable record aside rather than writing over it", () => {
