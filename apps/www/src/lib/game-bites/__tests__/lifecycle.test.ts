@@ -3,7 +3,7 @@
  * phone reads as one place, and the store moves a bite only as the table
  * allows, over a generated walk of keeps, storage that refuses, Undo, a
  * hold running out, the clock stepping back, home's word, readers that
- * throw and a wake that can't be set (#3733), and a kill up to nine ticks
+ * throw and timers that can't be set (#3733), and a kill up to nine ticks
  * into any call, even mid-keep.
  * A kill is a new store over the same storage and shelf, the old one's
  * writes stopped where they stood.
@@ -12,8 +12,8 @@
  * kill or reload.
  * - Family: a kill at any tick of any call × storage and shelf refusing ×
  *   home's word × what the record or the keeping notes hold (an entry a
- *   newer build wrote) × a reader that throws when told, or a wake that
- *   can't be set (GWB27, #3733).
+ *   newer build wrote) × a reader that throws when told, or a timer (the
+ *   store's wake, its retry) that can't be set (GWB27, #3733).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
@@ -182,7 +182,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   /** What the store counted as unread before that entry was written. */
   let unreadBefore = 0
 
-  /** Whether the store's readers throw when told, and its wake can't be set. */
+  /** Whether the store's readers throw when told, and its timers can't be set. */
   let readersThrow = false
   let wakeThrows = false
 
@@ -453,7 +453,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       }
       case 13: {
         wakeThrows = !wakeThrows
-        step = `the wake ${wakeThrows ? "can't be set" : "can be set"}`
+        step = `timers ${wakeThrows ? "can't be set" : "can be set"}`
         break
       }
       default: {

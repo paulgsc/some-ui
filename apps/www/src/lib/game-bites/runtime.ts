@@ -202,27 +202,44 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   /**
+   * Sets a timer through the port; one that can't be set is said to the
+   * log as `port`, never thrown to the store's own work (#3733), and null.
+   */
+  function timer(
+    ms: number,
+    run: () => void,
+    port: string
+  ): (() => void) | null {
+    try {
+      return ports.after(ms, run)
+    } catch (error) {
+      reportFailure({ port, error: toIntentError(error) })
+      return null
+    }
+  }
+
+  /**
    * Wakes the listeners when the earliest hold still to come runs out. A
-   * timer that can't be set is said to the log, never thrown (#3733): the
-   * next write, or the page coming back, sets it again.
+   * timer that can't be set is said to the log (`timer`): the next write,
+   * or the page coming back, sets it again.
    */
   function wakeAtNextHold(): void {
-    try {
-      cancelWake?.()
-      cancelWake = null
-      const now = ports.now()
-      const next = Math.min(
-        ...bites.map(({ holdUntil }) => holdUntil).filter((at) => at > now)
-      )
-      if (!Number.isFinite(next)) return
-      cancelWake = ports.after(next - now, () => {
+    cancelWake?.()
+    cancelWake = null
+    const now = ports.now()
+    const next = Math.min(
+      ...bites.map(({ holdUntil }) => holdUntil).filter((at) => at > now)
+    )
+    if (!Number.isFinite(next)) return
+    cancelWake = timer(
+      next - now,
+      () => {
         cancelWake = null
         notify()
         wakeAtNextHold()
-      })
-    } catch (error) {
-      reportFailure({ port: "game bites wake", error: toIntentError(error) })
-    }
+      },
+      "game bites wake"
+    )
   }
 
   function writeBites(next: ReadonlyArray<StoredBite>): void {
@@ -431,10 +448,14 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   function retrySoon(): void {
     if (cancelRetry !== null || held.length === 0) return
-    cancelRetry = ports.after(RETRY_MS, () => {
-      cancelRetry = null
-      retry()
-    })
+    cancelRetry = timer(
+      RETRY_MS,
+      () => {
+        cancelRetry = null
+        retry()
+      },
+      "game bites retry"
+    )
   }
 
   /** Tries every held bite again, in the order they were held. */
@@ -552,6 +573,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   wakeAtNextHold()
   ports.onVisibility((hidden) => {
     if (hidden) return
+    // Back: the wake is set again, in case it couldn't be before (#3733).
+    wakeAtNextHold()
     cancelRetry?.()
     cancelRetry = null
     retry()
