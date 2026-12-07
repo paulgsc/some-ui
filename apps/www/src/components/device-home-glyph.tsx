@@ -32,6 +32,7 @@ import { pageOf } from "@/lib/front-desk"
 import type { Pairing } from "@/lib/home-link"
 import { usePairing } from "@/lib/home-link"
 import { appEventsLane } from "@/lib/home-link/app-events"
+import { clockLane } from "@/lib/home-link/clock"
 import { jobsLane } from "@/lib/home-link/jobs"
 import type { Lane } from "@/lib/home-link/lanes"
 import {
@@ -232,6 +233,7 @@ export const HomeLanes = (): JSX.Element => {
       <LaneWatch lane={jobsLane} />
       <LaneWatch lane={rustRoundsLane} />
       <LaneWatch lane={appEventsLane} />
+      <LaneWatch lane={clockLane} />
       <VoiceWatch />
       {aph === null ? null : <LaneWatch key={aph.id} lane={aph} />}
     </>
