@@ -35,9 +35,10 @@
  *   whose audio's removal was refused may come back (GWB26, #3731); a bite
  *   saved on the shelf that the record doesn't name and no copy set aside
  *   brings back shows on no screen while the shelf won't read its saved
- *   copy or audio (said to the log) or this build can't read the copy
- *   (another build's, said nowhere), its copy, audio and any note of it
- *   kept; keeping notes left
+ *   copy or audio (said to the log) or this build can't read the copy as
+ *   that bite (another build's, say: said nowhere), its copy, audio and
+ *   any set-aside note of it kept (a live note is not: #3769); keeping
+ *   notes left
  *   as found at launch (they can't be read whole and copied aside, or the
  *   record can't be) keep their bites `keeping`, on the phone and not
  *   counted on screen, until a launch with room. A copy that is no list at
