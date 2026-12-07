@@ -269,6 +269,8 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       modules: [
         "apps/www/src/components/clock/**",
         "apps/www/src/lib/clock/blocks.ts",
+        "apps/www/src/lib/clock/correct.ts",
+        "apps/www/src/lib/clock/correcting.ts",
         "apps/www/src/lib/clock/day.ts",
         "apps/www/src/lib/clock/fold.ts",
         "apps/www/src/lib/clock/observed.ts",
@@ -286,7 +288,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/types.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "Clock (CLK2, CLK3, CLK8): its records, kept on the phone and sent home, its Today screen and the season it asks home for. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
+      why: "Clock (CLK2, CLK3, CLK4, CLK8): its records, kept on the phone and sent home, its Today screen, its corrections and the season it asks home for. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [

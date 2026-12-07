@@ -3,8 +3,10 @@
  * none edited, so what holds now is the newest of each. A day's shift is the
  * newest shift record for it (a correction or a day off over the timesheet's);
  * an event is the newest record of its id; a day's plan is its newest
- * version. Check-ins, skips and dropped guesses are all kept, and
- * `observed` reads which of them holds at a minute. Pure.
+ * version; a planned hour's skip is the newest skip record of that hour and
+ * practice, unless it takes the skip back (`undone`, C1756). Check-ins and
+ * dropped guesses are all kept, and `observed` reads which of them holds at
+ * a minute. Pure.
  */
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -55,6 +57,10 @@ export function fold(
 ): Known {
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
+  const skips = newestBy(
+    records.filter(ofKind("skip")),
+    (r) => `${String(r.body.hour)} ${r.body.practice}`
+  )
   // A day's newest plan: the highest version, the later record on a tie.
   const plans = new Map<Day, { record: Of<"plan">; plan: PlanVersion }>()
   for (const r of records.filter(ofKind("plan"))) {
@@ -84,7 +90,9 @@ export function fold(
     happened: {
       recorded: [],
       checkIns: records.filter(ofKind("check-in")).map((r) => r.body),
-      skips: records.filter(ofKind("skip")).map((r) => r.body),
+      skips: [...skips.values()]
+        .filter((r) => r.body.undone !== true)
+        .map(({ body: { hour, practice, why } }) => ({ hour, practice, why })),
       dropped: records
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
