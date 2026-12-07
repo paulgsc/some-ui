@@ -51,12 +51,12 @@ beforeEach(async () => {
 afterEach(cleanup)
 
 /** Monday at 21:00 with `records` kept, its plan made at 06:00. */
-function monday(known: Known = fold([])): DayView {
+function monday(known: Known = fold([]), now: Minute = NOW): DayView {
   const kept = freeze(MON, facts(), CLOCK_POLICY, at(MON, 6))
   return dayView(
     MON,
     { ...known, facts: facts(), planOn: () => kept },
-    NOW,
+    now,
     CLOCK_POLICY
   )
 }
@@ -141,6 +141,20 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
     })
   })
 
+  it("over a shift still running, it opens with the whole shift, so Save as offered keeps it whole", () => {
+    open(monday(fold([]), at(MON, 12, 3)), at(MON, 10))
+    expect(screen.getByLabelText<HTMLSelectElement>(W.correct.to).value).toBe(
+      String(at(MON, 17))
+    )
+    expect(screen.queryByLabelText(W.correct.note)).toBeNull()
+    fireEvent.click(button(W.correct.save))
+    expect(fold(M.clockRecords()).facts.shiftOn(MON)).toEqual({
+      from: at(MON, 9),
+      until: at(MON, 17),
+      source: "corrected",
+    })
+  })
+
   it("an end before the start saves nothing, and says why", () => {
     open(monday(), at(MON, 19))
     pick(W.correct.from, at(MON, 20))
@@ -218,6 +232,14 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
     fireEvent.click(button(W.fill.save))
     expect(saved).toHaveBeenCalledWith(W.fill.saved(0))
     expect(M.clockRecords()).toEqual([])
+  })
+
+  it("a gap ending now, between five-minute steps, shows its own end", () => {
+    const now = at(MON, 21, 37)
+    fill(monday(fold([]), now))
+    const to = screen.getAllByLabelText<HTMLSelectElement>(W.correct.to).at(-1)
+    expect(to?.value).toBe(String(now))
+    expect(to?.selectedOptions[0]?.textContent).toBe("21:37")
   })
 
   it("one line ticked keeps that line as its guess said", () => {

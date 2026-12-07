@@ -232,9 +232,9 @@ export const CLOCK_WORDS = {
     "other",
     "unknown",
   ] as const satisfies ReadonlyArray<Kind>,
-  /** A time a picker offers; one before the day's midnight says so. */
-  time: (at: string, dayBefore: boolean): string =>
-    dayBefore ? `${at} (day before)` : at,
+  /** A time a picker offers; one before the day's midnight, or after the next, says so. */
+  time: (at: string, dayBefore: boolean, dayAfter = false): string =>
+    dayBefore ? `${at} (day before)` : dayAfter ? `${at} (next day)` : at,
   /** "What happened here?", from a tap on any block before now (CLK4). */
   correct: {
     title: "What happened here?",

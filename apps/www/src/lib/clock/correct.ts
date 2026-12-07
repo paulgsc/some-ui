@@ -71,10 +71,15 @@ function shiftDayAt(m: Minute, facts: Facts): Day | null {
   return null
 }
 
-const skipsIn = (span: Span, world: World): ReadonlyArray<Skip> =>
-  world.happened.skips.filter(
-    (k) => k.hour < span.until && span.from < k.hour + 60
-  )
+/** The skips of the practice planned in `span`, each hour once. */
+const skipsIn = (span: Span, view: DayView): ReadonlyArray<Skip> => {
+  const planned = plannedIn(span, view.day, view.shown)
+  return planned === null
+    ? []
+    : view.world.happened.skips.filter(
+        (k) => k.practice === planned.practice && planned.hours.includes(k.hour)
+      )
+}
 
 /** What a tap on a block asks. */
 export type Ask =
@@ -99,7 +104,7 @@ export type Ask =
 export function askOf(block: Block, view: DayView): Ask | null {
   const { world } = view
   if (block.source === "skipped")
-    return { k: "skipped", skips: skipsIn(block, world) }
+    return { k: "skipped", skips: skipsIn(block, view) }
   const o = block.past ? observed(block.from, world) : null
   if (o?.src === "practice")
     return { k: "recorded", practice: o.recorded.practice }

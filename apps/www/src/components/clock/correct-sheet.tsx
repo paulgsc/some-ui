@@ -76,12 +76,27 @@ const isAnswered = (kind: Kind): kind is Answered =>
 /** The last whole five minutes before `now`. */
 const lastStep = (now: Minute): Minute => Math.floor(now / STEP) * STEP
 
-/** What "What happened here?" opens with: the block's times, and what was said there, its note kept. */
+/**
+ * What "What happened here?" opens with: the block's times, and what was said
+ * there, its note kept. Over a shift it opens with the whole shift as Clock
+ * holds it, so a save that changes one end keeps the other.
+ */
 function draftOf(
   block: Block,
   ask: Extract<Ask, { k: "past" }>,
-  now: Minute
+  view: DayView
 ): Draft {
+  const now = view.world.now
+  const shift =
+    ask.shiftDay === null ? null : view.world.facts.shiftOn(ask.shiftDay)
+  if (shift !== null)
+    return {
+      from: shift.from,
+      until: shift.until,
+      kind: "work",
+      practice: "topik",
+      note: "",
+    }
   const said = ask.said
   const kind = said?.kind ?? block.kind ?? "other"
   return {
@@ -210,16 +225,18 @@ const AnswerBody = ({
           ))}
         </div>
       )}
-      <div className="space-y-1">
-        <Label htmlFor="clock-correct-note">{W.correct.note}</Label>
-        <Input
-          id="clock-correct-note"
-          value={draft.note}
-          maxLength={CLOCK_NOTE_MAX}
-          placeholder={W.correct.notePlaceholder}
-          onChange={(e) => set({ note: e.target.value })}
-        />
-      </div>
+      {outcome.k !== "shift" && (
+        <div className="space-y-1">
+          <Label htmlFor="clock-correct-note">{W.correct.note}</Label>
+          <Input
+            id="clock-correct-note"
+            value={draft.note}
+            maxLength={CLOCK_NOTE_MAX}
+            placeholder={W.correct.notePlaceholder}
+            onChange={(e) => set({ note: e.target.value })}
+          />
+        </div>
+      )}
       {ask.shiftDay !== null && (
         <p className="text-muted-foreground text-sm">{W.correct.shiftHint}</p>
       )}
@@ -437,7 +454,7 @@ const Body = ({
             </p>
           </SheetHeader>
           <AnswerBody
-            initialDraft={draftOf(block, ask, view.world.now)}
+            initialDraft={draftOf(block, ask, view)}
             ask={ask}
             view={view}
             onSkip={() => setSkipping(true)}

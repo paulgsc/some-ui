@@ -256,6 +256,22 @@ describe("CLC3: a skip holds until it is taken back, and the newest record of an
     }
   })
 
+  it("taking a skip back takes back only the practice planned there", () => {
+    const planned = firstPlanned()
+    const hour = planned.hours[0] ?? 0
+    const other = planned.practice === "topik" ? "interview" : "topik"
+    const records = [
+      ...skipRecords(planned, "", stamp()),
+      ...skipRecords({ practice: other, hours: [hour] }, "", stamp()),
+    ]
+    const known: Known = { ...fold(records), planOn: () => kept }
+    const view = dayView(MON, known, hour + 120, CLOCK_POLICY)
+    expect(askOf(blockAt(view, hour), view)).toEqual({
+      k: "skipped",
+      skips: [{ hour, practice: planned.practice, why: "" }],
+    })
+  })
+
   it("planned practice ahead asks to be skipped", () => {
     const planned = firstPlanned()
     const hour = planned.hours[0] ?? 0

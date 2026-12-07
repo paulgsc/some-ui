@@ -1,7 +1,9 @@
 /**
  * A time of a day in five-minute steps (CLK4): the phone's own picker, so a
  * long list scrolls as Android scrolls it. A start may reach back into the
- * evening before (`dayBefore`), and says so.
+ * evening before (`dayBefore`), and says so. The time it holds is always
+ * offered, even off the grid (a gap ending now) or past `upTo` (a shift
+ * ending the next morning), so the picker never shows a time it doesn't hold.
  */
 import type { JSX } from "react"
 
@@ -32,6 +34,10 @@ export const TimeSelect = ({
   const first = day * DAY - (dayBefore ? DAY_BEFORE_MINUTES : 0)
   const times: Array<Minute> = []
   for (let m = first; m <= upTo; m += STEP) times.push(m)
+  if (!times.includes(value)) {
+    times.push(value)
+    times.sort((a, b) => a - b)
+  }
   return (
     <select
       id={id}
@@ -43,7 +49,7 @@ export const TimeSelect = ({
         <option key={m} value={m}>
           {m === (day + 1) * DAY
             ? "24:00"
-            : CLOCK_WORDS.time(hm(m), m < day * DAY)}
+            : CLOCK_WORDS.time(hm(m), m < day * DAY, m > (day + 1) * DAY)}
         </option>
       ))}
     </select>

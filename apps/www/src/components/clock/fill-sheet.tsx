@@ -174,7 +174,7 @@ const Lines = ({
   const { day, world } = view
   const upTo = Math.min((day + 1) * DAY, Math.floor(world.now / STEP) * STEP)
   const set = (i: number, next: Partial<Row>): void =>
-    setRows(rows.map((r, j) => (j === i ? { ...r, ...next } : r)))
+    setRows((now) => now.map((r, j) => (j === i ? { ...r, ...next } : r)))
 
   const save = (): void => {
     let saved = 0
