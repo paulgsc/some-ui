@@ -117,17 +117,6 @@ export function readBite(raw: string): StoredBite | null {
   return isBite(value) ? value : null
 }
 
-/** The stored record, or null for one this build cannot read. */
-export function parseGameBites(raw: string): ReadonlyArray<StoredBite> | null {
-  let value: unknown
-  try {
-    value = JSON.parse(raw)
-  } catch {
-    return null
-  }
-  return Array.isArray(value) && value.every(isBite) ? value : null
-}
-
 /**
  * The stored record entry by entry (GB2): every bite this build can read,
  * `whole` when that is all of them; null for a value that is not a list.

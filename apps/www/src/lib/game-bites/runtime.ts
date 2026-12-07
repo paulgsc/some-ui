@@ -38,7 +38,8 @@
  * and its held ones, read straight from the stores (the walk in
  * `__tests__/lifecycle.test.ts` holds them to the union). Until #3733, a
  * reader or the wake that throws once a keep's record is written leaves
- * that bite both kept and held, which `unkept` counts and `places` shows only as kept.
+ * that bite both kept and held, which `unkept` counts and `places` shows
+ * only as kept.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -46,7 +47,6 @@ import {
   openKept,
   quarantined,
   writeKept,
-  writeRecord,
 } from "@some-ui/core-utils"
 import type {
   BiteStore,
@@ -63,7 +63,6 @@ import { placesOf } from "./lifecycle"
 import type { GameBitesEvent } from "./model"
 import {
   isReady,
-  parseGameBites,
   readBite,
   readGameBites,
   stepGameBites,
@@ -213,10 +212,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   function writeBites(next: ReadonlyArray<StoredBite>): void {
+    // `writeKept` opens the record again first: nothing is written over
+    // what can't be read and copied aside, whatever this page load found.
     if (
-      storage === null ||
       !writable ||
-      !writeRecord(storage, STORAGE_KEY, JSON.stringify(next), parseGameBites)
+      !writeKept(storage, STORAGE_KEY, next, readGameBites, QUARANTINE_PREFIX)
     ) {
       throw new BiteRefusedError("storage would not keep it")
     }
@@ -225,7 +225,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     notify()
   }
 
-  /** Steps the record and writes it; throws, changing nothing, if either refuses. */
+  /**
+   * Steps the record and writes it; throws, changing nothing, if either
+   * refuses (but #3733: a reader or the wake that throws after the write).
+   */
   function apply(event: GameBitesEvent): void {
     const next = stepGameBites(bites, event, ports.now())
     if (typeof next === "string") throw new BiteRefusedError(next)
@@ -234,6 +237,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   const readKeeping = (): ReadonlyArray<KeptBite> =>
     openKept(storage, KEEPING_KEY, readGameBites, [], KEEPING_QUARANTINE).value
+
+  const keepingWritable = (): boolean =>
+    openKept(storage, KEEPING_KEY, readGameBites, [], KEEPING_QUARANTINE)
+      .writable
 
   /** Writes the notes; false when storage refused, or the notes there couldn't be copied aside. */
   const writeKeeping = (notes: ReadonlyArray<KeptBite>): boolean =>
@@ -419,7 +426,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    */
   async function recover(): Promise<void> {
     const notes = readKeeping()
-    if (writable && notes.length > 0) {
+    // Only notes it can clear after: one left would bring its bite back
+    // into the record at every launch, even after an Undo.
+    if (writable && notes.length > 0 && keepingWritable()) {
       // The first work in turn, so nothing puts or removes while it reads.
       const read = await readShelf()
       const found = notes.filter(
@@ -514,8 +523,13 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     places,
     // Read each time: a copy can be made after launch (`recover` copies
     // the keeping notes in its turn).
+    // The live keys too: what couldn't be copied aside stays there.
     unread: () =>
       unreadableIn([
+        ...[STORAGE_KEY, KEEPING_KEY].flatMap((key) => {
+          const raw = readOrNull(storage, key)
+          return raw === null ? [] : [raw]
+        }),
         ...quarantined(storage, QUARANTINE_PREFIX),
         ...quarantined(storage, KEEPING_QUARANTINE),
       ]),
@@ -564,11 +578,21 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 /** What the copies hold that this build can't read (`OutboxView`'s `unread`). */
 function unreadableIn(copies: ReadonlyArray<string>): Unread {
   const entries = new Set<string>()
-  let whole = 0
+  // A value still in place and its copy aside are one value.
+  const whole = new Set<string>()
   for (const raw of copies) {
     const found = unreadableEntries(raw)
-    if (found === null) whole += 1
+    if (found === null) whole.add(raw)
     else for (const key of found) entries.add(key)
   }
-  return { bites: entries.size, whole }
+  return { bites: entries.size, whole: whole.size }
+}
+
+/** What `key` holds, or null when nothing, or storage threw. */
+function readOrNull(storage: KeyedStorage | null, key: string): string | null {
+  try {
+    return storage?.getItem(key) ?? null
+  } catch {
+    return null
+  }
 }

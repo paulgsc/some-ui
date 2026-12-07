@@ -176,8 +176,8 @@ export const MODE_WORDS: Readonly<
 export const MINUTE_LINE = "Every bite stops at one minute."
 
 /**
- * What the outbox line under the screen says, or "" when nothing waits and
- * home holds none.
+ * What the outbox line under the screen says, or "" when nothing waits,
+ * home holds none, and the phone holds nothing it can't read.
  */
 export function outboxLine(view: OutboxView): string {
   const lines: Array<string> = []
