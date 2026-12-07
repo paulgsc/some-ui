@@ -32,9 +32,10 @@
  *   only with its audio on the shelf, or once home holds it, so one undone
  *   with no mark of it anywhere (before Undo left one, C1826, or a bite
  *   held in memory, whose Undo writes none, still in a keeping notes copy)
- *   whose audio's removal was refused may come back (GWB26, #3731), and
- *   one whose saved copy the shelf won't read shows nowhere but the log
- *   while it won't, its note and copy kept; keeping notes left
+ *   whose audio's removal was refused may come back (GWB26, #3731); a bite
+ *   saved on the shelf whose saved copy the shelf won't read shows nowhere
+ *   but the log while it won't, its copy and audio kept, and a set-aside
+ *   note of it too; keeping notes left
  *   as found at launch (they can't be read whole and copied aside, or the
  *   record can't be) keep their bites `keeping`, on the phone and not
  *   counted on screen, until a launch with room. A copy that is no list at
