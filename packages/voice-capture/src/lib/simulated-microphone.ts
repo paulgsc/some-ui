@@ -46,6 +46,11 @@ export type MicScript = {
   readonly finish: MicFinish
   /** The input's level, 0 (silence) to 1, for every read. */
   readonly level: number
+  /**
+   * Silence from this long after it opens, in milliseconds on the test's
+   * clock: talk, then quiet, as a stop on quiet needs; never when absent.
+   */
+  readonly quietAfterMs?: number | undefined
   /** Whether the level is measured; true when absent. */
   readonly metered?: boolean | undefined
   /** How long the take says it ran; the clock's time open when absent. */
@@ -96,7 +101,12 @@ export function simulatedMicrophone(ports: {
       held = false
     }
     return {
-      level: () => (held ? script.level : 0),
+      level: () =>
+        held &&
+        (script.quietAfterMs === undefined ||
+          ports.now() - openedAt < script.quietAfterMs)
+          ? script.level
+          : 0,
       metered: () => held && script.metered !== false,
       finish: (): Promise<Take> => {
         const durationMs = script.durationMs ?? ports.now() - openedAt
