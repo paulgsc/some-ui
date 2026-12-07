@@ -1,0 +1,18 @@
+{
+  "id": "C1851",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/game_feed",
+    "apps/www/src/routes/_dashboard/_lan/home-switches.tsx"
+  ],
+  "chose": "Seasons are fetched for the teams the existing game-teams setting names, and for none while it follows every game.",
+  "options": [
+    "the teams game-teams already names, none when it follows every game",
+    "a new setting just for seasons",
+    "every team's season when no team is named"
+  ],
+  "gray": "The same setting also narrows live play-by-play to those teams; reusing it couples the two, a new one adds a lever, and fetching every team costs 32 fetches a day.",
+  "undo": "Add a separate seasons setting on home and read it in the feed instead of game-teams. (The owner chose the value: 2026-12-07, verbatim, \"set game teams to SF\", to be set on Home switches.)",
+  "refs": ["#3703", "server#1362"]
+}
