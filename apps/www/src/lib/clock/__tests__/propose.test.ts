@@ -115,6 +115,19 @@ describe("CLB2: not now holds back only the run of weeks it was said over", () =
     })
   })
 
+  it("a run whose first week is the no's own week is a new one: asked", () => {
+    // Said no on day 29, in the week of day 28; the other way from that week on.
+    expect(propose([0, 60, 60, 60, -60, -60, -60], no)).toMatchObject({
+      to: 300,
+      weeks: 3,
+    })
+  })
+
+  it("a run whose first week is the last whole week before the no is still the run declined", () => {
+    // Weeks 7 and 14 fell under the least (a night recalled later, say); from day 21 it is the same run.
+    expect(propose([0, 0, 0, 60, 60, 60, 60], no)).toBeNull()
+  })
+
   it("a run that started after the no is asked once it fills every week read", () => {
     // Said no in the week before the first week read; the run since fills all twelve.
     const before = answered(asked, "declined", -3)

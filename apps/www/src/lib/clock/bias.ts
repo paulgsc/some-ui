@@ -30,13 +30,21 @@
  * A guess clipped by a fact (a shift, an event, a game) is not measured
  * either, as it was not the guess's own length.
  *
- * **Only a night said.** A minute nothing was said over is not taken as
- * awake: not before the first thing said, nor once a live check-in has run
- * past its own end. So the night must meet the guess, and what was said must
- * bound it there: a run of sleep with nothing said beside it during the
- * guess, or a sleep said live with no end said anywhere in the guess, may be
- * a nap or a doze in a night nobody said, and is not measured. A nap beside
- * a night said is left out, as the night meets the guess the most.
+ * **Only a night said, and only by its core.** A minute nothing was said
+ * over is not taken as awake: not before the first thing said, nor once a
+ * live check-in has run past its own end. So the night is the run of sleep
+ * said that meets the guess the most, and it is measured when what was said
+ * bounds it, or when it is the night's core: it covers the guess's midpoint
+ * and is at least half the guess long. A core with nothing said beside it
+ * during the guess is measured, so a later bedtime or an earlier wake than
+ * guessed counts as much as a longer night; were only nights bounded by
+ * something said measured, the weeks would lean toward "slept as long as
+ * guessed or more". Still not measured: a run under half the guess, or one
+ * lying wholly before or after its midpoint, with nothing said beside it
+ * during the guess, and a night with a sleep said live in the guess whose
+ * end nobody said, as the night may run on into it. The rule exists so a nap
+ * or a doze in a night nobody said never stands in for that night. A nap
+ * beside a night said is left out, as the night meets the guess the most.
  *
  * **Daylight saving.** Minutes are the wall clock's, so a night across a
  * change of the clocks measures an hour off what was slept. It is accepted:
@@ -277,7 +285,7 @@ function nightOf(
   }
   if (window.until > world.now) return null
   const all = sleepSteps(window, world, factAt)
-  // A sleep said whose end nobody said, during the guess: the night may be it.
+  // A sleep said whose end nobody said, during the guess: the night may be it, or run on into it.
   if (all.some((s) => s.step.k === "unsure" && covers(guess, s.m))) return null
   const runs: Array<{
     span: { from: Minute; until: Minute }
@@ -314,11 +322,25 @@ function nightOf(
 }
 
 /**
- * Whether what was said bounds `run` within `guess`, from the step either
- * side of it: a sleep whose end wasn't said may be the same night, and
- * nothing said during the guess may be the night too, so the run may be only
- * a nap or a doze in it. (A sleep without its end within the guess already
- * left the night unmeasured.)
+ * Whether `run` is the night's core: it covers the guess's midpoint and is at
+ * least half the guess long. A nap or a doze is neither, so it never stands
+ * in for a night.
+ */
+function isCore(run: Span, guess: Span): boolean {
+  const mid = guess.from + (guess.until - guess.from) / 2
+  return (
+    covers(run, mid) && 2 * (run.until - run.from) >= guess.until - guess.from
+  )
+}
+
+/**
+ * Whether what was said bounds `run`, from the step either side of it. A
+ * sleep whose end wasn't said may be the same night, so it never bounds it.
+ * Nothing said during the guess bounds only the night's core (`isCore`): a
+ * later bedtime or an earlier wake than guessed is still the night, but a
+ * shorter run, or one off the guess's middle, may be a nap or a doze in a
+ * night nobody said. (A sleep without its end within the guess already left
+ * the night unmeasured.)
  */
 function boundedBySaid(
   run: Span,
@@ -326,9 +348,11 @@ function boundedBySaid(
   all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>
 ): boolean {
   const at = new Map(all.map((s) => [s.m, s.step.k]))
+  const core = isCore(run, guess)
   const said = (m: Minute): boolean => {
     const k = at.get(m)
-    return k !== "unsure" && !(k === "unsaid" && covers(guess, m))
+    if (k === "unsure") return false
+    return k !== "unsaid" || !covers(guess, m) || core
   }
   return said(run.from - STEP) && said(run.until)
 }

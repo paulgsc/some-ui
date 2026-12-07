@@ -242,6 +242,85 @@ describe("CLB1: only a night said is measured, never a nap or a doze in a night 
   )
 })
 
+describe("CLB1: a night is measured by its core, a later bedtime or an earlier wake included", () => {
+  /** A sleep recalled from `from` to `until`, said five minutes after it ended. */
+  const slept = (from: number, until: number): CheckIn =>
+    said({ from, until, kind: "sleep", recordedAt: until + 5 })
+
+  it.each([
+    ["a later bedtime, 02:00–07:30", at(TUE, 2), at(TUE, 7, 30), -30],
+    ["an earlier wake, 01:30–06:30", at(TUE, 1, 30), at(TUE, 6, 30), -60],
+    ["both, 02:30–06:30", at(TUE, 2, 30), at(TUE, 6, 30), -120],
+  ])(
+    "before a work day (guess 01:30–07:30), %s: measured",
+    (_, from, until, bias) => {
+      expect(
+        on(known([slept(from, until)]), TUE, "sleep.workdayMinutes")
+      ).toEqual([expect.objectContaining({ bias })])
+    }
+  )
+
+  it.each([
+    [
+      "a later bedtime and wake, 03:00–09:00",
+      [slept(at(SAT, 3), at(SAT, 9))],
+      -60,
+      60,
+    ],
+    [
+      "an earlier wake, 00:30–06:00",
+      [slept(at(SAT, 0, 30), at(SAT, 6))],
+      -90,
+      -120,
+    ],
+    [
+      "sleep said live at 02:00, something else at 09:00",
+      [
+        said({ from: at(SAT, 2), kind: "sleep" }),
+        said({ from: at(SAT, 9), kind: "other" }),
+      ],
+      0,
+      60,
+    ],
+  ])(
+    "before a day off (guess 01:00–08:00), %s: measured",
+    (_, checkIns, length, wake) => {
+      const k = known(checkIns)
+      expect(on(k, SAT, "sleep.offMinutes")[0]?.bias).toBe(length)
+      expect(on(k, SAT, "sleep.offWake")[0]?.bias).toBe(wake)
+    }
+  )
+
+  it.each([
+    [
+      "a doze of two hours across the middle, 03:00–05:00",
+      [slept(at(SAT, 3), at(SAT, 5))],
+    ],
+    [
+      "a run wholly after the middle, 05:00–09:00",
+      [slept(at(SAT, 5), at(SAT, 9))],
+    ],
+    [
+      "a night said, then a sleep said live in the guess whose end nobody said",
+      [
+        slept(at(SAT, 1), at(SAT, 6)),
+        said({ from: at(SAT, 7), kind: "sleep" }),
+      ],
+    ],
+    // Runs into the window's start (21:00 Friday): where it began is not seen.
+    [
+      "a sleep from before the window looked in, 20:00–09:30",
+      [slept(at(SAT - 1, 20), at(SAT, 9, 30))],
+    ],
+  ])("%s: not measured", (_, checkIns) => {
+    const k = known(checkIns)
+    expect([
+      ...on(k, SAT, "sleep.offMinutes"),
+      ...on(k, SAT, "sleep.offWake"),
+    ]).toEqual([])
+  })
+})
+
 describe("CLB1: winding down is measured by when the owner said something else", () => {
   // Home at 17:30 after a 09:00–17:00 shift; the guess runs to 18:30.
   it("leisure from getting home until practice said at 19:00: half an hour longer", () => {
