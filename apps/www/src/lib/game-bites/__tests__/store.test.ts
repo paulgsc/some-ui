@@ -293,6 +293,10 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(store.parked()).toBe(0)
     expect(store.getSnapshot()).toEqual([])
     expect(await shelf.ids()).not.toContain("parked:b1")
+    const again = open(storage, shelf)
+    await settle()
+    expect(again.parked()).toBe(0)
+    expect(again.getSnapshot()).toEqual([])
   })
 
   it("never brings back a bite undone since, its mark in the record (C1826)", async () => {

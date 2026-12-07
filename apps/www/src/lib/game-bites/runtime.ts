@@ -590,9 +590,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     if (candidates.length === 0) return
     const shelved = await readShelf()
     // A bite in more than one copy comes back as far along as any says:
-    // held by home, else on its way, else the last record copy's. A note
-    // is the bite as it was when kept, so it wins no tie with a record's
-    // copy, which has what was said of it since.
+    // held by home, else on its way, else the last record copy's, or the
+    // last note's when only notes hold it. A note is the bite as it was
+    // when kept, so it wins no tie with a record's copy, which has what
+    // was said of it since.
     const along = (bite: StoredBite): number =>
       bite.homeSince !== undefined ? 2 : isReady(bite) ? 1 : 0
     const back = new Map<string, StoredBite>()
@@ -621,9 +622,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /**
    * Holds again, to try again, every bite saved on the shelf that the
-   * record still lacks (GWB20); takes off the copy of one it names, kept or undone. A copy
-   * this build can't read, or whose audio is gone, stays as found, and one
-   * the shelf won't read is passed over, the rest read all the same.
+   * record still lacks (GWB20); takes off the copy of one it names, kept
+   * or undone. A copy this build can't read, or whose audio is gone,
+   * stays as found, and one the shelf won't read is passed over, the rest
+   * read all the same.
    */
   async function recoverParked(): Promise<void> {
     const keys = (await shelf.ids()).filter((key) =>
