@@ -47,23 +47,20 @@ const ofKind =
   (r: ClockRecord): r is Of<K> =>
     r.kind === kind
 
-export function fold(
-  records: ReadonlyArray<ClockRecord>,
-  games: Facts["games"] = []
-): Known {
+export function fold(records: ReadonlyArray<ClockRecord>): Known {
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
-  const plans = new Map<Day, PlanVersion>()
+  // A day's newest plan: the highest version, the later record on a tie.
+  const plans = new Map<Day, Of<"plan">>()
   for (const r of records.filter(ofKind("plan"))) {
-    const cells = cellsOf(r.body.cells)
     const was = plans.get(r.day)
-    if (cells !== null && (was === undefined || r.body.v > was.v))
-      plans.set(r.day, {
-        day: r.day,
-        v: r.body.v,
-        madeAt: r.body.madeAt,
-        cells,
-      })
+    if (
+      cellsOf(r.body.cells) !== null &&
+      (was === undefined ||
+        r.body.v > was.body.v ||
+        (r.body.v === was.body.v && newer(r, was)))
+    )
+      plans.set(r.day, r)
   }
   const shiftOn = (day: Day): Shift | null => {
     const body = shifts.get(day)?.body
@@ -73,7 +70,8 @@ export function fold(
     facts: {
       shiftOn,
       events: [...events.values()].map((r): ClockEvent => r.body),
-      games,
+      // The season reaches Clock with CLK8's phone half.
+      games: [],
     },
     happened: {
       recorded: [],
@@ -83,6 +81,12 @@ export function fold(
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
     },
-    planOn: (day) => plans.get(day) ?? null,
+    planOn: (day): PlanVersion | null => {
+      const r = plans.get(day)
+      const cells = r === undefined ? null : cellsOf(r.body.cells)
+      return r === undefined || cells === null
+        ? null
+        : { day, v: r.body.v, madeAt: r.body.madeAt, cells }
+    },
   }
 }

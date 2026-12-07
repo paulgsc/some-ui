@@ -18,14 +18,15 @@ const stamp = (now: number, id = "x"): Stamp => ({
   now,
 })
 
-describe("CLT1: a Clock minute is the phone's wall clock, a day always 1440 of them", () => {
+describe("CLT1: a Clock minute is the phone's wall clock, a day always 1440 of them, even across a change of the clocks", () => {
   // A zone whose clocks change, so the days that cross a change are tested.
   const zone = process.env.TZ
   beforeAll(() => {
     process.env.TZ = "America/Los_Angeles"
   })
   afterAll(() => {
-    process.env.TZ = zone
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
   })
 
   it("day 0 is Monday 1 January 2024", () => {
@@ -35,6 +36,7 @@ describe("CLT1: a Clock minute is the phone's wall clock, a day always 1440 of t
   })
 
   // Every day from 2024 through 2030 crosses each change of the clocks.
+  // Los Angeles changes its clocks at 02:00, so every day here starts at a midnight.
   it("each local midnight is a whole number of days, and 19:00 is 19:00", () => {
     // The zone took: its clocks change between January and July.
     expect(new Date(2024, 0, 1).getTimezoneOffset()).not.toBe(
@@ -52,6 +54,14 @@ describe("CLT1: a Clock minute is the phone's wall clock, a day always 1440 of t
       )
       expect(hm(minuteOf(evening))).toBe("19:00")
     }
+  })
+
+  it("the hour the clocks repeat going back is the same minutes twice, as on the wall", () => {
+    // 1 November 2026: 01:50 PDT, then an hour later 01:50 PST.
+    const first = new Date("2026-11-01T08:50:00Z")
+    const second = new Date("2026-11-01T09:50:00Z")
+    expect(hm(minuteOf(first))).toBe("01:50")
+    expect(minuteOf(second)).toBe(minuteOf(first))
   })
 })
 
@@ -103,6 +113,10 @@ describe("CLT3: today's plan is kept once, the first time Clock opens the day", 
       shown: null,
     })
     expect(dayView(2, known, now, CLOCK_POLICY).kept?.madeAt).toBe(at(2, 10))
+    // Before today's plan is kept, Today shows the plan Clock would make now.
+    const unkept = dayView(2, fold([]), now, CLOCK_POLICY)
+    expect(unkept.kept).toBeNull()
+    expect(unkept.shown).toHaveLength(288)
     const ahead = dayView(3, known, now, CLOCK_POLICY)
     expect(ahead.when).toBe("future")
     expect(ahead.kept).toBeNull()

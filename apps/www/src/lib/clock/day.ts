@@ -3,8 +3,9 @@
  * Pure: the records, the time and the policy in, the view out.
  *
  * - A day before today shows the plan kept for it, or none.
- * - Today shows its kept plan, frozen the first time Clock opened it
- *   (`planToKeep`, C1750).
+ * - Today shows its kept plan, kept the first time Clock opens the day
+ *   (`planToKeep`, C1755). Until it is kept, Today shows the plan Clock would
+ *   make now, as a day ahead does.
  * - A day after today shows the plan Clock would make now, which is kept
  *   only once that day comes.
  */
@@ -32,7 +33,7 @@ export type DayView = {
   readonly when: "past" | "today" | "future"
   /** The plan kept for the day, or null: none was made, or the day is ahead. */
   readonly kept: PlanVersion | null
-  /** What the timeline shows: the kept plan, or for a day ahead the one Clock would make now. */
+  /** What the timeline shows: the kept plan, or the one Clock would make now (a day ahead, or today before it is kept). */
   readonly shown: DayPlan | null
   readonly world: World
 }
@@ -51,9 +52,7 @@ export function dayView(
     when,
     kept,
     shown:
-      when === "future"
-        ? plan(day, known.facts, policy)
-        : (kept?.cells ?? null),
+      kept?.cells ?? (when === "past" ? null : plan(day, known.facts, policy)),
     world: { facts: known.facts, happened: known.happened, policy, now },
   }
 }

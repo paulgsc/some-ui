@@ -30,10 +30,13 @@ function open(onSaved = vi.fn()): ReturnType<typeof vi.fn> {
   return onSaved
 }
 
+const pressed = (name: string): string | null =>
+  screen.getByRole("button", { name }).getAttribute("aria-pressed")
+
 const note = (): HTMLInputElement =>
   screen.getByLabelText(CLOCK_WORDS.sheet.note)
 
-describe("CLT6: what is typed into Now is never dropped", () => {
+describe("CLT6: what is picked and typed into Now is never dropped", () => {
   it("takes no more than Clock keeps", () => {
     open()
     expect(note().maxLength).toBe(CLOCK_NOTE_MAX)
@@ -53,6 +56,7 @@ describe("CLT6: what is typed into Now is never dropped", () => {
       )
       expect(saved).not.toHaveBeenCalled()
       expect(note().value).toBe("on the couch")
+      expect(pressed(CLOCK_WORDS.kind("rest"))).toBe("true")
       expect(screen.getByRole("alert")).toBeTruthy()
     }
   )
@@ -76,5 +80,30 @@ describe("CLT6: what is typed into Now is never dropped", () => {
       screen.getByRole("button", { name: CLOCK_WORDS.sheet.save })
     )
     expect(saved).toHaveBeenCalledWith(CLOCK_WORDS.sheet.saved("Rest", "19:00"))
+  })
+
+  it("keeps what was picked, since when and the note while closed and opened again", () => {
+    const view = render(
+      <NowSheet open now={19 * 60} onClose={vi.fn()} onSaved={vi.fn()} />
+    )
+    fireEvent.click(
+      screen.getByRole("button", { name: CLOCK_WORDS.kind("rest") })
+    )
+    fireEvent.click(screen.getByRole("button", { name: "30 min ago" }))
+    fireEvent.change(note(), { target: { value: "a walk" } })
+    view.rerender(
+      <NowSheet
+        open={false}
+        now={19 * 60}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />
+    )
+    view.rerender(
+      <NowSheet open now={19 * 60} onClose={vi.fn()} onSaved={vi.fn()} />
+    )
+    expect(pressed(CLOCK_WORDS.kind("rest"))).toBe("true")
+    expect(pressed("30 min ago")).toBe("true")
+    expect(note().value).toBe("a walk")
   })
 })

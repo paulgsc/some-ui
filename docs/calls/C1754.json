@@ -3,7 +3,7 @@
   "made": "2026-12-07",
   "by": "claude",
   "paths": ["apps/www/src/lib/clock/time.ts"],
-  "chose": "Clock counts time in whole minutes of the phone's wall clock since midnight on Monday 1 January 2024, so every day is 1440 minutes, a change of the clocks included: 19:00 is 19:00 whatever the offset, and a night the clocks go back loses its repeated hour rather than showing it twice.",
+  "chose": "Clock counts time in whole minutes of the phone's wall clock since midnight on Monday 1 January 2024, so every day is 1440 minutes: 19:00 is 19:00 whatever the offset. It does what the wall clock does on the two nights the clocks change: the hour skipped going forward has no minutes, and the hour repeated going back is the same minutes twice, so what is said in the second pass of that hour lies over the first.",
   "options": [
     "wall-clock minutes from a fixed Monday (a day is always 1440)",
     "real elapsed minutes (UTC), with days of 1380 or 1500 minutes twice a year"

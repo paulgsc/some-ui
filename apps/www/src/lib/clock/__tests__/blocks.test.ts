@@ -39,7 +39,8 @@ function recordsAt(now: number): Array<ClockRecord> {
 }
 
 describe("CLT5: the timeline covers the day once, what happened before now and the plan after", () => {
-  const now = at(TUE, 19, 30)
+  // A minute between the plan's five-minute steps.
+  const now = at(TUE, 19, 32)
   const view = dayView(TUE, fold(recordsAt(now)), now, CLOCK_POLICY)
   const blocks = blocksOf(view)
 
@@ -61,7 +62,8 @@ describe("CLT5: the timeline covers the day once, what happened before now and t
     })
     const said = blocks.find((b) => b.source === "said")
     expect(said).toMatchObject({ label: "Rest · couch", from: at(TUE, 18) })
-    expect(said?.until).toBe(now - (now % 5))
+    // The step holding now began before it, so it shows what happened.
+    expect(said?.until).toBe(at(TUE, 19, 35))
     expect(blocks.filter((b) => b.from >= now).every((b) => !b.past)).toBe(true)
   })
 

@@ -1,7 +1,8 @@
 /**
  * What are you doing now? (#3706, CLK3): the Now bar's sheet. Pick what, and
- * since when (a quick pick, or a time), with an optional note; Save keeps one
- * check-in. The note takes no more than Clock keeps, and when the phone
+ * since when (just now, or a quick pick back to two hours), with an optional
+ * note; Save keeps one check-in. What is picked and typed stays while the
+ * sheet is closed and opened again, until it is kept. The note takes no more than Clock keeps, and when the phone
  * refuses to keep it, everything typed stays where it is and a Notice says
  * why (#3706's requirement: no refusal drops the words).
  */
@@ -25,8 +26,8 @@ import {
   CLOCK_NOTE_MAX,
   clockRecords,
   keepClockRecord,
-  stampNow,
 } from "@/lib/clock/records"
+import { stampNow } from "@/lib/clock/stamp"
 import { hm } from "@/lib/clock/time"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"

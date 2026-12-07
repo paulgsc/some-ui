@@ -91,14 +91,13 @@ export const CLOCK_WORDS = {
     yesterday: "Yesterday",
     tomorrow: "Tomorrow",
     pagerLabel: "days",
-    sample: "sample data",
   },
   now: {
     label: "Now",
     nothing: "Not said",
     since: (what: string, at: string): string => `${what}, since ${at}`,
     recording: (practice: string): string => `${practice}, recording`,
-    fact: (what: string): string => `${what} (from your facts)`,
+    fact: (what: string, from: string): string => `${what} · ${from}`,
     hint: "Tap to say what you're doing, and since when",
   },
   notSaid: (minutes: number, spans: ReadonlyArray<string>, more: boolean) =>
@@ -116,19 +115,26 @@ export const CLOCK_WORDS = {
     version: (v: number, at: string): string =>
       `Plan version ${String(v)}, made ${at}`,
     none: "No plan was made that day: Clock wasn't opened.",
+    /** Today, before its plan is kept: the one Clock would make now. */
+    unkept: "Today's plan as Clock would make it now",
+    refused:
+      "Clock couldn't keep today's plan on this phone, so it shows the plan it would make now.",
     ahead: (day: string): string =>
       `${day} is Clock's guess and plan. It is kept when the day comes.`,
-    factsChanged: "Your facts for later today changed.",
+    factsChanged: "Your shift or appointments for later today changed.",
     replan: "Re-plan the rest of today",
     replanned: (at: string): string => `Re-planned from ${at}.`,
+    notReplanned:
+      "Clock couldn't keep the new plan on this phone, so the plan stays as it was.",
   },
+  free: "Free",
   timeline: {
     label: "The day, hour by hour",
     nowMark: (at: string): string => `Now ${at}`,
   },
   heldUp: {
     title: (today: boolean): string =>
-      today ? "How this morning's plan held up" : "How the plan held up",
+      today ? "How today's plan held up" : "How the plan held up",
     asPlanned: (minutes: number): string =>
       `${length(minutes)} went as Clock guessed`,
     different: (n: number): string =>
@@ -165,6 +171,6 @@ export const CLOCK_WORDS = {
     malformed:
       "Clock couldn't keep that as it is. What you typed is still here.",
     taken:
-      "Clock already kept something else under this. What you typed is still here: try Save again.",
+      "Clock couldn't keep it just now. What you typed is still here: try Save again.",
   },
 } as const

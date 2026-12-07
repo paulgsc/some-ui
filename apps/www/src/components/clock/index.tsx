@@ -8,7 +8,7 @@
  * It reads a snapshot and says what was done: the records
  * (`lib/clock/records`), read with `lib/clock`'s pure views. The one thing
  * it writes on its own is today's plan, kept the first time Clock opens the
- * day (`planToKeep`, C1750), and a re-plan when the owner asks.
+ * day (`planToKeep`, C1755), and a re-plan when the owner asks.
  */
 import type { JSX } from "react"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
@@ -19,21 +19,27 @@ import { useMinuteClock } from "@/lib/clock"
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
 import type { DayView } from "@/lib/clock/day"
-import { dayView, planRecord, planToKeep } from "@/lib/clock/day"
+import { dayView, planRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { World } from "@/lib/clock/observed"
 import { liveNow } from "@/lib/clock/observed"
 import { factsChangedSince, replan } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { CLOCK_REACH } from "@/lib/clock/reach"
+import type { HeldUp } from "@/lib/clock/reckon"
 import { gaps, heldUp } from "@/lib/clock/reckon"
 import {
   clockRecords,
   keepClockRecord,
-  stampNow,
   subscribeClockRecords,
 } from "@/lib/clock/records"
+import { stampNow } from "@/lib/clock/stamp"
 import { dateOf, hm, minuteOf } from "@/lib/clock/time"
+import {
+  keepTodaysPlan,
+  planRefusedOn,
+  subscribeTodaysPlan,
+} from "@/lib/clock/today"
 import { dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -45,7 +51,11 @@ function dayName(offset: number, day: number): string {
   if (offset === 0) return W.day.today
   if (offset === -1) return W.day.yesterday
   if (offset === 1) return W.day.tomorrow
-  return dateOf(day).toLocaleDateString(undefined, { weekday: "long" })
+  // A week either way repeats a weekday, so a day further off says its date too.
+  return dateOf(day).toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+  })
 }
 
 /** What the Now bar says. */
@@ -64,7 +74,7 @@ function nowLine(world: World): string {
       )
     }
     case "fact": {
-      return W.now.fact(o.cell.label)
+      return W.now.fact(o.cell.label, W.source(o.cell.source))
     }
     case "none": {
       return W.now.nothing
@@ -95,32 +105,35 @@ const BlockRow = ({ block }: { block: Block }): JSX.Element => (
   </li>
 )
 
-const HeldUp = ({ view }: { view: DayView }): JSX.Element | null => {
-  if (view.kept === null) return null
-  const h = heldUp(view.kept, view.world)
-  return (
-    <section className="space-y-1">
-      <h2 className="text-sm font-medium">
-        {W.heldUp.title(view.when === "today")}
-      </h2>
-      <ul className="text-muted-foreground space-y-0.5 text-sm">
-        <li>{W.heldUp.asPlanned(h.asPlanned)}</li>
-        <li>{W.heldUp.different(h.different.length)}</li>
-        <li>{W.heldUp.notSaid(h.notSaid)}</li>
-        <li>{W.heldUp.practice(h.practice.done, h.practice.planned)}</li>
-      </ul>
-    </section>
-  )
-}
+const HeldUpLines = ({
+  h,
+  today,
+}: {
+  h: HeldUp
+  today: boolean
+}): JSX.Element => (
+  <section className="space-y-1">
+    <h2 className="text-sm font-medium">{W.heldUp.title(today)}</h2>
+    <ul className="text-muted-foreground space-y-0.5 text-sm">
+      <li>{W.heldUp.asPlanned(h.asPlanned)}</li>
+      <li>{W.heldUp.different(h.different.length)}</li>
+      <li>{W.heldUp.notSaid(h.notSaid)}</li>
+      <li>{W.heldUp.practice(h.practice.done, h.practice.planned)}</li>
+    </ul>
+  </section>
+)
 
 const DayCard = ({
   view,
   offset,
+  refused,
   onNow,
   onReplan,
 }: {
   view: DayView
   offset: number
+  /** Today's plan could not be kept on this phone. */
+  refused: boolean
   onNow: () => void
   onReplan: () => void
 }): JSX.Element => {
@@ -129,7 +142,7 @@ const DayCard = ({
   const today = view.when === "today"
   const notSaid = view.when === "future" ? [] : gaps(view.day, world)
   const notSaidMinutes = notSaid.reduce((t, g) => t + g.until - g.from, 0)
-  const practice = kept === null ? null : heldUp(kept, world).practice
+  const held = kept === null ? null : heldUp(kept, world)
   const changed =
     today &&
     kept !== null &&
@@ -159,7 +172,7 @@ const DayCard = ({
           <span className="text-muted-foreground text-xs">{W.now.hint}</span>
         </button>
       )}
-      {notSaidMinutes >= 30 && (
+      {notSaidMinutes >= world.policy.notSaidLine && (
         <p className="text-sm">
           {W.notSaid(
             notSaidMinutes,
@@ -172,17 +185,18 @@ const DayCard = ({
         <p className="text-muted-foreground text-sm">
           {W.plan.ahead(dayName(offset, view.day))}
         </p>
-      ) : kept === null ? (
-        <p className="text-muted-foreground text-sm">{W.plan.none}</p>
+      ) : kept === null || held === null ? (
+        <p className="text-muted-foreground text-sm">
+          {!today ? W.plan.none : refused ? W.plan.refused : W.plan.unkept}
+        </p>
       ) : (
         <p className="text-muted-foreground text-sm">
-          {practice !== null &&
-            W.plan.line(
-              today,
-              practice.done,
-              practice.skipped,
-              practice.planned
-            )}
+          {W.plan.line(
+            today,
+            held.practice.done,
+            held.practice.skipped,
+            held.practice.planned
+          )}
           {" · "}
           {W.plan.version(kept.v, hm(kept.madeAt))}
         </p>
@@ -208,7 +222,7 @@ const DayCard = ({
           ))}
         </ol>
       </section>
-      <HeldUp view={view} />
+      {held !== null && <HeldUpLines h={held} today={today} />}
     </article>
   )
 }
@@ -247,22 +261,21 @@ export const ClockToday = ({
   const [sheet, setSheet] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
 
-  // Today's plan is kept the first time Clock opens the day (C1750).
-  useEffect(() => {
-    const plan = planToKeep(clockRecords(), CLOCK_POLICY, stampNow())
-    if (plan !== null) keepClockRecord(plan)
-  }, [today])
+  // Today's plan is kept the first time Clock opens the day (C1755).
+  useEffect(keepTodaysPlan, [today])
+  const refused =
+    useSyncExternalStore(subscribeTodaysPlan, planRefusedOn) === today
 
   const onReplan = (): void => {
     if (view.kept === null) return
-    keepClockRecord(
+    const kept = keepClockRecord(
       planRecord(
         replan(view.kept, known.facts, CLOCK_POLICY, now),
         CLOCK_POLICY,
         stampNow()
       )
     )
-    setSaid(W.plan.replanned(hm(now)))
+    setSaid(kept === "kept" ? W.plan.replanned(hm(now)) : W.plan.notReplanned)
   }
 
   const canPrev = offset > -CLOCK_REACH
@@ -282,6 +295,7 @@ export const ClockToday = ({
         <DayCard
           view={view}
           offset={offset}
+          refused={refused}
           onNow={() => setSheet(true)}
           onReplan={onReplan}
         />

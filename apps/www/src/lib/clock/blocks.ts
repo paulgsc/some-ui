@@ -37,7 +37,7 @@ function ofCell(cell: Cell, past: boolean): Step {
           source: "not-said",
           past,
         }
-      : { label: "Free", kind: null, source: "free", past }
+      : { label: CLOCK_WORDS.free, kind: null, source: "free", past }
   if (cell.k === "planned")
     return {
       label: CLOCK_WORDS.practice(cell.practice),

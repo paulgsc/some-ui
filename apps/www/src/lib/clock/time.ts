@@ -1,9 +1,11 @@
 /**
  * Clock's time on the wall (#3706, CLK3; C1754): a `Minute` is a whole
  * minute of local wall-clock time since midnight on Monday 1 January 2024,
- * so a day is always 1440 minutes, a daylight-saving change included, and
- * day 0 is a Monday. "19:00" is 19:00 on the phone's clock, whatever the
- * offset that day. Pure: the caller passes the moment.
+ * so a day is always 1440 minutes and day 0 is a Monday. "19:00" is 19:00 on
+ * the phone's clock, whatever the offset that day. What the wall clock does,
+ * this does: the hour skipped when the clocks go forward has no minutes, and
+ * the hour repeated when they go back is the same minutes twice. Pure: the
+ * caller passes the moment.
  */
 import type { Day, Minute } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
