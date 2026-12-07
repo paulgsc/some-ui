@@ -6,7 +6,15 @@
  * practice Clock counts.
  */
 import { act, cleanup, renderHook } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest"
 
 import type { LeftsAsk } from "@/lib/home-link/app-event-lefts"
 import type { Asked } from "@/lib/home-link/while-busy"
@@ -61,5 +69,21 @@ describe("CLS3: a Clock screen counts the practice home recorded", () => {
     expect(result.current.known.happened.recorded).toEqual([
       expect.objectContaining({ practice: "rust-rounds", reached: "stayed" }),
     ])
+  })
+  it("asks home again when the phone's time zone changes", async () => {
+    const zone = process.env.TZ
+    onTestFinished(() => {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    })
+    process.env.TZ = "America/New_York"
+    const { useClockKnown } = await import("@/components/clock/use-known")
+    const { rerender } = renderHook(() => useClockKnown())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    const asked = home.asks.length
+    process.env.TZ = "Europe/Berlin"
+    rerender()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(home.asks.length).toBeGreaterThan(asked)
   })
 })

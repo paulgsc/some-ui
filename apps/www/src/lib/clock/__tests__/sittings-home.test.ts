@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import type * as IntentKit from "@some-ui/intent-kit"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import type * as SittingsHome from "@/lib/clock/sittings-home"
 import type { LeftsAsk } from "@/lib/home-link/app-event-lefts"
@@ -208,5 +208,32 @@ describe("CLS3: Clock counts the sittings home recorded, and keeps them when hom
     await first
     // The superseded refresh halved nothing more.
     expect(home.asks.length).toBe(asked)
+  })
+  it("places what home gave again in a new time zone, with no new answer", async () => {
+    const zone = process.env.TZ
+    onTestFinished(() => {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    })
+    process.env.TZ = "America/New_York"
+    home.answer = holding([left("2026-12-07T10:30:00.000Z")])
+    const sittings = await load()
+    await sittings.refreshRecorded(NOW)
+    const east = sittings.recordedPractice()
+    const asked = home.asks.length
+    process.env.TZ = "America/Los_Angeles"
+    const west = sittings.recordedPractice()
+    expect(home.asks.length).toBe(asked)
+    expect(west).not.toBe(east)
+    // The same sitting, three hours earlier on the western wall.
+    expect(west.map((r) => r.from)).toEqual(east.map((r) => r.from - 180))
+  })
+
+  it("keeps no left from before the read once home answers", async () => {
+    const { replaced } = await import("@/lib/clock/sittings-held")
+    const old = left("2026-10-01T10:00:00.000Z")
+    const recent = left("2026-12-07T10:30:00.000Z")
+    const sinceMs = Date.parse("2026-10-11T04:00:00.000Z")
+    expect(replaced([old, recent], [], sinceMs)).toEqual([recent])
   })
 })
