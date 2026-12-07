@@ -422,6 +422,48 @@ describe("CLB1: a recalled span awake that cuts a live night weighs as recalled"
   })
 })
 
+describe("CLB1: a night's wake weighs by what said its end", () => {
+  it("a sleep recalled days later only at the start: the length weighs as recalled, the wake said live as live", () => {
+    const k = known([
+      said({
+        from: at(SAT - 1, 23),
+        until: at(SAT, 0, 30),
+        kind: "sleep",
+        recordedAt: at(SAT + 1, 12),
+      }),
+      said({ from: at(SAT, 0, 30), kind: "sleep" }),
+      said({ from: at(SAT, 8), kind: "other" }),
+    ])
+    expect(on(k, SAT, "sleep.offMinutes")).toEqual([
+      expect.objectContaining({
+        bias: 540 - 420,
+        said: "recalled",
+        weight: P.tune.recalledWeight,
+      }),
+    ])
+    expect(on(k, SAT, "sleep.offWake")).toEqual([
+      expect.objectContaining({ bias: 0, said: "live", weight: 1 }),
+    ])
+  })
+
+  it("a night recalled whole: its wake weighs as recalled too", () => {
+    const k = known([
+      said({
+        from: at(SAT, 0),
+        until: at(SAT, 8),
+        kind: "sleep",
+        recordedAt: at(SAT + 1, 12),
+      }),
+    ])
+    expect(on(k, SAT, "sleep.offWake")).toEqual([
+      expect.objectContaining({
+        said: "recalled",
+        weight: P.tune.recalledWeight,
+      }),
+    ])
+  })
+})
+
 describe("CLB1: a lie-in past the window is looked on to its end", () => {
   const lie = (until: number): CheckIn =>
     said({ from: at(SAT, 2), until, kind: "sleep", recordedAt: until + 30 })

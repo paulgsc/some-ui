@@ -72,7 +72,8 @@
  * **Live and recalled.** A guess is "recalled" when any span said afterwards
  * gives part of it, and keeps its lag: the longest `recordedAt − from` of
  * those spans. A span recalled awake that cuts a live night counts toward
- * the night's length; toward its wake, only one at its end. A recall said
+ * the night's length; toward its wake, only one at its end, beside the
+ * check-in that said its last step asleep. A recall said
  * within `tune.freshLag` (a day) weighs as a live one; said later,
  * `tune.recalledWeight` (a half), since a memory days old rounds toward the
  * usual. A week's bias is the weighted mean of its
@@ -396,9 +397,21 @@ function nightOf(
     return {
       ...night,
       by: [...night.by, ...shapedBy(all, span.from - STEP, span.until)],
-      wakeBy: [...night.by, ...shapedBy(all, span.until, span.until)],
+      wakeBy: [
+        ...lastSleptBy(all, span),
+        ...shapedBy(all, span.until, span.until),
+      ],
     }
   }
+}
+
+/** What said the last step asleep in `span`: the check-in that gave the night's wake. */
+function lastSleptBy(
+  all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>,
+  span: Span
+): ReadonlyArray<CheckIn> {
+  const last = all.find((s) => s.m === span.until - STEP)?.step
+  return last?.k === "sleep" ? [last.by] : []
 }
 
 /**
