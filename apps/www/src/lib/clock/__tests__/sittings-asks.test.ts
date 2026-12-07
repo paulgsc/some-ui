@@ -45,7 +45,8 @@ describe("CLS3: Clock reads home's lefts in windows home takes", () => {
         const windows = windowsOf(today, now.getTime())
         const first = firstDayRead(today)
         expect(first).toBe(today - (today % 7) - 7 * (WEEKS_SHOWN - 1))
-        expect(windows[0]?.fromMs).toBe(instantOf(first * DAY).getTime())
+        // The read starts the day before, for a sitting across its midnight.
+        expect(windows[0]?.fromMs).toBe(instantOf((first - 1) * DAY).getTime())
         expect(windows.at(-1)?.toMs).toBe(now.getTime())
         expect(windows.length).toBeLessThanOrEqual(2)
         for (const w of windows)

@@ -7,7 +7,7 @@
     "apps/www/src/lib/clock/sittings-asks.ts",
     "apps/www/src/lib/clock/sittings-held.ts"
   ],
-  "chose": "Clock reads the sittings home recorded from the Monday seven weeks back through now, the weeks Over time shows, in four-week windows starting on Mondays: twenty-eight days rather than home's thirty-five, since thirty-five local days can run an hour longer across a change of the clocks, which home refuses. A window home answers in part is asked again as two halves, down to an hour, and an hour still partial is kept as home gave it and reported, so nothing is dropped unsaid. What home gave is kept in memory while the app runs, each answered window replacing what it covers, and not on the phone: opened away from home, Clock shows only what the owner said.",
+  "chose": "Clock reads the sittings home recorded from the Monday seven weeks back through now, the weeks Over time shows, starting the day before so a sitting across that midnight is read whole, in four-week windows starting on Mondays: twenty-eight days rather than home's thirty-five, since thirty-five local days can run an hour longer across a change of the clocks, which home refuses. A window home answers in part is asked again as two halves, down to an hour, and an hour still partial is kept as home gave it and reported, so nothing is dropped unsaid. A home that serves no such read yet is not a failure, as with the season's read. What home gave is kept in memory while the app runs, each answered window replacing what it covers, and not on the phone: opened away from home, Clock shows only what the owner said.",
   "options": [
     "four-week windows, halving a partial window, kept in memory only",
     "one thirty-five-day window, and a partial answer kept as it came",

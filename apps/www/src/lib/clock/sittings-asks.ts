@@ -4,11 +4,13 @@
  *
  * - **The days.** Over time shows the `WEEKS_SHOWN` weeks up to this one,
  *   and Week reaches one back, inside them; Today is the newest. So the read
- *   runs from the Monday `WEEKS_SHOWN - 1` weeks back through now.
+ *   runs from the Monday `WEEKS_SHOWN - 1` weeks back through now, and starts
+ *   the day before it (`readFrom`), so a sitting across that Monday's
+ *   midnight is read whole and not cut to its part after it.
  * - **Windows of four weeks.** Home reads at most 35 days at once. A window
- *   is four of Clock's weeks, Monday to Monday on the wall: 28 days, so a
- *   window never passes 35 days even across a change of the clocks, and
- *   eight weeks are two windows. Each ends a millisecond before the next
+ *   is four of Clock's weeks on the wall: 28 days (the first, with its day
+ *   before, 29), so a window never passes 35 days even across a change of
+ *   the clocks, and eight weeks are two windows. Each ends a millisecond before the next
  *   begins, since home takes both ends as included.
  * - **Sixteen affordances at once.** Home takes at most 16 per read; more
  *   are asked in groups of 16 over the same window.
@@ -44,11 +46,15 @@ type Affordance = LeftsAsk["affordances"][number]
 export const firstDayRead = (today: Day): Day =>
   weekStart(today, -(WEEKS_SHOWN - 1))
 
-/** The windows from `firstDayRead(today)` through `nowMs`, oldest first. */
+/** The day the read starts: the day before `firstDayRead`, for a sitting across its midnight. */
+export const readFrom = (today: Day): Day => firstDayRead(today) - 1
+
+/** The windows from `readFrom(today)` through `nowMs`, oldest first. */
 export function windowsOf(today: Day, nowMs: number): ReadonlyArray<Window> {
   const out: Array<Window> = []
   for (let day = firstDayRead(today); ; day += WINDOW_DAYS) {
-    const fromMs = instantOf(day * DAY).getTime()
+    const start = day === firstDayRead(today) ? readFrom(today) : day
+    const fromMs = instantOf(start * DAY).getTime()
     if (fromMs > nowMs) break
     const nextMs = instantOf((day + WINDOW_DAYS) * DAY).getTime()
     out.push({ fromMs, toMs: Math.min(nowMs, nextMs - 1) })

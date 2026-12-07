@@ -35,9 +35,9 @@ import { recordedOf } from "@/lib/clock/recorded"
 import type { Window } from "@/lib/clock/sittings-asks"
 import {
   affordanceGroups,
-  firstDayRead,
   halves,
   leftsAsk,
+  readFrom,
   windowsOf,
 } from "@/lib/clock/sittings-asks"
 import type { Answered } from "@/lib/clock/sittings-held"
@@ -98,7 +98,11 @@ async function readWindow(
     case "busy": {
       return []
     }
-    case "older":
+    // A home that serves no such read yet is not a failure: Clock goes on
+    // with what the owner said, as the season's read does.
+    case "older": {
+      return []
+    }
     case "unreadable": {
       said("Home's record of the sittings couldn't be read.")
       return []
@@ -134,7 +138,7 @@ export async function refreshRecorded(now: Date = new Date()): Promise<void> {
       answers.push(...(await readWindow(window, affordances)))
       if (mine !== asking) return
     }
-  const sinceMs = instantOf(firstDayRead(today) * DAY).getTime()
+  const sinceMs = instantOf(readFrom(today) * DAY).getTime()
   const next = replaced(held, answers, sinceMs)
   if (canonicalJson(next) === canonicalJson(held)) return
   held = next

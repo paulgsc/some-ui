@@ -105,6 +105,11 @@ describe("CLS3: Clock counts the sittings home recorded, and keeps them when hom
     ["away from home", { kind: "unreachable" }, false],
     ["not paired", { kind: "unpaired" }, false],
     [
+      "serving no such read yet (404)",
+      answered({ error: "not found" }, 404),
+      false,
+    ],
+    [
       "refusing the read (422)",
       answered({ error: { details: { affordance: "1 to 16 of them" } } }, 422),
       true,

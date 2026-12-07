@@ -1117,8 +1117,9 @@ describe("LA8: the phone reaches home through one module", () => {
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
       .filter((f) =>
-        /^import \{[^}]*\} from "(\.\/|@\/lib\/home-link\/)app-event-lefts"/m.test(
-          read(f)
+        // Any import, re-export or dynamic import of it but a type-only one.
+        /(from|import\()\s*"(\.\/|@\/lib\/home-link\/)app-event-lefts"/.test(
+          read(f).replace(/^import type [^;]*?from "[^"]*"/gms, "")
         )
       )
     expect(readers).toEqual(["lib/clock/sittings-home.ts"])
