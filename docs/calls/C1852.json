@@ -1,0 +1,18 @@
+{
+  "id": "C1852",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:crates/db/game_feed/src/lib.rs",
+    "server:apps/servers/file_host/src/handlers/games.rs"
+  ],
+  "chose": "During a run of kept answers that don't read as the team's season, the route walks back past them to the newest readable season, however old, and says when it was fetched; making that read O(1) is server#1360.",
+  "options": [
+    "walk back to the last good season, however old, and file the O(1) follow-up",
+    "cap the walk and serve no season past it",
+    "remember the last good one in memory"
+  ],
+  "gray": "A good season is never hidden from Clock, at the cost of a read that grows while ESPN is broken; capping or remembering trades one for the other.",
+  "undo": "Do paulgsc/server#1360 (a stored flag or side table of readable schedules) so the route reads one row.",
+  "refs": ["#3703", "server#1360", "server#1362"]
+}
