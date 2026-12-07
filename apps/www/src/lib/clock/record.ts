@@ -168,7 +168,12 @@ const isInstant = (v: unknown): v is string =>
 const isRecordKind = (v: unknown): v is RecordKind =>
   typeof v === "string" && Object.hasOwn(BODY, v)
 
-/** Whether `value` is a record Clock keeps, read back from storage or home. */
+/**
+ * Whether `value` is a record Clock keeps, read back from storage or home.
+ * Never make it stricter: a record kept under it that a stricter one refuses
+ * leaves the list on the next read, copied aside (`appendList`), so it is no
+ * longer shown or sent. A new rule is a new kind of record.
+ */
 export function isClockRecord(value: unknown): value is ClockRecord {
   return (
     isRecord(value) &&
