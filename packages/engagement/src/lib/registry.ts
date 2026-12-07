@@ -78,9 +78,9 @@ export type Affordance = {
   /**
    * For an affordance that is a flow, what leaving one of its places for
    * another screen means: it ended there (`finishedAt`), it was left after
-   * doing one of its exercises (`exercisedAt`, CLK6: Clock reads it as
-   * practice done), or it was left part-way (`partWayAt`). A place in none
-   * says none.
+   * one of its exercises (`exercisedAt`, CLK6: practice done short of the
+   * end), or it was left part-way (`partWayAt`). A place in none says none.
+   * A step from one of its places to another is none of these.
    */
   readonly flow?: {
     readonly finishedAt: ReadonlyArray<string>

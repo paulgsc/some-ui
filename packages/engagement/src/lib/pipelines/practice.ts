@@ -20,17 +20,6 @@ const READ_ALOUD_PLACES: ReadonlyArray<Choice> = [
   { id: "summary", name: "The set's summary" },
 ]
 
-/**
- * A read-aloud set as a flow Clock reads (CLK6, C1758): its summary is its
- * end; saying it, hearing it, saying it back and its meaning are exercises
- * done; reading the letters is leaving it part-way.
- */
-const READ_ALOUD_FLOW = {
-  finishedAt: ["summary"],
-  exercisedAt: ["your-turn", "listening", "echo", "meaning"],
-  partWayAt: ["letters"],
-} as const
-
 /** The session player's routes, where an activity is offered and played. */
 const SESSION_ROUTES = ["/app", "/sessions/new", "/sessions/$sessionId"]
 
@@ -252,7 +241,6 @@ const topik: Pipeline = {
       emits: ["offered", "taken", "passed-over", "left"],
       touches: true,
       places: READ_ALOUD_PLACES,
-      flow: READ_ALOUD_FLOW,
     },
     // "From the routine": the same scene's grammar lens set.
     {
@@ -264,7 +252,6 @@ const topik: Pipeline = {
       emits: ["offered", "taken", "passed-over", "left"],
       touches: true,
       places: READ_ALOUD_PLACES,
-      flow: READ_ALOUD_FLOW,
     },
     // "From the routine": a drama.
     {
@@ -286,7 +273,6 @@ const topik: Pipeline = {
       emits: ["offered", "taken", "passed-over", "left"],
       touches: true,
       places: READ_ALOUD_PLACES,
-      flow: READ_ALOUD_FLOW,
     },
     // "Start from a drama": the dramas home serves (adapter/tree-feed).
     {
@@ -450,9 +436,6 @@ const rustRounds: Pipeline = {
         { id: "read", name: "Reading the program and what rustc did" },
         { id: "say-it", name: "Saying it" },
       ],
-      // CLK6, C1758: saying what you make of it is the card's exercise;
-      // leaving while reading is leaving it part-way.
-      flow: { finishedAt: [], exercisedAt: ["say-it"], partWayAt: ["read"] },
     },
     // A ticket of the week opened on its card, by its place in the week
     // (RR14; `rust-rounds`' `lib/week-play/opens`).
@@ -470,13 +453,6 @@ const rustRounds: Pipeline = {
         { id: "ticket-3", name: "Its third" },
         { id: "ticket-4", name: "Its fourth" },
       ],
-      // CLK6, C1758: leaving on the week's last ticket is finishing the
-      // week; leaving on an earlier one is a ticket done.
-      flow: {
-        finishedAt: ["ticket-4"],
-        exercisedAt: ["ticket-1", "ticket-2", "ticket-3"],
-        partWayAt: [],
-      },
     },
     // Paste an error from the desk, from any card (RR4c).
     {

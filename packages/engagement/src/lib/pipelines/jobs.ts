@@ -23,16 +23,17 @@ const PICK_FLOW = {
 } as const
 
 /**
- * The interview week as a flow Clock reads (CLK6, C1758): saying an answer
- * is finishing a question; reading one aloud, or a script, is an exercise
- * done; the way in, the lists, a question before it is studied, its reading
- * and how a week goes are leaving it part-way. Past weeks is neither: it
- * looks back, not at practice.
+ * The interview week as a flow (CLK6, C1758), read as every flow is: by
+ * where a sitting leaves it for another screen, not by its steps between
+ * its own pages. Leaving on saying an answer is finishing; leaving while
+ * reading the answer, reading it aloud or reading a script is leaving
+ * after an exercise; leaving on the way in, a list, a question or how a
+ * week goes is leaving it part-way. Past weeks is none: it looks back.
  */
 const INTERVIEW_FLOW = {
   finishedAt: ["say"],
-  exercisedAt: ["aloud", "read"],
-  partWayAt: ["way-in", "questions", "question", "study", "reads", "how"],
+  exercisedAt: ["study", "aloud", "read"],
+  partWayAt: ["way-in", "questions", "question", "reads", "how"],
 } as const
 
 /**

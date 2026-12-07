@@ -23,8 +23,6 @@ export type {
   WingId,
 } from "./lib/registry"
 export { findAffordance, findRegistryProblems } from "./lib/registry"
-export type { Reach } from "./lib/reach"
-export { reachOf, reachSoFar } from "./lib/reach"
 export type { OpenPlace, PlaceOf, Places } from "./lib/places"
 export {
   createPlaces,

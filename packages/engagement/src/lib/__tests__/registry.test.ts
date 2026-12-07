@@ -272,22 +272,12 @@ describe("the registry", () => {
   })
 })
 
-describe("CLK6: every affordance Clock queues declares its flow", () => {
-  // Clock plans TOPIK, Rust Rounds and Interview (`apps/www/src/lib/clock`'s
-  // PracticeId); these are what each one's planned hour is taken on.
-  const QUEUED: ReadonlyArray<readonly [string, string]> = [
-    ["topik", "routine-read-aloud"],
-    ["topik", "routine-lens"],
-    ["topik", "ready-set"],
-    ["rust-rounds", "card"],
-    ["rust-rounds", "week-ticket"],
-    ["jobs", "interview-week"],
-  ]
-
-  it.each(QUEUED)("%s's %s has a flow", (pipelineId, affordanceId) => {
-    const affordance = PIPELINES.find(
-      (p) => p.id === pipelineId
-    )?.affordances.find((a) => a.id === affordanceId && a.surface === "apk")
-    expect(affordance?.flow).toBeDefined()
+describe("CLK6: the interview week, the one practice Clock plans whose places fire, is a flow", () => {
+  it("names its exercises, each one of its places", () => {
+    const interview = PIPELINES.find((p) => p.id === "jobs")?.affordances.find(
+      (a) => a.id === "interview-week" && a.surface === "apk"
+    )
+    expect(interview?.flow?.exercisedAt).toEqual(["study", "aloud", "read"])
+    expect(findRegistryProblems(PIPELINES, UNMEASURED)).toEqual([])
   })
 })
