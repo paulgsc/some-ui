@@ -390,6 +390,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         } catch (error) {
           held = was
           parked.add(event.id)
+          notify()
           throw error
         }
         onShelf([event.id], false)

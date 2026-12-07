@@ -32,8 +32,9 @@
  *   counted on screen, until a launch with room. A copy that is no list at
  *   all (a write cut short) keeps its bites in the copy, unread, and is
  *   said as part of the record that can't be read. An undone bite's audio
- *   the shelf won't let go stays on the phone, named by nothing (said to
- *   the log), though the screen says nothing was kept.
+ *   may stay on the phone, named by nothing (the shelf refused it, said to
+ *   the log; a kill before it went; a bite held in memory only), though
+ *   the screen says nothing was kept.
  */
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"

@@ -498,6 +498,38 @@ describe("GB2: a bite storage refused, across a restart (GWB20)", () => {
     expect(store.getSnapshot()).toEqual([])
   })
 
+  it("never brings back an undone bite held in memory whose keep left a note behind", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const write = storage.setItem.bind(storage)
+    let refusing = true
+    let notes = 0
+    // The record refused; the keeping note written, then its clear refused.
+    storage.setItem = (key, value): void => {
+      if (refusing && key === "some-ui:game-bites") throw new Error("quota")
+      if (refusing && key === "some-ui:game-bites.keeping" && ++notes > 1)
+        throw new Error("quota")
+      write(key, value)
+    }
+    // The audio's take-back and the save both refused.
+    const put = shelf.put
+    shelf.put = (id, blob): Promise<void> =>
+      id.startsWith("parked:")
+        ? Promise.reject(new ShelfFullError())
+        : put(id, blob)
+    shelf.remove = (): Promise<void> => Promise.reject(new Error("blocked"))
+    const store = createGameBites({ storage, shelf, ...world().ports })
+    await expect(
+      store.keep(bite("b1", T0 + 600_000), new Blob(["said"]))
+    ).rejects.toThrow()
+    expect(store.unkept()).toBe(1)
+    refusing = false
+    await expect(store.undo("b1")).resolves.toBe("undone")
+    const again = createGameBites({ storage, shelf, ...world().ports })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(again.getSnapshot()).toEqual([])
+  })
+
   it("refuses an Undo, changing nothing, when storage won't drop the bite's leftover note", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()
