@@ -1,0 +1,19 @@
+{
+  "id": "C1755",
+  "made": "2026-12-07",
+  "by": "claude",
+  "moves": "C1750",
+  "paths": [
+    "apps/www/src/lib/clock/day.ts",
+    "apps/www/src/components/clock/index.tsx"
+  ],
+  "chose": "Today's plan is kept the first time Clock opens the day, not at its start: the phone makes nothing while Clock is closed. Until then Today shows the plan Clock would make now. Opened late, the plan is made late: it plans practice only from then on, since an hour already gone can't be planned, and Today says when it was made and 'How today's plan held up'. How it held up still reads the whole day against its guesses.",
+  "options": [
+    "kept the first time Clock opens the day",
+    "kept at the start of the day by a scheduled job on the phone",
+    "kept at the start of the day by home, for the phone to read"
+  ],
+  "gray": "C1750 said the plan is frozen when the day starts; the phone can only act while Clock is open, and a scheduled job or home's making it is machinery the story does not yet need. No check settles which the owner would notice less.",
+  "undo": "Make the plan at the start of the day: a local notification's handler on the phone, or home making it from the facts it holds.",
+  "refs": ["#3706", "#3703"]
+}
