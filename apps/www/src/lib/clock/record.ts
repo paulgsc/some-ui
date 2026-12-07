@@ -47,7 +47,11 @@ type Bodies = {
 
 type RecordKind = keyof Bodies
 
-/** One record: its id, the day it is about, when it was said, and what. */
+/**
+ * One record: its id, the day it is about, when it was said, and what. Home
+ * keeps exactly these five fields, so a new one is a new contract with home,
+ * as a new kind of record is.
+ */
 export type ClockRecord = {
   [K in RecordKind]: {
     readonly id: string

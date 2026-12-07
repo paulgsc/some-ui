@@ -7,7 +7,11 @@ import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { cellsOf, isClockRecord, runsOf } from "@/lib/clock/record"
-import { clockRecords, keepClockRecord } from "@/lib/clock/records"
+import {
+  CLOCK_NOTE_MAX,
+  clockRecords,
+  keepClockRecord,
+} from "@/lib/clock/records"
 
 import { ONE_OF_EACH } from "./one-of-each"
 import { at, facts } from "./world"
@@ -107,5 +111,28 @@ describe("CLR3: the phone only adds records: one id holds one record for good", 
     const ids = clockRecords().map((r) => r.id)
     expect(ids).not.toContain("c2")
     expect(ids).not.toContain("x".repeat(65))
+  })
+
+  it("keeps text cut mid-character as home can store it, the cut half made U+FFFD", () => {
+    const skip = ONE_OF_EACH[1]
+    if (skip.kind !== "skip") throw new Error("fixture")
+    const cut = "Too tired \uD83D"
+    expect(
+      keepClockRecord({ ...skip, id: "s2", body: { ...skip.body, why: cut } })
+    ).toBe("kept")
+    const kept = clockRecords().find((r) => r.id === "s2")
+    expect(kept?.kind === "skip" && kept.body.why).toBe("Too tired \uFFFD")
+  })
+
+  it("refuses a note longer than the field takes, so home never refuses one for its size", () => {
+    const event = ONE_OF_EACH[4]
+    if (event.kind !== "event") throw new Error("fixture")
+    const note = (n: number): ClockRecord => ({
+      ...event,
+      id: `e-${String(n)}`,
+      body: { ...event.body, note: "x".repeat(n) },
+    })
+    expect(keepClockRecord(note(CLOCK_NOTE_MAX))).toBe("kept")
+    expect(keepClockRecord(note(CLOCK_NOTE_MAX + 1))).toBe("too-long")
   })
 })
