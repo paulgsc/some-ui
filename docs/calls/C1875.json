@@ -1,0 +1,19 @@
+{
+  "id": "C1875",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/handlers/voice.rs",
+    "server:apps/servers/file_host/src/routes/voice.rs",
+    "server:crates/db/voice/src/transcript.rs"
+  ],
+  "chose": "Of::Day is a case of the note's hearing read, not of the hunch's write-at-hearing: GET /voice-notes/:id/day (routes::voice, the existing module) reads the same snapshot get_heard does (transcript::heard + verdict::of_note) and derives rows and unread by a pure parser at read time. Nothing new is stored: no table, no transcriber hook.",
+  "options": [
+    "derive at read time from the heard transcript (a case of /heard)",
+    "write rows at hearing in transcribe::pass keep(), as hunches write phrase_hunch",
+    "a new pipeline or worker for day notes"
+  ],
+  "gray": "Reading derives the same rows every time and lets the rules improve without rewriting anything kept; storing would let the phone read rows without re-parsing but adds a table, a lifecycle and a ledger store. No check settles which is better.",
+  "undo": "Store rows at hearing later if parsing at read time proves costly; the route's answer need not change.",
+  "refs": ["#3712", "#3703"]
+}
