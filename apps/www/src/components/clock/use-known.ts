@@ -28,6 +28,7 @@ export function useClockKnown(): {
   const now = minuteOf(useMinuteClock())
   const records = useSyncExternalStore(subscribeClockRecords, clockRecords)
   const games = useSyncExternalStore(subscribeSeason, seasonGames)
+  // Home's sittings join as fold's `recorded` (`recordedOf`, CLK15) once a port reads them.
   const known = useMemo(() => fold(records, games), [records, games])
   const today = dayOf(now)
   // A newer season shows as changed facts, which offers a re-plan.

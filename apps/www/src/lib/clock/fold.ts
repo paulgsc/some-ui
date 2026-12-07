@@ -17,6 +17,7 @@ import type {
   Game,
   Happened,
   PlanVersion,
+  Recorded,
   Shift,
 } from "@/lib/clock/types"
 
@@ -50,10 +51,15 @@ const ofKind =
   (r: ClockRecord): r is Of<K> =>
     r.kind === kind
 
-/** What `records` hold, with `games`, the season as home last gave it (`season-home`). */
+/**
+ * What `records` hold, with `games`, the season as home last gave it
+ * (`season-home`), and `recorded`, the practice the apps recorded
+ * (`recordedOf`, CLK15).
+ */
 export function fold(
   records: ReadonlyArray<ClockRecord>,
-  games: ReadonlyArray<Game> = []
+  games: ReadonlyArray<Game> = [],
+  recorded: ReadonlyArray<Recorded> = []
 ): Known {
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
@@ -98,7 +104,7 @@ export function fold(
       games,
     },
     happened: {
-      recorded: [],
+      recorded,
       checkIns: records.filter(ofKind("check-in")).map((r) => r.body),
       skips: [...skips.values()]
         .filter((r) => r.body.undone !== true)

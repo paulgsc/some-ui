@@ -20,7 +20,11 @@ const registry: FrictionRegistry = [
           { id: "apply" },
           { id: "ending" },
         ],
-        flow: { finishedAt: ["ending"], partWayAt: ["read", "apply"] },
+        flow: {
+          finishedAt: ["ending"],
+          exercisedAt: [],
+          partWayAt: ["read", "apply"],
+        },
       },
       {
         id: "record",
