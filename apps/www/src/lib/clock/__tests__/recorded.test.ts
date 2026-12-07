@@ -1,6 +1,6 @@
 import type { Sitting } from "@some-ui/engagement"
 import { findAffordance, PIPELINES } from "@some-ui/engagement"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
 import { clockDay } from "@/lib/clock/nudge"
@@ -9,7 +9,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { practiceOn, sessionsOn } from "@/lib/clock/reckon"
 import { recordedOf } from "@/lib/clock/recorded"
 import { instantOf } from "@/lib/clock/time"
-import type { Happened, Minute } from "@/lib/clock/types"
+import type { Happened, Minute, Recorded } from "@/lib/clock/types"
 
 import { at, facts, said, world } from "./world"
 
@@ -152,6 +152,39 @@ describe("CLS2: what Clock reads of recorded practice", () => {
     expect(practiceOn(kept, w).done).toBe(2)
   })
 
+  it("covers through the minute it was last left, and stays only by its real length", () => {
+    const base = Date.parse(instantOf(at(MON, 19, 30)).toISOString())
+    const one = (fromS: number, untilS: number): Recorded | undefined =>
+      recordedOf(
+        [
+          {
+            ...sitting(at(MON, 19), at(MON, 19)),
+            from: new Date(base + fromS * 1000).toISOString(),
+            until: new Date(base + untilS * 1000).toISOString(),
+            ending: "exercised",
+          },
+        ],
+        CLOCK_POLICY
+      ).at(0)
+    // 19:30:50 to 19:40:10 covers 19:30 through 19:40.
+    expect(one(50, 610)).toMatchObject({ from: at(MON, 19, 30), minutes: 11 })
+    const stayed = (seconds: number): number =>
+      recordedOf(
+        [
+          {
+            ...sitting(at(MON, 19), at(MON, 19)),
+            from: new Date(base).toISOString(),
+            until: new Date(base + seconds * 1000).toISOString(),
+            ending: null,
+          },
+        ],
+        CLOCK_POLICY
+      ).length
+    const ten = CLOCK_POLICY.stayedMinutes * 60
+    expect(stayed(ten - 30)).toBe(0)
+    expect(stayed(ten)).toBe(1)
+  })
+
   it("a sitting only opened is no practice: it neither counts nor supersedes what was said (C1861)", () => {
     const glance = recordedOf(
       [sitting(at(MON, 19, 10), at(MON, 19, 12), { ending: null })],
@@ -174,6 +207,13 @@ describe("CLS2: what Clock reads of recorded practice", () => {
   })
 
   it("runs as long as the sitting really did, whatever the wall clock does across a change of hour", () => {
+    // A zone whose clocks spring forward at 07:00Z on 8 March 2026.
+    const zone = process.env.TZ
+    process.env.TZ = "America/New_York"
+    onTestFinished(() => {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    })
     const from = "2026-03-08T06:58:00.000Z"
     const one = recordedOf(
       [

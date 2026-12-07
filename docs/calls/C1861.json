@@ -5,8 +5,7 @@
   "paths": [
     "packages/engagement/src/lib/sittings.ts",
     "apps/www/src/lib/clock/policy.ts",
-    "apps/www/src/lib/clock/recorded.ts",
-    "apps/www/src/lib/clock/reckon.ts"
+    "apps/www/src/lib/clock/recorded.ts"
   ],
   "chose": "A sitting is one affordance's places from where it was taken to where it was left for another screen: a step to its own next place, or the screen closing and the same affordance coming back in the same turn, carries it on, and the app put away ends a stretch that a return within ten minutes carries on. How far it got is the furthest any of its places reached under the flow, so a card said and then left by Next did an exercise. Clock counts it as practice when it finished, did an exercise, or stayed ten minutes or more (a third of a read-aloud sitting's thirty); a sitting only opened is no practice, neither counting as done nor superseding a check-in the owner said. TOPIK is its routine read-aloud sets and ready sets, Rust Rounds its cards, the interview its week.",
   "options": [
@@ -16,6 +15,6 @@
     "a put-away always ends the sitting, so a phone call splits it in two"
   ],
   "gray": "It decides what Clock counts as practice from what the apps recorded, which the owner sees in how the plan held up, in Over time and in whether the study reminder stays quiet. No check or earlier decision says how long a look must be to count.",
-  "undo": "Change stayedMinutes, rejoinMinutes or sources in Clock's policy, or the filter in sessionsOn. Home keeps the events, so past days read again under the new rule.",
+  "undo": "Change stayedMinutes, rejoinMinutes or sources in Clock's policy, or what recordedOf keeps. Home keeps the events, so past days read again under the new rule.",
   "refs": ["#3703", "#3761"]
 }

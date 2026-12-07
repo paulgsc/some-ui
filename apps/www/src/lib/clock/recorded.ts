@@ -37,14 +37,22 @@ export function recordedOf(
   return sittings.flatMap((sitting): Array<Recorded> => {
     const practice = practiceOf(sitting, policy)
     if (practice === null) return []
-    const from = minuteOf(new Date(sitting.from))
-    // Its real length, whatever the wall clock did across a change of hour.
-    const ms = Date.parse(sitting.until) - Date.parse(sitting.from)
-    const minutes = Math.max(0, Math.round(ms / 60_000))
+    const fromMs = Date.parse(sitting.from)
+    const untilMs = Date.parse(sitting.until)
+    // It starts at its wall-clock minute and covers through the minute of its
+    // last leaving, by the real time between them, whatever the wall clock
+    // did across a change of hour.
+    const from = minuteOf(new Date(fromMs))
+    const minutes = Math.max(
+      0,
+      Math.ceil((untilMs - Math.floor(fromMs / 60_000) * 60_000) / 60_000)
+    )
+    // Stayed by its real length: nine and a half minutes is not ten.
+    const stayed = untilMs - fromMs >= policy.stayedMinutes * 60_000
     const reached: Reached | null =
       sitting.ending === "finished" || sitting.ending === "exercised"
         ? sitting.ending
-        : minutes >= policy.stayedMinutes
+        : stayed
           ? "stayed"
           : null
     if (reached === null) return []

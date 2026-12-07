@@ -14,8 +14,9 @@
  *
  * A carried-on sitting whose next `left` began more than `rejoinMs` after
  * the last ended too: rows between them were lost, so what happened in the
- * gap is not known. A sitting's `ending` is what leaving at its last place
- * means (`flowEnding`), null for an affordance that is no flow. Rows of an
+ * gap is not known. A sitting's `ending` is the furthest any of its places
+ * reached under the flow (`flowEnding`), null for an affordance that is no
+ * flow. Rows of an
  * affordance the registry doesn't list, or has retired, and rows whose
  * times don't read, are left out.
  *

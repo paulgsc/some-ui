@@ -84,12 +84,15 @@ export function spanEnd(
 const later = (a: CheckIn, b: CheckIn): boolean =>
   a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.seq > b.seq
 
-// A session reported up to now runs through now: its end is not yet known.
+// A session reported while still under way runs through now: its end is
+// not yet known. One already left, as every sitting home recorded is, ends
+// where it ends.
 const sessionAt = (world: World, m: Minute): Recorded | undefined =>
   world.happened.recorded.find(
     (r) =>
       covers({ from: r.from, until: r.from + r.minutes }, m) ||
       (m === world.now &&
+        r.running === true &&
         r.reached !== "finished" &&
         r.from + r.minutes === world.now &&
         r.from < m)

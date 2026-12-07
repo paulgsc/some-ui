@@ -80,6 +80,11 @@ export type Recorded = {
   readonly minutes: number
   readonly practice: PracticeId
   readonly reached: Reached
+  /**
+   * Reported while still under way, so it runs through now. A sitting home
+   * recorded never is: it is read from where it was left.
+   */
+  readonly running?: true
 }
 
 /**
