@@ -206,7 +206,7 @@ const GAME_TAKES: ReadonlyArray<LibraryTake> = [
     recordedAt: "2026-10-23T01:11:00.000Z",
     fields: {
       scenario: "in.turnover",
-      matchedBy: "said",
+      matchedBy: "nearest",
       playPeriod: "3",
       playClock: "4:12",
       playId: "p2",

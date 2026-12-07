@@ -1,0 +1,67 @@
+/** One record of each kind Clock keeps, about days 0 and 1 (CLK2). */
+import { freeze } from "@/lib/clock/plan-version"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { ClockRecord } from "@/lib/clock/record"
+import { runsOf } from "@/lib/clock/record"
+
+import { at, facts, said } from "./world"
+
+const AT = "2026-12-07T09:00:00.000Z"
+const kept = freeze(0, facts(), CLOCK_POLICY, at(0, 6))
+
+export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
+  {
+    id: "c1",
+    kind: "check-in",
+    day: 0,
+    recordedAt: "2026-12-07T10:00:00.000Z",
+    body: said({ from: at(0, 19), kind: "practice", practice: "topik" }),
+  },
+  {
+    id: "s1",
+    kind: "skip",
+    day: 0,
+    recordedAt: AT,
+    body: { hour: at(0, 19), practice: "topik", why: "Too tired" },
+  },
+  {
+    id: "w1",
+    kind: "shift",
+    day: 0,
+    recordedAt: AT,
+    body: { from: at(0, 9), until: at(0, 15), source: "corrected" },
+  },
+  { id: "w2", kind: "shift", day: 1, recordedAt: AT, body: { off: true } },
+  {
+    id: "e1",
+    kind: "event",
+    day: 0,
+    recordedAt: AT,
+    body: {
+      id: "e1",
+      from: at(0, 14),
+      until: at(0, 15),
+      kind: "appointment",
+      note: "Dentist",
+    },
+  },
+  {
+    id: "d1",
+    kind: "dropped",
+    day: 0,
+    recordedAt: AT,
+    body: { from: at(0, 7), until: at(0, 7, 30), predictor: "sleep" },
+  },
+  {
+    id: "p1",
+    kind: "plan",
+    day: 0,
+    recordedAt: AT,
+    body: {
+      v: kept.v,
+      madeAt: kept.madeAt,
+      policy: CLOCK_POLICY.version,
+      cells: runsOf(kept.cells),
+    },
+  },
+]

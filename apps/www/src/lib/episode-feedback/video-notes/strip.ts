@@ -9,7 +9,7 @@
  * episode feedback already uses), or `untagged`. A note of two kinds counts
  * half to each, so a bar's height is still its count of notes. Pure.
  */
-import { DESTINATIONS } from "@some-ui/video-render"
+import { DESTINATIONS } from "@some-ui/video-render/feedback"
 
 import type { Destination } from "@/lib/episode-feedback/model"
 import { destinationsOf } from "@/lib/episode-feedback/model"

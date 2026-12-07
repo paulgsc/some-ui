@@ -35,6 +35,7 @@ export type WingId =
   | "studio"
   | "jobs"
   | "cast"
+  | "clock"
   | "operate"
 
 /** What accumulates by coming back. */

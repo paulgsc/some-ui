@@ -5,8 +5,7 @@
  * every phrase these functions can make to that.
  */
 import { counted, dayOf, formatDay } from "@some-ui/core-utils"
-import { scenarioOf, UNIT_WORDS } from "@some-ui/game-scenarios"
-import { ABOUT_WORDS } from "@some-ui/soundbites"
+import { playClockWords, scenarioOf, UNIT_WORDS } from "@some-ui/game-scenarios"
 import { TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
 
 import type { FeedLink } from "./feed"
@@ -237,9 +236,7 @@ export const MISSED_WORDS = { noBite: "No bite" } as const
 export function missedHead(moment: GameMoment): string {
   const { period, clock } = moment
   const when =
-    period === null
-      ? (clock ?? "")
-      : ABOUT_WORDS.atPlay(period, clock ?? undefined)
+    period === null ? (clock ?? "") : playClockWords(period, clock ?? undefined)
   return [when, scenarioOf(moment.scenario).name]
     .filter((part) => part !== "")
     .join(" · ")

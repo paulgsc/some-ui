@@ -4,14 +4,24 @@ import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Day, Facts, Minute, PlanVersion } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 
-/** The first version of a day's plan, as made at `madeAt`. */
+/**
+ * The first version of a day's plan, as made at `madeAt`: practice only in
+ * whole hours from then on, since an hour already gone can't be planned
+ * (C1755).
+ */
 export function freeze(
   day: Day,
   facts: Facts,
   policy: ClockPolicy,
   madeAt: Minute
 ): PlanVersion {
-  return { day, v: 1, madeAt, cells: plan(day, facts, policy) }
+  const fromHour = Math.max(0, Math.ceil((madeAt - day * DAY) / 60))
+  return {
+    day,
+    v: 1,
+    madeAt,
+    cells: plan(day, facts, policy, { fromHour, used: 0 }),
+  }
 }
 
 /** The first step of the day at or after `at`. */
