@@ -1062,6 +1062,27 @@ describe("CLP2: the session tells ENGAGE where on a card the owner is", () => {
     expect(told(ports).slice(3)).toEqual(["left read > elsewhere"])
   })
 
+  it("reads a card reopened with the note an earlier opening kept, until something is said", async () => {
+    const storage = inMemoryStorage()
+    const notes = testNotes()
+    const first = createRustRounds(testPorts(storage, notes))
+    const detach = first.attach()
+    first.dispatch({ type: "continue" })
+    await talking(first)
+    first.dispatch({ type: "tapNote" })
+    await settle()
+    expect(first.getSnapshot().place?.visit.note).toEqual(NOTE)
+    detach()
+    await settle()
+    const ports = testPorts(storage, notes)
+    const again = opened(ports)
+    expect(again.getSnapshot().place?.visit.note).toEqual(NOTE)
+    expect(told(ports)).toEqual(["taken"])
+    again.dispatch({ type: "menu" })
+    await settle()
+    expect(told(ports)).toEqual(["taken", "left read > elsewhere"])
+  })
+
   it("leaves the card on screen as the screen goes", async () => {
     const ports = testPorts()
     const runtime = createRustRounds(ports)

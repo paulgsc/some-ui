@@ -19,18 +19,18 @@ function onCard(): PlayState {
   return runtime.getSnapshot()
 }
 
-/** The places of a view stepped through `states`, from none. */
+const SINCE = Date.parse("2026-10-30T19:00:00Z")
+
+/** The places of a view stepped through `states`, one ms apart from `SINCE`, from none. */
 function placesOf(
   states: ReadonlyArray<PlayState>
 ): Array<ReturnType<typeof cardPlace>> {
   let view: CardView = null
-  return states.map((state) => {
-    view = viewCard(state, view)
+  return states.map((state, at) => {
+    view = viewCard(state, view, SINCE + at)
     return cardPlace(view)
   })
 }
-
-const SINCE = Date.parse("2026-10-30T19:00:00Z")
 
 describe("CLP2: a card's place is what was done on it in this view", () => {
   const state = onCard()
@@ -53,6 +53,14 @@ describe("CLP2: a card's place is what was done on it in this view", () => {
       "say-it",
       "say-it",
     ])
+  })
+
+  it("a take started before the view began is an earlier view's, though still running", () => {
+    const earlier: PlayState = {
+      ...state,
+      taking: { line, since: SINCE - 1 },
+    }
+    expect(placesOf([earlier, earlier])).toEqual(["read", "read"])
   })
 
   it("a take an earlier opening left on another card is not this card's", () => {

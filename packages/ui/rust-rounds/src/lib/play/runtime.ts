@@ -209,7 +209,7 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
     // A view starts here: a note the card already holds was said before it.
     let view: CardView = null
     const look = (): void => {
-      view = viewCard(state, view)
+      view = viewCard(state, view, ports.now())
       places.at(cardPlace(view))
     }
     listeners.add(look)
@@ -262,12 +262,10 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
           busy: notesNow().take.kind !== "idle",
         })
       }
-      // The places hear the page first: put away, the card is left before
-      // the take on it stops, so its stopping tells no visit of its own.
-      const stopPlaces = watchCard()
       const stopVisibility = ports.onVisibility((hidden) => {
         if (hidden) send({ type: "hidden" })
       })
+      const stopPlaces = watchCard()
       // What home sent while the screen was away, then each write after.
       const hear = (): void => {
         send({ type: "held", held: ports.store.held() })
