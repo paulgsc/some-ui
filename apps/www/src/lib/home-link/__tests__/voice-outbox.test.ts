@@ -24,7 +24,7 @@ const bite = (id: string, homeSince?: number): StoredBite => ({
 describe("outboxView", () => {
   it("never counts a bite home holds as waiting, even when home's answers here were lost", () => {
     expect(
-      outboxView(0, [bite("b1", 300)], INITIAL_VOICE_HOME, true)
+      outboxView(0, 0, [bite("b1", 300)], INITIAL_VOICE_HOME, true)
     ).toMatchObject({ waiting: 0, onHome: { count: 1, since: 300 } })
   })
 
@@ -39,19 +39,22 @@ describe("outboxView", () => {
     expect(
       outboxView(
         1,
+        2,
         [bite("b1", 300), bite("b2"), bite("b3"), bite("b4")],
         home,
         true
       )
     ).toEqual({
       notKept: 1,
+      setAside: 2,
       waiting: 2,
       refused: 1,
       sending: true,
       onHome: { count: 1, since: 300 },
     })
-    expect(outboxView(0, [], INITIAL_VOICE_HOME, false)).toEqual({
+    expect(outboxView(0, 0, [], INITIAL_VOICE_HOME, false)).toEqual({
       notKept: 0,
+      setAside: 0,
       waiting: 0,
       refused: 0,
       sending: false,

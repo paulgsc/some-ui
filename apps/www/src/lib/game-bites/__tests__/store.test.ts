@@ -13,7 +13,7 @@ import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
 import { isReady, parseGameBites, stepGameBites } from "@/lib/game-bites/model"
-import type { GameBitesPorts } from "@/lib/game-bites/runtime"
+import type { GameBites, GameBitesPorts } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
 
 const T0 = Date.UTC(2026, 10, 1, 21)
@@ -138,6 +138,46 @@ function world(start = T0): {
     },
   }
 }
+
+describe("GB2: a record with entries this build can't read", () => {
+  const RECORD = "some-ui:game-bites"
+  const ASIDE = "some-ui:game-bites.unreadable."
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+  }
+
+  it("keeps every bite it can read, and sets the rest aside, copied whole first", async () => {
+    const storage = memoryStorage()
+    const raw = JSON.stringify([bite("b1"), { id: "newer" }, bite("b2")])
+    storage.map.set(RECORD, raw)
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      ...world().ports,
+    })
+    await settle()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1", "b2"])
+    expect(storage.map.get(`${ASIDE}1`)).toBe(raw)
+    expect(store.setAside()).toBe(1)
+  })
+
+  it("brings back, once, the bites an earlier build set aside with its whole record", async () => {
+    const storage = memoryStorage()
+    // An earlier build moved the whole record aside and started empty.
+    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1"), { id: "x" }]))
+    const open = (): GameBites =>
+      createGameBites({ storage, shelf: memoryShelf(), ...world().ports })
+    const first = open()
+    await settle()
+    expect(first.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    expect(first.setAside()).toBe(1)
+    // Undone while held back: a later launch never brings it back.
+    await first.undo("b1")
+    const again = open()
+    await settle()
+    expect(again.getSnapshot()).toEqual([])
+  })
+})
 
 describe("createGameBites", () => {
   it("keeps the audio and the record together, and a later launch reads them", async () => {

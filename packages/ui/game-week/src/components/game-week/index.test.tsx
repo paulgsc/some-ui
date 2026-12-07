@@ -138,6 +138,7 @@ const playOnRow = (): HTMLElement | null =>
 
 const WAITING = {
   notKept: 0,
+  setAside: 0,
   waiting: 2,
   refused: 0,
   sending: true,

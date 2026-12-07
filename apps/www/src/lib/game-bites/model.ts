@@ -9,7 +9,14 @@
  * to copy for home (`lib/home-link/voice-copy`). Once home holds it, the
  * record says since when (`homeSince`), and `./runtime` lets its audio go.
  */
-import { assertNever, isRecord } from "@some-ui/core-utils"
+import type { Salvaged } from "@some-ui/core-utils"
+import {
+  assertNever,
+  isRecord,
+  jsonOf,
+  onJson,
+  salvageList,
+} from "@some-ui/core-utils"
 import type { KeptBite, StoredBite } from "@some-ui/game-week"
 
 export type GameBitesEvent =
@@ -113,4 +120,21 @@ export function parseGameBites(raw: string): ReadonlyArray<StoredBite> | null {
     return null
   }
   return Array.isArray(value) && value.every(isBite) ? value : null
+}
+
+/**
+ * The stored record entry by entry (GB2): every bite this build can read,
+ * `whole` when that is all of them; null for a value that is not a list.
+ */
+export const readGameBites: (
+  raw: string
+) => Salvaged<Array<StoredBite>> | null = onJson(salvageList(isBite))
+
+/** The entries of a stored value this build can't read as a bite: all of it, if it is no list. */
+export function unreadableEntries(raw: string): ReadonlyArray<string> {
+  const value = jsonOf(raw)
+  if (!Array.isArray(value)) return [raw]
+  return value
+    .filter((entry) => !isBite(entry))
+    .map((entry) => JSON.stringify(entry))
 }

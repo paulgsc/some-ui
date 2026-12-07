@@ -188,6 +188,7 @@ export function useVoiceHome(): KeptState {
  * What of the game bites is still only on this phone (`@some-ui/game-week`'s
  * `OutboxPort`), for the recorder to say in the person's terms: how many
  * the phone could not keep yet (held while the app is open), how many
+ * entries it couldn't read (kept aside on it), how many
  * home does not hold yet, how many home said it can't take (each stays on
  * this phone, its copy for home included), how many home holds instead
  * and since when, and whether this phone is paired with home, so they go.
@@ -200,6 +201,7 @@ export function useVoiceHome(): KeptState {
  */
 export function outboxView(
   notKept: number,
+  setAside: number,
   bites: ReadonlyArray<StoredBite>,
   home: VoiceHomeState,
   sending: boolean | null
@@ -211,6 +213,7 @@ export function outboxView(
   )
   return {
     notKept,
+    setAside,
     // A bite the record says home holds never waits, even if home's
     // answers here were lost.
     waiting: bites.filter(
@@ -236,6 +239,7 @@ let last: OutboxView | null = null
 function sameView(a: OutboxView, b: OutboxView): boolean {
   return (
     a.notKept === b.notKept &&
+    a.setAside === b.setAside &&
     a.waiting === b.waiting &&
     a.refused === b.refused &&
     a.sending === b.sending &&
@@ -249,6 +253,7 @@ export const gameOutbox: OutboxPort = {
     const bites = phoneGameBites()
     const next = outboxView(
       bites.unkept(),
+      bites.setAside(),
       bites.getSnapshot(),
       phoneVoiceHome().getSnapshot(),
       sendsHome(pairing())

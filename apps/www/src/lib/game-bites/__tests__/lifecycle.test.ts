@@ -6,6 +6,16 @@
  * nine ticks into any call, even mid-keep.
  * A kill is a new store over the same storage and shelf, the old one's
  * writes stopped where they stood.
+ *
+ * GB2 (promise): every bite said is on this phone or on home, across any
+ * kill or reload.
+ * - Family: a kill at any tick of any call × storage and shelf refusing ×
+ *   home's word × an entry the record can't read (`a malformed entry`).
+ * - Proof: this walk, whose table allows a loss only with its page, and
+ *   only as `MOVES` documents it; `../__tests__/store.test.ts`'s "GB2".
+ * - Tolerance: until GWB20 (#3719), a bite held only in memory, or noted
+ *   with its audio not yet on the shelf, is lost with its page; until GWB25
+ *   (#3726), a clock stepping back reopens a sent bite's Undo.
  */
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -25,6 +35,8 @@ import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites } from "@/lib/game-bites/runtime"
 
 const T0 = Date.UTC(2026, 11, 7, 21)
+/** Where the store keeps its record (`../runtime`). */
+const RECORD = "some-ui:game-bites"
 const HOLD_MS = 5_000
 
 const bite = (id: string, holdUntil: number): KeptBite => ({
@@ -167,6 +179,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       undone.has(id) ? "undone" : "lost"
     for (const move of forbiddenMoves(before, after, goneAs, relaunch))
       problems.push(`${step}: ${move}`)
+    for (const { bite } of after) said.add(bite.id)
     // A note is dropped only when its audio never reached the shelf.
     const there = new Set(after.map(({ bite: { id } }) => id))
     for (const place of before)
@@ -255,16 +268,18 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const some = (): string | undefined =>
       ids.length === 0 ? undefined : ids[pick(ids.length)]
     let step: string
-    switch (pick(10)) {
+    switch (pick(11)) {
       case 0:
       case 1: {
         count += 1
         const id = `b${String(count)}`
-        said.add(id)
         step = `keep ${id}`
-        page.store
-          .keep(bite(id, clock.now() + HOLD_MS), new Blob([id]))
-          .catch(() => undefined)
+        // Said once the store has it, or its keep has answered: kept, or
+        // refused and held. Before that the call is only queued.
+        page.store.keep(bite(id, clock.now() + HOLD_MS), new Blob([id])).then(
+          () => said.add(id),
+          () => said.add(id)
+        )
         break
       }
       case 2: {
@@ -321,8 +336,23 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         clock.pass(-2 * HOLD_MS)
         break
       }
+      case 10: {
+        // An entry this build can't read lands in the record (a newer
+        // build's field, a write cut short); the next launch reads it.
+        const raw = phone.map.get(RECORD)
+        step = "a malformed entry"
+        if (raw !== undefined) {
+          const entries: unknown = JSON.parse(raw)
+          if (Array.isArray(entries))
+            phone.map.set(
+              RECORD,
+              JSON.stringify([...entries, { id: `bad${String(n)}` }])
+            )
+        }
+        break
+      }
       default: {
-        throw new Error("pick(10) is below 10")
+        throw new Error("pick(11) is below 11")
       }
     }
     const label = `${String(n)} ${step}`

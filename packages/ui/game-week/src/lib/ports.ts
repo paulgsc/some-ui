@@ -69,6 +69,11 @@ export type OutboxView = {
    * the app holds them and tries again while it is open.
    */
   readonly notKept: number
+  /**
+   * Entries of this phone's record of bites the app couldn't read (a newer
+   * build's, a write cut short), each kept aside on this phone.
+   */
+  readonly setAside: number
   /** Kept here, not yet held by home. */
   readonly waiting: number
   /** Home said it can't take these; each stays on this phone. */
