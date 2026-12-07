@@ -1,7 +1,8 @@
 /**
  * What every Clock screen reads (CLK3, CLK5): the minute now, and what Clock
- * knows, folded from the records and the season home last gave. The season
- * is asked of home each time a screen opens or the day turns.
+ * knows, folded from the records, the season home last gave and the practice
+ * the apps recorded (CLK15). The season and the sittings are asked of home
+ * each time a screen opens or the day turns.
  */
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
@@ -15,6 +16,11 @@ import {
   seasonGames,
   subscribeSeason,
 } from "@/lib/clock/season-home"
+import {
+  recordedPractice,
+  refreshRecorded,
+  subscribeRecorded,
+} from "@/lib/clock/sittings-home"
 import { minuteOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
@@ -28,12 +34,16 @@ export function useClockKnown(): {
   const now = minuteOf(useMinuteClock())
   const records = useSyncExternalStore(subscribeClockRecords, clockRecords)
   const games = useSyncExternalStore(subscribeSeason, seasonGames)
-  // Home's sittings join as fold's `recorded` (`recordedOf`, CLK15) once a port reads them.
-  const known = useMemo(() => fold(records, games), [records, games])
+  const recorded = useSyncExternalStore(subscribeRecorded, recordedPractice)
+  const known = useMemo(
+    () => fold(records, games, recorded),
+    [records, games, recorded]
+  )
   const today = dayOf(now)
   // A newer season shows as changed facts, which offers a re-plan.
   useEffect(() => {
     void refreshSeason()
+    void refreshRecorded()
   }, [today])
   return { now, known, records }
 }

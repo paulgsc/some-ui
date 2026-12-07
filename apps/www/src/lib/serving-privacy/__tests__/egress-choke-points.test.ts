@@ -224,6 +224,10 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (CLK8): Clock, which asks home for the followed teams' seasons each
   // time a day opens. It sends nothing of the phone's.
   "lib/clock/season-home.ts",
+  // LA8 (CLK15): Clock, which asks home for the owner's `left`s of the
+  // affordances it counts, a window at a time, each time a day opens. It
+  // sends nothing of the phone's but the window and the affordances.
+  "lib/clock/sittings-home.ts",
   // LA8 (SFEED12): a template's preview, which asks home to make one, reads
   // the newest, and asks for its video a part at a time on Watch.
   "lib/template-preview/index.ts",
@@ -279,6 +283,8 @@ const KEEPERS = new Set([
   "lib/home-link/game-moments.ts",
   // CLK8: Clock's read of the followed teams' seasons.
   "lib/home-link/game-schedule.ts",
+  // CLK15: Clock's read of the sittings home recorded.
+  "lib/home-link/app-event-lefts.ts",
   "lib/home-link/previews.ts",
   "lib/home-link/cards-essays.ts",
   "lib/home-link/clips.ts",
@@ -305,6 +311,10 @@ const MOMENTS_SENDS = [['"GET"', "gameMomentsPath(gameId)"]]
 /** CLK8: the followed teams' seasons, and the one request it may send. */
 const SCHEDULE_READ = "lib/home-link/game-schedule.ts"
 const SCHEDULE_SENDS = [['"GET"', '"/games/schedule"']]
+
+/** CLK15: the owner's `left`s, and the one request it may send. */
+const LEFTS_READ = "lib/home-link/app-event-lefts.ts"
+const LEFTS_SENDS = [['"GET"', "leftsPath(ask)"]]
 
 /** SFEED6: the Feedback page's read, and the one request it may send. */
 const NOTES_READ = "lib/home-link/episode-notes-read.ts"
@@ -1099,6 +1109,19 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual(["lib/clock/season-home.ts"])
+  })
+
+  it("sends nothing for the sittings but one GET of the lefts, and only Clock asks it (CLK15)", () => {
+    expect(sendCalls(LEFTS_READ, read(LEFTS_READ))).toEqual(LEFTS_SENDS)
+    // Its type (`LeftsAsk`) is Clock's to shape; only a value import asks.
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /^import \{[^}]*\} from "(\.\/|@\/lib\/home-link\/)app-event-lefts"/m.test(
+          read(f)
+        )
+      )
+    expect(readers).toEqual(["lib/clock/sittings-home.ts"])
   })
 
   it("sends nothing from a clip's frame but its one GET, and only the clips' read asks it (server#801)", () => {
