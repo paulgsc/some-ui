@@ -197,7 +197,7 @@ export function checkContract(dir: string): {
     }
     for (const place of reached.unreadable)
       problems.push(
-        `${join(dir, place)}: an import the contract graph cannot follow (an import() with no literal specifier, or an import.meta.glob).`
+        `${join(dir, place)}: an import the contract graph cannot follow (an import() with no literal specifier, an import.meta.glob, or a new URL(…, import.meta.url)).`
       )
     return { exported: true, problems }
   } catch (error) {

@@ -61,7 +61,7 @@
 import { assertNever } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
 import type { Soundbite } from "@some-ui/soundbites"
-import { spokenPartOfLine } from "@some-ui/video-render"
+import { spokenPartOfLine } from "@some-ui/video-render/spoken-line"
 
 import type { HunchTake } from "@/lib/hunch-takes"
 import type { IdeaTake } from "@/lib/idea-takes"
