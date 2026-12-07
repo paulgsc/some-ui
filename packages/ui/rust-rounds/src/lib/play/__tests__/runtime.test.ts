@@ -1002,3 +1002,72 @@ describe("the microphone", () => {
     })
   })
 })
+
+describe("CLP2: the session tells ENGAGE where on a card the owner is", () => {
+  /** What was told, each as its kind and the place it names. */
+  const told = (ports: TestPorts): Array<string> =>
+    ports.engaged.map((event) => {
+      expect(event).toMatchObject({
+        pipeline: "rust-rounds",
+        affordance: "card",
+        surface: "apk",
+      })
+      return event.kind === "left"
+        ? `left ${event.place} > ${event.next ?? "away"}`
+        : event.kind
+    })
+
+  it("reads a card, says it while a take is under way and once kept, and leaves it for the next", async () => {
+    const ports = testPorts()
+    const runtime = opened(ports)
+    // The menu is no place.
+    expect(ports.engaged).toEqual([])
+    runtime.dispatch({ type: "continue" })
+    expect(told(ports)).toEqual(["taken"])
+    await talking(runtime)
+    expect(told(ports)).toEqual(["taken", "left read > say-it", "taken"])
+    runtime.dispatch({ type: "tapNote" })
+    await settle()
+    // Kept, the note is the card's: still saying it.
+    expect(runtime.getSnapshot().place?.visit.note).toEqual(NOTE)
+    expect(told(ports)).toHaveLength(3)
+    // Next: the next card is read, fresh.
+    runtime.dispatch({ type: "next" })
+    expect(told(ports).slice(3)).toEqual(["left say-it > read", "taken"])
+  })
+
+  it("leaves the card's place while the app is away, and for another screen", async () => {
+    const ports = testPorts()
+    let seen: (hidden: boolean) => void = () => undefined
+    const runtime = opened({
+      ...ports,
+      onVisibility: (listener): (() => void) => {
+        seen = listener
+        listener(false)
+        return () => undefined
+      },
+    })
+    runtime.dispatch({ type: "continue" })
+    seen(true)
+    expect(told(ports)).toEqual(["taken", "left read > away"])
+    seen(false)
+    expect(told(ports)).toEqual(["taken", "left read > away", "taken"])
+    // The desk step is no place of the card's: left, for elsewhere.
+    runtime.dispatch({ type: "desk" })
+    await settle()
+    expect(told(ports).slice(3)).toEqual(["left read > elsewhere"])
+  })
+
+  it("leaves the card on screen as the screen goes", async () => {
+    const ports = testPorts()
+    const runtime = createRustRounds(ports)
+    const detach = runtime.attach()
+    runtime.dispatch({ type: "continue" })
+    detach()
+    await settle()
+    expect(told(ports)).toEqual(["taken", "left read > elsewhere"])
+    // A detached runtime tells nothing more.
+    runtime.dispatch({ type: "next" })
+    expect(told(ports)).toHaveLength(2)
+  })
+})

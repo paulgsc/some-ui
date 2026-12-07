@@ -104,7 +104,7 @@ export type SetProgress = {
 export type RepStep = "glyphs" | "turn" | "audio" | "echo" | "gloss"
 export type IntroductionStep = "intro-audio" | "intro-hold"
 
-type SetPhase =
+export type SetPhase =
   /** No set: the host is asked for one with `request-set`. */
   | { name: "idle" }
   /** A step of the entry at `cursor`. */

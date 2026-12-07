@@ -7,8 +7,13 @@
  *
  * Its ports (#2235): what is held and the log (`store`, through the one
  * kept-record reader), the microphone (`notes`: the phone's take pattern
- * and the notes it keeps), the clipboard, the clock and the page. None of them is the network: every card
+ * and the notes it keeps), the clipboard, the clock, the page and the
+ * engagement sink (`engage`). None of them is the network: every card
  * plays from what is on the phone.
+ *
+ * While attached, it tells ENGAGE's places runtime where on a card the
+ * owner is (CLK14, `./place`), and the page hidden: a `taken` as a place
+ * comes on, a `left` naming it as it goes, the screen gone included.
  *
  * Only an attached runtime acts: it hears the microphone from `attach` to its
  * detach and no longer. What it leaves unsettled (a take under way, a card
@@ -20,6 +25,8 @@
  * #2237); sending the log home is RR7 (#2238).
  */
 import { assertNever } from "@some-ui/core-utils"
+import type { EngagementEvent } from "@some-ui/engagement"
+import { createPlaces, SCREEN_HANDOFF } from "@some-ui/engagement"
 import type {
   PatternTake,
   TakePattern,
@@ -33,6 +40,8 @@ import {
 
 import type { PlayEffect, PlayEvent, PlayIntent, PlayState } from "./machine"
 import { initialState, step } from "./machine"
+import type { CardPlace } from "./place"
+import { cardPlace } from "./place"
 import type { RoundsStore } from "./store"
 
 /**
@@ -73,6 +82,8 @@ export type RustRoundsPorts = {
    * each change. Returns an unsubscribe.
    */
   readonly onVisibility: (listener: (hidden: boolean) => void) => () => void
+  /** Where each card's places are told (`./place`): the app's engagement sink. */
+  readonly engage: (event: EngagementEvent) => void
   /**
    * Whether this build reaches a home that runs programs; false on the
    * viewer's sample (Pages), where a card with no run says none comes with it.
@@ -187,6 +198,27 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
     }
   }
 
+  /** Tells the card's place while the screen shows (`./place`); returns the stop. */
+  function watchCard(): () => void {
+    const places = createPlaces<CardPlace>(
+      { pipeline: "rust-rounds", affordance: "card", surface: "apk" },
+      () => new Date(ports.now()),
+      ports.engage,
+      SCREEN_HANDOFF
+    )
+    const look = (): void => {
+      places.at(cardPlace(state))
+    }
+    listeners.add(look)
+    const stopSeen = ports.onVisibility(places.hidden)
+    look()
+    return (): void => {
+      listeners.delete(look)
+      stopSeen()
+      places.at(null)
+    }
+  }
+
   return {
     getSnapshot: () => state,
     subscribe(listener): () => void {
@@ -230,6 +262,7 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       const stopVisibility = ports.onVisibility((hidden) => {
         if (hidden) send({ type: "hidden" })
       })
+      const stopPlaces = watchCard()
       // What home sent while the screen was away, then each write after.
       const hear = (): void => {
         send({ type: "held", held: ports.store.held() })
@@ -239,6 +272,8 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       return (): void => {
         stopHeld()
         stopVisibility()
+        // The screen is gone: the place on it is left before what follows.
+        stopPlaces()
         // Ends a take under way; its end is the next opening's to hear.
         send({ type: "left" })
         stopNotes()

@@ -1,0 +1,19 @@
+{
+  "id": "C1860",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "packages/engagement/src/lib/pipelines/practice.ts",
+    "packages/ui/topik/src/lib/topik/read-aloud/set-places/index.ts",
+    "packages/ui/rust-rounds/src/lib/play/place.ts"
+  ],
+  "chose": "A read-aloud set's place is its phase: leaving on the summary, or once the sitting's time is up (a new place, time-up), is finishing; leaving while it is said, said back or its meaning shows, the introduction's hold included, is leaving after an exercise; leaving on its letters or one's own turn is part-way. A pause stays in the place it paused. A Rust Rounds card is read until something is said on it during this visit, then say-it, which is leaving after its exercise; nothing on a card is finishing, as Rust Rounds has no finished state. Bites and snacks of a set count as that set's places; Every word as one, the grammar lens and a week ticket emit no places or declare no flow. It extends C1758.",
+  "options": [
+    "the places and flows as above",
+    "only the summary counts, so a set left before its end and every card read as part-way",
+    "a card counts as said once it holds a note from any visit, not only this one"
+  ],
+  "gray": "It decides what Clock and home count as practice done for TOPIK and Rust Rounds, which the owner sees in how the plan held up. No check or earlier decision says which phases count.",
+  "undo": "Edit the flow lists in practice.ts, or the phase and card mappings. Events keep their place ids, so past sittings read again under the new lists.",
+  "refs": ["#3703", "#3760"]
+}

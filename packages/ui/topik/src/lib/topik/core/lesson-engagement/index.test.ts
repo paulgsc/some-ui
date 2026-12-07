@@ -1,9 +1,11 @@
 import { checkEvent, PIPELINES } from "@some-ui/engagement"
 import {
   offerOfSet,
+  placesOfSet,
   readySetOffer,
   routineOffer,
   routineOffers,
+  routinePlaces,
 } from "@topik/lib/topik/core/lesson-engagement"
 import type { LessonItem } from "@topik/lib/topik/core/lesson-feed"
 import { describe, expect, it } from "vitest"
@@ -50,5 +52,37 @@ describe("what the lesson list offers (ENG3)", () => {
       expect(
         checkEvent({ ...stamp, kind: "offered", at: AT }, PIPELINES)
       ).toMatchObject({ ok: true })
+  })
+})
+
+describe("CLP1: a set is read in the places of what it is offered as", () => {
+  const items = [scene("scene/a")]
+
+  it("reads a routine scene's read-aloud set, and a set ready for you, in their own", () => {
+    expect(placesOfSet(items, "scene/a-r")).toEqual({
+      pipeline: "topik",
+      affordance: "routine-read-aloud",
+      surface: "apk",
+    })
+    expect(routinePlaces("read-aloud")).toEqual(placesOfSet(items, "scene/a-r"))
+    expect(routinePlaces(undefined)).toEqual(placesOfSet(items, "scene/a-r"))
+    expect(placesOfSet(items, "picked")).toEqual({
+      pipeline: "topik",
+      affordance: "ready-set",
+      surface: "apk",
+    })
+  })
+
+  it("names the same affordance as the offer it is taken as", () => {
+    for (const id of ["scene/a-r", "picked"]) {
+      expect(placesOfSet(items, id)?.affordance).toBe(
+        offerOfSet(items, id).affordance
+      )
+    }
+  })
+
+  it("gives the grammar lens none: its session runs no set machine", () => {
+    expect(placesOfSet(items, "scene/a-l")).toBeNull()
+    expect(routinePlaces("lens")).toBeNull()
   })
 })

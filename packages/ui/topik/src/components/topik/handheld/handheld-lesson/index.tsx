@@ -37,6 +37,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { assertNever, cn, dayOf } from "@some-ui/core-utils"
+import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
 import { Button, KeepOnShelf, KeptShelf } from "@some-ui/shared"
 import { AskScene } from "@topik/components/topik/handheld/ask-scene"
@@ -102,7 +103,9 @@ import type { DramaPointStore } from "@topik/lib/topik/core/drama-runtime"
 import type { Seed } from "@topik/lib/topik/core/feed-card"
 import {
   offerOfSet,
+  placesOfSet,
   routineOffer,
+  routinePlaces,
 } from "@topik/lib/topik/core/lesson-engagement"
 import type { LessonSession } from "@topik/lib/topik/core/lesson-feed"
 import { lessonItems } from "@topik/lib/topik/core/lesson-feed"
@@ -326,11 +329,14 @@ export const HandheldLesson = ({
   // it reads on its own, or null for every word the phone has.
   // `lines`: a bite or a snack, read from those lines of the set alone.
   // `practice`: the session it opens on, where the set serves both.
+  // `places`: the affordance the set was opened as, whose places it is read
+  // in (CLK14), however it was opened; none for every word as one.
   const [reading, setReading] = useState<{
     set: string | null
     begin?: boolean
     lines?: ReadonlyArray<string>
     practice?: SetPractice
+    places?: PlaceOf | null
   } | null>(null)
   const routine = useRoutineFiles(routineFeed)
   const [opened] = useState(() => routineOpened ?? createOpenedStore())
@@ -399,6 +405,7 @@ export const HandheldLesson = ({
       set: chosen,
       begin: true,
       ...(session ? { practice: session.practice } : {}),
+      places: routinePlaces(session?.practice),
     })
     return true
   }
@@ -441,7 +448,7 @@ export const HandheldLesson = ({
   const openAddedSet = (id: string, fromList = true): void => {
     if (fromList) visit.take(offerOfSet(routineItems, id))
     keepSets(openSet(added, id, now().toISOString()))
-    setReading({ set: id, begin: true })
+    setReading({ set: id, begin: true, places: placesOfSet(routineItems, id) })
   }
   /** Opens the next lesson; false when there is none to open. */
   const openNext = (): boolean => {
@@ -486,6 +493,7 @@ export const HandheldLesson = ({
           set: dish.setId,
           begin: true,
           lines: dish.lines.map((line) => line.id),
+          places: placesOfSet(routineItems, dish.setId),
         })
         return
       }
@@ -540,6 +548,7 @@ export const HandheldLesson = ({
           onExit={() => setReading(null)}
           initialBegin={reading.begin === true}
           {...(reading.practice ? { initialPractice: reading.practice } : {})}
+          {...(reading.places ? { placesOf: reading.places } : {})}
         />
       </div>
     )
