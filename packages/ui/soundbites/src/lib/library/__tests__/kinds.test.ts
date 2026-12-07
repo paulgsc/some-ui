@@ -89,6 +89,15 @@ describe("what each kind's take is about, through its port", () => {
     expect(unplaced("several_in_play")).toMatch(
       /· Several games were on when it was said$/
     )
+    // Home's day, sent beside an unplaced bite, never says it was placed.
+    expect(
+      line("game", "day:2026-11-16", {
+        started,
+        placedFrom: "day:2026-11-16",
+        matchedBy: "unplaced",
+        matchReason: "several_in_play",
+      })
+    ).toMatch(/^A game on [^·]+ · Several games were on when it was said$/)
     // A reason this phone doesn't know, or none, says only that.
     expect(unplaced("later")).toMatch(/· Not placed in a game$/)
     expect(unplaced()).toMatch(/· Not placed in a game$/)

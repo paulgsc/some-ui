@@ -37,10 +37,15 @@ export function dayRef(now: number, zone: number): string {
 /** Whether `ref` names a day, not a game. */
 export const isDayRef = (ref: string): boolean => ref.startsWith(DAY_REF_PREFIX)
 
-/** Every game of `games` kicked off long enough before `now` to be over. */
+/**
+ * Every game of `games` kicked off long enough before `now` to be over; one
+ * whose kickoff doesn't read counts as over, so it never holds a week open.
+ */
 export function weekOver(games: ReadonlyArray<Game>, now: number): boolean {
   return (
     games.length > 0 &&
-    games.every((game) => Date.parse(game.kickoff) + GAME_OVER_AFTER_MS <= now)
+    games.every(
+      (game) => !(Date.parse(game.kickoff) + GAME_OVER_AFTER_MS > now)
+    )
   )
 }

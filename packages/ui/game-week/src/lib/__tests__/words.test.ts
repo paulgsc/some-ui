@@ -169,7 +169,7 @@ describe("the recorder's words", () => {
       /^Home isn't following games/
     )
     expect(noGamesLine("live", "over")).toMatch(
-      /^This week's games on this phone are over\. A bite said now is about a game today/
+      /^This week's games are over\. A bite said now is about a game today/
     )
     expect(gameLabel("SF", "SEA")).toBe("SEA at SF")
     expect([wantLine("SF"), wantLine(null)]).toEqual(["SF win", ""])

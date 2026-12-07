@@ -14,6 +14,7 @@ export type {
   OfferCard,
 } from "./lib/feed"
 export { fixtureFeed } from "./lib/feed"
+export { isDayRef } from "./lib/day"
 export type { HomeMessage } from "./lib/live-wire"
 export { helloText, pingText, readHome } from "./lib/live-wire"
 export type {

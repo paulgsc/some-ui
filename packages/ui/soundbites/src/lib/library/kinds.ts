@@ -239,7 +239,9 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
       kind: "bite",
       topic: ref === "" ? null : topicOf(`game:${ref}`, label),
       parts: present([
-        fields.placedFrom === undefined ? null : words.placedByTime,
+        fields.placedGame === undefined || fields.matchedBy === "unplaced"
+          ? null
+          : words.placedByTime,
         half,
         biteMoment(fields, words),
         scenario,

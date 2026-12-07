@@ -2,6 +2,7 @@ import type { JSX } from "react"
 import { useEffect } from "react"
 import {
   halfName,
+  isDayRef,
   MissedMoment,
   momentsWithNoBite,
   readMoments,
@@ -112,10 +113,12 @@ const toEpisode = (take: LibraryTake): JSX.Element | null => {
 const GAME_TOPIC = "game:"
 
 /** The game a topic is, as home keys it (`game:<id>`); null for another topic. */
-const gameOf = (about: string | undefined): string | null =>
-  about?.startsWith(GAME_TOPIC) === true && about.length > GAME_TOPIC.length
-    ? about.slice(GAME_TOPIC.length)
-    : null
+/** The game a topic names; none for a day's (GWB22), which has no moments. */
+const gameOf = (about: string | undefined): string | null => {
+  if (about?.startsWith(GAME_TOPIC) !== true) return null
+  const game = about.slice(GAME_TOPIC.length)
+  return game === "" || isDayRef(game) ? null : game
+}
 
 /**
  * The game's big moments no bite was said about, as rows among its bites

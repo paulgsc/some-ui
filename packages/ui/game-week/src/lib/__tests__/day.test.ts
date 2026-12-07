@@ -45,5 +45,7 @@ describe("a game today (GWB22)", () => {
     expect(weekOver(sunday, lastOver - 1)).toBe(false)
     expect(weekOver(sunday, lastOver)).toBe(true)
     expect(weekOver([], lastOver)).toBe(false)
+    // A kickoff that doesn't read never holds a week open.
+    expect(weekOver([game("not a time")], lastOver)).toBe(true)
   })
 })

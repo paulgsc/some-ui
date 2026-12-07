@@ -338,7 +338,7 @@ export function currentGame(state: GameWeekState): Game | null {
  * What a bite said now is about: the game on screen, else a game today, by
  * the day on the phone's calendar (`./day`), for home to place by time.
  */
-export function aboutNow(state: GameWeekState): string {
+function aboutNow(state: GameWeekState): string {
   return currentGame(state)?.id ?? dayRef(state.now, state.zone)
 }
 
@@ -590,7 +590,8 @@ function start(state: GameWeekState, told: Said): Step {
     gameId: aboutNow(state),
     seq: view?.seq ?? null,
     strip: view?.strip ?? "",
-    watching: game === null ? false : isWatching(state.prefs, game.id),
+    // With no game known, as any game is until said otherwise: watching.
+    watching: game === null || isWatching(state.prefs, game.id),
     mode: state.prefs.mode,
     offsetMs: state.offsetMs,
     zone: game === null ? state.zone : null,

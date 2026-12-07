@@ -78,7 +78,7 @@ describe("a tap", () => {
       gameId: "day:2026-11-02",
       seq: null,
       strip: "",
-      watching: false,
+      watching: true,
       mode: "standard",
       offsetMs: null,
       zone: 540,
@@ -99,7 +99,7 @@ describe("a tap", () => {
     ).toMatchObject({
       gameId: "day:2026-11-08",
       seq: null,
-      watching: false,
+      watching: true,
       zone: -300,
     })
   })
@@ -281,6 +281,24 @@ describe("keeping a bite (GW3, GW4)", () => {
     ])
     expect(biteView(undone.state).recent).toEqual([])
     expect(undone.state.takes.playback).toEqual({ kind: "quiet" })
+  })
+
+  it("shows today's bites under the recorder while no game is on screen (GWB22)", () => {
+    const stale = step(here(), {
+      type: "clock",
+      now: T0 + 7 * 24 * 3_600_000,
+      zone: 0,
+    }).state
+    const at = stale.now
+    const state = storing(
+      stale,
+      { id: "today", at, gameId: "day:2026-11-08" },
+      { id: "game", at, gameId: "401772981" },
+      { id: "yesterday", at, gameId: "day:2026-11-07" }
+    )
+    expect(biteView(state).recent.map(({ row }) => row.take.id)).toEqual([
+      "today",
+    ])
   })
 
   it("shows the game's newest bites under the recorder, other games' left out (GWB14)", () => {

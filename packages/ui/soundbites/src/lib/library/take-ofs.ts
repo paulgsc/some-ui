@@ -37,9 +37,10 @@ export const MATCH_METHODS = [
 export type MatchMethod = (typeof MATCH_METHODS)[number]
 
 /**
- * Why home left a bite about a game today unplaced (GWB22): no game of that
- * day was in play when it was said, or several were and none was a team
- * home follows.
+ * Why home left a bite about a game today unplaced (GWB22): no game was in
+ * play at the moment it was said (`started`), or several were and none was
+ * a team home follows. Its day is a hint, never the bound: a bite said just
+ * past midnight during a late game is that game's.
  */
 export const UNPLACED_REASONS = ["no_game_in_play", "several_in_play"] as const
 

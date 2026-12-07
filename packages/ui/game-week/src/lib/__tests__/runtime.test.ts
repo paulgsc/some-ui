@@ -158,6 +158,26 @@ describe("createGameWeek", () => {
     expect(chosen).toHaveLength(3)
   })
 
+  it("reads the phone's offset from UTC as the clock moves, for a bite about a game today (GWB22)", () => {
+    const asked: Array<number> = []
+    const runtime = createGameWeek({
+      ...ports(memoryStore()),
+      feed: {
+        choose: () => undefined,
+        watch: (listener): (() => void) => {
+          listener({ games: [], offer: null, link: "away", offsetMs: null })
+          return () => undefined
+        },
+      },
+      zone: (at) => {
+        asked.push(at)
+        return 540
+      },
+    })
+    expect(asked).toEqual([T0])
+    expect(runtime.getSnapshot().zone).toBe(540)
+  })
+
   it("keeps a bite cut short by leaving the page", async () => {
     vi.useFakeTimers()
     const store = memoryStore()

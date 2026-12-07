@@ -118,13 +118,13 @@ export function noOfferLine(link: FeedLink): string {
 export function noGamesLine(link: FeedLink, why: "none" | "over"): string {
   const reason =
     why === "over"
-      ? "This week's games on this phone are over."
+      ? "This week's games are over."
       : link === "live"
         ? "Home has no games this week."
         : link === "away" || link === "asking"
           ? "This phone hasn't had this week's games from home yet."
           : WHY_NOT_LIVE[link]
-  return `${reason} A bite said now is about a game today: home finds which game by when you said it.`
+  return `${reason} A bite said now is about a game today: home finds the game that was on when you said it, if one was.`
 }
 
 /** What a kept bite's toast says. */
