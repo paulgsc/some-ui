@@ -250,11 +250,10 @@ test.describe("the lan build, with an account", () => {
 
   test.beforeAll(async () => {
     served = await serveBuild(skipUnlessBuilt("lan").dir, "/")
-    // A live session, a push identity, and nothing else.
+    // A live session, and nothing else.
     stub = await startFileHost(app().origin, {
       "/auth/session": { expiresAt: Date.now() + 3_600_000 },
       "/sessions": [],
-      "/push/vapid-key": { public_key: "", topics: ["lesson-ready"] },
     })
   })
 
@@ -268,7 +267,7 @@ test.describe("the lan build, with an account", () => {
   /** Returns what the account was sent, after a visit to every route. */
   async function visitAsAccount(
     page: Page,
-    remembered: { choice: string; reporting?: boolean }
+    remembered: { choice: string }
   ): Promise<Array<Received>> {
     host().received.length = 0
     await page.addInitScript((value) => {
@@ -281,6 +280,8 @@ test.describe("the lan build, with an account", () => {
       "/settings/appearance",
       "/settings/account",
       "/practice/settings",
+      // A session's screen.
+      "/sessions/session-probe",
     ]) {
       await page.goto(`${app().origin}${route}`)
       await page.waitForLoadState("networkidle")
@@ -289,9 +290,7 @@ test.describe("the lan build, with an account", () => {
     return [...host().received]
   }
 
-  test("tells the server nothing about behaviour until the person opts in", async ({
-    page,
-  }) => {
+  test("tells the server nothing about behaviour", async ({ page }) => {
     const received = await visitAsAccount(page, { choice: "account" })
 
     // The account is in use: the session was checked and its sessions read ...
@@ -299,22 +298,6 @@ test.describe("the lan build, with an account", () => {
     expect(received.some((r) => r.path.endsWith("/sessions"))).toBe(true)
     // ... and nothing about when or what they study, nor a push identity.
     expect(received.filter((r) => BEHAVIOUR.test(r.path))).toEqual([])
-    await expect(
-      page.getByRole("switch", { name: /reminders and progress sync/i })
-    ).not.toBeChecked()
-  })
-
-  test("reaches for push once the person has opted in, which is the control for the test above", async ({
-    page,
-  }) => {
-    const received = await visitAsAccount(page, {
-      choice: "account",
-      reporting: true,
-    })
-    expect(received.some((r) => r.path.endsWith("/push/vapid-key"))).toBe(true)
-    await expect(
-      page.getByRole("switch", { name: /reminders and progress sync/i })
-    ).toBeChecked()
   })
 })
 

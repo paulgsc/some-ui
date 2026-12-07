@@ -208,7 +208,6 @@ const MODULES: Readonly<Record<string, string>> = {
   jobs: "Jobs",
   journal: "Studio",
   mission: "Mission",
-  "playoff-delta": "Playoff Delta",
   practice: "Practice",
   profile: "Profile",
   report: "Report",

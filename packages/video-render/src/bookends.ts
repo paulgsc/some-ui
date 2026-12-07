@@ -39,7 +39,6 @@ export const SERIES_IDS = [
   "cheat-sheet",
   "conference-call",
   "long-episode",
-  "playoff-delta-week",
   "vertical",
 ] as const
 

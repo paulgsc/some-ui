@@ -1,0 +1,13 @@
+{
+  "id": "C1720",
+  "made": "2026-12-05",
+  "by": "owner",
+  "paths": [
+    "apps/www/src/lib/call-videos/words.ts",
+    "apps/www/src/components/studio/episodes-by-week.tsx",
+    "apps/www/src/components/call-videos.tsx"
+  ],
+  "chose": "Keep the legacy Playoff Delta weeks and their videos listed in Studio's Episodes and on the feed's page, each marked legacy: the data is kept, the pipeline that made them is gone, and nothing can make one again. The owner, close paraphrase (2026-12-05, on the phone prototype): \"we want to keep the legacy... we're just keeping the video... correctly marking that as legacy... noting that those videos are legacy, that data is legacy, that pipeline is gone. But just keep that.\" The words are FEED_WORDS' `legacy`, a week of the weekly story by its key.",
+  "undo": "Return null from FEED_WORDS[\"playoff-delta\"].legacy, so no row or page marks a week legacy.",
+  "refs": ["#3598", "#3673"]
+}

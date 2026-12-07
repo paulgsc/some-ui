@@ -10,7 +10,6 @@ import {
   Sparkles,
   ToggleRight,
   TrainFront,
-  Trophy,
 } from "lucide-react"
 
 import { hasAudience, MOBILE_APP } from "@/lib/build-profile"
@@ -32,7 +31,6 @@ export type Destination = {
     | "/assurance"
     | "/app"
     | "/resume"
-    | "/playoff-delta"
     | "/extensions"
     | "/mission"
     | "/lessons"
@@ -151,17 +149,6 @@ const DESTINATIONS: ReadonlyArray<Destination> = [
     icon: Sparkles,
     audience: "public",
     purpose: "study",
-    channel: "Pages",
-  },
-  {
-    to: "/playoff-delta",
-    title: "Playoff Delta",
-    blurb:
-      "One NFL team's week in numbers: the best week it could have had, how close it came, and which teams came closest.",
-    icon: Trophy,
-    audience: "web",
-    purpose: "making",
-    launcher: "showcase",
     channel: "Pages",
   },
   {

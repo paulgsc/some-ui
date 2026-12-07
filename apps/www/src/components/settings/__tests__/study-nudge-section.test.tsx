@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  *
  * `study-nudge-section.tsx`'s two async handlers on `useAsyncIntent`: the
- * paths that already signalled (the denied-permission, degraded-subscribe
- * and failed-test toasts) keep their copy, plus a working state and the
+ * paths that already signalled (the denied-permission and failed-test
+ * toasts) keep their copy, plus a working state and the
  * thundering-herd guard on a rapid double-toggle.
  */
 
@@ -13,8 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { NudgePreferences } from "@/lib/study-nudge"
 import { DEFAULT_NUDGE_PREFERENCES } from "@/lib/study-nudge"
-import type * as ServiceWorkerModule from "@/lib/study-nudge/service-worker"
-import type * as UseStudyNudgeModule from "@/lib/study-nudge/use-study-nudge"
+import type * as NudgeRecordModule from "@/lib/study-nudge/nudge-record"
+import type * as PermissionModule from "@/lib/study-nudge/permission"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
 
@@ -22,9 +22,6 @@ const NO_SESSIONS: Array<SessionRecord> = []
 
 const toastSpy = vi.fn()
 const requestNudgePermission = vi.fn<() => Promise<NotificationPermission>>()
-const registerNudgeWorker =
-  vi.fn<() => Promise<ServiceWorkerRegistration | null>>()
-const unsubscribeFromPush = vi.fn<() => Promise<void>>()
 const showTestNudge = vi.fn<() => Promise<boolean>>()
 
 vi.mock("sonner", () => ({
@@ -34,35 +31,17 @@ vi.mock("sonner", () => ({
 }))
 
 vi.mock(
-  "@/lib/study-nudge/use-study-nudge",
-  (): Pick<typeof UseStudyNudgeModule, "clientOwnsNudgeDelivery"> => ({
-    clientOwnsNudgeDelivery: () => true,
+  "@/lib/study-nudge/nudge-record",
+  async (importOriginal): Promise<typeof NudgeRecordModule> => ({
+    ...(await importOriginal<typeof NudgeRecordModule>()),
+    nativeNudgePermission: () => "granted",
   })
 )
 
-vi.mock(
-  "@/lib/study-nudge/service-worker",
-  (): Pick<
-    typeof ServiceWorkerModule,
-    | "nudgesSupported"
-    | "nudgePermission"
-    | "requestNudgePermission"
-    | "registerNudgeWorker"
-    | "unsubscribeFromPush"
-    | "showTestNudge"
-    | "fetchPushTopics"
-    | "hasPushSubscription"
-  > => ({
-    nudgesSupported: () => true,
-    nudgePermission: () => "granted",
-    requestNudgePermission: () => requestNudgePermission(),
-    registerNudgeWorker: () => registerNudgeWorker(),
-    unsubscribeFromPush: () => unsubscribeFromPush(),
-    showTestNudge: () => showTestNudge(),
-    fetchPushTopics: () => Promise.resolve([]),
-    hasPushSubscription: () => Promise.resolve(false),
-  })
-)
+vi.mock("@/lib/study-nudge/permission", (): typeof PermissionModule => ({
+  requestNudgePermission: () => requestNudgePermission(),
+  showTestNudge: () => showTestNudge(),
+}))
 
 vi.mock(
   "@/lib/tenant",
@@ -116,8 +95,6 @@ async function clickAndSettle(element: HTMLElement): Promise<void> {
 beforeEach(() => {
   toastSpy.mockClear()
   requestNudgePermission.mockReset().mockResolvedValue("granted")
-  registerNudgeWorker.mockReset().mockResolvedValue(null)
-  unsubscribeFromPush.mockReset().mockResolvedValue(undefined)
   showTestNudge.mockReset().mockResolvedValue(true)
 })
 
@@ -136,7 +113,7 @@ describe("study-nudge-section: enabling reminders", () => {
       "Reminders need notification permission",
       expect.objectContaining({
         description:
-          "Your browser has blocked notifications for this site. Re-allow them in site settings, then try again.",
+          "Notifications are blocked for this app. Allow them in Android's app settings, then try again.",
       })
     )
     expect(onChange).not.toHaveBeenCalled()

@@ -189,12 +189,7 @@ describe("a series' versions", () => {
 
 describe("the sample series", () => {
   it("are each a series", async () => {
-    for (const id of [
-      "build-journal-short",
-      "playoff-delta-week",
-      "long-episode",
-      "cheat-sheet",
-    ]) {
+    for (const id of ["build-journal-short", "long-episode", "cheat-sheet"]) {
       const s = await readSeries(join(__dirname, "../sample/series", id), 1)
       expect(s.ok ? s.value.id : s.problems).toBe(id)
     }
@@ -255,6 +250,22 @@ describe("a series' intro and outro", () => {
       "S2",
       SERIES_OUTRO,
       "end",
+    ])
+  })
+
+  it("take a layout of their own when they name one, and the version's otherwise (PDIP2)", () => {
+    const drawn = withSeries(cutList([shot("S1")]), {
+      ...framed,
+      layout: "sideline-talk",
+      intro: { picture: card, durationMs: 600, burnIns: [], layout: "cards" },
+    })
+    expect(
+      drawn.ok &&
+        drawn.value.shots.map((s) => [s.id, s.layout ?? "the version's"])
+    ).toEqual([
+      [SERIES_INTRO, "cards"],
+      ["S1", "the version's"],
+      [SERIES_OUTRO, "the version's"],
     ])
   })
 

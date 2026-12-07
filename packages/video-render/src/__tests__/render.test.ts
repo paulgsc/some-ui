@@ -686,6 +686,119 @@ describe("render", () => {
       "captions over S1",
     ])
 
+    // Each is asked for in its scene's layout (PDIP2): the scene's own, or
+    // its series version's; one over the whole video in every scene's.
+    const laid: Array<string> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s, i) =>
+          i === 1 ? { ...s, layout: "sideline-card" } : s
+        ),
+      },
+      { ...series(), layout: "sideline-talk" },
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          laid.push(
+            ...requests.map(
+              (r) => `${r.kind} in ${r.layout} over ${r.layouts.join(", ")}`
+            )
+          )
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b5", out: "out-b5/video.mp4" }
+    )
+    expect(laid).toEqual([
+      "authorship in sideline-talk over sideline-talk, sideline-card",
+      "headline in sideline-talk over sideline-talk",
+      "headline in sideline-card over sideline-card",
+      "captions in sideline-talk over sideline-talk",
+    ])
+
+    // Even a video with one burn-in is checked: it must be drawn in every
+    // layout of the scenes under it.
+    const checked: Array<number> = []
+    await render(
+      {
+        ...withLayers,
+        burnIns: [],
+        shots: withLayers.shots.map((s, i) =>
+          i === 0 ? s : { ...s, burnIns: [] }
+        ),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          checked.push(requests.length)
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b6", out: "out-b6/video.mp4" }
+    )
+    expect(checked).toEqual([1])
+
+    // A scene's captions name who says it and carry the feelings its words
+    // were noted with (PDIP2), for the sideline look's chip and tints.
+    const asked2: Array<unknown> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s, i) =>
+          i === 0 && s.take
+            ? {
+                ...s,
+                saidBy: "Mochi",
+                take: {
+                  ...s.take,
+                  words: (s.take.words ?? []).map((w, k) =>
+                    k === 0
+                      ? { ...w, notes: [{ emotion: "intuition", weight: 0.9 }] }
+                      : w
+                  ),
+                },
+              }
+            : s
+        ),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          asked2.push(
+            ...requests
+              .filter((r) => r.kind === "captions")
+              .map((r) => r.params)
+          )
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b7", out: "out-b7/video.mp4" }
+    )
+    const mochi = { name: "Mochi", whose: "owner" }
+    expect(asked2).toEqual([
+      {
+        lines: [
+          {
+            words: [
+              {
+                ...word("Every", 100, 350),
+                notes: [{ emotion: "intuition", weight: 0.9 }],
+              },
+              word("word.", 400, 600),
+            ],
+            speaker: mochi,
+          },
+          { words: [word("Next", 700, 1000)], speaker: mochi },
+        ],
+      },
+    ])
+
     const recorded: Array<string> = []
     const marks: Array<unknown> = []
     const captions: Array<unknown> = []

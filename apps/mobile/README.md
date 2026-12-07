@@ -85,7 +85,7 @@ How that is enforced (www `src/lib/app-surface`, `src/lib/wings`):
   `routes/__tests__/mobile-surface.test.ts` checks it, the manifest's aliases
   and `policy.json` against www on every PR.
 - The build leaves out the résumé's PDFs and its `/resume/` document, and the
-  web-push service worker `sw.js` (www `build.paths.ts`, `offPathPublicFiles`).
+  retired study-nudge worker `sw.js` (www `build.paths.ts`, `offPathPublicFiles`).
 
 What that does not do: the other pages' code is still in the bundle, as
 unreachable lazy chunks. The route tree is the same in every build (that is
@@ -117,14 +117,9 @@ request goes to the real network.
   `@some-ui/contract-harness` contract for a route the device serves against
   it (`device-backend/__tests__/conformance.test.ts`). It also checks that the
   device serves no route the server does not.
-- **It differs from the server on purpose in three places** (named in that
-  test):
-
-  - `/auth/session` is always signed in. There is one person, and the phone's
-    lock screen is the lock.
-  - `/push/*` answers `503 feature_not_configured`. There is no VAPID identity
-    on a phone.
-  - The server's engagement fold behind `/signals` is not ported.
+- **It differs from the server on purpose in one place** (named in that
+  test): `/auth/session` is always signed in. There is one person, and the
+  phone's lock screen is the lock.
 
   And in two that no contract exercises, both from the storage budget below:
   a session save or shelf keep past it is refused with
@@ -133,12 +128,12 @@ request goes to the real network.
   where the server would still serve it. Nothing on the phone loads a lesson
   by a key it saved: a session stores a level.
 
-| Served on the device                                      | From                                                     |
-| --------------------------------------------------------- | -------------------------------------------------------- |
-| `/sessions*`                                              | the `sessions` table                                     |
-| `/shelf/:activity[/:key]`                                 | `learner_shelf` (keep a pasted lesson or your own round) |
-| `/curriculum/manifest[.json]`, `/curriculum/:key`         | `curriculum`, filled by a sync from home                 |
-| `/auth/session`, `/signals`, `/presence/lease`, `/push/*` | see above                                                |
+| Served on the device                              | From                                                     |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| `/sessions*`                                      | the `sessions` table                                     |
+| `/shelf/:activity[/:key]`                         | `learner_shelf` (keep a pasted lesson or your own round) |
+| `/curriculum/manifest[.json]`, `/curriculum/:key` | `curriculum`, filled by a sync from home                 |
+| `/auth/session`                                   | see above                                                |
 
 Anything else answers `file_host`'s plain-text `404`, which is what a server
 too old to have that route would answer.
@@ -207,7 +202,6 @@ holds the APK to it).
   on the phone.
 - **Published content follows its source.** A sync deletes the lessons home
   stopped listing, and skips what would not fit. All of it is reported.
-- **Presence leases** are trimmed to the server's own 16.
 
 The database runs with `auto_vacuum = FULL`, so deleted rows leave the file
 Android backs up.
@@ -770,7 +764,7 @@ allowlist would also have to name that origin. Two consequences:
 ## Study nudges
 
 An Android WebView has no web `Notification` API and no push. On the phone,
-the client's own nudge policy decides (`clientOwnsNudgeDelivery`), and the
+the client's own nudge policy decides, and the
 OS delivers the nudge as a **scheduled local notification**
 (`@capacitor/local-notifications`), which fires with the app closed:
 

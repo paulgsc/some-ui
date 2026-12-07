@@ -1,6 +1,6 @@
 /**
  * A voiced feed's cut list (FEED3 #2646): one recorded still per scene, held
- * for its take, as the weekly call (`call.ts`) and Playoff Delta make them.
+ * for its take, as the weekly call (`call.ts`) makes them.
  * The template's code decides the scenes and what each says; this lays them
  * on a timeline the renderer draws.
  *

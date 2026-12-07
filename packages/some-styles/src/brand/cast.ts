@@ -38,6 +38,17 @@ export const CHARACTERS = ["mochi", "tin-owlet", "tin-sparrow"] as const
 
 export type Character = (typeof CHARACTERS)[number]
 
+/**
+ * Each character's name as a viewer reads it: on a caption's chip
+ * (`@some-ui/video-render`'s splice) and in the Cast wing's words. At most
+ * 16 characters, the chip's bound.
+ */
+export const CHARACTER_NAMES = {
+  mochi: "Mochi",
+  "tin-owlet": "Tin Bird",
+  "tin-sparrow": "Tin Sparrow",
+} as const satisfies Readonly<Record<Character, string>>
+
 /** Names a gradient or clip for one drawing: `id("body")` is unique to it. */
 export type IdOf = (name: string) => string
 

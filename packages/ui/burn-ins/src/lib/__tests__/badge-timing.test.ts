@@ -7,7 +7,13 @@
  */
 /** @vitest-environment node */
 import { REVEAL, STATUS_BADGE_LEAD_MS } from "@burn-ins/lib/badge"
-import { DESIGNS, frameAt, KINDS, prepare } from "@burn-ins/lib/burn-in"
+import {
+  DESIGNS,
+  frameAt,
+  KINDS,
+  layoutsOfKind,
+  prepare,
+} from "@burn-ins/lib/burn-in"
 import { ITEM } from "@burn-ins/lib/cards"
 import { LANDSCAPE, PORTRAIT } from "@burn-ins/lib/geometry"
 import { samplesOf } from "@burn-ins/lib/samples"
@@ -77,11 +83,16 @@ describe("the renderer's badge timing", () => {
     let checked = 0
     for (const { kind, params, design } of cases) {
       const ends = revealEnds(params)
-      // Some samples are drawn for one frame only (the card's for the short).
-      // Every design draws every sample (placement.test.ts); only v1's timed
-      // card, whose lines don't wait for typing, is v1's alone.
+      // Some samples are drawn for one frame only (the card's for the short),
+      // and some kinds in one layout only (the sideline's). Every design
+      // draws every sample (placement.test.ts); only v1's timed card, whose
+      // lines don't wait for typing, is v1's alone.
       const [p] = [LANDSCAPE, PORTRAIT]
-        .map((frame) => prepare({ kind, design, params }, frame))
+        .flatMap((frame) =>
+          layoutsOfKind(kind).map((layout) =>
+            prepare({ kind, design, params }, frame, layout)
+          )
+        )
         .filter((r) => r.ok)
       if (p === undefined) {
         if (params === TIMED && design !== DESIGNS.terminal[0]) continue

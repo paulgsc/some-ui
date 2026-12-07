@@ -212,16 +212,9 @@ describe("the render image (RI1)", () => {
   })
 
   it("fails a build.sh whose filter for such a package is dropped", () => {
-    // The stage's filters dropped too. Playoff Delta is reached by its own
-    // filter alone; engagement no longer is, since video-motion depends on it
-    // (WALK5), so dropping engagement's filter alone proves nothing.
-    const build = withoutStage(read(BUILD))
-    const dropped = build.replace(
-      /\s*'--filter=@some-ui\/playoff-delta\.\.\.' \\/,
-      ""
-    )
-    expect(dropped).not.toBe(build)
-    expect(unbuilt(dropped)).toContain("@some-ui/playoff-delta")
+    // Burn-ins, which the recorders load from dist/, is built only through
+    // the stage's filters (RI3), so dropping them leaves it unbuilt.
+    expect(unbuilt(withoutStage(read(BUILD)))).toContain("@some-ui/burn-ins")
   })
 
   it("fails a build.sh that builds only what the recorders import directly", () => {

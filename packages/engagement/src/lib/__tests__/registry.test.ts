@@ -89,7 +89,6 @@ describe("the registry", () => {
         "leetype",
         "honeycomb",
         "studio",
-        "playoff-delta",
         "game-day",
         "jobs",
         "aph",

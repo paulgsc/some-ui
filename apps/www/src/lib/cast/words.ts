@@ -3,6 +3,7 @@
  * test to no machinery. Each table is keyed by the host's closed unions, so
  * a member added there fails `tsc` here until it has its words.
  */
+import { CHARACTER_NAMES } from "@some-ui/styles/brand/cast"
 import type {
   CeremonyOf,
   Emotion,
@@ -24,8 +25,8 @@ import type { Look } from "./index"
 type CharacterWords = { readonly name: string }
 
 const CHARACTERS: Readonly<Record<HostCharacter, CharacterWords>> = {
-  "tin-owlet": { name: "Tin Bird" },
-  mochi: { name: "Mochi" },
+  "tin-owlet": { name: CHARACTER_NAMES["tin-owlet"] },
+  mochi: { name: CHARACTER_NAMES.mochi },
 }
 
 const EMOTIONS: Readonly<Record<Emotion, string>> = {

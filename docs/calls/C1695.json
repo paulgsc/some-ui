@@ -1,0 +1,19 @@
+{
+  "id": "C1695",
+  "made": "2026-12-05",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/burn-ins/src/lib/geometry.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/title-bar.ts",
+    "some-ui:packages/ui/burn-ins/src/lib/disclosure.ts"
+  ],
+  "chose": "The sideline layouts take CONVO-PD's \"Playoff Delta IP\" boxes doubled, with three moves: the captions end at the safe area's bottom (950 px) instead of running under YouTube's controls; the disclosure sits in its own lower-third band above the captions instead of at the top right, where it overlapped the stadium board; and the moment's close-up is the board at 90% of the frame's width (the owner's figure), which reaches under the controls, so that layout has no foot. A region's name keeps one box in every layout of a frame, so the sideline's regions take names of their own (title-bar, captions, disclosure, …) rather than the cards layout's header and lower-third.",
+  "options": [
+    "reference boxes moved inside the safe area, disclosure above the captions (taken)",
+    "the reference's boxes as drawn, captions under the controls, disclosure top right",
+    "a close-up kept inside the safe area, about 80% of the width"
+  ],
+  "gray": "The owner would see the captions sit higher than in the essay they liked, the disclosure move from the top right to the lower third, and the title bar's words in sentence case as written rather than capitals.",
+  "undo": "Move the boxes in geometry.ts's sideline section; placement.test.ts pins them, and the family test keeps each name to one box.",
+  "refs": ["#3668", "#3598"]
+}

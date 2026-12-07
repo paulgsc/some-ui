@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query"
 
 import { useAuthority } from "@/lib/authority"
-import { reportSessionTransition } from "@/lib/study-nudge/signals"
 
 import {
   profileKey,
@@ -107,11 +106,8 @@ export function useCreateSession(): UseMutationResult<
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: CreateSessionInput) => sessionsRepository.create(input),
-    onSuccess: (session) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: sessionsKey })
-      // A new session is the opportunity a reminder can point at
-      // (`lib/study-nudge/signals`).
-      reportSessionTransition(session)
     },
   })
 }
@@ -119,26 +115,14 @@ export function useCreateSession(): UseMutationResult<
 export function useUpdateSession(): UseMutationResult<
   SessionRecord,
   Error,
-  { id: string; patch: UpdateSessionInput },
-  { previous: SessionRecord | undefined }
+  { id: string; patch: UpdateSessionInput }
 > {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, patch }) => sessionsRepository.update(id, patch),
-    // Captured before the write: afterwards the transition is lost. Only a
-    // *change* of status is reported, or renaming a running session would
-    // report "they sat down" again.
-    onMutate: ({ id }) => ({
-      previous: queryClient.getQueryData<SessionRecord>(sessionKey(id)),
-    }),
-    onSuccess: (session, _variables, context) => {
+    onSuccess: (session) => {
       void queryClient.invalidateQueries({ queryKey: sessionsKey })
       queryClient.setQueryData(sessionKey(session.id), session)
-      // No `previous`: the single-session query was never populated (an
-      // update from a list view), so no provisioning is reported.
-      if (context.previous) {
-        reportSessionTransition(session, context.previous)
-      }
     },
   })
 }

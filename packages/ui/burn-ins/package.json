@@ -29,6 +29,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@some-ui/playoff-delta": "workspace:*",
     "@some-ui/tsconfig": "workspace:*",
     "@some-ui/video-render": "workspace:*",
     "@some-ui/vite-config": "workspace:*"

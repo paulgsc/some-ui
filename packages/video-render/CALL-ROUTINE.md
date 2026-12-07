@@ -2,8 +2,7 @@
 
 A scheduled cloud session runs this every Friday. It writes the week's call
 (`src/call.ts`): the week's data, which `/call` plays and which, with the
-template, is the call's DNA. The week lives in `paulgsc/testing`, beside
-Playoff Delta's data, so neither `paulgsc/some-ui` nor `paulgsc/server`
+template, is the call's DNA. The week lives in `paulgsc/testing`, so neither `paulgsc/some-ui` nor `paulgsc/server`
 holds data (ST36, #2635). The owner's home voices and renders it: the
 session's part ends at the written week. Everything it writes is public.
 

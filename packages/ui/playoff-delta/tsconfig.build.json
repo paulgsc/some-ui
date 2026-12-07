@@ -1,11 +1,4 @@
 {
   "extends": ["./tsconfig.json", "@some-ui/tsconfig/build.json"],
-  "exclude": [
-    "**/*.test.ts",
-    "**/*.test.tsx",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "vitest.setup.ts",
-    "scripts"
-  ]
+  "exclude": ["**/*.test.ts", "vite.config.ts", "vitest.config.ts"]
 }

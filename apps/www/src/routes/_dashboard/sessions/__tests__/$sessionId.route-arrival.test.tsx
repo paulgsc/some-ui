@@ -31,11 +31,6 @@ vi.mock(
   }
 )
 
-// `usePresenceLease` would add its own requests to the sabotaged `fetch`.
-vi.mock("@/lib/study-nudge/use-presence-lease", () => ({
-  usePresenceLease: (): undefined => undefined,
-}))
-
 const { SessionPlayer } = await import(
   "@/routes/_dashboard/sessions/$sessionId"
 )

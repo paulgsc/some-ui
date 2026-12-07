@@ -49,9 +49,6 @@ const DELIBERATE: Readonly<Record<string, string>> = {
   "auth.session_signed_out":
     "the phone has one person and no passkeys; /auth/session is always signed in",
   "auth.sign_out_everywhere_signed_out": "as auth.session_signed_out",
-  "push.subscribe":
-    "no VAPID identity on a phone; 503 feature_not_configured is the client's fall-back signal",
-  "push.unsubscribe": "as push.subscribe",
 }
 
 function served(contract: Contract): boolean {
@@ -84,11 +81,7 @@ describe("device backend conformance", () => {
   it("covers the contracts of every family the phone needs", () => {
     const ids = covered.map((contract) => contract.id)
     expect(ids).toEqual(
-      expect.arrayContaining([
-        "shelf.list",
-        "shelf.keep_refused",
-        "push.vapid_key",
-      ])
+      expect.arrayContaining(["shelf.list", "shelf.keep_refused"])
     )
   })
 

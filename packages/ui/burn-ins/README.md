@@ -11,7 +11,7 @@ address) through the web surface's door.
 ## What it is
 
 A burn-in is a kind (`captions`, `headline`, `card`, `authorship`,
-`game-card`, `preview-mark`, `status-badge`, `terminal`, `cheat-sheet`, `legend`, `rule`, `flow`, `bars`, `host`), a named design and one video's params, which the cut list
+`game-card`, `preview-mark`, `status-badge`, `terminal`, `cheat-sheet`, `legend`, `rule`, `flow`, `bars`, `host`, `title-bar`, `disclosure`), a named design and one video's params, which the cut list
 carries. `src/lib/burn-in.ts` holds the contract and says why it is the way
 it is; each module's header does the same for its part:
 
@@ -20,11 +20,21 @@ it is; each module's header does the same for its part:
   Build Journal shorts) or the 16:9 video (1920x1080: the weekly call), and
   any other frame is refused (SFEED11, #2707). Each kind lays itself out from
   the regions of its frame. The 16:9 frame's body is shorter, so a card that
-  fits the short can be refused there, with the reason.
+  fits the short can be refused there, with the reason. A frame is arranged
+  in one of a closed family of layouts, one per scene state (PDIP2, #3668):
+  `cards`, every video's before it, and in the 16:9 video a conversation
+  essay's `sideline-talk`, `sideline-card` and `sideline-moment`. A kind
+  draws in the layouts `REGIONS_OF` names for it; a region's name keeps one
+  box in every layout of a frame, so a burn-in over the whole video never
+  moves between scenes, and `src/lib/clash.ts` compares by name.
 - `src/lib/text.ts`, `src/lib/advances.ts`: text set by the font's own
   advance widths, subtitles' lines included.
 - `src/lib/captions/`: the subtitles (GWB11, #2085), every feed's captions
   (SFEED11, #2707), and `captionSpace`, the band a stage leaves for them.
+  In a sideline layout they sit in its own `captions` band (PDIP2). The
+  `sideline` look names who says each line on a chip in whose colour
+  (`src/lib/whose.ts`, shared with the disclosure), shows words still to
+  come dim, and tints a said word by the feeling its notes carry most.
 - `src/lib/journal.ts`: the Build Journal headline and card, design `v1`.
 - `src/lib/authorship.ts`: whose idea and whose hands, design `cells-v1`:
   an intro and an end card over the bare cards that open and close the
@@ -73,7 +83,18 @@ it is; each module's header does the same for its part:
   seeded drawing live beside the cast in `@some-ui/styles/brand/host`,
   where the phone reads them too; this kind checks a cut list's beats
   against them. It claims no region: it floats over the safe area and covers
-  what it covers (C1485), so it never clashes with another kind.
+  what it covers (C1485), so it never clashes with another kind. On a
+  conversation essay's sideline (PDIP2) a host is one character on its
+  own side, Mochi on the left and Tin Bird on the right, and claims that
+  region; a card's panel covers the left sideline, so Mochi isn't drawn in
+  `sideline-card`.
+- `src/lib/title-bar.ts`: the title bar (PDIP2, #3668), design
+  `sideline-v1`: a conversation essay's title, section and tally chips
+  across the top of every sideline scene, changing at the moments its
+  params name.
+- `src/lib/disclosure.ts`: the disclosure (PDIP2), design `lower-third-v1`:
+  who made what, a line for the owner's part and one for the agent's, in
+  the sideline's lower third above the captions.
 - `src/runtime/record.ts`, `src/components/record`: the recording protocol.
 - `src/components/preview`, `src/components/stage`: the preview page.
 

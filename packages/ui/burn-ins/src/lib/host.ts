@@ -29,7 +29,7 @@ import {
   type HostCharacter,
 } from "@some-ui/styles/brand/host"
 import type { SpokenWordOf } from "@some-ui/styles/brand/host-live"
-import { ROLES } from "@some-ui/styles/brand/host-role"
+import { COVERS, ROLES } from "@some-ui/styles/brand/host-role"
 import { z } from "zod"
 
 import type { Box, Geometry } from "./geometry"
@@ -84,6 +84,7 @@ const wordsOf = <C extends HostCharacter>(
         startMs: z.number().nonnegative(),
         endMs: z.number().nonnegative(),
         stress: z.number().min(0).max(1).optional(),
+        level: z.number().min(0).max(1).optional(),
         notes: z
           .array(
             z.strictObject({
@@ -128,6 +129,8 @@ const BeatSchema = z.discriminatedUnion("character", [
     words: wordsOf<"mochi">(EMOTIONS.mochi).optional(),
     role: z.enum(ROLES.mochi).optional(),
     animation: z.enum(CEREMONIES.mochi).optional(),
+    /** What Mochi hides behind while it speaks the owner's own take (#3659). */
+    cover: z.enum(COVERS).optional(),
   }),
 ])
 
@@ -149,6 +152,21 @@ export const HostParamsSchema = z.object({
         message:
           "a speaking beat names its words (HOST5): the mouth moves with them",
       }
+    )
+    .refine(
+      (beats) =>
+        beats.every(
+          (b) =>
+            b.character !== "mochi" ||
+            b.cover === undefined ||
+            (b.words !== undefined &&
+              b.words.length > 0 &&
+              b.words.every((w) => w.level !== undefined))
+        ),
+      {
+        message:
+          "a beat behind a cover names its words, each with its level (#3659): how far out it shows follows them",
+      }
     ),
 })
 
@@ -159,7 +177,32 @@ export type HostDrawing = {
   readonly seed: number
   readonly beats: ReadonlyArray<Beat>
   readonly area: Box
+  /**
+   * The sideline it stands on, in a sideline layout (PDIP2), where it claims
+   * that region; null in the cards layout, where it floats (C1485).
+   */
+  readonly stage: SidelineStage | null
 }
+
+/** The sidelines a host may stand on. */
+type SidelineStage = "stage-left" | "stage-right"
+
+/**
+ * Where each character stands in a conversation essay's sideline (PDIP2,
+ * the owner's layout on #3668): Mochi, the owner, on the left behind the
+ * cover; Tin Bird, the agent, on the right. Keyed by the host's closed
+ * characters, so a new one is given a side here.
+ */
+const SIDELINE_SIDES = {
+  mochi: "stage-left",
+  "tin-owlet": "stage-right",
+} as const satisfies Readonly<Record<HostCharacter, SidelineStage>>
+
+/** The layouts the host is drawn in. */
+export type HostGeometry =
+  | Geometry
+  | Geometry<"sideline-talk">
+  | Geometry<"sideline-card">
 
 /** What the host shows at a moment; null before it has anything to show. */
 export type HostFrame = CastHostFrame | null
@@ -170,19 +213,50 @@ const aboveCaptions = (g: Geometry): Box => {
   return { ...g.safeArea, height: Math.max(0, band.y - g.safeArea.y) }
 }
 
-/** The host's params set over the frame's safe area above the captions. */
-export const drawHost = (
+/**
+ * The host's params set over its area: in the cards layout, the frame's
+ * safe area above the captions; in a sideline layout, its character's own
+ * sideline (`SIDELINE_SIDES`), so a host there is one character. A card's
+ * panel covers the left sideline, so Mochi isn't drawn in `sideline-card`.
+ */
+export function drawHost(
   params: HostParams,
-  g: Geometry
-): Parsed<HostDrawing> => ({
-  ok: true,
-  value: { seed: params.seed, beats: params.beats, area: aboveCaptions(g) },
-})
+  g: HostGeometry
+): Parsed<HostDrawing> {
+  const { seed, beats } = params
+  if (g.layout === "cards")
+    return {
+      ok: true,
+      value: { seed, beats, area: aboveCaptions(g), stage: null },
+    }
+  const characters = new Set(beats.map((b) => b.character))
+  const character = beats[0]?.character
+  if (character === undefined || characters.size > 1)
+    return {
+      ok: false,
+      problems: ["on the sideline a host is one character, on its own side"],
+    }
+  const stage = SIDELINE_SIDES[character]
+  const area =
+    stage === "stage-right"
+      ? g.regions["stage-right"]
+      : g.layout === "sideline-talk"
+        ? g.regions["stage-left"]
+        : null
+  if (area === null)
+    return {
+      ok: false,
+      problems: [
+        `the card's panel covers the left sideline, where ${character} stands`,
+      ],
+    }
+  return { ok: true, value: { seed, beats, area, stage } }
+}
 
 /** What the host shows `t` ms into its run. */
 export const hostAt = (d: HostDrawing, t: number): HostFrame =>
   castHostAt(d.beats, d.seed, t, d.area)
 
-/** Where the host is drawn at a moment, for its own checks; it claims no region (C1485). */
+/** Where the host is drawn at a moment: what it claims on a sideline (PDIP2); in the cards layout it claims nothing (C1485). */
 export const hostBox = (f: HostFrame): ReadonlyArray<Box> =>
   f === null ? [] : [f.box]

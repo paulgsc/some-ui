@@ -59,24 +59,35 @@ const StudySettingsForm = ({
     toast("Settings saved")
   })
 
+  // Only the phone has voices to pick from (#1628) and reminders to set
+  // (#3691), so a browser has nothing here to edit.
+  if (import.meta.env.VITE_DEVICE_BACKEND !== "true") {
+    return (
+      <Card className="max-w-xl">
+        <CardHeader>
+          <CardTitle>Settings</CardTitle>
+          <CardDescription>
+            Lessons are read aloud in your browser&apos;s own voice. Study
+            reminders come from the phone app.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
   return (
     <Card className="max-w-xl">
       <CardHeader>
         <CardTitle>Settings</CardTitle>
         <CardDescription>
-          {import.meta.env.VITE_DEVICE_BACKEND === "true"
-            ? "The voice lessons speak in, and when to be reminded."
-            : "When to be reminded. Lessons are read aloud in your browser's own voice."}
+          The voice lessons speak in, and when to be reminded.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Only the phone's engine has voices to pick from (#1628). */}
-        {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
-          <DeviceVoiceField
-            value={draft.deviceVoiceId}
-            onChange={(deviceVoiceId) => setDraft({ ...draft, deviceVoiceId })}
-          />
-        )}
+        <DeviceVoiceField
+          value={draft.deviceVoiceId}
+          onChange={(deviceVoiceId) => setDraft({ ...draft, deviceVoiceId })}
+        />
 
         <StudyNudgeSection
           preferences={draft.notifications}

@@ -20,7 +20,6 @@ import { Route as CaptionsRouteImport } from './routes/captions'
 import { Route as EssayRouteImport } from './routes/essay'
 import { Route as ExtensionsRouteImport } from './routes/extensions'
 import { Route as MissionRouteImport } from './routes/mission'
-import { Route as PlayoffDeltaRouteImport } from './routes/playoff-delta'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as RustScreenRouteImport } from './routes/rust-screen'
 import { Route as DashboardApkRouteImport } from './routes/_dashboard/_apk'
@@ -163,11 +162,6 @@ const ExtensionsRoute = ExtensionsRouteImport.update({
 const MissionRoute = MissionRouteImport.update({
   id: '/mission',
   path: '/mission',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PlayoffDeltaRoute = PlayoffDeltaRouteImport.update({
-  id: '/playoff-delta',
-  path: '/playoff-delta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportRoute = ReportRouteImport.update({
@@ -680,7 +674,6 @@ export interface FileRoutesByFullPath {
   '/essay': typeof EssayRoute
   '/extensions': typeof ExtensionsRoute
   '/mission': typeof MissionRoute
-  '/playoff-delta': typeof PlayoffDeltaRoute
   '/report': typeof ReportRoute
   '/rust-screen': typeof RustScreenRoute
   '/app': typeof DashboardAppRoute
@@ -780,7 +773,6 @@ export interface FileRoutesByTo {
   '/essay': typeof EssayRoute
   '/extensions': typeof ExtensionsRoute
   '/mission': typeof MissionRoute
-  '/playoff-delta': typeof PlayoffDeltaRoute
   '/report': typeof ReportRoute
   '/rust-screen': typeof RustScreenRoute
   '/app': typeof DashboardAppRoute
@@ -877,7 +869,6 @@ export interface FileRoutesById {
   '/essay': typeof EssayRoute
   '/extensions': typeof ExtensionsRoute
   '/mission': typeof MissionRoute
-  '/playoff-delta': typeof PlayoffDeltaRoute
   '/report': typeof ReportRoute
   '/rust-screen': typeof RustScreenRoute
   '/_dashboard/_apk': typeof DashboardApkRouteWithChildren
@@ -981,7 +972,6 @@ export interface FileRouteTypes {
     | '/essay'
     | '/extensions'
     | '/mission'
-    | '/playoff-delta'
     | '/report'
     | '/rust-screen'
     | '/app'
@@ -1081,7 +1071,6 @@ export interface FileRouteTypes {
     | '/essay'
     | '/extensions'
     | '/mission'
-    | '/playoff-delta'
     | '/report'
     | '/rust-screen'
     | '/app'
@@ -1177,7 +1166,6 @@ export interface FileRouteTypes {
     | '/essay'
     | '/extensions'
     | '/mission'
-    | '/playoff-delta'
     | '/report'
     | '/rust-screen'
     | '/_dashboard/_apk'
@@ -1281,7 +1269,6 @@ export interface RootRouteChildren {
   EssayRoute: typeof EssayRoute
   ExtensionsRoute: typeof ExtensionsRoute
   MissionRoute: typeof MissionRoute
-  PlayoffDeltaRoute: typeof PlayoffDeltaRoute
   ReportRoute: typeof ReportRoute
   RustScreenRoute: typeof RustScreenRoute
 }
@@ -1363,13 +1350,6 @@ declare module '@tanstack/react-router' {
       path: '/mission'
       fullPath: '/mission'
       preLoaderRoute: typeof MissionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/playoff-delta': {
-      id: '/playoff-delta'
-      path: '/playoff-delta'
-      fullPath: '/playoff-delta'
-      preLoaderRoute: typeof PlayoffDeltaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/report': {
@@ -2279,7 +2259,6 @@ const rootRouteChildren: RootRouteChildren = {
   EssayRoute: EssayRoute,
   ExtensionsRoute: ExtensionsRoute,
   MissionRoute: MissionRoute,
-  PlayoffDeltaRoute: PlayoffDeltaRoute,
   ReportRoute: ReportRoute,
   RustScreenRoute: RustScreenRoute,
 }

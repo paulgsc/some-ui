@@ -16,7 +16,7 @@ import {
   type FrameSize,
 } from "@burn-ins/lib/geometry"
 import { hostBox } from "@burn-ins/lib/host"
-import { SAMPLES, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
+import { SAMPLES, SIDELINE_HOSTS, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
 import {
   CEREMONIES,
   EMOTIONS,
@@ -24,7 +24,7 @@ import {
   PLACEMENTS,
   SHOTS,
 } from "@some-ui/styles/brand/host"
-import { ROLES } from "@some-ui/styles/brand/host-role"
+import { COVERS, ROLES } from "@some-ui/styles/brand/host-role"
 import { describe, expect, it } from "vitest"
 
 const beat = {
@@ -90,6 +90,33 @@ describe("the host's params", () => {
       ).toHaveLength(1)
     }
   )
+
+  it("take every cover on Mochi with words' levels, and refuse one on Tin Bird (#3659)", () => {
+    const words = [{ startMs: 0, endMs: 200, level: 0.4 }]
+    for (const cover of COVERS)
+      expect(
+        problems({
+          seed: 1,
+          beats: [
+            { ...beat, character: "mochi", speaking: true, words, cover },
+          ],
+        }),
+        cover
+      ).toEqual([])
+    expect(
+      problems({
+        seed: 1,
+        beats: [{ ...beat, character: "tin-owlet", cover: COVERS[0] }],
+      })
+    ).toHaveLength(1)
+    for (const words of [undefined, [], [{ startMs: 0, endMs: 200 }]])
+      expect(
+        problems({
+          seed: 1,
+          beats: [{ ...beat, character: "mochi", words, cover: COVERS[0] }],
+        }).join(" ")
+      ).toMatch(/behind a cover names its words/)
+  })
 
   it("take the sample: Mochi asks, Tin Bird answers", () => {
     expect(problems(SAMPLES.host)).toEqual([])
@@ -275,3 +302,41 @@ describe.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
     })
   }
 )
+
+describe("the cast on the sideline (PDIP2)", () => {
+  it.each([
+    { sample: 0, character: "mochi", stage: "stage-left" },
+    { sample: 1, character: "tin-owlet", stage: "stage-right" },
+  ] as const)(
+    "keeps $character to its own sideline, and claims it",
+    ({ sample, stage }) => {
+      const g = geometryOf(LANDSCAPE, "sideline-talk")
+      if (g.layout !== "sideline-talk") throw new Error("not the talk layout")
+      const params = SIDELINE_HOSTS[sample]
+      const p = prepare(
+        { kind: "host", design: "cast-v1", params },
+        LANDSCAPE,
+        "sideline-talk"
+      )
+      if (!p.ok) throw new Error(p.problems.join("; "))
+      let seen = 0
+      for (let t = 0; t <= STILL_SAMPLE_MS; t += 100) {
+        const f = frameAt(p.value, t)
+        for (const box of boxesOf(f)) {
+          seen += 1
+          expect(inside(box, g.regions[stage]), `${t} ms`).toBe(true)
+        }
+      }
+      expect(seen).toBeGreaterThan(0)
+    }
+  )
+
+  it("still floats in the cards layout, claiming nothing (C1485)", () => {
+    const p = prepare(
+      { kind: "host", design: "cast-v1", params: SAMPLES.host },
+      LANDSCAPE
+    )
+    if (!p.ok) throw new Error(p.problems.join("; "))
+    expect(boxesOf(frameAt(p.value, 1000))).toEqual([])
+  })
+})

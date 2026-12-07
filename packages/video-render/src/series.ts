@@ -34,6 +34,7 @@ import { z } from "zod"
 import {
   BurnInDesignSchema,
   BurnInKindSchema,
+  BurnInLayoutSchema,
   BurnInSchema,
   isAuthorship,
   problemsOf,
@@ -74,6 +75,8 @@ const SeriesSceneSchema = z.object({
   durationMs: ms.min(100),
   transitionIn: z.enum(TRANSITIONS).optional(),
   burnIns: z.array(BurnInSchema).default([]),
+  /** Its layout for its burn-ins, over the version's own (PDIP2). */
+  layout: BurnInLayoutSchema.optional(),
 })
 
 export type SeriesScene = z.infer<typeof SeriesSceneSchema>
@@ -131,6 +134,11 @@ export const SeriesSchema = z
     soundGainDb: z.number().max(0).default(-8),
     /** The design each burn-in kind is drawn in, where a video names none. */
     designs: z.record(BurnInKindSchema, BurnInDesignSchema).default({}),
+    /**
+     * The layout a scene's burn-ins are drawn in, where the scene names
+     * none (PDIP2): `cards`, every version's before it, when absent.
+     */
+    layout: BurnInLayoutSchema.default("cards"),
     /** The scene every video opens on, inside the authorship mark's intro. */
     intro: SeriesSceneSchema.optional(),
     /** The scene every video closes on, inside the authorship mark's end card. */
@@ -219,6 +227,7 @@ const sceneOf = (id: string, scene: SeriesScene, series: Series): Shot => ({
   voiceInMs: 0,
   overrides: scene.transitionIn ? { transitionIn: scene.transitionIn } : {},
   burnIns: scene.burnIns,
+  ...(scene.layout === undefined ? {} : { layout: scene.layout }),
   idea: { origin: "agent" },
 })
 

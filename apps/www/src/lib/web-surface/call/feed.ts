@@ -7,8 +7,7 @@ import { PUBLIC_READ } from "@/lib/file-host-config"
 import { TESTING_DATA, testingSource } from "@/lib/testing-data"
 
 /**
- * Where the call's weeks live (ST36): `paulgsc/testing`'s `call/`, beside
- * Playoff Delta's data. The index lists the weeks the repository keeps;
+ * Where the call's weeks live (ST36): `paulgsc/testing`'s `call/`. The index lists the weeks the repository keeps;
  * older weeks are home's alone.
  */
 const CALL_DATA = `${TESTING_DATA}/call`
