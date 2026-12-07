@@ -89,20 +89,25 @@ describe("what each kind's take is about, through its port", () => {
     expect(unplaced("several_in_play")).toMatch(
       /· Several games were on when it was said$/
     )
-    // Not placed yet, on this phone or on home: it waits on the day's finals.
+    // Not placed yet, on this phone or on home: it waits on the games playing
+    // when it was said.
     expect(line("game", "day:2026-11-16", { started })).toMatch(
-      /^A game on [^·]+ · Home places it once the games on when it was said are final$/
+      /^A game on [^·]+ · Home places it once the games playing when it was said are final$/
     )
     expect(
       line("game", "day:2026-11-16", {
         started,
         placedFrom: "day:2026-11-16",
       })
-    ).toMatch(/· Home places it once the games on when it was said are final$/)
+    ).toMatch(
+      /· Home places it once the games playing when it was said are final$/
+    )
     // A way of matching this phone doesn't know reads as not matched yet.
     expect(
       line("game", "day:2026-11-16", { started, matchedBy: "later" })
-    ).toMatch(/· Home places it once the games on when it was said are final$/)
+    ).toMatch(
+      /· Home places it once the games playing when it was said are final$/
+    )
     // Home's day, sent beside an unplaced bite, never says it was placed.
     expect(
       line("game", "day:2026-11-16", {

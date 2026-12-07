@@ -62,7 +62,7 @@ const TakeSchema = z.object({
       game: z.string().min(1).nullable().optional().catch(undefined),
       placedFrom: z
         .string()
-        .regex(/^day:\d{4}-\d{2}-\d{2}$/)
+        .regex(new RegExp(`^${DAY_REF_PREFIX}\\d{4}-\\d{2}-\\d{2}$`))
         .nullable()
         .optional()
         .catch(undefined),

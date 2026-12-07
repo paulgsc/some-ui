@@ -253,7 +253,8 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
       kind: "bite",
       topic: ref === "" ? null : topicOf(`game:${ref}`, label),
       parts: present([
-        // A bite about a game today: placed, or waiting on that day's games.
+        // A bite about a game today: placed, or waiting on the games playing
+        // when it was said.
         fields.placedGame !== undefined
           ? words.placedByTime
           : told.startsWith(DAY_REF_PREFIX) && !matchedYet(fields)
