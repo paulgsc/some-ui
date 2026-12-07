@@ -259,6 +259,42 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(store.getSnapshot()).toEqual([{ ...bite("b1"), fields: PICKED }])
   })
 
+  it("brings back a bite in several copies of one kind as the last of them has it", async () => {
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    await shelf.put("b2", new Blob(["2"]))
+    const storage = memoryStorage()
+    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1")]))
+    storage.map.set(
+      `${ASIDE}2`,
+      JSON.stringify([{ ...bite("b1"), fields: PICKED }])
+    )
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b2")]))
+    storage.map.set(
+      `${NOTES}.unreadable.2`,
+      JSON.stringify([{ ...bite("b2"), fields: PICKED }])
+    )
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([
+      { ...bite("b1"), fields: PICKED },
+      { ...bite("b2"), fields: PICKED },
+    ])
+  })
+
+  it("takes off the saved copy of a bite the record marks undone, and never holds it again", async () => {
+    const storage = memoryStorage()
+    storage.map.set(RECORD, JSON.stringify([{ id: "b1", undoneAt: T0 }]))
+    const shelf = memoryShelf()
+    await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    await shelf.put("b1", new Blob(["1"]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.parked()).toBe(0)
+    expect(store.getSnapshot()).toEqual([])
+    expect(await shelf.ids()).not.toContain("parked:b1")
+  })
+
   it("never brings back a bite undone since, its mark in the record (C1826)", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()

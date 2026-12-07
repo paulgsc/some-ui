@@ -30,7 +30,9 @@
  * them (GB2); the bites it can read stay, and the rest is counted (`unread`)
  * and never sent. Undo leaves a mark of the bite's id in the record
  * (C1826), and a launch brings back once each readable bite a copy set
- * aside holds that neither the record nor any copy names (`restoreCopies`).
+ * aside holds that the record names neither as a bite nor as undone, and
+ * no copy marks undone: one home doesn't hold yet only with its audio on
+ * the shelf (`restoreCopies`).
  *
  * The store wakes itself when the earliest hold runs out, so the voice lane
  * copies a bite whose Undo closed with nobody on the screen.
@@ -558,8 +560,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /**
    * Brings back into the record, once, every bite a build set aside whole
-   * with its record or its keeping notes (GWB26, #3731: before GWB21 any
-   * record it couldn't read; since, one holding a newer build's entry) that
+   * with its record or its keeping notes (GWB26, #3731: any it couldn't
+   * read whole, though only one with entries it could read, such as one
+   * holding a newer build's entry, gives bites back) that
    * this build can read, the record doesn't name, and no copy marks undone;
    * one not yet held by home only with its audio on the shelf, as a keep
    * needs. Once back, the record names it, so a later launch adds nothing.
@@ -612,7 +615,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /**
    * Holds again, to try again, every bite saved on the shelf that the
-   * record still lacks (GWB20); takes off the copy of one it has. A copy
+   * record still lacks (GWB20); takes off the copy of one it names, kept or undone. A copy
    * this build can't read, or whose audio is gone, stays as found, and one
    * the shelf won't read is passed over, the rest read all the same.
    */
