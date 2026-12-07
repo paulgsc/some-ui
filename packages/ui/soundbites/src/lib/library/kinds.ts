@@ -15,8 +15,8 @@
  */
 import { assertNever, dayOf, formatDay, weekNumber } from "@some-ui/core-utils"
 
-import type { MatchMethod } from "./take-ofs"
-import { MATCH_METHODS, TAKE_OFS } from "./take-ofs"
+import type { MatchMethod, UnplacedReason } from "./take-ofs"
+import { MATCH_METHODS, TAKE_OFS, UNPLACED_REASONS } from "./take-ofs"
 
 export { TAKE_OFS }
 
@@ -108,6 +108,11 @@ export type AboutPortWords = {
   readonly atPlay: (period: number, clock: string | undefined) => string
   /** A bite home looked for a play for and found none. */
   readonly noPlay: string
+  /** A bite about a game today that home placed in its game by time (GWB22). */
+  readonly placedByTime: string
+  /** One home couldn't place, by why; `notPlaced` when it said no reason. */
+  readonly unplaced: Readonly<Record<UnplacedReason, string>>
+  readonly notPlaced: string
   readonly soundbiteFrom: (source: string) => string
 }
 
@@ -174,6 +179,12 @@ function biteMoment(
     case "unmatched": {
       return words.noPlay
     }
+    case "unplaced": {
+      const reason = UNPLACED_REASONS.find(
+        (each) => each === fields.matchReason
+      )
+      return reason === undefined ? words.notPlaced : words.unplaced[reason]
+    }
     case "not-a-play":
     case "no-scenario": {
       return said
@@ -203,8 +214,11 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
     }
   },
   scene: () => ({ kind: "drama", topic: null, parts: [] }),
-  game: ({ ref, fields = {} }, names, words) => {
+  game: ({ ref: told, fields = {} }, names, words) => {
     const day = dayAtOrNull(fields.started)
+    // A bite about a game today is about the game home placed it in, once
+    // it has (`placedGame`, GWB22); its own ref names only its day.
+    const ref = fields.placedGame ?? told
     // Home names the game it fetched (`label`); else the build; else its day.
     const label =
       fields.label ??
@@ -224,7 +238,13 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
     return {
       kind: "bite",
       topic: ref === "" ? null : topicOf(`game:${ref}`, label),
-      parts: present([half, biteMoment(fields, words), scenario, unit]),
+      parts: present([
+        fields.placedFrom === undefined ? null : words.placedByTime,
+        half,
+        biteMoment(fields, words),
+        scenario,
+        unit,
+      ]),
     }
   },
   soundbite: ({ ref }, _names, words) => ({

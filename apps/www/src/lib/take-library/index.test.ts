@@ -360,6 +360,36 @@ describe("one home for every take", () => {
               match: { method: "unmatched", play: { period: "third" } },
             },
           },
+          // A bite about a game today, placed in its game by time (GWB22).
+          {
+            ...studio,
+            id: "b5",
+            kind: "game",
+            ref: "day:2026-12-07",
+            about: {
+              key: "game:401772",
+              game: "401772",
+              placedFrom: "day:2026-12-07",
+              label: "NE @ CHI",
+              bite: null,
+              match: { method: "nearest", reason: null, play: null },
+            },
+          },
+          // One home couldn't place, and why; a day that isn't one reads as none.
+          {
+            ...studio,
+            id: "b6",
+            kind: "game",
+            ref: "day:2026-12-07",
+            about: {
+              key: null,
+              game: null,
+              placedFrom: "day:someday",
+              label: null,
+              bite: null,
+              match: { method: "unplaced", reason: "several_in_play" },
+            },
+          },
           {
             ...studio,
             id: "d1",
@@ -379,6 +409,8 @@ describe("one home for every take", () => {
     )
     expect(page?.takes.map(({ of }) => of)).toEqual([
       "studio",
+      "game",
+      "game",
       "game",
       "game",
       "game",
@@ -414,8 +446,21 @@ describe("one home for every take", () => {
     // with it.
     expect(page?.takes[6]?.fields).toEqual({})
     expect(page?.takes[7]?.fields).toEqual({ matchedBy: "unmatched" })
+    expect(page?.takes[8]).toMatchObject({
+      ref: "day:2026-12-07",
+      fields: {
+        label: "NE @ CHI",
+        placedFrom: "day:2026-12-07",
+        placedGame: "401772",
+        matchedBy: "nearest",
+      },
+    })
+    expect(page?.takes[9]?.fields).toEqual({
+      matchedBy: "unplaced",
+      matchReason: "several_in_play",
+    })
     // A deleted take keeps no ref; it still shows, as deleted.
-    expect(page?.takes[8]).toMatchObject({ ref: "", status: "deleted" })
+    expect(page?.takes[10]).toMatchObject({ ref: "", status: "deleted" })
   })
 
   it("says a home that lists Studio's alone, as a home before epoch 19 answers", () => {

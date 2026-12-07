@@ -144,6 +144,20 @@ describe("sending voice notes home", () => {
     ])
   })
 
+  it("sends a bite about a game today by its day, with the phone's offset from UTC (GWB22)", async () => {
+    const bite: VoiceOut = {
+      ...note("b2"),
+      of: "game",
+      ref: "day:2026-12-07",
+      fields: { how: "said-first", strip: "", tz: "-480" },
+    }
+    const h = home()
+    await exchange(port([bite]), h.send)
+    expect(h.sent.map(({ path }) => path)).toEqual([
+      "/voice-notes/b2?of=game&ref=day%3A2026-12-07&at=2026-10-25T03%3A10%3A00.000Z&how=said-first&strip=&tz=-480",
+    ])
+  })
+
   it("takes a replay home answers unchanged as held, and sends nothing held again", async () => {
     const p = port([note("n1")])
     const replay = home((id, body) => ({

@@ -65,6 +65,35 @@ describe("what each kind's take is about, through its port", () => {
     expect(line("game", "999", {})).toBe("A game")
   })
 
+  it("says a bite about a game today by the game home placed it in, or why it couldn't (GWB22)", () => {
+    const started = "2026-11-16T21:00:00Z"
+    expect(
+      line("game", "day:2026-11-16", {
+        started,
+        placedFrom: "day:2026-11-16",
+        placedGame: "401772",
+        matchedBy: "unmatched",
+      })
+    ).toBe(
+      `49ers vs Rams · ${ABOUT_WORDS.placedByTime} · ${ABOUT_WORDS.noPlay}`
+    )
+    const unplaced = (reason?: string): string =>
+      line("game", "day:2026-11-16", {
+        started,
+        matchedBy: "unplaced",
+        ...(reason === undefined ? {} : { matchReason: reason }),
+      })
+    expect(unplaced("no_game_in_play")).toMatch(
+      /^A game on .+ · No game was on when it was said$/
+    )
+    expect(unplaced("several_in_play")).toMatch(
+      /· Several games were on when it was said$/
+    )
+    // A reason this phone doesn't know, or none, says only that.
+    expect(unplaced("later")).toMatch(/· Not placed in a game$/)
+    expect(unplaced()).toMatch(/· Not placed in a game$/)
+  })
+
   it("says the half a bite was in, and the unit it is about (#3049)", () => {
     const named: TakeNames = {
       ...NAMES,

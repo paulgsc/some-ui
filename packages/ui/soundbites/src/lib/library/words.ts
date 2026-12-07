@@ -30,7 +30,8 @@ const takes = (n: number): string => counted(n, "take")
 /**
  * What the kinds' ports say that isn't data (`./kinds`): a week, a
  * teleprompter read, a game named only by its day, the play a bite was
- * matched to or that none was found, a soundbite's start.
+ * matched to or that none was found, a bite home placed in a game by its
+ * time or couldn't, a soundbite's start.
  */
 export const ABOUT_WORDS: AboutPortWords = {
   week: (n) => `Week ${String(n)}`,
@@ -39,6 +40,12 @@ export const ABOUT_WORDS: AboutPortWords = {
   aGame: "A game",
   atPlay: playClockWords,
   noPlay: "Not matched to a play",
+  placedByTime: "Placed in its game by when it was said",
+  unplaced: {
+    no_game_in_play: "No game was on when it was said",
+    several_in_play: "Several games were on when it was said",
+  },
+  notPlaced: "Not placed in a game",
   soundbiteFrom: (source) =>
     source === "direct" ? "Recorded on Soundbites" : "Recorded from a lesson",
 }

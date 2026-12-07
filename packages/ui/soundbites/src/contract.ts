@@ -21,5 +21,5 @@ export { HEARING_TIMING } from "./lib/idea/hearing-timing"
 /** Each kind of take home keeps, as home names it (Takes, TAKES20). */
 export { TAKE_OFS } from "./lib/library/take-ofs"
 
-/** How home matched a game bite to its play, or why not (GWB14). */
-export { MATCH_METHODS } from "./lib/library/take-ofs"
+/** How home matched a game bite to its play, or why not (GWB14, GWB22). */
+export { MATCH_METHODS, UNPLACED_REASONS } from "./lib/library/take-ofs"
