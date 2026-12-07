@@ -116,6 +116,10 @@ describe("CLO3: a live check-in ends at the first of: a later check-in, a record
     expect(observed(at(MON, 19), w)).toEqual({ src: "said", checkIn: rest })
     expect(observed(at(MON, 19, 40), w)).toEqual({ src: "none" })
   })
+  it("a change of fact ends a check-in that started between five-minute steps on time", () => {
+    const rest = said({ from: at(MON, 8, 28), kind: "rest" })
+    expect(spanEnd(rest, world(at(MON, 12)))).toBe(at(MON, 8, 30))
+  })
   it("a change of fact: rest said before the drive stops where the drive starts", () => {
     const early = said({ from: at(MON, 7), kind: "rest" })
     expect(spanEnd(early, world(at(MON, 12)))).toBe(at(MON, 8, 30))

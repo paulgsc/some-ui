@@ -133,10 +133,15 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
         c.from < r.from + r.minutes
     )
   }
+  // Only a check-in still in force where it starts counts: a later save over it supersedes it.
+  const inForce = (c: CheckIn): boolean => {
+    const o = observed(c.from, world, factAt)
+    return o?.src === "said" && o.checkIn === c
+  }
   const sessions: Array<Minute> = [
     ...recorded.map((r) => r.from),
     ...checkIns
-      .filter((c) => c.kind === "practice" && !recordedIn(c))
+      .filter((c) => c.kind === "practice" && inForce(c) && !recordedIn(c))
       .map((c) => c.from),
   ].filter(onDay)
   const isPlanned = (m: Minute): boolean =>

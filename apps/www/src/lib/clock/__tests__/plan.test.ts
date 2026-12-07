@@ -130,6 +130,23 @@ describe("CLO5: the kept plan changes only by a re-plan, and only from then on",
     })
   }
 
+  it("a re-plan keeps the day's dose, counting hours already planned before it", () => {
+    const sat = 5
+    const off = freeze(sat, facts(), CLOCK_POLICY, at(sat, 6))
+    const shifted = facts({
+      shiftOn: (d) =>
+        d === sat
+          ? { from: at(sat, 12), until: at(sat, 17), source: "corrected" }
+          : facts().shiftOn(d),
+    })
+    const v2 = replan(off, shifted, CLOCK_POLICY, at(sat, 12))
+    const hours = new Set<number>()
+    v2.cells.forEach((c, i) => {
+      if (c?.k === "planned") hours.add(Math.floor((i * STEP) / 60))
+    })
+    expect(hours.size).toBeLessThanOrEqual(CLOCK_POLICY.dose.perDay)
+  })
+
   it("nothing changes when the facts didn't", () => {
     expect(factsChangedSince(kept, facts(), CLOCK_POLICY, at(0, 12))).toBe(
       false

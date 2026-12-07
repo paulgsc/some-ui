@@ -75,7 +75,8 @@ export function spanEnd(
       : cap.sleepBeforeWork
   const end = c.from + (c.kind === "sleep" ? sleepCap : cap.other)
   const start = factKey(factAt(c.from))
-  for (let m = c.from + STEP; m < end; m += STEP)
+  // Facts change on the plan's grid: scan its boundaries, not the check-in's minute offset.
+  for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < end; m += STEP)
     if (factKey(factAt(m)) !== start) return m
   return end
 }
