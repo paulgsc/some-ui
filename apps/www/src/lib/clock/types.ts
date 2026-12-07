@@ -40,7 +40,7 @@ export type Kind =
 export type PracticeId = "topik" | "rust-rounds" | "interview"
 
 /** How far a recorded session got, as the practice app reports it. */
-type Reached = "opened" | "stayed" | "exercised" | "finished"
+export type Reached = "opened" | "stayed" | "exercised" | "finished"
 
 /** A shift from the timesheet photo, or the owner's correction of one day. */
 export type Shift = Span & { readonly source: "timesheet" | "corrected" }

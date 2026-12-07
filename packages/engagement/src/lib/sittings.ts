@@ -1,0 +1,123 @@
+/**
+ * Sittings (CLK15): the stretches the owner spent on an affordance, from its
+ * `left`s, as Clock counts practice. Pure over the rows home serves.
+ *
+ * Per pipeline, affordance and surface, in `at` order, a sitting runs from
+ * the first `left`'s `startedAt` to the last one's `at`:
+ *
+ * - a `left` whose `next` stays in the affordance (`nextStep`: `within` or
+ *   `again`) carries the sitting on;
+ * - one whose `next` leaves it (`out`) ends it;
+ * - one with no `next` (the app put away) pauses it: the affordance's next
+ *   `left`, if its place came on within `rejoinMs` of that `at`, carries
+ *   the same sitting on, and otherwise the sitting ended there.
+ *
+ * A carried-on sitting whose next `left` began more than `rejoinMs` after
+ * the last ended too: rows between them were lost, so what happened in the
+ * gap is not known. A sitting's `ending` is what leaving at its last place
+ * means (`flowEnding`), null for an affordance that is no flow. Rows of an
+ * affordance the registry doesn't list, or has retired, and rows whose
+ * times don't read, are left out.
+ *
+ * Promise CLS1: held by `__tests__/sittings.test.ts`.
+ */
+import type { EngagementEvent, Surface } from "@engagement/lib/events"
+import type { FlowEnding } from "@engagement/lib/flow"
+import { flowEnding, nextStep } from "@engagement/lib/flow"
+import type { Affordance, Pipeline } from "@engagement/lib/registry"
+import { findAffordance } from "@engagement/lib/registry"
+
+/** A `left` as home serves it: the event, without its kind. */
+export type SittingLeft = Omit<
+  Extract<EngagementEvent, { kind: "left" }>,
+  "kind"
+>
+
+/** A stretch on one affordance, from its first place on screen to its last left. */
+export type Sitting = {
+  readonly pipeline: string
+  readonly affordance: string
+  readonly surface: Surface
+  /** The first `left`'s `startedAt` (ISO 8601). */
+  readonly from: string
+  /** The last `left`'s `at` (ISO 8601). */
+  readonly until: string
+  /** The place its last `left` named. */
+  readonly place: string
+  readonly ending: FlowEnding | null
+}
+
+type Row = {
+  readonly left: SittingLeft
+  readonly startedMs: number
+  readonly atMs: number
+}
+
+/** A sitting being read: going on, or paused when the app was put away. */
+type Open = {
+  readonly first: Row
+  readonly last: Row
+}
+
+/** The sittings `lefts` hold, under `pipelines`, earliest first. */
+export function sittingsOf(
+  lefts: ReadonlyArray<SittingLeft>,
+  pipelines: ReadonlyArray<Pipeline>,
+  rejoinMs: number
+): ReadonlyArray<Sitting> {
+  const groups = new Map<string, { affordance: Affordance; rows: Array<Row> }>()
+  for (const left of lefts) {
+    const affordance = findAffordance(
+      pipelines,
+      left.pipeline,
+      left.affordance,
+      left.surface
+    )
+    const startedMs = Date.parse(left.startedAt)
+    const atMs = Date.parse(left.at)
+    if (
+      affordance === undefined ||
+      affordance.retired === true ||
+      Number.isNaN(startedMs) ||
+      Number.isNaN(atMs)
+    )
+      continue
+    const key = `${left.pipeline}\n${left.affordance}\n${left.surface}`
+    const group = groups.get(key) ?? { affordance, rows: [] }
+    group.rows.push({ left, startedMs, atMs })
+    groups.set(key, group)
+  }
+  const sittings: Array<Sitting> = []
+  for (const { affordance, rows } of groups.values()) {
+    const close = ({ first, last }: Open): void => {
+      sittings.push({
+        pipeline: first.left.pipeline,
+        affordance: first.left.affordance,
+        surface: first.left.surface,
+        from: first.left.startedAt,
+        until: last.left.at,
+        place: last.left.place,
+        ending: flowEnding(affordance, last.left.place),
+      })
+    }
+    let open: Open | null = null
+    for (const row of [...rows].sort(
+      (a, b) => a.atMs - b.atMs || a.startedMs - b.startedMs
+    )) {
+      const was: Open | null = open
+      const rejoins = was !== null && row.startedMs - was.last.atMs <= rejoinMs
+      if (was !== null && !rejoins) close(was)
+      const now: Open = { first: rejoins ? was.first : row, last: row }
+      const { next } = row.left
+      const leaves = next !== undefined && nextStep(affordance, next) === "out"
+      if (leaves) close(now)
+      open = leaves ? null : now
+    }
+    if (open !== null) close(open)
+  }
+  return sittings.sort(
+    (a, b) =>
+      Date.parse(a.from) - Date.parse(b.from) ||
+      Date.parse(a.until) - Date.parse(b.until)
+  )
+}

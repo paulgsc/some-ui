@@ -1,0 +1,162 @@
+import type { Sitting } from "@some-ui/engagement"
+import { findAffordance, PIPELINES } from "@some-ui/engagement"
+import { describe, expect, it } from "vitest"
+
+import { fold } from "@/lib/clock/fold"
+import { clockDay } from "@/lib/clock/nudge"
+import { freeze } from "@/lib/clock/plan-version"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { practiceOn, sessionsOn } from "@/lib/clock/reckon"
+import { recordedOf } from "@/lib/clock/recorded"
+import { instantOf } from "@/lib/clock/time"
+import type { Happened, Minute } from "@/lib/clock/types"
+
+import { at, facts, said, world } from "./world"
+
+const MON = 0
+
+/** A sitting of `affordance` from `from` to `until`, ending as `ending` says. */
+const sitting = (
+  from: Minute,
+  until: Minute,
+  over: Partial<Sitting> = {}
+): Sitting => ({
+  pipeline: "rust-rounds",
+  affordance: "card",
+  surface: "apk",
+  from: instantOf(from).toISOString(),
+  until: instantOf(until).toISOString(),
+  place: "read",
+  ending: "part-way",
+  ...over,
+})
+
+describe("CLS2: Clock's sources", () => {
+  it("names only affordances the registry lists, live, each a flow", () => {
+    for (const [practice, sources] of Object.entries(CLOCK_POLICY.sources)) {
+      expect(sources.length, practice).toBeGreaterThan(0)
+      for (const s of sources) {
+        const a = findAffordance(PIPELINES, s.pipeline, s.affordance, s.surface)
+        expect(a, `${practice}: ${s.pipeline}/${s.affordance}`).toBeDefined()
+        expect(a?.retired, s.affordance).toBeUndefined()
+        expect(a?.flow, s.affordance).toBeDefined()
+      }
+    }
+  })
+
+  it("gives each affordance to one practice at most", () => {
+    const keys = Object.values(CLOCK_POLICY.sources)
+      .flat()
+      .map((s) => `${s.pipeline}/${s.affordance}/${s.surface}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe("CLS2: sittings as recorded practice", () => {
+  it("is the practice its source names, in Clock's minutes", () => {
+    expect(
+      recordedOf(
+        [
+          sitting(at(MON, 19), at(MON, 19, 25)),
+          sitting(at(MON, 20), at(MON, 20, 5), {
+            pipeline: "topik",
+            affordance: "ready-set",
+            place: "summary",
+            ending: "finished",
+          }),
+          sitting(at(MON, 21), at(MON, 21, 40), {
+            pipeline: "jobs",
+            affordance: "interview-week",
+            ending: "exercised",
+          }),
+        ],
+        CLOCK_POLICY
+      )
+    ).toEqual([
+      {
+        from: at(MON, 19),
+        minutes: 25,
+        practice: "rust-rounds",
+        reached: "stayed",
+      },
+      { from: at(MON, 20), minutes: 5, practice: "topik", reached: "finished" },
+      {
+        from: at(MON, 21),
+        minutes: 40,
+        practice: "interview",
+        reached: "exercised",
+      },
+    ])
+  })
+
+  it("is stayed from stayedMinutes on, and opened short of it, when it finished and exercised nothing", () => {
+    const { stayedMinutes } = CLOCK_POLICY
+    const reached = (minutes: number, ending: Sitting["ending"]): string =>
+      recordedOf(
+        [sitting(at(MON, 19), at(MON, 19, minutes), { ending })],
+        CLOCK_POLICY
+      )[0]?.reached ?? "none"
+    expect(reached(stayedMinutes, "part-way")).toBe("stayed")
+    expect(reached(stayedMinutes - 1, "part-way")).toBe("opened")
+    expect(reached(stayedMinutes - 1, null)).toBe("opened")
+    expect(reached(1, "exercised")).toBe("exercised")
+  })
+
+  it("leaves out a sitting no source names", () => {
+    expect(
+      recordedOf(
+        [
+          sitting(at(MON, 19), at(MON, 19, 30), { affordance: "week-ticket" }),
+          sitting(at(MON, 19), at(MON, 19, 30), { surface: "web" }),
+        ],
+        CLOCK_POLICY
+      )
+    ).toEqual([])
+  })
+})
+
+describe("CLS2: what Clock reads of recorded practice", () => {
+  const recorded = recordedOf(
+    [sitting(at(MON, 19, 10), at(MON, 19, 40), { ending: "exercised" })],
+    CLOCK_POLICY
+  )
+
+  it("fold keeps it as happened", () => {
+    expect(fold([], [], recorded).happened.recorded).toEqual(recorded)
+    expect(fold([]).happened.recorded).toEqual([])
+  })
+
+  it("counts it as done, and it supersedes a check-in of the same practice inside it", () => {
+    const checkIn = said({
+      from: at(MON, 19),
+      until: at(MON, 20),
+      kind: "practice",
+      practice: "rust-rounds",
+    })
+    const other = said({
+      from: at(MON, 21),
+      until: at(MON, 22),
+      kind: "practice",
+      practice: "topik",
+    })
+    const happened: Partial<Happened> = {
+      ...fold([], [], recorded).happened,
+      checkIns: [checkIn, other],
+    }
+    const w = world(at(MON, 23), happened)
+    expect(sessionsOn(MON, w)).toEqual([
+      { from: at(MON, 19, 10), practice: "rust-rounds" },
+      { from: at(MON, 21), practice: "topik" },
+    ])
+    const kept = freeze(MON, facts(), CLOCK_POLICY, at(MON, 6))
+    expect(practiceOn(kept, w).done).toBe(2)
+  })
+
+  it("marks the reminder's planned hours of its practice done that day", () => {
+    const known = fold([], [], recorded)
+    const day = clockDay(known, at(MON, 19, 45), CLOCK_POLICY)
+    for (const p of day.planned)
+      if (p.practice === "rust-rounds" && p.at < instantOf(at(MON + 1, 0)))
+        expect(p.done).toBe(true)
+  })
+})
