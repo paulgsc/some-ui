@@ -41,7 +41,7 @@
  *   brings back shows on no screen while the shelf won't read its saved
  *   copy or audio (said to the log), its copy, audio and any set-aside
  *   note of it kept, and a live note too while the shelf won't read the
- *   copy; or while this build can't read the copy as
+ *   copy at launch; or while this build can't read the copy as
  *   that bite and no note of it brings it back (another build's, say: said
  *   nowhere), its copy and audio kept (GWB29, #3769); keeping
  *   notes left

@@ -925,6 +925,25 @@ describe("GB2: a bite storage refused, across a restart (GWB20)", () => {
     expect(store.getSnapshot()).toEqual([answered])
   })
 
+  it("clears the note of an undone bite though the shelf won't read its saved copy (GWB29)", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    storage.map.set(
+      "some-ui:game-bites",
+      JSON.stringify([{ id: "b1", undoneAt: T0 }])
+    )
+    storage.map.set("some-ui:game-bites.keeping", JSON.stringify([bite("b1")]))
+    await shelf.put("b1", new Blob(["said"]))
+    await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    const get = shelf.get
+    shelf.get = (key): Promise<Blob | null> =>
+      key === "parked:b1" ? Promise.reject(new Error("not now")) : get(key)
+    const { store } = await relaunch(storage, shelf)
+    // Undone stays undone: no note left to show it as being kept.
+    expect(store.places()).toEqual([])
+    expect(storage.map.get("some-ui:game-bites.keeping")).toBe("[]")
+  })
+
   it("takes off the saved copy of a bite the record already has, and leaves one it can't read", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()

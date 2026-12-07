@@ -637,7 +637,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         // what was said of it since this note was written. A copy that
         // isn't that bite's leaves the note to bring it back (GWB29,
         // #3769), and one the shelf won't read now keeps its note for a
-        // later launch to weigh again.
+        // later launch to weigh again, unless the record names the bite
+        // (kept or undone), when the note can do nothing.
         const copies = new Map<string, "saved" | "not" | "unread">()
         for (const { id } of notes) copies.set(id, await savedCopy(id, read))
         const found = notes.filter(
