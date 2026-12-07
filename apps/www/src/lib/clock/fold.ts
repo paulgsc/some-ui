@@ -12,6 +12,7 @@ import type {
   ClockEvent,
   Day,
   Facts,
+  Game,
   Happened,
   PlanVersion,
   Shift,
@@ -47,7 +48,11 @@ const ofKind =
   (r: ClockRecord): r is Of<K> =>
     r.kind === kind
 
-export function fold(records: ReadonlyArray<ClockRecord>): Known {
+/** What `records` hold, with `games`, the season as home last gave it (`season-home`). */
+export function fold(
+  records: ReadonlyArray<ClockRecord>,
+  games: ReadonlyArray<Game> = []
+): Known {
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
   // A day's newest plan: the highest version, the later record on a tie.
@@ -74,8 +79,7 @@ export function fold(records: ReadonlyArray<ClockRecord>): Known {
     facts: {
       shiftOn,
       events: [...events.values()].map((r): ClockEvent => r.body),
-      // The season reaches Clock with CLK8's phone half.
-      games: [],
+      games,
     },
     happened: {
       recorded: [],

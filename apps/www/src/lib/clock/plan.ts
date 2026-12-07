@@ -104,7 +104,7 @@ export function plan(
     put(rel(g.kickoff), rel(g.kickoff) + g.minutes, {
       k: "fact",
       kind: "leisure",
-      label: "Niners game",
+      label: g.label,
       source: "schedule",
     })
 
