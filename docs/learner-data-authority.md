@@ -952,7 +952,9 @@ note and stays when home refused it, and that a copy nothing names is swept
 (`lib/voice-home/__tests__/runtime.test.ts`); that a note counts as home's
 only once home answers with its SHA-256, that a replay counts as held, that
 other audio under its id or a field home won't take is a refusal kept and
-never sent again, and that a body home did not get or a forgotten phone
+never sent again unasked (the owner's Try again marks it to go once its store
+offers it again, and only the same audio is copied over its copy there, VO2
+in `lib/voice-home/model.ts`), and that a body home did not get or a forgotten phone
 refuses nothing (`home.test.ts`); and that the copies' store is reached only
 from the voice lane, a copy made only in `voice-copy.ts`, the watch started
 only from the lane's hook and the scene notes read for home only there
@@ -1184,13 +1186,16 @@ was silent, so the run ended as if all had gone.
 - _Claim:_ on a paired phone, the count Settings says waits
   (`voiceLane.useCounts`) is only notes this phone can still copy or send;
   one it can never send is named with why (`unsentLines`: gone from this
-  phone, as the Jobs notes let go before LG1 are), and a run whose copy pass left a
+  phone, as the Jobs notes let go before LG1 are; and each note home refused
+  is listed with why, until its store lists it no more, VO2 in
+  `lib/voice-home/model.ts`, GWB23), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
   fault, `fault`, before its lack of room, `room`), which `laneView` words.
 - _Family:_ every source state of a note: still on the phone; a Jobs note a
   Drive share carried, copied before or not; its audio gone; its
   copy refused by the shelf (no room), by storage that won't keep the record,
-  or by an error; and every outcome of the exchange after the pass (sent all,
+  or by an error; refused by home, of each refusal kind, tried again or
+  not; and every outcome of the exchange after the pass (sent all,
   home forgot the phone, home answered otherwise), with a run before it or
   none.
 - _Proof:_ `lib/home-link/__tests__/voice-copy.test.ts` (a Jobs note a Drive

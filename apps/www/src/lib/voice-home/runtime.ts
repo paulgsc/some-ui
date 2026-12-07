@@ -75,10 +75,15 @@ export type VoiceHome = {
    */
   copy: (note: VoiceOut, audio: Blob) => Promise<CopyEnd>
   /**
-   * Tries a refused note again, at the owner's ask (GWB23): it waits once
-   * more, or, its recording gone, is offered again by its store.
+   * Tries a refused note again, at the owner's ask (GWB23): its store offers
+   * it again on the next pass, and it waits once copied.
    */
   retry: (id: string) => void
+  /**
+   * Forgets the refusals of `ids`, notes their stores, read, list no more:
+   * the owner deleted them where they were recorded.
+   */
+  delist: (ids: ReadonlyArray<string>) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
   /** The notes home answered deleted for good that this launch holds back. */
@@ -182,16 +187,16 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       if (settled(state, note.id) || copying.has(note.id)) return "copied"
       copying.add(note.id)
       try {
-        // Never over a different recording kept under the same id: only the
-        // same audio may be copied again (GWB23).
-        const kept = await shelf.get(note.id)
+        // A refused note tried again: its copy here is copied over only by
+        // the same audio (GWB23). Other audio leaves it refused, as it was.
+        const retrying = state.refused.some(({ id }) => id === note.id)
+        const kept = retrying ? await shelf.get(note.id) : null
         if (
           kept !== null &&
           (await ports.encode(kept)).sha256 !==
             (await ports.encode(audio)).sha256
         ) {
-          // Left as it is, and said to the log: the note stays unsettled, so
-          // each pass offers it again and finds the same.
+          apply({ kind: "unretried", id: note.id })
           reportFailure({
             port: "voice notes (a copy under another recording's name)",
             error: toIntentError(
@@ -214,6 +219,9 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     },
     retry(id): void {
       apply({ kind: "retried", id })
+    },
+    delist(ids): void {
+      if (ids.length > 0) apply({ kind: "delisted", ids })
     },
     deletedHeldBack: new Map(),
     keeping: {

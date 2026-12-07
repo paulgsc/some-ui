@@ -284,26 +284,73 @@ describe("a note home refused, tried again (GWB23)", () => {
     sha256: `sha-of-${await blob.text()}`,
   })
 
-  it("waits again with the copy it kept, at the owner's ask", async () => {
+  /** A home with `n1` copied as `audio`, then refused `because`. */
+  async function refused(
+    because: "fields" | "other-recording" | "gone",
+    audio = "a"
+  ): Promise<{
+    home: ReturnType<typeof createVoiceHome>
+    s: ReturnType<typeof shelf>
+    storage: ReturnType<typeof memoryStorage>
+  }> {
     const s = shelf()
-    const home = createVoiceHome({
-      storage: memoryStorage(),
-      shelf: s,
-      encode,
-      now,
-    })
-    await home.copy(note("n1"), new Blob(["a"]))
-    home.keeping.answered({
-      kind: "refused",
-      id: "n1",
-      why: "x",
-      because: "fields",
-    })
+    const storage = memoryStorage()
+    const home = createVoiceHome({ storage, shelf: s, encode: byText, now })
+    await home.copy(note("n1"), new Blob([audio]))
+    home.keeping.answered({ kind: "refused", id: "n1", why: "x", because })
+    return { home, s, storage }
+  }
+
+  it("keeps its copy, named, until its store offers it again, then waits as offered now", async () => {
+    const { home, s, storage } = await refused("fields")
     expect(home.settled("n1")).toBe(true)
     home.retry("n1")
+    expect(home.settled("n1")).toBe(false)
+    expect(home.getSnapshot().waiting).toEqual([])
+    // A relaunch reads it still refused, and its sweep spares the copy.
+    const next = createVoiceHome({ storage, shelf: s, encode: byText, now })
+    expect(next.getSnapshot().refused).toMatchObject([
+      { id: "n1", retrying: true },
+    ])
+    s.held.set("stray", new Blob(["z"]))
+    next.sweep()
+    await vi.waitFor(() => {
+      expect(s.held.has("stray")).toBe(false)
+    })
+    expect(s.held.has("n1")).toBe(true)
+    // Its store offers it again, its fields as they are now.
+    const offered = { ...note("n1"), fields: { scenario: "in.sack" } }
+    await expect(next.copy(offered, new Blob(["a"]))).resolves.toBe("copied")
+    expect(next.getSnapshot().refused).toEqual([])
+    expect(next.getSnapshot().waiting).toEqual([offered])
+  })
+
+  it("stays refused, its copy as it was, when other audio is offered under its id", async () => {
+    const { home, s } = await refused("other-recording", "the first")
+    home.retry("n1")
+    await expect(home.copy(note("n1"), new Blob(["another"]))).resolves.toBe(
+      "unkept"
+    )
+    await expect(s.held.get("n1")?.text()).resolves.toBe("the first")
+    expect(home.settled("n1")).toBe(true)
+    expect(home.getSnapshot().refused[0]?.retrying).toBeUndefined()
+    // Asked again, the same audio goes.
+    home.retry("n1")
+    await expect(home.copy(note("n1"), new Blob(["the first"]))).resolves.toBe(
+      "copied"
+    )
+    expect(home.getSnapshot().waiting.map(({ id }) => id)).toEqual(["n1"])
+  })
+
+  it("forgets a refusal its store lists no more, and its copy goes at the next sweep", async () => {
+    const { home, s } = await refused("fields")
+    home.retry("n1")
+    home.delist(["n1"])
     expect(home.getSnapshot().refused).toEqual([])
-    expect(home.getSnapshot().waiting).toEqual([note("n1")])
-    await expect(home.keeping.audio("n1")).resolves.not.toBeNull()
+    home.sweep()
+    await vi.waitFor(() => {
+      expect(s.held.has("n1")).toBe(false)
+    })
   })
 
   it("is offered again by its store when its recording was gone", async () => {
@@ -323,23 +370,7 @@ describe("a note home refused, tried again (GWB23)", () => {
     home.retry("n1")
     expect(home.getSnapshot().waiting).toEqual([])
     expect(home.settled("n1")).toBe(false)
-  })
-
-  it("never copies over a different recording kept under the same id", async () => {
-    const s = shelf()
-    s.held.set("n1", new Blob(["the first"]))
-    const home = createVoiceHome({
-      storage: memoryStorage(),
-      shelf: s,
-      encode: byText,
-      now,
-    })
-    await expect(home.copy(note("n1"), new Blob(["another"]))).resolves.toBe(
-      "unkept"
-    )
-    await expect(s.held.get("n1")?.text()).resolves.toBe("the first")
-    await expect(home.copy(note("n1"), new Blob(["the first"]))).resolves.toBe(
-      "copied"
-    )
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("copied")
+    expect(home.getSnapshot().waiting).toEqual([note("n1")])
   })
 })

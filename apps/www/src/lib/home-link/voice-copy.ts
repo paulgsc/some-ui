@@ -16,7 +16,8 @@ import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
 
 import { pairing } from "./index"
-import { candidates, readStores } from "./voice-candidates"
+import type { Candidate } from "./voice-candidates"
+import { candidates, readNow, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
 import { reported } from "./voice-report"
 
@@ -26,6 +27,24 @@ export function unsendable(
   settled: (id: string) => boolean
 ): Unsendable {
   return { gone: [...pass.gone].filter((id) => !settled(id)).length }
+}
+
+/**
+ * Forgets the refusals of notes their stores list no more (VO2): the owner
+ * deleted them where they were recorded, so Settings stops listing them and
+ * their copies go at the next sweep. Only once every store was read (one
+ * that could not be read lists nothing, which is no word that a note
+ * went), and the soundbites by this pass for a refusal that names no kind.
+ */
+function settleRefusals(listed: ReadonlyArray<Candidate>): void {
+  const home = phoneVoiceHome()
+  const ids = new Set(listed.map(({ note }) => note.id))
+  home.delist(
+    home
+      .getSnapshot()
+      .refused.filter(({ id, note }) => readNow(note?.of) && !ids.has(id))
+      .map(({ id }) => id)
+  )
 }
 
 /**
@@ -45,6 +64,7 @@ async function copyAll(): Promise<CopyPass> {
   const all = candidates()
   oweMarks(all)
   settleMarks(all)
+  if (listed) settleRefusals(all)
   for (const { note, audio } of all) {
     if (pairing().kind !== "paired") break
     if (home.settled(note.id)) continue

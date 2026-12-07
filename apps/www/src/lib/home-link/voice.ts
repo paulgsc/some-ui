@@ -45,7 +45,7 @@ import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
-import { useLaneHome } from "./lanes"
+import { askLane, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
 import { candidates, storesRead } from "./voice-candidates"
@@ -194,7 +194,14 @@ export function useRefusals(): {
 } {
   const home = phoneVoiceHome()
   const { refused } = useSyncExternalStore(home.subscribe, home.getSnapshot)
-  return { refused, retry: home.retry }
+  return {
+    refused,
+    // Tried again, it goes with the next send: ask for one now.
+    retry: (id): void => {
+      home.retry(id)
+      askLane(voiceLane)
+    },
+  }
 }
 
 /**

@@ -574,8 +574,17 @@ describe("the voice notes home didn't take (GWB23)", () => {
       words.refusedLine({ id: "n2", why: "home answered 422" }),
     ]
     expect(lines[0]).toMatch(
-      /^A game bite recorded .+: its recording isn't on this phone any more\.$/u
+      /^A game bite recorded .+: its copy for home wasn't on this phone\.$/u
     )
+    // A time that doesn't read is left unsaid.
+    expect(
+      words.refusedLine({
+        id: "n3",
+        why: "x",
+        because: "fields",
+        note: { ...note, at: "later" },
+      })
+    ).toBe("A game bite: home couldn't read what it's about.")
     expect(lines.at(-1)).toBe("A voice note: home didn't take it.")
     // Home's own words never reach the screen.
     expect(lines.filter((line) => MACHINERY.test(line))).toEqual([])

@@ -234,6 +234,13 @@ describe("what this phone keeps on home", () => {
     home.refused = [
       { id: "n1", why: "x", because: "fields", note },
       { id: "n2", why: "x", because: "too-long", note: { ...note, id: "n2" } },
+      {
+        id: "n3",
+        why: "x",
+        because: "gone",
+        note: { ...note, id: "n3" },
+        retrying: true,
+      },
     ]
     await mount()
     expect(screen.getByText("Voice notes home didn't take")).toBeTruthy()
@@ -241,15 +248,17 @@ describe("what this phone keeps on home", () => {
       screen.getByText(/home couldn't read what it's about\.$/)
     ).toBeTruthy()
     const tryAgain = screen.getAllByRole("button", { name: "Try again" })
-    // A note longer than home keeps would be refused again.
+    // A note longer than home keeps would be refused again, and one tried
+    // again already says it goes with the next send.
     expect(tryAgain).toHaveLength(1)
+    expect(screen.getByText("Goes again with the next send.")).toBeTruthy()
     act(() => {
       tryAgain[0]?.click()
     })
     expect(home.retried).toEqual(["n1"])
     expect(
       screen.getByText(
-        "To remove one for good, delete it where you recorded it."
+        "Delete one where you recorded it, and it leaves this list."
       )
     ).toBeTruthy()
     // Nothing here deletes.

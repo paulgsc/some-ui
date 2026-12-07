@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest"
 import type {
   CopyEnd,
   CopyPass,
+  RefusalKind,
   VoiceHomeState,
   VoiceOut,
 } from "@/lib/voice-home/model"
@@ -22,6 +23,7 @@ import {
   NO_ROOM,
   parseVoiceHome,
   passWith,
+  REFUSAL_KINDS,
   runEnd,
   settled,
   stepVoiceHome,
@@ -503,7 +505,58 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
 })
 
 describe("a refusal tried again (GWB23)", () => {
-  it("reads a refusal an earlier build kept, and tries it again through its store", () => {
+  /** `NOTE` copied, then refused `because`. */
+  const refusedAs = (because: RefusalKind): VoiceHomeState =>
+    stepVoiceHome(
+      stepVoiceHome(INITIAL_VOICE_HOME, { kind: "copied", note: NOTE }),
+      { kind: "refused", id: NOTE.id, why: "x", because }
+    )
+
+  it("keeps the note as it waited, and marks it to go again only once, and never one longer than home keeps", () => {
+    for (const because of REFUSAL_KINDS) {
+      const refused = refusedAs(because)
+      expect(refused.refused).toEqual([
+        { id: NOTE.id, why: "x", because, note: NOTE },
+      ])
+      expect(settled(refused, NOTE.id)).toBe(true)
+      const retried = stepVoiceHome(refused, { kind: "retried", id: NOTE.id })
+      if (because === "too-long") {
+        expect(retried).toBe(refused)
+        continue
+      }
+      // Still refused, its copy named, and no longer settled.
+      expect(retried.refused).toMatchObject([{ id: NOTE.id, retrying: true }])
+      expect(retried.waiting).toEqual([])
+      expect(settled(retried, NOTE.id)).toBe(false)
+      expect(stepVoiceHome(retried, { kind: "retried", id: NOTE.id })).toBe(
+        retried
+      )
+      // Its store offers it again: it waits as offered now.
+      const offered = { ...NOTE, fields: { scenario: "in.sack" } }
+      const copied = stepVoiceHome(retried, { kind: "copied", note: offered })
+      expect(copied.refused).toEqual([])
+      expect(copied.waiting).toEqual([offered])
+      // Other audio under its id: refused again, as before the ask.
+      expect(
+        stepVoiceHome(retried, { kind: "unretried", id: NOTE.id }).refused
+      ).toEqual(refused.refused)
+    }
+  })
+
+  it("forgets the refusals of notes their stores list no more, tried again or not", () => {
+    const refused = refusedAs("fields")
+    const retried = stepVoiceHome(refused, { kind: "retried", id: NOTE.id })
+    for (const state of [refused, retried]) {
+      expect(
+        stepVoiceHome(state, { kind: "delisted", ids: [NOTE.id] }).refused
+      ).toEqual([])
+      expect(stepVoiceHome(state, { kind: "delisted", ids: ["other"] })).toBe(
+        state
+      )
+    }
+  })
+
+  it("reads a refusal an earlier build kept, and tries it again, its copy still named", () => {
     const earlier = parseVoiceHome(
       JSON.stringify({
         ...INITIAL_VOICE_HOME,
@@ -513,10 +566,30 @@ describe("a refusal tried again (GWB23)", () => {
     if (earlier === null) throw new Error("unread")
     expect(earlier.refused).toEqual([{ id: "n1", why: "x" }])
     const retried = stepVoiceHome(earlier, { kind: "retried", id: "n1" })
-    expect(retried.refused).toEqual([])
-    expect(retried.waiting).toEqual([])
+    expect(retried.refused).toEqual([{ id: "n1", why: "x", retrying: true }])
     expect(settled(retried, "n1")).toBe(false)
-    expect(stepVoiceHome(retried, { kind: "retried", id: "n1" })).toBe(retried)
+    // As kept, and read back.
+    expect(parseVoiceHome(JSON.stringify(retried))?.refused).toEqual(
+      retried.refused
+    )
+  })
+
+  it("keeps a refusal whose note a newer build wrote, and reads the rest of the record", () => {
+    expect(
+      parseVoiceHome(
+        JSON.stringify({
+          ...INITIAL_VOICE_HOME,
+          refused: [
+            {
+              id: "n1",
+              why: "x",
+              because: "fields",
+              note: { ...NOTE, of: "newer" },
+            },
+          ],
+        })
+      )?.refused
+    ).toEqual([{ id: "n1", why: "x", because: "fields" }])
   })
 
   it("keeps a refusal whose kind a newer build wrote, and reads the rest of the record", () => {

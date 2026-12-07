@@ -276,7 +276,7 @@ export const REFUSED = {
   /** A refusal an earlier build kept, without the note it was. */
   unknownKind: "A voice note",
   because: {
-    gone: "its recording isn't on this phone any more.",
+    gone: "its copy for home wasn't on this phone.",
     "too-long": "it's longer than home keeps.",
     "other-recording": "home keeps another recording under its name.",
     fields: "home couldn't read what it's about.",
@@ -284,7 +284,9 @@ export const REFUSED = {
   /** An earlier build's refusal, or a kind this build doesn't know. */
   unknownBecause: "home didn't take it.",
   tryAgain: "Try again",
-  remove: "To remove one for good, delete it where you recorded it.",
+  /** Tried again: it goes once its recording is copied for home again. */
+  retrying: "Goes again with the next send.",
+  remove: "Delete one where you recorded it, and it leaves this list.",
 } as const
 
 /** One refused note's line: what it is, when it was recorded, and why. */
@@ -293,10 +295,8 @@ export function refusedLine(refusal: VoiceRefusal): string {
     refusal.note === undefined
       ? REFUSED.unknownKind
       : REFUSED.kinds[refusal.note.of]
-  const when =
-    refusal.note === undefined
-      ? ""
-      : ` recorded ${lookedAt(Date.parse(refusal.note.at))}`
+  const at = Date.parse(refusal.note?.at ?? "")
+  const when = Number.isNaN(at) ? "" : ` recorded ${lookedAt(at)}`
   const why =
     refusal.because === undefined
       ? REFUSED.unknownBecause

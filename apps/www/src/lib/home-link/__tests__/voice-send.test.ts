@@ -333,6 +333,24 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(waiting()).toBe(0)
   })
 
+  it("VO2: lists a refused note until its store lists it no more, and Try again sends it as its store offers it", async () => {
+    setUp(5, { v1: new Blob(["a"]), v2: new Blob(["b"]) })
+    const refuseAll: HomeCall = () =>
+      Promise.resolve({
+        status: 422,
+        body: JSON.stringify({ error: { code: "invalid", field: "ref" } }),
+      })
+    await sendVoice(refuseAll, AT_PAIRING)
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    expect(home.getSnapshot().refused.map(({ id }) => id)).toEqual(["v1", "v2"])
+    // The owner deletes v2 where it was recorded, and tries v1 again.
+    fakes.jobs = record(["v1"])
+    home.retry("v1")
+    await sendVoice(send, AT_PAIRING)
+    expect(home.getSnapshot()).toMatchObject({ refused: [], held: ["v1"] })
+  })
+
   it("fails as the phone's fault when a note's audio can't be read, and goes on to the next", async () => {
     setUp(5, { broken: new Error("read failed"), v2: new Blob(["b"]) })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({
