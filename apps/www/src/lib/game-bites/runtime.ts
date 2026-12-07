@@ -872,9 +872,15 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
           if (typeof step === "string") throw new BiteRefusedError(step)
           // A saved copy or a keeping note left behind (`unpark` or a note
           // clear refused) goes first: a kill after the record lets the
-          // bite go must find nothing to bring it back from. Refused,
-          // changing nothing, if either can't go.
-          await shelf.remove([`${PARKED_PREFIX}${id}`])
+          // bite go must find nothing to bring it back from. Only a copy
+          // that reads as that bite goes; one this build can't read stays
+          // as found, and the Undo's mark keeps it from bringing the bite
+          // back (GWB30, #3769). Refused, changing nothing, if the shelf
+          // won't read the copy or let it go, or the note can't go.
+          const key = `${PARKED_PREFIX}${id}`
+          const left = await shelf.get(key)
+          if (left !== null && readBite(await left.text())?.id === id)
+            await shelf.remove([key])
           dropNote(id)
           apply({ kind: "undone", id })
           // Undone from here: audio the shelf won't let go stays, named by

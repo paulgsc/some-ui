@@ -15,13 +15,16 @@
  *   newer build wrote) × a reader that throws when told, or a timer (the
  *   store's wake, its retry) that can't be set (GWB27, #3733) × the
  *   device's clock going back (GWB25, #3726) × a record an earlier build
- *   set aside whole (GWB26, #3731).
+ *   set aside whole (GWB26, #3731) × what a saved copy on the shelf holds:
+ *   that bite, another or none (another build's), or what the shelf won't
+ *   read now (GWB30, #3769).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
  *   "GB2", which holds the keeping notes too (copied aside, counted, and
- *   never written over when storage is too full to copy them); KR1's harness
- *   over the store (`lib/__tests__/kept-records.test.ts`).
+ *   never written over when storage is too full to copy them, and Undo
+ *   taking off only a saved copy that reads as that bite, GWB30); KR1's
+ *   harness over the store (`lib/__tests__/kept-records.test.ts`).
  * - Tolerance: a bite in memory only (queued for its keep's turn, or
  *   refused by storage and the shelf both, which the screen says closing
  *   the app loses), or noted with its audio not yet on the shelf, is lost

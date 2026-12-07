@@ -882,6 +882,39 @@ describe("GB2: a bite storage refused, across a restart (GWB20)", () => {
     expect(store.places().map(({ kind }) => kind)).toEqual(["parked"])
   })
 
+  it("leaves on Undo a saved copy that isn't that bite's, which never brings the bite back (GWB30)", async () => {
+    // Another build's copy, which reads as no bite, or one that reads as
+    // another bite, whose only saved form it may be.
+    for (const copy of [
+      '{"id":"b1","newer":true}',
+      JSON.stringify(bite("b2")),
+    ]) {
+      const storage = memoryStorage()
+      const shelf = memoryShelf()
+      const store = createGameBites({ storage, shelf, ...world().ports })
+      await store.keep(bite("b1", T0 + 600_000), new Blob(["said"]))
+      await shelf.put("parked:b1", new Blob([copy]))
+      await expect(store.undo("b1")).resolves.toBe("undone")
+      await expect(shelf.ids()).resolves.toEqual(["parked:b1"])
+      const { store: again } = await relaunch(storage, shelf)
+      expect(again.places()).toEqual([])
+    }
+  })
+
+  it("refuses an Undo, changing nothing, while the shelf won't read its saved copy (GWB30)", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const store = createGameBites({ storage, shelf, ...world().ports })
+    await store.keep(bite("b1", T0 + 600_000), new Blob(["said"]))
+    await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    const get = shelf.get
+    shelf.get = (key): Promise<Blob | null> =>
+      key === "parked:b1" ? Promise.reject(new Error("not now")) : get(key)
+    await expect(store.undo("b1")).rejects.toThrow()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    await expect(shelf.ids()).resolves.toEqual(["b1", "parked:b1"])
+  })
+
   it("takes off the saved copy of a bite the record already has, and leaves one it can't read", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()
