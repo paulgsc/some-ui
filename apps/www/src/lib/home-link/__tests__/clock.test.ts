@@ -24,6 +24,9 @@ type Home = {
   keeps: boolean
 }
 
+/** SQLite's order for text: by code unit, as `ORDER BY` on home sorts it. */
+const binary = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
 const RECORDS = /^\/clock\/records\/([^/?]+)$/
 const RANGE = /^\/clock\/records\?from=(-?\d+)&until=(-?\d+)$/
 
@@ -65,8 +68,8 @@ function home(): Home {
           .sort(
             (a, b) =>
               a.day - b.day ||
-              a.recordedAt.localeCompare(b.recordedAt) ||
-              a.id.localeCompare(b.id)
+              binary(a.recordedAt, b.recordedAt) ||
+              binary(a.id, b.id)
           )
         return Promise.resolve(answer(200, { records }))
       }
@@ -103,8 +106,7 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
     const day0 = ONE_OF_EACH.filter((r) => r.day === 0)
     expect(await dayOn(at, 0)).toEqual({
       records: [...day0].sort(
-        (a, b) =>
-          a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)
+        (a, b) => binary(a.recordedAt, b.recordedAt) || binary(a.id, b.id)
       ),
     })
     expect(Object.keys(readSent(storage, "p1").clock)).toHaveLength(
