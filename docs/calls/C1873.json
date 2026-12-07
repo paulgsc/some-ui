@@ -1,0 +1,17 @@
+{
+  "id": "C1873",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:migrations/20261207000800_add_tune_to_clock_record.down.sql"
+  ],
+  "chose": "The down migration refuses while any tune is held, and otherwise rebuilds the narrower table with every row, the index and both triggers.",
+  "options": [
+    "refuse while a tune is held",
+    "drop the tunes and narrow",
+    "no down migration"
+  ],
+  "gray": "Refusing keeps the owner's decisions over a rollback, as 20261130000100's down does; dropping them would make a rollback a discard site, which only the owner names.",
+  "undo": "Rewrite the down migration in a later migration's pair; nothing is stored by the choice itself.",
+  "refs": ["#3714", "server#1403"]
+}
