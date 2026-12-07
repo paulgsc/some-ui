@@ -1,0 +1,18 @@
+{
+  "id": "C1843",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:crates/scenario_engine/src/read.rs",
+    "server:crates/scenario_engine/src/rules.rs",
+    "server:crates/scenario_engine/README.md"
+  ],
+  "chose": "Keep SE2's meaning and amend it narrowly: only the matcher (its_play's snap to come and its kickoff rule) reads a play home first saw more than 2 minutes after ESPN's time for it (a backfill after an outage) as seen at ESPN's time plus 20 s (read::Seen::sighted). The offer side keeps SE2 as written, could_be included, so a said-first proposal across an outage is still refused and leaves the bite unmapped, never mislabelled. SE2 gains one sentence naming the exception. Taken under the owner's standing word for this run, \"go with the recommendations\", relayed by the coordinator; this was the recommended option (recorded on server#1349).",
+  "options": [
+    "the matcher alone reads a backfilled play at ESPN's time; could_be keeps SE2 (chosen)",
+    "snap to come, kickoff and could_be all read a backfilled play at ESPN's time, as server#1349's done-means asked"
+  ],
+  "gray": "Making the matcher read a backfill at ESPN's time breaks SE2's rule that a replay reads only what home had seen, and how far the exception reaches (the matcher alone, or could_be's proposals too) is a choice between a refused proposal and a possibly wrong one. No check or earlier decision settled it.",
+  "undo": "Record a call that moves this one; drop read::Seen::sighted from its_play's snap-to-come and kickoff rules and SE2's exception sentence, and bump ENGINE_VERSION so past bites are matched again.",
+  "refs": ["server#1349", "server#1366", "#2074"]
+}
