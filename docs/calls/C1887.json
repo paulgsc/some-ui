@@ -9,7 +9,7 @@
     "(a) a bare sleep end five to eleven is always the morning",
     "(b) only a lone end is the morning; paired ends keep both readings"
   ],
-  "gray": "A convention: (a) reads naps as nights, (b) leaves the commonest night sentence unread. What goes unread the phone shows as \"I didn't catch: …\"; asking \"morning or evening?\" there is a proposal for the phone half, not built. The owner may move it.",
+  "gray": "A convention: (a) reads naps as nights, (b) leaves the commonest night sentence unread. The spec's phone half shows what goes unread as \"I didn't catch: …\"; asking \"morning or evening?\" there is a proposal for the phone half, not built. The owner may move it.",
   "undo": "Change the night test in clock_repo::heard::placed and its tests.",
   "refs": ["#3712"]
 }
