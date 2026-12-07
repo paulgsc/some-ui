@@ -29,7 +29,6 @@ import { dayView } from "@/lib/clock/day"
 import type { World } from "@/lib/clock/observed"
 import { liveNow } from "@/lib/clock/observed"
 import { factsChangedSince } from "@/lib/clock/plan-version"
-import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { CLOCK_REACH } from "@/lib/clock/reach"
 import type { HeldUp } from "@/lib/clock/reckon"
 import { gaps, heldUp } from "@/lib/clock/reckon"
@@ -297,9 +296,9 @@ export const ClockToday = ({
   offset: number
   onOffset: (next: number) => void
 }): JSX.Element => {
-  const { now, known } = useClockKnown()
+  const { now, known, policy } = useClockKnown()
   const today = dayOf(now)
-  const view = dayView(today + offset, known, now, CLOCK_POLICY)
+  const view = dayView(today + offset, known, now, policy)
   const [sheet, setSheet] = useState(false)
   const [asking, setAsking] = useState<Asking | null>(null)
   const [filling, setFilling] = useState<ReadonlyArray<FillLine> | null>(null)

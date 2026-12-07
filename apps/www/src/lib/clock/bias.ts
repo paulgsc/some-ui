@@ -1,0 +1,443 @@
+/**
+ * How far off Clock's guesses run, week by week (CLK11, #3714): each guess
+ * a learnable number makes (`tune.ts`) set against what the owner said over
+ * it, and the practice the apps recorded. Pure, over what Clock knows.
+ *
+ * Each guess is measured against the guess as it stands now (`policy`, the
+ * effective one), so once the owner accepts a move, the weeks before it are
+ * read against the moved number and propose nothing they already moved.
+ *
+ * What is measured, guess by guess (a "measured" guess is one whose both
+ * ends the owner said; any other is not measured, never guessed at):
+ *
+ * - **The night before a work day** (`sleep.workdayMinutes`): how long the
+ *   owner said they slept, against the guess's length.
+ * - **The night before a day off** (`sleep.offMinutes`, `sleep.offWake`): its
+ *   length, and when the owner said they got up against the guessed wake.
+ * - **Winding down** (`windDownMinutes`): when the owner, having said they
+ *   were at leisure or resting on getting home, said something else (or an
+ *   app recorded practice), against the guess's end. Doing something else
+ *   from getting home is a wind-down of none.
+ *
+ * A night is the run of minutes said as sleep that meets the guess the most,
+ * read as `observed` reads a minute, to the plan's five minutes, with one
+ * change: a night said live ends where the owner next said anything (a live
+ * check-in) or an app recorded practice, however long after, up to
+ * `tune.longestNight`. Clock's cap on a live check-in (`checkInCap`) is a
+ * guess of when it ended, so a night that only the cap, or the drive to a
+ * shift, ended has no end said and is not measured: the before-work cap is
+ * the guess itself, and measuring by it would always find the guess right.
+ * A guess clipped by a fact (a shift, an event, a game) is not measured
+ * either, as it was not the guess's own length.
+ *
+ * **Live and recalled.** A guess is "recalled" when any span said afterwards
+ * gives part of it, and keeps its lag: the longest `recordedAt − from` of
+ * those spans. A recall said within `tune.freshLag` (a day) weighs as a live
+ * one; said later, `tune.recalledWeight` (a half), since a memory days old
+ * rounds toward the usual. A week's bias is the weighted mean of its
+ * measured guesses, in whole minutes, once it has `tune.perWeek` of them.
+ *
+ * Left out, and why:
+ *
+ * - **`sleep.readyMinutes`**: its edge is the work-day night's end, which
+ *   `sleep.workdayMinutes` already reads; two numbers moved by one fact
+ *   would ask the owner twice for one thing.
+ * - **`around.*`**: games come once a week at most and appointments seldom,
+ *   so no week holds `perWeek` of them; and the guess is that the hours are
+ *   taken, not that one thing runs so long, so nothing said over them is a
+ *   length to set against it.
+ * - **`shows`**: a show's time is the broadcast's, a fixed schedule. A show
+ *   not watched is a fact to change, not a number to move.
+ */
+import type { Known } from "@/lib/clock/fold"
+import type { Observed, World } from "@/lib/clock/observed"
+import { liveFacts, observed, spanEnd } from "@/lib/clock/observed"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import type { TunedParam } from "@/lib/clock/tune"
+import type { CheckIn, Day, Minute, Span } from "@/lib/clock/types"
+import { covers, DAY, STEP } from "@/lib/clock/types"
+import { weekStart } from "@/lib/clock/week"
+
+/** How many whole weeks back Clock reads: four times the run it asks on. */
+const WEEKS_READ = 12
+
+/** How far either side of a guess a night is looked for. */
+const REACH = 4 * 60
+
+/** How soon after getting home the owner must have said something for the wind-down to have a start. */
+const ARRIVE = 30
+
+/** One guess, measured. */
+export type Measured = {
+  readonly param: TunedParam
+  /** The day the guess is about: the day a night is before, the day of a shift. */
+  readonly day: Day
+  /** What was said, less what was guessed, in minutes: more (or later) is positive. */
+  readonly bias: number
+  readonly said: "live" | "recalled"
+  /** For a recalled guess, the longest a span it rests on was said after it started. */
+  readonly lag: number | null
+  readonly weight: number
+}
+
+/** One whole week of one number's guesses. */
+export type WeekBias = {
+  /** The week's Monday. */
+  readonly start: Day
+  /** The weighted mean, in whole minutes; null with fewer than `tune.perWeek` measured. */
+  readonly bias: number | null
+  readonly live: number
+  readonly recalled: number
+}
+
+const alignDown = (m: Minute): Minute => Math.floor(m / STEP) * STEP
+
+/** The steps of `span`, on the plan's grid. */
+function* steps(span: Span): Generator<Minute> {
+  for (let m = alignDown(span.from); m < span.until; m += STEP) yield m
+}
+
+const weightOf = (lag: number | null, policy: ClockPolicy): number =>
+  lag === null || lag <= policy.tune.freshLag ? 1 : policy.tune.recalledWeight
+
+/** What a measure rests on: the check-ins that gave it. */
+function saidOf(
+  given: ReadonlyArray<CheckIn>,
+  policy: ClockPolicy
+): Pick<Measured, "said" | "lag" | "weight"> {
+  let lag: number | null = null
+  for (const c of given)
+    if (c.until !== undefined) lag = Math.max(lag ?? 0, c.recordedAt - c.from)
+  return {
+    said: lag === null ? "live" : "recalled",
+    lag,
+    weight: weightOf(lag, policy),
+  }
+}
+
+/** Whether any minute of `span` is a fact in the plan as the facts stand. */
+const clipped = (span: Span, factAt: (m: Minute) => Observed): boolean => {
+  for (const m of steps(span)) if (factAt(m).src === "fact") return true
+  return false
+}
+
+/** Whether `a` was said after `b`, as `observed` breaks a tie. */
+const laterSaid = (a: CheckIn, b: CheckIn): boolean =>
+  a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.seq > b.seq
+
+/**
+ * `world` with only what was said or recorded near `window`: a live check-in
+ * starting more than `longestNight` before it can't run into it.
+ */
+function nearOf(world: World, window: Span): World {
+  const reach = world.policy.tune.longestNight
+  const { checkIns, recorded } = world.happened
+  return {
+    ...world,
+    happened: {
+      ...world.happened,
+      checkIns: checkIns.filter(
+        (c) =>
+          c.from < window.until &&
+          (c.until ?? c.from + reach) > window.from - reach
+      ),
+      recorded: recorded.filter(
+        (r) => r.from < window.until && r.from + r.minutes > window.from - reach
+      ),
+    },
+  }
+}
+
+type SleepStep =
+  | { readonly k: "sleep"; readonly by: CheckIn }
+  | { readonly k: "awake" }
+  | { readonly k: "unsure" }
+
+/**
+ * Each step of `window` as sleep or not, with the night's live end read as
+ * the owner said it (see the module's doc).
+ */
+function sleepSteps(
+  window: Span,
+  world: World,
+  factAt: (m: Minute) => Observed
+): ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }> {
+  const { recorded, checkIns } = world.happened
+  const longest = world.policy.tune.longestNight
+  const near = checkIns.filter(
+    (c) =>
+      c.from < window.until &&
+      (c.until === undefined
+        ? c.from >= window.from - longest
+        : c.until > window.from)
+  )
+  const live = near.filter((c) => c.until === undefined)
+  const recalled = near.filter((c) => c.until !== undefined)
+  // A night may run to `longestNight`: the caps are lifted to it, so only a fact ends one first.
+  const long: World = {
+    ...world,
+    policy: {
+      ...world.policy,
+      checkInCap: {
+        ...world.policy.checkInCap,
+        sleepBeforeWork: longest,
+        sleepBeforeOff: longest,
+      },
+    },
+  }
+  const ends = new Map<CheckIn, { end: Minute; said: boolean }>()
+  for (const c of live) {
+    let next: Minute | null = null
+    for (const o of live)
+      if (o !== c && o.from > c.from) next = Math.min(next ?? o.from, o.from)
+    for (const r of recorded)
+      if (r.from >= c.from) next = Math.min(next ?? r.from, r.from)
+    const bound = spanEnd(c, long, factAt)
+    ends.set(
+      c,
+      next !== null && next <= bound
+        ? { end: next, said: true }
+        : { end: bound, said: false }
+    )
+  }
+  const out: Array<{ m: Minute; step: SleepStep }> = []
+  for (const m of steps(window)) {
+    if (
+      recorded.some((r) =>
+        covers({ from: r.from, until: r.from + r.minutes }, m)
+      )
+    ) {
+      out.push({ m, step: { k: "awake" } })
+      continue
+    }
+    let top: CheckIn | null = null
+    for (const c of recalled)
+      if (c.until !== undefined && covers({ from: c.from, until: c.until }, m))
+        if (top === null || laterSaid(c, top)) top = c
+    if (top !== null) {
+      out.push({
+        m,
+        step: top.kind === "sleep" ? { k: "sleep", by: top } : { k: "awake" },
+      })
+      continue
+    }
+    let last: CheckIn | null = null
+    for (const c of live)
+      if (
+        c.from <= m &&
+        (last === null ||
+          c.from > last.from ||
+          (c.from === last.from && c.seq > last.seq))
+      )
+        last = c
+    const end = last === null ? undefined : ends.get(last)
+    if (last === null || end === undefined || m >= end.end)
+      out.push({ m, step: { k: "awake" } })
+    else if (last.kind !== "sleep") out.push({ m, step: { k: "awake" } })
+    else
+      out.push({
+        m,
+        step: end.said ? { k: "sleep", by: last } : { k: "unsure" },
+      })
+  }
+  return out
+}
+
+/** The night said around `guess`: its span and what gave it, or null when not measured. */
+function nightOf(
+  guess: Span,
+  world: World,
+  factAt: (m: Minute) => Observed
+): { readonly span: Span; readonly by: ReadonlyArray<CheckIn> } | null {
+  const window = {
+    from: alignDown(guess.from - REACH),
+    until: guess.until + REACH,
+  }
+  if (window.until > world.now) return null
+  const all = sleepSteps(window, world, factAt)
+  if (all.some((s) => s.step.k === "unsure")) return null
+  const runs: Array<{
+    span: { from: Minute; until: Minute }
+    by: Array<CheckIn>
+  }> = []
+  let open = false
+  for (const { m, step } of all) {
+    if (step.k !== "sleep") {
+      open = false
+      continue
+    }
+    const run = runs.at(-1)
+    if (open && run !== undefined) run.span.until = m + STEP
+    else runs.push({ span: { from: m, until: m + STEP }, by: [] })
+    open = true
+    const cur = runs.at(-1)
+    if (cur !== undefined && !cur.by.includes(step.by)) cur.by.push(step.by)
+  }
+  const meets = (r: Span): number =>
+    Math.min(r.until, guess.until) - Math.max(r.from, guess.from)
+  let night: (typeof runs)[number] | undefined
+  for (const r of runs)
+    if (night === undefined || meets(r.span) > meets(night.span)) night = r
+  if (night === undefined) return null
+  // A night that reaches the window's edge may run past it: its end is not seen.
+  if (night.span.from <= window.from || night.span.until >= window.until)
+    return null
+  return night
+}
+
+type Wind = "wind" | "else" | "none" | "unsure"
+
+const windOf = (o: Observed | null): Wind => {
+  if (o === null) return "unsure"
+  if (o.src === "practice") return "else"
+  if (o.src !== "said") return "none"
+  const { kind } = o.checkIn
+  if (kind === "unknown") return "unsure"
+  return kind === "leisure" || kind === "rest" ? "wind" : "else"
+}
+
+/** When the wind-down after getting home at `home` ended, as said, and what gave it; null when not measured. */
+function windDownEnd(
+  home: Minute,
+  guessed: number,
+  world: World,
+  factAt: (m: Minute) => Observed
+): { readonly end: Minute; readonly by: ReadonlyArray<CheckIn> } | null {
+  const window = { from: home, until: home + guessed + REACH }
+  if (window.until > world.now) return null
+  const near = nearOf(world, window)
+  const all = [...steps(window)].map((m) => {
+    const o = observed(m, near, factAt)
+    return { m, wind: windOf(o), by: o?.src === "said" ? o.checkIn : null }
+  })
+  const first = all.findIndex((s) => s.wind !== "none")
+  if (first === -1) return null
+  const at = all[first]
+  if (at.m - window.from > ARRIVE) return null
+  const by: Array<CheckIn> = []
+  const give = (c: CheckIn | null): void => {
+    if (c !== null && !by.includes(c)) by.push(c)
+  }
+  if (at.wind === "else") {
+    give(at.by)
+    return { end: at.m, by }
+  }
+  if (at.wind !== "wind") return null
+  for (const s of all.slice(first)) {
+    give(s.by)
+    if (s.wind === "wind") continue
+    return s.wind === "else" ? { end: s.m, by } : null
+  }
+  return null
+}
+
+/** The guesses of every learnable number on the days `[from, until)`, measured. */
+export function measure(
+  known: Known,
+  policy: ClockPolicy,
+  now: Minute,
+  from: Day,
+  until: Day
+): ReadonlyArray<Measured> {
+  const out: Array<Measured> = []
+  const span = { from: (from - 1) * DAY, until: (until + 1) * DAY }
+  // Only what was said near the days read: the rest can't reach them.
+  const happened = {
+    ...known.happened,
+    checkIns: known.happened.checkIns.filter(
+      (c) =>
+        c.from < span.until &&
+        (c.until ?? c.from + policy.tune.longestNight) > span.from - DAY
+    ),
+    recorded: known.happened.recorded.filter(
+      (r) => r.from < span.until && r.from + r.minutes > span.from - DAY
+    ),
+  }
+  const world: World = { facts: known.facts, happened, policy, now }
+  const factAt = liveFacts(world)
+  const { sleep, driveMinutes } = policy
+  for (let day = from; day < until; day++) {
+    const shift = known.facts.shiftOn(day)
+    const wake =
+      shift === null
+        ? day * DAY + sleep.offWake
+        : shift.from - driveMinutes - sleep.readyMinutes
+    const asleep = shift === null ? sleep.offMinutes : sleep.workdayMinutes
+    const guess = { from: wake - asleep, until: wake }
+    const night = clipped(guess, factAt) ? null : nightOf(guess, world, factAt)
+    if (night !== null) {
+      const said = saidOf(night.by, policy)
+      const length = night.span.until - night.span.from
+      if (shift === null) {
+        out.push({
+          param: "sleep.offMinutes",
+          day,
+          bias: length - asleep,
+          ...said,
+        })
+        out.push({
+          param: "sleep.offWake",
+          day,
+          bias: night.span.until - wake,
+          ...said,
+        })
+      } else
+        out.push({
+          param: "sleep.workdayMinutes",
+          day,
+          bias: length - asleep,
+          ...said,
+        })
+    }
+    if (shift !== null) {
+      const home = shift.until + driveMinutes
+      const guessed = policy.windDownMinutes
+      const down = clipped({ from: home, until: home + guessed }, factAt)
+        ? null
+        : windDownEnd(home, guessed, world, factAt)
+      if (down !== null)
+        out.push({
+          param: "windDownMinutes",
+          day,
+          bias: down.end - (home + guessed),
+          ...saidOf(down.by, policy),
+        })
+    }
+  }
+  return out
+}
+
+/** One number's whole weeks from `first` to `last` (Mondays), oldest first. */
+export function weeksOf(
+  measured: ReadonlyArray<Measured>,
+  param: TunedParam,
+  first: Day,
+  last: Day,
+  policy: ClockPolicy
+): ReadonlyArray<WeekBias> {
+  const out: Array<WeekBias> = []
+  for (let start = first; start <= last; start += 7) {
+    const of = measured.filter(
+      (x) => x.param === param && x.day >= start && x.day < start + 7
+    )
+    const weight = of.reduce((n, x) => n + x.weight, 0)
+    out.push({
+      start,
+      bias:
+        of.length < policy.tune.perWeek || weight === 0
+          ? null
+          : Math.round(of.reduce((n, x) => n + x.weight * x.bias, 0) / weight),
+      live: of.filter((x) => x.said === "live").length,
+      recalled: of.filter((x) => x.said === "recalled").length,
+    })
+  }
+  return out
+}
+
+/** The whole weeks Clock reads at `now`: the last `WEEKS_READ` before this one, as Mondays. */
+export function weeksRead(today: Day): {
+  readonly first: Day
+  readonly last: Day
+} {
+  return { first: weekStart(today, -WEEKS_READ), last: weekStart(today, -1) }
+}

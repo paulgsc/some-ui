@@ -19,6 +19,7 @@ import type {
   Shift,
   Skip,
   Span,
+  Tune,
 } from "@/lib/clock/types"
 import { STEPS } from "@/lib/clock/types"
 
@@ -54,6 +55,11 @@ type Bodies = {
   /** A guess a correction contradicted (`around`), and which predictor made it. */
   readonly dropped: Span & { readonly predictor: PredictorId }
   readonly plan: KeptPlan
+  /**
+   * The owner's answer to a proposal to move a guess's number (CLK11): the
+   * newest of a `param` holds (`fold`), and only an accepted one moves it.
+   */
+  readonly tune: Tune
 }
 
 type RecordKind = keyof Bodies
@@ -116,6 +122,7 @@ const isKind = oneOf<Kind>([
 const isPractice = oneOf<PracticeId>(["topik", "rust-rounds", "interview"])
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
+const isDecision = oneOf(["accepted", "declined"])
 const isSource = oneOf(["timesheet", "corrected", "shift", "schedule", "event"])
 
 const int = (v: unknown): v is number => Number.isSafeInteger(v)
@@ -174,6 +181,20 @@ const BODY: {
     int(v.policy) &&
     isRuns(v.cells) &&
     cellsOf(v.cells) !== null,
+  tune: (v) =>
+    isPredictor(v.predictor) &&
+    str(v.param) &&
+    v.param.length > 0 &&
+    int(v.from) &&
+    int(v.to) &&
+    v.from !== v.to &&
+    int(v.policy) &&
+    v.policy >= 1 &&
+    int(v.weeks) &&
+    v.weeks >= 3 &&
+    v.weeks <= 520 &&
+    int(v.bias) &&
+    isDecision(v.decision),
 }
 
 /** An ISO 8601 instant as `Date.prototype.toISOString` writes one. */

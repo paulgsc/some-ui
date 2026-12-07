@@ -9,7 +9,9 @@ import { assertNever, counted } from "@some-ui/core-utils"
 import type { Change } from "@/lib/clock/correct"
 import type { Effect } from "@/lib/clock/facts"
 import type { ClockPolicy } from "@/lib/clock/policy"
-import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
+import type { Proposal } from "@/lib/clock/propose"
+import type { TunedParam } from "@/lib/clock/tune"
+import type { Kind, Minute, PracticeId, PredictorId } from "@/lib/clock/types"
 import type { Look } from "@/lib/clock/week"
 
 const KINDS: Readonly<Record<Kind, string>> = {
@@ -158,7 +160,11 @@ function effect(e: Effect, hm: (m: Minute) => string): string {
 function guesses(
   p: ClockPolicy,
   hm: (m: Minute) => string
-): ReadonlyArray<{ readonly name: string; readonly rule: string }> {
+): ReadonlyArray<{
+  readonly predictor: PredictorId
+  readonly name: string
+  readonly rule: string
+}> {
   const appt = p.around.appointment
   const weekdays = [
     "Mondays",
@@ -171,18 +177,22 @@ function guesses(
   ]
   return [
     {
+      predictor: "sleep",
       name: "How long you sleep",
       rule: `${length(p.sleep.workdayMinutes)} before a work day, ${length(p.sleep.offMinutes)} before a day off`,
     },
     {
+      predictor: "windDown",
       name: "Winding down after work",
       rule: `${length(p.windDownMinutes)} after you get home from a shift`,
     },
     {
+      predictor: "around",
       name: "Around games and appointments",
       rule: `Games: ${length(p.around.game.before)} before and ${length(p.around.game.after)} after. Appointments: ${length(appt.before)} either side, or the whole day for a ${appt.wholeDay.join(" or ")}`,
     },
     {
+      predictor: "shows",
       name: "Shows you watch",
       rule:
         p.shows.length === 0
@@ -195,6 +205,69 @@ function guesses(
               .join("; "),
     },
   ]
+}
+
+/** How far off one number ran, `by` minutes either way, as a sentence about the owner (CLK11). */
+function ranOff(param: TunedParam, by: number): string {
+  const x = length(Math.abs(by))
+  const more = by > 0
+  switch (param) {
+    case "sleep.workdayMinutes": {
+      return `You sleep about ${x} ${more ? "more" : "less"} than guessed before work days`
+    }
+    case "sleep.offMinutes": {
+      return `You sleep about ${x} ${more ? "more" : "less"} than guessed before days off`
+    }
+    case "sleep.offWake": {
+      return `You get up about ${x} ${more ? "later" : "earlier"} than guessed on days off`
+    }
+    case "windDownMinutes": {
+      return `You wind down about ${x} ${more ? "longer" : "less"} than guessed after work`
+    }
+    default: {
+      return assertNever(param)
+    }
+  }
+}
+
+/** What one number is, at `value`, as Clock would guess it. */
+function guessedAs(
+  param: TunedParam,
+  value: number,
+  hm: (m: Minute) => string
+): string {
+  switch (param) {
+    case "sleep.workdayMinutes": {
+      return `${length(value)} of sleep before work days`
+    }
+    case "sleep.offMinutes": {
+      return `${length(value)} of sleep before days off`
+    }
+    case "sleep.offWake": {
+      return `getting up at ${hm(value)} on days off`
+    }
+    case "windDownMinutes": {
+      return `${length(value)} winding down after work`
+    }
+    default: {
+      return assertNever(param)
+    }
+  }
+}
+
+/** Each number, named as Facts says how close it ran. */
+const NEAR: Readonly<Record<TunedParam, string>> = {
+  "sleep.workdayMinutes": "Sleep before work days",
+  "sleep.offMinutes": "Sleep before days off",
+  "sleep.offWake": "Getting up on days off",
+  windDownMinutes: "Winding down",
+}
+
+/** How close one number ran lately, as Facts says it under its guess. */
+function lately(param: TunedParam, by: number | null, least: number): string {
+  if (by === null) return `${NEAR[param]}: not enough said lately to tell.`
+  if (Math.abs(by) < least) return `${NEAR[param]}: close to the guess lately.`
+  return `Lately: ${lower(ranOff(param, by))}.`
 }
 
 /** How long, as the owner reads it: "4 h", "45 min", "1 h 30 min". */
@@ -379,8 +452,27 @@ export const CLOCK_WORDS = {
     restored: (what: string): string => `${what} is back`,
     guesses: "How Clock guesses",
     guessesAbout:
-      "Nothing to fill in. Each guess and its rule; how far off each one runs shows once Clock has learned from what you've said.",
+      "Nothing to fill in. Each guess and its rule, and how far off it has run lately, from what you've said over the last few weeks.",
     guess: guesses,
+    /** How close one number ran lately (CLK11). */
+    lately,
+    /** Guesses Clock doesn't measure, and why, in a line; null for one it measures. */
+    unlearned: {
+      sleep: null,
+      windDown: null,
+      around:
+        "Games and appointments come too seldom for Clock to tell how far off this runs.",
+      shows: "A show's time is the broadcast's, so there's nothing to learn.",
+    } satisfies Readonly<Record<PredictorId, string | null>>,
+    /** A move Clock proposes, as the owner reads it before answering. */
+    proposal: (p: Proposal, hm: (m: Minute) => string): string =>
+      `${ranOff(p.param, p.bias)}, ${String(p.weeks)} weeks running. Guess ${guessedAs(p.param, p.to, hm)} instead of ${guessedAs(p.param, p.from, hm)}?`,
+    accept: "Accept",
+    notNow: "Not now",
+    accepted: (p: Proposal, hm: (m: Minute) => string): string =>
+      `Clock now guesses ${guessedAs(p.param, p.to, hm)}. Plans made from now on use it; the ones already made stay as they were.`,
+    declined: (p: Proposal, hm: (m: Minute) => string): string =>
+      `Clock keeps guessing ${guessedAs(p.param, p.from, hm)}. It won't ask this again until how far off it runs changes.`,
   },
   /** A day's shift, from Facts (CLK5, CLK12). */
   shiftSheet: {

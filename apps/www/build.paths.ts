@@ -268,6 +268,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     {
       modules: [
         "apps/www/src/components/clock/**",
+        "apps/www/src/lib/clock/bias.ts",
         "apps/www/src/lib/clock/blocks.ts",
         "apps/www/src/lib/clock/correct.ts",
         "apps/www/src/lib/clock/keeping.ts",
@@ -280,6 +281,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/plan.ts",
         "apps/www/src/lib/clock/plan-version.ts",
         "apps/www/src/lib/clock/policy.ts",
+        "apps/www/src/lib/clock/propose.ts",
         "apps/www/src/lib/clock/reckon.ts",
         "apps/www/src/lib/clock/record.ts",
         "apps/www/src/lib/clock/records.ts",
@@ -288,13 +290,14 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/stamp.ts",
         "apps/www/src/lib/clock/time.ts",
         "apps/www/src/lib/clock/today.ts",
+        "apps/www/src/lib/clock/tune.ts",
         "apps/www/src/lib/clock/types.ts",
         "apps/www/src/lib/clock/week.ts",
         "apps/www/src/lib/study-nudge/clock-source.ts",
         "apps/www/src/lib/study-nudge/plan-next.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day and the season it asks home for. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
+      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, and how far off its guesses run and the moves it proposes (CLK11). Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [

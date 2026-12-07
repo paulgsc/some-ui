@@ -10,7 +10,6 @@ import { useMemo } from "react"
 
 import { firstPlanDay, weekStarts, weekTally } from "@/lib/clock/over-time"
 import type { WeekTally } from "@/lib/clock/over-time"
-import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { dateOf } from "@/lib/clock/time"
 import { dayOf } from "@/lib/clock/types"
 import { weekStart } from "@/lib/clock/week"
@@ -59,7 +58,7 @@ const Bar = ({
 }
 
 export const ClockOverTime = (): JSX.Element => {
-  const { now, known, records } = useClockKnown()
+  const { now, known, records, policy } = useClockKnown()
   const first = useMemo(() => firstPlanDay(records), [records])
   const today = dayOf(now)
   const monday = weekStart(today, 0)
@@ -76,16 +75,14 @@ export const ClockOverTime = (): JSX.Element => {
         ? []
         : weekStarts(first, monday)
             .filter((s) => s < monday)
-            .map((s) => weekTally(s, known, first, now, CLOCK_POLICY)),
+            .map((s) => weekTally(s, known, first, now, policy)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` is read when these change, as said above
-    [known, first, monday]
+    [known, first, monday, policy]
   )
   const thisWeek = useMemo(
     () =>
-      first === null
-        ? []
-        : [weekTally(monday, known, first, now, CLOCK_POLICY)],
-    [known, first, monday, now]
+      first === null ? [] : [weekTally(monday, known, first, now, policy)],
+    [known, first, monday, now, policy]
   )
   const weeks = [...past, ...thisWeek]
   const most = Math.max(1, ...weeks.map((w) => w.inPlan + w.other))

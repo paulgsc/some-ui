@@ -1,0 +1,242 @@
+/**
+ * How far off each guess runs (CLK11, #3714): each learnable number's guess
+ * set against what the owner said over it, live or recalled, and the week's
+ * bias from its measured guesses (`bias.ts`).
+ */
+import { describe, expect, it } from "vitest"
+
+import type { Measured } from "@/lib/clock/bias"
+import { measure, weeksOf } from "@/lib/clock/bias"
+import type { Known } from "@/lib/clock/fold"
+import { fold } from "@/lib/clock/fold"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { CheckIn, ClockEvent, Day, Recorded } from "@/lib/clock/types"
+
+import { at, facts, said } from "./world"
+
+const P = CLOCK_POLICY
+const TUE: Day = 1
+const SAT: Day = 5
+
+/** What Clock knows with `checkIns` said and `recorded` by the apps, on the sample week's shifts. */
+function known(
+  checkIns: ReadonlyArray<CheckIn>,
+  recorded: ReadonlyArray<Recorded> = [],
+  events: ReadonlyArray<ClockEvent> = []
+): Known {
+  const k = fold([])
+  return {
+    ...k,
+    facts: facts({ events }),
+    happened: { ...k.happened, checkIns, recorded },
+  }
+}
+
+/** The measured guesses of `param` on `day`, read well after it. */
+const on = (
+  k: Known,
+  day: Day,
+  param: Measured["param"]
+): ReadonlyArray<Measured> =>
+  measure(k, P, at(day + 2, 12), day, day + 1).filter((x) => x.param === param)
+
+describe("CLB1: a work-day night is measured by how long the owner said they slept", () => {
+  it("a night recalled the same morning: its length against the guess, weighed as live, its lag kept", () => {
+    // Guess for Tuesday: asleep 01:30–07:30 (six hours before a 09:00 shift).
+    const night = said({
+      from: at(TUE - 1, 23, 30),
+      until: at(TUE, 7, 30),
+      kind: "sleep",
+      recordedAt: at(TUE, 7, 35),
+    })
+    expect(on(known([night]), TUE, "sleep.workdayMinutes")).toEqual([
+      {
+        param: "sleep.workdayMinutes",
+        day: TUE,
+        bias: 120,
+        said: "recalled",
+        lag: 8 * 60 + 5,
+        weight: 1,
+      },
+    ])
+  })
+
+  it("a night recalled days later weighs half", () => {
+    const night = said({
+      from: at(TUE - 1, 23, 30),
+      until: at(TUE, 7, 30),
+      kind: "sleep",
+      recordedAt: at(TUE + 3, 20),
+    })
+    expect(on(known([night]), TUE, "sleep.workdayMinutes")[0]?.weight).toBe(
+      P.tune.recalledWeight
+    )
+  })
+
+  it("a night said live ends where the owner next said anything", () => {
+    const sleep = said({ from: at(TUE, 0, 30), kind: "sleep" })
+    const up = said({ from: at(TUE, 7), kind: "other" })
+    expect(on(known([sleep, up]), TUE, "sleep.workdayMinutes")).toEqual([
+      expect.objectContaining({ bias: 30, said: "live", lag: null, weight: 1 }),
+    ])
+  })
+
+  it("past its cap, so long as nothing ended it first: a cap is a guess of the end, not the end", () => {
+    // Seven and a half hours: past the before-work cap (six), ended by the owner.
+    const sleep = said({ from: at(TUE - 1, 23, 30), kind: "sleep" })
+    const up = said({ from: at(TUE, 7), kind: "rest" })
+    expect(on(known([sleep, up]), TUE, "sleep.workdayMinutes")[0]?.bias).toBe(
+      90
+    )
+  })
+
+  it("practice an app recorded ends a night said live", () => {
+    const sleep = said({ from: at(TUE - 1, 23), kind: "sleep" })
+    const session: Recorded = {
+      from: at(TUE, 6, 30),
+      minutes: 20,
+      practice: "topik",
+      reached: "finished",
+    }
+    expect(
+      on(known([sleep], [session]), TUE, "sleep.workdayMinutes")[0]?.bias
+    ).toBe(90)
+  })
+
+  it.each([
+    ["nothing said after it", []],
+    ["the next thing said only after the drive", [at(TUE, 18)]],
+  ])("a night said live with %s has no end said: not measured", (_, next) => {
+    const sleep = said({ from: at(TUE, 0), kind: "sleep" })
+    const after = next.map((from) => said({ from, kind: "leisure" }))
+    expect(on(known([sleep, ...after]), TUE, "sleep.workdayMinutes")).toEqual(
+      []
+    )
+  })
+
+  it("a span said later over part of the night is what holds there", () => {
+    const sleep = said({
+      from: at(TUE - 1, 23),
+      until: at(TUE, 7),
+      kind: "sleep",
+      recordedAt: at(TUE, 7),
+    })
+    // Up from 06:00, said later still.
+    const up = said({
+      from: at(TUE, 6),
+      until: at(TUE, 7),
+      kind: "other",
+      recordedAt: at(TUE, 8),
+    })
+    expect(on(known([sleep, up]), TUE, "sleep.workdayMinutes")[0]?.bias).toBe(
+      60
+    )
+  })
+
+  it("a guess an event clipped is not measured", () => {
+    const night = said({
+      from: at(TUE - 1, 23, 30),
+      until: at(TUE, 7, 30),
+      kind: "sleep",
+      recordedAt: at(TUE, 7, 30),
+    })
+    const event: ClockEvent = {
+      id: "e",
+      kind: "errand",
+      note: "",
+      from: at(TUE, 5),
+      until: at(TUE, 5, 30),
+    }
+    expect(
+      on(known([night], [], [event]), TUE, "sleep.workdayMinutes")
+    ).toEqual([])
+  })
+
+  it("a night not yet over is not measured", () => {
+    const night = said({
+      from: at(TUE - 1, 23, 30),
+      until: at(TUE, 7, 30),
+      kind: "sleep",
+      recordedAt: at(TUE, 7, 30),
+    })
+    expect(
+      measure(known([night]), P, at(TUE, 9), TUE, TUE + 1).filter(
+        (x) => x.param === "sleep.workdayMinutes"
+      )
+    ).toEqual([])
+  })
+})
+
+describe("CLB1: a night before a day off gives its length and when the owner got up", () => {
+  it("measures both against the guess (01:00–08:00)", () => {
+    const night = said({
+      from: at(SAT, 0),
+      until: at(SAT, 9, 30),
+      kind: "sleep",
+      recordedAt: at(SAT, 10),
+    })
+    const k = known([night])
+    expect(on(k, SAT, "sleep.offMinutes")[0]?.bias).toBe(150)
+    expect(on(k, SAT, "sleep.offWake")[0]?.bias).toBe(90)
+    expect(on(k, SAT, "sleep.workdayMinutes")).toEqual([])
+  })
+})
+
+describe("CLB1: winding down is measured by when the owner said something else", () => {
+  // Home at 17:30 after a 09:00–17:00 shift; the guess runs to 18:30.
+  it("leisure from getting home until practice said at 19:00: half an hour longer", () => {
+    const wind = said({ from: at(TUE, 17, 35), kind: "leisure" })
+    const next = said({
+      from: at(TUE, 19),
+      kind: "practice",
+      practice: "topik",
+    })
+    expect(on(known([wind, next]), TUE, "windDownMinutes")).toEqual([
+      expect.objectContaining({ bias: 30, said: "live" }),
+    ])
+  })
+
+  it("something else from getting home is a wind-down of none", () => {
+    const next = said({ from: at(TUE, 17, 30), kind: "other" })
+    expect(on(known([next]), TUE, "windDownMinutes")[0]?.bias).toBe(-60)
+  })
+
+  it.each([
+    ["nothing said", []],
+    [
+      "only said hours after getting home",
+      [said({ from: at(TUE, 20), kind: "leisure" })],
+    ],
+    [
+      "leisure that runs out with nothing after it",
+      [said({ from: at(TUE, 17, 30), kind: "leisure" })],
+    ],
+  ])("%s: not measured", (_, checkIns) => {
+    expect(on(known(checkIns), TUE, "windDownMinutes")).toEqual([])
+  })
+})
+
+describe("CLB1: a week's bias is the weighted mean of its measured guesses, once it has enough", () => {
+  const m = (day: Day, bias: number, weight = 1): Measured => ({
+    param: "sleep.workdayMinutes",
+    day,
+    bias,
+    said: weight === 1 ? "live" : "recalled",
+    lag: weight === 1 ? null : 3 * 1440,
+    weight,
+  })
+
+  it("weighs a late recall half, and leaves a week with too few unmeasured", () => {
+    const weeks = weeksOf(
+      [m(0, 60), m(1, 90, 0.5), m(7, 60)],
+      "sleep.workdayMinutes",
+      0,
+      7,
+      P
+    )
+    expect(weeks).toEqual([
+      { start: 0, bias: 70, live: 1, recalled: 1 },
+      { start: 7, bias: null, live: 1, recalled: 0 },
+    ])
+  })
+})

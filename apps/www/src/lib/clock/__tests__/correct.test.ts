@@ -43,6 +43,7 @@ function on(happened: Partial<Happened> = {}): {
     facts: w.facts,
     happened: w.happened,
     planOn: (day) => (day === MON ? kept : null),
+    tunes: fold([]).tunes,
   }
   return { world: w, known, view: dayView(MON, known, NOW, CLOCK_POLICY) }
 }

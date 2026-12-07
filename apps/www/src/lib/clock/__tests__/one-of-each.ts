@@ -64,4 +64,20 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
       cells: runsOf(kept.cells),
     },
   },
+  {
+    id: "t1",
+    kind: "tune",
+    day: 0,
+    recordedAt: AT,
+    body: {
+      predictor: "sleep",
+      param: "sleep.workdayMinutes",
+      from: 360,
+      to: 420,
+      policy: CLOCK_POLICY.version,
+      weeks: 3,
+      bias: 62,
+      decision: "accepted",
+    },
+  },
 ]

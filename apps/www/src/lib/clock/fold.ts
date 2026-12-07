@@ -6,7 +6,9 @@
  * version; a planned hour's skip is the newest skip record of that hour and
  * practice, unless it takes the skip back (`undone`, C1756). Check-ins and
  * dropped guesses are all kept, and `observed` reads which of them holds at
- * a minute. Pure.
+ * a minute. A guess's number holds the newest tune the owner accepted for it,
+ * and the newest tune of each, either answer, is what Clock asks again by
+ * (CLK11, `propose.ts`). Pure.
  */
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -19,14 +21,27 @@ import type {
   PlanVersion,
   Recorded,
   Shift,
+  Tune,
 } from "@/lib/clock/types"
+
+/** A tune as kept: what was said, and the day it was said on. */
+type KeptTune = Tune & { readonly day: Day }
 
 export type Known = {
   readonly facts: Facts
   readonly happened: Happened
   /** The day's newest kept plan, or null when none was made. */
   readonly planOn: (day: Day) => PlanVersion | null
+  /** Each guess's number the owner has answered a proposal for, by its policy path. */
+  readonly tunes: {
+    /** The newest answer of each, accepted or declined. */
+    readonly newest: ReadonlyMap<string, KeptTune>
+    /** The newest accepted of each: the number Clock guesses with now (`policyOf`). */
+    readonly accepted: ReadonlyMap<string, KeptTune>
+  }
 }
+
+const keptTune = (r: Of<"tune">): KeptTune => ({ ...r.body, day: r.day })
 
 /** Whether `a` was recorded after `b`; the later id breaks a tie, as home orders them. */
 const newer = (a: ClockRecord, b: ClockRecord): boolean =>
@@ -83,6 +98,12 @@ export function fold(
         plan: { day: r.day, v: r.body.v, madeAt: r.body.madeAt, cells },
       })
   }
+  const tunes = records.filter(ofKind("tune"))
+  const newestTunes = newestBy(tunes, (r) => r.body.param)
+  const acceptedTunes = newestBy(
+    tunes.filter((r) => r.body.decision === "accepted"),
+    (r) => r.body.param
+  )
   const shiftOn = (day: Day): Shift | null => {
     const body = shifts.get(day)?.body
     return body === undefined || "off" in body ? null : body
@@ -114,5 +135,13 @@ export function fold(
         .map(({ body: { from, until } }) => ({ from, until })),
     },
     planOn: (day) => plans.get(day)?.plan ?? null,
+    tunes: {
+      newest: new Map(
+        [...newestTunes].map(([param, r]) => [param, keptTune(r)])
+      ),
+      accepted: new Map(
+        [...acceptedTunes].map(([param, r]) => [param, keptTune(r)])
+      ),
+    },
   }
 }

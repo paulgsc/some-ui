@@ -124,6 +124,26 @@ export type Happened = {
 /** Which predictor a guess came from: the closed set whose bias is kept (CLK11). */
 export type PredictorId = "sleep" | "windDown" | "around" | "shows"
 
+/**
+ * What the owner said to a proposal to move one of a guess's numbers (CLK11):
+ * `param` is the policy's path to it ("sleep.workdayMinutes"), `from` the
+ * number Clock guessed with then and `to` the one proposed, `bias` how far
+ * off the guess ran over `weeks` weeks, in the number's own unit. Accepted,
+ * it sets the number; declined, it only keeps the same proposal from being
+ * asked again (`propose.ts`).
+ */
+export type Tune = {
+  readonly predictor: PredictorId
+  readonly param: string
+  readonly from: number
+  readonly to: number
+  /** The policy's version when it was said (`CLOCK_POLICY.version`). */
+  readonly policy: number
+  readonly weeks: number
+  readonly bias: number
+  readonly decision: "accepted" | "declined"
+}
+
 /** One five-minute step of a day's plan. */
 export type Cell =
   | null

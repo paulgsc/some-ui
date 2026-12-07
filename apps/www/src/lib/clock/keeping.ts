@@ -1,6 +1,7 @@
 /**
  * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
- * its undo, a shift or a day off, an appointment or errand and its removal.
+ * its undo, a shift or a day off, an appointment or errand and its removal,
+ * and the answer to a proposed move of a guess (CLK11).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
@@ -21,12 +22,14 @@ import {
   shiftRecord,
 } from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
-import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { Proposal } from "@/lib/clock/propose"
+import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
 import { stampNow } from "@/lib/clock/stamp"
-import type { ClockEvent, Day, Skip } from "@/lib/clock/types"
+import { policyOf } from "@/lib/clock/tune"
+import type { ClockEvent, Day, Skip, Tune } from "@/lib/clock/types"
 
 export type Kept = ReturnType<typeof keepClockRecord>
 
@@ -58,7 +61,7 @@ export function keepAnswer(
   const world = {
     facts: known.facts,
     happened: known.happened,
-    policy: CLOCK_POLICY,
+    policy: policyOf(known),
     now: stamp.now,
   }
   const plan = beside === "as-previewed" ? known.planOn(day) : null
@@ -89,3 +92,9 @@ export const keepRemoval = (event: ClockEvent): Kept =>
 /** Keeps `event` back as it was, after its removal: a newer record of it. */
 export const keepRestore = (event: ClockEvent): Kept =>
   keepAll([restoreRecord(event, stampNow())])
+
+/** Keeps the owner's answer to `proposal` (CLK11): accepted, it moves the guess from now on. */
+export const keepTune = (
+  proposal: Proposal,
+  decision: Tune["decision"]
+): Kept => keepAll([tuneRecord(proposal, decision, stampNow())])
