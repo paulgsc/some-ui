@@ -88,6 +88,23 @@ describe("CLF5: Facts gives a day's shift or marks it off", () => {
     expect(today.textContent).toContain("04:00")
   })
 
+  it("a shift ending at midnight says it ends the next day", async () => {
+    await mount()
+    const today = within(shifts()).getByRole("button", {
+      name: new RegExp(`^${W.day.today}`),
+    })
+    fireEvent.click(today)
+    const midnight = dayOf(minuteOf(new Date())) * DAY
+    fireEvent.change(screen.getByLabelText(W.shiftSheet.start), {
+      target: { value: String(midnight + 16 * 60) },
+    })
+    fireEvent.change(screen.getByLabelText(W.shiftSheet.end), {
+      target: { value: String(midnight + DAY) },
+    })
+    fireEvent.click(button(W.shiftSheet.save))
+    expect(today.textContent).toContain(W.time("00:00", false, true))
+  })
+
   it("an end before the start can't be saved, and says why", async () => {
     await mount()
     fireEvent.click(

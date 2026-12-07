@@ -127,15 +127,15 @@ function effect(e: Effect, hm: (m: Minute) => string): string {
       return "The end has to be after the start."
     }
     case "covers-shift": {
-      return "It takes the whole shift: Clock counts no work that day. Correct the shift if that's not right."
+      return "It takes the whole shift: Clock counts no work then. Correct the shift if that's not right."
     }
     case "work-after": {
-      return `Work that day starts after it, at ${hm(e.at)}.`
+      return `The shift starts after it, at ${hm(e.at)}.`
     }
     case "work-stops": {
       return e.resumes === null
-        ? `Work that day stops at ${hm(e.at)}. Correct the shift if that's not right.`
-        : `Work that day stops at ${hm(e.at)} and picks up again at ${hm(e.resumes)}. Correct the shift if you're not going back.`
+        ? `The shift stops at ${hm(e.at)}. Correct the shift if that's not right.`
+        : `The shift stops at ${hm(e.at)} and picks up again at ${hm(e.resumes)}. Correct the shift if you're not going back.`
     }
     case "whole-day": {
       return `Clock will guess the rest of that day (${hm(e.span.from)}–${hm(e.span.until)}) is taken, so it plans no practice then.`

@@ -80,7 +80,7 @@ const sayKept = (kept: Kept, line: string, undo?: ClockEvent): Said =>
 const shiftTimes = (shift: Shift, day: Day): string =>
   W.facts.shift(
     W.time(hm(shift.from), shift.from < day * DAY),
-    W.time(hm(shift.until), false, shift.until > (day + 1) * DAY)
+    W.time(hm(shift.until), false, shift.until >= (day + 1) * DAY)
   )
 
 const nameOf = (e: ClockEvent): string =>
