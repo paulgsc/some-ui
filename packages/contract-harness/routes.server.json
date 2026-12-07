@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_base_path": "/api/v1",
   "server_version": "0.0.0",
-  "contract_epoch": 31,
+  "contract_epoch": 33,
   "oldest_supported": 1,
   "routes": [
     {
@@ -203,6 +203,20 @@
     },
     {
       "method": "GET",
+      "path": "/clock/records",
+      "full_path": "/api/v1/clock/records",
+      "versioned": true,
+      "module": "clock"
+    },
+    {
+      "method": "PUT",
+      "path": "/clock/records/:id",
+      "full_path": "/api/v1/clock/records/:id",
+      "versioned": true,
+      "module": "clock"
+    },
+    {
+      "method": "GET",
       "path": "/compat",
       "full_path": "/compat",
       "versioned": false,
@@ -366,6 +380,13 @@
       "method": "GET",
       "path": "/games/:id/moments",
       "full_path": "/api/v1/games/:id/moments",
+      "versioned": true,
+      "module": "games"
+    },
+    {
+      "method": "GET",
+      "path": "/games/schedule",
+      "full_path": "/api/v1/games/schedule",
       "versioned": true,
       "module": "games"
     },
