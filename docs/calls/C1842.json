@@ -1,0 +1,12 @@
+{
+  "id": "C1842",
+  "made": "2026-12-07",
+  "by": "owner",
+  "paths": [
+    "server:crates/scenario_engine/src/read.rs",
+    "server:crates/scenario_engine/src/rules.rs"
+  ],
+  "chose": "A blocked field goal run back is big from 20 yards, like a blocked punt. Its kind stays kick-return, with no catalog change. The owner, 2026-12-07, verbatim in coordinator session session_01LDpdUGchrCRqpQdgD2fBZs: \"yes to the three big-play rules\", accepting the recommendations on server#1102 (issuecomment-7469817114).",
+  "undo": "Hold a blocked field goal's run-back to the kickoff's 40-yard bar again (server#1102 item 3); an engine bump re-matches past bites.",
+  "refs": ["server#1102", "server#1352", "#2074"]
+}

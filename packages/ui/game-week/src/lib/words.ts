@@ -5,8 +5,7 @@
  * every phrase these functions can make to that.
  */
 import { counted, dayOf, formatDay } from "@some-ui/core-utils"
-import { scenarioOf, UNIT_WORDS } from "@some-ui/game-scenarios"
-import { ABOUT_WORDS } from "@some-ui/soundbites"
+import { playClockWords, scenarioOf, UNIT_WORDS } from "@some-ui/game-scenarios"
 import { TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
 
 import type { FeedLink } from "./feed"
@@ -174,8 +173,8 @@ export const MODE_WORDS: Readonly<
 export const MINUTE_LINE = "Every bite stops at one minute."
 
 /**
- * What the outbox line under the screen says, or "" when nothing waits and
- * home holds none.
+ * What the outbox line under the screen says, or "" when nothing waits,
+ * home holds none, and the phone holds nothing it can't read.
  */
 export function outboxLine(view: OutboxView): string {
   const lines: Array<string> = []
@@ -184,6 +183,19 @@ export function outboxLine(view: OutboxView): string {
       view.notKept === 1
         ? "1 bite couldn't be kept on this phone yet. The app keeps trying while it's open."
         : `${view.notKept} bites couldn't be kept on this phone yet. The app keeps trying while it's open.`
+    )
+  }
+  const { bites: unread, whole } = view.unread
+  if (unread > 0) {
+    lines.push(
+      unread === 1
+        ? "This phone holds 1 bite it can't read. It stays here and doesn't go home."
+        : `This phone holds ${unread} bites it can't read. They stay here and don't go home.`
+    )
+  }
+  if (whole > 0) {
+    lines.push(
+      "Part of this phone's record of bites can't be read. It stays here and doesn't go home."
     )
   }
   if (view.waiting > 0) {
@@ -237,9 +249,7 @@ export const MISSED_WORDS = { noBite: "No bite" } as const
 export function missedHead(moment: GameMoment): string {
   const { period, clock } = moment
   const when =
-    period === null
-      ? (clock ?? "")
-      : ABOUT_WORDS.atPlay(period, clock ?? undefined)
+    period === null ? (clock ?? "") : playClockWords(period, clock ?? undefined)
   return [when, scenarioOf(moment.scenario).name]
     .filter((part) => part !== "")
     .join(" · ")

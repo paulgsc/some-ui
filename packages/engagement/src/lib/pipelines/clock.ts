@@ -1,0 +1,27 @@
+/** Clock: the day guessed and planned, and what happened (CLK3, #3706). */
+import type { Pipeline } from "@engagement/lib/registry"
+
+const clock: Pipeline = {
+  id: "clock",
+  name: "Clock",
+  wing: "clock",
+  // Clock plans practice into free hours; saying what you're doing is not
+  // practising, so nothing here touches the domain. The practice it plans is
+  // counted where it is taken, in Practice.
+  domain: "practice",
+  opened: { kind: "not-measured", why: "Nothing of it is counted yet." },
+  affordances: [
+    // Today: the Now bar, the plan and the day hour by hour.
+    {
+      id: "today",
+      surface: "apk",
+      name: "Today",
+      routes: ["/clock"],
+      offer: null,
+      emits: ["taken"],
+      touches: false,
+    },
+  ],
+}
+
+export const CLOCK: ReadonlyArray<Pipeline> = [clock]

@@ -1700,6 +1700,9 @@ importers:
       '@some-ui/core-utils':
         specifier: workspace:*
         version: link:../../core-utils
+      '@some-ui/game-scenarios':
+        specifier: workspace:*
+        version: link:../../game-scenarios
       '@some-ui/shared':
         specifier: workspace:*
         version: link:../shared

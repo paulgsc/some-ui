@@ -267,6 +267,14 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     },
     {
       modules: [
+        "apps/www/src/lib/clock/record.ts",
+        "apps/www/src/lib/clock/records.ts",
+      ],
+      profiles: [MOBILE_PROFILE],
+      why: "Clock's records, kept on the phone and sent home (CLK2, #3705): only the Android app has Clock and sends its records home",
+    },
+    {
+      modules: [
         "apps/www/src/lib/tenant/sessions-transfer/**",
         "apps/www/src/lib/tenant/transfer-lock/**",
         "apps/www/src/lib/auth/account-erases.ts",
@@ -328,7 +336,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     {
       modules: ["packages/video-render/src/spoken-line.ts"],
       profiles: [MOBILE_PROFILE],
-      why: "how a take's ref names a spoken card's part (#3339): Takes groups a spoken card's takes by card, and a take home couldn't hear links back to its part, both in the Android app's Studio (@some-ui/soundbites, lib/library and lib/reconcile); the web builds keep no takes",
+      why: "how a take's ref names a spoken card's part (#3339): Takes groups a spoken card's takes by card, and a take home couldn't hear links back to its part, both in the Android app's Studio (@some-ui/soundbites, lib/library and lib/reconcile), and the voice lane names a spoken card's take for home by it (src/lib/home-link/voice-out.ts); the web builds keep no takes",
     },
     {
       modules: ["packages/video-render/src/pending.ts"],
@@ -568,6 +576,13 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       module: "apps/www/src/routes/_dashboard/_apk**",
       why: SHARED_ROUTE_TREE,
     },
+    // Clock's page chunk (CLK3) keeps its records: off lan's path, as its route is.
+    ...[
+      "apps/www/src/lib/clock/record.ts",
+      "apps/www/src/lib/clock/records.ts",
+    ].map(
+      (module): Debt => ({ profile: "lan", module, why: SHARED_ROUTE_TREE })
+    ),
     ...(["lan"] as const).flatMap(
       (profile): Array<Debt> =>
         [

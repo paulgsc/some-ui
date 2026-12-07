@@ -146,6 +146,7 @@ const RustFixture = ({ refine }: { refine: boolean }): JSX.Element => {
 
 const WAITING = {
   notKept: 0,
+  unread: { bites: 0, whole: 0 },
   waiting: 2,
   refused: 0,
   sending: true,

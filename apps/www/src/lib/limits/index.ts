@@ -110,6 +110,19 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
+    id: "clock",
+    concern: "phone",
+    words: PHONE_LIMITS.clock,
+    unit: "count",
+    sources: [`${WWW}/clock/records.ts#CLOCK_RECORDS_MAX`],
+    read: async (): Promise<LimitCount> => {
+      const { clockRecords, CLOCK_RECORDS_MAX } = await import(
+        "@/lib/clock/records"
+      )
+      return { kept: clockRecords().length, limit: CLOCK_RECORDS_MAX }
+    },
+  },
+  {
     id: "reflections",
     concern: "phone",
     words: PHONE_LIMITS.reflections,
