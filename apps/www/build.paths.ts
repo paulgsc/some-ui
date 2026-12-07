@@ -267,6 +267,14 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     },
     {
       modules: [
+        "apps/www/src/lib/clock/record.ts",
+        "apps/www/src/lib/clock/records.ts",
+      ],
+      profiles: [MOBILE_PROFILE],
+      why: "Clock's records, kept on the phone and sent home (CLK2, #3705): only the Android app has Clock and sends its records home",
+    },
+    {
+      modules: [
         "apps/www/src/lib/tenant/sessions-transfer/**",
         "apps/www/src/lib/tenant/transfer-lock/**",
         "apps/www/src/lib/auth/account-erases.ts",
