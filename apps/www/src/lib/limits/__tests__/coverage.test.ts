@@ -68,6 +68,9 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/session-reflection/policy.ts#REFLECTION_TEXT_MAX": ONE_ITEM,
   "apps/www/src/lib/clock/records.ts#CLOCK_NOTE_MAX": ONE_ITEM,
   "apps/www/src/lib/clock/plan.ts#LABEL_NOTE_MAX": ONE_ITEM,
+  "apps/www/src/lib/clock/sittings-asks.ts#WINDOW_DAYS": TIME,
+  "apps/www/src/lib/clock/sittings-asks.ts#ASKED_MAX":
+    "Home's own bound on how many affordances one read of the sittings names: more are asked in groups of it, and nothing is refused or dropped.",
   "apps/www/src/lib/file-host-config/client.ts#DETAIL_LIMIT": ONE_ITEM,
   "packages/ui/aph/src/lib/draft.ts#MAX_DIGITS": ONE_ITEM,
   "packages/ui/auth/src/lib/schemas.ts#MAX_PASSWORD_LENGTH": ONE_ITEM,
