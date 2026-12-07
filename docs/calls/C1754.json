@@ -1,0 +1,14 @@
+{
+  "id": "C1754",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/time.ts"],
+  "chose": "Clock counts time in whole minutes of the phone's wall clock since midnight on Monday 1 January 2024, so every day is 1440 minutes, a change of the clocks included: 19:00 is 19:00 whatever the offset, and a night the clocks go back loses its repeated hour rather than showing it twice.",
+  "options": [
+    "wall-clock minutes from a fixed Monday (a day is always 1440)",
+    "real elapsed minutes (UTC), with days of 1380 or 1500 minutes twice a year"
+  ],
+  "gray": "The owner plans by the clock on the wall; real time would make two days a year a different length, which every plan and gap would have to handle, and no check settles which the owner would rather see on those two nights.",
+  "undo": "Count minutes from a UTC epoch in `minuteOf`, and let `plan` and the day views take a day's length from the calendar.",
+  "refs": ["#3706", "#3703"]
+}

@@ -1,0 +1,132 @@
+/**
+ * One day as Clock shows it (#3706, CLK3), and the records Today writes.
+ * Pure: the records, the time and the policy in, the view out.
+ *
+ * - A day before today shows the plan kept for it, or none.
+ * - Today shows its kept plan, frozen the first time Clock opened it
+ *   (`planToKeep`, C1750).
+ * - A day after today shows the plan Clock would make now, which is kept
+ *   only once that day comes.
+ */
+import { fold } from "@/lib/clock/fold"
+import type { Known } from "@/lib/clock/fold"
+import type { World } from "@/lib/clock/observed"
+import { plan } from "@/lib/clock/plan"
+import { freeze } from "@/lib/clock/plan-version"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import type { ClockRecord } from "@/lib/clock/record"
+import { runsOf } from "@/lib/clock/record"
+import type {
+  CheckIn,
+  Day,
+  DayPlan,
+  Kind,
+  Minute,
+  PlanVersion,
+  PracticeId,
+} from "@/lib/clock/types"
+import { dayOf } from "@/lib/clock/types"
+
+export type DayView = {
+  readonly day: Day
+  readonly when: "past" | "today" | "future"
+  /** The plan kept for the day, or null: none was made, or the day is ahead. */
+  readonly kept: PlanVersion | null
+  /** What the timeline shows: the kept plan, or for a day ahead the one Clock would make now. */
+  readonly shown: DayPlan | null
+  readonly world: World
+}
+
+export function dayView(
+  day: Day,
+  known: Known,
+  now: Minute,
+  policy: ClockPolicy
+): DayView {
+  const today = dayOf(now)
+  const when = day < today ? "past" : day === today ? "today" : "future"
+  const kept = when === "future" ? null : known.planOn(day)
+  return {
+    day,
+    when,
+    kept,
+    shown:
+      when === "future"
+        ? plan(day, known.facts, policy)
+        : (kept?.cells ?? null),
+    world: { facts: known.facts, happened: known.happened, policy, now },
+  }
+}
+
+/** When and under which id a record is made: the caller's clock and ids. */
+export type Stamp = {
+  readonly id: string
+  /** The moment, as an ISO 8601 instant. */
+  readonly at: string
+  /** The same moment as a Clock minute. */
+  readonly now: Minute
+}
+
+/** Today's plan to keep, the first time Clock opens today; null once one is kept. */
+export function planToKeep(
+  records: ReadonlyArray<ClockRecord>,
+  policy: ClockPolicy,
+  stamp: Stamp
+): ClockRecord | null {
+  const day = dayOf(stamp.now)
+  const known = fold(records)
+  if (known.planOn(day) !== null) return null
+  const made = freeze(day, known.facts, policy, stamp.now)
+  return {
+    id: stamp.id,
+    kind: "plan",
+    day,
+    recordedAt: stamp.at,
+    body: {
+      v: made.v,
+      madeAt: made.madeAt,
+      policy: policy.version,
+      cells: runsOf(made.cells),
+    },
+  }
+}
+
+/** What the owner said they are doing, and since when: which practice, when it is practice. */
+export type Saying = (
+  | { readonly kind: "practice"; readonly practice: PracticeId }
+  | { readonly kind: Exclude<Kind, "practice"> }
+) & {
+  readonly since: Minute
+  readonly note: string
+  readonly via: CheckIn["via"]
+}
+
+/**
+ * A live check-in, as said now. `seq` orders it after any other said in the
+ * same minute.
+ */
+export function checkInRecord(
+  saying: Saying,
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  const seq = records.filter(
+    (r) => r.kind === "check-in" && r.body.recordedAt === stamp.now
+  ).length
+  const note = saying.note.trim()
+  return {
+    id: stamp.id,
+    kind: "check-in",
+    day: dayOf(saying.since),
+    recordedAt: stamp.at,
+    body: {
+      from: saying.since,
+      kind: saying.kind,
+      ...(saying.kind === "practice" ? { practice: saying.practice } : {}),
+      ...(note === "" ? {} : { note }),
+      via: saying.via,
+      recordedAt: stamp.now,
+      seq,
+    },
+  }
+}
