@@ -373,6 +373,32 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     return read
   }
 
+  /**
+   * Which of `ids` have a saved copy on the shelf that reads as that bite,
+   * so `recoverParked` holds it, with what was said of it since: a note for
+   * one of them is that copy's to bring back. A copy this build can't read
+   * leaves its note to bring the bite back, so it shows somewhere.
+   */
+  async function savedOf(
+    ids: Iterable<string>,
+    read: ReadonlySet<string>
+  ): Promise<ReadonlySet<string>> {
+    const saved = new Set<string>()
+    for (const id of ids) {
+      const key = `${PARKED_PREFIX}${id}`
+      if (!read.has(key)) continue
+      try {
+        const copy = await shelf.get(key)
+        if (copy !== null && readBite(await copy.text())?.id === id)
+          saved.add(id)
+      } catch {
+        // Ignored: the note brings the bite back, so nothing is lost, and
+        // `recoverParked` says the copy to the log when it tries it.
+      }
+    }
+    return saved
+  }
+
   /** Holds `bite` here to try again, once. */
   function hold(bite: KeptBite, audio: Blob): void {
     if (held.some((each) => each.bite.id === bite.id)) return
@@ -639,6 +665,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     )
     if (candidates.length === 0) return
     const shelved = await readShelf()
+    const saved = await savedOf(
+      new Set(notes.bites.map(({ id }) => id)),
+      shelved
+    )
     // A bite in more than one copy comes back as far along as any says:
     // held by home, else on its way, else the last record copy's, or the
     // last note's when only notes hold it. A note is the bite as it was
@@ -653,8 +683,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       // live one is in `recover`: the saved copy came after the note, with
       // what was said of it since. A record's copy was kept, so a saved
       // copy beside it is only a leftover.
-      if (!fromRecords.has(bite) && shelved.has(`${PARKED_PREFIX}${bite.id}`))
-        continue
+      if (!fromRecords.has(bite) && saved.has(bite.id)) continue
       const was = back.get(bite.id)
       const ahead =
         was === undefined ||

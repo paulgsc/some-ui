@@ -334,6 +334,38 @@ describe("GB2: a record with entries this build can't read", () => {
     await expect(shelf.ids()).resolves.toContain("parked:b1")
   })
 
+  it("brings a noted bite back from a set-aside note when its saved copy can't be read", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    // Another build's copy: it names the bite but can't be read as one.
+    await shelf.put(
+      "parked:b1",
+      new Blob([JSON.stringify({ id: "b1", newer: true })])
+    )
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+  })
+
+  it("brings a kept bite back from a set-aside record, its leftover saved copy taken off", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    storage.map.set(
+      `${ASIDE}1`,
+      JSON.stringify([{ ...bite("b1"), fields: PICKED }])
+    )
+    // The copy a keep left behind: older than the record's.
+    await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([{ ...bite("b1"), fields: PICKED }])
+    expect(store.parked()).toBe(0)
+    await expect(shelf.ids()).resolves.not.toContain("parked:b1")
+  })
+
   it("never brings back a bite undone since, its mark in the record (C1826)", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()
