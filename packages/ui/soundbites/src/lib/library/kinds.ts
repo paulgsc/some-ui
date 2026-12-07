@@ -110,6 +110,11 @@ export type AboutPortWords = {
   readonly noPlay: string
   /** A bite about a game today that home placed in its game by time (GWB22). */
   readonly placedByTime: string
+  /**
+   * One home hasn't placed yet: it does once every game of that day under
+   * way when it was said is final (GWB22).
+   */
+  readonly waitsForFinals: string
   /** One home couldn't place, by why; `notPlaced` when it said no reason. */
   readonly unplaced: Readonly<Record<UnplacedReason, string>>
   readonly notPlaced: string
@@ -239,9 +244,12 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
       kind: "bite",
       topic: ref === "" ? null : topicOf(`game:${ref}`, label),
       parts: present([
-        fields.placedGame === undefined || fields.matchedBy === "unplaced"
-          ? null
-          : words.placedByTime,
+        // A bite about a game today: placed, or waiting on that day's games.
+        fields.placedGame !== undefined && fields.matchedBy !== "unplaced"
+          ? words.placedByTime
+          : told.startsWith("day:") && fields.matchedBy === undefined
+            ? words.waitsForFinals
+            : null,
         half,
         biteMoment(fields, words),
         scenario,
