@@ -223,13 +223,21 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     return true
   }
 
-  /** Wakes the listeners when the earliest hold still to come runs out. */
+  /**
+   * Wakes the listeners when the earliest hold still to come runs out. A
+   * bite already on its way has no hold left to wait for, whatever the
+   * clock says: the record keeps it for good, and a clock set far back
+   * would otherwise wake the store over and over for it.
+   */
   function wakeAtNextHold(): void {
     cancelWake?.()
     cancelWake = null
     const now = ports.now()
     const next = Math.min(
-      ...bites.map(({ holdUntil }) => holdUntil).filter((at) => at > now)
+      ...bites
+        .filter((bite) => !isReady(bite))
+        .map(({ holdUntil }) => holdUntil)
+        .filter((at) => at > now)
     )
     if (!Number.isFinite(next)) return
     cancelWake = ports.after(next - now, () => {
@@ -237,6 +245,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       try {
         // A write tells the readers itself.
         if (!settleHolds()) notify()
+      } catch (error) {
+        reportFailure({
+          port: "game bites (on its way)",
+          error: toIntentError(error),
+        })
       } finally {
         // Set again whatever a reader did.
         wakeAtNextHold()
