@@ -77,7 +77,7 @@ export const ScatterParamsSchema = z
     atMs: ItemAtSchema,
   })
   .refine((p) => p.points.filter((s) => s.highlight).length <= 1, {
-    message: "more than one point is highlighted; one is",
+    error: "more than one point is highlighted; one is",
     path: ["points"],
   })
 

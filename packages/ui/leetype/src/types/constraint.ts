@@ -35,7 +35,7 @@ export const ConstraintSetSchema = z
       new Set(constraints.map((constraint) => constraint.dimension)).size ===
       constraints.length,
     {
-      message:
+      error:
         "a constraint set must bound distinct dimensions (Def. 1.2) — two constraints on the same dimension is an ambiguous bound, not two independent ones",
     }
   )
@@ -84,7 +84,7 @@ export const ConstraintDiffSchema = z
       )
     },
     {
-      message:
+      error:
         "a constraint diff must bound the same dimensions before and after — Thm. 3.1's own hypothesis is that only numeric bounds moved, so an added or removed dimension is a different kind of change than this schema models",
     }
   )
@@ -97,7 +97,7 @@ export const ConstraintDiffSchema = z
       )
     },
     {
-      message:
+      error:
         "a constraint diff must not change a dimension's comparison operator — Thm. 3.1's hypothesis is that only the bound moves, never the relationship it expresses",
     }
   )
@@ -110,7 +110,7 @@ export const ConstraintDiffSchema = z
       )
     },
     {
-      message:
+      error:
         "a constraint diff must change at least one bound (Def. 3.2) — a pair identical in every bound is not a diff",
     }
   )

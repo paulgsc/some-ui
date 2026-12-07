@@ -74,7 +74,7 @@ export const ClaimSourceSchema = z
       .optional(),
   })
   .refine((s) => s.lines !== undefined || s.quote !== undefined, {
-    message:
+    error:
       "it names neither lines nor a quote, so nothing in the file is cited",
   })
 

@@ -142,7 +142,7 @@ export const ProbeSchema = z.discriminatedUnion("kind", [
       options: z.array(ProbeOptionSchema).min(3),
     })
     .refine((p) => p.options.length - countValid(p.options) === 1, {
-      message: "an odd-one-out probe has exactly one invalid option",
+      error: "an odd-one-out probe has exactly one invalid option",
     }),
   z
     .object({
@@ -151,7 +151,7 @@ export const ProbeSchema = z.discriminatedUnion("kind", [
       options: z.array(ProbeOptionSchema).min(2),
     })
     .refine((p) => countValid(p.options) === 1, {
-      message: "a pick-valid probe has exactly one valid option",
+      error: "a pick-valid probe has exactly one valid option",
     }),
 ])
 

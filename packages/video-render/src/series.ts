@@ -51,7 +51,7 @@ const even = z
   .number()
   .int()
   .positive()
-  .refine((n) => n % 2 === 0, { message: "an even number of pixels" })
+  .refine((n) => n % 2 === 0, { error: "an even number of pixels" })
 
 /**
  * A scene the series adds to every video: the ground for a card burn-in to
@@ -148,7 +148,7 @@ export const SeriesSchema = z
     (s) =>
       ![s.intro, s.outro].some((scene) => scene?.burnIns.some(isAuthorship)),
     {
-      message: "the authorship mark covers the whole video, not one scene",
+      error: "the authorship mark covers the whole video, not one scene",
       path: ["intro"],
     }
   )
@@ -156,7 +156,7 @@ export const SeriesSchema = z
     (s) =>
       s.window.x + s.window.width <= s.frame.width &&
       s.window.y + s.window.height <= s.frame.height,
-    { message: "the window doesn't fit inside the frame", path: ["window"] }
+    { error: "the window doesn't fit inside the frame", path: ["window"] }
   )
 
 export type Series = z.infer<typeof SeriesSchema>

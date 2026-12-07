@@ -52,7 +52,7 @@ export const UtteranceMetadataSchema = z.object({
   domain: z.string(),
   title: z.string(),
   timestamp: z.string().regex(isoTimestampRegex, {
-    message: "Invalid timestamp format, expected ISO 8601",
+    error: "Invalid timestamp format, expected ISO 8601",
   }),
   element: ElementInfoSchema,
 })

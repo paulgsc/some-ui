@@ -25,7 +25,7 @@ function isKnownPropositionId(value: unknown): value is PropositionId {
 export const PropositionIdSchema = z.custom<PropositionId>(
   isKnownPropositionId,
   {
-    message:
+    error:
       "propositionId must resolve against the CW-P register (Def. 1.5, B1/#1218) — μ (Def. 1.6) is authored, so an id that does not resolve is a validation failure, not a lint finding.",
   }
 )
@@ -55,7 +55,7 @@ export const DiffSetMemberSchema = z
   .refine(
     (member) => member.admissible || member.distractorStatement !== undefined,
     {
-      message:
+      error:
         "Cor. 5.1: a non-admissible diff-set member must carry an authored one-line statement of what its rewrite does instead — a distractor with no coherent rewrite is a strawman and an authoring defect.",
       path: ["distractorStatement"],
     }
@@ -98,7 +98,7 @@ export const DiffSetSchema = z
   .refine(
     (members) => members.filter((member) => member.admissible).length === 1,
     {
-      message:
+      error:
         "Def. 3.1/Prop. 2.1: exactly one member of D is authored as admissible — a round with zero or two authored-admissible members cannot be posed.",
     }
   )
@@ -108,7 +108,7 @@ export const DiffSetSchema = z
       return new Set(keys).size === keys.length
     },
     {
-      message:
+      error:
         "Def. 1.4: D is a set of diffs — two members carrying the same hunk is not two alternatives, it is one hunk with an ambiguous μ.",
     }
   )
