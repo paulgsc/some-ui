@@ -114,17 +114,21 @@ export type Saying = (
 }
 
 /**
- * A live check-in, as said now. `seq` orders it after any other said in the
- * same minute.
+ * A live check-in, as said now. `seq` orders it after every check-in kept
+ * before it, so of two that start at the same minute the later saved holds
+ * (`observed` breaks a tie of start by `seq`), whichever minutes they were
+ * saved in.
  */
 export function checkInRecord(
   saying: Saying,
   records: ReadonlyArray<ClockRecord>,
   stamp: Stamp
 ): ClockRecord {
-  const seq = records.filter(
-    (r) => r.kind === "check-in" && r.body.recordedAt === stamp.now
-  ).length
+  const seq =
+    Math.max(
+      -1,
+      ...records.map((r) => (r.kind === "check-in" ? r.body.seq : -1))
+    ) + 1
   const note = saying.note.trim()
   return {
     id: stamp.id,

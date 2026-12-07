@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { checkInRecord, dayView, planToKeep } from "@/lib/clock/day"
 import type { Stamp } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import { liveNow } from "@/lib/clock/observed"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -143,6 +144,25 @@ describe("CLT7: a plan kept late plans no practice in hours already gone", () =>
 })
 
 describe("CLT4: a check-in said now is a record Clock keeps", () => {
+  it("saved later in another minute with the same start, it holds Now", () => {
+    const rest = checkInRecord(
+      { kind: "rest", since: at(2, 18), note: "", via: "tap" },
+      [],
+      stamp(at(2, 18), "rest")
+    )
+    const sleep = checkInRecord(
+      { kind: "sleep", since: at(2, 18), note: "", via: "tap" },
+      [rest],
+      stamp(at(2, 18, 30), "sleep")
+    )
+    const known = fold([rest, sleep])
+    const view = dayView(2, known, at(2, 18, 40), CLOCK_POLICY)
+    expect(liveNow(view.world)).toMatchObject({
+      src: "said",
+      checkIn: { kind: "sleep" },
+    })
+  })
+
   it("names the practice only when it is practice, leaves an empty note out, and orders two said in one minute", () => {
     const now = at(2, 19, 5)
     const a = checkInRecord(
