@@ -71,9 +71,11 @@
  *
  * **Live and recalled.** A guess is "recalled" when any span said afterwards
  * gives part of it, and keeps its lag: the longest `recordedAt − from` of
- * those spans, a span said awake that cuts a live night among them. A recall said within `tune.freshLag` (a day) weighs as a live
- * one; said later, `tune.recalledWeight` (a half), since a memory days old
- * rounds toward the usual. A week's bias is the weighted mean of its
+ * those spans. A span recalled awake that cuts a live night counts toward
+ * the night's length; toward its wake, only one at its end. A recall said
+ * within `tune.freshLag` (a day) weighs as a live one; said later,
+ * `tune.recalledWeight` (a half), since a memory days old rounds toward the
+ * usual. A week's bias is the weighted mean of its
  * measured guesses, in whole minutes, once it has `tune.perWeek` of them.
  *
  * Left out, and why:
@@ -300,6 +302,9 @@ function sleepSteps(
   }
 }
 
+/** A night measured: what gave its length (`by`) and what gave its wake. */
+type SaidNight = Night & { readonly wakeBy: ReadonlyArray<CheckIn> }
+
 /** A night said: its span, the time asleep in it, and what gave it. */
 type Night = {
   readonly span: Span
@@ -356,7 +361,7 @@ function nightOf(
   guess: Span,
   world: World,
   factAt: (m: Minute) => Observed
-): Night | null {
+): SaidNight | null {
   const { longestNight, nightWake } = world.policy.tune
   const from = alignDown(guess.from - REACH)
   let until = guess.until + REACH
@@ -387,25 +392,32 @@ function nightOf(
       continue
     }
     if (!boundedBySaid(night.span, night.asleep, guess, all)) return null
-    return { ...night, by: [...night.by, ...shapedBy(night.span, all)] }
+    const { span } = night
+    return {
+      ...night,
+      by: [...night.by, ...shapedBy(all, span.from - STEP, span.until)],
+      wakeBy: [...night.by, ...shapedBy(all, span.until, span.until)],
+    }
   }
 }
 
 /**
- * The recalled spans awake that cut a live sleep at, or inside, `span`'s
- * ends: they shape the night as much as its sleep does, so their lag counts.
+ * The recalled spans awake that cut a live sleep in the steps `[from, to]`:
+ * at a night's ends or inside it they shape its length, and at its end its
+ * wake, as much as its sleep does, so their lag counts.
  */
 function shapedBy(
-  span: Span,
-  all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>
+  all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>,
+  from: Minute,
+  to: Minute
 ): ReadonlyArray<CheckIn> {
   const out: Array<CheckIn> = []
   for (const { m, step } of all)
     if (
       step.k === "awake" &&
       step.by !== undefined &&
-      m >= span.from - STEP &&
-      m <= span.until &&
+      m >= from &&
+      m <= to &&
       !out.includes(step.by)
     )
       out.push(step.by)
@@ -524,7 +536,10 @@ function guessOf(
   return { shift, night: { from: wake - asleep, until: wake } }
 }
 
-/** The guessed start of the first night after `m`; null when none is near. */
+/**
+ * The guessed start of the first night not over by `m`, which may have begun
+ * before it; null when none is near.
+ */
 function bedtimeAfter(
   m: Minute,
   known: Known,
@@ -532,8 +547,8 @@ function bedtimeAfter(
 ): Minute | null {
   const day = Math.floor(m / DAY)
   for (let d = day; d <= day + 2; d++) {
-    const { from } = guessOf(d, known, policy).night
-    if (from > m) return from
+    const { from, until } = guessOf(d, known, policy).night
+    if (until > m) return from
   }
   return null
 }
@@ -580,7 +595,7 @@ export function measure(
           param: "sleep.offWake",
           day,
           bias: night.span.until - guess.until,
-          ...said,
+          ...saidOf(night.wakeBy, policy),
         })
       } else
         out.push({

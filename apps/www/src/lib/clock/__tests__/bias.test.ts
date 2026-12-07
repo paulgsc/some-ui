@@ -385,16 +385,39 @@ describe("CLB1: a recalled span awake that cuts a live night weighs as recalled"
         from: at(SAT, 7),
         until: at(SAT, 9),
         kind: "other",
-        recordedAt: at(SAT + 3, 12),
+        recordedAt: at(SAT + 1, 12),
       }),
     ])
     expect(on(k, SAT, "sleep.offWake")).toEqual([
       expect.objectContaining({
         bias: -60,
         said: "recalled",
-        lag: at(SAT + 3, 12) - at(SAT, 7),
+        lag: at(SAT + 1, 12) - at(SAT, 7),
         weight: P.tune.recalledWeight,
       }),
+    ])
+  })
+
+  it("a recalled half hour up inside the night: its length weighs as recalled, its wake as live", () => {
+    const k = known([
+      said({ from: at(SAT, 0), kind: "sleep" }),
+      said({ from: at(SAT, 9), kind: "other" }),
+      said({
+        from: at(SAT, 7),
+        until: at(SAT, 7, 30),
+        kind: "other",
+        recordedAt: at(SAT + 1, 12),
+      }),
+    ])
+    expect(on(k, SAT, "sleep.offMinutes")).toEqual([
+      expect.objectContaining({
+        bias: 510 - 420,
+        said: "recalled",
+        weight: P.tune.recalledWeight,
+      }),
+    ])
+    expect(on(k, SAT, "sleep.offWake")).toEqual([
+      expect.objectContaining({ bias: 60, said: "live", weight: 1 }),
     ])
   })
 })
@@ -447,6 +470,29 @@ describe("CLB1: winding down is measured by when the owner said something else",
       }),
     }
     expect(on(k, SAT - 1, "windDownMinutes")).toEqual([])
+  })
+
+  it("home after the next night's guessed start: not measured", () => {
+    // Tuesday 14:30–23:00, home at 23:30; Wednesday's 06:00 shift puts its night's guess before that.
+    const k: Known = {
+      ...known([
+        said({ from: at(TUE, 23, 35), kind: "leisure" }),
+        said({ from: at(TUE + 1, 5), kind: "other" }),
+      ]),
+      facts: facts({
+        shiftOn: (day) =>
+          day === TUE
+            ? { from: at(TUE, 14, 30), until: at(TUE, 23), source: "timesheet" }
+            : day === TUE + 1
+              ? {
+                  from: at(TUE + 1, 6),
+                  until: at(TUE + 1, 14),
+                  source: "timesheet",
+                }
+              : null,
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([])
   })
 
   // Home at 17:30 after a 09:00–17:00 shift; the guess runs to 18:30.
