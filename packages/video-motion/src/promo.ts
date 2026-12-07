@@ -27,7 +27,7 @@ export const drawn = ({ lines, chars }: PromoWords): z.ZodString =>
           parts.every((p) => p.trim().length > 0 && p.length <= chars)
         )
       },
-      { message: `at most ${lines} lines of at most ${chars} characters` }
+      { error: `at most ${lines} lines of at most ${chars} characters` }
     )
 
 const colour = z.string().regex(/^#[0-9a-f]{6}$/)

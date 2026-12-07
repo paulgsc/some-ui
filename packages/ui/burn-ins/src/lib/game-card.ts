@@ -113,7 +113,7 @@ const ScoreSchema = z
     ]),
   })
   .refine((p) => p.away.team !== p.home.team, {
-    message: "a team doesn't play itself",
+    error: "a team doesn't play itself",
     path: ["home", "team"],
   })
 

@@ -15,8 +15,7 @@ const ScreenIdSchema = z.string().min(1)
 
 /** κ, the register entry an incident round is decided by (Def. 1.9, Rem. 7.4). */
 const RuleIdSchema = z.string().regex(/^[MA][1-9]\d*$/, {
-  message:
-    "an incident round's rule is a Machine or Agreement id, M<n> or A<n>",
+  error: "an incident round's rule is a Machine or Agreement id, M<n> or A<n>",
 })
 
 const SourceSchema = z.strictObject({
@@ -135,7 +134,7 @@ const RubricSchema = z
       points.every((point) => typeof point === "string") ||
       points.every((point) => typeof point !== "string"),
     {
-      message:
+      error:
         "a rubric's points are all text or all say what they cover (`covers`, `[]` for none); never a mix (Rem. 11.10)",
     }
   )

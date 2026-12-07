@@ -61,7 +61,7 @@ const RepetitionSchema = z
     (repetition) =>
       sameMonomial(repetition, multiplyMonomials(repetition, ONE)),
     {
-      message:
+      error:
         "a repetition expression must be normalized: no zero exponent, no repeated or cancelling factor, factors sorted (build it with dim/logDim/multiplyMonomials)",
     }
   )

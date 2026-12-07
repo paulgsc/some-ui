@@ -69,7 +69,7 @@ function isValidObligationContent(
 const ObligationContentSchema = z.custom<
   Omit<ConstructionStep, "id"> | Omit<DiagnosticStep, "id">
 >(isValidObligationContent, {
-  message:
+  error:
     "An obligation's content must satisfy ConstructionStepSchema or DiagnosticStepSchema once an id is attached.",
 })
 

@@ -79,7 +79,7 @@ export async function calculateConfig(
 
   const calculated = await eslint.calculateConfigForFile(absPath)
 
-  if (calculated === undefined || calculated.rules === undefined) {
+  if (calculated?.rules === undefined) {
     throw new Error(
       `calculateConfigForFile() returned no config for: ${absPath}\n\n` +
         `Possible causes:\n` +
@@ -91,11 +91,7 @@ export async function calculateConfig(
     )
   }
 
-  // calculateConfigForFile()'s rules are typed as Partial<Linter.RulesRecord>
-  // (values possibly undefined) even though ESLint never actually omits a
-  // rule's severity here; narrowing that away requires an assertion.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  return calculated.rules as EffectiveRules
+  return calculated.rules
 }
 
 // ── lintSnippet ───────────────────────────────────────────────────────────────
