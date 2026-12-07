@@ -8,7 +8,7 @@
  * caller passes the moment.
  */
 import type { Day, Minute } from "@/lib/clock/types"
-import { DAY } from "@/lib/clock/types"
+import { DAY, dayOf } from "@/lib/clock/types"
 
 /** Clock's day 0, as a calendar date: a Monday. */
 const EPOCH_UTC = Date.UTC(2024, 0, 1)
@@ -27,6 +27,14 @@ export function minuteOf(at: Date): Minute {
 export function dateOf(day: Day): Date {
   const utc = new Date(EPOCH_UTC + day * DAY_MS)
   return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate())
+}
+
+/** The instant the wall clock shows `m` on this phone (the earlier, in an hour the clocks repeat). */
+export function instantOf(m: Minute): Date {
+  const at = dateOf(dayOf(m))
+  const within = m - dayOf(m) * DAY
+  at.setHours(Math.floor(within / 60), within % 60, 0, 0)
+  return at
 }
 
 /** `m` as the wall clock shows it, `HH:MM`. */

@@ -191,7 +191,7 @@ describe("the registry", () => {
           affordance({
             emits: ["offered", "taken", "left"],
             places: [{ id: "here", name: "Here" }],
-            flow: { finishedAt: ["there"], partWayAt: [] },
+            flow: { finishedAt: ["there"], exercisedAt: [], partWayAt: [] },
           }),
         ]),
       ],
@@ -204,11 +204,45 @@ describe("the registry", () => {
           affordance({
             emits: ["offered", "taken", "left"],
             places: [{ id: "here", name: "Here" }],
-            flow: { finishedAt: ["here"], partWayAt: ["here"] },
+            flow: {
+              finishedAt: ["here"],
+              exercisedAt: [],
+              partWayAt: ["here"],
+            },
           }),
         ]),
       ],
       "a flow names a place once",
+    ],
+    [
+      "a flow naming a place both finished and exercised",
+      [
+        pipeline([
+          affordance({
+            emits: ["offered", "taken", "left"],
+            places: [{ id: "here", name: "Here" }],
+            flow: {
+              finishedAt: ["here"],
+              exercisedAt: ["here"],
+              partWayAt: [],
+            },
+          }),
+        ]),
+      ],
+      "a flow names a place once",
+    ],
+    [
+      "a flow's exercise at a place it doesn't have",
+      [
+        pipeline([
+          affordance({
+            emits: ["offered", "taken", "left"],
+            places: [{ id: "here", name: "Here" }],
+            flow: { finishedAt: [], exercisedAt: ["there"], partWayAt: [] },
+          }),
+        ]),
+      ],
+      "flow place there is not one of its places",
     ],
     [
       "a pipeline whose every affordance is retired",
@@ -235,5 +269,15 @@ describe("the registry", () => {
         [{ route: "/somewhere", why: "a setting" }]
       ).join("\n")
     ).toContain("unmeasured, yet")
+  })
+})
+
+describe("CLK6: the interview week, the one practice Clock plans whose places fire, is a flow", () => {
+  it("names its exercises, each one of its places", () => {
+    const interview = PIPELINES.find((p) => p.id === "jobs")?.affordances.find(
+      (a) => a.id === "interview-week" && a.surface === "apk"
+    )
+    expect(interview?.flow?.exercisedAt).toEqual(["study", "aloud", "read"])
+    expect(findRegistryProblems(PIPELINES, UNMEASURED)).toEqual([])
   })
 })

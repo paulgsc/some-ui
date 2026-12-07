@@ -18,7 +18,22 @@ const PICK_STEPS: ReadonlyArray<Choice> = [
  */
 const PICK_FLOW = {
   finishedAt: ["ending"],
+  exercisedAt: [],
   partWayAt: ["read", "resume", "apply"],
+} as const
+
+/**
+ * The interview week as a flow (CLK6, C1758), read as every flow is: by
+ * where a sitting leaves it for another screen, not by its steps between
+ * its own pages. Leaving on saying an answer is finishing; leaving while
+ * reading the answer, reading it aloud or reading a script is leaving
+ * after an exercise; leaving on the way in, a list, a question or how a
+ * week goes is leaving it part-way. Past weeks is none: it looks back.
+ */
+const INTERVIEW_FLOW = {
+  finishedAt: ["say"],
+  exercisedAt: ["study", "aloud", "read"],
+  partWayAt: ["way-in", "questions", "question", "reads", "how"],
 } as const
 
 /**
@@ -127,6 +142,7 @@ const jobs: Pipeline = {
       emits: ["taken", "left"],
       touches: true,
       places: INTERVIEW_PLACES,
+      flow: INTERVIEW_FLOW,
     },
     // The desktop: one morning's run, what it picked and why.
     {

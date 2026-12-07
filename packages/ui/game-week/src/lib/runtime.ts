@@ -23,6 +23,7 @@ import type {
 // eslint-disable-next-line one-owner/no-local-microphone -- runs the embedded pattern's take effects; the kit exports takePlayback for the playback half but no runner for the take half (#2446)
 import { takePlayback, takeRunner } from "@some-ui/voice-capture"
 
+import { zoneAt } from "./day"
 import type { FeedPort } from "./feed"
 import type {
   GameWeekEffect,
@@ -46,6 +47,11 @@ export type GameWeekPorts = {
   prefs: PrefsPort
   /** Milliseconds since the epoch. */
   now: () => number
+  /**
+   * The phone's offset from UTC at a time, in minutes east; the device's
+   * own (`zoneAt`) unless a test gives its own.
+   */
+  zone?: ((at: number) => number) | undefined
   newId: () => string
   /**
    * Calls `listener` at once with whether the page is hidden now, then on
@@ -69,7 +75,13 @@ export type GameWeekRuntime = {
 }
 
 export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
-  let state = initialState(ports.prefs.read(), ports.now())
+  const zone = ports.zone ?? zoneAt
+  const clock = (): { now: number; zone: number } => {
+    const now = ports.now()
+    return { now, zone: zone(now) }
+  }
+  const started = clock()
+  let state = initialState(ports.prefs.read(), started.now, started.zone)
   const listeners = new Set<() => void>()
   // What home was last told the recorder is on, as its JSON; null while
   // the page is not attached.
@@ -216,7 +228,7 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       const unwatchPage = ports.onVisibility((hidden) => {
         dispatch({ type: hidden ? "hidden" : "shown" })
         // Back from the background: what ran out meanwhile closes now.
-        if (!hidden) dispatch({ type: "clock", now: ports.now() })
+        if (!hidden) dispatch({ type: "clock", ...clock() })
       })
       dispatch({ type: "arrived" })
       told = ""
@@ -226,12 +238,12 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       tellHome()
       const unwatchStore = ports.store.subscribe(reconcile)
       reconcile()
-      const clock = setInterval(
-        () => dispatch({ type: "clock", now: ports.now() }),
+      const ticking = setInterval(
+        () => dispatch({ type: "clock", ...clock() }),
         PAGE_TICK_MS
       )
       return () => {
-        clearInterval(clock)
+        clearInterval(ticking)
         unwatchStore()
         told = null
         unwatchFeed()

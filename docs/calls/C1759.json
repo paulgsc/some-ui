@@ -1,0 +1,23 @@
+{
+  "id": "C1759",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/study-nudge/index.ts",
+    "apps/www/src/lib/study-nudge/plan-next.ts",
+    "apps/www/src/lib/study-nudge/clock-source.ts",
+    "apps/www/src/lib/clock/nudge.ts"
+  ],
+  "chose": "Once the owner keeps anything in Clock, the study reminder reads Clock's day. A reminder comes only in the first 15 minutes of an hour Clock planned for practice, and names that practice. No separate reminder comes for a prepared session. The fixed quiet hours give way to Clock's plan: it plans only free hours, never ones it guesses for sleep, so a planned 22:00 hour does remind. \"Studied today\" is that practice done that day by Clock's count, not any study session. The cooldown holds. A day's hours come from its kept plan, or else the whole day's plan, so an hour let pass doesn't roll forward. A tap opens where the practice is done: Practice Home for TOPIK, Rust Rounds, the interview week. The settings' status line reads the same day.",
+  "options": [
+    "with Clock, a reminder only as a planned hour starts, by Clock's own count of what was done",
+    "a Clock reminder at planned hours as well as the session reminder",
+    "keep the fixed quiet hours and the app's study sessions beside Clock's day"
+  ],
+  "gray": "It changes when the phone interrupts the owner. No check or earlier decision says whether a plan should replace the session reminder, or how long into a planned hour a reminder still helps.",
+  "undo": "Have readClockDay (plan-next.ts) return null. Both the scheduled nudge and the settings' status line then read no Clock day, and the reminder is as it was before Clock.",
+  "refs": [
+    "#3703",
+    "#3713"
+  ]
+}

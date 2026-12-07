@@ -100,7 +100,7 @@ export function weekOf(
     const view = dayView(day, known, now, policy)
     const blocks = blocksOf(view)
     // Only sessions still in force: a practice check-in said over since is not one.
-    const starts = sessionsOn(day, view.world)
+    const starts = sessionsOn(day, view.world).map((x) => x.from)
     const hours = Array.from({ length: 24 }, (_, h): Hour => {
       const from = day * DAY + h * 60
       const middle = from + 30

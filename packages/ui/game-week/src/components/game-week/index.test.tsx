@@ -300,9 +300,10 @@ describe("GameWeek", () => {
     expect(screen.getByText(WORDS.teamsFollowedHow)).toBeInTheDocument()
   })
 
-  it("with no games yet, says why", () => {
+  it("with no games yet, says why, and still lets me say it first (GWB22)", () => {
     render(<GameWeek ports={ports(awayFeed)} outbox={outbox} />)
-    expect(screen.getByText(noGamesLine("away"))).toBeTruthy()
+    expect(screen.getByText(noGamesLine("away", "none"))).toBeTruthy()
+    expect(screen.getByRole("button", { name: WORDS.sayItFirst })).toBeTruthy()
   })
 
   it("names who a bite is about while it is said, and one tap moves it on (#3049)", async () => {
