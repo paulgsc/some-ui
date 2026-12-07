@@ -3,7 +3,7 @@
  * kept whole or not at all, one the phone could not keep is held by the
  * store and tried again, nothing lets it go but Undo while it is held back,
  * no audio goes but a bite's the record says home holds (#2080), and an
- * unreadable record is moved aside, never written over (GW3).
+ * unreadable record is copied aside, never written over (GW3, GB2).
  */
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -12,7 +12,7 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
-import { isReady, parseGameBites, stepGameBites } from "@/lib/game-bites/model"
+import { isReady, readGameBites, stepGameBites } from "@/lib/game-bites/model"
 import type { GameBites, GameBitesPorts } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
 
@@ -93,16 +93,19 @@ describe("the record of game bites", () => {
     expect(isReady(bite("b1", T0), T0)).toBe(true)
   })
 
-  it("reads back what it stored, and nothing else", () => {
+  it("reads back what it stored whole, and nothing else whole", () => {
     const stored = [bite("b1"), bite("b2")]
-    expect(parseGameBites(JSON.stringify(stored))).toEqual(stored)
+    expect(readGameBites(JSON.stringify(stored))).toEqual({
+      value: stored,
+      whole: true,
+    })
     for (const raw of [
       "not json",
       "{}",
       JSON.stringify([{ ...bite("b1"), fields: { how: 1 } }]),
       JSON.stringify([{ ...bite("b1"), holdUntil: "soon" }]),
     ]) {
-      expect(parseGameBites(raw)).toBeNull()
+      expect(readGameBites(raw)?.whole ?? false).toBe(false)
     }
   })
 })
@@ -203,6 +206,63 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(storage.map.get(`${NOTES}.unreadable.1`)).toBe(notes)
     expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
     expect(store.unread()).toEqual({ bites: 1, whole: 0 })
+  })
+
+  /** Storage that rewrites a key it holds, and adds none: too full to copy aside. */
+  const cramped = (
+    entries: ReadonlyArray<readonly [string, string]>
+  ): ReturnType<typeof memoryStorage> => {
+    const storage = memoryStorage()
+    for (const [key, value] of entries) storage.map.set(key, value)
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value): void => {
+      if (!storage.map.has(key)) throw new Error("quota")
+      write(key, value)
+    }
+    return storage
+  }
+
+  it("never writes over a record it can neither read whole nor copy aside, and counts what stays in it", async () => {
+    const raw = JSON.stringify([bite("b1"), { id: "newer" }])
+    const storage = cramped([
+      [RECORD, raw],
+      [NOTES, "[]"],
+    ])
+    const store = open(storage)
+    await settle()
+    await store.keep(bite("b2"), new Blob(["said"])).catch(() => undefined)
+    await settle()
+    expect(storage.map.get(RECORD)).toBe(raw)
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    expect(store.unread()).toEqual({ bites: 1, whole: 0 })
+  })
+
+  it("adds a noted bite to the record only from notes it can clear after", async () => {
+    const notes = JSON.stringify([bite("k0"), { id: "newer" }])
+    const shelf = memoryShelf()
+    await shelf.put("k0", new Blob(["said"]))
+    const storage = cramped([
+      [RECORD, "[]"],
+      [NOTES, notes],
+    ])
+    const store = open(storage, shelf)
+    await settle()
+    // Left as found, so no note can bring a bite back after its Undo.
+    expect(store.getSnapshot()).toEqual([])
+    expect(storage.map.get(NOTES)).toBe(notes)
+  })
+
+  it("adds every noted bite it can read to the record, the notes copied aside first", async () => {
+    const notes = JSON.stringify([bite("k0"), { id: "newer" }])
+    const shelf = memoryShelf()
+    await shelf.put("k0", new Blob(["said"]))
+    const storage = memoryStorage()
+    storage.map.set(NOTES, notes)
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["k0"])
+    expect(storage.map.get(`${NOTES}.unreadable.1`)).toBe(notes)
+    expect(storage.map.get(NOTES)).toBe("[]")
   })
 
   it("counts a copy it can't read at all apart, and an entry by its id once across copies", () => {

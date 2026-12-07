@@ -393,7 +393,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         const left =
           phone.storage.full &&
           phone.storage.map.get(RECORD)?.includes(id) === true
-        if (copied ? page.store.unread().bites === 0 : !left)
+        if (!(copied || left) || page.store.unread().bites === 0)
           problems.push(`${label}: ${id} is dropped, or not counted`)
         malformed = null
       }

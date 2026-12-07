@@ -23,8 +23,8 @@
  *   (`limit`, #2107), the pace book's pruning, the last drama's expiry and a
  *   refused write taking its one record with it (`refusedWriteRemoves`), the
  *   pasted lesson held for the session only (`replacesUnreadable`), a
- *   session deleted, "let it go". A copy aside is kept, and nothing in the
- *   app shows it yet.
+ *   session deleted, "let it go". A copy aside is kept; only the game bites
+ *   say on screen that they hold one (GB2).
  */
 // eslint-disable-next-line import/no-extraneous-dependencies -- a test helper, run only under a workspace's own vitest
 import { describe, expect, it } from "vitest"
