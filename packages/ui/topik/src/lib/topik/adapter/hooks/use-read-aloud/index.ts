@@ -352,12 +352,13 @@ function createRunner(
       state = { ...state, paces: options().paces ?? {} }
       drawSet()
     },
-    // The places are put away and shown with the rep itself, after the step:
-    // shown again, the rep's own place (its letters) is the one taken, with
-    // no visit to where it was put away.
+    // The places are put away before the rep, and shown after it: a sitting
+    // that ends as it is put away is no visit to time-up, and shown again,
+    // the rep's own place (its letters) is the one taken, with no visit to
+    // where it was put away.
     hide: (): void => {
-      dispatch({ type: "hidden", at: now() })
       places?.hidden(true)
+      dispatch({ type: "hidden", at: now() })
     },
     hold: (): void => {
       dispatch({ type: "held", at: now() })

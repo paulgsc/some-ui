@@ -81,7 +81,18 @@ describe("CLP1: a set is read in the places of what it is offered as", () => {
   })
 
   it("gives a lens set none, its session running no set machine; a scene read aloud after the lens is its read-aloud set", () => {
-    expect(placesOfSet(items, "scene/a-l")).toBeNull()
+    const lensOnly = scene("scene/b")
+    const [first, second] = lensOnly.sessions
+    if (first === undefined || second === undefined) throw new Error("sets")
+    const held = [
+      {
+        ...lensOnly,
+        sessions: [first, { ...second, lensOnly: true as const }],
+      },
+    ]
+    expect(placesOfSet(held, "scene/b-l")).toBeNull()
+    // A second set written before sets said their practice serves both.
+    expect(placesOfSet(items, "scene/a-l")).toEqual(routinePlaces())
     expect(routinePlaces()).toMatchObject({ affordance: "routine-read-aloud" })
   })
 })

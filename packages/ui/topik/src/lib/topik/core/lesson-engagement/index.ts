@@ -90,7 +90,8 @@ export const routinePlaces = (): PlaceOf => placesOf("routine-read-aloud")
 
 /**
  * The places an added set `id` is read in: those of what it is offered as
- * (`offerOfSet`), and none for a lens set, which is never read aloud.
+ * (`offerOfSet`), and none for a set that is itself a lens set, which is
+ * never read aloud. A set from before sets said their practice serves both.
  */
 export function placesOfSet(
   items: ReadonlyArray<LessonItem>,
@@ -98,7 +99,7 @@ export function placesOfSet(
 ): PlaceOf | null {
   const held = cardOfSet(items, id)
   if (held === null) return placesOf("ready-set")
-  return held.session.practice === "lens" ? null : routinePlaces()
+  return held.session.lensOnly === true ? null : routinePlaces()
 }
 
 /** What the "From the routine" cards shown offer. */

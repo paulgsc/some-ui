@@ -13,7 +13,8 @@
  *   and asks nothing of its letters, so leaving it reads as leaving the
  *   audio does.
  * - **A pause is not a stop.** It keeps the place it paused in; the app put
- *   away is the places runtime's own (`watchPlaces`).
+ *   away hides the places before the rep pauses, and shows them after it
+ *   starts again (`use-read-aloud`'s runner).
  * - **A sitting that ran its time** is the set's own end, `time-up`.
  * - **No set yet** (`idle`, the start screen) is no place.
  */
