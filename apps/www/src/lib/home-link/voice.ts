@@ -34,14 +34,18 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { Unsendable, VoiceHomeState } from "@/lib/voice-home/model"
+import type {
+  Unsendable,
+  VoiceHomeState,
+  VoiceRefusal,
+} from "@/lib/voice-home/model"
 
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
 import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
-import { useLaneHome } from "./lanes"
+import { askLane, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
 import { candidates, storesRead } from "./voice-candidates"
@@ -178,6 +182,26 @@ export function useUnsendable(): Unsendable {
     copyPasses.getSnapshot
   )
   return unsendable(pass, home.settled)
+}
+
+/**
+ * The voice notes home will never take, and the owner's way to try one again
+ * (GWB23): Settings' list reads this, never the record itself.
+ */
+export function useRefusals(): {
+  readonly refused: ReadonlyArray<VoiceRefusal>
+  readonly retry: (id: string) => void
+} {
+  const home = phoneVoiceHome()
+  const { refused } = useSyncExternalStore(home.subscribe, home.getSnapshot)
+  return {
+    refused,
+    // Tried again, it goes with the next send: ask for one now.
+    retry: (id): void => {
+      home.retry(id)
+      askLane(voiceLane)
+    },
+  }
 }
 
 /**

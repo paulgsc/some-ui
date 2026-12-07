@@ -71,9 +71,21 @@ export type VoiceHome = {
    * Copies `note`'s audio for home, once, and says how that ended. A shelf
    * with no room leaves it `roomless`, and storage that won't keep the
    * record leaves it uncopied (`unkept`): either is tried again when the
-   * note is offered again. Throws what the shelf throws but its lack of room.
+   * note is offered again. A refused note tried again whose copy here holds
+   * the same audio keeps that copy as it is (VO2). Throws what the shelf
+   * throws but its lack of room.
    */
   copy: (note: VoiceOut, audio: Blob) => Promise<CopyEnd>
+  /**
+   * Tries a refused note again, at the owner's ask (GWB23): its store offers
+   * it again on the next pass, and it waits once copied.
+   */
+  retry: (id: string) => void
+  /**
+   * A refused note tried again whose store has no recording of it to copy:
+   * it stays refused, as before the ask. Nothing for any other note.
+   */
+  unretry: (id: string) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
   /** The notes home answered deleted for good that this launch holds back. */
@@ -177,9 +189,29 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       if (settled(state, note.id) || copying.has(note.id)) return "copied"
       copying.add(note.id)
       try {
-        await shelf.put(note.id, audio)
+        // A refused note tried again: its copy here is copied over only by
+        // the same audio (GWB23). Other audio leaves it refused, as it was.
+        const retrying = state.refused.some(({ id }) => id === note.id)
+        const kept = retrying ? await shelf.get(note.id) : null
+        if (
+          kept !== null &&
+          (await ports.encode(kept)).sha256 !==
+            (await ports.encode(audio)).sha256
+        ) {
+          apply({ kind: "unretried", id: note.id })
+          reportFailure({
+            port: "voice notes (a copy under another recording's name)",
+            error: toIntentError(
+              new Error("another recording is kept under its id")
+            ),
+          })
+          return "unkept"
+        }
+        // The same audio a refusal's copy already holds is that copy: never
+        // written again, nor taken away when the record can't be kept.
+        if (kept === null) await shelf.put(note.id, audio)
         if (apply({ kind: "copied", note })) return "copied"
-        await shelf.remove([note.id])
+        if (kept === null) await shelf.remove([note.id])
         return "unkept"
       } catch (error) {
         if (!(error instanceof ShelfFullError)) throw error
@@ -188,6 +220,12 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       } finally {
         copying.delete(note.id)
       }
+    },
+    retry(id): void {
+      apply({ kind: "retried", id })
+    },
+    unretry(id): void {
+      apply({ kind: "unretried", id })
     },
     deletedHeldBack: new Map(),
     keeping: {
