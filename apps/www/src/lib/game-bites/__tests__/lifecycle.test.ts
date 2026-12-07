@@ -23,7 +23,10 @@
  *   (#3726), a clock stepping back reopens a sent bite's Undo; until GWB26
  *   (#3731), the bites in a copy an earlier build set aside whole stay in
  *   that copy, kept and unsent, and only its entries this build can't read
- *   are counted, so its readable bites are not shown. A copy that is no list at all (a
+ *   are counted, so its readable bites are not shown; keeping notes this
+ *   build can't read whole or copy aside are left as found, their bites
+ *   `keeping` and on the phone, not counted on screen until storage has
+ *   room. A copy that is no list at all (a
  *   write cut short) keeps its bites in the copy, unread, and is said as
  *   part of the record that can't be read.
  */
@@ -152,6 +155,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   let count = 0
   /** The id of an entry a newer build just wrote, until the relaunch reads it. */
   let malformed: string | null = null
+  /** What the store counted as unread before that entry was written. */
+  let unreadBefore = 0
 
   type Page = { store: GameBites; kill: () => void; shown: () => void }
   const open = (): Page => {
@@ -356,6 +361,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         const raw = phone.storage.map.get(RECORD)
         const entries: unknown = raw === undefined ? [] : JSON.parse(raw)
         if (Array.isArray(entries)) {
+          unreadBefore = page.store.unread().bites
           malformed = `bad${String(n)}`
           phone.storage.map.set(
             RECORD,
@@ -393,7 +399,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         const left =
           phone.storage.full &&
           phone.storage.map.get(RECORD)?.includes(id) === true
-        if (!(copied || left) || page.store.unread().bites === 0)
+        // Counted: one more than before it was written.
+        if (!(copied || left) || page.store.unread().bites <= unreadBefore)
           problems.push(`${label}: ${id} is dropped, or not counted`)
         malformed = null
       }

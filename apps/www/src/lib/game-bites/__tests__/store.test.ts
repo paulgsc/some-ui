@@ -237,6 +237,43 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(store.unread()).toEqual({ bites: 1, whole: 0 })
   })
 
+  it("never writes over a record it can't copy aside, whichever call writes it", async () => {
+    const raw = JSON.stringify([bite("b1", T0 + 600_000), { id: "newer" }])
+    for (const call of ["undo", "release", "amend"] as const) {
+      const storage = cramped([
+        [RECORD, raw],
+        [NOTES, "[]"],
+      ])
+      const store = open(storage)
+      await settle()
+      const done =
+        call === "amend"
+          ? store.amend("b1", PICKED, T0 + 5_000)
+          : store[call]("b1")
+      await Promise.resolve(done).catch(() => undefined)
+      await settle()
+      expect(storage.map.get(RECORD), call).toBe(raw)
+    }
+  })
+
+  it("copies aside what lands in the record after launch before a write goes over it", async () => {
+    const storage = memoryStorage()
+    const store = open(storage)
+    await settle()
+    // Another tab, or a newer build in it, writes an entry this one can't read.
+    const raw = JSON.stringify([{ id: "newer" }])
+    storage.map.set(RECORD, raw)
+    await store.keep(bite("b2"), new Blob(["said"]))
+    expect(storage.map.get(`${ASIDE}1`)).toBe(raw)
+  })
+
+  it("counts a value still in place and its copy aside once", () => {
+    const storage = memoryStorage()
+    storage.map.set(RECORD, "{torn")
+    storage.map.set(`${ASIDE}1`, "{torn")
+    expect(open(storage).unread()).toEqual({ bites: 0, whole: 1 })
+  })
+
   it("adds a noted bite to the record only from notes it can clear after", async () => {
     const notes = JSON.stringify([bite("k0"), { id: "newer" }])
     const shelf = memoryShelf()

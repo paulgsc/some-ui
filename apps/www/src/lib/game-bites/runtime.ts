@@ -350,8 +350,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    */
   async function recover(): Promise<void> {
     const notes = readKeeping()
-    // Only notes it can clear after: one left would bring its bite back
-    // into the record at every launch, even after an Undo.
+    // Only notes it can clear after: a note left behind brings its bite
+    // back into the record at a later launch if an Undo since was cut short
+    // before its audio went. Notes left in place stay on the phone, their
+    // bites `keeping` (GB2's Tolerance).
     if (!writable || notes.length === 0 || !keepingWritable()) return
     // The first work in turn, so nothing puts or removes while it reads.
     const read = await readShelf()
