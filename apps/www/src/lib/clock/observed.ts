@@ -88,8 +88,24 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
   world.happened.recorded.find(
     (r) =>
       covers({ from: r.from, until: r.from + r.minutes }, m) ||
-      (m === world.now && r.from + r.minutes === world.now && r.from < m)
+      (m === world.now &&
+        r.reached !== "finished" &&
+        r.from + r.minutes === world.now &&
+        r.from < m)
   )
+
+/** Where a live check-in ends without a recorded session: its own end, or the next live check-in. */
+export function saidUntil(
+  c: CheckIn,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): Minute {
+  let end = spanEnd(c, world, factAt)
+  for (const o of world.happened.checkIns)
+    if (o !== c && o.until === undefined && o.from > c.from)
+      end = Math.min(end, o.from)
+  return end
+}
 
 /** The live check-in running at `m`, if one is: never a span said afterwards. */
 function liveRunning(
@@ -109,11 +125,8 @@ function liveRunning(
       last = c
   }
   if (last === null) return null
-  let cut = spanEnd(last, world, factAt)
+  let cut = saidUntil(last, world, factAt)
   for (const r of recorded) if (r.from >= last.from) cut = Math.min(cut, r.from)
-  for (const c of checkIns)
-    if (c !== last && c.until === undefined && c.from > last.from)
-      cut = Math.min(cut, c.from)
   return m < cut ? last : null
 }
 

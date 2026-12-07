@@ -88,6 +88,27 @@ describe("CLO6: how the plan held up compares only what was said or practiced; f
     expect(h.practice).toMatchObject({ done: 1 })
   })
 
+  it("practice tapped, then something else, then another practice recorded, counts twice", () => {
+    const h = heldUp(
+      kept,
+      world(at(MON, 22), {
+        checkIns: [
+          said({ from: at(MON, 19), kind: "practice", practice: "topik" }),
+          said({ from: at(MON, 19, 15), kind: "rest" }),
+        ],
+        recorded: [
+          {
+            from: at(MON, 21),
+            minutes: 30,
+            practice: "interview",
+            reached: "finished",
+          },
+        ],
+      })
+    )
+    expect(h.practice).toMatchObject({ done: 2 })
+  })
+
   it("practice said and recorded at once counts once", () => {
     const tapped = said({
       from: at(MON, 19),
