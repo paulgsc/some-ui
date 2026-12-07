@@ -1,10 +1,12 @@
 /**
  * Fill in (#3707, CLK4): the day's gaps as lines, each unticked, with Clock's
  * guess beside it. Nothing is saved unless it is ticked (C1750: a guess is
- * never kept as what happened). A planned hour offers "Skipped" first, and
- * every line has a note. Save keeps the ticked lines in order. If the phone
- * refuses one, the lines already kept leave the list, the rest stay as
- * typed, and a Notice says why.
+ * never kept as what happened), and a ticked line keeps exactly its own
+ * times: no guess beside it is taken in or dropped, since Fill in shows no
+ * preview of that. A planned hour offers "Skipped" first, and every line has
+ * a note. Save keeps the ticked lines in order. If the phone refuses one, or
+ * a ticked line can't be kept as it stands, the lines already kept leave the
+ * list, the rest stay as typed, and a Notice says why.
  */
 import type { JSX } from "react"
 import { useState } from "react"
@@ -134,7 +136,8 @@ function keepRow(row: Row, view: DayView): Kept | "nothing" {
           via: "tap",
         },
         view.day,
-        null
+        null,
+        "span-only"
       )
     }
     case "practice": {
@@ -148,7 +151,8 @@ function keepRow(row: Row, view: DayView): Kept | "nothing" {
           via: "tap",
         },
         view.day,
-        null
+        null,
+        "span-only"
       )
     }
     default: {
@@ -178,24 +182,27 @@ const Lines = ({
 
   const save = (): void => {
     let saved = 0
+    let unsaved = 0
     const left: Array<Row> = []
     let stopped: string | null = null
     for (const row of rows) {
-      if (stopped !== null || !row.ticked || row.until <= row.from) {
+      if (stopped !== null || !row.ticked) {
         left.push(row)
         continue
       }
-      const kept = keepRow(row, view)
+      const kept = row.until <= row.from ? "nothing" : keepRow(row, view)
       if (kept === "kept") saved += 1
-      else if (kept === "nothing") left.push(row)
-      else {
+      else if (kept === "nothing") {
+        unsaved += 1
+        left.push(row)
+      } else {
         stopped = W.notKept(kept)
         left.push(row)
       }
     }
-    if (stopped !== null) {
+    if (stopped !== null || unsaved > 0) {
       setRows(left)
-      setRefused(stopped)
+      setRefused(stopped ?? W.fill.unsaved(saved, unsaved))
       return
     }
     onSaved(W.fill.saved(saved))

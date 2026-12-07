@@ -234,6 +234,47 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
     expect(M.clockRecords()).toEqual([])
   })
 
+  it("a ticked line keeps only its own times, touching no guess beside it", () => {
+    const view = monday()
+    const lines = fillLines(view)
+    const i = lines.findIndex(
+      (l) => l.guess?.k === "guess" && l.until - l.from > 30
+    )
+    const first = lines.at(i)
+    if (i < 0 || first === undefined) throw new Error("no guessed line")
+    fill(view)
+    const tick = screen.getAllByRole("checkbox", { name: W.fill.tick }).at(i)
+    const to = screen.getAllByLabelText(W.correct.to).at(i)
+    if (tick === undefined || to === undefined) throw new Error("no lines")
+    // Ended early: the rest of the guess is a same-kind guess beside it.
+    fireEvent.change(to, { target: { value: String(first.until - 30) } })
+    fireEvent.click(tick)
+    fireEvent.click(button(W.fill.save))
+    expect(M.clockRecords().map((r) => [r.kind, r.body])).toEqual([
+      [
+        "check-in",
+        expect.objectContaining({ from: first.from, until: first.until - 30 }),
+      ],
+    ])
+  })
+
+  it("a ticked line that can't be kept stays, and says so", () => {
+    const saved = fill(monday())
+    const tick = screen.getAllByRole("checkbox", { name: W.fill.tick }).at(0)
+    const from = screen.getAllByLabelText(W.correct.from).at(0)
+    const to = screen.getAllByLabelText<HTMLSelectElement>(W.correct.to).at(0)
+    if (tick === undefined || from === undefined || to === undefined)
+      throw new Error("no lines")
+    fireEvent.change(from, { target: { value: to.value } })
+    fireEvent.click(tick)
+    fireEvent.click(button(W.fill.save))
+    expect(saved).not.toHaveBeenCalled()
+    expect(screen.getByRole("alert").textContent).toContain(
+      W.fill.unsaved(0, 1)
+    )
+    expect(M.clockRecords()).toEqual([])
+  })
+
   it("a gap ending now, between five-minute steps, shows its own end", () => {
     const now = at(MON, 21, 37)
     fill(monday(fold([]), now))

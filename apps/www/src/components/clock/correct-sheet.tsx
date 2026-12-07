@@ -149,7 +149,7 @@ const AnswerBody = ({
     ask.shiftDay === null ? Math.min(dayEnd, lastStep(world.now)) : dayEnd
 
   const save = (): void => {
-    const kept: Kept = keepAnswer(answer, day, ask.shiftDay)
+    const kept: Kept = keepAnswer(answer, day, ask.shiftDay, "as-previewed")
     if (kept !== "kept") {
       setRefused(W.notKept(kept))
       return

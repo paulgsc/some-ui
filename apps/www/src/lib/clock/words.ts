@@ -309,6 +309,9 @@ export const CLOCK_WORDS = {
     saved: (n: number): string =>
       n === 0 ? "Nothing ticked, nothing saved" : `Saved ${counted(n, "line")}`,
     none: "Nothing before now is left unsaid.",
+    /** Ticked lines that can't be kept as they stand: an end before the start, or a skip no longer over the planned hour. */
+    unsaved: (saved: number, unsaved: number): string =>
+      `${saved === 0 ? "" : `Saved ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be saved as ${unsaved === 1 ? "it stands" : "they stand"}: check ${unsaved === 1 ? "its" : "their"} times.`,
   },
   /** Why something said wasn't kept; what was typed stays in its field. */
   notKept: (why: Refusal): string => REFUSED[why],

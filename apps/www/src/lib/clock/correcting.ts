@@ -29,11 +29,19 @@ function keepAll(records: ReadonlyArray<ClockRecord>): Kept {
   return "kept"
 }
 
+/** How a span said afterwards meets Clock's guesses beside it. */
+export type Beside =
+  /** As What happened here? previews it: slivers taken in, same-kind guesses dropped (`around`). */
+  | "as-previewed"
+  /** Exactly the span given, nothing beside it touched: Fill in, which shows no preview. */
+  | "span-only"
+
 /** Keeps what the owner said happened over a span of `day`; Work over the shift of `shiftDay` corrects that shift. */
 export function keepAnswer(
   answer: Answer,
   day: Day,
-  shiftDay: Day | null
+  shiftDay: Day | null,
+  beside: Beside
 ): Kept {
   const stamp = stampNow()
   const records = clockRecords()
@@ -44,7 +52,8 @@ export function keepAnswer(
     policy: CLOCK_POLICY,
     now: stamp.now,
   }
-  const outcome = outcomeOf(answer, known.planOn(day), world, shiftDay)
+  const plan = beside === "as-previewed" ? known.planOn(day) : null
+  const outcome = outcomeOf(answer, plan, world, shiftDay)
   return keepAll(recordsOf(outcome, answer, records, stamp))
 }
 
