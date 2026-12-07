@@ -135,4 +135,26 @@ describe("CLR3: the phone only adds records: one id holds one record for good", 
     expect(keepClockRecord(note(CLOCK_NOTE_MAX))).toBe("kept")
     expect(keepClockRecord(note(CLOCK_NOTE_MAX + 1))).toBe("too-long")
   })
+
+  it("refuses a record past home's 64 KiB, which home would never take", () => {
+    const plan = ONE_OF_EACH[6]
+    if (plan.kind !== "plan") throw new Error("fixture")
+    const label = "가".repeat(100)
+    const cells = Array.from(
+      { length: 288 },
+      (_, i) =>
+        [
+          1,
+          {
+            k: "fact",
+            kind: "work",
+            label: `${label}${String(i)}`,
+            source: "shift",
+          },
+        ] as const
+    )
+    expect(
+      keepClockRecord({ ...plan, id: "p2", body: { ...plan.body, cells } })
+    ).toBe("too-long")
+  })
 })

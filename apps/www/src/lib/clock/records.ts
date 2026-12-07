@@ -25,8 +25,8 @@ export const CLOCK_RECORDS_MAX = 10_000
 
 /**
  * The most characters a note, or the why of a skip, holds: the field takes no
- * more (CLK3), and a longer one is not kept. Kept short so a plan whose labels
- * carry notes stays far under home's cap.
+ * more (CLK3), and a longer one is not kept. A plan's labels carry at most
+ * the start of a note (`plan.ts`), so a day's plan stays under home's cap.
  */
 export const CLOCK_NOTE_MAX = 1_000
 

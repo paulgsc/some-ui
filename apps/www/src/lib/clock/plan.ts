@@ -23,6 +23,16 @@ function wakeOn(
   }
 }
 
+/**
+ * The most characters of a note a plan's label carries. The note itself is
+ * kept whole in its own record; a kept plan repeats it in each run of its
+ * label, so it is cut here to keep a day's plan far under home's cap.
+ */
+const LABEL_NOTE_MAX = 60
+
+const labelOf = (note: string): string =>
+  note.length > LABEL_NOTE_MAX ? `${note.slice(0, LABEL_NOTE_MAX - 1)}…` : note
+
 const wholeWord = (note: string, words: ReadonlyArray<string>): boolean =>
   words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(note))
 
@@ -71,7 +81,7 @@ export function plan(
     put(rel(e.from), rel(e.until), {
       k: "fact",
       kind: "appointment",
-      label: e.note === "" ? "Appointment" : e.note,
+      label: e.note === "" ? "Appointment" : labelOf(e.note),
       source: "event",
     })
   for (const shift of shifts) {
@@ -130,7 +140,7 @@ export function plan(
       {
         k: "guess",
         kind: "other",
-        label: `Around ${e.note === "" ? "the appointment" : e.note}`,
+        label: `Around ${e.note === "" ? "the appointment" : labelOf(e.note)}`,
         predictor: "around",
       }
     )

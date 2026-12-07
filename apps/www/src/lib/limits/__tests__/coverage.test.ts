@@ -67,6 +67,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/pinch-zoom/model.ts#MAX_SCALE": NOT_A_BOUND,
   "apps/www/src/lib/session-reflection/policy.ts#REFLECTION_TEXT_MAX": ONE_ITEM,
   "apps/www/src/lib/clock/records.ts#CLOCK_NOTE_MAX": ONE_ITEM,
+  "apps/www/src/lib/clock/plan.ts#LABEL_NOTE_MAX": ONE_ITEM,
   "apps/www/src/lib/file-host-config/client.ts#DETAIL_LIMIT": ONE_ITEM,
   "packages/ui/aph/src/lib/draft.ts#MAX_DIGITS": ONE_ITEM,
   "packages/ui/auth/src/lib/schemas.ts#MAX_PASSWORD_LENGTH": ONE_ITEM,

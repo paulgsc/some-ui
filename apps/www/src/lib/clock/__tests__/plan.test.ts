@@ -76,6 +76,18 @@ describe("CLO9: practice is planned only into whole free hours, at most the dose
     expect(label(cellOf(p, at(SUNDAY, 18, 30)))).toBe("guess:Game day")
   })
 
+  it("carries only the start of a long note in its labels", () => {
+    const long = {
+      id: "e",
+      from: at(5, 14),
+      until: at(5, 15),
+      kind: "appointment" as const,
+      note: "x".repeat(500),
+    }
+    const p = plan(5, facts({ events: [long] }), CLOCK_POLICY)
+    expect(label(cellOf(p, at(5, 14))).length).toBeLessThan(80)
+  })
+
   it("takes the whole day around a dentist, and nothing around an errand", () => {
     const dentist = {
       id: "e",
