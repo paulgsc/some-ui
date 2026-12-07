@@ -3,10 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { checkInRecord, dayView, planToKeep } from "@/lib/clock/day"
 import type { Stamp } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 import { dateOf, hm, minuteOf } from "@/lib/clock/time"
+import type { DayPlan } from "@/lib/clock/types"
 import { weekday } from "@/lib/clock/types"
 
 import { ONE_OF_EACH } from "./one-of-each"
@@ -116,11 +118,26 @@ describe("CLT3: today's plan is kept once, the first time Clock opens the day", 
     // Before today's plan is kept, Today shows the plan Clock would make now.
     const unkept = dayView(2, fold([]), now, CLOCK_POLICY)
     expect(unkept.kept).toBeNull()
-    expect(unkept.shown).toHaveLength(288)
+    expect(unkept.shown).toEqual(
+      freeze(2, fold([]).facts, CLOCK_POLICY, now).cells
+    )
     const ahead = dayView(3, known, now, CLOCK_POLICY)
     expect(ahead.when).toBe("future")
     expect(ahead.kept).toBeNull()
     expect(ahead.shown).toHaveLength(288)
+  })
+})
+
+describe("CLT7: a plan kept late plans no practice in hours already gone", () => {
+  it("kept at 21:00, its practice starts no earlier than 21:00", () => {
+    const SAT = 5
+    const late = freeze(SAT, fold([]).facts, CLOCK_POLICY, at(SAT, 21))
+    const early = freeze(SAT, fold([]).facts, CLOCK_POLICY, at(SAT, 6))
+    const plannedFrom = (cells: DayPlan): number =>
+      cells.findIndex((c) => c?.k === "planned")
+    expect(plannedFrom(early.cells)).toBeLessThan((21 * 60) / 5)
+    const first = plannedFrom(late.cells)
+    expect(first === -1 || first >= (21 * 60) / 5).toBe(true)
   })
 })
 

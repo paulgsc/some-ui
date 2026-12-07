@@ -50,13 +50,13 @@ describe("CLT3: today's plan is kept once, the first time Clock opens the day", 
     expect(screen.queryByText(CLOCK_WORDS.plan.none)).toBeNull()
   })
 
-  // After the refusal, which keeps nothing: a plan kept here would show in it.
+  // Order matters: the records' snapshot is module state that clearing
+  // storage doesn't reach, so a plan kept here would show in the refusal test.
   it("keeps one plan however often the screen mounts", async () => {
     const { clockRecords } = await import("@/lib/clock/records")
     await mount()
     cleanup()
     await mount()
     expect(clockRecords().filter((r) => r.kind === "plan")).toHaveLength(1)
-    expect(screen.queryByText(CLOCK_WORDS.plan.none)).toBeNull()
   })
 })

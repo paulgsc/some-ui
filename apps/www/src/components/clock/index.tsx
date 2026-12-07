@@ -11,7 +11,7 @@
  * day (`planToKeep`, C1755), and a re-plan when the owner asks.
  */
 import type { JSX } from "react"
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import { Button, Notice, PageControls, usePager } from "@some-ui/shared"
 
@@ -19,25 +19,21 @@ import { useMinuteClock } from "@/lib/clock"
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
 import type { DayView } from "@/lib/clock/day"
-import { dayView, planRecord } from "@/lib/clock/day"
+import { dayView } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { World } from "@/lib/clock/observed"
 import { liveNow } from "@/lib/clock/observed"
-import { factsChangedSince, replan } from "@/lib/clock/plan-version"
+import { factsChangedSince } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { CLOCK_REACH } from "@/lib/clock/reach"
 import type { HeldUp } from "@/lib/clock/reckon"
 import { gaps, heldUp } from "@/lib/clock/reckon"
-import {
-  clockRecords,
-  keepClockRecord,
-  subscribeClockRecords,
-} from "@/lib/clock/records"
-import { stampNow } from "@/lib/clock/stamp"
+import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
 import { dateOf, hm, minuteOf } from "@/lib/clock/time"
 import {
   keepTodaysPlan,
   planRefusedOn,
+  replanToday,
   subscribeTodaysPlan,
 } from "@/lib/clock/today"
 import { dayOf } from "@/lib/clock/types"
@@ -262,20 +258,18 @@ export const ClockToday = ({
   const [said, setSaid] = useState<string | null>(null)
 
   // Today's plan is kept the first time Clock opens the day (C1755).
-  useEffect(keepTodaysPlan, [today])
+  // Before paint, so the first open never shows the plan as not yet kept.
+  useLayoutEffect(keepTodaysPlan, [today])
   const refused =
     useSyncExternalStore(subscribeTodaysPlan, planRefusedOn) === today
 
   const onReplan = (): void => {
     if (view.kept === null) return
-    const kept = keepClockRecord(
-      planRecord(
-        replan(view.kept, known.facts, CLOCK_POLICY, now),
-        CLOCK_POLICY,
-        stampNow()
-      )
+    setSaid(
+      replanToday(view.kept, known.facts)
+        ? W.plan.replanned(hm(now))
+        : W.plan.notReplanned
     )
-    setSaid(kept === "kept" ? W.plan.replanned(hm(now)) : W.plan.notReplanned)
   }
 
   const canPrev = offset > -CLOCK_REACH

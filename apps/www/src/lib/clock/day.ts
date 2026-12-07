@@ -52,7 +52,12 @@ export function dayView(
     when,
     kept,
     shown:
-      kept?.cells ?? (when === "past" ? null : plan(day, known.facts, policy)),
+      kept?.cells ??
+      (when === "past"
+        ? null
+        : when === "today"
+          ? freeze(day, known.facts, policy, now).cells
+          : plan(day, known.facts, policy)),
     world: { facts: known.facts, happened: known.happened, policy, now },
   }
 }

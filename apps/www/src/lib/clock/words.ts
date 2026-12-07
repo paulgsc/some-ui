@@ -114,14 +114,15 @@ export const CLOCK_WORDS = {
       } · ${String(planned)} planned`,
     version: (v: number, at: string): string =>
       `Plan version ${String(v)}, made ${at}`,
-    none: "No plan was made that day: Clock wasn't opened.",
+    none: "No plan was kept that day.",
     /** Today, before its plan is kept: the one Clock would make now. */
     unkept: "Today's plan as Clock would make it now",
     refused:
       "Clock couldn't keep today's plan on this phone, so it shows the plan it would make now.",
     ahead: (day: string): string =>
       `${day} is Clock's guess and plan. It is kept when the day comes.`,
-    factsChanged: "Your shift or appointments for later today changed.",
+    factsChanged:
+      "What's fixed for later today changed: a shift, a day off, an appointment or an errand.",
     replan: "Re-plan the rest of today",
     replanned: (at: string): string => `Re-planned from ${at}.`,
     notReplanned:

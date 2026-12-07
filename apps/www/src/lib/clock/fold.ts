@@ -51,16 +51,20 @@ export function fold(records: ReadonlyArray<ClockRecord>): Known {
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
   // A day's newest plan: the highest version, the later record on a tie.
-  const plans = new Map<Day, Of<"plan">>()
+  const plans = new Map<Day, { record: Of<"plan">; plan: PlanVersion }>()
   for (const r of records.filter(ofKind("plan"))) {
-    const was = plans.get(r.day)
+    const was = plans.get(r.day)?.record
+    const cells = cellsOf(r.body.cells)
     if (
-      cellsOf(r.body.cells) !== null &&
+      cells !== null &&
       (was === undefined ||
         r.body.v > was.body.v ||
         (r.body.v === was.body.v && newer(r, was)))
     )
-      plans.set(r.day, r)
+      plans.set(r.day, {
+        record: r,
+        plan: { day: r.day, v: r.body.v, madeAt: r.body.madeAt, cells },
+      })
   }
   const shiftOn = (day: Day): Shift | null => {
     const body = shifts.get(day)?.body
@@ -81,12 +85,6 @@ export function fold(records: ReadonlyArray<ClockRecord>): Known {
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
     },
-    planOn: (day): PlanVersion | null => {
-      const r = plans.get(day)
-      const cells = r === undefined ? null : cellsOf(r.body.cells)
-      return r === undefined || cells === null
-        ? null
-        : { day, v: r.body.v, madeAt: r.body.madeAt, cells }
-    },
+    planOn: (day) => plans.get(day)?.plan ?? null,
   }
 }

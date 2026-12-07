@@ -1,20 +1,30 @@
 /**
  * Today's plan, kept the first time Clock opens the day (#3706, CLK3; C1755),
- * and whether the phone refused to keep it, which Today says rather than
- * claim no plan was made. A refusal is said to the native log too.
+ * and re-planned when the owner asks; whether the phone refused to keep it,
+ * which Today says rather than claim no plan was made. A refusal is said to
+ * the native log too.
  */
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
-import { planToKeep } from "@/lib/clock/day"
+import { planRecord, planToKeep } from "@/lib/clock/day"
+import { replan } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { stampNow } from "@/lib/clock/stamp"
-import type { Day } from "@/lib/clock/types"
+import type { Day, Facts, PlanVersion } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
 const listeners = createListeners()
 let refusedOn: Day | null = null
+
+/** Says to the native log that the phone refused to keep a plan. */
+function refused(what: string, kept: string): void {
+  reportFailure({
+    port: "Clock (keep today's plan)",
+    error: toIntentError(new Error(`${what} not kept: ${kept}`)),
+  })
+}
 
 /** Keeps today's plan if none is kept yet. */
 export function keepTodaysPlan(): void {
@@ -24,12 +34,22 @@ export function keepTodaysPlan(): void {
   const kept = keepClockRecord(plan)
   const was = refusedOn
   refusedOn = kept === "kept" ? null : dayOf(stamp.now)
-  if (kept !== "kept")
-    reportFailure({
-      port: "Clock (keep today's plan)",
-      error: toIntentError(new Error(`today's plan not kept: ${kept}`)),
-    })
+  if (kept !== "kept") refused("today's plan", kept)
   if (refusedOn !== was) listeners.notify()
+}
+
+/** Re-plans the rest of today from `kept`; whether the phone kept the new version. */
+export function replanToday(kept: PlanVersion, facts: Facts): boolean {
+  const stamp = stampNow()
+  const outcome = keepClockRecord(
+    planRecord(
+      replan(kept, facts, CLOCK_POLICY, stamp.now),
+      CLOCK_POLICY,
+      stamp
+    )
+  )
+  if (outcome !== "kept") refused("a re-plan", outcome)
+  return outcome === "kept"
 }
 
 export const subscribeTodaysPlan = listeners.add
