@@ -61,12 +61,14 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 
 import type { BitePlace } from "./lifecycle"
 import { placesOf } from "./lifecycle"
-import type { GameBitesEvent } from "./model"
+import type { BitesRecord, GameBitesEvent, UndoneMark } from "./model"
 import {
   isDue,
   isReady,
   readBite,
+  readBitesRecord,
   readGameBites,
+  splitRecord,
   stepGameBites,
   unreadableEntries,
 } from "./model"
@@ -138,11 +140,14 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   const opened = openKept(
     storage,
     STORAGE_KEY,
-    readGameBites,
+    readBitesRecord,
     [],
     QUARANTINE_PREFIX
   )
-  let bites: ReadonlyArray<StoredBite> = opened.value
+  const kept = splitRecord(opened.value)
+  let bites: ReadonlyArray<StoredBite> = kept.bites
+  /** The marks of the bites undone (C1826): kept, never shown or sent. */
+  let marks: ReadonlyArray<UndoneMark> = kept.marks
   // Storage that threw, or a record that could not be copied aside, is
   // written to by no one: a keep then fails, and the bite is held here.
   const writable = opened.writable
@@ -240,16 +245,26 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     })
   }
 
-  function writeBites(next: ReadonlyArray<StoredBite>): void {
+  function writeBites(
+    next: ReadonlyArray<StoredBite>,
+    nextMarks: ReadonlyArray<UndoneMark> = marks
+  ): void {
     // `writeKept` opens the record again first: nothing is written over
     // what can't be read and copied aside, whatever this page load found.
     if (
       !writable ||
-      !writeKept(storage, STORAGE_KEY, next, readGameBites, QUARANTINE_PREFIX)
+      !writeKept(
+        storage,
+        STORAGE_KEY,
+        [...next, ...nextMarks],
+        readBitesRecord,
+        QUARANTINE_PREFIX
+      )
     ) {
       throw new BiteRefusedError("storage would not keep it")
     }
     bites = next
+    marks = nextMarks
     wakeAtNextHold()
     notify()
   }
@@ -259,9 +274,17 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    * refuses (but #3733: a reader or the wake that throws after the write).
    */
   function apply(event: GameBitesEvent): void {
-    const next = stepGameBites(bites, event, ports.now())
+    const now = ports.now()
+    const next = stepGameBites(bites, event, now)
     if (typeof next === "string") throw new BiteRefusedError(next)
-    if (next !== bites) writeBites(next)
+    if (next === bites) return
+    // An Undo leaves its mark in the same write (C1826).
+    writeBites(
+      next,
+      event.kind === "undone"
+        ? [...marks, { id: event.id, undoneAt: now }]
+        : marks
+    )
   }
 
   const readKeeping = (): ReadonlyArray<KeptBite> =>
@@ -472,6 +495,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     }).finally(retrySoon)
   }
 
+  /** Whether the record names `id`, as a bite or an Undo's mark. */
+  const named = (id: string): boolean =>
+    bites.some((bite) => bite.id === id) || marks.some((mark) => mark.id === id)
+
   /**
    * Adds to the record every bite noted as being kept whose audio reached
    * the shelf: the app was stopped between the two writes. A note whose
@@ -493,15 +520,66 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
           (bite) =>
             read.has(bite.id) &&
             !read.has(`${PARKED_PREFIX}${bite.id}`) &&
-            !bites.some(({ id }) => id === bite.id)
+            !named(bite.id)
         )
         if (found.length > 0) writeBites([...bites, ...found])
         writeKeeping([])
       }
     } finally {
       // Whatever the notes did: a refused record write here must not hide
-      // the bites saved on the shelf for the whole launch.
-      await recoverParked()
+      // the bites an earlier build set aside, or those saved on the shelf,
+      // for the whole launch.
+      try {
+        await restoreCopies()
+      } finally {
+        await recoverParked()
+      }
+    }
+  }
+
+  /**
+   * Brings back into the record, once, every bite an earlier build set
+   * aside whole with its record or its keeping notes (GWB26, #3731) that
+   * this build can read, the record doesn't name, and no copy marks undone;
+   * one not yet held by home only with its audio on the shelf, as a keep
+   * needs. Once back, the record names it, so a later launch adds nothing.
+   * A record storage won't write holds them here, kept in their copy, until
+   * the next write it takes; the copies stay as they were.
+   */
+  async function restoreCopies(): Promise<void> {
+    const read = (raws: ReadonlyArray<string>): BitesRecord =>
+      splitRecord(raws.flatMap((raw) => readBitesRecord(raw)?.value ?? []))
+    const records = read(quarantined(storage, QUARANTINE_PREFIX))
+    const notes = read(quarantined(storage, KEEPING_QUARANTINE))
+    const undone = new Set(
+      [...records.marks, ...notes.marks].map(({ id }) => id)
+    )
+    const candidates = [...records.bites, ...notes.bites].filter(
+      (bite) => !named(bite.id) && !undone.has(bite.id)
+    )
+    if (candidates.length === 0) return
+    const shelved = await readShelf()
+    // A bite in more than one copy comes back as far along as any says:
+    // held by home, else on its way, else the latest copy's.
+    const along = (bite: StoredBite): number =>
+      bite.homeSince !== undefined ? 2 : isReady(bite) ? 1 : 0
+    const back = new Map<string, StoredBite>()
+    for (const bite of candidates) {
+      if (bite.homeSince === undefined && !shelved.has(bite.id)) continue
+      const was = back.get(bite.id)
+      if (was === undefined || along(bite) >= along(was))
+        back.set(bite.id, bite)
+    }
+    if (back.size === 0) return
+    const next = [...bites, ...back.values()]
+    try {
+      writeBites(next)
+    } catch (error) {
+      if (!(error instanceof BiteRefusedError)) throw error
+      // Kept in the copy all the same: held here, and in the record from
+      // the next write storage takes (none, while the record can't be).
+      bites = next
+      notify()
     }
   }
 

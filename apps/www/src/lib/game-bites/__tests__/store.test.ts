@@ -201,17 +201,71 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(store.unread()).toEqual({ bites: 1, whole: 0 })
   })
 
-  it("leaves the bites in a copy an earlier build set aside whole in that copy, and counts what it can't read", async () => {
+  it("brings back, once, the bites an earlier build set aside whole that it can keep and nobody undid (GWB26)", async () => {
     const storage = memoryStorage()
-    // An earlier build moved the whole record aside and started empty. Its
-    // readable bites stay in the copy (GB2's Tolerance, #3731).
-    const copy = JSON.stringify([bite("b1"), { id: "x" }])
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    await shelf.put("b3", new Blob(["3"]))
+    await shelf.put("n1", new Blob(["n"]))
+    // An earlier build moved the whole record aside, and its keeping notes.
+    const copy = JSON.stringify([
+      bite("b1"),
+      // Its audio gone: a bite undone before Undo left a mark.
+      bite("b2"),
+      // Undone since, as the record's mark says.
+      bite("b3"),
+      // Home holds it: its audio may be gone, and it comes back all the same.
+      { ...bite("b4"), wentAt: T0, homeSince: T0 + 1 },
+      { id: "x" },
+    ])
     storage.map.set(`${ASIDE}1`, copy)
-    const store = open(storage)
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("n1")]))
+    storage.map.set(RECORD, JSON.stringify([{ id: "b3", undoneAt: T0 }]))
+    const store = open(storage, shelf)
     await settle()
-    expect(store.getSnapshot()).toEqual([])
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1", "b4", "n1"])
+    // The copies stay as they were; what this build can't read is counted.
     expect(storage.map.get(`${ASIDE}1`)).toBe(copy)
     expect(store.unread()).toEqual({ bites: 1, whole: 0 })
+    // Once: a later launch finds them in the record, and adds nothing.
+    const again = open(storage, shelf)
+    await settle()
+    expect(again.getSnapshot().map(({ id }) => id)).toEqual(["b1", "b4", "n1"])
+  })
+
+  it("never brings back a bite undone since, its mark in the record (C1826)", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const store = open(storage, shelf)
+    await store.keep(bite("b1"), new Blob(["1"]))
+    const raw = storage.map.get(RECORD) ?? "[]"
+    await expect(store.undo("b1")).resolves.toBe("undone")
+    // Its mark, never its fields or audio.
+    expect(JSON.parse(storage.map.get(RECORD) ?? "[]")).toEqual([
+      { id: "b1", undoneAt: T0 },
+    ])
+    expect(store.getSnapshot()).toEqual([])
+    // An earlier build set aside the record from before the Undo; the audio
+    // stayed on the shelf (its removal refused). It never comes back.
+    storage.map.set(`${ASIDE}1`, raw)
+    await shelf.put("b1", new Blob(["1"]))
+    const again = open(storage, shelf)
+    await settle()
+    expect(again.getSnapshot()).toEqual([])
+    expect(again.unread()).toEqual({ bites: 0, whole: 0 })
+  })
+
+  it("never brings back a bite undone, when its mark is only in a copy set aside after it", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    // Its audio stayed on the shelf (its removal refused).
+    await shelf.put("b1", new Blob(["1"]))
+    // An older copy holds the bite; a later one, the record with its mark.
+    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1")]))
+    storage.map.set(`${ASIDE}2`, JSON.stringify([{ id: "b1", undoneAt: T0 }]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([])
   })
 
   it("never writes over keeping notes it can neither read whole nor copy aside", async () => {

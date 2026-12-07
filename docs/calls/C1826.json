@@ -1,0 +1,18 @@
+{
+  "id": "C1826",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/game-bites/model.ts",
+    "apps/www/src/lib/game-bites/runtime.ts"
+  ],
+  "chose": "An Undo leaves a mark of the bite's id and when in the game-bites record, in place of the entry, and its audio and fields go as before; readers skip marks, and at launch a readable bite in a copy an earlier build set aside whole comes back once, unless the record or any copy names its id, and only with its audio on the shelf or once home holds it.",
+  "options": [
+    "an Undo leaves an {id, undoneAt} mark in the record, and old copies are read against it",
+    "a separate list of undone ids in its own kept store (GWB21's attempt, which review found could be lost or written over)",
+    "leave an earlier build's copies' bites in their copies, unsent (as before)"
+  ],
+  "gray": "How Undo is kept touches 'Never lose the record': a mark keeps more than today, never less, and the coordinator ruled it not the owner's call, as it discards nothing more and keeps the record append-only.",
+  "undo": "Drop marks on reading (readBitesRecord reads them as unreadable no more) and the copies' restore; Undo deletes the entry again.",
+  "refs": ["#3731", "#2074"]
+}

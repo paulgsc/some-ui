@@ -149,6 +149,51 @@ function isBite(value: unknown): value is StoredBite {
   )
 }
 
+/**
+ * What an Undo leaves in the record of a bite it threw away (GWB26, C1826):
+ * its id and when, never its fields or audio. The record only grows: an old
+ * copy of it is read against these, so an undone bite never comes back.
+ */
+export type UndoneMark = { readonly id: string; readonly undoneAt: number }
+
+export function isMark(value: unknown): value is UndoneMark {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isNumber(value.undoneAt) &&
+    value.holdUntil === undefined
+  )
+}
+
+/** The record as kept: its bites, and the marks of those undone. */
+export type BitesRecord = {
+  readonly bites: ReadonlyArray<StoredBite>
+  readonly marks: ReadonlyArray<UndoneMark>
+}
+
+/** A record's entries, each a bite or an Undo's mark. */
+export function splitRecord(
+  entries: ReadonlyArray<StoredBite | UndoneMark>
+): BitesRecord {
+  return {
+    bites: entries.filter((entry): entry is StoredBite => !isMark(entry)),
+    marks: entries.filter(isMark),
+  }
+}
+
+/**
+ * The stored record entry by entry (GB2): every bite and mark this build
+ * can read, `whole` when that is all of them; null for a value that is not
+ * a list.
+ */
+export const readBitesRecord: (
+  raw: string
+) => Salvaged<Array<StoredBite | UndoneMark>> | null = onJson(
+  salvageList(
+    (value): value is StoredBite | UndoneMark => isBite(value) || isMark(value)
+  )
+)
+
 /** One bite as `JSON.stringify` wrote it, or null for one this build cannot read. */
 export function readBite(raw: string): StoredBite | null {
   const value = jsonOf(raw)
@@ -156,7 +201,7 @@ export function readBite(raw: string): StoredBite | null {
 }
 
 /**
- * The stored record entry by entry (GB2): every bite this build can read,
+ * The keeping notes entry by entry (GB2): every bite this build can read,
  * `whole` when that is all of them; null for a value that is not a list.
  */
 export const readGameBites: (
@@ -172,7 +217,7 @@ export function unreadableEntries(raw: string): ReadonlyArray<string> | null {
   const value = jsonOf(raw)
   if (!Array.isArray(value)) return null
   return value
-    .filter((entry) => !isBite(entry))
+    .filter((entry) => !isBite(entry) && !isMark(entry))
     .map((entry) =>
       isRecord(entry) && typeof entry.id === "string"
         ? `id:${entry.id}`
