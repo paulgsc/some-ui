@@ -14,7 +14,12 @@ import { ShelfFullError } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
-import { isReady, readGameBites, stepGameBites } from "@/lib/game-bites/model"
+import {
+  isMark,
+  isReady,
+  readGameBites,
+  stepGameBites,
+} from "@/lib/game-bites/model"
 import type { GameBites, GameBitesPorts } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
 
@@ -132,6 +137,11 @@ describe("the record of game bites", () => {
     ])
   })
 
+  it("reads no bite as an Undo's mark (C1826)", () => {
+    expect(isMark({ id: "b1", undoneAt: T0 })).toBe(true)
+    expect(isMark({ ...bite("b1"), undoneAt: T0 })).toBe(false)
+  })
+
   it("reads back what it stored whole, and nothing else whole", () => {
     const stored = [bite("b1"), bite("b2")]
     expect(readGameBites(JSON.stringify(stored))).toEqual({
@@ -232,6 +242,21 @@ describe("GB2: a record with entries this build can't read", () => {
     const again = open(storage, shelf)
     await settle()
     expect(again.getSnapshot().map(({ id }) => id)).toEqual(["b1", "b4", "n1"])
+  })
+
+  it("brings back a bite in both copies as the record's copy has it, not its note's", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    // The record's copy has what was said of it since the note was made.
+    storage.map.set(
+      `${ASIDE}1`,
+      JSON.stringify([{ ...bite("b1"), fields: PICKED }])
+    )
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([{ ...bite("b1"), fields: PICKED }])
   })
 
   it("never brings back a bite undone since, its mark in the record (C1826)", async () => {

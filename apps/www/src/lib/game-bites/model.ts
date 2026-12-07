@@ -3,8 +3,9 @@
  * record: every bite and what home is told of it. Pure; `./runtime` keeps
  * it in this device's storage and the audio on a shelf of its own.
  *
- * Append-only but for Undo: a bite is added once, and only a bite still
- * held back can be said again (`amended`) or thrown away (`undone`). Once
+ * Append-only: a bite is added once, and only a bite still held back can
+ * be said again (`amended`) or thrown away (`undone`), which leaves a mark
+ * of its id and when in its place (`UndoneMark`, C1826). Once
  * its hold has run out, the store notes it on its way (`went`, `wentAt`),
  * and it is the voice lane's to copy for home (`lib/home-link/voice-copy`)
  * and on its way for good: what the device's clock does after that
@@ -156,6 +157,7 @@ function isBite(value: unknown): value is StoredBite {
  */
 export type UndoneMark = { readonly id: string; readonly undoneAt: number }
 
+/** A mark has no hold: a bite always has one, so no bite reads as a mark. */
 export function isMark(value: unknown): value is UndoneMark {
   return (
     isRecord(value) &&

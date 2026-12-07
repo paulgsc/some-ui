@@ -12,7 +12,7 @@
     "a separate list of undone ids in its own kept store (GWB21's attempt, which review found could be lost or written over)",
     "leave an earlier build's copies' bites in their copies, unsent (as before)"
   ],
-  "gray": "How Undo is kept touches 'Never lose the record': a mark keeps more than today, never less, and the coordinator ruled it not the owner's call, as it discards nothing more and keeps the record append-only.",
-  "undo": "Drop marks on reading (readBitesRecord reads them as unreadable no more) and the copies' restore; Undo deletes the entry again.",
+  "gray": "How Undo is kept touches 'Never lose the record': a mark keeps more than today, never less, and the coordinator ruled it not the owner's call, as it discards nothing more and keeps the record append-only. A build from GWB21 to GWB25, on a rollback, reads a mark as an entry it can't read: it counts it on screen and copies the record aside once, and this build still reads marks in copies, so no undone bite comes back.",
+  "undo": "Stop writing marks on Undo (keep reading them, so marks already kept are neither counted unread nor set aside) and drop the copies' restore; Undo deletes the entry again.",
   "refs": ["#3731", "#2074"]
 }

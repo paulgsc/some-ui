@@ -28,7 +28,9 @@
  * 2026-10-29, #2080; docs/discard-sites.md). A record or keeping notes
  * this build can't read whole are copied aside before anything writes over
  * them (GB2); the bites it can read stay, and the rest is counted (`unread`)
- * and never sent.
+ * and never sent. Undo leaves a mark of the bite's id in the record
+ * (C1826), and a launch brings back once each readable bite a copy set
+ * aside holds that neither the record nor any copy names (`restoreCopies`).
  *
  * The store wakes itself when the earliest hold runs out, so the voice lane
  * copies a bite whose Undo closed with nobody on the screen.
@@ -538,8 +540,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   /**
-   * Brings back into the record, once, every bite an earlier build set
-   * aside whole with its record or its keeping notes (GWB26, #3731) that
+   * Brings back into the record, once, every bite a build set aside whole
+   * with its record or its keeping notes (GWB26, #3731: before GWB21 any
+   * record it couldn't read; since, one holding a newer build's entry) that
    * this build can read, the record doesn't name, and no copy marks undone;
    * one not yet held by home only with its audio on the shelf, as a keep
    * needs. Once back, the record names it, so a later launch adds nothing.
@@ -554,21 +557,28 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     const undone = new Set(
       [...records.marks, ...notes.marks].map(({ id }) => id)
     )
+    const fromRecords = new Set(records.bites)
     const candidates = [...records.bites, ...notes.bites].filter(
       (bite) => !named(bite.id) && !undone.has(bite.id)
     )
     if (candidates.length === 0) return
     const shelved = await readShelf()
     // A bite in more than one copy comes back as far along as any says:
-    // held by home, else on its way, else the latest copy's.
+    // held by home, else on its way, else the last record copy's. A note
+    // is the bite as it was when kept, so it wins no tie with a record's
+    // copy, which has what was said of it since.
     const along = (bite: StoredBite): number =>
       bite.homeSince !== undefined ? 2 : isReady(bite) ? 1 : 0
     const back = new Map<string, StoredBite>()
     for (const bite of candidates) {
       if (bite.homeSince === undefined && !shelved.has(bite.id)) continue
       const was = back.get(bite.id)
-      if (was === undefined || along(bite) >= along(was))
-        back.set(bite.id, bite)
+      const ahead =
+        was === undefined ||
+        along(bite) > along(was) ||
+        (along(bite) === along(was) &&
+          (fromRecords.has(bite) || !fromRecords.has(was)))
+      if (ahead) back.set(bite.id, bite)
     }
     if (back.size === 0) return
     const next = [...bites, ...back.values()]
@@ -596,7 +606,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     for (const key of keys) {
       const id = key.slice(PARKED_PREFIX.length)
       try {
-        if (bites.some((bite) => bite.id === id)) {
+        if (named(id)) {
           await shelf.remove([key])
           continue
         }

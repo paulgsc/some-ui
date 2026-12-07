@@ -27,8 +27,9 @@
  *   note is read off the clock again by a launch before a write kept it
  *   (GWB25); a bite in a copy an earlier build set aside whole comes back
  *   only with its audio on the shelf, or once home holds it, so one undone
- *   before Undo left a mark (C1826) whose audio's removal was refused may
- *   come back (GWB26, #3731); keeping notes left
+ *   with no mark of it anywhere (before Undo left one, C1826, or a bite
+ *   held in memory, whose Undo writes none, still in a keeping notes copy)
+ *   whose audio's removal was refused may come back (GWB26, #3731); keeping notes left
  *   as found at launch (they can't be read whole and copied aside, or the
  *   record can't be) keep their bites `keeping`, on the phone and not
  *   counted on screen, until a launch with room. A copy that is no list at
