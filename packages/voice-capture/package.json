@@ -25,7 +25,7 @@
     "@playwright/test": "1.65.1",
     "@some-ui/tsconfig": "workspace:*",
     "@some-ui/vite-config": "workspace:*",
-    "vite": "^8.3.8"
+    "vite": "^8.4.1"
   },
   "repository": {
     "type": "git",
