@@ -3,7 +3,7 @@
 export const API_BASE_PATH = "/api/v1";
 
 /** The server contract epoch this snapshot is (file_host's `contract::CONTRACT_EPOCH`). */
-export const SERVER_CONTRACT_EPOCH = 31;
+export const SERVER_CONTRACT_EPOCH = 33;
 /** The lowest epoch that server still serves (`contract::OLDEST_SUPPORTED`). */
 export const SERVER_OLDEST_SUPPORTED = 1;
 
@@ -34,6 +34,8 @@ export type ServerRoute =
   | "/api/v1/auth/sign-out-everywhere"
   | "/api/v1/cards-essays/:key/video"
   | "/api/v1/clips/:id/:side/:file"
+  | "/api/v1/clock/records"
+  | "/api/v1/clock/records/:id"
   | "/api/v1/conversations"
   | "/api/v1/conversations/:id"
   | "/api/v1/conversations/:id/events"
@@ -56,6 +58,7 @@ export type ServerRoute =
   | "/api/v1/feeds/:feed/videos/:key/thumbnail"
   | "/api/v1/feeds/:feed/videos/:key/video"
   | "/api/v1/games/:id/moments"
+  | "/api/v1/games/schedule"
   | "/api/v1/idea-lists"
   | "/api/v1/idea-lists/keywords/:name"
   | "/api/v1/idea-lists/topics/:name"
