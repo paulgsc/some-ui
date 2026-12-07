@@ -8,6 +8,7 @@
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
+import { addFailureSink } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
@@ -986,6 +987,42 @@ describe("createGameBites", () => {
     expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
   })
 
+  it("keeps a bite on its way across a relaunch with the clock set back (GWB25)", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const clock = world()
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    await clock.advance(5_000)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    // Relaunched with the device's clock a minute behind the hold.
+    const back = world(T0 - 60_000)
+    const again = createGameBites({ storage, shelf, ...back.ports })
+    await back.advance(0)
+    expect(again.ready().map(({ id }) => id)).toEqual(["b1"])
+    await expect(again.undo("b1")).resolves.toBe("on-its-way")
+  })
+
+  it("notes a bite on its way at a hidden launch whose shelf won't be read (GWB25)", async () => {
+    const storage = memoryStorage()
+    storage.map.set("some-ui:game-bites", JSON.stringify([bite("b1")]))
+    const clock = world(T0 + 10_000)
+    const store = createGameBites({
+      storage,
+      shelf: {
+        ...memoryShelf(),
+        ids: () => Promise.reject(new Error("the shelf won't be read")),
+      },
+      ...clock.ports,
+      onVisibility: (listener): (() => void) => {
+        listener(true)
+        return () => undefined
+      },
+    })
+    await clock.advance(0)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+  })
+
   it("sends a bite whose hold ran out though storage won't note it, and notes it at the next write (GWB25)", async () => {
     const clock = world()
     const storage = memoryStorage()
@@ -996,9 +1033,17 @@ describe("createGameBites", () => {
     })
     await store.keep(bite("b1"), new Blob(["x"]))
     storage.refuse = true
+    let heard = 0
+    store.subscribe(() => (heard += 1))
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
     await clock.advance(5_000)
-    // Noted here, so it goes; the clock going back can't take it back.
+    stop()
+    // Noted here, so it goes, and the readers (the voice lane's copy) told;
+    // the clock going back can't take it back.
     expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    expect(heard).toBeGreaterThan(0)
+    expect(said).toContain("game bites (on its way)")
     await clock.advance(-60_000)
     await expect(store.undo("b1")).resolves.toBe("on-its-way")
     // Storage has room again: the next write keeps the note.

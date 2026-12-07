@@ -19,8 +19,9 @@ export type StoredBite = KeptBite & {
   readonly homeSince?: number
   /**
    * When the store noted it on its way home, its hold run out (GWB25): at
-   * the store's wake, at a launch for one whose hold ran out while the app
-   * was closed. From then on it stays on its way, whatever the clock.
+   * whichever of the store's steps comes first once it has (its wake, a
+   * launch, a retry, any write, a release). From then on it stays on its
+   * way, whatever the clock.
    */
   readonly wentAt?: number
 }
