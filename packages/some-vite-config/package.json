@@ -28,18 +28,18 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "typescript": "catalog:",
-    "vite": "^8.3.8",
+    "vite": "^8.4.1",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@some-ui/tsconfig": "workspace:*",
     "tsc-alias": "^1.9.12",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "vite": "^8.3.8"
+    "vite": "^8.4.1"
   },
   "exports": {
     ".": {
