@@ -106,6 +106,36 @@ describe("CLS1: where a left's next goes, and what leaving a flow means", () => 
 })
 
 describe("CLS1: sittings from lefts", () => {
+  it("ends as far as any of its places reached, wherever it was last left: a card said, then Next, then gone", () => {
+    expect(
+      sittingsOf(
+        [
+          left(0, 3, "read", "say-it"),
+          left(3, 5, "say-it", "card.read"),
+          left(5, 6, "read", "elsewhere"),
+        ],
+        REGISTRY,
+        WINDOW
+      ).map((x) => [x.place, x.ending])
+    ).toEqual([["read", "exercised"]])
+    // A stretch rejoined after the app was put away keeps what it reached.
+    expect(
+      sittingsOf(
+        [left(0, 3, "say-it"), left(4, 6, "read", "elsewhere")],
+        REGISTRY,
+        WINDOW
+      ).map((x) => x.ending)
+    ).toEqual(["exercised"])
+    // A sitting that ends is not carried into the next one.
+    expect(
+      sittingsOf(
+        [left(0, 3, "say-it", "elsewhere"), left(4, 6, "read", "elsewhere")],
+        REGISTRY,
+        WINDOW
+      ).map((x) => x.ending)
+    ).toEqual(["exercised", "part-way"])
+  })
+
   it("carries a sitting on through its own places and ends it where it leaves", () => {
     expect(
       sittingsOf(

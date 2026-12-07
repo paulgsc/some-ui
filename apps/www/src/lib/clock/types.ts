@@ -39,8 +39,12 @@ export type Kind =
 /** The practice Clock plans. */
 export type PracticeId = "topik" | "rust-rounds" | "interview"
 
-/** How far a recorded session got, as the practice app reports it. */
-export type Reached = "opened" | "stayed" | "exercised" | "finished"
+/**
+ * How far a recorded session got, as the practice app reports it. A sitting
+ * only opened, shorter than the policy's stayed minutes, is no practice
+ * (C1861), so it is never a recorded session.
+ */
+export type Reached = "stayed" | "exercised" | "finished"
 
 /** A shift from the timesheet photo, or the owner's correction of one day. */
 export type Shift = Span & { readonly source: "timesheet" | "corrected" }

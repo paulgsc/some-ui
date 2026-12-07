@@ -89,7 +89,7 @@ describe("CLS2: sittings as recorded practice", () => {
     ])
   })
 
-  it("is stayed from stayedMinutes on, and opened short of it, when it finished and exercised nothing", () => {
+  it("is stayed from stayedMinutes on, and no practice short of it, when it finished and exercised nothing (C1861)", () => {
     const { stayedMinutes } = CLOCK_POLICY
     const reached = (minutes: number, ending: Sitting["ending"]): string =>
       recordedOf(
@@ -97,8 +97,8 @@ describe("CLS2: sittings as recorded practice", () => {
         CLOCK_POLICY
       )[0]?.reached ?? "none"
     expect(reached(stayedMinutes, "part-way")).toBe("stayed")
-    expect(reached(stayedMinutes - 1, "part-way")).toBe("opened")
-    expect(reached(stayedMinutes - 1, null)).toBe("opened")
+    expect(reached(stayedMinutes - 1, "part-way")).toBe("none")
+    expect(reached(stayedMinutes - 1, null)).toBe("none")
     expect(reached(1, "exercised")).toBe("exercised")
   })
 
@@ -157,7 +157,7 @@ describe("CLS2: what Clock reads of recorded practice", () => {
       [sitting(at(MON, 19, 10), at(MON, 19, 12), { ending: null })],
       CLOCK_POLICY
     )
-    expect(glance.map((r) => r.reached)).toEqual(["opened"])
+    expect(glance).toEqual([])
     const checkIn = said({
       from: at(MON, 19),
       until: at(MON, 20),
@@ -173,11 +173,41 @@ describe("CLS2: what Clock reads of recorded practice", () => {
     ])
   })
 
+  it("runs as long as the sitting really did, whatever the wall clock does across a change of hour", () => {
+    const from = "2026-03-08T06:58:00.000Z"
+    const one = recordedOf(
+      [
+        {
+          ...sitting(at(MON, 19), at(MON, 19)),
+          from,
+          until: new Date(Date.parse(from) + 12 * 60_000).toISOString(),
+          ending: null,
+        },
+      ],
+      CLOCK_POLICY
+    ).at(0)
+    expect(one?.minutes).toBe(12)
+  })
+
   it("marks the reminder's planned hours of its practice done that day", () => {
-    const known = fold([], [], recorded)
-    const day = clockDay(known, at(MON, 19, 45), CLOCK_POLICY)
-    for (const p of day.planned)
-      if (p.practice === "rust-rounds" && p.at < instantOf(at(MON + 1, 0)))
-        expect(p.done).toBe(true)
+    // The practice the day's plan has first, recorded that morning.
+    const first = clockDay(fold([]), at(MON, 0), CLOCK_POLICY).planned.at(0)
+    if (first === undefined) throw new Error("nothing planned")
+    const source = CLOCK_POLICY.sources[first.practice][0]
+    const done = recordedOf(
+      [
+        sitting(at(MON, 6), at(MON, 6, 40), {
+          ...source,
+          ending: "exercised",
+        }),
+      ],
+      CLOCK_POLICY
+    )
+    const day = clockDay(fold([], [], done), at(MON, 7), CLOCK_POLICY)
+    const today = day.planned.filter(
+      (p) => p.practice === first.practice && p.at < instantOf(at(MON + 1, 0))
+    )
+    expect(today.length).toBeGreaterThan(0)
+    for (const p of today) expect(p.done).toBe(true)
   })
 })

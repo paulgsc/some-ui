@@ -44,6 +44,12 @@ export type Sitting = {
   readonly until: string
   /** The place its last `left` named. */
   readonly place: string
+  /**
+   * The furthest any of its places reached under the flow (finished, then
+   * exercised, then part-way): a card said and then left by Next, or a set
+   * whose summary led to the next set, got as far as that, wherever the
+   * sitting was last left. Null when the affordance has no flow.
+   */
   readonly ending: FlowEnding | null
 }
 
@@ -57,7 +63,21 @@ type Row = {
 type Open = {
   readonly first: Row
   readonly last: Row
+  readonly ending: FlowEnding | null
 }
+
+const RANK: Record<FlowEnding, number> = {
+  "part-way": 0,
+  exercised: 1,
+  finished: 2,
+}
+
+/** The further of two endings. */
+const further = (
+  a: FlowEnding | null,
+  b: FlowEnding | null
+): FlowEnding | null =>
+  a === null ? b : b === null ? a : RANK[b] > RANK[a] ? b : a
 
 /** The sittings `lefts` hold, under `pipelines`, earliest first. */
 export function sittingsOf(
@@ -89,7 +109,7 @@ export function sittingsOf(
   }
   const sittings: Array<Sitting> = []
   for (const { affordance, rows } of groups.values()) {
-    const close = ({ first, last }: Open): void => {
+    const close = ({ first, last, ending }: Open): void => {
       sittings.push({
         pipeline: first.left.pipeline,
         affordance: first.left.affordance,
@@ -97,7 +117,7 @@ export function sittingsOf(
         from: first.left.startedAt,
         until: last.left.at,
         place: last.left.place,
-        ending: flowEnding(affordance, last.left.place),
+        ending,
       })
     }
     let open: Open | null = null
@@ -107,7 +127,12 @@ export function sittingsOf(
       const was: Open | null = open
       const rejoins = was !== null && row.startedMs - was.last.atMs <= rejoinMs
       if (was !== null && !rejoins) close(was)
-      const now: Open = { first: rejoins ? was.first : row, last: row }
+      const here = flowEnding(affordance, row.left.place)
+      const now: Open = {
+        first: rejoins ? was.first : row,
+        last: row,
+        ending: rejoins ? further(was.ending, here) : here,
+      }
       const { next } = row.left
       const leaves = next !== undefined && nextStep(affordance, next) === "out"
       if (leaves) close(now)

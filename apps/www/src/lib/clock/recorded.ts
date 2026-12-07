@@ -2,9 +2,11 @@
  * Practice the apps recorded (CLK15): home's sittings (`sittingsOf`,
  * `@some-ui/engagement`) as Clock's `Recorded` sessions. A sitting is the
  * practice whose `sources` name its affordance, and one no source names is
- * no practice. How far it got is what its last place says (finished or
- * exercised), else stayed once it ran `stayedMinutes`, else opened. Pure;
- * the minutes are this phone's wall clock (`minuteOf`).
+ * no practice. How far it got is the furthest its places reached (finished
+ * or exercised), else stayed once it ran `stayedMinutes`. A sitting only
+ * opened, shorter than that, is no practice either (C1861), so it never
+ * reaches what Clock reads. Pure; it starts at this phone's wall-clock
+ * minute (`minuteOf`), and runs as long as it really did.
  *
  * Promise CLS2: held by `__tests__/recorded.test.ts`.
  */
@@ -36,14 +38,16 @@ export function recordedOf(
     const practice = practiceOf(sitting, policy)
     if (practice === null) return []
     const from = minuteOf(new Date(sitting.from))
-    // An hour the clocks repeat can put the end before the start: none long.
-    const minutes = Math.max(0, minuteOf(new Date(sitting.until)) - from)
-    const reached: Reached =
+    // Its real length, whatever the wall clock did across a change of hour.
+    const ms = Date.parse(sitting.until) - Date.parse(sitting.from)
+    const minutes = Math.max(0, Math.round(ms / 60_000))
+    const reached: Reached | null =
       sitting.ending === "finished" || sitting.ending === "exercised"
         ? sitting.ending
         : minutes >= policy.stayedMinutes
           ? "stayed"
-          : "opened"
+          : null
+    if (reached === null) return []
     return [{ from, minutes, practice, reached }]
   })
 }

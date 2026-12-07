@@ -151,7 +151,7 @@ describe("CLO4: Now is never a span said afterwards", () => {
       from: at(MON, 19, 30),
       minutes: 10,
       practice: "topik" as const,
-      reached: "opened" as const,
+      reached: "stayed" as const,
     }
     expect(liveNow(world(at(MON, 19, 40), { recorded: [running] }))).toEqual({
       src: "practice",
