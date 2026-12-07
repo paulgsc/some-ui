@@ -281,6 +281,33 @@ describe("sending voice notes home", () => {
     })
   })
 
+  it("VO1: counts two failures with only a refused note between them as in a row", async () => {
+    const p = port([note("n1"), note("n2"), note("n3"), note("n4")])
+    const { send, sent } = home((id) =>
+      id === "n2"
+        ? {
+            status: 409,
+            body: JSON.stringify({ error: { code: "other_audio" } }),
+          }
+        : { status: 500, body: "" }
+    )
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 500",
+    })
+    expect(sent).toHaveLength(3)
+  })
+
+  it("VO1: ends at once when home is busy, encoding nothing more", async () => {
+    const p = port([note("n1"), note("n2")])
+    const { send, sent } = home(() => ({ status: 429, body: "" }))
+    await expect(exchange(p, send)).resolves.toEqual({
+      kind: "failed",
+      why: "a voice note: home answered 429",
+    })
+    expect(sent).toHaveLength(1)
+  })
+
   it("VO1: ends at a second failing note in a row, home's trouble, sending no more", async () => {
     const p = port([note("n1"), note("n2"), note("n3")])
     const { send, sent } = home(() => ({ status: 503, body: "" }))

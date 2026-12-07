@@ -6,7 +6,7 @@
     "apps/www/src/lib/voice-home/home.ts",
     "apps/www/src/lib/home-link/kept-watch.ts"
   ],
-  "chose": "A voice note home fails on is skipped for the rest of the run, so it holds back no other note; the drain keeps asking only at its named moments, with no timed retry.",
+  "chose": "A voice note home fails on is skipped for the rest of the run, so it no longer holds back the notes behind it alone (two failing notes with none held between them still do, VO1's Tolerance); the drain keeps asking only at its named moments, with no timed retry.",
   "options": [
     "skip the failing note within the run, and keep the no-timer rule",
     "add a foreground backoff timer for failed runs, for every lane, amending the drain's invariant",

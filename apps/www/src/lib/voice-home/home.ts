@@ -15,21 +15,24 @@
  * A `409` coded `deleted_for_good` is let go instead (`DeletedPort`, LA8).
  *
  * **VO1 (promise): a note home fails on holds back no note behind it.**
- * - _Claim:_ in `exchangeVoice`, a note home answers otherwise (a `500` or
- *   other status the link hands back, another hash, an answer it can't
+ * - _Claim:_ in `exchangeVoice`, a note home answers otherwise (a status
+ *   the link hands back other than `429`, another hash, an answer it can't
  *   read) waits, and the exchange goes on to the next note; only a second
- *   such answer in a row, home's trouble rather than the note's, ends it.
- *   The exchange then ends failed with the first such answer, so the run is
- *   asked again as before.
+ *   such answer with no note held between them, home's trouble rather than
+ *   the note's, ends it. The exchange then ends failed with the first such
+ *   answer, so the run is asked again as before.
  * - _Family:_ the order of answers across the waiting notes (held, refused,
  *   let go, failing, one after another in any interleaving) × home's answer
- *   to a failing note (a status, another hash, an unreadable body).
+ *   to a failing note (a status but `429`, another hash, an unreadable
+ *   body).
  * - _Proof:_ the "VO1" tests in `__tests__/home.test.ts`: a failing note
  *   ahead of held ones, failures interleaved with held notes, two in a row,
- *   another hash among held notes, and which failure is reported.
- * - _Tolerance:_ two failing notes side by side still hold back the notes
- *   behind them for that run, so a home that is down costs one extra
- *   request, not one per note. And a run whose exchange failed sends
+ *   two with only a refused note between them, another hash among held
+ *   notes, which failure is reported, and a `429` ending it at once.
+ * - _Tolerance:_ two failing notes with no held note between them hold back
+ *   the notes behind them, so a home that is down costs one extra request,
+ *   not one per note; when the failures are the notes' own, every run ends
+ *   at the same pair, and the notes behind wait until either goes. And a run whose exchange failed sends
  *   nothing after it (`lib/home-link/voice-run`: Drive's word, ideas,
  *   episode notes, set-aside marks, videos, conveyor moves) until a run's
  *   notes all go (#3722).
@@ -167,7 +170,8 @@ export async function exchangeVoice(
       continue
     }
     if (answer.status === 422) {
-      if (bodyOnly(answer.body)) return unexpectedAnswer("a voice note", 422)
+      if (bodyOnly(answer.body))
+        return first ?? unexpectedAnswer("a voice note", 422)
       port.answered({
         kind: "refused",
         id: note.id,
