@@ -31,6 +31,16 @@ const clock: Pipeline = {
       emits: ["taken"],
       touches: false,
     },
+    // Facts (CLK5, #3708): shifts, the drive, games, appointments and errands.
+    {
+      id: "facts",
+      surface: "apk",
+      name: "Facts",
+      routes: ["/clock-facts"],
+      offer: null,
+      emits: ["taken"],
+      touches: false,
+    },
   ],
 }
 

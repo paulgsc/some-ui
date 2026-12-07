@@ -1,8 +1,10 @@
 /**
- * Keeping a correction (#3707, CLK4): it reads the records as they stand,
- * makes the correction's records with this phone's clock (`correct.ts`) and
- * keeps each in turn. It answers "kept", or the refusal that stopped it; a
- * refusal leaves the records kept before it, as each is a whole record.
+ * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
+ * its undo, a shift or a day off, an appointment or errand and its removal.
+ * Each reads the records as they stand, makes its records with this phone's
+ * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
+ * or the refusal that stopped it; a refusal leaves the records kept before
+ * it, as each is a whole record.
  */
 import type { Answer, Planned } from "@/lib/clock/correct"
 import {
@@ -11,13 +13,20 @@ import {
   skipRecords,
   undoRecords,
 } from "@/lib/clock/correct"
+import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
+import {
+  eventRecord,
+  removalRecord,
+  restoreRecord,
+  shiftRecord,
+} from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
 import { stampNow } from "@/lib/clock/stamp"
-import type { Day, Skip } from "@/lib/clock/types"
+import type { ClockEvent, Day, Skip } from "@/lib/clock/types"
 
 export type Kept = ReturnType<typeof keepClockRecord>
 
@@ -64,3 +73,19 @@ export const keepSkip = (planned: Planned, why: string): Kept =>
 /** Keeps the undoing of each of `skips` (C1756). */
 export const keepUndo = (skips: ReadonlyArray<Skip>): Kept =>
   keepAll(undoRecords(skips, stampNow()))
+
+/** Keeps `day`'s shift as the owner gives it, or the day as off (CLK5, CLK12). */
+export const keepShift = (day: Day, said: ShiftSaid): Kept =>
+  keepAll([shiftRecord(day, said, stampNow())])
+
+/** Keeps a new appointment or errand. */
+export const keepEvent = (draft: EventDraft): Kept =>
+  keepAll([eventRecord(draft, stampNow())])
+
+/** Keeps the removal of `event` (C1757): a newer record of it, `removed`. */
+export const keepRemoval = (event: ClockEvent): Kept =>
+  keepAll([removalRecord(event, stampNow())])
+
+/** Keeps `event` back as it was, after its removal: a newer record of it. */
+export const keepRestore = (event: ClockEvent): Kept =>
+  keepAll([restoreRecord(event, stampNow())])

@@ -24,15 +24,15 @@ import {
 
 import type { FillLine } from "@/lib/clock/correct"
 import { plannedIn } from "@/lib/clock/correct"
-import type { Kept } from "@/lib/clock/correcting"
-import { keepAnswer, keepSkip } from "@/lib/clock/correcting"
 import type { DayView } from "@/lib/clock/day"
+import type { Kept } from "@/lib/clock/keeping"
+import { keepAnswer, keepSkip } from "@/lib/clock/keeping"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
-import { TimeSelect } from "./time-select"
+import { EVENING, TimeSelect } from "./time-select"
 
 const W = CLOCK_WORDS
 
@@ -245,7 +245,7 @@ const Lines = ({
                     value={row.from}
                     day={day}
                     upTo={upTo - STEP}
-                    dayBefore={i === 0}
+                    back={i === 0 ? EVENING : 0}
                     onPick={(from) => set(i, { from })}
                   />
                 </div>
