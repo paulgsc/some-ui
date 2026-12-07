@@ -298,6 +298,23 @@ describe("sending voice notes home", () => {
     expect(sent).toHaveLength(3)
   })
 
+  it("VO1: reports the run's first failure when home is busy or the bytes don't arrive after it", async () => {
+    for (const then of [
+      { status: 429, body: "" },
+      refusal({ body: ["missing"] }),
+    ]) {
+      const p = port([note("n1"), note("n2"), note("n3")])
+      const { send, sent } = home((id) =>
+        id === "n1" ? { status: 500, body: "" } : then
+      )
+      await expect(exchange(p, send)).resolves.toEqual({
+        kind: "failed",
+        why: "a voice note: home answered 500",
+      })
+      expect(sent).toHaveLength(2)
+    }
+  })
+
   it("VO1: ends at once when home is busy, encoding nothing more", async () => {
     const p = port([note("n1"), note("n2")])
     const { send, sent } = home(() => ({ status: 429, body: "" }))

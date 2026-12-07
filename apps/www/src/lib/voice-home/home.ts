@@ -16,26 +16,29 @@
  *
  * **VO1 (promise): a note home fails on holds back no note behind it.**
  * - _Claim:_ in `exchangeVoice`, a note home answers otherwise (a status
- *   the link hands back other than `429`, another hash, an answer it can't
- *   read) waits, and the exchange goes on to the next note; only a second
- *   such answer with no note held between them, home's trouble rather than
- *   the note's, ends it. The exchange then ends failed with the first such
+ *   the link hands back other than `401`, `429` or a `422` naming only the
+ *   body, each of which ends the exchange at once; another hash; an answer
+ *   it can't read) waits, and the exchange goes on to the next note; only
+ *   a second such answer with no note held between them, home's trouble
+ *   rather than the note's, ends it. The exchange then ends failed with the first such
  *   answer, so the run is asked again as before.
  * - _Family:_ the order of answers across the waiting notes (held, refused,
  *   let go, failing, one after another in any interleaving) × home's answer
- *   to a failing note (a status but `429`, another hash, an unreadable
- *   body).
+ *   to a failing note (a status but `401`, `429` or a body-only `422`,
+ *   another hash, an unreadable body).
  * - _Proof:_ the "VO1" tests in `__tests__/home.test.ts`: a failing note
  *   ahead of held ones, failures interleaved with held notes, two in a row,
  *   two with only a refused note between them, another hash among held
- *   notes, which failure is reported, and a `429` ending it at once.
+ *   notes, which failure is reported, a `429` ending it at once, and a
+ *   `429` or body-only `422` after a failure reporting the failure.
  * - _Tolerance:_ two failing notes with no held note between them hold back
  *   the notes behind them, so a home that is down costs one extra request,
  *   not one per note; when the failures are the notes' own, every run ends
- *   at the same pair, and the notes behind wait until either goes. And a run whose exchange failed sends
- *   nothing after it (`lib/home-link/voice-run`: Drive's word, ideas,
- *   episode notes, set-aside marks, videos, conveyor moves) until a run's
- *   notes all go (#3722).
+ *   at the same pair, and the notes behind wait until either goes. And a
+ *   run whose exchange failed sends nothing after it
+ *   (`lib/home-link/voice-run`: Drive's word, ideas, episode notes,
+ *   set-aside marks, videos, conveyor moves) until a run's notes all go
+ *   (#3722).
  *
  * A `429` (home busy) ends the exchange at once, as before: every request
  * after it would be answered busy.
