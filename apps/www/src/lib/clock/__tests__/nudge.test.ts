@@ -98,6 +98,27 @@ describe("CLN2: the reminder reads Clock's day as Clock shows it", () => {
     )
   })
 
+  it("an hour the owner skipped is not reminded of; another practice's skip leaves it", () => {
+    const first = day.planned.at(0)
+    if (first === undefined) throw new Error("nothing planned")
+    const hour = minuteOf(first.at)
+    const other = first.practice === "topik" ? "interview" : "topik"
+    const read = (practice: typeof first.practice): ReadonlyArray<number> =>
+      clockDay(
+        {
+          ...known,
+          happened: {
+            ...known.happened,
+            skips: [{ hour, practice, why: "tired" }],
+          },
+        },
+        now,
+        CLOCK_POLICY
+      ).planned.map((p) => minuteOf(p.at))
+    expect(read(first.practice)).not.toContain(hour)
+    expect(read(other)).toContain(hour)
+  })
+
   it("a minute and its instant agree", () => {
     expect(minuteOf(instantOf(at(MON, 19, 25)))).toBe(at(MON, 19, 25))
   })
