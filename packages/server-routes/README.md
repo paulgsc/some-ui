@@ -7,7 +7,7 @@ The server's HTTP route surface and, once the server sends them, its app-side pa
 `src/generated/routes.ts` is produced verbatim by `paulgsc/server`'s
 `cargo run --bin dump-routes -- --ts` (server#266) and never hand-edited —
 the `@generated` banner at its top says so. `src/index.ts` re-exports it and
-is the only hand-written source in this package. `src/generated/types.ts`, when present, is `paulgsc/server`'s `dump-types` output (ts-rs), written by the same script; contracts stay hand-written (server#254).
+is the only hand-written source in this package. `src/generated/types.ts` is `paulgsc/server`'s `dump-types` output (ts-rs), written by the same script; `src/index.ts` re-exports its payload types, and www's `SessionRecord` (`apps/www/src/lib/tenant/types.ts`) is built on the server's. Contracts stay hand-written (server#254).
 
 It arrives through `scripts/sync-server-routes.sh`, run by the server's CI:
 checked against this repo on every server PR, and delivered as a PR on
