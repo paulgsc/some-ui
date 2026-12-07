@@ -6,18 +6,22 @@
  * Takes' workspace only through its contract, so a change to how videos are
  * made can't reach a bite being said.
  *
- * What it may read from a rendering workspace is a leaf, a module that
- * imports nothing (today `@some-ui/video-render/spoken-line`, `/feedback`
- * and `/opening`), so it reaches no rendering code. A type-only import is
- * erased, so it is allowed.
+ * What it may read from a rendering workspace is named here (`MAY_READ`),
+ * each a module that imports nothing, so both the choice and its shape are
+ * reviewed: today video-render's `spoken-line` (how a take's line names a
+ * spoken card), `feedback` (an episode note's categories) and `opening` (the
+ * most questions an opening asks, which Rust Rounds' week holds). A
+ * type-only import is erased, so it is allowed.
  *
  * The walk parses each file with TypeScript and follows every value import
  * it can resolve to source in this repository: relative paths, each
  * workspace's own path aliases (its `tsconfig.json` `paths`, as www's `@/`
  * and game-week's `@game-week/`), and every workspace package by its
- * `exports`, into its `src`. A specifier it can't resolve (a third-party
- * package, a workspace outside `packages/` and `apps/`) is checked by its
- * name only.
+ * `exports`, into its `src`. What it reaches is judged by the file it
+ * resolves to, so a relative path into a rendering workspace counts as an
+ * import of it. A specifier naming a workspace or alias that it can't
+ * resolve fails, unless it is an asset (JSON, CSS, `?raw` text) or a Vite
+ * virtual module; a third-party package is checked by its name only.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
@@ -29,8 +33,23 @@ import { z } from "zod"
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../../..")
 /** The rendering workspaces, any of their paths. */
 const RENDERING = /^@some-ui\/(video-render|video-motion|burn-ins)(\/|$)/u
+/** Their directories, so a path into one by any route is seen. */
+const RENDERING_DIRS: ReadonlyArray<string> = [
+  "packages/video-render/",
+  "packages/video-motion/",
+  "packages/ui/burn-ins/",
+]
+/** The rendering modules the lane may read, each one that imports nothing. */
+const MAY_READ: ReadonlySet<string> = new Set([
+  "packages/video-render/src/spoken-line.ts",
+  "packages/video-render/src/feedback.ts",
+  "packages/video-render/src/opening.ts",
+])
 /** Takes' workspace: its root carries its components and rendering. */
 const SOUNDBITES_ROOT = "@some-ui/soundbites"
+const SOUNDBITES_INDEX = "packages/ui/soundbites/src/index.ts"
+/** What the walk can't follow and needn't: assets and Vite's virtual modules. */
+const NOT_CODE = /\.(json|css|md|svg|png|wasm)(\?.*)?$|\?raw$|^virtual:/u
 
 const isTest = (path: string): boolean =>
   /(^|\/)__tests__\/|\.test\.tsx?$/u.test(path)
@@ -59,7 +78,7 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
     if (
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier !== undefined &&
-      ts.isStringLiteral(node.moduleSpecifier)
+      ts.isStringLiteralLike(node.moduleSpecifier)
     ) {
       const typeOnly = ts.isImportDeclaration(node)
         ? node.importClause?.isTypeOnly === true
@@ -70,7 +89,8 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
       node.expression.kind === ts.SyntaxKind.ImportKeyword
     ) {
       const first = node.arguments.at(0)
-      if (first !== undefined && ts.isStringLiteral(first))
+      // A plain string or a template with no substitution, as Vite reads both.
+      if (first !== undefined && ts.isStringLiteralLike(first))
         found.push({ from: first.text, typeOnly: false })
     }
     ts.forEachChild(node, visit)
@@ -172,12 +192,37 @@ function resolved(from: string, importer: string): string | null {
   return packageEntry(from)
 }
 
-/** A module that imports nothing: a leaf of a rendering workspace reaches no rendering code. */
-function isLeaf(from: string): boolean {
-  const file = packageEntry(from)
-  return (
-    file !== null && importsOf(readFileSync(file, "utf8"), file).length === 0
+/** Whether a specifier names a workspace, or an alias of the importer's, as source the walk should find. */
+function namesOurs(from: string, importer: string): boolean {
+  if (NOT_CODE.test(from)) return false
+  if (from.startsWith(".")) return true
+  const aliases = workspaceOf(importer)?.paths ?? []
+  if (
+    aliases.some(([alias]) =>
+      alias.endsWith("/*")
+        ? from.startsWith(alias.slice(0, -1))
+        : alias === from
+    )
   )
+    return true
+  const name = /^(@[^/]+\/[^/]+)/u.exec(from)?.at(1)
+  return name !== undefined && WORKSPACES.has(name)
+}
+
+/** Why an import the lane makes is refused, or null. */
+function refusal(from: string, target: string | null): string | null {
+  if (from === SOUNDBITES_ROOT || target === SOUNDBITES_INDEX)
+    return `imports Takes' root (${from})`
+  if (target === null)
+    return RENDERING.test(from)
+      ? `imports ${from}, which nothing resolves`
+      : null
+  if (
+    RENDERING_DIRS.some((dir) => target.startsWith(dir)) &&
+    !MAY_READ.has(target)
+  )
+    return `imports ${from} (${target})`
+  return null
 }
 
 /** Each rendering or Takes-root import reached from the lane, with the path to it. */
@@ -200,11 +245,16 @@ function reached(): {
       file
     )) {
       if (typeOnly) continue
-      if ((RENDERING.test(from) && !isLeaf(from)) || from === SOUNDBITES_ROOT)
-        problems.push(`${chain.join(" → ")} imports ${from}`)
-      const target = resolved(from, file)
-      if (target !== null && !isTest(target))
-        queue.push({ file: target, via: chain })
+      const found = resolved(from, file)
+      const target = found === null ? null : relative(ROOT, found)
+      const why = refusal(from, target)
+      if (why !== null) problems.push(`${chain.join(" → ")} ${why}`)
+      else if (found === null && namesOurs(from, file))
+        problems.push(
+          `${chain.join(" → ")} imports ${from}, which the walk can't find`
+        )
+      if (found !== null && !isTest(found))
+        queue.push({ file: found, via: chain })
     }
   }
   return {
@@ -235,6 +285,13 @@ describe("the game bite's lane", () => {
       expect(walked).toContain(deep)
   })
 
+  it("reads from rendering only modules that import nothing", () => {
+    for (const file of MAY_READ)
+      expect(importsOf(readFileSync(join(ROOT, file), "utf8"), file)).toEqual(
+        []
+      )
+  })
+
   it("reaches no rendering workspace and Takes only through its contract", () => {
     expect(problems).toEqual([])
   })
@@ -253,6 +310,7 @@ describe("the game bite's lane", () => {
           'const e = await import("@some-ui/video-motion/x")',
           '/** never import x from "@some-ui/video-render" */',
           'const f = `import ${"g"} from "@some-ui/burn-ins"`',
+          "const h = await import(`@some-ui/video-render`)",
         ].join("\n")
       )
     ).toEqual([
@@ -263,6 +321,7 @@ describe("the game bite's lane", () => {
       { from: "@some-ui/video-motion", typeOnly: false },
       { from: "./side-effect", typeOnly: false },
       { from: "@some-ui/video-motion/x", typeOnly: false },
+      { from: "@some-ui/video-render", typeOnly: false },
     ])
   })
 })
