@@ -5,8 +5,9 @@
  * no practice. How far it got is the furthest its places reached (finished
  * or exercised), else stayed once it ran `stayedMinutes`. A sitting only
  * opened, shorter than that, is no practice either (C1861), so it never
- * reaches what Clock reads. Pure; it starts at this phone's wall-clock
- * minute (`minuteOf`), and runs as long as it really did.
+ * reaches what Clock reads. Pure; it covers this phone's wall-clock minutes
+ * (`minuteOf`) from its start through the minute it was left, and whether it
+ * stayed is by its real length.
  *
  * Promise CLS2: held by `__tests__/recorded.test.ts`.
  */
@@ -39,14 +40,13 @@ export function recordedOf(
     if (practice === null) return []
     const fromMs = Date.parse(sitting.from)
     const untilMs = Date.parse(sitting.until)
-    // It starts at its wall-clock minute and covers through the minute of its
-    // last leaving, by the real time between them, whatever the wall clock
-    // did across a change of hour.
+    // On the phone's wall clock, as everything Clock shows is: from the
+    // minute it started through the minute it was last left, at least that
+    // one. Across a change of the clocks that is the minutes the wall showed,
+    // so Now never shows it after it was left; the hour the clocks repeat can
+    // put its end before its start, and it then covers its first minute.
     const from = minuteOf(new Date(fromMs))
-    const minutes = Math.max(
-      0,
-      Math.ceil((untilMs - Math.floor(fromMs / 60_000) * 60_000) / 60_000)
-    )
+    const minutes = Math.max(1, minuteOf(new Date(untilMs)) - from + 1)
     // Stayed by its real length: nine and a half minutes is not ten.
     const stayed = untilMs - fromMs >= policy.stayedMinutes * 60_000
     const reached: Reached | null =

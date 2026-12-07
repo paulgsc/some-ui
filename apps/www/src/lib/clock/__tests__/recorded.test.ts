@@ -53,7 +53,7 @@ describe("CLS2: Clock's sources", () => {
 })
 
 describe("CLS2: sittings as recorded practice", () => {
-  it("is the practice its source names, in Clock's minutes", () => {
+  it("is the practice its source names, in Clock's minutes through the one it was left", () => {
     expect(
       recordedOf(
         [
@@ -75,14 +75,14 @@ describe("CLS2: sittings as recorded practice", () => {
     ).toEqual([
       {
         from: at(MON, 19),
-        minutes: 25,
+        minutes: 26,
         practice: "rust-rounds",
         reached: "stayed",
       },
-      { from: at(MON, 20), minutes: 5, practice: "topik", reached: "finished" },
+      { from: at(MON, 20), minutes: 6, practice: "topik", reached: "finished" },
       {
         from: at(MON, 21),
-        minutes: 40,
+        minutes: 41,
         practice: "interview",
         reached: "exercised",
       },
@@ -168,6 +168,10 @@ describe("CLS2: what Clock reads of recorded practice", () => {
       ).at(0)
     // 19:30:50 to 19:40:10 covers 19:30 through 19:40.
     expect(one(50, 610)).toMatchObject({ from: at(MON, 19, 30), minutes: 11 })
+    // Left exactly at 19:40:00, it still covers that minute.
+    expect(one(0, 600)).toMatchObject({ from: at(MON, 19, 30), minutes: 11 })
+    // Left the second it began, it covers that one minute.
+    expect(one(0, 0)).toMatchObject({ from: at(MON, 19, 30), minutes: 1 })
     const stayed = (seconds: number): number =>
       recordedOf(
         [
@@ -206,7 +210,7 @@ describe("CLS2: what Clock reads of recorded practice", () => {
     ])
   })
 
-  it("runs as long as the sitting really did, whatever the wall clock does across a change of hour", () => {
+  it("across a change of the clocks, covers the wall's minutes and stays only by its real length", () => {
     // A zone whose clocks spring forward at 07:00Z on 8 March 2026.
     const zone = process.env.TZ
     process.env.TZ = "America/New_York"
@@ -215,18 +219,26 @@ describe("CLS2: what Clock reads of recorded practice", () => {
       else process.env.TZ = zone
     })
     const from = "2026-03-08T06:58:00.000Z"
-    const one = recordedOf(
-      [
-        {
-          ...sitting(at(MON, 19), at(MON, 19)),
-          from,
-          until: new Date(Date.parse(from) + 12 * 60_000).toISOString(),
-          ending: null,
-        },
-      ],
-      CLOCK_POLICY
-    ).at(0)
-    expect(one?.minutes).toBe(12)
+    const over = (
+      minutes: number,
+      ending: Sitting["ending"]
+    ): Array<Recorded> => [
+      ...recordedOf(
+        [
+          {
+            ...sitting(at(MON, 19), at(MON, 19)),
+            from,
+            until: new Date(Date.parse(from) + minutes * 60_000).toISOString(),
+            ending,
+          },
+        ],
+        CLOCK_POLICY
+      ),
+    ]
+    // Six real minutes, 01:58 to 03:04 on the wall: not stayed.
+    expect(over(6, null)).toEqual([])
+    // Exercised, it covers the wall's 01:58 through 03:04.
+    expect(over(6, "exercised").at(0)?.minutes).toBe(67)
   })
 
   it("marks the reminder's planned hours of its practice done that day", () => {
