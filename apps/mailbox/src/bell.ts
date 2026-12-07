@@ -1,14 +1,14 @@
 /**
  * The bell, a Durable Object home listens on (MBP1, paulgsc/some-ui#2142).
- * The rules are `listeners.ts`'s and `core.ts`'s; this only binds them to the
+ * The rules are `listeners.ts`'s and `ring.ts`'s; this only binds them to the
  * hibernation API.
  */
 
 // eslint-disable-next-line import/no-unresolved -- workerd's built-in module: wrangler's bundle keeps it, and @cloudflare/workers-types declares it
 import { DurableObject } from "cloudflare:workers"
 
-import { PING, PONG } from "./core"
 import { admit, ringAll } from "./listeners"
+import { PING, PONG } from "./ring"
 import type { Folder } from "./store"
 
 /** The one bell: the mailbox serves one owner, so there is one listener's room. */
@@ -30,7 +30,7 @@ export class Bell extends DurableObject<unknown> {
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  /** Called by the Worker after a put or ask that rings (`core.ts`, `RINGS`). */
+  /** Called by the Worker after a put or ask that rings (`ring.ts`, `RINGS`). */
   ring(folder: Folder): number {
     return ringAll(this.ctx, folder)
   }

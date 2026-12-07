@@ -12,14 +12,18 @@ import { FEEDS } from "@/lib/feeds"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import type {
   Board,
+  Coming,
   HeldBy,
   Now,
   Phase,
   RenderFailed,
+  WaitsOn,
 } from "@/lib/renders/model"
 import { readBoard } from "@/lib/renders/model"
 import { subjectOf } from "@/lib/renders/subject"
 import {
+  COMING_ATTENTION,
+  comingLines,
   doneLine,
   failedLine,
   kindName,
@@ -107,6 +111,31 @@ const ROWS = [
   { feed: "a-kind-from-later", key: "x" },
 ] as const
 
+/** Every reason home gives for an owed video, held whole by its type. */
+const REASONS = {
+  "essay-refused": true,
+  "essay-waiting": true,
+  "not-final": true,
+  "take-unheard": true,
+  "take-hearing": true,
+  "not-written": true,
+  "week-missing": true,
+} satisfies Record<WaitsOn, true>
+const WAITS = Object.keys(REASONS).filter((reason): reason is WaitsOn =>
+  Object.hasOwn(REASONS, reason)
+)
+
+/** Every owed row: on time or late, with each reason or none. */
+const everyComing: ReadonlyArray<Coming> = [false, true].flatMap((overdue) =>
+  [undefined, ...WAITS].map((waitsOn) => ({
+    feed: "rust-essay",
+    on: "2026-11-23",
+    overdue,
+    key: "2026-w47",
+    waitsOn,
+  }))
+)
+
 const board = (n: Now | null): Board => ({
   now: n,
   waiting: [],
@@ -120,7 +149,7 @@ describe("RENDERS_WORDS and what it says of each render", () => {
     const said = [
       ...strings(RENDERS_WORDS),
       ...strings(SHAPE_WORDS),
-      RENDERS_WORDS.expected("2026-11-13"),
+      ...everyComing.flatMap((coming) => strings(comingLines(coming))),
       RENDERS_WORDS.gaveWay(1),
       RENDERS_WORDS.gaveWay(3),
       ...everyNow.flatMap((n) => strings(nowLines(n))),
@@ -253,10 +282,6 @@ describe("RENDERS_WORDS and what it says of each render", () => {
       kind: "preview",
       template: "conference-call",
     })
-    // The longest template that fits, where one id begins another.
-    expect(
-      subjectOf({ feed: "preview", key: "playoff-delta-week-20261112T024837Z" })
-    ).toEqual({ kind: "preview", template: "playoff-delta-week" })
     expect(subjectOf({ feed: "preview", key: "nothing-known-1" })).toEqual({
       kind: "preview",
       template: null,
@@ -478,16 +503,48 @@ describe("RNR1: a refusal says why, and an older home's row reads as before", ()
           ...row,
         })
       )
+    // Never by the recorder's ids (the owner, 2026-11-23): counted, or by
+    // the names home gives.
     expect(
       line({ scenes: ["dive-2", "beside-2", "dive-3"], sceneCount: 5 })
     ).toBe(
-      "Some scenes don't fit the frame: dive-2, beside-2, dive-3 and 2 more. Home doesn't try it again as it is."
+      "5 scenes are too full for their frame, so the video would cut them off. Home doesn't try it again as it is."
     )
-    expect(line({ scenes: ["dive-2", "beside-2"], sceneCount: 2 })).toBe(
-      "Some scenes don't fit the frame: dive-2, beside-2. Home doesn't try it again as it is."
+    expect(
+      line({
+        scenes: ["dive-2", "beside-2", "dive-3"],
+        sceneCount: 5,
+        sceneNames: ["The dive", "Beside it", "The second dive"],
+      })
+    ).toBe(
+      "The scenes “The dive”, “Beside it”, “The second dive” and 2 more are too full for their frame, so the video would cut them off. Home doesn't try it again as it is."
+    )
+    expect(
+      line({
+        scenes: ["dive-2", "beside-2"],
+        sceneCount: 2,
+        sceneNames: ["The dive", "Beside it"],
+      })
+    ).toBe(
+      "The scenes “The dive” and “Beside it” are too full for their frame, so the video would cut them off. Home doesn't try it again as it is."
+    )
+    expect(
+      line({ scenes: ["dive-2"], sceneCount: 1, sceneNames: ["The dive"] })
+    ).toBe(
+      "The scene “The dive” is too full for its frame, so the video would cut it off. Home doesn't try it again as it is."
+    )
+    // A list named only in part is counted, so no name lands on another scene.
+    expect(
+      line({
+        scenes: ["dive-2", "beside-2", "dive-3"],
+        sceneCount: 3,
+        sceneNames: ["The dive", "Beside it"],
+      })
+    ).toBe(
+      "3 scenes are too full for their frame, so the video would cut them off. Home doesn't try it again as it is."
     )
     expect(line({ scenes: ["dive-2"], sceneCount: 1 })).toBe(
-      "dive-2 doesn't fit the frame. Home doesn't try it again as it is."
+      "One scene is too full for its frame, so the video would cut it off. Home doesn't try it again as it is."
     )
     // No scene named is no refusal it can say.
     expect(line({ scenes: [], sceneCount: 3 })).toBe(
@@ -533,6 +590,83 @@ describe("RNR1: a refusal says why, and an older home's row reads as before", ()
     expect(failedLine(refusedRow)).toMatch(/^Too long to make/)
   })
 
+  it("counts what a refused cards essay names, in the right number (RETRY)", () => {
+    const row = (reason: string, n: number): RenderFailed => ({
+      feed: "cards-essay",
+      key: "k-2026-11-20",
+      at: 0,
+      by: "recorder",
+      exit: 1,
+      reason,
+      items: Array.from({ length: n }, (_, i) => `id-${String(i)}`),
+    })
+    expect(failedLine(row("take-unheard", 2))).toMatch(
+      /^Home couldn't make out 2 recordings .* hear them\.$/
+    )
+    expect(failedLine(row("take-unheard", 1))).toMatch(
+      /^Home couldn't make out 1 recording .* hear it\.$/
+    )
+    expect(failedLine(row("take-missing", 3))).toMatch(
+      /^3 spoken cards in it play recordings/
+    )
+    expect(failedLine(row("snip-missing", 1))).toMatch(
+      /a picture of the app.*names a picture/
+    )
+    expect(failedLine(row("snip-missing", 2))).toMatch(
+      /2 pictures of the app.*names pictures/
+    )
+    expect(failedLine(row("snip-gone", 1))).toMatch(
+      /^It shows a picture of the app that home couldn't get from its capture/
+    )
+    expect(failedLine(row("clip-missing", 2))).toMatch(/^It shows 2 clips/)
+    expect(failedLine(row("page-missing", 2))).toMatch(
+      /^It shows 2 pages from the web .*names pages/
+    )
+    expect(failedLine(row("page-gone", 1))).toMatch(
+      /^It shows a page from the web .*that picture as the essay names it\. Take the page again/
+    )
+    expect(failedLine(row("page-gone", 3))).toMatch(
+      /^It shows 3 pages .*those pictures as the essay names them\. Take the pages again/
+    )
+    expect(failedLine(row("walk-missing", 2))).toMatch(
+      /^It plays 2 walks through the app .*once it can fetch them\.$/
+    )
+    expect(failedLine(row("walk-gone", 1))).toMatch(
+      /^It plays a walk through the app .*that walk as the essay names it\. Run Snips Capture again/
+    )
+    // Named, where home names every take (itemNames): never by id.
+    const named = {
+      ...row("take-unheard", 2),
+      itemNames: [
+        "How a round opens, exchange 1, your answer",
+        "exchange 2, your question",
+      ],
+    }
+    expect(failedLine(named)).toBe(
+      "Home couldn't make out the takes for “How a round opens, exchange 1, your answer” and “exchange 2, your question”, so it holds the essay until it can hear them."
+    )
+    expect(
+      failedLine({
+        ...row("take-missing", 1),
+        itemNames: ["exchange 3, your answer"],
+      })
+    ).toBe(
+      "Home doesn't have the take for “exchange 3, your answer”. Home holds it, and makes it by itself once the essay names one home keeps."
+    )
+    // A list named in part is counted, as home never sends one.
+    expect(
+      failedLine({ ...row("take-unheard", 2), itemNames: ["only one"] })
+    ).toMatch(/^Home couldn't make out 2 recordings/)
+    for (const reason of [
+      "take-unheard",
+      "take-missing",
+      "snip-missing",
+      "snip-gone",
+      "clip-missing",
+    ])
+      expect(failedLine(row(reason, 2))).not.toMatch(/id-/)
+  })
+
   it("says why a cards essay was set aside over a recording, a picture or a clip (WALK7, SNIPS2)", () => {
     const row = (reason: string): RenderFailed => ({
       feed: "cards-essay",
@@ -548,14 +682,34 @@ describe("RNR1: a refusal says why, and an older home's row reads as before", ()
     // A take you deleted withdraws the essay, which leaves the list
     // (paulgsc/server#1055): no row says it.
     expect(missing).not.toMatch(/deleted/)
-    expect(unheard).toMatch(/^Home couldn't make out a recording/)
+    expect(unheard).toMatch(/^Home couldn't make out recordings/)
     const snipMissing = failedLine(row("snip-missing"))
     const snipGone = failedLine(row("snip-gone"))
     const clipMissing = failedLine(row("clip-missing"))
+    const pageMissing = failedLine(row("page-missing"))
+    const pageGone = failedLine(row("page-gone"))
+    const walkMissing = failedLine(row("walk-missing"))
+    const walkGone = failedLine(row("walk-gone"))
     expect(snipMissing).toMatch(/names a picture its capture holds/)
     expect(snipGone).toMatch(/Re-run that Snips Capture/)
     expect(clipMissing).toMatch(/a clip home doesn't have/)
-    const lines = [missing, unheard, snipMissing, snipGone, clipMissing]
+    expect(pageMissing).toMatch(/home couldn't get, or that no capture made/)
+    expect(pageGone).toMatch(/Take the pages? again with Public Pages Capture/)
+    expect(walkMissing).toMatch(
+      /a walk through the app that home couldn't get yet/
+    )
+    expect(walkGone).toMatch(/Run Snips Capture again/)
+    const lines = [
+      walkMissing,
+      walkGone,
+      missing,
+      unheard,
+      snipMissing,
+      snipGone,
+      clipMissing,
+      pageMissing,
+      pageGone,
+    ]
     expect(new Set(lines).size).toBe(lines.length)
     for (const line of lines) expect(line, line).not.toMatch(MACHINERY)
     // Only a cards essay's: another feed's unknown reason reads as before.
@@ -647,5 +801,49 @@ describe("RNR1: a refusal says why, and an older home's row reads as before", ()
       capMinutes: 15,
     })
     expect(failedLine(row)).toMatch(/longer than home will make/)
+  })
+})
+
+describe("Coming, for an owed video home hasn't made (#3478)", () => {
+  it("says when it is expected, as it did", () => {
+    expect(
+      comingLines({ feed: "call", on: "2026-11-13", overdue: false })
+    ).toEqual({
+      line: "The weekly call. Expected Friday, November 13.",
+      waits: null,
+      toAttention: false,
+    })
+  })
+
+  it("keeps a late one listed, and says it is late", () => {
+    const { line } = comingLines({
+      feed: "rust-essay",
+      on: "2026-11-23",
+      overdue: true,
+    })
+    expect(line).toMatch(/Was expected Monday, November 23\. Not here yet\.$/)
+  })
+
+  it("says what it waits on, on its own day too", () => {
+    for (const coming of everyComing)
+      expect(comingLines(coming).waits === null, coming.waitsOn).toBe(
+        coming.waitsOn === undefined
+      )
+    const onTheDay = comingLines({
+      feed: "interview-essay",
+      on: "2026-11-23",
+      overdue: false,
+      waitsOn: "take-hearing",
+    })
+    expect(onTheDay.line).toMatch(/Expected Monday/)
+    expect(onTheDay.waits).toMatch(/home to hear a take/)
+  })
+
+  it("leads to Needs your attention only for a take home couldn't hear", () => {
+    for (const coming of everyComing)
+      expect(comingLines(coming).toAttention, coming.waitsOn).toBe(
+        coming.waitsOn === "take-unheard"
+      )
+    expect(COMING_ATTENTION).toMatch(/Needs your attention/)
   })
 })

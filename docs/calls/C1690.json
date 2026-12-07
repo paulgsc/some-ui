@@ -1,0 +1,18 @@
+{
+  "id": "C1690",
+  "made": "2026-12-05",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/wings/index.ts",
+    "apps/www/src/lib/site-map/index.ts"
+  ],
+  "chose": "With the legacy Playoff Delta stage gone (#3598), Studio's desktop home is the weekly call's stage (/call), the one recording stage the wing still has a page for, and the home network's showcase and the front door no longer offer Playoff Delta.",
+  "options": [
+    "the weekly call's stage, /call",
+    "the essays' stage, /essay",
+    "no desktop home for Studio (web: null)"
+  ],
+  "gray": "The owner retired the stage that was Studio's desktop home but named no replacement; which page the wing opens on is something the owner sees each time they enter Studio on the desktop.",
+  "undo": "Set Studio's web home in lib/wings to the page the owner names, or to null, and update routes/__tests__/index.test.tsx's wing order.",
+  "refs": ["#3598"]
+}

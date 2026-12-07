@@ -1,15 +1,12 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import type { Deps } from "@mailbox/core"
-import {
-  ARCHIVE_MIN_AGE_DAYS,
-  handle,
-  LIST_LIMIT_MAX,
-  MAX_BODY_BYTES,
-  ringMessage,
-  RINGS,
-} from "@mailbox/core"
+import { ARCHIVE_MIN_AGE_DAYS } from "@mailbox/archiving"
+import { MAX_BODY_BYTES } from "@mailbox/body"
+import { handle } from "@mailbox/core"
+import type { Deps } from "@mailbox/deps"
+import { LIST_LIMIT_MAX } from "@mailbox/listing"
+import { ringMessage, RINGS } from "@mailbox/ring"
 import type { Folder, Store } from "@mailbox/store"
 import { describe, expect, it } from "vitest"
 
@@ -19,7 +16,6 @@ import { failing, memoryStore, untouchable } from "./stores"
 const ROUTINE = "test-routine-token"
 const HOME = "test-home-token"
 const ARCHIVE = "test-archive-token"
-const PAGES = "test-pages-token"
 const NOW = new Date("2026-10-21T14:52:00.000Z")
 
 const DIGEST = JSON.stringify({ schema: "some-ui.job-digest/1", picks: [] })
@@ -50,7 +46,7 @@ function deps(
   rings: Array<Folder> = []
 ): Deps {
   return {
-    tokens: { routine: ROUTINE, home: HOME, archive: ARCHIVE, pages: PAGES },
+    tokens: { routine: ROUTINE, home: HOME, archive: ARCHIVE },
     store,
     now: () => NOW,
     report: (error): void => {
@@ -62,7 +58,7 @@ function deps(
 
 type Init = {
   readonly token?: string | null
-  readonly body?: string | Uint8Array
+  readonly body?: string
   readonly type?: string | null
   readonly headers?: Record<string, string>
 }
@@ -99,8 +95,7 @@ async function json(response: Response): Promise<unknown> {
 function streamed(
   d: Deps,
   chunks: ReadonlyArray<Uint8Array>,
-  headers: Record<string, string>,
-  path = `/v1/brief/items/${DIGEST_NAME}`
+  headers: Record<string, string>
 ): { response: Promise<Response>; pulls: () => number } {
   const queue = [...chunks]
   let pulls = 0
@@ -127,7 +122,10 @@ function streamed(
     duplex: "half",
   }
   return {
-    response: handle(new Request(`https://mailbox.test${path}`, init), d),
+    response: handle(
+      new Request(`https://mailbox.test/v1/brief/items/${DIGEST_NAME}`, init),
+      d
+    ),
     pulls: () => pulls,
   }
 }
@@ -190,12 +188,7 @@ describe("authentication", () => {
     const { store, touched } = untouchable()
     const d: Deps = {
       ...deps(store),
-      tokens: {
-        routine: undefined,
-        home: "",
-        archive: undefined,
-        pages: undefined,
-      },
+      tokens: { routine: undefined, home: "", archive: undefined },
     }
     for (const token of ["", "undefined", "null", "empty"]) {
       const response = await send(d, "GET", "/v1/brief/items", { token })
@@ -208,13 +201,12 @@ describe("authentication", () => {
     const { store, touched } = untouchable()
     const shared = "test-shared-token"
     for (const tokens of [
-      { routine: shared, home: shared, archive: ARCHIVE, pages: PAGES },
-      { routine: ROUTINE, home: shared, archive: shared, pages: PAGES },
-      { routine: shared, home: HOME, archive: shared, pages: PAGES },
-      { routine: ROUTINE, home: shared, archive: ARCHIVE, pages: shared },
+      { routine: shared, home: shared, archive: ARCHIVE },
+      { routine: ROUTINE, home: shared, archive: shared },
+      { routine: shared, home: HOME, archive: shared },
     ]) {
       const d: Deps = { ...deps(store), tokens }
-      for (const token of [shared, ROUTINE, HOME, ARCHIVE, PAGES]) {
+      for (const token of [shared, ROUTINE, HOME, ARCHIVE]) {
         const response = await send(d, "GET", "/v1/brief/items", { token })
         expect(response.status).toBe(401)
       }
@@ -3575,7 +3567,7 @@ describe("the backfill's last day", () => {
       /const DRIVE_ONLY_ENDED = "(\d{4}-\d{2}-\d{2})"/.exec(
         readFileSync(fileURLToPath(new URL(path, import.meta.url).href), "utf8")
       )?.[1]
-    const worker = bound("../core.ts")
+    const worker = bound("../folders.ts")
     expect(worker).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(bound("../../../../packages/job-desk/src/home-index.ts")).toBe(
       worker
@@ -3827,222 +3819,420 @@ describe("a capture's snip list (SNIPS2, #3116)", () => {
   })
 })
 
-/** A PNG's head: the signature and an `IHDR` of `width` by `height`. */
-function png(width = 1280, height = 720): Uint8Array {
-  const bytes = new Uint8Array(64)
-  bytes.set([
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48,
-    0x44, 0x52,
-  ])
-  const view = new DataView(bytes.buffer)
-  view.setUint32(16, width)
-  view.setUint32(20, height)
-  return bytes
-}
+describe("the deploy relay (#3677)", () => {
+  const RELEASE = "7e6a39418502209d9a7f2ea16dc7cbc1ae8db998"
+  const ASK = {
+    schema: "some-ui.deploy-wanted/1",
+    serial: 205,
+    commit: RELEASE,
+    askedAt: "2026-12-05T09:14:00.000Z",
+    by: "coordinator",
+  }
+  const READY = {
+    schema: "some-ui.deploy-applied/1",
+    serial: 205,
+    commit: RELEASE,
+    at: "2026-12-05T09:31:12.000Z",
+    outcome: "ready",
+  }
+  const ROLLED_BACK = {
+    ...READY,
+    outcome: "rolled-back",
+    reason: "file-host did not become healthy in 120 s",
+  }
+  const asking = (
+    d: Deps,
+    body: unknown = ASK,
+    name = "deploy-205.json"
+  ): Promise<Response> => put(d, "deploy", name, { body: JSON.stringify(body) })
+  const telling = (
+    d: Deps,
+    body: unknown = READY,
+    name = "deployed-205.json"
+  ): Promise<Response> =>
+    put(d, "deployed", name, { token: HOME, body: JSON.stringify(body) })
+  const refused = async (
+    response: Promise<Response>,
+    why: string
+  ): Promise<void> => {
+    const answer = await response
+    expect([answer.status, await answer.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  }
 
-/** An MP4 of `length` bytes: its `ftyp` box, then zeros. */
-function atLength(length: number): Uint8Array {
-  const bytes = new Uint8Array(length)
-  bytes.set(mp4())
-  return bytes
-}
-
-/** An MP4's head: its `ftyp` box. */
-function mp4(): Uint8Array {
-  const bytes = new Uint8Array(64)
-  bytes.set([0, 0, 0, 32, ...new TextEncoder().encode("ftypisom")])
-  return bytes
-}
-
-describe("the site's pictures (C1071, #3415)", () => {
-  const CORES = "cores-20261123T000000000Z.png"
-  const SERVER = "server-20261123T000000000Z.mp4"
-  const still = { token: HOME, body: png(), type: "image/png" }
-  const clip = { token: HOME, body: mp4(), type: "video/mp4" }
-
-  it("home puts a still and a clip, and the pages role reads them back as they were", async () => {
-    const d = deps()
-    expect((await put(d, "site-assets", CORES, still)).status).toBe(201)
-    expect((await put(d, "site-assets", SERVER, clip)).status).toBe(201)
-    expect((await put(d, "site-assets", CORES, still)).status).toBe(200)
-
-    const listing = await send(d, "GET", "/v1/site-assets/items", {
-      token: PAGES,
+  it("the routine asks, home reads the ask and says how it went, and the routine reads that", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await asking(d)).status).toBe(201)
+    const read = await send(d, "GET", "/v1/deploy/items/deploy-205.json", {
+      token: HOME,
     })
-    expect(listing.status).toBe(200)
-    const read = await send(d, "GET", `/v1/site-assets/items/${CORES}`, {
-      token: PAGES,
-    })
-    expect(read.status).toBe(200)
-    expect(read.headers.get("content-type")).toBe("image/png")
-    expect(new Uint8Array(await read.arrayBuffer())).toEqual(png())
-    const video = await send(d, "GET", `/v1/site-assets/items/${SERVER}`, {
-      token: PAGES,
-    })
-    expect(video.headers.get("content-type")).toBe("video/mp4")
-  })
+    expect(await read.text()).toBe(JSON.stringify(ASK))
 
-  it("only the newest of each kind stays, and an older one is superseded", async () => {
-    const d = deps()
-    const older = "cores-20261116T000000000Z.png"
-    expect((await put(d, "site-assets", older, still)).status).toBe(201)
-    expect((await put(d, "site-assets", SERVER, clip)).status).toBe(201)
-    expect(
-      (await put(d, "site-assets", CORES, { ...still, body: png(640, 360) }))
-        .status
-    ).toBe(201)
-    const listing = await send(d, "GET", "/v1/site-assets/items", {
-      token: PAGES,
-    })
-    expect(await json(listing)).toMatchObject({
-      items: [{ name: SERVER }, { name: CORES }],
-    })
-    const late = await put(d, "site-assets", older, still)
-    expect(late.status).toBe(409)
-    expect(await json(late)).toEqual({
-      error: "a newer one of this kind is held",
+    expect((await telling(d, ROLLED_BACK)).status).toBe(201)
+    expect((await telling(d, READY, "deployed-205-2.json")).status).toBe(201)
+    // A lazy timer on home reads the asks: nothing rings for one (MB6).
+    expect(rings).toEqual([])
+    const told = await send(d, "GET", "/v1/deployed/items")
+    expect(told.status).toBe(200)
+    expect(await json(told)).toMatchObject({
+      items: [{ name: "deployed-205.json" }, { name: "deployed-205-2.json" }],
     })
   })
 
-  it("a picture is refused unless its type, name and first bytes agree", async () => {
+  it("only the routine asks, only home tells, and home reads no record", async () => {
     const d = deps()
-    const refused: ReadonlyArray<
-      readonly [string, Init, number, string | null]
-    > = [
-      [CORES, { ...still, type: "video/mp4" }, 422, "image/png"],
-      [CORES, { ...still, type: "application/json" }, 422, "image/png"],
-      [CORES, { ...still, body: mp4() }, 422, "not a PNG"],
-      [SERVER, { ...clip, body: png() }, 422, "not an MP4"],
-      [CORES, { ...still, body: png(4097, 10) }, 422, "4096 pixels"],
-      [CORES, { ...still, body: png(0, 10) }, 422, "4096 pixels"],
-      ["cores-20261123T000000000Z.mp4", clip, 422, "name"],
-      ["server-20261123T000000000Z.png", still, 422, "name"],
-      ["disk-20261123T000000000Z.png", still, 422, "name"],
-      [
-        CORES,
-        { ...still, body: new Uint8Array(1_048_577).fill(1) },
-        413,
-        "too_big",
-      ],
-      [
-        SERVER,
-        {
-          ...clip,
-          body: atLength(786_433),
-        },
-        413,
-        "too_big",
-      ],
-    ]
-    for (const [name, init, status, why] of refused) {
-      const response = await put(d, "site-assets", name, init)
-      expect(response.status).toBe(status)
-      expect(JSON.stringify(await json(response))).toContain(why)
-    }
-    expect(
-      (await send(d, "GET", "/v1/site-assets/items", { token: PAGES })).status
-    ).toBe(200)
-    // Past the picture's cap, declared or streamed, it is refused before
-    // more is read.
-    const at = `/v1/site-assets/items/${SERVER}`
-    const asHome = {
-      authorization: `Bearer ${HOME}`,
-      "content-type": "video/mp4",
-    }
-    const declared = streamed(
-      d,
-      [mp4()],
-      { ...asHome, "content-length": String(786_433) },
-      at
-    )
-    expect((await declared.response).status).toBe(413)
-    expect(declared.pulls()).toBe(0)
-    const undeclared = streamed(
-      d,
-      [atLength(500_000), new Uint8Array(300_000), new Uint8Array(200_000)],
-      asHome,
-      at
-    )
-    expect((await undeclared.response).status).toBe(413)
-    // 500,000 + 300,000 passes 786,432 at the second chunk; the third is
-    // never pulled.
-    expect(undeclared.pulls()).toBe(2)
-    // At the bound exactly, a picture is taken.
     expect(
       (
-        await put(d, "site-assets", SERVER, {
-          ...clip,
-          body: atLength(786_432),
+        await put(d, "deploy", "deploy-205.json", {
+          token: HOME,
+          body: JSON.stringify(ASK),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await put(d, "deploy", "deploy-205.json", {
+          token: ARCHIVE,
+          body: JSON.stringify(ASK),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await put(d, "deployed", "deployed-205.json", {
+          body: JSON.stringify(READY),
+        })
+      ).status
+    ).toBe(403)
+    expect(
+      (await send(d, "GET", "/v1/deployed/items", { token: HOME })).status
+    ).toBe(403)
+    expect(
+      (
+        await put(d, "deployed", "deployed-205.json", {
+          token: ARCHIVE,
+          body: JSON.stringify(READY),
+        })
+      ).status
+    ).toBe(403)
+    for (const folder of ["deploy", "deployed"]) {
+      for (const token of [ROUTINE, ARCHIVE]) {
+        expect(
+          (await send(d, "GET", `/v1/${folder}/items`, { token })).status
+        ).toBe(200)
+      }
+    }
+  })
+
+  it("nothing archives either or asks one back", async () => {
+    const d = deps()
+    expect((await telling(d, ROLLED_BACK)).status).toBe(201)
+    expect((await asking(d)).status).toBe(201)
+    const files = [
+      ["deployed", "deployed-205.json", JSON.stringify(ROLLED_BACK)],
+      ["deploy", "deploy-205.json", JSON.stringify(ASK)],
+    ] as const
+    for (const [folder, name, body] of files) {
+      const sha = createHash("sha256").update(body).digest("hex")
+      for (const token of [ROUTINE, HOME, ARCHIVE]) {
+        expect(
+          (
+            await send(d, "DELETE", `/v1/${folder}/items/${name}`, {
+              token,
+              headers: { "if-match": `"${sha}"` },
+            })
+          ).status
+        ).toBe(403)
+        expect(
+          (await send(d, "GET", `/v1/${folder}/archived`, { token })).status
+        ).toBe(403)
+        expect(
+          (await send(d, "PUT", `/v1/${folder}/wanted/${name}`, { token }))
+            .status
+        ).toBe(403)
+        expect(
+          (await send(d, "GET", `/v1/${folder}/wanted`, { token })).status
+        ).toBe(403)
+      }
+    }
+  })
+
+  it.each([
+    [
+      "an image",
+      { ...ASK, image: "pgathondu/server@sha256:00" },
+      "image is not part of a deploy ask",
+    ],
+    [
+      "a command",
+      { ...ASK, command: "make home-deploy" },
+      "command is not part of a deploy ask",
+    ],
+    ["a serial of 0", { ...ASK, serial: 0 }, "serial must be"],
+    ["a short commit", { ...ASK, commit: "7e6a394" }, "commit must be"],
+    [
+      "another serial than its name's",
+      { ...ASK, serial: 206 },
+      "the name must carry the serial",
+    ],
+    ["no time", { ...ASK, askedAt: "today" }, "askedAt must be"],
+    ["no asker", { ...ASK, by: "" }, "by must name who asked"],
+    [
+      "an asker with a space",
+      { ...ASK, by: "the coordinator" },
+      "by must name who asked",
+    ],
+  ] as const)("refuses an ask with %s", async (_what, body, why) => {
+    await refused(asking(deps(), body), why)
+  })
+
+  it.each([
+    [
+      "an image",
+      { ...READY, image: "x" },
+      "image is not part of a deploy record",
+    ],
+    [
+      "an outcome home has no word for",
+      { ...READY, outcome: "failed" },
+      "outcome must be",
+    ],
+    [
+      "a reason on a ready deploy",
+      { ...READY, reason: "fine" },
+      "a ready deploy carries no reason",
+    ],
+    [
+      "no reason for a rollback",
+      { ...ROLLED_BACK, reason: undefined },
+      "reason must say why",
+    ],
+    [
+      "a reason over two lines",
+      { ...ROLLED_BACK, reason: "a\nb" },
+      "reason must say why",
+    ],
+    [
+      "a reason over a paragraph separator",
+      { ...ROLLED_BACK, reason: "a\u2029b" },
+      "reason must say why",
+    ],
+    [
+      "a reason with space at its start",
+      { ...ROLLED_BACK, reason: " went back" },
+      "reason must say why",
+    ],
+    [
+      "a reason of 501 characters",
+      { ...ROLLED_BACK, reason: `${"no, ".repeat(125)}a` },
+      "reason must say why",
+    ],
+    ["no time", { ...READY, at: 7 }, "at must be"],
+    [
+      "another serial than its name's",
+      { ...READY, serial: 204 },
+      "the name must carry the serial",
+    ],
+  ] as const)("refuses a record with %s", async (_what, body, why) => {
+    await refused(telling(deps(), body), why)
+  })
+
+  it("takes a reason of 500 characters, a character outside the BMP counted once", async () => {
+    const reason = `${"no, ".repeat(124)}ok 🛠`
+    expect([...reason]).toHaveLength(500)
+    expect((await telling(deps(), { ...ROLLED_BACK, reason })).status).toBe(201)
+  })
+
+  it("takes a stuck deploy only with its reason", async () => {
+    const stuck = { ...ROLLED_BACK, outcome: "stuck" }
+    expect((await telling(deps(), stuck)).status).toBe(201)
+    await refused(
+      telling(deps(), { ...stuck, reason: undefined }),
+      "reason must say why"
+    )
+  })
+
+  it("takes a refusal with its reason, and a later ask of the same release under its number", async () => {
+    const d = deps()
+    expect(
+      (
+        await telling(d, {
+          ...READY,
+          outcome: "refused",
+          reason: "serial 205 is not main's current release (206)",
         })
       ).status
     ).toBe(201)
-  })
-
-  it("the pages role reads the pictures and nothing else, and puts nothing", async () => {
-    const d = deps()
-    expect((await put(d, "brief", DIGEST_NAME, { body: DIGEST })).status).toBe(
-      201
-    )
-    for (const path of ["/v1/brief/items", `/v1/brief/items/${DIGEST_NAME}`]) {
-      expect((await send(d, "GET", path, { token: PAGES })).status).toBe(403)
-    }
-    expect(
-      (await put(d, "site-assets", CORES, { ...still, token: PAGES })).status
-    ).toBe(403)
-    expect((await send(d, "GET", "/v1/bell", { token: PAGES })).status).toBe(
-      403
-    )
-  })
-
-  it("home puts a picture and reads none back", async () => {
-    const d = deps()
-    expect((await put(d, "site-assets", CORES, still)).status).toBe(201)
-    for (const path of [
-      "/v1/site-assets/items",
-      `/v1/site-assets/items/${CORES}`,
+    expect((await asking(d, ASK, "deploy-205-2.json")).status).toBe(201)
+    for (const name of [
+      "deploy-205-1.json",
+      "deploy-205-100.json",
+      "deploy-0205.json",
+      "deploy-205",
+      "wanted.json",
     ]) {
-      expect((await send(d, "GET", path, { token: HOME })).status).toBe(403)
+      expect((await asking(d, ASK, name)).status).toBe(422)
     }
   })
+})
 
-  it("nothing archives a picture or asks one back: home takes it again", async () => {
-    let now = NOW
-    const d: Deps = { ...deps(), now: () => now }
-    expect((await put(d, "site-assets", CORES, still)).status).toBe(201)
-    now = new Date(NOW.getTime() + ARCHIVE_MIN_AGE_DAYS * 10 * 86_400_000)
-    const sha = createHash("sha256").update(png()).digest("hex")
-    for (const token of [ROUTINE, HOME, ARCHIVE, PAGES]) {
-      expect(
-        (
-          await send(d, "DELETE", `/v1/site-assets/items/${CORES}`, {
-            token,
-            headers: { "if-match": `"${sha}"` },
-          })
-        ).status
-      ).toBe(403)
-      for (const collection of ["archived", "wanted"]) {
-        expect(
-          (await send(d, "GET", `/v1/site-assets/${collection}`, { token }))
-            .status
-        ).toBe(403)
+/**
+ * MB7: every body home's mailbox pass puts, as paulgsc/server's
+ * `mailbox::pass::transcript_body` and `pickup_body` build it, is taken
+ * whole. `fixtures/home-mailbox-bodies.snapshot.json` holds one of each
+ * shape home files: heard, garbled, silent, failed, kept before verdicts,
+ * and a pickup with and without its verdict.
+ */
+describe("what home puts (MB7)", () => {
+  type Filed = {
+    readonly id: string
+    readonly folder: Folder
+    readonly name: string
+    readonly body: Readonly<Record<string, unknown>>
+  }
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value)
+  const FOLDERS_HOME_PUTS: ReadonlyArray<Folder> = ["transcript", "pickup"]
+  const read: unknown = JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL("fixtures/home-mailbox-bodies.snapshot.json", import.meta.url)
+          .href
+      ),
+      "utf8"
+    )
+  )
+  const filed: ReadonlyArray<Filed> = (Array.isArray(read) ? read : []).map(
+    (item: unknown): Filed => {
+      if (!isObject(item) || !isObject(item.body)) {
+        throw new Error("each fixture is an object with a body")
       }
-      expect(
-        (await send(d, "PUT", `/v1/site-assets/wanted/${CORES}`, { token }))
-          .status
-      ).toBe(403)
+      const folder = FOLDERS_HOME_PUTS.find((f) => f === item.folder)
+      const { id, name, body } = item
+      if (
+        folder === undefined ||
+        typeof id !== "string" ||
+        typeof name !== "string"
+      ) {
+        throw new Error("each fixture names its id, folder and name")
+      }
+      return { id, folder, name, body }
     }
+  )
+
+  it("holds every shape home files", () => {
+    expect(filed.map((item) => item.id)).toEqual([
+      "heard",
+      "garbled",
+      "nothing-said",
+      "failed",
+      "before-verdicts",
+      "pickup",
+      "pickup-before-verdicts",
+    ])
   })
 
-  it("the routine and the archive role neither read nor put a picture", async () => {
-    const d = deps()
-    expect((await put(d, "site-assets", CORES, still)).status).toBe(201)
-    for (const token of [ROUTINE, ARCHIVE]) {
-      expect(
-        (await send(d, "GET", "/v1/site-assets/items", { token })).status
-      ).toBe(403)
-      expect(
-        (await put(d, "site-assets", SERVER, { ...clip, token })).status
-      ).toBe(403)
+  it.each(filed.map((item) => [item.id, item] as const))(
+    "takes home's %s body",
+    async (_id, item) => {
+      const response = await put(deps(), item.folder, item.name, {
+        token: HOME,
+        body: JSON.stringify(item.body),
+      })
+      expect([response.status, await response.text()]).toEqual([
+        201,
+        expect.any(String),
+      ])
     }
+  )
+
+  const transcript = filed.find((item) => item.id === "heard")
+  const silence = filed.find((item) => item.id === "nothing-said")
+  if (transcript === undefined || silence === undefined) {
+    throw new Error("the fixture lost a case")
+  }
+  const { verdict } = transcript.body
+  if (!isObject(verdict) || !isObject(verdict.signals)) {
+    throw new Error("the heard fixture carries its verdict and signals")
+  }
+  const { signals } = verdict
+  const refuses = async (
+    item: Filed,
+    body: Record<string, unknown>,
+    why: string
+  ): Promise<void> => {
+    const response = await put(deps(), item.folder, item.name, {
+      token: HOME,
+      body: JSON.stringify(body),
+    })
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  }
+  const SHAPE = "verdict must be what home made of it"
+
+  it.each([
+    ["a kind home has no name for", { ...verdict, kind: "fine" }],
+    ["a key a verdict lacks", { ...verdict, score: 1 }],
+    ["a missing key", { kind: "heard", reasons: [], rule: "heard-1" }],
+    ["a reason that is not a word", { ...verdict, reasons: ["a b"] }],
+    ["a rule that is not a word", { ...verdict, rule: "" }],
+    [
+      "a signal home has no name for",
+      { ...verdict, signals: { ...signals, loud: 1 } },
+    ],
+    [
+      "a signal that is not a number",
+      { ...verdict, signals: { ...signals, avgLogprob: "low" } },
+    ],
+    [
+      "a language that is not a code",
+      { ...verdict, signals: { ...signals, language: "English" } },
+    ],
+    [
+      "speech that is not whole milliseconds",
+      { ...verdict, signals: { ...signals, speechMs: 1.5 } },
+    ],
+    ["a verdict that is not an object", "heard"],
+  ] as const)("refuses %s", async (_what, bad) => {
+    await refuses(transcript, { ...transcript.body, verdict: bad }, SHAPE)
+  })
+
+  it("files no text only for a take home heard nothing in", async () => {
+    const heardVerdict = { ...verdict, signals: null }
+    await refuses(
+      silence,
+      { ...silence.body, verdict: heardVerdict },
+      "text must be what home heard"
+    )
+    await refuses(
+      silence,
+      { ...silence.body, verdict: null },
+      "text must be what home heard"
+    )
+    await refuses(
+      silence,
+      { ...silence.body, of: "reflection", ref: "session-7f2a" },
+      "text must be what home heard"
+    )
+    const { verdict: _v, ...unjudged } = silence.body
+    await refuses(silence, unjudged, "text must be what home heard")
+    await refuses(
+      silence,
+      { ...silence.body, language: "en" },
+      "language must be null for a take home heard nothing in"
+    )
+    await refuses(
+      silence,
+      {
+        ...silence.body,
+        words: [{ text: "x", startMs: 0, endMs: 1 }],
+      },
+      "words must be empty for a take home heard nothing in"
+    )
   })
 })

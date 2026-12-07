@@ -8,7 +8,7 @@
  * no route that un-sets a mark, and the phone has no undo for Let go.
  *
  * One `PUT` per mark due (`marksDue`: owed, for a note home holds), over the
- * voice lane's `send` (`./voice-copy`'s `sendVoice`), with no body, so this
+ * voice lane's `send` (`./voice-run`'s `sendVoice`), with no body, so this
  * module makes no request of its own and sends nothing of the phone's but
  * the note's id and when it was let go. Home's answers:
  *

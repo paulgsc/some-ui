@@ -24,6 +24,7 @@ import {
   estimatedMs,
   FEWEST_CHAPTERS,
   MB,
+  overflowLines,
   overLength,
   previewOf,
   QUIET,
@@ -31,10 +32,13 @@ import {
   stillFile,
   thumbnailInput,
   UploadCopySchema,
+  withSeries,
 } from "@some-ui/video-render"
 import type {
+  CastLayout,
   ChapterMark,
   CutList,
+  Overflowing,
   Ports,
   RenderPolicy,
   StillTake,
@@ -206,6 +210,12 @@ export type Shot = {
   readonly own?: TakeFiles
   /** Its files' name, when not its place in `shots` (`stillFile`). */
   readonly file?: string
+  /**
+   * Its name for a person, said when it doesn't fit the frame (RETRY):
+   * "<chapter>, scene <n>" (`sceneNames`); "scene <n>" by its place here
+   * when absent.
+   */
+  readonly name?: string
 }
 
 /**
@@ -234,6 +244,25 @@ export async function shownFrame(page: Page, frame: string): Promise<Locator> {
   return page.locator(frame)
 }
 
+/** Each cast bubble the shown frame draws, and its box on the page, in whole pixels. */
+async function castLayoutOf(shown: Locator): Promise<CastLayout> {
+  const bubbles = shown.locator("[data-speaker]")
+  const layout: Array<CastLayout[number]> = []
+  for (const bubble of await bubbles.all()) {
+    const box = await bubble.boundingBox()
+    const who = await bubble.getAttribute("data-speaker")
+    if (box === null || who === null) continue
+    layout.push({
+      who,
+      x: Math.round(box.x),
+      y: Math.round(box.y),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    })
+  }
+  return layout
+}
+
 export async function recordStills({
   page,
   root,
@@ -243,6 +272,7 @@ export async function recordStills({
   timed,
   policy,
   announce = true,
+  casts,
 }: {
   readonly page: Page
   readonly root: string
@@ -257,6 +287,11 @@ export async function recordStills({
    * shots with others it records (a cards essay's cards and spoken scenes).
    */
   readonly announce?: boolean
+  /**
+   * Where each still draws its cast, by shot id, filled in when given: each
+   * `[data-speaker]` bubble's box in the still's pixels (HOST18, C1561).
+   */
+  readonly casts?: Map<string, CastLayout>
 }): Promise<ReadonlyArray<StillTake | null>> {
   await mkdir(root, { recursive: true })
   const ports = nodePorts(root)
@@ -265,7 +300,7 @@ export async function recordStills({
       ? null
       : await speakerOf(root, speaker, policy, nodePorts(root))
   const takes: Array<StillTake | null> = []
-  const overflowing: Array<string> = []
+  const overflowing: Array<Overflowing> = []
   // Home's board says "scene k of n" (#2899): `scenes <n>` once, before the
   // first `recorded <file>`, is the n (paulgsc/server's render worker reads it).
   if (announce) console.log(`scenes ${String(shots.length)}`)
@@ -277,12 +312,16 @@ export async function recordStills({
       await document.fonts.ready
     })
     if ((await shown.getAttribute("data-overflow")) === "true")
-      overflowing.push(shot.id)
+      overflowing.push({
+        id: shot.id,
+        name: shot.name ?? `scene ${String(i + 1)}`,
+      })
     await page.screenshot({
       path: join(root, `${file}.png`),
       animations: "disabled",
       caret: "hide",
     })
+    if (casts !== undefined) casts.set(shot.id, await castLayoutOf(shown))
     takes.push(
       shot.own !== undefined
         ? await ownTake({
@@ -298,11 +337,7 @@ export async function recordStills({
     )
     console.log(`recorded ${file}`)
   }
-  if (overflowing.length > 0)
-    fail([
-      "These scenes don't fit the frame, so the video would cut them off:",
-      ...overflowing,
-    ])
+  if (overflowing.length > 0) fail(overflowLines(overflowing))
   return takes
 }
 
@@ -396,8 +431,14 @@ async function renderStills(
     `${JSON.stringify(cutList, null, 1)}\n`
   )
   // From the templates' version 4 (HYPER5), the brand's open and close are
-  // compositions, drawn by video-motion beside the stills.
-  const draws = cutList.shots.some((s) => s.picture.kind === "composition")
+  // compositions, drawn by video-motion beside the stills; so are a
+  // series' own intro and outro (#3476), which the renderer adds.
+  const pinned = await readSeries(series, cutList.series.version)
+  if (!pinned.ok) fail(["The series can't be read:", ...pinned.problems])
+  const framed = withSeries(cutList, pinned.value)
+  const draws = (framed.ok ? framed.value : cutList).shots.some(
+    (s) => s.picture.kind === "composition"
+  )
   // On the video's own drive: home's /tmp is a small RAM disk HyperFrames
   // can't draw on (video-motion's `pin.ts`).
   const draw = draws ? await mkdtemp(join(root, "draw-")) : null

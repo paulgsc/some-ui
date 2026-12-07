@@ -3,7 +3,7 @@
 export const API_BASE_PATH = "/api/v1";
 
 /** The server contract epoch this snapshot is (file_host's `contract::CONTRACT_EPOCH`). */
-export const SERVER_CONTRACT_EPOCH = 27;
+export const SERVER_CONTRACT_EPOCH = 31;
 /** The lowest epoch that server still serves (`contract::OLDEST_SUPPORTED`). */
 export const SERVER_OLDEST_SUPPORTED = 1;
 
@@ -34,6 +34,11 @@ export type ServerRoute =
   | "/api/v1/auth/sign-out-everywhere"
   | "/api/v1/cards-essays/:key/video"
   | "/api/v1/clips/:id/:side/:file"
+  | "/api/v1/conversations"
+  | "/api/v1/conversations/:id"
+  | "/api/v1/conversations/:id/events"
+  | "/api/v1/conversations/:id/previews"
+  | "/api/v1/conversations/:id/previews/:preview/:variant/video"
   | "/api/v1/curriculum/:key"
   | "/api/v1/curriculum/manifest"
   | "/api/v1/curriculum/manifest.json"
@@ -46,7 +51,9 @@ export type ServerRoute =
   | "/api/v1/feeds/:feed/videos"
   | "/api/v1/feeds/:feed/videos/:key/description"
   | "/api/v1/feeds/:feed/videos/:key/link"
+  | "/api/v1/feeds/:feed/videos/:key/produce"
   | "/api/v1/feeds/:feed/videos/:key/rest"
+  | "/api/v1/feeds/:feed/videos/:key/thumbnail"
   | "/api/v1/feeds/:feed/videos/:key/video"
   | "/api/v1/games/:id/moments"
   | "/api/v1/idea-lists"
@@ -81,6 +88,7 @@ export type ServerRoute =
   | "/api/v1/mood_events/week/:week"
   | "/api/v1/now-playing"
   | "/api/v1/outcomes"
+  | "/api/v1/phrases/lookup"
   | "/api/v1/presence/lease"
   | "/api/v1/previews/:template"
   | "/api/v1/previews/:template/:id/video"

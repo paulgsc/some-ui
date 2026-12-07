@@ -283,13 +283,21 @@ jobs:
 
       # public/sw.js is the one file in apps/www that nothing else checks: a
       # plain public/ asset, never bundled, never imported, never type-checked,
-      # and unreachable from vitest. This drives it in a real Chromium with a
-      # real push, so a typo in it fails here instead of shipping as a study
-      # reminder that silently never arrives.
+      # and unreachable from vitest. It is the retired study-nudge worker,
+      # and this runs it in a real Chromium, so a typo in it fails
+      # here instead of leaving an old worker registered.
       - name: E2E — study-nudge service worker (www)
         if: contains(fromJSON(needs.changes.outputs.e2e), 'sw')
         run: |
           nix develop .#ci-playwright --command pnpm --filter www test:sw
+
+      # Snips Capture's wait for a screen to read (SN2, #3491) needs a real
+      # page: the rest of the capture runs only in Snips Capture itself.
+      - name: E2E — the snips capture waits for a screen to read (www)
+        if: contains(fromJSON(needs.changes.outputs.e2e), 'snips_settle')
+        run: |
+          nix develop .#ci-playwright --command \
+            pnpm --filter www test:e2e tests/snips/settle.spec.ts
 
       # docs/ui-fit calls its Playwright layer "the actual gate", and until #899
       # nothing ran it: it lived behind `pnpm test:ui-fit`, which no workflow
@@ -324,6 +332,7 @@ jobs:
               tests/ui-fit/pull-fit.spec.ts \
               tests/ui-fit/settings-bar-fit.spec.ts \
               tests/ui-fit/my-data-fit.spec.ts \
+              tests/ui-fit/shop-fit.spec.ts \
               tests/ui-fit/intent-failure-fit.spec.ts \
               tests/ui-fit/rust-rounds-fit.spec.ts \
               tests/ui-fit/take-pattern-fit.spec.ts \
@@ -333,7 +342,7 @@ jobs:
               tests/ui-fit/stays-put-topik.spec.ts \
               tests/ui-fit/stays-put-www.spec.ts || status=$?
 
-          # The weekly call's frame (CF1) and the essay's (EF1) are measured in the face home
+          # The weekly call's frame (CF1) and the essays' (EF1, EF2) are measured in the face home
           # draws it in: inside the Playwright image home's render image is
           # built FROM (infra/render/Dockerfile, read here so the two never
           # differ), whose sans is WenQuanYi Zen Hei. Under nix the frame
@@ -344,7 +353,8 @@ jobs:
             -v "$PWD:$PWD" -w "$PWD/apps/www" "$image" \
             node_modules/.bin/playwright test --config playwright.config.ts \
               --trace off tests/ui-fit/call-fit.spec.ts \
-              tests/ui-fit/essay-fit.spec.ts || status=$?
+              tests/ui-fit/essay-fit.spec.ts \
+              tests/ui-fit/interview-essay-fit.spec.ts || status=$?
           exit "$status"
 
       # A config invariant (apps/www/nginx.security-headers.conf). Regression
@@ -421,13 +431,15 @@ jobs:
       # The burn-in recorder (STUDIO ST15, #2273): nothing else drives the page
       # the renderer records from. What it checks is in the spec's header. The
       # thumbnail beside each episode's video (EPISODES3, C1026) is drawn by the
-      # same recorders, and its spec says the same bytes come out twice.
+      # same recorders, and its spec says the same bytes come out twice; so is
+      # one made alone for home's worker (`record:asset`, ASSETS-R).
       - name: E2E — burn-in recorder (www)
         if: contains(fromJSON(needs.changes.outputs.e2e), 'record')
         run: |
           nix develop .#ci --command pnpm turbo build --filter=www... --concurrency=100%
           nix develop .#ci-playwright --command pnpm --filter www test:e2e \
-            tests/record/short.spec.ts tests/record/thumbnail.spec.ts
+            tests/record/short.spec.ts tests/record/thumbnail.spec.ts \
+            tests/record/asset.spec.ts
 
       # HYPER1 (#2724): HyperFrames draws a composition to the same bytes
       # twice with the pins in packages/video-motion/src/pin.ts, on the nix
@@ -513,7 +525,7 @@ jobs:
             "FROM $base" \
             'WORKDIR /opt/some-ui' \
             'COPY . .' \
-            'RUN corepack enable && sh infra/render/build.sh && test -f apps/www/out/stage/index.html' \
+            'RUN npm uninstall --global yarn && npm install --global corepack@0.36.0 && corepack enable && sh infra/render/build.sh && test -f apps/www/out/stage/index.html' \
             > "$RUNNER_TEMP/stage.Dockerfile"
           cp infra/render/Dockerfile.dockerignore "$RUNNER_TEMP/stage.Dockerfile.dockerignore"
           docker build --file "$RUNNER_TEMP/stage.Dockerfile" .
@@ -679,6 +691,13 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: nix develop .#ci --command node scripts/check-stays-put.ts --base "origin/$BASE_REF"
+      # SN1 (docs/monorepo-boundaries.md, "Inside a React package"): the same
+      # kind of count, over listener sets written by hand beside core-utils'
+      # createListeners.
+      - name: Check that stores tell listeners through one owner
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-listener-sets.ts --base "origin/$BASE_REF"
       # WS1 (docs/ci-architecture.md, "Inputs reach the shell as data"): the
       # manual sign workflow runs its extension input only as data. Here, not
       # only in node-test, whose affected-package filter skips a change to the

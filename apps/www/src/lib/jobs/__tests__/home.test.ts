@@ -9,8 +9,9 @@ import { decisionsFile } from "@/lib/jobs/files"
 import type { JobsRecordPort } from "@/lib/jobs/home"
 import { exchangeJobs, readDigests } from "@/lib/jobs/home"
 import type { JobEvent, JobsState, PickRef, ShareKind } from "@/lib/jobs/model"
-import { DIGESTS_PER_RUN, EMPTY, homeOutbox, step } from "@/lib/jobs/model"
+import { DIGESTS_PER_RUN, EMPTY, step } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
+import { homeOutbox } from "@/lib/jobs/sent"
 
 import { digest, OPENED_AT, run } from "./fixture"
 

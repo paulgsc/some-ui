@@ -19,7 +19,7 @@ import type { Plugin } from "vite"
  *   build kept whole, every route the public site no longer serves (it is a
  *   CV, C1055, #3401) included, so every route an essay names by its snip
  *   still resolves. Built only by that capture and never deployed, so
- *   check-bundle-paths.ts does not check it (`CAPTURE_PROFILE`, build.paths.ts).
+ *   check-bundle-paths.ts does not check it (`CAPTURE_PROFILE`, `PROFILES` below).
  * - **`mobile`** - the Android app (apps/mobile's `build:web`): `public` plus
  *   `apk` (workspaces that need the phone, e.g. the soundbite recorder), and
  *   sessions only (`src/lib/app-surface`). Run `vite dev` with
@@ -51,6 +51,53 @@ export const profiles = defineProfiles({
   [CAPTURE_PROFILE]: { audiences: ["public", "web"] },
   [MOBILE_PROFILE]: { audiences: ["public", "apk"] },
 })
+
+/** A profile's name. */
+export type Profile = keyof typeof profiles
+
+export function isProfile(name: string): name is Profile {
+  return name in profiles
+}
+
+/**
+ * Every profile above that ships somewhere, in its order: the ones
+ * build.paths.ts's rules and check-bundle-paths.ts hold. The capture profile
+ * (`CAPTURE_PROFILE`) is left out: Snips Capture photographs it and nothing
+ * deploys it, so no visit to a deployable can load what it carries.
+ */
+export type Deployable = Exclude<Profile, typeof CAPTURE_PROFILE>
+
+function isDeployable(profile: Profile): profile is Deployable {
+  return profile !== CAPTURE_PROFILE
+}
+
+export const PROFILES: ReadonlyArray<Deployable> = Object.keys(profiles)
+  .filter(isProfile)
+  .filter(isDeployable)
+
+/**
+ * The environment each deployable builds with, beside `SOME_UI_PROFILE`, so
+ * the check builds what ships. Kept in step by hand with where each is set:
+ * the Dockerfile (`lan`), .github/workflows/pages.yml (`pages`; its base path
+ * is the repository's name), and apps/mobile's `build:web` (`mobile`). Every
+ * profile sets all three, so none of them exported in the caller's shell
+ * (Vite prefers it to any .env file) can change which modules are checked.
+ */
+export const profileBuildEnv: Readonly<
+  Record<Deployable, Readonly<Record<string, string>>>
+> = {
+  lan: { VITE_DEVICE_BACKEND: "", VITE_STATIC_DATA: "", VITE_BASE_PATH: "/" },
+  pages: {
+    VITE_DEVICE_BACKEND: "",
+    VITE_STATIC_DATA: "true",
+    VITE_BASE_PATH: "/some-ui/",
+  },
+  [MOBILE_PROFILE]: {
+    VITE_DEVICE_BACKEND: "true",
+    VITE_STATIC_DATA: "false",
+    VITE_BASE_PATH: "/",
+  },
+}
 
 /** Directories whose immediate children carry `package.json#someUi`. */
 export const workspaceRoots = [

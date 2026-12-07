@@ -2,7 +2,7 @@
  * The one ask of whether home works with this build, per page load
  * (`./serves`), and what home last said: the marks read it (`./lanes`), and
  * the voice lane holds a note home before this build's epoch would refuse
- * (`./voice-copy`, RR24) until home says it serves this build.
+ * (`./voice-candidates`, RR24) until home says it serves this build.
  */
 import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 

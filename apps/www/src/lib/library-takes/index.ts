@@ -4,7 +4,7 @@
  * an aside"), on the phone: a desk of takes on the take pattern
  * (`lib/takes-desk`'s `patternDesk`), many beside each other, each played on
  * its own. Each goes home as a Studio voice note named by its own id
- * (`lib/home-link/voice-copy`'s `libraryNote`: `studio`, `take:<id>`), and
+ * (`lib/home-link/voice-out`'s `libraryNote`: `studio`, `take:<id>`), and
  * home lists it with every other take it keeps. Attaching one to a scene by
  * that id is ST30's.
  *

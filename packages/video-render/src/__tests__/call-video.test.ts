@@ -4,8 +4,8 @@
  *
  * Family: every week (how many scenes, how long each is said), every frame
  * of a scene's hold, the transitions into and out of it, and the frame's
- * shape: the call's 16:9 and a short's 9:16, which Playoff Delta's voiced
- * episodes are (FEED3, `stillsCutList` makes both cut lists). Proof: the
+ * shape: the call's 16:9 and a short's 9:16 (FEED3, `stillsCutList` makes
+ * both cut lists). Proof: the
  * call's own cut list, for the sample week and the week of 2026-10-30, each
  * scene said for a different length (`TAKES_MS`), rendered by the real
  * ffmpeg in the call's pinned series at a small frame of each shape, each still a dark
@@ -40,7 +40,7 @@ import { make } from "@video-render/testing"
 import { TRANSITION_MS } from "@video-render/vocabulary"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-/** The frames rendered: the call's 16:9, and a short's 9:16 (Playoff Delta's). */
+/** The frames rendered: the call's 16:9, and a short's 9:16. */
 type Shape = { readonly W: number; readonly H: number }
 const WIDE: Shape = { W: 128, H: 72 }
 const TALL: Shape = { W: 72, H: 128 }

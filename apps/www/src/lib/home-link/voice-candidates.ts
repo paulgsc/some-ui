@@ -1,0 +1,396 @@
+/**
+ * Which voice notes on this phone could go home (LA13), read from every
+ * store they live in, each told home as `./voice-out` says. Studio's takes
+ * and the soundbites answer only asynchronously, so a copy pass reads them
+ * first (`readStores`) and the lane's count renders what those reads found
+ * (`storesRead`); My data reads them now instead (`recordingsOnPhone`).
+ */
+import { createListeners } from "@some-ui/core-utils"
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+
+import { phoneGameBites } from "@/lib/game-bites"
+import { hunchTakesDesk } from "@/lib/hunch-takes"
+import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
+import { interviewDesk } from "@/lib/interview-week"
+import { jobVoiceAudio, phoneJobs } from "@/lib/jobs"
+import { leetypeTakesDesk } from "@/lib/leetype-takes"
+import { lensTakesDesk } from "@/lib/lens-takes"
+import { libraryTakesDesk } from "@/lib/library-takes"
+import { isSaving, reflectionAudio } from "@/lib/reflection-voice"
+import {
+  isPointLine,
+  rustRoundRef,
+  rustRoundsDesk,
+  rustWeekDesk,
+} from "@/lib/rust-rounds"
+import { sceneNotes } from "@/lib/scene-voice"
+import { reflections } from "@/lib/session-reflection"
+import { soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { studioKeeping } from "@/lib/studio-keeping"
+import type { VoiceOut } from "@/lib/voice-home/model"
+
+import { servesNow } from "./serves-now"
+import {
+  asideAt,
+  gameNote,
+  hunchNote,
+  ideaNote,
+  jobsNotes,
+  leetypeNote,
+  lensNote,
+  libraryNote,
+  lineNote,
+  reflectionNote,
+  rustRoundNote,
+  sceneNote,
+  soundbiteNote,
+} from "./voice-out"
+
+/**
+ * One note on this phone that could go home, where its audio is, and, for
+ * one set aside, when (`asideAt`).
+ */
+export type Candidate = {
+  readonly note: VoiceOut
+  readonly audio: () => Promise<Blob | null>
+  readonly aside?: string | null | undefined
+}
+
+/**
+ * Studio's takes still on the phone that home doesn't hold yet, and the
+ * soundbites on the phone, each as last read (`readStudio`,
+ * `readSoundbites`): their stores answer only asynchronously, so each copy
+ * pass reads them first and the count renders what those reads found.
+ */
+let studioTakes: ReadonlyArray<Candidate> = []
+let soundbites: ReadonlyArray<Candidate> = []
+/** Moves with each read of either store. */
+let reads = 0
+const readListeners = createListeners()
+
+function wasRead(): void {
+  reads += 1
+  readListeners.notify()
+}
+
+/** What the last reads of Studio's and the soundbites' stores found, for the lane's count. */
+export const storesRead = {
+  getSnapshot: (): number => reads,
+  subscribe: (listener: () => void): (() => void) =>
+    readListeners.add(listener),
+}
+
+/**
+ * Whether the soundbites were read in the last copy pass: only then does
+ * their list say which are set aside, and which have left the phone.
+ */
+let soundbitesFresh = false
+
+async function readSoundbites(): Promise<void> {
+  const kept = soundbiteKeeping()
+  if (kept === null) return
+  const { store } = kept
+  const bites = await store.list()
+  // One whose recording home deleted for good has none to send (HEARD4).
+  soundbites = bites
+    .filter((bite) => bite.deletedAt === undefined)
+    .map((bite) => ({
+      note: soundbiteNote(bite),
+      audio: (): Promise<Blob | null> => store.audio(bite.id),
+      aside: asideAt(bite),
+    }))
+  soundbitesFresh = true
+  wasRead()
+}
+
+/**
+ * The stores with Let go read as they are now (`MarkFrom`): every one but
+ * the soundbites at each look, and those once the last copy pass read them.
+ * A mark of an earlier build names no store, so its note is read only when
+ * every store is.
+ */
+export function readNow(from: string | undefined): boolean {
+  if (from === undefined || from === "soundbite") return soundbitesFresh
+  return true
+}
+
+async function readStudio(): Promise<void> {
+  const studio = studioKeeping()
+  if (studio === null) return
+  const { store } = studio
+  studioTakes = studio
+    .notesForHome(await store.list())
+    .map(({ project, ...note }) => ({
+      note: { ...note, of: "studio" },
+      audio: (): Promise<Blob | null> => store.audio(project, note.id),
+    }))
+  wasRead()
+}
+
+export function candidates(): Array<Candidate> {
+  return listed(studioTakes, soundbites)
+}
+
+/**
+ * Every note on this phone that could go home, Studio's takes and the
+ * soundbites taken as given (`studio`, `sounds`): the copy pass's own reads,
+ * or My data's (`recordingsOnPhone`).
+ */
+function listed(
+  studio: ReadonlyArray<Candidate>,
+  sounds: ReadonlyArray<Candidate>
+): Array<Candidate> {
+  const said = reflections
+    .getSnapshot()
+    .kept.filter((reflection) => !isSaving(reflection.id))
+    .flatMap((reflection) => {
+      const note = reflectionNote(reflection)
+      return note === null
+        ? []
+        : [
+            {
+              note,
+              audio: (): Promise<Blob | null> => reflectionAudio().get(note.id),
+              aside: asideAt(
+                reflection.body.kind === "voice" ? reflection.body : undefined
+              ),
+            },
+          ]
+    })
+  const jobs = phoneJobs().getSnapshot().state
+  const jobVoice = new Map(jobs.voice.map((kept) => [kept.id, kept]))
+  const named = jobsNotes(jobs).map((note) => ({
+    note,
+    audio: (): Promise<Blob | null> => jobVoiceAudio().get(note.id),
+    aside: asideAt(jobVoice.get(note.id)),
+  }))
+  const now = new Date()
+  const scene = sceneNotes.read().map((kept) => ({
+    note: sceneNote(kept, now),
+    aside: asideAt(kept),
+    audio: (): Promise<Blob | null> => sceneNotes.audio(kept.id),
+  }))
+  const bites = phoneGameBites()
+  const game = bites.ready().map((bite) => ({
+    note: gameNote(bite),
+    audio: (): Promise<Blob | null> => bites.audio(bite.id),
+  }))
+  const lens = lensTakesDesk.kept().map((take) => ({
+    note: lensNote(take),
+    audio: (): Promise<Blob | null> => lensTakesDesk.audio(take.id),
+    aside: asideAt(take),
+  }))
+  const hunches = hunchTakesDesk.kept().map((take) => ({
+    note: hunchNote(take),
+    audio: (): Promise<Blob | null> => hunchTakesDesk.audio(take.id),
+  }))
+  const leetype = leetypeTakesDesk.kept().map((take) => ({
+    note: leetypeNote(take),
+    audio: (): Promise<Blob | null> => leetypeTakesDesk.audio(take.id),
+    aside: asideAt(take),
+  }))
+  let rustRef: ((line: string) => string | null) | undefined
+  const rust = rustRoundsDesk.kept().flatMap((take) => {
+    rustRef ??= rustRoundRef()
+    const note = rustRoundNote(take, rustRef)
+    return note === null
+      ? []
+      : [
+          {
+            note,
+            audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
+            aside: asideAt(take),
+          },
+        ]
+  })
+  // RR13: only the takes of a week sent; one still waiting is not listed.
+  // RR24: a take of one point waits too until home says it serves this
+  // build, since a home before the epoch refuses its ref, and a note
+  // refused is never sent again. So does a take of the opening's answer,
+  // `<week>:opening:<n>` (#3269), which reads as a point's line.
+  const pointsServed = servesNow() === "fits"
+  const week = rustWeekDesk
+    .kept()
+    .filter((take) => pointsServed || !isPointLine(take.line))
+    .map((take) => ({
+      note: lineNote("rust-round")(take),
+      audio: (): Promise<Blob | null> => rustWeekDesk.audio(take.id),
+      aside: asideAt(take),
+    }))
+  // IW5: only the takes of a week sent; one still waiting is not listed.
+  const interview = interviewDesk.kept().map((take) => ({
+    note: lineNote("interview")(take),
+    audio: (): Promise<Blob | null> => interviewDesk.audio(take.id),
+    aside: asideAt(take),
+  }))
+  const ideas = ideaTakesDesk.kept().map((take) => ({
+    note: ideaNote(take),
+    audio: (): Promise<Blob | null> => ideaTakesDesk.audio(take.id),
+    aside: asideAt(take),
+  }))
+  // ST26: only the takes of an idea sent; one still waiting is not listed.
+  const bundled = ideaBundleDesk.kept().map((take) => ({
+    note: ideaNote(take),
+    audio: (): Promise<Blob | null> => ideaBundleDesk.audio(take.id),
+    aside: asideAt(take),
+  }))
+  // #2579: only the takes of an answer said again whose idea was sent again.
+  const resaid = ideaRedoDesk.kept().map((take) => ({
+    note: ideaNote(take),
+    audio: (): Promise<Blob | null> => ideaRedoDesk.audio(take.id),
+    aside: asideAt(take),
+  }))
+  const library = libraryTakesDesk.kept().map((take) => ({
+    note: libraryNote(take),
+    audio: (): Promise<Blob | null> => libraryTakesDesk.audio(take.id),
+    aside: asideAt(take),
+  }))
+  return [
+    ...said,
+    ...named,
+    ...scene,
+    ...game,
+    ...studio,
+    ...sounds,
+    ...lens,
+    ...hunches,
+    ...leetype,
+    ...rust,
+    ...week,
+    ...interview,
+    ...ideas,
+    ...bundled,
+    ...resaid,
+    ...library,
+  ]
+}
+
+/** A recording on this phone, for My data: what it is, and its audio. */
+export type OnPhone = {
+  readonly id: string
+  readonly of: VoiceOut["of"]
+  /** What home is told it belongs to (`VoiceOut`'s `ref`); a note that can't go home yet, its line. */
+  readonly ref: string
+  /** A game bite's own fields; absent for every other kind. */
+  readonly fields?: VoiceOut["fields"]
+  /** When it was recorded, ISO 8601. */
+  readonly at: string
+  readonly audio: () => Promise<Blob | null>
+}
+
+/**
+ * Every recording on this phone, for My data (MY-DATA MD2, #2476): what
+ * `candidates` lists, with Studio's takes and the soundbites read now
+ * rather than as the last copy pass read them (none runs while unpaired),
+ * and the Rust Rounds notes that wait on the phone because their line names
+ * no card home could hold. Reads only: the copy pass's own lists and marks
+ * are left as they are. `unread` names the stores not handed in yet in this
+ * run of the app (Studio's and the soundbites' pages hand theirs in), whose
+ * recordings are then not listed.
+ */
+export async function recordingsOnPhone(): Promise<{
+  readonly notes: ReadonlyArray<OnPhone>
+  readonly unread: ReadonlyArray<"studio" | "soundbite">
+}> {
+  const unread: Array<"studio" | "soundbite"> = []
+  const studio = studioKeeping()
+  const takes: ReadonlyArray<Candidate> =
+    studio === null
+      ? []
+      : studio
+          .notesForHome(await studio.store.list())
+          .map(({ project, ...note }) => ({
+            note: { ...note, of: "studio" },
+            audio: (): Promise<Blob | null> =>
+              studio.store.audio(project, note.id),
+          }))
+  if (studio === null) unread.push("studio")
+  const kept = soundbiteKeeping()
+  const bites: ReadonlyArray<Candidate> =
+    kept === null
+      ? []
+      : (await kept.store.list())
+          .filter((bite) => bite.deletedAt === undefined)
+          .map((bite) => ({
+            note: soundbiteNote(bite),
+            audio: (): Promise<Blob | null> => kept.store.audio(bite.id),
+          }))
+  if (kept === null) unread.push("soundbite")
+  const ref = rustRoundRef()
+  const unnamed: ReadonlyArray<OnPhone> = rustRoundsDesk
+    .kept()
+    .filter((take) => rustRoundNote(take, ref) === null)
+    .map((take) => ({
+      id: take.id,
+      of: "rust-round",
+      ref: take.line,
+      at: new Date(take.takenAt).toISOString(),
+      audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
+    }))
+  const notes: ReadonlyArray<OnPhone> = [
+    ...listed(takes, bites).map(({ note, audio }) => ({
+      id: note.id,
+      of: note.of,
+      ref: note.ref,
+      ...(note.fields === undefined ? {} : { fields: note.fields }),
+      at: note.at,
+      audio,
+    })),
+    ...unnamed,
+  ]
+  return { notes, unread }
+}
+
+/** A store whose notes are listed only asynchronously, and what it is called. */
+type SourceRead = {
+  readonly source: string
+  readonly read: () => Promise<void>
+}
+
+/**
+ * Reads each source in turn: one that can't be read holds back none after
+ * it, keeps its notes as last read, and is told to `unread`. Says whether
+ * every one was read.
+ */
+async function readEach(
+  reads: ReadonlyArray<SourceRead>,
+  unread: (source: string, error: unknown) => void
+): Promise<boolean> {
+  let all = true
+  for (const { source, read } of reads) {
+    try {
+      await read()
+    } catch (error) {
+      all = false
+      unread(source, error)
+    }
+  }
+  return all
+}
+
+/** A store this phone could not list its notes from, to the native log. */
+function unreadSource(source: string, error: unknown): void {
+  reportFailure({
+    port: `voice notes (list ${source})`,
+    error: {
+      ...toIntentError(error),
+      summary: `The ${source} on this phone couldn't be listed to copy for home.`,
+    },
+  })
+}
+
+/**
+ * Reads Studio's takes and the soundbites for a copy pass, each in turn
+ * (`readEach`); the soundbites count as read now only once this pass has
+ * read them (`readNow`). Says whether every one was read.
+ */
+export function readStores(): Promise<boolean> {
+  soundbitesFresh = false
+  return readEach(
+    [
+      { source: "Studio takes", read: readStudio },
+      { source: "soundbites", read: readSoundbites },
+    ],
+    unreadSource
+  )
+}

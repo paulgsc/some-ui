@@ -6,13 +6,16 @@ import { Caption } from "@burn-ins/components/stage/captions"
 import { CheatSheetLayer } from "@burn-ins/components/stage/cheat-sheet"
 import { FlowLayer } from "@burn-ins/components/stage/flow"
 import { GameCardLayer } from "@burn-ins/components/stage/game-card"
+import { HostLayer } from "@burn-ins/components/stage/host"
 import { LegendLayer } from "@burn-ins/components/stage/legend"
 import { RuleLayer } from "@burn-ins/components/stage/rule"
+import { ScatterLayer } from "@burn-ins/components/stage/scatter"
+import { StatPairLayer } from "@burn-ins/components/stage/stat-pair"
 import { TerminalLayer } from "@burn-ins/components/stage/terminal"
 import { TextLayer } from "@burn-ins/components/stage/text"
 import { unitsOf, type Units } from "@burn-ins/components/stage/units"
 import type { BurnInFrame } from "@burn-ins/lib/burn-in"
-import type { Geometry } from "@burn-ins/lib/geometry"
+import type { AnyGeometry } from "@burn-ins/lib/geometry"
 import { assertNever } from "@some-ui/intent-kit"
 
 import "./index.css"
@@ -32,7 +35,9 @@ const Layer = ({
     }
     case "headline":
     case "card":
-    case "preview-mark": {
+    case "preview-mark":
+    case "title-bar":
+    case "disclosure": {
       return <TextLayer frame={frame.frame} units={units} />
     }
     case "authorship": {
@@ -61,6 +66,15 @@ const Layer = ({
     }
     case "bars": {
       return <BarsLayer frame={frame.frame} units={units} />
+    }
+    case "stat-pair": {
+      return <StatPairLayer frame={frame.frame} units={units} />
+    }
+    case "scatter": {
+      return <ScatterLayer frame={frame.frame} units={units} />
+    }
+    case "host": {
+      return <HostLayer frame={frame.frame} units={units} />
     }
     default: {
       return assertNever(frame)
@@ -91,7 +105,7 @@ export const BurnInStage = ({
   label,
 }: {
   frames: ReadonlyArray<BurnInFrame>
-  geometry: Geometry
+  geometry: AnyGeometry
   outline?: boolean
   bare?: boolean
   ground?: string

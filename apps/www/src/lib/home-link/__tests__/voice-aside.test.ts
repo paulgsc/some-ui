@@ -3,7 +3,7 @@
  *
  * MIC2 (D3 on epic #2368): a voice note the owner let go on the phone gets
  * home's set-aside mark once home holds it, through one path over every
- * store that goes home (`../voice-copy`'s candidates), whatever store keeps
+ * store that goes home (`../voice-candidates`), whatever store keeps
  * it. Home's 404 leaves the mark owed for the next run, a run after the mark
  * was taken sends nothing, a Redo's earlier take owes none, and a soundbite
  * home already holds that is then set aside gets its mark too (Codex on
@@ -17,7 +17,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
 import { setAsidePath } from "@/lib/home-link/set-aside"
-import { asideAt, sendVoice, watchVoiceNotes } from "@/lib/home-link/voice-copy"
+import { asideAt } from "@/lib/home-link/voice-out"
+import { sendVoice } from "@/lib/home-link/voice-run"
+import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import type { JobsState, VoiceNote } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 import type { KeptSceneNote } from "@/lib/scene-voice"

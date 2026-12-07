@@ -85,7 +85,7 @@ How that is enforced (www `src/lib/app-surface`, `src/lib/wings`):
   `routes/__tests__/mobile-surface.test.ts` checks it, the manifest's aliases
   and `policy.json` against www on every PR.
 - The build leaves out the résumé's PDFs and its `/resume/` document, and the
-  web-push service worker `sw.js` (www `build.paths.ts`, `offPathPublicFiles`).
+  retired study-nudge worker `sw.js` (www `build.paths.ts`, `offPathPublicFiles`).
 
 What that does not do: the other pages' code is still in the bundle, as
 unreachable lazy chunks. The route tree is the same in every build (that is
@@ -117,14 +117,9 @@ request goes to the real network.
   `@some-ui/contract-harness` contract for a route the device serves against
   it (`device-backend/__tests__/conformance.test.ts`). It also checks that the
   device serves no route the server does not.
-- **It differs from the server on purpose in three places** (named in that
-  test):
-
-  - `/auth/session` is always signed in. There is one person, and the phone's
-    lock screen is the lock.
-  - `/push/*` answers `503 feature_not_configured`. There is no VAPID identity
-    on a phone.
-  - The server's engagement fold behind `/signals` is not ported.
+- **It differs from the server on purpose in one place** (named in that
+  test): `/auth/session` is always signed in. There is one person, and the
+  phone's lock screen is the lock.
 
   And in two that no contract exercises, both from the storage budget below:
   a session save or shelf keep past it is refused with
@@ -133,12 +128,12 @@ request goes to the real network.
   where the server would still serve it. Nothing on the phone loads a lesson
   by a key it saved: a session stores a level.
 
-| Served on the device                                      | From                                                     |
-| --------------------------------------------------------- | -------------------------------------------------------- |
-| `/sessions*`                                              | the `sessions` table                                     |
-| `/shelf/:activity[/:key]`                                 | `learner_shelf` (keep a pasted lesson or your own round) |
-| `/curriculum/manifest[.json]`, `/curriculum/:key`         | `curriculum`, filled by a sync from home                 |
-| `/auth/session`, `/signals`, `/presence/lease`, `/push/*` | see above                                                |
+| Served on the device                              | From                                                     |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| `/sessions*`                                      | the `sessions` table                                     |
+| `/shelf/:activity[/:key]`                         | `learner_shelf` (keep a pasted lesson or your own round) |
+| `/curriculum/manifest[.json]`, `/curriculum/:key` | `curriculum`, filled by a sync from home                 |
+| `/auth/session`                                   | see above                                                |
 
 Anything else answers `file_host`'s plain-text `404`, which is what a server
 too old to have that route would answer.
@@ -207,7 +202,6 @@ holds the APK to it).
   on the phone.
 - **Published content follows its source.** A sync deletes the lessons home
   stopped listing, and skips what would not fit. All of it is reported.
-- **Presence leases** are trimmed to the server's own 16.
 
 The database runs with `auto_vacuum = FULL`, so deleted rows leave the file
 Android backs up.
@@ -353,9 +347,12 @@ The debug APK is still built, for the review only (`mobile-review-<sha>`).
 
 **Launch test.** Before a run counts as green, its release APK is installed
 and started in an API 36 emulator, then driven by a short seeded monkey run
-(`launch/launch-test.sh`). It starts the plain icon, then each wing's icon
-(found from the installed package, and each must log `wing entered: <id>`),
-and presses back at a wing entered by its icon, which must leave the app. A
+(`launch/launch-test.sh`). It starts the plain icon and drags down there,
+then enters each wing's icon in a fixed order (found from the installed
+package, and each must log `wing entered: <id>`) and drags down at its root,
+and presses back at a wing entered by its icon, which must leave the app. It
+writes each step to the run's summary before it runs, so a run whose
+emulator goes away mid-step still names the step (#3613). A
 dead process, a crash, an ANR, a missing wing line, a back that does not
 leave or a monkey run that did not finish fails the run, and the older APK is
 then kept. Since the
@@ -603,9 +600,9 @@ In the `CLAUDE.md` "Gray-area invariants" shape.
 >   `apps/www/src/lib/device-backend/capacitor-sqlite/`; the launcher
 >   activity (`MainActivity`), `MainActivity.java` and its launcher
 >   intent-filter in `android/app/src/main/AndroidManifest.xml`; the wings'
->   launcher icons (`WingPractice`, `WingSelf`, `WingStudio`, `WingJobs`), their
->   `<activity-alias>` entries in that manifest, `MainActivity`'s wing table
->   and `apps/www/src/lib/wings/`.
+>   launcher icons (`WingPractice`, `WingSelf`, `WingStudio`, `WingJobs`,
+>   `WingCast`), their `<activity-alias>` entries in that manifest,
+>   `MainActivity`'s wing table and `apps/www/src/lib/wings/`.
 > - _Scope:_ `apps/mobile/review/policy.json`, the code listed above, and
 >   those library declarations.
 > - _Why not enforced:_ the review enforces that a reason exists, and that
@@ -767,7 +764,7 @@ allowlist would also have to name that origin. Two consequences:
 ## Study nudges
 
 An Android WebView has no web `Notification` API and no push. On the phone,
-the client's own nudge policy decides (`clientOwnsNudgeDelivery`), and the
+the client's own nudge policy decides, and the
 OS delivers the nudge as a **scheduled local notification**
 (`@capacitor/local-notifications`), which fires with the app closed:
 

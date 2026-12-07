@@ -17,6 +17,7 @@ import { contracts as authContracts } from "../contracts/auth.contract"
 import { contracts as cardsEssayContracts } from "../contracts/cards-essays.contract"
 import { contracts as clipContracts } from "../contracts/clips.contract"
 import { contracts as compatContracts } from "../contracts/compat.contract"
+import { contracts as conversationContracts } from "../contracts/conversations.contract"
 import { contracts as curriculumOperatorContracts } from "../contracts/curriculum-operator.contract"
 import { contracts as curriculumContracts } from "../contracts/curriculum.contract"
 import { contracts as episodeNoteContracts } from "../contracts/episode-notes.contract"
@@ -30,6 +31,7 @@ import { contracts as jobsContracts } from "../contracts/jobs.contract"
 import { contracts as koreanContracts } from "../contracts/korean.contract"
 import { contracts as leetypeFileContracts } from "../contracts/leetype-files.contract"
 import { contracts as leetypeLogContracts } from "../contracts/leetype-log.contract"
+import { contracts as phraseContracts } from "../contracts/phrases.contract"
 import { contracts as previewContracts } from "../contracts/previews.contract"
 import { contracts as renderContracts } from "../contracts/renders.contract"
 import { contracts as routineContracts } from "../contracts/routine.contract"
@@ -39,7 +41,6 @@ import { contracts as rustWorkSpanContracts } from "../contracts/rust-work-spans
 import { contracts as sessionContracts } from "../contracts/sessions.contract"
 import { contracts as shelfContracts } from "../contracts/shelf.contract"
 import { contracts as studioVideoContracts } from "../contracts/studio-videos.contract"
-import { contracts as studyNudgeContracts } from "../contracts/study-nudge.contract"
 import { contracts as subjectContracts } from "../contracts/subjects.contract"
 import { contracts as tabContracts } from "../contracts/tabs.contract"
 import { contracts as voiceContracts } from "../contracts/voice.contract"
@@ -53,6 +54,7 @@ export const allContracts: ReadonlyArray<Contract> = [
   ...cardsEssayContracts,
   ...clipContracts,
   ...compatContracts,
+  ...conversationContracts,
   ...curriculumContracts,
   ...curriculumOperatorContracts,
   ...episodeNoteContracts,
@@ -66,6 +68,7 @@ export const allContracts: ReadonlyArray<Contract> = [
   ...koreanContracts,
   ...leetypeFileContracts,
   ...leetypeLogContracts,
+  ...phraseContracts,
   ...previewContracts,
   ...renderContracts,
   ...routineContracts,
@@ -75,7 +78,6 @@ export const allContracts: ReadonlyArray<Contract> = [
   ...sessionContracts,
   ...shelfContracts,
   ...studioVideoContracts,
-  ...studyNudgeContracts,
   ...subjectContracts,
   ...tabContracts,
   ...voiceContracts,

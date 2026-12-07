@@ -15,7 +15,13 @@ import { nodePorts } from "@video-render/node"
 import { JOIN_BATCH } from "@video-render/plan"
 import { DEFAULT_POLICY, MB } from "@video-render/policy"
 import type { BurnInRequest, Ports } from "@video-render/render"
-import { render } from "@video-render/render"
+import {
+  notDrawnLines,
+  overflowLines,
+  render,
+  SCENE_NAME_MAX,
+  sceneNames,
+} from "@video-render/render"
 import type { Series } from "@video-render/series"
 import * as fixtures from "@video-render/testing"
 import {
@@ -129,7 +135,8 @@ function everyMember(): CutList {
         i === 3
           ? { kind: "still", source: "captures/still.png" }
           : fixtures.capture(i * 600, { taps: [400] }),
-      durationMs: 1200,
+      // Long enough on both sides for the slow crossfade (800 ms) into S7.
+      durationMs: i >= 5 ? 1700 : 1200,
       voiceInMs: 100,
       ...(i === 0
         ? { take: { file: "voice/a.wav", inMs: 0, outMs: 1000 } }
@@ -151,7 +158,7 @@ function everyMember(): CutList {
     })
   })
   shots.push(
-    fixtures.shot("S7", { picture: { kind: "card" }, durationMs: 900 })
+    fixtures.shot("S8", { picture: { kind: "card" }, durationMs: 900 })
   )
   return fixtures.cutList(shots)
 }
@@ -511,6 +518,80 @@ describe("render", () => {
     expect(await ports.probe("out-changed/video.mp4")).toBeNull()
   })
 
+  // CHEAT: home's render worker reads this as paulgsc/server's
+  // `infra/render/render-calls.sh` `refusal` does: the last line saying
+  // the scenes don't fit, then each line of a scene id's shape after it.
+  it("says which scenes a burn-in that doesn't fit is over, as home's worker reads them", () => {
+    const sceneId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+    const fit =
+      "These scenes don't fit the frame, so the video would cut them off:"
+    const heldFor = (log: ReadonlyArray<string>): ReadonlyArray<string> => {
+      const from = log.lastIndexOf(fit)
+      if (from === -1) return []
+      const after = log.slice(from + 1)
+      const end = after.findIndex((l) => !sceneId.test(l))
+      return end === -1 ? after : after.slice(0, end)
+    }
+    const problem = "the cheat-sheet burn-in (sheet-v1): row 5 doesn't fit"
+    const log = (overflows: boolean): ReadonlyArray<string> => [
+      "Nothing was rendered:",
+      "the cheat-sheet burn-in (sheet-v1) did not record",
+      ...notDrawnLines(["C1"], [problem], overflows),
+      "the recorder exited 1",
+    ]
+    expect(heldFor(log(true))).toEqual(["C1"])
+    expect(log(true)).toContain(problem)
+    // Anything else keeps the hourly retry.
+    expect(heldFor(log(false))).toEqual([])
+  })
+
+  it("names each scene too full for its frame after every id, so the worker reads the ids as before (RETRY)", () => {
+    const sceneId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+    const lines = overflowLines([
+      { id: "c3-opens", name: "How a round opens, scene 3" },
+      { id: "c4-cheat", name: "  The cheat\nsheet  " },
+      { id: "c7-marks", name: "" },
+      "c9",
+    ])
+    expect(lines).toEqual([
+      "These scenes don't fit the frame, so the video would cut them off:",
+      "c3-opens",
+      "c4-cheat",
+      "c7-marks",
+      "c9",
+      "scene c3-opens is named: How a round opens, scene 3",
+      "scene c4-cheat is named: The cheat sheet",
+    ])
+    // The worker's read: ids up to the first line not of an id's shape.
+    const after = lines.slice(1)
+    const end = after.findIndex((l) => !sceneId.test(l))
+    expect(after.slice(0, end)).toEqual([
+      "c3-opens",
+      "c4-cheat",
+      "c7-marks",
+      "c9",
+    ])
+    const [, , long] = overflowLines([{ id: "s1", name: "x".repeat(400) }])
+    const name = long?.replace("scene s1 is named: ", "") ?? ""
+    expect(name).toHaveLength(SCENE_NAME_MAX)
+    expect(name.endsWith("…")).toBe(true)
+  })
+
+  it("names each scene by its chapter and its place in the video (RETRY)", () => {
+    const scenes = [
+      { id: "brand-in" },
+      { id: "c1", mark: "How a round opens" },
+      { id: "c2" },
+      { id: "c3", mark: "The cheat sheet" },
+    ]
+    expect(sceneNames(scenes, (scene) => scene.mark)).toEqual([
+      "scene 1",
+      "How a round opens, scene 2",
+      "How a round opens, scene 3",
+      "The cheat sheet, scene 4",
+    ])
+  })
+
   it("lays burn-ins over the video, or lists what it left out", async () => {
     const cut = everyMember()
     const word = (text: string, startMs: number, endMs: number): TimedWord => ({
@@ -560,6 +641,24 @@ describe("render", () => {
       leftOut.ok ? leftOut.value.leftOut.map((b) => b.kind) : leftOut.problems
     ).toEqual(["authorship", "headline", "headline", "captions"])
 
+    // The host floats over every other layer (C1485), even when the video
+    // carries it and a scene carries the card under it.
+    const hosted = await render(
+      {
+        ...withLayers,
+        burnIns: [
+          { kind: "host", design: "cast-v1", params: {} },
+          ...withLayers.burnIns,
+        ],
+      },
+      series(),
+      ports,
+      { workDir: "work-b4", out: "out-b4/video.mp4", withoutBurnIns: true }
+    )
+    expect(
+      hosted.ok ? hosted.value.leftOut.map((b) => b.kind) : hosted.problems
+    ).toEqual(["authorship", "headline", "headline", "host", "captions"])
+
     const asked: Array<string> = []
     const clashing = await render(
       withLayers,
@@ -567,7 +666,9 @@ describe("render", () => {
       {
         ...ports,
         checkBurnIns: (requests) => {
-          asked.push(...requests.map((r) => r.kind))
+          asked.push(
+            ...requests.map((r) => `${r.kind} over ${r.scenes.join(", ")}`)
+          )
           return Promise.resolve(["the headline and the card clash"])
         },
         recordBurnIn: () => Promise.reject(new Error("nothing records")),
@@ -577,7 +678,126 @@ describe("render", () => {
     expect(clashing.ok ? [] : clashing.problems).toEqual([
       "the headline and the card clash",
     ])
-    expect(asked).toEqual(["authorship", "headline", "headline", "captions"])
+    // Each names the scenes it is drawn over, which a refusal says (CHEAT).
+    expect(asked).toEqual([
+      "authorship over S1, S2",
+      "headline over S1",
+      "headline over S2",
+      "captions over S1",
+    ])
+
+    // Each is asked for in its scene's layout (PDIP2): the scene's own, or
+    // its series version's; one over the whole video in every scene's.
+    const laid: Array<string> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s, i) =>
+          i === 1 ? { ...s, layout: "sideline-card" } : s
+        ),
+      },
+      { ...series(), layout: "sideline-talk" },
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          laid.push(
+            ...requests.map(
+              (r) => `${r.kind} in ${r.layout} over ${r.layouts.join(", ")}`
+            )
+          )
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b5", out: "out-b5/video.mp4" }
+    )
+    expect(laid).toEqual([
+      "authorship in sideline-talk over sideline-talk, sideline-card",
+      "headline in sideline-talk over sideline-talk",
+      "headline in sideline-card over sideline-card",
+      "captions in sideline-talk over sideline-talk",
+    ])
+
+    // Even a video with one burn-in is checked: it must be drawn in every
+    // layout of the scenes under it.
+    const checked: Array<number> = []
+    await render(
+      {
+        ...withLayers,
+        burnIns: [],
+        shots: withLayers.shots.map((s, i) =>
+          i === 0 ? s : { ...s, burnIns: [] }
+        ),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          checked.push(requests.length)
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b6", out: "out-b6/video.mp4" }
+    )
+    expect(checked).toEqual([1])
+
+    // A scene's captions name who says it and carry the feelings its words
+    // were noted with (PDIP2), for the sideline look's chip and tints.
+    const asked2: Array<unknown> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s, i) =>
+          i === 0 && s.take
+            ? {
+                ...s,
+                saidBy: "Mochi",
+                take: {
+                  ...s.take,
+                  words: (s.take.words ?? []).map((w, k) =>
+                    k === 0
+                      ? { ...w, notes: [{ emotion: "intuition", weight: 0.9 }] }
+                      : w
+                  ),
+                },
+              }
+            : s
+        ),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          asked2.push(
+            ...requests
+              .filter((r) => r.kind === "captions")
+              .map((r) => r.params)
+          )
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b7", out: "out-b7/video.mp4" }
+    )
+    const mochi = { name: "Mochi", whose: "owner" }
+    expect(asked2).toEqual([
+      {
+        lines: [
+          {
+            words: [
+              {
+                ...word("Every", 100, 350),
+                notes: [{ emotion: "intuition", weight: 0.9 }],
+              },
+              word("word.", 400, 600),
+            ],
+            speaker: mochi,
+          },
+          { words: [word("Next", 700, 1000)], speaker: mochi },
+        ],
+      },
+    ])
 
     const recorded: Array<string> = []
     const marks: Array<unknown> = []
@@ -719,4 +939,103 @@ describe("a composition scene (HYPER2)", () => {
       "nothing here can draw a composition",
     ])
   })
+})
+
+// HOST18 (#3571): a join held on (`hold`) moves no sound. Family: each
+// transition a spoken essay takes (a crossfade, a slow one at a chapter),
+// against the cut version; the host over the joins.
+describe("joins held on (HOST18)", () => {
+  const host = {
+    kind: "host" as const,
+    design: "cast-v1",
+    params: { seed: 1 },
+  }
+  const essay = (
+    into: ReadonlyArray<"cut" | "crossfade" | "slow-crossfade">,
+    joins: CutList["joins"]
+  ): CutList =>
+    fixtures.cutList(
+      ["voice/a.wav", "voice/b.wav", "voice/a.wav"].map((file, i) =>
+        fixtures.shot(`J${i + 1}`, {
+          picture: { kind: "still", source: "captures/still.png" },
+          durationMs: 2000,
+          voiceInMs: 300,
+          take: { file, inMs: 0, outMs: 800 },
+          overrides: {
+            motion: { kind: "still" },
+            ...(i === 0 ? {} : { transitionIn: into[i - 1] }),
+          },
+          burnIns: [host],
+        })
+      ),
+      joins === undefined ? {} : { joins }
+    )
+
+  /** The mix, the finished sound decoded, its frames, and each host's frames. */
+  type Heard = {
+    readonly mix: string
+    readonly sound: string
+    readonly frames: number
+    readonly hosts: ReadonlyArray<string>
+  }
+
+  async function heard(cut: CutList, name: string): Promise<Heard> {
+    const hosts: Array<string> = []
+    const done = await render(
+      cut,
+      series(),
+      {
+        ...ports,
+        recordBurnIn: async (r) => {
+          if (r.kind === "host") hosts.push(`${r.startFrame}+${r.frames}`)
+          return tint(r)
+        },
+      },
+      { workDir: `work-${name}`, out: `out-${name}/video.mp4` }
+    )
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    await make([
+      "-i",
+      `out-${name}/video.mp4`,
+      "-map",
+      "0:a",
+      "-f",
+      "md5",
+      `out-${name}/sound.md5`,
+    ])
+    return {
+      mix: await sha(`work-${name}/mix.wav`),
+      sound: await sha(`out-${name}/sound.md5`),
+      frames: await frames(`out-${name}/video.mp4`),
+      hosts,
+    }
+  }
+
+  it("plays the cut version's sound, sample for sample, and one host at a time", async () => {
+    const cut = await heard(essay(["cut", "cut"], "hold"), "j-cut")
+    const held = await heard(
+      essay(["crossfade", "slow-crossfade"], "hold"),
+      "j-held"
+    )
+    expect(held).toEqual(cut)
+    // Held joins are drawn the same way every time: the same bytes.
+    const again = await heard(
+      essay(["crossfade", "slow-crossfade"], "hold"),
+      "j-held-2"
+    )
+    expect(
+      (await sha("out-j-held/video.mp4")) ===
+        (await sha("out-j-held-2/video.mp4"))
+    ).toBe(true)
+    expect(again).toEqual(held)
+    // Each scene's host gives way on the frame the next one's starts.
+    expect(cut.hosts).toEqual(["0+60", "60+60", "120+60"])
+    // The same joins overlapped would bring the takes in early.
+    const overlapped = await heard(
+      essay(["crossfade", "slow-crossfade"], undefined),
+      "j-overlap"
+    )
+    expect(overlapped.mix).not.toBe(cut.mix)
+    expect(overlapped.frames).toBeLessThan(cut.frames)
+  }, 180_000)
 })

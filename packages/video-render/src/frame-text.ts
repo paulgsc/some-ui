@@ -21,7 +21,8 @@ const LINE = 1.56
  * (`SANS_BOLD`). The frame names no face of its own (`ui-sans-serif,
  * system-ui, sans-serif`), so each host draws its own: Inter in a cloud
  * session, and WenQuanYi Zen Hei in home's render image (the Playwright
- * 1.62.1 noble image `infra/render/Dockerfile` pins), measured 2026-11-14.
+ * 1.62.1 noble image `infra/render/Dockerfile` pinned then), measured 2026-11-14;
+ * 1.65.1's noble image carries the same font packages.
  */
 // prettier-ignore
 const SANS = [
@@ -155,12 +156,12 @@ export function linesOf(runs: ReadonlyArray<Run>, width: number): number {
 export type Part = { readonly h: number; readonly em: number }
 
 /**
- * Parts stacked as `space-y-[0.6em]` stacks them: each but the last with a
- * margin below of 0.6em of its own font size.
+ * Parts stacked as `space-y-[<gap>em]` stacks them (0.6 unless given): each
+ * but the last with a margin below of `gap` em of its own font size.
  */
-export const stack = (parts: ReadonlyArray<Part>): number =>
+export const stack = (parts: ReadonlyArray<Part>, gap = 0.6): number =>
   parts.reduce(
     (sum, part, i) =>
-      sum + part.h + (i < parts.length - 1 ? 0.6 * px(part.em) : 0),
+      sum + part.h + (i < parts.length - 1 ? gap * px(part.em) : 0),
     0
   )

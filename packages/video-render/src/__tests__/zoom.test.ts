@@ -1,10 +1,10 @@
+import { sampleEssay } from "@video-render/essay"
+import type { Essay } from "@video-render/essay"
 import {
   essayCutList,
   essayScenes,
   essayZoomRefs,
-  sampleEssay,
-} from "@video-render/essay"
-import type { Essay } from "@video-render/essay"
+} from "@video-render/essay-scenes"
 import { parseScreens, SCREENS_SCHEMA } from "@video-render/screen"
 import type { Screens } from "@video-render/screen"
 import { SCREEN_ZOOM, ZOOM_STOPS_MOST, zoomPicture } from "@video-render/zoom"

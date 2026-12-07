@@ -9,7 +9,7 @@
  * (`./voice-copy`).
  *
  * Phone to home only. What home holds is what may leave the phone to make
- * room at a store's cap (`notesHeld`, which `./voice-copy` hands the stores);
+ * room at a store's cap (`notesHeld`, which `./voice-held` hands the stores);
  * nothing here lets anything go.
  */
 import type { HomeCall } from "@some-ui/core-utils"

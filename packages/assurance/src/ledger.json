@@ -301,6 +301,49 @@
             "ref": "server:infra/grafana/dashboards/storage.jsonnet"
           },
           "amendments": []
+        },
+        {
+          "id": "MI8",
+          "kind": "OA2",
+          "property": "outcome",
+          "claim": "A file the mailbox refused in a way that could change is handed to it again until it is taken or its tries are spent; one it can never take is final after one answer.",
+          "requirement": "When the mailbox refuses a file home put, home hands it again once the last refusal is an hour old, after every file never answered, until the mailbox takes it or the file has 7 answers. Only a refusal that could change is handed again: a file over the mailbox's size limit, or with a name it can't take, is final after one answer, as is any other answer, and every answer is kept as its own row.",
+          "verdict": "holds",
+          "conclusion": "A refusal is no longer the end of a file: home tries it again an hour later, up to seven answers in all, so a mailbox that refuses for a few hours catches up once it accepts again. One that refuses for longer leaves those files refused, with every answer kept, and nothing yet tells the owner when a file's tries are spent.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "A refusal newer than the cutoff is not due; files never answered come first; after 7 answers the file stays refused with all 7 rows kept; a file taken after a refusal is not handed again.",
+              "ref": "server:crates/db/mailbox/src/lib.rs"
+            },
+            {
+              "class": "measured",
+              "says": "A pass does not hand a refusal again at 59m59s, does at one hour, and never again once it is taken; a file over the mailbox's size limit or with a name it can't take is answered once and never handed again, while the refused file beside it is, and each handing not taken is counted and logged at error.",
+              "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
+            },
+            {
+              "class": "structural",
+              "says": "Before server#1192, any answer was final, so the about 30 files a drifted Worker refused from 2026-11-16 to 11-24 were never put again.",
+              "ref": "server#1192"
+            }
+          ],
+          "proof": [
+            "server:crates/db/mailbox/src/lib.rs#a_refused_file_is_handed_again_until_taken_or_its_tries_are_spent",
+            "server:apps/servers/file_host/src/mailbox/pass.rs#a_conflict_is_final_and_a_refusal_is_handed_again_an_hour_on",
+            "server:apps/servers/file_host/src/mailbox/pass.rs#a_handing_not_taken_is_counted_and_logged_at_error_and_an_unfit_file_is_final"
+          ],
+          "watch": {
+            "by": "dashboard",
+            "ref": "server:infra/grafana/dashboards/lib/mailbox-panels.libsonnet"
+          },
+          "amendments": [
+            {
+              "on": "2026-11-24",
+              "change": "Only a refusal that could change is handed again: a file over the mailbox's size limit, or with a name it can't take, is final after one answer (server#1197).",
+              "why": "Retrying a file that can never be taken was wasted work. The owner, 2026-11-24, asked \"Amend MI8 to say a file the mailbox can never take (over its size limit, or a name it can't accept) is final after one answer?\", chose \"Amend MI8 (Recommended)\".",
+              "decision": "https://github.com/paulgsc/some-ui/pull/3537"
+            }
+          ]
         }
       ]
     },
@@ -1520,7 +1563,7 @@
     {
       "id": "study-nudge",
       "name": "Study nudges stay bounded",
-      "why": "Home decides when to nudge you to study from the phone's presence and signals, and sends the nudge by push.",
+      "why": "Home decides when to nudge you to study and sends the nudge by push; since #3691 no client sends it presence, signals or a push address, and this family retires with home's half.",
       "paths": [
         "some-ui:apps/www/src/lib/study-nudge",
         "server:apps/servers/file_host/src/nudge",
@@ -1603,25 +1646,24 @@
           "id": "NW3",
           "kind": "RE9",
           "property": "work",
-          "claim": "What the study nudge keeps stays within its stated horizons.",
-          "requirement": "While the nudge is on, each pass sweeps intervention_log past 90 days and activity_outcome past a year (owner, 2026-10-28), at most RETENTION_SWEEP_LIMIT = 500 rows per table per pass, so a backlog (the nudge turned on again after a long while off) is gone once the passes catch up; with it off, both keep every row. Presence leases are at most 16 per person, and the charge and gate one row per person and class, either way.",
+          "claim": "What the study nudge keeps stays within its stated bounds, and none of its history is swept by age.",
+          "requirement": "No row of intervention_log or activity_outcome is swept by age (owner, 2026-11-29); EngagementRepository::release removes only a claimed intervention_log row nothing was delivered for, and an account's delete takes its rows. Presence leases are at most 16 per person, and the charge and gate one row per person and class.",
           "verdict": "holds",
           "proof": [
-            "server:apps/servers/file_host/src/nudge/waker/tests.rs#a_pass_deletes_exactly_the_intervention_history_past_the_retention_horizon",
-            "server:apps/servers/file_host/src/main.rs#config.nudge_enabled",
-            "some-ui:apps/www/src/lib/device-backend/__tests__/storage-bounds.test.ts#keeps the latest 16 contexts"
+            "server:apps/servers/file_host/src/nudge/waker/tests.rs#a_pass_keeps_every_row_of_the_nudge_history",
+            "server:crates/db/presence/src/repository.rs#a_subject_is_capped_at_max_leases_keeping_the_freshest"
           ],
-          "conclusion": "Both sweeps run in the nudge waker, which runs only while the nudge is on, 500 rows per table per pass, so while it is on a log holds nothing past its horizon once its backlog is swept, and while it is off both logs keep every row, as stated.",
+          "conclusion": "The waker's history sweep is gone, so intervention_log and activity_outcome keep every row except release()'s undelivered claims and an account's delete, whether the nudge is on or off; reads still count only the last year (ACTIVITY_OUTCOME_READ_DAYS), so ranking is unchanged.",
           "evidence": [
             {
               "class": "structural",
-              "says": "The nudge waker, which runs prune_intervention_log and OutcomeRepository::prune, is spawned only while NUDGE_ENABLED is on: the horizons hold while it is on, and with it off both logs keep every row.",
-              "ref": "server:apps/servers/file_host/src/main.rs"
+              "says": "OutcomeRepository::prune, EngagementRepository::prune_intervention_log and their retention constants are deleted, so no row is swept by age; activity_outcome's trigger (migration 20261129000100) refuses an update, so a kept outcome is never rewritten.",
+              "ref": "server:crates/db/outcome/src/repository.rs"
             },
             {
               "class": "structural",
-              "says": "Presence leases are trimmed to the 16 newest per person on every write, on home and on the phone.",
-              "ref": "some-ui:apps/www/src/lib/device-backend/handlers/account/index.ts"
+              "says": "Presence leases are trimmed to the 16 newest per person on every write, on home; the phone keeps none since device migration 8.",
+              "ref": "server:crates/db/presence/src/repository.rs"
             }
           ],
           "watch": {
@@ -1634,6 +1676,18 @@
               "change": "The horizons hold while the nudge is on; with it off, intervention_log and activity_outcome keep every row. The requirement no longer asks for the horizons whether or not the nudge is on.",
               "why": "Running both sweeps whatever the nudge's setting would delete old study rows that today's code keeps while the nudge is off. Asked under \"Never lose the record\", the owner chose to state the sweeps as they run rather than discard more.",
               "decision": "https://github.com/paulgsc/server/issues/556#issuecomment-6595864337"
+            },
+            {
+              "on": "2026-11-29",
+              "change": "The sweeps are gone: no row of intervention_log or activity_outcome is swept by age, whether the nudge is on or off.",
+              "why": "The owner chose to keep the record over a horizon: \"Stop deleting, keep all.\" (C1668).",
+              "decision": "https://github.com/paulgsc/server/issues/492"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "The phone's half of the lease bound goes: the phone stops writing presence leases and drops its table (device migration 8), so its test leaves the proof and home's own test of the bound takes its place, until home's route is retired too.",
+              "why": "The owner retired presence: nothing on the phone ever read a lease, and only home's web push, which is retired beside it (#3691), did.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3690"
             }
           ]
         }
@@ -1947,7 +2001,8 @@
       "paths": [
         "server:apps/servers/file_host/src/metrics/observability.rs",
         "server:infra/grafana/provisioning/alerting/file-host-errors.yml",
-        "server:infra/prometheus/prometheus.yml"
+        "server:infra/prometheus/prometheus.yml",
+        "server:infra/prometheus/rules/slack-red.yml"
       ],
       "modules": [],
       "objectives": [
@@ -2018,6 +2073,38 @@
             "by": "none"
           },
           "amendments": []
+        },
+        {
+          "id": "SR1",
+          "kind": "OA8",
+          "property": "outcome",
+          "claim": "Slack is red less than 1% of the time: the owner, 2026-11-29, \"no red Slack events 99% of the time\".",
+          "requirement": "Over every rolling 30 days, anything that reaches Slack (any Prometheus alert home-alerts.yml forwards, or Grafana's ERROR-level events rule) is firing less than 1% of the time, measured from Prometheus's own ALERTS series and the error rule's condition, held by a rule proven to fire and an alert, sent once a day, when the budget is spent.",
+          "bound": {
+            "value": 1,
+            "unit": "percent of 30 days with Slack red",
+            "tighter": "lower"
+          },
+          "verdict": "broken",
+          "conclusion": "Slack is red most of the time now: an OpenTelemetry export error every 5 s (server#1281), and essay renders that failed and are kept red (RR16, IW6, CE1). The rule that measures it is built and proven, and isn't on home yet.",
+          "evidence": [
+            {
+              "class": "measured",
+              "says": "On 2026-11-29 the owner's paste of home's logs showed about 180 OpenTelemetry export errors per window, and RustEssayRenderFailed, InterviewEssayRenderFailed and CardsEssayRenderFailed firing.",
+              "ref": "server#1281"
+            },
+            {
+              "class": "structural",
+              "says": "slack:red is 1 while either path to Slack has anything firing, and SlackRedBudgetSpent fires once its 30-day share passes 1%, proven by promtool in CI.",
+              "ref": "server:infra/prometheus/rules/slack-red.yml"
+            }
+          ],
+          "tracked": "server#1282",
+          "watch": {
+            "by": "alert",
+            "ref": "server:infra/prometheus/rules/slack-red.yml"
+          },
+          "amendments": []
         }
       ]
     },
@@ -2031,6 +2118,7 @@
         "server:apps/servers/file_host/src/net.rs",
         "server:infra/prometheus/rules/home.yml",
         "some-ui:apps/www/src/lib/home-link/runtime.ts",
+        "some-ui:apps/www/src/lib/home-link/answers.ts",
         "some-ui:apps/www/src/lib/home-link/model.ts",
         "some-ui:apps/www/src/lib/home-link/kept-runtime.ts",
         "some-ui:apps/www/src/lib/home-link/kept-watch.ts",
@@ -2132,10 +2220,10 @@
           "id": "AD3",
           "kind": "RE10",
           "property": "work",
-          "claim": "After home says it is busy, the phone sends it nothing until home's Retry-After has passed but to pair and to sign out, then asks once; within one page load the phone's requests to home, the drain's and the person's together, never take home's bucket below 11; a screen's read or Sync waits on the drain at most one turn of the pace, and a tap's send or an Unpair at most until the drain's run it stops has ended, then one turn; and the drain leaves no record it cannot finish.",
-          "requirement": "The first 429 any request of the phone's home link hears, or home's overload (503 service_overloaded with a Retry-After in whole seconds; one without is a cap, not busy), starts a wait of home's Retry-After (held between 1 s and 10 minutes, a minute when it can't be read) that every lane, every moment a watch asks on, a pull and every screen's read, Sync and tap keep, but pairing and Unpair's sign-out, which go even then so Unpair always works: the link answers each request busy itself and sends nothing, each lane says home is busy, and the wait's end asks each lane it turned away once. Every request the phone sends home (each lane's, a screen's read, Sync, a tap's send, pairing and Unpair) waits its turn on one pace, 20 at once and then one each 2 s, kept across page loads, against home's bucket of 60 that refills one a second, so the phone never takes it below 11, within one page load or across them; a 429, or home's overload, leaves the pace no burst and adds home's Retry-After between requests from then on, at most doubling the gap each time, at most a minute apart and for a day, with the burst as much smaller, so against a home whose limit is lower the lanes go at its rate, never as a herd, and finish; the person's turns go ahead of every drain turn waiting. A read or a sync goes beside a drain run; a tap's send or an Unpair stops the run, which keeps what home took, and goes once that run has ended (its request in flight settled, and the work on the phone before its next request done), and a tap's let-go on the phone of what home deleted happens before the drain runs again. None is refused for the pace, so one run goes through all a lane holds. A pull, the app coming back, the network or a watch mounted while a lane's run is under way joins that run, so none of them asks a second run of a lane already running (HERD1). A LeetType session or Studio sitting a run leaves part way resumes at the first event home has not taken.",
+          "claim": "After home says it is busy, the phone sends it nothing until home's Retry-After has passed but to pair and to sign out, then asks once; within one page load the phone's requests to home, the drain's and the person's together, never take home's bucket below 11, save one burst after the phone's wall clock jumps forward; a screen's read or Sync waits on the drain at most one turn of the pace, and a tap's send or an Unpair at most until the drain's run it stops has ended, then one turn; and the drain leaves no record it cannot finish.",
+          "requirement": "The first 429 any request of the phone's home link hears, or home's overload (503 service_overloaded with a Retry-After in whole seconds; one without is a cap, not busy), starts a wait of home's Retry-After (held between 1 s and 10 minutes, a minute when it can't be read) that every lane, every moment a watch asks on, a pull and every screen's read, Sync and tap keep, but pairing and Unpair's sign-out, which go even then so Unpair always works: the link answers each request busy itself and sends nothing, each lane says home is busy, and the wait's end asks each lane it turned away once. Every request the phone sends home (each lane's, a screen's read, Sync, a tap's send, pairing and Unpair) waits its turn on one pace, 20 at once and then one each 2 s, kept across page loads, against home's bucket of 60 that refills one a second, so the phone never takes it below 11, within one page load or across them, but for one exception: the pace counts the longer of the time its page's own clock and the wall clock say has passed, so a phone that sleeps refills as home's bucket does, and after the wall clock jumps forward, with the page open or between loads, it may give back up to one burst home's bucket has not refilled, and a 429 then slows it as below; a wall clock frozen or set back never stalls it nor gives it a burst; a 429, or home's overload, leaves the pace no burst and adds home's Retry-After between requests from then on, at most doubling the gap each time, at most a minute apart and for a day, with the burst as much smaller, so against a home whose limit is lower the lanes go at its rate, never as a herd, and finish; the person's turns go ahead of every drain turn waiting. A read or a sync goes beside a drain run; a tap's send or an Unpair stops the run, which keeps what home took, and goes once that run has ended (its request in flight settled, and the work on the phone before its next request done), and a tap's let-go on the phone of what home deleted happens before the drain runs again. None is refused for the pace, so one run goes through all a lane holds. A pull, the app coming back, the network or a watch mounted while a lane's run is under way joins that run, so none of them asks a second run of a lane already running (HERD1). A LeetType session or Studio sitting a run leaves part way resumes at the first event home has not taken.",
           "verdict": "holds",
-          "conclusion": "Once home says busy, the phone stays quiet until home's own time is up and then asks each lane once; a pull stops reaching home at the first busy lane; within a page load the pace never takes home's bucket below 11 whoever sends; a screen's read and Sync go through within one turn of the pace while a 100-event drain runs, and a tap and Unpair within one turn once the drain's run they stop has ended; and against file_host's limiter one run of the practice drain takes a LeetType session of 100 events home whole, each event once, home never busy, with the reflection after it, and a LeetType session or Studio sitting home turned away part way resumes where it stopped.",
+          "conclusion": "Once home says busy, the phone stays quiet until home's own time is up and then asks each lane once; a pull stops reaching home at the first busy lane; within a page load the pace never takes home's bucket below 11 whoever sends, save one burst after a forward jump of the wall clock, a phone that slept refills as home's bucket does, and a frozen or set-back wall clock neither stalls it nor hands it a burst; a screen's read and Sync go through within one turn of the pace while a 100-event drain runs, and a tap and Unpair within one turn once the drain's run they stop has ended; and against file_host's limiter one run of the practice drain takes a LeetType session of 100 events home whole, each event once, home never busy, with the reflection after it, and a LeetType session or Studio sitting home turned away part way resumes where it stopped.",
           "evidence": [
             {
               "class": "structural",
@@ -2144,7 +2232,7 @@
             },
             {
               "class": "structural",
-              "says": "The link sends every request at its turn on one pace (createPace: a burst of 20, one back each 2 s, kept across page loads; a 429 spends the burst and slows it by home's Retry-After), the person's turns first, and takes no turn for a request it answers busy itself; the drain runs one lane at a time beside the person's reads, and a send or an Unpair stops it first.",
+              "says": "The link sends every request at its turn on one pace (createPace: a burst of 20, one back each 2 s, kept across page loads, counting the longer of the time the page's own clock and the wall clock say has passed; a 429 spends the burst and slows it by home's Retry-After), the person's turns first, and takes no turn for a request it answers busy itself; the drain runs one lane at a time beside the person's reads, and a send or an Unpair stops it first.",
               "ref": "some-ui:apps/www/src/lib/home-link/pace.ts"
             },
             {
@@ -2173,7 +2261,10 @@
             "some-ui:apps/www/src/lib/home-link/__tests__/drain-paced.test.ts#resumes a session home turned away part way at the first event it had not taken, once home's busy is over",
             "some-ui:apps/www/src/lib/home-link/__tests__/drain-paced.test.ts#resumes a Studio sitting home turned away part way at the first event it had not taken, once home's busy is over",
             "some-ui:apps/www/src/lib/home-link/__tests__/delete-note.test.ts#sends one DELETE per note, in order, and hands back each answer",
-            "some-ui:apps/www/src/lib/my-data/__tests__/deleting-runtime.test.ts#lets go inside the delete's run, and reads My data again once the run has ended"
+            "some-ui:apps/www/src/lib/my-data/__tests__/deleting-runtime.test.ts#lets go inside the delete's run, and reads My data again once the run has ended",
+            "some-ui:apps/www/src/lib/home-link/__tests__/link-clock.test.ts#the link's requests pace on the page's own clock, whatever its wall clock does (HERD1, #3491)",
+            "some-ui:apps/www/src/lib/home-link/__tests__/link-clock.test.ts#refills by the wall clock while the page's own stood still (a phone asleep), at most the burst",
+            "some-ui:apps/www/src/lib/home-link/__tests__/pace.test.ts#across page loads, a wall clock frozen or set back neither stalls the new page nor gives it a burst; one jumped forward gives at most the burst (HERD1, #3491)"
           ],
           "watch": {
             "by": "none"
@@ -2196,6 +2287,12 @@
               "change": "Home's overload, 503 service_overloaded with a Retry-After (paulgsc/server#934, AD4), starts the same wait a 429 does and spends the pace as a 429 does; a 503 with no Retry-After in whole seconds is one of home's caps and is passed on, not waited on (HERD2).",
               "why": "Home now sheds a request it has no room for at once, with a 503 and a Retry-After, where it used to keep it waiting past the phone's deadline; read as a failed run, that answer would have the phone ask again at once. The promise only grows: every 429 is still waited out as before.",
               "decision": "https://github.com/paulgsc/some-ui/issues/3102"
+            },
+            {
+              "on": "2026-11-24",
+              "change": "The floor of 11 has one exception: after the phone's wall clock jumps forward, with the page open or between loads, the pace may give back up to one burst home's bucket has not refilled, since it counts the longer of the page's own clock and the wall clock (#3492), so a phone that slept refills as home's bucket does. A frozen or set-back wall clock no longer stalls the pace (HERD1, #3491).",
+              "why": "The promise was already broken across page loads by a clock jumped forward; #3492 kept that and extended it to the page left open, so that a phone that slept gets the turns home refilled meanwhile. Home answers a burst it has no room for with a 429, after which the pace slows to home's rate, so the cost is a few refused requests, once. The owner chose to carve it out rather than build a pace that never trusts the phone's clock.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3494#issuecomment-7122491897"
             }
           ]
         },
@@ -2346,12 +2443,17 @@
             },
             {
               "class": "structural",
-              "says": "file_host applies its pending migrations as it starts, after a VACUUM INTO backup it verifies (integrity_check ok, the same applied count), and exits rather than serve a schema half applied; tested (a_database_behind_its_build_is_backed_up_then_brought_current, a_failed_migration_says_why_and_keeps_the_backup, a_backup_that_does_not_verify_is_removed_and_nothing_is_applied).",
+              "says": "file_host's migrate step (file_host --migrate, compose's file-host-migrate, a one-shot file-host waits on) applies the pending migrations only after a backup: on home, Litestream's replica caught up to the database and sealed at a TXID a level-1 file keeps, with a snapshot behind it (sealed, not verified: matched by the files' names and sizes, not restored and checked, C1621), and under make dev a VACUUM INTO copy it verifies (C1622); nothing is applied before it, and exits non-zero rather than leave a schema half applied, so compose does not start the server; the server never migrates or copies the database, and its start refuses a database missing, never migrated or behind its build (C1620); it migrates while the old server still serves (C1626), each migration its own transaction waiting up to 60 s for the server's writes (a_migration_waits_out_a_busy_writer), and it exits 75, not 1, only when Litestream was answering and still writing the replica, replicating it or the files that seal it, and the replica's files (the replica or Litestream's own directory beside the database) changed during the wait (Refused::NotSealed; caught_up_waits_for_level_one_to_seal_it, a_replica_that_never_catches_up_is_refused_at_the_bound, a_held_wait_is_still_replicating, a_litestream_that_answers_but_writes_nothing_is_not_not_yet, a_first_sync_writing_only_beside_the_database_is_not_yet, a_replica_dir_litestream_does_not_write_is_refused_at_once); tested (on_home_the_caught_up_replica_is_the_backup_and_nothing_is_copied, a_replica_not_caught_up_applies_nothing, caught_up_waits_for_level_one_to_seal_it, the_first_caught_up_txid_is_held_while_writes_go_on, a_replica_with_no_snapshot_is_no_backup, a_failed_migration_says_why_and_keeps_the_backup, the_start_serves_only_a_database_that_is_not_behind).",
               "ref": "server:apps/servers/file_host/src/migrate.rs"
             },
             {
               "class": "structural",
-              "says": "make home-deploy (envctl deploy) puts the previous file_host image back when the new one exits, restarts or reads unhealthy, or is not ready within 360 s; skips an image that already failed; and never restores the database; tested in Lint's Deploy script job (an_image_that_never_becomes_ready_ends_with_the_previous_one_serving, when_the_previous_image_fails_too_it_says_so_and_names_the_backup).",
+              "says": "Litestream runs beside file-host and replicates its database every second to ${STORAGE}/litestream, on the same disk; its retention keeps a snapshot a day for 3 days, a discard site (C1623).",
+              "ref": "server:infra/compose/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "make home-deploy (envctl deploy) runs file_host's migrate step alone first (compose up -d file-host-migrate: the step and Litestream, nothing that depends on it), judged by its exit status on the release's image, so the old file_host serves while the step waits for its backup and migrates, and nothing else is replaced until it has exited 0 (C1626, server#1301: release 191's first deploy had home down 16 minutes because compose stops a service it recreates before the step it waits on runs); a step that refuses or fails replaces nothing; one that exits 75 (Litestream answering and still writing the replica: replicating, or what seals it) is tried again on the next pass, up to 4 passes, and every other refusal skips the release; a release that comes up badly after the step is put back whole when the new file_host exits, restarts or reads unhealthy, or is not ready within 180 s; skips a release that already failed; and never restores the database; tested in Lint's Deploy script job (the_migrate_step_completes_before_file_host_is_replaced, a_migrate_step_that_fails_replaces_nothing_and_names_it, a_replica_not_sealed_yet_is_tried_again_not_skipped, a_replica_that_never_seals_is_skipped_after_its_tries, any_other_replica_refusal_skips_the_release, a_long_step_is_not_judged_by_the_images_healthcheck, the_not_sealed_exit_is_file_hosts, an_image_that_never_becomes_ready_ends_with_the_previous_release_serving, when_nothing_comes_up_the_note_names_the_migrate_steps_backup).",
               "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
@@ -2427,7 +2529,9 @@
         "server:apps/envctl/src/deploy.rs",
         "server:nix/modules/home-deploy.nix",
         "server:infra/prometheus/rules/home.yml",
-        "server:nix/modules/test.nix"
+        "server:nix/modules/test.nix",
+        "some-ui:apps/mailbox/src/deploy-shapes.ts",
+        "server:apps/envctl/src/relay.rs"
       ],
       "modules": ["compat"],
       "objectives": [
@@ -2435,8 +2539,8 @@
           "id": "HD1",
           "kind": "RE3",
           "property": "work",
-          "claim": "Home pulls a newer server only when the app asks for one, and never more than its bounds allow.",
-          "requirement": "Nothing on home pulls a newer server by itself: the on-demand deploy starts only when the app asks for a server that works with newer apps than the one home runs. It runs one deploy at a time, each pull fetching one image and each run stopped after 30 minutes; it pulls at most once every 10 minutes, and, when the last pull could tell which apps the newest server works with and the newest server it found does not work with the app, it waits 6 hours before pulling again; it refuses an ask from an app more than 1000 steps ahead in which apps it works with, and puts up a newer server only when it works with newer apps than the one running.",
+          "claim": "Home's on-demand deploy pulls a newer server only when the app asks for one, and never more than its bounds allow.",
+          "requirement": "Nothing on home pulls a newer server by itself: the on-demand deploy starts only when the app asks for a server that works with newer apps than the one home runs. A deploy an agent asks for through the mailbox's deploy relay is HD3's and HD4's. It runs one deploy at a time, each pull fetching one image and each run stopped after 30 minutes; it pulls at most once every 10 minutes, and, when the last pull could tell which apps the newest server works with and the newest server it found does not work with the app, it waits 6 hours before pulling again; it refuses an ask from an app more than 1000 steps ahead in which apps it works with, and puts up a newer server only when it works with newer apps than the one running.",
           "verdict": "holds",
           "conclusion": "Each bound is tested on the server, and so is that nothing starts the deploy on a timer; for the 30-minute stop, the unit's configured value is what is checked. Where the last pull could not tell which apps the newest server works with, only the 10-minute gap holds, so an app nothing serves can cause a pull every 10 minutes while it keeps asking. Nothing in the app asks yet (some-ui#2843 adds that).",
           "proof": [
@@ -2462,7 +2566,7 @@
             },
             {
               "class": "structural",
-              "says": "Only the app's ask starts the deploy: no timer does; tested in Lint's NixOS modules job (the marker starts the deploy, nothing runs on a timer).",
+              "says": "Only the app's ask starts the on-demand deploy: no timer starts its unit; tested in Lint's NixOS modules job (the marker starts the deploy, nothing runs on a timer).",
               "ref": "server:nix/modules/test.nix"
             },
             {
@@ -2475,20 +2579,30 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/lib/deploy-panels.libsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "HD1 covers the app's on-demand deploy; a deploy an agent asks for through the mailbox (the deploy relay) is HD3's and its idle cost HD4's.",
+              "why": "The owner's deploy relay (C1701), which changes their pick of 2026-11-11 on paulgsc/server#787 (\"wait for manual deploy\"): an agent asks for main's current release in the mailbox and home deploys it on a lazy timer, so the app's ask is no longer the only way a deploy starts.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3677"
+            }
+          ]
         },
         {
           "id": "HD2",
           "kind": "OA6",
           "property": "outcome",
-          "claim": "Once home has taken the app's ask, a deploy that fails, or that never starts, reaches the owner.",
-          "requirement": "While home's server runs, an alert fires when a deploy the app asked for rolled back or failed in the last hour (DeployFailed), and when an ask home has taken has waited 30 minutes with no deploy answering it (DeployStuck); both are tested by promtool and sent to Slack as every home alert is. A deploy cut short before it records anything is reported as home's server being down or as stuck. An ask home could not take (it could not write it down) fires an alert for the hour after (DeployCannotRequest), tested by promtool and sent the same way.",
+          "claim": "Once home has taken the app's ask, or its relay has taken an agent's ask from the mailbox by writing its marker, a deploy that fails, or that never starts, reaches the owner.",
+          "requirement": "While home's server runs, an alert fires when a deploy the app or the deploy relay asked for rolled back or failed in the last hour (DeployFailed), and when an ask home has taken, the app's or the relay's, has waited 30 minutes with no deploy answering it (DeployStuck); both are tested by promtool and sent to Slack as every home alert is. A deploy cut short before it records anything is reported as home's server being down or as stuck. An ask home could not take (it could not write it down) fires an alert for the hour after (DeployCannotRequest), tested by promtool and sent the same way. A relay that cannot read the mailbox's asks or main's release, write its marker, or post what a deploy did fails three times in an hour (a tick that fails both its check and its report counts two) and fires DeployRelayFailing, tested by promtool and sent the same way.",
           "verdict": "holds",
-          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you.",
+          "conclusion": "All three alerts are tested, and they reach Slack by the route every home alert takes. While home's server is down nothing reads the deploy's record, and the alert that home's server stopped answering is what tells you. A deploy the relay starts is counted for DeployFailed as the app's is, tested; that DeployStuck sees a relay's marker holds by structure (envctl writes the marker under the name file_host ages), with no test of its own. An ask a relay never reads (its unit stopped, or its build step failing) is not yet home's, so it is outside this promise: it counts nothing, no alert sees it, and the coordinator sees only that no record answers it; and an unreadable deploy record reaches the owner only by HomeFailuresOpen after about two hours: both are server#1326's. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#a deploy that rolled back is DeployFailed for the hour after",
             "server:infra/prometheus/rules/home.test.yml#a deploy-wanted marker unanswered for 30 minutes is DeployStuck",
-            "server:infra/prometheus/rules/home.test.yml#an ask home could not record is DeployCannotRequest for the hour after"
+            "server:infra/prometheus/rules/home.test.yml#an ask home could not record is DeployCannotRequest for the hour after",
+            "server:infra/prometheus/rules/home.test.yml#a relay failing three ticks in an hour is DeployRelayFailing",
+            "server:apps/envctl/src/deploy.rs#the_relays_rollback_is_counted_for_deploy_failed",
+            "server:apps/envctl/src/deploy.rs#the_relays_marker_for_a_failed_release_is_refused"
           ],
           "evidence": [
             {
@@ -2500,6 +2614,11 @@
               "class": "structural",
               "says": "Home's server reads the deploy's record every 10 s and exports it, with how long the app's ask has waited, for those alerts to read.",
               "ref": "server:apps/servers/file_host/src/metrics/deploy.rs"
+            },
+            {
+              "class": "structural",
+              "says": "A deploy the relay starts writes the same record and counts as the app's does, so DeployFailed reads it (tested: the_relays_rollback_is_counted_for_deploy_failed, the_relays_marker_for_a_failed_release_is_refused); DeployRelayFailing fires at three relay failures in an hour, a tick that fails both steps counting two, carries objective HD2, and promtool tests it.",
+              "ref": "server:apps/envctl/src/deploy.rs"
             }
           ],
           "watch": {
@@ -2512,8 +2631,81 @@
               "change": "An ask home could not take now fires DeployCannotRequest for the hour after, tested by promtool and sent to Slack, where before it was counted on the dashboard only.",
               "why": "paulgsc/server#782 asked that a cannot_request ask reach the owner, and paulgsc/server#849 added the alert. This raises the promise; nothing is loosened. The owner's standing grant for the Nov 13 run: go with the recommended where a choice is open.",
               "decision": "https://github.com/paulgsc/some-ui/issues/2918#issuecomment-6866439996"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "HD2 covers a deploy the deploy relay starts, from when the relay writes its marker, as well as the app's, and adds DeployRelayFailing for a relay that cannot read its asks or post what a deploy did. An ask a relay never reads is outside it (server#1326).",
+              "why": "The owner's deploy relay (C1701, paulgsc/server#1325). This raises the promise; nothing is loosened.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3677"
             }
           ]
+        },
+        {
+          "id": "HD3",
+          "kind": "RE3",
+          "property": "work",
+          "claim": "On an agent's ask in the mailbox, home deploys only main's current release, and only when it is newer than the release home applied.",
+          "requirement": "Home's relay acts on an ask in the mailbox's deploy folder only when the ask's serial is exactly the serial of main's current deploy/home/release.json and greater than the serial of the release home last applied; it then deploys that release as make home-deploy does, whatever its contract epoch. An ask names nothing but a serial and a commit, so a stolen routine token can at most deploy the release main already carries, sooner than the owner would have.",
+          "verdict": "unproven",
+          "conclusion": "The mailbox holds an ask to a serial and a commit, and envctl relay deploys only main's current release when it is newer than the one applied; the epoch rule's absence is tested at the same epoch only, and holds for a lower or unreadable one by structure (the branch reads none). It is not yet a promise that holds: where the applied release cannot be read, the relay refuses but the deploy's branch applies as asked, so \"newer than the one applied\" is unproven there until that branch fails closed and a test covers it (server#1326). No alert watches this promise. On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The mailbox takes an ask only as a release's serial and server commit, when and by whom: an image, a digest, a command or any other key is refused; tested (the deploy relay, in the mailbox's core tests).",
+              "ref": "some-ui:apps/mailbox/src/deploy-shapes.ts"
+            },
+            {
+              "class": "structural",
+              "says": "envctl relay acts on an ask only when (asked, main, applied) says main's serial is the asked one and above the applied one, and consumes any other ask without a marker; tested over a table of twelve cases (only_mains_current_release_newer_than_homes_deploys, an_ask_that_is_not_mains_or_not_newer_is_consumed_without_a_marker).",
+              "ref": "server:apps/envctl/src/relay.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The relay's marker goes to a branch of the deploy that reads no contract epoch, applies main's release at the same epoch, and applies nothing once main has moved on or the release is already applied; tested (the_relays_marker_applies_mains_release_of_the_same_epoch, the_relays_marker_for_a_release_main_no_longer_holds_applies_nothing, the_relays_marker_for_a_release_already_applied_does_nothing).",
+              "ref": "server:apps/envctl/src/deploy.rs"
+            }
+          ],
+          "watch": {
+            "by": "none"
+          },
+          "amendments": [],
+          "tracked": "server#1326"
+        },
+        {
+          "id": "HD4",
+          "kind": "RE7",
+          "property": "work",
+          "claim": "When no new ask waits, the deploy relay's own work stays small and counted.",
+          "requirement": "With no new ask, home's relay makes one mailbox listing a tick, from a cursor past the asks it has read, and ticks at most every 15 minutes: at most 96 requests a day, plus one tick after each deploy, which is work; a change that raises it needs an amendment.",
+          "bound": {
+            "value": 96,
+            "unit": "requests a day",
+            "tighter": "lower"
+          },
+          "verdict": "unproven",
+          "conclusion": "The timer's cadence is tested, so a day has at most 96 ticks plus one per deploy and one per boot; that an idle tick makes exactly one listing is untested (server#1326). On home it runs only once the owner bumps the server flake input and runs nixos-rebuild (paulgsc/dotfiles), so until then it is proven in code, not yet running.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "An ask rings nothing: the deploy folder is not among the folders home's pass reads, so the relay's timer is the only reader and the bell adds no pass for it; tested (the deploy relay, in the mailbox's core tests).",
+              "ref": "some-ui:apps/mailbox/src/roles.ts"
+            },
+            {
+              "class": "structural",
+              "says": "The relay's timer starts it 15 minutes after its last run ends (OnUnitInactiveSec), so ticks never stack and a day has at most 96, and a deploy pass ending starts one more; tested (the relay ticks every 15 minutes, never stacking; a deploy pass starts a relay tick when it ends). A boot adds one tick 5 minutes in (OnBootSec).",
+              "ref": "server:nix/modules/test.nix"
+            },
+            {
+              "class": "structural",
+              "says": "A tick with no new ask fetches no release and writes no marker (no_ask_reads_nothing_else); that it makes one listing from its cursor rests on RealSide::asks stopping at the first page that is not full, and no test counts its listings.",
+              "ref": "server:apps/envctl/src/relay.rs"
+            }
+          ],
+          "watch": {
+            "by": "none"
+          },
+          "amendments": [],
+          "tracked": "server#1326"
         }
       ]
     },
@@ -2627,7 +2819,11 @@
         "some-ui:apps/www/tests/record/call-recording.ts",
         "server:apps/servers/file_host/src/feeds",
         "server:apps/servers/file_host/src/handlers/feed_videos.rs",
-        "server:apps/servers/file_host/src/routes/feed_videos.rs"
+        "server:apps/servers/file_host/src/routes/feed_videos.rs",
+        "server:apps/servers/file_host/src/renders_again.rs",
+        "some-ui:apps/www/tests/record/asset.ts",
+        "some-ui:apps/www/tests/record/asset-make.ts",
+        "some-ui:apps/www/src/lib/renders/again"
       ],
       "modules": ["feed_videos", "renders"],
       "objectives": [
@@ -2800,7 +2996,7 @@
           "kind": "OA2",
           "property": "outcome",
           "claim": "Every week of the call home holds becomes a video within the render policy's caps, and a week that hasn't is tried again.",
-          "requirement": "Each week in call_week is written to call-weeks beside home's database, on its drive (STORAGE); once home's lane admits it (room for its peak above the floor, and no interactive work waiting: server:docs/home-compute.md, \"The lane\"), the render worker records it from the pinned stage with each scene said by home's Kokoro speaker, renders it, and moves each finished video's folder into renders/call/<key>/ on the same drive, whole, where a week of one video is keyed <from> and a week of several parts (template version 5) is one job a part, part 1 keyed <from> and part k <from>-p<k>, each failed, retried and resumed on its own; a render the lane pauses or stops resumes from its finished steps, and giving way is never itself a failure (an attempt that exits soon after a pause is run again, at most 3 times a job, then is a failure); a week that fails is left without a folder and tried again no sooner than an hour later, or, refused by the render policy (too long or too large), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937), once the lane admits it, keeping its finished steps; a week whose video would pass the render policy's length or size (set in the render worker) is refused before it is drawn or once it is made, which fails its attempt with the cap named (a video refused once made is removed then, never moved into place); no video moved into renders/call is deleted but by the owner letting its week go (CW8).",
+          "requirement": "Each week in call_week is written to call-weeks beside home's database, on its drive (STORAGE); once home's lane admits it (room for its peak above the floor, and no interactive work waiting: server:docs/home-compute.md, \"The lane\"), the render worker records it from the pinned stage with each scene said by home's Kokoro speaker, renders it, and moves each finished video's folder into renders/call/<key>/ on the same drive, whole, where a week of one video is keyed <from> and a week of several parts (template version 5) is one job a part, part 1 keyed <from> and part k <from>-p<k>, each failed, retried and resumed on its own; a render the lane pauses or stops resumes from its finished steps, and giving way is never itself a failure (an attempt that exits soon after a pause is run again, at most 3 times a job, then is a failure); a week that fails is left without a folder and tried again no sooner than an hour later, or, refused by the render policy (too long or too large) or because a scene or a burn-in doesn't fit the frame (overflow: the recorder names the scenes, server#977; a burn-in's, #3451), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937), once the lane admits it, keeping its finished steps; a week whose video would pass the render policy's length or size (set in the render worker) is refused before it is drawn or once it is made, which fails its attempt with the cap named (a video refused once made is removed then, never moved into place); no video moved into renders/call is deleted but by the owner letting its week go (CW8).",
           "verdict": "unproven",
           "conclusion": "Home rendered the real week of Oct 30 on Nov 7: all 36 scenes recorded, the video written and its folder moved into renders/call. The worker's own handling of a week is tested in CI, one pass at a time with a fake recorder: a failed week is left without a folder, keeps its work and is tried on the next pass, which reuses it; a finished week is moved in whole and its work removed; a pass over a finished week leaves it untouched; no cap on waiting work removes a video; a render starts only once the lane has seen its job, a pause freezes the recorder and what it started, and a stop kills them and the render resumes from its kept steps with the same bytes. Slack says when a week's attempt fails, naming the file that holds its whole output, when a week has waited 3 hours with no attempt, and when the worker has not passed for 4 hours, each tested by promtool; the CALL dashboard shows each. The test also holds (server#755) that the worker hands the recorder the render policy's caps, the pinned stage and home's speaker, for a week and for a preview; that a video past the size cap fails its week's attempt with the cap named and leaves no folder; that the stage and the speaker's base are pinned by digest and the recorders by a whole commit; and that the worker's own loop tries a failed week again by itself, no sooner than RETRY_AFTER after it failed, on a test clock. Not yet proven: the lane's pauses and stops with the real recorder (the test's is a fake), which only home can show.",
           "tracked": "some-ui#2659",
@@ -2859,6 +3055,11 @@
               "class": "measured",
               "says": "render-calls.sh, with a fake recorder, keeps a refused attempt's reason and numbers beside its failed log and does not try it again while its input, its job's caps, the render image, the speaker's image, the worker script and the brand files are unchanged, trying it at once when any changes (the script's sum is read when the worker starts); any other failure keeps the hourly retry; CI runs it on every pull request.",
               "ref": "server:infra/render/render-calls.test.sh"
+            },
+            {
+              "class": "structural",
+              "says": "A burn-in refused for not fitting is said with the overflow line and the ids of the scenes it is drawn over (notDrawnLines), read as the worker's refusal() reads them.",
+              "ref": "some-ui:packages/video-render/src/__tests__/render.test.ts"
             }
           ],
           "watch": {
@@ -2895,6 +3096,12 @@
               "change": "A video the render policy refuses (too long or too large) is no longer tried again every hour: it waits until what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files), then is tried at once (RF1, server#937). Every other failure keeps the hourly retry.",
               "why": "A refusal is decided by the same input, caps and image each time, so the hourly retry got the same refusal every hour, and a too-large one rendered in full each hour to be refused again (C501).",
               "decision": "https://github.com/paulgsc/some-ui/pull/3136#issuecomment-6955373765"
+            },
+            {
+              "on": "2026-11-23",
+              "change": "A video refused because a scene or a burn-in doesn't fit the frame is held until what it is made with changes, as server#977 has held a scene that doesn't fit since 2026-11-17; a burn-in that doesn't fit now says so with its scenes (#3451), so the same hold reaches it. Every other failure keeps the hourly retry.",
+              "why": "Whether a scene or a burn-in fits is the input's bytes and the image alone, so the hourly retry re-recorded every scene to get the same refusal; the recorder this job shares with the cards essay already holds it since #3451.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3452#issuecomment-7089630995"
             }
           ]
         },
@@ -3038,6 +3245,39 @@
             "server:apps/servers/file_host/src/call_weeks/pass.rs#every_week_held_is_written_for_the_render_worker_once",
             "server:apps/servers/file_host/src/call_weeks/render.rs#each_week_held_reads_as_rendered_waiting_or_failed"
           ]
+        },
+        {
+          "id": "CW9",
+          "kind": "OA3",
+          "property": "outcome",
+          "claim": "Running a render that couldn't finish again from the phone has at most one effect however often it is tapped, says where it stands from asked to made or stopped, and is refused, saying what still stops it, while something does.",
+          "requirement": "POST /feeds/:feed/videos/:key/produce with asset video, a paired phone's only, answers with the episode's Step: a burnt episode is put back in line for the render worker's next look, and asking again while it is asked, waiting or rendering answers the same and does nothing more; a cards essay home refused for takes it couldn't make out is looked at again by the cards pass only once none of its takes is still unheard, else 409 names those takes; a refusal by the render policy or for an item the essay names that home doesn't keep answers 409 and changes nothing; a made video is never made again. The phone offers the tap only once the takes needing attention are read and none the essay plays still waits, and follows the Step on the board until it is made or stops.",
+          "verdict": "holds",
+          "conclusion": "Shown in home's tests (paulgsc/server#1140): a burnt video is put back in line once and a refused one never moves; a cards essay home refused runs the pass now only once its takes no longer stop it, and while one is still unheard answers 409 naming it, re-checked rather than read from the stale refusal (paulgsc/server#1143); every answer is a Step whose times come from what is on the drive; only a paired phone asks. Shown in the phone's tests: the tap is offered only once nothing the essay plays still waits, and the Step is followed on the board, keeping every time home said.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "renders_again matches one closed Asset union, derives every path in one function, and answers with the episode's Step; a burnt video's failed log moves aside once, a refusal by the render policy never moves, and a refused cards essay is re-checked read-only before the pass is asked to run; tested.",
+              "ref": "server:apps/servers/file_host/src/renders_again.rs"
+            },
+            {
+              "class": "structural",
+              "says": "The phone's Run it again offers the tap only once the takes needing attention are read and none the essay plays still waits, reads every Step home can answer, and follows it on the board, keeping every time home said; tested.",
+              "ref": "some-ui:apps/www/src/lib/renders/again/model.ts"
+            }
+          ],
+          "watch": {
+            "by": "none"
+          },
+          "amendments": [],
+          "proof": [
+            "server:apps/servers/file_host/src/renders_again.rs#a_burnt_video_is_taken_once_and_a_refused_one_never_moves",
+            "server:apps/servers/file_host/src/renders_again.rs#a_cards_essay_home_refused_runs_the_pass_now_unless_it_is_still_refused",
+            "server:apps/servers/file_host/src/renders_again.rs#an_asset_is_one_of_three_and_a_step_says_its_conveyor",
+            "server:apps/servers/file_host/src/renders_again.rs#a_take_still_unheard_answers_409_naming_it",
+            "server:apps/servers/file_host/src/handlers/feed_videos.rs#only_a_paired_phone_asks_home_to_produce_an_asset",
+            "some-ui:apps/www/src/lib/renders/again/__tests__/model.test.ts#turns the button on once none of them waits"
+          ]
         }
       ]
     },
@@ -3165,19 +3405,10 @@
     },
     {
       "id": "pd-kept",
-      "name": "Home keeps every fill of Playoff Delta, and makes its video",
-      "why": "Playoff Delta's narration routine writes each week's fill (what is said over each scene) to paulgsc/testing, and the owner watches the week on the phone once home has made it (FEED4, #2647). Home keeps each fill and the season it was said over: a timer on home reads the repository's index of fills and stores each fill it lacks, with its season file as served then. Then home makes each voiced fill's video, as it makes the call's: its own Kokoro speaker says each scene, and its render worker records the pinned stage and renders it.",
+      "name": "Home keeps every fill of Playoff Delta's legacy show, and its videos until I let them go",
+      "why": "Playoff Delta's legacy show had a narration routine write each week's fill to paulgsc/testing, and home kept each fill with its season and made the voiced ones into videos (FEED4, #2647). The owner retired that show on 2026-12-05 (#3598): home no longer takes fills or renders them. What it took stays: every fill, each episode's YouTube link and the receipts of what the owner let go, and each video until the owner lets it go from My data.",
       "paths": [
-        "server:apps/servers/file_host/src/pd_fills",
         "server:crates/db/pd_fill",
-        "some-ui:packages/ui/playoff-delta/NARRATION-ROUTINE.md",
-        "some-ui:packages/ui/playoff-delta/scripts/narration.ts",
-        "server:apps/servers/file_host/src/call_weeks/render.rs",
-        "server:infra/render",
-        "server:infra/compose/call-render.yml",
-        "some-ui:infra/render/Dockerfile",
-        "some-ui:apps/www/stage",
-        "some-ui:apps/www/tests/record/playoff-delta.ts",
         "server:apps/servers/file_host/src/feeds",
         "server:apps/servers/file_host/src/handlers/feed_videos.rs",
         "server:apps/servers/file_host/src/routes/feed_videos.rs"
@@ -3201,7 +3432,7 @@
             {
               "class": "measured",
               "says": "A pass fetches only the fills home lacks, oldest first, and each season once; a refusal, a timeout, an unreadable, changed or oversized body are each counted by kind, the good fills are still kept, and the failed ones are asked again.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/pass.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/pass.rs"
             }
           ],
           "proof": [
@@ -3214,7 +3445,18 @@
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer takes fills: the legacy narration and its intake are retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer takes fills: the legacy narration and its intake are retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK2",
@@ -3240,11 +3482,22 @@
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": [],
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: The fills worker it watched is retired with the legacy show.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
           "proof": [
             "server:infra/prometheus/rules/home.test.yml#PlayoffDeltaFillsStale",
             "server:infra/prometheus/rules/home.test.yml#PlayoffDeltaFillsFailing"
-          ]
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "The fills worker it watched is retired with the legacy show. (some-ui#3598)"
+          }
         },
         {
           "id": "PK3",
@@ -3259,22 +3512,33 @@
             {
               "class": "measured",
               "says": "A second pass over the same index asks for the index alone, a season is fetched once a pass, and a failing source is asked again after 600, 1200 and 2400 s, then hourly.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/pass.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/pass.rs"
             }
           ],
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer reads the repository's fills: the intake is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer reads the repository's fills: the intake is retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK4",
           "kind": "RE9",
           "property": "work",
-          "claim": "What home keeps of Playoff Delta's fills grows by one fill a week in season, with its season, and is kept for good.",
-          "requirement": "pd_fill gains one row per fill (a legend and one per played week, per season and team), the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), never updated or deleted; nothing else is kept.",
+          "claim": "What home kept of Playoff Delta's legacy fills, each with its season, is kept for good, and no longer grows.",
+          "requirement": "pd_fill holds one row per fill home took before the legacy show retired on 2026-12-05 (a legend and one per played week, per season and team), the fill as served and its season file as served then, never updated or deleted; nothing adds a row any more.",
           "verdict": "holds",
-          "conclusion": "One row per episode, keyed by season, team and week, append-only by trigger: about 18 rows and 1.3 MB a season for one team. Shown in the store's tests.",
+          "conclusion": "One row per episode, keyed by season, team and week, append-only by trigger; the intake that added them is retired, so the table stays at the rows it holds. Shown in the store's tests.",
           "evidence": [
             {
               "class": "structural",
@@ -3295,14 +3559,21 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/storage.jsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-05",
+              "change": "The claim and requirement say the table no longer grows: the intake that added a fill a week is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
+            }
+          ]
         },
         {
           "id": "PK5",
           "kind": "OA2",
           "property": "outcome",
           "claim": "Every voiced fill of Playoff Delta home holds becomes a video within the render policy's caps, and one that hasn't is tried again.",
-          "requirement": "Each fill in pd_fill of a voiced version (2 on) is written with its season to playoff-delta-episodes beside home's database, on its drive (STORAGE), whole; once home's lane admits it, as the call's (server:docs/home-compute.md, \"The lane\"), the render worker records it from the pinned stage with each scene said by home's Kokoro speaker, renders it within the same caps as the call's, and moves the finished folder into renders/playoff-delta/<season>-<team>-<NN>/ on the same drive, whole; a render the lane pauses or stops resumes from its finished steps, and giving way is never itself a failure (an attempt that exits soon after a pause is run again, at most 3 times a job, then is a failure); an episode that fails is left without a folder and tried again no sooner than an hour later, or, refused by the render policy (too long or too large), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937), once the lane admits it, keeping its finished steps; a fill written for the owner's own voice (version 1) is kept and never rendered, never failed; no finished video is deleted.",
+          "requirement": "Each fill in pd_fill of a voiced version (2 on) is written with its season to playoff-delta-episodes beside home's database, on its drive (STORAGE), whole; once home's lane admits it, as the call's (server:docs/home-compute.md, \"The lane\"), the render worker records it from the pinned stage with each scene said by home's Kokoro speaker, renders it within the same caps as the call's, and moves the finished folder into renders/playoff-delta/<season>-<team>-<NN>/ on the same drive, whole; a render the lane pauses or stops resumes from its finished steps, and giving way is never itself a failure (an attempt that exits soon after a pause is run again, at most 3 times a job, then is a failure); an episode that fails is left without a folder and tried again no sooner than an hour later, or, refused by the render policy (too long or too large) or because a scene or a burn-in doesn't fit the frame (overflow: the recorder names the scenes, server#977; a burn-in's, #3451), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937), once the lane admits it, keeping its finished steps; a fill written for the owner's own voice (version 1) is kept and never rendered, never failed; no finished video is deleted.",
           "verdict": "unproven",
           "conclusion": "Shown in home's tests: each voiced fill is written for the worker once, whole, with its season, and one for your voice never is; each reads as rendered, waiting or failed, apart from yours. Slack says when an episode's attempt fails, naming the file that holds its whole output, and when one has waited 3 hours with no attempt, each tested by promtool. The worker's own job is rehearsed against a stand-in recorder, not tested, and no real week has rendered on home yet: the first voiced fill is the routine's of Tuesday Nov 10.",
           "tracked": "some-ui#2659",
@@ -3310,7 +3581,7 @@
             {
               "class": "measured",
               "says": "A voiced fill is written to the worker's folder once, byte for byte with its season, through a temporary folder; a version 1 fill is never written; an episode already written is left alone.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/render.rs"
             },
             {
               "class": "structural",
@@ -3325,7 +3596,7 @@
             {
               "class": "structural",
               "says": "file_host reads each minute which voiced fills have no video and which last failed, from the worker's folders on the same drive; PlayoffDeltaRenderFailed and PlayoffDeltaRenderOverdue fire on them, each tested by promtool in CI, and CallRenderWorkerStale covers the worker that runs both jobs.",
-              "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+              "ref": "https://github.com/paulgsc/server/blob/acdde78878b2b6721de7ec7a5398c524b78fd2d9/apps/servers/file_host/src/pd_fills/render.rs"
             },
             {
               "class": "structural",
@@ -3341,6 +3612,11 @@
               "class": "structural",
               "says": "Playoff Delta's job fails, is held and is tried again through the same render_one, failed_recently and held_by as the call's and the Rust Rounds essay's, which render-calls.test.sh measures: a refusal is held until its input, its caps, the render image, the speaker's image, the worker script or the brand files change, and every other failure keeps the hourly retry.",
               "ref": "server:infra/render/render-calls.sh"
+            },
+            {
+              "class": "structural",
+              "says": "A burn-in refused for not fitting is said with the overflow line and the ids of the scenes it is drawn over (notDrawnLines), read as the worker's refusal() reads them.",
+              "ref": "some-ui:packages/video-render/src/__tests__/render.test.ts"
             }
           ],
           "watch": {
@@ -3359,8 +3635,24 @@
               "change": "A video the render policy refuses (too long or too large) is no longer tried again every hour: it waits until what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files), then is tried at once (RF1, server#937). Every other failure keeps the hourly retry.",
               "why": "A refusal is decided by the same input, caps and image each time, so the hourly retry got the same refusal every hour, and a too-large one rendered in full each hour to be refused again (C501).",
               "decision": "https://github.com/paulgsc/some-ui/pull/3136#issuecomment-6955373765"
+            },
+            {
+              "on": "2026-11-23",
+              "change": "A video refused because a scene or a burn-in doesn't fit the frame is held until what it is made with changes, as server#977 has held a scene that doesn't fit since 2026-11-17; a burn-in that doesn't fit now says so with its scenes (#3451), so the same hold reaches it. Every other failure keeps the hourly retry.",
+              "why": "Whether a scene or a burn-in fits is the input's bytes and the image alone, so the hourly retry re-recorded every scene to get the same refusal; the recorder this job shares with the cards essay already holds it since #3451.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3452#issuecomment-7089630995"
+            },
+            {
+              "on": "2026-12-05",
+              "change": "Retired: Home no longer renders the legacy show's fills: its render lane is retired.",
+              "why": "The owner retired the legacy Playoff Delta show on 2026-12-05: \"Pause the current Playoff Delta routine. We'll completely rework the Playoff Delta workspace, and what's on the APK, to this format\" (the conversation essays, #3598).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3598#issuecomment-7430784271"
             }
-          ]
+          ],
+          "retired": {
+            "on": "2026-12-05",
+            "why": "Home no longer renders the legacy show's fills: its render lane is retired. (some-ui#3598)"
+          }
         },
         {
           "id": "PK6",
@@ -3397,7 +3689,7 @@
     {
       "id": "template-preview",
       "name": "A preview of a template, made by home and gone by itself",
-      "why": "The call and Playoff Delta render once a week, so a change to a template (its look, captions, music bed, mark) was first seen in a real episode. A preview lets the owner see it the same day: Preview on the template's page asks home, home makes a 15-30 s video of the template from its sample through the same steps as an episode, and the phone brings it over to play. It is a derived throwaway from sample data, never an episode, so home deletes it on its own (the owner, #2757).",
+      "why": "The call and the essays render once a week, so a change to a template (its look, captions, music bed, mark) was first seen in a real episode. A preview lets the owner see it the same day: Preview on the template's page asks home, home makes a 15-30 s video of the template from its sample through the same steps as an episode, and the phone brings it over to play. It is a derived throwaway from sample data, never an episode, so home deletes it on its own (the owner, #2757).",
       "paths": [
         "some-ui:packages/video-render/src/preview.ts",
         "some-ui:apps/www/tests/record/preview.ts",
@@ -3431,7 +3723,7 @@
             },
             {
               "class": "structural",
-              "says": "The recorder renders each template's preview from its sample in code, Playoff Delta's said from a fixed fill that passes the narration's check, and marks every frame as a preview of sample data.",
+              "says": "The recorder renders each template's preview from its sample in code and marks every frame as a preview of sample data.",
               "ref": "some-ui:apps/www/tests/record/preview.ts"
             },
             {
@@ -3521,7 +3813,11 @@
         "server:apps/servers/file_host/src/handlers/feed_videos.rs",
         "server:apps/servers/file_host/src/routes/feed_videos.rs",
         "some-ui:packages/video-render/src/essay.ts",
+        "some-ui:packages/video-render/src/essay-reads.ts",
+        "some-ui:packages/video-render/src/essay-voices.ts",
+        "some-ui:packages/video-render/src/essay-scenes.ts",
         "some-ui:packages/video-render/src/interview-essay.ts",
+        "some-ui:packages/video-render/src/interview-essay-fit.ts",
         "some-ui:packages/ui/interview-week",
         "some-ui:apps/www/src/lib/web-surface/call",
         "some-ui:apps/www/tests/record/essay.ts",
@@ -3588,7 +3884,7 @@
           "kind": "OA2",
           "property": "outcome",
           "claim": "Every essay home holds becomes a video within the render policy's caps, each answer playing exactly its take, whole, and a week that hasn't is tried again.",
-          "requirement": "Once home's lane admits it, the render worker's rust-essay job records the pinned stage's /essay with the tutor said by home's Kokoro speaker and each answer scene playing its take whole (its length the scene's), renders it within the render policy's caps (60 minutes, shared with the interview-essay job, C780, server#1024; 500 MB; a 2,048 MB step cache), and moves the finished folder into renders/rust-essay/<week>/ on the database's drive, whole; the recorder checks the takes again and refuses a missing, doubled or stray one before anything is drawn, setting aside unplayed a take of an answer the essay marks as one home couldn't make out; a failed week is left without a folder, keeps its finished steps and is tried again no sooner than an hour later, or, refused by the render policy (too long or too large), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937).",
+          "requirement": "Once home's lane admits it, the render worker's rust-essay job records the pinned stage's /essay with the tutor said by home's Kokoro speaker and each answer scene playing its take whole (its length the scene's), renders it within the render policy's caps (60 minutes, shared with the interview-essay job, C780, server#1024; 500 MB; a 2,048 MB step cache), and moves the finished folder into renders/rust-essay/<week>/ on the database's drive, whole; the recorder checks the takes again and refuses a missing, doubled or stray one before anything is drawn, setting aside unplayed a take of an answer the essay marks as one home couldn't make out; a failed week is left without a folder, keeps its finished steps and is tried again no sooner than an hour later, or, refused by the render policy (too long or too large) or because a scene or a burn-in doesn't fit the frame (overflow: the recorder names the scenes, server#977; a burn-in's, #3451), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937).",
           "verdict": "unproven",
           "conclusion": "Structural and measured: the recorder is tested in paulgsc/some-ui and rendered once locally, and the worker's essay job with a fake recorder in CI; no essay has yet been rendered on home, which only home can show.",
           "tracked": "some-ui#2691",
@@ -3596,7 +3892,7 @@
             {
               "class": "structural",
               "says": "record:essay refuses, before anything is drawn, a take missing for an answered ticket, two for one, or one for a ticket left silent, and sets aside unplayed one for an answer marked as a take home couldn't make out (essayTakeFiles); it lays each owner's take whole in its answer scene, named as no speech model's (essayCutList); each tested.",
-              "ref": "some-ui:packages/video-render/src/essay.ts"
+              "ref": "some-ui:packages/video-render/src/essay-scenes.ts"
             },
             {
               "class": "measured",
@@ -3617,6 +3913,16 @@
               "class": "measured",
               "says": "render-calls.sh, with a fake recorder, keeps a refused attempt's reason and numbers beside its failed log and does not try it again while its input, its job's caps, the render image, the speaker's image, the worker script and the brand files are unchanged, trying it at once when any changes (the script's sum is read when the worker starts); any other failure keeps the hourly retry; CI runs it on every pull request.",
               "ref": "server:infra/render/render-calls.test.sh"
+            },
+            {
+              "class": "structural",
+              "says": "A burn-in refused for not fitting is said with the overflow line and the ids of the scenes it is drawn over (notDrawnLines), read as the worker's refusal() reads them.",
+              "ref": "some-ui:packages/video-render/src/__tests__/render.test.ts"
+            },
+            {
+              "class": "measured",
+              "says": "An interview essay its finish accepts has no scene the stage's frame overflows (EF2): the model sets each scene at the largest size it fits, clamps a transcript or script past the smallest, and the finish refuses the rest, naming the scene and what to shorten, before the essay is put; the ui-fit spec draws the sample, every text at the most it accepts and every take far past what the frame holds, on the real stage, and CI runs it, in home's render image, on every pull request that touches what it draws.",
+              "ref": "some-ui:apps/www/tests/ui-fit/interview-essay-fit.spec.ts"
             }
           ],
           "watch": {
@@ -3646,6 +3952,12 @@
               "change": "Both essays, Rust Rounds and the mock interview, may run 60 minutes, one cap shared (C780, moving C500; server#1024); the size and step-cache caps are unchanged.",
               "why": "Interview takes now stop at 3 minutes (C735, #3289), so a full week of 10 takes runs about 45 minutes with its scenes, past the 15 minutes C500 kept for it. The owner ruled that duration limits are suggestions to move with the story: \"just update the duration limit or retire it altogether.\" At the measured rates an hour is about 280 MB finished and 990 MB of segments, under every cap.",
               "decision": "https://github.com/paulgsc/some-ui/issues/3197#issuecomment-7017379818"
+            },
+            {
+              "on": "2026-11-23",
+              "change": "A video refused because a scene or a burn-in doesn't fit the frame is held until what it is made with changes, as server#977 has held a scene that doesn't fit since 2026-11-17; a burn-in that doesn't fit now says so with its scenes (#3451), so the same hold reaches it. Every other failure keeps the hourly retry.",
+              "why": "Whether a scene or a burn-in fits is the input's bytes and the image alone, so the hourly retry re-recorded every scene to get the same refusal; the recorder this job shares with the cards essay already holds it since #3451.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3452#issuecomment-7089630995"
             }
           ]
         },
@@ -3654,9 +3966,9 @@
           "kind": "OA6",
           "property": "outcome",
           "claim": "An essay that fails to render, waits too long, is refused, or a worker that keeps failing, reads as such to the owner rather than as a quiet week.",
-          "requirement": "Slack is told when a week's essay render fails (RustEssayRenderFailed, naming renders/rust-essay-worker/<week>.failed.log on home's database drive), when a held essay has waited unrendered (RustEssayRenderOverdue), when an essay is refused (RustEssayRefused, naming <week>.refused.log), and when the rust_essays worker keeps failing (RustEssaysFailing); the Renders page shows a failed entry.",
+          "requirement": "Slack is told when a week's essay render fails (RustEssayRenderFailed, naming renders/rust-essay-worker/<week>.failed.log on home's database drive), when a held essay has waited unrendered (RustEssayRenderOverdue), when an essay is refused (RustEssayRefused, naming <week>.refused.log), when the rust_essays worker keeps failing (RustEssaysFailing), and when a week's owed essay is past its Monday and has never reached the worker (RustEssayOverdue, InterviewEssayOverdue); the Renders page shows a failed entry, and keeps an owed essay under Coming once its Monday has passed, said late, with what it waits on where home knows (a refused essay, a take home couldn't hear or is still hearing, a week not final, nothing written).",
           "verdict": "unproven",
-          "conclusion": "Structural: the four alerts and their promtool tests are on home's rules, and the Renders page names an essay's failed entry as Studio names the essay (RR17); no essay has yet failed on home, which only home can show.",
+          "conclusion": "Structural: the four alerts on a given essay and their promtool tests are on home's rules, and the Renders page names an essay's failed entry as Studio names the essay (RR17), and says an owed essay late with what it waits on; the two alerts on an owed essay that never reached the worker and their promtool tests are on home's rules too (server#1155); no essay has yet failed on home, which only home can show.",
           "tracked": "some-ui#2691",
           "evidence": [
             {
@@ -3673,13 +3985,30 @@
               "class": "structural",
               "says": "The Renders page names each render, a Rust Rounds essay's failed one included, by Studio's own names for its feed and episode (FEED_FACTS, FEED_WORDS), whose essay names are tested.",
               "ref": "some-ui:apps/www/src/lib/renders/words.ts"
+            },
+            {
+              "class": "structural",
+              "says": "RustEssayOverdue and InterviewEssayOverdue fire on the board's own Coming read once an owed essay's Monday has passed and it was never given to the worker, each tested by promtool in CI (home.test.yml); CallWeekOverdue says the same of the call's week.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The Renders page keeps an owed video under Coming once its day has passed, says it is late and what it waits on in the owner's words, and leads to Needs your attention for a take home couldn't hear; its words and its read of an older home are tested.",
+              "ref": "some-ui:apps/www/src/lib/renders/__tests__/words.test.ts"
             }
           ],
           "watch": {
             "by": "alert",
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-11-24",
+              "change": "The requirement widens to an owed essay that never reached the worker: two alerts (RustEssayOverdue, InterviewEssayOverdue) once its Monday has passed, and the Renders page keeping it under Coming, late, with what it waits on.",
+              "why": "The owner raised the promise (2026-11-24, #3478): Monday came, the essays didn't, and nothing said why. It covered only the worker's folders, so an essay the routine never wrote, or one held by a take home couldn't hear, left Coming on the Tuesday (as C387 chose) and fired nothing (#3480).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3478"
+            }
+          ]
         },
         {
           "id": "EV4",
@@ -3895,15 +4224,15 @@
           "id": "CE1",
           "kind": "OA2",
           "property": "outcome",
-          "claim": "Every essay paulgsc/testing's cards index lists becomes one video on home, drawn from its cut list alone, or is refused and said, or is withdrawn for good once a take it plays is deleted; one that failed is tried again.",
-          "requirement": "Home reads paulgsc/testing's cards/index.json hourly and keeps each essay it lacks, as first served, then writes it as <key>.json for the render worker, and, for a spoken card, the takes it names with their transcripts, in <key>.takes/, waiting while a take is not heard yet and refusing one home didn't hear or that is missing (take-unheard, take-missing; server#1054), withdraws the essay for good when a take its spoken cards play is deleted from My data or its recording let go, whether it was never given, its render has not started, is under way or is done (both receipts in cards_essay_video_deletion, cause take-deleted, naming the note, then its input, takes, video and work folders go within a minute, and a video a render under way finishes later goes the next minute; it is never given again, no list shows it and its video routes answer 404; server#1055), takes it back before its video is made when a take it was given is otherwise no longer on home (the account gone), lets an essay wait rather than refuse it while no one's takes are on home, and drops those copies once the video is made; the render worker's cards-essay job runs record:cards on it, which refuses a file that isn't a cards essay (parseCardsEssay: its key not its stamp's day, another series, a scene that isn't a card or a screen of the app (a snip or a Clips Library frame), a screen on a spoken card, plays a take outside a spoken card's owner turn, or a cue or stands on an image, and captions; in a spoken version, no intro, a scene with no narration, a scene with no chapter line before any scene opened a chapter (C1027), a line the speaker can't say, or words past ten minutes; a spoken card, one to six exchanges each of one Kokoro turn and one owner turn, refused before cheat-sheet v3, with burn-ins, with two turns in one voice, with a Kokoro question that assesses, with a bad or overlong id or a clashing scene id, or with an introduction anywhere but first), and an essay showing a screen home didn't hand beside it in <key>.snips/ or <key>.clips/ (as every snip is until home hands snips, SNIPS2 some-ui#3116), a snip of another commit than its bundle, a snip picture not its record's, a frame that isn't a PNG, or a part its snip doesn't name, before anything is drawn or said, has home's speaker say each line of a spoken essay, and keeps cards.mp4, cut-list.json, essay.json and shot-times.json in the essay's folder; a failed essay keeps its finished steps and takes and is tried again, or, refused by the render policy (too long or too large), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937).",
+          "claim": "Every essay paulgsc/testing's cards index lists becomes one video on home, drawn from its cut list alone, or is refused and said, or is withdrawn for good once a take it plays is deleted, or, before its video is made, is let go for good once a later essay of its slug is held; one that failed is tried again.",
+          "requirement": "Home reads paulgsc/testing's cards/index.json hourly and keeps each essay it lacks, as first served, then writes it as <key>.json for the render worker, and, for a spoken card, the takes it names with their transcripts, in <key>.takes/, waiting while a take is not heard yet and refusing one home didn't hear or that is missing (take-unheard, take-missing; server#1054), withdraws the essay for good when a take its spoken cards play is deleted from My data or its recording let go, whether it was never given, its render has not started, is under way or is done (both receipts in cards_essay_video_deletion, cause take-deleted, naming the note, then its input, takes, video and work folders go within a minute, and a video a render under way finishes later goes the next minute; it is never given again, no list shows it and its video routes answer 404; server#1055), takes it back before its video is made when a take it was given is otherwise no longer on home (the account gone), lets an essay wait rather than refuse it while no one's takes are on home, and drops those copies once the video is made; lets an essay go for good once it holds a later essay of its slug (the same subject checked again, under a new day) and the older has no video, whatever its state, unless a render of it is under way, it has a recorded link or its folders can't be read: both receipts in cards_essay_video_deletion, cause superseded, naming no one, so it is never given again, its refusal goes, no list or alert counts it and the worker's copy goes within a minute, while a made video is never let go (server#1285); the render worker's cards-essay job runs record:cards on it, which refuses a file that isn't a cards essay (parseCardsEssay: its key not its stamp's day, another series, a scene that isn't a card or a screen of the app (a snip, a Clips Library frame, a public page or a walk), a screen on a spoken card, plays a take outside a spoken card's owner turn, or a cue or stands on an image, and captions; in a spoken version, no intro, a scene with no narration, a scene with no chapter line before any scene opened a chapter (C1027), a line the speaker can't say, or words past twelve minutes; a spoken card, one to six exchanges each of one Kokoro turn and one owner turn, refused before cheat-sheet v3, with burn-ins, with two turns in one voice, with a Kokoro question that assesses, with a bad or overlong id or a clashing scene id, or with an introduction anywhere but first), and an essay showing a screen home didn't hand beside it in <key>.snips/, <key>.clips/, <key>.pages/ or <key>.walks/ (as every snip is until home hands snips, SNIPS2 some-ui#3116; a public page home hands from the successful Public Pages Capture run each scene names, checked whole by SHA256SUMS, or refuses the essay page-gone or page-missing, server#1144), a snip of another commit than its bundle, a page whose picture is of another address or moment than its scene says, a snip picture not its record's, a frame that isn't a PNG, or a part its snip doesn't name, before anything is drawn or said, has home's speaker say each line of a spoken essay, and keeps cards.mp4, cut-list.json, essay.json and shot-times.json in the essay's folder; a failed essay keeps its finished steps and takes and is tried again, or, refused by the render policy (too long or too large) or because a scene or a burn-in doesn't fit the frame (overflow: the recorder names the scenes, server#977; a cheat sheet's rows, CH1 some-ui#3451), once what it is made with changes (its input, its caps, the render image, the speaker's image, the worker script or the brand files; RF1, server#937).",
           "verdict": "unproven",
-          "conclusion": "Structural on the some-ui side: cards-check and the recorder are tested, and both showcase essays were recorded locally from the stage build, the same bytes twice. Home's side (the keeper that reads the index and the render worker's cards-essay job) comes with server#854, and nothing has rendered on home yet.",
+          "conclusion": "Structural on the some-ui side: cards-check and the recorder are tested, and both showcase essays were recorded locally from the stage build, the same bytes twice. Home's side (the keeper that reads the index and the render worker's cards-essay job) comes with server#854, and no essay has been made on home yet.",
           "tracked": "some-ui#2979",
           "evidence": [
             {
               "class": "structural",
-              "says": "parseCardsEssay refuses a key that isn't its stamp's day, a series that isn't a cards series, a scene that isn't a card or a screen of the app, a screen on a spoken card, plays a take outside a spoken card's owner turn, or a cue or stands on an image, and captions, and in a spoken version (cheat-sheet v2, #3021) an essay with no intro, a scene that says nothing, an intro or close out of place, a line the speaker can't say, and words past ten minutes; a spoken card, one to six exchanges each of one Kokoro turn and one owner turn, refused before cheat-sheet v3, with burn-ins, with two turns in one voice, with a Kokoro question that assesses, with a bad or overlong id or a clashing scene id, and with an introduction anywhere but first (spoken-card.test.ts); cardsFolderProblems refuses an index out of order, a newest essay that is silent, an essay it lists that is missing, pins a version of its series the checkout lacks or asks that series for what it lacks (resolve), and one it forgets; each tested.",
+              "says": "parseCardsEssay refuses a key that isn't its stamp's day, a series that isn't a cards series, a scene that isn't a card or a screen of the app, a screen on a spoken card, plays a take outside a spoken card's owner turn, or a cue or stands on an image, and captions, and in a spoken version (cheat-sheet v2, #3021) an essay with no intro, a scene that says nothing, an intro or close out of place, a line the speaker can't say, and words past twelve minutes; a spoken card, one to six exchanges each of one Kokoro turn and one owner turn, refused before cheat-sheet v3, with burn-ins, with two turns in one voice, with a Kokoro question that assesses, with a bad or overlong id or a clashing scene id, and with an introduction anywhere but first (spoken-card.test.ts); cardsFolderProblems refuses an index out of order, a newest essay that is silent, an essay it lists that is missing, pins a version of its series the checkout lacks or asks that series for what it lacks (resolve), and one it forgets; each tested.",
               "ref": "some-ui:packages/video-render/src/cards-essay.ts"
             },
             {
@@ -3920,6 +4249,16 @@
               "class": "structural",
               "says": "The cards-essay job fails, is held and is tried again through the same render_one, failed_recently and held_by as the call's and the Rust Rounds essay's, which render-calls.test.sh measures: a refusal is held until its input, its caps, the render image, the speaker's image, the worker script or the brand files change, and every other failure keeps the hourly retry.",
               "ref": "server:infra/render/render-calls.sh"
+            },
+            {
+              "class": "structural",
+              "says": "A cheat sheet of up to six rows, each holding at every count in its frame, at their default times, is never refused for fitting (CH1).",
+              "ref": "some-ui:packages/ui/burn-ins/src/lib/__tests__/cheat-sheet.test.ts"
+            },
+            {
+              "class": "structural",
+              "says": "A burn-in refused for not fitting is said with the overflow line and the ids of the scenes it is drawn over (notDrawnLines), read as the worker's refusal() reads them.",
+              "ref": "some-ui:packages/video-render/src/__tests__/render.test.ts"
             }
           ],
           "watch": {
@@ -3961,6 +4300,36 @@
               "change": "record:cards refuses a spoken essay's scene with no chapter line only when no scene before it opened a chapter: a chapter of several scenes says its chapter line at its first scene, and the rest say their narration alone (C1027). Before, every scene needed one.",
               "why": "The owner ruled that chapter cards are silent, and a chapter spanning several cards was said and marked once per card. The owner agreed to C1027 on 2026-11-21 (\"yes, (b) for chapters\"), for the open-question essay.",
               "decision": "https://github.com/paulgsc/some-ui/issues/3387#issuecomment-7071327345"
+            },
+            {
+              "on": "2026-11-23",
+              "change": "A cards essay refused because a scene or a burn-in doesn't fit the frame is held until what it is made with changes, as server#977 has held a scene that doesn't fit since 2026-11-17; a burn-in that doesn't fit now says so with its scenes, so the same hold reaches it, and a cheat sheet's row count no longer causes one (CH1). Every other failure keeps the hourly retry.",
+              "why": "Whether a burn-in fits is the essay's bytes and the image alone, so the hourly retry re-recorded every scene to get the same refusal (home-database-safety-2026-11-21).",
+              "decision": "https://github.com/paulgsc/some-ui/pull/3451#issuecomment-7089034061"
+            },
+            {
+              "on": "2026-11-23",
+              "change": "A cards essay may show a public page, photographed logged out, as it shows a snip (#3395, C1420): each scene names the Public Pages Capture run that took it, home fetches that run's bundle (one day on GitHub) and hands the pictures in <key>.pages/, and refuses the essay page-gone (the run isn't a successful capture of this workflow, its bundle expired or was refused, or the scene's picture isn't in it at its address and moment) or page-missing (no token, or a scene no capture can make). The outcome claim is unchanged.",
+              "why": "The owner approved the open-question essay, whose five page scenes paulgsc/testing's guard refuses to carry, so they reach home the snips' way.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3387#issuecomment-7090141095"
+            },
+            {
+              "on": "2026-11-24",
+              "change": "cards-check and home's recorder refuse a spoken essay past twelve minutes by its words, up from ten (C1426, which moves C373). The outcome claim is unchanged.",
+              "why": "The owner bounded the \"it didn't run\" diagnosis essay at \"at most 12 minutes\"; a ten-minute bound would cut it.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3476"
+            },
+            {
+              "on": "2026-11-24",
+              "change": "A cards essay may play a walk through the app as a screen in motion (#3476, C1427): each scene names the Snips Capture run that walked it, its app and its steps; home fetches that run's walks-bundle-<run> as it fetches a pages bundle and hands the walks in <key>.walks/, and refuses the essay walk-gone or walk-missing. The outcome claim is unchanged.",
+              "why": "The owner asked that an essay about the app show it used, in motion, not described (#3476).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3476"
+            },
+            {
+              "on": "2026-11-29",
+              "change": "Home lets an essay go for good once it holds a later essay of its slug and the older has no video, whatever its state: a superseded receipt, so the older is never given again, its refusal goes, no list or alert counts it, and the worker's copy goes; a made video is never let go (server#1285, C1642, C1643). The page-gone and walk-gone remedies now say to write the essay again under a later day of the same slug. It holds back on any doubt: a render under way, a recorded link, or a folder it can't read.",
+              "why": "Home keeps an essay as first served, so naming a new capture run's pictures in the same file never reached home, and an essay refused page-gone (merge-queue-2026-11-23, its capture artifact expired) stayed red for good. The owner chose a new key and the old one retired.",
+              "decision": "https://github.com/paulgsc/server/issues/1285"
             }
           ]
         },
@@ -4326,6 +4695,10 @@
       "why": "Pairing, passkeys and the account: each step answers at once, or the ceremony starts again."
     },
     {
+      "module": "conversations",
+      "why": "A conversation essay's record and its previews (paulgsc/server#1243, HOST16-S): each read answers with the record or the previews home holds now, and each write with where the event was kept, or why the record's step refused it, in which case nothing is kept."
+    },
+    {
       "module": "curriculum",
       "why": "Reads lessons; the answer is the outcome."
     },
@@ -4356,6 +4729,10 @@
     {
       "module": "mood_events",
       "why": "Mood events in and out; each write answers with what it kept."
+    },
+    {
+      "module": "phrases",
+      "why": "Looks a hunch's words up in home's meaning index (KP4, paulgsc/server#1261); the answer is the outcome: the phrases that do it, or that home kept the hunch in the same request."
     },
     {
       "module": "readiness",
@@ -4412,8 +4789,8 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips, site-assets), body <= MAX_BODY_BYTES = 1,048,576 (a site picture <= PICTURE_MAX_BYTES = 786,432); a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row. A site picture (site-assets, C1071) is never archived: its row and bytes go when home puts a newer one of its kind, with no `archived` row, so the folder holds at most one clip and one still, at most 1.5 MiB",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, pickup, picked, snips, deploy, deployed), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived. Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits MAILBOX_ARCHIVE_DAYS, >= 30); metadata moves to `archived`, except files in pickup and picked, which are not archived and stay live until server#850 decides (C303). Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
     {
@@ -4465,7 +4842,7 @@
     {
       "store": "phone:data-authority",
       "class": "record",
-      "growth": "bounded: one value (the data authority chosen and the reporting flag), replaced on each change (`some-ui.authority.v1`).",
+      "growth": "bounded: one value (the data authority chosen), replaced on each change (`some-ui.authority.v1`).",
       "family": "what-is-kept"
     },
     {
@@ -4713,13 +5090,6 @@
       "family": "what-is-kept"
     },
     {
-      "store": "phone:presence_leases",
-      "class": "telemetry",
-      "growth": "bounded: 16 contexts (MAX_LEASES_PER_SUBJECT), oldest trimmed.",
-      "horizon": "trimmed to 16 newest",
-      "family": "study-nudge"
-    },
-    {
       "store": "phone:read-aloud-feedback",
       "class": "record",
       "growth": "bounded: the two end-of-sitting answers ('Too easy', 'Too many repeats'), each null or a time (`topik:read-aloud-feedback`).",
@@ -4960,8 +5330,8 @@
     {
       "store": "server:activity_outcome",
       "class": "record",
-      "growth": "Per activity block played (one row per block, idempotent on (session_id, block_index)); \"a daily learner writes a few thousand rows a year\" (outcome_repo constant doc); steady state is rate x 1 year.",
-      "horizon": "365 days from ended_at, pruned by OutcomeRepository::prune (crates/db/outcome/src/repository.rs) from the waker's sweep_history (apps/servers/file_host/src/nudge/sweep.rs), at most RETENTION_SWEEP_LIMIT=500 rows per pass; only while NUDGE_ENABLED is on",
+      "growth": "Per activity block played (one row per block, idempotent on (session_id, block_index)); \"a daily learner writes a few thousand rows a year\" (outcome_repo constant doc); grows with use, unbounded.",
+      "horizon": "none: kept for good (owner, 2026-11-29, server#492); reads count the last 365 days (ACTIVITY_OUTCOME_READ_DAYS); leaves with its account",
       "family": "study-nudge"
     },
     {
@@ -5034,7 +5404,7 @@
     {
       "store": "server:pd_fill",
       "class": "record",
-      "growth": "One row per fill of Playoff Delta home takes from paulgsc/testing (a legend and one per played week, about 18 a season per team): the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), each with its SHA-256; append-only, triggers abort UPDATE and DELETE.",
+      "growth": "One row per fill of Playoff Delta's legacy show home took from paulgsc/testing until the show retired on 2026-12-05 (a legend and one per played week), no longer growing: the fill as served (about 2 to 3 KB) and its season file as served then (45 KB at week 8 of 2026, about 90 KB by its last week), each with its SHA-256; append-only, triggers abort UPDATE and DELETE.",
       "family": "pd-kept"
     },
     {
@@ -5112,8 +5482,8 @@
     {
       "store": "server:intervention_log",
       "class": "telemetry",
-      "growth": "Per nudge the waker decides to send: one small row (JSON StudyAction), at most one per subject per REFRACTORY (20 h); steady state is rate x 90 days.",
-      "horizon": "90 days from decided_at, pruned by EngagementRepository::prune_intervention_log (crates/db/engagement/src/repository.rs) from the waker's sweep_history (nudge/sweep.rs), <=500 rows per pass, only while NUDGE_ENABLED; release() also deletes a claimed row nothing was delivered for",
+      "growth": "Per nudge the waker decides to send: one small row (JSON StudyAction), at most one per subject per REFRACTORY (20 h); grows with use, unbounded.",
+      "horizon": "none: kept for good (owner, 2026-11-29, server#492); release() deletes a claimed row nothing was delivered for",
       "family": "study-nudge"
     },
     {
@@ -5228,6 +5598,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "server:phrase_hunch",
+      "class": "record",
+      "growth": "Per hunch the owner asked KPLAY's shop that no phrase did (KP4, paulgsc/server#1261): one row (the phone's name for the hunch <= 64 chars, the owner's words <= 200 chars, when), at most one per hunch however often it is sent; append-only (UPDATE aborts); a hit writes nothing. A few a day at most, by hand.",
+      "horizon": "kept for good: the owner's history, read by KP5's routine; it goes only with the account",
+      "family": "what-is-kept"
+    },
+    {
       "store": "server:presence_leases",
       "class": "telemetry",
       "growth": "bounded: at most MAX_LEASES_PER_SUBJECT = 16 contexts per subject; a renewal upserts observed_at, a 17th context trims the oldest.",
@@ -5333,6 +5710,13 @@
       "class": "record",
       "growth": "Per note the phone leaves on a feed's episode (SFEED6, paulgsc/some-ui#2745; paulgsc/server invariant 38): its feed, episode, moment, one to fourteen categories from the fixed set, the take's voice-note id or null, when written and when it reached home; one row per id, append-only, body <= BODY_CEILING = 16 KiB; each is filed once for the mailbox's feedback folder as it arrives.",
       "horizon": "kept for good: no delete and no switch (the owner's ruling on ask paulgsc/some-ui#2749); it goes only with the account",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "server:conversation_event",
+      "class": "record",
+      "growth": "Per event of a conversation essay's record (HOST16-S, paulgsc/server#1243; some-ui.conversation/2, #3573; paulgsc/server invariant 40): one row per topic, point, podcast version, flag, withdrawal, measure, green light, notes or preview approval, the event as sent, numbered without a gap per conversation; body <= BODY_CEILING = 1 MiB, and a version of at most 40 turns is the largest; append-only (UPDATE aborts), and a refused event is never written.",
+      "horizon": "kept for good: the record is the owner's (CLAUDE.md, \"Never lose the record\"); it goes only with the account",
       "family": "what-is-kept"
     },
     {
@@ -6141,20 +6525,20 @@
     {
       "id": "study-nudge",
       "name": "Study nudges",
-      "why": "The phone tells home when it is present and what it did; home's waker decides when to nudge and sends the nudge by push.",
+      "why": "Home's waker decides when to nudge and sends the nudge by push. Since #3691 and #3690 no client feeds it, and it retires with home's half.",
       "serves": ["study-nudge"],
       "witnesses": ["NW1", "NW2"],
       "segments": [
         {
           "id": "signals",
-          "name": "The phone's presence and signals. Ours, on the phone.",
+          "name": "What a client once sent it (signals, presence, a push address): nothing since #3691 and #3690. Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": ["some-ui:apps/www/src/lib/study-nudge"]
         },
         {
           "id": "home-network",
-          "name": "The phone reaches home over the home network.",
+          "name": "A client reached home over the home network; none does for this since #3691. Network.",
           "owner": "network",
           "on": "between",
           "paths": []
@@ -6447,69 +6831,11 @@
     },
     {
       "id": "pd-fills",
-      "name": "Keeping every fill of Playoff Delta on home, and making its video",
-      "why": "The narration routine writes each week's fill and the index of fills to paulgsc/testing, home reads the index hourly and keeps each fill it lacks with its season, home's render worker makes each voiced fill's video, and the owner watches it on the phone, shares it to the YouTube app, records its link and lets home's copy go from My data (FEED4, #2647).",
+      "name": "Watching, linking and letting go of Playoff Delta's legacy videos",
+      "why": "The legacy show's videos stay on home after it retired (#3598): the owner watches one on the phone, shares it to the YouTube app, records its link and lets home's copy go from My data.",
       "serves": ["pd-kept"],
-      "witnesses": ["PK1", "PK2", "PK5"],
+      "witnesses": ["PK6"],
       "segments": [
-        {
-          "id": "routine",
-          "name": "Playoff Delta's narration routine, at Anthropic, writes each week's fill and the index of fills to paulgsc/testing. Someone else's.",
-          "owner": "foreign",
-          "on": "outside",
-          "paths": ["some-ui:packages/ui/playoff-delta/NARRATION-ROUTINE.md"]
-        },
-        {
-          "id": "github",
-          "name": "GitHub serves paulgsc/testing's playoff-delta folder. Someone else's.",
-          "owner": "foreign",
-          "on": "outside",
-          "paths": []
-        },
-        {
-          "id": "internet",
-          "name": "Home reaches GitHub over the internet.",
-          "owner": "network",
-          "on": "between",
-          "paths": []
-        },
-        {
-          "id": "keeper",
-          "name": "The Playoff Delta fills worker reads the index and keeps each fill home lacks, with its season. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": [
-            "server:apps/servers/file_host/src/pd_fills",
-            "server:crates/db/pd_fill"
-          ]
-        },
-        {
-          "id": "speaker",
-          "name": "Home's Kokoro speaker says each scene, the same audio for the same words. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": ["server:infra/kokoro"]
-        },
-        {
-          "id": "stage",
-          "name": "The published home-network app, pinned by digest, serves Playoff Delta's stage to the worker. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": ["server:infra/compose/call-render.yml"]
-        },
-        {
-          "id": "render",
-          "name": "The render worker's playoff-delta job records the stage, renders each voiced fill without a video, and keeps it. Ours, on home.",
-          "owner": "ours",
-          "on": "home",
-          "paths": [
-            "server:infra/render",
-            "some-ui:infra/render/Dockerfile",
-            "some-ui:apps/www/stage",
-            "server:apps/servers/file_host/src/pd_fills/render.rs",
-            "some-ui:apps/www/tests/record/playoff-delta.ts"
-          ]
-        },
         {
           "id": "videos",
           "name": "Home lists the episodes it holds, serves each episode's video in parts, keeps its YouTube link and lets it go from My data, by the call's code. Ours, on home.",
@@ -6553,14 +6879,9 @@
       ],
       "signals": [
         {
-          "says": "Slack is told when home stops reading the fills or every read fails (PK2); a fill the routine never wrote is not seen here.",
+          "says": "The phone's Playoff Delta list shows each video home keeps, with its link once recorded, and My data each let-go's receipt; nothing tells me if a let-go step stops working.",
           "status": "live",
-          "ref": "server:infra/prometheus/rules/home.yml"
-        },
-        {
-          "says": "Slack is told when a voiced fill's render fails or waits 3 hours unattempted (PK5), and when the render worker stops passing (CW5); it does not say why a render failed, which the worker's log file on the drive does.",
-          "status": "live",
-          "ref": "server:apps/servers/file_host/src/pd_fills/render.rs"
+          "ref": "some-ui:apps/www/src/components/call-videos.tsx"
         }
       ],
       "checks": []
@@ -6695,6 +7016,8 @@
             "some-ui:infra/render/Dockerfile",
             "some-ui:apps/www/stage",
             "some-ui:packages/video-render/src/essay.ts",
+            "some-ui:packages/video-render/src/essay-scenes.ts",
+            "some-ui:packages/video-render/src/essay-voices.ts",
             "some-ui:apps/www/tests/record/essay.ts",
             "some-ui:apps/www/tests/record/essay-recording.ts",
             "some-ui:apps/www/tests/record/screens.ts"
@@ -6896,6 +7219,27 @@
           "paths": ["server:apps/envctl/src/deploy.rs"]
         },
         {
+          "id": "migrate",
+          "name": "Before file-host starts, its migrate step applies the migrations once Litestream's replica has caught up to the database, and the server's start refuses a database behind its build (C1620). Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/migrate.rs",
+            "server:apps/servers/file_host/src/migrate/replica.rs",
+            "server:infra/compose/file_host.yml"
+          ]
+        },
+        {
+          "id": "replica",
+          "name": "Litestream replicates home's database to a replica on its own disk, the backup a migrating run waits on. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": [
+            "server:infra/compose/litestream.yml",
+            "server:infra/litestream/litestream.yml"
+          ]
+        },
+        {
           "id": "internet",
           "name": "Home reaches the image registry over the internet.",
           "owner": "network",
@@ -6915,6 +7259,140 @@
           "says": "Every ask is counted by what home answered, and what each deploy did (runs by outcome, pulls, bytes, the last run's time and exit) is exported every 10 s from the deploy's record; DeployFailed, DeployStuck and DeployCannotRequest tell the owner (HD2). It misses everything while home's server is down, and a deploy cut short before it records.",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/metrics/deploy.rs"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "jobs-notice",
+      "name": "Home tells the phone the morning run is in",
+      "why": "After each mailbox pass home looks at the Jobs run records it holds from the last 12 hours that it has not told of, and tells each phone that asked, through Firebase Cloud Messaging, once per record, in fixed words (RUN4, server#470). A re-run after the picks are in is recorded and told to nobody.",
+      "serves": ["morning-run"],
+      "witnesses": ["RR3"],
+      "segments": [
+        {
+          "id": "ask",
+          "name": "The phone asks for the notice, files its notice token with home, and withdraws it. Ours, on the phone.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/jobs/notice-native.ts",
+            "some-ui:apps/www/src/lib/jobs/notice.ts",
+            "some-ui:apps/www/src/lib/home-link/jobs.ts"
+          ]
+        },
+        {
+          "id": "home-network",
+          "name": "The phone reaches home over the home network.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "pass",
+          "name": "The notice pass, run after each mailbox pass: reads the run records home holds, decides the words, sends, records what it said and forgets a phone FCM no longer knows. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/jobs_notice.rs",
+            "server:crates/db/notice"
+          ]
+        },
+        {
+          "id": "sender",
+          "name": "Proves to Google it is home, and sends one notice per phone.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:crates/fcm_kit"]
+        },
+        {
+          "id": "internet",
+          "name": "Home reaches Google's OAuth and FCM endpoints over the internet.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "fcm",
+          "name": "Firebase Cloud Messaging carries the notice to the phone. Someone else's.",
+          "owner": "foreign",
+          "on": "outside",
+          "paths": []
+        },
+        {
+          "id": "register",
+          "name": "Home keeps the phones that asked, and forgets one that withdraws. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/routes/jobs.rs",
+            "server:apps/servers/file_host/src/handlers/jobs.rs"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Home's log counts each pass's notices; a notice Google turned away is noted as a warning and kept as told, and nothing reaches Slack yet.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/mailbox.rs"
+        },
+        {
+          "says": "A notice that failed is counted and reaches the owner in Slack.",
+          "status": "planned",
+          "tracked": "server#1176"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "snips-pickup",
+      "name": "Home fetches the snips, pages and walks bundles an essay names",
+      "why": "A cards essay may show a screen of the app, a public page or a walk, captured by a some-ui workflow run whose bundle GitHub keeps one day. After each mailbox pass home fetches, at most one bundle a pass, the bundle a waiting essay names, checks it whole and caches it for the essay's hand-off; a bundle that is gone or refused is marked gone, and the essay is refused as showing a screen home can't fetch (SNIPS2, some-ui#3116; pages some-ui#3395).",
+      "serves": ["cards-essay-rendered"],
+      "witnesses": ["CE1"],
+      "segments": [
+        {
+          "id": "pass",
+          "name": "The pickup pass, run last in each mailbox pass under its own deadline: looks up a bounded set of commits or runs, downloads one bundle, checks it whole, marks gone or to retry, and drops a cached bundle no waiting essay names any more. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/snips.rs",
+            "server:apps/servers/file_host/src/snips"
+          ]
+        },
+        {
+          "id": "hand-off",
+          "name": "The essay's hand-off copies what the cache holds beside the essay for its render (the cards essay keeper's). Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:apps/servers/file_host/src/essay_media"]
+        },
+        {
+          "id": "internet",
+          "name": "Home reaches GitHub, with read-only access.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "github",
+          "name": "GitHub Actions holds each capture run's artifact for one day. Someone else's.",
+          "owner": "foreign",
+          "on": "outside",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "Home's log notes what each pass fetched, dropped and marked gone; a failed fetch or a pass past its deadline is logged as a warning, and a storage failure as an error.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/mailbox.rs"
+        },
+        {
+          "says": "A failed fetch is counted and reaches the owner in Slack.",
+          "status": "planned",
+          "tracked": "server#1177"
         }
       ],
       "checks": []

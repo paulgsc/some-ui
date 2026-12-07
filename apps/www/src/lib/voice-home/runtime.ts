@@ -104,7 +104,7 @@ export type VoiceHome = {
   sweep: () => void
   /**
    * Follows the pairing `pairing` says, from now on (HP1): the home link's
-   * (`lib/home-link/voice-copy`).
+   * (`lib/home-link/voice-run`, `lib/home-link/voice-watch`).
    */
   follow: (pairing: PairingPort) => void
 }

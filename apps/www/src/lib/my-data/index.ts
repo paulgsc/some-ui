@@ -6,7 +6,8 @@
  * keeps, the record's count with it on the overview
  * (`lib/home-link/kept-read`, LA8), and this phone's recordings as
  * the voice lane lists them and says where each is kept
- * (`lib/home-link/voice-copy`'s `recordingsOnPhone` and `voiceKept`), and a
+ * (`lib/home-link/voice-candidates`' `recordingsOnPhone` and
+ * `lib/home-link/voice-held`'s `voiceKept`), and a
  * recording's audio from home when this phone let its own go
  * (`lib/home-link/voice-audio`, MD8). Phone-only
  * (`build.paths.ts`).
@@ -24,15 +25,13 @@ import { deleteCallStep, deleteNotes } from "@/lib/home-link/delete-note"
 import { askDeleted } from "@/lib/home-link/deleted-read"
 import { askKept } from "@/lib/home-link/kept-read"
 import { askAudio } from "@/lib/home-link/voice-audio"
-import {
-  letGoDeleted,
-  recordingsOnPhone,
-  voiceKept,
-  whenPlacesKnown,
-} from "@/lib/home-link/voice-copy"
+import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
+import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
+import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"
+import { phoneTakeUses } from "@/lib/take-uses"
 
 import type { CallDeleting } from "./call-deleting-runtime"
 import { createCallDeleting } from "./call-deleting-runtime"
@@ -65,9 +64,13 @@ async function askHome(
   note: string | null = null
 ): Promise<HomeReading> {
   const asked = await askWhileBusy(() => askKept(of, note))
-  return asked.kind === "answered"
-    ? readKept(asked.answer, asked.record)
-    : asked
+  if (asked.kind !== "answered") return asked
+  const reading = readKept(asked.answer, asked.record)
+  if (reading.kind === "read")
+    phoneTakeUses().told(
+      (reading.kept.notes ?? []).map(({ id, usedBy }) => ({ id, usedBy }))
+    )
+  return reading
 }
 
 async function askReceipts(): Promise<ReceiptsReading> {
@@ -193,6 +196,14 @@ export function phoneDeleting(): Deleting {
     },
     reread: () => {
       phoneMyData().refreshShown()
+      phoneTakeUses().refresh()
+    },
+    uses: () => phoneTakeUses().read(),
+    failed: (error) => {
+      reportFailure({
+        port: "my data: what uses a take",
+        error: toIntentError(error),
+      })
     },
   })
   return deleting

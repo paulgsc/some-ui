@@ -9,7 +9,7 @@ export const SITE_FILE = "node_modules/.cache/www/public-site.json"
 
 /**
  * Where the Pages build finds its media, relative to apps/www: the clips,
- * stills and photo the landing's slots name by key (`clips/apk.mp4`),
+ * stills and photo the landing's slots name by key (`clips/android/stop-1.mp4`),
  * put there by whatever renders or fetches them before the build. Never
  * committed (C1029); a slot whose file is absent draws its placeholder.
  */
@@ -29,7 +29,8 @@ export type RenderedSite = {
  * The HTML templates the Pages build carries, by kind, relative to apps/www.
  * Each is an entry of that build; none is written under its own name.
  *
- * - `landing`: the front page, with its own inline styles and no script.
+ * - `landing`: the front page, with its own inline styles; its one script
+ *   only enhances the show (`enhance.ts`, C1422).
  * - `page`: a page of text with the site's one stylesheet and no script (the
  *   résumé, a missing page).
  * - `authorship`: the videos' authorship record, which draws the record its

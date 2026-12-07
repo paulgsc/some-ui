@@ -14,16 +14,14 @@
 #   RI3), never listed by hand, so they move with the stage.
 # - the recorders': listed, and held by RI1
 #   (apps/www/src/lib/render-image/__tests__/render-image.test.ts).
-#   `record:playoff-delta` imports @some-ui/playoff-delta's `recording` entry,
-#   which exists only once that package is built, and `record:report` imports
-#   @some-ui/engagement's registry, which likewise loads only from its dist/.
+#   `record:report` imports @some-ui/engagement's registry, which loads only
+#   from its dist/.
 set -eu
 cd "$(dirname "$0")/../.."
 
 filters() {
 	pnpm exec tsx apps/www/scripts/stage-packages.ts --filters || exit 1
 	printf '%s\n' \
-		'--filter=@some-ui/playoff-delta...' \
 		'--filter=@some-ui/honeycomb...' \
 		'--filter=@some-ui/engagement...' \
 		'--filter=@some-ui/video-render^...' \

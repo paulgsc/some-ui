@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Sparkles,
   ToggleRight,
-  Trophy,
+  TrainFront,
 } from "lucide-react"
 
 import { hasAudience, MOBILE_APP } from "@/lib/build-profile"
@@ -31,13 +31,13 @@ export type Destination = {
     | "/assurance"
     | "/app"
     | "/resume"
-    | "/playoff-delta"
     | "/extensions"
     | "/mission"
     | "/lessons"
     | "/resume-build"
     | "/home-switches"
     | "/asks"
+    | "/cooking"
   readonly title: string
   readonly blurb: string
   readonly icon: LucideIcon
@@ -113,6 +113,16 @@ const DESTINATIONS: ReadonlyArray<Destination> = [
     launcher: "running",
   },
   {
+    to: "/cooking",
+    title: "Cooking",
+    blurb:
+      "What Claude is working on, as trains on their way to what I want, each stop saying who it waits on.",
+    icon: TrainFront,
+    audience: "lan",
+    purpose: "administration",
+    launcher: "running",
+  },
+  {
     to: "/lessons",
     title: "Lessons",
     blurb: "The TOPIK curriculum and its weekly batch.",
@@ -139,17 +149,6 @@ const DESTINATIONS: ReadonlyArray<Destination> = [
     icon: Sparkles,
     audience: "public",
     purpose: "study",
-    channel: "Pages",
-  },
-  {
-    to: "/playoff-delta",
-    title: "Playoff Delta",
-    blurb:
-      "One NFL team's week in numbers: the best week it could have had, how close it came, and which teams came closest.",
-    icon: Trophy,
-    audience: "web",
-    purpose: "making",
-    launcher: "showcase",
     channel: "Pages",
   },
   {

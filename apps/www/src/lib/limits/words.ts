@@ -89,6 +89,12 @@ export const PHONE_LIMITS = {
     atLimit: "makes-room",
     then: MAKES_ROOM,
   },
+  hunchTakes: {
+    what: "Things you said to the shop",
+    standing: kept,
+    atLimit: "makes-room",
+    then: MAKES_ROOM,
+  },
   lensRecord: {
     what: "Grammar lens answers, line by line",
     standing: kept,
@@ -130,6 +136,18 @@ export const PHONE_LIMITS = {
     standing: kept,
     atLimit: "makes-room",
     then: MAKES_ROOM,
+  },
+  videoNotes: {
+    what: "Notes on the video you're watching",
+    standing: kept,
+    atLimit: "refused",
+    then: "Another note isn't kept, and the video's screen says so. Loading another video starts over.",
+  },
+  videoNoteTakes: {
+    what: "What you said on the video you're watching",
+    standing: kept,
+    atLimit: "refused",
+    then: "Another take isn't kept, and the video's screen says so. Loading another video starts over.",
   },
   wordSets: {
     what: "Word sets for reading aloud, in use",

@@ -9,7 +9,7 @@
  */
 import { assertNever, weekOf } from "@some-ui/core-utils"
 
-import type { Application, Course } from "./model"
+import type { Application, Course } from "./course"
 
 /** How an application stands, in the order the chart stacks them. */
 export const STANDS = [

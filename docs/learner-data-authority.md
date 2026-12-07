@@ -35,16 +35,16 @@ Each invariant below still describes the code, and holds until the change that
 moves its code retires or rewords it in the same PR; a hunk that moves code
 toward this frame without doing so is a finding.
 
-| Invariant                                                                                                                                                                                        | Moved by          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| LA7 (a reflection reaches no server) (done: LA7 retired, LA16 declared)                                                                                                                          | HF3, #2178        |
-| LA8's "only on a tap"; LA9–LA11 and LA13's consent; LA12 (consent to read) (done: LA9–LA12 retired, LA15 declared)                                                                               | HF8, #2182        |
-| LA6's reporting reset on every sign-in, on the owner's `lan` build                                                                                                                               | HF8, #2182 (open) |
-| LA13's scene notes copied only once a drama prompt is shared (done: copied once kept)                                                                                                            | HF2, #2177        |
-| Every share sheet's let-go (done: HF1, #2176, promise LG1); the Jobs share sheet itself and the archive's (done)                                                                                 | HF2, #2177        |
-| The drama prompt's share sheet, and its scene notes let go on a share (done: LA18 declared, LA13 reworded)                                                                                       | HF4, #2179        |
-| LA13's notes (done: soundbites, lens and LeetType takes); LA15's drain (done: their notes); the archive (done: gone); LA8's one tap (done: the study list's "Let it go" keeps a home copy first) | HF5, #2180        |
-| LG1's Studio takes, which left the phone as soon as home held them (done: they wait on the owner's choice)                                                                                       | HF11, #2401       |
+| Invariant                                                                                                                                                                                        | Moved by    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| LA7 (a reflection reaches no server) (done: LA7 retired, LA16 declared)                                                                                                                          | HF3, #2178  |
+| LA8's "only on a tap"; LA9–LA11 and LA13's consent; LA12 (consent to read) (done: LA9–LA12 retired, LA15 declared)                                                                               | HF8, #2182  |
+| LA6's reporting reset on every sign-in, on the owner's `lan` build (done: LA6 retired, #3691)                                                                                                    | HF8, #2182  |
+| LA13's scene notes copied only once a drama prompt is shared (done: copied once kept)                                                                                                            | HF2, #2177  |
+| Every share sheet's let-go (done: HF1, #2176, promise LG1); the Jobs share sheet itself and the archive's (done)                                                                                 | HF2, #2177  |
+| The drama prompt's share sheet, and its scene notes let go on a share (done: LA18 declared, LA13 reworded)                                                                                       | HF4, #2179  |
+| LA13's notes (done: soundbites, lens and LeetType takes); LA15's drain (done: their notes); the archive (done: gone); LA8's one tap (done: the study list's "Let it go" keeps a home copy first) | HF5, #2180  |
+| LG1's Studio takes, which left the phone as soon as home held them (done: they wait on the owner's choice)                                                                                       | HF11, #2401 |
 
 HF8 (#2182, owner's decision D3: no per-domain switch, and no consent log told
 to home or enforced by home) removed the phone's consent machinery: the
@@ -56,14 +56,15 @@ word are the clear of finished sessions home holds, the study list's "Let
 it go" and the phone-full offer's "Remove it" (LA8). The server half (paulgsc/server#598)
 removed `handlers/sharing.rs`, the `sharing_choice` table and every `409
 sharing_stopped`, so HF2 (#2177) removed the phone's transitional reading of
-that answer (`stoppedOnHome`). LA6's reporting reset is still to move.
+that answer (`stoppedOnHome`). LA6 retired with the web nudge (#3691), so its
+reporting reset no longer has anything to move.
 
 HF2 (#2177) sends every voice note home when it is kept, a drama's scene
 notes included, and files every Jobs decisions and scouts file with home
 whatever it names (paulgsc/server#596: a file names its notes by id, and the
 routine reads home's transcripts). The Jobs share sheet and "Did they
 arrive?" are gone, and "Archive finished sessions" is a copy that lets no
-session go, so LG1 (`lib/home-link/voice-copy.ts`) covers it.
+session go, so LG1 (`lib/home-link/voice-let-go.ts`) covers it.
 
 HF4 (#2179; the owner's decisions D2 and D5 on #2174) sends the next scene's
 prompt home: "Share the next scene's prompt" became "Ask for the next scene",
@@ -129,31 +130,31 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 
 ## What leaves the device
 
-|                                                                                        | Learning on the device                       | On the account, reporting off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | On the account, reporting on               |
-| -------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Sessions, settings, profile                                                            | `localStorage`, never sent                   | sessions go to `file_host`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | the same                                   |
-| Session probe (`GET /auth/session`)                                                    | never made                                   | at boot, only because the account was chosen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the same                                   |
-| Passkey ceremonies                                                                     | only when the person starts one              | the same                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the same                                   |
-| Lesson, round and vocab reads                                                          | made, **without credentials**                | made, without credentials                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | the same                                   |
-| This device's sessions                                                                 | stay here                                    | copied only by "Copy to my account", per account, after a confirmation; the phone's finished ones, to its paired home, by the drain (LA15), and one of any status by the study list's "Let it go"; freed from the phone on home's word only by "Clear finished sessions home holds", that "Let it go" and "Remove it" when full, each reading home's copy back first (LA8)                                                                                                                                                                                                                                                                                                                          | the same                                   |
-| `/signals`, `/presence/lease`                                                          | never                                        | never                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | sent                                       |
-| Push subscription                                                                      | never                                        | never                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | the account's, on the person's own taps    |
-| Reflections                                                                            | on the device, never sent                    | on a paired phone, each written one sent to home by the drain and kept there, which hands its text to the Jobs mailbox for the routine; a spoken one's audio as its voice note; the one-tap answers never sent; the phone keeps its newest 20, and past them only the written ones home does not hold (LA13, LA16)                                                                                                                                                                                                                                                                                                                                                                                  | the same                                   |
-| Asks for the next scene (the phone's)                                                  | on the phone, never sent                     | on a paired phone, each ask sent to home by the drain and kept there, which hands its prompt to the Jobs mailbox for the routine; the scene notes it names go as voice notes; the phone keeps each until home holds it, and the newest after (LA18)                                                                                                                                                                                                                                                                                                                                                                                                                                                 | the same                                   |
-| Voice notes (the phone's)                                                              | on the phone, never sent                     | on a paired phone, each spoken reflection, Jobs voice note an event names, game bite, Studio take, Studio idea answer's take (a new idea's once it is sent, ST26), scene note, soundbite, grammar-lens take and LeetType take copied and sent to the paired home while the app is open, the copy kept until home holds it (LA13, LA15); one let go on the phone marked set aside on home once home holds it (MIC2); home's words for an idea answer's take read back while the idea screen shows it (LA8); one home marks deletable deleted for good only by My data's "Delete for good", the phone letting go of its copy on home's receipt, or on home refusing it as deleted for good (MD3, LA8) | the same                                   |
-| Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent                     | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes; the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                              | the same                                   |
-| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent                     | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go, the phone reading them from itself until it reads them from home (KH3, KH4; LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                             | the same                                   |
-| Shelf                                                                                  | never                                        | the account's, on the person's own taps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | the same                                   |
-| aph (the phone's)                                                                      | on the phone, never sent                     | on a paired phone, on the paired home from the first run, synced while aph is open; the phone keeps only what home has not confirmed (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | the same                                   |
-| Jobs record (the phone's)                                                              | on the phone, never sent                     | on a paired phone, a copy on the paired home, synced while the app is open; its decisions and scouts files, each naming its voice notes by id, filed with home, which hands them to the Jobs mailbox on Cloudflare; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                            | the same                                   |
-| Practice (the phone's)                                                                 | on the phone, never sent                     | on a paired phone, its finished sessions and kept items sent while the app is open; nothing let go on its own (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | the same                                   |
-| The routine's word sets and dramas (home's)                                            | not read                                     | read with the account's session while Korean is open; in the Android app, from the paired home with the pairing's key while Korean is open, nothing of the phone's sent but which it opened, by name, its newest files and its run records kept on the phone (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                 | the same                                   |
-| LeetType session log (the phone's)                                                     | on the phone, never sent                     | its finished sessions copied to the paired home by the drain, each event without a spoken answer's ticks, read back before it counts as held; the phone keeps its whole log (LA15); for home's owner alone (its only account, or the one `MAILBOX_SUBJECT` names), home passes each finished session it holds on to the Jobs mailbox on Cloudflare, for the routine to read                                                                                                                                                                                                                                                                                                                         | the same                                   |
-| Studio's time log and answers (the phone's)                                            | on the phone, never sent                     | each sitting's time log and its answer to how it went, copied to the paired home by the drain, the log read back before it counts as held; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | the same                                   |
-| Studio's ideas (the phone's)                                                           | on the phone, never sent                     | on a paired phone, each idea sent whole goes to the paired home by the voice lane as one bundle (its title, subject, keywords, format, when it was begun and sent, and each answer as its take's voice note by id or its typed words), once home holds those notes; the phone keeps every idea whole (LA13, LA15)                                                                                                                                                                                                                                                                                                                                                                                   | the same                                   |
-| The asks (GitHub's public issues)                                                      | not read                                     | on the home network's desktop web (Asks, account-only), read from GitHub's public list of open `ask` issues each time Asks opens, without credentials; what the owner ticks, chooses or pastes there stays in that tab, blanked of anything shaped like a key, and leaves only when they copy it (C1096)                                                                                                                                                                                                                                                                                                                                                                                            | the same                                   |
-| Speech                                                                                 | the browser's own voice                      | the browser's own voice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | the same                                   |
-| Reminders                                                                              | the client's own policy, while a tab is open | the client's own policy, while a tab is open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the server's push, with the browser closed |
+|                                                                                        | Learning on the device            | On the account                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sessions, settings, profile                                                            | `localStorage`, never sent        | sessions go to `file_host`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Session probe (`GET /auth/session`)                                                    | never made                        | at boot, only because the account was chosen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Passkey ceremonies                                                                     | only when the person starts one   | the same                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Lesson, round and vocab reads                                                          | made, **without credentials**     | made, without credentials                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| This device's sessions                                                                 | stay here                         | copied only by "Copy to my account", per account, after a confirmation; the phone's finished ones, to its paired home, by the drain (LA15), and one of any status by the study list's "Let it go"; freed from the phone on home's word only by "Clear finished sessions home holds", that "Let it go" and "Remove it" when full, each reading home's copy back first (LA8)                                                                                                                                                                                                                                                                                                                          |
+| `/presence/lease`                                                                      | never                             | never: retired with the web nudge (#3691, #3690)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/signals`, push subscription                                                          | never                             | never: retired with the web nudge (#3691)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Reflections                                                                            | on the device, never sent         | on a paired phone, each written one sent to home by the drain and kept there, which hands its text to the Jobs mailbox for the routine; a spoken one's audio as its voice note; the one-tap answers never sent; the phone keeps its newest 20, and past them only the written ones home does not hold (LA13, LA16)                                                                                                                                                                                                                                                                                                                                                                                  |
+| Asks for the next scene (the phone's)                                                  | on the phone, never sent          | on a paired phone, each ask sent to home by the drain and kept there, which hands its prompt to the Jobs mailbox for the routine; the scene notes it names go as voice notes; the phone keeps each until home holds it, and the newest after (LA18)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Voice notes (the phone's)                                                              | on the phone, never sent          | on a paired phone, each spoken reflection, Jobs voice note an event names, game bite, Studio take, Studio idea answer's take (a new idea's once it is sent, ST26), scene note, soundbite, grammar-lens take and LeetType take copied and sent to the paired home while the app is open, the copy kept until home holds it (LA13, LA15); one let go on the phone marked set aside on home once home holds it (MIC2); home's words for an idea answer's take read back while the idea screen shows it (LA8); one home marks deletable deleted for good only by My data's "Delete for good", the phone letting go of its copy on home's receipt, or on home refusing it as deleted for good (MD3, LA8) |
+| Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes; the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go, the phone reading them from itself until it reads them from home (KH3, KH4; LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Shelf                                                                                  | never                             | the account's, on the person's own taps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| aph (the phone's)                                                                      | on the phone, never sent          | on a paired phone, on the paired home from the first run, synced while aph is open; the phone keeps only what home has not confirmed (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Jobs record (the phone's)                                                              | on the phone, never sent          | on a paired phone, a copy on the paired home, synced while the app is open; its decisions and scouts files, each naming its voice notes by id, filed with home, which hands them to the Jobs mailbox on Cloudflare; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Practice (the phone's)                                                                 | on the phone, never sent          | on a paired phone, its finished sessions and kept items sent while the app is open; nothing let go on its own (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| The routine's word sets and dramas (home's)                                            | not read                          | read with the account's session while Korean is open; in the Android app, from the paired home with the pairing's key while Korean is open, nothing of the phone's sent but which it opened, by name, its newest files and its run records kept on the phone (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| LeetType session log (the phone's)                                                     | on the phone, never sent          | its finished sessions copied to the paired home by the drain, each event without a spoken answer's ticks, read back before it counts as held; the phone keeps its whole log (LA15); for home's owner alone (its only account, or the one `MAILBOX_SUBJECT` names), home passes each finished session it holds on to the Jobs mailbox on Cloudflare, for the routine to read                                                                                                                                                                                                                                                                                                                         |
+| Studio's time log and answers (the phone's)                                            | on the phone, never sent          | each sitting's time log and its answer to how it went, copied to the paired home by the drain, the log read back before it counts as held; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Studio's ideas (the phone's)                                                           | on the phone, never sent          | on a paired phone, each idea sent whole goes to the paired home by the voice lane as one bundle (its title, subject, keywords, format, when it was begun and sent, and each answer as its take's voice note by id or its typed words), once home holds those notes; the phone keeps every idea whole (LA13, LA15)                                                                                                                                                                                                                                                                                                                                                                                   |
+| The asks (GitHub's public issues)                                                      | not read                          | on the home network's desktop web (Asks, account-only), read from GitHub's public list of open `ask` issues each time Asks opens, without credentials; what the owner ticks, chooses or pastes there stays in that tab, blanked of anything shaped like a key, and leaves only when they copy it (C1096)                                                                                                                                                                                                                                                                                                                                                                                            |
+| Speech                                                                                 | the browser's own voice           | the browser's own voice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Reminders                                                                              | none: the phone app's own (#3691) | none: the phone app's own (#3691)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 A returning account user whose server cannot be reached at boot (a timeout, a
 5xx, a refused connection) stays on the account, and its calls fail where they
@@ -164,8 +165,7 @@ An account whose session ends (an expiry, another device signing out
 everywhere) stays in place: the page keeps working on the device, a line says
 the session ended, and nothing is wiped, uploaded or redirected. Only a page
 that is the account's alone, with nothing to show without it, sends the person to
-sign in. Reporting is off for every new sign-in, every sign-out and every move
-back to the device; it survives an expiry and a reload for the same person.
+sign in.
 
 Corpus reads still reach the host and are visible to it and to the network: a
 request for a lesson is a request. What they do not carry is a cookie, so the
@@ -187,10 +187,10 @@ declared (checked by reading every call site and by the tests named).
   `file_host` is made with a transport from `createFileHostTransport("account")`,
   which answers `null` unless the authority is the account, and which refuses to
   send once the authority has become a different one (`StaleAuthorityError`). The
-  other purposes are `"ceremony"`, for the passkey ceremonies and the session
-  probe, which carry no learner state, and `"reporting"`, for behaviour (signals,
-  the presence lease, a push subscription), which needs the account _and_ the
-  person's separate opt-in (LA6). The network globals (`fetch`,
+  other purpose is `"ceremony"`, for the passkey ceremonies and the session
+  probe, which carry no learner state. No request to `file_host` carries
+  behaviour (signals, the presence lease, a push subscription) through either
+  purpose (#3691; LA6, retired). The network globals (`fetch`,
   `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`) are
   restricted by lint in `apps/www/src` except in the files that are the choke
   point: `lib/file-host-config/client.ts` and `lib/device-backend/interceptor/index.ts`,
@@ -200,8 +200,9 @@ declared (checked by reading every call site and by the tests named).
 - _Falsified by:_ a hunk that adds a `fetch`, `XMLHttpRequest`, `WebSocket`,
   `EventSource` or `sendBeacon` to a path under `apps/www/src` that carries
   sessions, signals, presence, a shelf item or a push subscription and does not
-  go through `createFileHostTransport("account")`
-  (or `"reporting"`, for behaviour; LA6); one
+  go through `createFileHostTransport("account")`; one that sends signals, a
+  presence lease or a push subscription to `file_host` through any purpose
+  (#3691; the phone's in-process backend is not `file_host`); one
   that passes `"ceremony"` for such a request; one that makes
   `createFileHostTransport`'s `purpose` optional, or deletes its authority check
   or the per-send `isCurrent` check; one that adds an `eslint-disable` for
@@ -352,40 +353,14 @@ declared (checked by reading every call site and by the tests named).
   a music-overlay socket, neither of which a `connect-src` can name without
   also blocking the learner's own choices.
 
-### LA6: behaviour reaches the account only with the person's opt-in
+### LA6 (retired): behaviour reaches the account only with the person's opt-in
 
-- _Claim:_ signals, the presence lease and a push subscription are sent only with
-  a transport from `createFileHostTransport("reporting")`, which answers `null`
-  unless the authority is the account and `reporting` is on (the device build's
-  in-process backend aside, where nothing leaves the phone), and which refuses to
-  send once either has stopped being true. `reporting` is off for a new sign-in,
-  and is reset by every sign-in, every sign-out that forgets the account and
-  every move back to the device. Turning it off ends the push subscription at
-  both ends first, while the transport that can tell the server still works.
-  What one tab decides binds the browser in the direction of less: another tab's
-  switch to the device or turned-off opt-in is applied to every other tab at once
-  (the `storage` event; `lib/authority/runtime.ts`), so it cannot keep sending
-  until it reloads. Signing in or opting in is not copied between tabs.
-- _Falsified by:_ a hunk that passes `"account"` or `"ceremony"` for a request
-  that carries signals, presence or a push subscription; that makes `reporting`
-  start on, or persist across `session-started`, a forgetting `session-ended` or
-  a `chose` of the device; that changes `reportingAllowed` to ignore
-  `reporting`; that flips the setting before the unsubscribe in
-  `lib/study-nudge/reporting.ts`; or one that removes the `onRemoteChange` call
-  in `createAuthority` (`lib/authority/runtime.ts`), stops `browserPorts`
-  (`lib/authority/singleton.ts`) listening for `storage` events on the authority
-  key, or drops either of the two things the listener does: dispatching `chose`
-  of the device when the stored choice has become `local`, and dispatching
-  `reporting-set` off when the stored opt-in has been turned off.
-- _Scope:_ `apps/www/src/lib/authority`, `lib/file-host-config/client.ts`,
-  `lib/study-nudge`.
-- _Why not enforced:_ the state transitions are pure and tested
-  (`lib/authority/__tests__`), the transport's refusals are
-  (`lib/file-host-config/__tests__/client.test.ts`), and the built application
-  is (`tests/local-mode/no-egress.spec.ts`: an account without the opt-in is sent
-  no signals, presence or push, and reaches for push once it opts in). What no
-  test can say is that a new caller chose the right purpose, which is LA1's
-  limit too.
+- _Retired:_ #3691 (the owner, 2026-12-05: "Phone only, retire presence and
+  the web nudge"). A browser sends no signals, presence lease or push
+  subscription any more, so there is no behaviour for the opt-in to gate, and
+  Settings no longer offers it. The `reporting` flag and transport purpose went
+  with it. `tests/local-mode/no-egress.spec.ts` still checks an account
+  is sent none of that behaviour.
 
 ### LA7 (retired): a reflection reaches no server, but a spoken one's audio its person keeps on home
 
@@ -485,14 +460,23 @@ declared (checked by reading every call site and by the tests named).
   and the act's name; #3339), Studio's feed videos,
   the weekly call's and Playoff Delta's (`lib/call-videos`, through
   `lib/home-link/call-videos`' `keep`: one `GET /feeds/:feed/videos` each
-  time a feed's screen opens, on a drag down, on Try again and once after a
-  Save home kept; on Watch, one `GET /feeds/:feed/videos/:key/video` per part
+  time a feed's screen opens, on a drag down, on Try again, once after a
+  Save home kept, once after a Generate home took, and every
+  `WHILE_UNDER_WAY_MS` while a file an episode's page shows is under way
+  there and the page is shown (`components/episode-files.tsx`'s one
+  static query, its interval `againWhileUnderWay`, as Studio › Renders
+  reads its board); on Watch, one
+  `GET /feeds/:feed/videos/:key/video` per part
   of the episode's video, each a range of at most `PART_BYTES`, into the
-  phone's cache; when an episode's page opens, one
-  `GET /feeds/:feed/videos/:key/description` of its chapters (SFEED4, #2763);
-  and, on Save, one `PUT /feeds/:feed/videos/:key/link` of the
-  link the owner pasted, only once it reads as a `YouTube` video; sending
-  nothing of the phone's but that link; while the link is busy with another
+  phone's cache; when an episode's page opens, and again when the list says
+  a file's step moved, one `GET /feeds/:feed/videos/:key/<file>` of each file
+  beside the video (`ASKED_AS`: its chapters, `description`, SFEED4, #2763;
+  its thumbnail, `thumbnail`, whole; ASSETS-R); on Save, one
+  `PUT /feeds/:feed/videos/:key/link` of the
+  link the owner pasted, only once it reads as a `YouTube` video; and, on
+  Generate, one `POST /feeds/:feed/videos/:key/produce` of the name of the
+  file to make (`{ asset }`, a file home makes alone); sending nothing of the
+  phone's but that link and that name; while the link is busy with another
   run it asks again a second later, at most ten times; ST38, #2661; FEED4,
   #2647), Studio › Renders (`lib/renders`, through `lib/home-link/renders`'
   `keep`: one `GET /renders` each time Studio's index or the page opens, on a
@@ -675,16 +659,24 @@ declared (checked by reading every call site and by the tests named).
   `lib/template-preview` and `lib/episode-feedback/home-read.ts` call them,
   each its own; one that has `call-videos.ts` send anything
   but one `GET` of `episodesPath(feed)` per list, one ranged `GET` of
-  `videoPath(feed, key)` per part and one `PUT` of `linkPath(feed, key)` per
-  Save, lets
+  `assetPath(feed, key, "video")` per part, one `GET` of each file beside the
+  video by `ASKED_AS` per read, one `PUT` of `linkPath(feed, key)` per
+  Save and one `POST` of `producePath(feed, key)` with `{ asset }` alone per
+  Generate, lets
   anything but `lib/call-videos` call it, or has `lib/call-videos` read the
-  list but on the screen opening, a drag down, Try again or once after a
-  Save home kept, fetch a video but
-  on Watch, or send a link but on Save and once it reads as a `YouTube`
-  video (`youtubeLink` (`@some-ui/core-utils`)); one that
+  list but on the screen opening, a drag down, Try again, once after a
+  Save home kept, once after a Generate home took or every
+  `WHILE_UNDER_WAY_MS` while a file its episode's page shows is under way
+  and the page is shown (or has `components/episode-files.tsx`'s query read
+  but on that interval: not `staleTime: "static"`, an `enabled`, a
+  `refetchOn*` or another `refetchInterval`), fetch a video but
+  on Watch, read a file beside it but on its page opening or its step
+  moving, send a link but on Save and once it reads as a `YouTube`
+  video (`youtubeLink` (`@some-ui/core-utils`)), or ask for a file but on
+  Generate; one that
   has `takes-read.ts` send anything but one `GET` of `takesPath(q)` per ask,
   lets anything but `lib/take-library` call it, lets anything but the voice
-  run (`voice-copy.ts`), My data (`lib/my-data`, MD8), `lib/take-library`,
+  lane (`voice-held.ts`), My data (`lib/my-data`, MD8), `lib/take-library`,
   `lib/take-reconcile` (HEARD3) and the Rust Rounds route (an opening's
   take on Play, #3269) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
   read but on the screen opening, Try again, a search (a blank one reads the
@@ -720,7 +712,7 @@ declared (checked by reading every call site and by the tests named).
   `confirmed` (the sheet's "Delete for good" or Try again), or retry on its
   own, or offer "Delete…" on a recording `offersDelete` refuses (home did
   not mark it `deletable`, or this phone can't let go of that kind), or
-  has `letGoDeleted` (`lib/home-link/voice-copy`) called for a note home
+  has `letGoDeleted` (`lib/home-link/voice-let-go`) called for a note home
   did not answer with a receipt or refuse as `deleted_for_good`, or by the
   voice run before Studio's store is handed in; one that removes or narrows
   `exchangeVoice`'s `deleted_for_good` branch (`lib/voice-home/home`),
@@ -735,7 +727,7 @@ declared (checked by reading every call site and by the tests named).
   `deadlineMs` (`HEARING_TIMING`, 5 s and 3 minutes), or widens either; one that
   has `lib/home-link/on-drive.ts` send anything but its `GET`s, one per 100
   waiting takes, or lets
-  anything but the voice run (`voice-copy.ts`'s `sendVoice`) read it; one
+  anything but the voice run (`voice-run.ts`'s `sendVoice`) read it; one
   that has `lib/home-link/set-aside.ts` send anything but one `PUT` of
   `setAsidePath(mark)` per mark `due`, with no body, or lets anything but
   the voice run call it; one that has `routes/_dashboard/_apk/journal/episodes/making.tsx`
@@ -1063,8 +1055,15 @@ only from the lane's hook and the scene notes read for home only there
   are read;
   a hunk to `lib/scene-voice/runtime.ts` that lets `letGo` remove a scene note that
   is not `prompted` (an ask home holds named it, LA18) or that home does not
-  hold; a hunk
-  to `lib/home-link/voice-copy.ts` that calls `copy` from anywhere but
+  hold; a hunk to
+  `apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts`
+  that widens the files it pins as naming `copySoon`, `copyRunning`,
+  `readStores`, `oweMarks`, `settleMarks`, `marksSendable` or `letGoHeld`,
+  drops one of those pins or its `standingsRead` one, or loosens the `using`
+  scan they rely on; or a hunk that exports `standingsRead`; a hunk
+  to `lib/home-link/voice-copy.ts`, `voice-run.ts`, `voice-watch.ts`,
+  `voice-let-go.ts`, `voice-marks-owed.ts`, `voice-candidates.ts` or
+  `voice-out.ts` that calls `copy` from anywhere but
   `copyAll`, removes its pairing checks (before every note and again
   after its audio is read), starts
   `copySoon` from anything but `watchVoiceNotes`, its subscriptions and
@@ -1112,7 +1111,9 @@ only from the lane's hook and the scene notes read for home only there
   `200` naming its id and the phone's SHA-256, or refuses one on a `422`
   that names only its body.
 - _Scope:_ LA15's shared files, `apps/www/src/lib/home-link/voice.ts`,
-  `voice-copy.ts`, `set-aside.ts`, `apps/www/src/lib/voice-home/**`,
+  `voice-copy.ts`, `voice-out.ts`, `voice-candidates.ts`,
+  `voice-marks-owed.ts`, `voice-run.ts`, `voice-let-go.ts`, `voice-held.ts`,
+  `voice-watch.ts`, `set-aside.ts`, `apps/www/src/lib/voice-home/**`,
   `apps/www/src/lib/voice-marks/**`, `apps/www/src/lib/takes-desk/pattern.ts`
   and `index.ts`, `apps/www/src/lib/idea-takes/index.ts`,
   `packages/ui/soundbites/src/lib/idea/bundle-runtime.ts`, `bundle.ts` and
@@ -1213,8 +1214,8 @@ was silent, so the run ended as if all had gone.
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 
 Everything the phone keeps for home (aph, the Jobs record, Practice's
-record with its written reflections, asks for the next scene, the
-soundbites' records, LeetType's answer notes, the grammar-lens record and
+record with its written reflections, asks for the next scene, the shop's
+hunches home didn't answer (KP4), the soundbites' records, LeetType's answer notes, the grammar-lens record and
 the rest of read aloud's Korean record (KH3), voice notes, Studio's ideas
 sent whole (ST26, which the voice lane carries after the notes their
 answers name) and Studio's videos kept for home to
@@ -1426,7 +1427,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   sessions, written reflections, asks, notes, lens entries, finished
   LeetType sessions or Studio sittings and answers home lacks (Studio's
   time log read as it is when counted, #2425), or makes its `exchange` anything but
-  `drainHome` over the phone's own ports (`./going`, and `./voice-copy`'s
+  `drainHome` over the phone's own ports (`./going`, and `./voice-held`'s
   `holdNotes`, which only hands the soundbites and LeetType's answer notes
   how to read what home holds of them, OS1) under the run's `pairing`; a
   hunk to `lib/home-link/practice-reads.ts` that reads a
@@ -1457,7 +1458,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   anything but one `PUT /ideas/:id` of each bundle `ideasToSend` names,
   counts an idea held on any answer but a `200` that `carriesBack` accepts,
   remembers an answer anywhere but `sent.ideas` under the run's pairing, or
-  lets anything on the phone go; a hunk to `lib/home-link/voice-copy.ts`
+  lets anything on the phone go; a hunk to `lib/home-link/voice-run.ts`
   that has `sendVoice` send the ideas before `exchangeVoice` synced, or
   drops them from its run; a hunk to `lib/home-link/voice.ts` that drops
   the ideas waiting from the lane's `revision` or its waiting count, or
@@ -1477,11 +1478,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   the run's pairing, reads Studio's projects other than on their hand-in
   (`onStudioKept`), a write to them (their store's `subscribe`) and a run's
   `going`, or lets anything on the phone go; a hunk to
-  `lib/home-link/voice-copy.ts` that has `sendVoice` send the videos before
+  `lib/home-link/voice-run.ts` that has `sendVoice` send the videos before
   `markSetAside` synced, or drops them from its run; a hunk to
   `lib/home-link/voice.ts` that drops the videos waiting (`videosNow`) from
   the lane's `revision` or its waiting count, or `videosMoved` from its
-  `subscribe`; a hunk to `lib/home-link/voice-copy.ts` that
+  `subscribe`; a hunk to `lib/home-link/voice-held.ts` that
   makes `holdNotes` do anything but hand LeetType's answer notes
   (`leetypeNotesHeldByHome`) and the soundbites (their `heldByHome`) how to
   read what home holds of them; a hunk to `lib/home-link/leetype-log.ts` that
@@ -1517,7 +1518,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   without home's `200` naming the SHA-256 of the bytes sent, or to
   `lib/home-link/lens-record.ts` that counts an entry held without home's
   `200` carrying it back as sent, or makes `lensEntriesHeld` (the reading
-  of what home holds that `./voice-copy` hands topik) other than `sent.lens`
+  of what home holds that `./voice-held` hands topik) other than `sent.lens`
   matching the entry as it is now; a hunk to
   `lib/home-link/model.ts` or `runtime.ts` that lets `pair` keep an earlier
   pairing's `id`, or lets `load` report an `id` other than the one stored
@@ -1552,9 +1553,9 @@ and `components/__tests__/device-home-glyph.test.tsx`.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `aph.ts`, `jobs.ts`, `practice.ts`,
   `practice-reads.ts`, `voice.ts`,
-  `drain.ts`, `going.ts`, `voice-copy.ts`'s `holdNotes`, `leetype-log.ts`,
+  `drain.ts`, `going.ts`, `voice-held.ts`'s `holdNotes`, `leetype-log.ts`,
   `notes.ts`, `lens-record.ts`,
-  `sent.ts`, `model.ts`, `runtime.ts`, `routine.ts`,
+  `sent.ts`, `model.ts`, `runtime.ts`, `answers.ts`, `routine.ts`,
   `routine-model.ts`, `apps/www/src/components/device-home-glyph.tsx`,
   `apps/www/src/components/settings/device-kept-on-home.tsx`,
   `apps/www/src/components/aph/device-aph-lane.tsx`,
@@ -1853,7 +1854,7 @@ reaches:
   only for recordings `offersDelete` passes, or, on Needs your attention,
   for one take of a kind this build knows (`isKind`, `lib/my-data/model.ts`).
   Both offer every kind (the owner, #3076 and server#919), each of which
-  this phone lets go of its own copy of (`lib/home-link/voice-copy`'s
+  this phone lets go of its own copy of (`lib/home-link/voice-let-go`'s
   `DELETED_LETS_GO`). The page lists only
   takes home couldn't hear, and home deletes such a take of any kind
   (paulgsc/server#912); a take of a kind home keeps for good that home
@@ -1896,13 +1897,13 @@ reaches:
     `KindList`'s `?note=` check, an `unread` other than this phone's read
     (null until it is in); or a hunk to `device-my-data.tsx` that
     makes `MyDataKind`'s `unread` optional or defaults it, or passes
-    `offersDelete` anything but it; or a hunk to `voice-copy.ts` that changes which
+    `offersDelete` anything but it; or a hunk to `voice-let-go.ts` that changes which
     kinds `readyToLetGo` waits on a handed-in store for without the same
     change to `deleting.ts`'s `WAITS_ON_STORE`; or a hunk to `voice-home/model.ts` that adds a kind to
     `VOICE_OFS`, which both pages then offer to delete, re-checked against home's delete and its list's `deletable`
     (paulgsc/server `crates/db/voice/src/delete.rs` and `kept.rs`); or a
     hunk to
-    `voice-copy.ts` that makes a kind's `DELETED_LETS_GO` let go of more than
+    `voice-let-go.ts` that makes a kind's `DELETED_LETS_GO` let go of more than
     the copies its receipt names, resolve true while a store kept its copy,
     or drop more of a kind's record than its audio where its store keeps
     one, marked (a reflection, a soundbite, a desk's take: C452);
@@ -1937,7 +1938,7 @@ reaches:
   `device-my-data-delete.tsx` and `device-my-data-calls.tsx`,
   `apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx`,
   `apps/www/src/lib/my-data/model.ts` (`deletable`),
-  `apps/www/src/lib/home-link/voice-copy.ts` (`DELETED_LETS_GO`,
+  `apps/www/src/lib/home-link/voice-let-go.ts` (`DELETED_LETS_GO`,
   `readyToLetGo`) and
   `apps/www/src/lib/voice-home/model.ts` (`VOICE_OFS`). For a draft's delete: every module in
   `apps/www` and `packages` that deletes a recording on the phone.

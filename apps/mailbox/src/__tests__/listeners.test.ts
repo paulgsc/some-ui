@@ -1,5 +1,5 @@
-import { REPLACED } from "@mailbox/core"
 import { admit, ringAll, type Listener, type Sockets } from "@mailbox/listeners"
+import { REPLACED } from "@mailbox/ring"
 import { describe, expect, it } from "vitest"
 
 /** A socket that records what it was sent and how it was closed. */

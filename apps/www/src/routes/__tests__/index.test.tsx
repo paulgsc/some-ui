@@ -134,12 +134,11 @@ describe('"/"', () => {
       "/settings",
       // The wings: Practice, Studio, Jobs.
       "/app",
-      "/playoff-delta",
+      "/call",
       "/job-run",
       // Published from here, after "Why this exists".
       "/mission",
       "/app",
-      "/playoff-delta",
       "/extensions",
       "/resume",
     ])
@@ -155,6 +154,7 @@ describe('"/"', () => {
       "/assurance",
       "/home-switches",
       "/asks",
+      "/cooking",
       "/job-run",
       "/mission",
       "/extensions",

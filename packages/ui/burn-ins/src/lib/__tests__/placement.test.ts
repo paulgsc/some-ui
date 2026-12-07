@@ -4,8 +4,9 @@ import {
   DESIGNS,
   frameAt,
   KINDS,
+  layoutsOfKind,
   prepare,
-  REGIONS_OF,
+  regionsOfKind,
   runtimeMs,
   type Kind,
   type Prepared,
@@ -18,12 +19,17 @@ import {
   geometryOf,
   inside,
   LANDSCAPE,
+  layoutProblem,
+  LAYOUTS,
+  layoutsOf,
   overlaps,
   PORTRAIT,
+  type Box,
   type FrameSize,
-  type Region,
+  type Layout,
 } from "@burn-ins/lib/geometry"
 import { samplesOf, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
+import { CUT_FRAMES, CUT_LAYOUTS, CUTS } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
 const ready = (
@@ -43,28 +49,41 @@ const times = (p: Prepared): ReadonlyArray<number> => {
   return Array.from({ length: Math.ceil(total / 50) + 1 }, (_, i) => i * 50)
 }
 
-/** Every sample of every kind, in every design, as prepared for `frame`. */
+/** Every sample of every kind drawn in `layout`, in every design, as prepared for `frame`. */
 const every = (
-  frame: FrameSize
+  frame: FrameSize,
+  layout: Layout = "cards"
 ): ReadonlyArray<{
   kind: Kind
   design: string
   sample: number
   p: ReturnType<typeof prepare>
 }> =>
-  KINDS.flatMap((kind) =>
+  KINDS.filter((kind) => layoutsOfKind(kind).includes(layout)).flatMap((kind) =>
     DESIGNS[kind].flatMap((design) =>
       samplesOf(kind).map((params, sample) => ({
         kind,
         design,
         sample,
-        p: prepare({ kind, design, params }, frame),
+        p: prepare({ kind, design, params }, frame, layout),
       }))
     )
   )
 
-const shared = (a: Kind, b: Kind): ReadonlyArray<Region> =>
-  REGIONS_OF[a].filter((r: Region) => REGIONS_OF[b].some((s) => s === r))
+/** The regions two kinds both name in one layout. */
+const shared = (a: Kind, b: Kind): ReadonlyArray<string> =>
+  LAYOUTS.flatMap((l) =>
+    regionsOfKind(a, l).filter((r) => regionsOfKind(b, l).includes(r))
+  )
+
+/** Every frame in every layout it is drawn in. */
+const FRAME_LAYOUTS = FRAMES.flatMap((frame) =>
+  layoutsOf(frame).map((layout) => ({
+    frame,
+    layout,
+    name: `${frameName(frame)} ${layout}`,
+  }))
+)
 
 describe("the frames burn-ins are drawn for", () => {
   it("are the 9:16 short and the 16:9 video", () => {
@@ -74,6 +93,7 @@ describe("the frames burn-ins are drawn for", () => {
   it("keep the short's geometry exactly as every short so far drew it", () => {
     expect(geometryOf(PORTRAIT)).toEqual({
       frame: { width: 1080, height: 1920 },
+      layout: "cards",
       safeArea: { x: 65, y: 154, width: 853, height: 1382 },
       regions: {
         header: { x: 54, y: 40, width: 972, height: 210 },
@@ -89,6 +109,7 @@ describe("the frames burn-ins are drawn for", () => {
   it("keep the 16:9 video's controls clear: 8% at the top, 12% at the foot, 5% each side", () => {
     expect(geometryOf(LANDSCAPE)).toEqual({
       frame: { width: 1920, height: 1080 },
+      layout: "cards",
       safeArea: { x: 96, y: 86, width: 1728, height: 864 },
       regions: {
         header: { x: 96, y: 40, width: 1728, height: 210 },
@@ -111,8 +132,102 @@ describe("the frames burn-ins are drawn for", () => {
   })
 })
 
+describe("the layouts a frame is drawn in", () => {
+  it("are the cards layout in the short, and the cards and three sideline layouts in the 16:9 video", () => {
+    expect(layoutsOf(PORTRAIT)).toEqual(["cards"])
+    expect(layoutsOf(LANDSCAPE)).toEqual([
+      "cards",
+      "sideline-talk",
+      "sideline-card",
+      "sideline-moment",
+    ])
+  })
+
+  it("hold every layout the renderer's cuts draw a scene in (PDG2 d1)", () => {
+    expect(CUT_FRAMES).toEqual({ portrait: PORTRAIT, landscape: LANDSCAPE })
+    for (const cut of CUTS)
+      for (const layout of Object.values(CUT_LAYOUTS[cut]))
+        expect(layoutsOf(CUT_FRAMES[cut])).toContain(layout)
+  })
+
+  it("refuse a sideline layout in the short, naming the frame it is drawn in", () => {
+    const why = "the sideline-talk layout is drawn in 1920x1080, not 1080x1920"
+    expect(layoutProblem(PORTRAIT, "sideline-talk")).toBe(why)
+    expect(() => geometryOf(PORTRAIT, "sideline-talk")).toThrow(why)
+  })
+
+  it("place the sideline where the reference essay put it, inside the safe area but for the title bar's ground and the close-up", () => {
+    const regionsIn = (layout: Layout): Readonly<Record<string, Box>> =>
+      geometryOf(LANDSCAPE, layout).regions
+    const titleBar = { x: 0, y: 0, width: 1920, height: 86 }
+    const stageRight = { x: 1248, y: 96, width: 576, height: 520 }
+    const disclosure = { x: 96, y: 616, width: 1728, height: 120 }
+    const captions = { x: 96, y: 736, width: 1728, height: 214 }
+    const foot = { x: 96, y: 950, width: 1728, height: 130 }
+    expect(regionsIn("sideline-talk")).toEqual({
+      "title-bar": titleBar,
+      "stage-left": { x: 96, y: 96, width: 576, height: 520 },
+      board: { x: 672, y: 96, width: 576, height: 324 },
+      "stage-right": stageRight,
+      disclosure,
+      captions,
+      foot,
+    })
+    expect(regionsIn("sideline-card")).toEqual({
+      "title-bar": titleBar,
+      panel: { x: 96, y: 96, width: 1152, height: 520 },
+      "stage-right": stageRight,
+      disclosure,
+      captions,
+      foot,
+    })
+    expect(regionsIn("sideline-moment")).toEqual({
+      "title-bar": titleBar,
+      "close-up": { x: 96, y: 86, width: 1728, height: 994 },
+    })
+  })
+
+  it("give the close-up the board at 90% of the frame's width, 16:9", () => {
+    const g = geometryOf(LANDSCAPE, "sideline-moment")
+    if (g.layout !== "sideline-moment") throw new Error("not the moment")
+    const width = 0.9 * g.frame.width
+    expect(g.regions["close-up"].width).toBe(width)
+    expect(g.regions["close-up"].height).toBeGreaterThanOrEqual(
+      (width * 9) / 16
+    )
+  })
+
+  // The family's rule: `clash.ts` compares burn-ins by the names of the
+  // regions they draw in, each read in its own scene's layout, and a burn-in
+  // over the whole video is read in every scene's. Names compare places only
+  // while a name keeps one box in every layout of the frame.
+  it.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
+    "keep each region's name to one box in every layout of $name",
+    ({ frame }) => {
+      const boxes = new Map<string, Box>()
+      for (const layout of layoutsOf(frame)) {
+        for (const [region, box] of Object.entries(
+          geometryOf(frame, layout).regions
+        )) {
+          const seen = boxes.get(region)
+          if (seen === undefined) boxes.set(region, box)
+          else expect(box, `${region} in ${layout}`).toEqual(seen)
+        }
+      }
+    }
+  )
+
+  it("let the title bar span a conversation essay: it is drawn in every sideline layout", () => {
+    expect(layoutsOfKind("title-bar")).toEqual([
+      "sideline-talk",
+      "sideline-card",
+      "sideline-moment",
+    ])
+  })
+})
+
 describe("the regions each kind draws in", () => {
-  it("shares a region only between a scene's headline and its card, one or the other, the authorship mark's bare cards, a game card or a status badge in the body, and a full card (terminal, cheat sheet, legend, rule, flow, bars) in both", () => {
+  it("shares a region only between a scene's headline and its card, one or the other, the authorship mark's bare cards, a game card or a status badge in the body, and a full card (terminal, cheat sheet, legend, rule, flow, bars, stat pair, scatter) in both", () => {
     const sharing = KINDS.flatMap((a, i) =>
       KINDS.slice(i + 1).flatMap((b) =>
         shared(a, b).length > 0 ? [[a, b]] : []
@@ -127,6 +242,8 @@ describe("the regions each kind draws in", () => {
       ["headline", "rule"],
       ["headline", "flow"],
       ["headline", "bars"],
+      ["headline", "stat-pair"],
+      ["headline", "scatter"],
       ["card", "authorship"],
       ["card", "game-card"],
       ["card", "status-badge"],
@@ -136,6 +253,8 @@ describe("the regions each kind draws in", () => {
       ["card", "rule"],
       ["card", "flow"],
       ["card", "bars"],
+      ["card", "stat-pair"],
+      ["card", "scatter"],
       ["authorship", "game-card"],
       ["authorship", "status-badge"],
       ["authorship", "terminal"],
@@ -144,6 +263,8 @@ describe("the regions each kind draws in", () => {
       ["authorship", "rule"],
       ["authorship", "flow"],
       ["authorship", "bars"],
+      ["authorship", "stat-pair"],
+      ["authorship", "scatter"],
       ["game-card", "status-badge"],
       ["game-card", "terminal"],
       ["game-card", "cheat-sheet"],
@@ -151,35 +272,52 @@ describe("the regions each kind draws in", () => {
       ["game-card", "rule"],
       ["game-card", "flow"],
       ["game-card", "bars"],
+      ["game-card", "stat-pair"],
+      ["game-card", "scatter"],
       ["status-badge", "terminal"],
       ["status-badge", "cheat-sheet"],
       ["status-badge", "legend"],
       ["status-badge", "rule"],
       ["status-badge", "flow"],
       ["status-badge", "bars"],
+      ["status-badge", "stat-pair"],
+      ["status-badge", "scatter"],
       ["terminal", "cheat-sheet"],
       ["terminal", "legend"],
       ["terminal", "rule"],
       ["terminal", "flow"],
       ["terminal", "bars"],
+      ["terminal", "stat-pair"],
+      ["terminal", "scatter"],
       ["cheat-sheet", "legend"],
       ["cheat-sheet", "rule"],
       ["cheat-sheet", "flow"],
       ["cheat-sheet", "bars"],
+      ["cheat-sheet", "stat-pair"],
+      ["cheat-sheet", "scatter"],
       ["legend", "rule"],
       ["legend", "flow"],
       ["legend", "bars"],
+      ["legend", "stat-pair"],
+      ["legend", "scatter"],
       ["rule", "flow"],
       ["rule", "bars"],
+      ["rule", "stat-pair"],
+      ["rule", "scatter"],
       ["flow", "bars"],
+      ["flow", "stat-pair"],
+      ["flow", "scatter"],
+      ["bars", "stat-pair"],
+      ["bars", "scatter"],
+      ["stat-pair", "scatter"],
     ])
   })
 })
 
-describe.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
+describe.each(FRAME_LAYOUTS)(
   "where burn-ins sit in $name",
-  ({ frame }) => {
-    const g = geometryOf(frame)
+  ({ frame, layout }) => {
+    const g = geometryOf(frame, layout)
 
     it("never puts two regions over each other, or a region off the frame", () => {
       const regions = Object.entries(g.regions)
@@ -192,14 +330,38 @@ describe.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
       }
     })
 
-    it("keeps the lower third, where captions sit, inside the safe area", () => {
-      expect(inside(g.regions["lower-third"], g.safeArea)).toBe(true)
+    it("keeps the band captions sit in inside the safe area", () => {
+      const band =
+        g.layout === "cards"
+          ? g.regions["lower-third"]
+          : g.layout === "sideline-moment"
+            ? null
+            : g.regions.captions
+      if (band !== null) expect(inside(band, g.safeArea)).toBe(true)
+    })
+
+    it("draws each kind in exactly the layouts it names", () => {
+      for (const kind of KINDS) {
+        const p = prepare(
+          { kind, design: DESIGNS[kind][0], params: samplesOf(kind)[0] },
+          frame,
+          layout
+        )
+        const named = layoutsOfKind(kind).includes(layout)
+        if (named) continue
+        expect(p.ok, `${kind} in ${layout}`).toBe(false)
+        if (!p.ok) expect(p.problems.join(), kind).toMatch(`not ${layout}`)
+      }
     })
 
     it("keeps every kind inside its regions at every moment of its sample", () => {
-      for (const { kind, design, p } of every(frame)) {
+      const byName: Readonly<Record<string, Box>> = g.regions
+      for (const { kind, design, p } of every(frame, layout)) {
         if (!p.ok) continue
-        const regions = REGIONS_OF[kind].map((r: Region) => g.regions[r])
+        const regions = regionsOfKind(kind, layout).flatMap((r) => {
+          const box = byName[r]
+          return box === undefined ? [] : [box]
+        })
         for (const t of times(p.value)) {
           for (const box of boxesOf(frameAt(p.value, t))) {
             expect(
@@ -212,6 +374,7 @@ describe.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
     })
 
     it("keeps the preview mark in the band a stage leaves for captions", () => {
+      if (layout !== "cards") return
       const p = ready("preview-mark", "plate-v1", {}, frame)
       const boxes = boxesOf(frameAt(p, 0))
       expect(boxes.length).toBeGreaterThan(0)
@@ -223,6 +386,7 @@ describe.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
     })
 
     it("keeps the authorship mark to the gutter between its intro and its end card", () => {
+      if (g.layout !== "cards") return
       const p = ready(
         "authorship",
         "cells-v1",
@@ -241,6 +405,45 @@ describe.each(FRAMES.map((frame) => ({ frame, name: frameName(frame) })))(
 )
 
 describe("what doesn't fit", () => {
+  it("refuses words that are only spaces, by name, rather than drawing an empty plate", () => {
+    const p = prepare(
+      {
+        kind: "disclosure",
+        design: "lower-third-v1",
+        params: { lines: [{ text: "   ", tone: "owner" }] },
+      },
+      LANDSCAPE,
+      "sideline-talk"
+    )
+    expect(p.ok).toBe(false)
+  })
+
+  it("is, on the sideline, the host's sample of both characters, each refused with the reason, and Mochi under a card's panel", () => {
+    const refused = (layout: Layout): ReadonlyArray<unknown> =>
+      every(LANDSCAPE, layout).flatMap(({ kind, sample, p }) =>
+        p.ok ? [] : [[kind, sample, p.problems]]
+      )
+    const both = [
+      "host",
+      0,
+      [
+        "the host burn-in (cast-v1): on the sideline a host is one character, on its own side",
+      ],
+    ]
+    expect(refused("sideline-talk")).toEqual([both])
+    expect(refused("sideline-card")).toEqual([
+      both,
+      [
+        "host",
+        1,
+        [
+          "the host burn-in (cast-v1): the card's panel covers the left sideline, where mochi stands",
+        ],
+      ],
+    ])
+    expect(refused("sideline-moment")).toEqual([])
+  })
+
   it("is nothing in the short: every sample draws", () => {
     expect(every(PORTRAIT).filter(({ p }) => !p.ok)).toEqual([])
   })

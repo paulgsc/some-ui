@@ -35,7 +35,10 @@ What follows from them:
   videos or design thumbnails. Every thumbnail comes from one deterministic, generic template
   that code fills from the episode's own facts, and a change of style (a pencil look, glass,
   depth) is a new version of that template, drawn by code, the same bytes for the same
-  inputs. A thumbnail never comes from a generator whose output can't be predicted.
+  inputs. A thumbnail never comes from a generator whose output can't be predicted. The
+  owner does review a conversation essay (C1536, which moves C1028): they flag its podcast's
+  turns, green-light a version and may override the signature the agent proposes, while the
+  agent's lines, their order and the segues stay the agent's editorial work.
 - **Private only where the data is personal.** What serves A and holds PII stays on the
   home network (the `lan` audience, behind the passkey) and on the owner's own devices.
   Home is the owner's own store, as private as the phone, and sending to it is to be the
@@ -48,7 +51,8 @@ What follows from them:
   once. The public Pages site is a curriculum vitae (owner, C1055): who the owner is, what
   they do, the résumé and how to reach them, with each project shown by its clip playing
   behind its words, and the code one link away at the top of the page (owner, C1065). It is
-  static pages with no app (#3401): a landing, the résumé, and
+  static pages with no app (#3401): a landing, whose one small script only enhances its
+  show and without which it reads whole (C1422), the résumé, and
   `/authorship`, the record every published video's end card links, whose one script draws
   it. The extensions comb and the apps on sample data stay on `lan` and in the capture build
   Snips photographs.
@@ -189,7 +193,7 @@ If you need a snapshot the bot hasn't delivered yet, follow
 `migrations/*.up.sql` files to a throwaway SQLite db (Python's built-in `sqlite3`
 module works fine and avoids needing `sqlx-cli`), set `DATABASE_URL` to it, run
 `cargo run --bin dump-routes -p file_host` into one file and `-- --ts` into another,
-then pass both to `scripts/sync-server-routes.sh <json> <ts> --verify`. The diff it
+then pass both to `scripts/sync-server-routes.sh <json> <ts> --verify` (a third, the `dump-types` output, is optional). The diff it
 prints should be exactly the routes that changed, nothing else. Never hand-edit
 `routes.server.json` or `routes.ts` to add a route; both are generated, and a
 hand-written entry can silently drift from what the server actually serves.
@@ -297,10 +301,11 @@ shows one card of several (a question, a scene, a page of a list) turns it by a 
 `usePager` (`@some-ui/shared`; its policy and family tests are `packages/ui/shared/src/lib/pager`),
 beside the visible control that does the same, and nothing else carries touch or pointer code:
 the pull down from a page's top (`apps/www/src/lib/pull-refresh`) is the other gesture, and it
-reads the pager's one direction lock. A surface that claims the pointer for itself (a
-drag-and-drop list) carries `data-claims-pointer`. `pnpm check:gestures`
+reads the pager's one direction lock. A pinch to zoom (`apps/www/src/lib/pinch-zoom`, C1673) is
+the third, on a surface that claims the pointer. A surface that claims the pointer for itself (a
+drag-and-drop list, a zoomable video) carries `data-claims-pointer`. `pnpm check:gestures`
 (`scripts/check-gestures.ts`, rule in `packages/eslint/src/gestures.ts`; also in root `pnpm lint`)
-fails a touch or pointer handler on a phone source outside those two runtimes, and a
+fails a touch or pointer handler on a phone source outside those three runtimes, and a
 `PageControls` rendered without `usePager` beside it. A paged surface built from neither (buttons
 stepping an index) is review's.
 
@@ -522,6 +527,32 @@ agent, has a **Superseded** section. It says what the change made obsolete and r
 fixed body (Changesets, the Pages and Docker release PRs, extension releases, the route
 snapshot) are exempt: they carry generated content, not new implementations.
 
+## One job per file, one job per process
+
+The owner (2026-11-28, close paraphrase): "This should be a general standing rule: we cannot
+have any God file or any God process. File host drifted silently into becoming a database, a
+server and other things. That pattern is an anti-pattern." It came from home's deploy of
+release 186 rolling back: `file_host`'s own start, with migrations pending, copied the whole
+database and checked the copy before it could serve, and that outran the healthcheck's window.
+The owner chose on 2026-11-28 to move the backup and the migration out of its start
+(paulgsc/server#1276).
+
+- **A process or service has one job,** named in one sentence without "and". Work with a
+  lifetime, schedule or failure mode of its own (a backup, a migration, a poller, a render, a
+  scheduled pass) runs as its own process or step, which the one it serves waits on or reads
+  from, never inside another's start, request path or loop. A job that has to run inside an
+  existing process instead says why in its PR, as a call.
+- **A file or module has one job** the same way. A change that would give one a second job
+  splits it first; a file that already holds several is split when a change next adds to one of
+  them, or the PR says why not.
+- **The drift is silent, so say it.** A PR that adds a job to a process or a file names the job.
+  Before building a job inside the nearest process, look for an existing tool or job that
+  already does it ("Reach before you build").
+
+Whether something is a second job is a judgment no check can make, so review holds it, and it
+blocks only when the PR leaves the job unnamed or gives no call (`REVIEW.md`, "One job per file,
+one job per process").
+
 ## React is not the coordinator
 
 When a feature holds anything external with an async lifetime (a microphone, an `Audio`, a
@@ -547,6 +578,11 @@ A port to anything we do not own (a native plugin, `navigator`, `Notification`) 
 withdraw the control. `pnpm check:foreign-boundary` counts bare waits as R1 does (F1).
 
 Held by: `pnpm check:foreign-boundary`
+
+The runtime's snapshot tells its readers through `createListeners` (`@some-ui/core-utils`), never
+a hand-written `new Set<() => void>()`; `pnpm check:listener-sets` counts the ones left (SN1).
+
+Held by: `pnpm check:listener-sets`
 
 A component or hook that seeds `useState`/`useReducer` from its own prop or from the clock keeps
 a copy frozen at mount while the owner moves on; #1659's review found that five times, one per
@@ -902,6 +938,15 @@ never "sounds like good practice."
   monkey runs with `--pct-syskeys 0`: back is pressed exactly once, at a wing entered by its
   icon, so the rest of `MainActivity`'s back handling (the app has no `@capacitor/app`) is
   reached by no test.
+- **The cloud platform's Stop hook blocks every turn's end while the checkout is dirty or a
+  branch looks unpushed, and each firing is a full context re-read.** It is
+  `~/.claude/stop-hook-git-check.sh`, written by the platform when the container starts (not
+  this repo's, so it can't be changed here; #3514). A background helper's unfinished edits
+  count as dirty, so give a helper that edits files its own clone in the scratchpad (not
+  `isolation: "worktree"`, whose worktree inside the checkout shows as untracked). A
+  pushed branch looks unpushed, "no remote branch", when `origin/<branch>` doesn't resolve
+  (a single-branch clone, or a push from elsewhere): create it with
+  `git fetch origin <branch>:refs/remotes/origin/<branch>`.
 - **Run `git diff --cached --stat` before every commit, not only `git status`.** Run it
   after staging (`git add`) — plain `git diff --stat` only shows the unstaged worktree, so
   it can miss binary corruption in content that's already staged and about to be committed.

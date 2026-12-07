@@ -8,18 +8,28 @@
  * Takes, footage and backgrounds stay out of the repo (Drive, or home).
  */
 
+import { EMOTIONS } from "@some-ui/styles/brand/host"
 import { z } from "zod"
 
+import { agreementProblems } from "./agreement"
 import { badgeProblems } from "./badges"
 import { ClaimSourcesSchema } from "./claims"
 import { LOOKS, VOICES } from "./plans"
-import { COMMIT, isPublicAddress, PAGE_FILE, SNIP_ID } from "./snip-id"
+import {
+  COMMIT,
+  isPublicAddress,
+  PAGE_FILE,
+  RUN_ID,
+  SNIP_ID,
+  WALK_APP,
+} from "./snip-id"
 import { SPOKEN_CATEGORIES } from "./spoken-categories"
 import { stampProblems } from "./stamp"
 import {
   BackgroundSchema,
   CueSchema,
   increasing,
+  JOINS,
   MotionSchema,
   ms,
   MUSIC_MODES,
@@ -104,8 +114,33 @@ const PictureSchema = z.discriminatedUnion("kind", [
         file: z
           .string()
           .regex(PAGE_FILE, "a page's picture, <slug>-<hash12>.png"),
+        /**
+         * The Public Pages Capture run that took it (`pages-bundle-<run>`):
+         * which bundle home fetches, as a snip's commit is (#3395). A page
+         * taken again is a new picture, so a lost bundle is a new run and
+         * the scene names that one.
+         */
+        run: z.string().regex(RUN_ID, "a capture run's id, in digits"),
         /** The parts to zoom to, in order, as the capture named them. */
         at: z.array(z.string().min(1).max(200)).max(10).default([]),
+      }),
+      /**
+       * A walk of the app (`./walk`, #3476): the screens a scripted walk
+       * left on the emulator, played in turn with a ring on each tap. Named
+       * by the Snips Capture run that walked it (`walks-bundle-<run>`), its
+       * app, and the steps it plays, from 1, both ends kept: the whole walk
+       * when absent.
+       */
+      z.object({
+        from: z.literal("walks"),
+        run: z.string().regex(RUN_ID, "a capture run's id, in digits"),
+        app: z.string().regex(WALK_APP, "a walk's app, a slug"),
+        steps: z
+          .tuple([z.number().int().min(1), z.number().int().min(1)])
+          .refine(([first, last]) => first <= last, {
+            message: "its first step comes before its last",
+          })
+          .optional(),
       }),
       z.object({
         from: z.literal("clips"),
@@ -136,6 +171,14 @@ const PictureSchema = z.discriminatedUnion("kind", [
 /** A burn-in's kind and design, as names (`@some-ui/burn-ins` knows them). */
 export const BurnInKindSchema = z.string().regex(/^[a-z][a-z-]{0,31}$/)
 export const BurnInDesignSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+
+/**
+ * How a scene's frame is arranged for its burn-ins (PDIP2, #3668), as a
+ * name `@some-ui/burn-ins` knows (its `LAYOUTS`): `cards` unless a series
+ * version or the scene names another. The recorder's page refuses a name it
+ * doesn't know, as it refuses a kind.
+ */
+export const BurnInLayoutSchema = z.string().regex(/^[a-z][a-z-]{0,31}$/)
 
 /**
  * A layer code draws into the frame (STUDIO ST15): its kind, the frozen
@@ -175,11 +218,26 @@ export const IdeaSchema = z.discriminatedUnion("origin", [
   }),
 ])
 
-/** A word said, and when, in ms: what home's speaker gives (`/timed`). */
+/**
+ * A feeling a word carries, and how much (HOST7): one of any character's
+ * emotions (`@some-ui/styles/brand/host`; Mochi's hold every shared one and
+ * the owner's own beats).
+ */
+export const EmotionNoteSchema = z.strictObject({
+  emotion: z.enum(EMOTIONS.mochi),
+  weight: z.number().min(0).max(1),
+})
+
+/**
+ * A word said, and when, in ms: what home's speaker gives (`/timed`), and,
+ * where a conversation's notes reached it, the feelings it carries (PDIP2),
+ * which its caption tints it by.
+ */
 export const TimedWordSchema = z.object({
   text: z.string().min(1),
   startMs: z.number().int().nonnegative(),
   endMs: z.number().int().nonnegative(),
+  notes: z.array(EmotionNoteSchema).min(1).optional(),
 })
 
 export type TimedWord = Readonly<z.infer<typeof TimedWordSchema>>
@@ -327,6 +385,12 @@ export const ShotSchema = z.object({
    * absent when the owner said it: whose voice the authorship mark reports.
    */
   speaker: z.string().min(1).optional(),
+  /**
+   * Who says this scene's words as a viewer reads it, on its caption's
+   * chip (PDIP2): a cast member's name, the owner's when `speaker` is
+   * absent and the agent's otherwise. Absent, the caption names no one.
+   */
+  saidBy: z.string().trim().min(1).max(16).optional(),
   /** This scene's voice under a Mixed plan: the point said, or the line read. */
   voice: z.enum(["ad-lib", "read"]).optional(),
   /** When the take starts, after the scene does. */
@@ -343,6 +407,8 @@ export const ShotSchema = z.object({
     })
     .default({}),
   burnIns: z.array(BurnInSchema).default([]),
+  /** This scene's layout for its burn-ins, over its series version's. */
+  layout: BurnInLayoutSchema.optional(),
   idea: IdeaSchema.default({ origin: "agent" }),
   /** What is said over it, in a spoken cards essay (EXPLAIN6). */
   spoken: SpokenSchema.optional(),
@@ -362,6 +428,8 @@ export const CutListSchema = z.object({
   shots: z.array(ShotSchema).min(1),
   /** Burn-ins over the whole video, such as captions. */
   burnIns: z.array(BurnInSchema).default([]),
+  /** Where each transition takes its time from (`JOINS`): `overlap` unless set. */
+  joins: z.enum(JOINS).optional(),
   /**
    * What every card is stamped with (CARDS4, `stamp.ts`): the commits its
    * cards were checked against, `owner/repo@sha`, and the day.
@@ -441,6 +509,7 @@ export function parseCutList(raw: unknown): Parsed<CutList> {
     ...authorshipProblems(parsed.data),
     ...badgeProblems(parsed.data),
     ...stampProblems(parsed.data),
+    ...agreementProblems(parsed.data),
     ...wholeVideoProblems(
       parsed.data,
       isCaptions,
@@ -519,6 +588,15 @@ const CAPTIONS = "captions"
 
 /** Whether a burn-in is the captions. */
 export const isCaptions = (b: BurnIn): boolean => b.kind === CAPTIONS
+
+/** The host's kind among the burn-ins (`@some-ui/burn-ins`' `host`). */
+const HOST = "host"
+
+/**
+ * Whether a burn-in floats over every other one: the host, a layer of its
+ * own over the card wherever it sits (C1485).
+ */
+export const isOverlay = (b: Pick<BurnIn, "kind">): boolean => b.kind === HOST
 
 /**
  * Whether a scene draws its own picture and way in and out: a composition,

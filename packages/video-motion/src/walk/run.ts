@@ -6,9 +6,9 @@
  * snips and `walk.json` are a function of the app's build and the sample, on
  * one machine.
  *
- * One runner, three stages (C860, C1073): the same steps and the same
+ * One runner, three stages (C860, C1431): the same steps and the same
  * `walk.json`, whether the app is a built web page in a sandbox
- * (`./stage-sandbox`), the APK on an emulator (`./stage-apk`) or home's own
+ * (`./stage-sandbox`), the APK on an emulator (`./stage-apk`) or a throwaway
  * Grafana (`./stage-grafana`). A new stage is a new case of `StageSpec`
  * and of `openStage`'s switch, never a second runner. What a step does is a
  * closed union too (`Action`), each case handled once here.
@@ -17,13 +17,13 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { assertNever } from "@some-ui/core-utils"
+import type { WalkFile } from "@some-ui/video-render"
 import type { Page } from "playwright-core"
-import { z } from "zod"
 
 import type { Microphone } from "./microphone"
 import { microphoneScript } from "./microphone"
 import type { ApkStageSpec } from "./stage-apk"
-import { openApkStage } from "./stage-apk"
+import { openApkStage, WebViewNotLaidOut } from "./stage-apk"
 import type { GrafanaStageSpec } from "./stage-grafana"
 import { openGrafanaStage } from "./stage-grafana"
 import type { SandboxStageSpec } from "./stage-sandbox"
@@ -41,6 +41,11 @@ type Action =
   | { readonly kind: "dwell"; readonly ms: number }
   /** Go to another page of the stage's own origin, a path and query (a dashboard's next panel). */
   | { readonly kind: "visit"; readonly path: string }
+  /**
+   * Bring a part of the page below the fold into view, a Playwright selector
+   * (a list's last part on a phone), as a person's swipe would; no tap is shown.
+   */
+  | { readonly kind: "scroll"; readonly target: string }
 
 /** One step: its action, then the screen it leaves, held `holdMs` on the walk's timeline. */
 export type Step = {
@@ -96,36 +101,9 @@ export type Stage = {
   readonly close: () => Promise<void>
 }
 
-/** What a walk leaves beside its snips, as `walk.json` (`some-ui.walk/1`). */
-export const WalkFileSchema = z.strictObject({
-  schema: z.literal("some-ui.walk/1"),
-  app: z.string().min(1),
-  version: z.string().min(1),
-  viewport: z.strictObject({
-    width: z.number().positive(),
-    height: z.number().positive(),
-    scale: z.number().positive(),
-  }),
-  /** Each step's screen, from `atMs` until the next one starts. */
-  snips: z.array(
-    z.strictObject({
-      file: z.string().regex(/^snips\/\d+\.png$/),
-      label: z.string(),
-      atMs: z.number().min(0),
-    })
-  ),
-  /** Each tap: when, and where in the snip before it, in the viewport's units. */
-  taps: z.array(
-    z.strictObject({
-      label: z.string(),
-      atMs: z.number(),
-      x: z.number(),
-      y: z.number(),
-    })
-  ),
-  lengthMs: z.number().min(0),
-})
-export type WalkFile = z.infer<typeof WalkFileSchema>
+/** What a walk leaves beside its snips, as `walk.json`: `@some-ui/video-render`'s, which a cards essay plays too. */
+export { WalkFileSchema } from "@some-ui/video-render"
+export type { WalkFile } from "@some-ui/video-render"
 
 /** How long before a step's screen its tap lands, so the ring is seen first. */
 const TAP_LEAD_MS = 400
@@ -164,6 +142,9 @@ export function stepProblems(
     if (step.holdMs <= 0) problems.push(`${step.label}: it is held no time`)
     if (step.action.kind === "dwell" && step.action.ms <= 0) {
       problems.push(`${step.label}: it dwells no time`)
+    }
+    if (step.action.kind === "scroll" && step.action.target.trim() === "") {
+      problems.push(`${step.label}: it scrolls to nothing`)
     }
     if (step.action.kind === "visit" && !onStage(step.action.path)) {
       problems.push(`${step.label}: it visits a path of the stage, from /`)
@@ -230,6 +211,16 @@ async function act(
       await page.waitForTimeout(action.ms)
       return null
     }
+    case "scroll": {
+      // Only as far as it takes: a part already in view stays where it is.
+      // The snip is still the stage's whole screen, so its shape is the
+      // walk's (`walkPictureProblem`, WALK10) whether or not it scrolled.
+      await page
+        .locator(action.target)
+        .first()
+        .scrollIntoViewIfNeeded({ timeout: UNTIL_MS })
+      return null
+    }
     case "visit": {
       // A path of the stage's own origin (`stepProblems` refused any other),
       // resolved against the stage, never the page, which may have moved.
@@ -273,7 +264,16 @@ export async function runWalk(
   const refused = stepProblems(walk.steps)
   if (refused.length > 0) throw new Error(refused.join("; "))
   await mkdir(join(out, "snips"), { recursive: true })
-  const stage = await openStage(walk.stage, chrome)
+  const stage = await openStage(walk.stage, chrome).catch(
+    async (e: unknown): Promise<never> => {
+      // The screen as the stage last saw it (WALK9, #3489), the failure's
+      // evidence: no page is open yet to leave failed.png from.
+      if (e instanceof WebViewNotLaidOut) {
+        await writeFile(join(out, "failed-ui.xml"), e.dump)
+      }
+      throw e
+    }
+  )
   try {
     // The first step's page: a failure opening it is that step's too.
     const first = walk.steps[0]?.label ?? walk.app

@@ -29,14 +29,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import { useUnsendable, voiceLane } from "@/lib/home-link/voice"
-import {
-  letGoDeleted,
-  sendVoice,
-  storesRead,
-  voiceKept,
-  watchVoiceNotes,
-  whenPlacesKnown,
-} from "@/lib/home-link/voice-copy"
+import { storesRead } from "@/lib/home-link/voice-candidates"
+import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
+import { letGoDeleted } from "@/lib/home-link/voice-let-go"
+import { sendVoice } from "@/lib/home-link/voice-run"
+import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import { keepIdeas } from "@/lib/idea-keeping"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"

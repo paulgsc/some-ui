@@ -7,7 +7,6 @@
 import { loadBaseline, saveBaseline } from "@leetype/lib/leetype/baseline-store"
 import { createSessionLogStore } from "@leetype/lib/leetype/session-log"
 import { INDEX_KEY, sessionKey } from "@leetype/lib/leetype/session-log/stored"
-import { inMemoryStorage } from "@some-ui/core-utils"
 import type {
   KeptHandle,
   KeptStore,
@@ -64,4 +63,4 @@ const stores: ReadonlyArray<KeptStore> = [
   },
 ]
 
-describeKeptRecords(stores, () => inMemoryStorage())
+describeKeptRecords(stores)

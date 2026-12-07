@@ -52,7 +52,7 @@ const keptListeners = new Set<() => void>()
 
 /**
  * Where each spoken reflection is kept, from the voice lane
- * (`lib/home-link/voice-copy`, MIC3): what each row says.
+ * (`lib/home-link/voice-held`, MIC3): what each row says.
  */
 export function reflectionNotesKept(next: (id: string) => TakeKept): void {
   where = next

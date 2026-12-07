@@ -36,6 +36,12 @@ updates:
         patterns:
           - "vite*"
           - "@vitejs/*"
+      # The catalog moves these as one (pnpm-workspace.yaml): a bump of
+      # @tailwindcss/vite alone installs a second tailwindcss (#3458).
+      tailwind:
+        patterns:
+          - "tailwindcss"
+          - "@tailwindcss/*"
       # Every Playwright pin moves as one: @playwright/test (the e2e suites)
       # and playwright-core (packages/video-motion, which draws the
       # compositions); "playwright" is not a direct dependency today and is

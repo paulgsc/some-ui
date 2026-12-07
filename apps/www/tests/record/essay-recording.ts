@@ -27,6 +27,7 @@ import {
   interviewTakeOf,
   parseEssay,
   parseInterviewEssay,
+  sceneNames,
 } from "@some-ui/video-render"
 import type {
   ChapterMark,
@@ -49,6 +50,7 @@ import type { CallValues } from "./call-recording"
 import { FRAME, SERIES } from "./call-recording"
 import { answerFile, fail, here, launchChromium } from "./command"
 import { captureScreens } from "./screens"
+import { interviewEssayFacts, rustEssayFacts } from "./thumbnail-facts"
 import {
   placeBed,
   policyOf,
@@ -79,6 +81,8 @@ type Said = {
   readonly section: (EssayScene | InterviewEssayScene)["section"]
   readonly speaker: Speaker
   readonly said: string
+  /** A chapter slide's title, which names the scenes after it (RETRY). */
+  readonly title?: string
 }
 
 /**
@@ -124,11 +128,7 @@ type EssayKind<E extends { readonly week: { readonly id: string } }> = {
 
 const RUST: EssayKind<Essay> = {
   name: "a Rust Rounds essay",
-  thumbnail: (essay) => ({
-    genre: "rust-essay",
-    week: essay.week.id,
-    firstTicket: essay.tickets.at(0)?.title ?? null,
-  }),
+  thumbnail: rustEssayFacts,
   read: /\/rust-essays\/[^/?#]+\.json$/,
   stage: null,
   parse: parseEssay,
@@ -146,7 +146,7 @@ const RUST: EssayKind<Essay> = {
 
 const INTERVIEW: EssayKind<InterviewEssay> = {
   name: "an interview essay",
-  thumbnail: (essay) => ({ genre: "interview-essay", role: essay.role.title }),
+  thumbnail: interviewEssayFacts,
   read: /\/interview-essays\/[^/?#]+\.json$/,
   stage: "interview",
   parse: parseInterviewEssay,
@@ -293,6 +293,10 @@ async function recordKind<E extends { readonly week: { readonly id: string } }>(
             root,
           })
     const voices = essaySceneVoices(format.shape, scenes)
+    // Each scene by its chapter and place, said if it doesn't fit (RETRY).
+    const names = sceneNames(scenes, (scene) =>
+      scene.section === "chapter" ? scene.title : undefined
+    )
     const takes = await recordStills({
       page,
       root,
@@ -303,6 +307,7 @@ async function recordKind<E extends { readonly week: { readonly id: string } }>(
           url: url(scene.id),
           said: scene.said,
           voice: voices[i] ?? fail([`${scene.id}: no voice for it`]),
+          name: names[i],
           ...(own ? { own } : {}),
         }
       }),

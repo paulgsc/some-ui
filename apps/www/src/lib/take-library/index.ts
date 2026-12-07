@@ -22,22 +22,23 @@ import { phoneGameBites } from "@/lib/game-bites"
 import { hearAgainHome } from "@/lib/hear-again"
 import { askTakes } from "@/lib/home-link/takes-read"
 import { askAudio } from "@/lib/home-link/voice-audio"
-import {
-  copyPasses,
-  recordingsOnPhone,
-  voiceKept,
-  whenPlacesKnown,
-} from "@/lib/home-link/voice-copy"
+import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
+import { copyPasses } from "@/lib/home-link/voice-copy"
+import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { onSoundbitesKept } from "@/lib/soundbite-keeping"
 import { onStudioKept } from "@/lib/studio-keeping"
+import { phoneTakeUses } from "@/lib/take-uses"
 
-import { phoneTakesOf, readTakes } from "./model"
+import { phoneTakesOf, readTakes, readUsedBy } from "./model"
 
 export const takesHome: TakesHome = {
   async takes(q, wanted, after = null, query) {
     const asked = await askWhileBusy(() => askTakes(q, after, query), wanted)
-    if (asked.kind === "answered") return readTakes(asked.answer)
+    if (asked.kind === "answered") {
+      phoneTakeUses().told(readUsedBy(asked.answer))
+      return readTakes(asked.answer)
+    }
     return asked.kind === "unreachable" ? { kind: "away" } : asked
   },
   audio: (id) => askAudio(id),

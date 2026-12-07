@@ -38,7 +38,11 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/takes-desk/index.ts#max": DESK,
   "apps/www/src/lib/takes-desk/index.ts#maxBytes(options.limits)": DESK,
   "apps/www/src/lib/take-conveyor/model.ts#LABELS_MAX": ONE_ITEM,
+  "apps/www/src/lib/cooking/board.ts#TRAINS_MAX":
+    "How many trains the Cooking page draws at once (C1118): nothing is kept or dropped, and a run with more says so on the page.",
   "apps/www/src/lib/snips-desk/index.ts#NOTE_MAX": ONE_ITEM,
+  "packages/ui/topik/src/lib/topik/shop/index.ts#WORDS_MAX":
+    "Home's own bound on one hunch's words (server hunch::MAX_WORDS_CHARS): longer words heard are cut to it, as home cuts them, and the field takes no more.",
   "apps/www/src/lib/phone-name/index.ts#NAME_MAX":
     "Home's own bound on a phone's name (C498), said where the name is typed: under the pairing form's field (PAIR_FORM.nameRefused) and the lan web's Rename field (PHONES.nameHint).",
   "apps/www/src/lib/cards-essay-key.ts#MAX_ESSAY_KEY":
@@ -55,17 +59,18 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":
     "Marks owed home that a note was set aside, once the note has left the phone: what it drops is SM3's (#2122), not a record the person keeps.",
-  "apps/www/src/lib/device-backend/handlers/account/index.ts#MAX_LEASES_PER_SUBJECT":
-    "On the phone, its own presence record, which no one reaches; home's is SM4 (#2123).",
   "packages/ui/soundbites/src/lib/policy.ts#SOUNDBITE_TAKE_MAX_BYTES": ONE_ITEM,
   "apps/www/src/lib/leetype-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/idea-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/library-takes/index.ts#MAX_MS": ONE_ITEM,
+  "apps/www/src/lib/episode-feedback/video-notes/takes.ts#MAX_MS": ONE_ITEM,
+  "apps/www/src/lib/pinch-zoom/model.ts#MAX_SCALE": NOT_A_BOUND,
   "apps/www/src/lib/session-reflection/policy.ts#REFLECTION_TEXT_MAX": ONE_ITEM,
   "apps/www/src/lib/file-host-config/client.ts#DETAIL_LIMIT": ONE_ITEM,
   "packages/ui/aph/src/lib/draft.ts#MAX_DIGITS": ONE_ITEM,
   "packages/ui/auth/src/lib/schemas.ts#MAX_PASSWORD_LENGTH": ONE_ITEM,
   "packages/ui/burn-ins/src/lib/captions/timing.ts#MAX_ROWS": ONE_ITEM,
+  "packages/ui/burn-ins/src/lib/title-bar.ts#MAX_CHIPS": ONE_ITEM,
   "packages/ui/interview-week/src/lib/faults/read.ts#READ_WORDS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/faults/words.ts#WORDS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/week/index.ts#SLUG_MAX": ONE_ITEM,
@@ -78,7 +83,6 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     ONE_ITEM,
   "packages/ui/leetype/src/lib/leetype/exercises/corpus-lint.ts#MAX_PRESENTABLE_DIFFS":
     ONE_ITEM,
-  "packages/ui/playoff-delta/src/lib/narration.ts#SAID_MAX": ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/lint/index.ts#LINE_WIDTH_CAP": ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/lint/index.ts#PROGRAM_LINE_CAP": ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/formats/index.ts#MAX_ID_CHARS": ONE_ITEM,
@@ -103,7 +107,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     ONE_ITEM,
   "apps/www/src/lib/pull-refresh/model.ts#MAX_PX": TIME,
   "apps/www/src/lib/tenant/transfer-lock/index.ts#LEASE_TTL_MS": TIME,
-  "apps/www/src/lib/jobs/model.ts#NO_REPLY_DAYS": TIME,
+  "apps/www/src/lib/jobs/course.ts#NO_REPLY_DAYS": TIME,
   "apps/www/src/lib/loc-report/collect.ts#WINDOW_DAYS": TIME,
   "packages/ui/aph/src/lib/model.ts#BACKFILL_DAYS": TIME,
   "packages/ui/topik/src/lib/topik/core/portion/index.ts#DUE_DAYS": TIME,

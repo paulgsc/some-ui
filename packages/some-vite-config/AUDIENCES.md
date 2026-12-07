@@ -128,10 +128,12 @@ is a regression, not debt. Each falsifier covers deletions and moves as well as 
   stops it running: a file deleted, renamed or moved, or `check:ui-manifests` dropped from
   the root `lint` script or from pr.yml's node job.
 - _Scope:_ those three files, and `packages/ui/*` workspaces with a non-`public` audience.
-  Held: the repo's two contracts each re-export a module with no value import:
+  Held: the repo's two contracts re-export only modules with no value import:
   `@some-ui/soundbites`' `src/contract.ts` re-exports `src/lib/policy.ts`, whose one import
-  is `import type`, and `@some-ui/burn-ins`' re-exports `src/lib/captions/theme.ts`, which
-  imports nothing (SFEED11); `@some-ui/lesson-crm` exports no `./contract`.
+  is `import type`, and `src/lib/library/take-ofs.ts` and `src/lib/idea/hearing-timing.ts`
+  (KP4), which import nothing; and `@some-ui/burn-ins`' re-exports
+  `src/lib/captions/theme.ts`, which imports nothing (SFEED11); `@some-ui/lesson-crm`
+  exports no `./contract`.
 - _Why not wholly enforced:_ the graph is enforced. `pnpm check:ui-manifests` finds each such
   workspace's contract source (the `entries.contract` of its `vite.config.ts`, read only when
   that is `export default createViteConfig({ … })` over a plain literal object, and which it
@@ -149,7 +151,10 @@ is a regression, not debt. Each falsifier covers deletions and moves as well as 
 `audience-gates.test.ts` enforces the file-level half: a file outside the gates that names a
 gated path as a string literal must import `hasAudience`, and the gated paths are recomputed
 from the route tree on every run, so moving a page under a gate or adding a gate directory is
-checked against every existing link. What is left is inside such a file.
+checked against every existing link. Two lists in the test skip a path that names something
+other than a link: `SERVER_PATHS` (a request to home of the same name) and `NAMED_NOT_LINKED`
+(the landing's `screen` faces, which name the APK screen a still shows). What is left is
+inside such a file.
 
 - _Claim:_ in `apps/www/src` outside the gate directories, every `Link`, `<Navigate`,
   `navigate(` or `redirect(` whose `to` is the path of a route under a gate directory sits in
@@ -187,7 +192,7 @@ checked against every existing link. What is left is inside such a file.
   a path below its `index.ts` (the build allows it: the importer of the gated workspace is then
   the door's own module); or a hunk to `apps/www/build.profiles.ts` that adds a directory to
   `doors` whose `index.ts` does not meet the claim, or to `profileBuildEnv` in
-  `apps/www/build.paths.ts` that sets `VITE_DEVICE_BACKEND` to `"true"` in a profile carrying
+  `apps/www/build.profiles.ts` that sets `VITE_DEVICE_BACKEND` to `"true"` in a profile carrying
   `web`; or a hunk to `apps/www/vite.config.ts` that drops `import.meta.env.VITE_PAGES_SITE` from
   the `define`, or that changes what sets it to `"true"` (`isPagesSiteBuild`, or what it reads:
   `isPagesBuild`, `isFitHarnessBuild`, `isStageBuild`) so that a build other than the public
@@ -196,7 +201,7 @@ checked against every existing link. What is left is inside such a file.
   rule off for some, or changes a block's `files` or `ignores` so a `src/` file is in no block
   that carries it; or one that adds a door to `doors` without a pattern of its own.
 - _Scope:_ the directories in `doors` (`apps/www/build.profiles.ts`), imports of them from the
-  rest of `apps/www`, `doors` itself, `profileBuildEnv` in `apps/www/build.paths.ts`, and, in
+  rest of `apps/www`, `doors` itself, `profileBuildEnv` in `apps/www/build.profiles.ts`, and, in
   `apps/www/vite.config.ts`, the `VITE_PAGES_SITE` define and `isPagesSiteBuild` with what it
   reads. Held when written:
   `web-surface/index.ts`'s two exports then (`WEB_PANELS`, `ExtensionsComb`) both sat behind the
@@ -227,7 +232,8 @@ separate entry, a route tree per deployable) the repository pays for that, not t
 
 `pnpm --filter www check:bundle-paths` (`apps/www/check-bundle-paths.ts`, rules in
 `apps/www/build.paths.ts`, reader and checks in `src/bundle-paths/`) holds www to it. It
-builds every deployable profile the way its deployable does (`profileBuildEnv`; not the
+builds every deployable profile the way its deployable does (`profileBuildEnv`, in
+`apps/www/build.profiles.ts`; not the
 capture-only `snips`), plus `--manifest` and
 hidden sourcemaps, so the code checked is byte-for-byte what ships. It runs in root `pnpm lint`,
 and in `pr.yml`'s Node job, which runs for any change that is not Markdown
@@ -276,7 +282,7 @@ What it cannot see, by construction:
 - **Code with no mapping** (a JSON module, a virtual module) belongs to its chunk only.
 - **Files copied from `public/`**, which are not chunks, so no module rule reaches them. They
   are checked by name instead: `build.paths.ts`'s `offPathPublicFiles` lists what a profile
-  never loads (the APK's résumé PDFs and the web-push service worker `sw.js`), `vite.config.ts`
+  never loads (the APK's résumé PDFs and the retired study-nudge worker `sw.js`), `vite.config.ts`
   removes those from its output, and the check fails on one still there or on a name that
   matches nothing in `public/`. A file not on that list ships in every profile unexamined.
 - **A module every profile ships**, but one of them never runs: the comparison has nothing to

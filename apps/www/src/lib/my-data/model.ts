@@ -12,7 +12,7 @@
  *   still here that home hasn't said it holds, going home while its copy
  *   waits and the phone is paired, not known yet while the pairing record
  *   is read, otherwise only on this phone (as every screen's row says it,
- *   `lib/home-link/voice-copy`'s `voiceKept`).
+ *   `lib/home-link/voice-held`'s `voiceKept`).
  * - **The record kept for good** is home's count of it too
  *   (`GET /subjects/me/kept`, `./record`), read beside the recordings' on
  *   the overview.
@@ -23,6 +23,7 @@ import { readAs } from "@some-ui/core-utils"
 import type { TakePlace } from "@some-ui/voice-capture"
 import { z } from "zod"
 
+import { UsedBySchema } from "@/lib/take-uses/model"
 import type { VoiceOut } from "@/lib/voice-home/model"
 import { VOICE_OFS } from "@/lib/voice-home/model"
 
@@ -97,6 +98,11 @@ const Kept = z.object({
          * home says nothing, which is held.
          */
         recordingLetGoAt: z.string().nullable().default(null),
+        /**
+         * The videos home holds that play it (INUSE, `lib/take-uses`). An
+         * older home says nothing, which is not known.
+         */
+        usedBy: UsedBySchema,
       })
     )
     .nullable(),

@@ -20,7 +20,6 @@ import { Route as CaptionsRouteImport } from './routes/captions'
 import { Route as EssayRouteImport } from './routes/essay'
 import { Route as ExtensionsRouteImport } from './routes/extensions'
 import { Route as MissionRouteImport } from './routes/mission'
-import { Route as PlayoffDeltaRouteImport } from './routes/playoff-delta'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as RustScreenRouteImport } from './routes/rust-screen'
 import { Route as DashboardApkRouteImport } from './routes/_dashboard/_apk'
@@ -38,6 +37,7 @@ import { Route as DashboardApkJournalRouteImport } from './routes/_dashboard/_ap
 import { Route as DashboardApkRustRoundsRouteImport } from './routes/_dashboard/_apk/rust-rounds'
 import { Route as DashboardApkSoundbitesRouteImport } from './routes/_dashboard/_apk/soundbites'
 import { Route as DashboardLanAsksRouteImport } from './routes/_dashboard/_lan/asks'
+import { Route as DashboardLanCookingRouteImport } from './routes/_dashboard/_lan/cooking'
 import { Route as DashboardLanHomeSwitchesRouteImport } from './routes/_dashboard/_lan/home-switches'
 import { Route as DashboardLanLessonsRouteImport } from './routes/_dashboard/_lan/lessons'
 import { Route as DashboardLanResumeBuildRouteImport } from './routes/_dashboard/_lan/resume-build'
@@ -52,6 +52,8 @@ import { Route as DashboardApkAphIndexRouteImport } from './routes/_dashboard/_a
 import { Route as DashboardApkAphHistoryRouteImport } from './routes/_dashboard/_apk/aph/history'
 import { Route as DashboardApkAphSettingsRouteImport } from './routes/_dashboard/_apk/aph/settings'
 import { Route as DashboardApkAphTrendRouteImport } from './routes/_dashboard/_apk/aph/trend'
+import { Route as DashboardApkCastIndexRouteImport } from './routes/_dashboard/_apk/cast/index'
+import { Route as DashboardApkCastLookRouteImport } from './routes/_dashboard/_apk/cast/look'
 import { Route as DashboardApkJobsIndexRouteImport } from './routes/_dashboard/_apk/jobs/index'
 import { Route as DashboardApkJobsInterviewRouteImport } from './routes/_dashboard/_apk/jobs/interview'
 import { Route as DashboardApkJobsRecordRouteImport } from './routes/_dashboard/_apk/jobs/record'
@@ -61,11 +63,14 @@ import { Route as DashboardApkJournalFeedbackRouteImport } from './routes/_dashb
 import { Route as DashboardApkJournalIdeaRouteImport } from './routes/_dashboard/_apk/journal/idea'
 import { Route as DashboardApkJournalIdeasRouteImport } from './routes/_dashboard/_apk/journal/ideas'
 import { Route as DashboardApkJournalIntuitionsRouteImport } from './routes/_dashboard/_apk/journal/intuitions'
-import { Route as DashboardApkJournalRendersRouteImport } from './routes/_dashboard/_apk/journal/renders'
+import { Route as DashboardApkJournalPreviewsRouteImport } from './routes/_dashboard/_apk/journal/previews'
+import { Route as DashboardApkJournalVideoNotesRouteImport } from './routes/_dashboard/_apk/journal/video-notes'
 import { Route as DashboardApkPracticeIndexRouteImport } from './routes/_dashboard/_apk/practice/index'
 import { Route as DashboardApkSettingsHomeRouteImport } from './routes/_dashboard/_apk/settings/home'
 import { Route as DashboardApkSettingsPhoneRouteImport } from './routes/_dashboard/_apk/settings/phone'
 import { Route as DashboardApkSettingsStatusRouteImport } from './routes/_dashboard/_apk/settings/status'
+import { Route as DashboardLanAsksIndexRouteImport } from './routes/_dashboard/_lan/asks/index'
+import { Route as DashboardLanAsksViewRouteImport } from './routes/_dashboard/_lan/asks/$view'
 import { Route as DashboardApkJobsInterviewIndexRouteImport } from './routes/_dashboard/_apk/jobs/interview/index'
 import { Route as DashboardApkJobsInterviewHowRouteImport } from './routes/_dashboard/_apk/jobs/interview/how'
 import { Route as DashboardApkJobsInterviewPastRouteImport } from './routes/_dashboard/_apk/jobs/interview/past'
@@ -77,6 +82,7 @@ import { Route as DashboardApkJournalEpisodesIndexRouteImport } from './routes/_
 import { Route as DashboardApkJournalEpisodesMakingRouteImport } from './routes/_dashboard/_apk/journal/episodes/making'
 import { Route as DashboardApkJournalFeedsIndexRouteImport } from './routes/_dashboard/_apk/journal/feeds/index'
 import { Route as DashboardApkJournalFeedsFeedRouteImport } from './routes/_dashboard/_apk/journal/feeds/$feed'
+import { Route as DashboardApkJournalRendersIndexRouteImport } from './routes/_dashboard/_apk/journal/renders/index'
 import { Route as DashboardApkJournalSpokenIndexRouteImport } from './routes/_dashboard/_apk/journal/spoken/index'
 import { Route as DashboardApkJournalSpokenPasteRouteImport } from './routes/_dashboard/_apk/journal/spoken/paste'
 import { Route as DashboardApkJournalTakesIndexRouteImport } from './routes/_dashboard/_apk/journal/takes/index'
@@ -96,6 +102,7 @@ import { Route as DashboardApkJobsInterviewReadsIndexRouteImport } from './route
 import { Route as DashboardApkJobsInterviewReadsCardRouteImport } from './routes/_dashboard/_apk/jobs/interview/reads/$card'
 import { Route as DashboardApkJobsPickDayPickIdRouteImport } from './routes/_dashboard/_apk/jobs/pick/$day/$pickId'
 import { Route as DashboardApkJournalEpisodesFeedKeyRouteImport } from './routes/_dashboard/_apk/journal/episodes/$feed/$key'
+import { Route as DashboardApkJournalRendersFeedKeyRouteImport } from './routes/_dashboard/_apk/journal/renders/$feed/$key'
 import { Route as DashboardApkJournalSpokenCardIndexRouteImport } from './routes/_dashboard/_apk/journal/spoken/$card/index'
 import { Route as DashboardApkJournalSpokenCardPartRouteImport } from './routes/_dashboard/_apk/journal/spoken/$card/$part'
 import { Route as DashboardApkJobsInterviewQQuestionIndexRouteImport } from './routes/_dashboard/_apk/jobs/interview/q/$question/index'
@@ -155,11 +162,6 @@ const ExtensionsRoute = ExtensionsRouteImport.update({
 const MissionRoute = MissionRouteImport.update({
   id: '/mission',
   path: '/mission',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PlayoffDeltaRoute = PlayoffDeltaRouteImport.update({
-  id: '/playoff-delta',
-  path: '/playoff-delta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportRoute = ReportRouteImport.update({
@@ -246,6 +248,11 @@ const DashboardLanAsksRoute = DashboardLanAsksRouteImport.update({
   path: '/asks',
   getParentRoute: () => DashboardLanRoute,
 } as any)
+const DashboardLanCookingRoute = DashboardLanCookingRouteImport.update({
+  id: '/cooking',
+  path: '/cooking',
+  getParentRoute: () => DashboardLanRoute,
+} as any)
 const DashboardLanHomeSwitchesRoute =
   DashboardLanHomeSwitchesRouteImport.update({
     id: '/home-switches',
@@ -321,6 +328,16 @@ const DashboardApkAphTrendRoute = DashboardApkAphTrendRouteImport.update({
   path: '/trend',
   getParentRoute: () => DashboardApkAphRoute,
 } as any)
+const DashboardApkCastIndexRoute = DashboardApkCastIndexRouteImport.update({
+  id: '/cast/',
+  path: '/cast/',
+  getParentRoute: () => DashboardApkRoute,
+} as any)
+const DashboardApkCastLookRoute = DashboardApkCastLookRouteImport.update({
+  id: '/cast/look',
+  path: '/cast/look',
+  getParentRoute: () => DashboardApkRoute,
+} as any)
 const DashboardApkJobsIndexRoute = DashboardApkJobsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -371,10 +388,16 @@ const DashboardApkJournalIntuitionsRoute =
     path: '/intuitions',
     getParentRoute: () => DashboardApkJournalRoute,
   } as any)
-const DashboardApkJournalRendersRoute =
-  DashboardApkJournalRendersRouteImport.update({
-    id: '/renders',
-    path: '/renders',
+const DashboardApkJournalPreviewsRoute =
+  DashboardApkJournalPreviewsRouteImport.update({
+    id: '/previews',
+    path: '/previews',
+    getParentRoute: () => DashboardApkJournalRoute,
+  } as any)
+const DashboardApkJournalVideoNotesRoute =
+  DashboardApkJournalVideoNotesRouteImport.update({
+    id: '/video-notes',
+    path: '/video-notes',
     getParentRoute: () => DashboardApkJournalRoute,
   } as any)
 const DashboardApkPracticeIndexRoute =
@@ -401,6 +424,16 @@ const DashboardApkSettingsStatusRoute =
     path: '/settings/status',
     getParentRoute: () => DashboardApkRoute,
   } as any)
+const DashboardLanAsksIndexRoute = DashboardLanAsksIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardLanAsksRoute,
+} as any)
+const DashboardLanAsksViewRoute = DashboardLanAsksViewRouteImport.update({
+  id: '/$view',
+  path: '/$view',
+  getParentRoute: () => DashboardLanAsksRoute,
+} as any)
 const DashboardApkJobsInterviewIndexRoute =
   DashboardApkJobsInterviewIndexRouteImport.update({
     id: '/',
@@ -465,6 +498,12 @@ const DashboardApkJournalFeedsFeedRoute =
   DashboardApkJournalFeedsFeedRouteImport.update({
     id: '/feeds/$feed',
     path: '/feeds/$feed',
+    getParentRoute: () => DashboardApkJournalRoute,
+  } as any)
+const DashboardApkJournalRendersIndexRoute =
+  DashboardApkJournalRendersIndexRouteImport.update({
+    id: '/renders/',
+    path: '/renders/',
     getParentRoute: () => DashboardApkJournalRoute,
   } as any)
 const DashboardApkJournalSpokenIndexRoute =
@@ -581,6 +620,12 @@ const DashboardApkJournalEpisodesFeedKeyRoute =
     path: '/episodes/$feed/$key',
     getParentRoute: () => DashboardApkJournalRoute,
   } as any)
+const DashboardApkJournalRendersFeedKeyRoute =
+  DashboardApkJournalRendersFeedKeyRouteImport.update({
+    id: '/renders/$feed/$key',
+    path: '/renders/$feed/$key',
+    getParentRoute: () => DashboardApkJournalRoute,
+  } as any)
 const DashboardApkJournalSpokenCardIndexRoute =
   DashboardApkJournalSpokenCardIndexRouteImport.update({
     id: '/spoken/$card/',
@@ -629,7 +674,6 @@ export interface FileRoutesByFullPath {
   '/essay': typeof EssayRoute
   '/extensions': typeof ExtensionsRoute
   '/mission': typeof MissionRoute
-  '/playoff-delta': typeof PlayoffDeltaRoute
   '/report': typeof ReportRoute
   '/rust-screen': typeof RustScreenRoute
   '/app': typeof DashboardAppRoute
@@ -644,7 +688,8 @@ export interface FileRoutesByFullPath {
   '/journal': typeof DashboardApkJournalRouteWithChildren
   '/rust-rounds': typeof DashboardApkRustRoundsRoute
   '/soundbites': typeof DashboardApkSoundbitesRoute
-  '/asks': typeof DashboardLanAsksRoute
+  '/asks': typeof DashboardLanAsksRouteWithChildren
+  '/cooking': typeof DashboardLanCookingRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
@@ -658,6 +703,7 @@ export interface FileRoutesByFullPath {
   '/aph/history': typeof DashboardApkAphHistoryRoute
   '/aph/settings': typeof DashboardApkAphSettingsRoute
   '/aph/trend': typeof DashboardApkAphTrendRoute
+  '/cast/look': typeof DashboardApkCastLookRoute
   '/jobs/interview': typeof DashboardApkJobsInterviewRouteWithChildren
   '/jobs/record': typeof DashboardApkJobsRecordRoute
   '/jobs/scout': typeof DashboardApkJobsScoutRoute
@@ -665,14 +711,18 @@ export interface FileRoutesByFullPath {
   '/journal/idea': typeof DashboardApkJournalIdeaRoute
   '/journal/ideas': typeof DashboardApkJournalIdeasRoute
   '/journal/intuitions': typeof DashboardApkJournalIntuitionsRoute
-  '/journal/renders': typeof DashboardApkJournalRendersRoute
+  '/journal/previews': typeof DashboardApkJournalPreviewsRoute
+  '/journal/video-notes': typeof DashboardApkJournalVideoNotesRoute
   '/settings/home': typeof DashboardApkSettingsHomeRoute
   '/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/settings/status': typeof DashboardApkSettingsStatusRoute
+  '/asks/$view': typeof DashboardLanAsksViewRoute
   '/aph/': typeof DashboardApkAphIndexRoute
+  '/cast/': typeof DashboardApkCastIndexRoute
   '/jobs/': typeof DashboardApkJobsIndexRoute
   '/journal/': typeof DashboardApkJournalIndexRoute
   '/practice/': typeof DashboardApkPracticeIndexRoute
+  '/asks/': typeof DashboardLanAsksIndexRoute
   '/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
   '/jobs/interview/questions': typeof DashboardApkJobsInterviewQuestionsRoute
@@ -695,6 +745,7 @@ export interface FileRoutesByFullPath {
   '/journal/clips/': typeof DashboardApkJournalClipsIndexRoute
   '/journal/episodes/': typeof DashboardApkJournalEpisodesIndexRoute
   '/journal/feeds/': typeof DashboardApkJournalFeedsIndexRoute
+  '/journal/renders/': typeof DashboardApkJournalRendersIndexRoute
   '/journal/spoken/': typeof DashboardApkJournalSpokenIndexRoute
   '/journal/takes/': typeof DashboardApkJournalTakesIndexRoute
   '/journal/templates/': typeof DashboardApkJournalTemplatesIndexRoute
@@ -702,6 +753,7 @@ export interface FileRoutesByFullPath {
   '/jobs/interview/reads/$card': typeof DashboardApkJobsInterviewReadsCardRoute
   '/jobs/pick/$day/$pickId': typeof DashboardApkJobsPickDayPickIdRoute
   '/journal/episodes/$feed/$key': typeof DashboardApkJournalEpisodesFeedKeyRoute
+  '/journal/renders/$feed/$key': typeof DashboardApkJournalRendersFeedKeyRoute
   '/journal/spoken/$card/$part': typeof DashboardApkJournalSpokenCardPartRoute
   '/jobs/interview/reads/': typeof DashboardApkJobsInterviewReadsIndexRoute
   '/journal/spoken/$card/': typeof DashboardApkJournalSpokenCardIndexRoute
@@ -721,7 +773,6 @@ export interface FileRoutesByTo {
   '/essay': typeof EssayRoute
   '/extensions': typeof ExtensionsRoute
   '/mission': typeof MissionRoute
-  '/playoff-delta': typeof PlayoffDeltaRoute
   '/report': typeof ReportRoute
   '/rust-screen': typeof RustScreenRoute
   '/app': typeof DashboardAppRoute
@@ -733,7 +784,7 @@ export interface FileRoutesByTo {
   '/game-week': typeof DashboardApkGameWeekRoute
   '/rust-rounds': typeof DashboardApkRustRoundsRoute
   '/soundbites': typeof DashboardApkSoundbitesRoute
-  '/asks': typeof DashboardLanAsksRoute
+  '/cooking': typeof DashboardLanCookingRoute
   '/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/lessons': typeof DashboardLanLessonsRoute
   '/resume-build': typeof DashboardLanResumeBuildRoute
@@ -747,20 +798,25 @@ export interface FileRoutesByTo {
   '/aph/history': typeof DashboardApkAphHistoryRoute
   '/aph/settings': typeof DashboardApkAphSettingsRoute
   '/aph/trend': typeof DashboardApkAphTrendRoute
+  '/cast/look': typeof DashboardApkCastLookRoute
   '/jobs/record': typeof DashboardApkJobsRecordRoute
   '/jobs/scout': typeof DashboardApkJobsScoutRoute
   '/journal/feedback': typeof DashboardApkJournalFeedbackRoute
   '/journal/idea': typeof DashboardApkJournalIdeaRoute
   '/journal/ideas': typeof DashboardApkJournalIdeasRoute
   '/journal/intuitions': typeof DashboardApkJournalIntuitionsRoute
-  '/journal/renders': typeof DashboardApkJournalRendersRoute
+  '/journal/previews': typeof DashboardApkJournalPreviewsRoute
+  '/journal/video-notes': typeof DashboardApkJournalVideoNotesRoute
   '/settings/home': typeof DashboardApkSettingsHomeRoute
   '/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/settings/status': typeof DashboardApkSettingsStatusRoute
+  '/asks/$view': typeof DashboardLanAsksViewRoute
   '/aph': typeof DashboardApkAphIndexRoute
+  '/cast': typeof DashboardApkCastIndexRoute
   '/jobs': typeof DashboardApkJobsIndexRoute
   '/journal': typeof DashboardApkJournalIndexRoute
   '/practice': typeof DashboardApkPracticeIndexRoute
+  '/asks': typeof DashboardLanAsksIndexRoute
   '/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
   '/jobs/interview/questions': typeof DashboardApkJobsInterviewQuestionsRoute
@@ -783,6 +839,7 @@ export interface FileRoutesByTo {
   '/journal/clips': typeof DashboardApkJournalClipsIndexRoute
   '/journal/episodes': typeof DashboardApkJournalEpisodesIndexRoute
   '/journal/feeds': typeof DashboardApkJournalFeedsIndexRoute
+  '/journal/renders': typeof DashboardApkJournalRendersIndexRoute
   '/journal/spoken': typeof DashboardApkJournalSpokenIndexRoute
   '/journal/takes': typeof DashboardApkJournalTakesIndexRoute
   '/journal/templates': typeof DashboardApkJournalTemplatesIndexRoute
@@ -790,6 +847,7 @@ export interface FileRoutesByTo {
   '/jobs/interview/reads/$card': typeof DashboardApkJobsInterviewReadsCardRoute
   '/jobs/pick/$day/$pickId': typeof DashboardApkJobsPickDayPickIdRoute
   '/journal/episodes/$feed/$key': typeof DashboardApkJournalEpisodesFeedKeyRoute
+  '/journal/renders/$feed/$key': typeof DashboardApkJournalRendersFeedKeyRoute
   '/journal/spoken/$card/$part': typeof DashboardApkJournalSpokenCardPartRoute
   '/jobs/interview/reads': typeof DashboardApkJobsInterviewReadsIndexRoute
   '/journal/spoken/$card': typeof DashboardApkJournalSpokenCardIndexRoute
@@ -811,7 +869,6 @@ export interface FileRoutesById {
   '/essay': typeof EssayRoute
   '/extensions': typeof ExtensionsRoute
   '/mission': typeof MissionRoute
-  '/playoff-delta': typeof PlayoffDeltaRoute
   '/report': typeof ReportRoute
   '/rust-screen': typeof RustScreenRoute
   '/_dashboard/_apk': typeof DashboardApkRouteWithChildren
@@ -828,7 +885,8 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal': typeof DashboardApkJournalRouteWithChildren
   '/_dashboard/_apk/rust-rounds': typeof DashboardApkRustRoundsRoute
   '/_dashboard/_apk/soundbites': typeof DashboardApkSoundbitesRoute
-  '/_dashboard/_lan/asks': typeof DashboardLanAsksRoute
+  '/_dashboard/_lan/asks': typeof DashboardLanAsksRouteWithChildren
+  '/_dashboard/_lan/cooking': typeof DashboardLanCookingRoute
   '/_dashboard/_lan/home-switches': typeof DashboardLanHomeSwitchesRoute
   '/_dashboard/_lan/lessons': typeof DashboardLanLessonsRoute
   '/_dashboard/_lan/resume-build': typeof DashboardLanResumeBuildRoute
@@ -842,6 +900,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/aph/history': typeof DashboardApkAphHistoryRoute
   '/_dashboard/_apk/aph/settings': typeof DashboardApkAphSettingsRoute
   '/_dashboard/_apk/aph/trend': typeof DashboardApkAphTrendRoute
+  '/_dashboard/_apk/cast/look': typeof DashboardApkCastLookRoute
   '/_dashboard/_apk/jobs/interview': typeof DashboardApkJobsInterviewRouteWithChildren
   '/_dashboard/_apk/jobs/record': typeof DashboardApkJobsRecordRoute
   '/_dashboard/_apk/jobs/scout': typeof DashboardApkJobsScoutRoute
@@ -849,14 +908,18 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal/idea': typeof DashboardApkJournalIdeaRoute
   '/_dashboard/_apk/journal/ideas': typeof DashboardApkJournalIdeasRoute
   '/_dashboard/_apk/journal/intuitions': typeof DashboardApkJournalIntuitionsRoute
-  '/_dashboard/_apk/journal/renders': typeof DashboardApkJournalRendersRoute
+  '/_dashboard/_apk/journal/previews': typeof DashboardApkJournalPreviewsRoute
+  '/_dashboard/_apk/journal/video-notes': typeof DashboardApkJournalVideoNotesRoute
   '/_dashboard/_apk/settings/home': typeof DashboardApkSettingsHomeRoute
   '/_dashboard/_apk/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/_dashboard/_apk/settings/status': typeof DashboardApkSettingsStatusRoute
+  '/_dashboard/_lan/asks/$view': typeof DashboardLanAsksViewRoute
   '/_dashboard/_apk/aph/': typeof DashboardApkAphIndexRoute
+  '/_dashboard/_apk/cast/': typeof DashboardApkCastIndexRoute
   '/_dashboard/_apk/jobs/': typeof DashboardApkJobsIndexRoute
   '/_dashboard/_apk/journal/': typeof DashboardApkJournalIndexRoute
   '/_dashboard/_apk/practice/': typeof DashboardApkPracticeIndexRoute
+  '/_dashboard/_lan/asks/': typeof DashboardLanAsksIndexRoute
   '/_dashboard/_apk/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/_dashboard/_apk/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
   '/_dashboard/_apk/jobs/interview/questions': typeof DashboardApkJobsInterviewQuestionsRoute
@@ -879,6 +942,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal/clips/': typeof DashboardApkJournalClipsIndexRoute
   '/_dashboard/_apk/journal/episodes/': typeof DashboardApkJournalEpisodesIndexRoute
   '/_dashboard/_apk/journal/feeds/': typeof DashboardApkJournalFeedsIndexRoute
+  '/_dashboard/_apk/journal/renders/': typeof DashboardApkJournalRendersIndexRoute
   '/_dashboard/_apk/journal/spoken/': typeof DashboardApkJournalSpokenIndexRoute
   '/_dashboard/_apk/journal/takes/': typeof DashboardApkJournalTakesIndexRoute
   '/_dashboard/_apk/journal/templates/': typeof DashboardApkJournalTemplatesIndexRoute
@@ -886,6 +950,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/jobs/interview/reads/$card': typeof DashboardApkJobsInterviewReadsCardRoute
   '/_dashboard/_apk/jobs/pick/$day/$pickId': typeof DashboardApkJobsPickDayPickIdRoute
   '/_dashboard/_apk/journal/episodes/$feed/$key': typeof DashboardApkJournalEpisodesFeedKeyRoute
+  '/_dashboard/_apk/journal/renders/$feed/$key': typeof DashboardApkJournalRendersFeedKeyRoute
   '/_dashboard/_apk/journal/spoken/$card/$part': typeof DashboardApkJournalSpokenCardPartRoute
   '/_dashboard/_apk/jobs/interview/reads/': typeof DashboardApkJobsInterviewReadsIndexRoute
   '/_dashboard/_apk/journal/spoken/$card/': typeof DashboardApkJournalSpokenCardIndexRoute
@@ -907,7 +972,6 @@ export interface FileRouteTypes {
     | '/essay'
     | '/extensions'
     | '/mission'
-    | '/playoff-delta'
     | '/report'
     | '/rust-screen'
     | '/app'
@@ -923,6 +987,7 @@ export interface FileRouteTypes {
     | '/rust-rounds'
     | '/soundbites'
     | '/asks'
+    | '/cooking'
     | '/home-switches'
     | '/lessons'
     | '/resume-build'
@@ -936,6 +1001,7 @@ export interface FileRouteTypes {
     | '/aph/history'
     | '/aph/settings'
     | '/aph/trend'
+    | '/cast/look'
     | '/jobs/interview'
     | '/jobs/record'
     | '/jobs/scout'
@@ -943,14 +1009,18 @@ export interface FileRouteTypes {
     | '/journal/idea'
     | '/journal/ideas'
     | '/journal/intuitions'
-    | '/journal/renders'
+    | '/journal/previews'
+    | '/journal/video-notes'
     | '/settings/home'
     | '/settings/phone'
     | '/settings/status'
+    | '/asks/$view'
     | '/aph/'
+    | '/cast/'
     | '/jobs/'
     | '/journal/'
     | '/practice/'
+    | '/asks/'
     | '/jobs/interview/how'
     | '/jobs/interview/past'
     | '/jobs/interview/questions'
@@ -973,6 +1043,7 @@ export interface FileRouteTypes {
     | '/journal/clips/'
     | '/journal/episodes/'
     | '/journal/feeds/'
+    | '/journal/renders/'
     | '/journal/spoken/'
     | '/journal/takes/'
     | '/journal/templates/'
@@ -980,6 +1051,7 @@ export interface FileRouteTypes {
     | '/jobs/interview/reads/$card'
     | '/jobs/pick/$day/$pickId'
     | '/journal/episodes/$feed/$key'
+    | '/journal/renders/$feed/$key'
     | '/journal/spoken/$card/$part'
     | '/jobs/interview/reads/'
     | '/journal/spoken/$card/'
@@ -999,7 +1071,6 @@ export interface FileRouteTypes {
     | '/essay'
     | '/extensions'
     | '/mission'
-    | '/playoff-delta'
     | '/report'
     | '/rust-screen'
     | '/app'
@@ -1011,7 +1082,7 @@ export interface FileRouteTypes {
     | '/game-week'
     | '/rust-rounds'
     | '/soundbites'
-    | '/asks'
+    | '/cooking'
     | '/home-switches'
     | '/lessons'
     | '/resume-build'
@@ -1025,20 +1096,25 @@ export interface FileRouteTypes {
     | '/aph/history'
     | '/aph/settings'
     | '/aph/trend'
+    | '/cast/look'
     | '/jobs/record'
     | '/jobs/scout'
     | '/journal/feedback'
     | '/journal/idea'
     | '/journal/ideas'
     | '/journal/intuitions'
-    | '/journal/renders'
+    | '/journal/previews'
+    | '/journal/video-notes'
     | '/settings/home'
     | '/settings/phone'
     | '/settings/status'
+    | '/asks/$view'
     | '/aph'
+    | '/cast'
     | '/jobs'
     | '/journal'
     | '/practice'
+    | '/asks'
     | '/jobs/interview/how'
     | '/jobs/interview/past'
     | '/jobs/interview/questions'
@@ -1061,6 +1137,7 @@ export interface FileRouteTypes {
     | '/journal/clips'
     | '/journal/episodes'
     | '/journal/feeds'
+    | '/journal/renders'
     | '/journal/spoken'
     | '/journal/takes'
     | '/journal/templates'
@@ -1068,6 +1145,7 @@ export interface FileRouteTypes {
     | '/jobs/interview/reads/$card'
     | '/jobs/pick/$day/$pickId'
     | '/journal/episodes/$feed/$key'
+    | '/journal/renders/$feed/$key'
     | '/journal/spoken/$card/$part'
     | '/jobs/interview/reads'
     | '/journal/spoken/$card'
@@ -1088,7 +1166,6 @@ export interface FileRouteTypes {
     | '/essay'
     | '/extensions'
     | '/mission'
-    | '/playoff-delta'
     | '/report'
     | '/rust-screen'
     | '/_dashboard/_apk'
@@ -1106,6 +1183,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/rust-rounds'
     | '/_dashboard/_apk/soundbites'
     | '/_dashboard/_lan/asks'
+    | '/_dashboard/_lan/cooking'
     | '/_dashboard/_lan/home-switches'
     | '/_dashboard/_lan/lessons'
     | '/_dashboard/_lan/resume-build'
@@ -1119,6 +1197,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/aph/history'
     | '/_dashboard/_apk/aph/settings'
     | '/_dashboard/_apk/aph/trend'
+    | '/_dashboard/_apk/cast/look'
     | '/_dashboard/_apk/jobs/interview'
     | '/_dashboard/_apk/jobs/record'
     | '/_dashboard/_apk/jobs/scout'
@@ -1126,14 +1205,18 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/journal/idea'
     | '/_dashboard/_apk/journal/ideas'
     | '/_dashboard/_apk/journal/intuitions'
-    | '/_dashboard/_apk/journal/renders'
+    | '/_dashboard/_apk/journal/previews'
+    | '/_dashboard/_apk/journal/video-notes'
     | '/_dashboard/_apk/settings/home'
     | '/_dashboard/_apk/settings/phone'
     | '/_dashboard/_apk/settings/status'
+    | '/_dashboard/_lan/asks/$view'
     | '/_dashboard/_apk/aph/'
+    | '/_dashboard/_apk/cast/'
     | '/_dashboard/_apk/jobs/'
     | '/_dashboard/_apk/journal/'
     | '/_dashboard/_apk/practice/'
+    | '/_dashboard/_lan/asks/'
     | '/_dashboard/_apk/jobs/interview/how'
     | '/_dashboard/_apk/jobs/interview/past'
     | '/_dashboard/_apk/jobs/interview/questions'
@@ -1156,6 +1239,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/journal/clips/'
     | '/_dashboard/_apk/journal/episodes/'
     | '/_dashboard/_apk/journal/feeds/'
+    | '/_dashboard/_apk/journal/renders/'
     | '/_dashboard/_apk/journal/spoken/'
     | '/_dashboard/_apk/journal/takes/'
     | '/_dashboard/_apk/journal/templates/'
@@ -1163,6 +1247,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/jobs/interview/reads/$card'
     | '/_dashboard/_apk/jobs/pick/$day/$pickId'
     | '/_dashboard/_apk/journal/episodes/$feed/$key'
+    | '/_dashboard/_apk/journal/renders/$feed/$key'
     | '/_dashboard/_apk/journal/spoken/$card/$part'
     | '/_dashboard/_apk/jobs/interview/reads/'
     | '/_dashboard/_apk/journal/spoken/$card/'
@@ -1184,7 +1269,6 @@ export interface RootRouteChildren {
   EssayRoute: typeof EssayRoute
   ExtensionsRoute: typeof ExtensionsRoute
   MissionRoute: typeof MissionRoute
-  PlayoffDeltaRoute: typeof PlayoffDeltaRoute
   ReportRoute: typeof ReportRoute
   RustScreenRoute: typeof RustScreenRoute
 }
@@ -1266,13 +1350,6 @@ declare module '@tanstack/react-router' {
       path: '/mission'
       fullPath: '/mission'
       preLoaderRoute: typeof MissionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/playoff-delta': {
-      id: '/playoff-delta'
-      path: '/playoff-delta'
-      fullPath: '/playoff-delta'
-      preLoaderRoute: typeof PlayoffDeltaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/report': {
@@ -1394,6 +1471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardLanAsksRouteImport
       parentRoute: typeof DashboardLanRoute
     }
+    '/_dashboard/_lan/cooking': {
+      id: '/_dashboard/_lan/cooking'
+      path: '/cooking'
+      fullPath: '/cooking'
+      preLoaderRoute: typeof DashboardLanCookingRouteImport
+      parentRoute: typeof DashboardLanRoute
+    }
     '/_dashboard/_lan/home-switches': {
       id: '/_dashboard/_lan/home-switches'
       path: '/home-switches'
@@ -1492,6 +1576,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardApkAphTrendRouteImport
       parentRoute: typeof DashboardApkAphRoute
     }
+    '/_dashboard/_apk/cast/': {
+      id: '/_dashboard/_apk/cast/'
+      path: '/cast'
+      fullPath: '/cast/'
+      preLoaderRoute: typeof DashboardApkCastIndexRouteImport
+      parentRoute: typeof DashboardApkRoute
+    }
+    '/_dashboard/_apk/cast/look': {
+      id: '/_dashboard/_apk/cast/look'
+      path: '/cast/look'
+      fullPath: '/cast/look'
+      preLoaderRoute: typeof DashboardApkCastLookRouteImport
+      parentRoute: typeof DashboardApkRoute
+    }
     '/_dashboard/_apk/jobs/': {
       id: '/_dashboard/_apk/jobs/'
       path: '/'
@@ -1555,11 +1653,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardApkJournalIntuitionsRouteImport
       parentRoute: typeof DashboardApkJournalRoute
     }
-    '/_dashboard/_apk/journal/renders': {
-      id: '/_dashboard/_apk/journal/renders'
-      path: '/renders'
-      fullPath: '/journal/renders'
-      preLoaderRoute: typeof DashboardApkJournalRendersRouteImport
+    '/_dashboard/_apk/journal/previews': {
+      id: '/_dashboard/_apk/journal/previews'
+      path: '/previews'
+      fullPath: '/journal/previews'
+      preLoaderRoute: typeof DashboardApkJournalPreviewsRouteImport
+      parentRoute: typeof DashboardApkJournalRoute
+    }
+    '/_dashboard/_apk/journal/video-notes': {
+      id: '/_dashboard/_apk/journal/video-notes'
+      path: '/video-notes'
+      fullPath: '/journal/video-notes'
+      preLoaderRoute: typeof DashboardApkJournalVideoNotesRouteImport
       parentRoute: typeof DashboardApkJournalRoute
     }
     '/_dashboard/_apk/practice/': {
@@ -1589,6 +1694,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/status'
       preLoaderRoute: typeof DashboardApkSettingsStatusRouteImport
       parentRoute: typeof DashboardApkRoute
+    }
+    '/_dashboard/_lan/asks/': {
+      id: '/_dashboard/_lan/asks/'
+      path: '/'
+      fullPath: '/asks/'
+      preLoaderRoute: typeof DashboardLanAsksIndexRouteImport
+      parentRoute: typeof DashboardLanAsksRoute
+    }
+    '/_dashboard/_lan/asks/$view': {
+      id: '/_dashboard/_lan/asks/$view'
+      path: '/$view'
+      fullPath: '/asks/$view'
+      preLoaderRoute: typeof DashboardLanAsksViewRouteImport
+      parentRoute: typeof DashboardLanAsksRoute
     }
     '/_dashboard/_apk/jobs/interview/': {
       id: '/_dashboard/_apk/jobs/interview/'
@@ -1665,6 +1784,13 @@ declare module '@tanstack/react-router' {
       path: '/feeds/$feed'
       fullPath: '/journal/feeds/$feed'
       preLoaderRoute: typeof DashboardApkJournalFeedsFeedRouteImport
+      parentRoute: typeof DashboardApkJournalRoute
+    }
+    '/_dashboard/_apk/journal/renders/': {
+      id: '/_dashboard/_apk/journal/renders/'
+      path: '/renders'
+      fullPath: '/journal/renders/'
+      preLoaderRoute: typeof DashboardApkJournalRendersIndexRouteImport
       parentRoute: typeof DashboardApkJournalRoute
     }
     '/_dashboard/_apk/journal/spoken/': {
@@ -1800,6 +1926,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardApkJournalEpisodesFeedKeyRouteImport
       parentRoute: typeof DashboardApkJournalRoute
     }
+    '/_dashboard/_apk/journal/renders/$feed/$key': {
+      id: '/_dashboard/_apk/journal/renders/$feed/$key'
+      path: '/renders/$feed/$key'
+      fullPath: '/journal/renders/$feed/$key'
+      preLoaderRoute: typeof DashboardApkJournalRendersFeedKeyRouteImport
+      parentRoute: typeof DashboardApkJournalRoute
+    }
     '/_dashboard/_apk/journal/spoken/$card/': {
       id: '/_dashboard/_apk/journal/spoken/$card/'
       path: '/spoken/$card'
@@ -1926,7 +2059,8 @@ interface DashboardApkJournalRouteChildren {
   DashboardApkJournalIdeaRoute: typeof DashboardApkJournalIdeaRoute
   DashboardApkJournalIdeasRoute: typeof DashboardApkJournalIdeasRoute
   DashboardApkJournalIntuitionsRoute: typeof DashboardApkJournalIntuitionsRoute
-  DashboardApkJournalRendersRoute: typeof DashboardApkJournalRendersRoute
+  DashboardApkJournalPreviewsRoute: typeof DashboardApkJournalPreviewsRoute
+  DashboardApkJournalVideoNotesRoute: typeof DashboardApkJournalVideoNotesRoute
   DashboardApkJournalIndexRoute: typeof DashboardApkJournalIndexRoute
   DashboardApkJournalCardsKeyRoute: typeof DashboardApkJournalCardsKeyRoute
   DashboardApkJournalClipsClipRoute: typeof DashboardApkJournalClipsClipRoute
@@ -1942,10 +2076,12 @@ interface DashboardApkJournalRouteChildren {
   DashboardApkJournalClipsIndexRoute: typeof DashboardApkJournalClipsIndexRoute
   DashboardApkJournalEpisodesIndexRoute: typeof DashboardApkJournalEpisodesIndexRoute
   DashboardApkJournalFeedsIndexRoute: typeof DashboardApkJournalFeedsIndexRoute
+  DashboardApkJournalRendersIndexRoute: typeof DashboardApkJournalRendersIndexRoute
   DashboardApkJournalSpokenIndexRoute: typeof DashboardApkJournalSpokenIndexRoute
   DashboardApkJournalTakesIndexRoute: typeof DashboardApkJournalTakesIndexRoute
   DashboardApkJournalTemplatesIndexRoute: typeof DashboardApkJournalTemplatesIndexRoute
   DashboardApkJournalEpisodesFeedKeyRoute: typeof DashboardApkJournalEpisodesFeedKeyRoute
+  DashboardApkJournalRendersFeedKeyRoute: typeof DashboardApkJournalRendersFeedKeyRoute
   DashboardApkJournalSpokenCardPartRoute: typeof DashboardApkJournalSpokenCardPartRoute
   DashboardApkJournalSpokenCardIndexRoute: typeof DashboardApkJournalSpokenCardIndexRoute
 }
@@ -1955,7 +2091,8 @@ const DashboardApkJournalRouteChildren: DashboardApkJournalRouteChildren = {
   DashboardApkJournalIdeaRoute: DashboardApkJournalIdeaRoute,
   DashboardApkJournalIdeasRoute: DashboardApkJournalIdeasRoute,
   DashboardApkJournalIntuitionsRoute: DashboardApkJournalIntuitionsRoute,
-  DashboardApkJournalRendersRoute: DashboardApkJournalRendersRoute,
+  DashboardApkJournalPreviewsRoute: DashboardApkJournalPreviewsRoute,
+  DashboardApkJournalVideoNotesRoute: DashboardApkJournalVideoNotesRoute,
   DashboardApkJournalIndexRoute: DashboardApkJournalIndexRoute,
   DashboardApkJournalCardsKeyRoute: DashboardApkJournalCardsKeyRoute,
   DashboardApkJournalClipsClipRoute: DashboardApkJournalClipsClipRoute,
@@ -1975,12 +2112,15 @@ const DashboardApkJournalRouteChildren: DashboardApkJournalRouteChildren = {
   DashboardApkJournalClipsIndexRoute: DashboardApkJournalClipsIndexRoute,
   DashboardApkJournalEpisodesIndexRoute: DashboardApkJournalEpisodesIndexRoute,
   DashboardApkJournalFeedsIndexRoute: DashboardApkJournalFeedsIndexRoute,
+  DashboardApkJournalRendersIndexRoute: DashboardApkJournalRendersIndexRoute,
   DashboardApkJournalSpokenIndexRoute: DashboardApkJournalSpokenIndexRoute,
   DashboardApkJournalTakesIndexRoute: DashboardApkJournalTakesIndexRoute,
   DashboardApkJournalTemplatesIndexRoute:
     DashboardApkJournalTemplatesIndexRoute,
   DashboardApkJournalEpisodesFeedKeyRoute:
     DashboardApkJournalEpisodesFeedKeyRoute,
+  DashboardApkJournalRendersFeedKeyRoute:
+    DashboardApkJournalRendersFeedKeyRoute,
   DashboardApkJournalSpokenCardPartRoute:
     DashboardApkJournalSpokenCardPartRoute,
   DashboardApkJournalSpokenCardIndexRoute:
@@ -1998,9 +2138,11 @@ interface DashboardApkRouteChildren {
   DashboardApkJournalRoute: typeof DashboardApkJournalRouteWithChildren
   DashboardApkRustRoundsRoute: typeof DashboardApkRustRoundsRoute
   DashboardApkSoundbitesRoute: typeof DashboardApkSoundbitesRoute
+  DashboardApkCastLookRoute: typeof DashboardApkCastLookRoute
   DashboardApkSettingsHomeRoute: typeof DashboardApkSettingsHomeRoute
   DashboardApkSettingsPhoneRoute: typeof DashboardApkSettingsPhoneRoute
   DashboardApkSettingsStatusRoute: typeof DashboardApkSettingsStatusRoute
+  DashboardApkCastIndexRoute: typeof DashboardApkCastIndexRoute
   DashboardApkPracticeIndexRoute: typeof DashboardApkPracticeIndexRoute
   DashboardApkSettingsDataKindRoute: typeof DashboardApkSettingsDataKindRoute
   DashboardApkSettingsDataCallsRoute: typeof DashboardApkSettingsDataCallsRoute
@@ -2017,9 +2159,11 @@ const DashboardApkRouteChildren: DashboardApkRouteChildren = {
   DashboardApkJournalRoute: DashboardApkJournalRouteWithChildren,
   DashboardApkRustRoundsRoute: DashboardApkRustRoundsRoute,
   DashboardApkSoundbitesRoute: DashboardApkSoundbitesRoute,
+  DashboardApkCastLookRoute: DashboardApkCastLookRoute,
   DashboardApkSettingsHomeRoute: DashboardApkSettingsHomeRoute,
   DashboardApkSettingsPhoneRoute: DashboardApkSettingsPhoneRoute,
   DashboardApkSettingsStatusRoute: DashboardApkSettingsStatusRoute,
+  DashboardApkCastIndexRoute: DashboardApkCastIndexRoute,
   DashboardApkPracticeIndexRoute: DashboardApkPracticeIndexRoute,
   DashboardApkSettingsDataKindRoute: DashboardApkSettingsDataKindRoute,
   DashboardApkSettingsDataCallsRoute: DashboardApkSettingsDataCallsRoute,
@@ -2032,15 +2176,30 @@ const DashboardApkRouteWithChildren = DashboardApkRoute._addFileChildren(
   DashboardApkRouteChildren,
 )
 
+interface DashboardLanAsksRouteChildren {
+  DashboardLanAsksViewRoute: typeof DashboardLanAsksViewRoute
+  DashboardLanAsksIndexRoute: typeof DashboardLanAsksIndexRoute
+}
+
+const DashboardLanAsksRouteChildren: DashboardLanAsksRouteChildren = {
+  DashboardLanAsksViewRoute: DashboardLanAsksViewRoute,
+  DashboardLanAsksIndexRoute: DashboardLanAsksIndexRoute,
+}
+
+const DashboardLanAsksRouteWithChildren =
+  DashboardLanAsksRoute._addFileChildren(DashboardLanAsksRouteChildren)
+
 interface DashboardLanRouteChildren {
-  DashboardLanAsksRoute: typeof DashboardLanAsksRoute
+  DashboardLanAsksRoute: typeof DashboardLanAsksRouteWithChildren
+  DashboardLanCookingRoute: typeof DashboardLanCookingRoute
   DashboardLanHomeSwitchesRoute: typeof DashboardLanHomeSwitchesRoute
   DashboardLanLessonsRoute: typeof DashboardLanLessonsRoute
   DashboardLanResumeBuildRoute: typeof DashboardLanResumeBuildRoute
 }
 
 const DashboardLanRouteChildren: DashboardLanRouteChildren = {
-  DashboardLanAsksRoute: DashboardLanAsksRoute,
+  DashboardLanAsksRoute: DashboardLanAsksRouteWithChildren,
+  DashboardLanCookingRoute: DashboardLanCookingRoute,
   DashboardLanHomeSwitchesRoute: DashboardLanHomeSwitchesRoute,
   DashboardLanLessonsRoute: DashboardLanLessonsRoute,
   DashboardLanResumeBuildRoute: DashboardLanResumeBuildRoute,
@@ -2100,7 +2259,6 @@ const rootRouteChildren: RootRouteChildren = {
   EssayRoute: EssayRoute,
   ExtensionsRoute: ExtensionsRoute,
   MissionRoute: MissionRoute,
-  PlayoffDeltaRoute: PlayoffDeltaRoute,
   ReportRoute: ReportRoute,
   RustScreenRoute: RustScreenRoute,
 }

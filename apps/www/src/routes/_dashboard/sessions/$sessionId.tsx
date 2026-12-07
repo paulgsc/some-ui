@@ -11,7 +11,6 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
-import { usePresenceLease } from "@/lib/study-nudge/use-presence-lease"
 import { sessionQuery, useSession } from "@/lib/tenant"
 import { LivePlayer } from "@/components/player/live-player"
 import type { LessonOpening } from "@/components/player/session-viewport"
@@ -80,9 +79,6 @@ export const SessionPlayer = ({
   sessionId: string
   opening?: LessonOpening
 }): JSX.Element => {
-  // The same string as this route's URL and the push deep link
-  // (`sessions/${id}`), which the server compares a lease against.
-  usePresenceLease(sessionId)
   const outcome = queryOutcome(useSession(sessionId))
 
   return matchQueryOutcome(outcome, {

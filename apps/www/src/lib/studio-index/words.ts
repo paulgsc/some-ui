@@ -41,6 +41,10 @@ export const KIND_WORDS = {
     name: "Intuitions",
     line: "What you fed in: each feed's question and every idea",
   },
+  previews: {
+    name: "Previews",
+    line: "Ways the videos could look, for you to approve",
+  },
   spoken: {
     name: "Spoken",
     line: "Spoken cards you read aloud, part by part, and every take",
@@ -66,6 +70,9 @@ type FeedFacts = {
   readonly cadence: string
 }
 
+/** The day Playoff Delta's weekly story ended, as its legacy weeks say it (#3598). */
+export const PLAYOFF_DELTA_ENDED = "Dec 5, 2026"
+
 export const FEED_FACTS = {
   call: {
     name: "The weekly call",
@@ -88,7 +95,7 @@ export const FEED_FACTS = {
     name: "Playoff Delta",
     intuition:
       "How did this week's results move my team's paths to the playoffs?",
-    cadence: "Every Tuesday in season",
+    cadence: `Its weekly story ended on ${PLAYOFF_DELTA_ENDED}, and is kept as legacy`,
   },
   report: {
     name: "The engagement report",
@@ -268,6 +275,15 @@ export const STUDIO_INDEX_WORDS = {
     makingLine:
       "Made in sittings from your takes: record, watch, shape, finish.",
     open: "Open",
+  },
+
+  /** Notes on a video file (C1671): its page, and the way to it from Feedback. */
+  videoNotes: {
+    heading: "Notes on a video",
+    intro:
+      "Load a video, watch it, and at any moment say what you think. Download the notes as one zip to share.",
+    open: "Notes on a video file",
+    openLine: "Watch a video from the phone and talk over it",
   },
 
   feedback: {

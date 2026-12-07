@@ -47,12 +47,13 @@ describe("findGestureViolations: a gesture outside the pager and the pull", () =
     ])
   })
 
-  it("leaves the pager's runtime and the pull's their gestures", () => {
+  it("leaves the pager's, the pull's and the pinch's runtimes their gestures", () => {
     const listens = 'node.addEventListener("touchmove", onMove)'
     expect(
       scan({
         "packages/ui/shared/src/lib/pager/runtime/index.ts": listens,
         "apps/www/src/lib/pull-refresh/runtime.ts": listens,
+        "apps/www/src/lib/pinch-zoom/runtime.ts": listens,
       })
     ).toEqual([])
   })

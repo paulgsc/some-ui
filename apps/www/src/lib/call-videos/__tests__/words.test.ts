@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest"
 import type { Feed } from "@/lib/call-videos/model"
 import { FEEDS } from "@/lib/call-videos/model"
 import {
+  ASSET_WORDS,
   episodeName,
   FEED_WORDS,
   share,
@@ -56,12 +57,14 @@ const UNREAD: Record<Feed, ReadonlyArray<string>> = {
 const named = (feed: Feed, key: string): Array<string> => [
   FEED_WORDS[feed].label(key),
   FEED_WORDS[feed].shareTitle(key),
+  ...[FEED_WORDS[feed].legacy(key)].filter((line) => line !== null),
 ]
 
 describe("VIDEOS_WORDS and FEED_WORDS", () => {
   it("name no machinery, in any line they can say", () => {
     const said = [
       ...strings(VIDEOS_WORDS),
+      ...strings(ASSET_WORDS),
       ...strings(FEED_WORDS),
       ...FEEDS.flatMap((feed) =>
         [...KEYS[feed], ...UNREAD[feed]].flatMap((key) => named(feed, key))
@@ -107,6 +110,16 @@ describe("VIDEOS_WORDS and FEED_WORDS", () => {
     expect(FEED_WORDS["playoff-delta"].shareTitle("2026-SF-08")).toBe(
       "Playoff Delta, 2026, week 8"
     )
+  })
+
+  it("marks every week of Playoff Delta's weekly story as legacy, and nothing else", () => {
+    for (const key of KEYS["playoff-delta"])
+      expect(FEED_WORDS["playoff-delta"].legacy(key)).toMatch(/^Legacy: /)
+    for (const key of UNREAD["playoff-delta"])
+      expect(FEED_WORDS["playoff-delta"].legacy(key)).toBeNull()
+    for (const feed of FEEDS.filter((f) => f !== "playoff-delta"))
+      for (const key of KEYS[feed])
+        expect(FEED_WORDS[feed].legacy(key)).toBeNull()
   })
 
   it("names a Rust Rounds essay by its year and week", () => {

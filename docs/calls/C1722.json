@@ -1,0 +1,14 @@
+{
+  "id": "C1722",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/call-videos/words.ts"],
+  "chose": "Until the new door lands, the phone reads a Playoff Delta episode as legacy (C1720) when its key has the retired weekly story's shape, <season>-<TEAM>-<NN>: a runtime check, kept with this defence. Home's list (`/feeds/:feed/videos`) carries nothing that says where an episode came from, only its key, bytes, link, receipts and when it was made, and every Playoff Delta episode it lists comes from pd_fill, the retired intake's table, so every one is legacy by construction and the check can't misfire today. A closed `origin` (`weekly-legacy` | `conversation`) needs a field home does not send yet, and home has only one source to set it from. The PR that adds the second source (#3599) adds `origin` to the feed's episode on both sides, makes FEED_WORDS' `legacy` read it, and deletes the shape check. Until then, no conversation episode may take the legacy key shape.",
+  "options": [
+    "the key-shape check until #3599 adds a second source",
+    "a closed `origin` from home now, on both sides of the feed's contract"
+  ],
+  "gray": "CLAUDE.md names a runtime discriminant as a smell to call out; whether a field home would always send with one value is worth a contract change now is a judgment no check settles, and the coordinator asked for it (2026-12-05, #3673).",
+  "undo": "Add `origin` to home's EpisodeVideo and www's Episode, have FEED_WORDS[\"playoff-delta\"].legacy read it, and delete the key-shape check.",
+  "refs": ["#3598", "#3599", "#3673"]
+}

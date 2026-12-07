@@ -48,12 +48,15 @@ describe("Rust Rounds on the simulated microphone", () => {
   }
 
   /** The session on a desk of its own, on the first card. */
-  function onACard(owner: MicOwner = microphoneOwner()): {
+  function onACard(
+    owner: MicOwner = microphoneOwner(),
+    tickMs?: number
+  ): {
     mic: SimulatedMicrophone
     desk: TestDesk
   } {
     const mic = simulatedMicrophone({ now: Date.now })
-    const desk = testDesk(mic, owner, LIMITS)
+    const desk = testDesk(mic, owner, LIMITS, undefined, undefined, tickMs)
     let ids = 0
     render(
       <RustRounds
@@ -130,7 +133,10 @@ describe("Rust Rounds on the simulated microphone", () => {
   })
 
   it("keeps a note run to the cap, which ends it", async () => {
-    const { mic } = onACard()
+    // SBT1: a whole minute at the kit's tick is hundreds of renders, which
+    // ran past vitest's 5 s on a loaded runner (#3434, #3560). A one-second
+    // tick reaches the same cap and keep in 61.
+    const { mic } = onACard(microphoneOwner(), 1_000)
     tap()
     await flush(61_000)
     expect(screen.getByText(TAKE_WORDS.ended.kept)).toBeTruthy()
@@ -156,7 +162,7 @@ describe("Rust Rounds on the simulated microphone", () => {
 
 /**
  * RR24: a week's take of one speak-to point waits on this phone until home
- * says it serves points (`home-link/voice-copy`); this is how one is told
+ * says it serves points (`home-link/voice-candidates`); this is how one is told
  * from a take of a whole ticket, which goes as ever.
  */
 describe("a take of one point (RR24)", () => {

@@ -156,6 +156,10 @@ jobs:
               - 'apps/www/public/sw.js'
               - 'apps/www/tests/study-nudge/**'
               - 'apps/www/src/lib/study-nudge/**'
+            snips_settle:
+              - 'apps/www/tests/snips/**'
+              - 'apps/www/src/lib/snips/**'
+              - 'apps/www/playwright.config.ts'
             # The registry is in the set on purpose: binding a new key
             # delegates size authority to a component the panel sweep has
             # never measured. So are www's build config and the manifests and
@@ -170,6 +174,9 @@ jobs:
               - 'packages/some-styles/**'
               - 'packages/video-render/src/call*.ts'
               - 'packages/video-render/src/essay*.ts'
+              - 'packages/video-render/src/interview-essay*.ts'
+              - 'packages/video-render/src/templates/interview-essay/**'
+              - 'packages/video-render/src/verdict.ts'
               - 'packages/video-render/src/frame-text.ts'
               - 'infra/render/Dockerfile'
               - 'apps/www/src/**'

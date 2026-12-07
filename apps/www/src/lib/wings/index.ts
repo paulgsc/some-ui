@@ -1,6 +1,7 @@
 import type { FileRoutesByTo } from "@/routeTree.gen"
 
 import { hasAudience } from "@/lib/build-profile"
+import { CAST_WORDS } from "@/lib/cast/words"
 import { VIEWER_BUILD } from "@/lib/data-mode"
 import type { Purpose } from "@/lib/purpose"
 import { offeredHere } from "@/lib/purpose"
@@ -28,6 +29,7 @@ export type WingId =
   | "self"
   | "studio"
   | "jobs"
+  | "cast"
   | "operate"
   | "public"
 
@@ -43,7 +45,7 @@ export type Wing = {
   settings: Path | null
   /**
    * The wing on the desktop web: its Home and what you come in for there,
-   * which differ from the phone's (Studio records the Playoff Delta stage on
+   * which differ from the phone's (Studio records the weekly call's stage on
    * the desktop, voice takes on the phone). Null where the web has none.
    */
   web: { home: Path; job: string; purpose: Purpose; lanOnly?: true } | null
@@ -101,8 +103,8 @@ export const WINGS: ReadonlyArray<Wing> = [
     home: "/journal",
     settings: null,
     web: {
-      home: "/playoff-delta",
-      job: "Record what gets published: the Playoff Delta stage",
+      home: "/call",
+      job: "Record what gets published: the weekly call's stage",
       purpose: "making",
     },
   },
@@ -122,6 +124,16 @@ export const WINGS: ReadonlyArray<Wing> = [
     exposure: {
       private: "the real digests and how each application went",
     },
+  },
+  {
+    // HOST8 (#3532): the two characters, every look previewed. The phone's
+    // alone, and its name is the owner's to change (C1531).
+    id: "cast",
+    name: CAST_WORDS.wing.name,
+    job: CAST_WORDS.wing.job,
+    home: "/cast",
+    settings: null,
+    web: null,
   },
   {
     id: "operate",
@@ -172,7 +184,6 @@ export const ROOMS: ReadonlyArray<Room> = [
   // the path keeps its old name, since a path is never said.
   { id: "journal", wing: "studio", roots: ["/journal"], tab: "Studio" },
   { id: "game-week", wing: "studio", roots: ["/game-week"], tab: "Game day" },
-  { id: "playoff-delta", wing: "studio", roots: ["/playoff-delta"] },
   { id: "burn-ins", wing: "studio", roots: ["/burn-ins", "/captions"] },
   { id: "call", wing: "studio", roots: ["/call"] },
   { id: "essay", wing: "studio", roots: ["/essay"] },
@@ -181,12 +192,14 @@ export const ROOMS: ReadonlyArray<Room> = [
   { id: "report", wing: "studio", roots: ["/report"] },
   { id: "jobs", wing: "jobs", roots: ["/jobs"] },
   { id: "job-run", wing: "jobs", roots: ["/job-run"], nav: "Morning run" },
+  { id: "cast", wing: "cast", roots: ["/cast"] },
   { id: "lessons", wing: "operate", roots: ["/lessons"], nav: "Lessons" },
   // Administration (#2357): offered from the home network's launcher and
   // front page (`lib/site-map`), not a sidebar, since Operate's web side is
   // making and the `lan` build offers administration.
   { id: "home-switches", wing: "operate", roots: ["/home-switches"] },
   { id: "asks", wing: "operate", roots: ["/asks"] },
+  { id: "cooking", wing: "operate", roots: ["/cooking"] },
   {
     id: "resume-build",
     wing: "operate",

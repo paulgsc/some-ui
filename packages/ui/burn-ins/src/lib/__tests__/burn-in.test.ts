@@ -3,9 +3,14 @@ import { KINDS, prepare, runtimeMs, type Prepared } from "@burn-ins/lib/burn-in"
 import { SAMPLE } from "@burn-ins/lib/captions/sample"
 import { THEMES } from "@burn-ins/lib/captions/theme"
 import { captionsFor, runtimeOf } from "@burn-ins/lib/captions/timing"
-import { frameName, geometryOf, PORTRAIT } from "@burn-ins/lib/geometry"
+import {
+  frameName,
+  geometryOf,
+  LAYOUTS,
+  PORTRAIT,
+} from "@burn-ins/lib/geometry"
 import { SAMPLES, samplesOf } from "@burn-ins/lib/samples"
-import { CARD_KINDS } from "@some-ui/video-render"
+import { BurnInLayoutSchema, CARD_KINDS } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
 const ready = (kind: string, design: string, params: unknown): Prepared => {
@@ -15,6 +20,11 @@ const ready = (kind: string, design: string, params: unknown): Prepared => {
 }
 
 describe("a burn-in", () => {
+  it("is drawn in layouts a cut list and a series version can name (PDIP2)", () => {
+    for (const layout of LAYOUTS)
+      expect(BurnInLayoutSchema.safeParse(layout).success, layout).toBe(true)
+  })
+
   it("lasts as long as its captions, or as long as its scene", () => {
     expect(runtimeMs(ready("captions", "chalk", SAMPLES.captions))).toBe(
       runtimeOf(captionsFor(SAMPLE, THEMES.chalk, geometryOf(PORTRAIT)))

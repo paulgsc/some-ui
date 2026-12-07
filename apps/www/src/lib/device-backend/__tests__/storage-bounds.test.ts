@@ -242,35 +242,6 @@ describe("the shelf at the budget", () => {
   })
 })
 
-describe("presence leases", () => {
-  it("skips a lease that would grow a full phone, and still answers", async () => {
-    quota = await databaseBytes(db)
-    for (let index = 0; index < 16; index++) {
-      const response = await call("POST", "/presence/lease", {
-        context_key: `${"k".repeat(500)}-${index}`,
-      })
-      expect(response.status).toBe(200)
-    }
-    expect(await databaseBytes(db)).toBeLessThanOrEqual(quota)
-  })
-
-  it("keeps the latest 16 contexts, as the server does", async () => {
-    let clock = NOW
-    backend = await openDeviceBackend(db, () => clock, budget)
-    for (let index = 0; index < 20; index++) {
-      clock = NOW + index * 1000
-      await call("POST", "/presence/lease", {
-        context_key: `session-${String(index).padStart(2, "0")}`,
-      })
-    }
-    const rows = await db.all(
-      "SELECT context_key FROM presence_leases ORDER BY context_key"
-    )
-    expect(rows).toHaveLength(16)
-    expect(rows[0]?.context_key).toBe("session-04")
-  })
-})
-
 describe("the phone's copy of home's rounds, dropped", () => {
   it("goes at the start that reaches migration 7, and a notice noted before stays until shown", async () => {
     // A phone at migration 6: home's rounds copied, a round's runs and a
@@ -295,7 +266,7 @@ describe("the phone's copy of home's rounds, dropped", () => {
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(7)
+    expect(version === null ? null : num(version, "user_version")).toBe(8)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE 'leetype_round%' OR name = 'device_round_from_home')"
     )
@@ -307,5 +278,26 @@ describe("the phone's copy of home's rounds, dropped", () => {
     if (notice === null) throw new Error("no notice")
     await dismissPruneNotice(db, notice)
     await expect(readPruneNotice(db)).resolves.toBeNull()
+  })
+})
+
+describe("the phone's presence leases, dropped", () => {
+  it("goes at the start that reaches migration 8", async () => {
+    // A phone at migration 7, holding a lease nothing ever read.
+    await db.exec(`
+      CREATE TABLE presence_leases (subject_id TEXT NOT NULL, context_key TEXT NOT NULL, observed_at TEXT NOT NULL, PRIMARY KEY (subject_id, context_key));
+      INSERT INTO presence_leases (subject_id, context_key, observed_at)
+      VALUES ('device', 'session-01', '2026-12-01T00:00:00Z');
+      PRAGMA user_version = 7;
+    `)
+
+    backend = await openDeviceBackend(db, () => NOW, budget)
+
+    const version = await one(db, "PRAGMA user_version")
+    expect(version === null ? null : num(version, "user_version")).toBe(8)
+    const left = await db.all(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'presence_leases'"
+    )
+    expect(left).toEqual([])
   })
 })

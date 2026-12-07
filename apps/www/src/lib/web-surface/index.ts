@@ -6,15 +6,15 @@ import { hasAudience } from "@/lib/build-profile"
 
 import type { BurnInsPreviewProps } from "./burn-ins/preview"
 import type { EssaySceneFrameProps, EssayStageProps } from "./call/essay-stage"
+import type { InterviewEssaySceneFrameProps } from "./call/interview-essay-stage"
 import type { ReportStageProps } from "./call/report-stage"
 import type { RustScreenStageProps } from "./call/rust-screen-stage"
 import type { CallStageProps } from "./call/stage"
-import type { LiveStageProps } from "./playoff-delta/stage"
 
 /**
  * The web surface's door (`doors` in build.profiles.ts): the one place
  * outside a gated route that may import a "web"-audience workspace, today
- * `@some-ui/honeycomb`, `@some-ui/playoff-delta` and `@some-ui/burn-ins`.
+ * `@some-ui/honeycomb` and `@some-ui/burn-ins`.
  * What only the web has reaches shared code (the session player, the
  * extensions page, a standalone page) through here, and the Android app's
  * build gets nothing.
@@ -58,21 +58,6 @@ export const ExtensionsComb: ComponentType<{ mark?: ReactNode }> =
   hasAudience("web")
     ? lazyWithPreload(() => import("@some-ui/honeycomb"), "ExtensionsComb")
         .Component
-    : Nothing
-
-/**
- * The Playoff Delta story stage (a desktop recording stage for the weekly
- * vlog), playing this season's real numbers (`./playoff-delta`); nothing
- * where the build has no web surface.
- */
-export const PlayoffDeltaStage: ComponentType<LiveStageProps> =
-  import.meta.env.VITE_DEVICE_BACKEND !== "true" &&
-  import.meta.env.VITE_PAGES_SITE !== "true" &&
-  hasAudience("web")
-    ? lazyWithPreload(
-        () => import("./playoff-delta/stage"),
-        "PlayoffDeltaLiveStage"
-      ).Component
     : Nothing
 
 /**
@@ -147,6 +132,23 @@ export const EssaySceneFrame: ComponentType<EssaySceneFrameProps> =
     ? lazyWithPreload<"EssaySceneFrame", EssaySceneFrameProps>(
         () => import("./call/essay-stage"),
         "EssaySceneFrame"
+      ).Component
+    : Nothing
+
+/**
+ * One scene of an interview essay in the stage's frame, for an essay given
+ * whole (EF2's ui-fit page); nothing where the build has no web surface.
+ */
+export const InterviewEssaySceneFrame: ComponentType<InterviewEssaySceneFrameProps> =
+  import.meta.env.VITE_DEVICE_BACKEND !== "true" &&
+  import.meta.env.VITE_PAGES_SITE !== "true" &&
+  hasAudience("web")
+    ? lazyWithPreload<
+        "InterviewEssaySceneFrame",
+        InterviewEssaySceneFrameProps
+      >(
+        () => import("./call/interview-essay-stage"),
+        "InterviewEssaySceneFrame"
       ).Component
     : Nothing
 

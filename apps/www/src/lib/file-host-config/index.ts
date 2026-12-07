@@ -1,9 +1,8 @@
 /**
  * Where this build's `file_host` backend (paulgsc/server) lives: the base URL
- * to prefix `/sessions` and `/push` with.
+ * to prefix `/sessions` and the rest with.
  *
- * The study origin is necessarily HTTPS (service workers, `Notification` and
- * `PushManager` need a secure context) and `file_host` serves plain HTTP on
+ * The study origin is HTTPS (passkeys need a secure context) and `file_host` serves plain HTTP on
  * 3000, so a direct request is mixed content, blocked before it leaves the
  * page. It looks like the server being down or CORS, but **no server-side
  * CORS change can fix mixed content**.
@@ -35,16 +34,18 @@ export const DEFAULT_FILE_HOST_PORT = 3000
 
 /**
  * Same-origin prefix that reverse-proxies to `file_host`. Kept in step by
- * hand with nginx.https.conf's `location` blocks, vite.config.ts's
- * `server.proxy`, and `public/sw.js` (which rebuilds it from
- * `self.registration.scope`; see the note beside `NUDGE_TAG` there).
+ * hand with nginx.https.conf's `location` blocks and vite.config.ts's
+ * `server.proxy`.
  */
 export const FILE_HOST_PROXY_PATH = "/api/file-host"
+
+/** The same-origin path home's API is served under. */
+export const FILE_HOST_API_PATH = `${FILE_HOST_PROXY_PATH}${API_V1_PREFIX}`
 
 function baseForCurrentHost(): string | undefined {
   if (typeof window === "undefined") return undefined
   const { hostname, protocol } = window.location
-  if (protocol === "https:") return `${FILE_HOST_PROXY_PATH}${API_V1_PREFIX}`
+  if (protocol === "https:") return FILE_HOST_API_PATH
   return `http://${hostname}:${DEFAULT_FILE_HOST_PORT}${API_V1_PREFIX}`
 }
 

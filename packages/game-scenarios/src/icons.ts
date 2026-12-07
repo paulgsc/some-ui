@@ -1,9 +1,8 @@
 /**
  * Each scenario's icon: 24x24 stroke paths (stroke 1.75, round caps and
  * joins), from the Game Week Bites canvas. A meaning that recurs is drawn by
- * the same primitive, as Playoff Delta's glyphs are
- * (`packages/ui/playoff-delta/src/lib/symbols.ts`): `NOT` is a slash across
- * the eye, `FOR_US` and `AGAINST_US` an arrow up or down on the right.
+ * the same primitive: `NOT` is a slash across the eye, `FOR_US` and
+ * `AGAINST_US` an arrow up or down on the right.
  */
 import type { ScenarioId } from "@game-scenarios/words"
 

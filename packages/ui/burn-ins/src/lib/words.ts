@@ -105,6 +105,31 @@ export const WORDS = {
       about:
         "A chart card: a row per thing measured, each a bar stacked from up to four parts, a row at a time, with a legend and an axis.",
     },
+    "stat-pair": {
+      name: "Stat pair",
+      about:
+        "A card of two numbers side by side, each big over its label, the one it is about in full ink, then a line under both.",
+    },
+    scatter: {
+      name: "Scatter",
+      about:
+        "A chart card of up to forty points on two named axes, the one it is about in colour and a few named beside them.",
+    },
+    host: {
+      name: "Host",
+      about:
+        "Tin Bird or Mochi over the card, in a corner or the center, close up or far off, feeling what the scene asks; it covers what it covers.",
+    },
+    "title-bar": {
+      name: "Title bar",
+      about:
+        "Across the top of a conversation essay: its title, the section it is in, and a chip for each tally, which counts up as the video goes.",
+    },
+    disclosure: {
+      name: "Disclosure",
+      about:
+        "Who made what, in the lower third above the captions: a line for the owner's part and a line for the agent's, each in its own colour.",
+    },
   } satisfies Record<Kind, { name: string; about: string }>,
   lookHeading: "Look",
   looks: {
@@ -121,6 +146,11 @@ export const WORDS = {
     chalk: {
       name: "Chalk",
       about: "Soft white words that pop in one by one, with no colour change.",
+    },
+    sideline: {
+      name: "Sideline",
+      about:
+        "A dark plate with who says it on a chip above, in their colour; words still to come dim, the word being said bright, and a word carrying a feeling in that feeling's colour from the moment it is said.",
     },
     v1: {
       name: "Build Journal",
@@ -145,6 +175,11 @@ export const WORDS = {
       name: "Window",
       about:
         "A dark window with a title bar; commands in blue, comments muted, in a monospace.",
+    },
+    "terminal-v2": {
+      name: "Typed window",
+      about:
+        "The same window; each command typed a character at a time behind a block cursor, and what it prints after it.",
     },
     "sheet-v1": {
       name: "Rows",
@@ -171,6 +206,36 @@ export const WORDS = {
       about:
         "Horizontal bars in the chart palette's fixed order, parted by a thin gap of ground, over a faint grid; every word in the card's ink.",
     },
+    "bars-v2": {
+      name: "Highlighted bars",
+      about:
+        "The same bars; the row the card is about keeps its colours, and every other row steps back to slate.",
+    },
+    "pair-v1": {
+      name: "Two numbers",
+      about:
+        "Two numbers big in the card's ink over their labels; the other one muted when one is the card's point.",
+    },
+    "scatter-v1": {
+      name: "Dots",
+      about:
+        "Slate dots over two faint axes, a named dot in the card's ink, the one the card is about larger in the chart palette's first colour.",
+    },
+    "cast-v1": {
+      name: "The cast",
+      about:
+        "Tin Bird and Mochi drawn from the cast, breathing, blinking and glancing on a seed, so the same moment always looks the same.",
+    },
+    "sideline-v1": {
+      name: "Sideline",
+      about:
+        "A dark green bar with a red rule under it: the title in white, the section in steel, each chip a pill in its tone.",
+    },
+    "lower-third-v1": {
+      name: "Lower third",
+      about:
+        "A dark plate as wide as its longest line: the owner's part in gold, the agent's in steel.",
+    },
     "badge-v1": {
       name: "Badge",
       about:
@@ -184,11 +249,18 @@ export const WORDS = {
     | "plate-v1"
     | "badge-v1"
     | "terminal-v1"
+    | "terminal-v2"
     | "sheet-v1"
     | "legend-v1"
     | "rule-v1"
     | "flow-v1"
-    | "bars-v1",
+    | "bars-v1"
+    | "bars-v2"
+    | "pair-v1"
+    | "scatter-v1"
+    | "cast-v1"
+    | "sideline-v1"
+    | "lower-third-v1",
     { name: string; about: string }
   >,
   templateHeading: "Which card",

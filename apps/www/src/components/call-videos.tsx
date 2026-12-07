@@ -4,8 +4,8 @@
  * Episodes (SFEED1, `EpisodeScreen`). On it, Watch brings the video to the
  * phone and plays it, Share to YouTube hands it to the share sheet, and its
  * YouTube link is saved with the episode where its feed takes one
- * (`LINKED_FEEDS`), beside its chapters to copy into
- * the upload's description (SFEED4); once home's copy is let go (My data,
+ * (`LINKED_FEEDS`), beside the files its render left for the upload, its
+ * thumbnail and its chapters (`EpisodeFiles`, ASSETS-R; SFEED4); once home's copy is let go (My data,
  * `LET_GO_FEEDS`),
  * the link is how it is watched. Reads `lib/call-videos`' snapshot of
  * the feed (`useFeedVideos`) and says what was pressed; every word is its
@@ -14,12 +14,10 @@
 import type { JSX, ReactNode } from "react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { assertNever, formatSize } from "@some-ui/core-utils"
-import { Button, Input, Notice } from "@some-ui/shared"
-import { useQuery } from "@tanstack/react-query"
+import { Button, Input, Notice, Reading } from "@some-ui/shared"
 
 import type { Feed, FeedVideos } from "@/lib/call-videos"
 import {
-  episodeChapters,
   episodeName,
   FEED_WORDS,
   feedVideos,
@@ -36,7 +34,7 @@ import type {
 import { homeBytes, listedEpisode, standing } from "@/lib/call-videos/model"
 import { isLinked } from "@/lib/feeds"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
-import { CopyButton } from "@/components/copy-button"
+import { EpisodeFiles } from "@/components/episode-files"
 import { EpisodeNote } from "@/components/studio/episode-feedback"
 import { VideoFetch } from "@/components/video-fetch"
 
@@ -152,9 +150,13 @@ const EpisodeRow = ({
   startAt?: number | undefined
 }): JSX.Element => {
   const stands = standing(episode)
+  const legacy = FEED_WORDS[feed].legacy(episode.key)
   return (
     <li className="flex flex-col gap-2 rounded-lg border p-3">
       <h2 className="font-medium">{episodeName(feed, episode)}</h2>
+      {legacy !== null && (
+        <p className="text-muted-foreground text-sm">{legacy}</p>
+      )}
       {stands === "waiting" && (
         <p className="text-muted-foreground text-sm">
           {FEED_WORDS[feed].waiting}
@@ -186,36 +188,6 @@ const EpisodeRow = ({
         <LinkField episode={episode} save={save} videos={videos} />
       )}
     </li>
-  )
-}
-
-/** An episode's chapters with the way to copy them, once home has some. */
-const Chapters = ({
-  feed,
-  episodeKey,
-}: {
-  feed: Feed
-  episodeKey: string
-}): JSX.Element | null => {
-  // Read each time the page opens (the app's default is not to), so chapters
-  // home made since, or an answer home couldn't give before, show.
-  const { data } = useQuery({
-    queryKey: ["feeds", feed, "chapters", episodeKey],
-    queryFn: ({ signal }) =>
-      episodeChapters(feed, episodeKey, () => !signal.aborted),
-    refetchOnMount: "always",
-    retry: false,
-  })
-  if (data?.kind !== "lines") return null
-  return (
-    <section className="flex flex-col gap-2 rounded-lg border p-3">
-      <h2 className="text-sm font-medium">{WORDS.chapters}</h2>
-      <p className="text-muted-foreground text-xs">{WORDS.chaptersLine}</p>
-      <pre className="bg-muted overflow-x-auto rounded-md p-2 text-xs whitespace-pre-wrap">
-        {data.text}
-      </pre>
-      <CopyButton text={data.text} what={WORDS.chaptersWhat} />
-    </section>
   )
 }
 
@@ -258,7 +230,7 @@ export const EpisodesList = ({
 }): JSX.Element | null => {
   switch (list.kind) {
     case "reading": {
-      return <p className="text-muted-foreground text-sm">{WORDS.reading}</p>
+      return <Reading>{WORDS.reading}</Reading>
     }
     case "unpaired": {
       return (
@@ -356,7 +328,7 @@ export const EpisodeScreen = ({
                 startAt={startAt}
               />
             </ul>
-            <Chapters feed={feed} episodeKey={episode.key} />
+            <EpisodeFiles key={episode.key} feed={feed} episode={episode} />
           </>
         )}
       </EpisodesList>

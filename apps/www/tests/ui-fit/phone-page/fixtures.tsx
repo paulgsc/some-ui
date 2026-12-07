@@ -54,14 +54,17 @@ import {
 
 import { APH_FIXTURES } from "./aph"
 import { ATTENTION_FIXTURES } from "./attention"
+import { CAST_FIXTURES } from "./cast"
 import { EPISODES_FIXTURES } from "./episodes"
 import { INTERVIEW_FIXTURES } from "./interview"
 import { JOURNAL_FIXTURES } from "./journal"
 import { MY_DATA_FIXTURES } from "./my-data"
+import { PREVIEWS_FIXTURES } from "./previews"
 import { PULL_FIXTURES } from "./pull"
 import { ROUNDS_FIXTURES } from "./rounds"
 import { RustWeekFixture } from "./rust-week"
 import { SettingsBar } from "./settings-bar"
+import { SHOP_FIXTURES } from "./shop"
 import { SIGN_IN_FIXTURES } from "./sign-in-header"
 import { hearsOnStop, SOUNDBITES_FIXTURES } from "./soundbites"
 import { FIT_CUTS, FIT_PRIMER_TEXT } from "./studio-seed"
@@ -411,6 +414,10 @@ export const PHONE_FIXTURES = {
   ...JOURNAL_FIXTURES,
   /** The foyer's wings and Practice Home (`./wings`, `../wings-fit.spec.ts`). */
   ...WINGS_FIXTURES,
+  /** The Cast wing's grid and a look (`./cast`, `../cast-fit.spec.ts`). */
+  ...CAST_FIXTURES,
+  /** Studio's Previews, unpicked and picked (`./previews`, `../previews-fit.spec.ts`). */
+  ...PREVIEWS_FIXTURES,
   /** Studio's Takes, its tiles and a compartment (`./takes`, `../takes-fit.spec.ts`). */
   ...TAKES_FIXTURES,
   /** Takes › Needs your attention (`./attention`, `../attention-fit.spec.ts`). */
@@ -425,6 +432,8 @@ export const PHONE_FIXTURES = {
   "rust-week": RustWeekFixture,
   /** The handheld lesson (`./topik`, `../stays-put-topik.spec.ts`). */
   ...TOPIK_FIXTURES,
+  /** KPLAY's shop and its door (`./shop`, `../shop-fit.spec.ts`). */
+  ...SHOP_FIXTURES,
   /** www's screens and shared parts (`./www`, `../stays-put-www.spec.ts`). */
   ...WWW_FIXTURES,
   /** Studio's wing, for `../stays-put-soundbites.spec.ts` (`./soundbites`). */

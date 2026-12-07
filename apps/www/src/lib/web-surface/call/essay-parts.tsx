@@ -1,11 +1,10 @@
 import type { JSX, ReactNode } from "react"
 import { createContext, useContext, useId } from "react"
+import { drawNodes } from "@some-ui/shared"
 import { CAST_VIEW_BOX, castNodes } from "@some-ui/styles/brand/cast"
 import type { Character } from "@some-ui/styles/brand/cast"
 import { codeSpans } from "@some-ui/video-render"
 import type { Shape, Speaker } from "@some-ui/video-render"
-
-import { drawNodes } from "@/lib/brand/draw-nodes"
 
 import { ESSAY_WORDS as W } from "./essay-words"
 
@@ -96,7 +95,7 @@ const CastIcon = ({ who }: { who: Character }): JSX.Element => {
       {drawNodes(
         castNodes(who, (name) => `${prefix}-${name}`),
         // The ground is the theme's.
-        "fill-muted"
+        { groundClass: "fill-muted" }
       )}
     </svg>
   )
@@ -138,11 +137,14 @@ export const Call = ({
   speaker,
   tag,
   other = "tutor",
+  scale,
   children,
 }: {
   speaker: Speaker
   tag: string
   other?: "tutor" | "asker"
+  /** The size the content is set at, as its fit model chose (EF2); unscaled when absent. */
+  scale?: number | undefined
   children: ReactNode
 }): JSX.Element => (
   <div className="grid min-h-full grid-cols-[16%_1fr] gap-[1.2em]">
@@ -152,9 +154,48 @@ export const Call = ({
     </div>
     <div className="border-border bg-background/60 space-y-[0.6em] rounded-[0.6em] border px-[1.4em] py-[1em]">
       <p className="text-primary text-[0.7em] tracking-wide uppercase">{tag}</p>
-      {children}
+      {scale === undefined ? (
+        children
+      ) : (
+        <div
+          className="space-y-[0.6em]"
+          style={{ fontSize: `${String(scale)}em` }}
+        >
+          {children}
+        </div>
+      )}
     </div>
   </div>
+)
+
+/**
+ * A paragraph cut to `lines` lines, ending on an ellipsis where it is cut,
+ * as its fit model chose (EF2); whole when `lines` is null.
+ */
+export const Clamped = ({
+  lines,
+  className,
+  children,
+}: {
+  lines: number | null
+  className: string
+  children: ReactNode
+}): JSX.Element => (
+  <p
+    className={className}
+    style={
+      lines === null
+        ? undefined
+        : {
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: lines,
+            overflow: "hidden",
+          }
+    }
+  >
+    {children}
+  </p>
 )
 
 /** Text with `code` spans drawn as code. */

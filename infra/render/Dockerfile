@@ -12,7 +12,7 @@
 # Everything that decides a video's bytes is pinned, so the same episode gives
 # the same video:
 # - Node and Chromium: Playwright's image for the version this repo pins
-#   (@playwright/test 1.62.1), by digest. Its Chromium headless shell, under
+#   (@playwright/test 1.65.1), by digest. Its Chromium headless shell, under
 #   PLAYWRIGHT_BROWSERS_PATH (/ms-playwright), draws the compositions.
 # - ffmpeg: Ubuntu noble's own build, at a version and from a dated snapshot
 #   of the archive (below), so a rebuild installs the same packages.
@@ -28,7 +28,7 @@
 # from /opt/some-ui/packages/video-motion with its own node_modules/.bin/tsx;
 # the stage at /opt/stage; nothing in /usr/local/bin (render-calls.sh is
 # mounted there); nothing fetched at run time.
-FROM mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
 
 # ffmpeg from snapshot.ubuntu.com, which serves the archive as it stood at
 # UBUNTU_SNAPSHOT: the version and every package it pulls in are what they
@@ -53,8 +53,14 @@ WORKDIR /opt/some-ui
 COPY . .
 
 # One install and one build for all of it (infra/render/build.sh says what it
-# builds, and who else runs it), then the stage into /opt/stage.
-RUN corepack enable \
+# builds, and who else runs it), then the stage into /opt/stage. The base's
+# Node (26 from Playwright 1.65) no longer bundles corepack, so it is
+# installed at a pinned version first. The base's npm-installed yarn owns the
+# yarn bins corepack also declares, so it goes first; `corepack enable` puts
+# its own yarn shim back.
+RUN npm uninstall --global yarn \
+    && npm install --global corepack@0.36.0 \
+    && corepack enable \
     && sh infra/render/build.sh \
     && mv apps/www/out/stage /opt/stage \
     && rm -rf apps/www/out /root/.cache /root/.local/share/pnpm/store
@@ -68,7 +74,7 @@ LABEL org.opencontainers.image.source="https://github.com/paulgsc/some-ui" \
 # from the published digest and refuses a release whose file_host does not
 # provide what render requires.
 # - render-folders: the layout of the folders file_host writes and this image
-#   reads (call-weeks, playoff-delta-episodes, preview-requests, rust-essays),
+#   reads (call-weeks, preview-requests, rust-essays),
 #   RENDER_FOLDERS_EPOCH in server's apps/servers/file_host/src/contract.rs.
 #   Raise it here in the same change that makes the recorders read a new
 #   layout. 2 (RR24, #3248): an essay's takes/ may hold a take of one

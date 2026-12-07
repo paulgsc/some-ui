@@ -1,7 +1,8 @@
 /**
  * The voice notes' lane (LA13, LA15, docs/learner-data-authority.md): each
  * finished voice note a routine hears, copied for home while the phone is
- * paired (`./voice-copy`, which says which notes and how each is told), and
+ * paired (`./voice-copy`; `./voice-candidates` says which notes, and
+ * `./voice-out` how each is told), and
  * sent through the one wiring (`./lanes`) by `exchangeVoice`
  * (`lib/voice-home/home`), then each Studio idea sent whole (`./ideas`,
  * ST26), whose said answers name those notes, then each note left on an
@@ -17,6 +18,7 @@ import type { OutboxPort, OutboxView, StoredBite } from "@some-ui/game-week"
 
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { phoneGameBites } from "@/lib/game-bites"
+import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideasMoved } from "@/lib/idea-keeping"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import { interviewDesk } from "@/lib/interview-week"
@@ -37,14 +39,10 @@ import type { Lane, LaneCounts } from "./lanes"
 import { useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
-import {
-  candidates,
-  copyPasses,
-  sendVoice,
-  storesRead,
-  unsendable,
-  watchVoiceNotes,
-} from "./voice-copy"
+import { candidates, storesRead } from "./voice-candidates"
+import { copyPasses, unsendable } from "./voice-copy"
+import { sendVoice } from "./voice-run"
+import { watchVoiceNotes } from "./voice-watch"
 
 /** The Studio videos kept for home that home doesn't hold yet, under the pairing now. */
 const videosNow = (): number => videosWaiting(localStorageOrNull(), pairing())
@@ -109,6 +107,8 @@ export const voiceLane: Lane = {
     useSyncExternalStore(storesRead.subscribe, storesRead.getSnapshot)
     const lens = lensTakesDesk.phone().takes
     useSyncExternalStore(lens.subscribe, lens.getSnapshot)
+    const hunches = hunchTakesDesk.phone().takes
+    useSyncExternalStore(hunches.subscribe, hunches.getSnapshot)
     const leetype = leetypeTakesDesk.phone().takes
     useSyncExternalStore(leetype.subscribe, leetype.getSnapshot)
     const ideas = ideaTakesDesk.phone()

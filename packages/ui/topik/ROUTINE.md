@@ -710,8 +710,8 @@ What the issue says depends on its `kind`:
 
   - `nextFill`: what the feed's next fill should do differently, for the
     session that next changes its guidance (`packages/video-render/CALL-ROUTINE.md`
-    for the call, `packages/ui/playoff-delta/NARRATION-ROUTINE.md` for
-    Playoff Delta);
+    for the call; Playoff Delta's legacy narration is retired, so a note on
+    one of its episodes goes to epic #3598);
   - `template`: how the feed's template should look or sound different
     (`packages/video-render/src/templates/`);
   - `defect`: the slide drawn wrong at that moment, which the template

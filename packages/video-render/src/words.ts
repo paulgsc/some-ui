@@ -12,6 +12,7 @@ import type { MusicMode, Sound, Transition } from "./vocabulary"
 export const TRANSITION_WORDS: Readonly<Record<Transition, string>> = {
   cut: "Cut",
   crossfade: "Crossfade",
+  "slow-crossfade": "Slow crossfade",
   "dip-to-black": "Dip to black",
   "slide-up": "Slide up",
   wipe: "Wipe",
@@ -103,7 +104,13 @@ function lookCard(look: Look): PlanWords {
         how: cues.length ? cues.join(", ") : "None",
       },
       { what: "Captions", how: CAPTION_WORDS[r.captions] },
-      { what: "Music", how: MUSIC_WORDS[r.music] },
+      {
+        what: "Music",
+        how:
+          r.music === "off"
+            ? "Off, unless the series plays a bed"
+            : MUSIC_WORDS[r.music],
+      },
     ],
   }
 }

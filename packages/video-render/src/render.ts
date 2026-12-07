@@ -8,12 +8,13 @@
 
 import { authorshipParams } from "./authorship"
 import { withBadgesSeen } from "./badges"
-import { isAuthorship, isCaptions, isComposition } from "./cut-list"
+import { isAuthorship, isCaptions, isComposition, isOverlay } from "./cut-list"
 import type {
   BurnIn,
   Composition,
   CutList,
   Parsed,
+  Shot,
   TimedWord,
 } from "./cut-list"
 import {
@@ -53,9 +54,99 @@ export type BurnInRequest = BurnIn & {
   readonly startFrame: number
   readonly frames: number
   readonly frame: Series["frame"]
+  /** The layout it is drawn in: its scene's, or the first scene's for one over the whole video. */
+  readonly layout: string
+  /** The layouts of the scenes it is drawn over, each once: one, or every scene's. */
+  readonly layouts: ReadonlyArray<string>
   /** Where the recording is to be written, relative to the video's folder. */
   readonly out: string
+  /** The ids of the scenes it is drawn over: one, or every scene for one over the whole video. */
+  readonly scenes: ReadonlyArray<string>
 }
+
+/**
+ * The line a recorder says before the ids of the scenes that don't fit the
+ * frame, one to a line (#975). Home's render worker holds a video refused
+ * with it as it holds one past the policy, and tries it again only once
+ * what it was refused for changes (paulgsc/server
+ * `infra/render/render-calls.sh`, `REFUSED_FIT`): the same bytes, drawn by
+ * the same image, never fit.
+ */
+export const SCENES_OVERFLOW =
+  "These scenes don't fit the frame, so the video would cut them off:"
+
+/** The longest scene name the refusal says. */
+export const SCENE_NAME_MAX = 120
+
+/**
+ * A scene too full for its frame: its id, or its id and its name for a
+ * person (RETRY, the owner: a failure says "which scene, by its name, not an
+ * id").
+ */
+export type Overflowing =
+  | string
+  | { readonly id: string; readonly name: string }
+
+/** A scene's name on one line: whitespace folded, cut short at `SCENE_NAME_MAX`. */
+function oneLine(name: string): string {
+  const folded = name.replaceAll(/\s+/g, " ").trim()
+  return folded.length <= SCENE_NAME_MAX
+    ? folded
+    : `${folded.slice(0, SCENE_NAME_MAX - 1).trimEnd()}…`
+}
+
+/**
+ * The lines that say `scenes` don't fit the frame (`SCENES_OVERFLOW`): the
+ * head, every id, then `scene <id> is named: <name>` for each with a name.
+ * The worker reads ids up to the first line not of an id's shape, so the
+ * names come after every id; it keeps them for home's board (`sceneNames`,
+ * paulgsc/server's follow-up to #1140).
+ */
+export const overflowLines = (
+  scenes: ReadonlyArray<Overflowing>
+): ReadonlyArray<string> => {
+  const ids = scenes.map((scene) =>
+    typeof scene === "string" ? scene : scene.id
+  )
+  const named = scenes.flatMap((scene) => {
+    if (typeof scene === "string") return []
+    const said = oneLine(scene.name)
+    return said === "" ? [] : [`scene ${scene.id} is named: ${said}`]
+  })
+  return [SCENES_OVERFLOW, ...ids, ...named]
+}
+
+/**
+ * Each scene's name for a person, by the chapter it is in and its place in
+ * the video: "<chapter>, scene <n>", or "scene <n>" before any chapter, `n`
+ * from 1. `chapterOf` gives the title of the chapter a scene opens, if any.
+ */
+export function sceneNames<T>(
+  scenes: ReadonlyArray<T>,
+  chapterOf: (scene: T) => string | undefined
+): ReadonlyArray<string> {
+  let chapter: string | undefined
+  return scenes.map((scene, i) => {
+    chapter = chapterOf(scene) ?? chapter
+    const place = `scene ${String(i + 1)}`
+    return chapter === undefined ? place : `${chapter}, ${place}`
+  })
+}
+
+/**
+ * What a recorder says of a burn-in it couldn't draw over `scenes`, for
+ * `problems`: when it `overflows` (doesn't fit the frame), the overflow
+ * lines first, so home holds the video rather than trying it every hour;
+ * then each problem.
+ */
+export const notDrawnLines = (
+  scenes: ReadonlyArray<string>,
+  problems: ReadonlyArray<string>,
+  overflows: boolean
+): ReadonlyArray<string> => [
+  ...(overflows ? overflowLines(scenes) : []),
+  ...problems,
+]
 
 export type Ports = {
   /** Runs ffmpeg in the video's folder. */
@@ -67,6 +158,10 @@ export type Ports = {
   readonly sha256: (file: string) => Promise<string | null>
   readonly mkdir: (dir: string) => Promise<void>
   readonly writeFile: (file: string, text: string) => Promise<void>
+  /** A file's bytes, or null when it is missing or unreadable. */
+  readonly readBytes?: (file: string) => Promise<Uint8Array | null>
+  /** Writes a file's bytes. */
+  readonly writeBytes?: (file: string, bytes: Uint8Array) => Promise<void>
   /** A file's size in bytes, or null when it is missing. */
   readonly fileBytes?: (file: string) => Promise<number | null>
   /** Removes a file, when it is there. */
@@ -146,7 +241,24 @@ function heardWords(shot: ResolvedShot): ReadonlyArray<TimedWord> {
       text: w.text,
       startMs: atMs + Math.max(w.startMs, take.inMs) - take.inMs,
       endMs: atMs + Math.min(w.endMs, take.outMs) - take.inMs,
+      // The feelings a conversation's notes gave it, which tint its caption.
+      ...(w.notes === undefined ? {} : { notes: w.notes }),
     }))
+}
+
+/**
+ * Who says a scene's words, as its caption's chip names them (PDIP2): its
+ * `saidBy`, the owner's part when no speech model said it (as the
+ * authorship mark counts it), the agent's otherwise; none when unnamed.
+ */
+function speakerOf(
+  shot: Pick<Shot, "saidBy" | "speaker">
+): { readonly name: string; readonly whose: "owner" | "agent" } | undefined {
+  if (shot.saidBy === undefined) return undefined
+  return {
+    name: shot.saidBy,
+    whose: shot.speaker === undefined ? "owner" : "agent",
+  }
 }
 
 /** A word that ends a sentence ends the speaker's line. */
@@ -212,7 +324,8 @@ export async function render(
           }
         : {}),
     })),
-    fps
+    fps,
+    cutList.joins
   )
   if (!placement.ok) return refused(placement.problems)
   const { totalFrames } = placement.value
@@ -249,7 +362,9 @@ export async function render(
         "them drawn by `pnpm --filter www record:short`",
     ])
   }
-  if (ports.recordBurnIn && ports.checkBurnIns && requests.length > 1) {
+  // Even one is checked: one over the whole video must be drawn in every
+  // layout its scenes use.
+  if (ports.recordBurnIn && ports.checkBurnIns && requests.length > 0) {
     const clashing = await ports.checkBurnIns(requests)
     if (clashing.length > 0) return refused(clashing)
   }
@@ -507,6 +622,10 @@ async function checkInputs(
   return problems.length ? { ok: false, problems } : { ok: true, value: facts }
 }
 
+/** The layout a scene's burn-ins are drawn in: its own, or its series'. */
+const layoutOf = (shot: Pick<Shot, "layout">, series: Series): string =>
+  shot.layout ?? series.layout
+
 /** The design a burn-in is drawn in, its own or its series'. */
 function design(b: BurnIn, series: Series): string {
   const d = designOf(b, series)
@@ -528,7 +647,11 @@ const framesUntilNext = (placement: Placement, i: number): number => {
   )
 }
 
-/** The burn-ins to record: the video's over its length, each scene's over it. */
+/**
+ * The burn-ins to record: the video's over its length, each scene's over it,
+ * laid in that order, but the host last of all, over every other (C1485),
+ * whether the video or a scene carries it.
+ */
 function burnInRequests(
   cutList: CutList,
   placement: Placement,
@@ -536,6 +659,7 @@ function burnInRequests(
   work: string
 ): ReadonlyArray<BurnInRequest> {
   // Captions are recorded a scene at a time (`captionRequests`).
+  const layouts = [...new Set(cutList.shots.map((s) => layoutOf(s, series)))]
   const whole = cutList.burnIns.flatMap((b, i) =>
     isCaptions(b)
       ? []
@@ -551,7 +675,10 @@ function burnInRequests(
             startFrame: 0,
             frames: placement.totalFrames,
             frame: series.frame,
+            layout: layouts[0] ?? series.layout,
+            layouts,
             out: `${work}/burn-in-${i}-${b.kind}.mov`,
+            scenes: cutList.shots.map((s) => s.id),
           },
         ]
   )
@@ -573,10 +700,14 @@ function burnInRequests(
       startFrame: at.startFrame,
       frames: framesUntilNext(placement, i),
       frame: series.frame,
+      layout: layoutOf(s, series),
+      layouts: [layoutOf(s, series)],
       out: `${work}/burn-in-${s.id}-${k}-${b.kind}.mov`,
+      scenes: [s.id],
     }))
   })
-  return [...whole, ...perShot]
+  const layered = [...whole, ...perShot]
+  return [...layered.filter((b) => !isOverlay(b)), ...layered.filter(isOverlay)]
 }
 
 /**
@@ -596,6 +727,7 @@ function captionRequests(
   if (!asked) return []
   return scenes.flatMap(({ shot, placed }, i) => {
     const words = heardWords(shot)
+    const speaker = speakerOf(shot.shot)
     if (words.length === 0) return []
     const id = shot.shot.id
     return [
@@ -604,11 +736,18 @@ function captionRequests(
         request: {
           kind: asked.kind,
           design: design(asked, series),
-          params: { lines: spokenLines(words) },
+          params: {
+            lines: spokenLines(words).map((line) =>
+              speaker === undefined ? line : { ...line, speaker }
+            ),
+          },
           startFrame: placed.startFrame,
           frames: framesUntilNext(placement, i),
           frame: series.frame,
+          layout: layoutOf(shot.shot, series),
+          layouts: [layoutOf(shot.shot, series)],
           out: `${work}/burn-in-${id}-captions.mov`,
+          scenes: [id],
         },
       },
     ]

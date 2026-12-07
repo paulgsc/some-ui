@@ -42,7 +42,9 @@
  * each picture under it by its bundle name. `--clips <dir>` (`<key>.clips/`)
  * holds each Clips Library frame it names at `<clip>/<side>/<file>`, and
  * `--pages <dir>` (`<key>.pages/`) holds `pages.json` (`some-ui.pages/1`)
- * beside each public page's picture (`./pages.ts`). A screen
+ * beside each public page's picture (`./pages.ts`), and `--walks <dir>`
+ * (`<key>.walks/`) holds `walks.json` (`some-ui.walks-given/1`) and each
+ * walk's pictures at `<run>/<app>/snips/<NN>.png` (#3476). A screen
  * home didn't hand, a picture not the one its record names, a page taken at
  * another moment than the scene says, or a frame that isn't a PNG is
  * refused before anything is drawn. With no screen it takes none of them.
@@ -74,17 +76,25 @@ import {
   parseCardsEssay,
   parsePages,
   parseSnipsGiven,
+  parseWalksGiven,
   pngSize,
   resolveScreens,
+  sceneNames,
+  sceneTakeFile,
   SNIPS_DIR,
   snipsOf,
   spokenCardsOf,
   spokenTakeFilesOf,
   spokenTakesOf,
   voicedCardsCutList,
+  walkPicturePath,
+  walkPictureProblem,
+  WALKS_DIR,
+  walksOf,
 } from "@some-ui/video-render"
 import type {
   CardsScene,
+  CastLayout,
   CutList,
   Handed,
   HeardSpokenCard,
@@ -94,6 +104,7 @@ import type {
   SnipsGiven,
   SpokenTakeFiles,
   StillTake,
+  WalksGiven,
 } from "@some-ui/video-render"
 import {
   layAudio,
@@ -104,6 +115,7 @@ import {
 
 import { CALL_OPTIONS, FRAME } from "./call-recording"
 import { fail, here, jsonOr, launchChromium, runCommand } from "./command"
+import { cardsEssayFacts } from "./thumbnail-facts"
 import {
   placeBed,
   policyOf,
@@ -128,6 +140,7 @@ const { values } = parseArgs({
     snips: { type: "string" },
     clips: { type: "string" },
     pages: { type: "string" },
+    walks: { type: "string" },
     ...CALL_OPTIONS,
   },
 })
@@ -136,8 +149,8 @@ const { values } = parseArgs({
  * Each scene's take, from `said`, its cards' lines' takes in order: a
  * spoken card's scene its own, from `spoken` by its id; a line's own
  * where it is the scene's only one, else its lines' audio joined into
- * `<file>.wav`, `CHAPTER_GAP_MS` of silence between (`joinedTake`). None
- * where nothing was said.
+ * the file the cut list plays (`sceneTakeFile`, CT1), `CHAPTER_GAP_MS`
+ * of silence between (`joinedTake`). None where nothing was said.
  */
 async function sceneTakes(
   root: string,
@@ -177,7 +190,7 @@ async function sceneTakes(
             ? { kind: "after" as const, ms: CHAPTER_GAP_MS }
             : null,
       })),
-      `${scene.file}.wav`
+      `${sceneTakeFile(scene)}.wav`
     )
     const take = joinedTake(heard)
     takes.push({ ...take, ms: Math.min(take.ms, laidMs) })
@@ -260,6 +273,7 @@ async function spokenStills({
   owned,
   speaker,
   policy,
+  casts,
 }: {
   readonly page: Page
   readonly origin: string
@@ -269,6 +283,8 @@ async function spokenStills({
   readonly owned: Readonly<Partial<Record<string, SpokenTakeFiles>>>
   readonly speaker: string | null
   readonly policy: ReturnType<typeof policyOf>
+  /** Filled with where each still draws its cast (C1561). */
+  readonly casts: Map<string, CastLayout>
 }): Promise<ReadonlyMap<string, StillTake | null>> {
   await page.route(/\/spoken-cards\/[^/?#]+\.json$/, (route) => {
     const name = new URL(route.request().url()).pathname.split("/").at(-1)
@@ -287,6 +303,10 @@ async function spokenStills({
     scene.spoken === undefined ? [] : [{ scene, spoken: scene.spoken }]
   )
   const stage = new Map(spoken.map((s) => [s.scene.id, s.spoken.scene.id]))
+  // Each scene by its chapter and place in the whole video, said if it
+  // doesn't fit (RETRY).
+  const names = sceneNames(scenes, (scene) => scene.mark)
+  const nameOf = new Map(scenes.map((scene, i) => [scene.id, names[i]]))
   const takes = await recordStills({
     page,
     root,
@@ -297,9 +317,11 @@ async function spokenStills({
       // answer is never said by the speaker in its place.
       if (on.take !== undefined && own === undefined)
         fail([`${scene.id}: home handed no take ${on.take}`])
+      const name = nameOf.get(scene.id)
       return {
         id: scene.id,
         file: scene.file,
+        ...(name === undefined ? {} : { name }),
         url: `${origin}/essay?${new URLSearchParams({
           kind: "spoken",
           week: card,
@@ -318,6 +340,7 @@ async function spokenStills({
     timed: true,
     policy,
     announce: false,
+    casts,
   })
   return new Map(spoken.map(({ scene }, i) => [scene.id, takes[i] ?? null]))
 }
@@ -328,6 +351,7 @@ type HandedScreens = {
   readonly snipsDir: string | null
   readonly clipsDir: string | null
   readonly pagesDir: string | null
+  readonly walksDir: string | null
 }
 
 /**
@@ -340,12 +364,19 @@ async function handedScreens(
   cut: CutList,
   snipsFlag: string | undefined,
   clipsFlag: string | undefined,
-  pagesFlag: string | undefined
+  pagesFlag: string | undefined,
+  walksFlag: string | undefined
 ): Promise<HandedScreens | null> {
   const snips = snipsOf(cut)
   const clips = clipFramesOf(cut)
   const pages = pagesOf(cut)
-  if (snips.length === 0 && clips.length === 0 && pages.length === 0)
+  const walks = walksOf(cut)
+  if (
+    snips.length === 0 &&
+    clips.length === 0 &&
+    pages.length === 0 &&
+    walks.length === 0
+  )
     return null
   const problems: Array<string> = []
   if (snips.length > 0 && snipsFlag === undefined)
@@ -360,8 +391,13 @@ async function handedScreens(
     problems.push(
       `it shows ${String(pages.length)} pages, and --pages names no folder home handed them in`
     )
+  if (walks.length > 0 && walksFlag === undefined)
+    problems.push(
+      `it plays ${String(walks.length)} walks, and --walks names no folder home handed them in`
+    )
   if (problems.length > 0) fail(problems)
   const snipsDir = snipsFlag === undefined ? null : here(snipsFlag)
+  const walksDir = walksFlag === undefined ? null : here(walksFlag)
   const pagesDir = pagesFlag === undefined ? null : here(pagesFlag)
   const clipsDir = clipsFlag === undefined ? null : here(clipsFlag)
   let given: SnipsGiven | null = null
@@ -429,11 +465,40 @@ async function handedScreens(
       }
     }
   }
+  let walked: WalksGiven | null = null
+  if (walksDir !== null) {
+    const read = await readFile(join(walksDir, "walks.json"), "utf8").catch(
+      () => fail([`${walksDir} holds no walks.json`])
+    )
+    const parsed = parseWalksGiven(jsonOr(read, `${walksDir}/walks.json`))
+    if (!parsed.ok) fail([`${walksDir}/walks.json:`, ...parsed.problems])
+    walked = parsed.value
+    for (const { run, walks: given } of walked.runs)
+      for (const { walk, pictures } of given)
+        for (const picture of pictures) {
+          const path = walkPicturePath(run, picture.name)
+          const bytes = await readFile(join(walksDir, path)).catch(() => null)
+          if (bytes === null) problems.push(`${path} is missing`)
+          else if (
+            bytes.length !== picture.bytes ||
+            (await sha256Hex(new Uint8Array(bytes).buffer)) !== picture.sha256
+          )
+            problems.push(`${path} is not the picture its record names`)
+          else {
+            // One that isn't a PNG draws nothing; one its walk's screen
+            // can't hold is drawn off its taps or cut off (#3499).
+            const size = pngSize(bytes)
+            const wrong = size === null ? null : walkPictureProblem(walk, size)
+            if (size === null) problems.push(`${path} isn't a PNG`)
+            else if (wrong !== null) problems.push(`${path} ${wrong}`)
+          }
+        }
+  }
   if (problems.length > 0) fail(problems)
-  const handed = { snips: given, clips: frames, pages: taken }
+  const handed = { snips: given, clips: frames, pages: taken, walks: walked }
   const resolved = resolveScreens(cut, handed)
   if (!resolved.ok) fail(resolved.problems)
-  return { handed, snipsDir, clipsDir, pagesDir }
+  return { handed, snipsDir, clipsDir, pagesDir, walksDir }
 }
 
 /**
@@ -473,6 +538,16 @@ async function withScreens(
           from: join(screens.pagesDir ?? "", image.name),
           to: join(root, PAGES_DIR, image.name),
         }))),
+    ...(screens.walksDir === null
+      ? []
+      : (screens.handed.walks?.runs ?? []).flatMap(({ run, walks }) =>
+          walks.flatMap(({ pictures }) =>
+            pictures.map(({ name }) => ({
+              from: join(screens.walksDir ?? "", walkPicturePath(run, name)),
+              to: join(root, WALKS_DIR, walkPicturePath(run, name)),
+            }))
+          )
+        )),
   ]
   for (const { from, to } of copies) {
     await mkdir(dirname(to), { recursive: true })
@@ -512,7 +587,8 @@ async function main(): Promise<void> {
     essay.value,
     values.snips,
     values.clips,
-    values.pages
+    values.pages,
+    values.walks
   )
   const root = join(here(values.out), key)
   await mkdir(root, { recursive: true })
@@ -541,6 +617,7 @@ async function main(): Promise<void> {
         })
       : []
     let recorded: ReadonlyMap<string, StillTake | null> = new Map()
+    const casts = new Map<string, CastLayout>()
     if (spokenCount > 0) {
       const page = await browser.newPage({
         viewport: FRAME,
@@ -556,6 +633,7 @@ async function main(): Promise<void> {
           owned,
           speaker,
           policy,
+          casts,
         })
       } finally {
         await page.close()
@@ -566,7 +644,9 @@ async function main(): Promise<void> {
       root,
       series,
       await withScreens(
-        spoken ? voicedCardsCutList(essay.value, scenes, takes) : essay.value,
+        spoken
+          ? voicedCardsCutList(essay.value, scenes, takes, casts)
+          : essay.value,
         screens,
         read.value,
         spoken,
@@ -575,7 +655,7 @@ async function main(): Promise<void> {
       {
         preview: false,
         episode: "cards.mp4",
-        thumbnail: { genre: "cards-essay", title: essay.value.title },
+        thumbnail: cardsEssayFacts(essay.value),
         marks: () => cardsChapterMarks(scenes),
         policy,
         browser,

@@ -13,6 +13,7 @@ import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
+import type { HomeLink } from "@/lib/home-link/contract"
 import type { DrainPorts } from "@/lib/home-link/drain"
 import { drainHome } from "@/lib/home-link/drain"
 import type { KeptRun } from "@/lib/home-link/kept-model"
@@ -21,7 +22,6 @@ import { askLane, laneRun } from "@/lib/home-link/lanes"
 import type { EventLog } from "@/lib/home-link/leetype-log"
 import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
 import { writtenToSend } from "@/lib/home-link/reflections"
-import type { HomeLink } from "@/lib/home-link/runtime"
 import { createHomeLink } from "@/lib/home-link/runtime"
 import { digestOf, logToSend, readSent } from "@/lib/home-link/sent"
 
@@ -236,6 +236,8 @@ function practiceLane(
     letGoHeld: () => undefined,
     promptsGoing: () => [],
     letGoHeldPrompts: () => undefined,
+    hunchesGoing: () => [],
+    hunchesAnswered: () => undefined,
     notesGoing: nothing,
     holdNotes: () => undefined,
     lensGoing: nothing,

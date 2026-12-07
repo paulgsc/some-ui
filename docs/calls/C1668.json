@@ -1,0 +1,14 @@
+{
+  "id": "C1668",
+  "made": "2026-11-29",
+  "by": "owner",
+  "paths": [
+    "server:apps/servers/file_host/src/nudge/sweep.rs",
+    "server:crates/db/outcome/src/repository.rs",
+    "server:crates/db/engagement/src/repository.rs",
+    "server:docs/study-nudge.md"
+  ],
+  "chose": "The owner's words: \"Stop deleting, keep all.\" As Claude restates them, the nudge waker's history sweep goes: activity_outcome (swept at 365 days) and intervention_log (swept at 90 days) are no longer swept by age.",
+  "undo": "Restore sweep_history and the two prunes.",
+  "refs": ["server#492", "server#1291"]
+}

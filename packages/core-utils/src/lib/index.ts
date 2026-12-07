@@ -5,6 +5,8 @@ export * from "./array-utils"
 export * from "./stats"
 export { assertNever } from "./assert-never"
 export { isRecord } from "./is-record"
+export type { Listeners } from "./listeners"
+export { createListeners } from "./listeners"
 export type { LcsStep } from "./lcs"
 export { lcsAlignment, lcsTable } from "./lcs"
 export { sha256Hex } from "./sha256"
@@ -42,4 +44,9 @@ export {
 } from "./storage"
 export type { AudioContextConstructor } from "./audio-context"
 export { audioContextConstructor } from "./audio-context"
-export { fnv1a, shuffledBySeed, unitIntervalBySeed } from "./seeded-random"
+export {
+  fnv1a,
+  shuffledBySeed,
+  unitIntervalBySeed,
+  unitIntervalsBySeed,
+} from "./seeded-random"

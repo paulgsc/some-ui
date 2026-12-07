@@ -23,15 +23,14 @@ import {
 import type { Parsed } from "@video-render/cut-list"
 import {
   ESSAY_VERSION,
-  ESSAY_VOICES,
-  essayChapterMarks,
   essayFormat,
-  essayScenes,
-  essaySceneVoices,
   parseEssay,
   sampleEssay,
 } from "@video-render/essay"
-import type { Essay, Speaker } from "@video-render/essay"
+import type { Essay } from "@video-render/essay"
+import { essayChapterMarks, essayScenes } from "@video-render/essay-scenes"
+import { ESSAY_VOICES, essaySceneVoices } from "@video-render/essay-voices"
+import type { Speaker } from "@video-render/essay-voices"
 import {
   INTERVIEW_ESSAY_VERSION,
   interviewEssayFormat,

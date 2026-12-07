@@ -66,7 +66,13 @@ export const FIRST_PLATE = THEME_IDS.map((id) => THEMES[id].plate).find(
 export const withEdit = (look: CaptionTheme, edit: LookEdit): CaptionTheme => ({
   ...look,
   font: { ...look.font, weight: edit.weight, sizePx: edit.sizePx },
-  colours: { text: edit.text, highlight: edit.highlight, stroke: edit.stroke },
+  // The look's other colours (a sideline look's words to come) are kept.
+  colours: {
+    ...look.colours,
+    text: edit.text,
+    highlight: edit.highlight,
+    stroke: edit.stroke,
+  },
   strokePx: edit.strokePx,
   plate:
     edit.plate === null

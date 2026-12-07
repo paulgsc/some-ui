@@ -13,12 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type * as CallVideosModule from "@/lib/call-videos"
 import type { FeedVideos } from "@/lib/call-videos"
-import type {
-  ChaptersRead,
-  Episode,
-  Feed,
-  VideosState,
-} from "@/lib/call-videos/model"
+import type { AssetRead, ShownAsset } from "@/lib/call-videos/assets"
+import type { Episode, Feed, VideosState } from "@/lib/call-videos/model"
 import { INITIAL } from "@/lib/call-videos/model"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 
@@ -67,7 +63,7 @@ vi.mock("@/lib/call-videos", async (importOriginal) => {
       what: "videos",
       checkAgain: (): Promise<void> => Promise.resolve(),
     }),
-    episodeChapters: (): Promise<ChaptersRead> =>
+    episodeAsset: (): Promise<AssetRead<ShownAsset>> =>
       Promise.resolve({ kind: "none" }),
   }
 })
@@ -137,5 +133,20 @@ describe("a cards essay in Studio's Episodes", () => {
       screen.getByText("Home is still making this essay's video.")
     ).toBeTruthy()
     expect(screen.queryByRole("button", { name: /watch/i })).toBeNull()
+  })
+})
+
+describe("a week of Playoff Delta's weekly story", () => {
+  it("says it is legacy, and nothing can make it again", () => {
+    read("playoff-delta", [episode({ key: "2026-SF-10" })])
+    draw(
+      <EpisodeScreen
+        feed="playoff-delta"
+        episodeKey="2026-SF-10"
+        pair={<span />}
+      />
+    )
+    expect(screen.getByText(/^Legacy: a week of the weekly story/)).toBeTruthy()
+    expect(screen.getByRole("button", { name: /watch/i })).toBeTruthy()
   })
 })

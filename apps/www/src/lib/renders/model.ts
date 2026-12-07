@@ -92,11 +92,57 @@ const FailedSchema = EpisodeSchema.extend({
    */
   scenes: z.array(z.string().min(1)).optional().catch(undefined),
   sceneCount: z.number().int().positive().optional().catch(undefined),
+  /**
+   * What home's refusal of an essay names, by id (RETRY,
+   * paulgsc/server `essay_media::Refusal`'s items): for `take-unheard` and
+   * `take-missing`, the takes. Read leniently, as `scenes` is.
+   */
+  items: z.array(z.string().min(1)).optional().catch(undefined),
+  /**
+   * The names of the scenes that don't fit (`overflow`), in `scenes`' order,
+   * from the essay home holds (RETRY, the owner: "which scene, by its name,
+   * not an id"). Read leniently; absent from a home that doesn't send them,
+   * and then the scenes are counted, never named by id.
+   */
+  sceneNames: z.array(z.string().min(1).max(200)).optional().catch(undefined),
+  /**
+   * The names of a refusal's takes (`take-unheard`, `take-missing`), in
+   * `items`' order: the card and exchange each was said for (RETRY). Named
+   * whole or not at all; read leniently.
+   */
+  itemNames: z.array(z.string().min(1).max(200)).optional().catch(undefined),
 })
 
+/**
+ * What an owed video waits on, by home's word for each (#3478, #3480;
+ * paulgsc/server#1155): the essay home refused, the essay come and waiting
+ * for its takes, the week's record not yet final, a take home couldn't hear
+ * or is still hearing, no essay written, or no week sent at all.
+ */
+const WaitsOnSchema = z.enum([
+  "essay-refused",
+  "essay-waiting",
+  "not-final",
+  "take-unheard",
+  "take-hearing",
+  "not-written",
+  "week-missing",
+])
+
+/**
+ * One row per feed: the next video owed and the day it is expected. `on` is
+ * past once `overdue` (#3478): an owed video home hasn't made stays listed,
+ * late, never dropped. A home from before paulgsc/server#1155 sends only
+ * `{feed, on}`, which reads as not overdue; a reason this phone doesn't know
+ * yet reads as none, so a new one never breaks the board.
+ */
 const ComingSchema = z.object({
   feed: z.string().min(1),
   on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  overdue: z.boolean().optional().catch(undefined).default(false),
+  /** An essay's week, `YYYY-wNN`; absent for the call and Playoff Delta. */
+  key: z.string().min(1).optional().catch(undefined),
+  waitsOn: WaitsOnSchema.optional().catch(undefined),
 })
 
 const BoardSchema = z.object({
@@ -115,6 +161,8 @@ export type Phase = z.infer<typeof PhaseSchema>
 export type HeldBy = z.infer<typeof HeldBySchema>
 export type RenderFailed = z.infer<typeof FailedSchema>
 export type RenderEpisode = z.infer<typeof EpisodeSchema>
+export type Coming = z.infer<typeof ComingSchema>
+export type WaitsOn = z.infer<typeof WaitsOnSchema>
 
 /** What home's answer says. */
 export type BoardRead =
@@ -176,3 +224,12 @@ export const underWay = (board: Board): boolean => board.now !== null
 
 /** How often the page reads again while something is under way. */
 export const WHILE_UNDER_WAY_MS = 30_000
+
+/**
+ * When a page that shows home's work reads again on its own: every
+ * `WHILE_UNDER_WAY_MS` while something it shows is under way, never
+ * otherwise. Studio › Renders' board (`rendersAgainIn`) and an episode's
+ * files (`components/episode-files.tsx`) both read by it.
+ */
+export const againWhileUnderWay = (underWay: boolean): number | false =>
+  underWay ? WHILE_UNDER_WAY_MS : false

@@ -69,7 +69,7 @@ let voice: PhoneSceneVoice | null = null
 let where: (id: string) => TakeKept = () => ON_PHONE
 
 /**
- * Where each note is kept, from the voice lane (`lib/home-link/voice-copy`,
+ * Where each note is kept, from the voice lane (`lib/home-link/voice-held`,
  * MIC3): what each row says. Builds no runtime that is not there yet.
  */
 export function sceneNotesKept(next: (id: string) => TakeKept): void {
@@ -110,7 +110,7 @@ export function sweepSceneVoice(): void {
 /**
  * The notes as the phone keeps them, oldest first, those out of the draft
  * among them, and each one's audio, for the voice lane
- * (`lib/home-link/voice-copy`, LA13). A note is listed only once its audio
+ * (`lib/home-link/voice-candidates`, LA13). A note is listed only once its audio
  * is on the shelf.
  */
 export const sceneNotes = {

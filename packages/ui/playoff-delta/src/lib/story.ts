@@ -1,10 +1,10 @@
 /**
  * The data contract (version 6): one regular-season week, from one team's
- * point of view, already computed. This package only renders it; whatever
- * produces it (paulgsc/server's `crates/playoff_delta`, whose README defines
- * every field) owns the math. `StorySeasonSchema` is the one door data comes
- * in through (`parseStorySeason` for bare data), so a malformed feed fails
- * there rather than mid-render.
+ * point of view, already computed. Whatever produces it (paulgsc/server's
+ * `crates/playoff_delta`, whose README defines every field) owns the math.
+ * `StorySeasonSchema` is the one door data comes in through
+ * (`parseStorySeason` for bare data), so a malformed feed fails there rather
+ * than downstream.
  *
  * Every number is exact: an extreme over every way the rest of the season can
  * go, with its proof, never a weight or a sample. Wins are standings points
@@ -120,46 +120,10 @@ export type StorySeason = z.infer<typeof StorySeasonSchema>
 export type Poles = z.infer<typeof PolesSchema>
 export type PoleGroup = z.infer<typeof Group>
 export type StoryResult = z.infer<typeof ResultSchema>
-export type StoryKind = z.infer<typeof Kind>
 export type StoryCohort = z.infer<typeof Cohort>
 
 export const parseStorySeason = (data: unknown): StorySeason =>
   StorySeasonSchema.parse(data)
 
-/**
- * The season as the stage publishes it for the recorder: the bytes an
- * episode's sum, and a narration's, are of.
- */
-export const seasonData = (season: StorySeason): string =>
-  JSON.stringify(season)
-
-/**
- * The season as week `week` reads it: its weeks up to that one, and the
- * first week always, which the legend (week 0) reads. A week's facts read no
- * later week (`__tests__/narration.test.ts` holds it), so a narration pins
- * this (`./narration`).
- */
-export const seasonTo = (season: StorySeason, week: number): StorySeason => ({
-  ...season,
-  weeks: season.weeks.filter((w, i) => i === 0 || w.week <= week),
-})
-
 export const nameOf = (season: StorySeason, code: string): string =>
   season.names[code] ?? code
-
-/** Wins as said: "6", "6½". */
-export function wins(x: number): string {
-  const whole = Math.floor(x)
-  if (x - whole < 0.5) return String(whole)
-  return whole === 0 ? "½" : `${whole}½`
-}
-
-/** Wins with their noun: "1 win", "6½ wins". */
-export const winCount = (x: number, one = "win", many = `${one}s`): string =>
-  `${wins(x)} ${x === 1 ? one : many}`
-
-/** A change in wins, signed: "+1", "−½", "0". */
-export function steps(x: number): string {
-  if (x === 0) return "0"
-  return `${x < 0 ? "−" : "+"}${wins(Math.abs(x))}`
-}

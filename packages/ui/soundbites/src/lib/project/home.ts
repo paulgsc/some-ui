@@ -6,7 +6,7 @@
  * marked kept by home, and its audio leaves the phone in the same write only
  * if the owner's choice allows it (`./let-go`, LG1); otherwise it waits on
  * the phone, marked, for that choice.
- * Sending is the app's home link's (www `lib/home-link/voice-copy`).
+ * Sending is the app's home link's (www `lib/home-link/voice-copy`, `voice-run`).
  */
 import type { LetGoChoice } from "./let-go"
 import { driveHasItIn, mayLeave, waitingTakes } from "./let-go"

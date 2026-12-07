@@ -1,17 +1,3 @@
-import type { PathRules } from "@some-ui/vite-config/bundle-paths"
-import { definePaths } from "@some-ui/vite-config/bundle-paths"
-
-import {
-  CAPTURE_PROFILE,
-  MOBILE_PROFILE,
-  profiles,
-  routeGates,
-} from "./build.profiles.ts"
-import {
-  DEFAULT_RESUME_TEMPLATE,
-  RESUME_TEMPLATES,
-} from "./src/lib/resume-files.ts"
-
 /**
  * What each profile's output may carry, checked against a real build of it
  * by `pnpm --filter www check:bundle-paths` (check-bundle-paths.ts;
@@ -24,51 +10,23 @@ import {
  * workspaces. These rules say it for what audiences cannot see: www's own
  * modules, npm packages, and chunks the bundler emits that nothing loads.
  */
-type Profile = keyof typeof profiles
 
-function isProfile(name: string): name is Profile {
-  return name in profiles
-}
+import type { PathRules } from "@some-ui/vite-config/bundle-paths"
+import { definePaths } from "@some-ui/vite-config/bundle-paths"
 
-/**
- * Every profile build.profiles.ts defines that ships somewhere, in its order:
- * the ones these rules and check-bundle-paths.ts hold. The capture profile
- * (`CAPTURE_PROFILE`) is left out: Snips Capture photographs it and nothing
- * deploys it, so no visit to a deployable can load what it carries.
- */
-type Deployable = Exclude<Profile, typeof CAPTURE_PROFILE>
-
-function isDeployable(profile: Profile): profile is Deployable {
-  return profile !== CAPTURE_PROFILE
-}
-
-export const PROFILES: ReadonlyArray<Deployable> = Object.keys(profiles)
-  .filter(isProfile)
-  .filter(isDeployable)
-
-/**
- * The environment each deployable builds with, beside `SOME_UI_PROFILE`, so
- * the check builds what ships. Kept in step by hand with where each is set:
- * the Dockerfile (`lan`), .github/workflows/pages.yml (`pages`; its base path
- * is the repository's name), and apps/mobile's `build:web` (`mobile`). Every
- * profile sets all three, so none of them exported in the caller's shell
- * (Vite prefers it to any .env file) can change which modules are checked.
- */
-export const profileBuildEnv: Readonly<
-  Record<Deployable, Readonly<Record<string, string>>>
-> = {
-  lan: { VITE_DEVICE_BACKEND: "", VITE_STATIC_DATA: "", VITE_BASE_PATH: "/" },
-  pages: {
-    VITE_DEVICE_BACKEND: "",
-    VITE_STATIC_DATA: "true",
-    VITE_BASE_PATH: "/some-ui/",
-  },
-  [MOBILE_PROFILE]: {
-    VITE_DEVICE_BACKEND: "true",
-    VITE_STATIC_DATA: "false",
-    VITE_BASE_PATH: "/",
-  },
-}
+import type { Deployable, Profile } from "./build.profiles.ts"
+import {
+  CAPTURE_PROFILE,
+  isProfile,
+  MOBILE_PROFILE,
+  profiles,
+  PROFILES,
+  routeGates,
+} from "./build.profiles.ts"
+import {
+  DEFAULT_RESUME_TEMPLATE,
+  RESUME_TEMPLATES,
+} from "./src/lib/resume-files.ts"
 
 /**
  * Files Vite copies from public/ that a profile never loads, by name at the
@@ -91,8 +49,7 @@ const OFF_PATH_PUBLIC_FILES: Readonly<Record<Profile, ReadonlyArray<RegExp>>> =
       ),
       // The app's service worker and install manifest, and the manifest's
       // icons: the public site carries no app (C1055, #3401), so nothing
-      // registers the worker. One a browser registered on an earlier deploy
-      // has no fetch handler (public/sw.js), so it serves no page.
+      // registers the worker.
       /^sw\.js$/,
       /^manifest\.json$/,
       /^logo(192|512)\.png$/,
@@ -102,8 +59,8 @@ const OFF_PATH_PUBLIC_FILES: Readonly<Record<Profile, ReadonlyArray<RegExp>>> =
       // What scripts/sync-resume.mjs copies in for /resume, which is not on
       // the Android app's surface (src/lib/app-surface).
       /^resume.*\.pdf$/,
-      // The web-push service worker: src/lib/study-nudge/service-worker.ts
-      // never registers it in this build, which nudges natively.
+      // The retired study-nudge worker (#3691): only a browser that
+      // registered the old one ever fetches it, and this build never did.
       /^sw\.js$/,
     ],
   }
@@ -165,6 +122,7 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/journal-share/**",
   "apps/www/src/lib/limits/**",
   "apps/www/src/lib/lens-takes/**",
+  "apps/www/src/lib/hunch-takes/**",
   "apps/www/src/lib/moves/**",
   "apps/www/src/lib/my-data/**",
   "apps/www/src/lib/leetype-files/**",
@@ -187,6 +145,7 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/take-conveyor/**",
   "apps/www/src/lib/take-library/**",
   "apps/www/src/lib/take-reconcile/**",
+  "apps/www/src/lib/take-uses/**",
   "apps/www/src/lib/hear-again/**",
   "apps/www/src/lib/takes-desk/**",
   "apps/www/src/lib/template-preview/**",
@@ -197,16 +156,22 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/device-listen/**",
   "apps/www/src/lib/native-log/**",
   "apps/www/src/lib/pull-refresh/**",
+  "apps/www/src/lib/pinch-zoom/**",
   "apps/www/src/lib/study-nudge/native.ts",
   "apps/www/src/lib/study-nudge/schedule.ts",
+  "apps/www/src/lib/study-nudge/permission.ts",
+  "apps/www/src/components/settings/study-nudge-section.tsx",
   "apps/www/src/components/call-videos.tsx",
+  "apps/www/src/components/episode-files.tsx",
   "apps/www/src/components/studio/episodes-by-week.tsx",
   "apps/www/src/components/studio/genre-thumbs.tsx",
   "apps/www/src/components/video-fetch.tsx",
   "apps/www/src/components/studio/clip-frames.tsx",
   "apps/www/src/components/studio/renders.tsx",
+  "apps/www/src/components/studio/run-again.tsx",
   "apps/www/src/components/studio/take-conveyor.tsx",
   "apps/www/src/components/studio/episode-feedback.tsx",
+  "apps/www/src/components/studio/video-notes.tsx",
   "apps/www/src/components/studio/template-preview.tsx",
   "apps/www/src/components/studio/cards-essay.tsx",
   "apps/www/src/components/studio/spoken.tsx",
@@ -219,6 +184,7 @@ const DEVICE_MODULES = [
   "apps/www/src/components/pull-to-check.tsx",
   "apps/www/src/components/auth/device-*.tsx",
   "apps/www/src/components/settings/device-*.tsx",
+  "apps/www/src/components/take-uses/**",
   "apps/www/src/components/reflection/device-*.tsx",
   "apps/www/src/components/sessions/device-*.tsx",
   "packages/voice-capture/**",
@@ -263,10 +229,19 @@ export const ALLOWLISTED_PROFILES: ReadonlyArray<Deployable> = ["pages"]
  * named one by one, so a module that reaches it later fails until someone
  * adds it here. Its pages are static (src/landing, render-public-site.ts);
  * what runs is the authorship record's one script and the web door it
- * reaches the record through.
+ * reaches the record through, and the landing's one script, which only
+ * enhances its show (C1422): the phone's deck, the media's reveal and the
+ * clips' pausing, with the words they say and the show's clock they read,
+ * and each pool's draw (`draw.ts`, `pool-dom.ts`, #3473).
  */
 const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/authorship.tsx",
+  "apps/www/src/landing/deck.ts",
+  "apps/www/src/landing/draw.ts",
+  "apps/www/src/landing/enhance.ts",
+  "apps/www/src/landing/pool-dom.ts",
+  "apps/www/src/landing/timeline.ts",
+  "apps/www/src/landing/words.ts",
   "apps/www/src/lib/build-profile/index.ts",
   "apps/www/src/lib/web-surface/burn-ins/authorship.tsx",
   "apps/www/src/lib/web-surface/index.ts",
@@ -311,8 +286,8 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     },
     {
       modules: ["packages/some-styles/src/brand/cast.ts"],
-      profiles: ["lan"],
-      why: "the cast the essays' speaking bubbles draw (PDA6, #2883): only the web surface's essay stages draw it, and neither the Android app nor the public site (C1055) has an essay stage",
+      profiles: ["lan", "mobile"],
+      why: "the cast the essays' speaking bubbles draw (PDA6, #2883), on the web surface's essay stages, and the two characters the Android app's Cast wing previews (HOST8, #3532) through the host's rig; the public site (C1055) has neither",
     },
     {
       modules: [
@@ -338,15 +313,17 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     },
     {
       modules: [
+        "packages/video-render/src/agreement.ts",
         "packages/video-render/src/badges.ts",
         "packages/video-render/src/dna.ts",
         "packages/video-render/src/episode.ts",
+        "packages/video-render/src/heard.ts",
         "packages/video-render/src/review.ts",
         "packages/video-render/src/stamp.ts",
         "packages/video-render/src/timing.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "a cut list's timing, which fits a scene to its take as Record keeps it, an episode file, which Studio opens as an episode, a review render's review.json, which Watch reads, a video's DNA, which Finish keeps for home to make, the status badges a cut list's scenes show, which its check refuses written by hand, and its cards' stamp, which its check refuses on a card (@some-ui/soundbites, lib/project and lib/studio): the web builds render no video and keep no project. The cut list's and a format's schemas are on every path: the phone's Studio checks a project and a primer against them, and the web's call stage draws a call's format",
+      why: "a cut list's timing, which fits a scene to its take as Record keeps it, an episode file, which Studio opens as an episode, a review render's review.json, which Watch reads, a video's DNA, which Finish keeps for home to make, the status badges a cut list's scenes show, which its check refuses written by hand, its cards' stamp, which its check refuses on a card, and the numbers its scenes say, which its check holds to their data cards, read as heard.ts reads words (PDIP4) (@some-ui/soundbites, lib/project and lib/studio): the web builds render no video and keep no project. The cut list's and a format's schemas are on every path: the phone's Studio checks a project and a primer against them, and the web's call stage draws a call's format",
     },
     {
       modules: ["packages/video-render/src/spoken-line.ts"],
@@ -359,6 +336,27 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "what the reflections routine files from Studio's takes (`toFile`, SFEED5): no build imports it since asks left the phone (C1097), and this keeps it off the web builds should one start to. The routine reads the same module from the repo, outside any build",
     },
     {
+      modules: ["packages/video-render/src/assets.ts"],
+      profiles: [MOBILE_PROFILE],
+      why: "the files a render leaves beside an episode, and which home makes alone (ASSETS-R, C1300): only the Android app's episode page shows them and asks home for one (src/lib/call-videos, components/episode-files.tsx). home's worker reads the same module from the repo, outside any build, through `record:asset`",
+    },
+    {
+      modules: [
+        "packages/video-render/src/conversation.ts",
+        "packages/video-render/src/preview-offer.ts",
+        "apps/www/src/lib/preview-home/**",
+        "apps/www/src/lib/preview-pick/**",
+        "apps/www/src/components/studio/preview-pick.tsx",
+      ],
+      profiles: [MOBILE_PROFILE],
+      why: "a conversation essay's record and the previews it offers, and the owner's picks on them (HOST16, #3558): only the Android app's Studio shows Previews and keeps a pick on home (src/routes/_dashboard/_apk/journal/previews.tsx, src/lib/home-link)",
+    },
+    {
+      modules: ["apps/www/src/lib/shop-home/**"],
+      profiles: [MOBILE_PROFILE],
+      why: "KPLAY's shop asks home to look a hunch up (KP4, #2853): only the Android app's Korean offers the hunch door (src/components/player/session-viewport.tsx, src/lib/home-link)",
+    },
+    {
       modules: ["packages/video-render/src/feedback.ts"],
       profiles: [MOBILE_PROFILE],
       why: "the categories a note on an episode picks from and where each goes (SFEED6): only the Android app's Studio leaves a note (src/lib/episode-feedback). The reflections routine's filing (`pending.ts`) reads the same module from the repo, outside any build",
@@ -369,9 +367,14 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "packages/video-render/src/call-fit.ts",
         "packages/video-render/src/frame-text.ts",
         "packages/video-render/src/essay.ts",
+        "packages/video-render/src/essay-reads.ts",
+        "packages/video-render/src/essay-voices.ts",
+        "packages/video-render/src/essay-scenes.ts",
         "packages/video-render/src/essay-fit.ts",
+        "packages/video-render/src/essay-card.ts",
         "packages/video-render/src/screen.ts",
         "packages/video-render/src/interview-essay.ts",
+        "packages/video-render/src/interview-essay-fit.ts",
         "packages/video-render/src/spoken-card.ts",
         "packages/video-render/src/opening.ts",
         "packages/video-render/src/engagement-report.ts",
@@ -380,7 +383,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "packages/video-render/src/verdict.ts",
       ],
       profiles: ["lan"],
-      why: "the weekly call's template and its sample week, the model of its frame that pages a long scene (call-fit), the Rust Rounds essay's and the model of what its frame holds (essay-fit), both setting text as frame-text does, the phone's photographed cards the essay zooms into (screen), and the interview essay's, each with its sample essay, a cards essay's spoken card with its sample (spoken-card), with the opening's limits and word count, which the Rust Rounds essay and the spoken card both read (opening) and what each says over a take home couldn't make out (verdict), and the engagement report's writer, template and sample report, which only their stages draw (src/lib/web-surface/call), and whether a format's shape draws captions (`hasCaptions`), which only Playoff Delta's stage reads (src/lib/web-surface/playoff-delta): desktop pages the Android app's build leaves out",
+      why: "the weekly call's template and its sample week, the model of its frame that pages a long scene (call-fit), the Rust Rounds essay's (its schema, its readings, voices and scenes) and the model of what its frame holds (essay-fit), both setting text as frame-text does, in the essays' card (essay-card), the phone's photographed cards the essay zooms into (screen), and the interview essay's with the model of what its frame holds (interview-essay-fit), each with its sample essay, a cards essay's spoken card with its sample (spoken-card), with the opening's limits and word count, which the Rust Rounds essay and the spoken card both read (opening) and what each says over a take home couldn't make out (verdict), and the engagement report's writer, template and sample report, which only their stages draw (src/lib/web-surface/call): desktop pages the Android app's build leaves out",
     },
     {
       modules: [
@@ -399,14 +402,10 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/demo/index.ts",
         "apps/www/src/lib/demo/leetype-sample*",
         "apps/www/src/lib/demo/rust-rounds-sample.ts",
+        "apps/www/src/lib/demo/shop-sample.ts",
       ],
       profiles: [],
       why: "a viewer's sample drafts (CLAUDE.md, two mandates): only the capture build Snips photographs seeds them now, and no deployable ships them; the public site is a CV with no app to draft in (C1055, #3401), and the owner's builds keep to their own records",
-    },
-    {
-      modules: ["apps/www/src/lib/web-surface/playoff-delta/**"],
-      profiles: ["lan"],
-      why: "the Playoff Delta stage's live season, a desktop recording stage for the vlog: only the web door (src/lib/web-surface) binds it, and not in the Android app's build or the public site's (C1055)",
     },
     {
       modules: ["apps/www/src/lib/web-surface/burn-ins/**"],
@@ -416,7 +415,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     {
       modules: ["apps/www/src/lib/testing-data/**"],
       profiles: ["lan"],
-      why: "reading what paulgsc/testing publishes for the desktop stages, Playoff Delta's season and the weekly call's weeks: only those stages read it, through the web door (src/lib/web-surface), and not in the Android app's build or the public site's (C1055)",
+      why: "reading what paulgsc/testing publishes for the desktop stages, the weekly call's weeks: only that stage reads it, through the web door (src/lib/web-surface), and not in the Android app's build or the public site's (C1055)",
     },
     {
       modules: ["apps/www/src/lib/web-surface/call/**"],
@@ -474,7 +473,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       profile: "pages",
       within: "apps/www/src/**",
       allow: PAGES_MODULES,
-      why: "off the public site's path: it is a CV (C1055, #3401), static pages and the authorship record's one script, with no app",
+      why: "off the public site's path: it is a CV (C1055, #3401), static pages, the authorship record's one script and the landing's enhancement (C1422), with no app",
     },
     {
       profile: MOBILE_PROFILE,
@@ -506,6 +505,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "the record every published video's end card links to (C1055, #3401): without these its page draws nothing",
     },
     {
+      profile: "pages",
+      modules: ["apps/www/src/landing/enhance.ts"],
+      why: "the landing's show on a phone turns by a swipe and its media reveal over their previews through this (C1422): without it the page still reads whole, as a flat list, but the deck the owner asked for is gone",
+    },
+    {
       profile: MOBILE_PROFILE,
       modules: ["apps/www/src/components/auth/device-session-lost.tsx"],
       why: "the Android app's /auth: without it the route renders the web's passkey screen, which this build cannot use",
@@ -516,11 +520,6 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       profile: "lan",
       modules: [`${SPEECH_ENTRY}/web-speech.es.js`],
       why: "the home server speaks through this (src/providers/tts.tsx); a build without it is silent",
-    },
-    {
-      profile: "lan",
-      modules: ["apps/www/src/lib/web-surface/playoff-delta/stage.tsx"],
-      why: "the stage records the real season through this; without it /playoff-delta renders nothing. Also what keeps its `exclusive` rule from passing by matching nothing",
     },
     {
       profile: "lan",
@@ -583,7 +582,6 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       "mission.tsx*",
       "assurance.tsx*",
       "extensions.tsx*",
-      "playoff-delta.tsx*",
       "burn-ins.tsx*",
       "call.tsx*",
       "essay.tsx*",

@@ -56,10 +56,19 @@ describe("the note being written", () => {
     expect(step(open(["voice"]), { type: "cancelled" })).toBe(CLOSED)
   })
 
-  it("can be kept only with something picked", () => {
-    expect(keepable(CLOSED)).toBe(false)
-    expect(keepable(open())).toBe(false)
-    expect(keepable(open(["tooShort"]))).toBe(true)
+  it("on an episode, can be kept only with something picked", () => {
+    expect(keepable(CLOSED, "episode", true)).toBe(false)
+    expect(keepable(open(), "episode", false)).toBe(false)
+    // What was said doesn't stand for a category home needs.
+    expect(keepable(open(), "episode", true)).toBe(false)
+    expect(keepable(open(["tooShort"]), "episode", false)).toBe(true)
+  })
+
+  it("on a file, can be kept with something said or something picked", () => {
+    expect(keepable(CLOSED, "file", true)).toBe(false)
+    expect(keepable(open(), "file", false)).toBe(false)
+    expect(keepable(open(), "file", true)).toBe(true)
+    expect(keepable(open(["tooShort"]), "file", false)).toBe(true)
   })
 
   it("becomes a note", () => {

@@ -18,24 +18,28 @@ import { reportFailure } from "@some-ui/intent-kit"
 import { after } from "@/lib/clock"
 import { homeRequest } from "@/lib/device-backend/native-http"
 
+import type { HomeLink, HomeLinkPorts } from "./contract"
 import { nativeCredential } from "./credential"
 import type { HomeLinkState, Pairing } from "./model"
 import { pairingIn } from "./model"
 import { storedPace } from "./pace"
-import type { HomeLink, HomeLinkPorts } from "./runtime"
 import { createHomeLink } from "./runtime"
 import { notePairingScope } from "./sent"
 import { onHidden } from "./visibility"
 
 export { hostOf, pairingAddress, typedCode } from "./address"
 export type { HomeLinkState, Pairing } from "./model"
-export type { HomeLink } from "./runtime"
+export type { HomeLink } from "./contract"
 
 let link: HomeLink | null = null
 
-/** The page's clock, which the link keeps home's busy and its pace on. */
-export const LINK_CLOCK: Pick<HomeLinkPorts, "now" | "after"> = {
+/**
+ * The page's clocks: the wall clock the link keeps home's busy on and dates
+ * what it keeps, and the forward-only one its pace measures waits by.
+ */
+export const LINK_CLOCK: Pick<HomeLinkPorts, "now" | "since" | "after"> = {
   now: () => Date.now(),
+  since: () => performance.now(),
   after,
 }
 

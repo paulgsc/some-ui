@@ -19,11 +19,52 @@
  * policy is shown to block a real request.
  */
 
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { drawSnacks } from "@/landing/draw"
+import type { ResolvedEpisode } from "@/landing/show"
+import { SHOW, showFor } from "@/landing/show"
 import { expect, test } from "@playwright/test"
 import type { BrowserContext, Page } from "@playwright/test"
 
-import { builtApp, FILE_HOST_PORT, serveBuild, startFileHost } from "./harness"
+import {
+  builtApp,
+  FILE_HOST_PORT,
+  REPO_ROOT,
+  serveBuild,
+  startFileHost,
+} from "./harness"
 import type { BuildName, Listening, Received } from "./harness"
+
+/** The episodes Pages shows, as its build works them out (`showFor`). */
+function shownEpisodes(): ReadonlyArray<ResolvedEpisode> {
+  const show = showFor(
+    SHOW,
+    (path): unknown => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8")),
+    false
+  )
+  if (!show.ok) throw new Error(show.problems.join("; "))
+  return show.episodes
+}
+
+/**
+ * The scenes a visit seeded `seed` shows, episode after episode: each
+ * episode's own, or the snacks its pool draws (#3473, `drawSnacks`).
+ */
+function drawnScenes(
+  seed: number
+): ReadonlyArray<ResolvedEpisode["scenes"][number]> {
+  return shownEpisodes().flatMap((e) =>
+    e.pool === null
+      ? e.scenes
+      : drawSnacks(e.id, e.pool.snacks.length, e.pool.draw, seed).flatMap(
+          (i) => e.pool?.snacks.at(i) ?? []
+        )
+  )
+}
+
+/** The page's `Math.random` pinned to 0.5, so its draw's seed is known. */
+const PINNED_SEED = (0.5 * 2 ** 32) >>> 0
 
 /** Every route a learner on the device can open without an account. */
 const LOCAL_ROUTES = [
@@ -209,11 +250,10 @@ test.describe("the lan build, with an account", () => {
 
   test.beforeAll(async () => {
     served = await serveBuild(skipUnlessBuilt("lan").dir, "/")
-    // A live session, a push identity, and nothing else.
+    // A live session, and nothing else.
     stub = await startFileHost(app().origin, {
       "/auth/session": { expiresAt: Date.now() + 3_600_000 },
       "/sessions": [],
-      "/push/vapid-key": { public_key: "", topics: ["lesson-ready"] },
     })
   })
 
@@ -227,7 +267,7 @@ test.describe("the lan build, with an account", () => {
   /** Returns what the account was sent, after a visit to every route. */
   async function visitAsAccount(
     page: Page,
-    remembered: { choice: string; reporting?: boolean }
+    remembered: { choice: string }
   ): Promise<Array<Received>> {
     host().received.length = 0
     await page.addInitScript((value) => {
@@ -240,6 +280,8 @@ test.describe("the lan build, with an account", () => {
       "/settings/appearance",
       "/settings/account",
       "/practice/settings",
+      // A session's screen.
+      "/sessions/session-probe",
     ]) {
       await page.goto(`${app().origin}${route}`)
       await page.waitForLoadState("networkidle")
@@ -248,9 +290,7 @@ test.describe("the lan build, with an account", () => {
     return [...host().received]
   }
 
-  test("tells the server nothing about behaviour until the person opts in", async ({
-    page,
-  }) => {
+  test("tells the server nothing about behaviour", async ({ page }) => {
     const received = await visitAsAccount(page, { choice: "account" })
 
     // The account is in use: the session was checked and its sessions read ...
@@ -258,22 +298,6 @@ test.describe("the lan build, with an account", () => {
     expect(received.some((r) => r.path.endsWith("/sessions"))).toBe(true)
     // ... and nothing about when or what they study, nor a push identity.
     expect(received.filter((r) => BEHAVIOUR.test(r.path))).toEqual([])
-    await expect(
-      page.getByRole("switch", { name: /reminders and progress sync/i })
-    ).not.toBeChecked()
-  })
-
-  test("reaches for push once the person has opted in, which is the control for the test above", async ({
-    page,
-  }) => {
-    const received = await visitAsAccount(page, {
-      choice: "account",
-      reporting: true,
-    })
-    expect(received.some((r) => r.path.endsWith("/push/vapid-key"))).toBe(true)
-    await expect(
-      page.getByRole("switch", { name: /reminders and progress sync/i })
-    ).toBeChecked()
   })
 })
 
@@ -294,7 +318,133 @@ test.describe("the Pages build", () => {
     await stub?.close()
   })
 
+  test("turns the phone's deck by a swipe on any of its blocks, round and round, and only there (C1422)", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    })
+    try {
+      const page = await context.newPage()
+      // The draw's seed pinned, so the deck's order is the one drawnScenes
+      // gives: the page's draw is the pure one.
+      await page.addInitScript(() => {
+        Math.random = (): number => 0.5
+      })
+      await page.goto(`${app().origin}${BASE}`)
+      const scenes = drawnScenes(PINNED_SEED)
+      const deck = page.locator(".show[data-deck] .flat")
+      await expect(deck).toBeVisible()
+      const current = deck.locator('.scene-flat[data-face="current"]')
+      const title = current.locator("h4")
+      // One scene in the reading flow, the first.
+      await expect(deck.locator(".scene-flat:visible")).toHaveCount(1)
+      await expect(title).toHaveText(scenes[0]?.title ?? "")
+      const cdp = await context.newCDPSession(page)
+      const swipe = async (
+        block: string,
+        dx: number,
+        dy = 0
+      ): Promise<void> => {
+        await current.locator(block).first().scrollIntoViewIfNeeded()
+        const box = await current.locator(block).first().boundingBox()
+        if (box === null) throw new Error(`no ${block}`)
+        const x = box.x + box.width / 2
+        const y = box.y + Math.min(40, box.height / 2)
+        const at = (k: number): { x: number; y: number } => ({
+          x: x + (dx * k) / 6,
+          y: y + (dy * k) / 6,
+        })
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [at(0)],
+        })
+        for (let k = 1; k <= 6; k++)
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [at(k)],
+          })
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        })
+        await page.waitForTimeout(400)
+      }
+      // A swipe on each of the three blocks turns all three to the next.
+      for (const [k, block] of [
+        ".scene-copy",
+        ".card >> nth=0",
+        ".card >> nth=1",
+      ].entries()) {
+        await swipe(block, -160)
+        await expect(title).toHaveText(scenes[k + 1]?.title ?? "")
+        for (const face of scenes[k + 1]?.faces ?? [])
+          await expect(
+            current.locator(`[data-asset="${face.key}"]`)
+          ).toHaveCount(1)
+      }
+      // A short drag, and an upright one, turn nothing.
+      await swipe(".scene-copy", -30)
+      await swipe(".scene-copy", -40, 160)
+      await expect(title).toHaveText(scenes[3]?.title ?? "")
+      // Back past the first scene is the last.
+      for (let k = 0; k < 4; k++) await swipe(".scene-copy", 160)
+      await expect(title).toHaveText(scenes.at(-1)?.title ?? "")
+      await expect(page.locator(".deck-status")).toContainText(
+        `${String(scenes.length)} of ${String(scenes.length)}`
+      )
+      // And on past the last is the first again.
+      await swipe(".scene-copy", -160)
+      await expect(title).toHaveText(scenes[0]?.title ?? "")
+      // Left alone, it stays where it is.
+      await page.waitForTimeout(1500)
+      await expect(title).toHaveText(scenes[0]?.title ?? "")
+      // The keys turn it too, and each dot is a button to its scene.
+      await deck.focus()
+      await page.keyboard.press("ArrowRight")
+      await expect(title).toHaveText(scenes[1]?.title ?? "")
+      await page
+        .getByRole("button", {
+          name: `${scenes.at(-1)?.title ?? ""}, scene ${String(scenes.length)} of ${String(scenes.length)}`,
+        })
+        .click()
+      await expect(title).toHaveText(scenes.at(-1)?.title ?? "")
+      // Mid-turn, the page never widens.
+      const box = await current.locator(".scene-copy").boundingBox()
+      if (box === null) throw new Error("no copy")
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: 300, y: box.y + 30 }],
+      })
+      for (const x of [260, 220, 180])
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y: box.y + 30 }],
+        })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth)
+      ).toBe(390)
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchCancel",
+        touchPoints: [],
+      })
+      // At 900 px the stage takes over and the deck is gone, whole, focus
+      // in it moving to the show rather than the page's start.
+      await deck.focus()
+      await page.setViewportSize({ width: 900, height: 844 })
+      await expect(page.locator(".show")).toBeFocused()
+      await expect(page.locator(".show[data-deck]")).toHaveCount(0)
+      await expect(page.locator(".deck-dots, .deck-status")).toHaveCount(0)
+      await expect(page.locator(".stage")).toBeVisible()
+    } finally {
+      await context.close()
+    }
+  })
+
   test("reaches no other origin, and its policy is enforced", async ({
+    browser,
     context,
     page,
   }) => {
@@ -315,17 +465,21 @@ test.describe("the Pages build", () => {
     // Anything that runs: a script element that is not JSON-LD data.
     const scripts = page.locator('script:not([type="application/ld+json"])')
 
-    // The landing at the root is static: it loads, runs nothing, and asks
-    // nothing of another origin either (`seen`, below).
+    // The landing at the root is static: it loads, runs only its one
+    // script, the show's enhancement (C1422), and asks nothing of another
+    // origin either (`seen`, below).
     await page.goto(`${app().origin}${BASE}`)
     await expect(page.locator("h1")).toBeVisible()
-    await expect(scripts).toHaveCount(0)
+    await expect(scripts).toHaveCount(1)
     // Built with none of its media (C1059): every slot draws its
     // placeholder, and the build did not fail for want of one.
     await expect(page.locator("article[data-slot] .media")).toHaveCount(0)
-    await expect(page.locator('article[data-slot="clip"] .ground')).toHaveCount(
-      3
-    )
+    // Every face of the show draws its title card (C1113), and only the
+    // scenes Pages shows: none the owner hasn't read (C1181).
+    const faces = shownEpisodes().reduce((n, e) => n + e.scenes.length * 2, 0)
+    await expect(
+      page.locator(".stage .face[data-asset] .title-card")
+    ).toHaveCount(faces)
     await expect(
       page.locator('article[data-slot="still"] .drawing')
     ).toHaveCount(2)
@@ -333,9 +487,8 @@ test.describe("the Pages build", () => {
     await expect(
       page.locator("article[data-slot] a, article[data-slot] button")
     ).toHaveCount(0)
-    // A clip is the card's background, never a player (C1064): none has
-    // controls or speaks to a screen reader, and a reader who prefers less
-    // motion sees the placeholder instead.
+    // A clip is never a player (C1064), and is hidden from a reader who
+    // prefers less motion.
     await expect(
       page.locator("video[controls], video:not([aria-hidden=true])")
     ).toHaveCount(0)
@@ -356,6 +509,91 @@ test.describe("the Pages build", () => {
         )
       )
     ).toBe(true)
+    // On a wide screen the show plays on its one clock (C1182): each
+    // episode is read out once, by the copy block, and every track that
+    // loops runs over the same cycle. The only tracks that play once are
+    // the dashboard band's first round (C1443), on its plates, each over
+    // within that cycle.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    for (const episode of shownEpisodes())
+      await expect(
+        page.getByRole("heading", { level: 3, name: episode.title })
+      ).toHaveCount(1)
+    const tracks = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter(
+          (a) => a instanceof CSSAnimation && a.animationName.startsWith("s-")
+        )
+        .map((a) => {
+          const timing = a.effect?.getTiming()
+          const target =
+            a.effect instanceof KeyframeEffect ? a.effect.target : null
+          return {
+            duration: Number(timing?.duration),
+            loops: timing?.iterations === Infinity,
+            onPlate:
+              target instanceof Element && target.matches(".dash-band .plate"),
+          }
+        })
+    )
+    const loops = tracks.filter((t) => t.loops)
+    expect(loops.length).toBeGreaterThan(shownEpisodes().length * 3)
+    const durations = new Set(loops.map((t) => t.duration))
+    expect(durations.size).toBe(1)
+    const cycle = Math.max(...durations)
+    for (const once of tracks.filter((t) => !t.loops)) {
+      expect(once.onPlate).toBe(true)
+      expect(once.duration).toBeLessThan(cycle)
+    }
+    // For a reader who prefers less motion nothing turns, types or breathes.
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await page.emulateMedia({ reducedMotion: null })
+    // The theme picker (C1184), with no script: the palette opens it, and
+    // a click outside it, Escape, or picking a theme closes it; focus in it
+    // goes back to the palette.
+    const palette = page.locator(".themes-toggle")
+    const panel = page.locator(".themes-panel")
+    await expect(panel).toBeHidden()
+    await palette.click()
+    await expect(panel).toBeVisible()
+    await page.mouse.click(5, 790)
+    await expect(panel).toBeHidden()
+    await palette.click()
+    await expect(panel).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(panel).toBeHidden()
+    await palette.click()
+    await page.locator('label[for="theme-rose-night"]').click()
+    await expect(panel).toBeHidden()
+    await expect(page.locator("#theme-rose-night")).toBeChecked()
+    await palette.focus()
+    await page.keyboard.press("Enter")
+    await page.keyboard.press("Tab")
+    await expect(page.locator("#theme-rose-night")).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(panel).toBeHidden()
+    await expect(palette).toBeFocused()
+    await palette.click()
+    await page.locator('label[for="theme-device"]').click()
+    await expect(panel).toBeHidden()
+    // A tap on a phone: its click follows the pointerup that closes the
+    // picker, so the row must still be there to take it.
+    const phone = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    })
+    const tapped = await phone.newPage()
+    await tapped.goto(`${app().origin}${BASE}`)
+    await tapped.locator(".themes-toggle").tap()
+    await expect(tapped.locator(".themes-panel")).toBeVisible()
+    await tapped.locator('label[for="theme-mochi-night"]').tap()
+    await expect(tapped.locator("#theme-mochi-night")).toBeChecked()
+    await expect(tapped.locator(".themes-panel")).toBeHidden()
+    expect(tapped.url()).toBe(`${app().origin}${BASE}`)
+    await phone.close()
     await collect()
 
     // The résumé is static too (C1055): every version's page is there whole,

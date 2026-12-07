@@ -67,6 +67,7 @@ describe("the site launcher", () => {
       "/assurance",
       "/home-switches",
       "/asks",
+      "/cooking",
       "/extensions",
       "/mission",
     ])
@@ -74,11 +75,11 @@ describe("the site launcher", () => {
   })
 
   it("marks a LAN tool as needing a passkey until the account is the authority", async () => {
-    // Home's switches and Asks, the LAN pages the home network offers.
+    // Home's switches, Asks and Cooking, the LAN pages the home network offers.
     const signedOut = await load({ audiences: ["public", "lan", "web"] })
     render(<signedOut.SiteLauncher />)
     openTiles()
-    expect(screen.getAllByText("Passkey")).toHaveLength(2)
+    expect(screen.getAllByText("Passkey")).toHaveLength(3)
     cleanup()
 
     const signedIn = await load({
@@ -90,10 +91,10 @@ describe("the site launcher", () => {
     expect(screen.queryByText("Passkey")).toBeNull()
   })
 
-  it("offers the viewer build Playoff Delta, no LAN tool and no administration", async () => {
+  it("offers the viewer build the extensions and the mission, no LAN tool and no administration", async () => {
     const { SiteLauncher } = await load({ audiences: ["public", "web"] })
     render(<SiteLauncher />)
-    expect(openTiles()).toEqual(["/playoff-delta", "/extensions", "/mission"])
+    expect(openTiles()).toEqual(["/extensions", "/mission"])
     expect(screen.queryByText("Home network")).toBeNull()
   })
 

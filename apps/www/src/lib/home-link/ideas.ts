@@ -2,7 +2,7 @@
  * Studio's ideas on home (ST26 (b), #2453; paulgsc/server `handlers::ideas`):
  * each idea sent whole on this phone goes home as one bundle, by one
  * `PUT /ideas/:id` of what `@some-ui/soundbites`' `ideasForHome` makes of
- * it, over the voice lane's `send` (`./voice-copy`'s `sendVoice`), after the
+ * it, over the voice lane's `send` (`./voice-run`'s `sendVoice`), after the
  * lane's notes have gone: a said answer names its take's voice note by id,
  * which home must hold first. This module makes no request of its own, and
  * lets nothing on the phone go: the idea stays kept there whole (LA15).

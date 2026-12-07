@@ -18,6 +18,7 @@ import { formatWhen } from "@soundbites/lib/format"
 import { soundbitesHeldByHome } from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
 import { bite, memoryStore } from "@soundbites/lib/memory-store"
+import { TAKE_TICK_MS } from "@soundbites/lib/policy"
 import type { SoundbitesPorts } from "@soundbites/lib/runtime"
 import type { SoundbiteContext } from "@soundbites/lib/types"
 import { SOUNDBITE_WORDS as SB } from "@soundbites/lib/words"
@@ -84,6 +85,7 @@ function setup(
     onAutoStart?: () => void
     source?: SoundbiteContext["source"]
     footer?: SoundbitesProps["footer"]
+    tickMs?: number
   } = {}
 ): ReturnType<typeof memoryStore> & ReturnType<typeof render> & { on: Phone } {
   const on = options.on ?? phone()
@@ -92,7 +94,7 @@ function setup(
     <Soundbites
       situation={() => SITUATION}
       source={options.source ?? "sessions"}
-      ports={portsOn(on, memory.store)}
+      ports={{ ...portsOn(on, memory.store), tickMs: options.tickMs }}
       autoStart={options.autoStart}
       onAutoStart={options.onAutoStart}
       footer={options.footer}
@@ -179,7 +181,10 @@ describe("Soundbites", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const on = phone()
     on.mic.script({ ...SPEAKING })
-    const { kept } = setup({ on })
+    // SBT1: a whole minute at the page's 100 ms tick is some 620 renders,
+    // which ran past vitest's 5 s on a loaded CI runner (#3644). A one-second
+    // tick reads the same countdown, stop and keep in 62.
+    const { kept } = setup({ on, tickMs: 1_000 })
 
     await tap(W.buttonLabel.ready)
     await act(async () => {
@@ -195,6 +200,25 @@ describe("Soundbites", () => {
     expect(on.mic.open()).toBe(0)
     expect(kept.size).toBe(1)
     expect([...kept.values()][0]?.bite.durationMs).toBe(60_000)
+  })
+
+  it("counts down at the page's own tick", async () => {
+    // SBT1: the minute-long test above ticks once a second; this one runs a
+    // short take on the page's default tick (TAKE_TICK_MS), so that path
+    // stays exercised.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const on = phone()
+    on.mic.script({ ...SPEAKING })
+    setup({ on })
+
+    await tap(W.buttonLabel.ready)
+    const recording = (): HTMLElement =>
+      screen.getByRole("button", { name: W.buttonLabel.recording })
+    expect(recording()).toHaveTextContent(/1:00 left/)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TAKE_TICK_MS * 21)
+    })
+    expect(recording()).toHaveTextContent(/0:5\d left/)
   })
 
   it("keeps nothing from a stray double tap", async () => {
@@ -304,7 +328,10 @@ describe("Soundbites", () => {
 
     await settle(unmount)
 
-    expect(kept.size).toBe(1)
+    // SBK1: a check after leaving mid-take waits on the keep, not a fixed
+    // time. The keep lands after the recorder stops, so a fixed wait could
+    // check before it.
+    await waitFor(() => expect(kept.size).toBe(1))
   })
 
   it("says how to turn the microphone on when Android says no, and tries again on a tap", async () => {
@@ -488,7 +515,9 @@ describe("Soundbites", () => {
     const first = render(page())
     await tap(W.buttonLabel.ready)
     // Left mid-take: the take is finishing and its save is still pending.
+    // SBK1: wait until the keep has reached the store, not a fixed time.
     await settle(first.unmount)
+    await waitFor(() => expect(memory.store.save).toHaveBeenCalledTimes(1))
 
     render(page())
     expect(await screen.findByText("Nothing kept yet.")).toBeInTheDocument()

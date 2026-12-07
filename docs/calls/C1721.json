@@ -1,0 +1,15 @@
+{
+  "id": "C1721",
+  "made": "2026-12-05",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/episodes-feed",
+    "apps/www/src/components/studio/episodes-by-week.tsx"
+  ],
+  "chose": "A Playoff Delta conversation episode is one row in Studio's Episodes, holding both its shapes (upright 9:16 and sideways 16:9), never a row per shape: the two are cuts of one episode, with one title, one verdict tally and one place it stands, and turning the phone picks the cut. The owner asked for the recommendation (2026-12-05: \"just go with recommendation\") on the phone prototype, https://claude.ai/artifact/9stgAkotEVygCS2fJhsFE5. It lands with the new door's list; this records the choice it is built to. How the phone tells a legacy week from a conversation episode until then is C1722.",
+  "options": ["one row, both shapes on it", "a row per shape"],
+  "gray": "No check, convention or earlier call settles how an episode with two cuts is listed, and the owner sees it every time they open Episodes.",
+  "undo": "List each shape as its own row in episodes-feed's rows, its name saying which cut it is.",
+  "refs": ["#3598", "#3599"],
+  "agreed": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "C1673",
+  "made": "2026-12-03",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/pinch-zoom",
+    "packages/eslint/src/gestures.ts",
+    "CLAUDE.md"
+  ],
+  "chose": "Pinch to zoom on the phone is a third gesture runtime (apps/www/src/lib/pinch-zoom/runtime.ts) beside the pager's swipe and the pull's, named in check:gestures' GESTURE_MODULES, so its pointer code lives in one place and the screen that zooms only attaches it. The zoomed surface carries data-claims-pointer='both' so the pull and the pager leave its touches to it. A long press opens the video's menu through the WebView's own contextmenu event, and a tap through click, neither a pointer handler.",
+  "options": [
+    "a third named gesture runtime, held by check:gestures",
+    "pointer handlers in the video screen itself, with an allowlist entry",
+    "no pinch: zoom only by buttons"
+  ],
+  "gray": "GES5 says nothing but the pager and the pull carries touch or pointer code on the phone; the owner asked for pinch to zoom, so the rule widens by one named runtime rather than a screen of its own carrying gesture code.",
+  "undo": "Remove lib/pinch-zoom and its GESTURE_MODULES entry, restore GES5's text to two runtimes, and keep the screen's zoom buttons only.",
+  "refs": ["#2524"]
+}

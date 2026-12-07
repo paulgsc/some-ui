@@ -1,5 +1,6 @@
 import type { Pipeline, Unmeasured } from "@engagement/lib/registry"
 
+import { CAST } from "./cast"
 import { JOBS } from "./jobs"
 import { OPERATE } from "./operate"
 import { PRACTICE } from "./practice"
@@ -12,6 +13,7 @@ export const PIPELINES: ReadonlyArray<Pipeline> = [
   ...SELF,
   ...STUDIO,
   ...JOBS,
+  ...CAST,
   ...OPERATE,
 ]
 
@@ -39,6 +41,14 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
     why: "What waits on the owner (docs/asks.md): a desk to decide and tick off steps at, and copy a receipt from, not an offer.",
   },
   {
+    route: "/asks/$view",
+    why: "One kind of ask, or every ask counted by call and by who waits, at the same desk: not an offer.",
+  },
+  {
+    route: "/cooking",
+    why: "Where the work in flight stands (LEDGER-WEB, #3425): a board read from GitHub, not an offer.",
+  },
+  {
     route: "/burn-ins",
     why: "A preview of what every video carries, on sample data, and the recorder's page.",
   },
@@ -53,7 +63,11 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
   },
   {
     route: "/journal/renders",
-    why: "What home is making and what's coming (SFEED13): a read of home's renders, with nothing to act on.",
+    why: "What home is making and what's coming (SFEED13): a read of home's renders, with nothing to act on but the way to run one that couldn't finish again.",
+  },
+  {
+    route: "/journal/renders/$feed/$key",
+    why: "Running a render that couldn't finish again (RETRY): its steps, and a tap that sends it back in line. Nothing is offered back.",
   },
   ...[
     "/journal/spoken",
@@ -64,6 +78,10 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
     route,
     why: "Studio's Spoken (W5): a spoken card pasted and read aloud, each take kept for an essay to play. What it offers back is measured once an essay plays the takes (WALK7).",
   })),
+  {
+    route: "/journal/video-notes",
+    why: "Notes on a video file (C1671): a video loaded from the phone, talked over and downloaded as one zip. Nothing goes home, so nothing it offers back can be measured there.",
+  },
   {
     route: "/journal/cards/$key",
     why: "A cards essay home made (CARDS7): its video to watch, with nothing offered back.",

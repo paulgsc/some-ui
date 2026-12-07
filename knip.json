@@ -43,7 +43,10 @@
         "tests/ui-fit/phone-page/main.tsx",
         "stage/main.tsx",
         "scripts/snips-bundle.ts",
+        "scripts/walks-bundle.ts",
+        "scripts/show-faces.ts",
         "src/landing/authorship.tsx",
+        "src/landing/enhance.ts",
         "src/landing/page.css"
       ]
     },
@@ -106,11 +109,14 @@
     "packages/speech": {
       "entry": ["src/index.ts", "src/web-speech.ts", "src/native.ts"]
     },
+    "packages/server-routes": {
+      "entry": ["src/generated/types.ts"]
+    },
     "packages/job-desk": {
       "entry": ["src/index.ts", "src/sample.ts"]
     },
     "packages/ui/playoff-delta": {
-      "entry": ["src/index.ts", "src/recording.ts"]
+      "entry": ["src/index.ts"]
     },
     "packages/ui/burn-ins": {
       "entry": ["src/index.ts", "src/contract.ts"]

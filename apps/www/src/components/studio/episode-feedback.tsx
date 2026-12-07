@@ -206,7 +206,7 @@ export const EpisodeNote = ({
           <div className="flex gap-2">
             <Button
               size="sm"
-              disabled={!keepable(draft) || recording}
+              disabled={!keepable(draft, "episode", false) || recording}
               onClick={keep}
             >
               {WORDS.keep}

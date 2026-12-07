@@ -112,11 +112,40 @@ export function step(draft: Draft, event: DraftEvent): Draft {
   }
 }
 
-/** Whether the draft can be kept: open, with something picked. */
-export const keepable = (
-  draft: Draft
-): draft is Extract<Draft, { kind: "open" }> =>
-  draft.kind === "open" && draft.picked.length > 0
+/**
+ * What a note is left on: each a case of this family, which the draft above
+ * serves alike.
+ *
+ * - `episode`: a feed's episode home lists. Its notes go home, where each
+ *   needs a category (home's `episode_note_repo` refuses one without).
+ * - `file`: a video file loaded on the phone (`./video-notes`). Its notes
+ *   leave only in a download, and are voice first: categories are optional
+ *   tags, so a note is kept with something said or something picked.
+ */
+export type NoteCase = "episode" | "file"
+
+/**
+ * Whether the draft can be kept as a note on a `noteCase`: open, with
+ * something picked, or for a file also with something `said`.
+ */
+export function keepable(
+  draft: Draft,
+  noteCase: NoteCase,
+  said: boolean
+): draft is Extract<Draft, { kind: "open" }> {
+  if (draft.kind !== "open") return false
+  switch (noteCase) {
+    case "episode": {
+      return draft.picked.length > 0
+    }
+    case "file": {
+      return draft.picked.length > 0 || said
+    }
+    default: {
+      return assertNever(noteCase)
+    }
+  }
+}
 
 /**
  * What the takes of an open note answer on the library desk: one line per
@@ -143,7 +172,7 @@ export function noteOf(
   where: { readonly feed: Feed; readonly episode: string },
   made: { readonly now: Date; readonly take: string | null }
 ): Note | null {
-  if (!keepable(draft)) return null
+  if (!keepable(draft, "episode", false)) return null
   return {
     id: draft.id,
     feed: where.feed,

@@ -9,9 +9,16 @@
  * generous rounded fractions of the frame rather than YouTube's exact
  * figures, which move with each app release and screen.
  *
+ * A frame is arranged in one of a closed family of layouts (`LAYOUTS`), one
+ * per scene state; the cards layout is every video's before PDIP2 (#3668).
  * Placement is the class's, not each kind's: a burn-in names a region, and
- * a frame's regions never overlap, so two burn-ins on screen together never
- * cover each other (`__tests__/placement.test.ts`). Each kind lays itself
+ * a layout's regions never overlap, so two burn-ins on screen together never
+ * cover each other (`__tests__/placement.test.ts`). A region's name keeps
+ * one box in every layout of a frame (the same test), so a burn-in over the
+ * whole video sits still across its scenes' layouts, and `./clash` can
+ * compare burn-ins of scenes in different layouts by name. The host (`./host`) is
+ * the exception the owner chose (C1485): it names no region and floats over
+ * the safe area, covering what it covers. Each kind lays itself
  * out from the regions of the frame it is drawn for, so the same design
  * draws in either.
  *
@@ -36,17 +43,73 @@ export const PORTRAIT = { width: 1080, height: 1920 } as const
 /** The 16:9 video. */
 export const LANDSCAPE = { width: 1920, height: 1080 } as const
 
-/** The bands a burn-in may draw in. */
-export type Region = "header" | "body" | "lower-third" | "gutter" | "foot"
+/**
+ * How a frame is arranged (PDIP2, #3668): a closed family, one member per
+ * scene state, each with its own regions over the same frame.
+ *
+ * - `cards`: a scene's card or picture under its headline, captions in the
+ *   lower third. Every video before PDIP2 drew in it, and it draws as it did.
+ * - `sideline-talk`: a conversation essay's talk, the cast on the sidelines
+ *   either side of the stadium board, under a title bar, over captions.
+ * - `sideline-card`: a card panel over the left sideline and the board, the
+ *   right sideline still held.
+ * - `sideline-moment`: the camera pushed into the board, under the title bar.
+ *
+ * A scene names its layout, and a series version names the one its scenes
+ * take unless they say otherwise (`@some-ui/video-render`), so a published
+ * video's layout never changes under it.
+ */
+export const LAYOUTS = [
+  "cards",
+  "sideline-talk",
+  "sideline-card",
+  "sideline-moment",
+] as const
+export type Layout = (typeof LAYOUTS)[number]
 
-export type Geometry = {
+export const isLayout = (value: unknown): value is Layout =>
+  LAYOUTS.some((l) => l === value)
+
+/** The regions each layout has. */
+type RegionsIn = {
+  readonly cards: "header" | "body" | "lower-third" | "gutter" | "foot"
+  readonly "sideline-talk":
+    | "title-bar"
+    | "stage-left"
+    | "board"
+    | "stage-right"
+    | "disclosure"
+    | "captions"
+    | "foot"
+  readonly "sideline-card":
+    | "title-bar"
+    | "panel"
+    | "stage-right"
+    | "disclosure"
+    | "captions"
+    | "foot"
+  readonly "sideline-moment": "title-bar" | "close-up"
+}
+
+/** The bands a burn-in may draw in, in layout `L`. */
+export type RegionOf<L extends Layout> = RegionsIn[L]
+
+/** A frame in one layout: its safe area, and where in it a burn-in may sit. */
+export type Geometry<L extends Layout = "cards"> = {
   readonly frame: FrameSize
+  readonly layout: L
   /** Where YouTube draws nothing over the video. */
   readonly safeArea: Box
-  readonly regions: Readonly<Record<Region, Box>>
+  readonly regions: Readonly<Record<RegionOf<L>, Box>>
   /** The frame's shorter side over 1080: what type sizes are multiplied by. */
   readonly typeScale: number
 }
+
+/** A frame in any layout; its `layout` says which regions it has. */
+export type AnyGeometry = { [L in Layout]: Geometry<L> }[Layout]
+
+/** The layouts a conversation essay's sideline is drawn in. */
+export type SidelineGeometry = Exclude<AnyGeometry, Geometry>
 
 type Insets = {
   readonly top: number
@@ -108,6 +171,7 @@ const PORTRAIT_SAFE = safeAreaOf(PORTRAIT, PORTRAIT_INSETS)
  */
 const PORTRAIT_GEOMETRY: Geometry = {
   frame: PORTRAIT,
+  layout: "cards",
   safeArea: PORTRAIT_SAFE,
   regions: {
     header: { x: 54, y: 40, width: 972, height: 210 },
@@ -160,6 +224,7 @@ const LANDSCAPE_LOWER_THIRD_Y = 700
  */
 const LANDSCAPE_GEOMETRY: Geometry = {
   frame: LANDSCAPE,
+  layout: "cards",
   safeArea: LANDSCAPE_SAFE,
   regions: {
     header: {
@@ -187,33 +252,167 @@ const LANDSCAPE_GEOMETRY: Geometry = {
   typeScale: typeScaleOf(LANDSCAPE),
 }
 
-const GEOMETRIES: ReadonlyArray<Geometry> = [
+/**
+ * The sideline layouts' bands, in the 16:9 video only, measured from the
+ * essay the owner picked the layout from ("Playoff Delta IP", CONVO-PD's
+ * renderer at 960x540, doubled) and moved inside the safe area where it
+ * strayed:
+ *
+ * - `title-bar`: the frame's whole width above the safe area's top, where
+ *   the reference's bar sits (80 px and a 6 px rule). Its ground runs edge
+ *   to edge; its words keep to the safe area's width.
+ * - `stage-left`, `board`, `stage-right`: the sidelines either side of the
+ *   stadium board (576x324, 16:9, above the stands), from just under the
+ *   bar down to the disclosure's band. The cast stands in the sidelines.
+ * - `panel`: a card over the left sideline and the board, where the
+ *   reference's verdict panel sits (48, 116, 1224x768 doubled, cut to the
+ *   band above the disclosure).
+ * - `disclosure`: the lower third's band above the captions, where who made
+ *   what is said.
+ * - `captions`: the safe area's bottom 214 px: a speaker chip over two rows.
+ *   The reference ran its captions under YouTube's controls; here they end
+ *   at the safe area's bottom.
+ * - `close-up`: the board as the camera's push leaves it, 90% of the frame's
+ *   width (the owner's ceremony, on #3668) and 16:9, under the bar. At that
+ *   width it runs into the foot, under YouTube's controls, so the moment
+ *   layout has no foot, and what the board says keeps to the safe area.
+ * - `foot`: as in the cards layout, the same box.
+ */
+const SIDELINE_TOP = 96
+const SIDELINE_BOTTOM = 616
+const CAPTIONS_TOP = 736
+const BOARD = { width: 576, height: 324 } as const
+
+const TITLE_BAR: Box = {
+  x: 0,
+  y: 0,
+  width: LANDSCAPE.width,
+  height: LANDSCAPE_INSETS.top,
+}
+const STAGE_LEFT: Box = {
+  x: LANDSCAPE_SAFE.x,
+  y: SIDELINE_TOP,
+  width: (LANDSCAPE.width - BOARD.width) / 2 - LANDSCAPE_SAFE.x,
+  height: SIDELINE_BOTTOM - SIDELINE_TOP,
+}
+const BOARD_BOX: Box = {
+  x: (LANDSCAPE.width - BOARD.width) / 2,
+  y: SIDELINE_TOP,
+  ...BOARD,
+}
+const STAGE_RIGHT: Box = {
+  ...STAGE_LEFT,
+  x: BOARD_BOX.x + BOARD_BOX.width,
+}
+const PANEL: Box = {
+  ...STAGE_LEFT,
+  width: STAGE_RIGHT.x - STAGE_LEFT.x,
+}
+const DISCLOSURE: Box = {
+  x: LANDSCAPE_SAFE.x,
+  y: SIDELINE_BOTTOM,
+  width: LANDSCAPE_SAFE.width,
+  height: CAPTIONS_TOP - SIDELINE_BOTTOM,
+}
+const CAPTIONS: Box = {
+  x: LANDSCAPE_SAFE.x,
+  y: CAPTIONS_TOP,
+  width: LANDSCAPE_SAFE.width,
+  height: LANDSCAPE_SAFE.y + LANDSCAPE_SAFE.height - CAPTIONS_TOP,
+}
+const CLOSE_UP: Box = {
+  x: LANDSCAPE_SAFE.x,
+  y: TITLE_BAR.height,
+  width: LANDSCAPE_SAFE.width,
+  height: LANDSCAPE.height - TITLE_BAR.height,
+}
+
+const sideline = <L extends Exclude<Layout, "cards">>(
+  layout: L,
+  regions: Readonly<Record<RegionOf<L>, Box>>
+): Geometry<L> => ({
+  frame: LANDSCAPE,
+  layout,
+  safeArea: LANDSCAPE_SAFE,
+  regions,
+  typeScale: typeScaleOf(LANDSCAPE),
+})
+
+const GEOMETRIES: ReadonlyArray<AnyGeometry> = [
   PORTRAIT_GEOMETRY,
   LANDSCAPE_GEOMETRY,
+  sideline("sideline-talk", {
+    "title-bar": TITLE_BAR,
+    "stage-left": STAGE_LEFT,
+    board: BOARD_BOX,
+    "stage-right": STAGE_RIGHT,
+    disclosure: DISCLOSURE,
+    captions: CAPTIONS,
+    foot: LANDSCAPE_GEOMETRY.regions.foot,
+  }),
+  sideline("sideline-card", {
+    "title-bar": TITLE_BAR,
+    panel: PANEL,
+    "stage-right": STAGE_RIGHT,
+    disclosure: DISCLOSURE,
+    captions: CAPTIONS,
+    foot: LANDSCAPE_GEOMETRY.regions.foot,
+  }),
+  sideline("sideline-moment", {
+    "title-bar": TITLE_BAR,
+    "close-up": CLOSE_UP,
+  }),
 ]
 
+const sameSize = (a: FrameSize, b: FrameSize): boolean =>
+  a.width === b.width && a.height === b.height
+
 /** The frames burn-ins are drawn for. */
-export const FRAMES: ReadonlyArray<FrameSize> = GEOMETRIES.map((g) => g.frame)
+export const FRAMES: ReadonlyArray<FrameSize> = GEOMETRIES.filter(
+  (g) => g.layout === "cards"
+).map((g) => g.frame)
 
 /** A frame as its size reads, `1080x1920`. */
 export const frameName = (frame: FrameSize): string =>
   `${frame.width}x${frame.height}`
 
-const find = (frame: FrameSize): Geometry | undefined =>
-  GEOMETRIES.find(
-    (g) => g.frame.width === frame.width && g.frame.height === frame.height
-  )
+/** The layouts `frame` is drawn in, `cards` first. */
+export const layoutsOf = (frame: FrameSize): ReadonlyArray<Layout> =>
+  GEOMETRIES.filter((g) => sameSize(g.frame, frame)).map((g) => g.layout)
+
+const find = (frame: FrameSize, layout: Layout): AnyGeometry | undefined =>
+  GEOMETRIES.find((g) => g.layout === layout && sameSize(g.frame, frame))
 
 /** Why burn-ins can't be drawn into `frame`; null when they can. */
 export const frameProblem = (frame: FrameSize): string | null =>
-  find(frame) === undefined
+  find(frame, "cards") === undefined
     ? `burn-ins are drawn for ${FRAMES.map(frameName).join(" or ")}, not ${frameName(frame)}`
     : null
 
-/** The frame's safe area and regions; throws for a frame burn-ins aren't drawn for. */
-export function geometryOf(frame: FrameSize): Geometry {
-  const found = find(frame)
-  if (found === undefined) throw new Error(frameProblem(frame) ?? "no frame")
+/** Why `frame` can't be drawn in `layout`; null when it can. */
+export function layoutProblem(frame: FrameSize, layout: Layout): string | null {
+  const unsupported = frameProblem(frame)
+  if (unsupported !== null) return unsupported
+  if (find(frame, layout) !== undefined) return null
+  const frames = GEOMETRIES.filter((g) => g.layout === layout).map((g) =>
+    frameName(g.frame)
+  )
+  return `the ${layout} layout is drawn in ${frames.join(" or ")}, not ${frameName(frame)}`
+}
+
+/**
+ * The frame's safe area and regions in `layout` (the cards layout when it
+ * names none); throws for a frame or layout burn-ins aren't drawn in.
+ */
+export function geometryOf(frame: FrameSize): Geometry
+export function geometryOf(frame: FrameSize, layout: Layout): AnyGeometry
+export function geometryOf(
+  frame: FrameSize,
+  layout: Layout = "cards"
+): AnyGeometry {
+  const found = find(frame, layout)
+  if (found === undefined)
+    throw new Error(layoutProblem(frame, layout) ?? "no frame")
   return found
 }
 

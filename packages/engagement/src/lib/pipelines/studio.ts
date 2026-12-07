@@ -1,6 +1,6 @@
 /**
- * Studio's pipelines: the video made in sittings on the phone, game-day
- * bites, and the Playoff Delta stage on the desktop web.
+ * Studio's pipelines: the video made in sittings on the phone, and game-day
+ * bites.
  */
 import type { Pipeline } from "@engagement/lib/registry"
 
@@ -25,7 +25,7 @@ const studio: Pipeline = {
       offer: "listed",
       emits: ["offered", "taken", "passed-over", "left"],
       touches: true,
-      // The Studio screens a sitting can stop on (`lib/studio/machine.ts`).
+      // The Studio screens a sitting can stop on (`lib/studio/state.ts`).
       places: [
         { id: "start", name: "The video's start" },
         { id: "record", name: "Recording a scene" },
@@ -96,6 +96,17 @@ const studio: Pipeline = {
       emits: ["offered", "taken", "passed-over"],
       touches: true,
     },
+    // A preview to approve (HOST16): its variants, one recommended, used in
+    // one tap or answered with something else in the owner's words.
+    {
+      id: "approve-preview",
+      surface: "apk",
+      name: "Use this preview",
+      routes: ["/journal/previews"],
+      offer: "listed",
+      emits: ["offered", "taken", "passed-over"],
+      touches: true,
+    },
     // Your ideas (ST19): every idea kept, and where each is.
     {
       id: "your-ideas",
@@ -138,26 +149,4 @@ const gameDay: Pipeline = {
   ],
 }
 
-/** The Playoff Delta stage, recorded on the desktop (`packages/ui/playoff-delta`). */
-const playoffDelta: Pipeline = {
-  id: "playoff-delta",
-  name: "Playoff Delta",
-  wing: "studio",
-  domain: "video",
-  opened: { kind: "not-measured", why: "Nothing of it is counted yet." },
-  affordances: [
-    // Studio's web Home is the stage itself: nothing offers it, the owner
-    // goes to it to record a week.
-    {
-      id: "stage",
-      surface: "web",
-      name: "Record a week on the stage",
-      routes: ["/playoff-delta"],
-      offer: null,
-      emits: ["taken"],
-      touches: true,
-    },
-  ],
-}
-
-export const STUDIO: ReadonlyArray<Pipeline> = [studio, gameDay, playoffDelta]
+export const STUDIO: ReadonlyArray<Pipeline> = [studio, gameDay]

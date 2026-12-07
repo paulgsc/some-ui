@@ -27,15 +27,13 @@ import type { ProjectStore } from "@soundbites/lib/project/store"
 import { ProjectFullError } from "@soundbites/lib/project/store"
 import type { Refresh } from "@soundbites/lib/refresh"
 
+import type { StudioEffect, StudioEvent, StudioIntent } from "./events"
 import type { VideosHome } from "./home-videos"
 import type { LetGoStore } from "./let-go-store"
-import type {
-  StudioEffect,
-  StudioEvent,
-  StudioIntent,
-  StudioState,
-} from "./machine"
-import { initialStudioState, pullable, step } from "./machine"
+import { step } from "./machine"
+import { pullable } from "./selectors"
+import type { StudioState } from "./state"
+import { initialStudioState } from "./state"
 import { logBetween } from "./time-log"
 import type { TimeLogStore } from "./time-store"
 import { STUDIO_WORDS } from "./words"

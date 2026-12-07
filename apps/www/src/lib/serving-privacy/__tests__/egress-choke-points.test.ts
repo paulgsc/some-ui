@@ -56,12 +56,14 @@
  *   nothing but the take's id and the act's name. Studio's feed videos
  *   (`lib/call-videos`, ST38, FEED4) asks home for the episodes of a feed
  *   (the weekly call or Playoff Delta) it holds (`lib/home-link/call-videos`,
- *   one `GET /feeds/:feed/videos` per open, drag down, Try again or Save home
- *   kept), for an episode's video on Watch, a part at a time (one
- *   `GET /feeds/:feed/videos/:key/video` per part) and for its chapters when
- *   its page opens (one `GET /feeds/:feed/videos/:key/description`, SFEED4),
- *   and sends an episode's link on Save (one `PUT
- *   /feeds/:feed/videos/:key/link`).
+ *   one `GET /feeds/:feed/videos` per open, drag down, Try again, Save home
+ *   kept or Generate home took), for an episode's video on Watch, a part at
+ *   a time (one `GET /feeds/:feed/videos/:key/video` per part), and for each
+ *   file beside it when its page opens or the file's step moves (one
+ *   `GET /feeds/:feed/videos/:key/<file>`: its chapters, SFEED4; its
+ *   thumbnail, whole; ASSETS-R); it sends an episode's link on Save (one
+ *   `PUT /feeds/:feed/videos/:key/link`) and, on Generate, the name of a file
+ *   to make (one `POST /feeds/:feed/videos/:key/produce` of `{ asset }`).
  *
  * - **LA19 (MY-DATA MD5): only My data's delete path deletes a record on
  *   home** (its sheet, on My data's page or Takes › Needs your attention's,
@@ -180,6 +182,16 @@ const HOME_LINK_CALLERS = new Set([
   // their lists as the screen opens or is asked again, and writes a mark or a
   // list's entry on a tap.
   "lib/idea-home/index.ts",
+  // LA8 (HOST16, #3558): Studio's Previews, which asks home for the
+  // conversations it keeps and each one's previews as the screen opens, on
+  // Try again and after a pick, and sends a pick as the record's approve
+  // event on a tap.
+  "lib/preview-home/index.ts",
+  // LA8 (KP4, #2853): KPLAY's shop, which sends home a hunch's words and
+  // its name to look up, once per hunch sent or sent again; and for a hunch
+  // spoken, once asks home to hear its take next and reads its words every
+  // few seconds until home has heard it.
+  "lib/shop-home/index.ts",
   // LA8 (ST32): Studio's Takes on home, which asks home for the takes it
   // keeps as the screen opens and on Try again, a search (a blank one reads
   // the newest) or Show the newest, and for one take's audio on each Play;
@@ -201,8 +213,10 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (SFEED13): Studio › Renders, which asks home what it is making as
   // Studio's index or the page opens, on a drag down, on Try again, and every
   // half minute while home has something under way. It sends nothing of its
-  // own.
+  // own; Run it again (RETRY) sends one POST per tap, naming only which
+  // render, and reads the takes needing attention as that page does.
   "lib/renders/read.ts",
+  "lib/renders/again/ask.ts",
   // LA8 (GWB14 D15): Takes opened on a game, which asks home for that
   // game's moment log as it opens and each minute while the game is on. It
   // sends nothing of its own but the game's id.
@@ -248,10 +262,13 @@ const KEEPERS = new Set([
   "lib/home-link/kept-runtime.ts",
   "lib/home-link/routine.ts",
   "lib/home-link/heard.ts",
+  "lib/home-link/fast-track.ts",
   "lib/home-link/voice-audio.ts",
   "lib/home-link/kept-read.ts",
   "lib/home-link/deleted-read.ts",
   "lib/home-link/idea-reads.ts",
+  "lib/home-link/preview-reads.ts",
+  "lib/home-link/phrase-lookup.ts",
   "lib/home-link/takes-read.ts",
   "lib/home-link/attention.ts",
   "lib/home-link/call-videos.ts",
@@ -302,6 +319,10 @@ const ON_DRIVE_SENDS = [['"GET"', "onDrivePath(chunk)"]]
 const HEARD_READ = "lib/home-link/heard.ts"
 const HEARD_SENDS = [['"GET"', "heardPath(id)"]]
 
+/** LA8 (KP4): the shop's ask that home hear one take next, and its one request. */
+const FAST_TRACK = "lib/home-link/fast-track.ts"
+const FAST_TRACK_SENDS = [['"POST"', "fastTrackPath(id)"]]
+
 /**
  * LA8, RR6, ST32: the read of one note's audio (a Rust Rounds note, or a
  * Studio take on Takes on home), and the one request it may send.
@@ -333,22 +354,26 @@ const ATTENTION_SENDS = [
 
 /**
  * LA8, ST38, FEED4: Studio's feed videos' reads of a feed's episodes, of an
- * episode's video, a part at a time, and of its chapters (SFEED4), and its
- * one send of an episode's link.
+ * episode's video, a part at a time, and of each file beside it (its
+ * thumbnail whole, its chapters; SFEED4, ASSETS-R), and its sends of an
+ * episode's link and of the name of a file to make.
  */
 const CALLS_READ = "lib/home-link/call-videos.ts"
 const CALLS_SENDS = [
   ['"GET"', "episodesPath(feed)"],
-  ['"GET"', "videoPath(feed, key)", "undefined", "{ start, end }"],
+  ['"GET"', 'assetPath(feed, key, "video")', "undefined", "{ start, end }"],
   ['"PUT"', "linkPath(feed, key)", "JSON.stringify({ link })"],
-  ['"GET"', "descriptionPath(feed, key)"],
+  ['"GET"', "path", "undefined", '"whole"'],
+  ['"GET"', "path"],
+  ['"POST"', "producePath(feed, key)", "JSON.stringify({ asset })"],
 ]
-/** The four paths those requests reach, as the read writes them. */
+/** The paths those requests reach, as the read writes them. */
 const CALLS_PATHS = [
   "return `/feeds/${feed}/videos`",
-  "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/video`",
+  "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/${asset}`",
   "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/link`",
-  "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/description`",
+  "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/produce`",
+  "ASKED_AS[asset](send, assetPath(feed, key, asset))",
 ]
 
 /** LA8, SFEED12: a template's preview, and the three requests it may send. */
@@ -389,6 +414,17 @@ const IDEA_SENDS = [
   ['ask.listed ? "PUT" : "DELETE"', "path"],
 ]
 
+/** LA8 (HOST16): Studio's Previews' requests, one per ask, and the ones it may send. */
+const PREVIEW_READS = "lib/home-link/preview-reads.ts"
+const PREVIEW_SENDS = [
+  ['"POST"', "path", "JSON.stringify(ask.event)"],
+  ['"GET"', "path"],
+]
+
+/** LA8 (KP4): the shop's look-up, and the one request it may send. */
+const LOOKUP_ASK = "lib/home-link/phrase-lookup.ts"
+const LOOKUP_SENDS = [['"POST"', '"/phrases/lookup"', "body"]]
+
 /**
  * LA8, LA13 (MIC2): the voice lane's set-aside marks, and the one request
  * they may send, once per mark due.
@@ -416,7 +452,7 @@ const VARIABLE_METHOD_SENDS = [
   // files and unfiles a push token, never a record.
   "lib/jobs/home.ts",
   // `noticingBusy`'s wrapper, which passes its caller's method through.
-  "lib/home-link/runtime.ts",
+  "lib/home-link/answers.ts",
   // The sessions copy's transport, which throws on anything but `GET`,
   // `POST` and `PATCH` before it sends.
   "lib/home-link/sessions.ts",
@@ -991,7 +1027,7 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from Studio's feed videos but a feed's list, its video's parts and an episode's link, and only Studio's feed videos asks them (ST38, FEED4)", () => {
+  it("sends nothing from Studio's feed videos but a feed's list, its video's parts, an episode's link, its files beside the video and the name of one to make, and only Studio's feed videos asks them (ST38, FEED4, ASSETS-R)", () => {
     expect(sendCalls(CALLS_READ, read(CALLS_READ))).toEqual(CALLS_SENDS)
     for (const path of CALLS_PATHS) expect(read(CALLS_READ)).toContain(path)
     const readers = sourceFiles()
@@ -1001,7 +1037,11 @@ describe("LA8: the phone reaches home through one module", () => {
           read(f)
         )
       )
-    expect(readers).toEqual(["lib/call-videos/index.ts"])
+    expect(readers).toEqual([
+      "lib/call-videos/index.ts",
+      // RETRY: Run it again asks home's produce request for an episode's video.
+      "lib/renders/again/ask.ts",
+    ])
   })
 
   it("sends nothing from Studio's Feedback page but one GET of a feed's notes, and only the page's read asks it (SFEED6)", () => {
@@ -1093,6 +1133,39 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(callers).toEqual(["lib/idea-home/index.ts"])
   })
 
+  it("sends nothing from the shop but a hunch's look-up, and only the shop asks it, the drain sending the same body (KP4)", () => {
+    expect(sendCalls(LOOKUP_ASK, read(LOOKUP_ASK))).toEqual(LOOKUP_SENDS)
+    expect(read(LOOKUP_ASK)).toContain("homeLink().keep(")
+    const callers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/phrase-lookup"|from "@\/lib\/home-link\/phrase-lookup"/.test(
+          read(f)
+        )
+      )
+    // The drain's part reads only the look-up's body from it.
+    expect(read("lib/home-link/hunches.ts")).toContain(
+      'import { lookupBody } from "./phrase-lookup"'
+    )
+    expect(callers).toEqual([
+      "lib/home-link/hunches.ts",
+      "lib/shop-home/index.ts",
+    ])
+  })
+
+  it("sends nothing from Studio's Previews but its reads and a pick's approve event, and only it asks them (HOST16)", () => {
+    expect(sendCalls(PREVIEW_READS, read(PREVIEW_READS))).toEqual(PREVIEW_SENDS)
+    expect(read(PREVIEW_READS)).toContain("homeLink().keep(")
+    const callers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/preview-reads"|from "@\/lib\/home-link\/preview-reads"/.test(
+          read(f)
+        )
+      )
+    expect(callers).toEqual(["lib/preview-home/index.ts"])
+  })
+
   it("sends nothing from the read of a note's audio but one GET of /voice-notes/:id/audio, and only the voice lane, Takes on home, Needs your attention, My data, Rust Rounds' opening and Studio's Spoken read it (RR6, ST32, MD8, HEARD3, #3269, W5)", () => {
     expect(sendCalls(AUDIO_READ, read(AUDIO_READ))).toEqual(AUDIO_SENDS)
     const readers = sourceFiles()
@@ -1103,7 +1176,7 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual([
-      "lib/home-link/voice-copy.ts",
+      "lib/home-link/voice-held.ts",
       "lib/my-data/index.ts",
       "lib/studio-spoken/index.ts",
       "lib/take-library/index.ts",
@@ -1112,7 +1185,20 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from the read of a take's words but one GET of /voice-notes/:id/heard, and only Studio's idea answers, Rust Rounds' week and Studio's Spoken read it (IH1, RR13, W5)", () => {
+  it("sends nothing from the fast-track but one POST of /voice-notes/:id/fast-track, and only the shop asks it (KP4)", () => {
+    expect(sendCalls(FAST_TRACK, read(FAST_TRACK))).toEqual(FAST_TRACK_SENDS)
+    expect(read(FAST_TRACK)).toContain("/fast-track`")
+    const callers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/fast-track"|from "@\/lib\/home-link\/fast-track"/.test(
+          read(f)
+        )
+      )
+    expect(callers).toEqual(["lib/shop-home/hear.ts", "lib/shop-home/index.ts"])
+  })
+
+  it("sends nothing from the read of a take's words but one GET of /voice-notes/:id/heard, and only Studio's idea answers, Rust Rounds' week, Studio's Spoken and the shop read it (IH1, RR13, W5, KP4)", () => {
     expect(sendCalls(HEARD_READ, read(HEARD_READ))).toEqual(HEARD_SENDS)
     expect(read(HEARD_READ)).toContain("/heard`")
     const readers = sourceFiles()
@@ -1122,6 +1208,7 @@ describe("LA8: the phone reaches home through one module", () => {
       )
     expect(readers).toEqual([
       "lib/idea-hearing/index.ts",
+      "lib/shop-home/index.ts",
       "lib/studio-spoken/index.ts",
       "routes/_dashboard/_apk/rust-rounds.tsx",
     ])
@@ -1141,7 +1228,7 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/on-drive"|from "@\/lib\/home-link\/on-drive"/.test(read(f))
       )
-    expect(readers).toEqual(["lib/home-link/voice-copy.ts"])
+    expect(readers).toEqual(["lib/home-link/voice-run.ts"])
   })
 
   it("sends nothing from the set-aside marks but one bodiless PUT of /voice-notes/:id/set-aside per mark, and only the voice lane's run sends them (MIC2)", () => {
@@ -1154,7 +1241,7 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/set-aside"|from "@\/lib\/home-link\/set-aside"/.test(read(f))
       )
-    expect(senders).toEqual(["lib/home-link/voice-copy.ts"])
+    expect(senders).toEqual(["lib/home-link/voice-run.ts"])
   })
 
   it("still finds what it is meant to guard", () => {
@@ -1441,6 +1528,11 @@ describe("LA13: what copies a voice note for home", () => {
   it("reaches the copies' store only from the voice lane, and copies only in voice-copy", () => {
     expect(using(/from "@\/lib\/voice-home"/)).toEqual([
       "lib/home-link/voice-copy.ts",
+      "lib/home-link/voice-held.ts",
+      "lib/home-link/voice-let-go.ts",
+      "lib/home-link/voice-marks-owed.ts",
+      "lib/home-link/voice-run.ts",
+      "lib/home-link/voice-watch.ts",
       "lib/home-link/voice.ts",
     ])
     expect(
@@ -1450,9 +1542,77 @@ describe("LA13: what copies a voice note for home", () => {
 
   it("starts the watch only from the lane's hook, and reads scene notes for home only there", () => {
     expect(using(/watchVoiceNotes\(/)).toEqual([
-      "lib/home-link/voice-copy.ts",
+      "lib/home-link/voice-watch.ts",
       "lib/home-link/voice.ts",
     ])
-    expect(using(/sceneNotes\./)).toEqual(["lib/home-link/voice-copy.ts"])
+    // `\s*`: a call chain prettier breaks still reads them.
+    expect(using(/sceneNotes\s*\./)).toEqual([
+      "lib/home-link/voice-candidates.ts",
+      "lib/home-link/voice-let-go.ts",
+    ])
+  })
+
+  // The split of voice-copy (C1660) exported what was private to it. Each
+  // name is pinned to every non-test file whose text holds it at all, its
+  // definer and comments included, so a re-export, a namespace import, a
+  // dynamic import or a new path to it shows up as a new file here (LA13).
+  it.each([
+    [
+      "copySoon",
+      [
+        "lib/home-link/voice-copy.ts",
+        "lib/home-link/voice-run.ts",
+        "lib/home-link/voice-watch.ts",
+      ],
+    ],
+    [
+      "copyRunning",
+      ["lib/home-link/voice-copy.ts", "lib/home-link/voice-run.ts"],
+    ],
+    [
+      "readStores",
+      ["lib/home-link/voice-candidates.ts", "lib/home-link/voice-copy.ts"],
+    ],
+    [
+      "oweMarks",
+      [
+        "lib/home-link/voice-copy.ts",
+        "lib/home-link/voice-let-go.ts",
+        "lib/home-link/voice-marks-owed.ts",
+        "lib/voice-marks/index.ts",
+      ],
+    ],
+    [
+      "settleMarks",
+      [
+        "lib/home-link/voice-copy.ts",
+        "lib/home-link/voice-marks-owed.ts",
+        "lib/voice-home/model.ts",
+      ],
+    ],
+    [
+      "marksSendable",
+      ["lib/home-link/voice-marks-owed.ts", "lib/home-link/voice-run.ts"],
+    ],
+    [
+      "letGoHeld",
+      [
+        "lib/home-link/drain.ts",
+        "lib/home-link/practice.ts",
+        "lib/home-link/voice-let-go.ts",
+        "lib/home-link/voice-watch.ts",
+      ],
+    ],
+  ])("names %s only where the voice lane does today", (name, files) => {
+    expect(using(new RegExp(String.raw`\b${name}\b`))).toEqual(files)
+  })
+
+  it("keeps which notes the stores list as set aside inside the marks owed", () => {
+    expect(
+      readFileSync(join(SRC, "lib/home-link/voice-marks-owed.ts"), "utf8")
+    ).not.toMatch(/export function standingsRead/)
+    expect(using(/\bstandingsRead\b/)).toEqual([
+      "lib/home-link/voice-marks-owed.ts",
+    ])
   })
 })

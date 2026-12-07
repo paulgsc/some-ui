@@ -2,7 +2,11 @@ import type { JSX } from "react"
 import { Badge } from "@burn-ins/components/stage/badge"
 import { MonoCommand, Stamp } from "@burn-ins/components/stage/card"
 import { TextLayer } from "@burn-ins/components/stage/text"
-import { withAlpha, type Units } from "@burn-ins/components/stage/units"
+import {
+  fadedBlock,
+  withAlpha,
+  type Units,
+} from "@burn-ins/components/stage/units"
 import { GLYPH_STROKE } from "@burn-ins/lib/badge"
 import {
   ARROW_PATH,
@@ -10,7 +14,6 @@ import {
   type FlowFrame,
 } from "@burn-ins/lib/flow"
 import { INK } from "@burn-ins/lib/journal"
-import type { TextBlock } from "@burn-ins/lib/text"
 
 /**
  * The flow: its heading, each step that has appeared with the arrow into
@@ -31,10 +34,6 @@ export const FlowLayer = ({
       <Stamp stamp={frame.stamp} units={units} />
       {frame.steps.map((s) => {
         const faded = (colour: string): string => withAlpha(colour, s.opacity)
-        const fade = (b: TextBlock): TextBlock => ({
-          ...b,
-          style: { ...b.style, colour: faded(b.style.colour) },
-        })
         return (
           <div key={s.step} style={{ display: "contents" }}>
             {s.arrow === null ? null : (
@@ -69,7 +68,7 @@ export const FlowLayer = ({
                   },
                 ],
                 blocks: (s.note === null ? [s.label] : [s.label, s.note]).map(
-                  fade
+                  (b) => fadedBlock(b, s.opacity)
                 ),
               }}
               units={units}

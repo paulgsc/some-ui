@@ -31,6 +31,7 @@ import {
   LONGEST_HOLD_MS,
   stepAway,
 } from "@/lib/home-link/away"
+import type { HomeLink } from "@/lib/home-link/contract"
 import type { Kept } from "@/lib/home-link/kept-runtime"
 import { createKept, laneExchange } from "@/lib/home-link/kept-runtime"
 import { askKept, watchKept } from "@/lib/home-link/kept-watch"
@@ -38,7 +39,6 @@ import type { Lane, LaneId } from "@/lib/home-link/lanes"
 import { busyNow } from "@/lib/home-link/lanes"
 import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
 import { awayHeld } from "@/lib/home-link/model"
-import type { HomeLink } from "@/lib/home-link/runtime"
 import { createHomeLink } from "@/lib/home-link/runtime"
 
 const BASE = "https://home.example/api/v1"

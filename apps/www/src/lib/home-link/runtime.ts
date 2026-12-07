@@ -2,7 +2,9 @@
  * The runtime behind `./model`: it owns the credential port, the transport,
  * the person's one operation and the drain's one run (what goes beside
  * what is `./model`'s), and the pace every request takes a turn on
- * (`./pace`), and decides which result is stale. The
+ * (`./pace`), and decides which result is stale. Its ports and the link it
+ * hands out are typed in `./contract`; what an answer says of home is read
+ * by `./answers`, and a pairing's end by `./settle`. The
  * Home server block reads its snapshot and calls these methods; it holds no
  * request of its own.
  *
@@ -22,11 +24,10 @@
  *   the drain's next ask (LA15), is the next try.
  * - **Home's busy is kept** (AD3): the first `429` a sync or send hears,
  *   or home's overload (`503 service_overloaded` with a `Retry-After`,
- *   `overloaded`, HERD2),
- *   leaves nothing more to send until home's `Retry-After` has passed
- *   (`homeBusyFor`); until then the link answers every request of every run
- *   busy itself, as home last did, so each says so in its own words and
- *   sends nothing. The end of the wait is an event (`cooled`) the drain's
+ *   `overloaded`, HERD2), leaves nothing more to send until home's
+ *   `Retry-After` has passed (`homeBusyFor`; both read in `./answers`);
+ *   until then the link answers every request of every run busy itself, as
+ *   home last did, so each says so in its own words and sends nothing. The end of the wait is an event (`cooled`) the drain's
  *   watches hear and ask once on (`./kept-watch`).
  * - **Stop ends a sync, a send or a keep, and the background those and a
  *   drain run,** after the request in flight: the `get` or `send` it is handed refuses to send once
@@ -41,7 +42,7 @@
  *
  * HR1 (`__tests__/home-restart.test.ts`): a `502` or `504`, home's door
  * answering for a server restarting, is held as a silence and said as
- * itself (`fromHomesDoor`), so the hold's tries ask again until home is back.
+ * itself (`./answers`' `fromHomesDoor`, read in `heard`), so the hold's tries ask again until home is back.
  *
  * AW1 (`./away`): a stretch away is told to `report` once; while its hold
  * lasts, a drain, `keep`'s `onItsOwn` and `look` send nothing
@@ -49,22 +50,24 @@
  * `onNetwork` and `lookAgain` end the hold.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
-import { isRecord } from "@some-ui/core-utils"
-import type { ForeignFailure } from "@some-ui/intent-kit"
 
 import { stringFieldOf } from "@/lib/device-backend/common"
 import type { HomeGet } from "@/lib/device-backend/home-sync"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import type { HomeRequest } from "@/lib/device-backend/native-http"
-import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answer"
-import {
-  blockedReason,
-  HomeAwayError,
-  HomeBlockedError,
-  phoneOnline,
-} from "@/lib/device-backend/native-http/no-answer"
+import { HomeAwayError } from "@/lib/device-backend/native-http/no-answer"
+import type { HomeBlockedError } from "@/lib/device-backend/native-http/no-answer"
 
-import type { HomeAddress } from "./address"
+import {
+  BLOCKED_SUMMARY,
+  doorError,
+  fromHomesDoor,
+  HOME_BUSY,
+  homeBusyFor,
+  overloaded,
+  retryAfterMs,
+} from "./answers"
+import type { HomeLink, HomeLinkPorts } from "./contract"
 import type {
   HomeLinkEvent,
   HomeLinkState,
@@ -85,264 +88,17 @@ import {
   working,
   writing,
 } from "./model"
-import type { PaceMemory } from "./pace"
 import { createPace } from "./pace"
 import { scopeOf } from "./sent"
 import type { PairingRecord } from "./settle"
-import { blockedOf, parsePairing, settleRead, unanswered } from "./settle"
-
-/** The phone's sealed record (`HomeCredentialPlugin`): read, kept, forgotten. */
-export type CredentialPort = {
-  read: () => Promise<{ record: string | null; lost: boolean }>
-  write: (record: string) => Promise<void>
-  clear: () => Promise<void>
-}
-
-export type HomeLinkPorts = {
-  credential: CredentialPort
-  request: (call: HomeRequest) => Promise<HomeAnswer>
-  /**
-   * Calls `listener` when the app goes to the background, and at once if it
-   * already is; returns an unsubscribe.
-   */
-  onHidden: (listener: () => void) => () => void
-  now: () => number
-  /** Runs `run` once, `ms` from now; returns the cancel. */
-  after: (ms: number, run: () => void) => () => void
-  /** Where a stretch away from home is told, once as it starts (AW1). */
-  report?: (failure: ForeignFailure) => void
-  /**
-   * Calls `listener` when the phone's network comes back or changes;
-   * returns an unsubscribe. Held for the page's life.
-   */
-  onNetwork?: (listener: () => void) => () => void
-  /** Where the pace is kept between page loads (HERD1, `./pace`). */
-  paceMemory?: PaceMemory | null
-  /**
-   * Told each pairing's scope (MP1, `./sent`'s `notePairingScope`): as the
-   * phone's record is read, and as a pairing is made.
-   */
-  noteScope?: (id: string, scope: string | null) => void
-}
-
-/** How long home's busy lasts when its `Retry-After` can't be read. */
-const HOME_BUSY_MS = 60_000
-/** The shortest and longest wait a `Retry-After` is held to. */
-const HOME_BUSY_MIN_MS = 1_000
-const HOME_BUSY_MAX_MS = 600_000
-
-/**
- * How long to leave home alone after its `429`: its `Retry-After` in whole
- * seconds, held between 1 s and 10 minutes, or a minute when it sent none
- * this phone can read (a date, say).
- */
-export function homeBusyFor(retryAfter: string | undefined): number {
-  const ms = retryAfterMs(retryAfter)
-  if (ms === null) return HOME_BUSY_MS
-  return Math.min(Math.max(ms, HOME_BUSY_MIN_MS), HOME_BUSY_MAX_MS)
-}
-
-/** Home's `Retry-After` in ms, when it sent whole seconds; null otherwise. */
-function retryAfterMs(retryAfter: string | undefined): number | null {
-  const text = retryAfter?.trim() ?? ""
-  return /^\d+$/.test(text) ? Number(text) * 1_000 : null
-}
-
-/** Home's error code in an answer's body, or null. */
-function errorCodeOf(answer: HomeAnswer): string | null {
-  try {
-    const parsed: unknown = JSON.parse(answer.body)
-    const code =
-      isRecord(parsed) && isRecord(parsed.error) ? parsed.error.code : null
-    return typeof code === "string" ? code : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Home said it has no room just now (paulgsc/server#934, AD4): `503` with
- * its code `service_overloaded` and a `Retry-After` this phone can read. Busy,
- * as a `429` is (HERD2). A `503` with that code and no `Retry-After` is one
- * of home's caps (a day's new accounts, pairing), which waiting out a
- * moment does not end, so it is not busy.
- */
-function overloaded(answer: HomeAnswer): boolean {
-  return (
-    answer.status === 503 &&
-    retryAfterMs(answer.retryAfter) !== null &&
-    errorCodeOf(answer) === "service_overloaded"
-  )
-}
-
-/** What the link answers for home while home's busy lasts: nothing was sent. */
-const HOME_BUSY: HomeAnswer = { status: 429, body: "" }
-
-/**
- * What a pairing answer other than 200 says. A 503 is read by its code
- * (#3099): `service_overloaded` with a `Retry-After` is home shedding load
- * for a while; without one, it is home's cap on pairing attempts, which no
- * wait lifts soon; anything else is pairing not set up there.
- */
-function pairRefusalOf(answer: HomeAnswer): PairFailure {
-  const { status } = answer
-  if (status === 422) return "bad-code"
-  if (status === 429) return "too-many"
-  if (status === 503) {
-    if (overloaded(answer)) return "busy"
-    // Overloaded with no wait to keep: home's cap on tries (#3099).
-    return errorCodeOf(answer) === "service_overloaded"
-      ? "too-many"
-      : "not-set-up"
-  }
-  // A www host without the proxy path, say: nothing there pairs.
-  if (status === 404 || status === 405) return "not-home"
-  return "other"
-}
-
-/**
- * What a pairing request that threw says: a certificate this phone doesn't
- * trust, a name it can't find (NA1, `native-http`'s `blockedReason`), or no
- * answer.
- */
-function thrownFailureOf(error: unknown): PairFailure {
-  // A silence first: offline, every name fails as a blocked one would.
-  if (unanswered(error)) return "unreachable"
-  const blocked =
-    error instanceof HomeBlockedError
-      ? error.reason
-      : blockedReason(error, phoneOnline())
-  if (blocked === "trust") return "untrusted"
-  if (blocked === "name") return "no-name"
-  return "unreachable"
-}
-
-/** What the native log says as a blocked stretch starts (NA1). */
-const BLOCKED_SUMMARY: Readonly<Record<HomeBlockedReason, string>> = {
-  name: "This phone couldn't look up home's name on this network.",
-  trust: "This phone doesn't trust home's certificate.",
-  door: "Home's address answered, but home's server didn't.",
-  held: "This phone keeps the app off the network.",
-}
-
-/**
- * Whether `answer` came from what stands in front of home's server rather
- * than from it (HR1): a `502` or a `504`, which paulgsc/server's file host
- * never sends itself, so its proxy answered for a server that was down or
- * didn't answer in time, as while home restarts to update (#2843).
- */
-export function fromHomesDoor(answer: Pick<HomeAnswer, "status">): boolean {
-  return answer.status === 502 || answer.status === 504
-}
-
-/** What a request answered at home's door throws (HR1): no answer from home. */
-function doorError(): HomeBlockedError {
-  return new HomeBlockedError(
-    {
-      kind: "unreachable",
-      retryable: true,
-      summary: BLOCKED_SUMMARY.door,
-      cause: null,
-    },
-    "door"
-  )
-}
-
-/** `send`, and whether home answered any of it as busy (`429`). */
-export function noticingBusy(send: HomeCall): {
-  send: HomeCall
-  seen: { busy: boolean }
-} {
-  const seen = { busy: false }
-  return {
-    seen,
-    send: async (method, path, body): ReturnType<HomeCall> => {
-      const answer = await send(method, path, body)
-      if (answer.status === 429) seen.busy = true
-      return answer
-    },
-  }
-}
-
-export type HomeLink = {
-  getSnapshot: () => HomeLinkState
-  subscribe: (listener: () => void) => () => void
-  /** Reads the phone's own record, once. Sends nothing. */
-  load: () => Promise<void>
-  /**
-   * Asks home once whether it still knows this phone (SIGNIN1): one
-   * `GET /auth/session` with the key, on the drain's turn of the pace and
-   * holding no activity, so it goes beside anything else. Nothing while
-   * unpaired, already forgotten, held away (AW1) or while home is busy
-   * (AD3). Only `./standing`'s watch calls it.
-   */
-  check: () => Promise<void>
-  /**
-   * Pairs with `address` by `code`, sending `name` too when the owner typed
-   * one (SIGNIN2; only where home takes one, `./naming`): unpaired, or over
-   * a pairing home has forgotten, which it replaces (SIGNIN3, `mayPair`).
-   */
-  pair: (address: HomeAddress, code: string, name?: string) => Promise<void>
-  unpair: () => Promise<void>
-  /**
-   * Runs `run` with a `get` that stops sending once `stop` is pressed or the
-   * app goes to the background. Credential-free: the sync reads published
-   * content only.
-   */
-  sync: <T>(
-    /** The API base the sync reads from, whose busy it keeps (#3127). */
-    base: string,
-    run: (get: HomeGet) => Promise<T>
-  ) => Promise<Run<T>>
-  /**
-   * Runs `run` with a `send` to the paired home; `refused` when unpaired or
-   * busy (`./model`'s `Refusal`).
-   */
-  send: <T>(run: (send: HomeCall) => Promise<T>) => Promise<Run<T>>
-  /**
-   * As `send`, for a screen's read (Korean's look at the routine's files,
-   * `./routine`; an idea answer's words, `./heard`; My data), which goes
-   * beside a drain run. `onItsOwn`: a read the screen makes without the
-   * person asking just then, held away from home as a drain is (AW1).
-   */
-  keep: <T>(
-    run: (send: HomeCall) => Promise<T>,
-    options?: { readonly onItsOwn?: boolean }
-  ) => Promise<Run<T>>
-  /**
-   * As `send`, for one lane's run of the drain (`./lanes`, LA15);
-   * `refused: preempted` also when a send, a pairing or an Unpair stopped
-   * it to go first (`./model`).
-   */
-  drain: <T>(run: (send: HomeCall) => Promise<T>) => Promise<Run<T>>
-  /**
-   * One `GET` of `path` at the paired home's own address, outside the API
-   * and without the credential: home's word on itself, which it answers
-   * anyone (`/compat`, `./compat-read`). It takes the drain's turn on the
-   * pace and holds no activity, so it goes beside anything the person or a
-   * lane is doing; `refused` when unpaired or its record is gone, and
-   * `stopped` when its turn was let go.
-   */
-  look: (path: string) => Promise<Run<HomeAnswer>>
-  /**
-   * Calls `listener` each time a request with the credential is answered
-   * not found other than as home's JSON error, which is how home answers a
-   * route it doesn't have (`./serves`); returns an unsubscribe.
-   */
-  onMissing: (listener: () => void) => () => void
-  /** Stops the person's sync, send or read. */
-  stop: () => void
-  /**
-   * Ends a hold away from home (AW1), so the next ask goes at once: the
-   * person pulled to check again (`AwayEvent`'s `lookAgain`).
-   */
-  lookAgain: () => void
-  /**
-   * Tells the link home answered a way to it other than a request (Game
-   * day's live socket, LA21), ending a stretch away as an answer would.
-   */
-  answered: () => void
-}
+import {
+  blockedOf,
+  pairRefusalOf,
+  parsePairing,
+  settleRead,
+  thrownFailureOf,
+  unanswered,
+} from "./settle"
 
 /**
  * The link says paired, but the record on the phone has gone (a key the

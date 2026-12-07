@@ -28,11 +28,10 @@ records as the take's pickup (CONVEYOR3, #2875). For the video essays: each **sn
 (`snips`), the manifest of a capture of the app's screens that home fetched (SNIPS2, #3116),
 so the routine can name a snip in an essay without ever seeing a picture. For the Build Journal:
 the build-journal session's **list of the Studio takes Drive holds** (`drive-takes-…` in
-`brief`), SHA-256s only, so home can tell the phone which takes Drive has too. For the public
-site: **two pictures of home's own dashboards** (`site-assets`), the server card's clip and the
-cores card's still, which home photographs and the Pages build's Site Assets run reads (C1071,
-#3415). They are the only files here that are not JSON, and they carry no personal data (counts,
-rates and uptime only). Each side
+`brief`), SHA-256s only, so home can tell the phone which takes Drive has too. For home's
+releases: an agent's **ask that home deploy** `main`'s current release (`deploy`), its serial
+and commit only, and home's **word on each deploy** it ran (`deployed`), so the coordinator
+learns what home runs without reaching home (#3677). Each side
 reaches it with its own token, so the files move between them without a hand-carried step.
 
 ## Why it exists
@@ -54,8 +53,9 @@ cloud routine ◀──GET prompt── [ mailbox ] ◀──PUT prompt── ho
 cloud routine ◀──GET pickup── [ mailbox ] ◀──PUT pickup── home ◀── phone (a take moved to ready for pickup)
 cloud routine ──PUT picked──▶ [ mailbox ] ◀──GET picked── home ──▶ phone (picked up, with its issue)
 cloud routine ◀──GET snips── [ mailbox ] ◀──PUT snips── home ◀── GitHub (a capture's bundle it fetched)
-GitHub (Site Assets) ◀──GET site-assets── [ mailbox ] ◀──PUT site-assets── home (its dashboards, photographed)
 build journal ──PUT brief (drive-takes)──▶ [ mailbox ] ◀──GET brief── home ──▶ phone (Drive has it)
+coordinator ──PUT deploy──▶ [ mailbox ] ◀──GET deploy── home (a lazy timer) ──▶ deploys main's release
+coordinator ◀──GET deployed── [ mailbox ] ◀──PUT deployed── home (after every deploy it ran)
                                            [ mailbox ] ──ring──▶ home (a socket home holds open)
 ```
 
@@ -105,31 +105,32 @@ manifest, which the same commit's capture makes again, and home keeps no copy of
 can make (owner, 2026-11-21, #3114; `docs/calls/C946.json`). Each list stays live, and no role
 lists it as archived or asks it back.
 
-The site's pictures (`site-assets`) are a view too, as the index is: home photographs its
-dashboards again whenever they are wanted, so they are not a record of the owner's (C1071). The
-mailbox keeps only the newest of each kind (`server`, `cores`): when home puts a new one, the
-one before it goes in the same transaction, and one older than the live one is not taken
-(`409`). Nothing archives a picture or asks one back.
+The site's pictures (`site-assets`, read by a `pages` role) were a second view here from
+2026-11-22 (C1071) until the owner moved that story (paulgsc/some-ui#3401, comment of
+2026-11-23): a GitHub job now draws the public site's server and cores pictures from mock
+telemetry, so nothing carries them through the mailbox. The folder and the role are removed,
+and `0006_drop_site_assets_view.sql` takes the folder's case out of the delete trigger. Home
+never put a picture, so no item went with them.
 
 ## API
 
 Every request needs `Authorization: Bearer <token>`. Every answer is JSON, or the stored bytes.
 
-| Request                                                  | Answer                                                                                                                                                                                                                                                                                                                                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/:folder/items?after=<seq>&limit=<n>`            | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","liveSince"}]}`, live files only, oldest first, `seq > after` (default 0), `limit` 1–50 (default 50). Metadata only. A whole number outside those bounds is `422`. `liveSince` is when it was put back from home, else `putAt`.                                                                              |
-| `GET /v1/:folder/items/:name`                            | `200` with the stored bytes, `Content-Type` as stored and `ETag: "<sha256>"`; `410 {"error":"archived","archivedAt"}` if it moved home; `404` if never held.                                                                                                                                                                                                                    |
-| `PUT /v1/:folder/items/:name` (body = the file's bytes)  | `201 {"change":"added","seq"}`; `200 {"change":"unchanged","seq"}` for the same bytes; `409 {"error":"conflict"}` for other bytes under a held name, or `409 {"error":"a newer index of this routine is held"}` for an index older than the live one; `413` when the body is over the cap (768 KiB for a picture); `422 {"error":"…why…"}` when the name or content is refused. |
-| `PUT /v1/:folder/items/:name` by `archive`               | Puts an archived file's own bytes back: `201 {"change":"restored","seq"}`; `200 {"change":"unchanged","seq"}` if it is live; `409` for other bytes; `404` if never archived. The body is checked as any put's is.                                                                                                                                                               |
-| `DELETE /v1/:folder/items/:name`, `If-Match: "<sha256>"` | Archives it: `200 {"change":"archived"}`, or `"unchanged"` if it already was; `412` if the live bytes are other ones; `422` if it has been live under 30 days; `404` if never held; `428` without a lower-case hex `If-Match`.                                                                                                                                                  |
-| `GET /v1/:folder/archived?after=<seq>&limit=<n>`         | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","archivedAt"}]}`, oldest first by the `seq` each had while live. Paged as above.                                                                                                                                                                                                                             |
-| `PUT /v1/:folder/wanted/:name` (no body)                 | Asks home to put an archived file back: `202 {"change":"asked"}`; `200 {"change":"unchanged"}` if already asked; `200 {"change":"live"}` if it is there now; `404` if never archived.                                                                                                                                                                                           |
-| `GET /v1/:folder/wanted?limit=<n>`                       | `200 {"items":[{"name","askedAt"}]}`, the open asks, oldest first.                                                                                                                                                                                                                                                                                                              |
-| `GET /v1/bell` with `Upgrade: websocket`                 | `101`, a WebSocket the mailbox rings (below, "The bell"); `426` without the upgrade; `405` for another method. `home` only.                                                                                                                                                                                                                                                     |
-| anything else                                            | `404`; a method the path does not take is `405` with `Allow`. A missing or wrong token is `401`, a token that may not do this is `403`, and storage failing is `503`.                                                                                                                                                                                                           |
+| Request                                                  | Answer                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/:folder/items?after=<seq>&limit=<n>`            | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","liveSince"}]}`, live files only, oldest first, `seq > after` (default 0), `limit` 1–50 (default 50). Metadata only. A whole number outside those bounds is `422`. `liveSince` is when it was put back from home, else `putAt`.                                                      |
+| `GET /v1/:folder/items/:name`                            | `200` with the stored bytes, `Content-Type` as stored and `ETag: "<sha256>"`; `410 {"error":"archived","archivedAt"}` if it moved home; `404` if never held.                                                                                                                                                                                            |
+| `PUT /v1/:folder/items/:name` (body = the file's bytes)  | `201 {"change":"added","seq"}`; `200 {"change":"unchanged","seq"}` for the same bytes; `409 {"error":"conflict"}` for other bytes under a held name, or `409 {"error":"a newer index of this routine is held"}` for an index older than the live one; `413` when the body is over the cap; `422 {"error":"…why…"}` when the name or content is refused. |
+| `PUT /v1/:folder/items/:name` by `archive`               | Puts an archived file's own bytes back: `201 {"change":"restored","seq"}`; `200 {"change":"unchanged","seq"}` if it is live; `409` for other bytes; `404` if never archived. The body is checked as any put's is.                                                                                                                                       |
+| `DELETE /v1/:folder/items/:name`, `If-Match: "<sha256>"` | Archives it: `200 {"change":"archived"}`, or `"unchanged"` if it already was; `412` if the live bytes are other ones; `422` if it has been live under 30 days; `404` if never held; `428` without a lower-case hex `If-Match`.                                                                                                                          |
+| `GET /v1/:folder/archived?after=<seq>&limit=<n>`         | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","archivedAt"}]}`, oldest first by the `seq` each had while live. Paged as above.                                                                                                                                                                                                     |
+| `PUT /v1/:folder/wanted/:name` (no body)                 | Asks home to put an archived file back: `202 {"change":"asked"}`; `200 {"change":"unchanged"}` if already asked; `200 {"change":"live"}` if it is there now; `404` if never archived.                                                                                                                                                                   |
+| `GET /v1/:folder/wanted?limit=<n>`                       | `200 {"items":[{"name","askedAt"}]}`, the open asks, oldest first.                                                                                                                                                                                                                                                                                      |
+| `GET /v1/bell` with `Upgrade: websocket`                 | `101`, a WebSocket the mailbox rings (below, "The bell"); `426` without the upgrade; `405` for another method. `home` only.                                                                                                                                                                                                                             |
+| anything else                                            | `404`; a method the path does not take is `405` with `Allow`. A missing or wrong token is `401`, a token that may not do this is `403`, and storage failing is `503`.                                                                                                                                                                                   |
 
 The folders are `brief`, `decisions`, `scout`, `scene`, `drama`, `run`, `opened`, `leetype`,
-`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips` and `site-assets`. `brief` also holds the
+`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy` and `deployed`. `brief` also holds the
 build-journal session's lists of the takes Drive holds (`drive-takes-…`) and the Monday
 routine's weeks of Rust Rounds (`rust-week-…`) and the essays that answer them
 (`rust-essay-…`), and the interview week's routine's weeks (`interview-week-…`), which home finds in the listing it makes of
@@ -150,7 +151,7 @@ WebSocket open on `GET /v1/bell`, and the mailbox rings it there (MBP1,
 [#2142](https://github.com/paulgsc/some-ui/issues/2142); the owner chose push on 2026-10-26).
 
 - **A ring** is the text `{"ring":"<folder>"}` and nothing else (MB6). It goes out after a put
-  that adds a file (`201`, never an `unchanged` repeat) to a folder home reads (`brief`,
+  that adds a file (`201`, never an `unchanged` repeat) to a folder home's pass reads (`brief`,
   `scene`, `drama`, `run`, `leetype` and `picked`, as paulgsc/server's `mailbox::pass::READS`,
   which takes `picked` with home's half of CONVEYOR3), and after
   the routine opens an ask for an archived file (`202`), with the ask's folder. A ring does
@@ -166,18 +167,48 @@ WebSocket open on `GET /v1/bell`, and the mailbox rings it there (MBP1,
   (`setWebSocketAutoResponse`). Any other message is ignored. The bell takes the socket
   with the hibernation API (`acceptWebSocket`), so an open socket bills no duration.
 
+### The deploy relay
+
+Home deploys `main`'s release without the owner at a keyboard (the owner, 2026-12-05, #3677,
+close paraphrase: "The coordinator knows a new release is out and writes it to the mailbox.
+Home, on a lazy cron, sees the ask and runs the deploy itself. When it runs a release, home
+writes to the mailbox which release it's running, and the coordinator just checks the
+mailbox"; `docs/calls/C1701.json`).
+
+- **The ask** goes in `deploy`, put with the routine's token (the coordinator holds it): a
+  release's `serial` and the paulgsc/server `main` commit that carries it, when it was asked and
+  by whom. Home's own timer lists `deploy`, so a put there rings nothing: the bell stays for the
+  folders home's pass reads.
+- **Home's word** goes in `deployed`, put with home's token after every deploy home runs,
+  whatever started it (an ask, a client's `/compat`, a `make home-deploy`): the release, when,
+  and `ready`, `rolled-back`, `stuck` or `refused`, with the reason unless it is `ready`. The
+  coordinator reads the newest.
+- **Nothing is rewritten or archived.** Each ask and each outcome is a file of its own, and a
+  name holds one body for good, so a rollback stays in sight after the deploy that follows it.
+  Neither folder is archived
+  or asked back: both are a few hundred bytes a deploy.
+- **What a stolen token can do.** An ask names a release by its serial and commit and nothing
+  else, never an image, digest or command. Home acts on an
+  ask only when its serial is exactly `main`'s current `deploy/home/release.json` serial and
+  newer than the release home applied (paulgsc/server's half, `envctl relay`). Home reads only the
+  serial: `main` moves with merges that leave the serial as it is, so the ask's commit is for the
+  record, not the check. So the routine's token, stolen, can at most make home deploy the release
+  `main` already carries, sooner than the owner would have. That is wider than a client's
+  `/compat` ask, which deploys only a release that raises the contract epoch: the relay deploys
+  any newer serial, as `make home-deploy` does (HD3 in the assurance ledger). Home's token can
+  only report.
+
 ### Who may do what
 
-| Secret          | Role      | May                                                                                                                                                                                                                                  |
-| --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ROUTINE_TOKEN` | `routine` | read every folder but `site-assets`; put `brief`, `scene`, `drama`, `run`, `leetype` and `picked`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup` and `snips`  |
-| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype` and `picked`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `site-assets`; listen on the bell |
-| `ARCHIVE_TOKEN` | `archive` | read every folder but `site-assets`; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips` and `site-assets`                                                                         |
-| `PAGES_TOKEN`   | `pages`   | read `site-assets`, and nothing else                                                                                                                                                                                                 |
+| Secret          | Role      | May                                                                                                                                                                                                                                               |
+| --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy` and `deployed` |
+| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell       |
+| `ARCHIVE_TOKEN` | `archive` | read every folder; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                                 |
 
-The pages role is the Pages build's: its token is to live in GitHub's Actions secrets
-(`MAILBOX_PAGES_TOKEN`), read only by Site Assets' `home` job once that job lands (C1071). Until the owner
-sets `PAGES_TOKEN`, the role authenticates no one and the site keeps its drawings.
+A fourth role, `pages` (`PAGES_TOKEN`), read the site's pictures from 2026-11-22 (C1071) until
+the owner moved that story (paulgsc/some-ui#3401, comment of 2026-11-23); it is removed with
+the `site-assets` folder (above, "What it keeps").
 
 The routine role is every scheduled routine's: the Jobs digest, the study reflections and,
 once it is scheduled, the LeetType review each put to their own folders.
@@ -240,7 +271,10 @@ role, and it is the owner's call, so it is not built.
   (from 1, no leading zero), so a take moved to ready again later goes under a new name and an
   answer is named as the pickup it answers; and `snips` takes `snips-<commit>-<run>.json`, named
   for the captured commit's 40 lower-case hex digits, which is its `commit`, and the id of the
-  run that captured it, which ends its `run`, so a second capture of a commit has a list of its own. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
+  run that captured it, which ends its `run`, so a second capture of a commit has a list of its own; and `deploy` takes
+  `deploy-<serial>.json` and `deployed` takes `deployed-<serial>.json`, named for the release's
+  serial (from 1, no leading zero), which is the body's `serial`, with `-<n>` (2 to 99) before
+  `.json` for a later ask or outcome of the same release. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
@@ -255,20 +289,12 @@ role, and it is the owner's call, so it is not built.
   named `read`. `brief` also takes `interview-essay-YYYY-wNN.json` (MB2, IW6
   paulgsc/some-ui#2937), the script of the essay that answers a week of mock interview, named
   as the Rust essay's is, with `-rN` for a correction.
-  `site-assets` takes `server-YYYYMMDDTHHMMSSmmmZ.mp4` and `cores-YYYYMMDDTHHMMSSmmmZ.png`,
-  named for the kind and when home put it, in UTC to the millisecond, so the greatest name of a
-  kind is the newest.
   Anything else, an audio file's name included, is `422`.
 - **Content type** `application/json` (parameters such as `charset` are ignored), and the body
-  must be UTF-8 JSON with no byte-order mark. A picture is the one exception: `image/png` for a
-  `.png`, `video/mp4` for an `.mp4`, and its first bytes must say the same (a PNG's signature
-  and `IHDR`, at most 4096 pixels a side; an MP4's `ftyp` box). A picture has no schema. It is
-  held to 768 KiB (`PICTURE_MAX_BYTES`, `413` past it), below every other file's 1 MiB, so
-  reading one back stays well inside a request's CPU (below, "Limits"); home encodes the clip
-  to fit (C1072).
+  must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1` or `some-ui.snips/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1` or `some-ui.deploy-applied/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
 scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -292,7 +318,7 @@ check takes it>}`: the file itself has no `schema` key, so it travels wrapped. *
 session, as home holds it>]}`: the events in their home form (paulgsc/server
   `docs/identity.md` invariant 18), so no spoken answer's ticks, nothing said or typed, and no
   audio. **A transcript** is `{"schema":"some-ui.voice-transcript/1","note","of","ref","at",
-"text","language","model","heardAt","words"}`: the note's phone id (the id in its exported file name,
+"text","language","model","heardAt","words","verdict"}`: the note's phone id (the id in its exported file name,
   `<base>_voice-<at>-<id>`, in a Jobs voice entry, and in a drama prompt's `notes` line), what
   it belongs to (`of` is `reflection` with `ref` its session, `jobs` with the pick or scout, `scene` with the drama prompt's
   stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
@@ -301,7 +327,19 @@ session, as home holds it>]}`: the events in their home form (paulgsc/server
   how sure the model was of it, 0 to 1, and the language it was heard in (Whisper's code).
   `p` and `language` are left out where home has none for the word; a word's text has no
   length cap, since Whisper's word runs to the next space. `words` may be absent (a transcript
-  filed before it was carried), holds at most 12,000 words, and takes no other key per word. Unlike the other folders, the Worker holds this
+  filed before it was carried), holds at most 12,000 words, and takes no other key per word. `verdict`
+  is what home made of the transcript (HEARD1, paulgsc/server#908), as
+  `voice_repo::verdict::Verdict` serialises it: `{"kind","reasons","rule","signals"}`, `kind` one
+  of `heard`, `garbled`, `nothing_said` or `failed`, `reasons` short words (`low_confidence`,
+  `deadline`), `rule` the thresholds' name (`heard-1`), and `signals` `null` or the eleven
+  numbers and languages it was judged on: `speechMs` whole milliseconds, each other number
+  `null` where home kept none, the detected `language` `""` where it kept none, and
+  `expectedLanguage` `null` for a kind said in no one language. Every key is required and no other is taken.
+  `verdict` is `null` for a transcript kept before verdicts were, and may be absent. A Rust Rounds
+  or interview take home found silent (`nothing_said`) or never heard (`failed`) is filed with `text` `""`, `language`
+  `null` and `words` empty, so the week's routine stops waiting for it; any other transcript
+  needs text and a language. `src/__tests__/fixtures/home-mailbox-bodies.snapshot.json` holds
+  one body of each shape home's mailbox pass puts, and every one must be taken (MB7). Unlike the other folders, the Worker holds this
   shape itself, because the one thing a transcript must never be is audio: a body with any
   other key is `422`, a name that does not carry the body's `note` is `422`, and so is a body
   that carries audio or names a Drive file, with the reason (`a transcript carries no audio` or
@@ -456,10 +494,12 @@ transcript`, and one that names Drive with `a note names no Drive file`. A name 
   carry the body's `note` is `422`, and so is a body whose text as sent carries a `data:` URI, a
   Drive link or a run of 256 or more base64 characters, by the transcript's tests.
 - **A take ready for pickup** is
-  `{"schema":"some-ui.take-pickup/1","note","ref","heard","labels","readyAt","seq"}`
+  `{"schema":"some-ui.take-pickup/1","note","ref","heard","verdict","labels","readyAt","seq"}`
   (CONVEYOR3, #2875): the take's id (as its transcript's `note`), the shot it belongs to (as its
   transcript's `ref`, `<project>:<shot>:<take>`), what home heard in it (its newest transcript's
-  text when home first files the pickup, so home files one only once it has heard the take), its labels as home keeps them
+  text when home first files the pickup, so home files one only once it has heard the take),
+  what home made of that hearing (`verdict`, as a transcript's, `null` for one heard before
+  verdicts were), its labels as home keeps them
   from that move on (at most 8, each 1 to 32 printable characters with no space at either end,
   `[]` when it has none, never `null`), when it was moved to ready for pickup (the move's `at`, an instant) and that
   move's number on home (`seq`, from 1). A name holds one body for good, so home keeps the
@@ -500,6 +540,22 @@ Drive file: home keeps the audio`.
   in the list, a snip's record or a file, a `data:` URI or a run of 256 or more base64 characters anywhere is
   refused with `a snip list carries no picture: a capture makes it again`. The owner's marks on
   a snip are not in it: they are home's, kept by the snip's id (SNIPS3).
+- **A deploy ask** is
+  `{"schema":"some-ui.deploy-wanted/1","serial","commit","askedAt","by"}`: the release's serial
+  (a whole number from 1, the name's), the paulgsc/server `main` commit that carries that
+  `deploy/home/release.json` (40 lower-case hex digits), when it was asked (an instant) and who
+  asked (1 to 64 letters, digits or `_.:-`). Every key is required and no other is taken, so an
+  image, a digest or a command is `422` (`<key> is not part of a deploy ask`), and so is a body
+  that carries a `data:` URI or a long base64 run (`a deploy ask names a release by its serial
+and commit, nothing else`). Home acts on it only as "The deploy relay" says.
+- **A deploy record** is
+  `{"schema":"some-ui.deploy-applied/1","serial","commit","at","outcome","reason"}`: the
+  release the deploy tried (`main`'s current one, which for `refused` may not be the one an ask
+  named), when the deploy ended, its `outcome` and, unless it is `ready`, why, in 1 to 500
+  characters on one line with no space at either end. The outcome is `ready` (home serves it),
+  `rolled-back` (it did not come up, and the release before it serves), `stuck` (it did not come
+  up and nothing could be put back, so it needs the owner) or `refused` (nothing was replaced: an
+  ask home did not act on, a pull or a set that failed). A `ready` record carries no `reason`. No other key is taken.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -541,14 +597,9 @@ operation; it does not bill (see MB4).
   would take decades to fill without it.
 - Past a D1 daily limit its queries fail until 00:00 UTC; the Worker answers `503` for
   that time. The 07:52 Pacific run is far from that reset.
-- The site's pictures are the largest files here: each is held to 768 KiB, home encodes the
-  clip to fit, and only the newest of each kind is kept, so they hold at most 1.5 MiB of the
-  database. The Site Assets run reads each once per run, a few times a month.
 - D1 hands a BLOB back as an array of byte values, so reading a body near the 1 MiB cap costs
   CPU. I have not measured whether it fits in 10 ms; files are far below it in practice
-  (the sizes are under "What a put must satisfy"), except the site's clip, which is why a
-  picture is held to 768 KiB. The deploy that adds `site-assets` measures one read of a clip
-  near that bound before the site relies on it (C1072).
+  (the sizes are under "What a put must satisfy").
 
 - The bell (above) is a SQLite-backed Durable Object, the only kind Workers Free takes, and
   it stores nothing. Durable Objects Free: 100,000 requests and 13,000 GB-s of duration a
@@ -565,8 +616,11 @@ not spend D1 quota. Opening the bell runs no query at all.
 ## Gray-area invariants
 
 Each is written for review, one hunk at a time (`REVIEW.md`; `CLAUDE.md`, "Gray-area
-invariants"). One line of each is in the doc comment of `src/core.ts`. The sections below say
-how each was checked when this workspace landed.
+invariants"). One line of each is in the doc comment of the module that holds its fact: MB2's
+in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/shapes.ts`, `src/deploy-shapes.ts`, `src/routes.ts` and
+`src/core.ts`; MB3's in `src/authenticate.ts`; MB4's in `src/core.ts`; MB5's in `src/store.ts`
+and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/shapes.ts` and
+`src/index-shapes.ts`. The sections below say how each was checked when this workspace landed.
 
 **MB1 (retired): An item never changes, and leaves `item` only into `archived`.**
 
@@ -628,22 +682,20 @@ how each was checked when this workspace landed.
   so "only into `archived`" no longer holds. MB5 (below) carries the claim with that
   exception; everything MB1's checks found above still holds outside the `index` folder.
 
-**MB5: An item never changes, and leaves `item` only into `archived`, or, in a view folder (home's index, the site's pictures), once a newer one of its kind is live.**
+**MB5: An item never changes, and leaves `item` only into `archived`, or, in a view folder (home's index), once a newer one of its kind is live.**
 
 - _Claim:_ in `apps/mailbox`, no source file or migration updates or replaces an `item` row;
   the only statements that delete one are the archive's, which names only items whose row
   `archived` already holds with the SHA-256 the request named in `If-Match`, and a view
   put's, which drops only the items of the put's folder and kind older than the newest
-  (`DROP_OLDER_OF_KIND_SQL`, in the same batch as the put, for a folder in `VIEWS` only: `index`,
-  whose kind is its routine, and `site-assets`); and an archived name never takes
+  (`DROP_OLDER_OF_KIND_SQL`, in the same batch as the put, for a folder in `VIEWS` only: today
+  `index` alone, whose kind is its routine); and an archived name never takes
   other bytes. The adapter writes `item` with an `INSERT … ON CONFLICT
 (folder, name) DO NOTHING` (a put adds nothing under an archived name, in the same
   statement) and those `DELETE`s. `item` carries three triggers: `BEFORE UPDATE` aborts;
   `item_leaves_only_into_archived` aborts a `DELETE` unless `archived` holds a row with the
   item's `seq`, folder, name and SHA-256, or the item is in `index` and a greater-named
-  `index` item of the same routine (the name less its last 24 characters) is live, or it is
-  in `site-assets` and a greater-named `site-assets` item of the same kind (the name less its
-  last 23 characters) is live;
+  `index` item of the same routine (the name less its last 24 characters) is live;
   `item_keeps_an_archived_name` aborts an `INSERT`
   of other bytes under an archived name. `archived` and `restored` carry triggers that abort
   every `UPDATE` and `DELETE`. The only other delete is of an answered ask in `wanted`, and
@@ -652,8 +704,9 @@ how each was checked when this workspace landed.
   migration that drops a trigger or one of the tables included, other than `0003_folders.sql`'s
   rebuild, which recreates them, `0004_index_view.sql`, which recreates
   `item_leaves_only_into_archived` with the index's exception alone, and
-  `0005_site_assets_view.sql`, which recreates it with the index's and the site's pictures'
-  exceptions alone); that widens either exception past its folder or past items a newer one of
+  `0005_site_assets_view.sql`, which recreated it with the index's and the site's pictures'
+  exceptions alone, and `0006_drop_site_assets_view.sql`, which recreates it with the index's
+  exception alone again); that widens that exception past its folder or past items a newer one of
   the same kind outranks, or changes `DROP_OLDER_OF_KIND_SQL` likewise, runs it outside the
   put's batch, adds a folder to `VIEWS` or changes a stamp length there so it no longer matches
   the trigger's; that deletes or moves the
@@ -664,7 +717,7 @@ how each was checked when this workspace landed.
   `src/` or `migrations/`; that changes `put`'s `INSERT_SQL` away from `DO NOTHING` or drops
   its `NOT EXISTS (… archived …)` condition; that drops the `sha256 = ?3` condition from
   `ARCHIVE_SQL` or `DROP_BYTES_SQL`, drops the latter's `seq IN (SELECT seq FROM archived …)`,
-  or runs the two outside one batch; that lets `archive` in `core.ts` pass anything but the
+  or runs the two outside one batch; that lets `archive` in `archiving.ts` pass anything but the
   `If-Match` hash as that SHA-256; that rebuilds `item` again other than as `0003_folders.sql`
   does (every row and seq copied, the sequence carried past every archived seq, all three
   triggers recreated in the same migration); or that deletes or loosens the trigger cases, the
@@ -699,19 +752,26 @@ how each was checked when this workspace landed.
   index's clause word for word and adds the pictures' with 23; `store.test.ts` has a trigger
   case that lets a picture go only while a newer one of its kind is live in `site-assets`
   (the same name in `brief` does not count), and runs the picture put against both stores.
+  _Checked at the site's pictures' removal (`0006_drop_site_assets_view.sql`, the owner's
+  comment on [#3401](https://github.com/paulgsc/some-ui/issues/3401), 2026-11-23, that a GitHub
+  job draws the site's pictures from mock telemetry; it moves C1071):_ `VIEWS` holds `index`
+  alone (24), and `store.ts` still has three `DELETE`s; 0006 recreates the trigger with the
+  index's clause word for word as 0004 and 0005 have it and no other; after every migration
+  `item` has the same three triggers; `store.test.ts`'s trigger case shows a `site-assets` item
+  no longer leaves while a newer one of its kind is live, as a `brief` one never did, and its
+  scan exempts 0006's drop as it does 0004's and 0005's.
 
 **MB2: Roles.**
 
-- _Claim:_ the `ROLES` table in `src/core.ts` is the only place a token is mapped to what it
+- _Claim:_ the `ROLES` table in `src/roles.ts` is the only place a token is mapped to what it
   may do, `listen` is `true` for `home` and only `home` (the bell, MBP1,
   [#2142](https://github.com/paulgsc/some-ui/issues/2142): "the bell is `home`'s only"), and
-  it holds exactly four roles: `routine` (get every folder but `site-assets`, put `brief`, `scene`,
-  `drama`, `run`, `leetype` and `picked`, ask every folder but `index`, `reflection`, `prompt`,
-  `feedback`, `pickup` and `snips`), `home`
-  (get `brief`, `scene`, `drama`, `run`, `leetype` and `picked`, put `decisions`, `scout`, `opened`,
-  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `site-assets`), `archive` (get every folder
-  but `site-assets`, move every folder but `index`, `snips` and `site-assets`) and `pages` (get
-  `site-assets` only). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
+  it holds exactly three roles: `routine` (get every folder, put `brief`, `scene`,
+  `drama`, `run`, `leetype`, `picked` and `deploy`, ask every folder but `index`, `reflection`, `prompt`,
+  `feedback`, `pickup`, `snips`, `deploy` and `deployed`), `home`
+  (get `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`, put `decisions`, `scout`, `opened`,
+  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder,
+  move every folder but `index`, `snips`, `deploy` and `deployed`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
   `opened` 2026-10-24; `leetype` and `leetype-log` 2026-10-24 too; `transcript` 2026-10-25;
   `index` 2026-10-31, paulgsc/server#509, and kept out of `ask` and `move` the same day, since
   it is a view and not a record; `reflection` 2026-10-26, paulgsc/some-ui#2174 decision D2, and
@@ -724,7 +784,10 @@ how each was checked when this workspace landed.
   mailbox for the routine, kept out of `ask` and `move` by the owner's ruling of 2026-11-21 that
   home keeps no copy of what a capture can make again, `C946`; `site-assets` and the `pages` role
   2026-11-22, the owner's "yes" on #3415 that home sends pictures of its dashboards to GitHub for
-  the public site, kept out of `ALL`, `ask` and `move` because the pictures are a view, C1071).
+  the public site, kept out of `ALL`, `ask` and `move` because the pictures are a view, C1071,
+  and both removed 2026-11-23 when the owner moved that story, #3401, so a GitHub job draws the
+  pictures from mock telemetry); `deploy` and `deployed` 2026-12-05, #3677, `C1701` (above, "The
+  deploy relay"), kept out of `ask`, `move` and `HOME_READS`).
   The routine's `brief` also takes its one-time backfill: a Jobs decisions or
   scouts file under its Drive name, only as the phone names one (`sharedDay`: a real calendar
   day, a decisions share number from 2 to 99, a scouts stamp at a real time) and only for a
@@ -748,7 +811,7 @@ how each was checked when this workspace landed.
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
 - _Falsified by_ a hunk that adds, removes or renames a role; adds a folder to, or removes one
-  from, any role's `get`, `put`, `ask` or `move` list (`HOME_READS` is home's `get`); sets
+  from, any role's `get`, `put`, `ask` or `move` list (`HOME_READS` and `deploy` are home's `get`); sets
   `listen` to `true` for any role but `home`, or loosens or removes `listen`'s `grant.listen`
   check, or lets `handle` reach `deps.bell` other than through `listen` and `ring`; changes which secret a role reads, or
   lets `authenticate` read another secret or accept an unset, empty or shared one; edits,
@@ -765,10 +828,23 @@ how each was checked when this workspace landed.
   loosens the `picked` name or `pickedRefusal` (a key beyond `schema`, `note`, `seq` and
   `issue`), loosens the `snips` name or `snipsRefusal` (a key beyond the manifest's, a
   record's or a file's own, a name that does not carry `commit` and the run, or a `data` other than
-  `sample`), or adds `snips` to `RECORDS`, `ASKED` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
-  or removes `kindOf`'s reading of `also`; when the PR description does not name the owner's
+  `sample`), or adds `snips` to `RECORDS`, `ASKED` or the archive role's `move`, loosens the `deploy` or
+  `deployed` name or `deployWantedRefusal` or `deployAppliedRefusal` (`deploy-shapes.ts`: a key
+  beyond `schema`, `serial`, `commit`, `askedAt` and `by` in an ask, or beyond `schema`,
+  `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
+  carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), or adds `deploy` or
+  `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
+  or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
+  `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
+  `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
+  `grant.role`; or loosens `shapeRefusal` or `carriesRefusal` (`shape-checks.ts`), or an
+  index routine's rules (`index-shapes.ts`); when the PR description does not name the owner's
   decision to do so.
-- _Scope:_ `apps/mailbox/src/core.ts` and `wrangler.jsonc`.
+- _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
+  `core.ts` (`serve`, `listen`, `handle`), `routes.ts` (`METHODS`), `ring.ts` (`ring`),
+  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts` and `deploy-shapes.ts` (each kind's refusal),
+  `index-shapes.ts`, `shape-checks.ts`, `body.ts` (`bodyOf`), `items.ts` (`read`, `write`)
+  and `archiving.ts` (`archive`, `restore`, `ask`); and `wrangler.jsonc`.
 - _Why not enforced:_ `__tests__/core.test.ts` pins today's matrix (every role against every
   folder and method), but a hunk that changes the table and the test together passes it. A test
   cannot know the owner agreed.
@@ -900,6 +976,26 @@ how each was checked when this workspace landed.
   (`PICTURE_MAX_BYTES`, refused before more is read), is refused and one at the cap is taken;
   that home reads none back; that no role archives a picture, lists it as archived or asks it
   back; and that the pages role's bell is `403`.
+  _Checked at the site's pictures' removal (the owner's comment on
+  [#3401](https://github.com/paulgsc/some-ui/issues/3401), 2026-11-23; it moves C1071):_ `ROLES`
+  has three entries again, `routine`, `home` and `archive`; `Tokens`, `Role` and the Worker's
+  `Env` name no `pages` or `PAGES_TOKEN`; `Folder` has no `site-assets`, and `FOLDERS` no
+  picture rules, so every put is JSON under its schema; `core.test.ts`'s token cases list the
+  three secrets, and its picture cases are gone with the folder.
+  _Checked at the split by job (the owner's C1660, 2026-11-29, that every god file splits):_
+  `ROLES` moved out of `core.ts` into `roles.ts` with the same three grants and every list
+  unchanged, now keyed by `Role`, so a role with no grant does not compile; `authenticate`
+  (`authenticate.ts`) reads only `ROLES`' `token`s, in the same order; `serve` and `listen`
+  stayed in `core.ts` with the same `may` and `grant.listen` checks; `METHODS` moved to
+  `routes.ts` unchanged; `FOLDERS`, `kindOf`, `sharedDay`, `FIRST_SHARED` and `DRIVE_ONLY_ENDED`
+  moved to `folders.ts` unchanged, `FOLDERS` now keyed by `Folder`, so a folder with no rules does
+  not compile; each kind's refusal moved to `shapes.ts` (home's index's to `index-shapes.ts`)
+  unchanged; `core.test.ts` passes unchanged but for its imports.
+  _Checked at the deploy relay amendment (2026-12-05, #3677, `C1701`):_ `ROLES` has three
+  entries; the routine puts `deploy` and home may not, home puts `deployed` and the routine may
+  not, home reads `deploy` and not `deployed`, the archive role reads both and moves neither,
+  and no role lists either as archived or asks one back; `RINGS` is unchanged;
+  `core.test.ts`' "the deploy relay" pins each of those and every refusal.
 
 **MB3: No token reaches the repo or a log.**
 
@@ -927,7 +1023,7 @@ how each was checked when this workspace landed.
 
 **MB6: A ring carries only a folder name.**
 
-- _Claim:_ the only message the bell sends home is `ringMessage(folder)` in `src/core.ts`,
+- _Claim:_ the only message the bell sends home is `ringMessage(folder)` in `src/ring.ts`,
   `{"ring":"<folder>"}`, for a folder in `RINGING`; nothing of an item (its name, bytes,
   SHA-256, size, putter or time) reaches a ring.
 - _Falsified by_ a hunk that adds a key or a value to what `ringMessage` returns, or makes it
@@ -938,7 +1034,9 @@ how each was checked when this workspace landed.
   outside `RINGING`, or widens `RINGING` past `RINGS` and `ASKED`; that changes `BellPort`'s
   `ring` or the `Bell` object's `ring` to take anything but a folder; or that deletes
   or loosens the ring cases in `__tests__/core.test.ts` or `__tests__/listeners.test.ts`.
-- _Scope:_ `apps/mailbox/src` (`core.ts`, `bell.ts`, `listeners.ts`, `index.ts`).
+- _Scope:_ `apps/mailbox/src` (`ring.ts`, `roles.ts` (`ASKED` and `HOME_READS`, which
+  `RINGING` is built from), `core.ts`, `items.ts`, `archiving.ts`, `bell.ts`, `listeners.ts`,
+  `index.ts`).
 - _Why not enforced:_ the types hold half of it: `ring` and `ringMessage` take a `Folder`, so
   a name or a body cannot be passed where a folder goes, and the tests pin the message
   exactly. A hunk that changes the message and its test together passes both, and a socket
@@ -948,7 +1046,10 @@ how each was checked when this workspace landed.
   is `ringAll`'s, of `ringMessage`; `RINGING` is `RINGS` and `ASKED`; `core.test.ts` pins
   `{"ring":"brief"}` byte for byte and `listeners.test.ts` that `index` reaches no one; under
   `wrangler dev` a `home` socket got exactly `{"ring":"brief"}` after a routine put to
-  `brief` and nothing after home's put to `decisions`.
+  `brief` and nothing after home's put to `decisions`. _Checked at the split by job (C1660):_
+  `ringMessage`, `RINGS`, `RINGING`, `PING`, `PONG`, `REPLACED`, `BellPort` and the best-effort
+  `ring` moved unchanged to `ring.ts`; the only callers of `ring` are `write` (`items.ts`) and
+  `ask` (`archiving.ts`), as before; `bell.ts` and `listeners.ts` import from `ring.ts`.
 
 **MB4 (not reviewable): The Cloudflare account has no payment method.** It is account state, so
 no diff can show it. It is listed so a reviewer knows the cost model rests on it. With a card
@@ -986,9 +1087,7 @@ asks.
 4. Make three long random tokens, for example `openssl rand -base64 32` three times, and run
    `pnpm --filter @some-ui/mailbox exec wrangler secret put ROUTINE_TOKEN` and the same with
    `HOME_TOKEN` and `ARCHIVE_TOKEN`. An `ARCHIVE_TOKEN` left unset only means nothing is
-   archived. A fourth, `PAGES_TOKEN`, is for the public site's pictures (C1071): put the same
-   value in GitHub (Settings → Secrets and variables → Actions → `MAILBOX_PAGES_TOKEN`). Left
-   unset, the site keeps its drawings.
+   archived.
 5. `pnpm --filter @some-ui/mailbox exec wrangler deploy`, and note the URL,
    `https://some-ui-mailbox.<subdomain>.workers.dev`.
 6. Smoke test with the routine's token:
@@ -1007,11 +1106,11 @@ Run step 3 again, then step 5, from `origin/main`: `migrations apply` runs only 
 migrations it has not applied, and a migration that fails is rolled back whole. Apply a new
 migration before deploying the code that needs it: `0004_index_view.sql` (the index keeps only
 the latest) must be in before the Worker whose index put drops the one before, or that put
-fails with `503` until it is. Likewise `0005_site_assets_view.sql` (the site's pictures keep
-only the newest of each kind) goes in before the Worker that takes a picture. After that
-deploy, and before `MAILBOX_PAGES_TOKEN` is set in GitHub, put a clip of about 760 KiB with
-`HOME_TOKEN` and read it back with `PAGES_TOKEN`, watching its CPU time in `wrangler tail`: a
-read over Workers Free's 10 ms means the cap comes down before the site relies on it (C1072).
+fails with `503` until it is. `0005_site_assets_view.sql` added the site's pictures' case to
+that trigger, and `0006_drop_site_assets_view.sql` takes it out again with the folder (#3401):
+home never put a picture, so either order of 0006 and the Worker without `site-assets` is
+safe. If `PAGES_TOKEN` was ever put, `wrangler secret delete PAGES_TOKEN` removes it, and
+`MAILBOX_PAGES_TOKEN` can go from GitHub's Actions secrets; nothing reads either now.
 For archiving (`0002_archive.sql`), also put `ARCHIVE_TOKEN` (step 4) and give the
 same value to home as `MAILBOX_ARCHIVE_TOKEN`.
 
@@ -1028,11 +1127,18 @@ pnpm --filter @some-ui/mailbox knip
 pnpm --filter @some-ui/mailbox deploy:dry  # bundles the Worker; needs no account
 ```
 
-- `src/core.ts` is the request-to-answer logic with no I/O; `src/store.ts` is the storage port
-  and the D1 adapter; `src/listeners.ts` is the bell's rules over the hibernation API's
-  sockets and `src/bell.ts` the Durable Object that binds them; `src/index.ts` only wires the
-  bindings in.
-- `core.test.ts` runs all of `core.ts` against an in-memory store. `store.test.ts` applies the
+- The request-to-answer logic has no I/O; everything comes in as `Deps` (`src/deps.ts`).
+  `src/core.ts`'s `handle` authenticates a request (`src/authenticate.ts`, over `src/roles.ts`'s
+  `ROLES`) and sends it through its route (`src/routes.ts`) to a listing (`src/listing.ts`), a
+  live item's read or put (`src/items.ts`), or an archive, put back or ask (`src/archiving.ts`).
+  A put's body is read and checked in `src/body.ts`, against its folder's rules
+  (`src/folders.ts`) and its kind's shape (`src/shapes.ts`, `src/index-shapes.ts`, both built
+  from `src/shape-checks.ts`). `src/ring.ts` is the bell's protocol; `src/answer.ts`,
+  `src/digest.ts` and `src/unreachable.ts` are small helpers.
+- `src/store.ts` is the storage port and the D1 adapter; `src/listeners.ts` is the bell's rules
+  over the hibernation API's sockets and `src/bell.ts` the Durable Object that binds them;
+  `src/index.ts` only wires the bindings in.
+- `core.test.ts` runs all of `handle` against an in-memory store. `store.test.ts` applies the
   real migration to real SQLite (sql.js) and runs one set of cases against the in-memory store
   and the D1 adapter, so the stand-in cannot drift from the real one.
 - The tests use sql.js rather than `@cloudflare/vitest-pool-workers`: that pool needs

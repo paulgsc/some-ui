@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { AT, run, started } from "@soundbites/lib/project/__tests__/fixture"
-import { initialStudioState } from "@soundbites/lib/studio/machine"
+import { initialStudioState } from "@soundbites/lib/studio/state"
 import type { TimeEvent } from "@soundbites/lib/studio/time-log"
 import {
   logBetween,

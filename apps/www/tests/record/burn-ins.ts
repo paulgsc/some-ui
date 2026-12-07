@@ -8,7 +8,7 @@
  * The page holds `@some-ui/burn-ins`' recording protocol (its
  * `runtime/record.ts`): `check` finds any two of a video's burn-ins that
  * would draw in one place at once in its frame, `load` checks a burn-in for
- * the video's frame and shows it on a stage that size,
+ * the video's frame in its scene's layout and shows it on a stage that size,
  * `seek` shows a moment and answers once it is painted with its fonts, with
  * a key for the picture. For each frame of the burn-in this seeks to that frame's exact
  * time (`frame / fps`, never rounded), captures the picture with
@@ -22,6 +22,8 @@ import { once } from "node:events"
 import { mkdir } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
 import type { Browser, Page } from "@playwright/test"
+import { isFitProblem } from "@some-ui/burn-ins"
+import { notDrawnLines } from "@some-ui/video-render"
 import type { BurnInRequest, Rendered } from "@some-ui/video-render"
 import { renderFolder } from "@some-ui/video-render/node"
 
@@ -89,6 +91,7 @@ async function load(page: Page, r: BurnInRequest): Promise<Loaded> {
     design: r.design,
     params: r.params,
     frame: { width: r.frame.width, height: r.frame.height },
+    layout: r.layout,
   })
   if (!isLoaded(loaded)) throw new Error("the recorder's page did not answer")
   return loaded
@@ -118,6 +121,8 @@ function burnInChecker(
         params: r.params,
         startFrame: r.startFrame,
         frames: r.frames,
+        layout: r.layout,
+        layouts: r.layouts,
       })),
       fps: first.frame.fps,
       frame: { width: first.frame.width, height: first.frame.height },
@@ -133,7 +138,8 @@ function burnInChecker(
 
 /**
  * The renderer's `recordBurnIn` port over a page `openRecorder` opened, for
- * the video in `root`. Says why on `report` when a burn-in can't be drawn.
+ * the video in `root`. Says why on `report` when a burn-in can't be drawn,
+ * and, when it doesn't fit the frame, which scenes (`notDrawnLines`).
  */
 function burnInRecorder(
   page: Page,
@@ -144,7 +150,16 @@ function burnInRecorder(
     const name = `the ${r.kind} burn-in (${r.design})`
     const loaded = await load(page, r)
     if (!loaded.ok) {
-      for (const p of loaded.problems) report(p)
+      // One that doesn't fit its frame never will, drawn from the same
+      // bytes by the same image: said so, with its scenes, home holds it
+      // rather than trying it again every hour (CHEAT).
+      const { problems } = loaded
+      for (const line of notDrawnLines(
+        r.scenes,
+        problems,
+        problems.some(isFitProblem)
+      ))
+        report(line)
       return false
     }
     const size = { width: r.frame.width, height: r.frame.height }

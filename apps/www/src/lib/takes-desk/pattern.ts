@@ -110,6 +110,11 @@ export type PatternTakesPorts = {
   owner?: MicOwner | undefined
   /** The microphone's deadlines unless a test gives its own. */
   deadlines?: TakeDeadlines | undefined
+  /**
+   * How often a take's level and time are read, the kit's own unless a test
+   * gives its own: one that runs a whole minute ticks less often (SBT1).
+   */
+  tickMs?: number | undefined
 }
 
 /** The takes as the pattern lists them, newest first. */
@@ -241,6 +246,7 @@ export function createPatternTakes(
       now: ports.now,
       owner: ports.owner,
       deadlines: ports.deadlines,
+      tickMs: ports.tickMs,
       player: ports.player,
       keep: (take, answers, supersedes, done) => {
         if (full()) {
