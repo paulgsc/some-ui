@@ -1,0 +1,18 @@
+{
+  "id": "C1881",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/websocket/game_live/offer.rs",
+    "server:crates/nfl_feed/src/summary.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "offer::game_at reads a game's teams and kickoff from its summary's header (kept by the bite's time, or else its newest) when no scoreboard kept by then lists the game. nfl_feed's Summary gains home, away and kickoff for it. A bite placed in a game postponed past ESPN's roll, or by a board home kept only after the bite, is then matched rather than left unmatched; a bite said with a game's id in the same case is helped too.",
+  "options": [
+    "fall back to the summary's header for teams and kickoff (chosen)",
+    "leave such a bite unmatched, as game_at returned None before"
+  ],
+  "gray": "game_at's contract was the newest scoreboard by the bite's time; widening it to the summary changes what every caller, the bites said with a game's id included, gets for a game no board lists. No check or earlier decision settled whether to.",
+  "undo": "Record a call that moves this one; revert offer::game_at's summary fallback and drop Summary's home, away and kickoff.",
+  "refs": ["server#1400", "server#1388", "#2074", "#3721"]
+}
