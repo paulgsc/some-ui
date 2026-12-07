@@ -84,19 +84,19 @@ export function spanEnd(
 const later = (a: CheckIn, b: CheckIn): boolean =>
   a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.seq > b.seq
 
-// A session reported while still under way runs through now: its end is
-// not yet known. One already left, as every sitting home recorded is, ends
-// where it ends.
+// The recorded session at `m`. Before now, any that covers it: a sitting
+// covers the minute it was last left. At now, only one reported while still
+// under way, which runs through now as its end is not yet known: one already
+// left, as every sitting home recorded is, is no longer Now, though it covers
+// this minute, and a live check-in or a fact shows instead.
 const sessionAt = (world: World, m: Minute): Recorded | undefined =>
-  world.happened.recorded.find(
-    (r) =>
-      covers({ from: r.from, until: r.from + r.minutes }, m) ||
-      (m === world.now &&
-        r.running === true &&
-        r.reached !== "finished" &&
-        r.from + r.minutes === world.now &&
-        r.from < m)
-  )
+  world.happened.recorded.find((r) => {
+    const until = r.from + r.minutes
+    if (m !== world.now) return covers({ from: r.from, until }, m)
+    return (
+      r.running === true && r.reached !== "finished" && r.from < m && m <= until
+    )
+  })
 
 /** Where a live check-in ends without a recorded session: its own end, or the next live check-in. */
 export function saidUntil(
