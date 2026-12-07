@@ -66,6 +66,38 @@ describe("CLN2: the reminder reads Clock's day as Clock shows it", () => {
     expect(first.done).toBe(false)
   })
 
+  it("a practice corrected to another at the same minute is no longer done", () => {
+    const first = day.planned.at(0)
+    if (first === undefined) throw new Error("nothing planned")
+    const other = first.practice === "topik" ? "interview" : "topik"
+    const from = MON * DAY + 6 * 60
+    const was = said({
+      from,
+      until: from + 30,
+      kind: "practice",
+      practice: first.practice,
+      recordedAt: from + 30,
+    })
+    const corrected = said({
+      from,
+      until: from + 30,
+      kind: "practice",
+      practice: other,
+      recordedAt: from + 60,
+    })
+    const read = clockDay(
+      {
+        ...known,
+        happened: { ...known.happened, checkIns: [was, corrected] },
+      },
+      at(MON, 12),
+      CLOCK_POLICY
+    )
+    expect(read.planned.find((p) => p.practice === first.practice)?.done).toBe(
+      false
+    )
+  })
+
   it("a minute and its instant agree", () => {
     expect(minuteOf(instantOf(at(MON, 19, 25)))).toBe(at(MON, 19, 25))
   })

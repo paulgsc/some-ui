@@ -15,7 +15,7 @@
     "keep the fixed quiet hours and the app's study sessions beside Clock's day"
   ],
   "gray": "It changes when the phone interrupts the owner. No check or earlier decision says whether a plan should replace the session reminder, or how long into a planned hour a reminder still helps.",
-  "undo": "Pass no Clock day in plan-next.ts (clock: null) and the reminder is as before Clock.",
+  "undo": "Have readClockDay (plan-next.ts) return null. Both the scheduled nudge and the settings' status line then read no Clock day, and the reminder is as it was before Clock.",
   "refs": [
     "#3703",
     "#3713"

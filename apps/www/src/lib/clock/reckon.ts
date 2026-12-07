@@ -13,6 +13,7 @@ import type {
   Kind,
   Minute,
   PlanVersion,
+  PracticeId,
   PredictorId,
   Span,
 } from "@/lib/clock/types"
@@ -152,23 +153,24 @@ export function practiceOn(
   return {
     planned,
     done: sessions.length,
-    inPlannedHour: sessions.filter(isPlanned).length,
+    inPlannedHour: sessions.filter((x) => isPlanned(x.from)).length,
     skipped: world.happened.skips.filter((k) => dayOf(k.hour) === kept.day)
       .length,
   }
 }
 
 /**
- * The practice sessions started on `day`, up to now: each one an app
- * recorded, and each one the owner said that is still in force and that no
- * recorded session of the same practice falls inside. Only the day's own
- * check-ins are checked for whether they still hold.
+ * The practice sessions started on `day`, up to now, each with its start and
+ * practice: each one an app recorded, and each one the owner said that is
+ * still in force and that no recorded session of the same practice falls
+ * inside. Only the day's own check-ins are checked for whether they still
+ * hold.
  */
 export function sessionsOn(
   day: Day,
   world: World,
   factAt: (m: Minute) => Observed = liveFacts(world)
-): ReadonlyArray<Minute> {
+): ReadonlyArray<{ readonly from: Minute; readonly practice: PracticeId }> {
   const onDay = (m: Minute): boolean => dayOf(m) === day
   const { recorded, checkIns } = world.happened
   // Practice the owner said counts only where the app recorded no session of
@@ -192,13 +194,17 @@ export function sessionsOn(
     return false
   }
   return [
-    ...recorded.map((r) => r.from).filter(onDay),
+    ...recorded
+      .filter((r) => onDay(r.from))
+      .map(({ from, practice }) => ({ from, practice })),
     ...checkIns
       .filter(
         (c) =>
           c.kind === "practice" && onDay(c.from) && inForce(c) && !recordedIn(c)
       )
-      .map((c) => c.from),
+      .flatMap(({ from, practice }) =>
+        practice === undefined ? [] : [{ from, practice }]
+      ),
   ]
 }
 

@@ -116,6 +116,14 @@ describe("CLN1: with Clock, a nudge comes only as a planned hour starts, and nam
     expect(done).toEqual({ kind: "silent", reason: "studied-today" })
   })
 
+  it("leaving a few minutes into a planned hour still nudges, a minute on", () => {
+    const next = nextNudge(
+      { sessions: [], preferences: PREFS, lastNudgeAt: null, clock: CLOCK },
+      at(19, 5)
+    )
+    expect(next?.at).toEqual(at(19, 6))
+  })
+
   it("plans nothing ahead: no nudge to schedule", () => {
     expect(
       nextNudge(

@@ -26,14 +26,7 @@ function doneOn(
   policy: ClockPolicy
 ): ReadonlySet<PracticeId> {
   const world = { facts: known.facts, happened: known.happened, policy, now }
-  const starts = new Set(sessionsOn(day, world))
-  const { recorded, checkIns } = known.happened
-  return new Set([
-    ...recorded.filter((r) => starts.has(r.from)).map((r) => r.practice),
-    ...checkIns
-      .filter((c) => c.kind === "practice" && starts.has(c.from))
-      .flatMap((c) => (c.practice === undefined ? [] : [c.practice])),
-  ])
+  return new Set(sessionsOn(day, world).map((x) => x.practice))
 }
 
 /** The day ahead of `now` as the reminder reads it. */
