@@ -105,7 +105,7 @@ export const SILENT_REASON_LABEL: Record<NudgeSilentReason, string> = {
   "session-in-progress": "A session is already running.",
   "studied-today": "You've already studied today.",
   "nothing-prepared": "No session is prepared and waiting.",
-  "not-planned-now": "Clock planned no practice for this hour.",
+  "not-planned-now": "No practice is due this hour in Clock's plan.",
   "cooling-down": "You were reminded recently.",
 }
 

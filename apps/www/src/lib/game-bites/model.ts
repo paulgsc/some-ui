@@ -3,11 +3,16 @@
  * record: every bite and what home is told of it. Pure; `./runtime` keeps
  * it in this device's storage and the audio on a shelf of its own.
  *
- * Append-only but for Undo: a bite is added once, and only a bite still
- * held back (`holdUntil` not yet reached) can be said again (`amended`) or
- * thrown away (`undone`). Once its hold has run out it is the voice lane's
- * to copy for home (`lib/home-link/voice-copy`). Once home holds it, the
- * record says since when (`homeSince`), and `./runtime` lets its audio go.
+ * Append-only: a bite is added once, and only a bite still held back can
+ * be said again (`amended`) or thrown away (`undone`), which leaves a mark
+ * of its id and when in its place (`UndoneMark`, C1826). Once
+ * its hold has run out, the store notes it on its way (`went`, `wentAt`),
+ * and it is the voice lane's to copy for home (`lib/home-link/voice-copy`)
+ * and on its way for good: what the device's clock does after that
+ * changes nothing (GWB25, #3726). This is the record's: a bite held by the
+ * store to try again, never offered home, still reads its hold off the
+ * clock. Once home holds it, the record says since
+ * when (`homeSince`), and `./runtime` lets its audio go.
  */
 import type { Salvaged } from "@some-ui/core-utils"
 import {
@@ -30,20 +35,49 @@ export type GameBitesEvent =
     }
   | { readonly kind: "released"; readonly id: string }
   | { readonly kind: "undone"; readonly id: string }
+  /** Every bite whose hold has run out by `now` starts on its way. */
+  | { readonly kind: "went" }
 
 /** Why an event was refused: the bite is unknown, or no longer held back. */
 export type Refusal = "unknown" | "on-its-way"
 
-/** Whether `bite` may start on its way home at `now`. */
-export function isReady(bite: KeptBite, now: number): boolean {
-  return bite.holdUntil <= now
+/** Whether `bite` is on its way home: noted so, or held by home. */
+export function isReady(bite: StoredBite): boolean {
+  return bite.wentAt !== undefined || bite.homeSince !== undefined
+}
+
+/** Whether `bite`'s hold has run out by `now`, and it is not yet noted on its way. */
+export function isDue(bite: StoredBite, now: number): boolean {
+  return !isReady(bite) && bite.holdUntil <= now
+}
+
+/** `bites` with every one whose hold has run out by `now` noted on its way. */
+function went(
+  bites: ReadonlyArray<StoredBite>,
+  now: number
+): ReadonlyArray<StoredBite> {
+  return bites.some((b) => isDue(b, now))
+    ? bites.map((b) => (isDue(b, now) ? { ...b, wentAt: now } : b))
+    : bites
 }
 
 /**
- * The record after `event` at `now`, or why it was refused. Keeping a bite
- * already kept changes nothing.
+ * The record after `event` at `now`, or why it was refused. Every step
+ * first notes on its way the bites whose hold has run out, and after it
+ * too (a bite kept past its hold), so whatever is decided is decided on
+ * what the record says, and a clock that goes back later changes nothing.
+ * Keeping a bite already kept changes nothing.
  */
 export function stepGameBites(
+  bites: ReadonlyArray<StoredBite>,
+  event: GameBitesEvent,
+  now: number
+): ReadonlyArray<StoredBite> | Refusal {
+  const next = stepOnce(went(bites, now), event, now)
+  return typeof next === "string" ? next : went(next, now)
+}
+
+function stepOnce(
   bites: ReadonlyArray<StoredBite>,
   event: GameBitesEvent,
   now: number
@@ -53,19 +87,21 @@ export function stepGameBites(
       ? bites
       : [...bites, event.bite]
   }
+  // Noted already, before this step.
+  if (event.kind === "went") return bites
   if (event.kind === "home-holds") {
     // Only a bite on its way can be held by home, and the first answer's
     // time stays: a later one changes nothing.
     const marked = (b: StoredBite): boolean =>
-      b.homeSince === undefined && isReady(b, now) && event.ids.has(b.id)
+      b.homeSince === undefined && isReady(b) && event.ids.has(b.id)
     return bites.some(marked)
       ? bites.map((b) => (marked(b) ? { ...b, homeSince: now } : b))
       : bites
   }
   const bite = bites.find((b) => b.id === event.id)
   if (bite === undefined) return "unknown"
-  // A bite home holds is on its way for good, even if the clock goes back.
-  if (bite.homeSince !== undefined || isReady(bite, now)) {
+  // A bite on its way is on its way for good, whatever the clock does.
+  if (isReady(bite)) {
     // Releasing what is already on its way is no change, and no refusal.
     return event.kind === "released" ? bites : "on-its-way"
   }
@@ -78,7 +114,9 @@ export function stepGameBites(
       )
     }
     case "released": {
-      return bites.map((b) => (b === bite ? { ...b, holdUntil: now } : b))
+      return bites.map((b) =>
+        b === bite ? { ...b, holdUntil: now, wentAt: now } : b
+      )
     }
     case "undone": {
       return bites.filter((b) => b !== bite)
@@ -107,9 +145,56 @@ function isBite(value: unknown): value is StoredBite {
     isNumber(value.durationMs) &&
     isFields(value.fields) &&
     isNumber(value.holdUntil) &&
-    (value.homeSince === undefined || isNumber(value.homeSince))
+    (value.homeSince === undefined || isNumber(value.homeSince)) &&
+    (value.wentAt === undefined || isNumber(value.wentAt))
   )
 }
+
+/**
+ * What an Undo leaves in the record of a bite it threw away (GWB26, C1826):
+ * its id and when, never its fields or audio. The record only grows: an old
+ * copy of it is read against these, so an undone bite never comes back.
+ */
+export type UndoneMark = { readonly id: string; readonly undoneAt: number }
+
+/** A mark has no hold: a bite always has one, so no bite reads as a mark. */
+export function isMark(value: unknown): value is UndoneMark {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isNumber(value.undoneAt) &&
+    value.holdUntil === undefined
+  )
+}
+
+/** The record as kept: its bites, and the marks of those undone. */
+export type BitesRecord = {
+  readonly bites: ReadonlyArray<StoredBite>
+  readonly marks: ReadonlyArray<UndoneMark>
+}
+
+/** A record's entries, each a bite or an Undo's mark. */
+export function splitRecord(
+  entries: ReadonlyArray<StoredBite | UndoneMark>
+): BitesRecord {
+  return {
+    bites: entries.filter((entry): entry is StoredBite => !isMark(entry)),
+    marks: entries.filter(isMark),
+  }
+}
+
+/**
+ * The stored record entry by entry (GB2): every bite and mark this build
+ * can read, `whole` when that is all of them; null for a value that is not
+ * a list.
+ */
+export const readBitesRecord: (
+  raw: string
+) => Salvaged<Array<StoredBite | UndoneMark>> | null = onJson(
+  salvageList(
+    (value): value is StoredBite | UndoneMark => isBite(value) || isMark(value)
+  )
+)
 
 /** One bite as `JSON.stringify` wrote it, or null for one this build cannot read. */
 export function readBite(raw: string): StoredBite | null {
@@ -118,7 +203,7 @@ export function readBite(raw: string): StoredBite | null {
 }
 
 /**
- * The stored record entry by entry (GB2): every bite this build can read,
+ * The keeping notes entry by entry (GB2): every bite this build can read,
  * `whole` when that is all of them; null for a value that is not a list.
  */
 export const readGameBites: (
@@ -134,7 +219,7 @@ export function unreadableEntries(raw: string): ReadonlyArray<string> | null {
   const value = jsonOf(raw)
   if (!Array.isArray(value)) return null
   return value
-    .filter((entry) => !isBite(entry))
+    .filter((entry) => !isBite(entry) && !isMark(entry))
     .map((entry) =>
       isRecord(entry) && typeof entry.id === "string"
         ? `id:${entry.id}`

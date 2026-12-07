@@ -435,6 +435,26 @@ describe("CLP1: read-aloud tells ENGAGE where the set is", () => {
     expect(told(engaged).at(-2)).toMatch(/ > time-up$/)
   })
 
+  it("leaving as a rep runs past the sitting's bound leaves the rep's place, never a time-up it didn't show", async () => {
+    const engaged: Array<EngagementEvent> = []
+    let clock = Date.parse("2026-12-07T19:00:00.000Z")
+    const { options } = harness({
+      placesOf: OF,
+      engage: (event) => engaged.push(event),
+      now: () => clock,
+    })
+    const { result, unmount } = renderHook(() => useReadAloud(options))
+    act(() => result.current.begin())
+    while (result.current.state.phase.name !== "audio") await advance(50)
+    // The bound passes while the rep is on screen, then the drill goes.
+    clock += 2 * 60 * 60 * 1000
+    unmount()
+    await flushHandoff()
+    const said = told(engaged)
+    expect(said.some((line) => line.includes("time-up"))).toBe(false)
+    expect(said.at(-1)).toMatch(/^left listening/)
+  })
+
   it("tells nothing of a set opened as no affordance", async () => {
     const engaged: Array<EngagementEvent> = []
     const { options } = harness({ engage: (event) => engaged.push(event) })

@@ -6,8 +6,8 @@
  *
  * A bite counts as kept only once both are written: the audio first, then
  * the record that names it, and audio the record could not name is taken
- * back (but #3733: when a reader or the store's wake throws once the
- * record is written, audio the record names is taken back too). A bite the
+ * back; once the record is written, a reader or the store's wake that
+ * fails is said to the log, and the keep stands (#3733). A bite the
  * phone could not keep is held here, by the store and not by the screen
  * that recorded it, and tried again on a timer and whenever the page comes
  * back, for as long as the page is loaded (`unkept`); Undo,
@@ -28,7 +28,11 @@
  * 2026-10-29, #2080; docs/discard-sites.md). A record or keeping notes
  * this build can't read whole are copied aside before anything writes over
  * them (GB2); the bites it can read stay, and the rest is counted (`unread`)
- * and never sent.
+ * and never sent. Undo leaves a mark of the bite's id in the record
+ * (C1826), and a launch brings back once each readable bite a copy set
+ * aside holds that the record names neither as a bite nor as undone, and
+ * no copy marks undone: one home doesn't hold yet only with its audio on
+ * the shelf (`restoreCopies`).
  *
  * The store wakes itself when the earliest hold runs out, so the voice lane
  * copies a bite whose Undo closed with nobody on the screen.
@@ -36,10 +40,7 @@
  * Where each bite is across all of these is one closed union
  * (`./lifecycle`, `places`); `ready` and `unkept` are its on-its-way bites
  * and its held ones, read straight from the stores (the walk in
- * `__tests__/lifecycle.test.ts` holds them to the union). Until #3733, a
- * reader or the wake that throws once a keep's record is written leaves
- * that bite both kept and held, which `unkept` counts and `places` shows
- * only as kept.
+ * `__tests__/lifecycle.test.ts` holds them to the union).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -61,11 +62,14 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 
 import type { BitePlace } from "./lifecycle"
 import { placesOf } from "./lifecycle"
-import type { GameBitesEvent } from "./model"
+import type { BitesRecord, GameBitesEvent, UndoneMark } from "./model"
 import {
+  isDue,
   isReady,
   readBite,
+  readBitesRecord,
   readGameBites,
+  splitRecord,
   stepGameBites,
   unreadableEntries,
 } from "./model"
@@ -80,6 +84,9 @@ const PARKED_PREFIX = "parked:"
 
 const parkedBlob = (bite: KeptBite): Blob =>
   new Blob([JSON.stringify(bite)], { type: "application/json" })
+
+/** The longest a timer waits (2^31 - 1 ms); a longer one fires at once. */
+const LONGEST_WAIT_MS = 2_147_483_647
 
 /** How long a bite the phone could not keep waits before another try. */
 export const RETRY_MS = 30_000
@@ -137,11 +144,14 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   const opened = openKept(
     storage,
     STORAGE_KEY,
-    readGameBites,
+    readBitesRecord,
     [],
     QUARANTINE_PREFIX
   )
-  let bites: ReadonlyArray<StoredBite> = opened.value
+  const kept = splitRecord(opened.value)
+  let bites: ReadonlyArray<StoredBite> = kept.bites
+  /** The marks of the bites undone (C1826): kept, never shown or sent. */
+  let marks: ReadonlyArray<UndoneMark> = kept.marks
   // Storage that threw, or a record that could not be copied aside, is
   // written to by no one: a keep then fails, and the bite is held here.
   const writable = opened.writable
@@ -171,20 +181,25 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   const places = (): ReadonlyArray<BitePlace> =>
-    placesOf(
-      {
-        record: bites,
-        keeping: readKeeping(),
-        unkept: held.flatMap(({ bite }) => (parked.has(bite.id) ? [] : [bite])),
-        parked: held.flatMap(({ bite }) => (parked.has(bite.id) ? [bite] : [])),
-        queued: [...queued.values()],
-        shelved,
-      },
-      ports.now()
-    )
+    placesOf({
+      record: bites,
+      keeping: readKeeping(),
+      unkept: held.flatMap(({ bite }) => (parked.has(bite.id) ? [] : [bite])),
+      parked: held.flatMap(({ bite }) => (parked.has(bite.id) ? [bite] : [])),
+      queued: [...queued.values()],
+      shelved,
+    })
 
+  /**
+   * Tells the readers. One that fails is said to the log, never thrown to
+   * the store's own work: a keep it follows stands (#3733).
+   */
   const notify = (): void => {
-    listeners.notify()
+    try {
+      listeners.notify()
+    } catch (error) {
+      reportFailure({ port: "game bites readers", error: toIntentError(error) })
+    }
   }
 
   /** Runs `work` after every call made before it. */
@@ -196,44 +211,145 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     return turn
   }
 
-  /** Wakes the listeners when the earliest hold still to come runs out. */
+  /**
+   * Notes on its way every bite whose hold has run out (GWB25): written once,
+   * so the clock going back after it changes nothing. Storage that won't
+   * keep it notes them here, so they still go, and the record keeps them
+   * from the next write it takes; a relaunch before that reads the clock
+   * again (GB2's Tolerance). Says whether it noted any, which told the
+   * readers.
+   */
+  function settleHolds(): boolean {
+    const now = ports.now()
+    if (!bites.some((bite) => isDue(bite, now))) return false
+    try {
+      apply({ kind: "went" })
+    } catch (error) {
+      if (!(error instanceof BiteRefusedError)) throw error
+      // Noted here all the same, so it goes, and the clock can't take it
+      // back while the page is open; the record keeps it from the next
+      // write storage takes. Said to the log, as storage refusing is.
+      const next = stepGameBites(bites, { kind: "went" }, now)
+      if (typeof next !== "string") bites = next
+      reportFailure({
+        port: "game bites (on its way)",
+        error: toIntentError(error),
+      })
+      notify()
+    }
+    return true
+  }
+
+  /**
+   * Sets a timer through the port; one that can't be set is said to the
+   * log as `port`, never thrown to the store's own work (#3733), and null.
+   */
+  function timer(
+    ms: number,
+    run: () => void,
+    port: string
+  ): (() => void) | null {
+    try {
+      return ports.after(ms, run)
+    } catch (error) {
+      reportFailure({ port, error: toIntentError(error) })
+      return null
+    }
+  }
+
+  /**
+   * Wakes the listeners when the earliest hold still to come runs out. A
+   * bite already on its way has no hold left to wait for, whatever the
+   * clock says, so it sets no wake. A hold a clock set far back puts
+   * weeks away is waited for in steps a timer can take
+   * (`LONGEST_WAIT_MS`), never one it overflows into firing at once. A
+   * timer that can't be set is said to the log (`timer`): the next write,
+   * or the page coming back, sets it again.
+   */
   function wakeAtNextHold(): void {
     cancelWake?.()
     cancelWake = null
-    const now = ports.now()
+    let now: number
+    try {
+      now = ports.now()
+    } catch (error) {
+      // Never thrown to the store's own work (#3733): the next write, wake
+      // or the page coming back sets it again.
+      reportFailure({ port: "game bites wake", error: toIntentError(error) })
+      return
+    }
     const next = Math.min(
-      ...bites.map(({ holdUntil }) => holdUntil).filter((at) => at > now)
+      ...bites
+        .filter((bite) => !isReady(bite))
+        .map(({ holdUntil }) => holdUntil)
+        .filter((at) => at > now)
     )
     if (!Number.isFinite(next)) return
-    cancelWake = ports.after(next - now, () => {
-      cancelWake = null
-      notify()
-      wakeAtNextHold()
-    })
+    // A timer can't wait longer than this; past it, the wake comes early,
+    // notes nothing, and is set again.
+    cancelWake = timer(
+      Math.min(next - now, LONGEST_WAIT_MS),
+      () => {
+        cancelWake = null
+        try {
+          // A write tells the readers itself.
+          if (!settleHolds()) notify()
+        } catch (error) {
+          reportFailure({
+            port: "game bites wake",
+            error: toIntentError(error),
+          })
+        } finally {
+          // Set again whatever went wrong.
+          wakeAtNextHold()
+        }
+      },
+      "game bites wake"
+    )
   }
 
-  function writeBites(next: ReadonlyArray<StoredBite>): void {
+  function writeBites(
+    next: ReadonlyArray<StoredBite>,
+    nextMarks: ReadonlyArray<UndoneMark> = marks
+  ): void {
     // `writeKept` opens the record again first: nothing is written over
     // what can't be read and copied aside, whatever this page load found.
     if (
       !writable ||
-      !writeKept(storage, STORAGE_KEY, next, readGameBites, QUARANTINE_PREFIX)
+      !writeKept(
+        storage,
+        STORAGE_KEY,
+        [...next, ...nextMarks],
+        readBitesRecord,
+        QUARANTINE_PREFIX
+      )
     ) {
       throw new BiteRefusedError("storage would not keep it")
     }
     bites = next
+    marks = nextMarks
+    // Written: the record names it from here, and neither of these throws
+    // back to the keep to take its audio back (#3733).
     wakeAtNextHold()
     notify()
   }
 
   /**
    * Steps the record and writes it; throws, changing nothing, if either
-   * refuses (but #3733: a reader or the wake that throws after the write).
+   * refuses.
    */
   function apply(event: GameBitesEvent): void {
-    const next = stepGameBites(bites, event, ports.now())
+    const now = ports.now()
+    const next = stepGameBites(bites, event, now)
     if (typeof next === "string") throw new BiteRefusedError(next)
-    if (next !== bites) writeBites(next)
+    if (next === bites) return
+    // An Undo leaves its mark in the same write (C1826).
+    writeBites(
+      next,
+      event.kind === "undone"
+        ? [...marks, { id: event.id, undoneAt: now }]
+        : marks
+    )
   }
 
   const readKeeping = (): ReadonlyArray<KeptBite> =>
@@ -255,6 +371,37 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     const read = new Set(await shelf.ids())
     shelved = read
     return read
+  }
+
+  /**
+   * Which of `ids` have a saved copy on the shelf that reads as that bite,
+   * so `recoverParked` holds it, with what was said of it since: a note for
+   * one of them is that copy's to bring back. A copy that reads as another
+   * bite, or as none, leaves its note to bring the bite back, so it shows
+   * somewhere; one the shelf won't read now is left to `recoverParked` too.
+   */
+  async function savedOf(
+    ids: Iterable<string>,
+    read: ReadonlySet<string>
+  ): Promise<ReadonlySet<string>> {
+    const saved = new Set<string>()
+    for (const id of ids) {
+      const key = `${PARKED_PREFIX}${id}`
+      if (!read.has(key)) continue
+      try {
+        const copy = await shelf.get(key)
+        if (copy !== null && readBite(await copy.text())?.id === id)
+          saved.add(id)
+      } catch {
+        // Ignored: the copy may be the newer, so it is left to
+        // `recoverParked`, which tries it again and says a failure to the
+        // log; the note stays in its set-aside copy. While the shelf won't
+        // read the copy, launch after launch, the bite shows nowhere but
+        // the log (GB2's Tolerance), and nothing of it goes.
+        saved.add(id)
+      }
+    }
+    return saved
   }
 
   /** Holds `bite` here to try again, once. */
@@ -303,8 +450,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   /**
-   * Keeps `bite` and its audio, both or neither, and throws only if neither
-   * (but #3733), the bite held here first, so it is never in no store
+   * Keeps `bite` and its audio, both or neither, and throws only if neither,
+   * the bite held here first, so it is never in no store
    * (`./lifecycle`).
    */
   async function keepNow(bite: KeptBite, audio: Blob): Promise<void> {
@@ -327,8 +474,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       await shelf.put(bite.id, audio)
       onShelf([bite.id], true)
       try {
-        // Kept the same moment it stops being held, so it is in one store
-        // (unless a reader or the wake then throws, #3733).
+        // Kept the same moment it stops being held, so it is in one store.
         unhold(bite.id)
         apply({ kind: "kept", bite })
       } catch (error) {
@@ -370,7 +516,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    * held back again after its release).
    */
   async function applyHeld(
-    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" }>
+    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" | "went" }>
   ): Promise<void> {
     const entry = held.find(({ bite }) => bite.id === event.id)
     if (entry === undefined) throw new BiteRefusedError("unknown")
@@ -409,7 +555,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   /** Applies `event` to the record, or to the held bite it names. */
   async function change(
-    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" }>
+    event: Exclude<GameBitesEvent, { kind: "kept" | "home-holds" | "went" }>
   ): Promise<void> {
     if (held.some(({ bite }) => bite.id === event.id)) await applyHeld(event)
     else apply(event)
@@ -417,14 +563,28 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   function retrySoon(): void {
     if (cancelRetry !== null || held.length === 0) return
-    cancelRetry = ports.after(RETRY_MS, () => {
-      cancelRetry = null
-      retry()
-    })
+    cancelRetry = timer(
+      RETRY_MS,
+      () => {
+        cancelRetry = null
+        retry()
+      },
+      "game bites retry"
+    )
   }
 
   /** Tries every held bite again, in the order they were held. */
   function retry(): void {
+    try {
+      settleHolds()
+    } catch (error) {
+      // Said to the log; the held bites are tried, and the retry set, all
+      // the same.
+      reportFailure({
+        port: "game bites (on its way)",
+        error: toIntentError(error),
+      })
+    }
     if (held.length === 0) return
     void inTurn(async () => {
       for (const { bite } of held) {
@@ -442,6 +602,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       }
     }).finally(retrySoon)
   }
+
+  /** Whether the record names `id`, as a bite or an Undo's mark. */
+  const named = (id: string): boolean =>
+    bites.some((bite) => bite.id === id) || marks.some((mark) => mark.id === id)
 
   /**
    * Adds to the record every bite noted as being kept whose audio reached
@@ -464,23 +628,96 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
           (bite) =>
             read.has(bite.id) &&
             !read.has(`${PARKED_PREFIX}${bite.id}`) &&
-            !bites.some(({ id }) => id === bite.id)
+            !named(bite.id)
         )
         if (found.length > 0) writeBites([...bites, ...found])
         writeKeeping([])
       }
     } finally {
       // Whatever the notes did: a refused record write here must not hide
-      // the bites saved on the shelf for the whole launch.
-      await recoverParked()
+      // the bites an earlier build set aside, or those saved on the shelf,
+      // for the whole launch.
+      try {
+        await restoreCopies()
+      } finally {
+        await recoverParked()
+      }
+    }
+  }
+
+  /**
+   * Brings back into the record, once, every bite a build set aside whole
+   * with its record or its keeping notes (GWB26, #3731: any it couldn't
+   * read whole, though only one with entries it could read, such as one
+   * holding a newer build's entry, gives bites back) that
+   * this build can read, the record doesn't name, and no copy marks undone;
+   * one not yet held by home only with its audio on the shelf, as a keep
+   * needs. Once back, the record names it, so a later launch adds nothing.
+   * A record storage won't write holds them here, kept in their copy, until
+   * the next write it takes; the copies stay as they were.
+   */
+  async function restoreCopies(): Promise<void> {
+    const read = (raws: ReadonlyArray<string>): BitesRecord =>
+      splitRecord(raws.flatMap((raw) => readBitesRecord(raw)?.value ?? []))
+    const records = read(quarantined(storage, QUARANTINE_PREFIX))
+    const notes = read(quarantined(storage, KEEPING_QUARANTINE))
+    const undone = new Set(
+      [...records.marks, ...notes.marks].map(({ id }) => id)
+    )
+    const fromRecords = new Set(records.bites)
+    const candidates = [...records.bites, ...notes.bites].filter(
+      (bite) => !named(bite.id) && !undone.has(bite.id)
+    )
+    if (candidates.length === 0) return
+    const shelved = await readShelf()
+    const saved = await savedOf(
+      new Set(notes.bites.map(({ id }) => id)),
+      shelved
+    )
+    // A bite in more than one copy comes back as far along as any says:
+    // held by home, else on its way, else the last record copy's, or the
+    // last note's when only notes hold it. A note is the bite as it was
+    // when kept, so it wins no tie with a record's copy, which has what
+    // was said of it since.
+    const along = (bite: StoredBite): number =>
+      bite.homeSince !== undefined ? 2 : isReady(bite) ? 1 : 0
+    const back = new Map<string, StoredBite>()
+    for (const bite of candidates) {
+      if (bite.homeSince === undefined && !shelved.has(bite.id)) continue
+      // A note with a saved copy on the shelf is `recoverParked`'s, as a
+      // live one is in `recover`: the saved copy came after the note, with
+      // what was said of it since. A record's copy was kept, so a saved
+      // copy beside it is only a leftover.
+      if (!fromRecords.has(bite) && saved.has(bite.id)) continue
+      const was = back.get(bite.id)
+      const ahead =
+        was === undefined ||
+        along(bite) > along(was) ||
+        (along(bite) === along(was) &&
+          (fromRecords.has(bite) || !fromRecords.has(was)))
+      if (ahead) back.set(bite.id, bite)
+    }
+    if (back.size === 0) return
+    const next = [...bites, ...back.values()]
+    try {
+      writeBites(next)
+    } catch (error) {
+      if (!(error instanceof BiteRefusedError)) throw error
+      // Kept in the copy all the same: held here, and in the record from
+      // the next write storage takes (none, while the record can't be). Its
+      // hold, if one is still to come, wakes the store as a write's would.
+      bites = next
+      wakeAtNextHold()
+      notify()
     }
   }
 
   /**
    * Holds again, to try again, every bite saved on the shelf that the
-   * record still lacks (GWB20); takes off the copy of one it has. A copy
-   * this build can't read, or whose audio is gone, stays as found, and one
-   * the shelf won't read is passed over, the rest read all the same.
+   * record still lacks (GWB20); takes off the copy of one it names, kept
+   * or undone. A copy this build can't read, or whose audio is gone,
+   * stays as found, and one the shelf won't read is passed over, the rest
+   * read all the same.
    */
   async function recoverParked(): Promise<void> {
     const keys = (await shelf.ids()).filter((key) =>
@@ -489,8 +726,12 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     for (const key of keys) {
       const id = key.slice(PARKED_PREFIX.length)
       try {
-        if (bites.some((bite) => bite.id === id)) {
-          await shelf.remove([key])
+        if (named(id)) {
+          // Only a copy that reads as that bite is a keep's leftover; one
+          // this build can't read stays as found.
+          const left = await shelf.get(key)
+          const copy = left === null ? null : readBite(await left.text())
+          if (copy?.id === id) await shelf.remove([key])
           continue
         }
         const saved = await shelf.get(key)
@@ -532,12 +773,27 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     for (const { id } of due) letGone.add(id)
   }
 
-  inTurn(recover).catch((error: unknown) => {
-    reportFailure({ port: "game bites recover", error: toIntentError(error) })
+  inTurn(async () => {
+    await recover().catch((error: unknown) => {
+      reportFailure({ port: "game bites recover", error: toIntentError(error) })
+    })
+    // Whether or not recovery failed, the launch notes what is on its way:
+    // a page opened hidden has no page coming back to do it.
+    settleHolds()
+  }).catch((error: unknown) => {
+    reportFailure({
+      port: "game bites (on its way)",
+      error: toIntentError(error),
+    })
   })
   wakeAtNextHold()
   ports.onVisibility((hidden) => {
     if (hidden) return
+    // Back: the wake is set again, in case it couldn't be before (#3733).
+    // A WebView in the background runs no timers, so a hold may have run
+    // out with nobody woken: `retry` notes it on its way, which tells the
+    // readers, as a write does.
+    wakeAtNextHold()
     cancelRetry?.()
     cancelRetry = null
     retry()
@@ -547,9 +803,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     getSnapshot: () => bites,
     subscribe: (listener) => listeners.add(listener),
     ready: () =>
-      bites.filter(
-        (bite) => bite.homeSince === undefined && isReady(bite, ports.now())
-      ),
+      bites.filter((bite) => bite.homeSince === undefined && isReady(bite)),
     letGo: (homeHolds) =>
       inTurn(async () => {
         if (!writable) return false

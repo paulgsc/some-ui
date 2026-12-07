@@ -91,7 +91,7 @@ export function here(
   feed: Feed = FEED
 ): GameWeekState {
   return run(
-    initialState(prefs, T0),
+    initialState(prefs, T0, 0),
     { type: "arrived" },
     { type: "fed", feed }
   ).state

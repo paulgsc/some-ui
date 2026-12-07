@@ -2,8 +2,9 @@
  * Where a game bite is (`../lifecycle`, GWB19 #3718): every bite on the
  * phone reads as one place, and the store moves a bite only as the table
  * allows, over a generated walk of keeps, storage that refuses, Undo, a
- * hold running out, the clock stepping back, home's word, and a kill up to
- * nine ticks into any call, even mid-keep.
+ * hold running out, the clock stepping back, home's word, readers that
+ * throw and timers that can't be set (#3733), and a kill up to nine ticks
+ * into any call, even mid-keep.
  * A kill is a new store over the same storage and shelf, the old one's
  * writes stopped where they stood.
  *
@@ -11,7 +12,10 @@
  * kill or reload.
  * - Family: a kill at any tick of any call × storage and shelf refusing ×
  *   home's word × what the record or the keeping notes hold (an entry a
- *   newer build wrote).
+ *   newer build wrote) × a reader that throws when told, or a timer (the
+ *   store's wake, its retry) that can't be set (GWB27, #3733) × the
+ *   device's clock going back (GWB25, #3726) × a record an earlier build
+ *   set aside whole (GWB26, #3731).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
@@ -22,11 +26,19 @@
  *   refused by storage and the shelf both, which the screen says closing
  *   the app loses), or noted with its audio not yet on the shelf, is lost
  *   with its page; one storage refused is saved on the shelf and is not
- *   (GWB20, #3719); until GWB25
- *   (#3726), a clock stepping back reopens a sent bite's Undo; until GWB26
- *   (#3731), the bites in a copy an earlier build set aside whole stay in
- *   that copy, kept and unsent, and only its entries this build can't read
- *   are counted, so its readable bites are not shown; keeping notes left
+ *   (GWB20, #3719); a bite noted on its way while storage refused the
+ *   note is read off the clock again by a launch before a write kept it
+ *   (GWB25); a bite in a copy an earlier build set aside whole comes back
+ *   only with its audio on the shelf, or once home holds it, so one undone
+ *   with no mark of it anywhere (before Undo left one, C1826, or a bite
+ *   held in memory, whose Undo writes none, still in a keeping notes copy)
+ *   whose audio's removal was refused may come back (GWB26, #3731); a bite
+ *   saved on the shelf that the record doesn't name and no copy set aside
+ *   brings back shows on no screen while the shelf won't read its saved
+ *   copy or audio (said to the log) or this build can't read the copy as
+ *   that bite (another build's, say: said nowhere), its copy, audio and
+ *   any set-aside note of it kept (a live note is not: #3769); keeping
+ *   notes left
  *   as found at launch (they can't be read whole and copied aside, or the
  *   record can't be) keep their bites `keeping`, on the phone and not
  *   counted on screen, until a launch with room. A copy that is no list at
@@ -95,6 +107,8 @@ function device(): {
   readonly storage: MemoryStorage
   readonly audio: Map<string, Blob>
   shelfFull: boolean
+  /** Every key the shelf refused for want of room, while its page lived. */
+  readonly refused: Set<string>
   /** Room for a keeping note, none for the record (a write the size of it). */
   recordRefused: boolean
   /** The ports of one page load, dead once `kill` is called on them. */
@@ -106,6 +120,7 @@ function device(): {
     storage,
     audio,
     shelfFull: false,
+    refused: new Set<string>(),
     recordRefused: false,
     page: (): PagePorts => {
       let alive = true
@@ -130,7 +145,10 @@ function device(): {
         shelf: {
           put(id, blob): Promise<void> {
             if (!alive) return hang()
-            if (phone.shelfFull) return Promise.reject(new ShelfFullError())
+            if (phone.shelfFull) {
+              phone.refused.add(id)
+              return Promise.reject(new ShelfFullError())
+            }
             audio.set(id, blob)
             return Promise.resolve()
           },
@@ -179,6 +197,12 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   let noted: string | null = null
   /** What the store counted as unread before that entry was written. */
   let unreadBefore = 0
+  /** An earlier build just set the record aside whole, until the relaunch reads it. */
+  let setAside = false
+
+  /** Whether the store's readers throw when told, and its timers can't be set. */
+  let readersThrow = false
+  let wakeThrows = false
 
   type Page = { store: GameBites; kill: () => void; shown: () => void }
   const open = (): Page => {
@@ -188,11 +212,18 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       storage,
       shelf,
       now: clock.now,
-      after: clock.after,
+      after: (ms, run): (() => void) => {
+        if (wakeThrows) throw new Error("no timer to be had")
+        return clock.after(ms, run)
+      },
       onVisibility: (listener): (() => void) => {
         visible = listener
         return () => undefined
       },
+    })
+    // A reader that throws when told, as a screen's can (#3733).
+    store.subscribe(() => {
+      if (readersThrow) throw new Error("a reader failed")
     })
     return {
       store,
@@ -318,7 +349,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const some = (): string | undefined =>
       ids.length === 0 ? undefined : ids[pick(ids.length)]
     let step: string
-    switch (pick(12)) {
+    switch (pick(15)) {
       case 0:
       case 1: {
         // One bite, or two said back to back, the second queued behind the
@@ -331,9 +362,22 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         for (const id of ids) {
           // Handed over: queued at once, so somewhere from here on.
           said.add(id)
-          page.store
+          const keptOn = page
+          keptOn.store
             .keep(bite(id, clock.now() + HOLD_MS), new Blob([id]))
-            .catch(() => undefined)
+            .catch(() => {
+              // A keep refused saves the bite on the shelf when it can, so
+              // it fails only when the shelf refused it room: never because
+              // a reader or a timer threw after its record was written (#3733).
+              if (
+                keptOn === page &&
+                !phone.refused.has(id) &&
+                !phone.refused.has(`parked:${id}`)
+              )
+                problems.push(
+                  `${step}: ${id}'s keep failed with room on the shelf`
+                )
+            })
         }
         break
       }
@@ -433,14 +477,42 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         step = `the record ${phone.recordRefused ? "refused" : "taken"}`
         break
       }
+      case 12: {
+        readersThrow = !readersThrow
+        step = `readers ${readersThrow ? "throw" : "listen"}`
+        break
+      }
+      case 13: {
+        wakeThrows = !wakeThrows
+        step = `timers ${wakeThrows ? "can't be set" : "can be set"}`
+        break
+      }
+      case 14: {
+        // An earlier build (before GWB21) set the whole record aside and
+        // started empty, and this build opens next: a relaunch, below. Its
+        // bites come back, and none it marked undone (GWB26, #3731).
+        const raw = phone.storage.map.get(RECORD)
+        if (raw !== undefined) {
+          let slot = 1
+          while (phone.storage.map.has(`${RECORD}.unreadable.${String(slot)}`))
+            slot += 1
+          phone.storage.map.set(`${RECORD}.unreadable.${String(slot)}`, raw)
+          phone.storage.map.delete(RECORD)
+          setAside = true
+        }
+        step = "an earlier build set the record aside whole"
+        break
+      }
       default: {
-        throw new Error("pick(12) is below 12")
+        throw new Error("pick(15) is below 15")
       }
     }
     const label = `${String(n)} ${step}`
     // A third of the time the page dies before the call is done.
-    if (malformed !== null || pick(3) === 0) {
-      const ticks = malformed === null ? pick(10) : 0
+    if (malformed !== null || setAside || pick(3) === 0) {
+      // Straight to the new page when storage was changed under the old one.
+      const ticks = malformed === null && !setAside ? pick(10) : 0
+      setAside = false
       const watched = await watch(before, ticks, `${label}, before a kill`)
       // The page ran on while the watch returned: seen at the kill itself.
       // Not when a newer build's entry was just written: the old page's
@@ -505,18 +577,15 @@ async function walk(seed: number, steps: number): Promise<Walk> {
 
 describe("where a game bite is", () => {
   it("is one place for each bite, the record's first", () => {
-    const kept = bite("b1", T0)
-    const places = placesOf(
-      {
-        record: [kept, { ...bite("b2", T0), homeSince: T0 }],
-        keeping: [kept, bite("b3", T0)],
-        parked: [bite("b4", T0), bite("b6", T0)],
-        unkept: [bite("b3", T0), bite("b4", T0)],
-        queued: [bite("b4", T0), bite("b5", T0)],
-        shelved: new Set(["b1", "b3"]),
-      },
-      T0
-    )
+    const kept = { ...bite("b1", T0), wentAt: T0 }
+    const places = placesOf({
+      record: [kept, { ...bite("b2", T0), homeSince: T0 }],
+      keeping: [kept, bite("b3", T0)],
+      parked: [bite("b4", T0), bite("b6", T0)],
+      unkept: [bite("b3", T0), bite("b4", T0)],
+      queued: [bite("b4", T0), bite("b5", T0)],
+      shelved: new Set(["b1", "b3"]),
+    })
     expect(places.map(({ kind, bite: { id } }) => `${id} ${kind}`)).toEqual([
       "b1 on-its-way",
       "b2 home-holds",
@@ -530,17 +599,14 @@ describe("where a game bite is", () => {
   it("says where a bite home holds has its audio, once the shelf is read", () => {
     const held = { ...bite("b1", T0), homeSince: T0 }
     const at = (shelved: ReadonlySet<string> | null): string | undefined => {
-      const place = placesOf(
-        {
-          record: [held],
-          keeping: [],
-          parked: [],
-          unkept: [],
-          queued: [],
-          shelved,
-        },
-        T0
-      ).at(0)
+      const place = placesOf({
+        record: [held],
+        keeping: [],
+        parked: [],
+        unkept: [],
+        queued: [],
+        shelved,
+      }).at(0)
       return place?.kind === "home-holds" ? place.audio : place?.kind
     }
     expect(at(null)).toBe("unread")
@@ -548,8 +614,11 @@ describe("where a game bite is", () => {
     expect(at(new Set())).toBe("gone")
   })
 
-  it("moves a bite back only as the clock does, and loses one only with its page", () => {
-    expect(mayMove("on-its-way", "held-back")).toBe(true)
+  it("never moves a bite on its way back, whatever the clock does, and loses one only with its page", () => {
+    // Noted on its way, it stays so (GWB25, #3726); only a note storage
+    // refused, its page gone, is read off the clock again.
+    expect(mayMove("on-its-way", "held-back")).toBe(false)
+    expect(mayMove("on-its-way", "held-back", true)).toBe(true)
     // A bite is lost only with its page, never on a live one, and never
     // once it is saved on the shelf (GWB20).
     expect(mayMove("unkept", "lost")).toBe(false)

@@ -174,6 +174,8 @@ function createRunner(
           SCREEN_HANDOFF
         )
   let place: ReadAloudPlace | null = null
+  /** Whether a step's place is told: not while the drill is being disposed. */
+  let telling = true
 
   const clearTimer = (): void => {
     if (timer !== null) clearTimeout(timer)
@@ -327,7 +329,7 @@ function createRunner(
       }
       state = transition.state
       place = placeOfPhase(state.phase, place)
-      places?.at(place)
+      if (telling) places?.at(place)
       for (const effect of transition.effects) run(effect)
       options().onProgress?.(progressOf(state))
     },
@@ -369,12 +371,16 @@ function createRunner(
       places?.hidden(false)
     },
     dispose: (): void => {
+      // The drill is going: what its pause does (a sitting past its bound
+      // ends) is no place shown. The last one shown is left by `watch`'s stop.
+      telling = false
       dispatch({ type: "hidden", at: now() })
       clearTimer()
       stopSpeech()
     },
     watch: (page): (() => void) => {
       if (places === null) return (): void => undefined
+      telling = true
       // Hidden and shown again through `hide` and `show` (`useHeld`), never
       // a listener of its own, which would show the place before the rep.
       places.hidden(page.visibilityState === "hidden")

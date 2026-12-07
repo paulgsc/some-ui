@@ -8,12 +8,18 @@
 import { fakeClock } from "@/test-support/fake-clock"
 import type { KeyedStorage } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
+import { addFailureSink } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
-import { isReady, readGameBites, stepGameBites } from "@/lib/game-bites/model"
+import {
+  isMark,
+  isReady,
+  readGameBites,
+  stepGameBites,
+} from "@/lib/game-bites/model"
 import type { GameBites, GameBitesPorts } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
 
@@ -69,18 +75,18 @@ describe("the record of game bites", () => {
     expect(
       stepGameBites(
         held,
-        { kind: "amended", id: "b1", fields: PICKED, holdUntil: 9 },
+        { kind: "amended", id: "b1", fields: PICKED, holdUntil: T0 + 9 },
         T0
       )
-    ).toEqual([{ ...bite("b1"), fields: PICKED, holdUntil: 9 }])
+    ).toEqual([{ ...bite("b1"), fields: PICKED, holdUntil: T0 + 9 }])
     expect(stepGameBites(held, { kind: "released", id: "b1" }, T0)).toEqual([
-      { ...bite("b1"), holdUntil: T0 },
+      { ...bite("b1"), holdUntil: T0, wentAt: T0 },
     ])
     expect(stepGameBites(held, { kind: "undone", id: "b1" }, T0)).toEqual([])
   })
 
   it("refuses to change or throw away a bite on its way home", () => {
-    const going = [bite("b1", T0)]
+    const going = [{ ...bite("b1", T0), wentAt: T0 }]
     for (const event of [
       { kind: "amended", id: "b1", fields: {}, holdUntil: T0 + 1 },
       { kind: "undone", id: "b1" },
@@ -91,7 +97,49 @@ describe("the record of game bites", () => {
     expect(stepGameBites(going, { kind: "undone", id: "b9" }, T0)).toBe(
       "unknown"
     )
-    expect(isReady(bite("b1", T0), T0)).toBe(true)
+    expect(isReady(going[0] ?? bite("b1"))).toBe(true)
+  })
+
+  it("reads a note on its way only as a time", () => {
+    const raw = JSON.stringify([{ ...bite("b1"), wentAt: "soon" }, bite("b2")])
+    expect(readGameBites(raw)).toEqual({ value: [bite("b2")], whole: false })
+  })
+
+  it("notes on its way, once, every bite whose hold ran out, and the clock going back never takes it back (GWB25)", () => {
+    const record = [bite("b1", T0), bite("b2", T0 + 20_000)]
+    // Its hold run out, not yet noted: still held back, its Undo open.
+    expect(isReady(bite("b1", T0))).toBe(false)
+    const went = stepGameBites(record, { kind: "went" }, T0)
+    if (typeof went === "string") throw new Error(went)
+    expect(went).toEqual([
+      { ...bite("b1", T0), wentAt: T0 },
+      bite("b2", T0 + 20_000),
+    ])
+    // Noted once: a later pass changes nothing.
+    expect(stepGameBites(went, { kind: "went" }, T0 + 1)).toBe(went)
+    // The clock goes back: still on its way, its Undo still refused.
+    for (const now of [T0 - 60_000, T0 - 1]) {
+      expect(stepGameBites(went, { kind: "undone", id: "b1" }, now)).toBe(
+        "on-its-way"
+      )
+      expect(stepGameBites(went, { kind: "went" }, now)).toBe(went)
+    }
+    // Home holds only what is on its way.
+    const held = stepGameBites(
+      went,
+      { kind: "home-holds", ids: new Set(["b1", "b2"]) },
+      T0 + 9_000
+    )
+    if (typeof held === "string") throw new Error(held)
+    expect(held.map(({ homeSince }) => homeSince)).toEqual([
+      T0 + 9_000,
+      undefined,
+    ])
+  })
+
+  it("reads no bite as an Undo's mark (C1826)", () => {
+    expect(isMark({ id: "b1", undoneAt: T0 })).toBe(true)
+    expect(isMark({ ...bite("b1"), undoneAt: T0 })).toBe(false)
   })
 
   it("reads back what it stored whole, and nothing else whole", () => {
@@ -114,7 +162,7 @@ describe("the record of game bites", () => {
 /** A clock the test moves, with the timers it runs and the page's visibility. */
 function world(start = T0): {
   ports: Pick<GameBitesPorts, "now" | "after" | "onVisibility">
-  advance: (ms: number) => Promise<void>
+  advance: (ms: number, timersRun?: boolean) => Promise<void>
   show: () => Promise<void>
 } {
   const clock = fakeClock(start)
@@ -132,8 +180,8 @@ function world(start = T0): {
         return () => visibility.delete(listener)
       },
     },
-    async advance(ms): Promise<void> {
-      clock.pass(ms)
+    async advance(ms, timersRun = true): Promise<void> {
+      clock.pass(ms, timersRun)
       await settle()
     },
     async show(): Promise<void> {
@@ -164,17 +212,245 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(store.unread()).toEqual({ bites: 1, whole: 0 })
   })
 
-  it("leaves the bites in a copy an earlier build set aside whole in that copy, and counts what it can't read", async () => {
+  it("brings back, once, the bites an earlier build set aside whole that it can keep and nobody undid (GWB26)", async () => {
     const storage = memoryStorage()
-    // An earlier build moved the whole record aside and started empty. Its
-    // readable bites stay in the copy (GB2's Tolerance, #3731).
-    const copy = JSON.stringify([bite("b1"), { id: "x" }])
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    await shelf.put("b3", new Blob(["3"]))
+    await shelf.put("n1", new Blob(["n"]))
+    // An earlier build moved the whole record aside, and its keeping notes.
+    const copy = JSON.stringify([
+      bite("b1"),
+      // Its audio gone: a bite undone before Undo left a mark.
+      bite("b2"),
+      // Undone since, as the record's mark says.
+      bite("b3"),
+      // Home holds it: its audio may be gone, and it comes back all the same.
+      { ...bite("b4"), wentAt: T0, homeSince: T0 + 1 },
+      { id: "x" },
+    ])
     storage.map.set(`${ASIDE}1`, copy)
-    const store = open(storage)
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("n1")]))
+    storage.map.set(RECORD, JSON.stringify([{ id: "b3", undoneAt: T0 }]))
+    const store = open(storage, shelf)
     await settle()
-    expect(store.getSnapshot()).toEqual([])
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1", "b4", "n1"])
+    // The copies stay as they were; what this build can't read is counted.
     expect(storage.map.get(`${ASIDE}1`)).toBe(copy)
     expect(store.unread()).toEqual({ bites: 1, whole: 0 })
+    // Once: a later launch finds them in the record, and adds nothing.
+    const again = open(storage, shelf)
+    await settle()
+    expect(again.getSnapshot().map(({ id }) => id)).toEqual(["b1", "b4", "n1"])
+  })
+
+  it("brings back a bite in both copies as the record's copy has it, not its note's", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    // The record's copy has what was said of it since the note was made.
+    storage.map.set(
+      `${ASIDE}1`,
+      JSON.stringify([{ ...bite("b1"), fields: PICKED }])
+    )
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([{ ...bite("b1"), fields: PICKED }])
+  })
+
+  it("brings back a bite in several copies of one kind as the last of them has it", async () => {
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    await shelf.put("b2", new Blob(["2"]))
+    const storage = memoryStorage()
+    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1")]))
+    storage.map.set(
+      `${ASIDE}2`,
+      JSON.stringify([{ ...bite("b1"), fields: PICKED }])
+    )
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b2")]))
+    storage.map.set(
+      `${NOTES}.unreadable.2`,
+      JSON.stringify([{ ...bite("b2"), fields: PICKED }])
+    )
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([
+      { ...bite("b1"), fields: PICKED },
+      { ...bite("b2"), fields: PICKED },
+    ])
+  })
+
+  it("takes off the saved copy of a bite the record marks undone, and never holds it again", async () => {
+    const storage = memoryStorage()
+    storage.map.set(RECORD, JSON.stringify([{ id: "b1", undoneAt: T0 }]))
+    const shelf = memoryShelf()
+    await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    await shelf.put("b1", new Blob(["1"]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.parked()).toBe(0)
+    expect(store.getSnapshot()).toEqual([])
+    expect(await shelf.ids()).not.toContain("parked:b1")
+    // A copy whose removal never landed: the mark keeps it from coming back.
+    await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    const again = open(storage, shelf)
+    await settle()
+    expect(again.parked()).toBe(0)
+    expect(again.getSnapshot()).toEqual([])
+    expect(await shelf.ids()).not.toContain("parked:b1")
+  })
+
+  it("wakes for a restored bite's hold though storage won't write it back", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1")]))
+    storage.refuse = true
+    const clock = world()
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    await settle()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    expect(store.ready()).toEqual([])
+    await clock.advance(5_000)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+  })
+
+  it("leaves a noted bite with a saved copy to that copy, not the older note", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    // The note is the bite as kept; the saved copy has what was said since.
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    await shelf.put(
+      "parked:b1",
+      new Blob([JSON.stringify({ ...bite("b1"), fields: PICKED })])
+    )
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([])
+    expect(store.parked()).toBe(1)
+    await expect(shelf.ids()).resolves.toContain("parked:b1")
+  })
+
+  it("brings a noted bite back from a set-aside note when its saved copy can't be read", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    // Another build's copy: it names the bite but can't be read as one.
+    await shelf.put(
+      "parked:b1",
+      new Blob([JSON.stringify({ id: "b1", newer: true })])
+    )
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    // The copy it can't read stays as found.
+    await expect(shelf.ids()).resolves.toContain("parked:b1")
+  })
+
+  it("leaves a set-aside note to its saved copy when the shelf won't read the copy at first", async () => {
+    const storage = memoryStorage()
+    const base = memoryShelf()
+    await base.put("b1", new Blob(["1"]))
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    await base.put(
+      "parked:b1",
+      new Blob([JSON.stringify({ ...bite("b1"), fields: PICKED })])
+    )
+    let refusals = 1
+    const shelf: BlobShelf = {
+      ...base,
+      get: (key) => {
+        if (key === "parked:b1" && refusals > 0) {
+          refusals -= 1
+          return Promise.reject(new Error("not now"))
+        }
+        return base.get(key)
+      },
+    }
+    const store = open(storage, shelf)
+    await settle()
+    // The saved copy, with what was said since, is held; nothing is lost.
+    expect(store.getSnapshot()).toEqual([])
+    expect(store.parked()).toBe(1)
+    await expect(base.ids()).resolves.toContain("parked:b1")
+  })
+
+  it("leaves the saved copy of a kept bite when it can't be read, or reads as another bite", async () => {
+    for (const copy of ["refused", "another"] as const) {
+      const storage = memoryStorage()
+      storage.map.set(RECORD, JSON.stringify([bite("b1")]))
+      const base = memoryShelf()
+      await base.put("b1", new Blob(["1"]))
+      await base.put("parked:b1", new Blob([JSON.stringify(bite("b2"))]))
+      const shelf: BlobShelf = {
+        ...base,
+        get: (key) =>
+          copy === "refused" && key === "parked:b1"
+            ? Promise.reject(new Error("not now"))
+            : base.get(key),
+      }
+      const store = open(storage, shelf)
+      await settle()
+      expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+      await expect(base.ids()).resolves.toContain("parked:b1")
+    }
+  })
+
+  it("brings a kept bite back from a set-aside record, its leftover saved copy taken off", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    storage.map.set(
+      `${ASIDE}1`,
+      JSON.stringify([{ ...bite("b1"), fields: PICKED }])
+    )
+    // The copy a keep left behind: older than the record's, as is the note.
+    await shelf.put("parked:b1", new Blob([JSON.stringify(bite("b1"))]))
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([{ ...bite("b1"), fields: PICKED }])
+    expect(store.parked()).toBe(0)
+    await expect(shelf.ids()).resolves.not.toContain("parked:b1")
+  })
+
+  it("never brings back a bite undone since, its mark in the record (C1826)", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const store = open(storage, shelf)
+    await store.keep(bite("b1"), new Blob(["1"]))
+    const raw = storage.map.get(RECORD) ?? "[]"
+    await expect(store.undo("b1")).resolves.toBe("undone")
+    // Its mark, never its fields or audio.
+    expect(JSON.parse(storage.map.get(RECORD) ?? "[]")).toEqual([
+      { id: "b1", undoneAt: T0 },
+    ])
+    expect(store.getSnapshot()).toEqual([])
+    // An earlier build set aside the record from before the Undo; the audio
+    // stayed on the shelf (its removal refused). It never comes back.
+    storage.map.set(`${ASIDE}1`, raw)
+    await shelf.put("b1", new Blob(["1"]))
+    const again = open(storage, shelf)
+    await settle()
+    expect(again.getSnapshot()).toEqual([])
+    expect(again.unread()).toEqual({ bites: 0, whole: 0 })
+  })
+
+  it("never brings back a bite undone, when its mark is only in a copy set aside after it", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    // Its audio stayed on the shelf (its removal refused).
+    await shelf.put("b1", new Blob(["1"]))
+    // An older copy holds the bite; a later one, the record with its mark.
+    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1")]))
+    storage.map.set(`${ASIDE}2`, JSON.stringify([{ id: "b1", undoneAt: T0 }]))
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([])
   })
 
   it("never writes over keeping notes it can neither read whole nor copy aside", async () => {
@@ -631,7 +907,10 @@ describe("createGameBites", () => {
       shelf,
       ...world(T0 + 10_000).ports,
     })
-    expect(again.getSnapshot()).toEqual([bite("b1")])
+    // Its hold ran out while the app was closed: the launch notes it on its way.
+    expect(again.getSnapshot()).toEqual([
+      { ...bite("b1"), wentAt: T0 + 10_000 },
+    ])
     expect(again.ready().map(({ id }) => id)).toEqual(["b1"])
     await expect(again.audio("b1")).resolves.toBeInstanceOf(Blob)
   })
@@ -685,6 +964,33 @@ describe("createGameBites", () => {
       await expect(shelf.ids()).resolves.toEqual(["b1"])
       expect(heard).toBeGreaterThan(0)
     }
+  })
+
+  it("tries a held bite again when the page comes back, though noting holds failed (GWB25)", async () => {
+    const storage = memoryStorage(true)
+    const clock = world()
+    // The next two clock reads fail: the wake's, then the noting's.
+    let broken = 0
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      ...clock.ports,
+      now: (): number => {
+        if (broken === 0) return clock.ports.now()
+        broken -= 1
+        throw new Error("the clock")
+      },
+    })
+    await expect(store.keep(bite("b1"), new Blob(["x"]))).resolves.toBe("saved")
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    storage.refuse = false
+    broken = 2
+    await clock.show()
+    stop()
+    expect(said).toEqual(["game bites wake", "game bites (on its way)"])
+    // Tried at once, not left to its retry.
+    expect(store.isKept("b1")).toBe(true)
   })
 
   it("applies an answer and Undo to a bite it holds (A6)", async () => {
@@ -779,7 +1085,10 @@ describe("createGameBites", () => {
       )
       storage.refuse = false
       await clock.show()
-      expect(store.getSnapshot()).toEqual([bite("b1")])
+      // Unchanged but for being noted on its way, its hold run out.
+      expect(store.getSnapshot()).toEqual([
+        { ...bite("b1"), wentAt: T0 + 5_000 },
+      ])
       await expect(store.amend("b9", {}, T0 + 10_000)).rejects.toThrow()
     }
   })
@@ -826,8 +1135,8 @@ describe("createGameBites", () => {
     await clock.advance(1)
     await store.letGo(new Set(["b1"]))
     expect(store.getSnapshot()).toEqual([
-      { ...bite("b1"), holdUntil: T0, homeSince: T0 + 1 },
-      { ...bite("b2"), holdUntil: T0 },
+      { ...bite("b1"), holdUntil: T0, wentAt: T0, homeSince: T0 + 1 },
+      { ...bite("b2"), holdUntil: T0, wentAt: T0 },
     ])
     expect(await shelf.ids()).toEqual(["b2"])
     expect(store.ready().map(({ id }) => id)).toEqual(["b2"])
@@ -939,6 +1248,229 @@ describe("createGameBites", () => {
     await clock.advance(4_999)
     expect(heard).toBe(0)
     await clock.advance(1)
+    expect(heard).toBe(1)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+  })
+
+  it("keeps a bite on its way across a relaunch with the clock set back (GWB25)", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const clock = world()
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    await clock.advance(5_000)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    // Relaunched with the device's clock a minute behind the hold.
+    const back = world(T0 - 60_000)
+    const again = createGameBites({ storage, shelf, ...back.ports })
+    await back.advance(0)
+    expect(again.ready().map(({ id }) => id)).toEqual(["b1"])
+    await expect(again.undo("b1")).resolves.toBe("on-its-way")
+  })
+
+  it("notes a bite on its way at a hidden launch whose shelf won't be read (GWB25)", async () => {
+    const storage = memoryStorage()
+    storage.map.set("some-ui:game-bites", JSON.stringify([bite("b1")]))
+    const clock = world(T0 + 10_000)
+    const store = createGameBites({
+      storage,
+      shelf: {
+        ...memoryShelf(),
+        ids: () => Promise.reject(new Error("the shelf won't be read")),
+      },
+      ...clock.ports,
+      onVisibility: (listener): (() => void) => {
+        listener(true)
+        return () => undefined
+      },
+    })
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    await clock.advance(0)
+    stop()
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    // The failed recovery is said to the log all the same.
+    expect(said).toContain("game bites recover")
+  })
+
+  it("wakes again for the next hold though a reader threw at the last (GWB25)", async () => {
+    const clock = world()
+    const storage = memoryStorage()
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["1"]))
+    await store.keep(bite("b2", T0 + 9_000), new Blob(["2"]))
+    // Storage won't note them, so no write sets the next wake: the wake does.
+    storage.refuse = true
+    let heard = 0
+    store.subscribe(() => {
+      heard += 1
+      if (heard === 1) throw new Error("a reader")
+    })
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    await clock.advance(5_000)
+    await clock.advance(4_000)
+    stop()
+    expect(heard).toBe(2)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1", "b2"])
+    // The reader's throw is said to the log, never to the store's work.
+    expect(said).toContain("game bites readers")
+  })
+
+  it("says a wake that failed to the log, and is set again (GWB25)", async () => {
+    const clock = world()
+    let broken = false
+    const store = createGameBites({
+      storage: memoryStorage(),
+      shelf: memoryShelf(),
+      ...clock.ports,
+      now: (): number => {
+        if (!broken) return clock.ports.now()
+        broken = false
+        throw new Error("the clock")
+      },
+    })
+    await store.keep(bite("b1"), new Blob(["1"]))
+    await store.keep(bite("b2", T0 + 9_000), new Blob(["2"]))
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    broken = true
+    await clock.advance(5_000)
+    await clock.advance(4_000)
+    stop()
+    expect(said).toEqual(["game bites wake"])
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1", "b2"])
+  })
+
+  it("sets no wake for a bite on its way, however far back the clock goes (GWB25)", async () => {
+    const storage = memoryStorage()
+    storage.map.set(
+      "some-ui:game-bites",
+      JSON.stringify([{ ...bite("b1"), wentAt: T0 + 5_000 }])
+    )
+    const clock = fakeClock(T0 - 30 * 24 * 60 * 60 * 1000)
+    createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      now: clock.now,
+      after: clock.after,
+      onVisibility: (): (() => void) => () => undefined,
+    })
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(clock.nextAt()).toBeNull()
+  })
+
+  it("waits for a hold a clock set far back puts weeks away in steps a timer can take (GWB25)", async () => {
+    const storage = memoryStorage()
+    storage.map.set("some-ui:game-bites", JSON.stringify([bite("b1")]))
+    const start = T0 - 30 * 24 * 60 * 60 * 1000
+    const clock = fakeClock(start)
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      now: clock.now,
+      after: clock.after,
+      onVisibility: (): (() => void) => () => undefined,
+    })
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    }
+    await settle()
+    // The longest a timer waits; a longer one fires at once.
+    expect(clock.nextAt()).toBe(start + 2 ** 31 - 1)
+    // That wake comes before the hold runs out: it notes nothing, and waits again.
+    clock.next()
+    await settle()
+    expect(store.ready()).toEqual([])
+    expect(clock.nextAt()).toBe(T0 + 5_000)
+    clock.next()
+    await settle()
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    expect(clock.nextAt()).toBeNull()
+  })
+
+  it("sends a bite whose hold ran out though storage won't note it, and notes it at the next write (GWB25)", async () => {
+    const clock = world()
+    const storage = memoryStorage()
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    storage.refuse = true
+    let heard = 0
+    store.subscribe(() => (heard += 1))
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    await clock.advance(5_000)
+    stop()
+    // Noted here, so it goes, and the readers (the voice lane's copy) told;
+    // the clock going back can't take it back.
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    expect(heard).toBeGreaterThan(0)
+    expect(said).toContain("game bites (on its way)")
+    await clock.advance(-60_000)
+    await expect(store.undo("b1")).resolves.toBe("on-its-way")
+    // Storage has room again: the next write keeps the note.
+    storage.refuse = false
+    await store.keep(bite("b2", T0 + 120_000), new Blob(["y"]))
+    expect(
+      JSON.parse(storage.map.get("some-ui:game-bites") ?? "[]")
+    ).toMatchObject([{ id: "b1", wentAt: T0 + 5_000 }, { id: "b2" }])
+  })
+
+  it("sends a bite whose hold ran out from a record it can't write, and from a launch while the page is hidden (GWB25)", async () => {
+    // A record with an entry it can't read, and no room to copy it aside.
+    const storage = memoryStorage()
+    storage.map.set(
+      "some-ui:game-bites",
+      JSON.stringify([bite("b1"), { id: "newer" }])
+    )
+    storage.refuse = true
+    const clock = world(T0 + 10_000)
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      ...clock.ports,
+    })
+    await clock.advance(0)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+    // Opened while hidden: the launch notes it, with no page coming back.
+    const quiet = memoryStorage()
+    quiet.map.set("some-ui:game-bites", JSON.stringify([bite("b1")]))
+    const hidden = world(T0 + 10_000)
+    const opened = createGameBites({
+      storage: quiet,
+      shelf: memoryShelf(),
+      ...hidden.ports,
+      onVisibility: (listener): (() => void) => {
+        listener(true)
+        return () => undefined
+      },
+    })
+    await hidden.advance(0)
+    expect(opened.ready().map(({ id }) => id)).toEqual(["b1"])
+  })
+
+  it("wakes its listeners when the page comes back after a hold ran out in the background (#3733)", async () => {
+    const clock = world()
+    const store = createGameBites({
+      storage: memoryStorage(),
+      shelf: memoryShelf(),
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    let heard = 0
+    store.subscribe(() => (heard += 1))
+    // A WebView in the background runs no timers.
+    await clock.advance(6_000, false)
+    expect(heard).toBe(0)
+    await clock.show()
     expect(heard).toBe(1)
     expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
   })
