@@ -1,7 +1,6 @@
 import {
   dayRef,
   GAME_OVER_AFTER_MS,
-  gameOfTopic,
   isDayRef,
   weekOver,
   zoneAt,
@@ -38,14 +37,6 @@ describe("a game today (GWB22)", () => {
     expect(zone).toBe(
       -new Date(at("2026-12-07T12:00:00Z")).getTimezoneOffset() || 0
     )
-  })
-
-  it("names the game a Takes topic is, and none for another topic or a day's", () => {
-    expect(gameOfTopic("game:401772")).toBe("401772")
-    expect(gameOfTopic("game:day:2026-12-07")).toBeNull()
-    expect(gameOfTopic("game:")).toBeNull()
-    expect(gameOfTopic("jobs:2026-12-07:acme")).toBeNull()
-    expect(gameOfTopic(undefined)).toBeNull()
   })
 
   it("calls a week over once every game is past its span, and an empty one never", () => {

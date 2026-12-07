@@ -163,7 +163,7 @@ describe("createGameWeek", () => {
     const page: Page = { now: T0, show: () => undefined }
     const asked: Array<number> = []
     const runtime = createGameWeek({
-      ...ports(memoryStore(), 0.4, page),
+      ...ports(memoryStore(), undefined, page),
       feed: {
         choose: () => undefined,
         watch: (listener): (() => void) => {
