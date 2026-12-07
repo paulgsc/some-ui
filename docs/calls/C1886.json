@@ -3,13 +3,13 @@
   "made": "2026-12-07",
   "by": "claude",
   "paths": ["server:crates/db/clock/src/heard.rs"],
-  "chose": "The parser reads a clause only when every word is accounted for (its kind word, its times and their markers, or a scoped filler), and places its times by one test: every reading of each time, the pairs that make a span of at most 16 hours, and the span only if exactly one pair is left; otherwise the clause is unread. Precision over recall; practice capped at MAX_PRACTICE_MINUTES (16 h). Further rules come only from the owner's real day notes.",
+  "chose": "The parser reads a clause only when every word is accounted for (its kind word, its times and their markers, or a scoped filler), and places its times by one test: every reading of each time (shaped by C1887 and C1888), the pairs that make a span of at most 16 hours, and the span only if exactly one pair is left; otherwise the clause is unread. Precision over recall; practice capped at MAX_PRACTICE_MINUTES (16 h). Further rules come only from the owner's real day notes.",
   "options": [
     "whitelist and one placement test, unread when two readings fit",
     "conventions that pick a half of the day for bare hours",
     "a model reading the words on home"
   ],
-  "gray": "Seven fresh reviews found wrong rows by imagining sentences, clustering in one mechanism until the shape changed; an unread line costs the owner a tap (the phone asks morning or evening), a wrong row costs trust. How much recall to give up is a judgement no check settles.",
+  "gray": "Seven fresh reviews found wrong rows by imagining sentences, clustering in one mechanism until the shape changed; an unread line costs the owner a correction (the spec's phone half says \"I didn't catch: …\"), a wrong row costs trust. How much recall to give up is a judgement no check settles.",
   "undo": "Loosen the filler lists or the placement test in clock_repo::heard, case by case, on a real note that went unread.",
   "refs": ["#3712"]
 }

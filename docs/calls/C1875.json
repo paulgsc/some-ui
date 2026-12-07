@@ -11,6 +11,7 @@
   "options": [
     "derive at read time from the heard transcript (a case of /heard)",
     "write rows at hearing in transcribe::pass keep(), as hunches write phrase_hunch",
+    "a case of reconcile::propose (GWB9), which reads a scenario offer, not a transcript, and has no caller yet",
     "a new pipeline or worker for day notes"
   ],
   "gray": "Reading derives the same rows every time and lets the rules improve without rewriting anything kept; storing would let the phone read rows without re-parsing but adds a table, a lifecycle and a ledger store. No check settles which is better.",
