@@ -74,13 +74,19 @@ describe("CLB2: a proposal stands on a run of whole weeks off the same way, at l
     expect(propose([60, 60, 60, 0])).toBeNull()
   })
 
-  it("moves by the run's mean, in whole steps, either way", () => {
+  it("moves by the run's median week, in whole steps, either way", () => {
     expect(propose([55, 62, 70, 61])).toMatchObject({
       to: 420,
       weeks: 4,
-      bias: 62,
+      bias: 61,
     })
     expect(propose([-40, -50, -45])).toMatchObject({ to: 315, bias: -45 })
+  })
+
+  it("one far-off week moves nothing: the median, and with an even count the middle week nearer zero", () => {
+    expect(propose([30, 30, 240])).toMatchObject({ to: 390, bias: 30 })
+    expect(propose([-30, -240, -30])).toMatchObject({ to: 330, bias: -30 })
+    expect(propose([30, 30, 240, 240])).toMatchObject({ to: 390, bias: 30 })
   })
 
   it("runOf is the weeks back to the first that breaks the run", () => {

@@ -16,35 +16,51 @@
  *   length, and when the owner said they got up against the guessed wake.
  * - **Winding down** (`windDownMinutes`): when the owner, having said they
  *   were at leisure or resting on getting home, said something else (or an
- *   app recorded practice), against the guess's end. Doing something else
- *   from getting home is a wind-down of none.
+ *   app recorded practice), against the guess's end. It ends at the next
+ *   thing said, however long after, up to the next night's guessed start:
+ *   Clock's cap on a live check-in (`checkInCap.other`) is a guess of its
+ *   end, as for a night. Leisure with nothing said after it before that
+ *   start is not measured. Something else said within 30 minutes of getting
+ *   home, before any leisure, is a wind-down of none.
  *
- * A night is the run of minutes said as sleep that meets the guess the most,
- * read as `observed` reads a minute, to the plan's five minutes, with one
- * change: a night said live ends where the owner next said anything (a live
- * check-in) or an app recorded practice, however long after, up to
- * `tune.longestNight`. Clock's cap on a live check-in (`checkInCap`) is a
- * guess of when it ended, so a night that only the cap, or the drive to a
- * shift, ended has no end said and is not measured: the before-work cap is
- * the guess itself, and measuring by it would always find the guess right.
- * A guess clipped by a fact (a shift, an event, a game) is not measured
- * either, as it was not the guess's own length.
+ * A night is the runs of minutes said as sleep, joined across each wake
+ * shorter than `tune.nightWake` (an hour) between them, said as awake or
+ * nothing said, never across a sleep whose end nobody said; of those, the
+ * one that meets the guess the most. Its length is the time asleep, the
+ * wakes it was joined across left out, and its wake is the end of its last
+ * run, so a night broken to go to the bathroom is never read as its longer
+ * half. Minutes are read as `observed` reads them, to the plan's five
+ * minutes, with one change: a night said live ends where the owner next said
+ * anything (a live check-in) or an app recorded practice, however long
+ * after, up to `tune.longestNight`. Clock's cap on a live check-in
+ * (`checkInCap`) is a guess of when it ended, so a night that only the cap,
+ * or the drive to a shift, ended has no end said and is not measured: the
+ * before-work cap is the guess itself, and measuring by it would always find
+ * the guess right. A guess clipped by a fact (a shift, an event, a game) is
+ * not measured either, as it was not the guess's own length.
+ *
+ * A night is looked for from four hours before the guess to four hours after
+ * it. One that began before that is not measured, as its start is not seen;
+ * one still asleep at its end (a lie-in) is looked on to its end, up to
+ * `tune.longestNight` from where it began, and one still asleep there is not
+ * measured.
  *
  * **Only a night said, and only by its core.** A minute nothing was said
  * over is not taken as awake: not before the first thing said, nor once a
- * live check-in has run past its own end. So the night is the run of sleep
- * said that meets the guess the most, and it is measured when what was said
- * bounds it, or when it is the night's core: it covers the guess's midpoint
- * and is at least half the guess long. A core with nothing said beside it
+ * live check-in has run past its own end. So the night is the one said that
+ * meets the guess the most, and it is measured when what was said bounds it,
+ * or when it is the night's core: it covers the guess's midpoint and is
+ * asleep for at least half the guess. A core with nothing said beside it
  * during the guess is measured, so a later bedtime or an earlier wake than
  * guessed counts as much as a longer night; were only nights bounded by
  * something said measured, the weeks would lean toward "slept as long as
- * guessed or more". Still not measured: a run under half the guess, or one
- * lying wholly before or after its midpoint, with nothing said beside it
- * during the guess, and a night with a sleep said live in the guess whose
+ * guessed or more". Still not measured: a night asleep under half the guess,
+ * or one lying wholly before or after its midpoint, with nothing said beside
+ * it during the guess, and a night with a sleep said live in the guess whose
  * end nobody said, as the night may run on into it. The rule exists so a nap
  * or a doze in a night nobody said never stands in for that night. A nap
- * beside a night said is left out, as the night meets the guess the most.
+ * beside a night said, an hour or more after it, is left out, as the night
+ * meets the guess the most.
  *
  * **Daylight saving.** Minutes are the wall clock's, so a night across a
  * change of the clocks measures an hour off what was slept. It is accepted:
@@ -83,7 +99,7 @@ import { weekStart } from "@/lib/clock/week"
 /** How many whole weeks back Clock reads: four times the run it asks on. */
 const WEEKS_READ = 12
 
-/** How far either side of a guess a night is looked for. */
+/** How far either side of a guess a night is looked for, before a lie-in is looked on to its end. */
 const REACH = 4 * 60
 
 /** How soon after getting home the owner must have said something for the wind-down to have a start. */
@@ -273,64 +289,104 @@ function sleepSteps(
   return out
 }
 
-/** The night said around `guess`: its span and what gave it, or null when not measured. */
+/** A night said: its span, the time asleep in it, and what gave it. */
+type Night = {
+  readonly span: Span
+  /** Minutes asleep: the span less the wakes it was joined across. */
+  readonly asleep: number
+  readonly by: ReadonlyArray<CheckIn>
+}
+
+/**
+ * The runs of sleep in `all`, each joined to the next across a wake shorter
+ * than `nightWake` (said as awake, or nothing said), never across a sleep
+ * whose end nobody said.
+ */
+function nightsIn(
+  all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>,
+  nightWake: number
+): ReadonlyArray<Night> {
+  const runs: Array<{
+    span: { from: Minute; until: Minute }
+    asleep: number
+    by: Array<CheckIn>
+  }> = []
+  let open = false
+  let unsure = false
+  for (const { m, step } of all) {
+    if (step.k !== "sleep") {
+      open = false
+      if (step.k === "unsure") unsure = true
+      continue
+    }
+    const run = runs.at(-1)
+    if (open && run !== undefined) {
+      run.span.until = m + STEP
+      run.asleep += STEP
+    } else if (run !== undefined && !unsure && m - run.span.until < nightWake) {
+      run.span.until = m + STEP
+      run.asleep += STEP
+    } else
+      runs.push({ span: { from: m, until: m + STEP }, asleep: STEP, by: [] })
+    open = true
+    unsure = false
+    const cur = runs.at(-1)
+    if (cur !== undefined && !cur.by.includes(step.by)) cur.by.push(step.by)
+  }
+  return runs
+}
+
+/**
+ * The night said around `guess`, or null when not measured. A night still
+ * asleep at the window's end is looked on to its end, up to `longestNight`
+ * from where it began; one still asleep there has no end seen.
+ */
 function nightOf(
   guess: Span,
   world: World,
   factAt: (m: Minute) => Observed
-): { readonly span: Span; readonly by: ReadonlyArray<CheckIn> } | null {
-  const window = {
-    from: alignDown(guess.from - REACH),
-    until: guess.until + REACH,
-  }
-  if (window.until > world.now) return null
-  const all = sleepSteps(window, world, factAt)
-  // A sleep said whose end nobody said, during the guess: the night may be it, or run on into it.
-  if (all.some((s) => s.step.k === "unsure" && covers(guess, s.m))) return null
-  const runs: Array<{
-    span: { from: Minute; until: Minute }
-    by: Array<CheckIn>
-  }> = []
-  let open = false
-  for (const { m, step } of all) {
-    if (step.k !== "sleep") {
-      open = false
+): Night | null {
+  const { longestNight, nightWake } = world.policy.tune
+  const from = alignDown(guess.from - REACH)
+  let until = guess.until + REACH
+  for (;;) {
+    const window = { from, until }
+    if (window.until > world.now) return null
+    const all = sleepSteps(window, world, factAt)
+    // A sleep said whose end nobody said, during the guess: the night may be it, or run on into it.
+    if (all.some((s) => s.step.k === "unsure" && covers(guess, s.m)))
+      return null
+    const meets = (r: Span): number =>
+      Math.min(r.until, guess.until) - Math.max(r.from, guess.from)
+    let night: Night | undefined
+    for (const r of nightsIn(all, nightWake))
+      if (
+        meets(r.span) > 0 &&
+        (night === undefined || meets(r.span) > meets(night.span))
+      )
+        night = r
+    if (night === undefined) return null
+    // A night that began before the window may have begun anywhere: its start is not seen.
+    if (night.span.from <= window.from) return null
+    if (night.span.until >= window.until) {
+      // Still asleep at the window's end: look on, but no further than the longest night.
+      const last = night.span.from + longestNight
+      if (until >= last) return null
+      until = last
       continue
     }
-    const run = runs.at(-1)
-    if (open && run !== undefined) run.span.until = m + STEP
-    else runs.push({ span: { from: m, until: m + STEP }, by: [] })
-    open = true
-    const cur = runs.at(-1)
-    if (cur !== undefined && !cur.by.includes(step.by)) cur.by.push(step.by)
+    return boundedBySaid(night.span, night.asleep, guess, all) ? night : null
   }
-  const meets = (r: Span): number =>
-    Math.min(r.until, guess.until) - Math.max(r.from, guess.from)
-  let night: (typeof runs)[number] | undefined
-  for (const r of runs)
-    if (
-      meets(r.span) > 0 &&
-      (night === undefined || meets(r.span) > meets(night.span))
-    )
-      night = r
-  if (night === undefined) return null
-  // A night that reaches the window's edge may run past it: its end is not seen.
-  if (night.span.from <= window.from || night.span.until >= window.until)
-    return null
-  if (!boundedBySaid(night.span, guess, all)) return null
-  return night
 }
 
 /**
- * Whether `run` is the night's core: it covers the guess's midpoint and is at
- * least half the guess long. A nap or a doze is neither, so it never stands
- * in for a night.
+ * Whether `run` is the night's core: it covers the guess's midpoint and is
+ * asleep for at least half the guess. A nap or a doze is neither, so it never
+ * stands in for a night.
  */
-function isCore(run: Span, guess: Span): boolean {
+function isCore(run: Span, asleep: number, guess: Span): boolean {
   const mid = guess.from + (guess.until - guess.from) / 2
-  return (
-    covers(run, mid) && 2 * (run.until - run.from) >= guess.until - guess.from
-  )
+  return covers(run, mid) && 2 * asleep >= guess.until - guess.from
 }
 
 /**
@@ -344,11 +400,12 @@ function isCore(run: Span, guess: Span): boolean {
  */
 function boundedBySaid(
   run: Span,
+  asleep: number,
   guess: Span,
   all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>
 ): boolean {
   const at = new Map(all.map((s) => [s.m, s.step.k]))
-  const core = isCore(run, guess)
+  const core = isCore(run, asleep, guess)
   const said = (m: Minute): boolean => {
     const k = at.get(m)
     if (k === "unsure") return false
@@ -368,16 +425,30 @@ const windOf = (o: Observed | null): Wind => {
   return kind === "leisure" || kind === "rest" ? "wind" : "else"
 }
 
-/** When the wind-down after getting home at `home` ended, as said, and what gave it; null when not measured. */
+/**
+ * When the wind-down after getting home at `home` ended, as said, and what
+ * gave it; null when not measured. It ends at the next thing said or practice
+ * recorded, however long after, up to `bedtime` (the night's guessed start):
+ * Clock's cap on a live check-in is a guess of its end, as for a night.
+ */
 function windDownEnd(
   home: Minute,
-  guessed: number,
+  bedtime: Minute,
   world: World,
   factAt: (m: Minute) => Observed
 ): { readonly end: Minute; readonly by: ReadonlyArray<CheckIn> } | null {
-  const window = { from: home, until: home + guessed + REACH }
+  const window = { from: home, until: bedtime }
   if (window.until > world.now) return null
-  const near = nearOf(world, window)
+  const { checkInCap } = world.policy
+  // Leisure may run to bedtime: the cap is lifted to it, so only what is said or a fact ends it first.
+  const long: World = {
+    ...world,
+    policy: {
+      ...world.policy,
+      checkInCap: { ...checkInCap, other: window.until - window.from },
+    },
+  }
+  const near = nearOf(long, window)
   const all = [...steps(window)].map((m) => {
     const o = observed(m, near, factAt)
     return { m, wind: windOf(o), by: o?.src === "said" ? o.checkIn : null }
@@ -390,15 +461,46 @@ function windDownEnd(
   const give = (c: CheckIn | null): void => {
     if (c !== null && !by.includes(c)) by.push(c)
   }
+  // Something else said soon after getting home: no wind-down at all.
   if (at.wind === "else") {
     give(at.by)
-    return { end: at.m, by }
+    return { end: home, by }
   }
   if (at.wind !== "wind") return null
   for (const s of all.slice(first)) {
     give(s.by)
     if (s.wind === "wind") continue
     return s.wind === "else" ? { end: s.m, by } : null
+  }
+  return null
+}
+
+/** What Clock guesses for `day`: its shift, if any, and the night before it. */
+function guessOf(
+  day: Day,
+  known: Known,
+  policy: ClockPolicy
+): { readonly shift: Span | null; readonly night: Span } {
+  const { sleep, driveMinutes } = policy
+  const shift = known.facts.shiftOn(day)
+  const wake =
+    shift === null
+      ? day * DAY + sleep.offWake
+      : shift.from - driveMinutes - sleep.readyMinutes
+  const asleep = shift === null ? sleep.offMinutes : sleep.workdayMinutes
+  return { shift, night: { from: wake - asleep, until: wake } }
+}
+
+/** The guessed start of the first night after `m`; null when none is near. */
+function bedtimeAfter(
+  m: Minute,
+  known: Known,
+  policy: ClockPolicy
+): Minute | null {
+  const day = Math.floor(m / DAY)
+  for (let d = day; d <= day + 2; d++) {
+    const { from } = guessOf(d, known, policy).night
+    if (from > m) return from
   }
   return null
 }
@@ -427,46 +529,43 @@ export function measure(
   }
   const world: World = { facts: known.facts, happened, policy, now }
   const factAt = liveFacts(world)
-  const { sleep, driveMinutes } = policy
+  const { driveMinutes } = policy
   for (let day = from; day < until; day++) {
-    const shift = known.facts.shiftOn(day)
-    const wake =
-      shift === null
-        ? day * DAY + sleep.offWake
-        : shift.from - driveMinutes - sleep.readyMinutes
-    const asleep = shift === null ? sleep.offMinutes : sleep.workdayMinutes
-    const guess = { from: wake - asleep, until: wake }
+    const { shift, night: guess } = guessOf(day, known, policy)
+    const asleep = guess.until - guess.from
     const night = clipped(guess, factAt) ? null : nightOf(guess, world, factAt)
     if (night !== null) {
       const said = saidOf(night.by, policy)
-      const length = night.span.until - night.span.from
       if (shift === null) {
         out.push({
           param: "sleep.offMinutes",
           day,
-          bias: length - asleep,
+          bias: night.asleep - asleep,
           ...said,
         })
         out.push({
           param: "sleep.offWake",
           day,
-          bias: night.span.until - wake,
+          bias: night.span.until - guess.until,
           ...said,
         })
       } else
         out.push({
           param: "sleep.workdayMinutes",
           day,
-          bias: length - asleep,
+          bias: night.asleep - asleep,
           ...said,
         })
     }
     if (shift !== null) {
       const home = shift.until + driveMinutes
       const guessed = policy.windDownMinutes
-      const down = clipped({ from: home, until: home + guessed }, factAt)
-        ? null
-        : windDownEnd(home, guessed, world, factAt)
+      const bedtime = bedtimeAfter(home + guessed, known, policy)
+      const down =
+        bedtime === null ||
+        clipped({ from: home, until: home + guessed }, factAt)
+          ? null
+          : windDownEnd(home, bedtime, world, factAt)
       if (down !== null)
         out.push({
           param: "windDownMinutes",

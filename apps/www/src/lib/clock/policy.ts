@@ -91,6 +91,8 @@ export type ClockPolicy = {
     readonly recalledWeight: number
     /** A night said live that ran longer than this, before the owner said anything else, is not taken as said. */
     readonly longestNight: number
+    /** A wake shorter than this between two sleeps leaves them one night, measured by the time asleep. */
+    readonly nightWake: number
   }
 }
 
@@ -165,5 +167,9 @@ export const CLOCK_POLICY: ClockPolicy = {
     recalledWeight: 0.5,
     // Sixteen hours: past it, the next thing said came after a gap nobody said, not at waking.
     longestNight: 16 * 60,
+    // An hour: up for the bathroom or a drink and back to bed is the same
+    // night, which must not be read as its longer half; up for an hour or
+    // more, the night had ended and what follows is a nap.
+    nightWake: 60,
   },
 }

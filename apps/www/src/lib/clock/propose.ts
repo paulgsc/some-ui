@@ -6,8 +6,9 @@
  * **A proposal** stands when a number's bias held, the same way and at least
  * `tune.leastMinutes` off, for `tune.weeks` whole weeks in a row or more, up
  * to the last whole week. The run is those weeks; a week too little was said
- * in breaks it. It moves the number by the run's mean bias, in whole steps of
- * `tune.stepMinutes`, from the number Clock guesses with now.
+ * in breaks it. It moves the number by the run's median week (with an even
+ * count, the middle one nearer zero), in whole steps of `tune.stepMinutes`,
+ * from the number Clock guesses with now: one far-off week never drives it.
  *
  * **A decline** (the newest tune of the number, "declined") is "not now": it
  * holds back the run of weeks it was said over, and only that run. The run
@@ -59,6 +60,17 @@ export function runOf(
   return weeks.slice(i)
 }
 
+/**
+ * The run's median week: with an even count, the middle one nearer zero, so
+ * one far-off week never moves it. (A run's weeks are all off the same way.)
+ */
+function medianWeek(run: ReadonlyArray<WeekBias>): number {
+  const biases = run
+    .map((w) => w.bias ?? 0)
+    .sort((a, b) => Math.abs(a) - Math.abs(b))
+  return biases[Math.floor((biases.length - 1) / 2)] ?? 0
+}
+
 /** The move Clock proposes for `param` from its whole weeks, or null. */
 export function proposalOf(
   param: TunedParam,
@@ -69,9 +81,7 @@ export function proposalOf(
   const { leastMinutes, stepMinutes } = policy.tune
   const run = runOf(weeks, leastMinutes)
   if (run === null || run.length < policy.tune.weeks) return null
-  const bias = Math.round(
-    run.reduce((n, w) => n + (w.bias ?? 0), 0) / run.length
-  )
+  const bias = medianWeek(run)
   const from = TUNED[param].read(policy)
   const to = from + Math.round(bias / stepMinutes) * stepMinutes
   if (to === from || !fits(param, to)) return null
