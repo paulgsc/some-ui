@@ -20,8 +20,8 @@
  *   body, each of which ends the exchange at once; another hash; an answer
  *   it can't read) waits, and the exchange goes on to the next note; only
  *   a second such answer with no note held between them, home's trouble
- *   rather than the note's, ends it. The exchange then ends failed with the first such
- *   answer, so the run is asked again as before.
+ *   rather than the note's, ends it. The exchange then ends failed with
+ *   the first such answer, so the run is asked again as before.
  * - _Family:_ the order of answers across the waiting notes (held, refused,
  *   let go, failing, one after another in any interleaving) × home's answer
  *   to a failing note (a status but `401`, `429` or a body-only `422`,
