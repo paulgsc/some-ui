@@ -8,6 +8,7 @@ export const tab = (over: Partial<chrome.tabs.Tab> = {}): chrome.tabs.Tab => ({
   index: 0,
   active: false,
   discarded: false,
+  frozen: false,
   autoDiscardable: true,
   pinned: false,
   highlighted: false,
@@ -16,5 +17,6 @@ export const tab = (over: Partial<chrome.tabs.Tab> = {}): chrome.tabs.Tab => ({
   incognito: false,
   windowId: 1,
   groupId: -1,
+  lastAccessed: Date.now(),
   ...over,
 })

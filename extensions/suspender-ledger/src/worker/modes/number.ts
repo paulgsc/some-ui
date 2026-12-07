@@ -415,7 +415,7 @@ const number: NumberMode = {
 
     // only check if idle
     if (prefs.idle) {
-      const state = await new Promise<chrome.idle.IdleState>((resolve) =>
+      const state = await new Promise<`${chrome.idle.IdleState}`>((resolve) =>
         chrome.idle.queryState(prefs["idle-timeout"], resolve)
       )
       if (state !== "idle") {
@@ -716,10 +716,10 @@ const number: NumberMode = {
           icon(tb, "tab is not discardable")
           return
         }
-        if (now - (meta.time ?? tb.lastAccessed ?? now) < prefs.period * 1000) {
+        if (now - (meta.time ?? tb.lastAccessed) < prefs.period * 1000) {
           log("discarding aborted", "tab is not old", tb)
           skipped(tb, "too-young", {
-            ageMs: now - (meta.time ?? tb.lastAccessed ?? now),
+            ageMs: now - (meta.time ?? tb.lastAccessed),
             thresholdMs: prefs.period * 1000,
             ageSource:
               meta.time !== undefined ? "content-script" : "lastAccessed",
@@ -955,9 +955,10 @@ chrome.idle.onStateChanged.addListener((state) => {
   chrome.storage.onChanged.addListener((ps) => {
     const change = ps.tmp_disable
     if (change) {
-      if (change.newValue !== 0) {
+      const hours: unknown = change.newValue
+      if (typeof hours === "number" && hours !== 0) {
         void chrome.alarms.create("tmp.disable", {
-          when: Date.now() + change.newValue * 60 * 60 * 1000,
+          when: Date.now() + hours * 60 * 60 * 1000,
         })
         exit()
       } else {

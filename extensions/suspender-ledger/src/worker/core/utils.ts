@@ -17,7 +17,7 @@ export function log(...args: Array<unknown>): void {
 
 /** Surface an error/message as a basic notification. */
 export function notify(e: Error | string): void {
-  chrome.notifications.create({
+  void chrome.notifications.create({
     title: chrome.runtime.getManifest().name,
     type: "basic",
     iconUrl: "/assets/icon-48.png",

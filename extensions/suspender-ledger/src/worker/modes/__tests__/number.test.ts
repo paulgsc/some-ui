@@ -94,11 +94,9 @@ beforeEach(() => {
 
 /** Make `tabs.query` answer with `tabs`. */
 function withTabs(...tabs: Array<chrome.tabs.Tab>): void {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  vi.mocked(chrome.tabs.query).mockImplementation(((
-    _opts: unknown,
-    cb: QueryCb
-  ) => cb(tabs)) as never)
+  vi.mocked(chrome.tabs.query).mockImplementation(
+    (_opts: unknown, cb: QueryCb) => cb(tabs)
+  )
 }
 
 /** Make every collector probe answer {@link readyResult} with `over`. */
