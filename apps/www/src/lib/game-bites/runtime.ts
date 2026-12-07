@@ -35,7 +35,7 @@
  * `__tests__/lifecycle.test.ts` holds them to the union).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { openRecord, writeRecord } from "@some-ui/core-utils"
+import { createListeners, openRecord, writeRecord } from "@some-ui/core-utils"
 import type { BiteStore, KeptBite, StoredBite } from "@some-ui/game-week"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
@@ -108,7 +108,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   // Storage that threw, or a record that could not be moved aside, is
   // written to by no one: a keep then fails, and the bite is held here.
   const writable = storage !== null && opened?.kind !== "unreadable"
-  const listeners = new Set<() => void>()
+  const listeners = createListeners()
   let held: ReadonlyArray<Held> = []
   /** Bites handed to `keep`, waiting for their turn. */
   const queued = new Map<string, KeptBite>()
@@ -144,7 +144,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     )
 
   const notify = (): void => {
-    for (const listener of listeners) listener()
+    listeners.notify()
   }
 
   /** Runs `work` after every call made before it. */
@@ -180,17 +180,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       throw new BiteRefusedError("storage would not keep it")
     }
     bites = next
-    // Written: nothing after it may throw, or a keep would take back audio
-    // the record names.
-    try {
-      wakeAtNextHold()
-      notify()
-    } catch (error: unknown) {
-      reportFailure({
-        port: "game bites (after a write)",
-        error: toIntentError(error),
-      })
-    }
+    wakeAtNextHold()
+    notify()
   }
 
   /** Steps the record and writes it; throws, changing nothing, if either refuses. */
@@ -246,7 +237,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     }
     if (!writable) refused()
     if (bites.some(({ id }) => id === bite.id)) {
-      unhold(bite.id)
+      if (held.some((each) => each.bite.id === bite.id)) {
+        unhold(bite.id)
+        notify()
+      }
       return
     }
     const notes = readKeeping().filter(({ id }) => id !== bite.id)
@@ -372,12 +366,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
 
   return {
     getSnapshot: () => bites,
-    subscribe(listener): () => void {
-      listeners.add(listener)
-      return (): void => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe: (listener) => listeners.add(listener),
     ready: () =>
       bites.filter(
         (bite) => bite.homeSince === undefined && isReady(bite, ports.now())

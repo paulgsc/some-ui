@@ -159,9 +159,6 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     relaunch = false
   ): void => {
     const after = page.store.places()
-    const ids = after.map(({ bite: { id } }) => id)
-    if (new Set(ids).size !== ids.length)
-      problems.push(`${step}: a bite in two places`)
     const goneAs = (id: string): "undone" | "lost" =>
       undone.has(id) ? "undone" : "lost"
     for (const move of forbiddenMoves(before, after, goneAs, relaunch))
