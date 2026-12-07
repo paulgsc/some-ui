@@ -38,7 +38,8 @@
  * and its held ones, read straight from the stores (the walk in
  * `__tests__/lifecycle.test.ts` holds them to the union). Until #3733, a
  * reader or the wake that throws once a keep's record is written leaves
- * that bite both kept and held, which `unkept` counts and `places` shows only as kept.
+ * that bite both kept and held, which `unkept` counts and `places` shows
+ * only as kept.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -212,7 +213,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     notify()
   }
 
-  /** Steps the record and writes it; throws, changing nothing, if either refuses. */
+  /**
+   * Steps the record and writes it; throws, changing nothing, if either
+   * refuses (but #3733: a reader or the wake that throws after the write).
+   */
   function apply(event: GameBitesEvent): void {
     const next = stepGameBites(bites, event, ports.now())
     if (typeof next === "string") throw new BiteRefusedError(next)
