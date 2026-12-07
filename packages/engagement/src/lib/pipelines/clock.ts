@@ -41,6 +41,16 @@ const clock: Pipeline = {
       emits: ["taken"],
       touches: false,
     },
+    // Over time (CLK5, #3708): does planning help?
+    {
+      id: "over-time",
+      surface: "apk",
+      name: "Over time",
+      routes: ["/clock-over-time"],
+      offer: null,
+      emits: ["taken"],
+      touches: false,
+    },
   ],
 }
 

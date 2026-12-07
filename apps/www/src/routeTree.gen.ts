@@ -55,6 +55,7 @@ import { Route as DashboardApkAphTrendRouteImport } from './routes/_dashboard/_a
 import { Route as DashboardApkCastIndexRouteImport } from './routes/_dashboard/_apk/cast/index'
 import { Route as DashboardApkCastLookRouteImport } from './routes/_dashboard/_apk/cast/look'
 import { Route as DashboardApkClockFactsIndexRouteImport } from './routes/_dashboard/_apk/clock-facts/index'
+import { Route as DashboardApkClockOverTimeIndexRouteImport } from './routes/_dashboard/_apk/clock-over-time/index'
 import { Route as DashboardApkClockWeekIndexRouteImport } from './routes/_dashboard/_apk/clock-week/index'
 import { Route as DashboardApkClockIndexRouteImport } from './routes/_dashboard/_apk/clock/index'
 import { Route as DashboardApkJobsIndexRouteImport } from './routes/_dashboard/_apk/jobs/index'
@@ -345,6 +346,12 @@ const DashboardApkClockFactsIndexRoute =
   DashboardApkClockFactsIndexRouteImport.update({
     id: '/clock-facts/',
     path: '/clock-facts/',
+    getParentRoute: () => DashboardApkRoute,
+  } as any)
+const DashboardApkClockOverTimeIndexRoute =
+  DashboardApkClockOverTimeIndexRouteImport.update({
+    id: '/clock-over-time/',
+    path: '/clock-over-time/',
     getParentRoute: () => DashboardApkRoute,
   } as any)
 const DashboardApkClockWeekIndexRoute =
@@ -740,6 +747,7 @@ export interface FileRoutesByFullPath {
   '/aph/': typeof DashboardApkAphIndexRoute
   '/cast/': typeof DashboardApkCastIndexRoute
   '/clock-facts/': typeof DashboardApkClockFactsIndexRoute
+  '/clock-over-time/': typeof DashboardApkClockOverTimeIndexRoute
   '/clock-week/': typeof DashboardApkClockWeekIndexRoute
   '/clock/': typeof DashboardApkClockIndexRoute
   '/jobs/': typeof DashboardApkJobsIndexRoute
@@ -837,6 +845,7 @@ export interface FileRoutesByTo {
   '/aph': typeof DashboardApkAphIndexRoute
   '/cast': typeof DashboardApkCastIndexRoute
   '/clock-facts': typeof DashboardApkClockFactsIndexRoute
+  '/clock-over-time': typeof DashboardApkClockOverTimeIndexRoute
   '/clock-week': typeof DashboardApkClockWeekIndexRoute
   '/clock': typeof DashboardApkClockIndexRoute
   '/jobs': typeof DashboardApkJobsIndexRoute
@@ -943,6 +952,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/aph/': typeof DashboardApkAphIndexRoute
   '/_dashboard/_apk/cast/': typeof DashboardApkCastIndexRoute
   '/_dashboard/_apk/clock-facts/': typeof DashboardApkClockFactsIndexRoute
+  '/_dashboard/_apk/clock-over-time/': typeof DashboardApkClockOverTimeIndexRoute
   '/_dashboard/_apk/clock-week/': typeof DashboardApkClockWeekIndexRoute
   '/_dashboard/_apk/clock/': typeof DashboardApkClockIndexRoute
   '/_dashboard/_apk/jobs/': typeof DashboardApkJobsIndexRoute
@@ -1047,6 +1057,7 @@ export interface FileRouteTypes {
     | '/aph/'
     | '/cast/'
     | '/clock-facts/'
+    | '/clock-over-time/'
     | '/clock-week/'
     | '/clock/'
     | '/jobs/'
@@ -1144,6 +1155,7 @@ export interface FileRouteTypes {
     | '/aph'
     | '/cast'
     | '/clock-facts'
+    | '/clock-over-time'
     | '/clock-week'
     | '/clock'
     | '/jobs'
@@ -1249,6 +1261,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/aph/'
     | '/_dashboard/_apk/cast/'
     | '/_dashboard/_apk/clock-facts/'
+    | '/_dashboard/_apk/clock-over-time/'
     | '/_dashboard/_apk/clock-week/'
     | '/_dashboard/_apk/clock/'
     | '/_dashboard/_apk/jobs/'
@@ -1633,6 +1646,13 @@ declare module '@tanstack/react-router' {
       path: '/clock-facts'
       fullPath: '/clock-facts/'
       preLoaderRoute: typeof DashboardApkClockFactsIndexRouteImport
+      parentRoute: typeof DashboardApkRoute
+    }
+    '/_dashboard/_apk/clock-over-time/': {
+      id: '/_dashboard/_apk/clock-over-time/'
+      path: '/clock-over-time'
+      fullPath: '/clock-over-time/'
+      preLoaderRoute: typeof DashboardApkClockOverTimeIndexRouteImport
       parentRoute: typeof DashboardApkRoute
     }
     '/_dashboard/_apk/clock-week/': {
@@ -2203,6 +2223,7 @@ interface DashboardApkRouteChildren {
   DashboardApkSettingsStatusRoute: typeof DashboardApkSettingsStatusRoute
   DashboardApkCastIndexRoute: typeof DashboardApkCastIndexRoute
   DashboardApkClockFactsIndexRoute: typeof DashboardApkClockFactsIndexRoute
+  DashboardApkClockOverTimeIndexRoute: typeof DashboardApkClockOverTimeIndexRoute
   DashboardApkClockWeekIndexRoute: typeof DashboardApkClockWeekIndexRoute
   DashboardApkClockIndexRoute: typeof DashboardApkClockIndexRoute
   DashboardApkPracticeIndexRoute: typeof DashboardApkPracticeIndexRoute
@@ -2227,6 +2248,7 @@ const DashboardApkRouteChildren: DashboardApkRouteChildren = {
   DashboardApkSettingsStatusRoute: DashboardApkSettingsStatusRoute,
   DashboardApkCastIndexRoute: DashboardApkCastIndexRoute,
   DashboardApkClockFactsIndexRoute: DashboardApkClockFactsIndexRoute,
+  DashboardApkClockOverTimeIndexRoute: DashboardApkClockOverTimeIndexRoute,
   DashboardApkClockWeekIndexRoute: DashboardApkClockWeekIndexRoute,
   DashboardApkClockIndexRoute: DashboardApkClockIndexRoute,
   DashboardApkPracticeIndexRoute: DashboardApkPracticeIndexRoute,
