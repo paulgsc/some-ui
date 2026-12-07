@@ -302,6 +302,38 @@ describe("GB2: a record with entries this build can't read", () => {
     expect(await shelf.ids()).not.toContain("parked:b1")
   })
 
+  it("wakes for a restored bite's hold though storage won't write it back", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    storage.map.set(`${ASIDE}1`, JSON.stringify([bite("b1")]))
+    storage.refuse = true
+    const clock = world()
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    await settle()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    expect(store.ready()).toEqual([])
+    await clock.advance(5_000)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+  })
+
+  it("leaves a noted bite with a saved copy to that copy, not the older note", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    await shelf.put("b1", new Blob(["1"]))
+    // The note is the bite as kept; the saved copy has what was said since.
+    storage.map.set(`${NOTES}.unreadable.1`, JSON.stringify([bite("b1")]))
+    await shelf.put(
+      "parked:b1",
+      new Blob([JSON.stringify({ ...bite("b1"), fields: PICKED })])
+    )
+    const store = open(storage, shelf)
+    await settle()
+    expect(store.getSnapshot()).toEqual([])
+    expect(store.parked()).toBe(1)
+    await expect(shelf.ids()).resolves.toContain("parked:b1")
+  })
+
   it("never brings back a bite undone since, its mark in the record (C1826)", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()

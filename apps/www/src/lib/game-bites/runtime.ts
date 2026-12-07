@@ -649,6 +649,12 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     const back = new Map<string, StoredBite>()
     for (const bite of candidates) {
       if (bite.homeSince === undefined && !shelved.has(bite.id)) continue
+      // A note with a saved copy on the shelf is `recoverParked`'s, as a
+      // live one is in `recover`: the saved copy came after the note, with
+      // what was said of it since. A record's copy was kept, so a saved
+      // copy beside it is only a leftover.
+      if (!fromRecords.has(bite) && shelved.has(`${PARKED_PREFIX}${bite.id}`))
+        continue
       const was = back.get(bite.id)
       const ahead =
         was === undefined ||
@@ -664,8 +670,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     } catch (error) {
       if (!(error instanceof BiteRefusedError)) throw error
       // Kept in the copy all the same: held here, and in the record from
-      // the next write storage takes (none, while the record can't be).
+      // the next write storage takes (none, while the record can't be). Its
+      // hold, if one is still to come, wakes the store as a write's would.
       bites = next
+      wakeAtNextHold()
       notify()
     }
   }
