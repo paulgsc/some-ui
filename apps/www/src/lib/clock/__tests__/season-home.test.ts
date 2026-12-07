@@ -64,7 +64,11 @@ describe("CLS2: Clock keeps the last season home gave, and keeps it when home do
     ["away from home", { kind: "unreachable" }],
     ["busy", { kind: "busy" }],
     ["not paired", { kind: "unpaired" }],
-    ["a refusal", { kind: "answered", answer: { status: 403, body: "{}" } }],
+    ["refusing", { kind: "answered", answer: { status: 403, body: "{}" } }],
+    [
+      "answering with something that isn't a season",
+      { kind: "answered", answer: { status: 200, body: '{"seasons":[]}' } },
+    ],
   ])("leaves the last season when home is %s", async (_, asked) => {
     home.next = answered(SEASON)
     const season = await import("@/lib/clock/season-home")
@@ -72,5 +76,33 @@ describe("CLS2: Clock keeps the last season home gave, and keeps it when home do
     home.next = asked
     await season.refreshSeason()
     expect(season.seasonGames().map((g) => g.id)).toEqual(["401"])
+  })
+
+  it("tells no one when home says the same again", async () => {
+    home.next = answered(SEASON)
+    const season = await import("@/lib/clock/season-home")
+    await season.refreshSeason()
+    const before = season.seasonGames()
+    let told = 0
+    season.subscribeSeason(() => (told += 1))
+    await season.refreshSeason()
+    expect(told).toBe(0)
+    expect(season.seasonGames()).toBe(before)
+  })
+
+  it("keeps the later ask's answer when an earlier one lands after it", async () => {
+    let answerFirst: (a: Asked) => void = () => undefined
+    const season = await import("@/lib/clock/season-home")
+    const home2 = await import("@/lib/home-link/game-schedule")
+    const ask = vi.spyOn(home2, "askGameSchedule")
+    ask.mockImplementationOnce(
+      () => new Promise<Asked>((resolve) => (answerFirst = resolve))
+    )
+    const first = season.refreshSeason()
+    home.next = answered({ teams: [] })
+    await season.refreshSeason()
+    answerFirst(answered(SEASON))
+    await first
+    expect(season.seasonGames()).toEqual([])
   })
 })

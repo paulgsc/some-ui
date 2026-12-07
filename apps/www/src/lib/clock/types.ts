@@ -55,6 +55,8 @@ export type ClockEvent = Span & {
 /** A game from the schedule: its kickoff, and how long a game runs. */
 export type Game = {
   readonly id: string
+  /** What the day calls it, as the schedule names the sides: "SEA at SF". */
+  readonly label: string
   readonly kickoff: Minute
   readonly minutes: number
 }

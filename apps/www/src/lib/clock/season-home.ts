@@ -1,13 +1,19 @@
 /**
  * The games Clock plans around, from home's season (CLK8): asked of home each
- * time Clock opens (`refreshSeason`), and the last answer kept on the phone,
- * so a day planned away from home still knows the games. It is home's
- * published schedule, not the owner's record: a newer answer replaces it.
- * An answer home doesn't give (not paired, away, busy) leaves the last one.
+ * time the Clock screen opens or the day turns (`refreshSeason`), and the last
+ * season kept on the phone, so a day planned away from home still knows the
+ * games. It is home's published schedule, not the owner's record: a newer
+ * season replaces it. An answer home doesn't give (not paired, away, busy, a
+ * refusal) or one that isn't a season leaves the last one, and of two asks
+ * in flight only the later one's answer is kept.
+ *
+ * On the very first open, before home has answered once, the phone holds no
+ * season: today's plan is kept without the games, and their arrival shows as
+ * changed facts, which offers a re-plan.
  */
 import {
+  canonicalJson,
   createListeners,
-  isRecord,
   jsonOf,
   localStorageOrNull,
   onJson,
@@ -17,37 +23,43 @@ import {
 } from "@some-ui/core-utils"
 
 import { CLOCK_POLICY } from "@/lib/clock/policy"
-import { gamesOf } from "@/lib/clock/season"
+import type { SeasonGame } from "@/lib/clock/season"
+import { clockGames, isSeasonGame, seasonOf } from "@/lib/clock/season"
 import type { Game } from "@/lib/clock/types"
 import { askGameSchedule } from "@/lib/home-link/game-schedule"
 
 const CLOCK_SEASON_KEY = "some-ui:clock-season"
 
-const isGame = (v: unknown): v is Game =>
-  isRecord(v) &&
-  typeof v.id === "string" &&
-  Number.isSafeInteger(v.kickoff) &&
-  Number.isSafeInteger(v.minutes)
-
-const read = onJson(salvageList(isGame))
+const read = onJson(salvageList(isSeasonGame))
 const listeners = createListeners()
-let snapshot: ReadonlyArray<Game> | null = null
+let kept: ReadonlyArray<SeasonGame> | null = null
+let games: ReadonlyArray<Game> | null = null
+let asking = 0
 
-/** The games last read from home, in kickoff order: the same array until they change. */
+const keptSeason = (): ReadonlyArray<SeasonGame> => {
+  kept ??= openKept(localStorageOrNull(), CLOCK_SEASON_KEY, read, []).value
+  return kept
+}
+
+/** The season's games on this phone's clock: the same array until the season changes. */
 export function seasonGames(): ReadonlyArray<Game> {
-  snapshot ??= openKept(localStorageOrNull(), CLOCK_SEASON_KEY, read, []).value
-  return snapshot
+  games ??= clockGames(keptSeason(), CLOCK_POLICY)
+  return games
 }
 
 export const subscribeSeason = listeners.add
 
-/** Asks home for the season and keeps what it says; leaves the last one when home doesn't answer. */
+/** Asks home for the season and keeps what it says, as the module's rules have it. */
 export async function refreshSeason(): Promise<void> {
+  const mine = ++asking
   const asked = await askGameSchedule()
+  if (mine !== asking) return
   if (asked.kind !== "answered" || asked.answer.status !== 200) return
-  const games = gamesOf(jsonOf(asked.answer.body), CLOCK_POLICY)
-  if (JSON.stringify(games) === JSON.stringify(seasonGames())) return
-  writeKept(localStorageOrNull(), CLOCK_SEASON_KEY, games, read)
-  snapshot = games
+  const season = seasonOf(jsonOf(asked.answer.body))
+  if (season === null) return
+  if (canonicalJson(season) === canonicalJson(keptSeason())) return
+  writeKept(localStorageOrNull(), CLOCK_SEASON_KEY, season, read)
+  kept = season
+  games = null
   listeners.notify()
 }

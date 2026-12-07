@@ -7,7 +7,7 @@
  *
  * It reads a snapshot and says what was done: the records
  * (`lib/clock/records`) and the season home last gave (`lib/clock/season-home`,
- * asked each time a day opens), read with `lib/clock`'s pure views. The one thing
+ * asked each time the screen opens or the day turns), read with `lib/clock`'s pure views. The one thing
  * it writes on its own is today's plan, kept the first time Clock opens the
  * day (`planToKeep`, C1755), and a re-plan when the owner asks.
  */
@@ -273,8 +273,8 @@ export const ClockToday = ({
   // Today's plan is kept the first time Clock opens the day (C1755).
   // Before paint, so the first open never shows the plan as not yet kept.
   useLayoutEffect(keepTodaysPlan, [today])
-  // The season, asked of home each time Clock opens a day; a newer one shows
-  // as changed facts, which offers a re-plan.
+  // The season, asked of home each time the screen opens or the day turns; a
+  // newer one shows as changed facts, which offers a re-plan.
   useEffect(() => {
     void refreshSeason()
   }, [today])
