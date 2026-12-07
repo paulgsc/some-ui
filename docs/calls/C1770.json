@@ -1,0 +1,14 @@
+{
+  "id": "C1770",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/plan-version.ts"],
+  "chose": "The day's plan is frozen when the day starts and kept as the hypothesis. What happened never changes it. When facts change, the owner may re-plan the rest of the day, which makes a new version and keeps the earlier one.",
+  "options": [
+    "freeze at the start of the day, re-plan as a new version",
+    "re-plan on every change"
+  ],
+  "gray": "The plan is the owner's hypothesis ('having a plan maybe increases it'); a plan that moved under corrections would measure nothing, as round 2's testers found, and no check settles it.",
+  "undo": "Have the UI read `plan()` live instead of the kept `PlanVersion`.",
+  "refs": ["#3703", "#3704"]
+}

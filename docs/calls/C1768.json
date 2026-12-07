@@ -1,0 +1,15 @@
+{
+  "id": "C1768",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/types.ts"],
+  "chose": "The timesheet photo is read on the phone with an on-device text recognizer, held in memory and dropped once the owner confirms the shifts in one tap. Only the confirmed shifts are kept. The owner asked for the picture to be gotten rid of.",
+  "options": [
+    "read on the phone",
+    "read on home (tesseract or a small model)",
+    "a third-party OCR service"
+  ],
+  "gray": "Where a photo of the owner's work schedule is read decides whether it ever leaves the phone, and no check settles it.",
+  "undo": "Send the photo to a reader on home instead, with its delete and receipt.",
+  "refs": ["#3703", "#3710"]
+}

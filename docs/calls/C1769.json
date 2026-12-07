@@ -1,0 +1,14 @@
+{
+  "id": "C1769",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/observed.ts",
+    "apps/www/src/lib/clock/reckon.ts"
+  ],
+  "chose": "Facts (a shift, the drive, a game, an event) need no check-in: they count as covered, aren't asked about in the gaps, and aren't counted either way in how the plan held up. A check-in or practice during a fact overrides it.",
+  "options": ["facts count as covered", "ask about every hour, facts included"],
+  "gray": "It decides what the owner is asked after a silence and what the score counts, and no check settles it.",
+  "undo": "Make `observed` return none where only a fact answers, so `gaps` asks about it.",
+  "refs": ["#3703", "#3704"]
+}
