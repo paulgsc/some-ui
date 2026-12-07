@@ -1,0 +1,18 @@
+{
+  "id": "C1824",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/settings/device-kept-on-home.tsx",
+    "apps/www/src/lib/home-link/words.ts",
+    "apps/www/src/lib/voice-home/model.ts"
+  ],
+  "chose": "Settings lists each voice note home didn't take, with why in the person's terms and Try again where trying again can help, and points to deleting it where it was recorded; it adds no delete of its own.",
+  "options": [
+    "list, Try again, and a pointer to the recording's own delete; no new delete path",
+    "also delete a refused note from My data, a new delete path for records home never held (LA19, the owner's)"
+  ],
+  "gray": "GWB23 (#3722) asked for a delete through My data, but My data's one delete path covers only what home holds; a refused note is one home never took. Taken under the owner's standing word this run, go with the recommendations, as the coordinator relayed.",
+  "undo": "Drop RefusedNotes from the voice row and the `retried` step; a delete would be a new call that moves this one, with the owner's word under LA19.",
+  "refs": ["#3722", "#2074"]
+}
