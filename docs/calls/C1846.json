@@ -1,0 +1,19 @@
+{
+  "id": "C1846",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile.rs",
+    "server:crates/db/game_feed/src/lib.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "Place a day bite per week, once, at week close. Its week W is the scoreboard week whose kickoffs bracket its instant, from the readable board just before or after it (one seek each, past any that does not read; never an empty week). Between two adjacent weeks it is unplaced at once; a week home never saw a readable board of stays waiting, counted never_fetched past OVERDUE. It is decided only once a later week's board reads (W is over) and every game of W that could have been in play holds a whole final or is called off by W's newest board; final until an engine bump, and a mapping only renames. Waits are held under a coarse key (W, the newest week, whether game-teams read, W's finals once over), never a response id, and a held key takes no BATCH slot. Built on claude/gwb22-day-bites (c34c7e62) and moved by C1847; never on main.",
+  "options": [
+    "decide per week at week close, under coarse wait keys (chosen)",
+    "keep C1845's per-board snapshots, with waits keyed on board and response ids, and fix round 3's findings in place"
+  ],
+  "gray": "Three reviews found faults in the same mechanism (a feed paused across a roll decided on the wrong week, every wait re-read each tick, unread game-teams and unreadable boards starving or holding bites), and under \"Drift is loud\" that was raised to the coordinator as a wrong shape rather than patched again.",
+  "undo": "Moved by C1847 before it shipped: nothing of it is on main to undo.",
+  "refs": ["server#1391", "server#1388", "#3721", "#2074"],
+  "moves": "C1845"
+}
