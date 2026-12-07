@@ -640,8 +640,13 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   inTurn(async () => {
-    await recover()
-    settleHolds()
+    // A launch whose recovery failed still notes what is on its way: a page
+    // opened hidden has no page coming back to do it.
+    try {
+      await recover()
+    } finally {
+      settleHolds()
+    }
   }).catch((error: unknown) => {
     reportFailure({ port: "game bites recover", error: toIntentError(error) })
   })
