@@ -161,7 +161,7 @@ export function practiceOn(
 
 /**
  * The practice sessions started on `day`, up to now, each with its start and
- * practice: each one an app recorded, and each one the owner said that is
+ * practice: each one an app recorded that got past opening, and each one the owner said that is
  * still in force and that no recorded session of the same practice falls
  * inside. Only the day's own check-ins are checked for whether they still
  * hold.
@@ -172,7 +172,10 @@ export function sessionsOn(
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): ReadonlyArray<{ readonly from: Minute; readonly practice: PracticeId }> {
   const onDay = (m: Minute): boolean => dayOf(m) === day
-  const { recorded, checkIns } = world.happened
+  const { checkIns } = world.happened
+  // A sitting only opened, a look shorter than the policy's stayed minutes,
+  // is not practice (C1861): it neither counts nor supersedes what was said.
+  const recorded = world.happened.recorded.filter((r) => r.reached !== "opened")
   // Practice the owner said counts only where the app recorded no session of
   // the same practice inside it.
   const recordedIn = (c: CheckIn): boolean => {

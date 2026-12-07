@@ -152,6 +152,27 @@ describe("CLS2: what Clock reads of recorded practice", () => {
     expect(practiceOn(kept, w).done).toBe(2)
   })
 
+  it("a sitting only opened is no practice: it neither counts nor supersedes what was said (C1861)", () => {
+    const glance = recordedOf(
+      [sitting(at(MON, 19, 10), at(MON, 19, 12), { ending: null })],
+      CLOCK_POLICY
+    )
+    expect(glance.map((r) => r.reached)).toEqual(["opened"])
+    const checkIn = said({
+      from: at(MON, 19),
+      until: at(MON, 20),
+      kind: "practice",
+      practice: "rust-rounds",
+    })
+    const w = world(at(MON, 23), {
+      ...fold([], [], glance).happened,
+      checkIns: [checkIn],
+    })
+    expect(sessionsOn(MON, w)).toEqual([
+      { from: at(MON, 19), practice: "rust-rounds" },
+    ])
+  })
+
   it("marks the reminder's planned hours of its practice done that day", () => {
     const known = fold([], [], recorded)
     const day = clockDay(known, at(MON, 19, 45), CLOCK_POLICY)
