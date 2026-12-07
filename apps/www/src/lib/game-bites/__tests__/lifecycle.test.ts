@@ -123,8 +123,11 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   const moves = new Set<string>()
   const audioMoves = new Set<string>()
   const audioGone = new Set<string>()
+  /** Every bite the walk said, and those gone from every store for good. */
+  const said = new Set<string>()
+  const gone = new Set<string>()
   const undone = new Set<string>()
-  let said = 0
+  let count = 0
 
   type Page = { store: GameBites; kill: () => void; shown: () => void }
   const open = (): Page => {
@@ -159,14 +162,38 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const ids = after.map(({ bite: { id } }) => id)
     if (new Set(ids).size !== ids.length)
       problems.push(`${step}: a bite in two places`)
-    const gone = (id: string): "undone" | "lost" =>
+    const goneAs = (id: string): "undone" | "lost" =>
       undone.has(id) ? "undone" : "lost"
-    for (const move of forbiddenMoves(before, after, gone, relaunch))
+    for (const move of forbiddenMoves(before, after, goneAs, relaunch))
       problems.push(`${step}: ${move}`)
+    // Every bite said is somewhere until it leaves for good, and never
+    // comes back once it has.
+    const placed = new Set(after.map(({ bite: { id } }) => id))
+    for (const id of said)
+      if (!placed.has(id) && !gone.has(id)) {
+        if (!relaunch && !undone.has(id))
+          problems.push(`${step}: ${id} is in no store`)
+        gone.add(id)
+      } else if (placed.has(id) && gone.has(id))
+        problems.push(`${step}: ${id} came back`)
+    // What the store offers is the union read straight from its stores.
+    const ready = page.store.ready().map(({ id }) => id)
+    const going = after.flatMap(({ kind, bite: { id } }) =>
+      kind === "on-its-way" ? [id] : []
+    )
+    if (ready.join() !== going.join())
+      problems.push(
+        `${step}: ready ${ready.join()} ≠ on its way ${going.join()}`
+      )
+    const held = page.store.unkept()
+    const unkept = after.filter(({ kind }) => kind === "unkept").length
+    const keeping = after.filter(({ kind }) => kind === "keeping").length
+    if (held < unkept || held > unkept + keeping)
+      problems.push(`${step}: ${String(held)} held, ${String(unkept)} unkept`)
     const now = new Map(after.map((place) => [place.bite.id, place]))
     for (const place of before) {
       const next = now.get(place.bite.id)
-      const to = next?.kind ?? gone(place.bite.id)
+      const to = next?.kind ?? goneAs(place.bite.id)
       if (to !== place.kind) moves.add(`${place.kind} → ${to}`)
       else if (
         place.kind === "home-holds" &&
@@ -197,12 +224,13 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   const watch = async (
     from: ReadonlyArray<BitePlace>,
     ticks: number,
-    step: string
+    step: string,
+    relaunch = false
   ): Promise<ReadonlyArray<BitePlace>> => {
     let was = from
     for (let tick = 0; tick < ticks; tick++) {
       await Promise.resolve()
-      check(was, `${step} (tick ${String(tick)})`)
+      check(was, `${step} (tick ${String(tick)})`, relaunch)
       was = page.store.places()
     }
     return was
@@ -217,8 +245,9 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     switch (pick(10)) {
       case 0:
       case 1: {
-        said += 1
-        const id = `b${String(said)}`
+        count += 1
+        const id = `b${String(count)}`
+        said.add(id)
         step = `keep ${id}`
         page.store
           .keep(bite(id, clock.now() + HOLD_MS), new Blob([id]))
@@ -232,7 +261,9 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         // returns. A refused Undo leaves the bite where it was.
         if (id !== undefined) {
           undone.add(id)
-          page.store.undo(id).catch(() => undefined)
+          page.store.undo(id).catch(() => {
+            undone.delete(id)
+          })
         }
         break
       }
@@ -272,7 +303,9 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         break
       }
       case 9: {
-        step = "nothing"
+        // The device's clock steps back, as a phone's can.
+        step = "the clock goes back"
+        clock.pass(-2 * HOLD_MS)
         break
       }
       default: {
@@ -282,13 +315,15 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const label = `${String(n)} ${step}`
     // A third of the time the page dies before the call is done.
     if (pick(3) === 0) {
-      const ticks = pick(5)
+      const ticks = pick(10)
       const mid = await watch(before, ticks, `${label}, before a kill`)
       trace.push(`${step}, killed after ${String(ticks)} ticks`)
       page.kill()
       page = open()
       check(mid, `${label} (relaunch)`, true)
-      await watch(page.store.places(), 20, `${label} (after the kill)`)
+      // The new page's recovery is the kill's too: a note whose audio never
+      // reached the shelf is dropped there.
+      await watch(page.store.places(), 20, `${label} (after the kill)`, true)
     } else {
       trace.push(step)
       await watch(before, 20, label)
@@ -331,8 +366,11 @@ describe("where a game bite is", () => {
     expect(at(new Set())).toBe("gone")
   })
 
-  it("never moves a bite back", () => {
-    expect(mayMove("on-its-way", "held-back")).toBe(false)
+  it("never moves a bite back, nor loses one while the page lives", () => {
+    expect(mayMove("held-back", "home-holds")).toBe(false)
+    // A bite is lost only with its page, never on a live one.
+    expect(mayMove("unkept", "lost")).toBe(false)
+    expect(mayMove("unkept", "lost", true)).toBe(true)
     expect(mayMove("home-holds", "on-its-way")).toBe(false)
     expect(mayMove("home-holds", "lost")).toBe(false)
     expect(mayMove("held-back", "lost")).toBe(false)

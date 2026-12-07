@@ -30,8 +30,9 @@
  * copies a bite whose Undo closed with nobody on the screen.
  *
  * Where each bite is across all of these is one closed union
- * (`./lifecycle`, `places`), and what the store offers (`ready`, `unkept`)
- * is read from it.
+ * (`./lifecycle`, `places`); `ready` and `unkept` are its on-its-way bites
+ * and its held ones, read straight from the stores, as cheap as before
+ * (the walk in `__tests__/lifecycle.test.ts` holds them to the union).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { openRecord, writeRecord } from "@some-ui/core-utils"
@@ -42,7 +43,7 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 import type { BitePlace } from "./lifecycle"
 import { placesOf } from "./lifecycle"
 import type { GameBitesEvent } from "./model"
-import { parseGameBites, stepGameBites } from "./model"
+import { isReady, parseGameBites, stepGameBites } from "./model"
 
 const STORAGE_KEY = "some-ui:game-bites"
 const QUARANTINE_PREFIX = "some-ui:game-bites.unreadable."
@@ -114,7 +115,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   let cancelRetry: (() => void) | null = null
   /** Bites whose audio this page load has already let go. */
   const letGone = new Set<string>()
-  /** The bites whose audio is on the shelf, once read (`recover`); kept as this page load puts and removes. */
+  /**
+   * The bites whose audio is on the shelf, once this page load has read it
+   * (`recover` when it has notes to match, `letGo`); kept as it puts and
+   * removes. Null until then, so a bite home holds reads its audio unread.
+   */
   let shelved: Set<string> | null = null
 
   const onShelf = (ids: ReadonlyArray<string>, on: boolean): void => {
@@ -200,24 +205,45 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     )
   }
 
-  /** Keeps `bite` and its audio, both or neither; throws if not. */
+  /** Holds `bite` here to try again, once. */
+  function hold(bite: KeptBite, audio: Blob): void {
+    if (held.some((each) => each.bite.id === bite.id)) return
+    held = [...held, { bite, audio }]
+    notify()
+  }
+
+  /**
+   * Keeps `bite` and its audio, both or neither; throws if not, the bite
+   * held here first, so it is never in no store (`./lifecycle`).
+   */
   async function keepNow(bite: KeptBite, audio: Blob): Promise<void> {
-    if (!writable) throw new BiteRefusedError("storage would not keep it")
-    if (bites.some(({ id }) => id === bite.id)) return
-    const notes = readKeeping().filter(({ id }) => id !== bite.id)
-    if (!writeKeeping([...notes, bite])) {
+    const refused = (): never => {
+      hold(bite, audio)
       throw new BiteRefusedError("storage would not keep it")
     }
+    if (!writable) refused()
+    if (bites.some(({ id }) => id === bite.id)) {
+      held = held.filter((each) => each.bite.id !== bite.id)
+      return
+    }
+    const notes = readKeeping().filter(({ id }) => id !== bite.id)
+    if (!writeKeeping([...notes, bite])) refused()
     try {
       await shelf.put(bite.id, audio)
       onShelf([bite.id], true)
       try {
+        // Kept the same moment it stops being held, so it is in one store.
+        held = held.filter((each) => each.bite.id !== bite.id)
         apply({ kind: "kept", bite })
       } catch (error) {
         await shelf.remove([bite.id])
         onShelf([bite.id], false)
         throw error
       }
+    } catch (error) {
+      // Before the note is cleared, which `finally` does after this.
+      hold(bite, audio)
+      throw error
     } finally {
       writeKeeping(readKeeping().filter(({ id }) => id !== bite.id))
     }
@@ -265,8 +291,6 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         if (entry === undefined) continue
         try {
           await keepNow(entry.bite, entry.audio)
-          held = held.filter((each) => each !== entry)
-          notify()
         } catch {
           // Ignored: the bite stays held and is tried again (`retrySoon`),
           // and the screen already said it isn't kept.
@@ -282,10 +306,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    */
   async function recover(): Promise<void> {
     const notes = readKeeping()
-    const read = new Set(await shelf.ids())
-    // What this page load put or removed while the shelf was read stands.
-    shelved = shelved === null ? read : new Set([...read, ...shelved])
     if (!writable || notes.length === 0) return
+    // The first work in turn, so nothing puts or removes while it reads.
+    const read = new Set(await shelf.ids())
+    shelved = read
     const found = notes.filter(
       (bite) => read.has(bite.id) && !bites.some(({ id }) => id === bite.id)
     )
@@ -307,6 +331,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     )
     if (due.length === 0) return
     const onIt = new Set(await shelf.ids())
+    shelved = onIt
     const ids = due.map(({ id }) => id).filter((id) => onIt.has(id))
     if (ids.length > 0) await shelf.remove(ids)
     onShelf(ids, false)
@@ -333,8 +358,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       }
     },
     ready: () =>
-      places().flatMap((place) =>
-        place.kind === "on-its-way" ? [place.bite] : []
+      bites.filter(
+        (bite) => bite.homeSince === undefined && isReady(bite, ports.now())
       ),
     letGo: (homeHolds) =>
       inTurn(async () => {
@@ -348,7 +373,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         })
         return false
       }),
-    unkept: () => places().filter(({ kind }) => kind === "unkept").length,
+    unkept: () => held.length,
     places,
     isKept: (id) => bites.some((bite) => bite.id === id),
     audio: (id) => shelf.get(id),
@@ -357,10 +382,6 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         try {
           await keepNow(bite, audio)
         } catch (error) {
-          if (!held.some((each) => each.bite.id === bite.id)) {
-            held = [...held, { bite, audio }]
-            notify()
-          }
           retrySoon()
           throw error
         }

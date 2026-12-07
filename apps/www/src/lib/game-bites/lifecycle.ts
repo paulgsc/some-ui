@@ -1,7 +1,10 @@
 /**
  * Where a game bite is on this phone (GWB19, #3718): one closed union over
- * the stores `./runtime` keeps it in, so every bite reads as exactly one
- * place, and every move the store makes is one this table allows. Pure.
+ * the stores `./runtime` keeps it in, so every bite the record, the keeping
+ * notes or memory names reads as exactly one place, and every move the
+ * store makes is one this table allows. Pure. Audio on the shelf with
+ * nothing naming it is no bite's place; the shelf only says where a bite
+ * home holds has its audio.
  *
  * The stores, as `./runtime` holds them (`BiteStores`):
  * - the record (`./model`), in this device's storage, which names a bite
@@ -9,7 +12,8 @@
  * - the keeping notes, written before a bite's audio, so a launch after the
  *   app was stopped between the two writes can find it (`recover`);
  * - the bites the phone could not keep, held in memory to try again;
- * - the audio shelf (IndexedDB), as far as this page load has read it.
+ * - the audio shelf (IndexedDB), as far as this page load has read it,
+ *   which colours `home-holds` only.
  *
  * A bite's places, in the order it moves through them:
  * - `unkept`: recorded, refused by storage, held in memory to try again;
@@ -109,11 +113,16 @@ export type Gone = "undone" | "lost"
  * every store (`undone`, by Undo while it is held back; `lost`, see below).
  * Staying put is always allowed.
  *
- * `keeping` → `unkept` is a keep whose audio or record write failed; `→
- * lost` from `keeping` is a note whose audio never reached the shelf, which
- * names nothing to keep. `unkept` → `lost` is a bite held only in memory
- * when the page goes: the phone loses it (GWB20, #3719, a defect, kept here
- * so the table says what the code does).
+ * `keeping` → `unkept` is a keep whose audio or record write failed.
+ * `on-its-way` → `held-back` is the device's clock going back before home
+ * holds the bite: its Undo opens again, though the voice lane may already
+ * have sent it (`./model`'s `isReady`).
+ *
+ * `lost` happens only when the page goes (`mayMove`'s `relaunch`): from
+ * `keeping`, a note whose audio never reached the shelf, which names
+ * nothing to keep; from `unkept`, a bite held only in memory. Both are the
+ * phone losing a bite (GWB20, #3719, a defect, kept here so the table says
+ * what the code does).
  */
 export const MOVES: Readonly<
   Record<PlaceKind, ReadonlyArray<PlaceKind | Gone>>
@@ -122,13 +131,17 @@ export const MOVES: Readonly<
   unkept: ["keeping", "undone", "lost"],
   keeping: ["unkept", "held-back", "on-its-way", "lost"],
   "held-back": ["on-its-way", "undone"],
-  "on-its-way": ["home-holds"],
+  "on-its-way": ["home-holds", "held-back"],
   "home-holds": [],
 }
 
-/** Whether a bite may move from `from` to `to`. */
-export const mayMove = (from: PlaceKind, to: PlaceKind | Gone): boolean =>
-  from === to || MOVES[from].includes(to)
+/** Whether a bite may move from `from` to `to`; `lost` only when the page went (`relaunch`). */
+export const mayMove = (
+  from: PlaceKind,
+  to: PlaceKind | Gone,
+  relaunch = false
+): boolean =>
+  from === to || (MOVES[from].includes(to) && (to !== "lost" || relaunch))
 
 /** Audio home holds never comes back once gone; an unread shelf is read, never forgotten mid-page. */
 const AUDIO_MOVES: Readonly<Record<HomeAudio, ReadonlyArray<HomeAudio>>> = {
@@ -153,7 +166,7 @@ export function forbiddenMoves(
       const { bite, kind } = place
       const next = now.get(bite.id)
       const to = next?.kind ?? gone(bite.id)
-      if (!mayMove(kind, to)) return [`${bite.id}: ${kind} → ${to}`]
+      if (!mayMove(kind, to, relaunch)) return [`${bite.id}: ${kind} → ${to}`]
       const [from, into] = [audioOf(place), audioOf(next)]
       if (from === null || into === null || from === into) return []
       if (AUDIO_MOVES[from].includes(into)) return []
