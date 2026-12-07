@@ -458,6 +458,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         trace.push(`killed again after ${String(again)} ticks of recovery`)
         page.kill()
         page = open()
+        // As at the first relaunch: the shelf is read before places are.
+        for (let tick = 0; tick < 200; tick++) await Promise.resolve()
         check(during, `${label} (relaunch again)`, true)
       }
       // The new page's recovery is the kill's too: a note whose audio never
