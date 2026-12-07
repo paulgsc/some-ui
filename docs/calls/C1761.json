@@ -1,0 +1,11 @@
+{
+  "id": "C1761",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/types.ts"],
+  "chose": "Leisure ('watching something': the game, the drama, winding down) is a kind of its own beside Rest, not a note on Rest. Three of Clock's predictors (winding down, the hours around a game, the weekly drama) are about it, and usability testers in rounds 2 and 3 found a game forced into Rest wrong.",
+  "options": ["Leisure as its own kind", "a note on Rest"],
+  "gray": "Which buckets exist is what the owner sees in every sheet and how bias is read, and no check or earlier call settles it.",
+  "undo": "Fold `leisure` into `rest` in Kind, and map the predictors that guess leisure to rest.",
+  "refs": ["#3703", "#3707"]
+}

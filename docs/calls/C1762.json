@@ -1,0 +1,17 @@
+{
+  "id": "C1762",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/types.ts",
+    "apps/www/src/lib/clock/reckon.ts"
+  ],
+  "chose": "'Don't remember' is an answer of its own (`unknown`): an honest datum, counted apart in how the plan held up, and it stops a gap being asked about again.",
+  "options": [
+    "Don't remember as its own answer",
+    "leave unremembered time as not said"
+  ],
+  "gray": "It changes what the owner is asked and what the score counts; a usability tester asked for it in round 3, and no check settles it.",
+  "undo": "Remove `unknown` from Kind and from heldUp's dontRemember; such entries then read as not said.",
+  "refs": ["#3703", "#3707"]
+}
