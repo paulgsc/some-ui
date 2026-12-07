@@ -20,6 +20,7 @@
     ".": "./src/index.ts",
     "./assets": "./src/assets.ts",
     "./cues": "./src/cues.ts",
+    "./feedback": "./src/feedback.ts",
     "./node": "./src/node.ts",
     "./snip": "./src/snip.ts",
     "./spoken-line": "./src/spoken-line.ts",
