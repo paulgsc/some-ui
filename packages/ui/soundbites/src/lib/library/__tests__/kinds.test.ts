@@ -99,11 +99,11 @@ describe("what each kind's take is about, through its port", () => {
         started,
         placedFrom: "day:2026-11-16",
       })
-    ).toMatch(/· Not placed in a game yet$/)
+    ).toMatch(/^A game on [^·]+ · Not placed in a game yet$/)
     // A way of matching this phone doesn't know reads as not matched yet.
     expect(
       line("game", "day:2026-11-16", { started, matchedBy: "later" })
-    ).toMatch(/· Not placed in a game yet$/)
+    ).toMatch(/^A game on [^·]+ · Not placed in a game yet$/)
     // Home's day, sent beside an unplaced bite, never says it was placed.
     expect(
       line("game", "day:2026-11-16", {

@@ -113,8 +113,8 @@ export function noOfferLine(link: FeedLink): string {
 /**
  * The line where the games would be, when none is on screen: the phone has
  * no week (`none`), or only one whose games are all over (`over`). A bite
- * is then kept as one about a game today (GWB22); home doesn't place it in
- * a game yet, so the line promises nothing of the kind.
+ * is then kept as one about a game today (GWB22); the line says only that,
+ * true whether or not home places day bites yet.
  */
 export function noGamesLine(link: FeedLink, why: "none" | "over"): string {
   const reason =
