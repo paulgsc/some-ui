@@ -882,6 +882,49 @@ describe("GB2: a bite storage refused, across a restart (GWB20)", () => {
     expect(store.places().map(({ kind }) => kind)).toEqual(["parked"])
   })
 
+  it("brings a noted bite back from its note when its saved copy isn't that bite's (GWB29)", async () => {
+    // Another build's copy, which reads as no bite, or one that reads as
+    // another bite.
+    for (const copy of [
+      '{"id":"b1","newer":true}',
+      JSON.stringify(bite("b2")),
+    ]) {
+      const storage = memoryStorage()
+      const shelf = memoryShelf()
+      storage.map.set(
+        "some-ui:game-bites.keeping",
+        JSON.stringify([bite("b1")])
+      )
+      await shelf.put("b1", new Blob(["said"]))
+      await shelf.put("parked:b1", new Blob([copy]))
+      const { store } = await relaunch(storage, shelf)
+      expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+      await expect(shelf.ids()).resolves.toContain("parked:b1")
+    }
+  })
+
+  it("keeps a noted bite's note while the shelf won't read its saved copy (GWB29)", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const note = JSON.stringify([bite("b1")])
+    storage.map.set("some-ui:game-bites.keeping", note)
+    const answered = { ...bite("b1"), fields: PICKED }
+    await shelf.put("b1", new Blob(["said"]))
+    await shelf.put("parked:b1", new Blob([JSON.stringify(answered)]))
+    const get = shelf.get
+    shelf.get = (key): Promise<Blob | null> =>
+      key === "parked:b1" ? Promise.reject(new Error("not now")) : get(key)
+    await relaunch(storage, shelf)
+    // Nothing of it goes: the note, its copy and its audio stay.
+    expect(storage.map.get("some-ui:game-bites.keeping")).toBe(note)
+    await expect(shelf.ids()).resolves.toEqual(["b1", "parked:b1"])
+    // A launch whose shelf reads it holds the copy, with what was said.
+    shelf.get = get
+    const { store, clock } = await relaunch(storage, shelf)
+    await clock.show()
+    expect(store.getSnapshot()).toEqual([answered])
+  })
+
   it("takes off the saved copy of a bite the record already has, and leaves one it can't read", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()

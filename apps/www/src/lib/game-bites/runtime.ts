@@ -374,33 +374,44 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   /**
-   * Which of `ids` have a saved copy on the shelf that reads as that bite,
-   * so `recoverParked` holds it, with what was said of it since: a note for
-   * one of them is that copy's to bring back. A copy that reads as another
-   * bite, or as none, leaves its note to bring the bite back, so it shows
-   * somewhere; one the shelf won't read now is left to `recoverParked` too.
+   * What the shelf holds as `id`'s saved copy (`read` its keys): `saved`,
+   * one that reads as that bite, which `recoverParked` holds with what was
+   * said of it since; `not`, none, or one that reads as another bite or as
+   * none, which `recoverParked` passes over; or `unread`, one the shelf
+   * won't read now, which may be the newer.
+   */
+  async function savedCopy(
+    id: string,
+    read: ReadonlySet<string>
+  ): Promise<"saved" | "not" | "unread"> {
+    const key = `${PARKED_PREFIX}${id}`
+    if (!read.has(key)) return "not"
+    try {
+      const copy = await shelf.get(key)
+      return copy !== null && readBite(await copy.text())?.id === id
+        ? "saved"
+        : "not"
+    } catch {
+      // Ignored: said as `unread`, for which each caller keeps what it has;
+      // `recoverParked` tries the copy again and says a failure to the log.
+      return "unread"
+    }
+  }
+
+  /**
+   * Which of `ids` a note is not to bring back: those with a saved copy
+   * that reads as that bite, and those whose copy the shelf won't read now
+   * (it may be the newer; the note stays in its set-aside copy). While the
+   * shelf won't read it, launch after launch, the bite shows nowhere but
+   * the log (GB2's Tolerance), and nothing of it goes.
    */
   async function savedOf(
     ids: Iterable<string>,
     read: ReadonlySet<string>
   ): Promise<ReadonlySet<string>> {
     const saved = new Set<string>()
-    for (const id of ids) {
-      const key = `${PARKED_PREFIX}${id}`
-      if (!read.has(key)) continue
-      try {
-        const copy = await shelf.get(key)
-        if (copy !== null && readBite(await copy.text())?.id === id)
-          saved.add(id)
-      } catch {
-        // Ignored: the copy may be the newer, so it is left to
-        // `recoverParked`, which tries it again and says a failure to the
-        // log; the note stays in its set-aside copy. While the shelf won't
-        // read the copy, launch after launch, the bite shows nowhere but
-        // the log (GB2's Tolerance), and nothing of it goes.
-        saved.add(id)
-      }
-    }
+    for (const id of ids)
+      if ((await savedCopy(id, read)) !== "not") saved.add(id)
     return saved
   }
 
@@ -623,15 +634,20 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         // The first work in turn, so nothing puts or removes while it reads.
         const read = await readShelf()
         // A bite saved on the shelf is `recoverParked`'s: its copy carries
-        // what was said of it since this note was written.
+        // what was said of it since this note was written. A copy that
+        // isn't that bite's leaves the note to bring it back (GWB29,
+        // #3769), and one the shelf won't read now keeps its note for a
+        // later launch to weigh again.
+        const copies = new Map<string, "saved" | "not" | "unread">()
+        for (const { id } of notes) copies.set(id, await savedCopy(id, read))
         const found = notes.filter(
           (bite) =>
             read.has(bite.id) &&
-            !read.has(`${PARKED_PREFIX}${bite.id}`) &&
+            copies.get(bite.id) === "not" &&
             !named(bite.id)
         )
         if (found.length > 0) writeBites([...bites, ...found])
-        writeKeeping([])
+        writeKeeping(notes.filter(({ id }) => copies.get(id) === "unread"))
       }
     } finally {
       // Whatever the notes did: a refused record write here must not hide
