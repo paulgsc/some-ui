@@ -15,13 +15,17 @@
  *   newer build wrote) × a reader that throws when told, or a timer (the
  *   store's wake, its retry) that can't be set (GWB27, #3733) × the
  *   device's clock going back (GWB25, #3726) × a record an earlier build
- *   set aside whole (GWB26, #3731).
+ *   set aside whole (GWB26, #3731) × what a saved copy on the shelf holds
+ *   beside a live note: that bite, another or none (another build's), or
+ *   what the shelf won't read now (GWB29, #3769).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
  *   "GB2", which holds the keeping notes too (copied aside, counted, and
- *   never written over when storage is too full to copy them); KR1's harness
- *   over the store (`lib/__tests__/kept-records.test.ts`).
+ *   never written over when storage is too full to copy them, and a live
+ *   note kept or brought back beside a saved copy that isn't its bite's or
+ *   won't read, GWB29); KR1's harness over the store
+ *   (`lib/__tests__/kept-records.test.ts`).
  * - Tolerance: a bite in memory only (queued for its keep's turn, or
  *   refused by storage and the shelf both, which the screen says closing
  *   the app loses), or noted with its audio not yet on the shelf, is lost
@@ -35,9 +39,11 @@
  *   whose audio's removal was refused may come back (GWB26, #3731); a bite
  *   saved on the shelf that the record doesn't name and no copy set aside
  *   brings back shows on no screen while the shelf won't read its saved
- *   copy or audio (said to the log) or this build can't read the copy as
- *   that bite (another build's, say: said nowhere), its copy, audio and
- *   any set-aside note of it kept (a live note is not: #3769); keeping
+ *   copy or audio (said to the log), its copy, audio and any set-aside
+ *   note of it kept, and a live note too while the shelf won't read the
+ *   copy at launch; or while this build can't read the copy as
+ *   that bite and no note of it brings it back (another build's, say: said
+ *   nowhere), its copy and audio kept (GWB29, #3769); keeping
  *   notes left
  *   as found at launch (they can't be read whole and copied aside, or the
  *   record can't be) keep their bites `keeping`, on the phone and not
