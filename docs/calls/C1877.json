@@ -1,0 +1,17 @@
+{
+  "id": "C1877",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile/place.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "A day bite said past the newest league calendar home has read waits (Lookup::Unknown), counted bite-matched/never_fetched once past reconcile::OVERDUE, rather than being decided no_game_in_play at once. A bite in the Off Season, in a gap inside a calendar, or between two known seasons' calendars is still no_game_in_play at once.",
+  "options": [
+    "t past the newest calendar waits, never_fetched once overdue (chosen)",
+    "t past the newest calendar is no_game_in_play at once, as the Off Season is"
+  ],
+  "gray": "Both readings are consistent with the calendar: past its last week either no game was scheduled or home has not yet seen the next season's calendar. Waiting risks an overdue count; deciding at once risks a final no_game_in_play for a bite said in a game home had not yet read. No check or earlier decision settled it.",
+  "undo": "Record a call that moves this one; in Calendars::lookup, read a t past the newest calendar as Lookup::NoGame instead of Lookup::Unknown, and bump ENGINE_VERSION if bites already decided should be placed again.",
+  "refs": ["server#1400", "server#1388", "#2074", "#3721"]
+}
