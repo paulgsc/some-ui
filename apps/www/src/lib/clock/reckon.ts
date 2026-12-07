@@ -123,6 +123,39 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
     else spans.push({ from: m, until: m + STEP, planned, was })
   }
   const onDay = (m: Minute): boolean => dayOf(m) === kept.day
+  const sessions = sessionsOn(kept.day, world, factAt)
+  const isPlanned = (m: Minute): boolean =>
+    cellOf(kept.cells, m)?.k === "planned"
+  let planned = 0
+  for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
+  return {
+    asPlanned,
+    different: spans,
+    notSaid,
+    dontRemember,
+    unguessed,
+    facts,
+    practice: {
+      planned,
+      done: sessions.length,
+      inPlannedHour: sessions.filter(isPlanned).length,
+      skipped: world.happened.skips.filter((k) => onDay(k.hour)).length,
+    },
+  }
+}
+
+/**
+ * The practice sessions started on `day`, up to now: each one an app
+ * recorded, and each one the owner said that is still in force and that no
+ * recorded session of the same practice falls inside. Only the day's own
+ * check-ins are checked for whether they still hold.
+ */
+export function sessionsOn(
+  day: Day,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): ReadonlyArray<Minute> {
+  const onDay = (m: Minute): boolean => dayOf(m) === day
   const { recorded, checkIns } = world.happened
   // Practice the owner said counts only where the app recorded no session of
   // the same practice inside it.
@@ -144,30 +177,15 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
     }
     return false
   }
-  const sessions: Array<Minute> = [
-    ...recorded.map((r) => r.from),
+  return [
+    ...recorded.map((r) => r.from).filter(onDay),
     ...checkIns
-      .filter((c) => c.kind === "practice" && inForce(c) && !recordedIn(c))
+      .filter(
+        (c) =>
+          c.kind === "practice" && onDay(c.from) && inForce(c) && !recordedIn(c)
+      )
       .map((c) => c.from),
-  ].filter(onDay)
-  const isPlanned = (m: Minute): boolean =>
-    cellOf(kept.cells, m)?.k === "planned"
-  let planned = 0
-  for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
-  return {
-    asPlanned,
-    different: spans,
-    notSaid,
-    dontRemember,
-    unguessed,
-    facts,
-    practice: {
-      planned,
-      done: sessions.length,
-      inPlannedHour: sessions.filter(isPlanned).length,
-      skipped: world.happened.skips.filter((k) => onDay(k.hour)).length,
-    },
-  }
+  ]
 }
 
 /** A guess the owner can still see: in the kept plan, not answered, not dropped. */

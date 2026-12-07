@@ -11,6 +11,7 @@ import { blocksOf } from "@/lib/clock/blocks"
 import { dayView } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import type { ClockPolicy } from "@/lib/clock/policy"
+import { sessionsOn } from "@/lib/clock/reckon"
 import type { Day, Minute } from "@/lib/clock/types"
 import { DAY, dayOf, weekday } from "@/lib/clock/types"
 
@@ -94,14 +95,12 @@ export function weekOf(
   now: Minute,
   policy: ClockPolicy
 ): ReadonlyArray<WeekDay> {
-  const { recorded, checkIns } = known.happened
-  const starts = [
-    ...recorded.map((r) => r.from),
-    ...checkIns.filter((c) => c.kind === "practice").map((c) => c.from),
-  ]
   return Array.from({ length: 7 }, (_, i): WeekDay => {
     const day = start + i
-    const blocks = blocksOf(dayView(day, known, now, policy))
+    const view = dayView(day, known, now, policy)
+    const blocks = blocksOf(view)
+    // Only sessions still in force: a practice check-in said over since is not one.
+    const starts = sessionsOn(day, view.world)
     const hours = Array.from({ length: 24 }, (_, h): Hour => {
       const from = day * DAY + h * 60
       const middle = from + 30

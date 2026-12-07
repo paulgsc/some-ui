@@ -94,6 +94,27 @@ describe("CLW2: an hour is drawn by what it holds", () => {
     expect(hourAt(k, at(WED, 8)).session).toBe(false)
   })
 
+  it("a practice check-in said over since is no session", () => {
+    const practice = said({
+      from: at(WED, 7, 10),
+      until: at(WED, 7, 50),
+      kind: "practice",
+      practice: "topik",
+      recordedAt: at(WED, 8),
+    })
+    const over = said({
+      from: at(WED, 7),
+      until: at(WED, 8),
+      kind: "rest",
+      recordedAt: at(WED, 9),
+    })
+    const k = known({ checkIns: [practice, over] })
+    expect(hourAt(k, at(WED, 7))).toMatchObject({
+      look: "said",
+      session: false,
+    })
+  })
+
   it("planned practice ahead is planned, and skipped once skipped", () => {
     const k = known()
     const planned = weekOf(0, k, NOW, CLOCK_POLICY)
