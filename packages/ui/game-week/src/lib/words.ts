@@ -186,6 +186,19 @@ export function outboxLine(view: OutboxView): string {
         : `${view.notKept} bites couldn't be kept on this phone yet. The app keeps trying while it's open.`
     )
   }
+  const { bites: unread, whole } = view.unread
+  if (unread > 0) {
+    lines.push(
+      unread === 1
+        ? "This phone holds 1 bite it can't read. It stays here and doesn't go home."
+        : `This phone holds ${unread} bites it can't read. They stay here and don't go home.`
+    )
+  }
+  if (whole > 0) {
+    lines.push(
+      "Part of this phone's record of bites can't be read. It stays here and doesn't go home."
+    )
+  }
   if (view.waiting > 0) {
     const bites =
       view.waiting === 1 ? "1 bite waits" : `${view.waiting} bites wait`

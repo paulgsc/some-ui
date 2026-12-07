@@ -13,7 +13,7 @@ import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
 import { isReady, parseGameBites, stepGameBites } from "@/lib/game-bites/model"
-import type { GameBitesPorts } from "@/lib/game-bites/runtime"
+import type { GameBites, GameBitesPorts } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
 
 const T0 = Date.UTC(2026, 10, 1, 21)
@@ -138,6 +138,81 @@ function world(start = T0): {
     },
   }
 }
+
+describe("GB2: a record with entries this build can't read", () => {
+  const RECORD = "some-ui:game-bites"
+  const ASIDE = "some-ui:game-bites.unreadable."
+  const NOTES = "some-ui:game-bites.keeping"
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+  }
+  const open = (storage: KeyedStorage, shelf = memoryShelf()): GameBites =>
+    createGameBites({ storage, shelf, ...world().ports })
+
+  it("keeps every bite it can read, and sets the rest aside, copied whole first", async () => {
+    const storage = memoryStorage()
+    const raw = JSON.stringify([bite("b1"), { id: "newer" }, bite("b2")])
+    storage.map.set(RECORD, raw)
+    const store = open(storage)
+    await settle()
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1", "b2"])
+    expect(storage.map.get(`${ASIDE}1`)).toBe(raw)
+    expect(store.unread()).toEqual({ bites: 1, whole: 0 })
+  })
+
+  it("leaves the bites in a copy an earlier build set aside whole in that copy, and counts what it can't read", async () => {
+    const storage = memoryStorage()
+    // An earlier build moved the whole record aside and started empty. Its
+    // readable bites stay in the copy (GB2's Tolerance, #3731).
+    const copy = JSON.stringify([bite("b1"), { id: "x" }])
+    storage.map.set(`${ASIDE}1`, copy)
+    const store = open(storage)
+    await settle()
+    expect(store.getSnapshot()).toEqual([])
+    expect(storage.map.get(`${ASIDE}1`)).toBe(copy)
+    expect(store.unread()).toEqual({ bites: 1, whole: 0 })
+  })
+
+  it("never writes over keeping notes it can neither read whole nor copy aside", async () => {
+    const storage = memoryStorage()
+    const notes = JSON.stringify([bite("k0"), { id: "newer" }])
+    storage.map.set(NOTES, notes)
+    // Nearly full: a key already there can be written over, a new one (the
+    // copy aside) can't.
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value): void => {
+      if (!storage.map.has(key) && key !== RECORD) throw new Error("quota")
+      write(key, value)
+    }
+    const store = open(storage)
+    await settle()
+    await store.keep(bite("b1"), new Blob(["said"])).catch(() => undefined)
+    await settle()
+    expect(storage.map.get(NOTES)).toBe(notes)
+    expect(store.unkept()).toBe(1)
+  })
+
+  it("copies keeping notes it can't read whole aside, and counts what it can't read in them", async () => {
+    const storage = memoryStorage()
+    const notes = JSON.stringify([{ id: "newer" }])
+    storage.map.set(NOTES, notes)
+    const store = open(storage)
+    await settle()
+    await store.keep(bite("b1"), new Blob(["said"]))
+    await settle()
+    expect(storage.map.get(`${NOTES}.unreadable.1`)).toBe(notes)
+    expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
+    expect(store.unread()).toEqual({ bites: 1, whole: 0 })
+  })
+
+  it("counts a copy it can't read at all apart, and an entry by its id once across copies", () => {
+    const storage = memoryStorage()
+    storage.map.set(`${ASIDE}1`, '[{"id":"n","v":1}')
+    storage.map.set(`${ASIDE}2`, JSON.stringify([{ id: "n", v: 1 }]))
+    storage.map.set(`${ASIDE}3`, JSON.stringify([{ id: "n", v: 2 }, {}]))
+    expect(open(storage).unread()).toEqual({ bites: 2, whole: 1 })
+  })
+})
 
 describe("createGameBites", () => {
   it("keeps the audio and the record together, and a later launch reads them", async () => {

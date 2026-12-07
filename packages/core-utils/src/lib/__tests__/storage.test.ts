@@ -4,6 +4,7 @@ import {
   onJson,
   openKept,
   openRecord,
+  quarantined,
   readJson,
   salvageEntries,
   salvageList,
@@ -67,6 +68,18 @@ describe("openRecord", () => {
       removeItem: () => undefined,
     }
     expect(openRecord(s, KEY, parse, PREFIX)).toEqual({ kind: "unreadable" })
+  })
+})
+
+describe("quarantined", () => {
+  it("reads every copy aside in order, none past the first gap", () => {
+    const s = storage([[KEY, "{torn"]])
+    openRecord(s, KEY, parse, PREFIX)
+    s.map.set(KEY, '{"v":99}')
+    openRecord(s, KEY, parse, PREFIX)
+    s.map.set(`${PREFIX}4`, "past a gap")
+    expect(quarantined(s, PREFIX)).toEqual(["{torn", '{"v":99}'])
+    expect(quarantined(null, PREFIX)).toEqual([])
   })
 })
 
