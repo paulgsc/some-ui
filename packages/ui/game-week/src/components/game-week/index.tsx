@@ -32,6 +32,7 @@ import {
   biteView,
   currentGame,
   isWatching,
+  noGameWhy,
   offerView,
   rankedNow,
 } from "@game-week/lib/machine"
@@ -557,6 +558,7 @@ export const GameWeek = ({
 
   const game = currentGame(state)
   const view = offerView(state)
+  const noGame = noGameWhy(state)
   const asking = activity.kind === "asking"
   const say = (said: Said): void => dispatch({ type: "say", said })
   const pickFromLegend = (scenario: ScenarioId): void => {
@@ -630,13 +632,14 @@ export const GameWeek = ({
           onAnswer={(said) => dispatch({ type: "answer", said })}
           onUndo={() => dispatch({ type: "undo" })}
         />
-      ) : game === null ? (
-        <p className="text-muted-foreground text-sm">
-          {noGamesLine(state.link)}
-        </p>
       ) : (
         <>
-          {view === null ? (
+          {noGame !== null ? (
+            // No game on screen: a bite is about a game today (GWB22).
+            <p className="text-muted-foreground text-sm">
+              {noGamesLine(state.link, noGame)}
+            </p>
+          ) : view === null ? (
             <p className="text-muted-foreground text-sm">
               {noOfferLine(state.link)}
             </p>
