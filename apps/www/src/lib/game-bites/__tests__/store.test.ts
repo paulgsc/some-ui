@@ -1107,6 +1107,51 @@ describe("createGameBites", () => {
     expect(said).toContain("game bites recover")
   })
 
+  it("wakes again for the next hold though a reader threw at the last, and says so to the log (GWB25)", async () => {
+    const clock = world()
+    const storage = memoryStorage()
+    const store = createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["1"]))
+    await store.keep(bite("b2", T0 + 9_000), new Blob(["2"]))
+    // Storage won't note them, so no write sets the next wake: the wake does.
+    storage.refuse = true
+    let heard = 0
+    store.subscribe(() => {
+      heard += 1
+      if (heard === 1) throw new Error("a reader")
+    })
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    await clock.advance(5_000)
+    await clock.advance(4_000)
+    stop()
+    expect(heard).toBe(2)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1", "b2"])
+    expect(said.length).toBeGreaterThan(0)
+  })
+
+  it("sets no wake for a bite on its way, however far back the clock goes (GWB25)", async () => {
+    const storage = memoryStorage()
+    storage.map.set(
+      "some-ui:game-bites",
+      JSON.stringify([{ ...bite("b1"), wentAt: T0 + 5_000 }])
+    )
+    const clock = fakeClock(T0 - 30 * 24 * 60 * 60 * 1000)
+    createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      now: clock.now,
+      after: clock.after,
+      onVisibility: (): (() => void) => () => undefined,
+    })
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(clock.nextAt()).toBeNull()
+  })
+
   it("sends a bite whose hold ran out though storage won't note it, and notes it at the next write (GWB25)", async () => {
     const clock = world()
     const storage = memoryStorage()
