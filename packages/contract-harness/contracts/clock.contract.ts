@@ -9,7 +9,8 @@
  *
  * **What a probe changes.** A record home accepts is kept for good, so the
  * write is pinned by a refusal, which keeps nothing: a record whose id is not
- * the path's is a `422`. The read of a range keeps nothing.
+ * the path's is a `422`, and so is a tune (CLK11) that moves nothing, which
+ * home refuses naming its `to`. The read of a range keeps nothing.
  */
 
 import { z } from "zod"
@@ -19,13 +20,29 @@ import { defineContract, pairedPhoneOnly } from "../src/contract"
 /** One record as home stores it: the phone's own shape, its body by kind. */
 const RecordSchema = z.object({
   id: z.string().min(1).max(64),
-  kind: z.enum(["check-in", "skip", "shift", "event", "dropped", "plan"]),
+  kind: z.enum([
+    "check-in",
+    "skip",
+    "shift",
+    "event",
+    "dropped",
+    "plan",
+    "tune",
+  ]),
   day: z.number().int(),
   recordedAt: z.iso.datetime(),
   body: z.record(z.string(), z.unknown()),
 })
 
 const RecordsSchema = z.object({ records: z.array(RecordSchema) })
+
+/** Home's `422` naming a tune's `to` (`FileHostError::unprocessable_entity`). */
+const ToRefusedSchema = z.object({
+  error: z.object({
+    code: z.literal("unprocessable_entity"),
+    details: z.object({ "body.to": z.array(z.string()).min(1) }),
+  }),
+})
 
 /** A Clock day home holds nothing about for any phone: day 0 is 1 January 2024. */
 const QUIET_DAY = 0
@@ -72,6 +89,36 @@ export const contracts = [
       },
     },
     expect: { status: 422 },
+  }),
+  defineContract({
+    id: "clock.tune_refused",
+    module: "clock",
+    paired: true,
+    method: "PUT",
+    path: "/clock/records/:id",
+    summary:
+      "a tune whose `to` is its `from` moves nothing: a 422 naming `body.to`, and nothing is kept",
+    mutates: true,
+    request: {
+      path: { id: "contract-harness-tune" },
+      body: {
+        id: "contract-harness-tune",
+        kind: "tune",
+        day: QUIET_DAY,
+        recordedAt: "2024-01-01T09:00:00.000Z",
+        body: {
+          predictor: "sleep",
+          param: "sleep.workdayMinutes",
+          from: 360,
+          to: 360,
+          policy: 3,
+          weeks: 3,
+          bias: 30,
+          decision: "accepted",
+        },
+      },
+    },
+    expect: { status: 422, schema: ToRefusedSchema },
   }),
   ...pairedPhoneOnly(
     "clock",

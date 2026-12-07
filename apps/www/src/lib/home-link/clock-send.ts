@@ -8,10 +8,8 @@
  * id it holds; a refused record is not offered again this page load. A home
  * that keeps no Clock records yet answers 404, which ends the run with every
  * record waiting. The phone lets go of nothing here. The lane is `./clock`.
- *
- * A `tune` record (CLK11) waits on the phone, unsent and uncounted as
- * waiting, until home keeps the kind (`HOME_KEEPS_TUNES`): it is never offered,
- * so the run neither stops on it nor tries it again.
+ * A `tune` (CLK11) goes as any record does: home keeps the kind since
+ * paulgsc/server#1403, and tunes kept before then go on the next run.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 
@@ -22,20 +20,6 @@ import type { WholeLane } from "./leetype-log"
 import { emptyLogReport, heldBy, sendWhole, sentOutcome } from "./leetype-log"
 import type { Sent } from "./sent"
 import { readSent, rememberSent } from "./sent"
-
-/**
- * Whether home keeps Clock's `tune` records. False until paulgsc/server's
- * CLK11 PR (the `tune` kind in `clock_record`) is deployed on home; flip it
- * then, and every tune kept meanwhile goes home on the next run, oldest first
- * with the rest.
- */
-export const HOME_KEEPS_TUNES = false
-
-/** Whether `record` goes home now, or waits on the phone for a home that keeps its kind. */
-export const goesHome = (
-  record: ClockRecord,
-  keepsTunes: boolean = HOME_KEEPS_TUNES
-): boolean => keepsTunes || record.kind !== "tune"
 
 const untaken = untakenTold("Clock records (send to home)", {
   unkept: "Home keeps no Clock records yet, so they wait on this phone.",
@@ -61,16 +45,12 @@ const refusedThisLoad = new Map<string, Set<string>>()
 export const refusedUnder = (pairing: string): ReadonlySet<string> =>
   refusedThisLoad.get(pairing) ?? new Set()
 
-/**
- * Sends each record of `kept` home does not hold as it is now, under
- * `pairing`, but those that wait for a home that keeps their kind (`goesHome`).
- */
+/** Sends each record of `kept` home does not hold as it is now, under `pairing`. */
 export async function sendClockRecords(
   send: HomeCall,
   kept: ReadonlyArray<ClockRecord>,
   storage: KeyedStorage | null,
-  pairing: string,
-  keepsTunes: boolean = HOME_KEEPS_TUNES
+  pairing: string
 ): Promise<HomeExchanged> {
   const sent = readSent(storage, pairing)
   const held = heldNow(sent)
@@ -81,9 +61,7 @@ export async function sendClockRecords(
   try {
     await sendWhole(
       CLOCK,
-      kept.filter(
-        (r) => goesHome(r, keepsTunes) && !held(r) && !refused.has(r.id)
-      ),
+      kept.filter((r) => !held(r) && !refused.has(r.id)),
       send,
       report,
       (id, fingerprint) => {

@@ -9,7 +9,7 @@ import { useSyncExternalStore } from "react"
 import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
-import { goesHome, heldNow, refusedUnder, sendClockRecords } from "./clock-send"
+import { heldNow, refusedUnder, sendClockRecords } from "./clock-send"
 import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
 import { sentUnder } from "./sent"
@@ -22,12 +22,7 @@ export const clockLane: Lane = {
   revision: () => clockRecords().length,
   subscribe: subscribeClockRecords,
   useCounts: (): LaneCounts => {
-    // A record that waits for a home keeping its kind (a tune, CLK11) is not
-    // counted as waiting to go: no run would send it.
-    const all = useSyncExternalStore(
-      subscribeClockRecords,
-      clockRecords
-    ).filter((r) => goesHome(r))
+    const all = useSyncExternalStore(subscribeClockRecords, clockRecords)
     // Read again whenever a run ends, which is when home's answers land.
     const pairing = usePairing()
     const sent = sentUnder(browserLocalStorage, pairing)
