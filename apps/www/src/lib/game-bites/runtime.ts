@@ -53,6 +53,7 @@ import type {
   KeepOutcome,
   KeptBite,
   StoredBite,
+  UndoOutcome,
   Unread,
 } from "@some-ui/game-week"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
@@ -441,8 +442,13 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       if (writable && notes.length > 0 && keepingWritable()) {
         // The first work in turn, so nothing puts or removes while it reads.
         const read = await readShelf()
+        // A bite saved on the shelf is `recoverParked`'s: its copy carries
+        // what was said of it since this note was written.
         const found = notes.filter(
-          (bite) => read.has(bite.id) && !bites.some(({ id }) => id === bite.id)
+          (bite) =>
+            read.has(bite.id) &&
+            !read.has(`${PARKED_PREFIX}${bite.id}`) &&
+            !bites.some(({ id }) => id === bite.id)
         )
         if (found.length > 0) writeBites([...bites, ...found])
         writeKeeping([])
@@ -585,16 +591,28 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       }),
     release: (id) => inTurn(() => change({ kind: "released", id })),
     undo: (id) =>
-      inTurn(async () => {
-        if (held.some(({ bite }) => bite.id === id)) {
-          await applyHeld({ kind: "undone", id })
-          return
+      inTurn(async (): Promise<UndoOutcome> => {
+        try {
+          if (held.some(({ bite }) => bite.id === id)) {
+            await applyHeld({ kind: "undone", id })
+            return "undone"
+          }
+          // Refused, changing nothing, unless the bite may still be undone.
+          const step = stepGameBites(bites, { kind: "undone", id }, ports.now())
+          if (typeof step === "string") throw new BiteRefusedError(step)
+          // A saved copy left behind (`unpark` refused) goes first: a kill
+          // after the record lets the bite go must find no copy to bring
+          // it back from.
+          await shelf.remove([`${PARKED_PREFIX}${id}`])
+          apply({ kind: "undone", id })
+          await shelf.remove([id])
+          onShelf([id], false)
+          return "undone"
+        } catch (error) {
+          if (error instanceof BiteRefusedError && error.why === "on-its-way")
+            return "on-its-way"
+          throw error
         }
-        apply({ kind: "undone", id })
-        // A saved copy left behind (`unpark` refused) goes with it, so no
-        // launch brings the bite back.
-        await shelf.remove([id, `${PARKED_PREFIX}${id}`])
-        onShelf([id], false)
       }),
   }
 }

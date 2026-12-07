@@ -421,6 +421,70 @@ describe("GB2: a bite storage refused, across a restart (GWB20)", () => {
     await expect(shelf.ids()).resolves.toEqual([])
   })
 
+  it("takes a saved copy off before Undo lets a kept bite go, so a kill can't bring it back", async () => {
+    const storage = memoryStorage(true)
+    const shelf = memoryShelf()
+    const clock = world()
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    await store.keep(bite("b1", T0 + 600_000), new Blob(["said"]))
+    const remove = shelf.remove
+    shelf.remove = (): Promise<void> => Promise.reject(new Error("blocked"))
+    storage.refuse = false
+    await clock.show()
+    // The copy stays; the app is killed after the record lets the bite go,
+    // before its audio goes.
+    shelf.remove = (ids): Promise<void> =>
+      ids.includes("b1") ? new Promise(() => undefined) : remove(ids)
+    void store.undo("b1")
+    await clock.advance(0)
+    shelf.remove = remove
+    const { store: again } = await relaunch(storage, shelf)
+    expect(again.places()).toEqual([])
+  })
+
+  it("leaves a noted bite saved on the shelf to its copy, with what was said since", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    storage.map.set(
+      "some-ui:game-bites.keeping",
+      JSON.stringify([bite("b1", T0 + 600_000)])
+    )
+    const answered = { ...bite("b1", T0 + 5_000), fields: PICKED }
+    await shelf.put("b1", new Blob(["said"]))
+    await shelf.put("parked:b1", new Blob([JSON.stringify(answered)]))
+    const { store, clock } = await relaunch(storage, shelf)
+    await clock.show()
+    expect(store.getSnapshot()).toEqual([answered])
+  })
+
+  it("takes back the audio of a save whose copy the shelf refused", async () => {
+    const storage = memoryStorage(true)
+    const shelf = memoryShelf()
+    const put = shelf.put
+    shelf.put = (id, blob): Promise<void> =>
+      id.startsWith("parked:")
+        ? Promise.reject(new ShelfFullError())
+        : put(id, blob)
+    const store = createGameBites({ storage, shelf, ...world().ports })
+    await expect(store.keep(bite("b1"), new Blob(["said"]))).rejects.toThrow()
+    await expect(shelf.ids()).resolves.toEqual([])
+    expect(store.unkept()).toBe(1)
+  })
+
+  it("reads every other saved copy when the shelf won't read one", async () => {
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    for (const id of ["b1", "b2"]) {
+      await shelf.put(id, new Blob(["said"]))
+      await shelf.put(`parked:${id}`, new Blob([JSON.stringify(bite(id))]))
+    }
+    const get = shelf.get
+    shelf.get = (id): Promise<Blob | null> =>
+      id === "parked:b1" ? Promise.reject(new Error("blocked")) : get(id)
+    const { store } = await relaunch(storage, shelf)
+    expect(store.places().map(({ bite: { id } }) => id)).toEqual(["b2"])
+  })
+
   it("leaves a saved copy whose audio is gone as found, and holds nothing for it", async () => {
     const storage = memoryStorage()
     const shelf = memoryShelf()
@@ -601,7 +665,7 @@ describe("createGameBites", () => {
     })
     await expect(store.keep(bite("b1"), new Blob(["x"]))).resolves.toBe("saved")
     await clock.advance(5_000)
-    await expect(store.undo("b1")).rejects.toThrow()
+    await expect(store.undo("b1")).resolves.toBe("on-its-way")
     expect(store.parked()).toBe(1)
     storage.refuse = false
     await clock.show()
@@ -655,7 +719,7 @@ describe("createGameBites", () => {
     await store.release("b1")
     expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
     await clock.advance(1)
-    await expect(store.undo("b1")).rejects.toThrow()
+    await expect(store.undo("b1")).resolves.toBe("on-its-way")
     expect(store.getSnapshot().map(({ id }) => id)).toEqual(["b1"])
   })
 

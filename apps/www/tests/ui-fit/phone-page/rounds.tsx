@@ -186,8 +186,10 @@ function gameWeekPorts(): { ports: GameWeekPorts; actions: FitActions } {
       release: () => Promise.resolve(),
       undo: (id) =>
         undoes
-          ? keepNow(kept.filter((bite) => bite.id !== id))
-          : Promise.reject(new Error("on its way")),
+          ? keepNow(kept.filter((bite) => bite.id !== id)).then(
+              () => "undone" as const
+            )
+          : Promise.resolve("on-its-way" as const),
       isKept: () => true,
       getSnapshot: () => kept,
       subscribe: (listener) => {

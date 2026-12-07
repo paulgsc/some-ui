@@ -61,10 +61,10 @@ function memoryStore(failKeep = false): MemoryStore {
       return Promise.resolve(store.amendAs)
     },
     release: () => Promise.resolve(),
-    undo: (id): Promise<void> => {
+    undo: (id): Promise<"undone"> => {
       store.kept.delete(id)
       store.held.delete(id)
-      return Promise.resolve()
+      return Promise.resolve("undone")
     },
     audio: (id) =>
       Promise.resolve(store.kept.has(id) ? new Blob(["said"]) : null),

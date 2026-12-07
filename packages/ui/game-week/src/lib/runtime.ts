@@ -184,9 +184,13 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
         return
       }
       case "undo": {
-        ports.store
-          .undo(effect.id)
-          .catch(() => dispatch({ type: "undoFailed", id: effect.id }))
+        ports.store.undo(effect.id).then(
+          (outcome) => {
+            if (outcome === "on-its-way")
+              dispatch({ type: "undoFailed", id: effect.id, onItsWay: true })
+          },
+          () => dispatch({ type: "undoFailed", id: effect.id, onItsWay: false })
+        )
         return
       }
       case "savePrefs": {

@@ -64,11 +64,12 @@ export const NOTICES = {
   tooShort: TAKE_ENDING_WORDS.short,
   notTaken: "That one couldn't be kept. Try again?",
   notKept:
-    "That bite couldn't be kept on this phone, so closing the app now loses it. The app keeps trying while it's open.",
+    "That bite couldn't be kept on this phone yet. The app keeps trying while it's open, and the line below says whether closing it would lose the bite.",
   savedNotKept:
-    "That bite is saved on this phone, but couldn't be added to your bites yet. The app keeps trying, and it goes home once it's in.",
+    "That bite is saved on this phone, but couldn't be added to your bites yet. The app keeps trying, and it can go home once it's added.",
   thrownAway: "Thrown away. Nothing kept.",
   tooLateToUndo: "Too late to undo: that bite is on its way home.",
+  notUndone: "Couldn't throw that bite away. It's still on this phone.",
   notNoted:
     "Couldn't note what that was about. Home works it out from what you said.",
   keptNow: "That bite is kept on this phone now.",

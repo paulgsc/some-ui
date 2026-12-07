@@ -257,7 +257,12 @@ type GameWeekSignal =
       /** The bite was already on its way home, as it was. */
       readonly onItsWay: boolean
     }
-  | { readonly type: "undoFailed"; readonly id: string }
+  | {
+      readonly type: "undoFailed"
+      readonly id: string
+      /** Too late: on its way home. Otherwise the phone wouldn't let it go. */
+      readonly onItsWay: boolean
+    }
   /** What the store keeps now, after a change. */
   | { readonly type: "stored"; readonly bites: ReadonlyArray<StoredBite> }
   | Extract<TakePatternEvent, { type: "loaded" | "played" }>
@@ -945,11 +950,12 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     }
 
     case "undoFailed": {
-      // Still kept, and on its way home: its row comes back.
+      // Still kept, on its way home or still on this phone: its row comes
+      // back.
       return stay({
         ...state,
         undoing: state.undoing.filter((id) => id !== event.id),
-        notice: NOTICES.tooLateToUndo,
+        notice: event.onItsWay ? NOTICES.tooLateToUndo : NOTICES.notUndone,
       })
     }
 

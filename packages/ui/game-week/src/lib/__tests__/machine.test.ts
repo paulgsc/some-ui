@@ -269,7 +269,11 @@ describe("keeping a bite (GW3, GW4)", () => {
     const meanwhile = storing(undone, { id: "b1", at: T0 + 5_000 })
     expect(biteView(meanwhile).recent).toEqual([])
     // Too late: the bite is still kept, on its way home.
-    const failed = step(meanwhile, { type: "undoFailed", id: "b1" }).state
+    const failed = step(meanwhile, {
+      type: "undoFailed",
+      id: "b1",
+      onItsWay: true,
+    }).state
     expect(biteView(failed).recent.map(({ row }) => row.take.id)).toEqual([
       "b1",
     ])
@@ -446,9 +450,10 @@ describe("Undo", () => {
   })
 
   it("says so when the bite had already gone", () => {
-    expect(step(kept(), { type: "undoFailed", id: "b1" }).state.notice).toBe(
-      NOTICES.tooLateToUndo
-    )
+    expect(
+      step(kept(), { type: "undoFailed", id: "b1", onItsWay: true }).state
+        .notice
+    ).toBe(NOTICES.tooLateToUndo)
   })
 })
 

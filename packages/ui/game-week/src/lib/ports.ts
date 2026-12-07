@@ -26,6 +26,9 @@ type AmendOutcome = "noted" | "on-its-way"
  */
 export type KeepOutcome = "kept" | "saved"
 
+/** What became of an Undo: thrown away, or too late, the bite already on its way. */
+export type UndoOutcome = "undone" | "on-its-way"
+
 /**
  * Where bites wait on the phone until home holds them (GW3). Calls run in
  * the order they are made, so an `amend` or `undo` made right after a
@@ -57,8 +60,12 @@ export type BiteStore = {
   ) => Promise<AmendOutcome>
   /** Lets a held-back bite start on its way home now. */
   release: (id: string) => Promise<void>
-  /** Throws a held-back bite away; rejects once it is no longer held back. */
-  undo: (id: string) => Promise<void>
+  /**
+   * Throws a held-back bite away. Resolves `"on-its-way"`, changing nothing,
+   * once the bite is no longer held back; rejects, changing nothing, when
+   * the phone wouldn't let it go.
+   */
+  undo: (id: string) => Promise<UndoOutcome>
   /** A kept bite's audio while this phone has it; null once it has gone. */
   audio: (id: string) => Promise<Blob | null>
   /** Every bite kept on this phone, of every game, home's or not yet. */

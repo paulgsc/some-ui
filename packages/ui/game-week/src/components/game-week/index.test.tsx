@@ -91,10 +91,10 @@ function phone(feed = fixtureFeed(() => NOW)): Phone {
         },
         amend: () => Promise.resolve("noted"),
         release: () => Promise.resolve(),
-        undo: (id): Promise<void> => {
+        undo: (id): Promise<"undone"> => {
           store.bites = store.bites.filter((bite) => bite.id !== id)
           store.changed()
-          return Promise.resolve()
+          return Promise.resolve("undone")
         },
         isKept: () => !store.failKeep,
         getSnapshot: () => store.bites,
