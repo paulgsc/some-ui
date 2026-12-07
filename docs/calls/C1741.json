@@ -1,0 +1,18 @@
+{
+  "id": "C1741",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": [
+    "packages/video-render/src/conversation-cut.ts",
+    "packages/some-styles/src/brand/cast.ts"
+  ],
+  "chose": "Reach: inward, rung 3 for the gap only. A green-lit conversation becomes a video through the cards-essay family's own nodes, never a lane of one show: the splice (`conversationCutLists`) turns any green-lit conversation record into one cut list per cut, each scene a turn of the green-lit version over its series' ground, playing what home heard of it, with the speaker's cast name on the caption's chip (`saidBy`), the agent's latest emotion notes on the words home heard (placed by their letters, in order), and its layout; the cut list, renderer, burn-ins and captions are the ones every cards essay uses. The cut is a closed union named by burn-ins' frames, `portrait` (every scene in `cards`) and `landscape` (talk on `sideline-talk`, a data card in `cards` per C1740), both laid from every conversation the day it lands. A cast member's viewer-facing name moves to `@some-ui/styles/brand/cast` (`CHARACTER_NAMES`), which the Cast wing's words now read, so the chip and the wing can't name a character two ways. Outward: no third-party editor or video tool is in reach of the mandates (C1028: the owner edits nothing, and every frame is drawn by code), and none takes a conversation record; nothing outward was owed beyond #3598's reach. What is ours: the record's turns, the owner's takes and the agent's notes as the owner approved them.",
+  "options": [
+    "the splice as a member of the cards-essay family, for every conversation essay",
+    "a Playoff Delta-only path from its conversation to its episode",
+    "one cut (portrait) now, landscape later"
+  ],
+  "gray": "Which family a conversation's video joins, and whether both cuts land together, shape every later conversation essay and what the owner sees in Studio, and no check or earlier call settles it; the coordinator set the family (2026-12-06, #3599).",
+  "undo": "Delete `conversation-cut.ts` and its test, and move `CHARACTER_NAMES` back into the Cast wing's words; nothing renders from the splice until d2's job does.",
+  "refs": ["#3598", "#3599", "#3668"]
+}

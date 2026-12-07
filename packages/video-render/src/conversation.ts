@@ -1503,12 +1503,21 @@ function flagRefusal(
     : { why: "flag-voice", flag: flag.id, kind: wrong }
 }
 
-/** A turn's words, as the notes count them, where the record knows them. */
-const wordsOf = (turn: ConversationTurn): number | null => {
+/**
+ * A turn's words as its notes index them (`WordNote.at`), where the record
+ * knows them: a line's own, or what the owner's take says or reads.
+ */
+export const turnWords = (
+  turn: ConversationTurn
+): ReadonlyArray<string> | null => {
   const said =
     turn.voice === "kokoro" ? turn.said : (turn.transcript ?? turn.reads?.said)
-  return said === undefined ? null : said.split(/\s+/).filter(Boolean).length
+  return said === undefined ? null : said.split(/\s+/).filter(Boolean)
 }
+
+/** How many words a turn's notes count, where the record knows them. */
+const wordsOf = (turn: ConversationTurn): number | null =>
+  turnWords(turn)?.length ?? null
 
 /** The first thing wrong with a notes event on `latest`. */
 function notesRefusal(
