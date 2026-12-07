@@ -1,8 +1,9 @@
 /**
  * A bite about "a game today" (GWB22, C1823): what a bite is said about when
  * the phone knows no game going on, because it has no week (a fresh install,
- * never in reach of home) or only one whose games are all over. Home places
- * it by time when it arrives, or leaves it unplaced and says why. Pure.
+ * never in reach of home) or only one whose games are all over. Home keeps
+ * it and, once it places day bites, places it by time or leaves it
+ * unplaced and says why; until then it stays unplaced. Pure.
  *
  * Its ref is the day on the phone's calendar (`day:YYYY-MM-DD`), and it goes
  * with the phone's offset from UTC then (`tz`, minutes east), so home reads

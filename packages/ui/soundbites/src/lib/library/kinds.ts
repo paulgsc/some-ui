@@ -116,10 +116,10 @@ export type AboutPortWords = {
   /** A bite about a game today that home placed in its game by time (GWB22). */
   readonly placedByTime: string
   /**
-   * One home hasn't placed yet: it places a week's day bites once, when
-   * that scoreboard week closes and its games are final (GWB22).
+   * One home hasn't placed: home keeps day bites but doesn't place them in
+   * a game yet (GWB22). The placed and unplaced lines stay for when it does.
    */
-  readonly waitsForWeek: string
+  readonly notPlacedYet: string
   /** One home couldn't place, by why; `notPlaced` when it said no reason. */
   readonly unplaced: Readonly<Record<UnplacedReason, string>>
   readonly notPlaced: string
@@ -253,12 +253,11 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
       kind: "bite",
       topic: ref === "" ? null : topicOf(`game:${ref}`, label),
       parts: present([
-        // A bite about a game today: placed, or waiting on its week to
-        // close.
+        // A bite about a game today: placed, or kept with no game yet.
         fields.placedGame !== undefined
           ? words.placedByTime
           : told.startsWith(DAY_REF_PREFIX) && !matchedYet(fields)
-            ? words.waitsForWeek
+            ? words.notPlacedYet
             : null,
         half,
         biteMoment(fields, words),

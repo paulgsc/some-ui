@@ -7,7 +7,7 @@
     "packages/ui/game-week/src/lib/machine.ts",
     "packages/ui/game-week/src/lib/bite.ts"
   ],
-  "chose": "With no game on screen (no week on the phone, or only one whose games are all over), a bite is about a game today: its ref is the day on the phone's calendar (day:YYYY-MM-DD) with the phone's offset from UTC, and home places it by time, leaving it unplaced, with a reason, when no game or several were in play and none is a followed team's.",
+  "chose": "With no game on screen (no week on the phone, or only one whose games are all over), a bite is about a game today: its ref is the day on the phone's calendar (day:YYYY-MM-DD) with the phone's offset from UTC, and home keeps it. Placing it by time (leaving it unplaced, with a reason, when no game or several were in play and none is a followed team's) waits on home: for now every day bite comes back unplaced, and Takes says so without promising it.",
   "options": [
     "a day-only ref that home places by time",
     "a matchup the person types or picks before saying the bite",
