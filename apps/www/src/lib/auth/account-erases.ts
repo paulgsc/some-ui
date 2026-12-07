@@ -106,6 +106,10 @@ export const ACCOUNT_ERASES = {
       text: "When each Studio screen was open in a sitting, and how each sitting went: what got in the way, and the scene you were on.",
     },
     {
+      label: "Clock's record",
+      text: "Everything you told Clock: what you were doing and when, each hour you skipped and why, the shifts and appointments you gave it with their notes, and each plan it made for a day.",
+    },
+    {
       label: "What your phones share",
       text: "What each paired phone chose to keep sending home, and when it chose.",
     },

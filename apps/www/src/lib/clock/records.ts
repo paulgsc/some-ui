@@ -17,7 +17,7 @@ const CLOCK_RECORDS_KEY = "some-ui:clock-records"
  * How many this phone keeps. About forty a day fill it in some eight months;
  * past it a new record is refused (`full`), never made room for.
  */
-const CLOCK_RECORDS_MAX = 10_000
+export const CLOCK_RECORDS_MAX = 10_000
 
 const list = appendList(CLOCK_RECORDS_KEY, CLOCK_RECORDS_MAX, isClockRecord)
 const listeners = createListeners()
