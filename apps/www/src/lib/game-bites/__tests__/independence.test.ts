@@ -15,23 +15,27 @@
  *
  * The walk parses each file with TypeScript and reads what it loads: import
  * and export declarations, `import()`, `import x = require()`,
- * `import.meta.glob()` and `new URL(…, import.meta.url)`, a Vite query such
- * as `?worker` read as the file it names. A glob, or a computed `import()`
- * with its substitutions read as wildcards, is expanded on disk and each
- * match walked; its fixed folder is also judged, so one that points into a
- * rendering workspace fails even where nothing matches yet.
+ * `import.meta.glob()` and a worker's `new URL(…, import.meta.url)`, a
+ * Vite query such as `?worker` read as the file it names. A glob, or a
+ * computed `import()` with its substitutions read as wildcards, is expanded
+ * on disk and each match walked; its fixed folder is also judged, so one
+ * whose folder holds or lies in a rendering workspace or Takes' fails even
+ * where nothing matches yet. Any other `new URL(…, import.meta.url)` only
+ * names a file, as Vite bundles it, so only its folder is judged.
  *
  * It follows each module to source in this repository, through symlinks to
  * the real file: relative paths (a leading `/` from the importer's
- * workspace, as Vite reads it), each workspace's own path aliases (its
+ * workspace, as the Vite that builds it reads it), each workspace's own path aliases (its
  * `tsconfig.json` `paths`, as www's `@/` and game-week's `@game-week/`), and
  * every workspace `pnpm ls -r` lists, by its `exports`, into its `src`. What
  * it reaches is judged by the real file it lands on, so a relative path into
- * a rendering workspace counts as an import of it. Outside a rendering
- * workspace, a specifier naming a workspace or alias that it can't resolve
- * fails unless it is an asset (JSON, CSS, media, fonts, `?raw` or `?url`) or
- * a Vite virtual module. Third-party packages are not followed, and a
- * specifier computed with no fixed folder (`import(name)`) can't be judged.
+ * a rendering workspace counts as an import of it. An asset runs no code and
+ * is skipped wherever it is: text, markup, images, audio, video, fonts,
+ * wasm, model files, `?raw` or `?url`, and Vite's virtual modules. Any other
+ * specifier that names a place (relative, `/` or an alias) or a workspace
+ * and that the walk can't resolve fails. Third-party packages are not
+ * followed, and a specifier computed with no fixed folder (`import(name)`)
+ * can't be judged.
  */
 import { execFileSync } from "node:child_process"
 import {
@@ -69,7 +73,9 @@ const SOUNDBITES_DIR = "packages/ui/soundbites/"
 const SOUNDBITES_CONTRACT = "packages/ui/soundbites/src/contract.ts"
 /** What the walk can't follow and needn't: assets and Vite's virtual modules. */
 const NOT_CODE =
-  /\.(json|css|md|svg|png|jpe?g|webp|gif|mp3|wav|ogg|woff2?|ttf|otf)(\?.*)?$|\?(raw|url)$|^virtual:/u
+  /\.(json|css|md|txt|html|vtt|svg|png|jpe?g|webp|avif|gif|ico|mp3|mp4|webm|m4a|aac|flac|wav|ogg|woff2?|ttf|otf|wasm|onnx|bin)(\?.*)?$|\?(raw|url)$|^virtual:/u
+/** Vite's queries that load the code of the file they name. */
+const CODE_QUERY = /\?(worker|sharedworker|inline)(&.*)?$/u
 /** A glob's wildcards. */
 const WILD = /[*?[{]/u
 
@@ -78,7 +84,13 @@ const isTest = (path: string): boolean =>
 
 const sources = (dir: string, keep: (name: string) => boolean): Array<string> =>
   readdirSync(join(ROOT, dir), { recursive: true, encoding: "utf8" })
-    .filter((name) => /\.tsx?$/u.test(name) && keep(name) && !isTest(name))
+    .filter(
+      (name) =>
+        /\.tsx?$/u.test(name) &&
+        !name.endsWith(".d.ts") &&
+        keep(name) &&
+        !isTest(name)
+    )
     .map((name) => join(ROOT, dir, name))
 
 /** Where the walk starts. */
@@ -95,6 +107,8 @@ type Imported = {
   readonly typeOnly: boolean
   /** A glob or a computed `import()`: expanded on disk, and its fixed folder judged. */
   readonly pattern: boolean
+  /** A `new URL(…, import.meta.url)` outside a worker: a file's address, judged by its folder only. */
+  readonly address?: true
 }
 
 const isImportMeta = (node: ts.Node): boolean =>
@@ -114,7 +128,7 @@ function globOf(node: ts.Expression): string | null {
 
 /** Every module a source loads, as TypeScript reads it. */
 function importsOf(text: string, name = "x.ts"): Array<Imported> {
-  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest)
+  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true)
   const found: Array<Imported> = []
   const load = (from: string | null): void => {
     if (from !== null)
@@ -173,14 +187,29 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
     ) {
       const target = node.arguments?.at(0)
       const base = node.arguments?.at(1)
+      const worker =
+        ts.isNewExpression(node.parent) &&
+        ts.isIdentifier(node.parent.expression) &&
+        ["Worker", "SharedWorker"].includes(node.parent.expression.text)
+      const text = target === undefined ? null : globOf(target)
       if (
-        target !== undefined &&
+        text !== null &&
         base !== undefined &&
         ts.isPropertyAccessExpression(base) &&
         base.name.text === "url" &&
         isImportMeta(base.expression)
-      )
-        load(globOf(target))
+      ) {
+        // A worker runs the file; any other URL only names it, as Vite
+        // bundles it (`?url`): its folder is judged, nothing is walked.
+        if (worker) load(text)
+        else
+          found.push({
+            from: text,
+            typeOnly: false,
+            pattern: true,
+            address: true,
+          })
+      }
     }
     ts.forEachChild(node, visit)
   }
@@ -399,20 +428,20 @@ function reached(): {
       problems.push(`${chain.join(" → ")} ${why}`)
     }
     const follow = (found: string): void => {
-      if (!isTest(found)) queue.push({ file: found, via: chain })
+      if (!isTest(found) && !found.endsWith(".d.ts"))
+        queue.push({ file: found, via: chain })
     }
-    for (const { from: written, typeOnly, pattern } of importsOf(
+    for (const { from: written, typeOnly, pattern, address } of importsOf(
       readFileSync(file, "utf8"),
       file
     )) {
       if (typeOnly) continue
-      // A Vite query (`?worker`, `?inline`, `?init`) loads the file it names.
-      const from = NOT_CODE.test(written)
-        ? written
-        : written.replace(/\?.*$/su, "")
+      // A Vite query (`?worker`, `?inline`) loads the code of the file it names.
+      const from = written.replace(CODE_QUERY, "")
       if (pattern) {
         const why = folderRefusal(from, file)
         if (why !== null) refuse(why)
+        if (address === true) continue
         for (const found of matchesOf(from, file)) {
           const matched = refusal(from, relative(ROOT, found), at)
           if (matched !== null) refuse(matched)
@@ -420,6 +449,8 @@ function reached(): {
         }
         continue
       }
+      // An asset runs no code, wherever it is (`?raw`, `?url`, media, fonts).
+      if (NOT_CODE.test(from)) continue
       const found = resolved(from, file)
       const why = refusal(
         from,
