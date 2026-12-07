@@ -170,6 +170,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   let malformed: string | null = null
   /** Which key that entry was written into. */
   let malformedIn = RECORD
+  /** The bite noted beside it in the notes, whose audio is on the shelf. */
+  let noted: string | null = null
   /** What the store counted as unread before that entry was written. */
   let unreadBefore = 0
 
@@ -405,17 +407,17 @@ async function walk(seed: number, steps: number): Promise<Walk> {
           unreadBefore = page.store.unread().bites
           malformed = `bad${String(n)}`
           malformedIn = into
-          const noted: Array<unknown> = []
+          const beside: Array<unknown> = []
           if (into === NOTES) {
             count += 1
-            const id = `b${String(count)}`
-            said.add(id)
-            phone.audio.set(id, new Blob([id]))
-            noted.push(bite(id, clock.now() + HOLD_MS))
+            noted = `b${String(count)}`
+            said.add(noted)
+            phone.audio.set(noted, new Blob([noted]))
+            beside.push(bite(noted, clock.now() + HOLD_MS))
           }
           phone.storage.map.set(
             into,
-            JSON.stringify([...entries, ...noted, { id: malformed }])
+            JSON.stringify([...entries, ...beside, { id: malformed }])
           )
         }
         step = `a newer build's entry in the ${into === RECORD ? "record" : "notes"}`
@@ -465,6 +467,14 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       // The new page's recovery is the kill's too: a note whose audio never
       // reached the shelf is dropped there.
       await watch(page.store.places(), 20, `${label} (after the kill)`, true)
+      // The bite noted beside a newer build's entry is somewhere once the
+      // new page has recovered: never lost while its audio is on the shelf.
+      if (noted !== null) {
+        const id = noted
+        if (!page.store.places().some(({ bite: { id: at } }) => at === id))
+          problems.push(`${label}: ${id}, noted with its audio, is lost`)
+        noted = null
+      }
       if (malformed !== null) {
         // Copied aside whole and counted; or, with storage full, left where
         // it was written, untouched. Never dropped.
