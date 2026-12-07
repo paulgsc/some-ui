@@ -12,7 +12,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { NudgePreferences } from "@/lib/study-nudge"
-import { DEFAULT_NUDGE_PREFERENCES } from "@/lib/study-nudge"
+import {
+  DEFAULT_NUDGE_PREFERENCES,
+  SILENT_REASON_LABEL,
+} from "@/lib/study-nudge"
 import type * as NudgeRecordModule from "@/lib/study-nudge/nudge-record"
 import type * as PermissionModule from "@/lib/study-nudge/permission"
 import type * as TenantModule from "@/lib/tenant"
@@ -165,5 +168,30 @@ describe("study-nudge-section: Send a test", () => {
     await clickAndSettle(sendTest())
 
     expect(toastSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe("CLN3: with Clock, the status line says what Clock's day decides", () => {
+  afterEach(async () => {
+    const { setClockDaySource } = await import("@/lib/study-nudge/clock-source")
+    setClockDaySource(() => null)
+  })
+
+  it("says when nothing is planned now, and names a planned practice as it starts", async () => {
+    const { setClockDaySource } = await import("@/lib/study-nudge/clock-source")
+    // Begun a minute ago: inside its first minutes, whenever the test runs.
+    const hour = new Date(Date.now() - 60_000)
+    setClockDaySource(() => ({ planned: [], asleep: [] }))
+    renderSection(true)
+    expect(
+      screen.getByText(SILENT_REASON_LABEL["not-planned-now"])
+    ).toBeTruthy()
+    cleanup()
+    setClockDaySource(() => ({
+      planned: [{ at: hour, practice: "rust-rounds", done: false }],
+      asleep: [],
+    }))
+    renderSection(true)
+    expect(screen.getByText(/Rust Rounds is planned now/)).toBeTruthy()
   })
 })

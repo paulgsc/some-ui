@@ -10,18 +10,20 @@ import { clockRecords } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
 import { minuteOf } from "@/lib/clock/time"
 
-import type { NudgeInput } from "./index"
+import type { ClockDay, NudgeInput } from "./index"
 import type { ScheduledNudge } from "./schedule"
 import { nextNudge } from "./schedule"
 
-export function planNext(
+/** Clock's day from `at`, once the owner keeps anything in Clock; null before. */
+export function readClockDay(at: Date): ClockDay | null {
+  const records = clockRecords()
+  return records.length === 0
+    ? null
+    : clockDay(fold(records, seasonGames()), minuteOf(at), CLOCK_POLICY)
+}
+
+export const planNext = (
   input: Omit<NudgeInput, "now" | "pageVisible" | "clock">,
   from: Date
-): ScheduledNudge | null {
-  const records = clockRecords()
-  const clock =
-    records.length === 0
-      ? null
-      : clockDay(fold(records, seasonGames()), minuteOf(from), CLOCK_POLICY)
-  return nextNudge({ ...input, clock }, from)
-}
+): ScheduledNudge | null =>
+  nextNudge({ ...input, clock: readClockDay(from) }, from)

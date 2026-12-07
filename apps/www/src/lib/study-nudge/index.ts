@@ -12,11 +12,13 @@
  * Nothing here schedules: `decideNudge` is asked "is now a good time?", and
  * scheduling stays with the adaptive engine.
  *
- * **With Clock** (CLK10, #3713): when the owner uses Clock, its day is part of
- * the input (`ClockDay`). Quiet hours become the hours Clock guesses they are
- * asleep, and the nudge comes only at the start of an hour Clock planned for
- * practice, naming that practice, so Clock is a case of this one notifier and
- * not a second. "Studied today" and the cooldown still hold.
+ * **With Clock** (CLK10, #3713; C1759): when the owner uses Clock, its day is
+ * part of the input (`ClockDay`), and Clock is a case of this one notifier,
+ * not a second. The nudge comes only at the start of an hour Clock planned
+ * for practice, naming that practice. The fixed quiet hours give way to
+ * Clock's plan, which plans nothing in the hours it guesses sleep. "Studied
+ * today" is that practice done that day by Clock's count; the cooldown
+ * holds.
  */
 
 import type { PracticeId } from "@/lib/clock/types"
@@ -72,6 +74,8 @@ export type ClockDay = {
   readonly planned: ReadonlyArray<{
     readonly at: Date
     readonly practice: PracticeId
+    /** That practice has a session that day already, by Clock's count. */
+    readonly done: boolean
   }>
   /** When Clock guesses the owner is asleep. */
   readonly asleep: ReadonlyArray<{ readonly from: Date; readonly until: Date }>
@@ -239,7 +243,8 @@ export function decideNudge(input: NudgeInput): NudgeDecision {
     return { kind: "silent", reason: "session-in-progress" }
   }
 
-  if (sessions.some((s) => touchedToday(s, now))) {
+  // With Clock, "studied today" is the planned practice done (below).
+  if (clock === null && sessions.some((s) => touchedToday(s, now))) {
     return { kind: "silent", reason: "studied-today" }
   }
 
@@ -251,6 +256,7 @@ export function decideNudge(input: NudgeInput): NudgeDecision {
         now.getTime() < p.at.getTime() + PLANNED_NUDGE_MINUTES * 60_000
     )
     if (hour === undefined) return { kind: "silent", reason: "not-planned-now" }
+    if (hour.done) return { kind: "silent", reason: "studied-today" }
     if (coolingDown(lastNudgeAt, now, preferences))
       return { kind: "silent", reason: "cooling-down" }
     const practice = CLOCK_WORDS.practice(hour.practice)

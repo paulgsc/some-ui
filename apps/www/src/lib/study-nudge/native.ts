@@ -24,9 +24,14 @@ import { localStorageOrNull } from "@some-ui/core-utils"
 import { hasAudience } from "@/lib/build-profile"
 import type { PracticeId } from "@/lib/clock/types"
 
+import { setClockDaySource } from "./clock-source"
 import type { NudgeDecision, NudgeFor } from "./index"
 import { recordNudgeShown, setNativeNudgePermission } from "./nudge-record"
+import { readClockDay } from "./plan-next"
 import type { ScheduledNudge } from "./schedule"
+
+// The phone reads Clock's day for the settings' status line too (CLK10).
+setClockDaySource(readClockDay)
 
 const NUDGE_ID = 1001
 const TEST_NUDGE_ID = 1002

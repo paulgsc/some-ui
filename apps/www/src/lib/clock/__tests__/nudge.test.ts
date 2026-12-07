@@ -8,7 +8,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { instantOf, minuteOf } from "@/lib/clock/time"
 import { DAY, STEP } from "@/lib/clock/types"
 
-import { at, facts } from "./world"
+import { at, facts, said } from "./world"
 
 describe("CLN2: the reminder reads Clock's day as Clock shows it", () => {
   const MON = 0
@@ -31,6 +31,39 @@ describe("CLN2: the reminder reads Clock's day as Clock shows it", () => {
       expect(day.asleep.some((s) => s.from <= p.at && p.at < s.until)).toBe(
         false
       )
+  })
+
+  it("an hour let pass doesn't roll forward: today's unkept plan is the whole day's", () => {
+    const later = clockDay(known, at(MON, 20), CLOCK_POLICY)
+    expect(later.planned.map((p) => p.at.getTime())).toEqual(
+      day.planned.map((p) => p.at.getTime())
+    )
+  })
+
+  it("a planned practice already done that day says so", () => {
+    const first = day.planned.at(0)
+    if (first === undefined) throw new Error("nothing planned")
+    const from = minuteOf(first.at)
+    const done = clockDay(
+      {
+        ...known,
+        happened: {
+          ...known.happened,
+          checkIns: [
+            said({
+              from: MON * DAY + 6 * 60,
+              until: MON * DAY + 6 * 60 + 30,
+              kind: "practice",
+              practice: first.practice,
+            }),
+          ],
+        },
+      },
+      at(MON, 12),
+      CLOCK_POLICY
+    )
+    expect(done.planned.find((p) => minuteOf(p.at) === from)?.done).toBe(true)
+    expect(first.done).toBe(false)
   })
 
   it("a minute and its instant agree", () => {

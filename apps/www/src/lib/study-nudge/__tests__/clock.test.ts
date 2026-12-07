@@ -24,7 +24,7 @@ const at = (hour: number, minute = 0, day = 15): Date =>
 
 /** Clock planned TOPIK at 19:00 and guesses sleep 00:00–07:00 tonight and tomorrow. */
 const CLOCK: ClockDay = {
-  planned: [{ at: at(19), practice: "topik" }],
+  planned: [{ at: at(19), practice: "topik", done: false }],
   asleep: [
     { from: at(0), until: at(7) },
     { from: at(0, 0, 16), until: at(7, 0, 16) },
@@ -80,11 +80,14 @@ describe("CLN1: with Clock, a nudge comes only as a planned hour starts, and nam
     })
   })
 
-  it("the cooldown and studied today still hold", () => {
+  it("the cooldown holds", () => {
     expect(decide(at(19), { lastNudgeAt: at(17).toISOString() })).toEqual({
       kind: "silent",
       reason: "cooling-down",
     })
+  })
+
+  it("studied today is the planned practice done that day by Clock's count, not another study session", () => {
     const studied = {
       id: "s",
       name: "Korean review",
@@ -98,10 +101,33 @@ describe("CLN1: with Clock, a nudge comes only as a planned hour starts, and nam
       startedAt: at(9).toISOString(),
       completedAt: at(10).toISOString(),
     } satisfies SessionRecord
-    expect(decide(at(19), { sessions: [studied] })).toEqual({
-      kind: "silent",
-      reason: "studied-today",
+    expect(decide(at(19), { sessions: [studied] }).kind).toBe("nudge")
+    const done = decideNudge({
+      sessions: [],
+      now: at(19),
+      pageVisible: false,
+      lastNudgeAt: null,
+      preferences: PREFS,
+      clock: {
+        ...CLOCK,
+        planned: [{ at: at(19), practice: "topik", done: true }],
+      },
     })
+    expect(done).toEqual({ kind: "silent", reason: "studied-today" })
+  })
+
+  it("plans nothing ahead: no nudge to schedule", () => {
+    expect(
+      nextNudge(
+        {
+          sessions: [],
+          preferences: PREFS,
+          lastNudgeAt: null,
+          clock: { planned: [], asleep: [] },
+        },
+        at(12)
+      )
+    ).toBeNull()
   })
 
   it("schedules the next nudge for the planned hour's start", () => {

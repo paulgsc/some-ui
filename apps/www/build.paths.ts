@@ -290,6 +290,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/today.ts",
         "apps/www/src/lib/clock/types.ts",
         "apps/www/src/lib/clock/week.ts",
+        "apps/www/src/lib/study-nudge/clock-source.ts",
         "apps/www/src/lib/study-nudge/plan-next.ts",
       ],
       profiles: [MOBILE_PROFILE],
