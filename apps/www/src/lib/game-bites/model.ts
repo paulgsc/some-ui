@@ -111,6 +111,12 @@ function isBite(value: unknown): value is StoredBite {
   )
 }
 
+/** One bite as `JSON.stringify` wrote it, or null for one this build cannot read. */
+export function readBite(raw: string): StoredBite | null {
+  const value = jsonOf(raw)
+  return isBite(value) ? value : null
+}
+
 /** The stored record, or null for one this build cannot read. */
 export function parseGameBites(raw: string): ReadonlyArray<StoredBite> | null {
   let value: unknown

@@ -41,6 +41,7 @@ const ON_HOME_SINCE = Date.UTC(2026, 9, 28, 12)
 
 const NONE = {
   notKept: 0,
+  saved: 0,
   unread: { bites: 0, whole: 0 },
   waiting: 0,
   refused: 0,
@@ -50,19 +51,22 @@ const NONE = {
 
 function everyPhrase(): Array<string> {
   const views = [0, 1, 2].flatMap((notKept) =>
-    [0, 1, 2].flatMap((unread) =>
-      [0, 1, 3].flatMap((waiting) =>
-        [0, 1, 2].flatMap((refused) =>
-          [true, false].flatMap((sending) =>
-            [0, 1, 12].map((count) =>
-              outboxLine({
-                notKept,
-                unread: { bites: unread, whole: unread === 2 ? 1 : 0 },
-                waiting,
-                refused,
-                sending,
-                onHome: count === 0 ? null : { count, since: ON_HOME_SINCE },
-              })
+    [0, 1, 2].flatMap((saved) =>
+      [0, 1, 2].flatMap((unread) =>
+        [0, 1, 3].flatMap((waiting) =>
+          [0, 1, 2].flatMap((refused) =>
+            [true, false].flatMap((sending) =>
+              [0, 1, 12].map((count) =>
+                outboxLine({
+                  notKept,
+                  saved,
+                  unread: { bites: unread, whole: unread === 2 ? 1 : 0 },
+                  waiting,
+                  refused,
+                  sending,
+                  onHome: count === 0 ? null : { count, since: ON_HOME_SINCE },
+                })
+              )
             )
           )
         )
@@ -127,7 +131,13 @@ describe("the recorder's words", () => {
       "Part of this phone's record of bites can't be read. It stays here and doesn't go home."
     )
     expect(outboxLine({ ...none, notKept: 2, waiting: 1 })).toBe(
-      "2 bites couldn't be kept on this phone yet. The app keeps trying while it's open. 1 bite waits on this phone until home has it."
+      "2 bites are held only while the app is open: closing it loses them. Freeing some space on this phone lets the app keep them. 1 bite waits on this phone until home has it."
+    )
+    expect(outboxLine({ ...none, notKept: 1, saved: 1 })).toBe(
+      "1 bite is held only while the app is open: closing it loses the bite. Freeing some space on this phone lets the app keep it. 1 bite is saved on this phone but isn't among your bites yet. It goes home once the app finds room for it."
+    )
+    expect(outboxLine({ ...none, saved: 2 })).toBe(
+      "2 bites are saved on this phone but aren't among your bites yet. They go home once the app finds room for them."
     )
   })
 

@@ -25,7 +25,7 @@ describe("outboxView", () => {
   it("never counts a bite home holds as waiting, even when home's answers here were lost", () => {
     expect(
       outboxView(
-        0,
+        { notKept: 0, saved: 0 },
         { bites: 0, whole: 0 },
         [bite("b1", 300)],
         INITIAL_VOICE_HOME,
@@ -44,7 +44,7 @@ describe("outboxView", () => {
     }
     expect(
       outboxView(
-        1,
+        { notKept: 1, saved: 2 },
         { bites: 2, whole: 1 },
         [bite("b1", 300), bite("b2"), bite("b3"), bite("b4")],
         home,
@@ -52,6 +52,7 @@ describe("outboxView", () => {
       )
     ).toEqual({
       notKept: 1,
+      saved: 2,
       unread: { bites: 2, whole: 1 },
       waiting: 2,
       refused: 1,
@@ -59,9 +60,16 @@ describe("outboxView", () => {
       onHome: { count: 1, since: 300 },
     })
     expect(
-      outboxView(0, { bites: 0, whole: 0 }, [], INITIAL_VOICE_HOME, false)
+      outboxView(
+        { notKept: 0, saved: 0 },
+        { bites: 0, whole: 0 },
+        [],
+        INITIAL_VOICE_HOME,
+        false
+      )
     ).toEqual({
       notKept: 0,
+      saved: 0,
       unread: { bites: 0, whole: 0 },
       waiting: 0,
       refused: 0,

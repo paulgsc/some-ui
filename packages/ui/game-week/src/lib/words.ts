@@ -64,7 +64,9 @@ export const NOTICES = {
   tooShort: TAKE_ENDING_WORDS.short,
   notTaken: "That one couldn't be kept. Try again?",
   notKept:
-    "That bite couldn't be kept on this phone yet. The app holds it and keeps trying while it's open.",
+    "That bite couldn't be kept on this phone, so closing the app now loses it. The app keeps trying while it's open, and freeing some space on the phone lets it.",
+  savedNotKept:
+    "That bite is saved on this phone, but there's no room for it among your bites yet. The app keeps trying, and it goes home once it's in.",
   thrownAway: "Thrown away. Nothing kept.",
   tooLateToUndo: "Too late to undo: that bite is on its way home.",
   notNoted:
@@ -182,8 +184,15 @@ export function outboxLine(view: OutboxView): string {
   if (view.notKept > 0) {
     lines.push(
       view.notKept === 1
-        ? "1 bite couldn't be kept on this phone yet. The app keeps trying while it's open."
-        : `${view.notKept} bites couldn't be kept on this phone yet. The app keeps trying while it's open.`
+        ? "1 bite is held only while the app is open: closing it loses the bite. Freeing some space on this phone lets the app keep it."
+        : `${view.notKept} bites are held only while the app is open: closing it loses them. Freeing some space on this phone lets the app keep them.`
+    )
+  }
+  if (view.saved > 0) {
+    lines.push(
+      view.saved === 1
+        ? "1 bite is saved on this phone but isn't among your bites yet. It goes home once the app finds room for it."
+        : `${view.saved} bites are saved on this phone but aren't among your bites yet. They go home once the app finds room for them.`
     )
   }
   const { bites: unread, whole } = view.unread

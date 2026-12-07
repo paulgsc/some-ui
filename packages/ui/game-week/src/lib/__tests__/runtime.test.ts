@@ -22,6 +22,8 @@ type MemoryStore = BiteStore & {
   /** Bites a keep refused, as the store holds them to try again. */
   held: Map<string, KeptBite>
   failKeep: boolean
+  /** A refused keep could still save the bite on the phone. */
+  saves: boolean
   /** What `amend` answers for a bite it knows. */
   amendAs: "noted" | "on-its-way"
   /** A later try keeps every held bite, and the listeners hear of it. */
@@ -34,19 +36,22 @@ function memoryStore(failKeep = false): MemoryStore {
     kept: new Map(),
     held: new Map(),
     failKeep,
+    saves: false,
     amendAs: "noted",
     retry(): void {
       for (const [id, bite] of store.held) store.kept.set(id, bite)
       store.held.clear()
       for (const listener of listeners) listener()
     },
-    keep: (bite): Promise<void> => {
+    keep: (bite): Promise<"kept" | "saved"> => {
       if (store.failKeep) {
         store.held.set(bite.id, bite)
-        return Promise.reject(new Error("full"))
+        return store.saves
+          ? Promise.resolve("saved")
+          : Promise.reject(new Error("full"))
       }
       store.kept.set(bite.id, bite)
-      return Promise.resolve()
+      return Promise.resolve("kept")
     },
     amend: (id, fields, holdUntil): Promise<"noted" | "on-its-way"> => {
       const bite = store.kept.get(id)
@@ -181,6 +186,23 @@ describe("createGameWeek", () => {
     ])
     expect(runtime.getSnapshot().undo).toEqual({ id: "bite-1", until: null })
     expect(runtime.getSnapshot().notice).toBe(NOTICES.notKept)
+    detach()
+  })
+
+  it("says a bite the store could only save on the phone is saved there", async () => {
+    vi.useFakeTimers()
+    const store = memoryStore(true)
+    store.saves = true
+    const runtime = createGameWeek(ports(store))
+    const detach = runtime.attach()
+    runtime.dispatch({ type: "say", said: { how: "said-first" } })
+    await vi.advanceTimersByTimeAsync(0)
+    runtime.dispatch({ type: "done" })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runtime.getSnapshot().keeping).toMatchObject([
+      { id: "bite-1", held: true },
+    ])
+    expect(runtime.getSnapshot().notice).toBe(NOTICES.savedNotKept)
     detach()
   })
 

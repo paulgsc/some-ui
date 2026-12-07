@@ -148,8 +148,14 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       case "keep": {
         const { bite, audio } = effect
         ports.store.keep(bite, audio).then(
-          () => dispatch({ type: "kept", id: bite.id }),
-          () => dispatch({ type: "keepFailed", id: bite.id })
+          (outcome) => {
+            dispatch(
+              outcome === "kept"
+                ? { type: "kept", id: bite.id }
+                : { type: "keepFailed", id: bite.id, saved: true }
+            )
+          },
+          () => dispatch({ type: "keepFailed", id: bite.id, saved: false })
         )
         return
       }
