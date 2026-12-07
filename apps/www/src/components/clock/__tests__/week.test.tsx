@@ -13,6 +13,16 @@ import { ClockWeek } from "@/components/clock/week"
 
 afterEach(cleanup)
 
+/** The week's seven day buttons, named by their date. */
+const dayButtons = (): Array<HTMLElement> =>
+  screen
+    .getAllByRole("button")
+    .filter(
+      (b) => b.textContent !== "" && b.getAttribute("aria-label") !== null
+    )
+    .filter((b) => !/\d\d:00: /.test(b.getAttribute("aria-label") ?? ""))
+    .slice(0, 7)
+
 const mount = async (
   offset: number,
   onDay = vi.fn()
@@ -23,6 +33,13 @@ const mount = async (
 }
 
 describe("CLW3: the Week says what each hour holds, and opens a day on Today", () => {
+  it("names each day by its date, all seven", async () => {
+    await mount(0)
+    const days = dayButtons()
+    expect(days).toHaveLength(7)
+    expect(new Set(days.map((b) => b.getAttribute("aria-label"))).size).toBe(7)
+  })
+
   it("draws 7 days of 24 hours, and a tapped hour says what's there", async () => {
     await mount(0)
     const hours = screen
@@ -56,10 +73,7 @@ describe("CLW3: the Week says what each hour holds, and opens a day on Today", (
 
   it("opens a day of this week on Today by its offset from today", async () => {
     const onDay = await mount(0)
-    const days = screen
-      .getAllByRole("button")
-      .filter((b) => !b.hasAttribute("aria-label") && b.textContent !== "")
-      .slice(0, 7)
+    const days = dayButtons()
     const open = days.find((b) => !b.hasAttribute("disabled"))
     if (open === undefined) throw new Error("no day opens")
     fireEvent.click(open)
@@ -70,10 +84,7 @@ describe("CLW3: the Week says what each hour holds, and opens a day on Today", (
 
   it("next week's days past Today's reach don't open", async () => {
     await mount(1)
-    const days = screen
-      .getAllByRole("button")
-      .filter((b) => !b.hasAttribute("aria-label") && b.textContent !== "")
-      .slice(0, 7)
+    const days = dayButtons()
     expect(days.some((b) => b.hasAttribute("disabled"))).toBe(true)
   })
 })

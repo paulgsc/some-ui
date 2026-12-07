@@ -7,7 +7,7 @@
  * reaches it.
  */
 import type { JSX } from "react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import { PageControls, usePager } from "@some-ui/shared"
 
@@ -66,7 +66,7 @@ const Cell = ({
     onClick={onTap}
     aria-label={hourLine(hour)}
     className={cn(
-      "relative h-3.5 rounded-[3px]",
+      "relative h-6 rounded-[3px]",
       LOOK_CLASS[hour.look],
       hour.now && "outline-foreground outline-2"
     )}
@@ -91,14 +91,17 @@ export const ClockWeek = ({
   const { now, known } = useClockKnown()
   const today = dayOf(now)
   const start = weekStart(today, offset)
-  const days = weekOf(start, known, now, CLOCK_POLICY)
-  const [tapped, setTapped] = useState<Hour | null>(null)
+  const days = useMemo(
+    () => weekOf(start, known, now, CLOCK_POLICY),
+    [start, known, now]
+  )
+  // The hour tapped, by its start: read from this render's week, so the line
+  // says what the grid now draws there.
+  const [tapped, setTapped] = useState<number | null>(null)
   const shown =
-    tapped !== null &&
-    dayOf(tapped.from) >= start &&
-    dayOf(tapped.from) < start + 7
-      ? tapped
-      : null
+    tapped === null
+      ? null
+      : (days.flatMap((d) => d.hours).find((h) => h.from === tapped) ?? null)
 
   const canPrev = offset > -WEEK_REACH
   const canNext = offset < WEEK_REACH
@@ -132,6 +135,7 @@ export const ClockWeek = ({
                 key={day}
                 type="button"
                 disabled={!open}
+                aria-label={dayAndDate(day)}
                 onClick={() => onDay(reach)}
                 className={cn(
                   "min-h-11 text-xs font-semibold",
@@ -143,7 +147,12 @@ export const ClockWeek = ({
             )
           })}
           {Array.from({ length: 24 }, (_, h) => (
-            <Row key={h} hour={h} days={days} onTap={setTapped} />
+            <Row
+              key={h}
+              hour={h}
+              days={days}
+              onTap={(m) => setTapped(m.from)}
+            />
           ))}
         </div>
         <p className="min-h-10 text-sm" aria-live="polite">
@@ -187,7 +196,7 @@ const Row = ({
   onTap: (hour: Hour) => void
 }): JSX.Element => (
   <>
-    <span className="text-muted-foreground pr-1 text-right text-[10px] leading-[14px] tabular-nums">
+    <span className="text-muted-foreground pr-1 text-right text-[10px] leading-6 tabular-nums">
       {hour % 3 === 0 ? String(hour) : ""}
     </span>
     {days.map(({ day, hours }) => {

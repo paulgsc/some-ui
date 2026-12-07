@@ -254,7 +254,7 @@ export const CLOCK_WORDS = {
     title: (offset: number): string =>
       offset === 0 ? "This week" : offset > 0 ? "Next week" : "Last week",
     range: (from: string, until: string): string => `${from} – ${until}`,
-    hint: "Solid is what happened or is fixed, hatched is Clock's guess, and colour ahead of now is planned practice. Tap a day to open it, or an hour to see what's there.",
+    hint: "Solid is what happened or is fixed, hatched is Clock's guess, coloured is practice done and outlined is practice planned. Tap a day to open it, or an hour to see what's there.",
     look: (look: Look): string => LOOK_WORDS[look],
     session: "A practice session started",
     tapHour: "Tap an hour to see what's there.",
