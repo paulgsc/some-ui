@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_base_path": "/api/v1",
   "server_version": "0.0.0",
-  "contract_epoch": 33,
+  "contract_epoch": 34,
   "oldest_supported": 1,
   "routes": [
     {
@@ -65,6 +65,13 @@
       "method": "PUT",
       "path": "/app-events/:id",
       "full_path": "/api/v1/app-events/:id",
+      "versioned": true,
+      "module": "app_events"
+    },
+    {
+      "method": "GET",
+      "path": "/app-events/lefts",
+      "full_path": "/api/v1/app-events/lefts",
       "versioned": true,
       "module": "app_events"
     },
