@@ -633,12 +633,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   wakeAtNextHold()
   ports.onVisibility((hidden) => {
     if (hidden) return
-    // Back: the wake is set again, in case it couldn't be before (#3733),
-    // and the readers are told, since a WebView in the background runs no
-    // timers and a hold may have run out with nobody woken: noting it on
-    // its way tells them, as a write does.
+    // Back: the wake is set again, in case it couldn't be before (#3733).
+    // A WebView in the background runs no timers, so a hold may have run
+    // out with nobody woken: `retry` notes it on its way, which tells the
+    // readers, as a write does.
     wakeAtNextHold()
-    if (!settleHolds()) notify()
     cancelRetry?.()
     cancelRetry = null
     retry()

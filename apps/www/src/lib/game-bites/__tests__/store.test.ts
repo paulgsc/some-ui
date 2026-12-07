@@ -1056,6 +1056,31 @@ describe("createGameBites", () => {
     expect(said).toContain("game bites readers")
   })
 
+  it("says a wake that failed to the log, and is set again (GWB25)", async () => {
+    const clock = world()
+    let broken = false
+    const store = createGameBites({
+      storage: memoryStorage(),
+      shelf: memoryShelf(),
+      ...clock.ports,
+      now: (): number => {
+        if (!broken) return clock.ports.now()
+        broken = false
+        throw new Error("the clock")
+      },
+    })
+    await store.keep(bite("b1"), new Blob(["1"]))
+    await store.keep(bite("b2", T0 + 9_000), new Blob(["2"]))
+    const said: Array<string> = []
+    const stop = addFailureSink(({ port }) => said.push(port))
+    broken = true
+    await clock.advance(5_000)
+    await clock.advance(4_000)
+    stop()
+    expect(said).toEqual(["game bites wake"])
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1", "b2"])
+  })
+
   it("sets no wake for a bite on its way, however far back the clock goes (GWB25)", async () => {
     const storage = memoryStorage()
     storage.map.set(
