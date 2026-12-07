@@ -31,8 +31,9 @@ export function unsendable(
 
 /**
  * Sets back to refused each note tried again that no store lists now (VO2):
- * deleted where it was recorded, or in a store not read yet (Studio before
- * its screen hands it in). Its Try again is offered again, which is all
+ * deleted where it was recorded, or in a store not read yet (Studio or the
+ * soundbites before their screens hand them in, a Rust week line before
+ * home's routes are known). Its Try again is offered again, which is all
  * this undoes, so a store that lists a note only once read costs a tap,
  * never a refusal. Only once every store this pass could read was read.
  */

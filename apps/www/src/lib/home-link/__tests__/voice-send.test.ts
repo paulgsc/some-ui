@@ -454,6 +454,9 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
   })
 })
 
+/** The takes Studio's store lists, as a test sets them. */
+let studioLists: ReadonlyArray<string> = ["t1"]
+
 /**
  * Hands Studio's store in, as its route does: one take, t1, home doesn't hold
  * yet. `keepStudio` has no undo, so every test after sees it too.
@@ -463,21 +466,22 @@ function handStudioIn(): void {
   keepStudio({
     store: {
       list: () => Promise.resolve([]),
-      audio: (project: string, id: string) =>
-        Promise.resolve(project === "p1" && id === "t1" ? take : null),
+      audio: (project: string, asked: string) =>
+        Promise.resolve(
+          project === "p1" && studioLists.includes(asked) ? take : null
+        ),
       friction: () => Promise.resolve([]),
       subscribe: () => (): void => undefined,
     },
     timeLog: () => [],
-    notesForHome: () => [
-      {
-        id: "t1",
-        ref: "p1:s1:t1",
+    notesForHome: () =>
+      studioLists.map((id) => ({
+        id,
+        ref: `p1:s1:${id}`,
         at: "2026-10-29T08:00:00.000Z",
         contentType: "audio/webm",
         project: "p1",
-      },
-    ],
+      })),
     letGoHeldTakes: () => Promise.resolve(0),
     letGoDeletedTakes: (deleted) => {
       if (fakes.deleteFails) return Promise.reject(new Error("disk full"))
@@ -511,6 +515,36 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(waiting()).toBe(0)
     // No choice yet: home is not asked which takes Drive has.
     expect(sent.some((path) => path.includes("on-drive"))).toBe(false)
+  })
+
+  it("VO2: a Studio take tried again is judged by Studio's store as this pass reads it, never by an earlier list", async () => {
+    setUp(5, {})
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    // t7, refused and tried again, before Studio's store lists it.
+    const t7 = {
+      id: "t7",
+      of: "studio" as const,
+      ref: "p1:s1:t7",
+      at: "2026-10-29T08:00:00.000Z",
+      contentType: "audio/webm",
+    }
+    await home.copy(t7, new Blob(["take"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "t7",
+      why: "x",
+      because: "fields",
+    })
+    home.retry("t7")
+    handStudioIn()
+    studioLists = ["t7"]
+    try {
+      await sendVoice(send, AT_PAIRING)
+    } finally {
+      studioLists = ["t1"]
+    }
+    expect(home.getSnapshot()).toMatchObject({ refused: [], held: ["t7"] })
   })
 
   it("MD3: home's receipt retires a copy still waiting for an answer this phone never heard, and lets Studio's take go", async () => {
