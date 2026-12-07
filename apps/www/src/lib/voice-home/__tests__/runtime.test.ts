@@ -117,7 +117,12 @@ describe("the voice notes on their way home", () => {
     await home.copy(note("n1"), new Blob(["a"]))
     await home.copy(note("n2"), new Blob(["b"]))
     home.keeping.answered({ kind: "held", id: "n1", pairing: PAIRING })
-    home.keeping.answered({ kind: "refused", id: "n2", why: "x" })
+    home.keeping.answered({
+      kind: "refused",
+      id: "n2",
+      why: "x",
+      because: "fields",
+    })
     await Promise.resolve()
     expect([...s.held.keys()]).toEqual(["n2"])
     expect(await home.keeping.audio("n2")).not.toBeNull()
@@ -130,7 +135,12 @@ describe("the voice notes on their way home", () => {
     const first = createVoiceHome({ storage, shelf: s, encode, now })
     await first.copy(note("n1"), new Blob(["a"]))
     await first.copy(note("n2"), new Blob(["b"]))
-    first.keeping.answered({ kind: "refused", id: "n2", why: "x" })
+    first.keeping.answered({
+      kind: "refused",
+      id: "n2",
+      why: "x",
+      because: "fields",
+    })
     s.held.set("stray", new Blob(["c"]))
 
     const next = createVoiceHome({ storage, shelf: s, encode, now })
@@ -262,5 +272,167 @@ describe("the voice notes on their way home", () => {
     await Promise.resolve()
     expect(home.getSnapshot().waiting).toEqual([note("n1")])
     expect(await home.keeping.audio("n1")).not.toBeNull()
+  })
+})
+
+describe("a note home refused, tried again (GWB23)", () => {
+  /** Hashes a blob by its text, so two recordings tell apart. */
+  const byText = async (
+    blob: Blob
+  ): Promise<{ base64: string; sha256: string }> => ({
+    base64: "",
+    sha256: `sha-of-${await blob.text()}`,
+  })
+
+  /** A home with `n1` copied as `audio`, then refused `because`. */
+  async function refused(
+    because: "fields" | "other-recording" | "gone",
+    audio = "a"
+  ): Promise<{
+    home: ReturnType<typeof createVoiceHome>
+    s: ReturnType<typeof shelf>
+    storage: ReturnType<typeof memoryStorage>
+  }> {
+    const s = shelf()
+    const storage = memoryStorage()
+    const home = createVoiceHome({ storage, shelf: s, encode: byText, now })
+    await home.copy(note("n1"), new Blob([audio]))
+    home.keeping.answered({ kind: "refused", id: "n1", why: "x", because })
+    return { home, s, storage }
+  }
+
+  it("keeps its copy, named, until its store offers it again, then waits as offered now", async () => {
+    const { home, s, storage } = await refused("fields")
+    expect(home.settled("n1")).toBe(true)
+    home.retry("n1")
+    expect(home.settled("n1")).toBe(false)
+    expect(home.getSnapshot().waiting).toEqual([])
+    // A relaunch reads it still refused, and its sweep spares the copy.
+    const next = createVoiceHome({ storage, shelf: s, encode: byText, now })
+    expect(next.getSnapshot().refused).toMatchObject([
+      { id: "n1", retrying: true },
+    ])
+    s.held.set("stray", new Blob(["z"]))
+    next.sweep()
+    await vi.waitFor(() => {
+      expect(s.held.has("stray")).toBe(false)
+    })
+    expect(s.held.has("n1")).toBe(true)
+    // Its store offers it again, its fields as they are now.
+    const offered = { ...note("n1"), fields: { scenario: "in.sack" } }
+    await expect(next.copy(offered, new Blob(["a"]))).resolves.toBe("copied")
+    expect(next.getSnapshot().refused).toEqual([])
+    expect(next.getSnapshot().waiting).toEqual([offered])
+  })
+
+  it("keeps a refusal's copy when the record of trying it again can't be kept", async () => {
+    const s = shelf()
+    const backing = memoryStorage()
+    let full = false
+    const storage = {
+      ...backing,
+      setItem: (key: string, value: string): void => {
+        if (full) throw new Error("quota")
+        backing.setItem(key, value)
+      },
+    }
+    const home = createVoiceHome({ storage, shelf: s, encode: byText, now })
+    await home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "n1",
+      why: "x",
+      because: "fields",
+    })
+    home.retry("n1")
+    full = true
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("unkept")
+    await expect(s.held.get("n1")?.text()).resolves.toBe("a")
+    expect(home.getSnapshot().refused.map(({ id }) => id)).toEqual(["n1"])
+  })
+
+  it("waits with the copy it kept, the same audio, on a shelf with no room for another", async () => {
+    const s = shelf(1)
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: s,
+      encode: byText,
+      now,
+    })
+    await home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "n1",
+      why: "x",
+      because: "fields",
+    })
+    home.retry("n1")
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("copied")
+    expect(home.getSnapshot().waiting.map(({ id }) => id)).toEqual(["n1"])
+  })
+
+  it("stays refused, its copy as it was, when other audio is offered under its id", async () => {
+    const { home, s } = await refused("other-recording", "the first")
+    home.retry("n1")
+    await expect(home.copy(note("n1"), new Blob(["another"]))).resolves.toBe(
+      "unkept"
+    )
+    await expect(s.held.get("n1")?.text()).resolves.toBe("the first")
+    expect(home.settled("n1")).toBe(true)
+    expect(home.getSnapshot().refused[0]?.retrying).toBeUndefined()
+    // Asked again, the same audio goes.
+    home.retry("n1")
+    await expect(home.copy(note("n1"), new Blob(["the first"]))).resolves.toBe(
+      "copied"
+    )
+    expect(home.getSnapshot().waiting.map(({ id }) => id)).toEqual(["n1"])
+  })
+
+  it("copies a note never refused over a copy nothing names, whatever it holds", async () => {
+    const s = shelf()
+    s.held.set("n1", new Blob(["left from a launch that never named it"]))
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: s,
+      encode: byText,
+      now,
+    })
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("copied")
+    await expect(s.held.get("n1")?.text()).resolves.toBe("a")
+  })
+
+  it("leaves a note tried again refused when its store has no recording of it", async () => {
+    const { home, s } = await refused("gone")
+    home.retry("n1")
+    home.unretry("n1")
+    expect(home.settled("n1")).toBe(true)
+    expect(home.getSnapshot().refused[0]?.retrying).toBeUndefined()
+    // Nothing for a note not tried again.
+    const before = home.getSnapshot()
+    home.unretry("n1")
+    home.unretry("other")
+    expect(home.getSnapshot()).toBe(before)
+    expect(s.held.has("n1")).toBe(true)
+  })
+
+  it("is offered again by its store when its recording was gone", async () => {
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: shelf(),
+      encode,
+      now,
+    })
+    await home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "n1",
+      why: "gone",
+      because: "gone",
+    })
+    home.retry("n1")
+    expect(home.getSnapshot().waiting).toEqual([])
+    expect(home.settled("n1")).toBe(false)
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("copied")
+    expect(home.getSnapshot().waiting).toEqual([note("n1")])
   })
 })
