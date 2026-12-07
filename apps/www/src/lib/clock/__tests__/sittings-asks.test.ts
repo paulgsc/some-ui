@@ -36,6 +36,10 @@ describe("CLS3: Clock reads home's lefts in windows home takes", () => {
     ["a Sunday night", "2026-12-13T23:59:00"],
     ["the week the clocks went back", "2026-11-04T12:00:00"],
     ["the week the clocks went forward", "2026-03-12T12:00:00"],
+    [
+      "a day whose first window holds a change of the clocks",
+      "2026-12-01T12:00:00",
+    ],
   ])(
     "covers every day Clock shows on %s, once, in windows of at most 35 days",
     (_, local) => {

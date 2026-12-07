@@ -86,12 +86,15 @@ export const subscribeRecorded = listeners.add
  */
 async function readWindow(
   window: Window,
-  affordances: LeftsAsk["affordances"]
+  affordances: LeftsAsk["affordances"],
+  stale: () => boolean
 ): Promise<ReadonlyArray<Answered>> {
   const read = await readHome(
     () => askLefts(leftsAsk(window, affordances)),
     LeftsSchema
   )
+  // A newer refresh took over: ask no further halves, and keep nothing.
+  if (stale()) return []
   switch (read.kind) {
     case "unpaired":
     case "away":
@@ -118,8 +121,8 @@ async function readWindow(
       }
       const [early, late] = split
       return [
-        ...(await readWindow(early, affordances)),
-        ...(await readWindow(late, affordances)),
+        ...(await readWindow(early, affordances, stale)),
+        ...(await readWindow(late, affordances, stale)),
       ]
     }
     default: {
@@ -135,7 +138,9 @@ export async function refreshRecorded(now: Date = new Date()): Promise<void> {
   const answers: Array<Answered> = []
   for (const window of windowsOf(today, now.getTime()))
     for (const affordances of affordanceGroups(CLOCK_POLICY)) {
-      answers.push(...(await readWindow(window, affordances)))
+      answers.push(
+        ...(await readWindow(window, affordances, () => mine !== asking))
+      )
       if (mine !== asking) return
     }
   const sinceMs = instantOf(readFrom(today) * DAY).getTime()

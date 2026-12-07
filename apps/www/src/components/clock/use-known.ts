@@ -41,9 +41,11 @@ export function useClockKnown(): {
   )
   const today = dayOf(now)
   // A newer season shows as changed facts, which offers a re-plan.
+  // A new time zone moves where the days Clock reads begin: read again.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   useEffect(() => {
     void refreshSeason()
     void refreshRecorded()
-  }, [today])
+  }, [today, zone])
   return { now, known, records }
 }

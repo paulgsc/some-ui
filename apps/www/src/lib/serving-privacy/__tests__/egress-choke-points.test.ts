@@ -1118,7 +1118,7 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) => !isTestFile(f))
       .filter((f) =>
         // Any import, re-export or dynamic import of it but a type-only one.
-        /(from|import\()\s*"(\.\/|@\/lib\/home-link\/)app-event-lefts"/.test(
+        /(from|import\()\s*"(\.\/|@\/lib\/home-link\/)app-event-lefts(\.[cm]?[jt]sx?)?"/.test(
           read(f).replace(/^import type [^;]*?from "[^"]*"/gms, "")
         )
       )

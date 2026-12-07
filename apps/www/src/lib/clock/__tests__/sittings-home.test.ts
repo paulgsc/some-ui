@@ -188,4 +188,25 @@ describe("CLS3: Clock counts the sittings home recorded, and keeps them when hom
     await first
     expect(sittings.recordedPractice()).toEqual([])
   })
+
+  it("asks no further halves once a later refresh took over", async () => {
+    const sittings = await load()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const links = await import("@/lib/home-link/app-event-lefts")
+    const ask = vi.spyOn(links, "askLefts")
+    // The first read says it holds more than it gave: a partial window.
+    ask.mockImplementationOnce(async () => {
+      await gate
+      return answered({ lefts: [], partial: true })
+    })
+    const first = sittings.refreshRecorded(NOW)
+    home.answer = holding([])
+    await sittings.refreshRecorded(NOW)
+    const asked = home.asks.length
+    release()
+    await first
+    // The superseded refresh halved nothing more.
+    expect(home.asks.length).toBe(asked)
+  })
 })
