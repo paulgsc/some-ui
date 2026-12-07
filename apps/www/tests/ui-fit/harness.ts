@@ -446,7 +446,9 @@ export type Walk = {
   /**
    * The page's clock, held at this time (ms since the epoch) from before it
    * loads, so only the walk moves it (`passes`), however long the walk
-   * itself takes; its timers still run. The real clock when absent.
+   * itself takes; its timers still run. The real clock when absent. It
+   * stays held for the rest of the page's life (Playwright can't let it
+   * go), so a walk that holds it comes last among a test's walks.
    */
   readonly clock?: number
 }

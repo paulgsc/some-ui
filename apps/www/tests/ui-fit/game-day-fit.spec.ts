@@ -80,7 +80,7 @@ const DRIVE: ReadonlyArray<Tap> = [
     then: recording,
   }),
   passes(2_000, "the minute runs out, and the bite stops itself", {
-    then: (page) => page.getByText(/^Kept, 6[01] s\.$/),
+    then: (page) => page.getByText(/^Kept, 60 s\.$/),
     reflows: "step: back to the offers, the bite's row below",
   }),
   {
