@@ -36,7 +36,13 @@ type KeptPlan = {
 /** Each kind of record and what it carries. */
 type Bodies = {
   readonly "check-in": CheckIn
-  readonly skip: Skip
+  /**
+   * A planned hour skipped, or with `undone` the skip taken back (C1756):
+   * the newest skip record of an hour and practice holds. `undone` is read
+   * only as `=== true`, never checked here, so no record kept before it reads
+   * any differently.
+   */
+  readonly skip: Skip & { readonly undone?: true }
   /** The day's shift as corrected, or `off` for a day with none. */
   readonly shift: Shift | { readonly off: true }
   readonly event: ClockEvent

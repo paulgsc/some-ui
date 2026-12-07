@@ -21,6 +21,7 @@ import type {
   CheckIn,
   Day,
   DayPlan,
+  Game,
   Kind,
   Minute,
   PlanVersion,
@@ -75,10 +76,11 @@ export type Stamp = {
 export function planToKeep(
   records: ReadonlyArray<ClockRecord>,
   policy: ClockPolicy,
-  stamp: Stamp
+  stamp: Stamp,
+  games: ReadonlyArray<Game> = []
 ): ClockRecord | null {
   const day = dayOf(stamp.now)
-  const known = fold(records)
+  const known = fold(records, games)
   if (known.planOn(day) !== null) return null
   return planRecord(freeze(day, known.facts, policy, stamp.now), policy, stamp)
 }
@@ -103,21 +105,25 @@ export function planRecord(
   }
 }
 
-/** What the owner said they are doing, and since when: which practice, when it is practice. */
+/**
+ * What the owner said they are doing, and since when: which practice, when it
+ * is practice. With `until`, a span said afterwards ("What happened here?").
+ */
 export type Saying = (
   | { readonly kind: "practice"; readonly practice: PracticeId }
   | { readonly kind: Exclude<Kind, "practice"> }
 ) & {
   readonly since: Minute
+  readonly until?: Minute
   readonly note: string
   readonly via: CheckIn["via"]
 }
 
 /**
- * A live check-in, as said now. `seq` orders it after every check-in kept
- * before it, so of two that start at the same minute the later saved holds
- * (`observed` breaks a tie of start by `seq`), whichever minutes they were
- * saved in.
+ * A check-in, as said now: live, or a span said afterwards when `until` is
+ * set. `seq` orders it after every check-in kept before it, so of two that
+ * start at the same minute the later saved holds (`observed` breaks a tie of
+ * start by `seq`), whichever minutes they were saved in.
  */
 export function checkInRecord(
   saying: Saying,
@@ -137,6 +143,7 @@ export function checkInRecord(
     recordedAt: stamp.at,
     body: {
       from: saying.since,
+      ...(saying.until === undefined ? {} : { until: saying.until }),
       kind: saying.kind,
       ...(saying.kind === "practice" ? { practice: saying.practice } : {}),
       ...(note === "" ? {} : { note }),

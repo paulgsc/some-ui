@@ -11,6 +11,7 @@ import { planRecord, planToKeep } from "@/lib/clock/day"
 import { replan } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
+import { seasonGames } from "@/lib/clock/season-home"
 import { stampNow } from "@/lib/clock/stamp"
 import type { Day, Facts, Minute, PlanVersion } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
@@ -29,7 +30,7 @@ function refused(what: string, kept: string): void {
 /** Keeps today's plan if none is kept yet. */
 export function keepTodaysPlan(): void {
   const stamp = stampNow()
-  const plan = planToKeep(clockRecords(), CLOCK_POLICY, stamp)
+  const plan = planToKeep(clockRecords(), CLOCK_POLICY, stamp, seasonGames())
   if (plan === null) return
   const kept = keepClockRecord(plan)
   const was = refusedOn

@@ -4,9 +4,10 @@
  * is said as the owner knows it ("You said", "From your timesheet"), never
  * as the model's names for it.
  */
-import { counted } from "@some-ui/core-utils"
+import { assertNever, counted } from "@some-ui/core-utils"
 
-import type { Kind, PracticeId } from "@/lib/clock/types"
+import type { Change } from "@/lib/clock/correct"
+import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
 
 const KINDS: Readonly<Record<Kind, string>> = {
   sleep: "Sleep",
@@ -37,6 +38,7 @@ export type Source =
   | "event"
   | "guess"
   | "planned"
+  | "skipped"
   | "not-said"
 
 const SOURCES: Readonly<Record<Source, string>> = {
@@ -49,7 +51,59 @@ const SOURCES: Readonly<Record<Source, string>> = {
   event: "From what you added",
   guess: "Clock's guess",
   planned: "Planned practice",
+  skipped: "You skipped it",
   "not-said": "Not said",
+}
+
+/** Why the phone didn't keep a record (`keepClockRecord`). */
+export type Refusal = "full" | "unwritable" | "too-long" | "malformed" | "taken"
+
+const REFUSED: Readonly<Record<Refusal, string>> = {
+  full: "This phone keeps no more of what you tell Clock. What you typed is still here.",
+  unwritable:
+    "This phone couldn't save it just now. What you typed is still here: try Save again.",
+  "too-long":
+    "That note is longer than Clock keeps. Shorten it and save again.",
+  malformed: "Clock couldn't keep that as it is. What you typed is still here.",
+  taken:
+    "Clock couldn't keep it just now. What you typed is still here: try Save again.",
+}
+
+const lower = (text: string): string =>
+  text.charAt(0).toLowerCase() + text.slice(1)
+
+/** What was said, by its practice when it is practice. */
+const saidAs = (kind: Kind, practice: PracticeId | undefined): string =>
+  practice === undefined ? KINDS[kind] : PRACTICES[practice]
+
+/** One thing a correction changes, as its preview says it before Save, its times as `hm` writes them. */
+function change(c: Change, hm: (m: Minute) => string): string {
+  switch (c.k) {
+    case "empty": {
+      return "The end has to be after the start."
+    }
+    case "shift": {
+      return `This corrects the day's shift to ${hm(c.span.from)}–${hm(c.span.until)}.`
+    }
+    case "stays": {
+      return `${PRACTICES[c.practice]} at ${hm(c.from)} stays as the app recorded it.`
+    }
+    case "replaces": {
+      return `This replaces what you said here (${saidAs(c.was.kind, c.was.practice)}).`
+    }
+    case "covers": {
+      return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`
+    }
+    case "drops": {
+      return `Clock's guess of ${lower(c.guess.label)} ${hm(c.guess.from)}–${hm(c.guess.until)} is dropped, since you gave the ${c.guess.side === "after" ? "end" : "start"}.`
+    }
+    case "takes-in": {
+      return `The ${length(c.guess.until - c.guess.from)} of ${lower(c.guess.label)} left ${c.guess.side} it is taken in.`
+    }
+    default: {
+      return assertNever(c)
+    }
+  }
 }
 
 /** How long, as the owner reads it: "4 h", "45 min", "1 h 30 min". */
@@ -129,6 +183,9 @@ export const CLOCK_WORDS = {
       "Clock couldn't keep the new plan on this phone, so the plan stays as it was.",
   },
   free: "Free",
+  /** Planned practice the owner skipped, and why if they said. */
+  skipped: (practice: string, why: string): string =>
+    why === "" ? `${practice} skipped` : `${practice} skipped · ${why}`,
   timeline: {
     label: "The day, hour by hour",
     nowMark: (at: string): string => `Now ${at}`,
@@ -163,15 +220,99 @@ export const CLOCK_WORDS = {
     pickFirst: "Pick what you're doing first.",
     saved: (what: string, at: string): string => `Now: ${what}, since ${at}`,
   },
-  /** Why something said wasn't kept; what was typed stays in its field. */
-  notKept: {
-    full: "This phone keeps no more of what you tell Clock. What you typed is still here.",
-    unwritable:
-      "This phone couldn't save it just now. What you typed is still here: try Save again.",
-    tooLong: "That note is longer than Clock keeps. Shorten it and save again.",
-    malformed:
-      "Clock couldn't keep that as it is. What you typed is still here.",
-    taken:
-      "Clock couldn't keep it just now. What you typed is still here: try Save again.",
+  /** The kinds a correction offers: the Now sheet's, and Don't remember (C1762). */
+  answers: [
+    "rest",
+    "leisure",
+    "practice",
+    "work",
+    "drive",
+    "appointment",
+    "sleep",
+    "other",
+    "unknown",
+  ] as const satisfies ReadonlyArray<Kind>,
+  /** A time a picker offers; one before the day's midnight, or after the next, says so. */
+  time: (at: string, dayBefore: boolean, dayAfter = false): string =>
+    dayBefore ? `${at} (day before)` : dayAfter ? `${at} (next day)` : at,
+  /** "What happened here?", from a tap on any block before now (CLK4). */
+  correct: {
+    title: "What happened here?",
+    showing: (label: string, tag: string): string =>
+      tag === "" ? `Now showing: ${label}` : `Now showing: ${label} (${tag})`,
+    from: "From",
+    to: "To",
+    note: "Note",
+    notePlaceholder: "e.g. groceries, couch, left work early",
+    shiftHint: "Keeping it as Work with new times corrects this day's shift.",
+    skipInstead: (practice: string): string =>
+      `${practice} was planned: I skipped it`,
+    change,
+    save: "Save",
+    cancel: "Cancel",
+    saved: (what: string, from: string, until: string): string =>
+      `Saved: ${what} ${from}–${until}`,
+    shiftSaved: (from: string, until: string): string =>
+      `Shift corrected: ${from}–${until}`,
   },
+  /** Practice an app recorded: its own record, shown as it is. */
+  recorded: {
+    title: (practice: string, from: string, until: string): string =>
+      `${practice}, ${from}–${until}`,
+    about: (practice: string): string =>
+      `Recorded by ${practice} itself. It's the app's own record, so it stays as it is.`,
+    close: "Close",
+  },
+  skip: {
+    title: (practice: string, at: string | null): string =>
+      at === null ? `Skip ${practice}?` : `Skip ${practice} at ${at}?`,
+    ask: "Why? It helps see when planning works and when it doesn't.",
+    reasons: [
+      "Too tired",
+      "No time",
+      "Didn't feel like it",
+      "Something came up",
+      "Did other practice",
+    ],
+    own: "Or in your words",
+    ownPlaceholder: "optional",
+    save: "Skip it",
+    cancel: "Cancel",
+    saved: (practice: string): string => `${practice} skipped`,
+    ahead: (label: string): string =>
+      `${label} hasn't happened yet. You can skip it now.`,
+  },
+  unskip: {
+    about:
+      "You skipped this planned practice. It counts as skipped, not as not done.",
+    undo: "Undo the skip",
+    close: "Close",
+    done: "Skip undone",
+  },
+  /** Fill in: the day's gaps as unticked lines (CLK4). */
+  fill: {
+    open: "Fill in ›",
+    title: "What happened in the gaps?",
+    hint: "Nothing is saved unless you tick it. Each line shows Clock's guess: tick it if that's right, or change the times or what it was first.",
+    tick: "Save this line",
+    what: "What",
+    skipped: (practice: string): string =>
+      `Skipped ${practice} (say why in the note)`,
+    practice: (practice: string): string => `Practice: ${practice}`,
+    guessed: (label: string): string => `Clock guessed: ${label}`,
+    planned: (practice: string): string => `${practice} was planned`,
+    noGuess: "Clock had no guess here",
+    notePlaceholder: (skip: boolean): string =>
+      skip ? "why you skipped it, if you like" : "optional",
+    save: "Save ticked lines",
+    notNow: "Not now",
+    saved: (n: number): string =>
+      n === 0 ? "Nothing ticked, nothing saved" : `Saved ${counted(n, "line")}`,
+    none: "Nothing before now is left unsaid.",
+    /** Ticked lines that can't be kept as they stand: an end before the start, or a skip no longer over the planned hour. */
+    unsaved: (saved: number, unsaved: number): string =>
+      `${saved === 0 ? "" : `Saved ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be saved as ${unsaved === 1 ? "it stands" : "they stand"}: check ${unsaved === 1 ? "its" : "their"} times.`,
+  },
+  /** Why something said wasn't kept; what was typed stays in its field. */
+  notKept: (why: Refusal): string => REFUSED[why],
 } as const

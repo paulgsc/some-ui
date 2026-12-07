@@ -81,15 +81,7 @@ export const NowSheet = ({
       checkInRecord(saying, clockRecords(), stampNow())
     )
     if (kept !== "kept") {
-      setRefused(
-        {
-          full: CLOCK_WORDS.notKept.full,
-          unwritable: CLOCK_WORDS.notKept.unwritable,
-          "too-long": CLOCK_WORDS.notKept.tooLong,
-          malformed: CLOCK_WORDS.notKept.malformed,
-          taken: CLOCK_WORDS.notKept.taken,
-        }[kept]
-      )
+      setRefused(CLOCK_WORDS.notKept(kept))
       return
     }
     const what =

@@ -397,8 +397,18 @@ describe("sending voice notes home", () => {
     await exchange(p, h.send)
     expect(h.sent).toEqual([])
     expect(p.current().refused).toEqual([
-      { id: "gone", why: "its recording is gone from this phone" },
-      { id: "big", why: "longer than home keeps" },
+      {
+        id: "gone",
+        why: "its recording is gone from this phone",
+        because: "gone",
+        note: note("gone"),
+      },
+      {
+        id: "big",
+        why: "longer than home keeps",
+        because: "too-long",
+        note: note("big"),
+      },
     ])
   })
 
