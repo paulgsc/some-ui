@@ -3,8 +3,8 @@
  * 2026-12-07: the two layers "truly independent"). The lane a bite travels
  * on its way home (the recorder in `@some-ui/game-week`, this store, and
  * home-link's voice and live modules) reaches no rendering workspace, and
- * enters Takes' workspace only at its contract, so a change to how videos are
- * made can't reach a bite being said.
+ * enters Takes' workspace only at its contract, so a change to how videos
+ * are made can't reach a bite being said.
  *
  * What it may read from a rendering workspace is named here (`MAY_READ`),
  * each a module that imports nothing, so both the choice and its shape are
@@ -15,19 +15,32 @@
  *
  * The walk parses each file with TypeScript and reads what it loads: import
  * and export declarations, `import()`, `import x = require()`,
- * `import.meta.glob()` and `new URL(…, import.meta.url)`. It follows each to
- * source in this repository, through symlinks to the real file: relative
- * paths, each workspace's own path aliases (its `tsconfig.json` `paths`, as
- * www's `@/` and game-week's `@game-week/`), and every workspace in
- * `pnpm-workspace.yaml` by its `exports`, into its `src`. What it reaches is
- * judged by the file it resolves to, so a relative path into a rendering
- * workspace counts as an import of it, and so does a glob, a worker URL or a
- * computed `import()` whose fixed part points into one. A specifier naming a
- * workspace or alias that it can't resolve fails, unless it is an asset
- * (JSON, CSS, media, fonts, `?raw` or `?url`) or a Vite virtual module.
- * Third-party packages are not followed.
+ * `import.meta.glob()` and `new URL(…, import.meta.url)`, a Vite query such
+ * as `?worker` read as the file it names. A glob, or a computed `import()`
+ * with its substitutions read as wildcards, is expanded on disk and each
+ * match walked; its fixed folder is also judged, so one that points into a
+ * rendering workspace fails even where nothing matches yet.
+ *
+ * It follows each module to source in this repository, through symlinks to
+ * the real file: relative paths (a leading `/` from the importer's
+ * workspace, as Vite reads it), each workspace's own path aliases (its
+ * `tsconfig.json` `paths`, as www's `@/` and game-week's `@game-week/`), and
+ * every workspace `pnpm ls -r` lists, by its `exports`, into its `src`. What
+ * it reaches is judged by the real file it lands on, so a relative path into
+ * a rendering workspace counts as an import of it. Outside a rendering
+ * workspace, a specifier naming a workspace or alias that it can't resolve
+ * fails unless it is an asset (JSON, CSS, media, fonts, `?raw` or `?url`) or
+ * a Vite virtual module. Third-party packages are not followed, and a
+ * specifier computed with no fixed folder (`import(name)`) can't be judged.
  */
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import {
+  existsSync,
+  globSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
@@ -57,6 +70,8 @@ const SOUNDBITES_CONTRACT = "packages/ui/soundbites/src/contract.ts"
 /** What the walk can't follow and needn't: assets and Vite's virtual modules. */
 const NOT_CODE =
   /\.(json|css|md|svg|png|jpe?g|webp|gif|mp3|wav|ogg|woff2?|ttf|otf)(\?.*)?$|\?(raw|url)$|^virtual:/u
+/** A glob's wildcards. */
+const WILD = /[*?[{]/u
 
 const isTest = (path: string): boolean =>
   /(^|\/)__tests__\/|\.test\.tsx?$/u.test(path)
@@ -78,7 +93,7 @@ const LANE: ReadonlyArray<string> = [
 type Imported = {
   readonly from: string
   readonly typeOnly: boolean
-  /** A pattern (a glob, a worker URL, a computed `import()`): judged by its fixed part, never followed. */
+  /** A glob or a computed `import()`: expanded on disk, and its fixed folder judged. */
   readonly pattern: boolean
 }
 
@@ -87,23 +102,23 @@ const isImportMeta = (node: ts.Node): boolean =>
   node.keywordToken === ts.SyntaxKind.ImportKeyword &&
   node.name.text === "meta"
 
-/** The text a template fixes before its first substitution. */
-const fixedPart = (node: ts.Expression): string | null =>
-  ts.isStringLiteralLike(node)
-    ? node.text
-    : ts.isTemplateExpression(node)
-      ? node.head.text
-      : null
+/** A string, or a template with each substitution read as a wildcard; null for anything else. */
+function globOf(node: ts.Expression): string | null {
+  if (ts.isStringLiteralLike(node)) return node.text
+  if (!ts.isTemplateExpression(node)) return null
+  return (
+    node.head.text +
+    node.templateSpans.map((span) => `*${span.literal.text}`).join("")
+  )
+}
 
 /** Every module a source loads, as TypeScript reads it. */
 function importsOf(text: string, name = "x.ts"): Array<Imported> {
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest)
   const found: Array<Imported> = []
-  const module = (from: string, typeOnly = false): void => {
-    found.push({ from, typeOnly, pattern: false })
-  }
-  const pattern = (from: string): void => {
-    found.push({ from, typeOnly: false, pattern: true })
+  const load = (from: string | null): void => {
+    if (from !== null)
+      found.push({ from, typeOnly: false, pattern: WILD.test(from) })
   }
   const visit = (node: ts.Node): void => {
     if (
@@ -111,26 +126,31 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
       node.moduleSpecifier !== undefined &&
       ts.isStringLiteralLike(node.moduleSpecifier)
     ) {
-      module(
-        node.moduleSpecifier.text,
-        ts.isImportDeclaration(node)
+      found.push({
+        from: node.moduleSpecifier.text,
+        typeOnly: ts.isImportDeclaration(node)
           ? node.importClause?.isTypeOnly === true
-          : node.isTypeOnly
-      )
+          : node.isTypeOnly,
+        pattern: false,
+      })
     } else if (
       ts.isImportEqualsDeclaration(node) &&
       ts.isExternalModuleReference(node.moduleReference) &&
       ts.isStringLiteralLike(node.moduleReference.expression)
     ) {
-      module(node.moduleReference.expression.text, node.isTypeOnly)
+      found.push({
+        from: node.moduleReference.expression.text,
+        typeOnly: node.isTypeOnly,
+        pattern: false,
+      })
     } else if (ts.isCallExpression(node)) {
       const first = node.arguments.at(0)
       const callee = node.expression
       if (callee.kind === ts.SyntaxKind.ImportKeyword && first !== undefined) {
-        // A plain string or a template with no substitution is a module;
-        // a computed one, which Vite also bundles, is judged by its fixed part.
-        if (ts.isStringLiteralLike(first)) module(first.text)
-        else pattern(fixedPart(first) ?? "")
+        // A plain string, or a template whose substitutions Vite expands.
+        if (ts.isStringLiteralLike(first))
+          found.push({ from: first.text, typeOnly: false, pattern: false })
+        else load(globOf(first))
       } else if (
         ts.isPropertyAccessExpression(callee) &&
         callee.name.text === "glob" &&
@@ -140,7 +160,11 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
         const globs = ts.isArrayLiteralExpression(first)
           ? [...first.elements]
           : [first]
-        for (const glob of globs) pattern(fixedPart(glob) ?? "")
+        for (const glob of globs) {
+          const text = globOf(glob)
+          if (text !== null && !text.startsWith("!"))
+            found.push({ from: text, typeOnly: false, pattern: true })
+        }
       }
     } else if (
       ts.isNewExpression(node) &&
@@ -156,7 +180,7 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
         base.name.text === "url" &&
         isImportMeta(base.expression)
       )
-        pattern(fixedPart(target) ?? "")
+        load(globOf(target))
     }
     ts.forEachChild(node, visit)
   }
@@ -171,8 +195,8 @@ type Workspace = {
   readonly paths: ReadonlyArray<readonly [string, string]>
 }
 
+const ListedSchema = z.array(z.object({ name: z.string(), path: z.string() }))
 const ManifestSchema = z.object({
-  name: z.string(),
   exports: z.record(z.string(), z.unknown()).optional(),
 })
 const TsconfigSchema = z
@@ -183,44 +207,23 @@ const TsconfigSchema = z
   })
   .optional()
 
-/** The directories `pnpm-workspace.yaml`'s `packages` globs name: `*` one level, `**` any depth. */
-function workspaceDirs(): Array<string> {
-  const yaml = readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8")
-  const list = yaml.split(/^\S.*:\s*$/mu)[1] ?? ""
-  const globs = [...list.matchAll(/^\s+-\s+"?([^"\n]+?)"?\s*$/gmu)].map(
-    ([, glob]) => glob
-  )
-  const below = (dir: string): Array<string> =>
-    readdirSync(join(ROOT, dir), { withFileTypes: true })
-      .filter(
-        (entry) =>
-          entry.isDirectory() && !["node_modules", "dist"].includes(entry.name)
-      )
-      .map((entry) => join(dir, entry.name))
-  const deep = (dir: string): Array<string> =>
-    below(dir).flatMap((child) => [child, ...deep(child)])
-  return globs
-    .filter((glob) => !glob.startsWith("!"))
-    .flatMap((glob) =>
-      glob.endsWith("/**")
-        ? deep(glob.slice(0, -3))
-        : glob.endsWith("/*")
-          ? below(glob.slice(0, -2))
-          : [glob]
-    )
-    .map((dir) => join(ROOT, dir))
-    .filter((dir) => existsSync(join(dir, "package.json")))
-}
-
-/** Every workspace in `pnpm-workspace.yaml`, by its package name. */
+/** Every workspace pnpm knows, by its package name. */
 const WORKSPACES: ReadonlyMap<string, Workspace> = new Map(
-  workspaceDirs().map((dir): [string, Workspace] => {
+  ListedSchema.parse(
+    JSON.parse(
+      execFileSync("pnpm", ["ls", "-r", "--depth", "-1", "--json"], {
+        cwd: ROOT,
+        encoding: "utf8",
+      })
+    )
+  ).map(({ name, path }): [string, Workspace] => {
+    const dir = realpathSync(path)
     const manifest = ManifestSchema.parse(
       JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
     )
     const config = TsconfigSchema.parse(
-      ts.readConfigFile(join(dir, "tsconfig.json"), (path) =>
-        existsSync(path) ? readFileSync(path, "utf8") : undefined
+      ts.readConfigFile(join(dir, "tsconfig.json"), (file) =>
+        existsSync(file) ? readFileSync(file, "utf8") : undefined
       ).config
     )
     const paths = Object.entries(config?.compilerOptions?.paths ?? {})
@@ -229,9 +232,18 @@ const WORKSPACES: ReadonlyMap<string, Workspace> = new Map(
       )
       // Exact aliases before a wildcard that would also take them.
       .sort(([a], [b]) => Number(a.endsWith("*")) - Number(b.endsWith("*")))
-    return [manifest.name, { dir, exports: manifest.exports ?? {}, paths }]
+    return [name, { dir, exports: manifest.exports ?? {}, paths }]
   })
 )
+
+/** A path made real as far as it exists, so a symlinked folder reads as where it lands. */
+function realAsFarAsItGoes(path: string): string {
+  if (existsSync(path)) return realpathSync(path)
+  const parent = dirname(path)
+  return parent === path
+    ? path
+    : join(realAsFarAsItGoes(parent), path.slice(parent.length + 1))
+}
 
 /** The real file a path names, as TypeScript would find it (`.js` naming its `.ts` too), or null. */
 function fileAt(base: string): string | null {
@@ -249,85 +261,64 @@ const workspaceOf = (file: string): Workspace | undefined =>
     .filter(({ dir }) => file.startsWith(`${dir}/`))
     .sort((a, b) => b.dir.length - a.dir.length)[0]
 
+/** A specifier's workspace name and the subpath after it, scoped or not. */
+function packageOf(
+  from: string
+): { readonly name: string; readonly sub: string | undefined } | null {
+  const match = /^((?:@[^/]+\/)?[^@./][^/]*)(\/.*)?$/u.exec(from)
+  const name = match?.at(1)
+  return name === undefined ? null : { name, sub: match?.at(2) }
+}
+
 /** A workspace package's entry, in its source: `exports` to `./src` as is, a built one to `src` by its name. */
 function packageEntry(from: string): string | null {
-  const match = /^(@[^/]+\/[^/]+)(\/.*)?$/u.exec(from)
-  const name = match?.at(1)
-  const sub = match?.at(2)
-  const workspace = name === undefined ? undefined : WORKSPACES.get(name)
-  if (workspace === undefined) return null
-  const key = sub === undefined ? "." : `.${sub}`
+  const named = packageOf(from)
+  const workspace = named === null ? undefined : WORKSPACES.get(named.name)
+  if (named === null || workspace === undefined) return null
+  const key = named.sub === undefined ? "." : `.${named.sub}`
   const target: unknown = workspace.exports[key]
-  const named =
+  const entry =
     typeof target === "string"
       ? target
       : typeof target === "object" && target !== null && "import" in target
         ? target.import
         : undefined
-  if (typeof named === "string" && named.startsWith("./src/"))
-    return fileAt(join(workspace.dir, named.replace(/\.tsx?$/u, "")))
+  if (typeof entry === "string" && entry.startsWith("./src/"))
+    return fileAt(join(workspace.dir, entry.replace(/\.tsx?$/u, "")))
   return fileAt(
     join(workspace.dir, "src", key === "." ? "index" : key.slice(2))
   )
 }
 
+/** The path a specifier names by place (relative, rooted or aliased), unresolved, or null. */
+function placed(from: string, importer: string): string | null {
+  if (from.startsWith(".")) return join(dirname(importer), from)
+  if (from.startsWith("/"))
+    return join(workspaceOf(importer)?.dir ?? ROOT, from)
+  for (const [alias, target] of workspaceOf(importer)?.paths ?? []) {
+    if (alias === from) return target.replace(/\.tsx?$/u, "")
+    if (alias.endsWith("/*") && from.startsWith(alias.slice(0, -1)))
+      return target.replace(/\*$/u, from.slice(alias.length - 1))
+  }
+  return null
+}
+
 /** The source file a specifier names inside this repository, if the walk follows it. */
 function resolved(from: string, importer: string): string | null {
-  if (from.startsWith(".")) return fileAt(join(dirname(importer), from))
-  for (const [alias, target] of workspaceOf(importer)?.paths ?? []) {
-    if (alias === from) return fileAt(target.replace(/\.tsx?$/u, ""))
-    if (alias.endsWith("/*") && from.startsWith(alias.slice(0, -1)))
-      return fileAt(target.replace(/\*$/u, from.slice(alias.length - 1)))
-  }
-  return packageEntry(from)
+  const place = placed(from, importer)
+  return place === null ? packageEntry(from) : fileAt(place)
 }
 
-/** The directory or file a pattern's fixed part names, through the importer's aliases, or null. */
-function placeOf(text: string, importer: string): string | null {
-  // A glob's fixed part ends at its first wildcard.
-  const fixed = text.replace(/[*?[{].*$/su, "")
-  if (fixed.startsWith(".") || fixed.startsWith("/"))
-    return relative(
-      ROOT,
-      join(fixed.startsWith("/") ? ROOT : dirname(importer), fixed)
-    )
-  for (const [alias, target] of workspaceOf(importer)?.paths ?? [])
-    if (alias.endsWith("/*") && fixed.startsWith(alias.slice(0, -1)))
-      return relative(
-        ROOT,
-        target.replace(/\*$/u, fixed.slice(alias.length - 1))
-      )
-  const name = /^(@[^/]+\/[^/]+)/u.exec(fixed)?.at(1)
-  const workspace = name === undefined ? undefined : WORKSPACES.get(name)
-  return workspace === undefined ? null : relative(ROOT, workspace.dir)
-}
-
-/** Whether a pattern could load code from rendering or Takes: its place holds one, or lies in one. */
-function patternRefusal(fixed: string, importer: string): string | null {
-  const place = placeOf(fixed, importer)
-  if (place === null) return null
-  const guarded = [...RENDERING_DIRS, SOUNDBITES_DIR]
-  const near = (dir: string): boolean =>
-    `${place}/`.startsWith(dir) || dir.startsWith(`${place}/`) || place === ""
-  return guarded.some(near) ? `loads a pattern into ${place} (${fixed})` : null
-}
-
-/** Whether a specifier names a workspace, or an alias of the importer's, as source the walk should find. */
+/** Whether a specifier names a workspace, or a place, as source the walk should find. */
 function namesOurs(from: string, importer: string): boolean {
   if (NOT_CODE.test(from)) return false
-  if (from.startsWith(".")) return true
-  const aliases = workspaceOf(importer)?.paths ?? []
-  if (
-    aliases.some(([alias]) =>
-      alias.endsWith("/*")
-        ? from.startsWith(alias.slice(0, -1))
-        : alias === from
-    )
-  )
-    return true
-  const name = /^(@[^/]+\/[^/]+)/u.exec(from)?.at(1)
-  return name !== undefined && WORKSPACES.has(name)
+  if (placed(from, importer) !== null) return true
+  const named = packageOf(from)
+  return named !== null && WORKSPACES.has(named.name)
 }
+
+const isRendering = (target: string): boolean =>
+  RENDERING_DIRS.some((dir) => target.startsWith(dir))
 
 /** Why an import the lane makes is refused, or null. */
 function refusal(
@@ -339,10 +330,7 @@ function refusal(
     return RENDERING.test(from) || from === "@some-ui/soundbites"
       ? `imports ${from}, which the walk can't find`
       : null
-  if (
-    RENDERING_DIRS.some((dir) => target.startsWith(dir)) &&
-    !MAY_READ.has(target)
-  )
+  if (isRendering(target) && !MAY_READ.has(target))
     return `imports ${from} (${target})`
   if (
     target.startsWith(SOUNDBITES_DIR) &&
@@ -351,6 +339,44 @@ function refusal(
   )
     return `enters Takes' workspace past its contract (${target})`
   return null
+}
+
+/** The workspace directory a package-named pattern starts in, or null. */
+function packageDir(fixed: string): string | null {
+  const named = packageOf(fixed)
+  return named === null ? null : (WORKSPACES.get(named.name)?.dir ?? null)
+}
+
+/** A pattern's fixed folder: everything before its first wildcard, back to a `/`. */
+function folderOf(pattern: string, importer: string): string | null {
+  const fixed = pattern.replace(/[*?[{].*$/su, "")
+  const folder = fixed.slice(0, fixed.lastIndexOf("/") + 1)
+  const place =
+    placed(folder === "" ? "./" : folder, importer) ?? packageDir(folder)
+  return place === null ? null : relative(ROOT, realAsFarAsItGoes(place))
+}
+
+/** Why a pattern is refused for the folder it names: one that holds, or lies in, a guarded workspace. */
+function folderRefusal(pattern: string, importer: string): string | null {
+  const folder = folderOf(pattern, importer)
+  if (folder === null) return null
+  const near = (dir: string): boolean =>
+    folder === "" ||
+    `${folder}/`.startsWith(dir) ||
+    dir.startsWith(`${folder}/`)
+  return [...RENDERING_DIRS, SOUNDBITES_DIR].some(near)
+    ? `loads ${pattern}, in ${folder}`
+    : null
+}
+
+/** The files a pattern matches on disk now. */
+function matchesOf(pattern: string, importer: string): Array<string> {
+  const place = placed(pattern, importer)
+  if (place === null) return []
+  return globSync(place).flatMap((match) => {
+    const found = fileAt(match)
+    return found === null ? [] : [found]
+  })
 }
 
 /** Each rendering import, or entry to Takes past its contract, reached from the lane, with the path to it. */
@@ -367,28 +393,43 @@ function reached(): {
     const { file, via } = next
     if (seen.has(file)) continue
     seen.add(file)
-    const chain = [...via, relative(ROOT, file)]
     const at = relative(ROOT, file)
-    for (const { from, typeOnly, pattern } of importsOf(
+    const chain = [...via, at]
+    const refuse = (why: string): void => {
+      problems.push(`${chain.join(" → ")} ${why}`)
+    }
+    const follow = (found: string): void => {
+      if (!isTest(found)) queue.push({ file: found, via: chain })
+    }
+    for (const { from: written, typeOnly, pattern } of importsOf(
       readFileSync(file, "utf8"),
       file
     )) {
       if (typeOnly) continue
+      // A Vite query (`?worker`, `?inline`, `?init`) loads the file it names.
+      const from = NOT_CODE.test(written)
+        ? written
+        : written.replace(/\?.*$/su, "")
       if (pattern) {
-        const why = patternRefusal(from, file)
-        if (why !== null) problems.push(`${chain.join(" → ")} ${why}`)
+        const why = folderRefusal(from, file)
+        if (why !== null) refuse(why)
+        for (const found of matchesOf(from, file)) {
+          const matched = refusal(from, relative(ROOT, found), at)
+          if (matched !== null) refuse(matched)
+          follow(found)
+        }
         continue
       }
       const found = resolved(from, file)
-      const target = found === null ? null : relative(ROOT, found)
-      const why = refusal(from, target, at)
-      if (why !== null) problems.push(`${chain.join(" → ")} ${why}`)
+      const why = refusal(
+        from,
+        found === null ? null : relative(ROOT, found),
+        at
+      )
+      if (why !== null) refuse(why)
       else if (found === null && namesOurs(from, file))
-        problems.push(
-          `${chain.join(" → ")} imports ${from}, which the walk can't find`
-        )
-      if (found !== null && !isTest(found))
-        queue.push({ file: found, via: chain })
+        refuse(`imports ${from}, which the walk can't find`)
+      if (found !== null) follow(found)
     }
   }
   return {
@@ -446,7 +487,7 @@ describe("the game bite's lane", () => {
           'const f = `import ${"g"} from "@some-ui/burn-ins"`',
           "const h = await import(`@some-ui/video-render`)",
           'import i = require("@some-ui/burn-ins")',
-          'const j = import.meta.glob(["../x/*.ts", "@some-ui/video-motion/*"])',
+          'const j = import.meta.glob(["../x/*.ts", "!../x/y.ts"])',
           'const k = new Worker(new URL("./w.ts", import.meta.url))',
           "const l = await import(`./parts/${n}.ts`)",
         ].join("\n")
@@ -463,9 +504,9 @@ describe("the game bite's lane", () => {
         ["@some-ui/video-render", false],
         ["@some-ui/burn-ins", false],
       ].map(([from, typeOnly]) => ({ from, typeOnly, pattern: false })),
-      ...["../x/*.ts", "@some-ui/video-motion/*", "./w.ts", "./parts/"].map(
-        (from) => ({ from, typeOnly: false, pattern: true })
-      ),
+      { from: "../x/*.ts", typeOnly: false, pattern: true },
+      { from: "./w.ts", typeOnly: false, pattern: false },
+      { from: "./parts/*.ts", typeOnly: false, pattern: true },
     ])
   })
 })
