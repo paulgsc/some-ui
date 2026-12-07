@@ -8,7 +8,10 @@
  * as what the learner heard, which sets the echo. Counts and pace go to the
  * host's callbacks, dated by the learner's local day, and a hidden page or
  * a paused host session pauses the rep so it starts over when the page is
- * shown and the session plays (Prop. 6.4 (i)).
+ * shown and the session plays (Prop. 6.4 (i)). Where the set was opened as
+ * an affordance (`placesOf`, CLK14), ENGAGE's places runtime is told the
+ * set's place after each step (`read-aloud/set-places`), and the app put
+ * away (`hide`, `show`) or the drill gone (`watch`'s stop).
  *
  * Nothing starts until `begin`: a phone plays no audio before the learner's
  * first tap, and a drill that talks before being asked is its own way to lose
@@ -19,6 +22,8 @@
 import type { RefObject } from "react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { assertNever, dayOf } from "@some-ui/core-utils"
+import type { EngagementEvent, PlaceOf, VisitPage } from "@some-ui/engagement"
+import { createPlaces, engage, SCREEN_HANDOFF } from "@some-ui/engagement"
 import type { Speaker, Urgency } from "@some-ui/speech"
 import { holdOrShow, useHeld } from "@topik/lib/topik/adapter/hooks/use-held"
 import { SPOKEN_LANGUAGE } from "@topik/lib/topik/core/spoken-language"
@@ -43,6 +48,8 @@ import {
   progressOf,
   setMachineReducer,
 } from "@topik/lib/topik/read-aloud/set-machine"
+import type { ReadAloudPlace } from "@topik/lib/topik/read-aloud/set-places"
+import { placeOfPhase } from "@topik/lib/topik/read-aloud/set-places"
 
 export type ReadAloudRecordEvent =
   /** `key` names the sentence when the rep was one (Rem. 7.5). */
@@ -70,6 +77,13 @@ export type UseReadAloudOptions = {
   onShown?: (key: string, at: number) => void
   /** What is left of the set after every change, for resuming it later. */
   onProgress?: (progress: SetProgress | null) => void
+  /**
+   * The affordance the set was opened as (CLK14), whose places ENGAGE is
+   * told as the set moves; absent, none is told. Read once, on mount.
+   */
+  placesOf?: PlaceOf
+  /** Test seam: where ENGAGE's events go; the app's sink when absent. */
+  engage?: (event: EngagementEvent) => void
   /** Test seams: the clock, and the key each new set is drawn with. */
   now?: () => number
   seedKey?: () => string
@@ -125,6 +139,11 @@ type Runner = {
   show: () => void
   /** Unmounting: pause the rep, then stop every timer and utterance. */
   dispose: () => void
+  /**
+   * Tells the set's place while `page` shows it, from now; returns the stop,
+   * which leaves the place, as the drill goes.
+   */
+  watch: (page: VisitPage) => () => void
   now: () => number
 }
 
@@ -142,6 +161,21 @@ function createRunner(
   let utterance: AbortController | null = null
 
   const now = (): number => options().now?.() ?? Date.now()
+
+  // The set's place, for the affordance it was opened as (CLK14).
+  const { placesOf, engage: tell = engage } = options()
+  const places =
+    placesOf === undefined
+      ? null
+      : createPlaces<ReadAloudPlace>(
+          placesOf,
+          () => new Date(now()),
+          tell,
+          SCREEN_HANDOFF
+        )
+  let place: ReadAloudPlace | null = null
+  /** Whether a step's place is told: not while the drill is being disposed. */
+  let telling = true
 
   const clearTimer = (): void => {
     if (timer !== null) clearTimeout(timer)
@@ -294,6 +328,8 @@ function createRunner(
         playing = null
       }
       state = transition.state
+      place = placeOfPhase(state.phase, place)
+      if (telling) places?.at(place)
       for (const effect of transition.effects) run(effect)
       options().onProgress?.(progressOf(state))
     },
@@ -318,13 +354,41 @@ function createRunner(
       state = { ...state, paces: options().paces ?? {} }
       drawSet()
     },
-    hide: (): void => dispatch({ type: "hidden", at: now() }),
-    hold: (): void => dispatch({ type: "held", at: now() }),
-    show: (): void => dispatch({ type: "shown", at: now() }),
+    // The places are put away before the rep, and shown after it: a sitting
+    // that ends as it is put away is no visit to time-up, and shown again,
+    // the rep's own place (its letters) is the one taken, with no visit to
+    // where it was put away.
+    hide: (): void => {
+      places?.hidden(true)
+      dispatch({ type: "hidden", at: now() })
+    },
+    hold: (): void => {
+      dispatch({ type: "held", at: now() })
+      places?.hidden(false)
+    },
+    show: (): void => {
+      dispatch({ type: "shown", at: now() })
+      places?.hidden(false)
+    },
     dispose: (): void => {
+      // The drill is going: what its pause does (a sitting past its bound
+      // ends) is no place shown. The last one shown is left by `watch`'s stop.
+      telling = false
       dispatch({ type: "hidden", at: now() })
       clearTimer()
       stopSpeech()
+    },
+    watch: (page): (() => void) => {
+      if (places === null) return (): void => undefined
+      telling = true
+      // Hidden and shown again through `hide` and `show` (`useHeld`), never
+      // a listener of its own, which would show the place before the rep.
+      places.hidden(page.visibilityState === "hidden")
+      // Back on screen after a stop (a remount): the place it was left in.
+      places.at(place)
+      return (): void => {
+        places.at(null)
+      }
     },
   }
 }
@@ -372,12 +436,14 @@ export function useReadAloud(options: UseReadAloudOptions): ReadAloudVM {
       () => latest.current,
       setSnapshot
     ))
+    const unwatch = runner.watch(document)
     if (made && latest.current.initialBegin === true) {
       runner.begin()
       holdOrShow(runner, latest.current.paused)
     }
     return (): void => {
       runner.dispose()
+      unwatch()
     }
   }, [])
   // After the effect above: a remount picks the rep up again, or holds it.

@@ -1,3 +1,4 @@
+import type { EngagementEvent, PlaceOf } from "@some-ui/engagement"
 import type { Speaker, SpeechOutcome } from "@some-ui/speech"
 import { act, renderHook } from "@testing-library/react"
 import type {
@@ -335,5 +336,133 @@ describe("useReadAloud", () => {
     await advance(10 * 60_000)
     expect(speech.said).toHaveLength(said)
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe("CLP1: read-aloud tells ENGAGE where the set is", () => {
+  const OF: PlaceOf = {
+    pipeline: "topik",
+    affordance: "ready-set",
+    surface: "apk",
+  }
+
+  /** What was told, each as its kind and the place it names. */
+  const told = (engaged: ReadonlyArray<EngagementEvent>): Array<string> =>
+    engaged.map((event) =>
+      event.kind === "left"
+        ? `left ${event.place} > ${event.next ?? "away"}`
+        : event.kind
+    )
+
+  const flushHandoff = async (): Promise<void> => {
+    await act(async () => {
+      await Promise.resolve()
+    })
+  }
+
+  it("takes each step's place, keeps it through a pause, and leaves it as the drill goes", async () => {
+    const engaged: Array<EngagementEvent> = []
+    const { options } = harness({
+      placesOf: OF,
+      engage: (event) => engaged.push(event),
+    })
+    const { result, unmount } = renderHook(() => useReadAloud(options))
+    // The start screen is no place.
+    expect(engaged).toEqual([])
+    act(() => result.current.begin())
+    while (result.current.state.phase.name !== "audio") await advance(50)
+    expect(told(engaged)).toEqual([
+      "taken",
+      "left letters > your-turn",
+      "taken",
+      "left your-turn > listening",
+      "taken",
+    ])
+    expect(engaged.every((event) => event.affordance === "ready-set")).toBe(
+      true
+    )
+
+    // A pause is not a stop: nothing is told until the rep starts over.
+    act(() => result.current.pause())
+    await advance(60_000)
+    expect(engaged).toHaveLength(5)
+    act(() => result.current.resume())
+    expect(told(engaged).slice(5)).toEqual([
+      "left listening > letters",
+      "taken",
+    ])
+
+    unmount()
+    await flushHandoff()
+    expect(told(engaged).slice(7)).toEqual(["left letters > elsewhere"])
+  })
+
+  it("leaves the place while the app is put away, and takes it again on coming back", async () => {
+    const engaged: Array<EngagementEvent> = []
+    const { options } = harness({
+      placesOf: OF,
+      engage: (event) => engaged.push(event),
+    })
+    const { result } = renderHook(() => useReadAloud(options))
+    act(() => result.current.begin())
+    while (result.current.state.phase.name !== "audio") await advance(50)
+    const before = engaged.length
+    act(() => setVisibility("hidden"))
+    expect(told(engaged).slice(before)).toEqual(["left listening > away"])
+    const away = engaged.length
+    act(() => setVisibility("visible"))
+    // Shown again, the rep starts over from its letters: one take, of them,
+    // with no visit to where it was put away.
+    expect(told(engaged).slice(away)).toEqual(["taken"])
+    expect(result.current.state.phase.name).toBe("glyphs")
+    act(() => setVisibility("hidden"))
+    expect(told(engaged).at(-1)).toBe("left letters > away")
+  })
+
+  it("is time up once the sitting ran its time", async () => {
+    const engaged: Array<EngagementEvent> = []
+    const { options } = harness({
+      placesOf: OF,
+      engage: (event) => engaged.push(event),
+    })
+    const { result } = renderHook(() => useReadAloud(options))
+    act(() => result.current.begin())
+    for (let tick = 0; tick < 2000; tick += 1) {
+      if (result.current.state.phase.name === "sitting-over") break
+      await advance(2_000)
+    }
+    expect(result.current.state.phase.name).toBe("sitting-over")
+    expect(told(engaged).at(-2)).toMatch(/ > time-up$/)
+  })
+
+  it("leaving as a rep runs past the sitting's bound leaves the rep's place, never a time-up it didn't show", async () => {
+    const engaged: Array<EngagementEvent> = []
+    let clock = Date.parse("2026-12-07T19:00:00.000Z")
+    const { options } = harness({
+      placesOf: OF,
+      engage: (event) => engaged.push(event),
+      now: () => clock,
+    })
+    const { result, unmount } = renderHook(() => useReadAloud(options))
+    act(() => result.current.begin())
+    while (result.current.state.phase.name !== "audio") await advance(50)
+    // The bound passes while the rep is on screen, then the drill goes.
+    clock += 2 * 60 * 60 * 1000
+    unmount()
+    await flushHandoff()
+    const said = told(engaged)
+    expect(said.some((line) => line.includes("time-up"))).toBe(false)
+    expect(said.at(-1)).toMatch(/^left listening/)
+  })
+
+  it("tells nothing of a set opened as no affordance", async () => {
+    const engaged: Array<EngagementEvent> = []
+    const { options } = harness({ engage: (event) => engaged.push(event) })
+    const { result, unmount } = renderHook(() => useReadAloud(options))
+    act(() => result.current.begin())
+    while (result.current.state.phase.name !== "audio") await advance(50)
+    unmount()
+    await flushHandoff()
+    expect(engaged).toEqual([])
   })
 })

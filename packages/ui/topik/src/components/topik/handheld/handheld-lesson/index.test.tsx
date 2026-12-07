@@ -450,13 +450,24 @@ describe("HandheldLesson", () => {
       ],
     ])
     // ENG3: each set and the drama offered once, the two taken, and the
-    // lens set passed over when the lesson closes.
+    // lens set passed over when the lesson closes. CLP1: the read-aloud set
+    // is read in its card's places, its letters taken and left as it stops.
     unmount()
-    expect(used.map((event) => `${event.kind} ${event.affordance}`)).toEqual([
+    expect(
+      used.map((event) =>
+        [
+          event.kind,
+          event.affordance,
+          ...(event.kind === "left" ? [event.place] : []),
+        ].join(" ")
+      )
+    ).toEqual([
       "offered routine-drama",
       "offered routine-read-aloud",
       "offered routine-lens",
       "taken routine-read-aloud",
+      "taken routine-read-aloud",
+      "left routine-read-aloud letters",
       "taken routine-drama",
       "passed-over routine-lens",
     ])

@@ -8,8 +8,9 @@ import type { Choice, Pipeline } from "@engagement/lib/registry"
 /**
  * Where a read-aloud set can be left: the set machine's phases
  * (`packages/ui/topik/src/lib/topik/read-aloud/set-machine`), in the
- * owner's words. `paused` and `sitting-over` are not places: a pause is not
- * a stop, and a sitting that ran its time is the set's own end.
+ * owner's words, as `read-aloud/set-places` maps each phase to one (CLK14).
+ * `paused` is not a place: a pause is not a stop, so it stays in the place
+ * it paused. A sitting that ran its time is the set's own end, `time-up`.
  */
 const READ_ALOUD_PLACES: ReadonlyArray<Choice> = [
   { id: "letters", name: "Reading the letters" },
@@ -18,7 +19,33 @@ const READ_ALOUD_PLACES: ReadonlyArray<Choice> = [
   { id: "echo", name: "Saying it back" },
   { id: "meaning", name: "Its meaning" },
   { id: "summary", name: "The set's summary" },
+  { id: "time-up", name: "The sitting's time up" },
 ]
+
+/**
+ * A read-aloud set as a flow (CLK14), read as every flow is: by where a
+ * sitting leaves it for another screen. Leaving on the set's summary, or
+ * once the sitting's time is up, is finishing; leaving while it is said,
+ * said back or its meaning shows is leaving after an exercise; leaving on
+ * its letters or one's own turn, before hearing it, is leaving part-way.
+ */
+const READ_ALOUD_FLOW = {
+  finishedAt: ["summary", "time-up"],
+  exercisedAt: ["listening", "echo", "meaning"],
+  partWayAt: ["letters", "your-turn"],
+} as const
+
+/**
+ * A Rust Rounds card as a flow (CLK14): leaving it once something was said
+ * on it is leaving after its exercise, and leaving while only reading it is
+ * leaving part-way. Nothing is finishing: Rust Rounds has no finished state
+ * (#2235), and Next always has a card.
+ */
+const CARD_FLOW = {
+  finishedAt: [],
+  exercisedAt: ["say-it"],
+  partWayAt: ["read"],
+} as const
 
 /** The session player's routes, where an activity is offered and played. */
 const SESSION_ROUTES = ["/app", "/sessions/new", "/sessions/$sessionId"]
@@ -241,8 +268,12 @@ const topik: Pipeline = {
       emits: ["offered", "taken", "passed-over", "left"],
       touches: true,
       places: READ_ALOUD_PLACES,
+      flow: READ_ALOUD_FLOW,
     },
-    // "From the routine": the same scene's grammar lens set.
+    // "From the routine": the same scene's grammar lens set. Its session
+    // (`lens-session`) runs no set machine, so none of these places fires
+    // for it yet and it declares no flow; the scene read aloud after it is
+    // told in its read-aloud set's places (CLK14).
     {
       id: "routine-lens",
       surface: "apk",
@@ -273,6 +304,7 @@ const topik: Pipeline = {
       emits: ["offered", "taken", "passed-over", "left"],
       touches: true,
       places: READ_ALOUD_PLACES,
+      flow: READ_ALOUD_FLOW,
     },
     // "Start from a drama": the dramas home serves (adapter/tree-feed).
     {
@@ -436,9 +468,11 @@ const rustRounds: Pipeline = {
         { id: "read", name: "Reading the program and what rustc did" },
         { id: "say-it", name: "Saying it" },
       ],
+      flow: CARD_FLOW,
     },
     // A ticket of the week opened on its card, by its place in the week
-    // (RR14; `rust-rounds`' `lib/week-play/opens`).
+    // (RR14; `rust-rounds`' `lib/week-play/opens`). No flow: its place says
+    // only which ticket is on screen, not what was done there (C1758).
     {
       id: "week-ticket",
       surface: "apk",

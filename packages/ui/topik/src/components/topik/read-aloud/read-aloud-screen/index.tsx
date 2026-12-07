@@ -22,6 +22,7 @@
 import type { JSX } from "react"
 import { useRef, useState } from "react"
 import { dayOf } from "@some-ui/core-utils"
+import type { PlaceOf } from "@some-ui/engagement"
 import type { Speaker } from "@some-ui/speech"
 import { LensSession } from "@topik/components/topik/read-aloud/lens-session"
 import { ReadAloudSession } from "@topik/components/topik/read-aloud/read-aloud-session"
@@ -60,6 +61,8 @@ type ReadAloudScreenProps = {
   initialBegin?: boolean
   /** Where a set that serves both opens; read once, on mount. */
   initialPractice?: SetPractice
+  /** The affordance the set was opened as, whose places read-aloud tells (`useReadAloud`'s). */
+  placesOf?: PlaceOf
   /** Test seam: the clock, which also dates the record. */
   now?: () => number
 }
@@ -77,6 +80,7 @@ export const ReadAloudScreen = ({
   onExit,
   initialBegin,
   initialPractice = "read-aloud",
+  placesOf,
   now = Date.now,
 }: ReadAloudScreenProps): JSX.Element => {
   const level = readAloudLevelFor(topikLevel)
@@ -149,6 +153,7 @@ export const ReadAloudScreen = ({
       short={short}
       paused={paused}
       initialBegin={initialBegin}
+      {...(placesOf ? { placesOf } : {})}
       onRecord={(event, day) => {
         setRecord(store.count(event, day))
         if (event.type !== "rep" || event.key === undefined) return

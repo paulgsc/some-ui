@@ -34,6 +34,12 @@ export type LessonSession = {
   size: string
   /** The phone holds it and has opened it. */
   opened: boolean
+  /**
+   * The set itself is a lens set, so it is never read aloud. Absent for a
+   * set that can be: one written before sets said their practice serves
+   * both, whatever its place names it.
+   */
+  lensOnly?: true
 }
 
 export type LessonItem = {
@@ -110,6 +116,7 @@ function sessionsOf(
         opened: added.some(
           (set) => set.deck.id === deck.id && set.openedAt !== null
         ),
+        ...(deck.practice === "lens" ? { lensOnly: true as const } : {}),
       },
     ]
   })
