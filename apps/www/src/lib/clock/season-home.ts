@@ -5,7 +5,7 @@
  * games. It is home's published schedule, not the owner's record: a newer
  * season replaces it. An answer home doesn't give (not paired, away, busy, a
  * refusal) or one that isn't a season leaves the last one, and of two asks
- * in flight only the later one's answer is kept.
+ * in flight only the later one's answer can replace it.
  *
  * On the very first open, before home has answered once, the phone holds no
  * season: today's plan is kept without the games, and their arrival shows as
@@ -33,7 +33,8 @@ const CLOCK_SEASON_KEY = "some-ui:clock-season"
 const read = onJson(salvageList(isSeasonGame))
 const listeners = createListeners()
 let kept: ReadonlyArray<SeasonGame> | null = null
-let games: ReadonlyArray<Game> | null = null
+/** The games on the clock, and the zone they were placed in. */
+let placed: { zone: string; games: ReadonlyArray<Game> } | null = null
 let asking = 0
 
 const keptSeason = (): ReadonlyArray<SeasonGame> => {
@@ -41,10 +42,16 @@ const keptSeason = (): ReadonlyArray<SeasonGame> => {
   return kept
 }
 
-/** The season's games on this phone's clock: the same array until the season changes. */
+/**
+ * The season's games on this phone's clock: the same array until the season
+ * or the phone's time zone changes, so a phone carried across zones places
+ * each game where its clock now says.
+ */
 export function seasonGames(): ReadonlyArray<Game> {
-  games ??= clockGames(keptSeason(), CLOCK_POLICY)
-  return games
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (placed?.zone !== zone)
+    placed = { zone, games: clockGames(keptSeason(), CLOCK_POLICY) }
+  return placed.games
 }
 
 export const subscribeSeason = listeners.add
@@ -60,6 +67,6 @@ export async function refreshSeason(): Promise<void> {
   if (canonicalJson(season) === canonicalJson(keptSeason())) return
   writeKept(localStorageOrNull(), CLOCK_SEASON_KEY, season, read)
   kept = season
-  games = null
+  placed = null
   listeners.notify()
 }

@@ -105,4 +105,21 @@ describe("CLS2: Clock keeps the last season home gave, and keeps it when home do
     await first
     expect(season.seasonGames()).toEqual([])
   })
+
+  it("places the games again when the phone's time zone changes", async () => {
+    const zone = process.env.TZ
+    try {
+      process.env.TZ = "America/Los_Angeles"
+      home.next = answered(SEASON)
+      const season = await import("@/lib/clock/season-home")
+      await season.refreshSeason()
+      const west = season.seasonGames()[0]?.kickoff ?? 0
+      process.env.TZ = "America/New_York"
+      // 13:25 in Los Angeles is 16:25 in New York.
+      expect(season.seasonGames()[0]?.kickoff).toBe(west + 3 * 60)
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
+  })
 })
