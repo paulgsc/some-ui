@@ -230,10 +230,12 @@ function sleepSteps(
       },
     },
   }
+  // The next thing said may come after the window: a lie-in said live is ended by it all the same.
+  const saidLive = checkIns.filter((c) => c.until === undefined)
   const ends = new Map<CheckIn, { end: Minute; said: boolean }>()
   for (const c of live) {
     let next: Minute | null = null
-    for (const o of live)
+    for (const o of saidLive)
       if (o !== c && o.from > c.from) next = Math.min(next ?? o.from, o.from)
     for (const r of recorded)
       if (r.from >= c.from) next = Math.min(next ?? r.from, r.from)

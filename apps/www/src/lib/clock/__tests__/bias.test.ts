@@ -386,6 +386,15 @@ describe("CLB1: a lie-in past the window is looked on to its end", () => {
     expect(on(k, SAT, "sleep.offWake")[0]?.bias).toBe(270)
   })
 
+  it("said live, 02:00 then up at 12:30: measured as the recalled one is", () => {
+    const k = known([
+      said({ from: at(SAT, 2), kind: "sleep" }),
+      said({ from: at(SAT, 12, 30), kind: "other" }),
+    ])
+    expect(on(k, SAT, "sleep.offMinutes")[0]?.bias).toBe(630 - 420)
+    expect(on(k, SAT, "sleep.offWake")[0]?.bias).toBe(270)
+  })
+
   it("still asleep at the longest a night runs: not measured", () => {
     const k = known([lie(at(SAT, 2) + P.tune.longestNight + 60)])
     expect([
