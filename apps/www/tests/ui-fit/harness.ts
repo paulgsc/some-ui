@@ -12,7 +12,7 @@ import { createReadStream, existsSync, statSync } from "node:fs"
 import { createServer, type Server } from "node:http"
 import { dirname, extname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { holdStill, type Tap } from "@tests/layout-invariants/stays-put"
 
 import type { FitActions } from "./phone-page/fit-actions"
@@ -443,6 +443,12 @@ export type Walk = {
   readonly ready?: string | RegExp | null
   /** Opens on an empty phone: what an earlier walk kept is gone. */
   readonly freshStorage?: boolean
+  /**
+   * The page's clock, held at this time (ms since the epoch) from before it
+   * loads, so only the walk moves it (`passes`), however long the walk
+   * itself takes; its timers still run. The real clock when absent.
+   */
+  readonly clock?: number
 }
 
 /**
@@ -476,10 +482,15 @@ export async function expectFitsPhone(
 export async function open(
   page: Page,
   url: string,
-  { ready, freshStorage = false }: Pick<Walk, "ready" | "freshStorage"> = {}
+  {
+    ready,
+    freshStorage = false,
+    clock,
+  }: Pick<Walk, "ready" | "freshStorage" | "clock"> = {}
 ): Promise<Array<string>> {
   const errors: Array<string> = []
   page.on("pageerror", (error) => errors.push(error.message))
+  if (clock !== undefined) await page.clock.setFixedTime(clock)
   await page.goto(url, { waitUntil: "load" })
   if (freshStorage) {
     await page.evaluate(() => localStorage.clear())
@@ -520,6 +531,40 @@ export const happens = (action: string, does: string, arg?: unknown): Tap => ({
       },
       [action, arg] as const
     )
+  },
+})
+
+/**
+ * `ms` pass on the page's clock, held by the walk (`Walk.clock`): it jumps
+ * at once, and what reads it on its next tick (a take's cap, a stop on
+ * quiet, Undo's moment) sees the time gone by: it waits out two ticks of
+ * the page's slowest clock (500 ms), then for `then` to find what it says,
+ * showing or, with `hidden`, gone.
+ */
+export const passes = (
+  ms: number,
+  does: string,
+  {
+    then,
+    hidden = false,
+    reflows,
+  }: {
+    then: (page: Page) => Locator
+    hidden?: boolean
+    reflows?: string
+  }
+): Tap => ({
+  does,
+  ...(reflows === undefined ? {} : { reflows }),
+  act: async (page): Promise<void> => {
+    const now = await page.evaluate(() => Date.now())
+    await page.clock.setFixedTime(now + ms)
+    // Two of the recorder's 500 ms page ticks, so whatever reads the clock
+    // has read the new time before anything moves it again.
+    await page.waitForTimeout(1_100)
+    await then(page)
+      .first()
+      .waitFor({ state: hidden ? "hidden" : "visible" })
   },
 })
 
