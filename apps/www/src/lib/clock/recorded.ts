@@ -43,7 +43,7 @@ export function recordedOf(
     // On the phone's wall clock, as everything Clock shows is: from the
     // minute it started through the minute it was last left, at least that
     // one. Across a change of the clocks that is the minutes the wall showed,
-    // so Now never shows it after it was left; the hour the clocks repeat can
+    // so Now never shows it past the minute it was left; the hour the clocks repeat can
     // put its end before its start, and it then covers its first minute.
     const from = minuteOf(new Date(fromMs))
     const minutes = Math.max(1, minuteOf(new Date(untilMs)) - from + 1)
