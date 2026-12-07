@@ -380,11 +380,12 @@ type Open =
 export const ClockFacts = (): JSX.Element => {
   const { now, known, policy } = useClockKnown()
   const { facts } = known
-  const learnt = useMemo(
-    () => learned(known, policy, now),
-    [known, policy, now]
-  )
   const today = dayOf(now)
+  // Keyed on the day, not the minute: `learned` reads at the day's start.
+  const learnt = useMemo(
+    () => learned(known, policy, today),
+    [known, policy, today]
+  )
   const [open, setOpen] = useState<Open>(null)
   const [said, setSaid] = useState<Said | null>(null)
   const close = (): void => setOpen(null)

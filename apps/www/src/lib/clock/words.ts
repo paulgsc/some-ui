@@ -472,7 +472,7 @@ export const CLOCK_WORDS = {
     accepted: (p: Proposal, hm: (m: Minute) => string): string =>
       `Clock now guesses ${guessedAs(p.param, p.to, hm)}. Plans made from now on use it; the ones already made stay as they were.`,
     declined: (p: Proposal, hm: (m: Minute) => string): string =>
-      `Clock keeps guessing ${guessedAs(p.param, p.from, hm)}. It won't ask this again until how far off it runs changes.`,
+      `Clock keeps guessing ${guessedAs(p.param, p.from, hm)}. It won't ask again while this run of weeks lasts. If a week breaks the run and it runs off again, it will.`,
   },
   /** A day's shift, from Facts (CLK5, CLK12). */
   shiftSheet: {

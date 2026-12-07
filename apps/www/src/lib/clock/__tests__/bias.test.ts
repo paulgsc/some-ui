@@ -182,6 +182,66 @@ describe("CLB1: a night before a day off gives its length and when the owner got
   })
 })
 
+describe("CLB1: only a night said is measured, never a nap or a doze in a night nobody said", () => {
+  const offOf = (k: Known): ReadonlyArray<Measured> => [
+    ...on(k, SAT, "sleep.offMinutes"),
+    ...on(k, SAT, "sleep.offWake"),
+  ]
+
+  it.each([
+    [
+      "only a nap recalled, after the guessed wake",
+      [
+        said({
+          from: at(SAT, 10, 30),
+          until: at(SAT, 11, 30),
+          kind: "sleep",
+          recordedAt: at(SAT, 12),
+        }),
+      ],
+    ],
+    [
+      "a doze said live late in the guess, the night before it not said",
+      [
+        said({ from: at(SAT, 6), kind: "sleep" }),
+        said({ from: at(SAT, 8), kind: "other" }),
+      ],
+    ],
+  ])("%s: not measured", (_, checkIns) => {
+    expect(offOf(known(checkIns))).toEqual([])
+  })
+
+  const night = said({
+    from: at(SAT, 0),
+    until: at(SAT, 9, 30),
+    kind: "sleep",
+    recordedAt: at(SAT, 10),
+  })
+
+  it.each([
+    [
+      "recalled",
+      said({
+        from: at(SAT, 10, 30),
+        until: at(SAT, 11, 30),
+        kind: "sleep",
+        recordedAt: at(SAT, 12),
+      }),
+    ],
+    [
+      "said live, its end never said",
+      said({ from: at(SAT, 10, 30), kind: "sleep" }),
+    ],
+  ])(
+    "a nap %s beside a night said: the night is measured, the nap left out",
+    (_, nap) => {
+      const k = known([night, nap])
+      expect(on(k, SAT, "sleep.offMinutes")[0]?.bias).toBe(150)
+      expect(on(k, SAT, "sleep.offWake")[0]?.bias).toBe(90)
+    }
+  )
+})
+
 describe("CLB1: winding down is measured by when the owner said something else", () => {
   // Home at 17:30 after a 09:00–17:00 shift; the guess runs to 18:30.
   it("leisure from getting home until practice said at 19:00: half an hour longer", () => {
@@ -210,6 +270,13 @@ describe("CLB1: winding down is measured by when the owner said something else",
     [
       "leisure that runs out with nothing after it",
       [said({ from: at(TUE, 17, 30), kind: "leisure" })],
+    ],
+    [
+      "leisure past its cap, the next thing said after a gap nobody said",
+      [
+        said({ from: at(TUE, 17, 30), kind: "leisure" }),
+        said({ from: at(TUE, 22), kind: "other" }),
+      ],
     ],
   ])("%s: not measured", (_, checkIns) => {
     expect(on(known(checkIns), TUE, "windDownMinutes")).toEqual([])

@@ -239,7 +239,7 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     ).toBeTruthy()
   })
 
-  it("not now keeps the decline, says the guess stays, and asks no more", async () => {
+  it("not now keeps the decline, says the guess stays, and asks no more over this run", async () => {
     seed()
     await mount()
     const guesses = screen.getByRole("region", { name: W.facts.guesses })

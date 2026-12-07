@@ -78,7 +78,11 @@ export type ClockPolicy = {
     readonly leastMinutes: number
     /** A proposal moves a number by whole steps of this. */
     readonly stepMinutes: number
-    /** Whole weeks in a row a bias must hold, the same way, before Clock asks. */
+    /**
+     * Whole weeks in a row a bias must hold, the same way, before Clock asks.
+     * Home keeps a tune only with 3 or more (its own floor), so it may rise
+     * but not fall below 3 without home's shape moving first.
+     */
     readonly weeks: number
     /** Guesses measured in a week before its bias counts. */
     readonly perWeek: number

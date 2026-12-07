@@ -83,13 +83,13 @@ describe("CLB2: a proposal stands on a run of whole weeks off the same way, at l
     expect(propose([-40, -50, -45])).toMatchObject({ to: 315, bias: -45 })
   })
 
-  it("runOf says when a run reaches back to the first week read", () => {
-    expect(runOf(weeks(60, 60, 60), LEAST)?.open).toBe(true)
-    expect(runOf(weeks(0, 60, 60, 60), LEAST)?.open).toBe(false)
+  it("runOf is the weeks back to the first that breaks the run", () => {
+    expect(runOf(weeks(60, 60, 60), LEAST)).toHaveLength(3)
+    expect(runOf(weeks(0, 60, 60, 60), LEAST)?.[0]?.start).toBe(7)
   })
 })
 
-describe("CLB2: a declined proposal is not asked again until the bias changes", () => {
+describe("CLB2: not now holds back only the run of weeks it was said over", () => {
   // Weeks 7–21 ran an hour over; the owner said no on day 29, the week after.
   const asked = propose([0, 60, 60, 60])
   if (asked === null) throw new Error("fixture")
@@ -100,19 +100,30 @@ describe("CLB2: a declined proposal is not asked again until the bias changes", 
     expect(propose([0, 60, 60, 90, 90, 90], no)).toBeNull()
   })
 
-  it("not at the same move, even over a new run", () => {
-    expect(propose([0, 60, 60, 60, 60, 0, 60, 60, 60], no)).toBeNull()
+  it("a run reaching back past the weeks read, from before the no, is the same run: not asked", () => {
+    expect(propose([90, 90, 90, 90, 90, 90], no)).toBeNull()
   })
 
-  it("a new run with a different move is asked", () => {
+  it("a new run, after a week that broke the streak, is asked, even at the same move", () => {
+    expect(propose([0, 60, 60, 60, 60, 0, 60, 60, 60], no)).toMatchObject({
+      to: asked.to,
+      weeks: 3,
+    })
     expect(propose([0, 60, 60, 60, 60, 0, 90, 90, 90], no)).toMatchObject({
       to: 450,
       weeks: 3,
     })
   })
 
-  it("a run reaching back past the weeks read may be the one declined: not asked", () => {
-    expect(propose([90, 90, 90, 90, 90, 90], no)).toBeNull()
+  it("a run that started after the no is asked once it fills every week read", () => {
+    // Said no in the week before the first week read; the run since fills all twelve.
+    const before = answered(asked, "declined", -3)
+    expect(
+      propose(
+        Array.from({ length: 12 }, () => 60),
+        before
+      )
+    ).toMatchObject({ to: asked.to, weeks: 12 })
   })
 
   it("an accepted one gates nothing: the weeks are read against the moved number", () => {
@@ -142,7 +153,7 @@ describe("CLB2: what Clock has learned, from what was said, week by week", () =>
   }
 
   it("says how far off the work-day sleep ran lately, and proposes the move", () => {
-    const sleep = learned(known, P, at(MON, 12)).find(
+    const sleep = learned(known, P, MON).find(
       (l) => l.param === "sleep.workdayMinutes"
     )
     expect(sleep?.lately).toBe(120)
@@ -150,7 +161,7 @@ describe("CLB2: what Clock has learned, from what was said, week by week", () =>
   })
 
   it("reads nothing it wasn't told: the other numbers have no lately and no proposal", () => {
-    for (const l of learned(known, P, at(MON, 12)))
+    for (const l of learned(known, P, MON))
       if (l.param !== "sleep.workdayMinutes")
         expect([l.lately, l.proposal]).toEqual([null, null])
   })

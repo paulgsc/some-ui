@@ -9,14 +9,13 @@
  * in breaks it. It moves the number by the run's mean bias, in whole steps of
  * `tune.stepMinutes`, from the number Clock guesses with now.
  *
- * **A decline** (the newest tune of the number, "declined") stops the same
- * proposal until the bias changes, which here means both:
- *
- * - **a different move:** the proposal's `to` is not the one declined; and
- * - **a new run of weeks:** the run started after the last whole week before
- *   the decline was said, so the weeks the owner said no over are not in it.
- *   A run reaching back to the first week Clock reads may have started
- *   earlier, so it is taken as the same run.
+ * **A decline** (the newest tune of the number, "declined") is "not now": it
+ * holds back the run of weeks it was said over, and only that run. The run
+ * now is that one when its first week is no later than the last whole week
+ * before the decline was said, as the run declined ran up to that week. A
+ * run that starts later is a new one, after a week that broke the streak,
+ * and asks again, even for the same move. A decline older than the weeks
+ * Clock reads holds nothing back: twelve weeks on, the owner is asked again.
  *
  * An accepted tune needs no rule: the weeks are read against the moved number
  * (`bias.ts`), so they propose only what is still off.
@@ -30,8 +29,8 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import type { TunedParam } from "@/lib/clock/tune"
 import { fits, TUNED, TUNED_PARAMS } from "@/lib/clock/tune"
-import type { Minute, PredictorId, Tune } from "@/lib/clock/types"
-import { dayOf } from "@/lib/clock/types"
+import type { Day, PredictorId, Tune } from "@/lib/clock/types"
+import { DAY, dayOf } from "@/lib/clock/types"
 import { weekStart } from "@/lib/clock/week"
 
 export type Proposal = {
@@ -47,11 +46,7 @@ export type Proposal = {
 export function runOf(
   weeks: ReadonlyArray<WeekBias>,
   least: number
-): {
-  readonly weeks: ReadonlyArray<WeekBias>
-  /** It reaches the first week read, so it may have started before. */
-  readonly open: boolean
-} | null {
+): ReadonlyArray<WeekBias> | null {
   const last = weeks.at(-1)?.bias ?? null
   if (last === null || Math.abs(last) < least) return null
   const sign = Math.sign(last)
@@ -61,7 +56,7 @@ export function runOf(
     if (b === null || Math.sign(b) !== sign || Math.abs(b) < least) break
     i--
   }
-  return { weeks: weeks.slice(i), open: i === 0 }
+  return weeks.slice(i)
 }
 
 /** The move Clock proposes for `param` from its whole weeks, or null. */
@@ -73,25 +68,23 @@ export function proposalOf(
 ): Proposal | null {
   const { leastMinutes, stepMinutes } = policy.tune
   const run = runOf(weeks, leastMinutes)
-  if (run === null || run.weeks.length < policy.tune.weeks) return null
+  if (run === null || run.length < policy.tune.weeks) return null
   const bias = Math.round(
-    run.weeks.reduce((n, w) => n + (w.bias ?? 0), 0) / run.weeks.length
+    run.reduce((n, w) => n + (w.bias ?? 0), 0) / run.length
   )
   const from = TUNED[param].read(policy)
   const to = from + Math.round(bias / stepMinutes) * stepMinutes
   if (to === from || !fits(param, to)) return null
   const said = known.tunes.newest.get(param)
-  if (said?.decision === "declined") {
-    const before = weekStart(said.day, -1)
-    const start = run.weeks[0]?.start ?? before
-    if (said.to === to || run.open || start <= before) return null
-  }
+  // Not now: not over the run it was said over, which ran up to the week before.
+  if (said?.decision === "declined" && run[0].start <= weekStart(said.day, -1))
+    return null
   return {
     predictor: TUNED[param].predictor,
     param,
     from,
     to,
-    weeks: run.weeks.length,
+    weeks: run.length,
     bias,
   }
 }
@@ -116,14 +109,19 @@ function latelyOf(
   return Math.round(mean / step) * step || 0
 }
 
-/** Each number Clock's guesses learn, as Clock knows it at `now` and guesses with `policy`. */
+/**
+ * Each number Clock's guesses learn, as Clock knows it on `today` and guesses
+ * with `policy`. Read at the day's start, so it holds all day: the minute
+ * matters only to a night or wind-down of the last whole week whose window
+ * runs into this one, which waits for the next day instead of the next minute.
+ */
 export function learned(
   known: Known,
   policy: ClockPolicy,
-  now: Minute
+  today: Day
 ): ReadonlyArray<Learned> {
-  const { first, last } = weeksRead(dayOf(now))
-  const measured = measure(known, policy, now, first, last + 7)
+  const { first, last } = weeksRead(today)
+  const measured = measure(known, policy, today * DAY, first, last + 7)
   const lately = last + 7 - 7 * policy.tune.weeks
   return TUNED_PARAMS.map((param) => ({
     param,

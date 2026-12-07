@@ -30,6 +30,20 @@
  * A guess clipped by a fact (a shift, an event, a game) is not measured
  * either, as it was not the guess's own length.
  *
+ * **Only a night said.** A minute nothing was said over is not taken as
+ * awake: not before the first thing said, nor once a live check-in has run
+ * past its own end. So the night must meet the guess, and what was said must
+ * bound it there: a run of sleep with nothing said beside it during the
+ * guess, or a sleep said live with no end said anywhere in the guess, may be
+ * a nap or a doze in a night nobody said, and is not measured. A nap beside
+ * a night said is left out, as the night meets the guess the most.
+ *
+ * **Daylight saving.** Minutes are the wall clock's, so a night across a
+ * change of the clocks measures an hour off what was slept. It is accepted:
+ * one night at each change, which moves a week's mean past the 30-minute bar
+ * (`tune.leastMinutes`) only in a week of few nights said, and a move needs
+ * `tune.weeks` such weeks in a row.
+ *
  * **Live and recalled.** A guess is "recalled" when any span said afterwards
  * gives part of it, and keeps its lag: the longest `recordedAt − from` of
  * those spans. A recall said within `tune.freshLag` (a day) weighs as a live
@@ -148,10 +162,17 @@ function nearOf(world: World, window: Span): World {
   }
 }
 
+/**
+ * A step of a night's window: said as sleep, said as anything else, a sleep
+ * said live whose end nobody said (`unsure`), or nothing said (`unsaid`):
+ * neither before nor after a live check-in's own end, nor under a span or a
+ * recorded session.
+ */
 type SleepStep =
   | { readonly k: "sleep"; readonly by: CheckIn }
   | { readonly k: "awake" }
   | { readonly k: "unsure" }
+  | { readonly k: "unsaid" }
 
 /**
  * Each step of `window` as sleep or not, with the night's live end read as
@@ -231,8 +252,9 @@ function sleepSteps(
       )
         last = c
     const end = last === null ? undefined : ends.get(last)
+    // Nothing said here, or the last live check-in ran past its own end: not said as awake.
     if (last === null || end === undefined || m >= end.end)
-      out.push({ m, step: { k: "awake" } })
+      out.push({ m, step: { k: "unsaid" } })
     else if (last.kind !== "sleep") out.push({ m, step: { k: "awake" } })
     else
       out.push({
@@ -255,7 +277,8 @@ function nightOf(
   }
   if (window.until > world.now) return null
   const all = sleepSteps(window, world, factAt)
-  if (all.some((s) => s.step.k === "unsure")) return null
+  // A sleep said whose end nobody said, during the guess: the night may be it.
+  if (all.some((s) => s.step.k === "unsure" && covers(guess, s.m))) return null
   const runs: Array<{
     span: { from: Minute; until: Minute }
     by: Array<CheckIn>
@@ -277,12 +300,37 @@ function nightOf(
     Math.min(r.until, guess.until) - Math.max(r.from, guess.from)
   let night: (typeof runs)[number] | undefined
   for (const r of runs)
-    if (night === undefined || meets(r.span) > meets(night.span)) night = r
+    if (
+      meets(r.span) > 0 &&
+      (night === undefined || meets(r.span) > meets(night.span))
+    )
+      night = r
   if (night === undefined) return null
   // A night that reaches the window's edge may run past it: its end is not seen.
   if (night.span.from <= window.from || night.span.until >= window.until)
     return null
+  if (!boundedBySaid(night.span, guess, all)) return null
   return night
+}
+
+/**
+ * Whether what was said bounds `run` within `guess`, from the step either
+ * side of it: a sleep whose end wasn't said may be the same night, and
+ * nothing said during the guess may be the night too, so the run may be only
+ * a nap or a doze in it. (A sleep without its end within the guess already
+ * left the night unmeasured.)
+ */
+function boundedBySaid(
+  run: Span,
+  guess: Span,
+  all: ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }>
+): boolean {
+  const at = new Map(all.map((s) => [s.m, s.step.k]))
+  const said = (m: Minute): boolean => {
+    const k = at.get(m)
+    return k !== "unsure" && !(k === "unsaid" && covers(guess, m))
+  }
+  return said(run.from - STEP) && said(run.until)
 }
 
 type Wind = "wind" | "else" | "none" | "unsure"

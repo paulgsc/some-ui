@@ -57,11 +57,18 @@ describe("CLB3: a tune record reads back as one, with exactly its shape", () => 
     expect(isClockRecord(JSON.parse(JSON.stringify(tune("a", T1))))).toBe(true)
   })
 
+  it("reads back at any whole number of weeks, so the policy's can move", () => {
+    const r = tune("a", T1)
+    for (const weeks of [1, 2, 520])
+      expect(isClockRecord({ ...r, body: { ...r.body, weeks } })).toBe(true)
+  })
+
   it.each([
     ["no move", { from: 360, to: 360 }],
     ["a number not whole", { to: 420.5 }],
     ["a policy before the first", { policy: 0 }],
-    ["fewer than three weeks", { weeks: 2 }],
+    ["no weeks", { weeks: 0 }],
+    ["a part of a week", { weeks: 2.5 }],
     ["more than ten years of weeks", { weeks: 521 }],
     ["another answer", { decision: "maybe" }],
     ["an unknown predictor", { predictor: "mood" }],

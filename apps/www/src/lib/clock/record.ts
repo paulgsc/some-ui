@@ -190,8 +190,12 @@ const BODY: {
     v.from !== v.to &&
     int(v.policy) &&
     v.policy >= 1 &&
+    // Any whole number of weeks up to ten years, so the policy's `tune.weeks`
+    // can move. The phone only ever sends the policy's, three today; home's
+    // shape holds 3..520, with 3 as its own floor, so a policy lowered below
+    // it is refused on home, never here.
     int(v.weeks) &&
-    v.weeks >= 3 &&
+    v.weeks >= 1 &&
     v.weeks <= 520 &&
     int(v.bias) &&
     isDecision(v.decision),
