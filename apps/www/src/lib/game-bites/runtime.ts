@@ -28,6 +28,10 @@
  *
  * The store wakes itself when the earliest hold runs out, so the voice lane
  * copies a bite whose Undo closed with nobody on the screen.
+ *
+ * Where each bite is across all of these is one closed union
+ * (`./lifecycle`, `places`), and what the store offers (`ready`, `unkept`)
+ * is read from it.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { openRecord, writeRecord } from "@some-ui/core-utils"
@@ -35,8 +39,10 @@ import type { BiteStore, KeptBite, StoredBite } from "@some-ui/game-week"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 
+import type { BitePlace } from "./lifecycle"
+import { placesOf } from "./lifecycle"
 import type { GameBitesEvent } from "./model"
-import { isReady, parseGameBites, stepGameBites } from "./model"
+import { parseGameBites, stepGameBites } from "./model"
 
 const STORAGE_KEY = "some-ui:game-bites"
 const QUARANTINE_PREFIX = "some-ui:game-bites.unreadable."
@@ -73,6 +79,8 @@ export type GameBites = BiteStore & {
   letGo: (homeHolds: ReadonlySet<string>) => Promise<boolean>
   /** Bites the phone could not keep yet, held by this page load. */
   unkept: () => number
+  /** Where each bite on this phone is (`./lifecycle`), once each. */
+  places: () => ReadonlyArray<BitePlace>
   audio: (id: string) => Promise<Blob | null>
 }
 
@@ -106,6 +114,25 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   let cancelRetry: (() => void) | null = null
   /** Bites whose audio this page load has already let go. */
   const letGone = new Set<string>()
+  /** The bites whose audio is on the shelf, once read (`recover`); kept as this page load puts and removes. */
+  let shelved: Set<string> | null = null
+
+  const onShelf = (ids: ReadonlyArray<string>, on: boolean): void => {
+    for (const id of ids)
+      if (on) shelved?.add(id)
+      else shelved?.delete(id)
+  }
+
+  const places = (): ReadonlyArray<BitePlace> =>
+    placesOf(
+      {
+        record: bites,
+        keeping: readKeeping(),
+        unkept: held.map(({ bite }) => bite),
+        shelved,
+      },
+      ports.now()
+    )
 
   const notify = (): void => {
     for (const listener of listeners) listener()
@@ -183,10 +210,12 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     }
     try {
       await shelf.put(bite.id, audio)
+      onShelf([bite.id], true)
       try {
         apply({ kind: "kept", bite })
       } catch (error) {
         await shelf.remove([bite.id])
+        onShelf([bite.id], false)
         throw error
       }
     } finally {
@@ -253,10 +282,12 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    */
   async function recover(): Promise<void> {
     const notes = readKeeping()
+    const read = new Set(await shelf.ids())
+    // What this page load put or removed while the shelf was read stands.
+    shelved = shelved === null ? read : new Set([...read, ...shelved])
     if (!writable || notes.length === 0) return
-    const shelved = new Set(await shelf.ids())
     const found = notes.filter(
-      (bite) => shelved.has(bite.id) && !bites.some(({ id }) => id === bite.id)
+      (bite) => read.has(bite.id) && !bites.some(({ id }) => id === bite.id)
     )
     if (found.length > 0) writeBites([...bites, ...found])
     writeKeeping([])
@@ -275,9 +306,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       (bite) => bite.homeSince !== undefined && !letGone.has(bite.id)
     )
     if (due.length === 0) return
-    const shelved = new Set(await shelf.ids())
-    const ids = due.map(({ id }) => id).filter((id) => shelved.has(id))
+    const onIt = new Set(await shelf.ids())
+    const ids = due.map(({ id }) => id).filter((id) => onIt.has(id))
     if (ids.length > 0) await shelf.remove(ids)
+    onShelf(ids, false)
     for (const { id } of due) letGone.add(id)
   }
 
@@ -301,8 +333,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       }
     },
     ready: () =>
-      bites.filter(
-        (bite) => bite.homeSince === undefined && isReady(bite, ports.now())
+      places().flatMap((place) =>
+        place.kind === "on-its-way" ? [place.bite] : []
       ),
     letGo: (homeHolds) =>
       inTurn(async () => {
@@ -316,7 +348,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         })
         return false
       }),
-    unkept: () => held.length,
+    unkept: () => places().filter(({ kind }) => kind === "unkept").length,
+    places,
     isKept: (id) => bites.some((bite) => bite.id === id),
     audio: (id) => shelf.get(id),
     keep: (bite, audio) =>
@@ -356,6 +389,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         }
         apply({ kind: "undone", id })
         await shelf.remove([id])
+        onShelf([id], false)
       }),
   }
 }
