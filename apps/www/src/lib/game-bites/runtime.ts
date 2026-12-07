@@ -6,8 +6,8 @@
  *
  * A bite counts as kept only once both are written: the audio first, then
  * the record that names it, and audio the record could not name is taken
- * back (but #3733: when a reader or the store's wake throws once the
- * record is written, audio the record names is taken back too). A bite the
+ * back; once the record is written, a reader or the store's wake that
+ * fails is said to the log, and the keep stands (#3733). A bite the
  * phone could not keep is held here, by the store and not by the screen
  * that recorded it, and tried again on a timer and whenever the page comes
  * back, for as long as the page is loaded (`unkept`); Undo,
@@ -36,10 +36,7 @@
  * Where each bite is across all of these is one closed union
  * (`./lifecycle`, `places`); `ready` and `unkept` are its on-its-way bites
  * and its held ones, read straight from the stores (the walk in
- * `__tests__/lifecycle.test.ts` holds them to the union). Until #3733, a
- * reader or the wake that throws once a keep's record is written leaves
- * that bite both kept and held, which `unkept` counts and `places` shows
- * only as kept.
+ * `__tests__/lifecycle.test.ts` holds them to the union).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -183,8 +180,16 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       ports.now()
     )
 
+  /**
+   * Tells the readers. One that fails is said to the log, never thrown to
+   * the store's own work: a keep it follows stands (#3733).
+   */
   const notify = (): void => {
-    listeners.notify()
+    try {
+      listeners.notify()
+    } catch (error) {
+      reportFailure({ port: "game bites readers", error: toIntentError(error) })
+    }
   }
 
   /** Runs `work` after every call made before it. */
@@ -196,20 +201,28 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     return turn
   }
 
-  /** Wakes the listeners when the earliest hold still to come runs out. */
+  /**
+   * Wakes the listeners when the earliest hold still to come runs out. A
+   * timer that can't be set is said to the log, never thrown (#3733): the
+   * next write, or the page coming back, sets it again.
+   */
   function wakeAtNextHold(): void {
-    cancelWake?.()
-    cancelWake = null
-    const now = ports.now()
-    const next = Math.min(
-      ...bites.map(({ holdUntil }) => holdUntil).filter((at) => at > now)
-    )
-    if (!Number.isFinite(next)) return
-    cancelWake = ports.after(next - now, () => {
+    try {
+      cancelWake?.()
       cancelWake = null
-      notify()
-      wakeAtNextHold()
-    })
+      const now = ports.now()
+      const next = Math.min(
+        ...bites.map(({ holdUntil }) => holdUntil).filter((at) => at > now)
+      )
+      if (!Number.isFinite(next)) return
+      cancelWake = ports.after(next - now, () => {
+        cancelWake = null
+        notify()
+        wakeAtNextHold()
+      })
+    } catch (error) {
+      reportFailure({ port: "game bites wake", error: toIntentError(error) })
+    }
   }
 
   function writeBites(next: ReadonlyArray<StoredBite>): void {
@@ -222,13 +235,15 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       throw new BiteRefusedError("storage would not keep it")
     }
     bites = next
+    // Written: the record names it from here, and neither of these throws
+    // back to the keep to take its audio back (#3733).
     wakeAtNextHold()
     notify()
   }
 
   /**
    * Steps the record and writes it; throws, changing nothing, if either
-   * refuses (but #3733: a reader or the wake that throws after the write).
+   * refuses.
    */
   function apply(event: GameBitesEvent): void {
     const next = stepGameBites(bites, event, ports.now())
@@ -303,8 +318,8 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   }
 
   /**
-   * Keeps `bite` and its audio, both or neither, and throws only if neither
-   * (but #3733), the bite held here first, so it is never in no store
+   * Keeps `bite` and its audio, both or neither, and throws only if neither,
+   * the bite held here first, so it is never in no store
    * (`./lifecycle`).
    */
   async function keepNow(bite: KeptBite, audio: Blob): Promise<void> {
@@ -327,8 +342,7 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       await shelf.put(bite.id, audio)
       onShelf([bite.id], true)
       try {
-        // Kept the same moment it stops being held, so it is in one store
-        // (unless a reader or the wake then throws, #3733).
+        // Kept the same moment it stops being held, so it is in one store.
         unhold(bite.id)
         apply({ kind: "kept", bite })
       } catch (error) {
