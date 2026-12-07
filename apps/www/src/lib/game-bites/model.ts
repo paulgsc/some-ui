@@ -111,6 +111,12 @@ function isBite(value: unknown): value is StoredBite {
   )
 }
 
+/** One bite as `JSON.stringify` wrote it, or null for one this build cannot read. */
+export function readBite(raw: string): StoredBite | null {
+  const value = jsonOf(raw)
+  return isBite(value) ? value : null
+}
+
 /**
  * The stored record entry by entry (GB2): every bite this build can read,
  * `whole` when that is all of them; null for a value that is not a list.

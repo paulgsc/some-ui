@@ -22,6 +22,10 @@ type MemoryStore = BiteStore & {
   /** Bites a keep refused, as the store holds them to try again. */
   held: Map<string, KeptBite>
   failKeep: boolean
+  /** A refused keep could still save the bite on the phone. */
+  saves: boolean
+  /** What `undo` answers: thrown away, too late, or refused by the phone. */
+  undoAs: "undone" | "on-its-way" | "refused"
   /** What `amend` answers for a bite it knows. */
   amendAs: "noted" | "on-its-way"
   /** A later try keeps every held bite, and the listeners hear of it. */
@@ -34,19 +38,23 @@ function memoryStore(failKeep = false): MemoryStore {
     kept: new Map(),
     held: new Map(),
     failKeep,
+    saves: false,
+    undoAs: "undone",
     amendAs: "noted",
     retry(): void {
       for (const [id, bite] of store.held) store.kept.set(id, bite)
       store.held.clear()
       for (const listener of listeners) listener()
     },
-    keep: (bite): Promise<void> => {
+    keep: (bite): Promise<"kept" | "saved"> => {
       if (store.failKeep) {
         store.held.set(bite.id, bite)
-        return Promise.reject(new Error("full"))
+        return store.saves
+          ? Promise.resolve("saved")
+          : Promise.reject(new Error("full"))
       }
       store.kept.set(bite.id, bite)
-      return Promise.resolve()
+      return Promise.resolve("kept")
     },
     amend: (id, fields, holdUntil): Promise<"noted" | "on-its-way"> => {
       const bite = store.kept.get(id)
@@ -56,10 +64,13 @@ function memoryStore(failKeep = false): MemoryStore {
       return Promise.resolve(store.amendAs)
     },
     release: () => Promise.resolve(),
-    undo: (id): Promise<void> => {
+    undo: (id): Promise<"undone" | "on-its-way"> => {
+      if (store.undoAs === "refused")
+        return Promise.reject(new Error("blocked"))
+      if (store.undoAs === "on-its-way") return Promise.resolve("on-its-way")
       store.kept.delete(id)
       store.held.delete(id)
-      return Promise.resolve()
+      return Promise.resolve("undone")
     },
     audio: (id) =>
       Promise.resolve(store.kept.has(id) ? new Blob(["said"]) : null),
@@ -184,6 +195,23 @@ describe("createGameWeek", () => {
     detach()
   })
 
+  it("says a bite the store could only save on the phone is saved there", async () => {
+    vi.useFakeTimers()
+    const store = memoryStore(true)
+    store.saves = true
+    const runtime = createGameWeek(ports(store))
+    const detach = runtime.attach()
+    runtime.dispatch({ type: "say", said: { how: "said-first" } })
+    await vi.advanceTimersByTimeAsync(0)
+    runtime.dispatch({ type: "done" })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runtime.getSnapshot().keeping).toMatchObject([
+      { id: "bite-1", held: true },
+    ])
+    expect(runtime.getSnapshot().notice).toBe(NOTICES.savedNotKept)
+    detach()
+  })
+
   it("offers Undo on a bite the store holds, and hears when a later try keeps it", async () => {
     vi.useFakeTimers()
     const store = memoryStore(true)
@@ -207,6 +235,27 @@ describe("createGameWeek", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(store.kept.size).toBe(0)
     detach()
+  })
+
+  it("says why an Undo didn't throw the bite away: too late, or the phone wouldn't", async () => {
+    vi.useFakeTimers()
+    for (const [undoAs, notice] of [
+      ["on-its-way", NOTICES.tooLateToUndo],
+      ["refused", NOTICES.notUndone],
+    ] as const) {
+      const store = memoryStore()
+      store.undoAs = undoAs
+      const runtime = createGameWeek(ports(store))
+      const detach = runtime.attach()
+      runtime.dispatch({ type: "say", said: { how: "said-first" } })
+      await vi.advanceTimersByTimeAsync(0)
+      runtime.dispatch({ type: "done" })
+      await vi.advanceTimersByTimeAsync(0)
+      runtime.dispatch({ type: "undo" })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(runtime.getSnapshot().notice, undoAs).toBe(notice)
+      detach()
+    }
   })
 
   it("Undo throws away a bite the store still holds", async () => {
