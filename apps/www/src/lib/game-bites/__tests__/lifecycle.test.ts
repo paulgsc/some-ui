@@ -53,6 +53,8 @@ import { createGameBites } from "@/lib/game-bites/runtime"
 const T0 = Date.UTC(2026, 11, 7, 21)
 /** Where the store keeps its record (`../runtime`). */
 const RECORD = "some-ui:game-bites"
+/** Where it notes a bite whose audio is being written (`../runtime`). */
+const NOTES = "some-ui:game-bites.keeping"
 const HOLD_MS = 5_000
 
 const bite = (id: string, holdUntil: number): KeptBite => ({
@@ -155,6 +157,8 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   let count = 0
   /** The id of an entry a newer build just wrote, until the relaunch reads it. */
   let malformed: string | null = null
+  /** Which key that entry was written into. */
+  let malformedIn = RECORD
   /** What the store counted as unread before that entry was written. */
   let unreadBefore = 0
 
@@ -356,19 +360,31 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         break
       }
       case 10: {
-        // A newer build wrote an entry this one can't read, and this build
-        // opens next: a relaunch, below.
-        const raw = phone.storage.map.get(RECORD)
+        // A newer build wrote an entry this one can't read, in the record
+        // or in the keeping notes, and this build opens next: a relaunch,
+        // below. In the notes it sits beside a bite noted with its audio on
+        // the shelf, which recovery must not lose.
+        const into = pick(2) === 0 ? RECORD : NOTES
+        const raw = phone.storage.map.get(into)
         const entries: unknown = raw === undefined ? [] : JSON.parse(raw)
         if (Array.isArray(entries)) {
           unreadBefore = page.store.unread().bites
           malformed = `bad${String(n)}`
+          malformedIn = into
+          const noted: Array<unknown> = []
+          if (into === NOTES) {
+            count += 1
+            const id = `b${String(count)}`
+            said.add(id)
+            phone.audio.set(id, new Blob([id]))
+            noted.push(bite(id, clock.now() + HOLD_MS))
+          }
           phone.storage.map.set(
-            RECORD,
-            JSON.stringify([...entries, { id: malformed }])
+            into,
+            JSON.stringify([...entries, ...noted, { id: malformed }])
           )
         }
-        step = "a newer build's entry"
+        step = `a newer build's entry in the ${into === RECORD ? "record" : "notes"}`
         break
       }
       default: {
@@ -384,21 +400,35 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       page.kill()
       page = open()
       check(mid, `${label} (relaunch)`, true)
+      if (malformed !== null && pick(2) === 0) {
+        // Killed again partway through the new page's recovery of it.
+        const again = pick(10)
+        const during = await watch(
+          page.store.places(),
+          again,
+          `${label} (recovering)`,
+          true
+        )
+        trace.push(`killed again after ${String(again)} ticks of recovery`)
+        page.kill()
+        page = open()
+        check(during, `${label} (relaunch again)`, true)
+      }
       // The new page's recovery is the kill's too: a note whose audio never
       // reached the shelf is dropped there.
       await watch(page.store.places(), 20, `${label} (after the kill)`, true)
       if (malformed !== null) {
-        // Copied aside whole and counted; or, with storage full, left in
-        // the record untouched. Never dropped.
+        // Copied aside whole and counted; or, with storage full, left where
+        // it was written, untouched. Never dropped.
         const id = malformed
         const copied = [...phone.storage.map].some(
           ([key, value]) =>
-            key.startsWith(`${RECORD}.unreadable.`) && value.includes(id)
+            key.startsWith(`${malformedIn}.unreadable.`) && value.includes(id)
         )
         // Left only when storage takes nothing new, and so can't copy it.
         const left =
           phone.storage.full &&
-          phone.storage.map.get(RECORD)?.includes(id) === true
+          phone.storage.map.get(malformedIn)?.includes(id) === true
         // Counted: one more than before it was written.
         if (!(copied || left) || page.store.unread().bites <= unreadBefore)
           problems.push(`${label}: ${id} is dropped, or not counted`)
