@@ -24,14 +24,19 @@ function wakeOn(
 }
 
 /**
- * The most characters of a note a plan's label carries. The note itself is
+ * The most characters (code points) of a note a plan's label carries. The note itself is
  * kept whole in its own record; a kept plan repeats it in each run of its
  * label, so it is cut here to keep a day's plan far under home's cap.
  */
 const LABEL_NOTE_MAX = 60
 
-const labelOf = (note: string): string =>
-  note.length > LABEL_NOTE_MAX ? `${note.slice(0, LABEL_NOTE_MAX - 1)}…` : note
+/** `note`, cut by whole characters (never half an emoji) to fit a label. */
+function labelOf(note: string): string {
+  const chars = Array.from(note)
+  return chars.length > LABEL_NOTE_MAX
+    ? `${chars.slice(0, LABEL_NOTE_MAX - 1).join("")}…`
+    : note
+}
 
 const wholeWord = (note: string, words: ReadonlyArray<string>): boolean =>
   words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(note))
