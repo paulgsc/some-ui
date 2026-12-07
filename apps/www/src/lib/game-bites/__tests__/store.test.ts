@@ -21,7 +21,11 @@ import {
   stepGameBites,
 } from "@/lib/game-bites/model"
 import type { GameBites, GameBitesPorts } from "@/lib/game-bites/runtime"
-import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
+import {
+  createGameBites,
+  LONGEST_WAIT_MS,
+  RETRY_MS,
+} from "@/lib/game-bites/runtime"
 
 const T0 = Date.UTC(2026, 10, 1, 21)
 
@@ -1167,7 +1171,7 @@ describe("createGameBites", () => {
     stop()
     expect(heard).toBe(2)
     expect(store.ready().map(({ id }) => id)).toEqual(["b1", "b2"])
-    expect(said.length).toBeGreaterThan(0)
+    expect(said).toContain("game bites (wake)")
   })
 
   it("sets no wake for a bite on its way, however far back the clock goes (GWB25)", async () => {
@@ -1186,6 +1190,22 @@ describe("createGameBites", () => {
     })
     for (let i = 0; i < 20; i += 1) await Promise.resolve()
     expect(clock.nextAt()).toBeNull()
+  })
+
+  it("waits for a hold a clock set far back puts weeks away in steps a timer can take (GWB25)", async () => {
+    const storage = memoryStorage()
+    storage.map.set("some-ui:game-bites", JSON.stringify([bite("b1")]))
+    const start = T0 - 30 * 24 * 60 * 60 * 1000
+    const clock = fakeClock(start)
+    createGameBites({
+      storage,
+      shelf: memoryShelf(),
+      now: clock.now,
+      after: clock.after,
+      onVisibility: (): (() => void) => () => undefined,
+    })
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(clock.nextAt()).toBe(start + LONGEST_WAIT_MS)
   })
 
   it("sends a bite whose hold ran out though storage won't note it, and notes it at the next write (GWB25)", async () => {
