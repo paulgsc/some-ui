@@ -346,7 +346,7 @@ describe("keeping a bite (GW3, GW4)", () => {
     run(
       stopped(),
       { type: "taken", take: take(), id: "b1", at: T0 + 5_000 },
-      { type: "keepFailed", id: "b1" }
+      { type: "keepFailed", id: "b1", saved: false }
     ).state
 
   it("leaves a bite the store could not keep to the store, and says so", () => {
@@ -369,6 +369,19 @@ describe("keeping a bite (GW3, GW4)", () => {
     expect(step(late.state, { type: "undo" }).effects).toEqual([])
   })
 
+  it("says a bite the store could only save on the phone is saved, and kept once a try keeps it", () => {
+    const saved = run(
+      stopped(),
+      { type: "taken", take: take(), id: "b1", at: T0 + 5_000 },
+      { type: "keepFailed", id: "b1", saved: true }
+    ).state
+    expect(saved.notice).toBe(NOTICES.savedNotKept)
+    expect(saved.keeping).toEqual(failed().keeping)
+    expect(step(saved, { type: "kept", id: "b1" }).state.notice).toBe(
+      NOTICES.keptNow
+    )
+  })
+
   it("hears when a later try keeps a held bite, and leaves its Undo as it was", () => {
     const state = failed()
     const kept = step(state, { type: "kept", id: "b1" })
@@ -383,7 +396,7 @@ describe("keeping a bite (GW3, GW4)", () => {
       stopped(),
       { type: "taken", take: take(), id: "b1", at: T0 + 5_000 },
       { type: "clock", now: T0 + 5_000 + UNDO_MS },
-      { type: "keepFailed", id: "b1" }
+      { type: "keepFailed", id: "b1", saved: false }
     ).state
     expect(late.undo).toBeNull()
   })
@@ -508,7 +521,7 @@ describe("say it first", () => {
       recording({ how: "said-first" }),
       { type: "done" },
       { type: "taken", take: take(), id: "b2", at: T0 + 5_000 },
-      { type: "keepFailed", id: "b2" }
+      { type: "keepFailed", id: "b2", saved: false }
     )
     expect(phaseOf(s.state)).toBe("asking")
     expect(s.state.undo).toEqual({ id: "b2", until: null })
@@ -564,7 +577,7 @@ describe("say it first", () => {
       { type: "done" },
       { type: "taken", take: take(), id: "b2", at: T0 + 5_000 },
       { type: "answer", said: null },
-      { type: "keepFailed", id: "b2" }
+      { type: "keepFailed", id: "b2", saved: false }
     )
     // The amend left with the answer, after the keep: the store applies it
     // to the bite it holds.
@@ -637,7 +650,7 @@ describe("GB1: every bite keeps how it was chosen", () => {
   const LEFT: After = { stop: { type: "left" }, then: [], picked: null }
   const KEEP_FAILED: After = {
     stop: done,
-    then: [{ type: "keepFailed", id: "b9" }],
+    then: [{ type: "keepFailed", id: "b9", saved: false }],
     picked: null,
   }
 
@@ -658,7 +671,7 @@ describe("GB1: every bite keeps how it was chosen", () => {
     "a keep failed, then a pick": {
       stop: done,
       then: [
-        { type: "keepFailed", id: "b9" },
+        { type: "keepFailed", id: "b9", saved: false },
         { type: "answer", said: THIRD },
       ],
       picked: THIRD,

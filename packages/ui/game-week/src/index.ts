@@ -18,6 +18,7 @@ export type { HomeMessage } from "./lib/live-wire"
 export { helloText, pingText, readHome } from "./lib/live-wire"
 export type {
   BiteStore,
+  KeepOutcome,
   OutboxPort,
   OutboxView,
   Unread,

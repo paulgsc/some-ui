@@ -201,29 +201,31 @@ export function useVoiceHome(): KeptState {
  */
 
 /**
- * The view from the bites not kept yet, the kept bites, what home
- * answered, and whether they are sent.
+ * The view from the bites not kept yet (held in memory only, or saved on
+ * the phone), the kept bites, what home answered, and whether they are
+ * sent.
  */
 export function outboxView(
-  notKept: number,
+  held: Pick<OutboxView, "notKept" | "saved">,
   unread: Unread,
   bites: ReadonlyArray<StoredBite>,
   home: VoiceHomeState,
   sending: boolean | null
 ): OutboxView {
-  const held = new Set(home.held)
+  const homeHolds = new Set(home.held)
   const refused = new Set(home.refused.map(({ id }) => id))
   const since = bites.flatMap(({ homeSince }) =>
     homeSince === undefined ? [] : [homeSince]
   )
   return {
-    notKept,
+    notKept: held.notKept,
+    saved: held.saved,
     unread,
     // A bite the record says home holds never waits, even if home's
     // answers here were lost.
     waiting: bites.filter(
       ({ id, homeSince }) =>
-        homeSince === undefined && !held.has(id) && !refused.has(id)
+        homeSince === undefined && !homeHolds.has(id) && !refused.has(id)
     ).length,
     refused: bites.filter(({ id }) => refused.has(id)).length,
     sending,
@@ -244,6 +246,7 @@ let last: OutboxView | null = null
 function sameView(a: OutboxView, b: OutboxView): boolean {
   return (
     a.notKept === b.notKept &&
+    a.saved === b.saved &&
     a.unread.bites === b.unread.bites &&
     a.unread.whole === b.unread.whole &&
     a.waiting === b.waiting &&
@@ -258,7 +261,7 @@ export const gameOutbox: OutboxPort = {
   getSnapshot(): OutboxView {
     const bites = phoneGameBites()
     const next = outboxView(
-      bites.unkept(),
+      { notKept: bites.unkept(), saved: bites.parked() },
       bites.unread(),
       bites.getSnapshot(),
       phoneVoiceHome().getSnapshot(),
