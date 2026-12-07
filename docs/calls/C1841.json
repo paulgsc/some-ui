@@ -1,0 +1,12 @@
+{
+  "id": "C1841",
+  "made": "2026-12-07",
+  "by": "owner",
+  "paths": [
+    "server:crates/scenario_engine/src/read.rs",
+    "server:crates/scenario_engine/src/rules.rs"
+  ],
+  "chose": "A muffed kick the kickers recover is a turnover, and its unit is the kicking team's special teams, not its defense. The owner, 2026-12-07, verbatim in coordinator session session_01LDpdUGchrCRqpQdgD2fBZs: \"yes to the three big-play rules\", accepting the recommendations on server#1102 (issuecomment-7469817114).",
+  "undo": "Credit the recovery to the kicking team's defense and drop the turnover reading (server#1102 item 2); an engine bump re-matches past bites.",
+  "refs": ["server#1102", "server#1352", "#2074"]
+}

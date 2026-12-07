@@ -1,0 +1,12 @@
+{
+  "id": "C1840",
+  "made": "2026-12-07",
+  "by": "owner",
+  "paths": [
+    "server:crates/scenario_engine/src/read.rs",
+    "server:crates/scenario_engine/src/rules.rs"
+  ],
+  "chose": "A missed field goal returned for a touchdown is a big play, read as a kick return by the returning side. \"Field goals stay out\" covers only the kick itself; C967 makes every special-teams touchdown big. The owner, 2026-12-07, verbatim in coordinator session session_01LDpdUGchrCRqpQdgD2fBZs: \"yes to the three big-play rules\", accepting the recommendations on server#1102 (issuecomment-7469817114).",
+  "undo": "Read a missed field goal returned for a touchdown as no big play again (server#1102 item 1); an engine bump re-matches past bites.",
+  "refs": ["server#1102", "server#1352", "#2074"]
+}
