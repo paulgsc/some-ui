@@ -97,6 +97,8 @@ function device(): {
   readonly storage: MemoryStorage
   readonly audio: Map<string, Blob>
   shelfFull: boolean
+  /** Every key the shelf refused for want of room, while its page lived. */
+  readonly refused: Set<string>
   /** Room for a keeping note, none for the record (a write the size of it). */
   recordRefused: boolean
   /** The ports of one page load, dead once `kill` is called on them. */
@@ -108,6 +110,7 @@ function device(): {
     storage,
     audio,
     shelfFull: false,
+    refused: new Set<string>(),
     recordRefused: false,
     page: (): PagePorts => {
       let alive = true
@@ -132,7 +135,10 @@ function device(): {
         shelf: {
           put(id, blob): Promise<void> {
             if (!alive) return hang()
-            if (phone.shelfFull) return Promise.reject(new ShelfFullError())
+            if (phone.shelfFull) {
+              phone.refused.add(id)
+              return Promise.reject(new ShelfFullError())
+            }
             audio.set(id, blob)
             return Promise.resolve()
           },
@@ -348,10 +354,14 @@ async function walk(seed: number, steps: number): Promise<Walk> {
           keptOn.store
             .keep(bite(id, clock.now() + HOLD_MS), new Blob([id]))
             .catch(() => {
-              // A keep refused saves the bite on the shelf, so it fails
-              // only when the shelf has no room either: never because a
-              // reader or a timer threw after its record was written (#3733).
-              if (keptOn === page && !phone.shelfFull)
+              // A keep refused saves the bite on the shelf when it can, so
+              // it fails only when the shelf refused it room: never because
+              // a reader or a timer threw after its record was written (#3733).
+              if (
+                keptOn === page &&
+                !phone.refused.has(id) &&
+                !phone.refused.has(`parked:${id}`)
+              )
                 problems.push(
                   `${step}: ${id}'s keep failed with room on the shelf`
                 )
