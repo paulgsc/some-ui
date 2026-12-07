@@ -1,0 +1,18 @@
+{
+  "id": "C1822",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/voice-home/home.ts",
+    "apps/www/src/lib/home-link/kept-watch.ts"
+  ],
+  "chose": "A voice note home fails on is skipped for the rest of the run, so it holds back no other note; the drain keeps asking only at its named moments, with no timed retry.",
+  "options": [
+    "skip the failing note within the run, and keep the no-timer rule",
+    "add a foreground backoff timer for failed runs, for every lane, amending the drain's invariant",
+    "add a backoff timer for the voice lane alone"
+  ],
+  "gray": "GWB23 (#3722) asked for a timed retry, which docs/learner-data-authority.md's drain rule (never on a timer, no retry) forbids; whether to loosen that guard on home is a choice no check settles. Taken under the owner's standing word this run, go with the recommendations, as the coordinator relayed.",
+  "undo": "Remove VO1's skip in exchangeVoice; a timer would be a new call that moves this one and amends the drain's rule.",
+  "refs": ["#3722", "#2074"]
+}
