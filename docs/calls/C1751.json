@@ -1,0 +1,19 @@
+{
+  "id": "C1751",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/records.ts",
+    "apps/www/src/lib/home-link/clock.ts",
+    "apps/www/src/lib/home-link/clock-send.ts"
+  ],
+  "chose": "Clock keeps its records on the phone in the page's storage, as an append-only list (`appendList`), and sends each home through its own home-link lane, one PUT per record, as the written reflections and Rust Rounds' weeks go. Home is the store of record. The phone's SQLite database is not used: it holds copies of home's own tables for the phone's study screens, and has no path home.",
+  "options": [
+    "the page's storage and a home-link lane (the family the drain already holds)",
+    "the phone's SQLite database (#3705 as first written), with a new path from it to home",
+    "app events (`@/lib/app-events`), which forbid the words a note carries"
+  ],
+  "gray": "#3705 named the phone's SQLite database; reaching inward found the drain's lanes already do what Clock needs, and no check settles which store a new record uses.",
+  "undo": "Move `lib/clock/records` onto a device-backend table copied from home's `clock_record`, and keep the lane reading from it.",
+  "refs": ["#3705", "#3703"]
+}

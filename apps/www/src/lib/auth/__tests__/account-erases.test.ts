@@ -49,6 +49,7 @@ describe("what deleting the account says", () => {
       "How each recording ended",
       "Each week's engagement report",
       "Studio's time log",
+      "Clock's record",
       "What your phones share",
       "Sign-in",
     ])

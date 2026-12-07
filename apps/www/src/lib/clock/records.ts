@@ -1,0 +1,112 @@
+/**
+ * Clock's records on this phone (#3705, CLK2): an append-only list in the
+ * page's storage (`appendList`), each record added once and never rewritten
+ * or let go. Home keeps a copy of each (`lib/home-link/clock`). The viewer
+ * build's in-memory storage holds it there, so nothing is kept or sent.
+ */
+import {
+  assertNever,
+  canonicalJson,
+  createListeners,
+} from "@some-ui/core-utils"
+
+import type { Appended } from "@/lib/bounded-list"
+import { appendList } from "@/lib/bounded-list"
+import type { ClockRecord } from "@/lib/clock/record"
+import { isClockRecord } from "@/lib/clock/record"
+
+const CLOCK_RECORDS_KEY = "some-ui:clock-records"
+
+/**
+ * How many this phone keeps. About forty a day fill it in some eight months;
+ * past it a new record is refused (`full`), never made room for.
+ */
+export const CLOCK_RECORDS_MAX = 10_000
+
+/**
+ * The most characters a note, or the why of a skip, holds: the field takes no
+ * more (CLK3), and a longer one is not kept. A plan's labels carry at most
+ * the start of a note (`plan.ts`), so a day's plan stays under home's cap.
+ */
+export const CLOCK_NOTE_MAX = 1_000
+
+/** Home's cap on one record, in UTF-8 bytes (paulgsc/server `clock_record`). */
+const HOME_RECORD_BYTES = 64 * 1024
+
+/** `text` with each lone surrogate (a character cut in half) made U+FFFD, as home can store it. */
+const wellFormed = (text: string): string =>
+  text.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    "\uFFFD"
+  )
+
+/** `value` with every string in it well formed, read back as JSON. */
+const wellFormedAll = (value: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(value, (_, v: unknown) =>
+      typeof v === "string" ? wellFormed(v) : v
+    )
+  )
+
+/** Each piece of free text a record carries. */
+function freeText(record: ClockRecord): ReadonlyArray<string> {
+  switch (record.kind) {
+    case "check-in": {
+      return record.body.note === undefined ? [] : [record.body.note]
+    }
+    case "skip": {
+      return [record.body.why]
+    }
+    case "event": {
+      return [record.body.note]
+    }
+    case "shift":
+    case "dropped":
+    case "plan": {
+      return []
+    }
+    default: {
+      return assertNever(record)
+    }
+  }
+}
+
+const list = appendList(CLOCK_RECORDS_KEY, CLOCK_RECORDS_MAX, isClockRecord)
+const listeners = createListeners()
+let snapshot: ReadonlyArray<ClockRecord> | null = null
+
+/** Every record, oldest first: the same array until one is added. */
+export function clockRecords(): ReadonlyArray<ClockRecord> {
+  snapshot ??= list.read()
+  return snapshot
+}
+
+export const subscribeClockRecords = listeners.add
+
+/**
+ * Keeps `record`, its text made well formed first. An id already kept is kept
+ * already: it is not added twice, and a different record under it is refused
+ * (`taken`). One that would not read back as a record (`isClockRecord`) is
+ * refused (`malformed`), and one home would refuse for its size (`too-long`):
+ * each rather than kept and then lost, or never taken by home.
+ */
+export function keepClockRecord(
+  given: ClockRecord
+): Appended | "taken" | "malformed" | "too-long" {
+  const record = wellFormedAll(given)
+  if (!isClockRecord(record)) return "malformed"
+  if (
+    freeText(record).some((text) => text.length > CLOCK_NOTE_MAX) ||
+    new TextEncoder().encode(canonicalJson(record)).length > HOME_RECORD_BYTES
+  )
+    return "too-long"
+  // Read afresh: another tab, or a test, may have written since the snapshot.
+  snapshot = null
+  const same = clockRecords().find((r) => r.id === record.id)
+  if (same !== undefined)
+    return canonicalJson(same) === canonicalJson(record) ? "kept" : "taken"
+  const kept = list.append(record)
+  snapshot = null
+  if (kept === "kept") listeners.notify()
+  return kept
+}
