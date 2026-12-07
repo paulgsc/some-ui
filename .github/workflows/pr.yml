@@ -338,6 +338,7 @@ jobs:
               tests/ui-fit/take-pattern-fit.spec.ts \
               tests/ui-fit/stays-put.spec.ts \
               tests/ui-fit/stays-put-rounds.spec.ts \
+              tests/ui-fit/game-day-fit.spec.ts \
               tests/ui-fit/stays-put-soundbites.spec.ts \
               tests/ui-fit/stays-put-topik.spec.ts \
               tests/ui-fit/stays-put-www.spec.ts || status=$?
