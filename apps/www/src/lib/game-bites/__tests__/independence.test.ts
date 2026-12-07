@@ -20,18 +20,20 @@
  * computed `import()` with its substitutions read as wildcards, is expanded
  * on disk and each match walked; its fixed folder is also judged, so one
  * whose folder holds or lies in a rendering workspace or Takes' fails even
- * where nothing matches yet. Any other `new URL(…, import.meta.url)` only
- * names a file, as Vite bundles it, so only its folder is judged.
+ * where nothing matches yet. A `new URL(…, import.meta.url)` has its folder
+ * judged, and the file it names walked when that is code (a worker runs it,
+ * however the URL reaches `new Worker`).
  *
  * It follows each module to source in this repository, through symlinks to
  * the real file: relative paths (a leading `/` from the importer's
- * workspace, as the Vite that builds it reads it), each workspace's own path aliases (its
- * `tsconfig.json` `paths`, as www's `@/` and game-week's `@game-week/`), and
+ * workspace, as the Vite that builds it reads it), each workspace's own
+ * path aliases (its `tsconfig.json` `paths`, as www's `@/` and game-week's `@game-week/`), and
  * every workspace `pnpm ls -r` lists, by its `exports`, into its `src`. What
  * it reaches is judged by the real file it lands on, so a relative path into
- * a rendering workspace counts as an import of it. An asset runs no code and
- * is skipped wherever it is: text, markup, images, audio, video, fonts,
- * wasm, model files, `?raw` or `?url`, and Vite's virtual modules. Any other
+ * a rendering workspace counts as an import of it. An asset is skipped
+ * wherever it is: text, images, audio, video, fonts, model files, wasm (whose
+ * `?init` does run, and no rendering workspace holds any), `?raw` or `?url`,
+ * and Vite's virtual modules. Any other
  * specifier that names a place (relative, `/` or an alias) or a workspace
  * and that the walk can't resolve fails. Third-party packages are not
  * followed, and a specifier computed with no fixed folder (`import(name)`)
@@ -73,7 +75,7 @@ const SOUNDBITES_DIR = "packages/ui/soundbites/"
 const SOUNDBITES_CONTRACT = "packages/ui/soundbites/src/contract.ts"
 /** What the walk can't follow and needn't: assets and Vite's virtual modules. */
 const NOT_CODE =
-  /\.(json|css|md|txt|html|vtt|svg|png|jpe?g|webp|avif|gif|ico|mp3|mp4|webm|m4a|aac|flac|wav|ogg|woff2?|ttf|otf|wasm|onnx|bin)(\?.*)?$|\?(raw|url)$|^virtual:/u
+  /\.(json|css|md|txt|vtt|svg|png|jpe?g|webp|avif|gif|ico|mp3|mp4|webm|m4a|aac|flac|wav|ogg|woff2?|ttf|otf|wasm|onnx|bin)(\?.*)?$|\?(raw|url)$|^virtual:/u
 /** Vite's queries that load the code of the file they name. */
 const CODE_QUERY = /\?(worker|sharedworker|inline)(&.*)?$/u
 /** A glob's wildcards. */
@@ -107,7 +109,11 @@ type Imported = {
   readonly typeOnly: boolean
   /** A glob or a computed `import()`: expanded on disk, and its fixed folder judged. */
   readonly pattern: boolean
-  /** A `new URL(…, import.meta.url)` outside a worker: a file's address, judged by its folder only. */
+  /**
+   * A `new URL(…, import.meta.url)`: its folder is judged, and the file it
+   * names is walked when it is code, since a worker built from it, however
+   * the URL is passed (`.href`, a cast), runs it.
+   */
   readonly address?: true
 }
 
@@ -187,10 +193,6 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
     ) {
       const target = node.arguments?.at(0)
       const base = node.arguments?.at(1)
-      const worker =
-        ts.isNewExpression(node.parent) &&
-        ts.isIdentifier(node.parent.expression) &&
-        ["Worker", "SharedWorker"].includes(node.parent.expression.text)
       const text = target === undefined ? null : globOf(target)
       if (
         text !== null &&
@@ -199,16 +201,12 @@ function importsOf(text: string, name = "x.ts"): Array<Imported> {
         base.name.text === "url" &&
         isImportMeta(base.expression)
       ) {
-        // A worker runs the file; any other URL only names it, as Vite
-        // bundles it (`?url`): its folder is judged, nothing is walked.
-        if (worker) load(text)
-        else
-          found.push({
-            from: text,
-            typeOnly: false,
-            pattern: true,
-            address: true,
-          })
+        found.push({
+          from: text,
+          typeOnly: false,
+          pattern: true,
+          address: true,
+        })
       }
     }
     ts.forEachChild(node, visit)
@@ -427,8 +425,9 @@ function reached(): {
     const refuse = (why: string): void => {
       problems.push(`${chain.join(" → ")} ${why}`)
     }
-    const follow = (found: string): void => {
-      if (!isTest(found) && !found.endsWith(".d.ts"))
+    // A `.d.ts` is walked only when a glob loads it as a module.
+    const follow = (found: string, globbed = false): void => {
+      if (!isTest(found) && (globbed || !found.endsWith(".d.ts")))
         queue.push({ file: found, via: chain })
     }
     for (const { from: written, typeOnly, pattern, address } of importsOf(
@@ -441,11 +440,21 @@ function reached(): {
       if (pattern) {
         const why = folderRefusal(from, file)
         if (why !== null) refuse(why)
-        if (address === true) continue
+        if (address === true) {
+          // A file it names that is code is walked; anything else is only named.
+          const named =
+            NOT_CODE.test(from) || WILD.test(from) ? null : resolved(from, file)
+          if (named !== null) {
+            const matched = refusal(from, relative(ROOT, named), at)
+            if (matched !== null) refuse(matched)
+            follow(named)
+          }
+          continue
+        }
         for (const found of matchesOf(from, file)) {
           const matched = refusal(from, relative(ROOT, found), at)
           if (matched !== null) refuse(matched)
-          follow(found)
+          follow(found, true)
         }
         continue
       }
@@ -519,7 +528,9 @@ describe("the game bite's lane", () => {
           "const h = await import(`@some-ui/video-render`)",
           'import i = require("@some-ui/burn-ins")',
           'const j = import.meta.glob(["../x/*.ts", "!../x/y.ts"])',
-          'const k = new Worker(new URL("./w.ts", import.meta.url))',
+          'const k = new Worker(new URL("./w.ts", import.meta.url).href)',
+          'const m = new URL("./tone.mp3", import.meta.url)',
+          'import raw from "./notes.md?raw"',
           "const l = await import(`./parts/${n}.ts`)",
         ].join("\n")
       )
@@ -536,7 +547,9 @@ describe("the game bite's lane", () => {
         ["@some-ui/burn-ins", false],
       ].map(([from, typeOnly]) => ({ from, typeOnly, pattern: false })),
       { from: "../x/*.ts", typeOnly: false, pattern: true },
-      { from: "./w.ts", typeOnly: false, pattern: false },
+      { from: "./w.ts", typeOnly: false, pattern: true, address: true },
+      { from: "./tone.mp3", typeOnly: false, pattern: true, address: true },
+      { from: "./notes.md?raw", typeOnly: false, pattern: false },
       { from: "./parts/*.ts", typeOnly: false, pattern: true },
     ])
   })
