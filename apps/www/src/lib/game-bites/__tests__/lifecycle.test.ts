@@ -2,8 +2,9 @@
  * Where a game bite is (`../lifecycle`, GWB19 #3718): every bite on the
  * phone reads as one place, and the store moves a bite only as the table
  * allows, over a generated walk of keeps, storage that refuses, Undo, a
- * hold running out, the clock stepping back, home's word, and a kill up to
- * nine ticks into any call, even mid-keep.
+ * hold running out, the clock stepping back, home's word, readers that
+ * throw and timers that can't be set (#3733), and a kill up to nine ticks
+ * into any call, even mid-keep.
  * A kill is a new store over the same storage and shelf, the old one's
  * writes stopped where they stood.
  *
@@ -11,7 +12,8 @@
  * kill or reload.
  * - Family: a kill at any tick of any call × storage and shelf refusing ×
  *   home's word × what the record or the keeping notes hold (an entry a
- *   newer build wrote).
+ *   newer build wrote) × a reader that throws when told, or a timer (the
+ *   store's wake, its retry) that can't be set (GWB27, #3733).
  * - Proof: this walk, whose table allows a loss only with its page, and
  *   only as `MOVES` documents it, with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
@@ -95,6 +97,8 @@ function device(): {
   readonly storage: MemoryStorage
   readonly audio: Map<string, Blob>
   shelfFull: boolean
+  /** Every key the shelf refused for want of room, while its page lived. */
+  readonly refused: Set<string>
   /** Room for a keeping note, none for the record (a write the size of it). */
   recordRefused: boolean
   /** The ports of one page load, dead once `kill` is called on them. */
@@ -106,6 +110,7 @@ function device(): {
     storage,
     audio,
     shelfFull: false,
+    refused: new Set<string>(),
     recordRefused: false,
     page: (): PagePorts => {
       let alive = true
@@ -130,7 +135,10 @@ function device(): {
         shelf: {
           put(id, blob): Promise<void> {
             if (!alive) return hang()
-            if (phone.shelfFull) return Promise.reject(new ShelfFullError())
+            if (phone.shelfFull) {
+              phone.refused.add(id)
+              return Promise.reject(new ShelfFullError())
+            }
             audio.set(id, blob)
             return Promise.resolve()
           },
@@ -180,6 +188,10 @@ async function walk(seed: number, steps: number): Promise<Walk> {
   /** What the store counted as unread before that entry was written. */
   let unreadBefore = 0
 
+  /** Whether the store's readers throw when told, and its timers can't be set. */
+  let readersThrow = false
+  let wakeThrows = false
+
   type Page = { store: GameBites; kill: () => void; shown: () => void }
   const open = (): Page => {
     const { storage, shelf, kill } = phone.page()
@@ -188,11 +200,18 @@ async function walk(seed: number, steps: number): Promise<Walk> {
       storage,
       shelf,
       now: clock.now,
-      after: clock.after,
+      after: (ms, run): (() => void) => {
+        if (wakeThrows) throw new Error("no timer to be had")
+        return clock.after(ms, run)
+      },
       onVisibility: (listener): (() => void) => {
         visible = listener
         return () => undefined
       },
+    })
+    // A reader that throws when told, as a screen's can (#3733).
+    store.subscribe(() => {
+      if (readersThrow) throw new Error("a reader failed")
     })
     return {
       store,
@@ -318,7 +337,7 @@ async function walk(seed: number, steps: number): Promise<Walk> {
     const some = (): string | undefined =>
       ids.length === 0 ? undefined : ids[pick(ids.length)]
     let step: string
-    switch (pick(12)) {
+    switch (pick(14)) {
       case 0:
       case 1: {
         // One bite, or two said back to back, the second queued behind the
@@ -331,9 +350,22 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         for (const id of ids) {
           // Handed over: queued at once, so somewhere from here on.
           said.add(id)
-          page.store
+          const keptOn = page
+          keptOn.store
             .keep(bite(id, clock.now() + HOLD_MS), new Blob([id]))
-            .catch(() => undefined)
+            .catch(() => {
+              // A keep refused saves the bite on the shelf when it can, so
+              // it fails only when the shelf refused it room: never because
+              // a reader or a timer threw after its record was written (#3733).
+              if (
+                keptOn === page &&
+                !phone.refused.has(id) &&
+                !phone.refused.has(`parked:${id}`)
+              )
+                problems.push(
+                  `${step}: ${id}'s keep failed with room on the shelf`
+                )
+            })
         }
         break
       }
@@ -433,8 +465,18 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         step = `the record ${phone.recordRefused ? "refused" : "taken"}`
         break
       }
+      case 12: {
+        readersThrow = !readersThrow
+        step = `readers ${readersThrow ? "throw" : "listen"}`
+        break
+      }
+      case 13: {
+        wakeThrows = !wakeThrows
+        step = `timers ${wakeThrows ? "can't be set" : "can be set"}`
+        break
+      }
       default: {
-        throw new Error("pick(12) is below 12")
+        throw new Error("pick(14) is below 14")
       }
     }
     const label = `${String(n)} ${step}`

@@ -114,7 +114,7 @@ describe("the record of game bites", () => {
 /** A clock the test moves, with the timers it runs and the page's visibility. */
 function world(start = T0): {
   ports: Pick<GameBitesPorts, "now" | "after" | "onVisibility">
-  advance: (ms: number) => Promise<void>
+  advance: (ms: number, timersRun?: boolean) => Promise<void>
   show: () => Promise<void>
 } {
   const clock = fakeClock(start)
@@ -132,8 +132,8 @@ function world(start = T0): {
         return () => visibility.delete(listener)
       },
     },
-    async advance(ms): Promise<void> {
-      clock.pass(ms)
+    async advance(ms, timersRun = true): Promise<void> {
+      clock.pass(ms, timersRun)
       await settle()
     },
     async show(): Promise<void> {
@@ -940,6 +940,24 @@ describe("createGameBites", () => {
     expect(heard).toBe(0)
     await clock.advance(1)
     expect(heard).toBe(1)
+    expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
+  })
+
+  it("wakes its listeners when the page comes back after a hold ran out in the background (#3733)", async () => {
+    const clock = world()
+    const store = createGameBites({
+      storage: memoryStorage(),
+      shelf: memoryShelf(),
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    let heard = 0
+    store.subscribe(() => (heard += 1))
+    // A WebView in the background runs no timers.
+    await clock.advance(6_000, false)
+    expect(heard).toBe(0)
+    await clock.show()
+    expect(heard).toBeGreaterThan(0)
     expect(store.ready().map(({ id }) => id)).toEqual(["b1"])
   })
 
