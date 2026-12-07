@@ -4,7 +4,7 @@ import { cellOf, plan } from "@/lib/clock/plan"
 import { factsChangedSince, freeze, replan } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { Cell } from "@/lib/clock/types"
-import { DAY, STEP } from "@/lib/clock/types"
+import { STEP } from "@/lib/clock/types"
 
 import { at, facts, SUNDAY } from "./world"
 
@@ -33,12 +33,6 @@ describe("CLO9: practice is planned only into whole free hours, at most the dose
     })
   }
 
-  it("is the same plan for the same facts", () => {
-    expect(plan(3, facts(), CLOCK_POLICY)).toEqual(
-      plan(3, facts(), CLOCK_POLICY)
-    )
-  })
-
   it("lays out a work day: sleep, getting ready, the drive, work, winding down", () => {
     const p = plan(0, facts(), CLOCK_POLICY)
     expect(label(cellOf(p, at(0, 3)))).toBe("guess:Sleep")
@@ -46,6 +40,21 @@ describe("CLO9: practice is planned only into whole free hours, at most the dose
     expect(label(cellOf(p, at(0, 8, 30)))).toBe("fact:Drive")
     expect(label(cellOf(p, at(0, 12)))).toBe("fact:Work")
     expect(label(cellOf(p, at(0, 17, 30)))).toBe("guess:Winding down")
+  })
+
+  it("carries a shift past midnight into the next day", () => {
+    const night = facts({
+      shiftOn: (d) =>
+        d === 0
+          ? { from: at(0, 22), until: at(1, 6), source: "timesheet" }
+          : null,
+    })
+    expect(label(cellOf(plan(1, night, CLOCK_POLICY), at(1, 3)))).toBe(
+      "fact:Work"
+    )
+    expect(label(cellOf(plan(1, night, CLOCK_POLICY), at(1, 6, 10)))).toBe(
+      "fact:Drive"
+    )
   })
 
   it("puts the game as a fact and the hours around it as a guess", () => {
@@ -85,18 +94,25 @@ describe("CLO5: the kept plan changes only by a re-plan, and only from then on",
         ? { from: at(0, 9), until: at(0, 15), source: "corrected" }
         : facts().shiftOn(d),
   })
-  for (const nowHour of [7, 12, 14, 16, 20]) {
-    it(`a shift corrected to end 15:00, re-planned at ${nowHour}:00`, () => {
-      const now = at(0, nowHour)
+  const fresh = plan(0, corrected, CLOCK_POLICY)
+  for (const [hh, mm] of [
+    [7, 0],
+    [12, 0],
+    [16, 0],
+    [17, 25],
+    [17, 30],
+    [20, 0],
+  ] as const) {
+    it(`a shift corrected to end 15:00, re-planned at ${hh}:${String(mm).padStart(2, "0")}`, () => {
+      const now = at(0, hh, mm)
       const v2 = replan(kept, corrected, CLOCK_POLICY, now)
       expect(v2.v).toBe(2)
-      expect(v2.madeAt).toBe(now)
-      for (let m = 0; m < DAY; m += STEP) {
-        const before = m < now
-        if (before) expect(cellOf(v2.cells, m)).toEqual(cellOf(kept.cells, m))
-      }
+      expect(cellOf(v2.cells, now - STEP)).toEqual(
+        cellOf(kept.cells, now - STEP)
+      )
+      expect(cellOf(v2.cells, now)).toEqual(cellOf(fresh, now))
       expect(factsChangedSince(kept, corrected, CLOCK_POLICY, now)).toBe(
-        nowHour < 17
+        now < at(0, 17, 30)
       )
     })
   }

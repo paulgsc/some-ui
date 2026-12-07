@@ -2,14 +2,10 @@
  * A day's plan (#3703, CLK1): facts first, then Clock's guesses, then practice
  * in the whole hours left free. Pure: the same facts and policy make the same
  * plan, so a kept version can be replayed.
- *
- * The epoch's day 0 is a Monday, so a day's weekday is `day mod 7`.
  */
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Cell, Day, DayPlan, Facts, Minute } from "@/lib/clock/types"
-import { DAY, STEP, STEPS } from "@/lib/clock/types"
-
-const weekday = (day: Day): number => ((day % 7) + 7) % 7
+import { DAY, STEP, STEPS, weekday } from "@/lib/clock/types"
 
 /** When Clock guesses the owner wakes on `day`, and how long they slept before it. */
 function wakeOn(
@@ -30,6 +26,19 @@ function wakeOn(
 const wholeWord = (note: string, words: ReadonlyArray<string>): boolean =>
   words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(note))
 
+const SLEEP: Cell = {
+  k: "guess",
+  kind: "sleep",
+  label: "Sleep",
+  predictor: "sleep",
+}
+const DRIVE: Cell = {
+  k: "fact",
+  kind: "drive",
+  label: "Drive",
+  source: "shift",
+}
+
 export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
   const cells: Array<Cell> = Array.from({ length: STEPS }, () => null)
   const base = day * DAY
@@ -40,8 +49,9 @@ export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
     for (let i = a; i < b; i++) cells[i] ??= cell
   }
   const rel = (m: Minute): number => m - base
+  // Yesterday's shift can run past midnight into today.
+  const shifts = [facts.shiftOn(day - 1), facts.shiftOn(day)]
 
-  // Facts.
   for (const e of facts.events)
     put(rel(e.from), rel(e.until), {
       k: "fact",
@@ -49,22 +59,16 @@ export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
       label: e.note === "" ? "Appointment" : e.note,
       source: "event",
     })
-  const shift = facts.shiftOn(day)
-  if (shift !== null) {
-    const drive: Cell = {
-      k: "fact",
-      kind: "drive",
-      label: "Drive",
-      source: "shift",
-    }
-    put(rel(shift.from) - policy.driveMinutes, rel(shift.from), drive)
+  for (const shift of shifts) {
+    if (shift === null) continue
+    put(rel(shift.from) - policy.driveMinutes, rel(shift.from), DRIVE)
     put(rel(shift.from), rel(shift.until), {
       k: "fact",
       kind: "work",
       label: "Work",
       source: shift.source,
     })
-    put(rel(shift.until), rel(shift.until) + policy.driveMinutes, drive)
+    put(rel(shift.until), rel(shift.until) + policy.driveMinutes, DRIVE)
   }
   for (const g of facts.games)
     put(rel(g.kickoff), rel(g.kickoff) + g.minutes, {
@@ -74,28 +78,18 @@ export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
       source: "schedule",
     })
 
-  // Guesses.
   const today = wakeOn(day, facts, policy)
   const tomorrow = wakeOn(day + 1, facts, policy)
-  put(today.wake - today.asleep, today.wake, {
-    k: "guess",
-    kind: "sleep",
-    label: "Sleep",
-    predictor: "sleep",
-  })
-  put(DAY + tomorrow.wake - tomorrow.asleep, DAY, {
-    k: "guess",
-    kind: "sleep",
-    label: "Sleep",
-    predictor: "sleep",
-  })
+  put(today.wake - today.asleep, today.wake, SLEEP)
+  put(DAY + tomorrow.wake - tomorrow.asleep, DAY, SLEEP)
   put(today.wake, today.wake + policy.sleep.readyMinutes, {
     k: "guess",
     kind: "other",
     label: "Getting ready",
     predictor: "sleep",
   })
-  if (shift !== null) {
+  for (const shift of shifts) {
+    if (shift === null) continue
     const home = rel(shift.until) + policy.driveMinutes
     put(home, home + policy.windDownMinutes, {
       k: "guess",
@@ -135,7 +129,7 @@ export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
         predictor: "shows",
       })
 
-  // Practice: whole free hours, rotating, at most the dose.
+  // Practice: whole free hours, rotating from the day, at most the dose.
   const { order, perDay, firstHour, lastHour } = policy.dose
   const perHour = 60 / STEP
   let used = 0
@@ -143,10 +137,9 @@ export function plan(day: Day, facts: Facts, policy: ClockPolicy): DayPlan {
   for (let h = firstHour; h < lastHour && used < perDay; h++) {
     const hour = cells.slice(h * perHour, (h + 1) * perHour)
     if (!hour.every((c) => c === null)) continue
-    const practice =
-      order[((turn % order.length) + order.length) % order.length]
+    const at = ((turn % order.length) + order.length) % order.length
     turn++
-    put(h * 60, (h + 1) * 60, { k: "planned", practice })
+    put(h * 60, (h + 1) * 60, { k: "planned", practice: order[at] ?? order[0] })
     used++
   }
   return cells

@@ -14,13 +14,15 @@ import type {
   PlanVersion,
   Span,
 } from "@/lib/clock/types"
-import { DAY, STEP } from "@/lib/clock/types"
+import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 
 const skippedAt = (world: World, m: Minute): boolean =>
-  world.happened.skips.some((k) => m >= k.hour && m < k.hour + 60)
+  world.happened.skips.some((k) =>
+    covers({ from: k.hour, until: k.hour + 60 }, m)
+  )
 
 const droppedAt = (world: World, m: Minute): boolean =>
-  world.happened.dropped.some((r) => m >= r.from && m < r.until)
+  world.happened.dropped.some((r) => covers(r, m))
 
 /** Stretches of a day before now that nothing answers: not said, not a fact, not a skipped hour. */
 export function gaps(
@@ -34,13 +36,13 @@ export function gaps(
     const o = observed(m, world, factAt)
     if (o?.src !== "none" || skippedAt(world, m)) continue
     const last = out.at(-1)
-    if (last?.until === m) last.until = m + STEP
-    else out.push({ from: m, until: m + STEP })
+    const until = Math.min(m + STEP, world.now)
+    if (last?.until === m) last.until = until
+    else out.push({ from: m, until })
   }
   return out.filter((g) => g.until - g.from >= atLeast)
 }
 
-/** The kind a plan cell expects, for comparing with what happened. */
 const expected = (c: Exclude<Cell, null>): Kind | "practice" =>
   c.k === "planned" ? "practice" : c.kind
 
@@ -57,13 +59,12 @@ type Different = {
 export type HeldUp = {
   /** Minutes said or practiced as the plan expected. */
   readonly asPlanned: number
-  readonly different: number
-  readonly differentSpans: ReadonlyArray<Different>
+  readonly different: ReadonlyArray<Different>
   readonly notSaid: number
   readonly dontRemember: number
   /** Minutes the plan had no guess for, said or not: counted neither way. */
   readonly unguessed: number
-  /** Minutes covered by facts: counted neither way. */
+  /** Minutes covered by facts, or said where the plan had a fact: counted neither way (C1769). */
   readonly facts: number
   readonly practice: {
     readonly planned: number
@@ -77,17 +78,11 @@ export type HeldUp = {
 export function heldUp(kept: PlanVersion, world: World): HeldUp {
   const factAt = liveFacts(world)
   let asPlanned = 0
-  let different = 0
   let notSaid = 0
   let dontRemember = 0
   let unguessed = 0
   let facts = 0
-  const spans: Array<{
-    from: Minute
-    until: Minute
-    planned: Kind
-    was: Kind
-  }> = []
+  const spans: Array<{ -readonly [K in keyof Different]: Different[K] }> = []
   const start = kept.day * DAY
   for (let m = start; m < start + DAY && m < world.now; m += STEP) {
     const o = observed(m, world, factAt)
@@ -106,6 +101,10 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
       continue
     }
     const c = cellOf(kept.cells, m)
+    if (c?.k === "fact") {
+      facts += STEP
+      continue
+    }
     if (c === null || was === null) {
       unguessed += STEP
       continue
@@ -115,17 +114,21 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
       asPlanned += STEP
       continue
     }
-    different += STEP
     const last = spans.at(-1)
     if (last?.until === m && last.planned === planned && last.was === was)
       last.until = m + STEP
     else spans.push({ from: m, until: m + STEP, planned, was })
   }
-  const onDay = (m: Minute): boolean => Math.floor(m / DAY) === kept.day
+  const onDay = (m: Minute): boolean => dayOf(m) === kept.day
+  const { recorded, checkIns } = world.happened
+  // Practice said by the owner counts only where no app recorded a session.
+  const recordedCovers = (from: Minute, until: Minute): boolean =>
+    recorded.some((r) => r.from < until && from < r.from + r.minutes)
   const sessions: Array<Minute> = [
-    ...world.happened.recorded.map((r) => r.from),
-    ...world.happened.checkIns
+    ...recorded.map((r) => r.from),
+    ...checkIns
       .filter((c) => c.kind === "practice")
+      .filter((c) => !recordedCovers(c.from, c.until ?? c.from + STEP))
       .map((c) => c.from),
   ].filter(onDay)
   const isPlanned = (m: Minute): boolean =>
@@ -134,8 +137,7 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
   for (let m = start; m < start + DAY; m += 60) if (isPlanned(m)) planned++
   return {
     asPlanned,
-    different,
-    differentSpans: spans,
+    different: spans,
     notSaid,
     dontRemember,
     unguessed,

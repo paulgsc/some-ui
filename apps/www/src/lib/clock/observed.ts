@@ -6,15 +6,15 @@
  * 2. a span said afterwards (`until` set) covering it, the latest said winning
  *    (by `recordedAt`, then `seq`);
  * 3. a live check-in still running: started at or before the minute, and not
- *    yet ended by a later live check-in, a recorded session, a fact boundary
- *    or its cap;
+ *    yet ended by a later live check-in, a recorded session starting at or
+ *    after it, a fact boundary or its cap;
  * 4. a fact (a shift, the drive, a game, an event), which needs no check-in
  *    (C1769);
  * 5. nothing: not said.
  *
  * Pure. `World` carries the time "now"; nothing reads a clock.
  */
-import { plan } from "@/lib/clock/plan"
+import { cellOf, plan } from "@/lib/clock/plan"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type {
   Cell,
@@ -26,7 +26,7 @@ import type {
   Minute,
   Recorded,
 } from "@/lib/clock/types"
-import { DAY, STEP } from "@/lib/clock/types"
+import { covers, dayOf, STEP } from "@/lib/clock/types"
 
 export type World = {
   readonly facts: Facts
@@ -41,8 +41,6 @@ export type Observed =
   | { readonly src: "fact"; readonly cell: Extract<Cell, { k: "fact" }> }
   | { readonly src: "none" }
 
-const dayOf = (m: Minute): Day => Math.floor(m / DAY)
-
 /** The facts as they stand now (a corrected shift, a new event), one day at a time. */
 export function liveFacts(world: World): (m: Minute) => Observed {
   const days = new Map<Day, DayPlan>()
@@ -55,10 +53,8 @@ export function liveFacts(world: World): (m: Minute) => Observed {
     return p
   }
   return (m) => {
-    const c = of(dayOf(m))[Math.floor((m - dayOf(m) * DAY) / STEP)] ?? null
-    return c !== null && c.k === "fact"
-      ? { src: "fact", cell: c }
-      : { src: "none" }
+    const c = cellOf(of(dayOf(m)), m)
+    return c?.k === "fact" ? { src: "fact", cell: c } : { src: "none" }
   }
 }
 
@@ -87,10 +83,18 @@ export function spanEnd(
 const later = (a: CheckIn, b: CheckIn): boolean =>
   a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.seq > b.seq
 
-const latestLive = (
-  checkIns: ReadonlyArray<CheckIn>,
-  m: Minute
-): CheckIn | null => {
+const sessionAt = (world: World, m: Minute): Recorded | undefined =>
+  world.happened.recorded.find((r) =>
+    covers({ from: r.from, until: r.from + r.minutes }, m)
+  )
+
+/** The live check-in running at `m`, if one is: never a span said afterwards. */
+function liveRunning(
+  m: Minute,
+  world: World,
+  factAt: (m: Minute) => Observed
+): CheckIn | null {
+  const { recorded, checkIns } = world.happened
   let last: CheckIn | null = null
   for (const c of checkIns) {
     if (c.until !== undefined || c.from > m) continue
@@ -101,7 +105,26 @@ const latestLive = (
     )
       last = c
   }
-  return last
+  if (last === null) return null
+  let cut = spanEnd(last, world, factAt)
+  for (const r of recorded) if (r.from >= last.from) cut = Math.min(cut, r.from)
+  for (const c of checkIns)
+    if (c !== last && c.until === undefined && c.from > last.from)
+      cut = Math.min(cut, c.from)
+  return m < cut ? last : null
+}
+
+/** Steps 1, 3 and 4: what happened at `m` without spans said afterwards. */
+function recordedOrLive(
+  m: Minute,
+  world: World,
+  factAt: (m: Minute) => Observed
+): Observed {
+  const r = sessionAt(world, m)
+  if (r !== undefined) return { src: "practice", recorded: r }
+  const live = liveRunning(m, world, factAt)
+  if (live !== null) return { src: "said", checkIn: live }
+  return factAt(m)
 }
 
 /** What happened at `m`, or null for a minute not yet reached. */
@@ -111,49 +134,20 @@ export function observed(
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): Observed | null {
   if (m >= world.now) return null
-  const { recorded, checkIns } = world.happened
-  for (const r of recorded)
-    if (m >= r.from && m < r.from + r.minutes)
-      return { src: "practice", recorded: r }
-  let recalled: CheckIn | null = null
-  for (const c of checkIns)
-    if (c.until !== undefined && m >= c.from && m < c.until)
-      if (recalled === null || later(c, recalled)) recalled = c
-  if (recalled !== null) return { src: "said", checkIn: recalled }
-  const live = liveRunning(m, world, factAt)
-  if (live !== null) return { src: "said", checkIn: live }
-  return factAt(m)
-}
-
-/** The live check-in running at `m`, if one is: never a span said afterwards. */
-function liveRunning(
-  m: Minute,
-  world: World,
-  factAt: (m: Minute) => Observed
-): CheckIn | null {
-  const { recorded, checkIns } = world.happened
-  const last = latestLive(checkIns, m)
-  if (last === null) return null
-  let cut = spanEnd(last, world, factAt)
-  for (const r of recorded) if (r.from > last.from) cut = Math.min(cut, r.from)
-  for (const c of checkIns)
-    if (c !== last && c.until === undefined && c.from > last.from)
-      cut = Math.min(cut, c.from)
-  return m < cut ? last : null
+  if (sessionAt(world, m) === undefined) {
+    let recalled: CheckIn | null = null
+    for (const c of world.happened.checkIns)
+      if (c.until !== undefined && covers({ from: c.from, until: c.until }, m))
+        if (recalled === null || later(c, recalled)) recalled = c
+    if (recalled !== null) return { src: "said", checkIn: recalled }
+  }
+  return recordedOrLive(m, world, factAt)
 }
 
 /**
- * What "Now" shows: a session being recorded, or a live check-in still
- * running, or the fact at this minute. A span said afterwards never becomes
- * "Now", even when it was said to run up to now.
+ * What "Now" shows: a session being recorded, a live check-in still running,
+ * or the fact at this minute. A span said afterwards never becomes "Now",
+ * even when it was said to run up to now.
  */
-export function liveNow(world: World): Observed {
-  const m = world.now - 1
-  const factAt = liveFacts(world)
-  for (const r of world.happened.recorded)
-    if (m >= r.from && m < r.from + r.minutes)
-      return { src: "practice", recorded: r }
-  const live = liveRunning(m, world, factAt)
-  if (live !== null) return { src: "said", checkIn: live }
-  return factAt(m)
-}
+export const liveNow = (world: World): Observed =>
+  recordedOrLive(world.now, world, liveFacts(world))

@@ -1,7 +1,4 @@
-/**
- * A sample week for Clock's tests: day 0 is a Monday, shifts 09:00–17:00 on
- * weekdays, the weekend off, a Niners game on Sunday at 13:25.
- */
+/** A sample week: shifts 09:00–17:00 on weekdays, the weekend off, a Niners game on Sunday at 13:25. */
 import type { World } from "@/lib/clock/observed"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type {
@@ -12,7 +9,7 @@ import type {
   Minute,
   Shift,
 } from "@/lib/clock/types"
-import { DAY } from "@/lib/clock/types"
+import { DAY, weekday } from "@/lib/clock/types"
 
 /** Minute `hh:mm` of `day`. */
 export const at = (day: Day, hh: number, mm = 0): Minute =>
@@ -23,8 +20,7 @@ export const SUNDAY: Day = 6
 export function facts(over: Partial<Facts> = {}): Facts {
   return {
     shiftOn: (day: Day): Shift | null => {
-      const wd = ((day % 7) + 7) % 7
-      return wd < 5
+      return weekday(day) < 5
         ? { from: at(day, 9), until: at(day, 17), source: "timesheet" }
         : null
     },

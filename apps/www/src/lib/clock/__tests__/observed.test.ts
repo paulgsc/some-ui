@@ -46,6 +46,16 @@ describe("CLO1: what happened at a minute follows one order, whatever order thin
     })
   }
 
+  it("a session recorded from the same minute ends a live check-in, which does not come back after it", () => {
+    const rest = said({ from: at(MON, 19, 5), kind: "rest" })
+    const w = world(at(MON, 22), { checkIns: [rest], recorded: [session] })
+    expect(observed(at(MON, 19, 5), w)).toEqual({
+      src: "practice",
+      recorded: session,
+    })
+    expect(observed(at(MON, 19, 40), w)).toEqual({ src: "none" })
+  })
+
   it("a fact answers when nothing was said, and nothing is none", () => {
     const w = world(at(MON, 22))
     expect(observed(at(MON, 10), w)).toMatchObject({
@@ -130,6 +140,13 @@ describe("CLO4: Now is never a span said afterwards", () => {
     })
     expect(liveNow(world(at(MON, 20), { checkIns: [filled] }))).toEqual({
       src: "none",
+    })
+  })
+  it("a check-in tapped at this minute is Now at once", () => {
+    const rest = said({ from: at(MON, 20), kind: "rest" })
+    expect(liveNow(world(at(MON, 20), { checkIns: [rest] }))).toEqual({
+      src: "said",
+      checkIn: rest,
     })
   })
   it("a live check-in, or a session being recorded, is Now", () => {

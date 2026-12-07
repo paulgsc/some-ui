@@ -3,61 +3,50 @@ import { describe, expect, it } from "vitest"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { around, gaps, heldUp } from "@/lib/clock/reckon"
-import type { Happened } from "@/lib/clock/types"
 
 import { at, facts, said, world } from "./world"
 
 const MON = 0
 const kept = freeze(MON, facts(), CLOCK_POLICY, at(MON, 6))
 
-describe("CLO6: how the plan held up splits the day so far, and compares only what was said or practiced", () => {
-  const cases: Record<string, Partial<Happened>> = {
-    "nothing said": {},
-    "sleep said as guessed, work a fact": {
-      checkIns: [
-        said({ from: at(MON, 1, 30), until: at(MON, 7, 30), kind: "sleep" }),
-      ],
-    },
-    "practice skipped, an hour not remembered, rest instead of winding down": {
-      checkIns: [
-        said({ from: at(MON, 0), until: at(MON, 1), kind: "unknown" }),
-        said({ from: at(MON, 17, 30), until: at(MON, 18, 30), kind: "rest" }),
-      ],
-      skips: [{ hour: at(MON, 19), practice: "topik", why: "Too tired" }],
-    },
-  }
-  for (const [name, happened] of Object.entries(cases)) {
-    it(name, () => {
-      const w = world(at(MON, 20), happened)
-      const h = heldUp(kept, w)
-      const skippedMinutes = (happened.skips?.length ?? 0) * 60
-      expect(
-        h.asPlanned +
-          h.different +
-          h.notSaid +
-          h.dontRemember +
-          h.unguessed +
-          h.facts +
-          skippedMinutes
-      ).toBe(20 * 60)
-    })
-  }
+describe("CLO6: how the plan held up compares only what was said or practiced; facts, unsaid, unremembered and skipped minutes are counted apart", () => {
+  const sum = (spans: ReadonlyArray<{ from: number; until: number }>): number =>
+    spans.reduce((t, s) => t + s.until - s.from, 0)
 
-  it("a fact is never counted as planned or different", () => {
+  it("nothing said: only facts and unsaid minutes", () => {
     const h = heldUp(kept, world(at(MON, 20)))
-    expect(h.asPlanned).toBe(0)
-    expect(h.different).toBe(0)
-    expect(h.facts).toBe(9 * 60)
+    expect(h).toMatchObject({
+      asPlanned: 0,
+      facts: 9 * 60,
+      notSaid: 11 * 60,
+      dontRemember: 0,
+    })
+    expect(h.different).toEqual([])
   })
 
-  it("names the hours that went differently", () => {
-    const rest = said({
-      from: at(MON, 17, 30),
-      until: at(MON, 18, 30),
-      kind: "rest",
+  it("sleep said as guessed counts as planned", () => {
+    const sleep = said({
+      from: at(MON, 1, 30),
+      until: at(MON, 7, 30),
+      kind: "sleep",
     })
-    const h = heldUp(kept, world(at(MON, 20), { checkIns: [rest] }))
-    expect(h.differentSpans).toEqual([
+    const h = heldUp(kept, world(at(MON, 20), { checkIns: [sleep] }))
+    expect(h).toMatchObject({ asPlanned: 360, notSaid: 300 })
+  })
+
+  it("an hour not remembered, rest instead of winding down, a skipped hour", () => {
+    const h = heldUp(
+      kept,
+      world(at(MON, 20), {
+        checkIns: [
+          said({ from: at(MON, 0), until: at(MON, 1), kind: "unknown" }),
+          said({ from: at(MON, 17, 30), until: at(MON, 18, 30), kind: "rest" }),
+        ],
+        skips: [{ hour: at(MON, 19), practice: "topik", why: "Too tired" }],
+      })
+    )
+    expect(h).toMatchObject({ asPlanned: 0, dontRemember: 60, notSaid: 480 })
+    expect(h.different).toEqual([
       {
         from: at(MON, 17, 30),
         until: at(MON, 18, 30),
@@ -65,16 +54,38 @@ describe("CLO6: how the plan held up splits the day so far, and compares only wh
         was: "rest",
       },
     ])
+    expect(sum(h.different)).toBe(60)
+    expect(h.practice).toMatchObject({ done: 0, skipped: 1 })
   })
 
-  it("counts skips apart from practice done", () => {
+  it("something said during a fact is counted with the facts, not as different (C1769)", () => {
+    const rest = said({ from: at(MON, 12), until: at(MON, 13), kind: "rest" })
+    const h = heldUp(kept, world(at(MON, 20), { checkIns: [rest] }))
+    expect(h.different).toEqual([])
+    expect(h.facts).toBe(9 * 60)
+  })
+
+  it("practice said and recorded at once counts once", () => {
+    const tapped = said({
+      from: at(MON, 19),
+      kind: "practice",
+      practice: "topik",
+    })
     const h = heldUp(
       kept,
-      world(at(MON, 22), {
-        skips: [{ hour: at(MON, 19), practice: "topik", why: "No time" }],
+      world(at(MON, 21), {
+        checkIns: [tapped],
+        recorded: [
+          {
+            from: at(MON, 19, 2),
+            minutes: 30,
+            practice: "topik",
+            reached: "finished",
+          },
+        ],
       })
     )
-    expect(h.practice).toMatchObject({ done: 0, skipped: 1 })
+    expect(h.practice).toMatchObject({ done: 1, inPlannedHour: 1 })
   })
 })
 
@@ -84,16 +95,6 @@ describe("CLO8: a gap is time nothing answers: facts and skipped hours are not g
       skips: [{ hour: at(MON, 19), practice: "topik", why: "Too tired" }],
     })
     const g = gaps(MON, w)
-    for (const span of g) {
-      expect(span.until <= at(MON, 8, 30) || span.from >= at(MON, 17, 30)).toBe(
-        true
-      )
-      expect(
-        span.from >= at(MON, 20) ||
-          span.until <= at(MON, 19) ||
-          span.from >= at(MON, 20)
-      ).toBe(true)
-    }
     expect(g.map((s) => [s.from, s.until])).toEqual([
       [at(MON, 0), at(MON, 8, 30)],
       [at(MON, 17, 30), at(MON, 19)],

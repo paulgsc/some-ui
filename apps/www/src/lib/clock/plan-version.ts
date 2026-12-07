@@ -1,8 +1,4 @@
-/**
- * The day's plan as a hypothesis (C1770): made once, kept, and replaced only
- * by a new version from a moment on. What happened never changes what was
- * planned; only a re-plan does, and it keeps the earlier version.
- */
+/** The day's kept plan and its re-plans (C1750). */
 import { plan } from "@/lib/clock/plan"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Day, Facts, Minute, PlanVersion } from "@/lib/clock/types"

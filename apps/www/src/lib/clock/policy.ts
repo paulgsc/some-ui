@@ -12,8 +12,7 @@ export type ClockPolicy = {
     readonly perDay: number
     readonly firstHour: number
     readonly lastHour: number
-    /** Rotation order of what is planned. */
-    readonly order: ReadonlyArray<PracticeId>
+    readonly order: readonly [PracticeId, ...Array<PracticeId>]
   }
   /** Minutes of drive before and after a shift. */
   readonly driveMinutes: number

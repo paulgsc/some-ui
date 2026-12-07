@@ -5,20 +5,24 @@
  * the time saved, or a quick pick ("1 h ago") lands on no option at all.
  */
 
-/** Minutes in a day. */
 export const DAY = 1440
-/** The plan's resolution: five minutes. */
+/** The plan's resolution. */
 export const STEP = 5
-/** Steps in a day. */
 export const STEPS = DAY / STEP
 
-/** Whole minutes from the epoch's local midnight. */
 export type Minute = number
-/** Whole days from the epoch's local midnight. */
 export type Day = number
 
 /** A half-open span of time, `[from, until)`. */
 export type Span = { readonly from: Minute; readonly until: Minute }
+
+export const covers = (span: Span, m: Minute): boolean =>
+  m >= span.from && m < span.until
+
+export const dayOf = (m: Minute): Day => Math.floor(m / DAY)
+
+/** 0 is Monday: the epoch's day 0 is a Monday. */
+export const weekday = (day: Day): number => ((day % 7) + 7) % 7
 
 /** What the owner can say they were doing: a closed set of buckets, with free text only in a note. */
 export type Kind =
@@ -32,7 +36,7 @@ export type Kind =
   | "other"
   | "unknown"
 
-/** The practice Clock plans (the engagement registry's pipelines it queues). */
+/** The practice Clock plans. */
 export type PracticeId = "topik" | "rust-rounds" | "interview"
 
 /** How far a recorded session got, as the practice app reports it. */
@@ -114,7 +118,7 @@ export type Cell =
   | {
       readonly k: "fact"
       readonly kind: Kind
-      readonly label: "Work" | "Drive" | "Niners game" | string
+      readonly label: string
       readonly source:
         | "timesheet"
         | "corrected"
@@ -133,7 +137,7 @@ export type Cell =
 /** A day's plan: `STEPS` cells. */
 export type DayPlan = ReadonlyArray<Cell>
 
-/** A plan as made at a moment and kept: the day's hypothesis (C1770). */
+/** A plan as made at a moment and kept: the day's hypothesis (C1750). */
 export type PlanVersion = {
   readonly day: Day
   readonly v: number
