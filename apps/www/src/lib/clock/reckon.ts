@@ -13,6 +13,7 @@ import type {
   Kind,
   Minute,
   PlanVersion,
+  PredictorId,
   Span,
 } from "@/lib/clock/types"
 import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
@@ -180,11 +181,20 @@ function openGuess(
   return o?.src === "none" ? c : null
 }
 
+/** A guess beside a span the owner gave, and on which side of it. */
+export type Beside = Span & {
+  readonly label: string
+  readonly predictor: PredictorId
+  readonly side: "before" | "after"
+}
+
 export type Around = {
   /** The span to save, widened over slivers beside it. */
   readonly save: Span
   /** Guesses of the same kind past the edges given: no longer shown as guesses. */
-  readonly drop: ReadonlyArray<Span>
+  readonly drop: ReadonlyArray<Beside>
+  /** Guesses of another kind shorter than the policy's sliver: the save takes them in. */
+  readonly takenIn: ReadonlyArray<Beside>
 }
 
 /**
@@ -199,13 +209,17 @@ export function around(
   world: World
 ): Around {
   let { from, until } = span
-  const drop: Array<Span> = []
+  const drop: Array<Beside> = []
+  const takenIn: Array<Beside> = []
   const dayStart = kept.day * DAY
   // The run of one open guess beside an edge, going forward (1) or back (-1).
   const run = (
     edge: Minute,
     dir: 1 | -1
-  ): { readonly span: Span; readonly kind: Kind } | null => {
+  ): {
+    readonly span: Span
+    readonly guess: Extract<Cell, { k: "guess" }>
+  } | null => {
     const first = openGuess(kept, world, dir > 0 ? edge : edge - STEP)
     if (first === null) return null
     let x = edge
@@ -217,16 +231,23 @@ export function around(
       x += dir * STEP
     }
     const r = dir > 0 ? { from: edge, until: x } : { from: x, until: edge }
-    return r.until > r.from ? { span: r, kind: first.kind } : null
+    return r.until > r.from ? { span: r, guess: first } : null
   }
   for (const dir of [1, -1] as const) {
     const r = run(dir > 0 ? span.until : span.from, dir)
     if (r === null) continue
-    if (r.kind === kind) drop.push(r.span)
+    const beside: Beside = {
+      ...r.span,
+      label: r.guess.label,
+      predictor: r.guess.predictor,
+      side: dir > 0 ? "after" : "before",
+    }
+    if (r.guess.kind === kind) drop.push(beside)
     else if (r.span.until - r.span.from < world.policy.sliverMinutes) {
+      takenIn.push(beside)
       if (dir > 0) until = r.span.until
       else from = r.span.from
     }
   }
-  return { save: { from, until }, drop }
+  return { save: { from, until }, drop, takenIn }
 }

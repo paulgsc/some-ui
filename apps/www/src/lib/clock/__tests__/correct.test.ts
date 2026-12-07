@@ -1,0 +1,367 @@
+import { describe, expect, it } from "vitest"
+
+import type { Block } from "@/lib/clock/blocks"
+import { blocksOf } from "@/lib/clock/blocks"
+import type { Answer, Change, Outcome, Planned } from "@/lib/clock/correct"
+import {
+  askOf,
+  changesOf,
+  fillLines,
+  outcomeOf,
+  plannedIn,
+  recordsOf,
+  skipRecords,
+  undoRecords,
+} from "@/lib/clock/correct"
+import type { DayView, Stamp } from "@/lib/clock/day"
+import { dayView } from "@/lib/clock/day"
+import type { Known } from "@/lib/clock/fold"
+import { fold } from "@/lib/clock/fold"
+import type { World } from "@/lib/clock/observed"
+import { freeze } from "@/lib/clock/plan-version"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { gaps } from "@/lib/clock/reckon"
+import type { ClockRecord } from "@/lib/clock/record"
+import { isClockRecord } from "@/lib/clock/record"
+import type { Happened, Kind, Minute, PlanVersion } from "@/lib/clock/types"
+import { DAY } from "@/lib/clock/types"
+
+import { at, facts, world } from "./world"
+
+const MON = 0
+const NOW = at(MON, 21)
+const kept: PlanVersion = freeze(MON, facts(), CLOCK_POLICY, at(MON, 6))
+
+/** What Clock knows on Monday at 21:00, with `happened`, Monday's plan kept at 06:00. */
+function on(happened: Partial<Happened> = {}): {
+  readonly world: World
+  readonly known: Known
+  readonly view: DayView
+} {
+  const w = world(NOW, happened)
+  const known: Known = {
+    facts: w.facts,
+    happened: w.happened,
+    planOn: (day) => (day === MON ? kept : null),
+  }
+  return { world: w, known, view: dayView(MON, known, NOW, CLOCK_POLICY) }
+}
+
+let n = 0
+const stamp = (now: Minute = NOW): Stamp => ({
+  id: `r${String(++n)}`,
+  at: new Date(Date.UTC(2026, 11, 7, 0, 0, n)).toISOString(),
+  now,
+})
+
+/** A span said afterwards, Rest unless said otherwise. */
+const answer = ({
+  since,
+  until,
+  kind = "rest",
+  note = "",
+}: {
+  readonly since: Minute
+  readonly until: Minute
+  readonly kind?: Exclude<Kind, "practice">
+  readonly note?: string
+}): Answer => ({ since, until, kind, note, via: "tap" })
+
+/** The block of `view` that covers `m`. */
+const blockAt = (view: DayView, m: Minute): Block => {
+  const b = blocksOf(view).find((x) => x.from <= m && m < x.until)
+  if (b === undefined) throw new Error(`no block at ${String(m)}`)
+  return b
+}
+
+/** Monday's first planned practice hour. */
+const firstPlanned = (): Planned => {
+  const p = plannedIn(
+    { from: MON * DAY, until: (MON + 1) * DAY },
+    MON,
+    kept.cells
+  )
+  if (p === null) throw new Error("Monday plans no practice")
+  return { practice: p.practice, hours: p.hours.slice(0, 1) }
+}
+
+describe("CLC1: saving Work over a shift corrects that day's shift; anything else is said over it", () => {
+  const { world: w, view } = on()
+  const work = blockAt(view, at(MON, 10))
+  const ask = askOf(work, view)
+
+  it("asks about the shift of the day it belongs to", () => {
+    expect(ask).toMatchObject({ k: "past", shiftDay: MON, said: null })
+  })
+
+  it("Work with new times is one corrected shift, even ending after now", () => {
+    const a = answer({ kind: "work", since: at(MON, 8), until: at(MON, 22) })
+    const outcome = outcomeOf(a, kept, w, MON)
+    expect(outcome).toEqual({
+      k: "shift",
+      day: MON,
+      span: { from: at(MON, 8), until: at(MON, 22) },
+    })
+    expect(changesOf(outcome, w, null)).toEqual([
+      { k: "shift", span: { from: at(MON, 8), until: at(MON, 22) } },
+    ])
+    const records = recordsOf(outcome, a, [], stamp())
+    expect(records).toHaveLength(1)
+    expect(records.every(isClockRecord)).toBe(true)
+    expect(fold(records).facts.shiftOn(MON)).toEqual({
+      from: at(MON, 8),
+      until: at(MON, 22),
+      source: "corrected",
+    })
+  })
+
+  it("Rest over the shift is said, and says it covers Work for those times", () => {
+    const a = answer({ since: at(MON, 12), until: at(MON, 13) })
+    const outcome = outcomeOf(a, kept, w, MON)
+    expect(outcome.k).toBe("said")
+    expect(changesOf(outcome, w, null)).toEqual([
+      {
+        k: "covers",
+        fact: { k: "fact", kind: "work", label: "Work", source: "timesheet" },
+      },
+    ])
+  })
+})
+
+describe("CLC2: a span said afterwards is kept up to now, with the guesses it contradicts dropped", () => {
+  const { world: w } = on()
+
+  it("sleep until 07:00 drops the guess of sleep after it, and the preview says so", () => {
+    const a = answer({
+      kind: "sleep",
+      since: at(MON, 0, 30),
+      until: at(MON, 7),
+    })
+    const outcome = outcomeOf(a, kept, w, null)
+    const drop = {
+      from: at(MON, 7),
+      until: at(MON, 7, 30),
+      label: "Sleep",
+      predictor: "sleep",
+      side: "after",
+    }
+    expect(changesOf(outcome, w, null)).toEqual([{ k: "drops", guess: drop }])
+    const records = recordsOf(outcome, a, [], stamp())
+    expect(records.every(isClockRecord)).toBe(true)
+    expect(records.map((r) => [r.kind, r.body])).toEqual([
+      [
+        "check-in",
+        expect.objectContaining({
+          from: at(MON, 0, 30),
+          until: at(MON, 7),
+          kind: "sleep",
+        }),
+      ],
+      [
+        "dropped",
+        { from: at(MON, 7), until: at(MON, 7, 30), predictor: "sleep" },
+      ],
+    ])
+    expect(new Set(records.map((r) => r.id)).size).toBe(2)
+  })
+
+  it("a span running past now is kept only up to now", () => {
+    const a = answer({ since: at(MON, 20), until: at(MON, 23) })
+    expect(outcomeOf(a, kept, w, null)).toMatchObject({
+      k: "said",
+      save: { until: NOW },
+    })
+  })
+
+  it.each<[string, Answer]>([
+    [
+      "ends before it starts",
+      answer({ since: at(MON, 19), until: at(MON, 18) }),
+    ],
+    ["starts at its end", answer({ since: at(MON, 19), until: at(MON, 19) })],
+    ["lies wholly ahead", answer({ since: at(MON, 22), until: at(MON, 23) })],
+  ])("saves nothing when the span %s", (_, a) => {
+    const outcome: Outcome = outcomeOf(a, kept, w, null)
+    expect(outcome).toEqual({ k: "empty" })
+    expect(changesOf(outcome, w, null)).toEqual([{ k: "empty" }])
+    expect(recordsOf(outcome, a, [], stamp())).toEqual([])
+  })
+
+  it("editing what was said replaces it without saying so, and keeps its note", () => {
+    const first = recordsOf(
+      outcomeOf(
+        answer({ since: at(MON, 18), until: at(MON, 19), note: "couch" }),
+        kept,
+        w,
+        null
+      ),
+      answer({ since: at(MON, 18), until: at(MON, 19), note: "couch" }),
+      [],
+      stamp()
+    )
+    const after = on({ checkIns: fold(first).happened.checkIns })
+    const block = blockAt(after.view, at(MON, 18, 30))
+    const ask = askOf(block, after.view)
+    expect(ask).toMatchObject({ k: "past", said: { note: "couch" } })
+    const said = ask?.k === "past" ? ask.said : null
+    const changes: ReadonlyArray<Change> = changesOf(
+      outcomeOf(
+        answer({ since: at(MON, 17, 45), until: at(MON, 19) }),
+        kept,
+        after.world,
+        null
+      ),
+      after.world,
+      said
+    )
+    expect(changes.some((c) => c.k === "replaces")).toBe(false)
+  })
+})
+
+describe("CLC3: a skip holds until it is taken back, and the newest record of an hour holds (C1756)", () => {
+  it("skipped, undone, skipped again", () => {
+    const planned = firstPlanned()
+    const skipped = skipRecords(planned, "  Too tired ", stamp())
+    const undone = undoRecords(fold(skipped).happened.skips, stamp())
+    const again = skipRecords(planned, "No time", stamp())
+    expect([...skipped, ...undone, ...again].every(isClockRecord)).toBe(true)
+    expect(fold(skipped).happened.skips).toEqual([
+      {
+        hour: planned.hours[0],
+        practice: planned.practice,
+        why: "Too tired",
+      },
+    ])
+    expect(fold([...skipped, ...undone]).happened.skips).toEqual([])
+    // Whatever order they are read in, the newest holds.
+    expect(fold([...again, ...undone, ...skipped]).happened.skips).toEqual([
+      { hour: planned.hours[0], practice: planned.practice, why: "No time" },
+    ])
+  })
+
+  it("a skipped hour shows as skipped, before now and ahead, and asks to be taken back", () => {
+    const planned = firstPlanned()
+    const hour = planned.hours[0] ?? 0
+    const records = skipRecords(planned, "", stamp())
+    const known: Known = { ...fold(records), planOn: () => kept }
+    for (const now of [hour + 120, hour - 120]) {
+      const view = dayView(MON, known, now, CLOCK_POLICY)
+      const block = blockAt(view, hour)
+      expect(block).toMatchObject({ source: "skipped", kind: null })
+      expect(block.label).toMatch(/ skipped$/)
+      expect(askOf(block, view)).toEqual({
+        k: "skipped",
+        skips: known.happened.skips,
+      })
+    }
+  })
+
+  it("planned practice ahead asks to be skipped", () => {
+    const planned = firstPlanned()
+    const hour = planned.hours[0] ?? 0
+    const now = hour - 60
+    const w = world(now)
+    const view = dayView(
+      MON,
+      { ...fold([]), facts: w.facts, planOn: () => kept },
+      now,
+      CLOCK_POLICY
+    )
+    expect(askOf(blockAt(view, hour), view)).toMatchObject({
+      k: "ahead",
+      planned: { practice: planned.practice },
+    })
+  })
+})
+
+describe("CLC4: Fill in offers each gap, split where the plan changes, and asks about planned practice as skipped", () => {
+  const { world: w, view } = on()
+  const lines = fillLines(view)
+
+  it("covers exactly the gaps", () => {
+    const total = (
+      spans: ReadonlyArray<{ from: number; until: number }>
+    ): number => spans.reduce((t, s) => t + s.until - s.from, 0)
+    expect(total(lines)).toBe(total(gaps(MON, w)))
+    expect(
+      lines.slice(1).every((l, i) => (lines.at(i)?.until ?? Infinity) <= l.from)
+    ).toBe(true)
+  })
+
+  it("offers a guess's kind first, and skipping a planned hour", () => {
+    const sleep = lines.find(
+      (l) => l.guess?.k === "guess" && l.guess.label === "Sleep"
+    )
+    expect(sleep?.first).toEqual({ k: "kind", kind: "sleep" })
+    const planned = lines.find((l) => l.guess?.k === "planned")
+    expect(planned?.first.k).toBe("skip")
+    expect(planned?.from).toBe(firstPlanned().hours[0])
+  })
+
+  it("Don't remember answers a gap: it is not asked about again", () => {
+    const first = lines.at(0)
+    if (first === undefined) throw new Error("no gap")
+    const a = answer({ kind: "unknown", since: first.from, until: first.until })
+    const after = on({
+      checkIns: fold(recordsOf(outcomeOf(a, kept, w, null), a, [], stamp()))
+        .happened.checkIns,
+    })
+    expect(fillLines(after.view).some((l) => l.from === first.from)).toBe(false)
+  })
+})
+
+describe("CLC5: practice an app recorded is shown, never asked about", () => {
+  it("asks nothing of a recorded session but what it was", () => {
+    const { view } = on({
+      recorded: [
+        {
+          from: at(MON, 19, 5),
+          minutes: 28,
+          practice: "topik",
+          reached: "finished",
+        },
+      ],
+    })
+    expect(askOf(blockAt(view, at(MON, 19, 10)), view)).toEqual({
+      k: "recorded",
+      practice: "topik",
+    })
+  })
+})
+
+describe("CLC6: every record a correction makes is one Clock keeps", () => {
+  it("each kind of save, ids distinct within a save", () => {
+    const { world: w } = on()
+    const practiced: Answer = {
+      kind: "practice",
+      practice: "interview",
+      since: at(MON, 18),
+      until: at(MON, 18, 40),
+      note: "",
+      via: "tap",
+    }
+    const saves: Array<ReadonlyArray<ClockRecord>> = [
+      recordsOf(outcomeOf(practiced, kept, w, null), practiced, [], stamp()),
+      skipRecords(
+        { practice: "topik", hours: [at(MON, 19), at(MON, 20)] },
+        "Something came up",
+        stamp()
+      ),
+    ]
+    for (const records of saves) {
+      expect(records.every(isClockRecord)).toBe(true)
+      expect(new Set(records.map((r) => r.id)).size).toBe(records.length)
+    }
+  })
+
+  it("a span starting the evening before is kept on that day", () => {
+    const { world: w } = on()
+    const a = answer({
+      kind: "sleep",
+      since: at(MON, 0) - 60,
+      until: at(MON, 6, 30),
+    })
+    const [said] = recordsOf(outcomeOf(a, kept, w, null), a, [], stamp())
+    expect(said).toMatchObject({ kind: "check-in", day: MON - 1 })
+  })
+})

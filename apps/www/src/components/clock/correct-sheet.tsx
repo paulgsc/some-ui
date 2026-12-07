@@ -1,0 +1,494 @@
+/**
+ * What a tap on a block of the day opens (#3707, CLK4). It shows one of four
+ * things:
+ *
+ * - **What happened here?**, for a block before now. It has From and To,
+ *   what it was and a note, and says what saving changes before you save.
+ *   Saving Work over the shift corrects that day's shift.
+ * - **Skip**, for planned practice: past and not done, or still ahead.
+ * - **Undo the skip**, for planned practice the owner skipped.
+ * - **The app's record**, for practice an app recorded, shown as it is.
+ *
+ * It reads `lib/clock/correct` for what to ask and what saving changes, and
+ * keeps through `lib/clock/correcting`. When the phone refuses to keep it,
+ * everything typed stays and a Notice says why.
+ */
+import type { JSX } from "react"
+import { useState } from "react"
+import { assertNever } from "@some-ui/core-utils"
+import {
+  Button,
+  Chip,
+  Input,
+  Label,
+  Notice,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@some-ui/shared"
+
+import type { Block } from "@/lib/clock/blocks"
+import type { Answer, Ask, Planned } from "@/lib/clock/correct"
+import { changesOf, outcomeOf } from "@/lib/clock/correct"
+import type { Kept } from "@/lib/clock/correcting"
+import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/correcting"
+import type { DayView } from "@/lib/clock/day"
+import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
+import { hm } from "@/lib/clock/time"
+import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
+import { DAY, STEP } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+import { TimeSelect } from "./time-select"
+
+const W = CLOCK_WORDS
+
+/** A tap on a block, and what it asks. */
+export type Asking = { readonly block: Block; readonly ask: Ask }
+
+type Answered = (typeof CLOCK_WORDS.answers)[number]
+
+/** The answer as picked so far. */
+type Draft = {
+  readonly from: Minute
+  readonly until: Minute
+  readonly kind: Answered
+  readonly practice: PracticeId
+  readonly note: string
+}
+
+function answerOf(d: Draft): Answer {
+  const base = {
+    since: d.from,
+    until: d.until,
+    note: d.note,
+    via: "tap" as const,
+  }
+  return d.kind === "practice"
+    ? { ...base, kind: "practice", practice: d.practice }
+    : { ...base, kind: d.kind satisfies Exclude<Kind, "practice"> }
+}
+
+const isAnswered = (kind: Kind): kind is Answered =>
+  CLOCK_WORDS.answers.some((k) => k === kind)
+
+/** The last whole five minutes before `now`. */
+const lastStep = (now: Minute): Minute => Math.floor(now / STEP) * STEP
+
+/** What "What happened here?" opens with: the block's times, and what was said there, its note kept. */
+function draftOf(
+  block: Block,
+  ask: Extract<Ask, { k: "past" }>,
+  now: Minute
+): Draft {
+  const said = ask.said
+  const kind = said?.kind ?? block.kind ?? "other"
+  return {
+    from: block.from,
+    until: Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
+    kind: isAnswered(kind) ? kind : "other",
+    practice: said?.practice ?? ask.planned?.practice ?? "topik",
+    note: said?.note ?? "",
+  }
+}
+
+const Refused = ({
+  why,
+  onDismiss,
+}: {
+  why: string | null
+  onDismiss: () => void
+}): JSX.Element | null =>
+  why === null ? null : (
+    <Notice tone="danger" onDismiss={onDismiss}>
+      {why}
+    </Notice>
+  )
+
+const AnswerBody = ({
+  initialDraft,
+  ask,
+  view,
+  onSkip,
+  onClose,
+  onSaved,
+}: {
+  /** What it opens with: read once, then the owner's to change. */
+  initialDraft: Draft
+  ask: Extract<Ask, { k: "past" }>
+  view: DayView
+  onSkip: () => void
+  onClose: () => void
+  onSaved: (said: string) => void
+}): JSX.Element => {
+  const [draft, setDraft] = useState(initialDraft)
+  const [refused, setRefused] = useState<string | null>(null)
+  const set = (next: Partial<Draft>): void => setDraft({ ...draft, ...next })
+  const answer = answerOf(draft)
+  const { world, day } = view
+  const outcome = outcomeOf(answer, view.kept, world, ask.shiftDay)
+  const changes = changesOf(outcome, world, ask.said)
+  const dayEnd = (day + 1) * DAY
+  const upTo =
+    ask.shiftDay === null ? Math.min(dayEnd, lastStep(world.now)) : dayEnd
+
+  const save = (): void => {
+    const kept: Kept = keepAnswer(answer, day, ask.shiftDay)
+    if (kept !== "kept") {
+      setRefused(W.notKept(kept))
+      return
+    }
+    if (outcome.k === "shift")
+      onSaved(
+        W.correct.shiftSaved(hm(outcome.span.from), hm(outcome.span.until))
+      )
+    else if (outcome.k === "said")
+      onSaved(
+        W.correct.saved(
+          answer.kind === "practice"
+            ? W.practice(answer.practice)
+            : W.kind(answer.kind),
+          hm(outcome.save.from),
+          hm(outcome.save.until)
+        )
+      )
+  }
+
+  return (
+    <>
+      <Refused why={refused} onDismiss={() => setRefused(null)} />
+      {ask.planned !== null && (
+        <Button variant="outline" className="h-11 w-full" onClick={onSkip}>
+          {W.correct.skipInstead(W.practice(ask.planned.practice))}
+        </Button>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="clock-from">{W.correct.from}</Label>
+          <TimeSelect
+            id="clock-from"
+            value={draft.from}
+            day={day}
+            upTo={dayEnd - STEP}
+            dayBefore
+            onPick={(from) => set({ from })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="clock-to">{W.correct.to}</Label>
+          <TimeSelect
+            id="clock-to"
+            value={draft.until}
+            day={day}
+            upTo={upTo}
+            onPick={(until) => set({ until })}
+          />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {W.answers.map((k) => (
+          <Chip
+            key={k}
+            picked={draft.kind === k}
+            onTap={() => set({ kind: k })}
+          >
+            {W.kind(k)}
+          </Chip>
+        ))}
+      </div>
+      {draft.kind === "practice" && (
+        <div className="flex flex-wrap gap-2">
+          {W.practices.map((p) => (
+            <Chip
+              key={p}
+              picked={draft.practice === p}
+              onTap={() => set({ practice: p })}
+            >
+              {W.practice(p)}
+            </Chip>
+          ))}
+        </div>
+      )}
+      <div className="space-y-1">
+        <Label htmlFor="clock-correct-note">{W.correct.note}</Label>
+        <Input
+          id="clock-correct-note"
+          value={draft.note}
+          maxLength={CLOCK_NOTE_MAX}
+          placeholder={W.correct.notePlaceholder}
+          onChange={(e) => set({ note: e.target.value })}
+        />
+      </div>
+      {ask.shiftDay !== null && (
+        <p className="text-muted-foreground text-sm">{W.correct.shiftHint}</p>
+      )}
+      {changes.length > 0 && (
+        <ul
+          className="text-muted-foreground space-y-1 text-sm"
+          aria-live="polite"
+        >
+          {changes.map((c) => (
+            <li key={W.correct.change(c, hm)}>{W.correct.change(c, hm)}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <Button
+          className="h-11 min-w-0 flex-1"
+          disabled={outcome.k === "empty"}
+          onClick={save}
+        >
+          {W.correct.save}
+        </Button>
+        <Button variant="ghost" className="h-11" onClick={onClose}>
+          {W.correct.cancel}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+const SkipBody = ({
+  planned,
+  past,
+  onClose,
+  onSaved,
+}: {
+  planned: Planned
+  past: boolean
+  onClose: () => void
+  onSaved: (said: string) => void
+}): JSX.Element => {
+  const [reason, setReason] = useState<string | null>(null)
+  const [own, setOwn] = useState("")
+  const [refused, setRefused] = useState<string | null>(null)
+  const practice = W.practice(planned.practice)
+  const first = planned.hours.at(0)
+
+  const save = (): void => {
+    const kept = keepSkip(planned, own.trim() === "" ? (reason ?? "") : own)
+    if (kept !== "kept") {
+      setRefused(W.notKept(kept))
+      return
+    }
+    onSaved(W.skip.saved(practice))
+  }
+
+  return (
+    <>
+      <SheetHeader className="px-0 text-left">
+        <SheetTitle className="text-xl">
+          {W.skip.title(
+            practice,
+            past && first !== undefined ? hm(first) : null
+          )}
+        </SheetTitle>
+      </SheetHeader>
+      <Refused why={refused} onDismiss={() => setRefused(null)} />
+      <p className="text-muted-foreground text-sm">{W.skip.ask}</p>
+      <div className="flex flex-wrap gap-2">
+        {W.skip.reasons.map((r) => (
+          <Chip key={r} picked={reason === r} onTap={() => setReason(r)}>
+            {r}
+          </Chip>
+        ))}
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="clock-skip-why">{W.skip.own}</Label>
+        <Input
+          id="clock-skip-why"
+          value={own}
+          maxLength={CLOCK_NOTE_MAX}
+          placeholder={W.skip.ownPlaceholder}
+          onChange={(e) => setOwn(e.target.value)}
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button className="h-11 min-w-0 flex-1" onClick={save}>
+          {W.skip.save}
+        </Button>
+        <Button variant="ghost" className="h-11" onClick={onClose}>
+          {W.skip.cancel}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+const UndoBody = ({
+  block,
+  skips,
+  onClose,
+  onSaved,
+}: {
+  block: Block
+  skips: Extract<Ask, { k: "skipped" }>["skips"]
+  onClose: () => void
+  onSaved: (said: string) => void
+}): JSX.Element => {
+  const [refused, setRefused] = useState<string | null>(null)
+  const undo = (): void => {
+    const kept = keepUndo(skips)
+    if (kept !== "kept") {
+      setRefused(W.notKept(kept))
+      return
+    }
+    onSaved(W.unskip.done)
+  }
+  return (
+    <>
+      <SheetHeader className="px-0 text-left">
+        <SheetTitle className="text-xl">{block.label}</SheetTitle>
+      </SheetHeader>
+      <Refused why={refused} onDismiss={() => setRefused(null)} />
+      <p className="text-muted-foreground text-sm">{W.unskip.about}</p>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          className="h-11 min-w-0 flex-1"
+          onClick={undo}
+        >
+          {W.unskip.undo}
+        </Button>
+        <Button variant="ghost" className="h-11" onClick={onClose}>
+          {W.unskip.close}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+const Body = ({
+  asking: { block, ask },
+  view,
+  onClose,
+  onSaved,
+}: {
+  asking: Asking
+  view: DayView
+  onClose: () => void
+  onSaved: (said: string) => void
+}): JSX.Element => {
+  const [skipping, setSkipping] = useState(false)
+  switch (ask.k) {
+    case "recorded": {
+      const practice = W.practice(ask.practice)
+      return (
+        <>
+          <SheetHeader className="px-0 text-left">
+            <SheetTitle className="text-xl">
+              {W.recorded.title(practice, hm(block.from), hm(block.until))}
+            </SheetTitle>
+          </SheetHeader>
+          <p className="text-muted-foreground text-sm">
+            {W.recorded.about(practice)}
+          </p>
+          <Button variant="ghost" className="h-11" onClick={onClose}>
+            {W.recorded.close}
+          </Button>
+        </>
+      )
+    }
+    case "skipped": {
+      return (
+        <UndoBody
+          block={block}
+          skips={ask.skips}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      )
+    }
+    case "ahead": {
+      return (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {W.skip.ahead(block.label)}
+          </p>
+          <SkipBody
+            planned={ask.planned}
+            past={false}
+            onClose={onClose}
+            onSaved={onSaved}
+          />
+        </>
+      )
+    }
+    case "past": {
+      if (skipping && ask.planned !== null)
+        return (
+          <SkipBody
+            planned={ask.planned}
+            past
+            onClose={onClose}
+            onSaved={onSaved}
+          />
+        )
+      return (
+        <>
+          <SheetHeader className="px-0 text-left">
+            <SheetTitle className="text-xl">{W.correct.title}</SheetTitle>
+            <p className="text-muted-foreground text-sm">
+              {W.correct.showing(
+                block.label,
+                block.source === "free" ? "" : W.source(block.source)
+              )}
+            </p>
+          </SheetHeader>
+          <AnswerBody
+            initialDraft={draftOf(block, ask, view.world.now)}
+            ask={ask}
+            view={view}
+            onSkip={() => setSkipping(true)}
+            onClose={onClose}
+            onSaved={onSaved}
+          />
+        </>
+      )
+    }
+    default: {
+      return assertNever(ask)
+    }
+  }
+}
+
+export const CorrectSheet = ({
+  asking,
+  view,
+  onClose,
+  onSaved,
+}: {
+  /** The block tapped and what it asks, or null when the sheet is closed. */
+  asking: Asking | null
+  view: DayView
+  onClose: () => void
+  /** What the day says once something is kept. */
+  onSaved: (said: string) => void
+}): JSX.Element => (
+  <Sheet
+    open={asking !== null}
+    onOpenChange={(next) => {
+      if (!next) onClose()
+    }}
+  >
+    <SheetContent
+      side="bottom"
+      data-scroll-intent
+      className={
+        // scroll-intent: one ask read top to bottom; its times, kinds and note pass a phone's height
+        "max-h-[92dvh] space-y-4 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
+      }
+    >
+      {asking !== null && (
+        <Body
+          key={`${String(view.day)} ${String(asking.block.from)}`}
+          asking={asking}
+          view={view}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      )}
+    </SheetContent>
+  </Sheet>
+)

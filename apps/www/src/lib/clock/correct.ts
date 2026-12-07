@@ -1,0 +1,339 @@
+/**
+ * Correcting the day (#3707, CLK4): what a tap on a block asks, what an
+ * answer saves and what saving it changes, said before it is saved; the lines
+ * Fill in offers for the gaps; a skip of planned practice and its undo. Pure:
+ * the records, the time and the policy in, records out. Nothing Clock guessed
+ * is saved unless the owner gives it (C1750).
+ */
+import { assertNever } from "@some-ui/core-utils"
+
+import type { Block } from "@/lib/clock/blocks"
+import type { DayView, Saying, Stamp } from "@/lib/clock/day"
+import { checkInRecord } from "@/lib/clock/day"
+import type { World } from "@/lib/clock/observed"
+import { liveFacts, observed } from "@/lib/clock/observed"
+import { cellOf } from "@/lib/clock/plan"
+import type { Around, Beside } from "@/lib/clock/reckon"
+import { around, gaps } from "@/lib/clock/reckon"
+import type { ClockRecord } from "@/lib/clock/record"
+import type {
+  Cell,
+  CheckIn,
+  Day,
+  DayPlan,
+  Facts,
+  Kind,
+  Minute,
+  PlanVersion,
+  PracticeId,
+  Skip,
+  Span,
+} from "@/lib/clock/types"
+import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
+
+/** A span said afterwards: what "What happened here?" and Fill in save. */
+export type Answer = Saying & { readonly until: Minute }
+
+/** Planned practice in a stretch of a day: which, and the first minute of each planned hour. */
+export type Planned = {
+  readonly practice: PracticeId
+  readonly hours: ReadonlyArray<Minute>
+}
+
+/** The planned practice in `span` of `day`'s plan, or null when none is planned there. */
+export function plannedIn(
+  span: Span,
+  day: Day,
+  shown: DayPlan | null
+): Planned | null {
+  if (shown === null) return null
+  let practice: PracticeId | null = null
+  const hours: Array<Minute> = []
+  const from = Math.max(span.from, day * DAY)
+  const until = Math.min(span.until, (day + 1) * DAY)
+  for (let m = from; m < until; m += STEP) {
+    const c = cellOf(shown, m)
+    if (c?.k !== "planned") continue
+    practice ??= c.practice
+    const hour = Math.floor(m / 60) * 60
+    if (c.practice === practice && hours.at(-1) !== hour) hours.push(hour)
+  }
+  return practice === null ? null : { practice, hours }
+}
+
+/** The day whose shift covers `m`: a shift can start the evening before or run past midnight. */
+function shiftDayAt(m: Minute, facts: Facts): Day | null {
+  const day = dayOf(m)
+  for (const d of [day, day - 1, day + 1]) {
+    const shift = facts.shiftOn(d)
+    if (shift !== null && covers(shift, m)) return d
+  }
+  return null
+}
+
+const skipsIn = (span: Span, world: World): ReadonlyArray<Skip> =>
+  world.happened.skips.filter(
+    (k) => k.hour < span.until && span.from < k.hour + 60
+  )
+
+/** What a tap on a block asks. */
+export type Ask =
+  /** Practice an app recorded: its own record, shown and never changed here. */
+  | { readonly k: "recorded"; readonly practice: PracticeId }
+  /** Planned practice the owner skipped: the skip can be taken back. */
+  | { readonly k: "skipped"; readonly skips: ReadonlyArray<Skip> }
+  /** Planned practice still ahead: it can be skipped. */
+  | { readonly k: "ahead"; readonly planned: Planned }
+  /** Anything before now: "What happened here?". */
+  | {
+      readonly k: "past"
+      /** Practice planned and not done here, which can be skipped instead. */
+      readonly planned: Planned | null
+      /** What the owner said here, whose note an edit keeps. */
+      readonly said: CheckIn | null
+      /** The day whose shift this is, when the block is a shift: saving Work corrects it. */
+      readonly shiftDay: Day | null
+    }
+
+/** What tapping `block` of `view` asks, or null when there is nothing to ask (a day ahead, nothing planned). */
+export function askOf(block: Block, view: DayView): Ask | null {
+  const { world } = view
+  if (block.source === "skipped")
+    return { k: "skipped", skips: skipsIn(block, world) }
+  const o = block.past ? observed(block.from, world) : null
+  if (o?.src === "practice")
+    return { k: "recorded", practice: o.recorded.practice }
+  const planned =
+    block.source === "planned" || block.source === "not-said"
+      ? plannedIn(block, view.day, view.shown)
+      : null
+  if (!block.past) return planned === null ? null : { k: "ahead", planned }
+  const shift =
+    block.kind === "work" &&
+    (block.source === "timesheet" || block.source === "corrected")
+  return {
+    k: "past",
+    planned,
+    said: o?.src === "said" ? o.checkIn : null,
+    shiftDay: shift ? shiftDayAt(block.from, world.facts) : null,
+  }
+}
+
+/** What saving an answer does. */
+export type Outcome =
+  /** The end is not after the start: nothing to save. */
+  | { readonly k: "empty" }
+  /** Work over a shift: the day's shift as corrected. */
+  | { readonly k: "shift"; readonly day: Day; readonly span: Span }
+  /** A span said afterwards, widened over slivers, and the guesses it drops. */
+  | {
+      readonly k: "said"
+      readonly save: Span
+      readonly beside: Around | null
+    }
+
+/**
+ * What saving `answer` does. Work saved over a shift (`shiftDay`) corrects
+ * that day's shift; anything else is said over the span, up to now, beside
+ * the guesses of the day's kept plan (`around`), if one was kept.
+ */
+export function outcomeOf(
+  answer: Answer,
+  kept: PlanVersion | null,
+  world: World,
+  shiftDay: Day | null
+): Outcome {
+  if (answer.until <= answer.since) return { k: "empty" }
+  if (shiftDay !== null && answer.kind === "work")
+    return {
+      k: "shift",
+      day: shiftDay,
+      span: { from: answer.since, until: answer.until },
+    }
+  const span = {
+    from: answer.since,
+    until: Math.min(answer.until, world.now),
+  }
+  if (span.until <= span.from) return { k: "empty" }
+  const beside = kept === null ? null : around(span, answer.kind, kept, world)
+  return { k: "said", save: beside?.save ?? span, beside }
+}
+
+/** One thing a save changes, as the preview says it. */
+export type Change =
+  | { readonly k: "empty" }
+  | { readonly k: "shift"; readonly span: Span }
+  /** A session an app recorded inside the span: it stays as recorded. */
+  | {
+      readonly k: "stays"
+      readonly practice: PracticeId
+      readonly from: Minute
+    }
+  /** Something said before over part of the span, which this replaces there. */
+  | { readonly k: "replaces"; readonly was: CheckIn }
+  /** A fact the span covers for these times. */
+  | { readonly k: "covers"; readonly fact: Extract<Cell, { k: "fact" }> }
+  | { readonly k: "drops"; readonly guess: Beside }
+  | { readonly k: "takes-in"; readonly guess: Beside }
+
+/** What saving `outcome` changes, in order, each once; `editing` is the check-in being edited, not replaced. */
+export function changesOf(
+  outcome: Outcome,
+  world: World,
+  editing: CheckIn | null
+): ReadonlyArray<Change> {
+  if (outcome.k === "empty") return [{ k: "empty" }]
+  if (outcome.k === "shift") return [{ k: "shift", span: outcome.span }]
+  const out: Array<Change> = []
+  const seen = new Set<unknown>()
+  const once = (key: unknown, change: Change): void => {
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push(change)
+  }
+  const factAt = liveFacts(world)
+  for (let m = outcome.save.from; m < outcome.save.until; m += STEP) {
+    const o = observed(m, world, factAt)
+    if (o === null) break
+    if (o.src === "practice")
+      once(o.recorded, {
+        k: "stays",
+        practice: o.recorded.practice,
+        from: o.recorded.from,
+      })
+    else if (o.src === "said" && o.checkIn !== editing)
+      once(o.checkIn, { k: "replaces", was: o.checkIn })
+    else if (o.src === "fact") once(o.cell.label, { k: "covers", fact: o.cell })
+  }
+  for (const guess of outcome.beside?.takenIn ?? [])
+    out.push({ k: "takes-in", guess })
+  for (const guess of outcome.beside?.drop ?? [])
+    out.push({ k: "drops", guess })
+  return out
+}
+
+/** The id of the `i`th record one save makes: the stamp's own, then numbered. */
+const idOf = (stamp: Stamp, i: number): string =>
+  i === 0 ? stamp.id : `${stamp.id}.${String(i)}`
+
+/** The records saving `answer` keeps: none, the corrected shift, or the span said and the guesses it drops. */
+export function recordsOf(
+  outcome: Outcome,
+  answer: Answer,
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ReadonlyArray<ClockRecord> {
+  switch (outcome.k) {
+    case "empty": {
+      return []
+    }
+    case "shift": {
+      return [
+        {
+          id: stamp.id,
+          kind: "shift",
+          day: outcome.day,
+          recordedAt: stamp.at,
+          body: { ...outcome.span, source: "corrected" },
+        },
+      ]
+    }
+    case "said": {
+      const said = checkInRecord(
+        { ...answer, since: outcome.save.from, until: outcome.save.until },
+        records,
+        stamp
+      )
+      const drops = (outcome.beside?.drop ?? []).map(
+        (d, i): ClockRecord => ({
+          id: idOf(stamp, i + 1),
+          kind: "dropped",
+          day: dayOf(d.from),
+          recordedAt: stamp.at,
+          body: { from: d.from, until: d.until, predictor: d.predictor },
+        })
+      )
+      return [said, ...drops]
+    }
+    default: {
+      return assertNever(outcome)
+    }
+  }
+}
+
+/** Skipping each planned hour of `planned`, with why in the owner's words or a chosen reason. */
+export function skipRecords(
+  planned: Planned,
+  why: string,
+  stamp: Stamp
+): ReadonlyArray<ClockRecord> {
+  return planned.hours.map((hour, i) => ({
+    id: idOf(stamp, i),
+    kind: "skip",
+    day: dayOf(hour),
+    recordedAt: stamp.at,
+    body: { hour, practice: planned.practice, why: why.trim() },
+  }))
+}
+
+/** Taking back each of `skips` (C1756): a newer skip record of the same hour, `undone`. */
+export function undoRecords(
+  skips: ReadonlyArray<Skip>,
+  stamp: Stamp
+): ReadonlyArray<ClockRecord> {
+  return skips.map((skip, i) => ({
+    id: idOf(stamp, i),
+    kind: "skip",
+    day: dayOf(skip.hour),
+    recordedAt: stamp.at,
+    body: { ...skip, undone: true },
+  }))
+}
+
+/** One line Fill in offers: a stretch of a gap with one guess, unticked. */
+export type FillLine = Span & {
+  /** What Clock planned or guessed here, or null for nothing. */
+  readonly guess: Exclude<Cell, { k: "fact" }>
+  /** What the line offers first: skipping the planned practice, or the guess's kind. */
+  readonly first:
+    | { readonly k: "skip"; readonly planned: Planned }
+    | { readonly k: "kind"; readonly kind: Kind }
+}
+
+const keyOf = (c: Cell): string =>
+  c === null ? "" : c.k === "planned" ? `planned ${c.practice}` : c.label
+
+/** Fill in's lines for `view`'s day: each gap, split where the plan's guess changes. */
+export function fillLines(view: DayView): ReadonlyArray<FillLine> {
+  const lines: Array<FillLine> = []
+  const cell = (m: Minute): Exclude<Cell, { k: "fact" }> => {
+    const c = view.shown === null ? null : cellOf(view.shown, m)
+    return c?.k === "fact" ? null : c
+  }
+  const line = (from: Minute, until: Minute): FillLine => {
+    const guess = cell(from)
+    const planned =
+      guess?.k === "planned"
+        ? plannedIn({ from, until }, view.day, view.shown)
+        : null
+    return {
+      from,
+      until,
+      guess,
+      first:
+        planned !== null
+          ? { k: "skip", planned }
+          : { k: "kind", kind: guess?.k === "guess" ? guess.kind : "other" },
+    }
+  }
+  for (const gap of gaps(view.day, view.world)) {
+    let from = gap.from
+    for (let m = gap.from + STEP; m < gap.until; m += STEP)
+      if (keyOf(cell(m)) !== keyOf(cell(from))) {
+        lines.push(line(from, m))
+        from = m
+      }
+    lines.push(line(from, gap.until))
+  }
+  return lines
+}

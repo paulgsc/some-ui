@@ -3,15 +3,17 @@
  * as one block, with what it was and where that came from. Before now a
  * block is what happened (`observed`): a session the app recorded, what the
  * owner said, or a fact. A stretch with none of those shows the plan's
- * guess, tagged as not said. From now on a block is the plan. Pure.
+ * guess, tagged as not said. From now on a block is the plan. Planned
+ * practice the owner skipped shows as skipped, before now or after (CLK4).
+ * Pure.
  */
 import { assertNever } from "@some-ui/core-utils"
 
 import type { DayView } from "@/lib/clock/day"
 import type { Observed } from "@/lib/clock/observed"
 import { liveFacts, observed } from "@/lib/clock/observed"
-import type { Cell, Kind, Minute } from "@/lib/clock/types"
-import { DAY, STEP } from "@/lib/clock/types"
+import type { Cell, Kind, Minute, Skip } from "@/lib/clock/types"
+import { covers, DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -90,6 +92,15 @@ function ofObserved(o: Observed, cell: Cell): Step {
   }
 }
 
+function ofSkip(skip: Skip, past: boolean): Step {
+  return {
+    label: CLOCK_WORDS.skipped(CLOCK_WORDS.practice(skip.practice), skip.why),
+    kind: null,
+    source: "skipped",
+    past,
+  }
+}
+
 const same = (a: Step, b: Step): boolean =>
   a.label === b.label &&
   a.kind === b.kind &&
@@ -106,7 +117,20 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
     const m = start + i * STEP
     const cell = view.shown?.[i] ?? null
     const o = view.when === "future" ? null : observed(m, world, factAt)
-    const step = o === null ? ofCell(cell, false) : ofObserved(o, cell)
+    const skip =
+      cell?.k === "planned" && (o === null || o.src === "none")
+        ? world.happened.skips.find(
+            (k) =>
+              k.practice === cell.practice &&
+              covers({ from: k.hour, until: k.hour + 60 }, m)
+          )
+        : undefined
+    const step =
+      skip !== undefined
+        ? ofSkip(skip, o !== null)
+        : o === null
+          ? ofCell(cell, false)
+          : ofObserved(o, cell)
     const last = out.at(-1)
     if (last !== undefined && same(last, step)) last.until = m + STEP
     else out.push({ ...step, from: m, until: m + STEP })
