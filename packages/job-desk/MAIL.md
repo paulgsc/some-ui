@@ -49,7 +49,7 @@ pnpm --filter @some-ui/job-desk build
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox;
-trash a message as steps 1 and 5 say. It never replies, sends, forwards,
+trash a message as steps 1, 5 and 6 say. It never replies, sends, forwards,
 drafts, labels, archives, marks as spam or read, deletes for good, or
 touches a message in Sent, Drafts or Trash. It trashes single messages,
 never a thread. A starred message is never trashed. Mail it isn't sure
@@ -101,7 +101,9 @@ the pass reads of a message stays in this session.
      the pass can't list an archived one, so a change that has home
      archive them changes this step first. When `on` ties and `sent`
      doesn't settle it (a decisions file's outcome has none), the mail
-     outcome wins; between two mail outcomes, the greater id.
+     outcome wins; between two mail outcomes, the one with the greater
+     `seq` in the folder's listing. Home taking an outcome into the record
+     leaves it in the folder, so the listing holds every one.
 
    An application is a pick whose standing decision is `taken` and whose
    debrief's `result` is `submitted`, from a digest of the last 120 days.
@@ -110,16 +112,11 @@ the pass reads of a message stays in this session.
    `posting.company` and `posting.title` as the digest gives them (never as
    the fingerprint spells them), and its day (the digest's: no reply about
    it can come before). Step 3 skips an application whose standing
-   outcome is already `offer` or `rejected`: mail has nothing more to say
-   of it. Step 1 still spares its company. One thing is still done for an
-   application whose standing outcome is a mail rejection (`mail-<id>`):
-   its own message may still be in the inbox, if an earlier pass's trash
-   failed or it stopped before it. Fetch that one message by its id; if it
-   is still in the inbox and not starred, trash it. Nothing else of that
-   application is searched, read or put, and a finished trash is counted
-   nowhere. A starred one is left, and not counted either. A mail
-   rejection that any file's `withdrawals` names is not standing, so its
-   message is never trashed: I took it back.
+   outcome is already `offer`: mail has nothing more to say of it. For one
+   whose standing outcome is `rejected`, step 3 still searches, but keeps
+   only what step 4 reads as another `rejected` (a second rejection email
+   about the same job) and leaves everything else untouched. Step 1 still
+   spares the company of every application.
 
 3. **Find replies.** For each application step 2 didn't skip, search the
    inbox for mail since its day that names its company:
@@ -130,7 +127,7 @@ the pass reads of a message stays in this session.
 
    Leave alone, unread, a message already read on an earlier day: one
    whose `outcome-mail-<its id>.json` step 2 found in the `outcome`
-   folder. Its outcome is kept, and its finish, if any, is step 2's. Read
+   folder. Its outcome is kept, and its finish, if any, is step 6's. Read
    each other result and keep it only when all hold:
 
    - it is from the company, or from a hiring system writing for it (its
@@ -202,18 +199,32 @@ the pass reads of a message stays in this session.
    `rejected`, trash that one message. `409` means an earlier pass read the
    message otherwise: the first reading stands, so trash nothing, and say in
    the summary that one reply was read two ways. Anything else (or no
-   answer): trash nothing, don't retry, and say so in the summary. Every
-   other outcome's message stays in the inbox: I see its status on the
-   phone, and the message is there when I go to answer it.
+   answer): trash nothing, don't retry, and say so in the summary. A
+   trash that fails, or a starred message that can't be trashed, is
+   neither retried nor counted here: step 6 finishes it on a later day.
+   Every other outcome's message stays in the inbox: I see its status on
+   the phone, and the message is there when I go to answer it.
+
+6. **Finish.** A rejection whose outcome is kept but whose message an
+   earlier pass couldn't trash (its trash failed, or it stopped in
+   between) is finished here, whatever the application's standing now and
+   however old it is. Only when step 2 read every decisions file (as step
+   1 asks), so that every withdrawal is known: for each `rejected` item in
+   the `outcome` folder that no file's `withdrawals` names (one I took
+   back keeps its message), fetch its message by the id its name carries;
+   if it is still in the inbox and not starred, trash it. Nothing else is
+   read or put, and nothing here is counted: a failure is tried again the
+   next day.
 
 **In the summary,** by count only, never by subject, sender or company,
 and never in a way that says how many were rejections (C1896): whether
 the pass ran, was off, or stopped, and why; whether it held back every
 promotion because it couldn't read every application; how many
 promotions it trashed, and how many it spared for naming a company I applied
-to; how many replies it recorded that wait on me, by outcome; how many it
-left untouched because it couldn't be sure; and how many replies it couldn't
-finish (a put not taken or a trash that failed), together, with no word of
-which outcome or which step. Never a count of replies trashed, or of every
+to; how many replies it recorded that wait on me (a reply, a screen, an
+interview, an offer), by outcome, and how many as viewed; how many it
+left untouched because it couldn't be sure; and how many outcomes it
+couldn't put (a put not taken), with no word of which outcome. A failed
+or held-back trash is never counted: step 6 finishes it. Never a count of replies trashed, or of every
 message trashed: on a day with no promotion trashed, either would be the
 number of rejections.
