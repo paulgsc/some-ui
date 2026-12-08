@@ -103,21 +103,24 @@ One sequence, the same for a branch or a bucket:
 
 1. **Settle on the branch** (below, "Buckets"): a fresh-context review of every commit, every
    fix, the local checks.
-2. **Open a draft.** In some-ui a draft runs only CI Gate, so this needs no admission. Server
-   workflows run their full CI on a draft until CI-DRAFT's server PR lands; until then a server
-   worker pushes once, to open the draft.
+2. **Open a draft.** In some-ui a draft runs only CI Gate, so this needs no admission. Until
+   server#1412 lands, every push to a server PR runs its full CI, draft or not, so a server
+   worker pushes as few times as it can: once to open the draft, once for the batched fixes.
 3. **Codex on the draft:** comment `@codex review` (it reviews a draft when mentioned). Batch
    the fixes into one push, and give that delta its own fresh-context review. The head is
    reviewed when both are clean, or settled under the review-round cap (steward skill); when
    Codex has no credits, the fresh-context coverage comment stands for it (below, "Buckets").
 4. **The worker sends `reviewed <repo>#<n> <40-char sha>`** and stops pushing.
 5. **On the PR's turn the coordinator** updates it to `main` if behind, marks it ready, and
-   arms auto-merge, in that order, so the one CI run is on the head that merges. Marking ready
-   is what spends runners, so the admission rules below apply to it.
+   arms auto-merge, in that order, so the one CI run is on the head that merges. Admission
+   (below) applies to step 5 as a whole, before the update: in some-ui marking ready starts
+   the run, and on server, until server#1412 lands, the update push does.
 
-Marking ready also starts a second Codex review of the same head. That is expected: a finding
-it raises is answered, or fixed as a second run that the PR names and counts. A red check from a
-flake or the runner pool is re-run once, as before, not counted against the review.
+Marking ready also starts a second Codex review of the same head. If it raises a real finding,
+the coordinator disables auto-merge until the finding is answered or fixed, so no known defect
+merges under an armed PR; the worker makes the fix on the coordinator's word, and the PR names
+and counts that second run. A red check after ready is the worker's to fix the same way; one
+from a flake or the runner pool is re-run once, as before, not counted against the review.
 
 ### Admission by free runners
 
@@ -125,11 +128,12 @@ The bottleneck is GitHub's shared runner pool, not the number of open PRs. A PR 
 jobs has already freed n−k runners, so admitting one PR per repo is the worst case, not a safe
 default (owner, #2814 Nov 10; measurements on #2833).
 
-- Mark a reviewed draft ready (its CI run) only when no job is queued in either repo.
-- A PR that is reviewed and was ready before (a re-run after a merge of `main`), or reviewed and
-  docs-only (the coordinator's call, Nov 13), skips that check: it takes its repo's next merge slot (below, "While running"),
-  however long the runner queue. Under sustained load the queue never clears (#2814, Nov 13:
-  #2916 waited 30 minutes behind 7–13 queued runs).
+- Start a reviewed PR's step 5 (its CI run) only when no job is queued in either repo.
+- Two kinds of PR skip that check and take their repo's next merge slot (below, "While
+  running"), however long the runner queue: one that was already ready and lost its slot (a
+  re-run after server's release PR or another merge put it behind), and one that is reviewed
+  and docs-only (the coordinator's call, Nov 13). Under sustained load the queue never clears
+  (#2814, Nov 13: #2916 waited 30 minutes behind 7–13 queued runs).
 - A PR that is waiting on review, on a dependency or on the owner holds no slot.
 - Both repos require branches to be up to date. Update a PR once, when it takes its repo's slot
   (reviewed), never on every merge: update it, mark it ready, then arm auto-merge (above,
@@ -229,8 +233,9 @@ prepare`) before it reaches a PR. Once it is a draft PR, Codex reviews it there 
   and update and arm the next only when it lands. Updating every ready PR at once costs about
   N²/2 CI runs, and two armed PRs race, so the loser pays for every run again (#2918, Nov 13;
   #2945 ran CI three times, #2918, Nov 14).
-- Workers update only on "your turn" (below, "Choir"): a CI round takes 25–35 minutes, so a
-  branch updated out of turn costs the queue a round (#3197, Nov 21).
+- Only the coordinator updates a PR, on its turn (above, "Review before CI", step 5): a CI
+  round takes 25–35 minutes, so a branch updated out of turn costs the queue a round (#3197,
+  Nov 21).
 - Server's `automation/release` PR is re-cut after every merge to `main`, with auto-merge on,
   and each release merge puts every open server PR behind. Disabling its auto-merge holds
   only until the next re-cut, so disable it on the current release PR right before the PR
@@ -319,16 +324,17 @@ prepare`) before it reaches a PR. Once it is a draft PR, Codex reviews it there 
   `git fetch origin <branch>:refs/remotes/origin/<branch>` (#3514).
 - Before a some-ui PR, run the whole `www` vitest suite, not only the folders you touched
   (#2814, Nov 9).
-- When your branch is settled, open it as a draft and comment `@codex review` on it. A server
-  draft runs full CI until CI-DRAFT's server PR lands, so there, push once (above, "Review
-  before CI").
+- When your branch is settled, open it as a draft and comment `@codex review` on it. Until
+  server#1412 lands, every server push runs full CI, so push only to open the draft and once
+  for the batched fixes (above, "Review before CI").
 - Batch Codex's fixes into one push, give that delta a fresh-context review, then send the
   coordinator `reviewed <repo>#<n> <40-char sha>` and stop pushing.
-- Drive your PR green and reviewed. Check its state yourself at least every 20 minutes, not
-  only on events (#2823).
+- Drive your draft to reviewed. After the coordinator marks it ready, fix a red check or the
+  ready review's finding when it asks. Check your PR's state yourself at least every 20
+  minutes, not only on events (#2823).
 - Send a red check that isn't yours to the coordinator before any re-run (#2823).
 - Never merge, and never mark your PR ready: the coordinator does both on its turn (#2885).
-- Never arm auto-merge, and update your branch only when the coordinator says "your turn"
+- Never arm auto-merge or update your PR's branch: the coordinator does both on its turn
   (#3197, Nov 21).
 - If the owner messages you directly, first tell them you aren't the coordinator and point them
   to it, then pass what they said to the coordinator (the owner, #3361, Nov 21).

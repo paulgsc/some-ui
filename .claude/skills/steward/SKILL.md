@@ -34,7 +34,8 @@ is behind, mark it ready once, and arm auto-merge where a standing grant allows 
 "Auto-merge"); in a choir the coordinator does those three (the owner, 2026-12-08). A some-ui
 draft runs only CI Gate (`pr.yml`), so draft pushes cost little: ready-for-review is what spends
 runners. Never mark ready to get CI first and review second. Marking ready starts a second
-Codex review of the same head; answer what it raises, and count a fix it forces as a second run.
+Codex review of the same head: if it raises a real finding, disable auto-merge until the finding
+is answered or fixed, and count a fix it forces as a second run.
 
 ## A line-justification pass before green
 
