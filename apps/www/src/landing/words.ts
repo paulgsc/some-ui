@@ -16,7 +16,7 @@
  * family: the code that proves the claim, by a link to it on GitHub, or a
  * demo, the clip by key, played with explicit controls.
  */
-export type FeatureAction =
+type FeatureAction =
   | {
       readonly kind: "proof"
       readonly label: string
