@@ -103,18 +103,22 @@ One sequence, the same for a branch or a bucket:
 
 1. **Settle on the branch** (below, "Buckets"): a fresh-context review of every commit, every
    fix, the local checks.
-2. **Open a draft.** In some-ui a draft runs only CI Gate, so this needs no admission. Until
-   server#1412 lands, every push to a server PR runs its full CI, draft or not, so a server
-   worker pushes as few times as it can: once to open the draft, once for the batched fixes.
+2. **Open a draft.** A draft runs only its gate (some-ui's CI Gate; on server, since
+   server#1412, the PR gate, which fails a draft by design), so this needs no admission.
 3. **Codex on the draft:** comment `@codex review` (it reviews a draft when mentioned). Batch
    the fixes into one push, and give that delta its own fresh-context review. The head is
    reviewed when both are clean, or settled under the review-round cap (steward skill); when
    Codex has no credits, the fresh-context coverage comment stands for it (below, "Buckets").
 4. **The worker sends `reviewed <repo>#<n> <40-char sha>`** and stops pushing.
-5. **On the PR's turn the coordinator** updates it to `main` if behind, marks it ready, and
-   arms auto-merge, in that order, so the one CI run is on the head that merges. Admission
-   (below) applies to step 5 as a whole, before the update: in some-ui marking ready starts
-   the run, and on server, until server#1412 lands, the update push does.
+5. **On the PR's turn the coordinator** marks it ready, then updates it to `main` if behind,
+   then arms auto-merge, in that order, so the one CI run is on the head that merges and sees
+   a ready PR. Ready comes first: a run starts with the PR's state at its event, so an update
+   a moment before ready starts a run that reads `draft` and skips every job, and the ready
+   event's run can be cancelled by the update's (#3794, Dec 8: update and ready two seconds
+   apart left the head with no real run, and nothing could merge it until main moved).
+   Admission (below) applies to step 5 as a whole, before the update. Under strict up-to-date,
+   update one ready PR at a time: each merge puts the others behind, so updating several at
+   once spends a run on each that the next merge throws away.
 
 Marking ready also starts a second Codex review of the same head. If it raises a real finding,
 the coordinator disables auto-merge until the finding is answered or fixed, so no known defect
@@ -324,9 +328,9 @@ prepare`) before it reaches a PR. Once it is a draft PR, Codex reviews it there 
   `git fetch origin <branch>:refs/remotes/origin/<branch>` (#3514).
 - Before a some-ui PR, run the whole `www` vitest suite, not only the folders you touched
   (#2814, Nov 9).
-- When your branch is settled, open it as a draft and comment `@codex review` on it. Until
-  server#1412 lands, every server push runs full CI, so push only to open the draft and once
-  for the batched fixes (above, "Review before CI").
+- When your branch is settled, open it as a draft and comment `@codex review` on it (above,
+  "Review before CI"). Run every check CI runs on your packages first, knip included: a draft
+  runs none of them, so the first real run is after ready (#3794, Dec 8).
 - Batch Codex's fixes into one push, give that delta a fresh-context review, then send the
   coordinator `reviewed <repo>#<n> <40-char sha>` and stop pushing.
 - Drive your draft to reviewed. After the coordinator marks it ready, fix a red check or the
