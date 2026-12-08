@@ -82,9 +82,11 @@ the pass reads of a message stays in this session.
    Drive's `Decisions/` too when this session has Drive, for a file the
    mailbox has archived. An archived one neither holds is asked back
    (`wanted`, as `ROUTINE.md` §2 does) and counts next time: say how many
-   in the summary. A listing that fails ends the pass, as a mailbox that
-   isn't usable does: unlike the jobs run, the pass never goes on with
-   Drive alone.
+   in the summary. A listing that fails, of `decisions` or of `outcome`
+   (below), or an `outcome` item that can't be fetched, ends the pass, as
+   a mailbox that isn't usable does: what it would trash depends on every
+   outcome and withdrawal being known. Unlike the jobs run, the pass never
+   goes on with Drive alone.
    From those files:
 
    - a pick's **standing decision** is the newest file's entry for its
@@ -125,10 +127,11 @@ the pass reads of a message stays in this session.
    "<company>" after:<YYYY/MM/DD> in:inbox
    ```
 
-   Leave alone, unread, a message already read on an earlier day: one
-   whose `outcome-mail-<its id>.json` step 2 found in the `outcome`
-   folder. Its outcome is kept, and its finish, if any, is step 6's. Read
-   each other result and keep it only when all hold:
+   Leave alone, unread and uncounted, a message whose outcome is already
+   kept: one whose `outcome-mail-<its id>.json` step 2 found in the
+   `outcome` folder. Its finish, if any, is step 6's. A message read on an
+   earlier day and left untouched has no outcome, so it is read again,
+   which is meant: a later day may know more. Read each other result and keep it only when all hold:
 
    - it is from the company, or from a hiring system writing for it (its
      sender or its text names the company);
@@ -201,20 +204,27 @@ the pass reads of a message stays in this session.
    the summary that one reply was read two ways. Anything else (or no
    answer): trash nothing, don't retry, and say so in the summary. A
    trash that fails, or a starred message that can't be trashed, is
-   neither retried nor counted here: step 6 finishes it on a later day.
+   neither retried nor counted here: step 6 finishes it on a later day
+   (a starred one once I unstar it).
    Every other outcome's message stays in the inbox: I see its status on
    the phone, and the message is there when I go to answer it.
 
 6. **Finish.** A rejection whose outcome is kept but whose message an
    earlier pass couldn't trash (its trash failed, or it stopped in
    between) is finished here, whatever the application's standing now and
-   however old it is. Only when step 2 read every decisions file (as step
-   1 asks), so that every withdrawal is known: for each `rejected` item in
-   the `outcome` folder that no file's `withdrawals` names (one I took
-   back keeps its message), fetch its message by the id its name carries;
-   if it is still in the inbox and not starred, trash it. Nothing else is
-   read or put, and nothing here is counted: a failure is tried again the
-   next day.
+   however old it is. Only when step 2 read every decisions file, so that
+   every withdrawal is known: for each `rejected` item step 2 listed in
+   the `outcome` folder (not one put today: today's failures wait for
+   tomorrow) that no file's `withdrawals` names, ask Gmail for that one
+   message's labels by the id its name carries, never its text. If it is
+   still in the inbox and not starred, trash it; if it is in Trash or
+   gone, there is nothing to do. Nothing else is read or put, and nothing
+   here is counted: a failure is tried again the next day.
+
+   Taking a rejection back on the phone keeps its message only if the
+   pass hadn't trashed it yet: most are trashed the day they are read. The
+   pass never takes anything out of Trash. Gmail keeps a trashed message
+   30 days, and I can bring one back from there myself.
 
 **In the summary,** by count only, never by subject, sender or company,
 and never in a way that says how many were rejections (C1896): whether
@@ -223,7 +233,9 @@ promotion because it couldn't read every application; how many
 promotions it trashed, and how many it spared for naming a company I applied
 to; how many replies it recorded that wait on me (a reply, a screen, an
 interview, an offer), by outcome, and how many as viewed; how many it
-left untouched because it couldn't be sure; and how many outcomes it
+left untouched because it couldn't be sure (in step 3 or 4, not one
+skipped because its outcome is kept, nor one about an application already
+rejected); and how many outcomes it
 couldn't put (a put not taken), with no word of which outcome. A failed
 or held-back trash is never counted: step 6 finishes it. Never a count of replies trashed, or of every
 message trashed: on a day with no promotion trashed, either would be the
