@@ -186,3 +186,33 @@ describe("CLK9: while home's reading isn't rows", () => {
     }
   )
 })
+
+describe("CLK9: a line whose times end before they start says so, and can be put right", () => {
+  it("a start picked after the end says to check the times, not that a piece is missing", () => {
+    open(HEARD)
+    fireEvent.click(screen.getByRole("button", { name: S.from }))
+    fireEvent.change(screen.getByLabelText(S.from), {
+      target: { value: String(at(8)) },
+    })
+    expect(screen.getByText(S.order)).toBeTruthy()
+    expect(screen.queryByText(S.needs)).toBeNull()
+  })
+
+  it("a line home gave whole but out of order offers both times, and keeps once put right", () => {
+    const backwards: Offer = {
+      id: "3",
+      words: "worked from eleven till seven",
+      draft: { k: "shift", day: TUE, span: { from: at(23), until: at(7) } },
+    }
+    open({ k: "heard", offers: [backwards], unread: [] })
+    expect(screen.getByText(S.order)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(S.from), {
+      target: { value: String(at(-1)) },
+    })
+    fireEvent.click(tick(0))
+    save()
+    expect(keeping.kept).toEqual([
+      { k: "shift", day: TUE, span: { from: at(-1), until: at(7) } },
+    ])
+  })
+})

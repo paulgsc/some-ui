@@ -156,6 +156,36 @@ export function offersOf(
 }
 
 /**
+ * Why `offer` isn't ready to keep: a piece is missing (a start, an end,
+ * which practice), or its times are all given but end at or before they
+ * start; null when it is ready.
+ */
+export function notReady(offer: Offer): "missing" | "order" | null {
+  if (readyOf(offer) !== null) return null
+  const { draft } = offer
+  switch (draft.k) {
+    case "span": {
+      return draft.from === null || draft.until === null ? "missing" : "order"
+    }
+    case "practice": {
+      if (draft.practice === null || draft.from === null) return "missing"
+      return draft.minutes === null && draft.until === null
+        ? "missing"
+        : "order"
+    }
+    case "shift": {
+      return "order"
+    }
+    case "now": {
+      return "missing"
+    }
+    default: {
+      return assertNever(draft)
+    }
+  }
+}
+
+/**
  * The minute of `day` a take recorded at `recordedAt` was said, which home
  * needs to place a check-in; null for a day said on another day, which can
  * hold no check-in.

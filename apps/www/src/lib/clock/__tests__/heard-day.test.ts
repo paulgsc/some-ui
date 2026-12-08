@@ -5,7 +5,13 @@
 import { describe, expect, it } from "vitest"
 
 import type { Draft, Offer } from "@/lib/clock/heard-day"
-import { offersOf, practiceOf, readyOf, saidAt } from "@/lib/clock/heard-day"
+import {
+  notReady,
+  offersOf,
+  practiceOf,
+  readyOf,
+  saidAt,
+} from "@/lib/clock/heard-day"
 import { isoDateOf } from "@/lib/clock/time"
 import { DAY } from "@/lib/clock/types"
 import type { DayRow } from "@/lib/home-link/day-heard"
@@ -229,5 +235,46 @@ describe("CLK9: the day a note is about, and when on it it was said", () => {
     expect(saidAt(local(TUE, 21, 30), TUE)).toBe(21 * 60 + 30)
     expect(saidAt(local(TUE + 1, 7, 0), TUE)).toBeNull()
     expect(saidAt("not a time", TUE)).toBeNull()
+  })
+})
+
+describe("CLK9: why a draft isn't ready says which: a piece missing, or times out of order", () => {
+  it.each([
+    [
+      { k: "span", kind: "sleep", from: null, until: at(6) } as const,
+      "missing",
+    ],
+    [{ k: "span", kind: "sleep", from: at(8), until: at(6) } as const, "order"],
+    [
+      {
+        k: "practice",
+        practice: null,
+        from: at(9),
+        until: null,
+        minutes: 20,
+      } as const,
+      "missing",
+    ],
+    [
+      {
+        k: "practice",
+        practice: "topik",
+        from: at(9),
+        until: at(8),
+        minutes: null,
+      } as const,
+      "order",
+    ],
+    [
+      { k: "shift", day: TUE, span: { from: at(9), until: at(9) } } as const,
+      "order",
+    ],
+    [
+      { k: "now", kind: "practice", practice: null, from: at(9) } as const,
+      "missing",
+    ],
+    [{ k: "now", kind: "drive", practice: null, from: at(9) } as const, null],
+  ])("%o", (draft, why) => {
+    expect(notReady(offer(draft))).toBe(why)
   })
 })

@@ -625,10 +625,11 @@ export const CLOCK_WORDS = {
       `Your shift ${from}–${until}`,
     now: (what: string, from: string): string => `${what} since ${from}`,
     needs: "Give what's missing to keep it.",
+    order: "Its end comes before its start: check its times.",
     saved: (n: number): string =>
       n === 0 ? "Nothing ticked, nothing kept" : `Kept ${counted(n, "line")}`,
     unsaved: (saved: number, unsaved: number): string =>
-      `${saved === 0 ? "" : `Kept ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be kept until ${unsaved === 1 ? "it has" : "they have"} what's missing.`,
+      `${saved === 0 ? "" : `Kept ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be kept as ${unsaved === 1 ? "it stands" : "they stand"}: give what's missing, or check the times.`,
   },
   /** Why something said wasn't kept; what was typed stays in its field. */
   notKept: (why: Refusal): string => REFUSED[why],

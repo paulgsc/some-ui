@@ -23,7 +23,7 @@ import {
 
 import type { DayHearing } from "@/lib/clock/day-hearing"
 import type { Draft, Offer } from "@/lib/clock/heard-day"
-import { readyOf } from "@/lib/clock/heard-day"
+import { notReady, readyOf } from "@/lib/clock/heard-day"
 import { markKept } from "@/lib/clock/heard-kept"
 import { keepHeard } from "@/lib/clock/keeping"
 import { hm } from "@/lib/clock/time"
@@ -31,7 +31,7 @@ import type { Day, Minute } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
-import { EVENING, TimeSelect } from "./time-select"
+import { EVENING, SHIFT_BACK, TimeSelect } from "./time-select"
 
 const W = CLOCK_WORDS
 const S = CLOCK_WORDS.said
@@ -113,12 +113,17 @@ const Piece = ({
     </div>
   )
 
-/** The pieces a draft is missing, for the owner to give. */
+/**
+ * The pieces the owner gives a draft: each one home didn't give (a start, an
+ * end, which practice), and both times again when they are all given but
+ * end at or before they start, so no line is left with nothing to give.
+ */
 const Pieces = ({
   id,
   draft,
   day,
   given,
+  order,
   onDraft,
 }: {
   id: string
@@ -126,9 +131,42 @@ const Pieces = ({
   day: Day
   /** The draft as home read it: its own pieces are shown, never asked. */
   given: Draft
+  /** Its times are all given and out of order. */
+  order: boolean
   onDraft: (next: Draft) => void
 }): JSX.Element | null => {
-  if (draft.k === "shift") return null
+  const noon = day * DAY + 12 * 60
+  if (draft.k === "shift") {
+    // Shown while out of order, and once changed, so the pickers stay while used.
+    const changed =
+      given.k === "shift" &&
+      (given.span.from !== draft.span.from ||
+        given.span.until !== draft.span.until)
+    if (!order && !changed) return null
+    const { span } = draft
+    return (
+      <div className="grid grid-cols-2 gap-3">
+        <Piece
+          id={`${id}-from`}
+          label={S.from}
+          value={span.from}
+          fallback={span.from}
+          day={day}
+          back={SHIFT_BACK}
+          onPick={(from) => onDraft({ ...draft, span: { ...span, from } })}
+        />
+        <Piece
+          id={`${id}-until`}
+          label={S.until}
+          value={span.until}
+          fallback={span.until}
+          day={day}
+          back={0}
+          onPick={(until) => onDraft({ ...draft, span: { ...span, until } })}
+        />
+      </div>
+    )
+  }
   const asksPractice =
     (draft.k === "practice" ||
       (draft.k === "now" && draft.kind === "practice")) &&
@@ -136,7 +174,17 @@ const Pieces = ({
     given.practice === null
   const timed = draft.k === "span" || draft.k === "practice" ? draft : null
   const givenTimed = given.k === "span" || given.k === "practice" ? given : null
-  const noon = day * DAY + 12 * 60
+  const byMinutes = timed?.k === "practice" && timed.minutes !== null
+  // A time home didn't give, or one shown to put right, stays shown once changed.
+  const asksFrom =
+    givenTimed !== null &&
+    timed !== null &&
+    (order || givenTimed.from === null || timed.from !== givenTimed.from)
+  const asksUntil =
+    givenTimed !== null &&
+    timed !== null &&
+    !byMinutes &&
+    (order || givenTimed.until === null || timed.until !== givenTimed.until)
   return (
     <div className="space-y-2">
       {asksPractice && (
@@ -155,9 +203,9 @@ const Pieces = ({
           </div>
         </div>
       )}
-      {timed !== null && givenTimed !== null && (
+      {timed !== null && (asksFrom || asksUntil) && (
         <div className="grid grid-cols-2 gap-3">
-          {givenTimed.from === null && (
+          {asksFrom && (
             <Piece
               id={`${id}-from`}
               label={S.from}
@@ -168,18 +216,17 @@ const Pieces = ({
               onPick={(from) => onDraft({ ...timed, from })}
             />
           )}
-          {givenTimed.until === null &&
-            !(timed.k === "practice" && timed.minutes !== null) && (
-              <Piece
-                id={`${id}-until`}
-                label={S.until}
-                value={timed.until}
-                fallback={(timed.from ?? noon) + 60}
-                day={day}
-                back={EVENING}
-                onPick={(until) => onDraft({ ...timed, until })}
-              />
-            )}
+          {asksUntil && (
+            <Piece
+              id={`${id}-until`}
+              label={S.until}
+              value={timed.until}
+              fallback={(timed.from ?? noon) + 60}
+              day={day}
+              back={EVENING}
+              onPick={(until) => onDraft({ ...timed, until })}
+            />
+          )}
         </div>
       )}
     </div>
@@ -261,7 +308,7 @@ const Lines = ({
       <ol className="divide-y">
         {rows.map((row, i) => {
           const id = `clock-heard-${take}-${row.offer.id}`
-          const missing = readyOf(row.offer) === null
+          const why = notReady(row.offer)
           return (
             <li key={row.offer.id} className="space-y-2 py-3">
               <label htmlFor={`${id}-tick`} className="flex items-start gap-3">
@@ -280,9 +327,9 @@ const Lines = ({
                   <span className="text-muted-foreground text-xs">
                     “{row.offer.words}”
                   </span>
-                  {missing && (
+                  {why !== null && (
                     <span className="text-muted-foreground text-xs">
-                      {S.needs}
+                      {why === "missing" ? S.needs : S.order}
                     </span>
                   )}
                 </span>
@@ -292,6 +339,7 @@ const Lines = ({
                 draft={row.offer.draft}
                 day={day}
                 given={given.get(row.offer.id) ?? row.offer.draft}
+                order={why === "order"}
                 onDraft={(draft) => set(i, { offer: { ...row.offer, draft } })}
               />
             </li>
