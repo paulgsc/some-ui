@@ -1010,11 +1010,18 @@ records a rejection and then trashes it; anything else about one of my
 applications (an interview, a screen, something waiting on me) it records as
 that job's status. I see the status on the phone, never in the email.
 
-It runs after §8 and before §9, with the Gmail connector. Without the
-connector, or with a mailbox that isn't usable (§0.1), skip it and say so in
-the summary: nothing is trashed that wasn't first kept on home, so without
-the mailbox nothing is trashed at all. Mail is never a reason to stop the
-run, and nothing here changes the run record's `outcome` (§9).
+It runs on every run, a stopped one too, after §8 (or the stop) and before
+§9, with the Gmail connector. Without the connector, or with a mailbox that
+isn't usable (§0.1), skip it and say so in the summary: a rejection is
+trashed only once the mailbox has taken its outcome, so without the mailbox
+no rejection is trashed, and with no applications to protect (step 2)
+neither is any promotion. Mail is never a reason to stop the run, and
+nothing here changes the run record's `outcome` (§9). Build the package
+first, if no earlier step did:
+
+```sh
+pnpm --filter @some-ui/job-desk build
+```
 
 **What it may do, and nothing else.** Search and read messages in my inbox;
 trash a message as steps 1 and 5 say. It never replies, sends, forwards,
@@ -1030,19 +1037,38 @@ fingerprint, one of `OUTCOMES`, when the reply was sent, and the fixed note
 name, a quoted line or a link, in the file, the run record, the summary or
 any PR. What the run reads of a message stays in this session.
 
-1. **Promotions.** Search for `-is:starred in:inbox category:promotions`,
-   newest first, at most 500 messages a run (the rest wait for the next
-   run). Trash each one, except one that names the company of an application
-   (work out step 2 first): leave that one for step 3, as a promotion's
-   category can be wrong.
+1. **Promotions.** Work out step 2 first. Then search for
+   `-is:starred in:inbox category:promotions`, newest first, at most 500
+   messages a run (the rest wait for the next run). Trash each one, except
+   one whose sender or subject names the company of an application in step
+   2's list: leave that one for step 3, as a promotion's category can be
+   wrong. Only those companies are protected: one I applied to outside these
+   picks isn't known to the run.
 
-2. **My applications.** From what §2 read (the decisions files, and each
-   pick's digest), an application is a pick whose standing decision is
-   `taken` and whose newest debrief's `result` is `submitted`. For each, note
-   its fingerprint, its company, its title and its day (the day of the
-   digest that picked it: no reply about it can come before). Skip an
-   application whose standing outcome (withdrawals aside) is already
-   `rejected` or `offer`: mail has nothing more to say of it.
+2. **My applications.** Don't rely on home's index for this (§0.5): it
+   carries fingerprints, not applications. List the mailbox's `decisions`
+   folder from `after=0` as §2 does, and fetch every live file in it; read
+   Drive's `Decisions/` too when this session has Drive, for a file the
+   mailbox has archived. An archived one neither holds is asked back
+   (`wanted`, as §2 does) and counts next run: say how many in the summary.
+   From those files:
+
+   - a pick's **standing decision** is the newest file's entry for its
+     fingerprint (§2);
+   - its **debrief** is the `debrief` of the newest file whose entry for it
+     has one (a debrief carries no time of its own);
+   - its **standing outcome** is, of the outcomes every file gives its
+     fingerprint less those any file's `withdrawals` names, the one with the
+     latest `on`, and on a tie the one in the newer file.
+
+   An application is a pick whose standing decision is `taken` and whose
+   debrief's `result` is `submitted`, from a digest of the last 120 days.
+   For each, fetch its digest (`brief/items/digest-<day>.json`, Drive's
+   `Brief/` copy for an archived one) and note its fingerprint, its
+   `posting.company` and `posting.title` as the digest gives them (never as
+   the fingerprint spells them), and its day (the digest's: no reply about
+   it can come before). Skip an application whose standing outcome is
+   already `rejected` or `offer`: mail has nothing more to say of it.
 
 3. **Find replies.** For each application, search the inbox for mail
    since its day that names its company:
@@ -1055,15 +1081,18 @@ any PR. What the run reads of a message stays in this session.
 
    - it is from the company, or from a hiring system writing for it (its
      sender or its text names the company);
-   - it is about this application: it names this role's title, or it is the
-     only application to this company since that day that it could answer;
+   - it is about this application: it names this role's title (or the
+     posting's own words for it), and no other application in the list at
+     the same company has that title;
    - it says something happened to the application (below, step 4), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
      the application itself ("we received your application").
 
-   Two applications it could answer, a message that only might be about the
-   application, and one in a language the run can't read with confidence are
-   all left untouched.
+   A message that names the company but no title is left untouched, even
+   when only one application there is in the list: I may have applied there
+   on my own. Two applications it could answer, a message that only might
+   be about the application, and one in a language the run can't read
+   with confidence are all left untouched.
 
 4. **What it says.** Each message kept in step 3 says exactly one of:
 
@@ -1078,13 +1107,17 @@ any PR. What the run reads of a message stays in this session.
    - `viewed`: they say my application was viewed, and nothing more.
 
    A message that fits none, or more than one, is left untouched. Keep its
-   Gmail message id, and when it was sent (its `internalDate`, in UTC).
+   Gmail message id (the message's, never its thread's: 16 hex digits, as
+   `18c2f0a9b3d4e5f6`) and its `internalDate`, the milliseconds since 1970
+   Gmail gives it. Never use its `Date:` header.
 
 5. **Keep it, then trash a rejection.** For each message from step 4, write
    its outcome as one line of bare JSON, keys in this order, to a scratch
-   file named `outcome-mail-<message id>.json` (`outcomeFileName`; the
-   message id as Gmail gives it, which is letters and digits), with no line
-   break at the end (`printf '%s'`):
+   file named `outcome-mail-<message id>.json` (`outcomeFileName`), with no
+   line break at the end (`printf '%s'`). `sent` is `internalDate` cut to
+   the second, with no fraction, in UTC (`1765131730987` is
+   `2025-12-07T18:22:10Z`: `date -u -d @1765131730 +%Y-%m-%dT%H:%M:%SZ`),
+   and `on` is that instant's day in America/Los_Angeles:
 
    ```text
    {"schema":"some-ui.job-outcome/1","id":"mail-<message id>","fingerprint":"<the application's>","outcome":"rejected","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"A rejection by email"}
@@ -1109,7 +1142,7 @@ any PR. What the run reads of a message stays in this session.
      "$JOBS_MAILBOX_URL/v1/outcome/items/outcome-mail-<message id>.json"
    ```
 
-   `201` (added) and `200` (unchanged: the same outcome is already kept, on
+   `201` (added) and `200` (unchanged: this exact file is already kept, on
    the mailbox or already on home) mean it is kept. Only then, and only for
    `rejected`, trash that one message. `409` means an earlier run read the
    message otherwise: the first reading stands, so trash nothing, and say in

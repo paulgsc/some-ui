@@ -118,10 +118,13 @@ while that section's switch reads `on`.
 
 - **What it reads:** the owner's inbox, in that routine's session and its
   model: Promotions-category mail, and mail since an application's digest
-  day that names the company of a job the owner applied to.
+  day that names the company of a pick the owner took and sent, in the last
+  120 days.
 - **What it trashes:** Promotions-category mail (never a starred message,
-  and never one that names a company the owner applied to), and a reply
-  that rejects an application, only once the mailbox took its outcome.
+  and never one whose sender or subject names the company of an application
+  the run tracks: a pick the owner took and sent), and a reply
+  that rejects an application and names its role, only once the mailbox took
+  its outcome.
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
 - **What leaves the mail:** one `outcome` file per reply it is sure of
