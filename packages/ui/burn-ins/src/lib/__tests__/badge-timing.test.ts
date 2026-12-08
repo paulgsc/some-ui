@@ -121,5 +121,8 @@ describe("the renderer's badge timing", () => {
         LANDSCAPE
       ).ok
     ).toBe(true)
-  })
+    // Under a second alone, past 5 s on a busy CI runner: every design of
+    // every kind's sample, prepared for both frames, and 400 frames each for
+    // a kind that opens no badge.
+  }, 30_000)
 })
