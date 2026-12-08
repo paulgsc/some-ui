@@ -2,7 +2,7 @@
   "schema_version": 1,
   "api_base_path": "/api/v1",
   "server_version": "0.0.0",
-  "contract_epoch": 34,
+  "contract_epoch": 36,
   "oldest_supported": 1,
   "routes": [
     {
@@ -1171,6 +1171,13 @@
       "method": "GET",
       "path": "/voice-notes/:id/audio",
       "full_path": "/api/v1/voice-notes/:id/audio",
+      "versioned": true,
+      "module": "voice"
+    },
+    {
+      "method": "GET",
+      "path": "/voice-notes/:id/day",
+      "full_path": "/api/v1/voice-notes/:id/day",
       "versioned": true,
       "module": "voice"
     },
