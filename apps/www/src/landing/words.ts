@@ -25,8 +25,11 @@ export type FeatureAction =
     }
   | {
       readonly kind: "demo"
-      readonly label: string
+      /** The button's words, given the clip's length in whole seconds when the build read it. */
+      readonly label: (seconds: number | null) => string
       readonly clip: `clips/${string}.mp4`
+      /** What a screen reader hears of the clip once it plays in place. */
+      readonly clipLabel: string
     }
 
 /**
@@ -108,7 +111,7 @@ export type LandingWords = {
 export const LANDING_WORDS: LandingWords = {
   title: "Paul Gathondu, software engineer",
   description:
-    "Paul Gathondu, software engineer in backend and event-driven systems, in Rust and TypeScript: what I built and use every day, with the code that proves it, what I'm investigating, experience, résumé and contact.",
+    "Paul Gathondu, software engineer in backend and event-driven systems, in Rust and TypeScript: what I built and use every day, each with its proof or a demo, what I'm investigating, experience, résumé and contact.",
   role: "Software engineer · Rust and TypeScript",
   resume: "Résumé (PDF)",
   resumePage: "Résumé (web page)",
@@ -122,8 +125,8 @@ export const LANDING_WORDS: LandingWords = {
       kicker: "At home",
       title: "file_host, my Rust web service",
       lines: [
-        "When more work arrives than it has room for, it answers at once with a 503 and counts the refusal on its own, so rejected work never reads as fast success.",
-        "The test I link sends it a storm past every limit and checks that each request is either served or refused, never left waiting.",
+        "When more work arrives than it has room for, it answers with a 503 instead of keeping the request waiting, and counts the refusal on its own, so rejected work never reads as fast success.",
+        "The test I link sends it a storm past every limit and checks that every request is answered in time, either served or refused.",
       ],
       picture: {
         still: "stills/server/rows/02.png",
@@ -156,8 +159,15 @@ export const LANDING_WORDS: LandingWords = {
       actions: [
         {
           kind: "demo",
-          label: "Watch 20-second demo",
+          // The length is the clip's own, read from its file when the site
+          // is built, so a re-render can't leave the button wrong.
+          label: (seconds) =>
+            seconds === null
+              ? "Watch the demo"
+              : `Watch ${String(seconds)}-second demo`,
           clip: "clips/android/stop-3.mp4",
+          clipLabel:
+            "A demo of the interview week: the week's questions, today's question, a take recorded, kept and played back",
         },
       ],
     },

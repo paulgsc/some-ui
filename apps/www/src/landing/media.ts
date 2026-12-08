@@ -2,7 +2,8 @@
  * What the landing needs to know of a slot's file before it shows it (PAGES,
  * #3401; C1064), read from its bytes when the site is built: its size, so
  * the card takes the picture's own shape and nothing is cropped or padded,
- * and, for a clip, whether it carries sound, which the landing never plays.
+ * and, for a clip, whether it carries sound, which the landing never plays,
+ * and how long it runs, which a demo's button says (#3792).
  * Pure: bytes in, facts out. Only the boxes these need are read, so a file
  * this can't read is simply not shown (`null`).
  */
@@ -102,4 +103,29 @@ export function mp4Size(bytes: Uint8Array): MediaSize | null {
 /** Whether an MP4 carries a sound track: the landing refuses one that does. */
 export function mp4HasSound(bytes: Uint8Array): boolean {
   return tracks(bytes).some((t) => t.handler === "soun")
+}
+
+/**
+ * How long an MP4 runs, in seconds, from its movie header (`mvhd`); null if
+ * it has none. Version 0 holds the timescale and duration as 32-bit values
+ * after two 32-bit dates; version 1 as a 32-bit timescale and a 64-bit
+ * duration after two 64-bit dates.
+ */
+export function mp4Seconds(bytes: Uint8Array): number | null {
+  const moov = boxes(bytes, 0, bytes.length).find((b) => b.type === "moov")
+  const mvhd = moov === undefined ? undefined : child(bytes, moov, "mvhd")
+  if (mvhd === undefined) return null
+  const version = bytes[mvhd.body] ?? 0
+  const [scaleAt, durationAt] =
+    version === 1
+      ? [mvhd.body + 20, mvhd.body + 24]
+      : [mvhd.body + 12, mvhd.body + 16]
+  const scale = u32(bytes, scaleAt)
+  const duration =
+    version === 1
+      ? u32(bytes, durationAt) * 0x100000000 + u32(bytes, durationAt + 4)
+      : u32(bytes, durationAt)
+  if (scale === 0 || durationAt + (version === 1 ? 8 : 4) > mvhd.end)
+    return null
+  return duration / scale
 }

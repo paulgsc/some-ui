@@ -378,10 +378,11 @@ function demos(): void {
         video.playsInline = true
         video.preload = "auto"
         video.src = button.href
+        const label = button.dataset["label"]
+        if (label !== undefined) video.setAttribute("aria-label", label)
         const still = pic.querySelector<HTMLImageElement>("img.still")
         if (still !== null) {
           video.poster = still.currentSrc || still.src
-          video.setAttribute("aria-label", still.alt)
           still.replaceWith(video)
         } else pic.replaceChildren(video)
       }

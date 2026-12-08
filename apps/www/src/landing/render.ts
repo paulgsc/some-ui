@@ -65,11 +65,15 @@ const link = (label: string, href: string): string =>
 const mediaSrc = (key: string): string => `${SITE_BASE}${MEDIA_PATH}${e(key)}`
 
 /**
- * A slot's asset as the build carries it: its picture's size, and the key
- * of its tiny preview when the producer made one the build can afford
+ * A slot's asset as the build carries it: its picture's size, a clip's
+ * length, and the key of its tiny preview when the producer made one the build can afford
  * (`PREVIEW_BUDGET`, C1422).
  */
-export type LandingAsset = MediaSize & { readonly preview?: string }
+export type LandingAsset = MediaSize & {
+  readonly preview?: string
+  /** A clip's length, in seconds, read from its file (`mp4Seconds`). */
+  readonly seconds?: number
+}
 
 /** The media the build carries, by key, each with its picture's size when it has one. */
 export type LandingMedia = ReadonlyMap<string, LandingAsset | null>
@@ -533,9 +537,9 @@ const featureAction = (
 ): string => {
   if (action.kind === "proof")
     return `<a class="btn" href="${e(action.href)}">${e(action.label)}</a>`
-  return media.has(action.clip)
-    ? `<a class="btn btn--demo" href="${mediaSrc(action.clip)}" data-demo>${e(action.label)}</a>`
-    : ""
+  if (!media.has(action.clip)) return ""
+  const seconds = shown(media, action.clip)?.seconds
+  return `<a class="btn btn--demo" href="${mediaSrc(action.clip)}" data-demo data-label="${e(action.clipLabel)}">${e(action.label(seconds === undefined ? null : Math.round(seconds)))}</a>`
 }
 
 /**

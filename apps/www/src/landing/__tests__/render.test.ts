@@ -402,11 +402,27 @@ describe("renderLanding", () => {
   })
 
   it("puts no link or control on a card but a feature's proof or demo (C1065, moved by C1919)", () => {
-    const cards = [...withMedia.matchAll(/<article\b[\s\S]*?<\/article>/g)]
-      .map(([card]) => card)
-      .filter((card) => !card.startsWith('<article class="feature'))
-    expect(cards.length).toBeGreaterThan(0)
-    for (const card of cards) expect(card).not.toMatch(/<a\b|<button|controls/)
+    const cards = [...withMedia.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(
+      ([card]) => card
+    )
+    const features = cards.filter((card) =>
+      card.startsWith('<article class="feature')
+    )
+    expect(features.length).toBe(LANDING_WORDS.features.length)
+    for (const card of cards.filter((c) => !features.includes(c)))
+      expect(card).not.toMatch(/<a\b|<button|controls/)
+    // A feature's only links are its proof and its demo.
+    const proofs = LANDING_WORDS.features.flatMap((f) =>
+      f.actions.flatMap((a) => (a.kind === "proof" ? [a.href] : []))
+    )
+    for (const card of features) {
+      expect(card).not.toMatch(/<button|controls/)
+      for (const [a] of card.matchAll(/<a\b[^>]*>/g))
+        expect(
+          a.includes(" data-demo") ||
+            proofs.some((href) => a.includes(`href="${escapeHtml(href)}"`))
+        ).toBe(true)
+    }
   })
 
   it("leads with each feature: its claim, its still as sample data, and what proves it (#3792)", () => {
@@ -444,13 +460,15 @@ describe("renderLanding", () => {
       LANDING_WORDS,
       new Map([
         [android.picture.still, { width: 1080, height: 1920 }],
-        [demo.clip, { width: 1080, height: 1920 }],
+        [demo.clip, { width: 1080, height: 1920, seconds: 20.2 }],
       ]),
       EPISODES
     )
+    // The button says the clip's own length, read from its file.
     expect(built).toContain(
-      `media/${demo.clip}" data-demo>${escapeHtml(demo.label)}</a>`
+      `media/${demo.clip}" data-demo data-label="${escapeHtml(demo.clipLabel)}">Watch 20-second demo</a>`
     )
+    expect(demo.label(null)).not.toMatch(/\d/)
     expect(built).toContain(`alt="${escapeHtml(android.picture.alt)}"`)
     expect(built).toContain('class="feature feature--tall"')
   })
@@ -626,7 +644,21 @@ describe("renderLanding", () => {
   })
 
   it("renders no script of its own (the template's one enhancement aside, C1422) and links nowhere but GitHub, mail and its own résumé", () => {
-    const html = page + renderLandingHead()
+    // Built with every asset it names, so the demo's link is drawn too.
+    const full = renderLanding(
+      resume,
+      landingMochi(),
+      LANDING_WORDS,
+      new Map(
+        landingMediaKeys(LANDING_WORDS, EPISODES).map((key) => [
+          key,
+          key === PHOTO ? null : { width: 1080, height: 1920 },
+        ])
+      ),
+      EPISODES
+    )
+    expect(full).toContain(" data-demo ")
+    const html = page + full + renderLandingHead()
     expect(html).not.toMatch(/<script/i)
     const template = readFileSync(
       join(import.meta.dirname, "../../../landing/index.html"),
@@ -639,7 +671,7 @@ describe("renderLanding", () => {
     expect(hrefs.length).toBeGreaterThan(0)
     for (const href of hrefs) {
       expect(href).toMatch(
-        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$|resume\/$)/
+        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$|resume\/$|%site:base%media\/clips\/)/
       )
     }
   })

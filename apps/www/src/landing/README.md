@@ -21,7 +21,8 @@ in its own shape, captioned as sample data, its claim in two lines that stay put
 what a reader can open to check it. What it offers is one family (`FeatureAction`): a
 `proof`, a permalink to one commit's lines on GitHub, or a `demo`, a clip by key. The
 Rust service leads, its claim taken from the résumé and its proof the test that holds
-it. The Android app opens on a still of the interview week and its 20-second cut: with
+it. The Android app opens on a still of the interview week and that chapter's cut, the button
+saying the cut's own length, read from its file when the site is built: with
 no script the demo is a link the browser plays with its own controls; with it,
 `enhance.ts` plays the clip in place of the still, with controls. A demo the build has
 no clip for is left out. The features reuse the show's own media (a walk's still, a cut,
