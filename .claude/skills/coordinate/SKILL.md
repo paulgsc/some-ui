@@ -90,22 +90,55 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
   when its task as worded would overfit one case; relay that pushback to the owner (C830).
   The worker carries on at the family's level meanwhile.
 
+### Review before CI (the owner, 2026-12-08)
+
+The owner, close paraphrase, in the coordinator session of Dec 8 (#3790): a pull request stays
+a draft until its independent review and Codex are clean; then it is set to auto-merge, and
+since CI is almost always green it merges by itself. A run spent on a head that review then
+changes is a wasted runner. On Dec 7 the choir did the reverse: server workflows ran the full
+Rust CI on every draft push (server#1407 pushed 23 times as a draft), and workers marked PRs
+ready, which starts CI, and only then took Codex's findings, so each fix ran CI again.
+
+One sequence, the same for a branch or a bucket:
+
+1. **Settle on the branch** (below, "Buckets"): a fresh-context review of every commit, every
+   fix, the local checks.
+2. **Open a draft.** In some-ui a draft runs only CI Gate, so this needs no admission. Until
+   server#1412 lands, every push to a server PR runs its full CI, draft or not, so a server
+   worker pushes as few times as it can: once to open the draft, once for the batched fixes.
+3. **Codex on the draft:** comment `@codex review` (it reviews a draft when mentioned). Batch
+   the fixes into one push, and give that delta its own fresh-context review. The head is
+   reviewed when both are clean, or settled under the review-round cap (steward skill); when
+   Codex has no credits, the fresh-context coverage comment stands for it (below, "Buckets").
+4. **The worker sends `reviewed <repo>#<n> <40-char sha>`** and stops pushing.
+5. **On the PR's turn the coordinator** updates it to `main` if behind, marks it ready, and
+   arms auto-merge, in that order, so the one CI run is on the head that merges. Admission
+   (below) applies to step 5 as a whole, before the update: in some-ui marking ready starts
+   the run, and on server, until server#1412 lands, the update push does.
+
+Marking ready also starts a second Codex review of the same head. If it raises a real finding,
+the coordinator disables auto-merge until the finding is answered or fixed, so no known defect
+merges under an armed PR; the worker makes the fix on the coordinator's word, and the PR names
+and counts that second run. A red check after ready is the worker's to fix the same way; one
+from a flake or the runner pool is re-run once, as before, not counted against the review.
+
 ### Admission by free runners
 
 The bottleneck is GitHub's shared runner pool, not the number of open PRs. A PR at k of its n
 jobs has already freed n−k runners, so admitting one PR per repo is the worst case, not a safe
 default (owner, #2814 Nov 10; measurements on #2833).
 
-- Admit a worker's `ready` branch to CI only when no job is queued in either repo.
-- A PR that is ready (green and reviewed), or reviewed and docs-only (the coordinator's call,
-  Nov 13), skips that check: it takes its repo's next merge slot (below, "While running"),
-  however long the runner queue. Under sustained load the queue never clears (#2814, Nov 13:
-  #2916 waited 30 minutes behind 7–13 queued runs).
+- Start a reviewed PR's step 5 (its CI run) only when no job is queued in either repo.
+- Two kinds of PR skip that check and take their repo's next merge slot (below, "While
+  running"), however long the runner queue: one that was already ready and lost its slot (a
+  re-run after server's release PR or another merge put it behind), and one that is reviewed
+  and docs-only (the coordinator's call, Nov 13). Under sustained load the queue never clears
+  (#2814, Nov 13: #2916 waited 30 minutes behind 7–13 queued runs).
 - A PR that is waiting on review, on a dependency or on the owner holds no slot.
 - Both repos require branches to be up to date. Update a PR once, when it takes its repo's slot
-  (green and reviewed), never on every merge: `update_pull_request_branch`, then
-  `enable_pr_auto_merge`.
-- Merge first whichever PR is first green and reviewed, unless the critical path says
+  (reviewed), never on every merge: update it, mark it ready, then arm auto-merge (above,
+  "Review before CI", step 5).
+- Merge first whichever PR is first reviewed, unless the critical path says
   otherwise. Up to date makes server merges serial in practice, so set their order explicitly
   (#2885, Nov 11).
 - Treat real dependencies as edges, not as a global queue. Examples: the ledger step, the
@@ -123,7 +156,8 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 
 - **Settle on the branch.** A branch has its fresh-context review, every fix, and its local
   checks (CLAUDE.md "Pre-commit verification"; server's fmt, clippy ratchet, tests, `sqlx
-prepare`) before it reaches a PR. Review after a PR opens is for the merge delta only.
+prepare`) before it reaches a PR. Once it is a draft PR, Codex reviews it there (above,
+  "Review before CI"); any other review after that is for the merge delta only.
 - **Every commit is reviewed before it is bucketed** (owner, Nov 22: "it has to pass the
   reviews"). A commit added after a branch's review (a fix, a hand-resolved merge of `main`, the
   coordinator's own fix on the bucket) gets its own fresh-context review of that delta first. The
@@ -199,8 +233,9 @@ prepare`) before it reaches a PR. Review after a PR opens is for the merge delta
   and update and arm the next only when it lands. Updating every ready PR at once costs about
   N²/2 CI runs, and two armed PRs race, so the loser pays for every run again (#2918, Nov 13;
   #2945 ran CI three times, #2918, Nov 14).
-- Workers update only on "your turn" (below, "Choir"): a CI round takes 25–35 minutes, so a
-  branch updated out of turn costs the queue a round (#3197, Nov 21).
+- Only the coordinator updates a PR, on its turn (above, "Review before CI", step 5): a CI
+  round takes 25–35 minutes, so a branch updated out of turn costs the queue a round (#3197,
+  Nov 21).
 - Server's `automation/release` PR is re-cut after every merge to `main`, with auto-merge on,
   and each release merge puts every open server PR behind. Disabling its auto-merge holds
   only until the next re-cut, so disable it on the current release PR right before the PR
@@ -289,13 +324,17 @@ prepare`) before it reaches a PR. Review after a PR opens is for the merge delta
   `git fetch origin <branch>:refs/remotes/origin/<branch>` (#3514).
 - Before a some-ui PR, run the whole `www` vitest suite, not only the folders you touched
   (#2814, Nov 9).
-- When your branch is ready, send the coordinator `ready <name> <repo> <branch>`, and open the
-  PR only once you are admitted (#2823).
-- Drive your PR green and reviewed. Check its state yourself at least every 20 minutes, not
-  only on events (#2823).
+- When your branch is settled, open it as a draft and comment `@codex review` on it. Until
+  server#1412 lands, every server push runs full CI, so push only to open the draft and once
+  for the batched fixes (above, "Review before CI").
+- Batch Codex's fixes into one push, give that delta a fresh-context review, then send the
+  coordinator `reviewed <repo>#<n> <40-char sha>` and stop pushing.
+- Drive your draft to reviewed. After the coordinator marks it ready, fix a red check or the
+  ready review's finding when it asks. Check your PR's state yourself at least every 20
+  minutes, not only on events (#2823).
 - Send a red check that isn't yours to the coordinator before any re-run (#2823).
-- Never merge. Send the coordinator `ready-to-merge <repo>#<n> <40-char sha>` (#2885).
-- Never arm auto-merge, and update your branch only when the coordinator says "your turn"
+- Never merge, and never mark your PR ready: the coordinator does both on its turn (#2885).
+- Never arm auto-merge or update your PR's branch: the coordinator does both on its turn
   (#3197, Nov 21).
 - If the owner messages you directly, first tell them you aren't the coordinator and point them
   to it, then pass what they said to the coordinator (the owner, #3361, Nov 21).
