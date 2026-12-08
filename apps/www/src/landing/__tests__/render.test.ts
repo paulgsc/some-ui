@@ -93,6 +93,7 @@ describe("renderLanding", () => {
     expect(header).toContain(`href="mailto:${resume.profile.email}"`)
     expect(header).toContain(`href="https://${resume.profile.github}"`)
     expect(header).toContain('href="resume.pdf"')
+    expect(header).toContain('href="resume/"')
   })
 
   it("has the photo slot, holding the mochi until a photo is bundled", () => {
@@ -172,11 +173,14 @@ describe("renderLanding", () => {
       expect(mochiSvg()).toContain(`data-part="${part}"`)
   })
 
-  it("shows the show, then each gap under its own title, with a slot each", () => {
+  it("shows the show, then the experience, then each gap under its own title, with a slot each (#3792)", () => {
     const projects = page.indexOf(escapeHtml(LANDING_WORDS.projectsTitle))
     const gaps = page.indexOf(escapeHtml(LANDING_WORDS.gapsTitle))
     expect(projects).toBeGreaterThan(-1)
     expect(gaps).toBeGreaterThan(projects)
+    expect(gaps).toBeGreaterThan(
+      page.indexOf(escapeHtml(LANDING_WORDS.experienceTitle))
+    )
     for (const episode of EPISODES) {
       const at = page.indexOf(escapeHtml(episode.title))
       expect(at).toBeGreaterThan(projects)
@@ -397,11 +401,58 @@ describe("renderLanding", () => {
     expect(style(LANDING_WORDS.gaps[1].visual)).toBe("--ar: 4 / 3; --r: 1.3333")
   })
 
-  it("puts no link or control on a card: the page's header leads to the code", () => {
+  it("puts no link or control on a card but a feature's proof or demo (C1065, moved by C1919)", () => {
     const cards = [...withMedia.matchAll(/<article\b[\s\S]*?<\/article>/g)]
+      .map(([card]) => card)
+      .filter((card) => !card.startsWith('<article class="feature'))
     expect(cards.length).toBeGreaterThan(0)
-    for (const [card] of cards)
-      expect(card).not.toMatch(/<a\b|<button|controls/)
+    for (const card of cards) expect(card).not.toMatch(/<a\b|<button|controls/)
+  })
+
+  it("leads with each feature: its claim, its still as sample data, and what proves it (#3792)", () => {
+    const projects = page.indexOf(escapeHtml(LANDING_WORDS.projectsTitle))
+    const show = page.indexOf(escapeHtml(LANDING_WORDS.showTitle))
+    for (const f of LANDING_WORDS.features) {
+      const at = page.indexOf(`data-feature="${f.id}"`)
+      expect(at).toBeGreaterThan(projects)
+      expect(at).toBeLessThan(show)
+      for (const line of f.lines) expect(page).toContain(escapeHtml(line))
+      expect(page).toContain(
+        `${escapeHtml(f.picture.note)} · ${escapeHtml(LANDING_WORDS.rowSample)}`
+      )
+    }
+    const proofs = LANDING_WORDS.features.flatMap((f) =>
+      f.actions.flatMap((a) => (a.kind === "proof" ? [a] : []))
+    )
+    expect(proofs.length).toBeGreaterThan(0)
+    for (const proof of proofs) {
+      // A permalink: one commit's full id, so the lines it names never move.
+      expect(proof.href).toMatch(/\/blob\/[0-9a-f]{40}\//)
+      expect(page).toContain(`href="${escapeHtml(proof.href)}"`)
+    }
+  })
+
+  it("offers a feature's demo only where the build carries its clip, and its still as a picture", () => {
+    const android = LANDING_WORDS.features.find((f) => f.id === "android")
+    const demo = android?.actions.find((a) => a.kind === "demo")
+    if (android === undefined || demo?.kind !== "demo")
+      throw new Error("the Android feature has no demo")
+    expect(page).not.toContain("data-demo")
+    const built = renderLanding(
+      resume,
+      landingMochi(),
+      LANDING_WORDS,
+      new Map([
+        [android.picture.still, { width: 1080, height: 1920 }],
+        [demo.clip, { width: 1080, height: 1920 }],
+      ]),
+      EPISODES
+    )
+    expect(built).toContain(
+      `media/${demo.clip}" data-demo>${escapeHtml(demo.label)}</a>`
+    )
+    expect(built).toContain(`alt="${escapeHtml(android.picture.alt)}"`)
+    expect(built).toContain('class="feature feature--tall"')
   })
 
   it("lets a plate's row still load only once the band is shown, so a phone never fetches one (C1443)", () => {
@@ -574,7 +625,7 @@ describe("renderLanding", () => {
     }
   })
 
-  it("renders no script of its own (the template's one enhancement aside, C1422) and links nowhere but GitHub, mail and its own PDF", () => {
+  it("renders no script of its own (the template's one enhancement aside, C1422) and links nowhere but GitHub, mail and its own résumé", () => {
     const html = page + renderLandingHead()
     expect(html).not.toMatch(/<script/i)
     const template = readFileSync(
@@ -588,7 +639,7 @@ describe("renderLanding", () => {
     expect(hrefs.length).toBeGreaterThan(0)
     for (const href of hrefs) {
       expect(href).toMatch(
-        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$)/
+        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$|resume\/$)/
       )
     }
   })

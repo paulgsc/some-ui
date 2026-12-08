@@ -13,9 +13,26 @@ The landing's clips and stills are never committed (C1059). Their producer workf
 `apps/www/scripts/fetch-site-media.sh` puts the newest of each kind where the build looks.
 A slot with no media draws its placeholder.
 
+## The features
+
+The page leads with the work (#3792, C1919-C1921). Under "What I built and use every day",
+each feature (`words.ts`, `features`) is one project shown as evidence: one sharp still
+in its own shape, captioned as sample data, its claim in two lines that stay put, and
+what a reader can open to check it. What it offers is one family (`FeatureAction`): a
+`proof`, a permalink to one commit's lines on GitHub, or a `demo`, a clip by key. The
+Rust service leads, its claim taken from the résumé and its proof the test that holds
+it. The Android app opens on a still of the interview week and its 20-second cut: with
+no script the demo is a link the browser plays with its own controls; with it,
+`enhance.ts` plays the clip in place of the still, with controls. A demo the build has
+no clip for is left out. The features reuse the show's own media (a walk's still, a cut,
+a dashboard row), so they need no producer of their own.
+
+The show follows as the extra, under "Every project, a scene at a time". Experience
+follows the show, and "What I'm investigating" (the gaps, each a question) comes last.
+
 ## The show
 
-"What I built and use every day" is a script (C1180): `show.ts` lists the episodes, a
+The show is a script (C1180): `show.ts` lists the episodes, a
 project each. Each episode is one to four scenes, and each scene is some copy and two faces.
 
 - **Copy.** A scene's copy is a chapter of the episode's walkthrough
@@ -81,8 +98,8 @@ producer's 40 px WebP frame (`show-faces.ts`), which the build serves within
 grain and the slot's mark, and a sheen crosses twice while the media waits. With the
 script, the media crossfades in once it can be shown (a still decoded, a clip's first
 frame), and gives way to the title card if it fails. Without it, the media paints over its
-preview as it loads. Clips are ambient on every screen: autoplay, muted, loop, inline, no
-controls. With the script, a clip plays only while its face is in view (on screen, and on
+preview as it loads. The show's clips are ambient on every screen: autoplay, muted, loop, inline, no
+controls (a feature's demo is the one clip with controls, and only once pressed). With the script, a clip plays only while its face is in view (on screen, and on
 the stage only while the show's clock has its scene up). A reader who prefers less motion
 sees each clip's preview, still.
 

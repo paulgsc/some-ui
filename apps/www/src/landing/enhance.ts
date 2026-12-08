@@ -1,5 +1,6 @@
 /**
- * The landing's one script (C1422): it enhances the show, and nothing else.
+ * The landing's one script (C1422): it enhances the show and the features'
+ * demos (C1921), and nothing else.
  * The page reads whole without it, as the flat list a reader who blocks
  * scripts gets. It keeps nothing and asks nothing of any origin.
  *
@@ -13,6 +14,9 @@
  * - **The draw** (#3473): an episode with a pool shows a fresh draw of its
  *   snacks each visit (`drawSnacks`, `pool-dom.ts`), put in the places of the first draw
  *   the page was built with, before anything else here reads them.
+ * - **A demo** (#3792): a feature's "Watch" link, which with no script opens
+ *   the clip in the browser's own player, plays it in place of the still
+ *   instead, with controls, from the start each time it is pressed.
  * - **The clips** stay ambient (no controls, muted, looping, inline), but
  *   play only while their face is in view: on screen, and on the stage only
  *   while the show's clock has their scene up (`data-on`, timeline.ts).
@@ -353,10 +357,49 @@ function clips(): void {
   }, CLIP_CHECK_MS)
 }
 
+/**
+ * Each feature's demo, played in place of its still with explicit controls
+ * (#3792, C1921): the link's own clip, the still as its poster. The clip is
+ * not `.media`, so the show's clips() never pauses it.
+ */
+function demos(): void {
+  for (const button of document.querySelectorAll<HTMLAnchorElement>(
+    "a[data-demo]"
+  )) {
+    const pic = button.closest(".feature")?.querySelector<HTMLElement>(".pic")
+    if (pic == null) continue
+    button.addEventListener("click", (event) => {
+      event.preventDefault()
+      let video = pic.querySelector<HTMLVideoElement>("video.demo")
+      if (video === null) {
+        video = document.createElement("video")
+        video.className = "demo"
+        video.controls = true
+        video.playsInline = true
+        video.preload = "auto"
+        video.src = button.href
+        const still = pic.querySelector<HTMLImageElement>("img.still")
+        if (still !== null) {
+          video.poster = still.currentSrc || still.src
+          video.setAttribute("aria-label", still.alt)
+          still.replaceWith(video)
+        } else pic.replaceChildren(video)
+      }
+      video.currentTime = 0
+      video.focus({ preventScroll: true })
+      video.play().catch(() => {
+        // Ignored: a clip the browser won't start still shows its
+        // controls, where the reader presses play themselves.
+      })
+    })
+  }
+}
+
 document.documentElement.classList.add("enhanced")
 // A fresh seed each visit.
 drawPools((Math.random() * 2 ** 32) >>> 0)
 for (const aperture of document.querySelectorAll<HTMLElement>(".aperture"))
   reveal(aperture)
 clips()
+demos()
 deck()
