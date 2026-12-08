@@ -110,7 +110,7 @@ by one `GET /voice-notes/on-drive` per 100 waiting takes, of their ids
 (`lib/home-link/on-drive.ts`), only under "Keep each until Drive has it
 too". Home never reaches Drive.
 
-JOBMAIL (#3789; the owner, 2026-12-08: the jobs routine reads my email for me,
+JOBMAIL (#3789; the owner, 2026-12-08: the jobs run reads my email for me,
 so that I see each job's status on the phone and never read a rejection)
 adds a third party a routine reads: **Gmail**, through the routine's
 Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own),

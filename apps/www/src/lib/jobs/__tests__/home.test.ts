@@ -299,9 +299,13 @@ describe("exchangeJobs", () => {
     // Settings counts what the phone sent: home's own outcome isn't one.
     expect(heldSent(k.current)).toBe(3)
 
+    // Read again with nothing new: the exchange goes on to the digests.
     const again = home(holding([...withLog.log, mail]))
-    await exchangeJobs(k, again.send)
+    expect(await exchangeJobs(k, again.send)).toEqual({ kind: "synced" })
     expect(again.calls.filter((c) => c.method === "PUT")).toEqual([])
+    expect(again.calls.map((c) => c.path).at(-1)).toBe(
+      "/jobs/digests?after=2026-10-18"
+    )
     expect(k.current.log).toHaveLength(4)
   })
 

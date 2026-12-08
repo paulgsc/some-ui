@@ -160,7 +160,10 @@ async function readRecord(
   }
   // The merge is by id, so an event the log gained while the read was out
   // is never taken twice, and home's whole copy goes before it.
-  if (record.events.length > 0 && !keeping.merged(record.events, empty)) {
+  // Nothing the log lacks is a read that went well, not one that wasn't kept.
+  const inLog = new Set(keeping.state().log.map((e) => e.id))
+  const lacking = record.events.some((e) => !inLog.has(e.id))
+  if (lacking && !keeping.merged(record.events, empty)) {
     return { kind: "failed", why: "this phone couldn't keep home's record" }
   }
   return null

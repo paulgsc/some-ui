@@ -98,8 +98,8 @@ the pass reads of a message stays in this session.
      days, which no decisions file carries: list the mailbox's `outcome`
      folder from `after=0` and fetch each item. Home doesn't archive
      outcomes yet, and the pass can't list an archived one, so a change
-     that has home archive them changes this step first. A tie between a
-     decisions file's outcome and one of this pass's goes to this pass's.
+     that has home archive them changes this step first. A tie `sent` doesn't break, between a decisions file's outcome and one
+     of this pass's, goes to this pass's.
 
    An application is a pick whose standing decision is `taken` and whose
    debrief's `result` is `submitted`, from a digest of the last 120 days.
