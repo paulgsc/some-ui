@@ -91,9 +91,12 @@ the pass reads of a message stays in this session.
      fingerprint (`ROUTINE.md` §2);
    - its **debrief** is the `debrief` of the newest file whose entry for it
      has one (a debrief carries no time of its own);
-   - its **standing outcome** is, of the outcomes every file gives its
-     fingerprint less those any file's `withdrawals` names, the one with the
-     latest `on`, and on a tie the one in the newer file.
+   - its **standing outcome** is, of its outcomes less those any file's
+     `withdrawals` names, the one with the latest `on`, and on a tie the
+     latest `sent` or the newer file. Its outcomes are those every
+     decisions file gives its fingerprint and those this pass put on earlier
+     days, which no decisions file carries: list the mailbox's `outcome`
+     folder from `after=0` and fetch each item.
 
    An application is a pick whose standing decision is `taken` and whose
    debrief's `result` is `submitted`, from a digest of the last 120 days.
@@ -160,7 +163,7 @@ the pass reads of a message stays in this session.
    ```
 
    The note is the one `OUTCOME_NOTES` gives that outcome, word for word, so
-   the same message read on two runs is the same bytes. Check it as `ROUTINE.md` §8
+   the same message read on two days is the same bytes. Check it as `ROUTINE.md` §8
    checks the digest:
 
    ```sh
@@ -180,7 +183,7 @@ the pass reads of a message stays in this session.
 
    `201` (added) and `200` (unchanged: this exact file is already kept, on
    the mailbox or already on home) mean it is kept. Only then, and only for
-   `rejected`, trash that one message. `409` means an earlier run read the
+   `rejected`, trash that one message. `409` means an earlier pass read the
    message otherwise: the first reading stands, so trash nothing, and say in
    the summary that one reply was read two ways. Anything else (or no
    answer): trash nothing, don't retry, and say so in the summary. Every

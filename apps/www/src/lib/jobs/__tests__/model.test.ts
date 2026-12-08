@@ -453,6 +453,42 @@ describe("courseOf", () => {
     })
   })
 
+  it("reads two outcomes of one day by when each happened", () => {
+    // I record an interview in the evening; the morning's rejection home
+    // read from mail reaches the phone after it.
+    const interview = step(debriefed("submitted"), {
+      type: "record",
+      event: {
+        type: "outcome",
+        fingerprint: SW.fingerprint,
+        event: "interview",
+        on: "2026-10-21",
+        note: "",
+      },
+      stamp: { id: "evening", at: "2026-10-21T20:00:00Z" },
+    })
+    const late = step(interview, {
+      type: "home-record",
+      whole: false,
+      events: [
+        {
+          id: "mail-2",
+          at: "2026-10-21T08:00:00Z",
+          type: "outcome",
+          fingerprint: SW.fingerprint,
+          event: "rejected",
+          on: "2026-10-21",
+          note: "A rejection by email",
+          source: "mail",
+        },
+      ],
+    })
+    expect(course(late, "2026-10-22")).toMatchObject({
+      kind: "waiting",
+      reached: "interview",
+    })
+  })
+
   it("reads outcomes by the day each happened, not when the phone heard of it", () => {
     const interview = heard(debriefed("submitted"), "interview", "2026-10-22")
     // Home read an older rejection from mail, and the phone hears of it later.

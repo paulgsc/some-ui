@@ -16,7 +16,7 @@
  * 2. what home holds that the log lacks, merged in by event id: home's whole
  *    record (`GET /jobs`) on a phone whose own log is empty, so a
  *    reinstalled phone gets its record back, and otherwise only what home
- *    recorded itself (`GET /jobs?source=mail`: the outcomes the jobs run read
+ *    recorded itself (`GET /jobs?source=mail`: the outcomes the mail pass read
  *    from mail, #3789). Each one taken in counts as held, never sent back;
  * 2½. the decisions and scouts files (`PUT /jobs/files/:name`, the file as
  *    the body), what a run missed taken back in (`deliveryView`): home hands
@@ -140,7 +140,7 @@ async function sendEvents(
 /**
  * Step 2: what home holds that the log lacks, merged in by event id. A phone
  * with no log reads home's whole record; any other reads only what home
- * recorded itself (`?source=mail`, the outcomes the jobs run read from mail,
+ * recorded itself (`?source=mail`, the outcomes the mail pass read from mail,
  * #3789), since every other event home holds came from this phone. Null
  * when the exchange goes on.
  */

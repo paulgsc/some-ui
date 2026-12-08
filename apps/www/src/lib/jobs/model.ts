@@ -150,7 +150,7 @@ export type JobEvent = { id: string; at: string } & (
       on: string
       note: string
       /**
-       * `mail` when the jobs run read it from a reply (#3789) and home kept
+       * `mail` when the mail pass read it from a reply (#3789) and home kept
        * it; absent on every outcome the phone records.
        */
       source?: "mail"
@@ -289,9 +289,9 @@ export type JobsAction =
     }
   /**
    * Events home holds, read back: each one the log lacks, by id, is taken
-   * in at its end and counts as held, so it is never sent back. On a phone
+   * in (after the log, or before it for home's whole copy) and counts as held, so it is never sent back. On a phone
    * whose log is empty that is home's whole copy; on any other, what home
-   * recorded itself, such as an outcome the jobs run read from mail (#3789).
+   * recorded itself, such as an outcome the mail pass read from mail (#3789).
    */
   | {
       type: "home-record"

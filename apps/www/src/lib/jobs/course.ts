@@ -15,8 +15,14 @@ export type Application = {
   day: string
   pick: Pick
   progress: Progress
-  /** The outcomes that stand, oldest first. */
-  outcomes: ReadonlyArray<{ id: string; event: Outcome; on: string }>
+  /** The outcomes that stand, oldest first: by day, then by when within it. */
+  outcomes: ReadonlyArray<{
+    id: string
+    event: Outcome
+    on: string
+    /** When it was recorded: for one home read from mail, when the reply was sent. */
+    at: string
+  }>
 }
 
 /** The outcomes in `log` that no event withdrew, oldest first. */
@@ -46,11 +52,19 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
     const progress = progressOf(state, e.day, e.pickId)
     if (!pick || progress.kind === "passed" || progress.kind === "archived")
       continue
-    const outcomes = standing.flatMap((o) =>
-      o.fingerprint === e.fingerprint
-        ? [{ id: o.id, event: o.event, on: o.on }]
-        : []
-    )
+    // By the day each happened, then when within it: an outcome home read
+    // from mail reaches the log when the phone next hears from home, which
+    // can be after one recorded since (#3789). Its `at` is when the reply was sent.
+    const outcomes = standing
+      .flatMap((o) =>
+        o.fingerprint === e.fingerprint
+          ? [{ id: o.id, event: o.event, on: o.on, at: o.at }]
+          : []
+      )
+      .sort(
+        (a, b) =>
+          a.on.localeCompare(b.on) || Date.parse(a.at) - Date.parse(b.at)
+      )
     found.push({ day: e.day, pick, progress, outcomes })
   }
   return found
@@ -138,12 +152,7 @@ export function courseOf(
   const since = debrief ? dayOf(new Date(debrief.at)) : application.day
   // Outcomes follow the posting, so one dated before this sending answered
   // an earlier attempt at it.
-  // Ordered by the day each happened, the log's order within a day: an
-  // outcome home read from mail reaches the log when the phone next hears
-  // from home, which can be after one recorded since (#3789).
-  const outcomes = [...application.outcomes.filter((o) => o.on >= since)].sort(
-    (a, b) => a.on.localeCompare(b.on)
-  )
+  const outcomes = application.outcomes.filter((o) => o.on >= since)
   const furthest = Math.max(
     -1,
     ...outcomes.map((o) => STAGES.findIndex((stage) => stage === o.event))

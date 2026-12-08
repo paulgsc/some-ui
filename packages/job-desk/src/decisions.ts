@@ -146,11 +146,6 @@ export const DecisionsSchema = z.object({
       event: z.enum(OUTCOMES),
       on: z.iso.date(),
       note: z.string(),
-      /**
-       * `mail` when the jobs run read it from a reply and home kept it
-       * (#3789); absent for one I recorded. Files before it had none.
-       */
-      source: z.literal("mail").optional(),
     })
   ),
   /**

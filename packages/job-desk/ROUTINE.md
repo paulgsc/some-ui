@@ -396,17 +396,7 @@ For each new file:
      always there, but its
      `minutes` and `friction` may be `null`: I ended it in one tap and didn't
      say. Leave those out of any count or average and say how many went
-     unsaid; never read a missing one as zero minutes or as smooth. The
-     outcomes also count what the mail pass read (`MAIL.md`): list the
-     mailbox's `outcome` folder from `after=0`, as below for `decisions`,
-     whether or not home's index stands, and fetch each item once by its
-     `id` (no decisions file carries one).
-     Home doesn't archive outcomes yet, so the live listing holds them all. Once there are
-     30 or more, compare them with the odds each pick was given, by track
-     and by each score §5 gave it, and say in the summary, in words, whether
-     the rubric reads high or low and where, never how many were rejected.
-     Fewer than 30 say nothing yet, and one outcome never moves a pick.
-     Don't change the rubric yourself.
+     unsaid; never read a missing one as zero minutes or as smooth.
      An outcome named in any file's `withdrawals` (by its `id`) was taken
      back: said by mistake, or no longer standing. Leave it out of every
      count and comparison. Say in the summary which were withdrawn, but
@@ -419,6 +409,21 @@ the newest entry is the decision that stands.
 A posting picked in any earlier digest, or named in any decisions file, is
 never picked again, unless a disagreement brought it back. With home's index
 (above), those are the fingerprints in its `picked`.
+
+**The rubric's calibration.** On every run, whether or not a new file came
+in and whether or not home's index stands, count the outcomes so far, all
+of them on one scope: read every decisions file the mailbox holds (listed
+from `after=0` as above, Drive's `Decisions/` for one it archived, as
+`MAIL.md` step 2 reads them), for their outcomes and their `withdrawals`,
+and the mailbox's `outcome` folder, listed the same way, for those the mail
+pass read, which no decisions file carries (a withdrawal of one is in a
+decisions file like any other). Home doesn't archive outcomes yet
+(JOBMAIL-SRV, #3789); if a listing ever shows fewer than the summary said
+last time, say so rather than count. Leave out every withdrawn outcome. Once there are 30 or more, compare
+them with the odds each pick was given, by track and by each score §5 gave
+it, and say in the summary, in words, whether the rubric reads high or low
+and where, never how many were rejected. Fewer than 30 say nothing yet, and
+one outcome never moves a pick. Don't change the rubric yourself.
 
 ### Home's transcripts
 

@@ -308,7 +308,7 @@ const FOLDERS: {
     refuses: deployAppliedRefusal,
   },
   outcome: {
-    // What the jobs run's mail pass read of one reply to an application,
+    // What the mail pass read of one reply to an application,
     // named for its event id, for home to add to the application's record
     // (#3789).
     folder: "outcome",

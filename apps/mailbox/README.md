@@ -32,7 +32,7 @@ the build-journal session's **list of the Studio takes Drive holds** (`drive-tak
 releases: an agent's **ask that home deploy** `main`'s current release (`deploy`), its serial
 and commit only, and home's **word on each deploy** it ran (`deployed`), so the coordinator
 learns what home runs without reaching home (#3677). For the Jobs wing's mail: each **outcome**
-the jobs run read of a reply to an application (`outcome`), the application's fingerprint, the
+the mail pass (`packages/job-desk/MAIL.md`) read of a reply to an application (`outcome`), the application's fingerprint, the
 outcome, when the reply was sent and a short neutral note, never the email's words, which home
 adds to the application's record (#3789). Each side
 reaches it with its own token, so the files move between them without a hand-carried step.
