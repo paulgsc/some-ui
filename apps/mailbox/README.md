@@ -840,8 +840,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
   carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), loosens the
   `outcome` name or `outcomeRefusal` (`outcome-shapes.ts`: a key beyond `schema`, `id`,
-  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an outcome
-  beyond job-desk's `OUTCOMES`, or a note past 200 characters), or adds `deploy` or
+  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, fingerprint, `on` or `sent` looser than job-desk's, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in

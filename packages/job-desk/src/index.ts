@@ -29,7 +29,9 @@ export type { JobOutcome } from "./outcome"
 export {
   JobOutcomeSchema,
   MAX_OUTCOME_NOTE,
+  OUTCOME_NOTES,
   outcomeFileName,
+  outcomeFindings,
   parseJobOutcome,
 } from "./outcome"
 export type { AdjacentFamily, Track } from "./policy"

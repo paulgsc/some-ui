@@ -7,7 +7,10 @@
  * The shape is `JobOutcomeSchema` in `@some-ui/job-desk`
  * (`packages/job-desk/src/outcome.ts`), which this Worker does not import
  * (it has no workspace dependency, #2112); it holds the same keys and the
- * same words, and `__tests__/core.test.ts` puts job-desk's own sample.
+ * same words, and `__tests__/core.test.ts` puts job-desk's own sample. Every
+ * kind's scan (`shapeRefusal`) also refuses a Drive link, a `data:` URI or a
+ * long encoded run anywhere in the text, which the schema does not: the
+ * run's fixed notes and a posting's fingerprint carry none.
  *
  * - MB2: loosening this refusal is a change to what a folder takes (full
  *   text: README.md, "Gray-area invariants").
@@ -44,7 +47,8 @@ const EVENT_ID = /^[A-Za-z0-9_-]{1,64}$/
 /** `FingerprintSchema` in job-desk. */
 const FINGERPRINT = /^[^|]+\|[^|]+\|[^|]+$/
 /** `SENT` in job-desk: an instant in UTC, to the second or finer. */
-const SENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/
+const SENT =
+  /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?Z$/
 /** `MAX_OUTCOME_NOTE` in job-desk, counted as JavaScript counts a string. */
 const MAX_NOTE = 200
 
@@ -89,7 +93,7 @@ export function outcomeRefusal(
   if (
     typeof body.sent !== "string" ||
     !SENT.test(body.sent) ||
-    Number.isNaN(Date.parse(body.sent))
+    !isCalendarDay(body.sent.slice(0, 10))
   ) {
     return "sent must be when the reply was sent, in UTC"
   }

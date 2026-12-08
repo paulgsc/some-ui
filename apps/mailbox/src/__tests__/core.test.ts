@@ -4120,6 +4120,15 @@ describe("an outcome read from a reply (#3789)", () => {
     expect(await json(await asRoutine(d, "outcome-mail-other.json"))).toEqual({
       error: "the name must carry the outcome's id",
     })
+    expect(
+      await json(
+        await asRoutine(
+          d,
+          "outcome-x.json",
+          JSON.stringify({ ...READ, id: "mail 1" })
+        )
+      )
+    ).toEqual({ error: "id must be the outcome's event id" })
   })
 
   it.each([
@@ -4135,6 +4144,10 @@ describe("an outcome read from a reply (#3789)", () => {
       "sent must be when the reply was sent, in UTC",
     ],
     [{ ...READ, sent: "2026-12-07T18:22Z" }, "sent must be when the reply"],
+    [{ ...READ, sent: "2026-02-30T00:00:00Z" }, "sent must be when the reply"],
+    [{ ...READ, sent: "2026-12-07T24:00:00Z" }, "sent must be when the reply"],
+    [{ ...READ, sent: 1765131730 }, "sent must be when the reply"],
+    [{ ...READ, fingerprint: 7 }, "fingerprint must name the application"],
     [{ ...READ, note: "a".repeat(201) }, "note must be at most 200 characters"],
     [{ ...READ, note: null }, "note must be at most 200 characters"],
     [{ ...READ, schema: "some-ui.job-outcome/2" }, "schema must be"],
