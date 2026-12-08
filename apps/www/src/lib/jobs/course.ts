@@ -101,9 +101,12 @@ export type Course =
  * something, a screen or an assessment, an interview to set up, an offer
  * to answer (#3789: what the jobs run reads from mail shows here).
  */
-const YOURS = ["reply", "screen", "interview", "offer"] as const
+type Yours = Exclude<(typeof STAGES)[number], "viewed">
 
-type Yours = (typeof YOURS)[number]
+/** Every stage past `viewed`, so a stage added to `STAGES` waits on you too. */
+const YOURS: ReadonlyArray<Yours> = STAGES.filter(
+  (o): o is Yours => o !== "viewed"
+)
 
 /** What an application's standing waits on its owner for, or `null` when nothing does. */
 export function waitsOnYou(course: Course): Yours | null {

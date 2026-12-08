@@ -150,6 +150,7 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   heardSince: [true, false].map(words.heardSince),
   standLabels: Object.values(words.standLabels),
   allStands: [words.allStands],
+  outlookSwitch: [true, false].map(words.outlookSwitch),
   standFilter: [words.standFilter],
   sortHeading: [words.sortHeading],
   sortLabels: Object.values(words.sortLabels),

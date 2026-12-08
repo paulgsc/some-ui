@@ -24,6 +24,30 @@ export const STANDS = [
 
 export type Stand = (typeof STANDS)[number]
 
+/**
+ * How much of the record the list shows. `ahead`, the default, leaves out
+ * every rejected application, its chip, its bar and its count: a rejection
+ * is kept, never put in front of me (the owner, 2026-12-08: "I don't want to
+ * read rejection emails or know about them. It's a mechanical thing that
+ * just automatically gets updated"; `docs/calls/C1896.json`). `every` shows
+ * all of it, only when I ask.
+ */
+export type Outlook = "ahead" | "every"
+
+/** The stands `outlook` shows, in `STANDS`' order. */
+export function standsIn(outlook: Outlook): ReadonlyArray<Stand> {
+  return outlook === "every" ? STANDS : STANDS.filter((s) => s !== "rejected")
+}
+
+/** The rows `outlook` shows. */
+export function rowsIn(
+  rows: ReadonlyArray<Row>,
+  outlook: Outlook
+): ReadonlyArray<Row> {
+  const stands = standsIn(outlook)
+  return rows.filter((r) => stands.includes(r.stand))
+}
+
 /** An application on the list, with where it stands. */
 export type Row = {
   application: Application

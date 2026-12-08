@@ -149,6 +149,11 @@ export type JobEvent = { id: string; at: string } & (
       event: Outcome
       on: string
       note: string
+      /**
+       * `mail` when the jobs run read it from a reply (#3789) and home kept
+       * it; absent on every outcome the phone records.
+       */
+      source?: "mail"
     }
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }

@@ -121,8 +121,9 @@ while that section's switch reads `on`.
   day that names the company of a pick the owner took and sent, in the last
   120 days.
 - **What it trashes:** Promotions-category mail (never a starred message,
-  and never one whose sender or subject names the company of an application
-  the run tracks: a pick the owner took and sent), and a reply
+  and never one whose sender, subject or text names the company of an
+  application the run tracks: a pick the owner took and sent; none at all on
+  a run that couldn't read every application), and a reply
   that rejects an application and names its role, only once the mailbox took
   its outcome.
   Single messages, never a thread, and to Gmail's trash, which keeps them 30

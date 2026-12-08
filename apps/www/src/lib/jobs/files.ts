@@ -171,6 +171,7 @@ export function decisionsFile(
             event: e.event,
             on: e.on,
             note: e.note,
+            ...(e.source === undefined ? {} : { source: e.source }),
           },
         ]
       : []

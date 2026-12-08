@@ -405,6 +405,13 @@ export const standLabels: Readonly<Record<Stand, string>> = {
   unsent: "Not sent",
 }
 
+/**
+ * The switch between what is still ahead and the whole record, rejections
+ * included (C1896). It says no count: a rejection is never announced.
+ */
+export const outlookSwitch = (every: boolean): string =>
+  every ? "Show only what’s ahead" : "Show every outcome"
+
 /** The filter chip that shows every application. */
 export const allStands = "All"
 

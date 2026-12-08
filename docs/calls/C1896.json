@@ -1,0 +1,20 @@
+{
+  "id": "C1896",
+  "made": "2026-12-08",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/record-view.ts",
+    "some-ui:apps/www/src/components/jobs/applications.tsx",
+    "some-ui:apps/www/src/lib/jobs/words.ts",
+    "some-ui:packages/job-desk/ROUTINE.md"
+  ],
+  "chose": "The owner (2026-12-08, relayed by the coordinator, close paraphrase): \"I don't want to read rejection emails or know about them. It's a mechanical thing that just automatically gets updated.\" Rejections hamper their application velocity, so a rejection is never put in front of them: no push notification, no Notice, no badge, no count in a summary they read by default. Record's list leaves rejected applications out of its cards, chips, chart and table by default (Outlook `ahead`) and shows them only when the owner asks with \"Show every outcome\" (`every`); what waits on them (a reply, a screen, an interview, an offer) shows plainly by default. The jobs run's summary never names or counts a rejection: the mail pass counts what it trashed in all. Rejections stay in the record, and the run's calibration still reads them, from 30 outcomes up, saying only where the rubric reads high or low.",
+  "options": [
+    "rejections kept and silent, shown only in an opt-in view of every outcome (chosen)",
+    "rejections shown like any other outcome",
+    "rejections not recorded at all"
+  ],
+  "gray": "It decides what the owner sees of their own record by default, and what the run's summary may say.",
+  "undo": "Record a call that moves this one; make `every` Record's default Outlook and let the summaries count rejections again.",
+  "refs": ["#3789"]
+}

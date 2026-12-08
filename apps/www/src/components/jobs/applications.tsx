@@ -20,6 +20,7 @@ import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { waitsOnYou } from "@/lib/jobs/course"
 import type {
+  Outlook,
   Pivot,
   PivotGroup,
   Row,
@@ -31,9 +32,10 @@ import {
   matching,
   pivotRows,
   PIVOTS,
+  rowsIn,
   sortRows,
   SORTS,
-  STANDS,
+  standsIn,
 } from "@/lib/jobs/record-view"
 import {
   allStands,
@@ -44,6 +46,7 @@ import {
   noneMatch,
   outcomeLabels,
   outcomeOn,
+  outlookSwitch,
   pivotHeading,
   pivotKey,
   pivotLabels,
@@ -84,7 +87,9 @@ export const Applications = ({
   const [find, setFind] = useState("")
   const [stand, setStand] = useState<Stand | null>(null)
   const [sort, setSort] = useState<Sort>("newest")
-  const found = matching(rows, find)
+  const [outlook, setOutlook] = useState<Outlook>("ahead")
+  const stands = standsIn(outlook)
+  const found = matching(rowsIn(rows, outlook), find)
   const counts = countStands(found)
   const shown = sortRows(
     stand === null ? found : found.filter((r) => r.stand === stand),
@@ -104,7 +109,7 @@ export const Applications = ({
         label={standFilter}
         options={[
           ["all", `${allStands} ${found.length}`],
-          ...STANDS.map(
+          ...stands.map(
             (s) =>
               [
                 s,
@@ -122,7 +127,20 @@ export const Applications = ({
         disabled={(s) => s !== "all" && s !== stand && counts[s] === 0}
         onToggle={(s) => setStand(s === "all" || s === stand ? null : s)}
       />
-      <PivotChart rows={found} selected={stand} />
+      <Button
+        type="button"
+        size="sm"
+        variant="link"
+        className="text-muted-foreground self-start px-0"
+        aria-pressed={outlook === "every"}
+        onClick={() => {
+          setOutlook(outlook === "every" ? "ahead" : "every")
+          setStand(null)
+        }}
+      >
+        {outlookSwitch(outlook === "every")}
+      </Button>
+      <PivotChart rows={found} selected={stand} stands={stands} />
       <Chips
         label={sortHeading}
         options={SORTS.map((s) => [s, sortLabels[s]] as const)}
@@ -149,9 +167,11 @@ export const Applications = ({
 const PivotChart = ({
   rows,
   selected,
+  stands,
 }: {
   rows: ReadonlyArray<Row>
   selected: Stand | null
+  stands: ReadonlyArray<Stand>
 }): JSX.Element => {
   const [pivot, setPivot] = useState<Pivot>("week")
   const [table, setTable] = useState(false)
@@ -184,7 +204,7 @@ const PivotChart = ({
         }}
       />
       {table ? (
-        <PivotTable pivot={pivot} groups={groups} />
+        <PivotTable pivot={pivot} groups={groups} stands={stands} />
       ) : (
         <ul className="flex flex-col gap-1">
           {named.map((g) => {
@@ -209,21 +229,23 @@ const PivotChart = ({
                     className="flex h-6 gap-0.5"
                     style={{ width: `${(g.total / widest) * 100}%` }}
                   >
-                    {STANDS.filter((s) => g.counts[s] > 0).map((s) => (
-                      <span
-                        key={s}
-                        className={cn(
-                          "flex min-w-1 items-center justify-center rounded-[4px] text-[11px] font-semibold text-black tabular-nums",
-                          SWATCH[s],
-                          selected !== null && selected !== s && "opacity-30"
-                        )}
-                        style={{ flexGrow: g.counts[s], flexBasis: 0 }}
-                      >
-                        {g.counts[s] / widest >= LABEL_SHARE
-                          ? g.counts[s]
-                          : null}
-                      </span>
-                    ))}
+                    {stands
+                      .filter((s) => g.counts[s] > 0)
+                      .map((s) => (
+                        <span
+                          key={s}
+                          className={cn(
+                            "flex min-w-1 items-center justify-center rounded-[4px] text-[11px] font-semibold text-black tabular-nums",
+                            SWATCH[s],
+                            selected !== null && selected !== s && "opacity-30"
+                          )}
+                          style={{ flexGrow: g.counts[s], flexBasis: 0 }}
+                        >
+                          {g.counts[s] / widest >= LABEL_SHARE
+                            ? g.counts[s]
+                            : null}
+                        </span>
+                      ))}
                   </span>
                 </button>
               </li>
@@ -245,9 +267,11 @@ const PivotChart = ({
 const PivotTable = ({
   pivot,
   groups,
+  stands,
 }: {
   pivot: Pivot
   groups: ReadonlyArray<PivotGroup>
+  stands: ReadonlyArray<Stand>
 }): JSX.Element => (
   <div className="overflow-x-auto">
     <table className="w-full text-xs tabular-nums">
@@ -256,7 +280,7 @@ const PivotTable = ({
           <th scope="col" className="py-1 pr-2 text-left font-normal">
             {pivotLabels[pivot]}
           </th>
-          {STANDS.map((s) => (
+          {stands.map((s) => (
             <th
               key={s}
               scope="col"
@@ -275,7 +299,7 @@ const PivotTable = ({
               <th scope="row" className="py-1 pr-2 text-left font-normal">
                 {name}
               </th>
-              {STANDS.map((s) => (
+              {stands.map((s) => (
                 <td key={s} className="px-1 py-1 text-right">
                   {g.counts[s] || "–"}
                 </td>

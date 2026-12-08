@@ -391,13 +391,22 @@ For each new file:
      pick's `dontClaim`, or a phone number or address. A pick no longer open
      gets no redraft: say so in the summary.
    - **Debriefs and outcomes:** how applying went and what came of it. Report
-     them in the summary. A debrief's `result` is always there, but its
+     the debriefs in the summary, and of the outcomes only those that wait
+     on me (a reply, a screen, an interview, an offer). Never name or count
+     a rejection there: a rejection is kept, never put in front of me (the
+     owner, 2026-12-08; `docs/calls/C1896.json`). A debrief's `result` is
+     always there, but its
      `minutes` and `friction` may be `null`: I ended it in one tap and didn't
      say. Leave those out of any count or average and say how many went
-     unsaid; never read a missing one as zero minutes or as smooth. Once
-     there are 30 or more outcomes, compare them with
-     the odds each pick was given and say in the summary whether the rubric
-     reads high or low. Don't change the rubric yourself.
+     unsaid; never read a missing one as zero minutes or as smooth. The outcomes
+     also count what the mail pass read (§11): every item in the mailbox's
+     `outcome` folder, by its `id`, once (a decisions file's outcome with
+     `source: "mail"` and the same `id` is that one again). Once there are
+     30 or more, compare them with the odds each pick was given, by track
+     and by each score §5 gave it, and say in the summary, in words, whether
+     the rubric reads high or low and where, never how many were rejected.
+     Fewer than 30 say nothing yet, and one outcome never moves a pick.
+     Don't change the rubric yourself.
      An outcome named in any file's `withdrawals` (by its `id`) was taken
      back: said by mistake, or no longer standing. Leave it out of every
      count and comparison, and say in the summary which were withdrawn.
@@ -1013,9 +1022,9 @@ that job's status. I see the status on the phone, never in the email.
 It runs on every run, a stopped one too, after §8 (or the stop) and before
 §9, with the Gmail connector. Without the connector, or with a mailbox that
 isn't usable (§0.1), skip it and say so in the summary: a rejection is
-trashed only once the mailbox has taken its outcome, so without the mailbox
-no rejection is trashed, and with no applications to protect (step 2)
-neither is any promotion. Mail is never a reason to stop the run, and
+trashed only once the mailbox has taken its outcome, and a promotion only
+once step 2 knows every application to spare, so without the mailbox
+nothing is trashed at all. Mail is never a reason to stop the run, and
 nothing here changes the run record's `outcome` (§9). Build the package
 first, if no earlier step did:
 
@@ -1037,13 +1046,17 @@ fingerprint, one of `OUTCOMES`, when the reply was sent, and the fixed note
 name, a quoted line or a link, in the file, the run record, the summary or
 any PR. What the run reads of a message stays in this session.
 
-1. **Promotions.** Work out step 2 first. Then search for
-   `-is:starred in:inbox category:promotions`, newest first, at most 500
-   messages a run (the rest wait for the next run). Trash each one, except
-   one whose sender or subject names the company of an application in step
-   2's list: leave that one for step 3, as a promotion's category can be
-   wrong. Only those companies are protected: one I applied to outside these
-   picks isn't known to the run.
+1. **Promotions.** Work out step 2 first. If step 2 couldn't read every
+   decisions file and digest it needs (one is archived and on its way
+   back), trash no promotion this run, and say so in the summary. Otherwise
+   search for `-is:starred in:inbox category:promotions`, newest first, at
+   most 500 messages a run (the rest wait for the next run), and read each.
+   Trash each one, except one that names, anywhere in its sender, subject or
+   text, the company of any application step 2 found, the skipped ones
+   included: leave that one alone, as a promotion's category can be wrong
+   and a hiring system can write from an address that names no company.
+   Only those companies are spared: one I applied to outside these picks
+   isn't known to the run.
 
 2. **My applications.** Don't rely on home's index for this (§0.5): it
    carries fingerprints, not applications. List the mailbox's `decisions`
@@ -1067,8 +1080,9 @@ any PR. What the run reads of a message stays in this session.
    `Brief/` copy for an archived one) and note its fingerprint, its
    `posting.company` and `posting.title` as the digest gives them (never as
    the fingerprint spells them), and its day (the digest's: no reply about
-   it can come before). Skip an application whose standing outcome is
-   already `rejected` or `offer`: mail has nothing more to say of it.
+   it can come before). Step 3 skips an application whose standing
+   outcome is already `rejected` or `offer`: mail has nothing more to say
+   of it. Step 1 still spares its company.
 
 3. **Find replies.** For each application, search the inbox for mail
    since its day that names its company:
@@ -1081,9 +1095,10 @@ any PR. What the run reads of a message stays in this session.
 
    - it is from the company, or from a hiring system writing for it (its
      sender or its text names the company);
-   - it is about this application: it names this role's title (or the
-     posting's own words for it), and no other application in the list at
-     the same company has that title;
+   - it is about this application: the title it names matches exactly
+     one application's `posting.title` in the list; when it could be read
+     as more than one (`Software Engineer` and `Senior Software Engineer`
+     at one company), leave it;
    - it says something happened to the application (below, step 4), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
      the application itself ("we received your application").
@@ -1107,8 +1122,8 @@ any PR. What the run reads of a message stays in this session.
    - `viewed`: they say my application was viewed, and nothing more.
 
    A message that fits none, or more than one, is left untouched. Keep its
-   Gmail message id (the message's, never its thread's: 16 hex digits, as
-   `18c2f0a9b3d4e5f6`) and its `internalDate`, the milliseconds since 1970
+   Gmail message id (the message's, never its thread's, exactly as Gmail
+   gives it, such as `18c2f0a9b3d4e5f6`) and its `internalDate`, the milliseconds since 1970
    Gmail gives it. Never use its `Date:` header.
 
 5. **Keep it, then trash a rejection.** For each message from step 4, write
@@ -1151,9 +1166,10 @@ any PR. What the run reads of a message stays in this session.
    other outcome's message stays in the inbox: I see its status on the
    phone, and the message is there when I go to answer it.
 
-**In the summary,** by count only, never by subject, sender or company:
-whether the mail pass ran (or was off, or why it was skipped); how many
-promotions were trashed and how many were left for naming a company I
-applied to; how many replies it recorded, by outcome; how many rejections
-it trashed; how many it left untouched because it couldn't be sure; and
-each failure (a put not taken, a trash that failed), by count and kind.
+**In the summary,** by count only, never by subject, sender or company,
+and never saying how many were rejections (C1896): whether the mail pass ran
+(or was off, or why it was skipped); how many messages it trashed in all,
+promotions and replies together; how many promotions it left for naming a
+company I applied to; how many replies it recorded that wait on me, by
+outcome; how many it left untouched because it couldn't be sure; and each
+failure (a put not taken, a trash that failed), by count and kind.
