@@ -11,7 +11,7 @@ import { exchangeJobs, readDigests } from "@/lib/jobs/home"
 import type { JobEvent, JobsState, PickRef, ShareKind } from "@/lib/jobs/model"
 import { DIGESTS_PER_RUN, EMPTY, step } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
-import { homeOutbox } from "@/lib/jobs/sent"
+import { heldSent, homeOutbox } from "@/lib/jobs/sent"
 
 import { digest, OPENED_AT, run } from "./fixture"
 
@@ -296,6 +296,8 @@ describe("exchangeJobs", () => {
     expect(k.current.log.at(-1)).toEqual(mail)
     expect(k.current.home.held).toContain(mail.id)
     expect(homeOutbox(k.current)).toEqual([])
+    // Settings counts what the phone sent: home's own outcome isn't one.
+    expect(heldSent(k.current)).toBe(3)
 
     const again = home(holding([...withLog.log, mail]))
     await exchangeJobs(k, again.send)

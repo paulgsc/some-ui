@@ -229,7 +229,8 @@ Record both commits in `evidence`, and the some-ui commit as each build's
 ## 2. What I said since the last run
 
 **When home's index stands (§0.5)**, it has done this section's bookkeeping,
-and nothing below is downloaded or compared to work it out:
+and nothing below is downloaded or compared to work it out, but for the
+rubric's calibration (below), which reads every file on every run:
 
 - **What is new** is its `new`: each decisions file (`new.decisions`) and
   scouts file (`new.scout`) that no digest names in `read`. Fetch each from
@@ -418,8 +419,8 @@ from `after=0` as above, Drive's `Decisions/` for one it archived, as
 and the mailbox's `outcome` folder, listed the same way, for those the mail
 pass read, which no decisions file carries (a withdrawal of one is in a
 decisions file like any other). Home doesn't archive outcomes yet
-(JOBMAIL-SRV, #3789); if a listing ever shows fewer than the summary said
-last time, say so rather than count. Leave out every withdrawn outcome. Once there are 30 or more, compare
+(JOBMAIL-SRV, #3789), and the run can neither list nor ask back an archived
+one, so a change that has home archive them changes this paragraph first. Leave out every withdrawn outcome. Once there are 30 or more, compare
 them with the odds each pick was given, by track and by each score §5 gave
 it, and say in the summary, in words, whether the rubric reads high or low
 and where, never how many were rejected. Fewer than 30 say nothing yet, and

@@ -63,7 +63,7 @@ export function doneOn(
   const opened = new Set<string>()
   return state.log.filter((e) => {
     if (!DONE.has(e.type) || dayOf(new Date(e.at)) !== day) return false
-    // An outcome the jobs run read from mail is not something I did, and a
+    // An outcome the mail pass read is not something I did, and a
     // rejection among them is never counted where I see it (C1896).
     if (e.type === "outcome" && e.source === "mail") return false
     if (e.type !== "apply-opened") return true

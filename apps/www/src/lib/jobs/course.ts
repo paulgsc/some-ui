@@ -63,7 +63,7 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
       )
       .sort(
         (a, b) =>
-          a.on.localeCompare(b.on) || Date.parse(a.at) - Date.parse(b.at)
+          a.on.localeCompare(b.on) || Date.parse(a.at) - Date.parse(b.at) || 0
       )
     found.push({ day: e.day, pick, progress, outcomes })
   }
@@ -113,7 +113,7 @@ export type Course =
 /**
  * The outcomes after which the next step is the owner's: a reply that asks
  * something, a screen or an assessment, an interview to set up, an offer
- * to answer (#3789: what the jobs run reads from mail shows here).
+ * to answer (#3789: what the mail pass reads shows here).
  */
 type Yours = Exclude<(typeof STAGES)[number], "viewed">
 
