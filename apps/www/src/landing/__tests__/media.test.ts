@@ -138,8 +138,8 @@ describe("mp4Seconds", () => {
 
   it("reads nothing from a header that ends before its duration, says none, or is of an unknown version", () => {
     const head = [u32(0), u32(0), u32(0), u32(1000)].flat()
-    // A box follows the cut header, so its duration would read real bytes
-    // (5000) were the header's own end not checked.
+    // A box follows the cut header, so its duration would read the next
+    // box's size (12) were the header's own end not checked.
     const cut = new Uint8Array([
       ...box("ftyp", text("isom"), u32(0)),
       ...box("moov", box("mvhd", head), box("free", u32(5000))),
