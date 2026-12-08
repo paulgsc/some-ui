@@ -18,7 +18,9 @@ import { X } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
+import { waitsOnYou } from "@/lib/jobs/course"
 import type {
+  Outlook,
   Pivot,
   PivotGroup,
   Row,
@@ -28,11 +30,13 @@ import type {
 import {
   countStands,
   matching,
+  outcomesIn,
   pivotRows,
   PIVOTS,
+  rowsIn,
   sortRows,
   SORTS,
-  STANDS,
+  standsIn,
 } from "@/lib/jobs/record-view"
 import {
   allStands,
@@ -41,8 +45,10 @@ import {
   findApplication,
   heardSince,
   noneMatch,
+  nothingAhead,
   outcomeLabels,
   outcomeOn,
+  outlookSwitch,
   pivotHeading,
   pivotKey,
   pivotLabels,
@@ -83,7 +89,9 @@ export const Applications = ({
   const [find, setFind] = useState("")
   const [stand, setStand] = useState<Stand | null>(null)
   const [sort, setSort] = useState<Sort>("newest")
-  const found = matching(rows, find)
+  const [outlook, setOutlook] = useState<Outlook>("ahead")
+  const stands = standsIn(outlook)
+  const found = matching(rowsIn(rows, outlook), find)
   const counts = countStands(found)
   const shown = sortRows(
     stand === null ? found : found.filter((r) => r.stand === stand),
@@ -103,7 +111,7 @@ export const Applications = ({
         label={standFilter}
         options={[
           ["all", `${allStands} ${found.length}`],
-          ...STANDS.map(
+          ...stands.map(
             (s) =>
               [
                 s,
@@ -121,7 +129,19 @@ export const Applications = ({
         disabled={(s) => s !== "all" && s !== stand && counts[s] === 0}
         onToggle={(s) => setStand(s === "all" || s === stand ? null : s)}
       />
-      <PivotChart rows={found} selected={stand} />
+      <Button
+        type="button"
+        size="sm"
+        variant="link"
+        className="text-muted-foreground self-start px-0"
+        onClick={() => {
+          setOutlook(outlook === "every" ? "ahead" : "every")
+          setStand(null)
+        }}
+      >
+        {outlookSwitch(outlook === "every")}
+      </Button>
+      <PivotChart rows={found} selected={stand} stands={stands} />
       <Chips
         label={sortHeading}
         options={SORTS.map((s) => [s, sortLabels[s]] as const)}
@@ -129,13 +149,18 @@ export const Applications = ({
         onToggle={setSort}
       />
       {shown.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{noneMatch}</p>
+        <p className="text-muted-foreground text-sm">
+          {find.trim() === "" && stand === null && outlook === "ahead"
+            ? nothingAhead
+            : noneMatch}
+        </p>
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((r) => (
             <ApplicationCard
               key={`${r.application.day}/${r.application.pick.id}`}
               row={r}
+              outlook={outlook}
             />
           ))}
         </ul>
@@ -148,9 +173,11 @@ export const Applications = ({
 const PivotChart = ({
   rows,
   selected,
+  stands,
 }: {
   rows: ReadonlyArray<Row>
   selected: Stand | null
+  stands: ReadonlyArray<Stand>
 }): JSX.Element => {
   const [pivot, setPivot] = useState<Pivot>("week")
   const [table, setTable] = useState(false)
@@ -183,7 +210,7 @@ const PivotChart = ({
         }}
       />
       {table ? (
-        <PivotTable pivot={pivot} groups={groups} />
+        <PivotTable pivot={pivot} groups={groups} stands={stands} />
       ) : (
         <ul className="flex flex-col gap-1">
           {named.map((g) => {
@@ -208,21 +235,23 @@ const PivotChart = ({
                     className="flex h-6 gap-0.5"
                     style={{ width: `${(g.total / widest) * 100}%` }}
                   >
-                    {STANDS.filter((s) => g.counts[s] > 0).map((s) => (
-                      <span
-                        key={s}
-                        className={cn(
-                          "flex min-w-1 items-center justify-center rounded-[4px] text-[11px] font-semibold text-black tabular-nums",
-                          SWATCH[s],
-                          selected !== null && selected !== s && "opacity-30"
-                        )}
-                        style={{ flexGrow: g.counts[s], flexBasis: 0 }}
-                      >
-                        {g.counts[s] / widest >= LABEL_SHARE
-                          ? g.counts[s]
-                          : null}
-                      </span>
-                    ))}
+                    {stands
+                      .filter((s) => g.counts[s] > 0)
+                      .map((s) => (
+                        <span
+                          key={s}
+                          className={cn(
+                            "flex min-w-1 items-center justify-center rounded-[4px] text-[11px] font-semibold text-black tabular-nums",
+                            SWATCH[s],
+                            selected !== null && selected !== s && "opacity-30"
+                          )}
+                          style={{ flexGrow: g.counts[s], flexBasis: 0 }}
+                        >
+                          {g.counts[s] / widest >= LABEL_SHARE
+                            ? g.counts[s]
+                            : null}
+                        </span>
+                      ))}
                   </span>
                 </button>
               </li>
@@ -244,9 +273,11 @@ const PivotChart = ({
 const PivotTable = ({
   pivot,
   groups,
+  stands,
 }: {
   pivot: Pivot
   groups: ReadonlyArray<PivotGroup>
+  stands: ReadonlyArray<Stand>
 }): JSX.Element => (
   <div className="overflow-x-auto">
     <table className="w-full text-xs tabular-nums">
@@ -255,7 +286,7 @@ const PivotTable = ({
           <th scope="col" className="py-1 pr-2 text-left font-normal">
             {pivotLabels[pivot]}
           </th>
-          {STANDS.map((s) => (
+          {stands.map((s) => (
             <th
               key={s}
               scope="col"
@@ -274,7 +305,7 @@ const PivotTable = ({
               <th scope="row" className="py-1 pr-2 text-left font-normal">
                 {name}
               </th>
-              {STANDS.map((s) => (
+              {stands.map((s) => (
                 <td key={s} className="px-1 py-1 text-right">
                   {g.counts[s] || "–"}
                 </td>
@@ -289,17 +320,25 @@ const PivotTable = ({
 
 const ApplicationCard = ({
   row: { application: a, course },
+  outlook,
 }: {
   row: Row
+  outlook: Outlook
 }): JSX.Element => {
   const jobs = phoneJobs()
   const [reopened, setReopened] = useState(false)
   const { ask, sheet } = useConfirmSheet()
-  const settled = course.kind === "ended" || course.kind === "unsent"
-  const offered =
+  // An offer ends the application, but its answer is still the owner's.
+  const settled =
+    (course.kind === "ended" && waitsOnYou(course) === null) ||
+    course.kind === "unsent"
+  const offered = outcomesIn(
     course.kind === "waiting" || (course.kind === "ended" && reopened)
       ? course.next
-      : []
+      : [],
+    outlook
+  )
+  const recorded = outcomesIn(a.outcomes, outlook)
   const says = courseSays(course)
   return (
     <li
@@ -333,8 +372,7 @@ const ApplicationCard = ({
         )}
         <Badge
           variant={
-            course.kind === "waiting" ||
-            (course.kind === "ended" && course.by === "offer")
+            course.kind === "waiting" || waitsOnYou(course) !== null
               ? "default"
               : settled
                 ? "outline"
@@ -347,13 +385,13 @@ const ApplicationCard = ({
       <span className="text-muted-foreground text-xs">
         {a.pick.posting.company} · {a.day}
       </span>
-      {a.outcomes.length > 0 && (
+      {recorded.length > 0 && (
         <div
           role="group"
           aria-label={recordedOutcomes}
           className="flex flex-wrap gap-1"
         >
-          {a.outcomes.map((o) => (
+          {recorded.map((o) => (
             <Button
               key={o.id}
               type="button"
@@ -402,18 +440,19 @@ const ApplicationCard = ({
           ))}
         </div>
       )}
-      {course.kind === "ended" && course.next.length > 0 && (
-        <Button
-          type="button"
-          size="sm"
-          variant="link"
-          className="text-muted-foreground self-start px-0"
-          aria-expanded={reopened}
-          onClick={() => setReopened((open) => !open)}
-        >
-          {heardSince(reopened)}
-        </Button>
-      )}
+      {course.kind === "ended" &&
+        outcomesIn(course.next, outlook).length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="link"
+            className="text-muted-foreground self-start px-0"
+            aria-expanded={reopened}
+            onClick={() => setReopened((open) => !open)}
+          >
+            {heardSince(reopened)}
+          </Button>
+        )}
       {sheet}
     </li>
   )

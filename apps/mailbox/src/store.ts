@@ -30,6 +30,7 @@ export type Folder =
   | "snips"
   | "deploy"
   | "deployed"
+  | "outcome"
 
 /**
  * The folders that are views, not records: each keeps only the newest item

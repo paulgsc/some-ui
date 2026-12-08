@@ -19,7 +19,7 @@ import { interviewGoing } from "@/lib/interview-week/home"
 import { phoneJobs } from "@/lib/jobs"
 import { readDigests } from "@/lib/jobs/home"
 import { noticeFiling } from "@/lib/jobs/notice"
-import { homeOutbox } from "@/lib/jobs/sent"
+import { heldSent, homeOutbox } from "@/lib/jobs/sent"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { homeLink, usePairing } from "./index"
@@ -60,7 +60,9 @@ export const jobsLane: Lane = {
     )
     return {
       held: {
-        jobs: state.home.held.length,
+        // What this phone sent and home holds: an outcome home read from mail
+        // is home's own, and counting it would tick for a rejection (C1896).
+        jobs: heldSent(state),
         interviewWeeks: interview.held,
       },
       refused: { jobs: state.home.refused.length },

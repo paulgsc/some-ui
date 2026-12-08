@@ -1,0 +1,21 @@
+{
+  "id": "C1894",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/outcome-shapes.ts",
+    "some-ui:apps/mailbox/src/roles.ts",
+    "some-ui:apps/mailbox/src/folders.ts",
+    "some-ui:packages/job-desk/src/outcome.ts"
+  ],
+  "chose": "An outcome the jobs run reads from a reply reaches home as one file per reply in a new mailbox folder, `outcome`, named `outcome-<id>.json` with `id` = `mail-<Gmail message id>`, under `some-ui.job-outcome/1`: the application's fingerprint, one of OUTCOMES, the sent day and instant, and a note of at most 200 characters, with no other key. The schema's source is `JobOutcomeSchema` in @some-ui/job-desk; the Worker mirrors it by hand (it imports no workspace package, #2112) and its tests put job-desk's own sample. The routine puts it, home reads it (a put rings the bell), the archive role moves it, and the routine never asks one back.",
+  "options": [
+    "a folder of its own, one file per reply, mirrored in the Worker (chosen)",
+    "the Worker imports JobOutcomeSchema from @some-ui/job-desk, bundling zod and job-desk into the Worker",
+    "outcomes ride `brief` as another `also` kind, with no folder of their own",
+    "one file per run listing every outcome it read"
+  ],
+  "gray": "Where the outcomes live decides what home lists each pass and how a re-read stays idempotent: one file per reply makes the mailbox's one-name-one-body rule the idempotency (a repeat is 200, a changed reading 409, and home keeps the first), at the cost of a listing home did not make before. A hand mirror can drift from job-desk's schema; the sample both sides' tests read is the guard.",
+  "undo": "Record a call that moves this one; remove `outcome` from Folder, FOLDERS and ROLES with outcome-shapes.ts once home no longer reads it, after home has archived every item in it.",
+  "refs": ["#3789"]
+}

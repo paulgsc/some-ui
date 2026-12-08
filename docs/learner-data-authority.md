@@ -110,6 +110,32 @@ by one `GET /voice-notes/on-drive` per 100 waiting takes, of their ids
 (`lib/home-link/on-drive.ts`), only under "Keep each until Drive has it
 too". Home never reaches Drive.
 
+JOBMAIL (#3789; the owner, 2026-12-08: the jobs routine reads my email for me,
+so that I see each job's status on the phone and never read a rejection)
+adds a third party a routine reads: **Gmail**, through the mail pass's Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own),
+and only while that file's switch reads `on`.
+
+- **What it reads:** the owner's inbox, in that routine's session and its
+  model: Promotions-category mail, and mail since an application's digest
+  day that names the company of a pick the owner took and sent, in the last
+  120 days.
+- **What it trashes:** Promotions-category mail (never a starred message,
+  and never one whose sender, subject or text names the company of an
+  application the pass tracks: a pick the owner took and sent; none at all
+  on a day it couldn't read every application), and a reply
+  that rejects an application and names its role, only once the mailbox took
+  its outcome.
+  Single messages, never a thread, and to Gmail's trash, which keeps them 30
+  days. Nothing else is trashed, and it never replies, sends or labels.
+- **What leaves the mail:** one `outcome` file per reply it is sure of
+  (`some-ui.job-outcome/1`, `packages/job-desk/src/outcome.ts`): the
+  application's fingerprint, the outcome, the day and instant it was sent,
+  and a fixed note per outcome. It goes through the Jobs mailbox on
+  Cloudflare to home, which adds it to the application's record. No
+  subject, sender, person's name, quoted text or link leaves, in that file
+  or the pass's summary, which counts what it did and names
+  nothing.
+
 ## The two questions
 
 |                    | Asks                                       | Answers                                                                                                         |

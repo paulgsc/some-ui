@@ -25,7 +25,7 @@ export function lastDelivered(
 
 /**
  * How much of the log the last share of `kind` that arrived covers: its
- * `through`, but never past its own place. A log home restored (`restored`)
+ * `through`, but never past its own place. A log home restored (`home-record`)
  * lacks the events home refused, so a share in it sits earlier than it did.
  */
 export function deliveredThrough(state: JobsState, kind: ShareKind): number {
@@ -64,6 +64,16 @@ export function untouchedReported(state: JobsState, day: string): boolean {
       e.at >= opened &&
       hasArrived(state, e.id)
   )
+}
+
+/** How many of the phone's own events home holds: not those home read from mail. */
+export function heldSent(state: JobsState): number {
+  const mail = new Set(
+    state.log.flatMap((e) =>
+      e.type === "outcome" && e.source === "mail" ? [e.id] : []
+    )
+  )
+  return state.home.held.filter((id) => !mail.has(id)).length
 }
 
 /** The events home does not hold yet and has not refused, in log order. */

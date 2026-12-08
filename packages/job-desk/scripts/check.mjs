@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs"
 import { basename, resolve } from "node:path"
 import {
   digestFindings,
+  outcomeFindings,
   parseDecisions,
   parseDigest,
+  parseJobOutcome,
   parseJobsRun,
   parseScouts,
   runFindings,
@@ -17,6 +19,7 @@ const PARSERS = new Map([
   ["some-ui.job-decisions/1", parseDecisions],
   ["some-ui.job-scouts/1", parseScouts],
   ["some-ui.routine-run/1", parseJobsRun],
+  ["some-ui.job-outcome/1", parseJobOutcome],
 ])
 
 function check(raw, name) {
@@ -34,6 +37,7 @@ function check(raw, name) {
   if (!parsed.ok) return parsed.problem
   if (parse === parseDigest) return digestFindings(parsed.value)
   if (parse === parseJobsRun) return runFindings(parsed.value, name)
+  if (parse === parseJobOutcome) return outcomeFindings(parsed.value, name)
   return []
 }
 
