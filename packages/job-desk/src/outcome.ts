@@ -11,7 +11,7 @@ import {
 
 /**
  * `some-ui.job-outcome/1`: what the run's mail pass read of one reply to an
- * application (ROUTINE.md, "The mail pass"), put in the mailbox's `outcome` folder as
+ * application (MAIL.md), put in the mailbox's `outcome` folder as
  * `outcome-<id>.json` (`outcomeFileName`). Home takes each one into the
  * application's record as one more `outcome` event, under `id`, so the same
  * message read twice is the same event (#3789).

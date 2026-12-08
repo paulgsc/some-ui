@@ -3,11 +3,11 @@
   "made": "2026-12-08",
   "by": "claude",
   "paths": [
-    "some-ui:packages/job-desk/ROUTINE.md",
+    "some-ui:packages/job-desk/MAIL.md",
     "some-ui:packages/job-desk/src/outcome.ts",
     "some-ui:docs/learner-data-authority.md"
   ],
-  "chose": "The jobs run's mail pass (ROUTINE.md section 11) is off until a PR turns its switch line on, once home reads the `outcome` folder. When on, it trashes Promotions-category mail (at most 500 a run, never starred, never one naming a company applied to), matches a reply to an application only when it is from that company and names that role (a reply naming no role is left, since the owner may have applied there on their own), classifies it as one of rejected, offer, interview, screen, reply or viewed (an assessment or take-home is `screen`, so OUTCOMES gains no value), puts one outcome per reply with the fixed note OUTCOME_NOTES gives it, and trashes only a rejection's single message, only after a 201 or 200 from the mailbox. Anything uncertain is left untouched; the summary counts and names nothing.",
+  "chose": "The mail pass (packages/job-desk/MAIL.md) is off until a PR turns its switch line on, once home reads the `outcome` folder. When on, it trashes Promotions-category mail (at most 500 a run, never starred, never one naming a company applied to), matches a reply to an application only when it is from that company and names that role (a reply naming no role is left, since the owner may have applied there on their own), classifies it as one of rejected, offer, interview, screen, reply or viewed (an assessment or take-home is `screen`, so OUTCOMES gains no value), puts one outcome per reply with the fixed note OUTCOME_NOTES gives it, and trashes only a rejection's single message, only after a 201 or 200 from the mailbox. Anything uncertain is left untouched; the summary counts and names nothing.",
   "options": [
     "a gated, conservative pass with fixed notes, assessments as `screen` (chosen)",
     "add an `assessment` outcome, moving OUTCOMES and home's Rust mirror",
