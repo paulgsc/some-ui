@@ -1,0 +1,18 @@
+{
+  "id": "C1885",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/handlers/voice.rs",
+    "server:crates/db/clock/src/heard.rs"
+  ],
+  "chose": "A check-in's start is the wall minute the phone sends as ?now= (0 to 1439); without it a check-in clause is left unread. Home never computes now: it knows no zone.",
+  "options": [
+    "the phone sends now",
+    "home derives now from the note's recorded instant",
+    "check-ins are never read"
+  ],
+  "gray": "Home could guess a zone from the note's at offset, but a Clock is a wall time the phone places in its own zone; the phone knowing now is certain, a guess is not.",
+  "undo": "Drop the query parameter and leave check-ins unread, or read now from the note if Clock ever stores a zone.",
+  "refs": ["#3712"]
+}
