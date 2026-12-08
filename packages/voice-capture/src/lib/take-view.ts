@@ -243,7 +243,7 @@ export function takeItemView(
       playing: playing(take),
       canPlay: quiet && (options.play === "each" || at === 0),
       canRedo: quiet,
-      canLetGo: quiet,
+      canLetGo: quiet && options.letGo !== "none",
       unsent: unsent(take),
       canDelete: canDelete(take),
     })),

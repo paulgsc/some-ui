@@ -154,7 +154,8 @@ const takenAt = (take: Take): number => take.takenAt
  * How many takes an item keeps, which of them play, and when they go home:
  * `ONE_TAKE`'s unless a desk says.
  */
-export type DeskShape = Pick<TakePatternOptions, "takes" | "play" | "send">
+export type DeskShape = Pick<TakePatternOptions, "takes" | "play" | "send"> &
+  Partial<Pick<TakePatternOptions, "letGo">>
 
 /** The pattern options a desk records under: its shape, and its cap on a take. */
 export function deskPatternOptions(

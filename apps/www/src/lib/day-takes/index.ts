@@ -9,6 +9,8 @@
  * keeps any of them as Clock records. It has no Let go: the take is the
  * owner's words, and home keeps it. Phone-only (`build.paths.ts`).
  */
+import { ONE_TAKE } from "@some-ui/voice-capture"
+
 import { patternDesk, patternPort } from "@/lib/takes-desk"
 
 import { DAY_TAKE_MAX_MS, DAY_TAKES_MAX } from "./budget"
@@ -21,6 +23,8 @@ const desk = patternDesk({
   from: null,
   dbName: "some-ui.day-takes",
   limits: { max: DAY_TAKES_MAX, maxMs: DAY_TAKE_MAX_MS },
+  // No Let go: the take is the owner's words, and home keeps it as said.
+  shape: { takes: ONE_TAKE.takes, play: ONE_TAKE.play, letGo: "none" },
 })
 
 export const sweepDayTakes = desk.sweep

@@ -188,6 +188,15 @@ describe("the take pattern's step", () => {
     expect(state.setAside).toEqual({ id: "t1", place: "phone" })
   })
 
+  it("lets nothing go under a pattern with no Let go (CLK9)", () => {
+    const next = stepTakePattern(
+      initialTakePattern,
+      { type: "letGo", id: "t1", place: "phone" },
+      { ...OPTIONS, letGo: "none" }
+    )
+    expect(next).toEqual({ state: initialTakePattern, effects: [] })
+  })
+
   it("takes back its word when the store couldn't set the take aside", () => {
     const aside = run([{ type: "letGo", id: "t1", place: "phone" }]).state
     expect(
