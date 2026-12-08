@@ -17,12 +17,13 @@ record.
 
 **Mail pass: on.**
 
-The line above is the switch. While it reads `off`, do nothing else and say
-in the summary only that the mail pass is off. It was turned `on` once home
-took the mailbox's `outcome` folder into the record and showed it on the
-phone, and I said yes (#3789). Turning it `off` again is a PR that changes
-this one line: before home holds an outcome, one put here would wait
-unseen, and a rejection trashed on its strength would be lost to me.
+The line above is the switch. Unless it reads exactly `**Mail pass: on.**`,
+do nothing else and say in the summary only that the mail pass is off: a
+missing line or any other word counts as off. It is turned on only once
+home takes the mailbox's `outcome` folder into the record and I have said
+yes (#3789), and off again by a PR that changes this one line. While home
+holds no outcome, one put here would wait unseen, and a rejection trashed
+on its strength would be lost to me.
 
 Why it exists (the owner, 2026-12-08, close paraphrase): reading job
 rejections in email hurts, and because of them I stopped applying. So the

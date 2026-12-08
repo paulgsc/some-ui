@@ -32,9 +32,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - `MAIL.md` is the mail pass's instructions, a routine of its own on its own
   scheduled task: it reads my email for the jobs I applied to, records each
   reply it is sure of as that job's outcome (`some-ui.job-outcome/1`,
-  `src/outcome.ts`), and trashes promotions and rejections. It runs once home
-  reads the outcomes and I said yes (#3789); its `**Mail pass: on.**` line is
-  the switch.
+  `src/outcome.ts`), and trashes promotions and rejections. Its `**Mail pass: …**` line is the
+  switch: it runs only while that reads `on` (#3789).
 - `src/sample.digest.json` (`sampleDigest()`) is a complete digest on made-up
   postings: the template a run copies, and what the web builds' `/job-run`
   page reads to a viewer, since the real digests stay on the phone.
