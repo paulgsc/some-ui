@@ -108,8 +108,13 @@ the pass reads of a message stays in this session.
    `posting.company` and `posting.title` as the digest gives them (never as
    the fingerprint spells them), and its day (the digest's: no reply about
    it can come before). Step 3 skips an application whose standing
-   outcome is already `rejected` or `offer`: mail has nothing more to say
-   of it. Step 1 still spares its company.
+   outcome is already `offer`, or a `rejected` I recorded on the phone:
+   mail has nothing more to say of it. One whose standing outcome is a
+   rejection this pass put is still searched, only to finish: its
+   message may still be in the inbox if an earlier pass's trash failed or
+   it stopped before it. Step 5 puts that outcome again (the same bytes,
+   so `200`) and then trashes the message. Step 1 still spares its
+   company.
 
 3. **Find replies.** For each application, search the inbox for mail
    since its day that names its company:
