@@ -113,11 +113,10 @@ One sequence, the same for a branch or a bucket:
 5. **On the PR's turn the coordinator** marks it ready, then updates it to `main` if behind,
    then arms auto-merge, in that order, so the one CI run is on the head that merges and sees a
    ready PR. Ready comes first: each run reads `draft` from its own event, so once the PR is
-   ready every later run sees it ready, whichever run survives (#3794, Dec 8: an update a
-   second before ready left the head with one run, which read `draft` and skipped every job,
-   and nothing could merge it until main moved). Admission (below) applies to step 5 as a
-   whole, before the update, and only one PR per repo is updated at a time (below, "While
-   running").
+   ready the run of every later event sees it ready (#3794, Dec 8: an update a second before
+   ready left the head with one run, which read `draft` and skipped every job, and nothing
+   could merge it until main moved). Admission (below) applies to step 5 as a whole, before the
+   update, and only one PR per repo is updated at a time (below, "While running").
 
 Marking ready also starts a second Codex review of the same head. If it raises a real finding,
 the coordinator disables auto-merge until the finding is answered or fixed, so no known defect
