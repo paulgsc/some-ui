@@ -205,6 +205,10 @@ describe("CLK9: an activity home heard names Clock's practice, or none", () => {
     ["Rust Rounds", "rust-rounds"],
     ["mock interview", "interview"],
     ["guitar", null],
+    ["interview prep for rust", null],
+    ["korean interview", null],
+    ["trust exercises", null],
+    ["frustration journaling", null],
   ])("%s", (activity, practice) => {
     expect(practiceOf(activity)).toBe(practice)
   })

@@ -61,13 +61,27 @@ export type Ready =
   | { readonly k: "shift"; readonly day: Day; readonly span: Span }
   | { readonly k: "now"; readonly saying: Saying }
 
-/** Clock's practice that an activity home heard names, if it names one. */
+/** The words that name each of Clock's practice, whole words only. */
+const PRACTICE_WORDS: ReadonlyArray<
+  readonly [PracticeId, ReadonlyArray<string>]
+> = [
+  ["topik", ["topik", "korean"]],
+  ["rust-rounds", ["rust"]],
+  ["interview", ["interview", "interviews"]],
+]
+
+/**
+ * Clock's practice that an activity home heard names: the one practice whose
+ * word it holds, as a whole word. Null when none does, or when more than one
+ * does ("interview prep for rust"), so the owner picks rather than Clock.
+ */
 export function practiceOf(activity: string): PracticeId | null {
-  const said = activity.toLowerCase()
-  if (said.includes("topik") || said.includes("korean")) return "topik"
-  if (said.includes("rust")) return "rust-rounds"
-  if (said.includes("interview")) return "interview"
-  return null
+  const words = new Set(activity.toLowerCase().split(/[^a-z]+/))
+  const named = PRACTICE_WORDS.filter(([, said]) =>
+    said.some((word) => words.has(word))
+  )
+  const [only] = named
+  return named.length === 1 ? only[0] : null
 }
 
 /** Each row of a day said about `day` as an offer, in the order said. */
