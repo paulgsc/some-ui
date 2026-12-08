@@ -138,11 +138,9 @@ the pass reads of a message stays in this session.
 
    Gather every search's results first, and handle each message once,
    by its Gmail id, however many searches found it. The company it is
-   from (its sender or its text) and the title it names decide which
-   application it is about, among the applications at that company only,
-   and that application's limits
-   from step 2 apply (an `offer` is skipped, a `rejected` takes only
-   another rejection). One about an application step 2 didn't list is
+   from and the title it names decide which application it is about (the
+   conditions below), and that application's limits from step 2 apply
+   (an `offer` is skipped, a `rejected` takes only another rejection). One about an application step 2 didn't list is
    left. A message is counted at most once in the summary.
 
    Leave alone, unread and uncounted, a message whose outcome is already
@@ -152,13 +150,20 @@ the pass reads of a message stays in this session.
    which is meant: a later day may know more. Read each other result and
    keep it only when all hold:
 
-   - it is from the company, or from a hiring system writing for it (its
-     sender or its text names the company);
-   - it is about this application: the title it names matches exactly
-     one `posting.title` among the listed applications at the company it
-     is from; when it could be read as more than one there (`Software
-Engineer` and `Senior Software Engineer`), or matches only a job at
-     another company, leave it;
+   - it is from one company I applied to, or from a hiring system writing
+     for it, by that company's full name in its sender or its text; when
+     it could fit more than one company I took a pick at (`Acme Health`
+     and `Acme Robotics`), or names two of them, leave it;
+   - it is about one application: the title it names matches exactly one
+     pick I ever took at that company (every `taken` pick in any decisions
+     file, whatever its age or debrief, by its digest's `posting.title`
+     or else the title in its fingerprint), and that pick is in step 2's
+     list. When it could be read as more than one (`Software Engineer` and
+     `Senior Software Engineer`, or the same title taken twice), matches
+     a pick step 2 didn't list, or matches only a job at another company,
+     leave it;
+   - it was sent on or after that application's day (its `internalDate`),
+     and the message itself, not only its thread, is in the inbox;
    - it says something happened to the application (below, step 4), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
      the application itself ("we received your application").
