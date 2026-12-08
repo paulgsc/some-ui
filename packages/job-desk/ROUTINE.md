@@ -73,6 +73,8 @@ date -u +%Y-%m-%dT%H:%M:%SZ
 Wherever this file says to stop, write no digest, but still write the run
 record (§9) and the summary (§10). Nothing ends a run before those two.
 
+The mail pass (§11) runs after §8 and before §9, when its switch is on.
+
 1. The mailbox. `JOBS_MAILBOX_URL` (no trailing slash) and `JOBS_MAILBOX_TOKEN`
    are set in this session's environment. Check it once:
 
@@ -988,4 +990,137 @@ the mailbox's, or, without it, what that left undone); home's index (whether
 it stood, and when it didn't, why, and what was put back for home to count:
 digests, and decisions and scouts files only Drive holds, and any the mailbox
 refused, which can't go home); the run record (its outcome and problems, and
-whether the mailbox took it); and anything skipped, with why.
+whether the mailbox took it); the mail pass, by count only (§11); and
+anything skipped, with why.
+
+## 11. The mail pass
+
+**Mail pass: off.**
+
+The line above is the switch. While it reads `off`, skip this whole section
+and say in the summary only that the mail pass is off. It is turned `on` in a
+PR, once home takes the mailbox's `outcome` folder into the record and shows
+it on the phone (#3789): before then, an outcome put here would wait unseen,
+and a rejection trashed on its strength would be lost to me.
+
+Why it exists (the owner, 2026-12-08, close paraphrase): reading job
+rejections in email hurts, and because of them I stopped applying. So the run
+reads my email for me. It trashes promotions; for a job I applied to, it
+records a rejection and then trashes it; anything else about one of my
+applications (an interview, a screen, something waiting on me) it records as
+that job's status. I see the status on the phone, never in the email.
+
+It runs after §8 and before §9, with the Gmail connector. Without the
+connector, or with a mailbox that isn't usable (§0.1), skip it and say so in
+the summary: nothing is trashed that wasn't first kept on home, so without
+the mailbox nothing is trashed at all. Mail is never a reason to stop the
+run, and nothing here changes the run record's `outcome` (§9).
+
+**What it may do, and nothing else.** Search and read messages in my inbox;
+trash a message as steps 1 and 5 say. It never replies, sends, forwards,
+drafts, labels, archives, marks as spam or read, deletes for good, or
+touches a message in Sent, Drafts or Trash. It trashes single messages,
+never a thread. A starred message is never trashed. Mail it isn't sure
+about is left exactly as it was: a message it wrongly leaves costs me one
+email; one it wrongly trashes could cost me a job.
+
+**What leaves the mail.** Only an `outcome` file (below): the application's
+fingerprint, one of `OUTCOMES`, when the reply was sent, and the fixed note
+`OUTCOME_NOTES` gives that outcome. Never a subject, a sender, a person's
+name, a quoted line or a link, in the file, the run record, the summary or
+any PR. What the run reads of a message stays in this session.
+
+1. **Promotions.** Search for `-is:starred in:inbox category:promotions`,
+   newest first, at most 500 messages a run (the rest wait for the next
+   run). Trash each one, except one that names the company of an application
+   (work out step 2 first): leave that one for step 3, as a promotion's
+   category can be wrong.
+
+2. **My applications.** From what §2 read (the decisions files, and each
+   pick's digest), an application is a pick whose standing decision is
+   `taken` and whose newest debrief's `result` is `submitted`. For each, note
+   its fingerprint, its company, its title and its day (the day of the
+   digest that picked it: no reply about it can come before). Skip an
+   application whose standing outcome (withdrawals aside) is already
+   `rejected` or `offer`: mail has nothing more to say of it.
+
+3. **Find replies.** For each application, search the inbox for mail
+   since its day that names its company:
+
+   ```text
+   "<company>" after:<YYYY/MM/DD> in:inbox
+   ```
+
+   Read each result and keep it only when all hold:
+
+   - it is from the company, or from a hiring system writing for it (its
+     sender or its text names the company);
+   - it is about this application: it names this role's title, or it is the
+     only application to this company since that day that it could answer;
+   - it says something happened to the application (below, step 4), not a
+     job alert, a newsletter, a survey, a marketing note or a receipt for
+     the application itself ("we received your application").
+
+   Two applications it could answer, a message that only might be about the
+   application, and one in a language the run can't read with confidence are
+   all left untouched.
+
+4. **What it says.** Each message kept in step 3 says exactly one of:
+
+   - `rejected`: they are not moving forward with me for this role;
+   - `offer`: they offer me the job;
+   - `interview`: they ask to set up an interview (more than a first call);
+   - `screen`: they ask for a first call, a phone screen, or an assessment
+     or a take-home to complete;
+   - `reply`: a person wrote back and the next step waits on me (a question,
+     a form, a request for availability or documents) that is none of the
+     above;
+   - `viewed`: they say my application was viewed, and nothing more.
+
+   A message that fits none, or more than one, is left untouched. Keep its
+   Gmail message id, and when it was sent (its `internalDate`, in UTC).
+
+5. **Keep it, then trash a rejection.** For each message from step 4, write
+   its outcome as one line of bare JSON, keys in this order, to a scratch
+   file named `outcome-mail-<message id>.json` (`outcomeFileName`; the
+   message id as Gmail gives it, which is letters and digits), with no line
+   break at the end (`printf '%s'`):
+
+   ```text
+   {"schema":"some-ui.job-outcome/1","id":"mail-<message id>","fingerprint":"<the application's>","outcome":"rejected","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"A rejection by email"}
+   ```
+
+   The note is the one `OUTCOME_NOTES` gives that outcome, word for word, so
+   the same message read on two runs is the same bytes. Check it as §8
+   checks the digest:
+
+   ```sh
+   pnpm --filter @some-ui/job-desk check <scratch>/outcome-mail-<message id>.json
+   ```
+
+   It must print `[]`; a file that can't be made to pass isn't put, and its
+   message is left untouched. Then put it, once:
+
+   ```sh
+   curl -sS --max-time 30 -X PUT \
+     -H "Authorization: Bearer $JOBS_MAILBOX_TOKEN" \
+     -H "Content-Type: application/json" \
+     --data-binary @<scratch>/outcome-mail-<message id>.json -w '\n%{http_code}\n' \
+     "$JOBS_MAILBOX_URL/v1/outcome/items/outcome-mail-<message id>.json"
+   ```
+
+   `201` (added) and `200` (unchanged: the same outcome is already kept, on
+   the mailbox or already on home) mean it is kept. Only then, and only for
+   `rejected`, trash that one message. `409` means an earlier run read the
+   message otherwise: the first reading stands, so trash nothing, and say in
+   the summary that one reply was read two ways. Anything else (or no
+   answer): trash nothing, don't retry, and say so in the summary. Every
+   other outcome's message stays in the inbox: I see its status on the
+   phone, and the message is there when I go to answer it.
+
+**In the summary,** by count only, never by subject, sender or company:
+whether the mail pass ran (or was off, or why it was skipped); how many
+promotions were trashed and how many were left for naming a company I
+applied to; how many replies it recorded, by outcome; how many rejections
+it trashed; how many it left untouched because it couldn't be sure; and
+each failure (a put not taken, a trash that failed), by count and kind.
