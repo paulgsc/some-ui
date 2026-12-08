@@ -1,0 +1,14 @@
+{
+  "id": "C1893",
+  "made": "2026-12-08",
+  "by": "owner",
+  "paths": ["server:crates/db/voice/src/lib.rs", "server:docs/schema.md"],
+  "chose": "The owner (2026-12-08, relayed by the coordinator), verbatim: \"last rebuild then no more\". They chose between three options the coordinator put to them for CLK9's `day` voice note on server#512 (S14): rebuild voice_note once more and keep its of_kind CHECK; rebuild it a last time and drop that CHECK, with voice_repo::Of (the only writer's type) holding the set and a schema test that the column holds only Of::ALL; or hold CLK9. So voice_note's rebuild that adds `day` is its last: it drops the of_kind CHECK, and a new voice note kind is code only from then on.",
+  "options": [
+    "a last rebuild that drops voice_note's of_kind CHECK; the Rust type holds the set (chosen)",
+    "rebuild with the CHECK kept, a rebuild per new kind",
+    "hold CLK9"
+  ],
+  "undo": "Record a call that moves this one; a later migration can restore the CHECK on voice_note.of_kind with a rebuild.",
+  "refs": ["server#512", "#3712", "#3703"]
+}
