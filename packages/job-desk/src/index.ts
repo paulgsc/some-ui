@@ -25,6 +25,13 @@ export type { FingerprintInput } from "./fingerprint"
 export { fingerprint, role } from "./fingerprint"
 export type { DriveListing, IndexStanding } from "./home-index"
 export { indexStands } from "./home-index"
+export type { JobOutcome } from "./outcome"
+export {
+  JobOutcomeSchema,
+  MAX_OUTCOME_NOTE,
+  outcomeFileName,
+  parseJobOutcome,
+} from "./outcome"
 export type { AdjacentFamily, Track } from "./policy"
 export {
   ADJACENT_FAMILIES,

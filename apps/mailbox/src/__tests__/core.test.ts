@@ -3085,7 +3085,8 @@ describe("the bell (MBP1: MB2, MB6)", () => {
 
   it("rings for exactly what home reads: paulgsc/server's pass::READS, which lives in the other repo", () => {
     // `picked` is ahead of pass::READS until home's half of CONVEYOR3 adds it
-    // there (paulgsc/some-ui#2875); until then a `picked` ring runs a plain pass.
+    // there (paulgsc/some-ui#2875), and `outcome` until home's half of
+    // JOBMAIL does (#3789); until then such a ring runs a plain pass.
     expect(RINGS).toEqual([
       "brief",
       "scene",
@@ -3093,6 +3094,7 @@ describe("the bell (MBP1: MB2, MB6)", () => {
       "run",
       "leetype",
       "picked",
+      "outcome",
     ])
   })
 
@@ -3152,6 +3154,7 @@ describe("archiving", () => {
       "feedback",
       "pickup",
       "picked",
+      "outcome",
     ]) {
       expect(
         (await send(d, "GET", `/v1/${folder}/items`, { token: ARCHIVE })).status
@@ -4039,5 +4042,127 @@ describe("what home puts (MB7)", () => {
       },
       "words must be empty for a take home heard nothing in"
     )
+  })
+})
+
+describe("an outcome read from a reply (#3789)", () => {
+  /** job-desk's own sample, so the Worker takes what the schema's owner writes. */
+  const SAMPLE = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../../packages/job-desk/src/sample.outcome.json",
+        import.meta.url
+      ).href
+    ),
+    "utf8"
+  )
+  const READ: Record<string, unknown> = JSON.parse(SAMPLE)
+  const NAME = `outcome-${String(READ.id)}.json`
+  const asRoutine = (
+    d: Deps,
+    name: string = NAME,
+    body: string = SAMPLE
+  ): Promise<Response> => put(d, "outcome", name, { body })
+
+  it("the routine puts job-desk's sample once, which rings home, and home reads it", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await asRoutine(d)).status).toBe(201)
+    expect(rings).toEqual(["outcome"])
+    // The same message read again is the same item; read otherwise, a conflict.
+    expect((await asRoutine(d)).status).toBe(200)
+    expect(
+      (
+        await asRoutine(
+          d,
+          NAME,
+          JSON.stringify({ ...READ, outcome: "interview" })
+        )
+      ).status
+    ).toBe(409)
+    expect(rings).toEqual(["outcome"])
+    const path = `/v1/outcome/items/${NAME}`
+    const read = await send(d, "GET", path, { token: HOME })
+    expect(read.status).toBe(200)
+    expect(await read.text()).toBe(SAMPLE)
+    expect((await send(d, "GET", path)).status).toBe(200)
+    expect((await send(d, "GET", path, { token: ARCHIVE })).status).toBe(200)
+  })
+
+  it("home and the archive role put none, and the routine asks none back", async () => {
+    const d = deps()
+    expect(
+      (await put(d, "outcome", NAME, { token: HOME, body: SAMPLE })).status
+    ).toBe(403)
+    expect(
+      (await put(d, "outcome", NAME, { token: ARCHIVE, body: SAMPLE })).status
+    ).toBe(404)
+    expect((await asRoutine(d)).status).toBe(201)
+    expect((await send(d, "GET", "/v1/outcome/archived")).status).toBe(403)
+    expect((await send(d, "PUT", `/v1/outcome/wanted/${NAME}`)).status).toBe(
+      403
+    )
+  })
+
+  it("names an outcome only as outcome-<id>.json, the body's id", async () => {
+    const d = deps()
+    for (const name of [
+      "outcome-mail 1.json",
+      `outcome-${"a".repeat(65)}.json`,
+      `outcome-${String(READ.id)}.txt`,
+      `${String(READ.id)}.json`,
+    ]) {
+      expect([name, await json(await asRoutine(d, name))]).toEqual([
+        name,
+        { error: "the name does not fit this folder" },
+      ])
+    }
+    expect(await json(await asRoutine(d, "outcome-mail-other.json"))).toEqual({
+      error: "the name must carry the outcome's id",
+    })
+  })
+
+  it.each([
+    [{ ...READ, body: "Dear applicant" }, "body is not part of a job outcome"],
+    [{ ...READ, from: "Ana" }, "from is not part of a job outcome"],
+    [{ ...READ, audio: "x" }, "an outcome carries no audio"],
+    [{ ...READ, driveFileId: "x" }, "an outcome names no Drive file"],
+    [{ ...READ, fingerprint: "acme" }, "fingerprint must name the application"],
+    [{ ...READ, outcome: "ghosted" }, "outcome must be one the record holds"],
+    [{ ...READ, on: "2026-02-30" }, "on must be the day the reply was sent"],
+    [
+      { ...READ, sent: "2026-12-07T10:22:10-08:00" },
+      "sent must be when the reply was sent, in UTC",
+    ],
+    [{ ...READ, sent: "2026-12-07T18:22Z" }, "sent must be when the reply"],
+    [{ ...READ, note: "a".repeat(201) }, "note must be at most 200 characters"],
+    [{ ...READ, note: null }, "note must be at most 200 characters"],
+    [{ ...READ, schema: "some-ui.job-outcome/2" }, "schema must be"],
+  ])("refuses %j", async (body, why) => {
+    const response = await asRoutine(deps(), NAME, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it("takes an empty note and every outcome the record holds", async () => {
+    const d = deps()
+    for (const [n, outcome] of [
+      "viewed",
+      "reply",
+      "screen",
+      "interview",
+      "offer",
+      "rejected",
+      "no-reply-30d",
+    ].entries()) {
+      const id = `mail-${String(n)}`
+      const body = JSON.stringify({ ...READ, id, outcome, note: "" })
+      expect([
+        outcome,
+        (await asRoutine(d, `outcome-${id}.json`, body)).status,
+      ]).toEqual([outcome, 201])
+    }
   })
 })

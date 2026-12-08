@@ -31,7 +31,10 @@ the build-journal session's **list of the Studio takes Drive holds** (`drive-tak
 `brief`), SHA-256s only, so home can tell the phone which takes Drive has too. For home's
 releases: an agent's **ask that home deploy** `main`'s current release (`deploy`), its serial
 and commit only, and home's **word on each deploy** it ran (`deployed`), so the coordinator
-learns what home runs without reaching home (#3677). Each side
+learns what home runs without reaching home (#3677). For the Jobs wing's mail: each **outcome**
+the jobs run read of a reply to an application (`outcome`), the application's fingerprint, the
+outcome, when the reply was sent and a short neutral note, never the email's words, which home
+adds to the application's record (#3789). Each side
 reaches it with its own token, so the files move between them without a hand-carried step.
 
 ## Why it exists
@@ -130,7 +133,7 @@ Every request needs `Authorization: Bearer <token>`. Every answer is JSON, or th
 | anything else                                            | `404`; a method the path does not take is `405` with `Allow`. A missing or wrong token is `401`, a token that may not do this is `403`, and storage failing is `503`.                                                                                                                                                                                   |
 
 The folders are `brief`, `decisions`, `scout`, `scene`, `drama`, `run`, `opened`, `leetype`,
-`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy` and `deployed`. `brief` also holds the
+`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy`, `deployed` and `outcome`. `brief` also holds the
 build-journal session's lists of the takes Drive holds (`drive-takes-…`) and the Monday
 routine's weeks of Rust Rounds (`rust-week-…`) and the essays that answer them
 (`rust-essay-…`), and the interview week's routine's weeks (`interview-week-…`), which home finds in the listing it makes of
@@ -152,8 +155,8 @@ WebSocket open on `GET /v1/bell`, and the mailbox rings it there (MBP1,
 
 - **A ring** is the text `{"ring":"<folder>"}` and nothing else (MB6). It goes out after a put
   that adds a file (`201`, never an `unchanged` repeat) to a folder home's pass reads (`brief`,
-  `scene`, `drama`, `run`, `leetype` and `picked`, as paulgsc/server's `mailbox::pass::READS`,
-  which takes `picked` with home's half of CONVEYOR3), and after
+  `scene`, `drama`, `run`, `leetype`, `picked` and `outcome`, as paulgsc/server's `mailbox::pass::READS`,
+  which takes `picked` with home's half of CONVEYOR3 and `outcome` with home's half of JOBMAIL), and after
   the routine opens an ask for an archived file (`202`), with the ask's folder. A ring does
   not say which of the two it is: any ring starts home's whole pass, which reads the listings
   and answers the asks, as its poll does. Home's own puts and an archive put back
@@ -200,11 +203,11 @@ mailbox"; `docs/calls/C1701.json`).
 
 ### Who may do what
 
-| Secret          | Role      | May                                                                                                                                                                                                                                               |
-| --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy` and `deployed` |
-| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell       |
-| `ARCHIVE_TOKEN` | `archive` | read every folder; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                                 |
+| Secret          | Role      | May                                                                                                                                                                                                                                                                     |
+| --------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `deploy` and `outcome`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome` |
+| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell                  |
+| `ARCHIVE_TOKEN` | `archive` | read every folder; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                                                       |
 
 A fourth role, `pages` (`PAGES_TOKEN`), read the site's pictures from 2026-11-22 (C1071) until
 the owner moved that story (paulgsc/some-ui#3401, comment of 2026-11-23); it is removed with
@@ -220,7 +223,8 @@ then makes no request for `reflection` at all. A reflection archived before the 
 answered it is no longer offered to the routine; home still keeps it. Home holds every drama
 prompt it puts too (`drama_prompt` in `paulgsc/server`), and every note on an episode
 (`episode_note`), and every move of a take (`studio_take_move`), so none of those is asked
-back either: a `pickup` is a ready-for-pickup move home keeps.
+back either: a `pickup` is a ready-for-pickup move home keeps. Nor is an `outcome`: one archived
+is one home holds, which is all the routine needs to know of it (#3789).
 
 Home holds two tokens. `archive` is apart from `home` so the token home uses every pass cannot
 drop a byte. A secret that is unset or empty authenticates no one, and one value set for two
@@ -274,7 +278,9 @@ role, and it is the owner's call, so it is not built.
   run that captured it, which ends its `run`, so a second capture of a commit has a list of its own; and `deploy` takes
   `deploy-<serial>.json` and `deployed` takes `deployed-<serial>.json`, named for the release's
   serial (from 1, no leading zero), which is the body's `serial`, with `-<n>` (2 to 99) before
-  `.json` for a later ask or outcome of the same release. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
+  `.json` for a later ask or outcome of the same release; and `outcome` takes
+  `outcome-<id>.json`, named for the body's `id` (1 to 64 letters, digits, `-` or `_`; the run
+  makes it `mail-<the Gmail message's id>`), so one reply is one name forever. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
@@ -294,7 +300,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1` or `some-ui.deploy-applied/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
 scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -543,6 +549,17 @@ and commit, nothing else`). Home acts on it only as "The deploy relay" says.
   `rolled-back` (it did not come up, and the release before it serves), `stuck` (it did not come
   up and nothing could be put back, so it needs the owner) or `refused` (nothing was replaced: an
   ask home did not act on, a pull or a set that failed). A `ready` record carries no `reason`. No other key is taken.
+- **An outcome read from a reply** is
+  `{"schema":"some-ui.job-outcome/1","id","fingerprint","outcome","on","sent","note"}`
+  (`JobOutcomeSchema` in `@some-ui/job-desk`, which `src/outcome-shapes.ts` mirrors, since the
+  Worker imports no workspace package): the event's id, which the name carries; the
+  application's fingerprint, as the decisions file names it; one of the record's outcomes
+  (`viewed`, `reply`, `screen`, `interview`, `offer`, `rejected`, `no-reply-30d`); the day the
+  reply was sent in America/Los_Angeles and the instant in UTC; and a note of at most 200
+  characters the run writes itself, which may be empty. No other key is taken, so the email's
+  subject, text, sender and any person's name cannot ride along. The same reply read again is
+  the same bytes, `200 unchanged`; read otherwise, `409`, and home keeps the first. The tests
+  put job-desk's own `src/sample.outcome.json`.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -754,9 +771,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   may do, `listen` is `true` for `home` and only `home` (the bell, MBP1,
   [#2142](https://github.com/paulgsc/some-ui/issues/2142): "the bell is `home`'s only"), and
   it holds exactly three roles: `routine` (get every folder, put `brief`, `scene`,
-  `drama`, `run`, `leetype`, `picked` and `deploy`, ask every folder but `index`, `reflection`, `prompt`,
-  `feedback`, `pickup`, `snips`, `deploy` and `deployed`), `home`
-  (get `brief`, `scene`, `drama`, `run`, `leetype`, `picked` and `deploy`, put `decisions`, `scout`, `opened`,
+  `drama`, `run`, `leetype`, `picked`, `deploy` and `outcome`, ask every folder but `index`, `reflection`, `prompt`,
+  `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome`), `home`
+  (get `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`, put `decisions`, `scout`, `opened`,
   `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder,
   move every folder but `index`, `snips`, `deploy` and `deployed`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
   `opened` 2026-10-24; `leetype` and `leetype-log` 2026-10-24 too; `transcript` 2026-10-25;
@@ -774,7 +791,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   the public site, kept out of `ALL`, `ask` and `move` because the pictures are a view, C1071,
   and both removed 2026-11-23 when the owner moved that story, #3401, so a GitHub job draws the
   pictures from mock telemetry); `deploy` and `deployed` 2026-12-05, #3677, `C1701` (above, "The
-  deploy relay"), kept out of `ask`, `move` and `HOME_READS`).
+  deploy relay"), kept out of `ask`, `move` and `HOME_READS`); `outcome` 2026-12-08, JOBMAIL
+  #3789, the owner's story that the jobs run reads their email and records each reply as the
+  job's status, kept out of `ask` because an outcome archived is one home holds, `C1894`).
   The routine's `brief` also takes its one-time backfill: a Jobs decisions or
   scouts file under its Drive name, only as the phone names one (`sharedDay`: a real calendar
   day, a decisions share number from 2 to 99, a scouts stamp at a real time) and only for a
@@ -819,7 +838,10 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `deployed` name or `deployWantedRefusal` or `deployAppliedRefusal` (`deploy-shapes.ts`: a key
   beyond `schema`, `serial`, `commit`, `askedAt` and `by` in an ask, or beyond `schema`,
   `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
-  carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), or adds `deploy` or
+  carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), loosens the
+  `outcome` name or `outcomeRefusal` (`outcome-shapes.ts`: a key beyond `schema`, `id`,
+  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an outcome
+  beyond job-desk's `OUTCOMES`, or a note past 200 characters), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
@@ -983,6 +1005,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   not, home reads `deploy` and not `deployed`, the archive role reads both and moves neither,
   and no role lists either as archived or asks one back; `RINGS` is unchanged;
   `core.test.ts`' "the deploy relay" pins each of those and every refusal.
+  _Checked at the outcome amendment (2026-12-08, JOBMAIL #3789, `C1894`):_ `ROLES` has three
+  entries; the routine puts `outcome` and home and the archive role may not, home reads it and
+  a put rings it (`HOME_READS`), the archive role moves it (`RECORDS`), and the routine neither
+  lists it as archived nor asks it back (`ASKED`); `core.test.ts`' "an outcome read from a
+  reply" pins each of those, job-desk's sample taken, a re-put `200` and a changed one `409`,
+  and every refusal.
 
 **MB3: No token reaches the repo or a log.**
 

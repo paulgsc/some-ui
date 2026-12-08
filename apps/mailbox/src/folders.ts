@@ -14,6 +14,7 @@ import {
   deployWantedRefusal,
 } from "./deploy-shapes"
 import { indexRefusal } from "./index-shapes"
+import { OUTCOME_NAME, outcomeRefusal } from "./outcome-shapes"
 import { isCalendarDay } from "./shape-checks"
 import {
   driveTakesRefusal,
@@ -305,6 +306,15 @@ const FOLDERS: {
     name: DEPLOYED_NAME,
     schema: "some-ui.deploy-applied/1",
     refuses: deployAppliedRefusal,
+  },
+  outcome: {
+    // What the jobs run's mail pass read of one reply to an application,
+    // named for its event id, for home to add to the application's record
+    // (#3789).
+    folder: "outcome",
+    name: OUTCOME_NAME,
+    schema: "some-ui.job-outcome/1",
+    refuses: outcomeRefusal,
   },
 }
 
