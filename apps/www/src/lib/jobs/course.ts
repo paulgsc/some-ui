@@ -96,6 +96,26 @@ export type Course =
       next: ReadonlyArray<Outcome>
     }
 
+/**
+ * The outcomes after which the next step is the owner's: a reply that asks
+ * something, a screen or an assessment, an interview to set up, an offer
+ * to answer (#3789: what the jobs run reads from mail shows here).
+ */
+const YOURS = ["reply", "screen", "interview", "offer"] as const
+
+type Yours = (typeof YOURS)[number]
+
+/** What an application's standing waits on its owner for, or `null` when nothing does. */
+export function waitsOnYou(course: Course): Yours | null {
+  const standing =
+    course.kind === "waiting"
+      ? course.reached
+      : course.kind === "ended"
+        ? course.by
+        : null
+  return YOURS.find((o) => o === standing) ?? null
+}
+
 function isEnding(o: Outcome): o is Ending {
   return ENDINGS.some((e) => e === o)
 }

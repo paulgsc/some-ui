@@ -63,7 +63,9 @@ const button = (name: string): HTMLElement | null =>
 describe("Record's application cards", () => {
   it("while waiting, offers only the outcomes still ahead", async () => {
     await showRecord(["screen"])
-    expect(screen.getByText(/waiting on the next step/)).toBeTruthy()
+    expect(
+      screen.getByText(/A screen or an assessment waits on you\./)
+    ).toBeTruthy()
     expect(button("Interview")).toBeTruthy()
     expect(button("Screen")).toBeNull()
   })
@@ -84,7 +86,7 @@ describe("Record's application cards", () => {
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Interview" }))
     })
-    expect(screen.getByText(/waiting on the next step/)).toBeTruthy()
+    expect(screen.getByText(/An interview waits on you\./)).toBeTruthy()
     expect(button("Heard something since?")).toBeNull()
   })
 

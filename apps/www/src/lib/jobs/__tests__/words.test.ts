@@ -3,10 +3,12 @@
  * none of it names the machinery. Every word in the table is sampled here, so
  * a new one cannot skip the check.
  */
+import { formatDay } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import type { Course } from "@/lib/jobs/course"
+import { waitsOnYou } from "@/lib/jobs/course"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import { PIVOTS } from "@/lib/jobs/record-view"
 import type { Standing } from "@/lib/jobs/standing"
@@ -24,6 +26,17 @@ const COURSES: ReadonlyArray<Course> = [
   { kind: "unsent", result: "closed" },
   { kind: "waiting", since: DAY, reached: null, next: [] },
   { kind: "waiting", since: DAY, reached: "screen", next: [] },
+  { kind: "waiting", since: DAY, reached: "reply", next: [] },
+  { kind: "waiting", since: DAY, reached: "interview", next: [] },
+  { kind: "waiting", since: DAY, reached: "viewed", next: [] },
+  {
+    kind: "ended",
+    since: DAY,
+    by: "offer",
+    on: DAY,
+    reached: "offer",
+    next: [],
+  },
   {
     kind: "ended",
     since: DAY,
@@ -167,6 +180,27 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
 }
 
 describe("Jobs' words", () => {
+  it("say plainly when the next step of an application is mine", () => {
+    expect(COURSES.map((c) => [waitsOnYou(c), words.courseSays(c)])).toEqual([
+      [null, null],
+      [null, "Never sent, so nothing to wait for."],
+      [null, "Never sent, so nothing to wait for."],
+      [null, `Sent ${formatDay(DAY)}. Waiting to hear.`],
+      [
+        "screen",
+        `Sent ${formatDay(DAY)}. A screen or an assessment waits on you.`,
+      ],
+      [
+        "reply",
+        `Sent ${formatDay(DAY)}. They wrote back, and the next step is yours.`,
+      ],
+      ["interview", `Sent ${formatDay(DAY)}. An interview waits on you.`],
+      [null, `Sent ${formatDay(DAY)}. Waiting to hear.`],
+      ["offer", `Sent ${formatDay(DAY)}. An offer waits on your answer.`],
+      [null, "Nothing more to wait for."],
+    ])
+  })
+
   it("never name the machinery", () => {
     const said = Object.values(SAID).flat()
     expect(said.filter((text) => MACHINERY.test(text))).toEqual([])

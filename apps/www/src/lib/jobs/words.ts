@@ -15,6 +15,7 @@ import type { Track } from "@some-ui/job-desk"
 import { LAPSE_DAYS } from "@some-ui/job-desk"
 
 import type { Course } from "./course"
+import { waitsOnYou } from "./course"
 import type {
   DebriefResult,
   FrictionChip,
@@ -349,8 +350,26 @@ export function courseBadge(course: Course): string {
   }
 }
 
+/** What an application waits on its owner for, said on its card. */
+const waitsOnYouSays: Readonly<
+  Record<NonNullable<ReturnType<typeof waitsOnYou>>, string>
+> = {
+  reply: "They wrote back, and the next step is yours.",
+  screen: "A screen or an assessment waits on you.",
+  interview: "An interview waits on you.",
+  offer: "An offer waits on your answer.",
+}
+
 /** The line on an application's card: what it still waits on, if anything. */
 export function courseSays(course: Course): string | null {
+  const yours = waitsOnYou(course)
+  if (
+    yours !== null &&
+    course.kind !== "applying" &&
+    course.kind !== "unsent"
+  ) {
+    return `Sent ${formatDay(course.since)}. ${waitsOnYouSays[yours]}`
+  }
   switch (course.kind) {
     case "applying": {
       return null
@@ -359,9 +378,8 @@ export function courseSays(course: Course): string | null {
       return "Never sent, so nothing to wait for."
     }
     case "waiting": {
-      return course.reached === null || course.reached === "viewed"
-        ? `Sent ${formatDay(course.since)}. Waiting to hear.`
-        : `Sent ${formatDay(course.since)}. Heard back; waiting on the next step.`
+      // Every stage past `viewed` is one that waits on you, said above.
+      return `Sent ${formatDay(course.since)}. Waiting to hear.`
     }
     case "ended": {
       return "Nothing more to wait for."

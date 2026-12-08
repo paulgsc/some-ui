@@ -18,6 +18,7 @@ import { X } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
+import { waitsOnYou } from "@/lib/jobs/course"
 import type {
   Pivot,
   PivotGroup,
@@ -295,7 +296,10 @@ const ApplicationCard = ({
   const jobs = phoneJobs()
   const [reopened, setReopened] = useState(false)
   const { ask, sheet } = useConfirmSheet()
-  const settled = course.kind === "ended" || course.kind === "unsent"
+  // An offer ends the application, but its answer is still the owner's.
+  const settled =
+    (course.kind === "ended" && waitsOnYou(course) === null) ||
+    course.kind === "unsent"
   const offered =
     course.kind === "waiting" || (course.kind === "ended" && reopened)
       ? course.next
@@ -333,8 +337,7 @@ const ApplicationCard = ({
         )}
         <Badge
           variant={
-            course.kind === "waiting" ||
-            (course.kind === "ended" && course.by === "offer")
+            course.kind === "waiting" || waitsOnYou(course) !== null
               ? "default"
               : settled
                 ? "outline"
