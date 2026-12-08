@@ -10,6 +10,7 @@
 import { assertNever, weekOf } from "@some-ui/core-utils"
 
 import type { Application, Course } from "./course"
+import type { Outcome } from "./model"
 
 /** How an application stands, in the order the chart stacks them. */
 export const STANDS = [
@@ -23,6 +24,46 @@ export const STANDS = [
 ] as const
 
 export type Stand = (typeof STANDS)[number]
+
+/**
+ * How much of the record the list shows. `ahead`, the default, leaves out
+ * every rejected application, its chip, its bar and its count: a rejection
+ * is kept, never put in front of me (the owner, 2026-12-08: "I don't want to
+ * read rejection emails or know about them. It's a mechanical thing that
+ * just automatically gets updated"; `docs/calls/C1896.json`). `every` shows
+ * all of it, only when I ask.
+ */
+export type Outlook = "ahead" | "every"
+
+/** The stands `outlook` shows, in `STANDS`' order. */
+export function standsIn(outlook: Outlook): ReadonlyArray<Stand> {
+  return outlook === "every" ? STANDS : STANDS.filter((s) => s !== "rejected")
+}
+
+/**
+ * The outcomes `outlook` lets a card list or offer: in `ahead`, never a
+ * rejection, so a card shown there names none (one recorded before a later
+ * reply, say) and offers none to tap, which would take the card out of
+ * sight under the thumb. A rejection is recorded by hand in `every`.
+ */
+export function outcomesIn<T extends Outcome | { event: Outcome }>(
+  outcomes: ReadonlyArray<T>,
+  outlook: Outlook
+): ReadonlyArray<T> {
+  if (outlook === "every") return outcomes
+  return outcomes.filter(
+    (o) => (typeof o === "string" ? o : o.event) !== "rejected"
+  )
+}
+
+/** The rows `outlook` shows. */
+export function rowsIn(
+  rows: ReadonlyArray<Row>,
+  outlook: Outlook
+): ReadonlyArray<Row> {
+  const stands = standsIn(outlook)
+  return rows.filter((r) => stands.includes(r.stand))
+}
 
 /** An application on the list, with where it stands. */
 export type Row = {

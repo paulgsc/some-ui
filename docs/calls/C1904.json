@@ -1,0 +1,19 @@
+{
+  "id": "C1904",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "server:crates/db/jobs/src/lib.rs",
+    "server:crates/mailbox_kit/src/client.rs"
+  ],
+  "chose": "Home reads the Jobs mailbox's `outcome` folder in the mailbox poller's pass and records each outcome the routine read in mail as the Jobs record's `outcome` event, in the same transaction that keeps the file, only when the owner's record holds a `taken` event with the outcome's fingerprint; a pick passed or archived later still counts, since the reply is about that application whatever was decided after.",
+  "options": [
+    "record against a `taken` event with the same fingerprint, passed or not",
+    "record only against a pick still taken (no later pass or archive)",
+    "record against any event naming the fingerprint"
+  ],
+  "gray": "An outcome about a posting the phone has not yet sent home as taken waits, kept, until its taken arrives (C1908); a reply about a pick the owner later passed is still recorded against it.",
+  "undo": "Drop Folder::Outcome from mailbox::pass::READS and remove keep_outcome, record_waiting_outcomes, mailbox_repo::waiting_outcomes and outcomes_unrecorded, and jobs_repo::applied_to; outcomes already recorded stay in the append-only record.",
+  "refs": ["#3789", "server#1415"]
+}
