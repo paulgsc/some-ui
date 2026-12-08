@@ -63,16 +63,19 @@ name, a quoted line or a link, in the file, the summary or any PR. What
 the pass reads of a message stays in this session.
 
 1. **Promotions.** Work out step 2 first: if it stopped the pass, there
-   is nothing more to do. Then search for `-is:starred in:inbox category:promotions`, newest first, at
-   most 500 messages a day (the rest wait for the next day), and read each.
-   Trash each one, except one that names, anywhere in its sender, subject or
-   text, the company of any application step 2 found, the skipped ones
-   included, matched loosely: any distinctive word of the company's name,
-   in any case, with Inc, LLC, Ltd, Corporation and the like left out
-   (`Acme` spares mail for `Acme Corporation`). When in doubt, spare it: leave that one alone, as a promotion's category can be wrong
-   and a hiring system can write from an address that names no company.
-   Only those companies are spared: one I applied to outside these picks
-   isn't known to the pass.
+   is nothing more to do. Then search for
+   `-is:starred in:inbox category:promotions`, newest first, at most 500
+   messages a day (the rest wait for the next day), and read each. Trash
+   each one, except one that names, anywhere in its sender, subject or
+   text, the company of any pick I ever took: every `taken` pick in any
+   decisions file step 2 read, whatever its age, its debrief or its
+   outcome (its company is the first part of its fingerprint). Match
+   loosely: any distinctive word of the company's name, in any case, with
+   Inc, LLC, Ltd, Corporation and the like left out (`acme` spares mail
+   for `Acme Corporation`). When in doubt, spare it: a promotion's
+   category can be wrong, and a hiring system can write from an address
+   that names no company. Only those companies are spared: one I applied
+   to outside these picks isn't known to the pass.
 
 2. **My applications.** Don't rely on home's index for this (`ROUTINE.md`
    §0.5): it carries fingerprints, not applications. List the mailbox's
@@ -114,26 +117,30 @@ the pass reads of a message stays in this session.
    debrief's `result` is `submitted`, from a digest of the last 120 days.
    For each, fetch its digest (`brief/items/digest-<day>.json`, Drive's
    `Brief/` copy for an archived one; one neither holds is asked back and
-   stops the pass, as an archived decisions file does) and note its fingerprint, its
+   stops the pass, as an archived decisions file does) and note its
+   fingerprint, its
    `posting.company` and `posting.title` as the digest gives them (never as
    the fingerprint spells them), and its day (the digest's: no reply about
    it can come before). Step 3 skips an application whose standing
    outcome is already `offer`: mail has nothing more to say of it. For one
    whose standing outcome is `rejected`, step 3 still searches, but keeps
    only what step 4 reads as another `rejected` (a second rejection email
-   about the same job) and leaves everything else untouched. Step 1 still
-   spares the company of every application.
+   about the same job) and leaves everything else untouched. Step 1
+   spares more than this list: every pick I ever took.
 
 3. **Find replies.** For each application step 2 didn't skip, search the
-   inbox for mail since its day that names its company:
+   inbox for mail since its day that names its company, by the same
+   distinctive word step 1 matches (`acme` for `Acme Corporation`):
 
    ```text
-   "<company>" after:<YYYY/MM/DD> in:inbox
+   "<distinctive word>" after:<YYYY/MM/DD> in:inbox
    ```
 
    Gather every search's results first, and handle each message once,
-   by its Gmail id, however many searches found it: the title it names
-   decides which application it is about, and that application's limits
+   by its Gmail id, however many searches found it. The company it is
+   from (its sender or its text) and the title it names decide which
+   application it is about, among the applications at that company only,
+   and that application's limits
    from step 2 apply (an `offer` is skipped, a `rejected` takes only
    another rejection). One about an application step 2 didn't list is
    left. A message is counted at most once in the summary.
@@ -142,14 +149,16 @@ the pass reads of a message stays in this session.
    kept: one whose `outcome-mail-<its id>.json` step 2 found in the
    `outcome` folder. Its finish, if any, is step 6's. A message read on an
    earlier day and left untouched has no outcome, so it is read again,
-   which is meant: a later day may know more. Read each other result and keep it only when all hold:
+   which is meant: a later day may know more. Read each other result and
+   keep it only when all hold:
 
    - it is from the company, or from a hiring system writing for it (its
      sender or its text names the company);
    - it is about this application: the title it names matches exactly
-     one application's `posting.title` in the list; when it could be read
-     as more than one (`Software Engineer` and `Senior Software Engineer`
-     at one company), leave it;
+     one `posting.title` among the listed applications at the company it
+     is from; when it could be read as more than one there (`Software
+Engineer` and `Senior Software Engineer`), or matches only a job at
+     another company, leave it;
    - it says something happened to the application (below, step 4), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
      the application itself ("we received your application").
