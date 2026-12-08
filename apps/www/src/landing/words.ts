@@ -11,7 +11,51 @@
  * scenes) are `show.ts`'s, beside the script they belong to.
  */
 
-/** One gap card: one visual and one line on why. */
+/**
+ * What a feature offers beside its claim (#3792, C1919), one case of one
+ * family: the code that proves the claim, by a link to it on GitHub, or a
+ * demo, the clip by key, played with explicit controls.
+ */
+type FeatureAction =
+  | {
+      readonly kind: "proof"
+      readonly label: string
+      /** A permalink to one commit's lines, so it reads the same forever. */
+      readonly href: `https://github.com/paulgsc/${string}/blob/${string}`
+    }
+  | {
+      readonly kind: "demo"
+      /** The button's words, given the clip's length in whole seconds when the build read it. */
+      readonly label: (seconds: number | null) => string
+      readonly clip: `clips/${string}.mp4`
+      /** What a screen reader hears of the clip once it plays in place. */
+      readonly clipLabel: string
+    }
+
+/**
+ * A project the landing leads with (#3792): one sharp picture, the claim it
+ * makes in a few lines that stay put, and what a reader can open to check
+ * it. The show below (`show.ts`) is the extra, not the way in.
+ */
+export type FeatureWords = {
+  readonly id: "server" | "android"
+  readonly kicker: string
+  readonly title: string
+  /** The claim, a line each, under the picture and always shown. */
+  readonly lines: readonly [string, string]
+  readonly picture: {
+    readonly still: `stills/${string}.png`
+    readonly alt: string
+    /** Said under the picture: what it is, and that it is sample data. */
+    readonly note: string
+  }
+  readonly actions: ReadonlyArray<FeatureAction>
+}
+
+/**
+ * One gap card: one visual and one line on why. A gap is a question I am
+ * investigating, so its title asks it (#3792, C1923).
+ */
 export type GapWords = {
   readonly id: "page-filter" | "cores"
   readonly title: string
@@ -28,11 +72,17 @@ export type LandingWords = {
   readonly description: string
   readonly role: string
   readonly resume: string
+  /** The HTML résumé's link, beside the PDF's (#3792). */
+  readonly resumePage: string
   readonly lede: string
   readonly photoAlt: string
   /** The mochi's button, which sends it a hug (C1187). */
   readonly hug: string
   readonly projectsTitle: string
+  /** The projects the landing leads with, each a claim beside its picture (#3792). */
+  readonly features: ReadonlyArray<FeatureWords>
+  /** The show's heading, under the features: every project, a scene at a time. */
+  readonly showTitle: string
   /**
    * The phone's deck of the show's scenes (C1422): its name, how a reader
    * turns it, and the line a screen reader hears once a turn has landed.
@@ -61,20 +111,77 @@ export type LandingWords = {
 export const LANDING_WORDS: LandingWords = {
   title: "Paul Gathondu, software engineer",
   description:
-    "Paul Gathondu, software engineer in Rust and TypeScript: what I built and use every day, the gaps I'm working through, experience, résumé and contact.",
+    "Paul Gathondu, software engineer in backend and event-driven systems, in Rust and TypeScript: what I built and use every day, each with its proof or a demo, what I'm investigating, experience, résumé and contact.",
   role: "Software engineer · Rust and TypeScript",
   resume: "Résumé (PDF)",
-  lede: "I build web services in Rust and apps in TypeScript and React. These are my own work, public, and I use them every day.",
+  resumePage: "Résumé (web page)",
+  lede: "I build backend and event-driven systems in Rust, and apps in TypeScript and React. These are my own work, public, and I use them every day.",
   photoAlt: "Paul Gathondu",
   hug: "Send Mochi a hug",
   projectsTitle: "What I built and use every day",
+  features: [
+    {
+      id: "server",
+      kicker: "At home",
+      title: "file_host, my Rust web service",
+      lines: [
+        "When more work arrives than it has room for, it answers with a 503 instead of keeping the request waiting, and counts the refusal on its own, so rejected work never reads as fast success.",
+        "The test I link sends it a storm past every limit and checks that every request is answered in time, either served or refused.",
+      ],
+      picture: {
+        still: "stills/server/rows/02.png",
+        alt: "file_host's traffic row: requests by outcome (served, 4xx, 5xx, refused), latency by route, and errors",
+        note: "Traffic, latency and errors, on file_host's dashboard",
+      },
+      actions: [
+        {
+          kind: "proof",
+          label: "Read the test",
+          href: "https://github.com/paulgsc/server/blob/9aee48cd9e67efce4c64c418e5c4cd99dd1173be/apps/servers/file_host/src/admission.rs#L231-L245",
+        },
+      ],
+    },
+    {
+      id: "android",
+      kicker: "On my phone",
+      // Its own heading, not the show's episode title: a reader hears each
+      // episode once (no-egress.spec).
+      title: "Interview practice in my Android app",
+      // The interview week's chapter of the Jobs walkthrough, quoted
+      // (apps/www/tests/walk/jobs-walkthrough.json; show.test holds them equal).
+      lines: [
+        "Interviewing is a skill, so I practise it like one.",
+        "Each week, a made-up company sends a week of questions, and I answer them out loud, wherever I am.",
+      ],
+      picture: {
+        still: "stills/android/09.png",
+        alt: "The app's Interview tab: today's question, and a button to tap and talk",
+        note: "The interview week, on my phone",
+      },
+      actions: [
+        {
+          kind: "demo",
+          // The length is the clip's own, read from its file when the site
+          // is built, so a re-render can't leave the button wrong.
+          label: (seconds) =>
+            seconds === null
+              ? "Watch the demo"
+              : `Watch ${String(seconds)}-second demo`,
+          clip: "clips/android/stop-3.mp4",
+          clipLabel:
+            "A demo of the interview week: the week's questions, today's question, a take recorded, kept and played back",
+        },
+      ],
+    },
+  ],
+  showTitle: "Every project, a scene at a time",
   deck: {
     label: "What I built, a scene at a time",
     dots: "Scenes",
     hint: "Swipe, use the arrow keys, or pick a dot to turn to another scene",
     landed: (scene, at, of) => `${scene}, scene ${String(at)} of ${String(of)}`,
   },
-  gapsTitle: "Gaps I'm working through",
+  gapsTitle: "What I'm investigating",
   experienceTitle: "Experience",
   skillsTitle: "Skills",
   educationTitle: "Education",
@@ -89,14 +196,14 @@ export const LANDING_WORDS: LandingWords = {
   gaps: [
     {
       id: "page-filter",
-      title: "Page Filter misses parts of a page",
-      line: "Pages draw some parts inside their own components and keep changing after they load, so the filter can't be sure it has darkened everything.",
+      title: "How can Page Filter be sure it has darkened a whole page?",
+      line: "Pages draw some parts inside their own components and keep changing after they load. I'm working out how the filter can reach those parts and know it has.",
       visual: "stills/page-filter.png",
       visualNote: "Drawing: the page goes dark, one part stays white",
     },
     {
       id: "cores",
-      title: "My home server has four CPU cores",
+      title: "What stalls when my render job takes all four cores?",
       line: "When work slows down, I'm measuring whether it's my code or the machine. This is my server's own CPU panel, from the dashboards I keep as code, drawn in CI on a made-up week in which a nightly render job takes every core and work queues for them.",
       visual: "stills/cores.png",
       visualNote:
