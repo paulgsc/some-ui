@@ -6,7 +6,7 @@
     "some-ui:packages/job-desk/MAIL.md",
     "some-ui:packages/job-desk/ROUTINE.md"
   ],
-  "chose": "The mail pass is its own routine (packages/job-desk/MAIL.md), run by a scheduled task of its own once a day after the morning jobs run, not a section of the jobs run. It has its own connector (Gmail) and its own ways to fail, which the jobs run's record could not say, and the jobs run never waits on mail (CLAUDE.md, \"One job per file, one job per process\"; Codex's finding on #3791). It reads the decisions files and digests the phone and the run leave in the mailbox, and changes none of them. Its summary is its record for now; a run record of its own is a later case, once it runs.",
+  "chose": "The mail pass is its own routine (packages/job-desk/MAIL.md), run by a scheduled task of its own once a day after the morning jobs run, not a section of the jobs run. It has its own connector (Gmail) and its own ways to fail, which the jobs run's record could not say, and the jobs run never waits on mail (CLAUDE.md, \"One job per file, one job per process\"; Codex's finding on #3791). It reads the decisions files and digests the phone and the run leave in the mailbox, and puts nothing in the mailbox but its outcomes and its asks for archived files. Its summary is its record for now; a run record of its own is a later case, once it runs.",
   "options": [
     "a routine of its own, on its own schedule (chosen)",
     "a section of the jobs run, after the digest and before its record (the first draft)",

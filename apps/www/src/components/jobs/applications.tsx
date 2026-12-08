@@ -440,18 +440,19 @@ const ApplicationCard = ({
           ))}
         </div>
       )}
-      {course.kind === "ended" && course.next.length > 0 && (
-        <Button
-          type="button"
-          size="sm"
-          variant="link"
-          className="text-muted-foreground self-start px-0"
-          aria-expanded={reopened}
-          onClick={() => setReopened((open) => !open)}
-        >
-          {heardSince(reopened)}
-        </Button>
-      )}
+      {course.kind === "ended" &&
+        outcomesIn(course.next, outlook).length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="link"
+            className="text-muted-foreground self-start px-0"
+            aria-expanded={reopened}
+            onClick={() => setReopened((open) => !open)}
+          >
+            {heardSince(reopened)}
+          </Button>
+        )}
       {sheet}
     </li>
   )

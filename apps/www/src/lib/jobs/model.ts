@@ -293,7 +293,16 @@ export type JobsAction =
    * whose log is empty that is home's whole copy; on any other, what home
    * recorded itself, such as an outcome the jobs run read from mail (#3789).
    */
-  | { type: "home-record"; events: ReadonlyArray<JobEvent> }
+  | {
+      type: "home-record"
+      events: ReadonlyArray<JobEvent>
+      /**
+       * Home's whole record, read for a log that was empty: its events go
+       * before any the phone recorded while the read was out, where the
+       * shares it holds count them from.
+       */
+      whole: boolean
+    }
   /** Home refused the file of this name (`./home`). */
   | { type: "file-refused"; name: string }
   | NoticeAction
@@ -661,7 +670,9 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       const held = new Set(state.home.held)
       return {
         ...state,
-        log: [...state.log, ...lacking],
+        log: action.whole
+          ? [...lacking, ...state.log]
+          : [...state.log, ...lacking],
         home: {
           ...state.home,
           held: [

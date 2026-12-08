@@ -12,18 +12,20 @@ The shapes are this package's: `some-ui.job-outcome/1`
 (`src/outcome.ts`, with `OUTCOME_NOTES`), and `src/sample.outcome.json` is
 one to copy.
 
-Note when it started, then end, whatever happened, with the summary below.
+End, whatever happened, with the summary below: it is this pass's only
+record.
 
 **Mail pass: off.**
 
 The line above is the switch. While it reads `off`, do nothing else and say
-in the summary only that the mail pass is off. It is turned `on` in a PR, once home takes the mailbox's `outcome` folder into the record and shows
+in the summary only that the mail pass is off. It is turned `on` in a PR,
+once home takes the mailbox's `outcome` folder into the record and shows
 it on the phone (#3789): before then, an outcome put here would wait unseen,
 and a rejection trashed on its strength would be lost to me.
 
 Why it exists (the owner, 2026-12-08, close paraphrase): reading job
-rejections in email hurts, and because of them I stopped applying. So the run
-reads my email for me. It trashes promotions; for a job I applied to, it
+rejections in email hurts, and because of them I stopped applying. So the
+pass reads my email for me. It trashes promotions; for a job I applied to, it
 records a rejection and then trashes it; anything else about one of my
 applications (an interview, a screen, something waiting on me) it records as
 that job's status. I see the status on the phone, never in the email.
@@ -31,9 +33,11 @@ that job's status. I see the status on the phone, never in the email.
 It is a job of its own, apart from the morning jobs run (`ROUTINE.md`): its
 own scheduled task, once a day after that run, with the Gmail connector,
 the mailbox (`JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN`, checked as
-`ROUTINE.md` §0.1 checks them), Drive when it has it, and a checkout of
-this repo. It reads what the phone and that run leave in the mailbox and
-changes none of it. Mail is never a reason to stop the jobs run, and the
+`ROUTINE.md` §0.1 checks them), Drive when it has it (found and checked as
+`ROUTINE.md` §0.2 says: the `some-ui jobs` folder, and every result owned by
+my own account), and a checkout of this repo. Of the mailbox it reads what
+the phone and that run leave there, and puts nothing there but its
+outcomes and its asks for archived files (`wanted`). Mail is never a reason to stop the jobs run, and the
 jobs run never waits on mail (C1897). Without the connector, or with a mailbox that
 isn't usable (`ROUTINE.md` §0.1), stop and say so in the summary: a
 rejection is trashed only once the mailbox has taken its outcome, and a
@@ -55,27 +59,32 @@ email; one it wrongly trashes could cost me a job.
 **What leaves the mail.** Only an `outcome` file (below): the application's
 fingerprint, one of `OUTCOMES`, when the reply was sent, and the fixed note
 `OUTCOME_NOTES` gives that outcome. Never a subject, a sender, a person's
-name, a quoted line or a link, in the file, the run record, the summary or
-any PR. What the run reads of a message stays in this session.
+name, a quoted line or a link, in the file, the summary or any PR. What
+the pass reads of a message stays in this session.
 
 1. **Promotions.** Work out step 2 first. If step 2 couldn't read every
    decisions file and digest it needs (one is archived and on its way
-   back), trash no promotion this run, and say so in the summary. Otherwise
+   back), trash no promotion this time, and say so in the summary. Otherwise
    search for `-is:starred in:inbox category:promotions`, newest first, at
-   most 500 messages a run (the rest wait for the next run), and read each.
+   most 500 messages a day (the rest wait for the next day), and read each.
    Trash each one, except one that names, anywhere in its sender, subject or
    text, the company of any application step 2 found, the skipped ones
    included: leave that one alone, as a promotion's category can be wrong
    and a hiring system can write from an address that names no company.
    Only those companies are spared: one I applied to outside these picks
-   isn't known to the run.
+   isn't known to the pass.
 
-2. **My applications.** Don't rely on home's index for this (`ROUTINE.md` §0.5): it
-   carries fingerprints, not applications. List the mailbox's `decisions`
-   folder from `after=0` as `ROUTINE.md` §2 does, and fetch every live file in it; read
+2. **My applications.** Don't rely on home's index for this (`ROUTINE.md`
+   §0.5): it carries fingerprints, not applications. List the mailbox's
+   `decisions` folder from `after=0` as `ROUTINE.md` §2 does, fetch every
+   live file in it and check each one's `sha256` against the listing, as
+   §2 does (a file that doesn't match is one step 2 couldn't read); read
    Drive's `Decisions/` too when this session has Drive, for a file the
    mailbox has archived. An archived one neither holds is asked back
-   (`wanted`, as `ROUTINE.md` §2 does) and counts next run: say how many in the summary.
+   (`wanted`, as `ROUTINE.md` §2 does) and counts next time: say how many
+   in the summary. A listing that fails ends the pass, as a mailbox that
+   isn't usable does: unlike the jobs run, the pass never goes on with
+   Drive alone.
    From those files:
 
    - a pick's **standing decision** is the newest file's entry for its
@@ -118,7 +127,7 @@ any PR. What the run reads of a message stays in this session.
    A message that names the company but no title is left untouched, even
    when only one application there is in the list: I may have applied there
    on my own. Two applications it could answer, a message that only might
-   be about the application, and one in a language the run can't read
+   be about the application, and one in a language the pass can't read
    with confidence are all left untouched.
 
 4. **What it says.** Each message kept in step 3 says exactly one of:
@@ -179,13 +188,13 @@ any PR. What the run reads of a message stays in this session.
    phone, and the message is there when I go to answer it.
 
 **In the summary,** by count only, never by subject, sender or company,
-and never in a way that says how many were rejections (C1896), and nothing
-of this pass in the jobs run's record (`ROUTINE.md` §9): whether the mail pass ran (or was off,
-or why it was skipped, a run that trashed no promotion included); how many
+and never in a way that says how many were rejections (C1896): whether
+the pass ran, was off, or stopped, and why; whether it held back every
+promotion because it couldn't read every application; how many
 promotions it trashed, and how many it spared for naming a company I applied
 to; how many replies it recorded that wait on me, by outcome; how many it
 left untouched because it couldn't be sure; and how many replies it couldn't
 finish (a put not taken or a trash that failed), together, with no word of
 which outcome or which step. Never a count of replies trashed, or of every
-message trashed: on a run with no promotion trashed, either would be the
+message trashed: on a day with no promotion trashed, either would be the
 number of rejections.

@@ -180,6 +180,29 @@ describe("decisionsFile", () => {
     expect(JSON.parse(file.json).digestDay).toBe("2026-10-18")
   })
 
+  it("carries back no outcome home read from mail: it is home's own (#3789)", () => {
+    const mail = step(state, {
+      type: "home-record",
+      whole: false,
+      events: [
+        {
+          id: "mail-18c2f0a9b3d4e5f6",
+          at: "2026-10-18T21:00:00.000Z",
+          type: "outcome",
+          fingerprint: SW.fingerprint,
+          event: "interview",
+          on: "2026-10-18",
+          note: "An interview asked for by email",
+          source: "mail",
+        },
+      ],
+    })
+    const file = fileOf(
+      decisionsFile(mail, "2026-10-18", "2026-10-18T22:00:00Z")
+    )
+    expect(JSON.parse(file.json).outcomes).toEqual([])
+  })
+
   it("offers a share again until it arrived, then says only what is new", () => {
     const file = fileOf(
       decisionsFile(state, "2026-10-18", "2026-10-18T22:00:00Z")
@@ -439,7 +462,11 @@ describe("a log home restored", () => {
     // Home holds all but the second and third events.
     const held = made.log.filter((_, i) => i !== 1 && i !== 2)
     let restored = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
-    restored = step(restored, { type: "home-record", events: held })
+    restored = step(restored, {
+      type: "home-record",
+      events: held,
+      whole: true,
+    })
     const again = fileOf(
       decisionsFile(restored, "2026-10-20", "2026-10-20T22:00:00Z")
     )
@@ -466,7 +493,11 @@ describe("a log home restored", () => {
       },
       voice: ["v9"],
     })
-    const restored = step(EMPTY, { type: "home-record", events: made.log })
+    const restored = step(EMPTY, {
+      type: "home-record",
+      events: made.log,
+      whole: true,
+    })
     const file = fileOf(scoutsFile(restored, new Date(2026, 9, 18, 20, 5, 0)))
     expect(JSON.parse(file.json).scouts[0].voice).toEqual([
       "sc-a1b2c3_voice-1.webm",

@@ -112,9 +112,9 @@ too". Home never reaches Drive.
 
 JOBMAIL (#3789; the owner, 2026-12-08: the jobs run reads my email for me,
 so that I see each job's status on the phone and never read a rejection)
-adds a third party the jobs routine reads: **Gmail**, through the routine's
-Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own), and only
-while that section's switch reads `on`.
+adds a third party a routine reads: **Gmail**, through the routine's
+Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own),
+and only while that file's switch reads `on`.
 
 - **What it reads:** the owner's inbox, in that routine's session and its
   model: Promotions-category mail, and mail since an application's digest
@@ -122,8 +122,8 @@ while that section's switch reads `on`.
   120 days.
 - **What it trashes:** Promotions-category mail (never a starred message,
   and never one whose sender, subject or text names the company of an
-  application the run tracks: a pick the owner took and sent; none at all on
-  a run that couldn't read every application), and a reply
+  application the pass tracks: a pick the owner took and sent; none at all
+  on a day it couldn't read every application), and a reply
   that rejects an application and names its role, only once the mailbox took
   its outcome.
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
@@ -133,8 +133,8 @@ while that section's switch reads `on`.
   application's fingerprint, the outcome, the day and instant it was sent,
   and a fixed note per outcome. It goes through the Jobs mailbox on
   Cloudflare to home, which adds it to the application's record. No
-  subject, sender, person's name, quoted text or link leaves, in that file,
-  the run record or the run's summary, which counts what it did and names
+  subject, sender, person's name, quoted text or link leaves, in that file
+  or the pass's summary, which counts what it did and names
   nothing.
 
 ## The two questions

@@ -138,7 +138,12 @@ export function courseOf(
   const since = debrief ? dayOf(new Date(debrief.at)) : application.day
   // Outcomes follow the posting, so one dated before this sending answered
   // an earlier attempt at it.
-  const outcomes = application.outcomes.filter((o) => o.on >= since)
+  // Ordered by the day each happened, the log's order within a day: an
+  // outcome home read from mail reaches the log when the phone next hears
+  // from home, which can be after one recorded since (#3789).
+  const outcomes = [...application.outcomes.filter((o) => o.on >= since)].sort(
+    (a, b) => a.on.localeCompare(b.on)
+  )
   const furthest = Math.max(
     -1,
     ...outcomes.map((o) => STAGES.findIndex((stage) => stage === o.event))

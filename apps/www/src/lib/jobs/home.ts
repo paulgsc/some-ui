@@ -71,7 +71,7 @@ export type JobsRecordPort = {
    * Events home holds, each one the log lacks taken in and counted held;
    * false if the record couldn't keep them.
    */
-  merged: (events: ReadonlyArray<JobEvent>) => boolean
+  merged: (events: ReadonlyArray<JobEvent>, whole: boolean) => boolean
   /**
    * Digests home holds, for the record to take in, and its runs' records
    * (none from a home that doesn't keep them).
@@ -151,13 +151,16 @@ async function readRecord(
   const empty = keeping.state().log.length === 0
   const answer = await send("GET", empty ? "/jobs" : "/jobs?source=mail")
   if (answer.status === 401) return { kind: "forgotten" }
+  // A home before the mail outcomes that refuses the narrow read has
+  // nothing of its own to give: the exchange goes on.
+  if (!empty && (answer.status === 400 || answer.status === 404)) return null
   const record = readAs(HeldSchema, answer.body)
   if (answer.status !== 200 || record === null) {
     return unexpectedAnswer("the record", answer.status)
   }
   // The merge is by id, so an event the log gained while the read was out
-  // is never taken twice.
-  if (record.events.length > 0 && !keeping.merged(record.events)) {
+  // is never taken twice, and home's whole copy goes before it.
+  if (record.events.length > 0 && !keeping.merged(record.events, empty)) {
     return { kind: "failed", why: "this phone couldn't keep home's record" }
   }
   return null

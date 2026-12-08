@@ -162,8 +162,10 @@ export function decisionsFile(
       ? [{ id: e.id, fingerprint: e.fingerprint, note: e.note }]
       : []
   )
+  // An outcome home read from mail is home's own: the run reads it from
+  // the mailbox, so no decisions file carries it back (#3789).
   const outcomes = fresh.flatMap((e) =>
-    e.type === "outcome"
+    e.type === "outcome" && e.source !== "mail"
       ? [
           {
             id: e.id,

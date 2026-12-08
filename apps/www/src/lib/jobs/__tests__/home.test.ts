@@ -119,8 +119,8 @@ function keeping(
     ): void => {
       k.current = step(k.current, { type: "home-answered", held, refused })
     },
-    merged: (events: ReadonlyArray<JobEvent>): boolean => {
-      const next = step(k.current, { type: "home-record", events })
+    merged: (events: ReadonlyArray<JobEvent>, whole: boolean): boolean => {
+      const next = step(k.current, { type: "home-record", events, whole })
       const changed = next !== k.current
       k.current = next
       return changed
@@ -303,18 +303,35 @@ describe("exchangeJobs", () => {
     expect(k.current.log).toHaveLength(4)
   })
 
-  it("says nothing failed when the phone's first event lands while home's record is read", async () => {
+  it("puts home's copy before the phone's first event when it lands while home's record is read", async () => {
     const k = keeping(EMPTY)
+    let landed = false
     const send: HomeCall = (method, path, body) => {
-      k.current = step(opened, {
-        type: "record",
-        event: { type: "taken", ...ref() },
-        stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
-      })
+      if (!landed && method === "GET" && path === "/jobs") {
+        landed = true
+        k.current = step(opened, {
+          type: "record",
+          event: { type: "taken", ...ref() },
+          stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
+        })
+      }
       return home(holding(withLog.log)).send(method, path, body)
     }
     expect(await exchangeJobs(k, send)).toEqual({ kind: "synced" })
-    expect(k.current.log.map((e) => e.id)).toEqual(["mine"])
+    expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e2", "e3", "mine"])
+  })
+
+  it("goes on when a home from before the mail outcomes refuses the narrow read", async () => {
+    const k = keeping(withLog)
+    const older = home((call) =>
+      call.path === "/jobs?source=mail"
+        ? { status: 400, body: {} }
+        : holding()(call)
+    )
+    expect(await exchangeJobs(k, older.send)).toEqual({ kind: "synced" })
+    expect(older.calls.map((c) => c.path)).toContain(
+      "/jobs/digests?after=2026-10-18"
+    )
   })
 })
 

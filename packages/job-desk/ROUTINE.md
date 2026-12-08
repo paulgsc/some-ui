@@ -396,10 +396,12 @@ For each new file:
      always there, but its
      `minutes` and `friction` may be `null`: I ended it in one tap and didn't
      say. Leave those out of any count or average and say how many went
-     unsaid; never read a missing one as zero minutes or as smooth. The outcomes
-     also count what the mail pass read (`MAIL.md`): every item in the mailbox's
-     `outcome` folder, by its `id`, once (a decisions file's outcome with
-     `source: "mail"` and the same `id` is that one again). Once there are
+     unsaid; never read a missing one as zero minutes or as smooth. The
+     outcomes also count what the mail pass read (`MAIL.md`): list the
+     mailbox's `outcome` folder from `after=0`, as below for `decisions`,
+     whether or not home's index stands, and fetch each item once by its
+     `id` (no decisions file carries one).
+     Home doesn't archive outcomes yet, so the live listing holds them all. Once there are
      30 or more, compare them with the odds each pick was given, by track
      and by each score §5 gave it, and say in the summary, in words, whether
      the rubric reads high or low and where, never how many were rejected.
@@ -407,8 +409,8 @@ For each new file:
      Don't change the rubric yourself.
      An outcome named in any file's `withdrawals` (by its `id`) was taken
      back: said by mistake, or no longer standing. Leave it out of every
-     count and comparison, and say in the summary which were withdrawn, a rejection
-     aside.
+     count and comparison. Say in the summary which were withdrawn, but
+     never a withdrawn rejection.
 
 A pick is known by its fingerprint (each entry also names the digest day it
 came from). When a later decisions file restates a pick, I changed my mind:

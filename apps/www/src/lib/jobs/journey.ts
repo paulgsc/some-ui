@@ -87,6 +87,8 @@ type ShareLeg = {
 /** Which file an event goes out in, or null for one no file carries. */
 function kindOf(e: JobEvent): ShareKind | null {
   if (e.type === "scout") return "scouts"
+  // Home recorded it from mail: no file of the phone's carries it (#3789).
+  if (e.type === "outcome" && e.source === "mail") return null
   if (
     isPickStep(e) ||
     e.type === "outcome" ||

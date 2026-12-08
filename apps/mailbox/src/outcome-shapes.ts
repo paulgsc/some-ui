@@ -1,6 +1,6 @@
 /**
  * The `outcome` folder's kind (README, "What a put must satisfy"): what the
- * jobs run's mail pass read of one reply to an application,
+ * jobs mail pass (`packages/job-desk/MAIL.md`) read of one reply to an application,
  * `some-ui.job-outcome/1`, which the routine puts and home takes into the
  * application's record as one more outcome (#3789).
  *

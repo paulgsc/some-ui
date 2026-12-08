@@ -10,7 +10,7 @@ import {
 } from "./shared"
 
 /**
- * `some-ui.job-outcome/1`: what the run's mail pass read of one reply to an
+ * `some-ui.job-outcome/1`: what the mail pass (MAIL.md) read of one reply to an
  * application (MAIL.md), put in the mailbox's `outcome` folder as
  * `outcome-<id>.json` (`outcomeFileName`). Home takes each one into the
  * application's record as one more `outcome` event, under `id`, so the same
