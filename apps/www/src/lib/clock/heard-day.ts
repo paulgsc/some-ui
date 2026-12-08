@@ -1,0 +1,210 @@
+/**
+ * A day said aloud, as Clock offers it back (CLK9, #3712): each row home
+ * read from the note (`lib/home-link/day-heard`) as a draft the owner can
+ * tick, and a ticked draft as what Clock keeps. Pure.
+ *
+ * - **Nothing is guessed.** A row missing a piece (a span said with one
+ *   end, practice said by its minutes alone, a practice Clock doesn't plan)
+ *   stays a draft with that piece missing, and is ready only once the owner
+ *   gives it (`readyOf`). Home's rows are already its precise reading
+ *   (`clock_repo::heard`): what it couldn't read it left unread.
+ * - **Kept as anything else said.** A span keeps as a span said afterwards
+ *   would (Fill in's, `keepAnswer` with `span-only`), the shift as the day's
+ *   corrected shift (`keepShift`), and a check-in as one said now; each says
+ *   it came by voice, with the words it was read from as its note.
+ */
+import { assertNever } from "@some-ui/core-utils"
+
+import type { Answer } from "@/lib/clock/correct"
+import type { Saying } from "@/lib/clock/day"
+import type { Day, Minute, PracticeId, Span } from "@/lib/clock/types"
+import { DAY } from "@/lib/clock/types"
+import type { DayRow, HeardKind } from "@/lib/home-link/day-heard"
+
+/** A kind said over a span or now, but practice, which also names which. */
+type Plain = Exclude<HeardKind, "practice">
+
+/** What the owner may give a draft: Clock's practice, or nothing more. */
+export type Draft =
+  | {
+      readonly k: "span"
+      readonly kind: Plain
+      readonly from: Minute | null
+      readonly until: Minute | null
+    }
+  | {
+      readonly k: "practice"
+      readonly practice: PracticeId | null
+      readonly from: Minute | null
+      readonly until: Minute | null
+      /** Said by its length alone: its end is its start and this many minutes. */
+      readonly minutes: number | null
+    }
+  | { readonly k: "shift"; readonly day: Day; readonly span: Span }
+  | {
+      readonly k: "now"
+      readonly kind: HeardKind
+      readonly practice: PracticeId | null
+      readonly from: Minute
+    }
+
+/** A row as offered: home's id for it, the words it was read from, its draft. */
+export type Offer = {
+  readonly id: string
+  readonly words: string
+  readonly draft: Draft
+}
+
+/** What a ticked draft keeps. */
+export type Ready =
+  | { readonly k: "span"; readonly answer: Answer }
+  | { readonly k: "shift"; readonly day: Day; readonly span: Span }
+  | { readonly k: "now"; readonly saying: Saying }
+
+/** Clock's practice that an activity home heard names, if it names one. */
+export function practiceOf(activity: string): PracticeId | null {
+  const said = activity.toLowerCase()
+  if (said.includes("topik") || said.includes("korean")) return "topik"
+  if (said.includes("rust")) return "rust-rounds"
+  if (said.includes("interview")) return "interview"
+  return null
+}
+
+/** Each row of a day said about `day` as an offer, in the order said. */
+export function offersOf(
+  rows: ReadonlyArray<DayRow>,
+  day: Day
+): ReadonlyArray<Offer> {
+  const at = (clock: number | undefined): Minute | null =>
+    clock === undefined ? null : day * DAY + clock
+  return rows.map((row): Offer => {
+    const said = { id: row.id, words: row.words }
+    switch (row.row) {
+      case "span": {
+        return {
+          ...said,
+          draft:
+            row.kind === "practice"
+              ? {
+                  k: "practice",
+                  practice: null,
+                  from: at(row.from),
+                  until: at(row.until),
+                  minutes: null,
+                }
+              : {
+                  k: "span",
+                  kind: row.kind,
+                  from: at(row.from),
+                  until: at(row.until),
+                },
+        }
+      }
+      case "shift": {
+        return {
+          ...said,
+          draft: {
+            k: "shift",
+            day,
+            span: { from: day * DAY + row.from, until: day * DAY + row.until },
+          },
+        }
+      }
+      case "practice": {
+        return {
+          ...said,
+          draft: {
+            k: "practice",
+            practice: practiceOf(row.activity),
+            from: null,
+            until: null,
+            minutes: row.minutes,
+          },
+        }
+      }
+      case "check-in": {
+        return {
+          ...said,
+          draft: {
+            k: "now",
+            kind: row.kind,
+            practice: null,
+            from: day * DAY + row.from,
+          },
+        }
+      }
+      default: {
+        return assertNever(row)
+      }
+    }
+  })
+}
+
+const VIA = "voice" as const
+
+/** What `offer` keeps once every piece is given; null while one is missing. */
+export function readyOf(offer: Offer): Ready | null {
+  const { draft, words } = offer
+  const note = words
+  switch (draft.k) {
+    case "span": {
+      if (draft.from === null || draft.until === null) return null
+      if (draft.until <= draft.from) return null
+      return {
+        k: "span",
+        answer: {
+          kind: draft.kind,
+          since: draft.from,
+          until: draft.until,
+          note,
+          via: VIA,
+        },
+      }
+    }
+    case "practice": {
+      if (draft.practice === null || draft.from === null) return null
+      const until =
+        draft.minutes === null ? draft.until : draft.from + draft.minutes
+      if (until === null || until <= draft.from) return null
+      return {
+        k: "span",
+        answer: {
+          kind: "practice",
+          practice: draft.practice,
+          since: draft.from,
+          until,
+          note,
+          via: VIA,
+        },
+      }
+    }
+    case "shift": {
+      return draft.span.until > draft.span.from
+        ? { k: "shift", day: draft.day, span: draft.span }
+        : null
+    }
+    case "now": {
+      if (draft.kind === "practice") {
+        return draft.practice === null
+          ? null
+          : {
+              k: "now",
+              saying: {
+                kind: "practice",
+                practice: draft.practice,
+                since: draft.from,
+                note,
+                via: VIA,
+              },
+            }
+      }
+      return {
+        k: "now",
+        saying: { kind: draft.kind, since: draft.from, note, via: VIA },
+      }
+    }
+    default: {
+      return assertNever(draft)
+    }
+  }
+}

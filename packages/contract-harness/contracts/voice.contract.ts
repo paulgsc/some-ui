@@ -89,7 +89,7 @@
 
 import { z } from "zod"
 
-import { defineContract } from "../src/contract"
+import { defineContract, pairedPhoneOnly } from "../src/contract"
 
 /**
  * The takes home couldn't hear well, for Studio's Takes › Needs your
@@ -138,6 +138,100 @@ const AttentionSchema = z.object({
  */
 const NoteHeardSchema = z.object({
   heard: z.object({ text: z.string(), heardAt: z.string() }).nullable(),
+})
+
+/**
+ * What the phone's Clock calls what the owner was doing (apps/www
+ * `lib/clock/types.ts` `Kind`), written out here as contracts are.
+ */
+type ClockKind =
+  | "sleep"
+  | "work"
+  | "drive"
+  | "leisure"
+  | "rest"
+  | "appointment"
+  | "practice"
+  | "other"
+  | "unknown"
+
+/**
+ * The kinds home reads a day said aloud into (`clock_repo::heard::SpanKind`,
+ * CLK9). Each must be one of Clock's own, or the phone could be offered a
+ * row it can't keep: the `satisfies` fails the typecheck the day home's list
+ * grows past the phone's (www's `HEARD_KINDS` holds the same).
+ */
+const SPAN_KINDS = [
+  "sleep",
+  "work",
+  "drive",
+  "practice",
+  "leisure",
+  "rest",
+  "other",
+] as const satisfies ReadonlyArray<ClockKind>
+
+/** Minutes after midnight on the note's day; negative for the evening before. */
+const WallMinute = z.number().int()
+
+/** One row home read from a day said, with the words it came from. */
+const DayRowSchema = z.discriminatedUnion("row", [
+  z.object({
+    id: z.string(),
+    words: z.string(),
+    row: z.literal("span"),
+    kind: z.enum(SPAN_KINDS),
+    from: WallMinute.optional(),
+    until: WallMinute.optional(),
+  }),
+  z.object({
+    id: z.string(),
+    words: z.string(),
+    row: z.literal("shift"),
+    from: WallMinute,
+    until: WallMinute,
+  }),
+  z.object({
+    id: z.string(),
+    words: z.string(),
+    row: z.literal("practice"),
+    activity: z.string(),
+    minutes: z.number().int().positive(),
+  }),
+  z.object({
+    id: z.string(),
+    words: z.string(),
+    row: z.literal("check-in"),
+    kind: z.enum(SPAN_KINDS),
+    from: WallMinute,
+  }),
+])
+
+/**
+ * The phone's read of a day said (`day-heard.ts`): waiting until home hears
+ * it, then its rows and what went unread, or the verdict that it wasn't
+ * heard.
+ */
+const DayHeardSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("waiting") }),
+  z.object({
+    state: z.literal("heard"),
+    rows: z.array(DayRowSchema),
+    unread: z.array(z.string()),
+  }),
+  z.object({
+    state: z.literal("unheard"),
+    verdict: z.string(),
+    reasons: z.array(z.unknown()),
+  }),
+])
+
+/** Home's `422` naming `now` (`FileHostError::unprocessable_entity`). */
+const NowRefusedSchema = z.object({
+  error: z.object({
+    code: z.literal("unprocessable_entity"),
+    details: z.object({ now: z.array(z.string()).min(1) }),
+  }),
 })
 
 /**
@@ -409,6 +503,51 @@ export const contracts = [
     request: { path: { id: "a-rust-round-note-home-holds" } },
     expect: { status: 200, schema: NoteAudioSchema },
     skip: "needs a Rust Rounds note home holds, which no probe may keep and the contract run doesn't seed",
+  }),
+  ...pairedPhoneOnly(
+    "voice",
+    "voice.day",
+    "GET",
+    "/voice-notes/:id/day",
+    "a day said for Clock",
+    { path: { id: "contract-harness-does-not-exist" } }
+  ),
+  defineContract({
+    id: "voice.day_unknown",
+    module: "voice",
+    paired: true,
+    method: "GET",
+    path: "/voice-notes/:id/day",
+    summary:
+      "the reading of a note the caller doesn't hold, or of a note not of a day, is a 404",
+    request: { path: { id: "contract-harness-does-not-exist" } },
+    expect: { status: 404 },
+  }),
+  defineContract({
+    id: "voice.day_now_refused",
+    module: "voice",
+    paired: true,
+    method: "GET",
+    path: "/voice-notes/:id/day",
+    summary:
+      "a `now` that isn't a minute of the day (0 to 1439) is a 422 naming it",
+    request: {
+      path: { id: "contract-harness-does-not-exist" },
+      query: { now: 1440 },
+    },
+    expect: { status: 422, schema: NowRefusedSchema },
+  }),
+  defineContract({
+    id: "voice.day",
+    module: "voice",
+    paired: true,
+    method: "GET",
+    path: "/voice-notes/:id/day",
+    summary:
+      "a day said for Clock, read into rows once heard: waiting, heard (its rows and what went unread) or unheard",
+    request: { path: { id: "a-day-note-home-holds" }, query: { now: 1290 } },
+    expect: { status: 200, schema: DayHeardSchema },
+    skip: "needs a day note home holds, which no probe may keep and the contract run doesn't seed",
   }),
   defineContract({
     id: "voice.kept_signed_out",

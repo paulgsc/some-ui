@@ -1,0 +1,20 @@
+{
+  "id": "C1865",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/heard-day.ts",
+    "apps/www/src/lib/day-takes/index.ts",
+    "apps/www/src/lib/day-takes/budget.ts",
+    "apps/www/src/lib/home-link/day-heard.ts"
+  ],
+  "chose": "A day said for Clock is a take on the take pattern (a desk like the shop's hunches), its line the ISO date it is about, kept on the phone until home has it, at most sixty on the phone and two minutes each, with no Let go since home keeps it. Each row home read from it is offered back as a draft, and a draft is kept only once every piece is given: a span said with one end, practice said by its minutes alone, and practice whose activity names none of Clock's own (TOPIK or Korean, Rust, interview, by a word in what was heard) each wait for the owner to give the missing piece, never filled from a guess. A ticked span keeps as Fill in keeps one (exactly the span, nothing beside it touched), the shift as the day's corrected shift, and a check-in as said now; each says it came by voice, the words it was read from as its note. The read sends the minute the note was said only for a day said on that day, so a day said afterwards holds no check-in.",
+  "options": [
+    "drafts wait for any missing piece; spans keep as Fill in does",
+    "fill a missing end from Clock's guess and keep the row as soon as it is ticked",
+    "drop a row with a missing piece and show it with the unread"
+  ],
+  "gray": "It decides what the owner sees after saying their day and what of it Clock keeps, which the owner notices in the sheet and on Today. The server's precision-first reading (C1886) and CLK9's spec say the tick is the only write, but not how an incomplete row is offered.",
+  "undo": "Change offersOf and readyOf in heard-day.ts (a guess could fill a missing end), or the desk's caps in day-takes/budget.ts. What was kept stays on record as said.",
+  "refs": ["#3703", "#3712"]
+}

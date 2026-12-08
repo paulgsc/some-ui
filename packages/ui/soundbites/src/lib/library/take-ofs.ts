@@ -16,6 +16,7 @@ export const TAKE_OFS = [
   "rust-round",
   "interview",
   "hunch",
+  "day",
 ] as const
 
 /**

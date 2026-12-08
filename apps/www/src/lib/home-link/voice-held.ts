@@ -9,6 +9,7 @@
 import type { TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"
 
+import { dayTakesDesk } from "@/lib/day-takes"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import { interviewDesk } from "@/lib/interview-week"
@@ -147,6 +148,7 @@ export function holdNotes(): void {
 export function holdOffline(): void {
   lensTakesDesk.keptWhere(voiceKept)
   hunchTakesDesk.keptWhere(voiceKept)
+  dayTakesDesk.keptWhere(voiceKept)
   leetypeTakesDesk.keptWhere(voiceKept)
   rustRoundsDesk.keptWhere(voiceKept)
   rustRoundsDesk.audioFrom(askAudio)

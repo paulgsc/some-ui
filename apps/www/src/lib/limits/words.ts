@@ -101,6 +101,12 @@ export const PHONE_LIMITS = {
     atLimit: "makes-room",
     then: MAKES_ROOM,
   },
+  dayTakes: {
+    what: "Days you said for Clock",
+    standing: kept,
+    atLimit: "makes-room",
+    then: MAKES_ROOM,
+  },
   lensRecord: {
     what: "Grammar lens answers, line by line",
     standing: kept,

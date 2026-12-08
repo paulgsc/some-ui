@@ -21,6 +21,7 @@ import type {
   Unread,
 } from "@some-ui/game-week"
 
+import { dayTakesDesk } from "@/lib/day-takes"
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { phoneGameBites } from "@/lib/game-bites"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
@@ -118,6 +119,8 @@ export const voiceLane: Lane = {
     useSyncExternalStore(lens.subscribe, lens.getSnapshot)
     const hunches = hunchTakesDesk.phone().takes
     useSyncExternalStore(hunches.subscribe, hunches.getSnapshot)
+    const days = dayTakesDesk.phone().takes
+    useSyncExternalStore(days.subscribe, days.getSnapshot)
     const leetype = leetypeTakesDesk.phone().takes
     useSyncExternalStore(leetype.subscribe, leetype.getSnapshot)
     const ideas = ideaTakesDesk.phone()

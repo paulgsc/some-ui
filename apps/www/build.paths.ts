@@ -123,6 +123,7 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/limits/**",
   "apps/www/src/lib/lens-takes/**",
   "apps/www/src/lib/hunch-takes/**",
+  "apps/www/src/lib/day-takes/**",
   "apps/www/src/lib/moves/**",
   "apps/www/src/lib/my-data/**",
   "apps/www/src/lib/leetype-files/**",
