@@ -121,8 +121,9 @@ describe("the renderer's badge timing", () => {
         LANDSCAPE
       ).ok
     ).toBe(true)
-    // Under a second alone, past 5 s on a busy CI runner: every design of
-    // every kind's sample, prepared for both frames, and 400 frames each for
-    // a kind that opens no badge.
+    // About 0.75 s locally (main and #3796 alike), and over vitest's 5 s
+    // default twice on a loaded CI runner (#3796): a long walk, not a hang.
+    // Every design of every kind's sample, prepared for both frames, and 401
+    // frames each for a kind that opens no badge.
   }, 30_000)
 })
