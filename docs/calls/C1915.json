@@ -1,0 +1,18 @@
+{
+  "id": "C1915",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "server:.github/workflows/lint.yml",
+    "server:.github/workflows/test.yml",
+    "server:scripts/check_draft_guard.py"
+  ],
+  "chose": "Guard only the jobs a draft could start (no needs, or a status function in if:), letting dependents skip through needs, as some-ui guards only `changes`.",
+  "options": [
+    "guard the root jobs, dependents skip via needs",
+    "guard every job but tell_gate"
+  ],
+  "gray": "Relies on GitHub skipping a job whose need skipped; a dependent that later adds always() must add the guard, which check_draft_guard.py enforces.",
+  "undo": "Add `if: github.event.pull_request.draft != true` to every job and tighten check_draft_guard.py to require it on all.",
+  "refs": ["server#1412"]
+}

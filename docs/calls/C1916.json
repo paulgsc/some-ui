@@ -1,0 +1,15 @@
+{
+  "id": "C1916",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": ["server:scripts/check_draft_guard.py", "server:scripts/pr_gate.py"],
+  "chose": "check_draft_guard.py reads workflows through pr_gate.py's own lexical reader (Trigger gained a `types` field, scalar types accepted) instead of its own parser or PyYAML.",
+  "options": [
+    "reuse pr_gate.py's reader",
+    "a separate lexical parser",
+    "PyYAML"
+  ],
+  "gray": "Couples the two scripts: a change to pr_gate.py's reader changes the check; Trigger.types now parses, so an unreadable `types` value fails the gate where it was ignored before.",
+  "undo": "Give check_draft_guard.py its own reader and drop `types` from pr_gate.Trigger/FILTERS.",
+  "refs": ["server#1412"]
+}
