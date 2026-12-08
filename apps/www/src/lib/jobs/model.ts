@@ -149,6 +149,11 @@ export type JobEvent = { id: string; at: string } & (
       event: Outcome
       on: string
       note: string
+      /**
+       * `mail` when the mail pass read it from a reply (#3789) and home kept
+       * it; absent on every outcome the phone records.
+       */
+      source?: "mail"
     }
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
@@ -282,8 +287,22 @@ export type JobsAction =
       held: ReadonlyArray<string>
       refused: ReadonlyArray<HomeRefusal>
     }
-  /** Home's copy, taken in by a phone whose own log is empty. */
-  | { type: "restored"; events: ReadonlyArray<JobEvent> }
+  /**
+   * Events home holds, read back: each one the log lacks, by id, is taken
+   * in (after the log, or before it for home's whole copy) and counts as held, so it is never sent back. On a phone
+   * whose log is empty that is home's whole copy; on any other, what home
+   * recorded itself, such as an outcome the mail pass read from mail (#3789).
+   */
+  | {
+      type: "home-record"
+      events: ReadonlyArray<JobEvent>
+      /**
+       * Home's whole record, read for a log that was empty: its events go
+       * before any the phone recorded while the read was out, where the
+       * shares it holds count them from.
+       */
+      whole: boolean
+    }
   /** Home refused the file of this name (`./home`). */
   | { type: "file-refused"; name: string }
   | NoticeAction
@@ -640,12 +659,27 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       if (notice === state.home.notice) return state
       return { ...state, home: { ...state.home, notice } }
     }
-    case "restored": {
-      if (state.log.length > 0 || action.events.length === 0) return state
+    case "home-record": {
+      const inLog = new Set(state.log.map((e) => e.id))
+      const lacking = action.events.filter((e) => {
+        if (inLog.has(e.id)) return false
+        inLog.add(e.id)
+        return true
+      })
+      if (lacking.length === 0) return state
+      const held = new Set(state.home.held)
       return {
         ...state,
-        log: [...action.events],
-        home: { ...state.home, held: action.events.map((e) => e.id) },
+        log: action.whole
+          ? [...lacking, ...state.log]
+          : [...state.log, ...lacking],
+        home: {
+          ...state.home,
+          held: [
+            ...state.home.held,
+            ...lacking.flatMap((e) => (held.has(e.id) ? [] : [e.id])),
+          ],
+        },
       }
     }
     default: {

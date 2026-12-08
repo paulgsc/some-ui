@@ -76,6 +76,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     event: z.enum(OUTCOMES),
     on: z.string(),
     note: z.string(),
+    source: z.literal("mail").optional(),
   }),
   z.object({
     ...Stamp,

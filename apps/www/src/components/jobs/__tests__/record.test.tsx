@@ -60,16 +60,28 @@ async function showRecord(
 const button = (name: string): HTMLElement | null =>
   screen.queryByRole("button", { name })
 
+/** Opens the whole record, rejections included, which the list leaves out until asked (C1896). */
+const showEvery = (): void => {
+  act(() => {
+    fireEvent.click(screen.getByRole("button", { name: "Show every outcome" }))
+  })
+}
+
 describe("Record's application cards", () => {
   it("while waiting, offers only the outcomes still ahead", async () => {
     await showRecord(["screen"])
-    expect(screen.getByText(/waiting on the next step/)).toBeTruthy()
+    expect(
+      screen.getByText(/A screen or an assessment waits on you\./)
+    ).toBeTruthy()
     expect(button("Interview")).toBeTruthy()
     expect(button("Screen")).toBeNull()
+    // Recording a rejection by hand takes "Show every outcome" (C1896).
+    expect(button("Rejected")).toBeNull()
   })
 
   it("once rejected, offers nothing until I say I heard something since", async () => {
     await showRecord(["screen", "rejected"])
+    showEvery()
     expect(screen.getByText("Nothing more to wait for.")).toBeTruthy()
     expect(screen.queryByRole("group", { name: "What happened since" })).toBe(
       null
@@ -84,12 +96,13 @@ describe("Record's application cards", () => {
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Interview" }))
     })
-    expect(screen.getByText(/waiting on the next step/)).toBeTruthy()
+    expect(screen.getByText(/An interview waits on you\./)).toBeTruthy()
     expect(button("Heard something since?")).toBeNull()
   })
 
   it("takes back a rejection said by mistake, and the card waits again", async () => {
     await showRecord(["screen", "rejected"])
+    showEvery()
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Rejected Oct 30" }))
     })
@@ -107,6 +120,7 @@ describe("Record's application cards", () => {
     const chip = (name: RegExp): HTMLElement =>
       screen.getByRole("button", { name })
     expect(chip(/^Waiting 0$/).hasAttribute("disabled")).toBe(true)
+    showEvery()
     act(() => {
       fireEvent.click(chip(/^Rejected 1$/))
     })
@@ -136,5 +150,47 @@ describe("Record's application cards", () => {
     expect(
       screen.getByRole("rowheader", { name: "Week of Oct 26" })
     ).toBeTruthy()
+  })
+
+  it("keeps a rejection out of sight until I ask for every outcome", async () => {
+    await showRecord(["screen", "rejected"])
+    expect(screen.queryByText("Nothing more to wait for.")).toBeNull()
+    expect(screen.queryByRole("button", { name: /^Rejected/ })).toBeNull()
+    expect(screen.queryByText(/Rejected/)).toBeNull()
+    expect(screen.getByRole("button", { name: /^All 0$/ })).toBeTruthy()
+    showEvery()
+    expect(screen.getByRole("button", { name: /^Rejected 1$/ })).toBeTruthy()
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Show only what’s ahead" })
+      )
+    })
+    expect(screen.queryByText(/Rejected/)).toBeNull()
+  })
+
+  it("names no rejection on a card the list shows, once something came after it", async () => {
+    await showRecord(["screen", "rejected"])
+    showEvery()
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Heard something since?" })
+      )
+    })
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Interview" }))
+    })
+    expect(screen.getByRole("button", { name: "Rejected Oct 30" })).toBeTruthy()
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Show only what’s ahead" })
+      )
+    })
+    expect(screen.getByText(/An interview waits on you\./)).toBeTruthy()
+    expect(screen.queryByText(/Rejected/)).toBeNull()
+  })
+
+  it("says nothing is open when every application ended in a rejection", async () => {
+    await showRecord(["rejected"])
+    expect(screen.getByText("Nothing is open right now.")).toBeTruthy()
   })
 })

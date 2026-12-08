@@ -15,8 +15,14 @@ export type Application = {
   day: string
   pick: Pick
   progress: Progress
-  /** The outcomes that stand, oldest first. */
-  outcomes: ReadonlyArray<{ id: string; event: Outcome; on: string }>
+  /** The outcomes that stand, oldest first: by day, then by when within it. */
+  outcomes: ReadonlyArray<{
+    id: string
+    event: Outcome
+    on: string
+    /** When it was recorded: for one home read from mail, when the reply was sent. */
+    at: string
+  }>
 }
 
 /** The outcomes in `log` that no event withdrew, oldest first. */
@@ -46,11 +52,19 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
     const progress = progressOf(state, e.day, e.pickId)
     if (!pick || progress.kind === "passed" || progress.kind === "archived")
       continue
-    const outcomes = standing.flatMap((o) =>
-      o.fingerprint === e.fingerprint
-        ? [{ id: o.id, event: o.event, on: o.on }]
-        : []
-    )
+    // By the day each happened, then when within it: an outcome home read
+    // from mail reaches the log when the phone next hears from home, which
+    // can be after one recorded since (#3789). Its `at` is when the reply was sent.
+    const outcomes = standing
+      .flatMap((o) =>
+        o.fingerprint === e.fingerprint
+          ? [{ id: o.id, event: o.event, on: o.on, at: o.at }]
+          : []
+      )
+      .sort(
+        (a, b) =>
+          a.on.localeCompare(b.on) || Date.parse(a.at) - Date.parse(b.at) || 0
+      )
     found.push({ day: e.day, pick, progress, outcomes })
   }
   return found
@@ -95,6 +109,29 @@ export type Course =
       reached: Outcome | null
       next: ReadonlyArray<Outcome>
     }
+
+/**
+ * The outcomes after which the next step is the owner's: a reply that asks
+ * something, a screen or an assessment, an interview to set up, an offer
+ * to answer (#3789: what the mail pass reads shows here).
+ */
+type Yours = Exclude<(typeof STAGES)[number], "viewed">
+
+/** Every stage past `viewed`, so a stage added to `STAGES` waits on you too. */
+const YOURS: ReadonlyArray<Yours> = STAGES.filter(
+  (o): o is Yours => o !== "viewed"
+)
+
+/** What an application's standing waits on its owner for, or `null` when nothing does. */
+export function waitsOnYou(course: Course): Yours | null {
+  const standing =
+    course.kind === "waiting"
+      ? course.reached
+      : course.kind === "ended"
+        ? course.by
+        : null
+  return YOURS.find((o) => o === standing) ?? null
+}
 
 function isEnding(o: Outcome): o is Ending {
   return ENDINGS.some((e) => e === o)

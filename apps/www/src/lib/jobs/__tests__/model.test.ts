@@ -453,6 +453,67 @@ describe("courseOf", () => {
     })
   })
 
+  it("reads two outcomes of one day by when each happened", () => {
+    // I record an interview in the evening; the morning's rejection home
+    // read from mail reaches the phone after it.
+    const interview = step(debriefed("submitted"), {
+      type: "record",
+      event: {
+        type: "outcome",
+        fingerprint: SW.fingerprint,
+        event: "interview",
+        on: "2026-10-21",
+        note: "",
+      },
+      stamp: { id: "evening", at: "2026-10-21T20:00:00Z" },
+    })
+    const late = step(interview, {
+      type: "home-record",
+      whole: false,
+      events: [
+        {
+          id: "mail-2",
+          at: "2026-10-21T08:00:00Z",
+          type: "outcome",
+          fingerprint: SW.fingerprint,
+          event: "rejected",
+          on: "2026-10-21",
+          note: "A rejection by email",
+          source: "mail",
+        },
+      ],
+    })
+    expect(course(late, "2026-10-22")).toMatchObject({
+      kind: "waiting",
+      reached: "interview",
+    })
+  })
+
+  it("reads outcomes by the day each happened, not when the phone heard of it", () => {
+    const interview = heard(debriefed("submitted"), "interview", "2026-10-22")
+    // Home read an older rejection from mail, and the phone hears of it later.
+    const late = step(interview, {
+      type: "home-record",
+      whole: false,
+      events: [
+        {
+          id: "mail-1",
+          at: "2026-10-23T09:00:00.000Z",
+          type: "outcome",
+          fingerprint: SW.fingerprint,
+          event: "rejected",
+          on: "2026-10-21",
+          note: "A rejection by email",
+          source: "mail",
+        },
+      ],
+    })
+    expect(course(late, "2026-10-23")).toMatchObject({
+      kind: "waiting",
+      reached: "interview",
+    })
+  })
+
   it("leaves out outcomes dated before it was sent: they answered an earlier attempt", () => {
     const earlier = heard(debriefed("submitted"), "rejected", "2026-10-17")
     expect(course(earlier)).toMatchObject({ kind: "waiting", reached: null })
@@ -521,7 +582,7 @@ describe("courseOf", () => {
       reached: "screen",
       next: ["interview", "offer"],
     })
-    expect(course(heard(rejected, "interview"))).toMatchObject({
+    expect(course(heard(rejected, "interview", "2026-10-31"))).toMatchObject({
       kind: "waiting",
       reached: "interview",
     })

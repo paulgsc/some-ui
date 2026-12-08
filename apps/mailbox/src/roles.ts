@@ -54,6 +54,7 @@ const RECORDS: ReadonlyArray<Folder> = [
   "feedback",
   "pickup",
   "picked",
+  "outcome",
 ]
 
 /**
@@ -71,19 +72,26 @@ const ALL: ReadonlyArray<Folder> = [
   "deployed",
 ]
 
-/** Every record but `reflection`, `prompt`, `feedback` and `pickup`, which the routine never asks back (README, "Who may do what"; MI6). */
+/**
+ * Every record but `reflection`, `prompt`, `feedback`, `pickup` and
+ * `outcome`, which the routine never asks back (README, "Who may do what";
+ * MI6): an outcome archived is one home holds, which is all the routine asks
+ * of it (#3789).
+ */
 export const ASKED: ReadonlyArray<Folder> = RECORDS.filter(
   (folder) =>
     folder !== "reflection" &&
     folder !== "prompt" &&
     folder !== "feedback" &&
-    folder !== "pickup"
+    folder !== "pickup" &&
+    folder !== "outcome"
 )
 
 /**
  * What home's mailbox pass reads: the folders paulgsc/server's `mailbox::pass::READS` lists,
- * and `picked`, which home's half of CONVEYOR3 adds there once this is
- * deployed (paulgsc/some-ui#2875).
+ * `picked`, which home's half of CONVEYOR3 adds there once this is
+ * deployed (paulgsc/some-ui#2875), and `outcome`, which home's half of
+ * JOBMAIL adds the same way (#3789).
  * A file added to one rings the bell (`RINGS`).
  */
 export const HOME_READS: ReadonlyArray<Folder> = [
@@ -93,6 +101,7 @@ export const HOME_READS: ReadonlyArray<Folder> = [
   "run",
   "leetype",
   "picked",
+  "outcome",
 ]
 
 /** MB2. Another role (the phone's, say) is the owner's call, not a code change. */
@@ -101,7 +110,16 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
     role: "routine",
     token: (tokens) => tokens.routine,
     get: ALL,
-    put: ["brief", "scene", "drama", "run", "leetype", "picked", "deploy"],
+    put: [
+      "brief",
+      "scene",
+      "drama",
+      "run",
+      "leetype",
+      "picked",
+      "deploy",
+      "outcome",
+    ],
     ask: ASKED,
     move: [],
     listen: false,

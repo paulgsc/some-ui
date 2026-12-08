@@ -29,6 +29,11 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   (`linkReach`).
 - `ROUTINE.md` is the routine's instructions. The scheduled task's prompt
   points at it, so a change to the run is a reviewed change here.
+- `MAIL.md` is the mail pass's instructions, a routine of its own on its own
+  scheduled task: it reads my email for the jobs I applied to, records each
+  reply it is sure of as that job's outcome (`some-ui.job-outcome/1`,
+  `src/outcome.ts`), and trashes promotions and rejections. It is switched
+  off until home reads the outcomes (#3789).
 - `src/sample.digest.json` (`sampleDigest()`) is a complete digest on made-up
   postings: the template a run copies, and what the web builds' `/job-run`
   page reads to a viewer, since the real digests stay on the phone.
