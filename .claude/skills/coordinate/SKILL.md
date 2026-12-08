@@ -90,6 +90,27 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
   when its task as worded would overfit one case; relay that pushback to the owner (C830).
   The worker carries on at the family's level meanwhile.
 
+### Review before CI (the owner, 2026-12-08)
+
+The owner, close paraphrase: a pull request stays a draft until its independent review and
+Codex are both clean; then it is set to auto-merge, and since CI is almost always green it
+merges by itself. A run spent on a head that review then changes is a wasted runner. On Dec 7
+the choir did the reverse: server workflows ran the full Rust CI on every draft push (#1407
+pushed 23 times as a draft), and workers marked PRs ready, which starts CI, and only then took
+Codex's findings, so each fix ran CI again.
+
+- Put this order in every brief, in these words: draft; fresh-context review of each commit;
+  `@codex review` as a comment on the draft (it reviews a draft when mentioned); fixes batched
+  and pushed together; ready for review only once both are clean on the same head; then send
+  the coordinator the head. Never "waiting on CI, then Codex".
+- A draft runs no heavy CI in either repo: some-ui's `pr.yml` runs only CI Gate on a draft,
+  and server's workflows skip their jobs on a draft (CI-DRAFT, Dec 8). Pushing a draft is
+  cheap; marking it ready is the one CI run.
+- The coordinator arms auto-merge as soon as a head is reviewed and up to date, and lets
+  CI run under it. Don't hold a reviewed PR back for green before arming.
+- A fix after ready (a Codex finding missed on the draft, a red check) is a second run:
+  count it, and say in the PR why the draft's review missed it.
+
 ### Admission by free runners
 
 The bottleneck is GitHub's shared runner pool, not the number of open PRs. A PR at k of its n
@@ -291,6 +312,9 @@ prepare`) before it reaches a PR. Review after a PR opens is for the merge delta
   (#2814, Nov 9).
 - When your branch is ready, send the coordinator `ready <name> <repo> <branch>`, and open the
   PR only once you are admitted (#2823).
+- Review on the draft, before CI: a fresh-context review of each commit and `@codex review`
+  as a comment on the draft. Batch fixes into one push. Mark ready only once both are clean on
+  that head (above, "Review before CI").
 - Drive your PR green and reviewed. Check its state yourself at least every 20 minutes, not
   only on events (#2823).
 - Send a red check that isn't yours to the coordinator before any re-run (#2823).

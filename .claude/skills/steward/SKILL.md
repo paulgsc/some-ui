@@ -24,6 +24,15 @@ re-review only that delta. Request `@codex review` per push only while the user 
 Codex: `chatgpt-codex-connector` reviews on open, ready-for-review or an explicit mention,
 **not on later pushes, a rebase included**, so a head nobody requested it for stays uncovered.
 
+### Review happens on the draft, before CI
+
+A PR stays a draft until a covered head (above) has both an independent review and Codex
+clean. Ask Codex on the draft with an `@codex review` comment; it reviews a draft when
+mentioned. Batch the fixes into one push, then mark ready once: that is the run CI spends on
+it, and auto-merge is armed then (the owner, 2026-12-08). A draft runs no heavy CI in some-ui
+(`pr.yml`: drafts run only CI Gate), so draft pushes cost nothing; ready-for-review is what
+spends runners. Never mark ready to get CI first and review second.
+
 ## A line-justification pass before green
 
 Correctness reviews do not ask whether a line should exist. Before treating a PR as ready to
