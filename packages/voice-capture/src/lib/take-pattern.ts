@@ -111,7 +111,8 @@ export type TakePatternOptions = {
   /**
    * D3: out of the item and what routines read, kept (`set-aside`); or no
    * Let go at all (`none`), for a take that is the owner's words home keeps
-   * as said (Clock's day said aloud, CLK9).
+   * as said (Clock's day said aloud, CLK9). `none` also keeps a take an
+   * `on-confirm` pattern would discard: no desk pairs the two.
    */
   readonly letGo: "set-aside" | "none"
   /** Play on every take listed, or only on the newest. */

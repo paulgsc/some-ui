@@ -49,7 +49,8 @@ export const TakeList = ({
       onTap={() => pattern.tap(answers, view.supersedes)}
       onPlay={pattern.play}
       onRedo={(id) => pattern.tap(answers, id)}
-      onLetGo={pattern.letGo}
+      // A pattern with no Let go shows none, never a button that can't be pressed.
+      onLetGo={pattern.options.letGo === "none" ? undefined : pattern.letGo}
     />
   )
 }
