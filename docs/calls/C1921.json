@@ -1,0 +1,19 @@
+{
+  "id": "C1921",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/enhance.ts",
+    "some-ui:apps/www/src/landing/render.ts"
+  ],
+  "chose": "A feature's demo is a link to the clip: with no script the browser opens it in its own player, with controls; with the script, enhance.ts plays it in place of the still, the still as its poster, with controls, from the start each press. The landing's one script now enhances the show and the features' demos (widening C1422); the page still reads whole without it.",
+  "options": [
+    "a link to the clip, enhanced to play in place with controls",
+    "a <video controls> on the page from the start, poster the still",
+    "a <details> disclosure holding the video"
+  ],
+  "gray": "C1422 kept the script to the show alone. A video element on the page from the start would fetch metadata for every reader; a link costs nothing until pressed and works with no script.",
+  "undo": "Drop demos() from enhance.ts; the demo link then opens the clip in the browser's player.",
+  "refs": ["#3792"],
+  "moves": "C1422"
+}

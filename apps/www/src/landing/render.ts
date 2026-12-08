@@ -5,8 +5,14 @@
  * exactly what Pages serves. vite.config.ts writes it into
  * `landing/index.html`, the Pages build's `index.html`.
  *
+ * It leads with the work (#3792): each feature a sharp still, its claim, and
+ * the code that proves it or a demo to watch; then the show, every project a
+ * scene at a time, as the extra; then experience, and last what I'm
+ * investigating.
+ *
  * The page reads whole with no script. Its one script (`enhance.ts`, C1422)
- * only enhances the show: the phone's deck turns by a swipe, a face's media
+ * only enhances the show and its demos: a feature's demo plays in place with
+ * controls (C1921), the phone's deck turns by a swipe, a face's media
  * crossfades in over its preview once it can be shown, and a clip plays only
  * while its face is in view. Every card is a picture with its words below
  * it, never over it (C1113). The photo slot holds the mochi, the brand
@@ -36,7 +42,7 @@ import {
   showTimeline,
   tracksOf,
 } from "./timeline.ts"
-import type { GapWords, LandingWords } from "./words.ts"
+import type { FeatureWords, GapWords, LandingWords } from "./words.ts"
 import { LANDING_WORDS } from "./words.ts"
 
 /** Text into HTML, as text: the five characters that could open markup. */
@@ -51,7 +57,7 @@ export function escapeHtml(text: string): string {
 
 const e = escapeHtml
 
-/** A link the page offers; every one leaves for GitHub or mail. */
+/** A link the page offers: to GitHub, to mail, or to the site's own résumé. */
 const link = (label: string, href: string): string =>
   `<a href="${e(href)}">${e(label)}</a>`
 
@@ -59,11 +65,15 @@ const link = (label: string, href: string): string =>
 const mediaSrc = (key: string): string => `${SITE_BASE}${MEDIA_PATH}${e(key)}`
 
 /**
- * A slot's asset as the build carries it: its picture's size, and the key
- * of its tiny preview when the producer made one the build can afford
+ * A slot's asset as the build carries it: its picture's size, a clip's
+ * length, and the key of its tiny preview when the producer made one the build can afford
  * (`PREVIEW_BUDGET`, C1422).
  */
-export type LandingAsset = MediaSize & { readonly preview?: string }
+export type LandingAsset = MediaSize & {
+  readonly preview?: string
+  /** A clip's length, in seconds, read from its file (`mp4Seconds`). */
+  readonly seconds?: number
+}
 
 /** The media the build carries, by key, each with its picture's size when it has one. */
 export type LandingMedia = ReadonlyMap<string, LandingAsset | null>
@@ -238,12 +248,13 @@ const cubeFace = (
               </div>`
 
 /**
- * Each skeleton's glyph (C1185): a frame with a play mark for a clip, a frame
- * with a sun over hills for a still. Drawn in the theme's ink by the page's
+ * Each skeleton's glyph (C1185): a strip of film for a clip, a frame with a
+ * sun over hills for a still. Neither is a control, so neither draws a play
+ * mark a reader would take for one (#3792, C1922). Drawn in the theme's ink by the page's
  * CSS (`currentColor`).
  */
 const SKELETON_GLYPH: Readonly<Record<SlotKind, string>> = {
-  clip: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><path d="M20 17.5v13l11-6.5z" fill="currentColor"/></svg>`,
+  clip: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><path d="M13 9v30M35 9v30M5 17h8M5 24h8M5 31h8M35 17h8M35 24h8M35 31h8"/></svg>`,
   still: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><circle cx="17" cy="19" r="3.5"/><path d="M8 35l11-11 8 8 5-5 9 9"/></svg>`,
 }
 
@@ -513,6 +524,68 @@ function show(
       </div>`
 }
 
+/**
+ * What a feature offers to open (#3792, C1919): the code that proves its
+ * claim, or its demo. A demo with no script is a link to the clip, which
+ * the browser plays with its own controls; with the script (`enhance.ts`)
+ * it plays in place of the still, with controls. A demo the build has no
+ * clip for is left out, never a link to nothing.
+ */
+const featureAction = (
+  action: FeatureWords["actions"][number],
+  media: LandingMedia
+): string => {
+  if (action.kind === "proof")
+    return `<a class="btn" href="${e(action.href)}">${e(action.label)}</a>`
+  if (!media.has(action.clip)) return ""
+  const seconds = shown(media, action.clip)?.seconds
+  return `<a class="btn btn--demo" href="${mediaSrc(action.clip)}" data-demo data-label="${e(action.clipLabel)}">${e(action.label(seconds === undefined ? null : Math.round(seconds)))}</a>`
+}
+
+/**
+ * A project the landing leads with (#3792): one sharp still in its own
+ * shape, said to be sample data, and beside it the claim in lines that stay
+ * put, and what to open to check it. A still the build doesn't carry shows
+ * its note on a card in its place.
+ */
+const feature = (
+  f: FeatureWords,
+  media: LandingMedia,
+  sample: string
+): string => {
+  const size = shown(media, f.picture.still)
+  const wide = (size ?? PLACEHOLDER).width > (size ?? PLACEHOLDER).height
+  const actions = f.actions.map((a) => featureAction(a, media)).join("")
+  return `
+        <article class="feature feature--${wide ? "wide" : "tall"}" data-feature="${f.id}">
+          <figure class="feature-pic">
+            <div class="pic" style="${shape(size ?? PLACEHOLDER)}">${
+              size === undefined
+                ? `
+              <div class="title-card"><span>${e(f.picture.note)}</span></div>`
+                : `
+              <img class="still" src="${mediaSrc(f.picture.still)}" alt="${e(f.picture.alt)}" width="${String(size.width)}" height="${String(size.height)}" decoding="async" />`
+            }
+            </div>
+            <figcaption class="feature-note">${e(f.picture.note)} · ${e(sample)}</figcaption>
+          </figure>
+          <div class="feature-copy">
+            <p class="kicker">${e(f.kicker)}</p>
+            <h3>${e(f.title)}</h3>${f.lines
+              .map(
+                (line) => `
+            <p>${e(line)}</p>`
+              )
+              .join("")}${
+              actions === ""
+                ? ""
+                : `
+            <p class="feature-actions">${actions}</p>`
+            }
+          </div>
+        </article>`
+}
+
 /** The gap's drawn visual, by gap: what the still will show, drawn. */
 const GAP_DRAWING: Readonly<Record<GapWords["id"], string>> = {
   "page-filter": `<div class="drawing drawing--filter" aria-hidden="true"><div class="page light"><span class="part"></span></div><div class="page dark"><span class="part white"></span></div></div>`,
@@ -554,7 +627,7 @@ export const PHOTO = "photo/portrait.webp"
 const hug = (mochi: LandingMochi, words: LandingWords): string =>
   `<button type="button" class="hug" aria-label="${e(words.hug)}"><span class="hug-body">${mochi.svg}</span><span class="hug-heart" aria-hidden="true">${mochi.heart}</span></button>`
 
-/** Every asset key the landing's slots name: the photo, each face, each still. */
+/** Every asset key the landing's slots name: the photo, each feature's still and demo, each face, each still. */
 export function landingMediaKeys(
   words: LandingWords = LANDING_WORDS,
   episodes: ReadonlyArray<ResolvedEpisode> = []
@@ -562,6 +635,10 @@ export function landingMediaKeys(
   return [
     ...new Set([
       PHOTO,
+      ...words.features.flatMap((f) => [
+        f.picture.still,
+        ...f.actions.flatMap((a) => (a.kind === "demo" ? [a.clip] : [])),
+      ]),
       ...showMediaKeys(episodes),
       ...words.gaps.map((g) => g.visual),
     ]),
@@ -655,6 +732,7 @@ export function renderLanding(
           <p class="role">${e(words.role + where)}</p>
           <div class="contact">
             <a class="btn" href="resume.pdf">${e(words.resume)}</a>
+            ${link(words.resumePage, "resume/")}
             ${link(profile.email, `mailto:${profile.email}`)}
             ${link(profile.github, `https://${profile.github}`)}
           </div>
@@ -664,10 +742,14 @@ export function renderLanding(
     <main>
       <p class="lede">${e(words.lede)}</p>
       <h2 class="section-title">${e(words.projectsTitle)}</h2>
+      <div class="features">${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
+      </div>${
+        episodes.length === 0
+          ? ""
+          : `
+      <h2 class="section-title">${e(words.showTitle)}</h2>`
+      }
 ${show(episodes, media, words.rowSample)}
-      <h2 class="section-title">${e(words.gapsTitle)}</h2>
-      <div class="grid gaps">${words.gaps.map((g) => gapCard(g, media)).join("")}
-      </div>
       <div class="two">
         <section aria-labelledby="h-exp">
           <h2 id="h-exp">${e(words.experienceTitle)}</h2>${jobs}
@@ -678,6 +760,9 @@ ${show(episodes, media, words.rowSample)}
           <h2>${e(words.educationTitle)}</h2>
           ${education}
         </section>
+      </div>
+      <h2 class="section-title">${e(words.gapsTitle)}</h2>
+      <div class="grid gaps">${words.gaps.map((g) => gapCard(g, media)).join("")}
       </div>
       <footer>${e(words.footerKeeps)}</footer>
     </main>`

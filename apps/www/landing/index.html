@@ -209,6 +209,76 @@
       .lede + .section-title {
         margin-top: 0;
       }
+      /* The features the page leads with (PUBREAD): a sharp still and its
+         claim, side by side for a tall still, the claim under a wide one;
+         one column on a phone. The words never move. */
+      .features {
+        display: grid;
+        gap: 28px;
+      }
+      .feature {
+        display: grid;
+        gap: 16px 28px;
+        align-items: start;
+        border-radius: var(--radius);
+        background: var(--card);
+        box-shadow: 0 0 0 1px var(--line);
+        padding: 18px;
+      }
+      .feature--tall {
+        grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+      }
+      .feature-pic {
+        margin: 0;
+      }
+      .feature .pic {
+        border-radius: calc(var(--radius) - 4px);
+        overflow: hidden;
+      }
+      .feature .pic .still,
+      .feature .pic video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: var(--stage);
+      }
+      .feature-note {
+        margin-top: 6px;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      .feature-copy h3 {
+        margin: 0 0 8px;
+        font-size: 1.2rem;
+      }
+      .feature-copy > p:not(.kicker, .feature-actions) {
+        margin: 0.3rem 0;
+        max-width: 60ch;
+      }
+      .feature-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 14px 0 0;
+        font-weight: 500;
+      }
+      .feature-actions .btn {
+        display: inline-block;
+      }
+      .feature-actions .btn:focus-visible,
+      .feature .pic video:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      @media (width < 640px) {
+        .feature--tall {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .feature--tall .feature-pic {
+          max-width: 17rem;
+        }
+      }
       /* The show (C1180-C1183). Laid flat unless WIDE_MOTION (render.ts):
          each episode, its scenes' copy, and each scene's two faces as cards.
          Where it moves, the stage instead (below). */
@@ -303,8 +373,9 @@
       /* What stands in the aperture until the media paints: the asset's
          own 40 px frame where the build has one, softened by its
          upscaling, else broad theme shapes; one still grain over either,
-         and the slot's mark (a play mark for a clip, a picture for a
-         still). A sheen crosses it twice while it waits, then stops. */
+         and the slot's mark (a strip of film for a clip, a picture for
+         a still; never a play mark, which no one can press). A sheen
+         crosses it twice while it waits, then stops. */
       .preview {
         position: absolute;
         inset: 0;

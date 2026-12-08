@@ -24,8 +24,12 @@ import { SESSION_THEMES } from "@some-ui/styles/theme/registry"
 import { sessionColours } from "@some-ui/styles/theme/sources"
 import { renderToStaticMarkup } from "react-dom/server"
 
-import type { MediaSize } from "./src/landing/media.ts"
-import { mp4HasSound, mp4Size, pngSize } from "./src/landing/media.ts"
+import {
+  mp4HasSound,
+  mp4Seconds,
+  mp4Size,
+  pngSize,
+} from "./src/landing/media.ts"
 import { landingMochi } from "./src/landing/mochi.ts"
 import type { RenderedSite, SitePage } from "./src/landing/output.ts"
 import { SITE_FILE, SITE_MEDIA_DIR } from "./src/landing/output.ts"
@@ -71,7 +75,7 @@ const versions: ReadonlyArray<ResumeVersion> = RESUME_VERSIONS.map((id) => ({
  * the card takes as its shape (null for the photo, whose slot is round).
  * A clip with a sound track is refused: the landing plays no sound (C1064).
  */
-function mediaFor(key: string): MediaSize | null | undefined {
+function mediaFor(key: string): LandingAsset | null | undefined {
   const file = resolve(import.meta.dirname, join(SITE_MEDIA_DIR, key))
   if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true)
     return undefined
@@ -84,7 +88,11 @@ function mediaFor(key: string): MediaSize | null | undefined {
       : key.endsWith(".mp4") && mp4HasSound(bytes)
         ? "it carries sound"
         : null
-  if (why === null) return size
+  if (why === null) {
+    // A clip's length, which a feature's demo button says (#3792).
+    const seconds = key.endsWith(".mp4") ? mp4Seconds(bytes) : null
+    return size === null || seconds === null ? size : { ...size, seconds }
+  }
   process.stdout.write(`[www] not showing ${key}: ${why}\n`)
   return undefined
 }
