@@ -11,7 +11,7 @@
     "converted_to_draft on gate.yml, separate Draft guard job",
     "no converted_to_draft, step inside artifact_retention"
   ],
-  "gray": "One more cheap runner job per ready PR; converting to draft costs one gate run.",
+  "gray": "One more cheap runner job per lint run; converting to draft costs one gate run.",
   "undo": "Remove converted_to_draft from gate.yml's types; fold draft_guard's steps into artifact_retention and drop it from tell_gate's needs.",
   "refs": ["server#1412"]
 }

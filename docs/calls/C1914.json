@@ -10,6 +10,6 @@
     "let the gate judge the skipped runs (a pass)"
   ],
   "gray": "A draft's PR gate shows red, not grey, so a draft list looks failing; and a red draft gate tells nothing about the code.",
-  "undo": "Drop draft_problem() from look() in scripts/pr_gate.py and the DRAFT constant; then also restore converted_to_draft-free types in gate.yml.",
+  "undo": "Drop draft_problem() from look() in scripts/pr_gate.py and the DRAFT constant (C1918 says how gate.yml's types go back).",
   "refs": ["server#1412", "#2823", "server#1407"]
 }

@@ -2,12 +2,8 @@
   "id": "C1915",
   "made": "2026-12-08",
   "by": "claude",
-  "paths": [
-    "server:.github/workflows/lint.yml",
-    "server:.github/workflows/test.yml",
-    "server:scripts/check_draft_guard.py"
-  ],
-  "chose": "Guard only the jobs a draft could start (no needs, or a status function in if:), letting dependents skip through needs, as some-ui guards only `changes`.",
+  "paths": ["server:.github/workflows/", "server:scripts/check_draft_guard.py"],
+  "chose": "Guard only the jobs a draft could start (no needs, or a status function in if:), letting dependents skip through needs, as some-ui's pr.yml guards only its root jobs (`changes`, `guards`).",
   "options": [
     "guard the root jobs, dependents skip via needs",
     "guard every job but tell_gate"
