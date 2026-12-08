@@ -5,7 +5,8 @@
   "moves": "C1906",
   "paths": [
     "server:apps/servers/file_host/src/mailbox/pass.rs",
-    "server:crates/db/mailbox/src/lib.rs"
+    "server:crates/db/mailbox/src/lib.rs",
+    "server:apps/servers/file_host/src/metrics/mailbox.rs"
   ],
   "chose": "An outcome read in mail whose posting the owner's record holds no `taken` event for yet is kept, not refused: the cursor moves on, nothing alerts, and the first pass of each process records those whose `taken` has arrived since, ITEMS_PER_PASS a pass, saying how many still wait in an info line. Only a file that is not an outcome, or reuses an id held otherwise, is refused as C1906 set out.",
   "options": [
@@ -13,7 +14,7 @@
     "keep it as a plain file, count it once, and lose it if its application comes later",
     "refuse it through the open/passed-over path (C1906)"
   ],
-  "gray": "A `taken` that reaches home after its outcome is recorded at home's next restart, not on the next pass; a deploy restarts home. It moves C1906 because, for outcomes, no application yet is a normal state, not a broken file: under C1906 it held failures_open up and fired the two-hour alert the owner asked never to hear, was lost once a newer outcome was kept, and twenty of them stalled the folder.",
-  "undo": "Make keep_outcome refuse `no_application` again and drop record_waiting_outcomes and mailbox_repo::waiting_outcomes; outcomes kept and waiting stay as plain files.",
+  "gray": "A `taken` that reaches home after its outcome is recorded at home's next restart, not on the next pass; a deploy restarts home. It moves C1906 because, for outcomes, no application yet is a normal state, not a broken file: under C1906 it held failures_open up and fired the two-hour alert, which for a rejection breaks the owner's silence rule (C1896), was lost once a newer outcome was kept, and twenty of them stalled the folder.",
+  "undo": "Make keep_outcome refuse `no_application` again, add it back to metrics::mailbox::REFUSALS, and drop record_waiting_outcomes, mailbox_repo::waiting_outcomes and outcomes_unrecorded, and LastIndexes.outcomes_recorded; outcomes kept and waiting stay as plain files.",
   "refs": ["#3789", "server#1414", "server#1415"]
 }

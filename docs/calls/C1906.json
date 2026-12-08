@@ -12,7 +12,7 @@
     "keep the file as a plain mailbox_item and count it, as an unreadable pickup answer is",
     "archive the folder like brief"
   ],
-  "gray": "The idle pass grows from 26 to 27 requests (one listing); the ledger's MI6 text names 26 and moves to 27 with JOBMAIL-UI.",
+  "gray": "The idle pass grows from 26 to 27 requests (one listing), so MI6's bound rises from 2,496 to 2,592 requests a day, the owner's amendment on #3789 (\"yes raise the mailbox ceiling to 2,592\"), which lands with #3791.",
   "undo": "Keep refused outcomes as plain files instead, or add Folder::Outcome to ARCHIVES and ASKS (two more requests per idle pass).",
-  "refs": ["#3789", "server#850", "server#1415"]
+  "refs": ["#3789", "server#850", "server#1415", "#3791"]
 }

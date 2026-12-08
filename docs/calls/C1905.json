@@ -4,7 +4,8 @@
   "by": "claude",
   "paths": [
     "server:crates/db/jobs/src/model.rs",
-    "server:apps/servers/file_host/src/mailbox/pass.rs"
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "server:apps/servers/file_host/src/handlers/jobs.rs"
   ],
   "chose": "An outcome read in mail says so with an explicit optional `source: \"mail\"` on the record's `outcome` event, absent on every outcome the phone records, agreed with JOBMAIL-UI; its id stays the routine's `mail-<message id>`, which makes a re-read the same event.",
   "options": [
@@ -13,6 +14,6 @@
     "a separate table for mail outcomes"
   ],
   "gray": "The phone's JobEvent decode must accept the optional key before home serves one; JOBMAIL-UI's Worker and phone change ship first.",
-  "undo": "Remove `source` from Event::Outcome and from keep_outcome's body; no stored event carries it until a mail outcome is recorded.",
-  "refs": ["#3789", "server#1415"]
+  "undo": "Stop writing `source` in mail_outcome's body and drop `GET /jobs?source=mail`, jobs_repo::from_mail and Writer::Mail. Keep `Event::Outcome.source` readable once any mail outcome is recorded: Event denies unknown fields, so removing it then would make the stored ones unreadable.",
+  "refs": ["#3789", "#3791", "server#1415"]
 }
