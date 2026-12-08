@@ -1,0 +1,18 @@
+{
+  "id": "C1920",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/words.ts",
+    "some-ui:apps/www/src/landing/__tests__/show.test.ts"
+  ],
+  "chose": "The Android feature opens on the walk's still 09 (the Interview tab, sharp at 1080x1920) and its demo is the cut stop-3, the interview week, 20.2 s, both already made by the producer for the show (show-faces.ts from the Jobs walkthrough's render), so nothing new is captured. Its two-line caption quotes that chapter's first two narration lines, which the owner read for the walkthrough, and show.test holds them equal.",
+  "options": [
+    "reuse the show's still 09 and cut stop-3, quoting the walkthrough's chapter",
+    "capture a new still and cut through Snips for the feature",
+    "write a new caption for the feature"
+  ],
+  "gray": "Which screen and which clip stand for the whole app is a look the owner sees first on the page; the brief asked to reach inward for an existing still.",
+  "undo": "Point the Android feature's still and clip at other keys from the show (show.ts) and change its lines and the show.test quote check together.",
+  "refs": ["#3792"]
+}
