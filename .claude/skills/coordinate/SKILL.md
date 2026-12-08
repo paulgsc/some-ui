@@ -112,13 +112,12 @@ One sequence, the same for a branch or a bucket:
 4. **The worker sends `reviewed <repo>#<n> <40-char sha>`** and stops pushing.
 5. **On the PR's turn the coordinator** marks it ready, then updates it to `main` if behind,
    then arms auto-merge, in that order, so the one CI run is on the head that merges and sees
-   a ready PR. Ready comes first: a run starts with the PR's state at its event, so an update
-   a moment before ready starts a run that reads `draft` and skips every job, and the ready
-   event's run can be cancelled by the update's (#3794, Dec 8: update and ready two seconds
-   apart left the head with no real run, and nothing could merge it until main moved).
-   Admission (below) applies to step 5 as a whole, before the update. Under strict up-to-date,
-   update one ready PR at a time: each merge puts the others behind, so updating several at
-   once spends a run on each that the next merge throws away.
+   a ready PR. Ready comes first: each event's run reads the PR as it was at that event, and
+   a later run cancels an earlier one, so the run that survives is the last event's, and it
+   must read the PR as ready (#3794, Dec 8: an update two seconds before ready left the head
+   with only a run that read `draft` and skipped every job, and nothing could merge it until
+   main moved). Admission (below) applies to step 5 as a whole, before the update, and only one
+   PR per repo is updated at a time (below, "While running").
 
 Marking ready also starts a second Codex review of the same head. If it raises a real finding,
 the coordinator disables auto-merge until the finding is answered or fixed, so no known defect
@@ -140,8 +139,8 @@ default (owner, #2814 Nov 10; measurements on #2833).
   (#2814, Nov 13: #2916 waited 30 minutes behind 7–13 queued runs).
 - A PR that is waiting on review, on a dependency or on the owner holds no slot.
 - Both repos require branches to be up to date. Update a PR once, when it takes its repo's slot
-  (reviewed), never on every merge: update it, mark it ready, then arm auto-merge (above,
-  "Review before CI", step 5).
+  (reviewed), never on every merge: mark it ready, update it if behind, then arm auto-merge
+  (above, "Review before CI", step 5).
 - Merge first whichever PR is first reviewed, unless the critical path says
   otherwise. Up to date makes server merges serial in practice, so set their order explicitly
   (#2885, Nov 11).
