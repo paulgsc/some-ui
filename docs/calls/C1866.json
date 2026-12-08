@@ -1,0 +1,21 @@
+{
+  "id": "C1866",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/clock/day-said.tsx",
+    "apps/www/src/components/clock/heard-sheet.tsx",
+    "apps/www/src/lib/clock/day-hearing.ts",
+    "apps/www/src/lib/clock/heard-kept.ts",
+    "apps/www/src/lib/home-hearing/index.ts"
+  ],
+  "chose": "Say your day sits at the foot of Today and of each day before it, never on a day ahead: the take pattern's button records a day said, and each take said for that day opens Here's what I heard. Opening it asks home to hear the take next and waits on its rows as the shop's hunch does, through one shared wait (lib/home-hearing, the shop's moved there and made generic over what each kind reads). While home hasn't heard it the sheet says so, and once the wait runs out, or home couldn't say, it offers Ask again. Home's rows are lines to tick, as Fill in's are; a missing start or end is a button the owner taps to give, never a time shown as if heard. A kept line leaves that take's list for good, by a mark kept on the phone beside the records, so the sheet opened again offers only the rest; a lost mark offers its line again, and nothing kept is touched.",
+  "options": [
+    "the section at the foot of each day not ahead, the sheet per take, as above",
+    "one Say it button on the Now bar, for today only",
+    "keep every heard line as soon as home reads it, with an undo"
+  ],
+  "gray": "It decides where the owner says their day and how what home heard comes back to them, which they see on Today. CLK9's spec says the tick is the only write, but not where Say it lives or how an incomplete line asks for its piece.",
+  "undo": "Move or drop DaySaid in components/clock/index.tsx; the sheet, the waits and the marks stand alone. What was kept stays on record as said.",
+  "refs": ["#3703", "#3712"]
+}

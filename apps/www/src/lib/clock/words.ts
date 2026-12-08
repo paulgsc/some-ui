@@ -592,6 +592,45 @@ export const CLOCK_WORDS = {
     unsaved: (saved: number, unsaved: number): string =>
       `${saved === 0 ? "" : `Saved ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be saved as ${unsaved === 1 ? "it stands" : "they stand"}: check ${unsaved === 1 ? "its" : "their"} times.`,
   },
+  /** A day said aloud (CLK9): Say your day, and Here's what I heard. */
+  said: {
+    title: "Say your day",
+    hint: "Say what you slept, worked, drove or practised. Home hears it, and you choose what Clock keeps.",
+    say: "Say it",
+    full: "This phone keeps no more days said. Each one home has is kept there.",
+    open: (at: string): string => `What you said at ${at}`,
+    waiting: "Home is hearing it…",
+    held: "Home has it and hasn't heard it yet.",
+    going: "It hasn't reached home yet.",
+    failed: "Home couldn't say what it heard just now.",
+    unheard: "Home couldn't make out words in it.",
+    askAgain: "Ask again",
+    sheetTitle: "Here's what I heard",
+    nothing: "Home heard nothing it could put on your day.",
+    unread: "I didn't catch:",
+    tick: "Keep this",
+    kept: "Kept",
+    from: "From",
+    until: "Until",
+    which: "Which practice",
+    span: (what: string, from: string | null, until: string | null): string =>
+      from === null
+        ? `${what} until ${until ?? "?"}`
+        : until === null
+          ? `${what} from ${from}`
+          : `${what} ${from}–${until}`,
+    minutes: (what: string, minutes: number): string =>
+      `${what}, ${counted(minutes, "minute")}`,
+    shift: (from: string, until: string): string =>
+      `Your shift ${from}–${until}`,
+    now: (what: string, from: string): string => `${what} since ${from}`,
+    needs: "Give what's missing to keep it.",
+    order: "Its end comes before its start: check its times.",
+    saved: (n: number): string =>
+      n === 0 ? "Nothing ticked, nothing kept" : `Kept ${counted(n, "line")}`,
+    unsaved: (saved: number, unsaved: number): string =>
+      `${saved === 0 ? "" : `Kept ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be kept as ${unsaved === 1 ? "it stands" : "they stand"}: give what's missing, or check the times.`,
+  },
   /** Why something said wasn't kept; what was typed stays in its field. */
   notKept: (why: Refusal): string => REFUSED[why],
 } as const

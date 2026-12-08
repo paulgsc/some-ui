@@ -274,8 +274,12 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/correct.ts",
         "apps/www/src/lib/clock/keeping.ts",
         "apps/www/src/lib/clock/day.ts",
+        "apps/www/src/lib/clock/day-hearing.ts",
+        "apps/www/src/lib/clock/day-hearing-home.ts",
         "apps/www/src/lib/clock/facts.ts",
         "apps/www/src/lib/clock/fold.ts",
+        "apps/www/src/lib/clock/heard-day.ts",
+        "apps/www/src/lib/clock/heard-kept.ts",
         "apps/www/src/lib/clock/nudge.ts",
         "apps/www/src/lib/clock/observed.ts",
         "apps/www/src/lib/clock/over-time.ts",
@@ -302,7 +306,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/study-nudge/plan-next.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, and how far off its guesses run and the moves it proposes (CLK11). Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
+      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), and a day said aloud and what home heard in it (CLK9). Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [
@@ -391,9 +395,12 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "a conversation essay's record and the previews it offers, and the owner's picks on them (HOST16, #3558): only the Android app's Studio shows Previews and keeps a pick on home (src/routes/_dashboard/_apk/journal/previews.tsx, src/lib/home-link)",
     },
     {
-      modules: ["apps/www/src/lib/shop-home/**"],
+      modules: [
+        "apps/www/src/lib/shop-home/**",
+        "apps/www/src/lib/home-hearing/**",
+      ],
       profiles: [MOBILE_PROFILE],
-      why: "KPLAY's shop asks home to look a hunch up (KP4, #2853): only the Android app's Korean offers the hunch door (src/components/player/session-viewport.tsx, src/lib/home-link)",
+      why: "KPLAY's shop asks home to look a hunch up (KP4, #2853), and the wait on home's hearing it shares with Clock's day said aloud (CLK9): only the Android app's Korean offers the hunch door, and only the Android app has Clock (src/components/player/session-viewport.tsx, src/lib/home-link)",
     },
     {
       modules: ["packages/video-render/src/feedback.ts"],

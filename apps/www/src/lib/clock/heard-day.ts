@@ -17,8 +17,9 @@ import { assertNever } from "@some-ui/core-utils"
 
 import type { Answer } from "@/lib/clock/correct"
 import type { Saying } from "@/lib/clock/day"
+import { minuteOf } from "@/lib/clock/time"
 import type { Day, Minute, PracticeId, Span } from "@/lib/clock/types"
-import { DAY } from "@/lib/clock/types"
+import { DAY, dayOf } from "@/lib/clock/types"
 import type { DayRow, HeardKind } from "@/lib/home-link/day-heard"
 
 /** A kind said over a span or now, but practice, which also names which. */
@@ -67,7 +68,7 @@ const PRACTICE_WORDS: ReadonlyArray<
 > = [
   ["topik", ["topik", "korean"]],
   ["rust-rounds", ["rust"]],
-  ["interview", ["interview", "interviews"]],
+  ["interview", ["interview", "interviews", "interviewing"]],
 ]
 
 /**
@@ -152,6 +153,46 @@ export function offersOf(
       }
     }
   })
+}
+
+/**
+ * Why `offer` isn't ready to keep: a piece is missing (a start, an end,
+ * which practice), or its times are all given but end at or before they
+ * start; null when it is ready.
+ */
+export function notReady(offer: Offer): "missing" | "order" | null {
+  if (readyOf(offer) !== null) return null
+  const { draft } = offer
+  switch (draft.k) {
+    case "span": {
+      return draft.from === null || draft.until === null ? "missing" : "order"
+    }
+    case "practice": {
+      if (draft.practice === null || draft.from === null) return "missing"
+      return draft.minutes === null && draft.until === null
+        ? "missing"
+        : "order"
+    }
+    case "shift": {
+      return "order"
+    }
+    case "now": {
+      return "missing"
+    }
+    default: {
+      return assertNever(draft)
+    }
+  }
+}
+
+/**
+ * The minute of `day` a take recorded at `recordedAt` was said, which home
+ * needs to place a check-in; null for a day said on another day, which can
+ * hold no check-in.
+ */
+export function saidAt(recordedAt: string, day: Day): number | null {
+  const m = minuteOf(new Date(recordedAt))
+  return Number.isNaN(m) || dayOf(m) !== day ? null : m - day * DAY
 }
 
 const VIA = "voice" as const

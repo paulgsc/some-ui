@@ -491,6 +491,20 @@ describe("the take button, row and list", () => {
     expect(takeButton()).toHaveTextContent(W.button.ready)
   })
 
+  it("shows no Let go at all, not a dead one, under a pattern with none (CLK9)", async () => {
+    const on = phone()
+    const { pattern, store } = screenOn(on, { ...ONE, letGo: "none" })
+    render(<Screen pattern={pattern} store={store} />)
+    fireEvent.click(takeButton())
+    await pass(2_100)
+    fireEvent.click(live())
+    await pass(0)
+    expect(
+      screen.queryByRole("button", { name: W.rowLabel(W.letGo, 2_000) })
+    ).toBeNull()
+    expect(screen.getAllByRole("listitem")).toHaveLength(1)
+  })
+
   it("plays a take and stops it, and a tap that starts a take stops what plays", async () => {
     const on = phone()
     render(<Screen {...screenOn(on)} />)

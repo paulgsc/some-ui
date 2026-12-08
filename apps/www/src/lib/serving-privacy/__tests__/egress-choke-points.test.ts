@@ -228,6 +228,10 @@ const HOME_LINK_CALLERS = new Set([
   // affordances it counts, a window at a time, each time a day opens. It
   // sends nothing of the phone's but the window and the affordances.
   "lib/clock/sittings-home.ts",
+  // LA8 (CLK9): Clock, which asks home to hear a day said next and reads
+  // home's rows of it while the owner waits. It sends nothing of the phone's
+  // but the note's id and, for a day said that day, the minute it was said.
+  "lib/clock/day-hearing-home.ts",
   // LA8 (SFEED12): a template's preview, which asks home to make one, reads
   // the newest, and asks for its video a part at a time on Watch.
   "lib/template-preview/index.ts",
@@ -1238,7 +1242,7 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from the fast-track but one POST of /voice-notes/:id/fast-track, and only the shop asks it (KP4)", () => {
+  it("sends nothing from the fast-track but one POST of /voice-notes/:id/fast-track, and only the shared wait's callers ask it: the shop and Clock's day (KP4, CLK9)", () => {
     expect(sendCalls(FAST_TRACK, read(FAST_TRACK))).toEqual(FAST_TRACK_SENDS)
     expect(read(FAST_TRACK)).toContain("/fast-track`")
     const callers = sourceFiles()
@@ -1248,7 +1252,11 @@ describe("LA8: the phone reaches home through one module", () => {
           read(f)
         )
       )
-    expect(callers).toEqual(["lib/shop-home/hear.ts", "lib/shop-home/index.ts"])
+    expect(callers).toEqual([
+      "lib/clock/day-hearing-home.ts",
+      "lib/home-hearing/index.ts",
+      "lib/shop-home/index.ts",
+    ])
   })
 
   it("sends nothing from the read of a take's words but one GET of /voice-notes/:id/heard, and only Studio's idea answers, Rust Rounds' week, Studio's Spoken and the shop read it (IH1, RR13, W5, KP4)", () => {
@@ -1267,7 +1275,7 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from the read of a day said but one GET of /voice-notes/:id/day, and only Clock's reading of a day said names it (CLK9)", () => {
+  it("sends nothing from the read of a day said but one GET of /voice-notes/:id/day, and only Clock's reading of a day said and its waits name it (CLK9)", () => {
     expect(sendCalls(DAY_READ, read(DAY_READ))).toEqual(DAY_SENDS)
     expect(read(DAY_READ)).toContain("/day`")
     const readers = sourceFiles()
@@ -1275,7 +1283,10 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/day-heard"|from "@\/lib\/home-link\/day-heard"/.test(read(f))
       )
-    expect(readers).toEqual(["lib/clock/heard-day.ts"])
+    expect(readers).toEqual([
+      "lib/clock/day-hearing-home.ts",
+      "lib/clock/heard-day.ts",
+    ])
   })
 
   it("sends nothing from the routine's read but one GET /routine/files and one PUT /routine/opened", () => {
