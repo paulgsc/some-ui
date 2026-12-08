@@ -29,12 +29,12 @@ Codex: `chatgpt-codex-connector` reviews on open, ready-for-review or an explici
 A PR stays a draft until a covered head (above) is reviewed: its independent review and Codex
 clean, or settled under the review-round cap (below), with the fresh-context coverage comment
 standing in when Codex has no credits. Ask Codex on the draft with an `@codex review` comment;
-it reviews a draft when mentioned. Batch the fixes into one push. Then mark it ready once, update
-the branch if it is behind, and arm auto-merge where a standing grant allows it (below,
-"Auto-merge"), in that order; in a choir the coordinator does those three (the owner, 2026-12-08). A some-ui
-draft runs only CI Gate (`pr.yml`), so draft pushes cost little: ready-for-review is what spends
-runners. Never mark ready to get CI first and review second. Marking ready starts a second
-Codex review of the same head: if it raises a real finding, disable auto-merge until the finding
+it reviews a draft when mentioned. Batch the fixes into one push. Then mark it ready once,
+update the branch if it is behind, and arm auto-merge where a standing grant allows it
+(below, "Auto-merge"), in that order; in a choir the coordinator does those three (the owner,
+2026-12-08). A some-ui draft runs only CI Gate (`pr.yml`), so draft pushes cost little:
+ready-for-review is what spends runners. Never mark ready to get CI first and review second.
+Marking ready starts a second Codex review of the same head: if it raises a real finding, disable auto-merge until the finding
 is answered or fixed, and count a fix it forces as a second run.
 
 ## A line-justification pass before green
