@@ -144,7 +144,9 @@ export const LANDING_WORDS: LandingWords = {
     {
       id: "android",
       kicker: "On my phone",
-      title: "The Android app I built for myself",
+      // Its own heading, not the show's episode title: a reader hears each
+      // episode once (no-egress.spec).
+      title: "Interview practice in my Android app",
       // The interview week's chapter of the Jobs walkthrough, quoted
       // (apps/www/tests/walk/jobs-walkthrough.json; show.test holds them equal).
       lines: [

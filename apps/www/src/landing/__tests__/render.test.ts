@@ -467,6 +467,12 @@ describe("renderLanding", () => {
     }
   })
 
+  it("heads each feature in words of its own, never an episode's title, so a reader hears each episode once", () => {
+    const episodes = new Set(EPISODES.map((e) => e.title))
+    for (const f of LANDING_WORDS.features)
+      expect(episodes.has(f.title)).toBe(false)
+  })
+
   it("offers a feature's demo only where the build carries its clip, and its still as a picture", () => {
     const android = LANDING_WORDS.features.find((f) => f.id === "android")
     const demo = android?.actions.find((a) => a.kind === "demo")
