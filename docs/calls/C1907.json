@@ -1,0 +1,19 @@
+{
+  "id": "C1907",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "server:docs/identity.md",
+    "server:crates/db/jobs/src/lib.rs",
+    "server:apps/servers/file_host/src/handlers/jobs.rs"
+  ],
+  "chose": "Privacy invariant 16 is amended for the owner's ask (\"that routine needs to update the mailbox, then home needs to pull from the mailbox, so it updates the job record\"): the Jobs record holds what the owner recorded and, as `outcome` events with `source: \"mail\"` only, what their own routine read in their mail, written by a third named writer, the mailbox poller, under the same append-only rules and checks, recorded only against an application held, withdrawable by `outcome-withdrawn`, and announced nowhere.",
+  "options": [
+    "amend invariant 16 with a named third writer for mail outcomes only",
+    "keep the invariant; the phone imports outcome files into its own log",
+    "a separate table for mail outcomes"
+  ],
+  "gray": "The record no longer holds only what the owner said: a mail outcome is the routine's reading, which the owner can take back but did not write.",
+  "undo": "Revert invariant 16's wording and remove keep_outcome; recorded mail outcomes stay, marked by `source`, and the owner can withdraw each.",
+  "refs": ["#3789", "server#1415"]
+}
