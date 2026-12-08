@@ -1,12 +1,15 @@
 /**
  * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
  * its undo, a shift or a day off, an appointment or errand and its removal,
- * and the answer to a proposed move of a guess (CLK11).
+ * the answer to a proposed move of a guess (CLK11), and a row of a day said
+ * aloud, once ticked (CLK9).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
  * it, as each is a whole record.
  */
+import { assertNever } from "@some-ui/core-utils"
+
 import type { Answer, Planned } from "@/lib/clock/correct"
 import {
   outcomeOf,
@@ -14,6 +17,7 @@ import {
   skipRecords,
   undoRecords,
 } from "@/lib/clock/correct"
+import { checkInRecord } from "@/lib/clock/day"
 import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
 import {
   eventRecord,
@@ -22,6 +26,7 @@ import {
   shiftRecord,
 } from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
+import type { Ready } from "@/lib/clock/heard-day"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -30,6 +35,7 @@ import { seasonGames } from "@/lib/clock/season-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
 import type { ClockEvent, Day, Skip, Tune } from "@/lib/clock/types"
+import { dayOf } from "@/lib/clock/types"
 
 export type Kept = ReturnType<typeof keepClockRecord>
 
@@ -98,3 +104,30 @@ export const keepTune = (
   proposal: Proposal,
   decision: Tune["decision"]
 ): Kept => keepAll([tuneRecord(proposal, decision, stampNow())])
+
+/**
+ * Keeps a ticked row of a day said aloud (CLK9): a span as Fill in keeps one
+ * (exactly the span, nothing beside it touched), the day's shift as
+ * corrected, or a check-in said now.
+ */
+export function keepHeard(ready: Ready): Kept {
+  switch (ready.k) {
+    case "span": {
+      return keepAnswer(
+        ready.answer,
+        dayOf(ready.answer.since),
+        null,
+        "span-only"
+      )
+    }
+    case "shift": {
+      return keepShift(ready.day, { k: "shift", span: ready.span })
+    }
+    case "now": {
+      return keepAll([checkInRecord(ready.saying, clockRecords(), stampNow())])
+    }
+    default: {
+      return assertNever(ready)
+    }
+  }
+}

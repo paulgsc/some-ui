@@ -44,6 +44,7 @@ import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import type { Asking } from "./correct-sheet"
 import { CorrectSheet } from "./correct-sheet"
+import { DaySaid } from "./day-said"
 import { FillSheet } from "./fill-sheet"
 import { NowSheet } from "./now-sheet"
 import { useClockKnown } from "./use-known"
@@ -155,6 +156,7 @@ const DayCard = ({
   onReplan,
   onAsk,
   onFill,
+  onSaid,
 }: {
   view: DayView
   offset: number
@@ -164,6 +166,8 @@ const DayCard = ({
   onReplan: () => void
   onAsk: (asking: Asking) => void
   onFill: () => void
+  /** What the day says once something said aloud is kept. */
+  onSaid: (said: string) => void
 }): JSX.Element => {
   const { world, kept } = view
   const blocks = blocksOf(view)
@@ -264,6 +268,7 @@ const DayCard = ({
         </ol>
       </section>
       {held !== null && <HeldUpLines h={held} today={today} />}
+      {view.when !== "future" && <DaySaid day={view.day} onSaved={onSaid} />}
     </article>
   )
 }
@@ -340,6 +345,7 @@ export const ClockToday = ({
           onReplan={onReplan}
           onAsk={setAsking}
           onFill={() => setFilling(fillLines(view))}
+          onSaid={setSaid}
         />
       </div>
       <PageControls

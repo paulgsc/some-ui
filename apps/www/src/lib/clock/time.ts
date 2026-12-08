@@ -29,6 +29,11 @@ export function dateOf(day: Day): Date {
   return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate())
 }
 
+/** `day` as an ISO date, `YYYY-MM-DD`: what a day said for Clock is about (CLK9). */
+export function isoDateOf(day: Day): string {
+  return new Date(EPOCH_UTC + day * DAY_MS).toISOString().slice(0, 10)
+}
+
 /** The instant the wall clock shows `m` on this phone (the earlier, in an hour the clocks repeat). */
 export function instantOf(m: Minute): Date {
   const at = dateOf(dayOf(m))

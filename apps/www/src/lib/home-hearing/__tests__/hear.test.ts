@@ -1,16 +1,20 @@
-import type { HeardAnswer } from "@some-ui/voice-capture"
+/**
+ * A voice note heard by home while a screen waits (KP4, CLK9): the shop's
+ * hunch and Clock's day each read their own reading through one wait.
+ */
 import { describe, expect, it } from "vitest"
 
+import type { HearPorts, Reading } from "@/lib/home-hearing"
+import { hearOnHome } from "@/lib/home-hearing"
 import type { FastTracked } from "@/lib/home-link/fast-track"
-import { hearOnHome } from "@/lib/shop-home/hear"
 
 const TIMING = { pollMs: 5, deadlineMs: 20 }
 const LIVE = new AbortController().signal
 
 function ports(
   tracks: Array<FastTracked>,
-  heards: Array<HeardAnswer>
-): { ports: Parameters<typeof hearOnHome>[1]; tracked: () => number } {
+  heards: Array<Reading<string>>
+): { ports: HearPorts<string>; tracked: () => number } {
   let clock = 0
   let tracked = 0
   return {
@@ -19,7 +23,7 @@ function ports(
         tracked += 1
         return Promise.resolve(tracks.shift() ?? "asked")
       },
-      heard: () => Promise.resolve(heards.shift() ?? { kind: "notYet" }),
+      read: () => Promise.resolve(heards.shift() ?? { kind: "notYet" }),
       wait: (ms): Promise<void> => {
         clock += ms
         return Promise.resolve()
@@ -30,19 +34,19 @@ function ports(
   }
 }
 
-describe("a spoken hunch heard on home", () => {
+describe("a take heard on home", () => {
   it("asks home to hear the take next until it holds it, then reads its words", async () => {
     const { ports: p, tracked } = ports(
       ["notHeld", "asked"],
       [
         { kind: "notHeld" },
         { kind: "notYet" },
-        { kind: "heard", text: "where's my phone" },
+        { kind: "heard", value: "where's my phone" },
       ]
     )
     expect(await hearOnHome("n1", p, LIVE, TIMING)).toEqual({
       kind: "heard",
-      words: "where's my phone",
+      value: "where's my phone",
     })
     expect(tracked()).toBe(2)
   })

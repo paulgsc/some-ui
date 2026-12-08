@@ -9,7 +9,7 @@
  * keeps any of them as Clock records. It has no Let go: the take is the
  * owner's words, and home keeps it. Phone-only (`build.paths.ts`).
  */
-import { patternDesk } from "@/lib/takes-desk"
+import { patternDesk, patternPort } from "@/lib/takes-desk"
 
 import { DAY_TAKE_MAX_MS, DAY_TAKES_MAX } from "./budget"
 
@@ -26,3 +26,11 @@ const desk = patternDesk({
 export const sweepDayTakes = desk.sweep
 /** The desk, for the copy home (`lib/home-link/voice-copy`). */
 export const dayTakesDesk = desk
+
+let port: ReturnType<typeof patternPort> | null = null
+
+/** The phone's days said for Clock, as Clock's Today takes them. */
+export function phoneDayTakes(): ReturnType<typeof patternPort> {
+  port ??= patternPort(desk)
+  return port
+}

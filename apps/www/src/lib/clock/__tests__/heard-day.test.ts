@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest"
 
 import type { Draft, Offer } from "@/lib/clock/heard-day"
-import { offersOf, practiceOf, readyOf } from "@/lib/clock/heard-day"
+import { offersOf, practiceOf, readyOf, saidAt } from "@/lib/clock/heard-day"
+import { isoDateOf } from "@/lib/clock/time"
 import { DAY } from "@/lib/clock/types"
 import type { DayRow } from "@/lib/home-link/day-heard"
 
@@ -211,5 +212,22 @@ describe("CLK9: an activity home heard names Clock's practice, or none", () => {
     ["frustration journaling", null],
   ])("%s", (activity, practice) => {
     expect(practiceOf(activity)).toBe(practice)
+  })
+})
+
+describe("CLK9: the day a note is about, and when on it it was said", () => {
+  it("names a Clock day by its ISO date: day 0 is Monday 1 January 2024", () => {
+    expect(isoDateOf(0)).toBe("2024-01-01")
+    expect(isoDateOf(1072)).toBe("2026-12-08")
+  })
+
+  it("gives the minute of the day a take was said on it, and none for another day", () => {
+    const local = (day: number, hh: number, mm: number): string => {
+      const at = new Date(2024, 0, 1 + day, hh, mm)
+      return at.toISOString()
+    }
+    expect(saidAt(local(TUE, 21, 30), TUE)).toBe(21 * 60 + 30)
+    expect(saidAt(local(TUE + 1, 7, 0), TUE)).toBeNull()
+    expect(saidAt("not a time", TUE)).toBeNull()
   })
 })
