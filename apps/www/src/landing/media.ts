@@ -116,6 +116,7 @@ export function mp4Seconds(bytes: Uint8Array): number | null {
   const mvhd = moov === undefined ? undefined : child(bytes, moov, "mvhd")
   if (mvhd === undefined) return null
   const version = bytes[mvhd.body] ?? 0
+  if (version > 1) return null
   const [scaleAt, durationAt] =
     version === 1
       ? [mvhd.body + 20, mvhd.body + 24]
@@ -125,7 +126,14 @@ export function mp4Seconds(bytes: Uint8Array): number | null {
     version === 1
       ? u32(bytes, durationAt) * 0x100000000 + u32(bytes, durationAt + 4)
       : u32(bytes, durationAt)
-  if (scale === 0 || durationAt + (version === 1 ? 8 : 4) > mvhd.end)
+  // A duration of 0 (a fragmented file) or all ones (unknown) says nothing.
+  const unknown = version === 1 ? 0xffffffff * 0x100000001 : 0xffffffff
+  if (
+    scale === 0 ||
+    duration === 0 ||
+    duration === unknown ||
+    durationAt + (version === 1 ? 8 : 4) > mvhd.end
+  )
     return null
   return duration / scale
 }

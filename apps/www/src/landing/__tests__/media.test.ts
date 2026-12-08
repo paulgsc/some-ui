@@ -136,6 +136,23 @@ describe("mp4Seconds", () => {
     )
   })
 
+  it("reads nothing from a header that ends before its duration, says none, or is of an unknown version", () => {
+    const head = [u32(0), u32(0), u32(0), u32(1000)].flat()
+    expect(mp4Seconds(movie(head))).toBeNull()
+    const none = [...head, ...u32(0), ...new Array<number>(80).fill(0)]
+    expect(mp4Seconds(movie(none))).toBeNull()
+    const unknown = [
+      ...head,
+      ...u32(0xffffffff),
+      ...new Array<number>(80).fill(0),
+    ]
+    expect(mp4Seconds(movie(unknown))).toBeNull()
+    const v2 = [[2, 0, 0, 0], u32(0), u32(0), u32(1000), u32(5000)].flat()
+    expect(
+      mp4Seconds(movie([...v2, ...new Array<number>(80).fill(0)]))
+    ).toBeNull()
+  })
+
   it("reads nothing from a file with no header, or a timescale of 0", () => {
     expect(mp4Seconds(mp4(trak("vide", 1080, 1920)))).toBeNull()
     expect(mp4Seconds(new Uint8Array())).toBeNull()

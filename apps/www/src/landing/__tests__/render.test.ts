@@ -77,6 +77,19 @@ const MEDIA: LandingMedia = new Map([
   [LANDING_WORDS.gaps[0].visual, { width: 800, height: 600 }],
   [PHOTO, null],
 ])
+/** A build that carries every asset the page names, so every link is drawn. */
+const full = renderLanding(
+  resume,
+  landingMochi(),
+  LANDING_WORDS,
+  new Map(
+    landingMediaKeys(LANDING_WORDS, EPISODES).map((key) => [
+      key,
+      key === PHOTO ? null : { width: 1080, height: 1920 },
+    ])
+  ),
+  EPISODES
+)
 const withMedia = renderLanding(
   resume,
   landingMochi(),
@@ -402,7 +415,7 @@ describe("renderLanding", () => {
   })
 
   it("puts no link or control on a card but a feature's proof or demo (C1065, moved by C1919)", () => {
-    const cards = [...withMedia.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(
+    const cards = [...full.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(
       ([card]) => card
     )
     const features = cards.filter((card) =>
@@ -415,6 +428,12 @@ describe("renderLanding", () => {
     const proofs = LANDING_WORDS.features.flatMap((f) =>
       f.actions.flatMap((a) => (a.kind === "proof" ? [a.href] : []))
     )
+    for (const f of LANDING_WORDS.features) {
+      const card = features.find((c) => c.includes(`data-feature="${f.id}"`))
+      expect(card).toBeDefined()
+      if (f.actions.some((a) => a.kind === "demo"))
+        expect(card).toContain(" data-demo ")
+    }
     for (const card of features) {
       expect(card).not.toMatch(/<button|controls/)
       for (const [a] of card.matchAll(/<a\b[^>]*>/g))
@@ -645,18 +664,6 @@ describe("renderLanding", () => {
 
   it("renders no script of its own (the template's one enhancement aside, C1422) and links nowhere but GitHub, mail and its own résumé", () => {
     // Built with every asset it names, so the demo's link is drawn too.
-    const full = renderLanding(
-      resume,
-      landingMochi(),
-      LANDING_WORDS,
-      new Map(
-        landingMediaKeys(LANDING_WORDS, EPISODES).map((key) => [
-          key,
-          key === PHOTO ? null : { width: 1080, height: 1920 },
-        ])
-      ),
-      EPISODES
-    )
     expect(full).toContain(" data-demo ")
     const html = page + full + renderLandingHead()
     expect(html).not.toMatch(/<script/i)
