@@ -92,24 +92,32 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
 
 ### Review before CI (the owner, 2026-12-08)
 
-The owner, close paraphrase: a pull request stays a draft until its independent review and
-Codex are both clean; then it is set to auto-merge, and since CI is almost always green it
-merges by itself. A run spent on a head that review then changes is a wasted runner. On Dec 7
-the choir did the reverse: server workflows ran the full Rust CI on every draft push (#1407
-pushed 23 times as a draft), and workers marked PRs ready, which starts CI, and only then took
-Codex's findings, so each fix ran CI again.
+The owner, close paraphrase, in the coordinator session of Dec 8 (#3790): a pull request stays
+a draft until its independent review and Codex are clean; then it is set to auto-merge, and
+since CI is almost always green it merges by itself. A run spent on a head that review then
+changes is a wasted runner. On Dec 7 the choir did the reverse: server workflows ran the full
+Rust CI on every draft push (server#1407 pushed 23 times as a draft), and workers marked PRs
+ready, which starts CI, and only then took Codex's findings, so each fix ran CI again.
 
-- Put this order in every brief, in these words: draft; fresh-context review of each commit;
-  `@codex review` as a comment on the draft (it reviews a draft when mentioned); fixes batched
-  and pushed together; ready for review only once both are clean on the same head; then send
-  the coordinator the head. Never "waiting on CI, then Codex".
-- A draft runs no heavy CI in either repo: some-ui's `pr.yml` runs only CI Gate on a draft,
-  and server's workflows skip their jobs on a draft (CI-DRAFT, Dec 8). Pushing a draft is
-  cheap; marking it ready is the one CI run.
-- The coordinator arms auto-merge as soon as a head is reviewed and up to date, and lets
-  CI run under it. Don't hold a reviewed PR back for green before arming.
-- A fix after ready (a Codex finding missed on the draft, a red check) is a second run:
-  count it, and say in the PR why the draft's review missed it.
+One sequence, the same for a branch or a bucket:
+
+1. **Settle on the branch** (below, "Buckets"): a fresh-context review of every commit, every
+   fix, the local checks.
+2. **Open a draft.** In some-ui a draft runs only CI Gate, so this needs no admission. Server
+   workflows run their full CI on a draft until CI-DRAFT's server PR lands; until then a server
+   worker pushes once, to open the draft.
+3. **Codex on the draft:** comment `@codex review` (it reviews a draft when mentioned). Batch
+   the fixes into one push, and give that delta its own fresh-context review. The head is
+   reviewed when both are clean, or settled under the review-round cap (steward skill); when
+   Codex has no credits, the fresh-context coverage comment stands for it (below, "Buckets").
+4. **The worker sends `reviewed <repo>#<n> <40-char sha>`** and stops pushing.
+5. **On the PR's turn the coordinator** updates it to `main` if behind, marks it ready, and
+   arms auto-merge, in that order, so the one CI run is on the head that merges. Marking ready
+   is what spends runners, so the admission rules below apply to it.
+
+Marking ready also starts a second Codex review of the same head. That is expected: a finding
+it raises is answered, or fixed as a second run that the PR names and counts. A red check from a
+flake or the runner pool is re-run once, as before, not counted against the review.
 
 ### Admission by free runners
 
@@ -117,16 +125,16 @@ The bottleneck is GitHub's shared runner pool, not the number of open PRs. A PR 
 jobs has already freed n−k runners, so admitting one PR per repo is the worst case, not a safe
 default (owner, #2814 Nov 10; measurements on #2833).
 
-- Admit a worker's `ready` branch to CI only when no job is queued in either repo.
-- A PR that is ready (green and reviewed), or reviewed and docs-only (the coordinator's call,
-  Nov 13), skips that check: it takes its repo's next merge slot (below, "While running"),
+- Mark a reviewed draft ready (its CI run) only when no job is queued in either repo.
+- A PR that is reviewed and was ready before (a re-run after a merge of `main`), or reviewed and
+  docs-only (the coordinator's call, Nov 13), skips that check: it takes its repo's next merge slot (below, "While running"),
   however long the runner queue. Under sustained load the queue never clears (#2814, Nov 13:
   #2916 waited 30 minutes behind 7–13 queued runs).
 - A PR that is waiting on review, on a dependency or on the owner holds no slot.
 - Both repos require branches to be up to date. Update a PR once, when it takes its repo's slot
-  (green and reviewed), never on every merge: `update_pull_request_branch`, then
-  `enable_pr_auto_merge`.
-- Merge first whichever PR is first green and reviewed, unless the critical path says
+  (reviewed), never on every merge: update it, mark it ready, then arm auto-merge (above,
+  "Review before CI", step 5).
+- Merge first whichever PR is first reviewed, unless the critical path says
   otherwise. Up to date makes server merges serial in practice, so set their order explicitly
   (#2885, Nov 11).
 - Treat real dependencies as edges, not as a global queue. Examples: the ledger step, the
@@ -144,7 +152,8 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 
 - **Settle on the branch.** A branch has its fresh-context review, every fix, and its local
   checks (CLAUDE.md "Pre-commit verification"; server's fmt, clippy ratchet, tests, `sqlx
-prepare`) before it reaches a PR. Review after a PR opens is for the merge delta only.
+prepare`) before it reaches a PR. Once it is a draft PR, Codex reviews it there (above,
+  "Review before CI"); any other review after that is for the merge delta only.
 - **Every commit is reviewed before it is bucketed** (owner, Nov 22: "it has to pass the
   reviews"). A commit added after a branch's review (a fix, a hand-resolved merge of `main`, the
   coordinator's own fix on the bucket) gets its own fresh-context review of that delta first. The
@@ -310,15 +319,15 @@ prepare`) before it reaches a PR. Review after a PR opens is for the merge delta
   `git fetch origin <branch>:refs/remotes/origin/<branch>` (#3514).
 - Before a some-ui PR, run the whole `www` vitest suite, not only the folders you touched
   (#2814, Nov 9).
-- When your branch is ready, send the coordinator `ready <name> <repo> <branch>`, and open the
-  PR only once you are admitted (#2823).
-- Review on the draft, before CI: a fresh-context review of each commit and `@codex review`
-  as a comment on the draft. Batch fixes into one push. Mark ready only once both are clean on
-  that head (above, "Review before CI").
+- When your branch is settled, open it as a draft and comment `@codex review` on it. A server
+  draft runs full CI until CI-DRAFT's server PR lands, so there, push once (above, "Review
+  before CI").
+- Batch Codex's fixes into one push, give that delta a fresh-context review, then send the
+  coordinator `reviewed <repo>#<n> <40-char sha>` and stop pushing.
 - Drive your PR green and reviewed. Check its state yourself at least every 20 minutes, not
   only on events (#2823).
 - Send a red check that isn't yours to the coordinator before any re-run (#2823).
-- Never merge. Send the coordinator `ready-to-merge <repo>#<n> <40-char sha>` (#2885).
+- Never merge, and never mark your PR ready: the coordinator does both on its turn (#2885).
 - Never arm auto-merge, and update your branch only when the coordinator says "your turn"
   (#3197, Nov 21).
 - If the owner messages you directly, first tell them you aren't the coordinator and point them
