@@ -51,7 +51,7 @@ pnpm --filter @some-ui/job-desk build
 **What it may do, and nothing else.** Search and read messages in my inbox;
 trash a message as steps 1, 5 and 6 say. It never replies, sends, forwards,
 drafts, labels, archives, marks as spam or read, deletes for good, or
-touches a message in Sent, Drafts or Trash. It trashes single messages,
+changes a message in Sent, Drafts or Trash. It trashes single messages,
 never a thread. A starred message is never trashed. Mail it isn't sure
 about is left exactly as it was: a message it wrongly leaves costs me one
 email; one it wrongly trashes could cost me a job.
@@ -67,7 +67,9 @@ the pass reads of a message stays in this session.
    most 500 messages a day (the rest wait for the next day), and read each.
    Trash each one, except one that names, anywhere in its sender, subject or
    text, the company of any application step 2 found, the skipped ones
-   included: leave that one alone, as a promotion's category can be wrong
+   included, matched loosely: any distinctive word of the company's name,
+   in any case, with Inc, LLC, Ltd, Corporation and the like left out
+   (`Acme` spares mail for `Acme Corporation`). When in doubt, spare it: leave that one alone, as a promotion's category can be wrong
    and a hiring system can write from an address that names no company.
    Only those companies are spared: one I applied to outside these picks
    isn't known to the pass.
@@ -128,6 +130,13 @@ the pass reads of a message stays in this session.
    ```text
    "<company>" after:<YYYY/MM/DD> in:inbox
    ```
+
+   Gather every search's results first, and handle each message once,
+   by its Gmail id, however many searches found it: the title it names
+   decides which application it is about, and that application's limits
+   from step 2 apply (an `offer` is skipped, a `rejected` takes only
+   another rejection). One about an application step 2 didn't list is
+   left. A message is counted at most once in the summary.
 
    Leave alone, unread and uncounted, a message whose outcome is already
    kept: one whose `outcome-mail-<its id>.json` step 2 found in the
