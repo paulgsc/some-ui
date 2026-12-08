@@ -25,7 +25,7 @@ export function lastDelivered(
 
 /**
  * How much of the log the last share of `kind` that arrived covers: its
- * `through`, but never past its own place. A log home restored (`restored`)
+ * `through`, but never past its own place. A log home restored (`home-record`)
  * lacks the events home refused, so a share in it sits earlier than it did.
  */
 export function deliveredThrough(state: JobsState, kind: ShareKind): number {

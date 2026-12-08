@@ -175,6 +175,7 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   showAs: [true, false].map(words.showAs),
   findApplication: [words.findApplication],
   noneMatch: [words.noneMatch],
+  nothingAhead: [words.nothingAhead],
   cantOpenLink: [words.cantOpenLink],
   postingTextLabel: [true, false].map(words.postingTextLabel),
   postingTextHint: [words.postingTextHint],

@@ -409,7 +409,8 @@ For each new file:
      Don't change the rubric yourself.
      An outcome named in any file's `withdrawals` (by its `id`) was taken
      back: said by mistake, or no longer standing. Leave it out of every
-     count and comparison, and say in the summary which were withdrawn.
+     count and comparison, and say in the summary which were withdrawn, a rejection
+     aside.
 
 A pick is known by its fingerprint (each entry also names the digest day it
 came from). When a later decisions file restates a pick, I changed my mind:
@@ -988,7 +989,7 @@ so it is written even when nothing else was. The shape is `JobsRunSchema` in
 End with: the queue (each open pick with its digest day, which postings
 closed, each pick that lapsed, and each track's free slots); each pick with its track, scores and
 résumé; the PR this run opened, or why it opened none; how many postings
-were set aside, by reason; what each new decisions file and voice note said;
+were set aside, by reason; what each new decisions file and voice note said (no rejection: §2);
 each redraft, by its pick, or why a fit note got none; each
 scout's verdict; the calibration note, once there are enough outcomes; the
 mailbox (whether the digest was added, was already there or was refused, and
@@ -1167,9 +1168,13 @@ any PR. What the run reads of a message stays in this session.
    phone, and the message is there when I go to answer it.
 
 **In the summary,** by count only, never by subject, sender or company,
-and never saying how many were rejections (C1896): whether the mail pass ran
-(or was off, or why it was skipped); how many messages it trashed in all,
-promotions and replies together; how many promotions it left for naming a
-company I applied to; how many replies it recorded that wait on me, by
-outcome; how many it left untouched because it couldn't be sure; and each
-failure (a put not taken, a trash that failed), by count and kind.
+and never in a way that says how many were rejections (C1896), and nothing
+of this pass in the run record (§9): whether the mail pass ran (or was off,
+or why it was skipped, a run that trashed no promotion included); how many
+promotions it trashed, and how many it spared for naming a company I applied
+to; how many replies it recorded that wait on me, by outcome; how many it
+left untouched because it couldn't be sure; and how many replies it couldn't
+finish (a put not taken or a trash that failed), together, with no word of
+which outcome or which step. Never a count of replies trashed, or of every
+message trashed: on a run with no promotion trashed, either would be the
+number of rejections.

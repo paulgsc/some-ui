@@ -30,6 +30,7 @@ import type {
 import {
   countStands,
   matching,
+  outcomesIn,
   pivotRows,
   PIVOTS,
   rowsIn,
@@ -44,6 +45,7 @@ import {
   findApplication,
   heardSince,
   noneMatch,
+  nothingAhead,
   outcomeLabels,
   outcomeOn,
   outlookSwitch,
@@ -132,7 +134,6 @@ export const Applications = ({
         size="sm"
         variant="link"
         className="text-muted-foreground self-start px-0"
-        aria-pressed={outlook === "every"}
         onClick={() => {
           setOutlook(outlook === "every" ? "ahead" : "every")
           setStand(null)
@@ -148,13 +149,18 @@ export const Applications = ({
         onToggle={setSort}
       />
       {shown.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{noneMatch}</p>
+        <p className="text-muted-foreground text-sm">
+          {find.trim() === "" && stand === null && outlook === "ahead"
+            ? nothingAhead
+            : noneMatch}
+        </p>
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((r) => (
             <ApplicationCard
               key={`${r.application.day}/${r.application.pick.id}`}
               row={r}
+              outlook={outlook}
             />
           ))}
         </ul>
@@ -314,8 +320,10 @@ const PivotTable = ({
 
 const ApplicationCard = ({
   row: { application: a, course },
+  outlook,
 }: {
   row: Row
+  outlook: Outlook
 }): JSX.Element => {
   const jobs = phoneJobs()
   const [reopened, setReopened] = useState(false)
@@ -324,10 +332,13 @@ const ApplicationCard = ({
   const settled =
     (course.kind === "ended" && waitsOnYou(course) === null) ||
     course.kind === "unsent"
-  const offered =
+  const offered = outcomesIn(
     course.kind === "waiting" || (course.kind === "ended" && reopened)
       ? course.next
-      : []
+      : [],
+    outlook
+  )
+  const recorded = outcomesIn(a.outcomes, outlook)
   const says = courseSays(course)
   return (
     <li
@@ -374,13 +385,13 @@ const ApplicationCard = ({
       <span className="text-muted-foreground text-xs">
         {a.pick.posting.company} · {a.day}
       </span>
-      {a.outcomes.length > 0 && (
+      {recorded.length > 0 && (
         <div
           role="group"
           aria-label={recordedOutcomes}
           className="flex flex-wrap gap-1"
         >
-          {a.outcomes.map((o) => (
+          {recorded.map((o) => (
             <Button
               key={o.id}
               type="button"

@@ -1,6 +1,6 @@
 /**
  * One exchange with home for the Jobs record on a paired phone: every event home
- * does not hold yet sent, then, on a phone with no log, home's record read
+ * does not hold yet sent, then what home holds that the phone lacks read
  * back, then the digests home holds that the phone does not. Over a `send`
  * port the app's home link hands in (`lib/home-link/jobs`), so this module
  * makes no request of its own. The routes are paulgsc/server's
@@ -13,9 +13,11 @@
  *    the body). Home answers with the event it holds; a `409` (another event
  *    under that id) or a `422` (an event it won't take, with why) is a
  *    refusal, kept on the phone and not sent again;
- * 2. home's whole record (`GET /jobs`), asked for only by a phone whose own
- *    log is empty, the one that takes it in: a reinstalled phone gets its
- *    record back;
+ * 2. what home holds that the log lacks, merged in by event id: home's whole
+ *    record (`GET /jobs`) on a phone whose own log is empty, so a
+ *    reinstalled phone gets its record back, and otherwise only what home
+ *    recorded itself (`GET /jobs?source=mail`: the outcomes the jobs run read
+ *    from mail, #3789). Each one taken in counts as held, never sent back;
  * 2½. the decisions and scouts files (`PUT /jobs/files/:name`, the file as
  *    the body), what a run missed taken back in (`deliveryView`): home hands
  *    them to the mailbox for the morning run. A file names its voice notes
@@ -65,8 +67,11 @@ export type JobsRecordPort = {
     held: ReadonlyArray<string>,
     refused: ReadonlyArray<HomeRefusal>
   ) => void
-  /** Home's copy, for a phone whose log is empty; false if not taken. */
-  restored: (events: ReadonlyArray<JobEvent>) => boolean
+  /**
+   * Events home holds, each one the log lacks taken in and counted held;
+   * false if the record couldn't keep them.
+   */
+  merged: (events: ReadonlyArray<JobEvent>) => boolean
   /**
    * Digests home holds, for the record to take in, and its runs' records
    * (none from a home that doesn't keep them).
@@ -132,21 +137,27 @@ async function sendEvents(
   return null
 }
 
-/** Step 2, for a phone with no log. Null when the exchange goes on. */
+/**
+ * Step 2: what home holds that the log lacks, merged in by event id. A phone
+ * with no log reads home's whole record; any other reads only what home
+ * recorded itself (`?source=mail`, the outcomes the jobs run read from mail,
+ * #3789), since every other event home holds came from this phone. Null
+ * when the exchange goes on.
+ */
 async function readRecord(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {
-  const answer = await send("GET", "/jobs")
+  const empty = keeping.state().log.length === 0
+  const answer = await send("GET", empty ? "/jobs" : "/jobs?source=mail")
   if (answer.status === 401) return { kind: "forgotten" }
   const record = readAs(HeldSchema, answer.body)
   if (answer.status !== 200 || record === null) {
     return unexpectedAnswer("the record", answer.status)
   }
-  // The log can gain its first event while the read is out: then home's
-  // copy is not taken in, and nothing failed.
-  const empty = keeping.state().log.length === 0
-  if (empty && record.events.length > 0 && !keeping.restored(record.events)) {
+  // The merge is by id, so an event the log gained while the read was out
+  // is never taken twice.
+  if (record.events.length > 0 && !keeping.merged(record.events)) {
     return { kind: "failed", why: "this phone couldn't keep home's record" }
   }
   return null
@@ -304,10 +315,8 @@ async function exchange(
 ): Promise<HomeExchanged> {
   const sent = await sendEvents(keeping, send, learned)
   if (sent !== null) return sent
-  if (keeping.state().log.length === 0) {
-    const read = await readRecord(keeping, send)
-    if (read !== null) return read
-  }
+  const read = await readRecord(keeping, send)
+  if (read !== null) return read
   const filed = await fileOutgoing(keeping, send)
   if (filed !== null) return filed
   const told = await fileNotice(keeping, send)

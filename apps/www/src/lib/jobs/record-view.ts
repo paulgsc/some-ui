@@ -10,6 +10,7 @@
 import { assertNever, weekOf } from "@some-ui/core-utils"
 
 import type { Application, Course } from "./course"
+import type { Outcome } from "./model"
 
 /** How an application stands, in the order the chart stacks them. */
 export const STANDS = [
@@ -37,6 +38,22 @@ export type Outlook = "ahead" | "every"
 /** The stands `outlook` shows, in `STANDS`' order. */
 export function standsIn(outlook: Outlook): ReadonlyArray<Stand> {
   return outlook === "every" ? STANDS : STANDS.filter((s) => s !== "rejected")
+}
+
+/**
+ * The outcomes `outlook` lets a card list or offer: in `ahead`, never a
+ * rejection, so a card shown there names none (one recorded before a later
+ * reply, say) and offers none to tap, which would take the card out of
+ * sight under the thumb. A rejection is recorded by hand in `every`.
+ */
+export function outcomesIn<T extends Outcome | { event: Outcome }>(
+  outcomes: ReadonlyArray<T>,
+  outlook: Outlook
+): ReadonlyArray<T> {
+  if (outlook === "every") return outcomes
+  return outcomes.filter(
+    (o) => (typeof o === "string" ? o : o.event) !== "rejected"
+  )
 }
 
 /** The rows `outlook` shows. */

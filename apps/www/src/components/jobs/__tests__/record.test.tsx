@@ -75,6 +75,8 @@ describe("Record's application cards", () => {
     ).toBeTruthy()
     expect(button("Interview")).toBeTruthy()
     expect(button("Screen")).toBeNull()
+    // Recording a rejection by hand takes "Show every outcome" (C1896).
+    expect(button("Rejected")).toBeNull()
   })
 
   it("once rejected, offers nothing until I say I heard something since", async () => {
@@ -164,5 +166,31 @@ describe("Record's application cards", () => {
       )
     })
     expect(screen.queryByText(/Rejected/)).toBeNull()
+  })
+
+  it("names no rejection on a card the list shows, once something came after it", async () => {
+    await showRecord(["screen", "rejected"])
+    showEvery()
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Heard something since?" })
+      )
+    })
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Interview" }))
+    })
+    expect(screen.getByRole("button", { name: "Rejected Oct 30" })).toBeTruthy()
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Show only what’s ahead" })
+      )
+    })
+    expect(screen.getByText(/An interview waits on you\./)).toBeTruthy()
+    expect(screen.queryByText(/Rejected/)).toBeNull()
+  })
+
+  it("says nothing is open when every application ended in a rejection", async () => {
+    await showRecord(["rejected"])
+    expect(screen.getByText("Nothing is open right now.")).toBeTruthy()
   })
 })

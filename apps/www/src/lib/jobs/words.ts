@@ -478,6 +478,9 @@ export const findApplication = "Find a company or role"
 
 export const noneMatch = "No application matches."
 
+/** Record's list with nothing open in it, before any search. */
+export const nothingAhead = "Nothing is open right now."
+
 /** Under a scout's link whose host the morning run can't open (`linkReach`). */
 export const cantOpenLink =
   "The run can’t open this link: paste the posting itself"

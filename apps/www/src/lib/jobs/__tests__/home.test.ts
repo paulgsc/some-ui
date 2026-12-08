@@ -119,8 +119,8 @@ function keeping(
     ): void => {
       k.current = step(k.current, { type: "home-answered", held, refused })
     },
-    restored: (events: ReadonlyArray<JobEvent>): boolean => {
-      const next = step(k.current, { type: "restored", events })
+    merged: (events: ReadonlyArray<JobEvent>): boolean => {
+      const next = step(k.current, { type: "home-record", events })
       const changed = next !== k.current
       k.current = next
       return changed
@@ -165,13 +165,20 @@ const holding =
       return { status: 200, body: { digests } }
     }
     if (call.path === "/jobs/runs") return { status: 200, body: { runs } }
+    // What home recorded itself: only the outcomes it read from mail.
+    if (call.path === "/jobs?source=mail") {
+      const mail = record.filter(
+        (e) => typeof e === "object" && e !== null && "source" in e
+      )
+      return { status: 200, body: { events: mail } }
+    }
     if (call.method === "GET") return { status: 200, body: { events: record } }
     const event: unknown = JSON.parse(call.body ?? "{}")
     return { status: 200, body: { change: "added", event } }
   }
 
 describe("exchangeJobs", () => {
-  it("sends each event home doesn't hold, once, and reads no record back for a phone with a log", async () => {
+  it("sends each event home doesn't hold, once, and reads back only what home recorded itself for a phone with a log", async () => {
     const k = keeping(withLog)
     const h = home(holding())
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
@@ -179,6 +186,7 @@ describe("exchangeJobs", () => {
       "PUT /jobs/events/e1",
       "PUT /jobs/events/e2",
       "PUT /jobs/events/e3",
+      "GET /jobs?source=mail",
       "GET /jobs/runs",
       "GET /jobs/digests?after=2026-10-18",
     ])
@@ -188,7 +196,7 @@ describe("exchangeJobs", () => {
 
     const again = home(holding())
     expect(await exchangeJobs(k, again.send)).toEqual({ kind: "synced" })
-    expect(again.calls.map((c) => c.method)).toEqual(["GET", "GET"])
+    expect(again.calls.map((c) => c.method)).toEqual(["GET", "GET", "GET"])
     expect(k.current.log).toEqual(withLog.log)
   })
 
@@ -250,7 +258,7 @@ describe("exchangeJobs", () => {
     expect(restoredHere.current.log).toEqual(withLog.log)
     expect(restoredHere.current.home.held).toEqual(["e1", "e2", "e3"])
 
-    const full = { ...keeping(EMPTY), restored: (): boolean => false }
+    const full = { ...keeping(EMPTY), merged: (): boolean => false }
     expect(await exchangeJobs(full, home(holding(withLog.log)).send)).toEqual({
       kind: "failed",
       why: "this phone couldn't keep home's record",
@@ -265,6 +273,34 @@ describe("exchangeJobs", () => {
     own.current = one
     await exchangeJobs(own, home(holding(withLog.log)).send)
     expect(own.current.log.map((e) => e.id)).toEqual(["mine"])
+  })
+
+  it("takes in an outcome home read from mail on a phone with a log, as held, and never sends it back (#3789)", async () => {
+    const mail: JobEvent = {
+      id: "mail-18c2f0a9b3d4e5f6",
+      at: "2026-10-20T18:22:10Z",
+      type: "outcome",
+      fingerprint: "acme|backend engineer|remote",
+      event: "interview",
+      on: "2026-10-20",
+      note: "An interview asked for by email",
+      source: "mail",
+    }
+    const k = keeping(withLog)
+    const h = home(holding([...withLog.log, mail]))
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(h.calls.map((c) => `${c.method} ${c.path}`)).toContain(
+      "GET /jobs?source=mail"
+    )
+    expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e2", "e3", mail.id])
+    expect(k.current.log.at(-1)).toEqual(mail)
+    expect(k.current.home.held).toContain(mail.id)
+    expect(homeOutbox(k.current)).toEqual([])
+
+    const again = home(holding([...withLog.log, mail]))
+    await exchangeJobs(k, again.send)
+    expect(again.calls.filter((c) => c.method === "PUT")).toEqual([])
+    expect(k.current.log).toHaveLength(4)
   })
 
   it("says nothing failed when the phone's first event lands while home's record is read", async () => {
@@ -508,7 +544,11 @@ describe("exchangeJobs, the notice home is owed", () => {
     const h = home(answering(200))
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
     const paths = h.calls.map((c) => `${c.method} ${c.path}`)
-    expect(paths.slice(3, 5)).toEqual(["PUT /jobs/notice", "GET /jobs/runs"])
+    expect(paths.slice(3, 6)).toEqual([
+      "GET /jobs?source=mail",
+      "PUT /jobs/notice",
+      "GET /jobs/runs",
+    ])
     expect(notices(h.calls)).toEqual(['PUT {"token":"t1"}'])
     expect(k.current.home.notice.filed).toBe("t1")
 
@@ -616,12 +656,13 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
       "PUT /jobs/events/e1",
       "PUT /jobs/events/e2",
       "PUT /jobs/events/e3",
+      "GET /jobs?source=mail",
       "PUT /jobs/files/decisions-2026-10-20.json",
       "GET /jobs/runs",
       "GET /jobs/digests?after=2026-10-18",
     ])
     const file = decisionsToday(withLog, "decisions")
-    expect(h.calls[3]?.body).toBe(
+    expect(h.calls[4]?.body).toBe(
       file !== null && "json" in file ? file.json : ""
     )
     const [shared, arrived] = k.current.log.slice(-2)

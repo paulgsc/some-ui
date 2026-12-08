@@ -439,7 +439,7 @@ describe("a log home restored", () => {
     // Home holds all but the second and third events.
     const held = made.log.filter((_, i) => i !== 1 && i !== 2)
     let restored = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
-    restored = step(restored, { type: "restored", events: held })
+    restored = step(restored, { type: "home-record", events: held })
     const again = fileOf(
       decisionsFile(restored, "2026-10-20", "2026-10-20T22:00:00Z")
     )
@@ -466,7 +466,7 @@ describe("a log home restored", () => {
       },
       voice: ["v9"],
     })
-    const restored = step(EMPTY, { type: "restored", events: made.log })
+    const restored = step(EMPTY, { type: "home-record", events: made.log })
     const file = fileOf(scoutsFile(restored, new Date(2026, 9, 18, 20, 5, 0)))
     expect(JSON.parse(file.json).scouts[0].voice).toEqual([
       "sc-a1b2c3_voice-1.webm",
