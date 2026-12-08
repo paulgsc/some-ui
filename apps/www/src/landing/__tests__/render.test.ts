@@ -467,10 +467,13 @@ describe("renderLanding", () => {
     }
   })
 
-  it("heads each feature in words of its own, never an episode's title, so a reader hears each episode once", () => {
-    const episodes = new Set(EPISODES.map((e) => e.title))
+  it("heads each feature in words of its own, never holding an episode's title, so a reader hears each episode once", () => {
+    // The e2e test finds a heading by name as Playwright does: a
+    // case-insensitive substring, so a feature's heading may not even
+    // contain an episode's title.
     for (const f of LANDING_WORDS.features)
-      expect(episodes.has(f.title)).toBe(false)
+      for (const e of EPISODES)
+        expect(f.title.toLowerCase()).not.toContain(e.title.toLowerCase())
   })
 
   it("offers a feature's demo only where the build carries its clip, and its still as a picture", () => {
