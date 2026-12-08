@@ -94,12 +94,14 @@ the pass reads of a message stays in this session.
    - its **standing outcome** is, of its outcomes less those any file's
      `withdrawals` names, the one with the latest `on`, and on a tie the
      latest `sent` or the newer file. Its outcomes are those every
-     decisions file gives its fingerprint and those this pass put on earlier
-     days, which no decisions file carries: list the mailbox's `outcome`
-     folder from `after=0` and fetch each item. Home doesn't archive
-     outcomes yet, and the pass can't list an archived one, so a change
-     that has home archive them changes this step first. When `on` ties and `sent` doesn't settle it (a decisions file's
-     outcome has none), this pass's outcome wins.
+     decisions file gives its fingerprint and the mail outcomes: those in
+     the mailbox's `outcome` folder (ids `mail-…`, put by this pass on any
+     day, which no decisions file carries). List that folder from
+     `after=0` and fetch each item. Home doesn't archive outcomes yet, and
+     the pass can't list an archived one, so a change that has home
+     archive them changes this step first. When `on` ties and `sent`
+     doesn't settle it (a decisions file's outcome has none), the mail
+     outcome wins; between two mail outcomes, the greater id.
 
    An application is a pick whose standing decision is `taken` and whose
    debrief's `result` is `submitted`, from a digest of the last 120 days.
@@ -108,22 +110,28 @@ the pass reads of a message stays in this session.
    `posting.company` and `posting.title` as the digest gives them (never as
    the fingerprint spells them), and its day (the digest's: no reply about
    it can come before). Step 3 skips an application whose standing
-   outcome is already `offer`, or a `rejected` I recorded on the phone:
-   mail has nothing more to say of it. One whose standing outcome is a
-   rejection this pass put is still searched, only to finish: its
-   message may still be in the inbox if an earlier pass's trash failed or
-   it stopped before it. Step 5 puts that outcome again (the same bytes,
-   so `200`) and then trashes the message. Step 1 still spares its
-   company.
+   outcome is already `offer` or `rejected`: mail has nothing more to say
+   of it. Step 1 still spares its company. One thing is still done for an
+   application whose standing outcome is a mail rejection (`mail-<id>`):
+   its own message may still be in the inbox, if an earlier pass's trash
+   failed or it stopped before it. Fetch that one message by its id; if it
+   is still in the inbox and not starred, trash it. Nothing else of that
+   application is searched, read or put, and a finished trash is counted
+   nowhere. A starred one is left, and not counted either. A mail
+   rejection that any file's `withdrawals` names is not standing, so its
+   message is never trashed: I took it back.
 
-3. **Find replies.** For each application, search the inbox for mail
-   since its day that names its company:
+3. **Find replies.** For each application step 2 didn't skip, search the
+   inbox for mail since its day that names its company:
 
    ```text
    "<company>" after:<YYYY/MM/DD> in:inbox
    ```
 
-   Read each result and keep it only when all hold:
+   Leave alone, unread, a message already read on an earlier day: one
+   whose `outcome-mail-<its id>.json` step 2 found in the `outcome`
+   folder. Its outcome is kept, and its finish, if any, is step 2's. Read
+   each other result and keep it only when all hold:
 
    - it is from the company, or from a hiring system writing for it (its
      sender or its text names the company);

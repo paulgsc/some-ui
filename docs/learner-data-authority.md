@@ -112,8 +112,7 @@ too". Home never reaches Drive.
 
 JOBMAIL (#3789; the owner, 2026-12-08: the jobs routine reads my email for me,
 so that I see each job's status on the phone and never read a rejection)
-adds a third party a routine reads: **Gmail**, through the routine's
-Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own),
+adds a third party a routine reads: **Gmail**, through the mail pass's Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own),
 and only while that file's switch reads `on`.
 
 - **What it reads:** the owner's inbox, in that routine's session and its
