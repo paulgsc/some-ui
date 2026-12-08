@@ -45,6 +45,7 @@ const OF_WORDS = {
   soundbite: "A soundbite take",
   jobs: "A Jobs take",
   hunch: "A take for the shop",
+  day: "A take of your day, for Clock",
 } as const satisfies Record<Exclude<TakeOf, "studio">, string>
 
 const isNamed = (of: string): of is keyof typeof OF_WORDS =>

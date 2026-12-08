@@ -27,6 +27,7 @@ export const KIND_NAMES: Readonly<Record<Of, string>> = {
   "rust-round": "Rust Rounds notes",
   interview: "Interview takes",
   hunch: "Things you said to the shop",
+  day: "Your days, said for Clock",
 }
 
 /** Where a recording is kept. */
@@ -329,6 +330,7 @@ export const DELETABLE_NAMES: Readonly<
   "rust-round": { one: "Rust Rounds note", many: "Rust Rounds notes" },
   interview: { one: "interview take", many: "interview takes" },
   hunch: { one: "thing said to the shop", many: "things said to the shop" },
+  day: { one: "day said for Clock", many: "days said for Clock" },
 }
 
 /**
@@ -382,6 +384,10 @@ const STAYS_HERE: Readonly<
   hunch: {
     one: "Its words, if home hadn't yet looked them up, kept on this phone",
     many: "Their words, where home hadn't yet looked them up, kept on this phone",
+  },
+  day: {
+    one: "What you kept of it in Clock, which stays as you kept it",
+    many: "What you kept of them in Clock, which stays as you kept it",
   },
 }
 

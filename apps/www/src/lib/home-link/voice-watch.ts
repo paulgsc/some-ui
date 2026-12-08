@@ -4,6 +4,7 @@
  * pass (`./voice-copy`), and each move of what home holds hands it on
  * (`./voice-held`, `./voice-let-go`).
  */
+import { dayTakesDesk } from "@/lib/day-takes"
 import { phoneGameBites } from "@/lib/game-bites"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
@@ -55,6 +56,7 @@ export function watchVoiceNotes(): () => void {
         phoneGameBites().subscribe(copySoon),
         lensTakesDesk.phone().takes.subscribe(copySoon),
         hunchTakesDesk.phone().takes.subscribe(copySoon),
+        dayTakesDesk.phone().takes.subscribe(copySoon),
         leetypeTakesDesk.phone().takes.subscribe(copySoon),
         rustRoundsDesk.phone().takes.subscribe(copySoon),
         ideaTakesDesk.phone().subscribe(copySoon),

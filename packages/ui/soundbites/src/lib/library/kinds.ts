@@ -42,6 +42,7 @@ export const KIND_OF = {
   "rust-round": "round",
   interview: "interview",
   hunch: "hunch",
+  day: "day",
 } as const satisfies Record<OtherOf, string>
 
 /** A compartment named by a port, or `other` for a kind this phone doesn't know. */
@@ -320,6 +321,17 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
   },
   // A hunch spoken in KPLAY's shop: its words are what home heard.
   hunch: () => ({ kind: "hunch", topic: null, parts: [] }),
+  // A day said for Clock (CLK9): its ref is the day it is about.
+  day: ({ ref }) => ({
+    kind: "day",
+    topic: null,
+    // Midday on its date, read on this phone's calendar, so no zone moves it.
+    parts: present([
+      /^\d{4}-\d{2}-\d{2}$/.test(ref)
+        ? dayAtOrNull(`${ref}T12:00:00`)
+        : spoken(ref),
+    ]),
+  }),
 }
 
 /** What a take of a kind this phone doesn't know is about: nothing more than its kind. */

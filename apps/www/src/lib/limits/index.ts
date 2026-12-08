@@ -225,6 +225,20 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     },
   },
   {
+    id: "dayTakes",
+    concern: "phone",
+    words: PHONE_LIMITS.dayTakes,
+    unit: "count",
+    sources: [`${WWW}/day-takes/budget.ts#DAY_TAKES_MAX`],
+    read: async (): Promise<LimitCount> => {
+      const [{ dayTakesDesk }, { DAY_TAKES_MAX }] = await Promise.all([
+        import("@/lib/day-takes"),
+        import("@/lib/day-takes/budget"),
+      ])
+      return deskCount(dayTakesDesk, DAY_TAKES_MAX)
+    },
+  },
+  {
     id: "lensRecord",
     concern: "phone",
     words: PHONE_LIMITS.lensRecord,

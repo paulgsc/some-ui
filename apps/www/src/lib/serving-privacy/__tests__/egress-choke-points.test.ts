@@ -285,6 +285,8 @@ const KEEPERS = new Set([
   "lib/home-link/game-schedule.ts",
   // CLK15: Clock's read of the sittings home recorded.
   "lib/home-link/app-event-lefts.ts",
+  // CLK9: Clock's read of the rows home read from a day said.
+  "lib/home-link/day-heard.ts",
   "lib/home-link/previews.ts",
   "lib/home-link/cards-essays.ts",
   "lib/home-link/clips.ts",
@@ -337,6 +339,10 @@ const ON_DRIVE_SENDS = [['"GET"', "onDrivePath(chunk)"]]
 /** LA8, IH1: the read of one take's words, and the one request it may send. */
 const HEARD_READ = "lib/home-link/heard.ts"
 const HEARD_SENDS = [['"GET"', "heardPath(id)"]]
+
+/** LA8 (CLK9): the read of a day said for Clock, and the one request it may send. */
+const DAY_READ = "lib/home-link/day-heard.ts"
+const DAY_SENDS = [['"GET"', "dayPath(id, now)"]]
 
 /** LA8 (KP4): the shop's ask that home hear one take next, and its one request. */
 const FAST_TRACK = "lib/home-link/fast-track.ts"
@@ -1259,6 +1265,17 @@ describe("LA8: the phone reaches home through one module", () => {
       "lib/studio-spoken/index.ts",
       "routes/_dashboard/_apk/rust-rounds.tsx",
     ])
+  })
+
+  it("sends nothing from the read of a day said but one GET of /voice-notes/:id/day, and only Clock's reading of a day said names it (CLK9)", () => {
+    expect(sendCalls(DAY_READ, read(DAY_READ))).toEqual(DAY_SENDS)
+    expect(read(DAY_READ)).toContain("/day`")
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/day-heard"|from "@\/lib\/home-link\/day-heard"/.test(read(f))
+      )
+    expect(readers).toEqual(["lib/clock/heard-day.ts"])
   })
 
   it("sends nothing from the routine's read but one GET /routine/files and one PUT /routine/opened", () => {

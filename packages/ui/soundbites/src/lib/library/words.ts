@@ -206,6 +206,11 @@ export const LIBRARY_WORDS = {
       many: "Things you said to the shop",
       line: "What you said you wanted to say, to find it in Korean.",
     },
+    day: {
+      one: "Your day, said",
+      many: "Your days, said",
+      line: "What you said your day was, for Clock.",
+    },
     other: {
       one: "Another kind",
       many: "Other takes",
