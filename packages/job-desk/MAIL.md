@@ -162,7 +162,8 @@ the pass reads of a message stays in this session.
      `Senior Software Engineer`, or the same title taken twice), matches
      a pick step 2 didn't list, or matches only a job at another company,
      leave it;
-   - it was sent on or after that application's day (its `internalDate`),
+   - it was sent on or after that application's day (its `internalDate`'s
+     day in America/Los_Angeles, as step 5 gives `on`),
      and the message itself, not only its thread, is in the inbox;
    - it says something happened to the application (below, step 4), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
