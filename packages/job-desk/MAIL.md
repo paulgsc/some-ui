@@ -15,13 +15,14 @@ one to copy.
 End, whatever happened, with the summary below: it is this pass's only
 record.
 
-**Mail pass: off.**
+**Mail pass: on.**
 
 The line above is the switch. While it reads `off`, do nothing else and say
-in the summary only that the mail pass is off. It is turned `on` in a PR,
-once home takes the mailbox's `outcome` folder into the record and shows
-it on the phone (#3789): before then, an outcome put here would wait unseen,
-and a rejection trashed on its strength would be lost to me.
+in the summary only that the mail pass is off. It was turned `on` once home
+took the mailbox's `outcome` folder into the record and showed it on the
+phone, and I said yes (#3789). Turning it `off` again is a PR that changes
+this one line: before home holds an outcome, one put here would wait
+unseen, and a rejection trashed on its strength would be lost to me.
 
 Why it exists (the owner, 2026-12-08, close paraphrase): reading job
 rejections in email hurts, and because of them I stopped applying. So the
