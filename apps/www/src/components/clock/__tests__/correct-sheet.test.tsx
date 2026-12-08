@@ -90,6 +90,36 @@ const pick = (label: string, value: Minute): void => {
   })
 }
 
+describe("CLK13: an overnight shift is corrected from its second day, its start the afternoon before", () => {
+  it("From reaches a 16:00 start when the 16:00–04:00 shift is tapped the next morning", () => {
+    const TUE = MON + 1
+    const overnight = facts({
+      shiftOn: (day) =>
+        day === MON
+          ? { from: at(MON, 16), until: at(TUE, 4), source: "timesheet" }
+          : null,
+    })
+    const view = dayView(
+      TUE,
+      { ...fold([]), facts: overnight, planOn: () => null },
+      at(TUE, 21),
+      CLOCK_POLICY
+    )
+    open(view, at(TUE, 2))
+    const from = screen.getByLabelText<HTMLSelectElement>(W.correct.from)
+    // Earlier than the start it holds: offered only as far back as the afternoon before.
+    expect([...from.options].map((o) => Number(o.value))).toContain(at(MON, 15))
+    pick(W.correct.from, at(MON, 16))
+    pick(W.correct.to, at(TUE, 3))
+    fireEvent.click(button(W.correct.save))
+    expect(fold(M.clockRecords()).facts.shiftOn(MON)).toEqual({
+      from: at(MON, 16),
+      until: at(TUE, 3),
+      source: "corrected",
+    })
+  })
+})
+
 describe("CLC7: What happened here? keeps what the owner gives, and says first what it changes", () => {
   it("Rest over the evening is a span said afterwards", () => {
     const saved = open(monday(), at(MON, 19))
