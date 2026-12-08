@@ -62,10 +62,8 @@ fingerprint, one of `OUTCOMES`, when the reply was sent, and the fixed note
 name, a quoted line or a link, in the file, the summary or any PR. What
 the pass reads of a message stays in this session.
 
-1. **Promotions.** Work out step 2 first. If step 2 couldn't read every
-   decisions file and digest it needs (one is archived and on its way
-   back), trash no promotion this time, and say so in the summary. Otherwise
-   search for `-is:starred in:inbox category:promotions`, newest first, at
+1. **Promotions.** Work out step 2 first: if it stopped the pass, there
+   is nothing more to do. Then search for `-is:starred in:inbox category:promotions`, newest first, at
    most 500 messages a day (the rest wait for the next day), and read each.
    Trash each one, except one that names, anywhere in its sender, subject or
    text, the company of any application step 2 found, the skipped ones
@@ -78,11 +76,14 @@ the pass reads of a message stays in this session.
    §0.5): it carries fingerprints, not applications. List the mailbox's
    `decisions` folder from `after=0` as `ROUTINE.md` §2 does, fetch every
    live file in it and check each one's `sha256` against the listing, as
-   §2 does (a file that doesn't match is one step 2 couldn't read); read
+   §2 does (a file that doesn't match stops the pass, as below); read
    Drive's `Decisions/` too when this session has Drive, for a file the
    mailbox has archived. An archived one neither holds is asked back
-   (`wanted`, as `ROUTINE.md` §2 does) and counts next time: say how many
-   in the summary. A listing that fails, of `decisions` or of `outcome`
+   (`wanted`, as `ROUTINE.md` §2 does): then the pass stops here for the
+   day, trashing nothing and putting nothing, and says in the summary that
+   it waits for files on their way back. Every step after this one
+   matches mail against the whole list of applications, and a list with
+   one missing could pin a reply on the wrong job. A listing that fails, of `decisions` or of `outcome`
    (below), or an `outcome` item that can't be fetched, ends the pass, as
    a mailbox that isn't usable does: what it would trash depends on every
    outcome and withdrawal being known. Unlike the jobs run, the pass never
@@ -110,7 +111,8 @@ the pass reads of a message stays in this session.
    An application is a pick whose standing decision is `taken` and whose
    debrief's `result` is `submitted`, from a digest of the last 120 days.
    For each, fetch its digest (`brief/items/digest-<day>.json`, Drive's
-   `Brief/` copy for an archived one) and note its fingerprint, its
+   `Brief/` copy for an archived one; one neither holds is asked back and
+   stops the pass, as an archived decisions file does) and note its fingerprint, its
    `posting.company` and `posting.title` as the digest gives them (never as
    the fingerprint spells them), and its day (the digest's: no reply about
    it can come before). Step 3 skips an application whose standing
@@ -212,8 +214,8 @@ the pass reads of a message stays in this session.
 6. **Finish.** A rejection whose outcome is kept but whose message an
    earlier pass couldn't trash (its trash failed, or it stopped in
    between) is finished here, whatever the application's standing now and
-   however old it is. Only when step 2 read every decisions file, so that
-   every withdrawal is known: for each `rejected` item step 2 listed in
+   however old it is. Step 2 read every decisions file, so every
+   withdrawal is known: for each `rejected` item step 2 listed in
    the `outcome` folder (not one put today: today's failures wait for
    tomorrow) that no file's `withdrawals` names, ask Gmail for that one
    message's labels by the id its name carries, never its text. If it is
@@ -228,8 +230,8 @@ the pass reads of a message stays in this session.
 
 **In the summary,** by count only, never by subject, sender or company,
 and never in a way that says how many were rejections (C1896): whether
-the pass ran, was off, or stopped, and why; whether it held back every
-promotion because it couldn't read every application; how many
+the pass ran, was off, or stopped, and why (waiting for files on their
+way back is one reason); how many
 promotions it trashed, and how many it spared for naming a company I applied
 to; how many replies it recorded that wait on me (a reply, a screen, an
 interview, an offer), by outcome, and how many as viewed; how many it
