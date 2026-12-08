@@ -206,13 +206,14 @@ describe("CLK9: a line whose times end before they start says so, and can be put
     }
     open({ k: "heard", offers: [backwards], unread: [] })
     expect(screen.getByText(S.order)).toBeTruthy()
-    fireEvent.change(screen.getByLabelText(S.from), {
-      target: { value: String(at(-1)) },
+    // Ended the next morning: 07:00 Wednesday is offered, as said.
+    fireEvent.change(screen.getByLabelText(S.until), {
+      target: { value: String(at(24 + 7)) },
     })
     fireEvent.click(tick(0))
     save()
     expect(keeping.kept).toEqual([
-      { k: "shift", day: TUE, span: { from: at(-1), until: at(7) } },
+      { k: "shift", day: TUE, span: { from: at(23), until: at(24 + 7) } },
     ])
   })
 })

@@ -80,6 +80,7 @@ const Piece = ({
   fallback,
   day,
   back,
+  upTo = (day + 1) * DAY,
   onPick,
 }: {
   id: string
@@ -89,6 +90,8 @@ const Piece = ({
   fallback: Minute
   day: Day
   back: number
+  /** The last time offered: the day's end, unless the piece may run past it. */
+  upTo?: Minute
   onPick: (m: Minute) => void
 }): JSX.Element =>
   value === null ? (
@@ -106,7 +109,7 @@ const Piece = ({
         id={id}
         value={value}
         day={day}
-        upTo={(day + 1) * DAY}
+        upTo={upTo}
         back={back}
         onPick={onPick}
       />
@@ -162,6 +165,8 @@ const Pieces = ({
           fallback={span.until}
           day={day}
           back={0}
+          // A shift may end the next morning, as Facts' shift sheet offers.
+          upTo={(day + 1) * DAY + DAY / 2}
           onPick={(until) => onDraft({ ...draft, span: { ...span, until } })}
         />
       </div>
