@@ -7,8 +7,14 @@
  * names the colour such a renderer shows, so a picture can be checked for it.
  */
 
-/** `[lightness 0..1, chroma, hue in degrees]`, as `feeling.ts` reads it. */
+/** `[lightness 0..1, chroma, hue in degrees]`. */
 export type Oklch = readonly [number, number, number]
+
+/** `color`'s oklab `[L, a, b]`: its chroma and hue as two axes. */
+export const toLab = ([l, c, h]: Oklch): [number, number, number] => {
+  const radians = (h * Math.PI) / 180
+  return [l, c * Math.cos(radians), c * Math.sin(radians)]
+}
 
 /** Linear sRGB, each channel nominally 0..1, unclamped. */
 export type LinearRgb = readonly [number, number, number]
@@ -17,10 +23,8 @@ export type LinearRgb = readonly [number, number, number]
 export type Rgb8 = readonly [number, number, number]
 
 /** Linear sRGB of `color`, unclamped: a channel outside 0..1 is outside the gamut. */
-export function oklchToLinearSrgb([L, C, h]: Oklch): LinearRgb {
-  const radians = (h * Math.PI) / 180
-  const A = C * Math.cos(radians)
-  const B = C * Math.sin(radians)
+export function oklchToLinearSrgb(color: Oklch): LinearRgb {
+  const [L, A, B] = toLab(color)
   const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3
   const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3
   const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3

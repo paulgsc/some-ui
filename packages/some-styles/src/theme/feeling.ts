@@ -19,7 +19,8 @@
  *   (`__tests__/feeling.test.ts` resolves the session themes' real CSS).
  */
 
-import { oklchToLinearSrgb } from "./gamut"
+import type { Oklch } from "./gamut"
+import { oklchToLinearSrgb, toLab } from "./gamut"
 import type { SessionTheme } from "./registry"
 
 export const FEELING_KEYS = [
@@ -133,13 +134,7 @@ export const FEELING_POINTS: Readonly<Record<FeelingKey, FeelingPoint>> = {
 
 // ── Colour ──────────────────────────────────────────────────────────────────
 
-/** `[lightness 0..1, chroma, hue in degrees]`. */
-export type Oklch = readonly [number, number, number]
-
-const toLab = ([l, c, h]: Oklch): [number, number, number] => {
-  const radians = (h * Math.PI) / 180
-  return [l, c * Math.cos(radians), c * Math.sin(radians)]
-}
+export type { Oklch } from "./gamut"
 
 const toLch = ([l, a, b]: [number, number, number]): Oklch => {
   const chroma = Math.hypot(a, b)

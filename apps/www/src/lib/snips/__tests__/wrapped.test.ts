@@ -116,6 +116,21 @@ describe("decodePng", () => {
     grey[8 + 8 + 9] = 0 // colour type 0
     expect(decodePng(grey)).toBeNull()
   })
+
+  it("refuses a row whose filter PNG doesn't define", () => {
+    const rows = [[1, 2, 3]]
+    const bytes = png(1, rows)
+    const good = decodePng(bytes)
+    expect(good).not.toBeNull()
+    // The same picture with its one row's filter byte set to 5.
+    const raw = new Uint8Array([5, 1, 2, 3])
+    const bad = new Uint8Array([
+      ...bytes.subarray(0, 33),
+      ...chunk("IDAT", [...deflateSync(raw)]),
+      ...chunk("IEND", []),
+    ])
+    expect(decodePng(bad)).toBeNull()
+  })
 })
 
 describe("wrappedColoursOf", () => {

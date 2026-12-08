@@ -67,6 +67,8 @@ export function decodePng(bytes: Uint8Array): Picture | null {
   let prior = new Uint8Array(stride)
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)] ?? 0
+    // A filter PNG doesn't define: not a picture this reads.
+    if (filter > 4) return null
     const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))
     const row = new Uint8Array(stride)
     for (let x = 0; x < stride; x++) {
