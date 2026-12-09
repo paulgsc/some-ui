@@ -81,3 +81,7 @@ export {
   feelingTone,
   isFeelingKey,
 } from "./feeling"
+
+export type { Rgb8 } from "./gamut"
+export { wrappedSrgb } from "./gamut"
+export { parseOklch } from "./session-roles"

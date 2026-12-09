@@ -1,10 +1,11 @@
 /**
  * What the landing reads of a slot's file when the site is built (C1064): a
- * PNG's size, an MP4's picture size and whether it carries sound. Built here
+ * PNG's size, an MP4's picture size, whether it carries sound and how long
+ * it runs. Built here
  * from the boxes themselves, so the readers are held to the layout's own
  * rules rather than to one encoder's output.
  */
-import { mp4HasSound, mp4Size, pngSize } from "@/landing/media"
+import { mp4HasSound, mp4Seconds, mp4Size, pngSize } from "@/landing/media"
 import { describe, expect, it } from "vitest"
 
 const u32 = (n: number): Array<number> => [
@@ -100,5 +101,82 @@ describe("pngSize", () => {
 
   it("reads nothing from a file that isn't a PNG", () => {
     expect(pngSize(new Uint8Array(32))).toBeNull()
+  })
+})
+
+describe("mp4Seconds", () => {
+  /** A movie of `moov` holding only its header. */
+  const movie = (mvhd: Array<number>): Uint8Array =>
+    new Uint8Array([
+      ...box("ftyp", text("isom"), u32(0)),
+      ...box("moov", box("mvhd", mvhd)),
+    ])
+
+  it("reads a version 0 header's duration over its timescale", () => {
+    // version and flags, two dates, the timescale, the duration, the rest.
+    const v0 = [u32(0), u32(0), u32(0), u32(1000), u32(20200)].flat()
+    expect(mp4Seconds(movie([...v0, ...new Array<number>(80).fill(0)]))).toBe(
+      20.2
+    )
+  })
+
+  it("reads a version 1 header's 64-bit duration", () => {
+    const v1 = [
+      [1, 0, 0, 0],
+      u32(0),
+      u32(0),
+      u32(0),
+      u32(0),
+      u32(90000),
+      u32(1),
+      u32(0),
+    ].flat()
+    expect(mp4Seconds(movie([...v1, ...new Array<number>(80).fill(0)]))).toBe(
+      0x100000000 / 90000
+    )
+  })
+
+  it("reads nothing from a header that ends before its duration, says none, or is of an unknown version", () => {
+    const head = [u32(0), u32(0), u32(0), u32(1000)].flat()
+    // A box follows the cut header, so its duration would read the next
+    // box's size (12) were the header's own end not checked.
+    const cut = new Uint8Array([
+      ...box("ftyp", text("isom"), u32(0)),
+      ...box("moov", box("mvhd", head), box("free", u32(5000))),
+    ])
+    expect(mp4Seconds(cut)).toBeNull()
+    const none = [...head, ...u32(0), ...new Array<number>(80).fill(0)]
+    expect(mp4Seconds(movie(none))).toBeNull()
+    const unknown = [
+      ...head,
+      ...u32(0xffffffff),
+      ...new Array<number>(80).fill(0),
+    ]
+    expect(mp4Seconds(movie(unknown))).toBeNull()
+    const v1Unknown = [
+      [1, 0, 0, 0],
+      u32(0),
+      u32(0),
+      u32(0),
+      u32(0),
+      u32(1000),
+      u32(0xffffffff),
+      u32(0xffffffff),
+    ].flat()
+    expect(
+      mp4Seconds(movie([...v1Unknown, ...new Array<number>(80).fill(0)]))
+    ).toBeNull()
+    const v2 = [[2, 0, 0, 0], u32(0), u32(0), u32(1000), u32(5000)].flat()
+    expect(
+      mp4Seconds(movie([...v2, ...new Array<number>(80).fill(0)]))
+    ).toBeNull()
+  })
+
+  it("reads nothing from a file with no header, or a timescale of 0", () => {
+    expect(mp4Seconds(mp4(trak("vide", 1080, 1920)))).toBeNull()
+    expect(mp4Seconds(new Uint8Array())).toBeNull()
+    expect(
+      mp4Seconds(movie([u32(0), u32(0), u32(0), u32(0), u32(5)].flat()))
+    ).toBeNull()
   })
 })
