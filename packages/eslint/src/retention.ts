@@ -177,7 +177,8 @@ export const ARTIFACT_FAMILIES: ReadonlyArray<ArtifactFamily> = [
   },
   {
     kind: "artifact",
-    name: "site-assets-extensions-${{ github.sha }}",
+    // A leg per variant of the landing's media (C1925), each its own lineage.
+    name: "site-assets-extensions-${{ matrix.variant }}-${{ github.sha }}",
     workflows: ["Site Assets"],
     keep: 1,
     ttlDays: 30,
