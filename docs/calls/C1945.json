@@ -6,7 +6,7 @@
     "some-ui:packages/job-desk/MAIL.md",
     "some-ui:docs/learner-data-authority.md"
   ],
-  "chose": "To find replies about jobs home doesn't hold, the mail pass also searches the last 7 days of the inbox outside Promotions and Social for mail that reads like a reply about an application (\"your application\", an interview, a phone screen, an assessment, next steps, availability, an offer), whatever company it names, and reads what it finds in its session. It records one only as a reply that waits (C1942), and counts nothing else it reads; anything else is left untouched and nothing of it leaves the session. The data-authority doc says what more of the owner's mail the routine's model now reads.",
+  "chose": "To find replies about jobs home doesn't hold, the mail pass also searches the last 7 days of the inbox, and reads what step 4's searches by company left unmatched from those 7 days, outside Social for mail that reads like a reply about an application (\"your application\", an interview, a phone screen, an assessment, next steps, availability, an offer), whatever company it names, and reads what it finds in its session. It records one only as a reply that waits (C1942), and counts nothing else it reads; anything else is left untouched and nothing of it leaves the session. The data-authority doc says what more of the owner's mail the routine's model now reads.",
   "options": [
     "a 7-day search by hiring words, read in the session (chosen)",
     "read only mail naming a company home holds, as before (the Dec 9 interview invitation stays unseen)",

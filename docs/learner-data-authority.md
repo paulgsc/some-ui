@@ -124,7 +124,7 @@ and only while that file's switch reads `on`.
   "thank you for applying"), whatever company it names, which finds
   replies and rejections too, though only a confirmation is recorded
   (C1941); and, from the last 7 days, outside
-  Promotions and Social, mail whose words read like a reply about an
+  Social, mail whose words read like a reply about an
   application (an interview, a screen, an offer, "your application"),
   whatever company it names (C1945). Those last two reach mail the pass
   didn't read before: the owner asked that it reconcile every job,
@@ -144,7 +144,7 @@ and only while that file's switch reads `on`.
   and a fixed note per outcome; for a board's confirmation of an
   application, the posting's company, title and place as it names them,
   their fingerprint, the board, when it was sent and a fixed note; for a
-  reply that waits on the owner but names no job it can match, the
+  reply that waits on the owner but answers no application the pass can name, the
   company, what it asks, when it was sent and a fixed note. The company,
   title and place are the posting's facts, as a digest already carries
   them to the mailbox. It goes through the Jobs mailbox on
