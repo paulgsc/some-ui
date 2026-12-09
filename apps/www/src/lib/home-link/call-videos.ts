@@ -44,6 +44,15 @@ function assetPath(feed: Feed, key: string, asset: EpisodeAsset): string {
   return `/feeds/${feed}/videos/${encodeURIComponent(key)}/${asset}`
 }
 
+/**
+ * An episode's video, with the cut asked only of an episode home keeps in
+ * cuts (PDG2 d2): `?cut=portrait` or `?cut=landscape`, nothing else.
+ */
+function videoPath(feed: Feed, key: string, cut: Cut | null): string {
+  const path = assetPath(feed, key, "video")
+  return cut === null ? path : `${path}?cut=${cut}`
+}
+
 /** An episode's ask that home make one of its files. */
 function producePath(feed: Feed, key: string): string {
   return `/feeds/${feed}/videos/${encodeURIComponent(key)}/produce`
@@ -71,17 +80,9 @@ export function askVideoPart(
   /** The cut, asked only of an episode home keeps in cuts (PDG2 d2). */
   cut: Cut | null = null
 ): Promise<Asked> {
-  const path = assetPath(feed, key, "video")
   return asked(() =>
     homeLink().keep((send) =>
-      send(
-        "GET",
-        cut === null
-          ? path
-          : `${path}?${new URLSearchParams({ cut }).toString()}`,
-        undefined,
-        { start, end }
-      )
+      send("GET", videoPath(feed, key, cut), undefined, { start, end })
     )
   )
 }
