@@ -1,7 +1,9 @@
 /**
  * Jobs › Record's applications: each card wearing its course (`courseOf`),
  * and the list found, filtered, sorted and pivoted (`lib/jobs/record-view`).
- * Each outcome a card lists can be taken back (`outcome-withdrawn`).
+ * Each outcome a card lists can be taken back (`outcome-withdrawn`), and
+ * one whose next step is mine can be said done (`answered`). Today opens on
+ * those cards while any waits on me.
  *
  * The filter's chips are the chart's legend, so each colour is named beside
  * a count. The colours are the dataviz reference's categorical slots, in an
@@ -43,6 +45,9 @@ import {
   applicationLine,
   courseBadge,
   courseSays,
+  didMyPart,
+  didMyPartAsk,
+  didMyPartWhy,
   findApplication,
   heardSince,
   noneMatch,
@@ -319,7 +324,12 @@ const PivotTable = ({
   </div>
 )
 
-const ApplicationCard = ({
+/**
+ * One application's card: where it stands, what was recorded (each can be
+ * taken back), what can still be recorded, and, while its next step is
+ * mine, a way to say I did it (`answered`).
+ */
+export const ApplicationCard = ({
   row: { application: a, course },
   outlook,
 }: {
@@ -341,6 +351,8 @@ const ApplicationCard = ({
   )
   const recorded = outcomesIn(a.outcomes, outlook)
   const says = courseSays(course)
+  const owed =
+    course.kind === "waiting" || course.kind === "ended" ? course.owed : null
   return (
     <li
       className={cn(
@@ -418,6 +430,23 @@ const ApplicationCard = ({
         </div>
       )}
       {says && <p className="text-muted-foreground text-xs">{says}</p>}
+      {owed !== null && (
+        <Button
+          type="button"
+          size="sm"
+          className="self-start"
+          onClick={() =>
+            ask({
+              title: didMyPartAsk(a.company),
+              description: didMyPartWhy,
+              confirm: didMyPart,
+              onConfirm: () => jobs.answerOutcome(owed.id),
+            })
+          }
+        >
+          {didMyPart}
+        </Button>
+      )}
       {offered.length > 0 && (
         <div
           role="group"

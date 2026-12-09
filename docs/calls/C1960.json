@@ -1,0 +1,18 @@
+{
+  "id": "C1960",
+  "made": "2026-12-09",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/components/jobs/today.tsx",
+    "some-ui:apps/www/src/lib/jobs/record-view.ts",
+    "some-ui:apps/www/src/lib/jobs/course.ts"
+  ],
+  "chose": "The owner (2026-12-09, choosing between JOBMAIL-FIRST's two options, #3789 comment 7538038873), verbatim: \"go with (a)\". While any job waits on the owner (a reply, a screen, an interview or an offer whose next step is theirs, or a reply in their inbox that matched no job), Jobs › Today on the phone opens on \"Waits on you\", and each waiting job has \"I've done my part\" (the `answered` event). New picks sit one step behind (\"Go on to new picks\") and are never hidden. When nothing waits, Today opens on the picks as before. A rejection never waits on the owner, so none shows (C1896).",
+  "options": [
+    "(a) open on what waits, with new picks one step behind and never hidden (chosen)",
+    "(b) hide new picks until each waiting job is answered or snoozed"
+  ],
+  "gray": "The owner asked that the app \"block\" on pending next steps and that they \"be on that page first\" before applying to new jobs (#3789 comment 7537938911). How strongly to block decides whether the owner can still apply on a day they can't answer a waiting job. Claude recommended (a): it puts them on that page first without letting one misread reply or one held offer stop applying altogether, and needs no snooze record.",
+  "undo": "Record a call that moves this one: open Today on the picks again (drop the `first` branch in today.tsx), keeping the `answered` event and the list on Record.",
+  "refs": ["#3789", "#3803"]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "C1962",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/jobs/inbox-waits.tsx",
+    "some-ui:apps/www/src/components/jobs/record.tsx",
+    "some-ui:apps/www/src/lib/jobs/course.ts"
+  ],
+  "chose": "A reply in the owner's inbox that waits on them but matched no job (C1942) is shown with the applications that wait, in Jobs › Today's Waits on you, no longer on Record. It leaves the list when the owner says \"I've done my part\", which records `answered` (answer `done`) against it; Record's read-only list of them goes. `waitingReplies` leaves out a reply with a standing answer, and the reply stays in the record. A reply is never withdrawn: `outcome-withdrawn` says an outcome was wrong.",
+  "options": [
+    "with the applications that wait, answered by `answered` (chosen)",
+    "on Record, read-only, or set aside by `outcome-withdrawn` (C1942 as it was)"
+  ],
+  "gray": "It moves where the owner meets these replies, and makes them answerable there: taking a mistaken outcome back and doing one's part are different acts, and only the second belongs with what waits on them. The coordinator asked for the move.",
+  "undo": "Record a call that moves this one; put the replies back on Record as a read-only list, keeping `answered`.",
+  "refs": ["#3789", "#3803", "#3804"],
+  "moves": "C1942"
+}

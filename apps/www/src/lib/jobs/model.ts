@@ -41,7 +41,7 @@ import {
   pacificDay,
 } from "@some-ui/job-desk"
 
-import { standingOutcomes } from "./course"
+import { isYours, standingOutcomes } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
@@ -97,6 +97,32 @@ export type VoiceNote = {
    */
   filed?: { ref: string; at: string }
 }
+
+/**
+ * How I answered what waited on me (`answered`, #3789): `done` is "I've done
+ * my part"; `go` and `no-go` are a verdict on taking the next step. A no-go
+ * says why, from a closed list, since why I decline is data about me (the
+ * owner, #3789 comment 7538081218); a go may say how ready I feel.
+ */
+export const DECLINE_REASONS = [
+  "interview",
+  "assessment",
+  "role",
+  "company",
+  "pay",
+  "timing",
+  "other",
+] as const
+
+export const READINESS = ["ready", "unsure", "not-ready"] as const
+
+/** The most an answer's own words may hold. */
+export const MAX_ANSWER_NOTE = 500
+
+type Answer =
+  | { answer: "done" }
+  | { answer: "go"; readiness?: (typeof READINESS)[number] }
+  | { answer: "no-go"; reason: (typeof DECLINE_REASONS)[number] }
 
 /** A scout as the form makes it; the runtime gives it its `id`. */
 export type ScoutDraft = {
@@ -188,6 +214,12 @@ export type JobEvent = { id: string; at: string } & (
     }
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
+  /**
+   * I did my part on the outcome recorded as `outcomeId` (a reply answered,
+   * a screen taken, an interview set): it no longer waits on me, until a
+   * later outcome does (#3789, JOBMAIL-FIRST). It stays in the log.
+   */
+  | ({ type: "answered"; outcomeId: string; note?: string } & Answer)
   | { type: "disagree"; day: string; fingerprint: string; note: string }
   | { type: "scout"; scout: Scout; voice: ReadonlyArray<string> }
   | {
@@ -409,6 +441,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "applied":
     case "mail-waiting":
     case "outcome-withdrawn":
+    case "answered":
     case "disagree":
     case "arrived":
     case "shared": {
@@ -456,6 +489,10 @@ export function fitNoteSays(
 /** Whether `event`'s texts are within what home takes. */
 function withinLimits(event: Draft): boolean {
   switch (event.type) {
+    case "answered": {
+      // By code points, as home counts them.
+      return [...(event.note ?? "")].length <= MAX_ANSWER_NOTE
+    }
     case "passed":
     case "outcome":
     case "disagree": {
@@ -509,6 +546,17 @@ function fits(state: JobsState, event: Draft): boolean {
   if (event.type === "scout") return true
   if (event.type === "outcome-withdrawn")
     return standingOutcomes(state.log).some((o) => o.id === event.outcomeId)
+  // Answered again, the newest answer stands (`standingAnswers`). A reply
+  // that waits is never taken back, so each one may be answered.
+  if (event.type === "answered")
+    return state.log.some(
+      (e) =>
+        e.id === event.outcomeId &&
+        (e.type === "mail-waiting" ||
+          (e.type === "outcome" &&
+            isYours(e.event) &&
+            standingOutcomes(state.log).includes(e)))
+    )
   if (
     event.type === "debrief" &&
     !(
