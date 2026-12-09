@@ -5,7 +5,7 @@
  */
 import type { JSX } from "react"
 import { useState } from "react"
-import { Button } from "@some-ui/shared"
+import { Button, Notice } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
@@ -69,11 +69,17 @@ export const GettingReady = (): JSX.Element | null => {
   const [shown] = useState<ReadonlySet<string>>(
     () => new Set(goingOn(state).map((g) => g.outcomeId))
   )
+  const [notKept, setNotKept] = useState(false)
   const going = goingOn(state, shown).filter((g) => shown.has(g.outcomeId))
   if (!hasAudience("apk") || going.length === 0) return null
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold">{W.gettingReady}</h2>
+      {notKept && (
+        <Notice tone="warning" onDismiss={() => setNotKept(false)}>
+          {W.notKept}
+        </Notice>
+      )}
       <ul className="flex flex-col gap-2">
         {going.map((g) => (
           <li
@@ -97,7 +103,9 @@ export const GettingReady = (): JSX.Element | null => {
                 size="sm"
                 variant="ghost"
                 onClick={() =>
-                  phoneJobs().answerOutcome(g.outcomeId, { answer: "done" })
+                  setNotKept(
+                    !phoneJobs().answerOutcome(g.outcomeId, { answer: "done" })
+                  )
                 }
               >
                 {W.doneReady}

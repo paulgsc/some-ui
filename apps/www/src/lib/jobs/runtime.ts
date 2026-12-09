@@ -43,7 +43,7 @@ import type {
 } from "./model"
 import { EMPTY, step } from "./model"
 import { readOn } from "./standing"
-import { openStored, writeStored } from "./stored"
+import { openStored, THIS_BUILD, writeStored } from "./stored"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */
 type Importing =
@@ -414,7 +414,10 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       },
       // Copies of home's that nobody asked for: quiet.
       briefsFetched(files, after, unread): void {
-        commit({ type: "briefs-fetched", files, after, unread }, true)
+        commit(
+          { type: "briefs-fetched", files, after, unread, build: THIS_BUILD },
+          true
+        )
       },
       outgoing: (kind) => fileFor(kind, ports.now()),
       // Home holds it, so it is shared and has arrived, in one change: a

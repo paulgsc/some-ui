@@ -203,10 +203,16 @@ describe("briefs a build couldn't read", () => {
           ...EMPTY.home,
           briefsAfter: "job-brief-s9.json",
           briefsUnread: ["job-brief-s2.json"],
+          briefsUnreadBy: "b1",
         },
       })
     )
-    const opened = openStored(storage)
-    expect(opened.kind === "kept" && opened.state.home.briefsAfter).toBeNull()
+    const by = (build: string): string | null => {
+      const opened = openStored(storage, build)
+      return opened.kind === "kept" ? opened.state.home.briefsAfter : "none"
+    }
+    // A new build reads them all again; the build that couldn't doesn't.
+    expect(by("b2")).toBeNull()
+    expect(by("b1")).toBe("job-brief-s9.json")
   })
 })

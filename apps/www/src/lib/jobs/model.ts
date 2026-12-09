@@ -279,6 +279,8 @@ type JobsHome = {
    * it opens, so a build that can read one gets it.
    */
   briefsUnread: ReadonlyArray<string>
+  /** The build that couldn't read them, so the next build reads again once. */
+  briefsUnreadBy: string | null
 }
 
 /** A brief or prep plan home keeps for a job that waits on me, under its name. */
@@ -324,6 +326,7 @@ export const EMPTY: JobsState = {
     notice: NO_NOTICE,
     briefsAfter: null,
     briefsUnread: [],
+    briefsUnreadBy: null,
   },
   carried: {},
 }
@@ -355,8 +358,9 @@ export type JobsAction =
       type: "briefs-fetched"
       files: ReadonlyArray<HeldBrief>
       after: string | null
-      /** Names served that this build couldn't read. */
+      /** Names served that this build couldn't read, and which build it is. */
       unread: ReadonlyArray<string>
+      build: string | null
     }
   /** A note kept; `supersedes` names the draft's note a Redo recorded again (D2). */
   | { type: "voice-kept"; note: VoiceNote; supersedes?: string | null }
@@ -692,6 +696,8 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           ...state.home,
           briefsAfter: action.after,
           briefsUnread: unread,
+          briefsUnreadBy:
+            action.unread.length > 0 ? action.build : state.home.briefsUnreadBy,
         },
       }
     }

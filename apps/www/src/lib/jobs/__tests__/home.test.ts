@@ -129,6 +129,7 @@ function keeping(
         files,
         after,
         unread,
+        build: "b1",
       })
     },
     state: (): JobsState => k.current,
@@ -253,6 +254,7 @@ describe("exchangeJobs", () => {
       notice: NO_NOTICE,
       briefsAfter: null,
       briefsUnread: [],
+      briefsUnreadBy: null,
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
