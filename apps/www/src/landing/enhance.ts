@@ -298,10 +298,17 @@ function reveal(aperture: HTMLElement): void {
   }
   aperture.dataset["state"] = "pending"
   media.addEventListener("error", failed, { once: true })
-  // A clip's source that fails says so on itself, not on the clip, and each
-  // is for one variant, so none falls back to the other's.
+  // A clip's source that fails says so on itself, not on the clip. So does
+  // one the browser passes over because its media doesn't match, which is
+  // no failure: only the source the device's setting picks counts.
   for (const source of media.querySelectorAll("source"))
-    source.addEventListener("error", failed, { once: true })
+    source.addEventListener(
+      "error",
+      () => {
+        if (source.media === "" || matchMedia(source.media).matches) failed()
+      },
+      { once: true }
+    )
   if (media instanceof HTMLImageElement) {
     const decoded = (): void => {
       media.decode().then(ready, failed)
@@ -476,7 +483,12 @@ const followTheme = (): void => {
     "video.demo"
   )) {
     const src = demo.dataset[variant]
-    if (src !== undefined && demo.paused && demo.src !== src) demo.src = src
+    if (
+      src !== undefined &&
+      demo.paused &&
+      demo.src !== new URL(src, location.href).href
+    )
+      demo.src = src
   }
 }
 matchMedia(DEVICE_QUERY.dark).addEventListener("change", followTheme)

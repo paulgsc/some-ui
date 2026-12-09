@@ -173,6 +173,11 @@ async function open(
     viewport: { width: 1280, height: 900 },
   })
   const p = await context.newPage()
+  // The page draws each pool's snacks from Math.random: one fixed draw, so
+  // every run shows the same faces, themed clips among them.
+  await p.addInitScript(() => {
+    Math.random = (): number => 0.25
+  })
   const html = page()
   const asked = new Set<string>()
   await p.route(`${ORIGIN}/**`, async (route) => {
@@ -243,20 +248,40 @@ test("the script moves each slot to a picked theme's variant", async ({
   }
 })
 
-test("a themed clip whose source fails gives way to its title card", async ({
+for (const scheme of ["light", "dark"] as const)
+  test(`with the device ${scheme}, every themed face shows its media`, async ({
+    browser,
+  }) => {
+    const { page: p } = await open(browser, { scheme, js: true })
+    try {
+      const clips = p
+        .locator(".aperture[data-themed]")
+        .filter({ has: p.locator("video.media") })
+      expect(await clips.count()).toBeGreaterThan(0)
+      // A source the browser passes over for this device is no failure.
+      await expect(p.locator('.aperture[data-state="failed"]')).toHaveCount(0)
+      await expect(clips.first()).toHaveAttribute("data-state", "ready")
+    } finally {
+      await p.context().close()
+    }
+  })
+
+test("a themed clip whose source for this device fails gives way to its title card", async ({
   browser,
 }) => {
   const { page: p } = await open(browser, {
-    scheme: "light",
+    scheme: "dark",
     js: true,
-    failing: (key) => key.endsWith(".mp4"),
+    failing: (key) => key.endsWith(".mp4") && key.includes("/dark/"),
   })
   try {
-    const aperture = p
+    const clips = p
       .locator(".aperture[data-themed]")
       .filter({ has: p.locator("video.media") })
-      .first()
-    await expect(aperture).toHaveAttribute("data-state", "failed")
+    expect(await clips.count()).toBeGreaterThan(0)
+    await expect(
+      clips.and(p.locator(':not([data-state="failed"])'))
+    ).toHaveCount(0)
   } finally {
     await p.context().close()
   }
