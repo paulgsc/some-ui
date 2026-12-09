@@ -1,12 +1,13 @@
 /**
- * The landing's media in the reader's theme (C1925, #3792), observed in a
- * real browser with no script, since only a browser shows what it fetches.
+ * The landing's media in the reader's theme (C1925, C1926, #3792), observed
+ * in a real browser, since only a browser shows what it fetches.
  *
  * Every slot here has a light and a dark variant. The page shows the
- * device's, or the picked theme's, and never fetches the one it hides: a
- * still's hidden variant is `display: none` and lazy, and a clip's sources
- * load only the one the device's setting picks. A theme picked with no
- * script shows its variant of each still.
+ * device's, or the picked theme's, and fetches only the one it shows: each
+ * slot is one element whose sources the device's setting picks, so this
+ * holds with scripting off as much as on. The page's own script (bundled
+ * here from enhance.ts) moves each slot to a picked theme's variant, and
+ * gives a themed clip whose source fails its title card.
  */
 
 import { readFileSync } from "node:fs"
@@ -27,10 +28,11 @@ import { landingThemes } from "@/landing/themes"
 import { MEDIA_VARIANTS, variantKey } from "@/landing/variants"
 import { LANDING_WORDS } from "@/landing/words"
 import { expect, test } from "@playwright/test"
-import type { Page } from "@playwright/test"
+import type { Browser, Page } from "@playwright/test"
 import { resumeData } from "@some-ui/resume"
 import { SESSION_THEMES } from "@some-ui/styles/theme/registry"
 import { sessionColours } from "@some-ui/styles/theme/sources"
+import { build } from "vite"
 
 import { REPO_ROOT } from "./harness"
 
@@ -61,12 +63,36 @@ const media: LandingMedia = new Map(
 )
 const themes = landingThemes(SESSION_THEMES, sessionColours)
 
-/** The page as Pages serves it, with no script. */
+/** The page's one script, as the Pages build bundles it. */
+let script = ""
+test.beforeAll(async () => {
+  const out = await build({
+    configFile: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: join(REPO_ROOT, "apps/www/src/landing/enhance.ts"),
+        formats: ["es"],
+        fileName: "enhance",
+      },
+    },
+  })
+  const [first] = Array.isArray(out) ? out : [out]
+  if (!("output" in first)) throw new Error("enhance.ts did not bundle")
+  script = first.output[0].code
+})
+
+/** The page as Pages serves it, its script served at /enhance.js. */
 function page(): string {
   const template = readFileSync(
     join(REPO_ROOT, "apps/www/landing/index.html"),
     "utf8"
-  ).replace(/<script type="module"[^>]*><\/script>/, "")
+  ).replace(
+    /<script type="module"[^>]*><\/script>/,
+    '<script type="module" src="/enhance.js"></script>'
+  )
   return template
     .replace("<!--site:head-->", () =>
       renderLandingHead(LANDING_WORDS, episodes, themes)
@@ -127,79 +153,111 @@ const FRAME = Buffer.from(
   "base64"
 )
 
-/** Opens the page, and returns each media key it asks for, as it asks. */
-async function open(p: Page): Promise<Set<string>> {
+type Opened = { readonly page: Page; readonly asked: Set<string> }
+
+/**
+ * Opens the page in a fresh context, and returns each media key it asks
+ * for, as it asks. `failing` media answer 404.
+ */
+async function open(
+  browser: Browser,
+  options: {
+    readonly scheme: "light" | "dark"
+    readonly js: boolean
+    readonly failing?: (key: string) => boolean
+  }
+): Promise<Opened> {
+  const context = await browser.newContext({
+    colorScheme: options.scheme,
+    javaScriptEnabled: options.js,
+    viewport: { width: 1280, height: 900 },
+  })
+  const p = await context.newPage()
   const html = page()
   const asked = new Set<string>()
   await p.route(`${ORIGIN}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === "/enhance.js")
+      return route.fulfill({ contentType: "text/javascript", body: script })
     const at = path.indexOf(`/${MEDIA_PATH}`)
     if (at === -1)
       return route.fulfill({ contentType: "text/html", body: html })
-    asked.add(path.slice(at + MEDIA_PATH.length + 1))
-    return path.endsWith(".mp4")
+    const key = path.slice(at + MEDIA_PATH.length + 1)
+    asked.add(key)
+    if (options.failing?.(key) === true) return route.fulfill({ status: 404 })
+    return key.endsWith(".mp4")
       ? route.fulfill({ contentType: "video/mp4", body: FRAME })
       : route.fulfill({ contentType: "image/png", body: PIXEL })
   })
   await p.goto(`${ORIGIN}/`)
   await expect(p.locator("h1")).toBeVisible()
-  // Lazy stills near the view load once laid out.
   await p.waitForLoadState("networkidle")
-  return asked
+  return { page: p, asked }
 }
 
 const of = (asked: Set<string>, variant: string): Array<string> =>
   [...asked].filter((k) => k.includes(`/${variant}/`))
 
-for (const [scheme, other] of [
-  ["light", "dark"],
-  ["dark", "light"],
-] as const) {
-  test(`with the device ${scheme}, fetches its variant and never the ${other} one`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      colorScheme: scheme,
-      viewport: { width: 1280, height: 900 },
+for (const js of [false, true])
+  for (const [scheme, other] of [
+    ["light", "dark"],
+    ["dark", "light"],
+  ] as const)
+    test(`with the device ${scheme} and scripting ${js ? "on" : "off"}, fetches its variant and never the ${other} one`, async ({
+      browser,
+    }) => {
+      const { page: p, asked } = await open(browser, { scheme, js })
+      try {
+        expect(of(asked, scheme).some((k) => k.endsWith(".mp4"))).toBe(true)
+        expect(of(asked, scheme).some((k) => k.endsWith(".png"))).toBe(true)
+        expect(of(asked, other)).toEqual([])
+      } finally {
+        await p.context().close()
+      }
     })
-    try {
-      const asked = await open(await context.newPage())
-      expect(of(asked, scheme).length).toBeGreaterThan(0)
-      // A clip as much as a still.
-      expect(of(asked, scheme).some((k) => k.endsWith(".mp4"))).toBe(true)
-      expect(of(asked, scheme).some((k) => k.endsWith(".png"))).toBe(true)
-      expect(of(asked, other)).toEqual([])
-    } finally {
-      await context.close()
-    }
-  })
-}
 
-test("a theme picked with no script shows its variant of each still", async ({
+test("the script moves each slot to a picked theme's variant", async ({
   browser,
 }) => {
-  const context = await browser.newContext({
-    colorScheme: "light",
-    viewport: { width: 1280, height: 900 },
-  })
+  const { page: p, asked } = await open(browser, { scheme: "light", js: true })
   try {
-    const p = await context.newPage()
-    const asked = await open(p)
     expect(of(asked, "dark")).toEqual([])
     const still = p.locator(".feature .pic img.still").first()
-    await expect(still).toHaveAttribute("data-variant", "light")
-    await expect(still).toBeVisible()
-    const night = themes.find((t) => t.id === "mochi-night")
-    if (night === undefined) throw new Error("no Mochi Night")
+    const clip = p.locator(".show video.media[data-themed]").first()
+    expect(
+      await still.evaluate((img: HTMLImageElement) => img.currentSrc)
+    ).toContain("/light/")
     await p.locator(".themes-toggle").click()
-    await p.locator(`label[for="theme-${night.id}"]`).click()
-    await expect(still).toBeHidden()
-    const dark = p.locator('.feature .pic img.still[data-variant="dark"]')
-    await expect(dark.first()).toBeVisible()
+    await p.locator('label[for="theme-mochi-night"]').click()
     await expect
-      .poll(() => of(asked, "dark").some((k) => k.endsWith(".png")))
+      .poll(() => still.evaluate((img: HTMLImageElement) => img.currentSrc))
+      .toContain("/dark/")
+    await expect
+      .poll(() => clip.evaluate((v: HTMLVideoElement) => v.currentSrc))
+      .toContain("/dark/")
+    await expect
+      .poll(() => of(asked, "dark").some((k) => k.endsWith(".mp4")))
       .toBe(true)
   } finally {
-    await context.close()
+    await p.context().close()
+  }
+})
+
+test("a themed clip whose source fails gives way to its title card", async ({
+  browser,
+}) => {
+  const { page: p } = await open(browser, {
+    scheme: "light",
+    js: true,
+    failing: (key) => key.endsWith(".mp4"),
+  })
+  try {
+    const aperture = p
+      .locator(".aperture[data-themed]")
+      .filter({ has: p.locator("video.media") })
+      .first()
+    await expect(aperture).toHaveAttribute("data-state", "failed")
+  } finally {
+    await p.context().close()
   }
 })

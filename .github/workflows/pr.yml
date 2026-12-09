@@ -380,7 +380,8 @@ jobs:
       # the one viewer build that runs the app (a viewer's storage is the
       # in-memory copy: VS1, #3121). Beside them, the landing's media in the
       # reader's theme (C1925): the page, rendered with both variants of
-      # every slot, never fetches the variant it hides.
+      # every slot, never fetches the variant it hides, with scripting on or
+      # off, and its script follows the picker.
       #
       # The spec fails, not skips, when a build is missing under CI, so a
       # broken build step cannot turn this into a green run that measured

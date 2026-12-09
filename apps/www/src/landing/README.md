@@ -118,13 +118,14 @@ dismisses.
 A slot's media may come in a light and a dark variant (C1925, `variants.ts`): drawn on
 Mochi and on Mochi Night, kept beside each other under the slot's folder as `light/` and
 `dark/` (`stills/android/light/09.png`). Each theme shows the variant of its own mode: the
-device's by default, the picked theme's over it. A still's two variants are both on the
-page, the hidden one `display: none` and lazy, so the browser never fetches it; a clip is
-one video whose sources the device's setting picks, and the script moves it to a picked
-theme's. Room a card leaves around a themed picture (a cube taller than its picture) is
-the variant's own ground, `--media-ground`. A slot without both variants shows its own
-file in every theme. `tests/local-mode/landing-variants.spec.ts` holds that the hidden
-variant is never fetched.
+device's by default, the picked theme's over it. A slot stays one element whose sources the
+device's setting picks (a still's `<picture>`, a clip's `<video>`), so the browser fetches
+only the variant it shows, with scripting on or off (C1926); when a reader picks a theme of
+the other mode, the script moves each slot to its variant. Room a card leaves around a
+themed picture (a cube taller than its picture) is the variant's own ground,
+`--media-ground`. A slot without both variants shows its own file in every theme.
+`tests/local-mode/landing-variants.spec.ts` holds that the hidden variant is never fetched,
+that the script follows the picker, and that a themed clip that fails shows its title card.
 
 ## The mochi
 

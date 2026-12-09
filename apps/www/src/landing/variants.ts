@@ -7,12 +7,13 @@
  * picker's theme, each theme by its own `mode`. A slot with only its one
  * file, as every slot had before, shows that file in every theme.
  *
- * The variant shown is decided in CSS (`variantCss`), so the page reads
- * whole with no script. A still's two variants are both on the page, the
- * hidden one `display: none` and `loading="lazy"`, which the browser never
- * fetches. A clip is one `<video>` whose `<source>` the device's setting
- * picks; the page's script moves it to the picker's variant
- * (`enhance.ts`), since a hidden autoplaying video is fetched all the same.
+ * A slot is one element either way, whose sources the device's setting
+ * picks (a `<picture>`'s, a `<video>`'s), so the browser fetches only the
+ * variant it shows, with or without script (C1926): a hidden image is
+ * fetched when scripting is off, lazy or not, and a hidden autoplaying
+ * video always. The CSS says which variant the theme shows
+ * (`variantCss`), and the page's script moves each slot to it when a
+ * picked theme differs from the device (`enhance.ts`).
  * Pure: keys and themes in, keys, CSS and choices out.
  */
 import type { LandingTheme } from "./themes.ts"
@@ -77,9 +78,15 @@ const variantOf = (theme: LandingTheme): MediaVariant => theme.mode
 export const variantNamed = (value: string): MediaVariant =>
   value.trim() === "dark" ? "dark" : "light"
 
+/** The media query that picks a variant's source on the device's own setting. */
+export const DEVICE_QUERY: Readonly<Record<MediaVariant, string>> = {
+  light: "(prefers-color-scheme: light)",
+  dark: "(prefers-color-scheme: dark)",
+}
+
 /**
- * The CSS that shows one variant of each slot: the device's by default, the
- * picker's theme's over it. It sets `--media-variant`, which the script
+ * The CSS that says which variant the theme shows: the device's by default,
+ * the picker's theme's over it. It sets `--media-variant`, which the script
  * reads, and `--media-ground`, the ground the shown variant was drawn on
  * (the theme's own background), which fills any room a card leaves around
  * its picture. `pick` names a theme's radio; `grounds` is each variant's
@@ -90,42 +97,18 @@ export function variantCss(
   pick: (theme: LandingTheme) => string,
   grounds: Readonly<Record<MediaVariant, string>>
 ): string {
-  const radios = (variant: MediaVariant): string =>
-    themes
-      .filter((t) => variantOf(t) === variant)
-      .map((t) => `#${pick(t)}`)
-      .join(", ")
-  const picked = (variant: MediaVariant): string =>
-    `:root:has(:is(${radios(variant)}):checked)`
   const vars = (variant: MediaVariant): string =>
     `--media-variant: ${variant}; --media-ground: ${grounds[variant]};`
-  const hide = (variant: MediaVariant): string =>
-    `[data-variant="${variant}"] { display: none; }`
-  const rules = [
+  return [
     `:root { ${vars("light")} }`,
-    `@media (prefers-color-scheme: dark) { :root { ${vars("dark")} } }`,
-  ]
-  // The device's variant, while no theme is picked over it.
-  for (const [device, other] of [
-    ["light", "dark"],
-    ["dark", "light"],
-  ] as const)
-    rules.push(
-      `@media (prefers-color-scheme: ${device}) { ${
-        radios(other) === ""
-          ? `:root ${hide(other)}`
-          : `:root:not(${picked(other)}) ${hide(other)}`
-      } }`
-    )
-  // A picked theme's variant, whatever the device says.
-  for (const [variant, other] of [
-    ["light", "dark"],
-    ["dark", "light"],
-  ] as const)
-    if (radios(variant) !== "")
-      rules.push(
-        `${picked(variant)} { ${vars(variant)} }`,
-        `${picked(variant)} ${hide(other)}`
-      )
-  return rules.join("\n      ")
+    `@media ${DEVICE_QUERY.dark} { :root { ${vars("dark")} } }`,
+    ...MEDIA_VARIANTS.flatMap((variant) => {
+      const radios = themes
+        .filter((t) => variantOf(t) === variant)
+        .map((t) => `#${pick(t)}`)
+      return radios.length === 0
+        ? []
+        : [`:root:has(:is(${radios.join(", ")}):checked) { ${vars(variant)} }`]
+    }),
+  ].join("\n      ")
 }

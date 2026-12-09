@@ -628,10 +628,15 @@
          ground, so whatever room its card leaves around it is that ground
          too (--media-ground, themes.ts), never a band of another colour. */
       .screen:has(> .aperture[data-themed]),
-      .pic:has(> [data-variant]),
-      .pic .still[data-variant],
-      .pic .media[data-variant] {
+      .pic:has(> picture[data-themed]),
+      .pic picture[data-themed] .still,
+      .pic picture[data-themed] .media {
         background: var(--media-ground);
+      }
+      /* A themed picture is only its sources and its image (variants.ts):
+         the image lays out as if the picture weren't there. */
+      picture[data-themed] {
+        display: contents;
       }
       /* The scene's line naming its episode: the deck's alone (the flat
          list has the episode's own heading). */

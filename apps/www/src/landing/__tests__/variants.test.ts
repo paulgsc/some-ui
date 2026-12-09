@@ -98,41 +98,30 @@ describe("variantCss", () => {
     { light: "#fff5e7", dark: "#241a13" }
   )
 
-  it("shows the device's variant while no theme is picked over it", () => {
+  it("says the device's variant, and its ground, while no theme is picked over it", () => {
     expect(css).toContain(
       `:root { --media-variant: light; --media-ground: #fff5e7; }`
     )
     expect(css).toContain(
       `@media (prefers-color-scheme: dark) { :root { --media-variant: dark; --media-ground: #241a13; } }`
     )
-    expect(css).toContain(
-      `@media (prefers-color-scheme: light) { :root:not(:root:has(:is(#theme-rose-night, #theme-mochi-night):checked)) [data-variant="dark"] { display: none; } }`
-    )
-    expect(css).toContain(
-      `@media (prefers-color-scheme: dark) { :root:not(:root:has(:is(#theme-mochi):checked)) [data-variant="light"] { display: none; } }`
-    )
   })
 
-  it("shows a picked theme's variant by its mode, whatever the device says", () => {
+  it("says a picked theme's variant by its mode, whatever the device says", () => {
     expect(css).toContain(
       `:root:has(:is(#theme-rose-night, #theme-mochi-night):checked) { --media-variant: dark; --media-ground: #241a13; }`
     )
     expect(css).toContain(
-      `:root:has(:is(#theme-rose-night, #theme-mochi-night):checked) [data-variant="light"] { display: none; }`
-    )
-    expect(css).toContain(
-      `:root:has(:is(#theme-mochi):checked) [data-variant="dark"] { display: none; }`
+      `:root:has(:is(#theme-mochi):checked) { --media-variant: light; --media-ground: #fff5e7; }`
     )
   })
 
-  it("hides by the device alone when no theme of the other mode is offered", () => {
-    const lightOnly = variantCss(themesOf(["mochi"]), (t) => `theme-${t.id}`, {
-      light: "#fff5e7",
-      dark: "#241a13",
-    })
-    expect(lightOnly).toContain(
-      `@media (prefers-color-scheme: light) { :root [data-variant="dark"] { display: none; } }`
-    )
-    expect(lightOnly).not.toContain(":is()")
+  it("names no empty set of radios", () => {
+    expect(
+      variantCss(themesOf(["mochi"]), (t) => `theme-${t.id}`, {
+        light: "#fff5e7",
+        dark: "#241a13",
+      })
+    ).not.toContain(":is()")
   })
 })

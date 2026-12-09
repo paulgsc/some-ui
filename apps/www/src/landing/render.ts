@@ -43,7 +43,7 @@ import {
   tracksOf,
 } from "./timeline.ts"
 import type { Shown, Themed } from "./variants.ts"
-import { leadOf, slotKeys, themedOf } from "./variants.ts"
+import { DEVICE_QUERY, leadOf, MEDIA_VARIANTS, themedOf } from "./variants.ts"
 import type { FeatureWords, GapWords, LandingWords } from "./words.ts"
 import { LANDING_WORDS } from "./words.ts"
 
@@ -115,51 +115,59 @@ const shown = (media: LandingMedia, key: string): LandingAsset | undefined => {
 }
 
 /**
- * Each file a picture shows, and what keeps a variant to its theme: its
- * `data-variant`, which the theme's CSS hides (`variantCss`), and, being
- * hidden, `loading="lazy"`, so the browser never fetches the one it hides.
+ * A picture of a slot, `img` drawing its `<img>` from a file: that one, or,
+ * for a slot with variants, a `<picture>` whose dark source the device's
+ * setting picks over the light `<img>`, so only the shown one is fetched
+ * (C1926). The script moves it to a picked theme's (`enhance.ts`).
  */
-const variantImgs = (
-  t: Themed<LandingAsset>
-): ReadonlyArray<Shown<LandingAsset> & { readonly attrs: string }> =>
+const pictureOf = (
+  t: Themed<LandingAsset>,
+  img: (file: Shown<LandingAsset>) => string
+): string =>
   t.kind === "one"
-    ? [{ ...t, attrs: "" }]
-    : (["light", "dark"] as const).map((v) => ({
-        ...t[v],
-        attrs: ` data-variant="${v}" loading="lazy"`,
-      }))
+    ? img(t)
+    : `<picture data-themed><source data-variant="dark" media="${DEVICE_QUERY.dark}" srcset="${mediaSrc(t.dark.key)}" width="${String(t.dark.asset.width)}" height="${String(t.dark.asset.height)}" />${img(t.light)}</picture>`
 
 /**
  * A slot's asset, as the background of its picture: a clip plays muted on a
  * loop, inline, with no controls, on every screen (C1064; the owner on
  * #3470); a still just sits there; neither is a control nor read out. A
- * clip's two variants are one video's two sources, the device's setting
- * picking one (a hidden video would be fetched anyway); the script moves it
- * to the picker's (`enhance.ts`).
+ * clip's two variants are one video's two sources, each for the device's
+ * own setting (C1926); the script moves it to a picked theme's.
  */
 const mediaTag = (t: Themed<LandingAsset>, slot: SlotKind): string => {
   if (slot === "still")
-    return variantImgs(t)
-      .map(
-        (f) =>
-          `<img class="media" src="${mediaSrc(f.key)}" alt="" aria-hidden="true" decoding="async"${f.attrs} />`
-      )
-      .join("")
+    return pictureOf(
+      t,
+      (f) =>
+        `<img class="media" src="${mediaSrc(f.key)}" alt="" aria-hidden="true" decoding="async" />`
+    )
   const attrs = `autoplay muted loop playsinline disablepictureinpicture disableremoteplayback preload="metadata" aria-hidden="true"`
   return t.kind === "one"
     ? `<video class="media" src="${mediaSrc(t.key)}" ${attrs}></video>`
-    : `<video class="media" ${attrs}><source data-variant="dark" media="(prefers-color-scheme: dark)" src="${mediaSrc(t.dark.key)}" type="video/mp4" /><source data-variant="light" src="${mediaSrc(t.light.key)}" type="video/mp4" /></video>`
+    : `<video class="media" data-themed ${attrs}>${MEDIA_VARIANTS.map(
+        (v) =>
+          `<source data-variant="${v}" media="${DEVICE_QUERY[v]}" src="${mediaSrc(t[v].key)}" type="video/mp4" />`
+      ).join("")}</video>`
 }
 
-/** A slot's previews, a variant's each beside it, the hidden one never fetched. */
-const previewImgs = (t: Themed<LandingAsset>): string =>
-  variantImgs(t)
-    .map((f) =>
-      f.asset.preview === undefined
-        ? ""
-        : `<img src="${mediaSrc(f.asset.preview)}" alt="" decoding="async"${f.attrs} />`
-    )
-    .join("")
+/** A slot's preview, in the shown variant where both variants have one. */
+const previewTag = (t: Themed<LandingAsset>): string => {
+  const preview = (f: Shown<LandingAsset>): Shown<LandingAsset> | undefined =>
+    f.asset.preview === undefined
+      ? undefined
+      : { key: f.asset.preview, asset: f.asset }
+  const img = (f: Shown<LandingAsset>): string =>
+    `<img src="${mediaSrc(f.key)}" alt="" decoding="async" />`
+  if (t.kind === "one") {
+    const p = preview(t)
+    return p === undefined ? "" : img(p)
+  }
+  const [light, dark] = [preview(t.light), preview(t.dark)]
+  return light === undefined || dark === undefined
+    ? ""
+    : pictureOf({ kind: "pair", light, dark }, img)
+}
 
 /**
  * Where the show moves: a wide screen whose reader allows motion. Every
@@ -209,12 +217,11 @@ const plateBody = (
   return `${
     t === undefined
       ? `<div class="plate-card"><span>${e(row.label)}</span></div>`
-      : variantImgs(t)
-          .map(
-            (f) =>
-              `<img class="plate-media" src="${mediaSrc(f.key)}" alt=""${f.attrs || ` loading="lazy"`} decoding="async" width="${String(f.asset.width)}" height="${String(f.asset.height)}" />`
-          )
-          .join("")
+      : pictureOf(
+          t,
+          (f) =>
+            `<img class="plate-media" src="${mediaSrc(f.key)}" alt="" loading="lazy" decoding="async" width="${String(f.asset.width)}" height="${String(f.asset.height)}" />`
+        )
   }
               <figcaption class="plate-caption"><span class="plate-label">${e(row.label)}</span> · ${e(sample)}</figcaption>`
 }
@@ -269,7 +276,7 @@ const screen = (face: ResolvedFace, media: LandingMedia): string => {
     `<div class="title-card${more}" aria-hidden="true"><span>${e(face.label)}</span></div>`
   if (t === undefined) return card("")
   return `<div class="aperture"${t.kind === "pair" ? " data-themed" : ""} style="${shape(leadOf(t).asset)}">
-                  <div class="preview" aria-hidden="true">${previewImgs(t)}<span class="mark">${SKELETON_GLYPH[face.slot]}</span></div>
+                  <div class="preview" aria-hidden="true">${previewTag(t)}<span class="mark">${SKELETON_GLYPH[face.slot]}</span></div>
                   ${card(" title-card--failed")}
                   ${mediaTag(t, face.slot)}
                 </div>`
@@ -317,7 +324,7 @@ const skeletonSlot = (face: ResolvedFace, media: LandingMedia): string => {
   return `
           <div class="skeleton" data-skeleton="${face.slot}">
             <div class="skeleton-screen">${
-              t === undefined ? "" : previewImgs(t)
+              t === undefined ? "" : previewTag(t)
             }${SKELETON_GLYPH[face.slot]}</div>
             <div class="skeleton-band"><span></span></div>
           </div>`
@@ -614,12 +621,12 @@ const feature = (
               t === undefined
                 ? `
               <div class="title-card"><span>${e(f.picture.note)}</span></div>`
-                : variantImgs(t)
-                    .map(
-                      (still) => `
-              <img class="still" src="${mediaSrc(still.key)}" alt="${e(f.picture.alt)}" width="${String(still.asset.width)}" height="${String(still.asset.height)}" decoding="async"${still.attrs} />`
-                    )
-                    .join("")
+                : `
+              ${pictureOf(
+                t,
+                (still) =>
+                  `<img class="still" src="${mediaSrc(still.key)}" alt="${e(f.picture.alt)}" width="${String(still.asset.width)}" height="${String(still.asset.height)}" decoding="async" />`
+              )}`
             }
             </div>
             <figcaption class="feature-note">${e(f.picture.note)} · ${e(sample)}</figcaption>
@@ -700,18 +707,6 @@ export function landingSlotKeys(
     ]),
   ]
 }
-
-/**
- * Every key the build looks for media under: each slot's own, and, but for
- * the photo, each of its variants' (C1925).
- */
-export const landingMediaKeys = (
-  words: LandingWords = LANDING_WORDS,
-  episodes: ReadonlyArray<ResolvedEpisode> = []
-): ReadonlyArray<string> =>
-  landingSlotKeys(words, episodes).flatMap((key) =>
-    key === PHOTO ? [key] : slotKeys(key)
-  )
 
 const role = (title: string, when: string, body: string): string => `
           <div class="job">

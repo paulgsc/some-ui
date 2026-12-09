@@ -11,7 +11,6 @@ import { SITE_BASE } from "@/landing/output"
 import type { LandingAsset, LandingMedia } from "@/landing/render"
 import {
   escapeHtml,
-  landingMediaKeys,
   landingSlotKeys,
   pairTall,
   PHOTO,
@@ -351,22 +350,22 @@ describe("renderLanding", () => {
       EPISODES
     )
     const src = (key: string): string => `${SITE_BASE}media/${key}`
-    for (const v of ["light", "dark"] as const) {
-      expect(html).toContain(
-        `<img class="media" src="${src(variantKey(still.key, v))}" alt="" aria-hidden="true" decoding="async" data-variant="${v}" loading="lazy" />`
-      )
-      expect(html).toContain(
-        `<img src="${src(previewKey(variantKey(still.key, v)))}" alt="" decoding="async" data-variant="${v}" loading="lazy" />`
-      )
-      expect(html).toMatch(
-        new RegExp(
-          `<img class="still" src="${src(variantKey(android.picture.still, v))}"[^>]* data-variant="${v}" loading="lazy" />`
-        )
-      )
-    }
-    // A clip is one video: the device's setting picks its source.
+    const dark = (key: string): string =>
+      `<picture data-themed><source data-variant="dark" media="(prefers-color-scheme: dark)" srcset="${src(variantKey(key, "dark"))}" width="1080" height="1920" />`
+    // A still is one picture: the device's setting picks its source, so
+    // only the shown one is fetched.
     expect(html).toContain(
-      `<source data-variant="dark" media="(prefers-color-scheme: dark)" src="${src(variantKey(clip.key, "dark"))}" type="video/mp4" /><source data-variant="light" src="${src(variantKey(clip.key, "light"))}" type="video/mp4" /></video>`
+      `${dark(still.key)}<img class="media" src="${src(variantKey(still.key, "light"))}" alt="" aria-hidden="true" decoding="async" /></picture>`
+    )
+    expect(html).toContain(
+      `<source data-variant="dark" media="(prefers-color-scheme: dark)" srcset="${src(previewKey(variantKey(still.key, "dark")))}"`
+    )
+    expect(html.replace(/\s+</g, "<")).toContain(
+      `${dark(android.picture.still)}<img class="still" src="${src(variantKey(android.picture.still, "light"))}"`
+    )
+    // A clip is one video, a source for each device setting.
+    expect(html).toContain(
+      `<source data-variant="light" media="(prefers-color-scheme: light)" src="${src(variantKey(clip.key, "light"))}" type="video/mp4" /><source data-variant="dark" media="(prefers-color-scheme: dark)" src="${src(variantKey(clip.key, "dark"))}" type="video/mp4" /></video>`
     )
     expect(html).not.toContain(`src="${src(clip.key)}"`)
     expect(html).toContain('<div class="aperture" data-themed')
@@ -710,21 +709,10 @@ describe("renderLanding", () => {
     )
   })
 
-  it("names every slot's asset among the keys the build looks for, each with its variants' (C1925)", () => {
+  it("names every slot's asset among the keys the build looks for", () => {
     const slots = landingSlotKeys(LANDING_WORDS, EPISODES)
     for (const key of slots) expect(page).toContain(`data-asset="${key}"`)
     expect(slots).toContain(PHOTO)
-    const keys = landingMediaKeys(LANDING_WORDS, EPISODES)
-    expect(keys).toContain(PHOTO)
-    expect(keys).not.toContain("photo/light/portrait.webp")
-    for (const key of slots.filter((k) => k !== PHOTO))
-      expect(keys).toEqual(
-        expect.arrayContaining([
-          key,
-          variantKey(key, "light"),
-          variantKey(key, "dark"),
-        ])
-      )
   })
 
   it("lists every role the résumé holds, with its dates", () => {
