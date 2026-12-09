@@ -1,0 +1,18 @@
+{
+  "id": "C1951",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "server:crates/mailbox_kit/src/client.rs"
+  ],
+  "chose": "The `outcome` folder holds everything the mail pass read, told apart by schema (job-application/1, job-outcome/1, job-waiting/1); the name stays. The idle pass stays at 27 requests and MI6 doesn't move.",
+  "options": [
+    "one folder, three schemas",
+    "a folder per kind (+1 listing each)",
+    "rename the folder"
+  ],
+  "gray": "The folder's name reads narrower than what it holds; documented in mailbox_kit's Folder::Outcome.",
+  "undo": "Give applications their own folder and READS entry, raising MI6.",
+  "refs": ["#3789", "server#1423"]
+}
