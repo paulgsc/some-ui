@@ -4388,7 +4388,7 @@
         "server:infra/compose/call-render.yml",
         "server:migrations/20261206000100_create_conversation_render.up.sql"
       ],
-      "modules": ["conversation_renders"],
+      "modules": [],
       "objectives": [
         {
           "id": "CR1",
