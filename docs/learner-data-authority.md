@@ -118,8 +118,12 @@ and only while that file's switch reads `on`.
 - **What it reads:** the owner's inbox, in that routine's session and its
   model: Promotions-category mail; mail since an application's day that
   names the company of a pick the owner took and sent, or of an
-  application a confirmation recorded, in the last 120 days; application
-  confirmations from the last 60 days; and, from the last 7 days, outside
+  application a confirmation recorded, in the last 120 days; from the last
+  60 days, outside Promotions and Social, mail whose words read like a
+  confirmation of an application ("your application", "applied to",
+  "thank you for applying"), whatever company it names, which finds
+  replies and rejections too, though only a confirmation is recorded
+  (C1941); and, from the last 7 days, outside
   Promotions and Social, mail whose words read like a reply about an
   application (an interview, a screen, an offer, "your application"),
   whatever company it names (C1945). Those last two reach mail the pass
@@ -127,7 +131,9 @@ and only while that file's switch reads `on`.
   whether or not home holds it (2026-12-09, #3789).
 - **What it trashes:** Promotions-category mail (never a starred message,
   and never one whose sender, subject or text names the company of an
-  application the pass tracks: a pick the owner took and sent; none at all
+  application the pass knows: any pick the owner took, and any application
+  a confirmation recorded; nor one that reads as a confirmation or a reply
+  about an application; none at all
   on a day it couldn't read every application), and a reply
   that rejects an application and names its role, only once the mailbox took
   its outcome.

@@ -91,7 +91,11 @@ the pass reads of a message stays in this session.
    any decisions file step 2 read, whatever its age, its debrief or its
    outcome (its company is the first part of its fingerprint), and every
    application read from mail (step 2's `applied-…` items, of any age, and
-   those step 3 put today, by their `company`). Match
+   every company step 3 kept a confirmation of or tried to put today, by
+   its `company`). Spare too, whatever company it names, one that step 3
+   would keep or that reads as a reply about an application of mine (step
+   4's replies that wait): a confirmation or a reply can land in
+   Promotions. Match
    loosely: any distinctive word of the company's name, in any case, with
    Inc, LLC, Ltd, Corporation and the like left out (`acme` spares mail
    for `Acme Corporation`). When in doubt, spare it: a promotion's
@@ -150,10 +154,12 @@ the pass reads of a message stays in this session.
 
    An application is also each `applied-…` item in the `outcome` folder
    (one a board's confirmation recorded, step 3) whose `on` is within the
-   last 120 days and whose `fingerprint` no pick in the list above has: its
+   last 120 days and whose role no pick in the list above has: its
    fingerprint, `company` and `title` as the item gives them, and its day
-   its `on`. Two items with one fingerprint (two confirmations of one
-   application) are one application, the earlier day. Its standing outcome
+   its `on`. A role is `role()` (`src/fingerprint.ts`), the company and
+   the title without the place, so "Remote" and "Remote, US" are one role.
+   Two items of one role (two confirmations of one application) are one
+   application, the earlier day. Its standing outcome
    is read as a pick's is, by its fingerprint. Step 3 adds to this list
    the applications it records today.
 
@@ -169,13 +175,16 @@ the pass reads of a message stays in this session.
    (today less 60, in America/Los_Angeles):
 
    ```text
-   ("your application" OR "application submitted" OR "application received" OR "thank you for applying" OR "thanks for applying" OR "applied to") after:<YYYY/MM/DD> in:inbox
+   -category:promotions -category:social ("your application" OR "application submitted" OR "application received" OR "thank you for applying" OR "thanks for applying" OR "applied to") after:<YYYY/MM/DD> in:inbox
    ```
 
    Nothing older than 60 days is read for this, and nothing older is
    recorded: on the first run that is the backlog the pass reconciles, and
-   each run after searches the same 60 days again, which is meant (a put
-   of a file already kept answers `200` and changes nothing). Leave alone,
+   each run after searches the same 60 days again, which is meant (a
+   message with a file is skipped unread, and a put of a file already kept
+   answers `200`). The search also finds replies, rejections among them:
+   step 3 keeps only confirmations, reads nothing else further, and counts
+   only what it records. A reply it found is still step 4's to read. Leave alone,
    unread, a message with any file step 2 found in the folder
    (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`):
    one message is one event, whatever its kind, and home refuses a second. Read each other result, and keep it only when all hold:
@@ -188,9 +197,10 @@ the pass reads of a message stays in this session.
    - it names exactly one role and the company it is at, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
      or a role with no company, is left;
-   - its role is not already an application in step 2's list, by the
-     company and the title as step 4 matches them (that one was taken on
-     the phone, or an earlier confirmation recorded it).
+   - its role (`role()` of the company and title it names) is not the
+     role of any `taken` pick in any decisions file, whatever its debrief
+     or age, nor of any `applied-…` item step 2 found or step 3 kept
+     today: that application was taken on the phone, or recorded already.
 
    For each kept message, note the company, the title and the place as
    the confirmation names them, word for word with no space at either end
@@ -200,7 +210,10 @@ the pass reads of a message stays in this session.
    `workday`), `linkedin` for LinkedIn's, and `other` for any other.
    Write it as one line of bare JSON, keys in this order, to a scratch file
    named `applied-mail-<message id>.json` (`applicationFileName`), with no
-   line break at the end (`printf '%s'`). The fingerprint is `fingerprint()`
+   line break at the end (`printf '%s' '<the line>' > <file>`). In the
+   line, a `"` or `\` in a name is escaped as JSON escapes it (`\"`, `\\`),
+   and a `'` is written `'\''` for the shell (`Macy'\''s`); the check below
+   catches a line that went wrong. The fingerprint is `fingerprint()`
    of the three, and `sent` and `on` are as step 6 makes them:
 
    ```text
@@ -239,7 +252,8 @@ the pass reads of a message stays in this session.
    Leave alone, unread and uncounted, a message whose outcome is already
    kept: one with any file step 2 found in the `outcome` folder
    (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`),
-   or one step 3 read today. One message is one event, whatever its kind:
+   or one step 3 kept or tried to put today (a confirmation, which step
+   4 has nothing to add to). One message is one event, whatever its kind:
    home refuses a second file for it. Its finish, if any, is step 7's. A message read on an
    earlier day and left untouched has no outcome, so it is read again,
    which is meant: a later day may know more. Read each other result and
@@ -254,9 +268,9 @@ the pass reads of a message stays in this session.
      decisions file, whatever its age or debrief, by its digest's
      `posting.title` or else the title in its fingerprint, and every
      `applied-…` item of any age, by its `title`), and that application is
-     in step 2's list. When it could be read as more than one (`Software
-Engineer` and `Senior Software Engineer`, or the same title applied
-     to twice), matches one step 2 didn't list, or matches only a job at
+     in step 2's list. When it could be read as more than one
+     (`Software Engineer` and `Senior Software Engineer`, or the same
+     title applied to twice), matches one step 2 didn't list, or matches only a job at
      another company, leave it;
    - it was sent on or after that application's day (its `internalDate`'s
      day in America/Los_Angeles, as step 6 gives `on`),
@@ -281,8 +295,11 @@ Engineer` and `Senior Software Engineer`, or the same title applied
    -category:promotions -category:social ("your application" OR "you applied" OR "applying" OR interview OR "phone screen" OR assessment OR "next steps" OR availability OR offer) after:<YYYY/MM/DD> in:inbox
    ```
 
-   Leave alone a message already handled today or kept in the folder (as
-   above). Read each other result, together with every message the
+   Leave alone a message with a file in the folder, one step 3 kept, and
+   one this pass tried to put today, even if the put went unanswered (it
+   may be kept). Leave alone too one about an application step 4 skipped
+   or limited (its standing outcome `offer` or `rejected`): that company
+   has decided. Read each other result, together with every message the
    searches above left unmatched, and keep it as a reply that waits only
    when all hold:
 
@@ -294,8 +311,8 @@ Engineer` and `Senior Software Engineer`, or the same title applied
      that names two companies is left;
    - step 5 reads it as `reply`, `screen`, `interview` or `offer`: it asks
      something of me. One step 5 reads as `rejected` or `viewed`, or reads
-     as nothing, is left untouched and uncounted beyond "couldn't be sure":
-     a rejection I can't pin to a job is never put before me (C1896);
+     as nothing, is left untouched and uncounted: a rejection I can't pin
+     to a job is never put before me, not even as a count (C1896);
    - the message itself, not only its thread, is in the inbox.
 
    A reply that waits is written in step 6, as a `waiting` file.
@@ -393,12 +410,14 @@ the pass ran, was off, or stopped, and why (waiting for files on their
 way back is one reason); how many
 promotions it trashed, and how many it spared for naming a company I applied
 to; how many applications it recorded from confirmations; how many replies
-it recorded that wait on me (a reply, a screen, an interview, an offer),
-by outcome, and how many as viewed; how many of those waiting it couldn't
-match to an application (recorded as replies that wait); how many it
-left untouched because it couldn't be sure (in step 3, 4 or 5, not one
-skipped because its file is kept, nor one about an application already
-rejected); and how many files it
+it recorded against an application that wait on me (a reply, a screen, an
+interview, an offer), by outcome, and how many as viewed; how many replies
+that wait it recorded with no application, by outcome, a count apart from
+those; how many it left untouched because it couldn't be sure, of the
+messages step 4's searches by company found (not one skipped because its
+file is kept, nor one about an application already rejected; step 3 and
+the search for replies that wait count only what they record, since what
+they read and leave would be mostly rejections); and how many files it
 couldn't put (a put not taken), with no word of which outcome. A failed
 or held-back trash is never counted: step 7 finishes it. Never a count of replies trashed, or of every
 message trashed: on a day with no promotion trashed, either would be the
