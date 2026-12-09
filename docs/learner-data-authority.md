@@ -119,7 +119,7 @@ and only while that file's switch reads `on`.
   model: Promotions-category mail; mail since an application's day that
   names the company of a pick the owner took and sent, or of an
   application a confirmation recorded, in the last 120 days; from the last
-  60 days, outside Promotions and Social, mail whose words read like a
+  60 days, outside Social, mail whose words read like a
   confirmation of an application ("your application", "applied to",
   "thank you for applying"), whatever company it names, which finds
   replies and rejections too, though only a confirmation is recorded
@@ -129,14 +129,12 @@ and only while that file's switch reads `on`.
   whatever company it names (C1945). Those last two reach mail the pass
   didn't read before: the owner asked that it reconcile every job,
   whether or not home holds it (2026-12-09, #3789).
-- **What it trashes:** Promotions-category mail (never a starred message,
-  and never one whose sender, subject or text names the company of an
-  application the pass knows: any pick the owner took, and any application
-  a confirmation recorded; nor one that reads as a confirmation or a reply
-  about an application; none at all
-  on a day it couldn't read every application), and a reply
-  that rejects an application and names its role, only once the mailbox took
-  its outcome.
+- **What it trashes:** Promotions-category mail, never a starred message,
+  and never one that names the company of a job the owner applied to (any
+  pick they took, and any application a confirmation recorded), nor one the
+  pass would record as a confirmation or as a reply that waits; none at all
+  on a day it couldn't read every application. And a reply that rejects an
+  application and names its role, only once the mailbox took its outcome.
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
 - **What leaves the mail:** one file per message it is sure of, in the

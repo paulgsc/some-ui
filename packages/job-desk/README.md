@@ -52,9 +52,6 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   name, to what its outcome means, and to problems said in my terms
   (`runFindings`). It checks each file the mail pass puts, too, held to its
   name (`mailFindings`).
-- `pnpm --filter @some-ui/job-desk --silent fingerprint <company> <title> <place>`
-  prints a posting's `fingerprint()`, which the mail pass writes into an
-  application a confirmation records (`MAIL.md` step 3).
 
 The files are append-only by convention: a later one adds to what an earlier
 one said, and the routine never replaces a digest.

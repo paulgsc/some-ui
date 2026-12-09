@@ -142,40 +142,45 @@ the pass reads of a message stays in this session.
      `waiting-…` items are the other members of the family (`src/mail.ts`),
      read below.
 
-   An application is a pick whose standing decision is `taken` and whose
-   debrief's `result` is `submitted`, from a digest of the last 120 days.
-   For each, fetch its digest (`brief/items/digest-<day>.json`, Drive's
-   `Brief/` copy for an archived one; one neither holds is asked back and
-   stops the pass, as an archived decisions file does) and note its
-   fingerprint, its
-   `posting.company` and `posting.title` as the digest gives them (never as
-   the fingerprint spells them), and its day (the digest's: no reply about
-   it can come before).
+   **Jobs.** What I applied to is recorded two ways: a `taken` pick in a
+   decisions file, and an `applied-…` item in the `outcome` folder (one a
+   board's confirmation recorded, step 3). Records are **one job** when
+   they name the same company, matched as step 1 matches (a distinctive
+   word, Inc, LLC and the like left out), and the same title, matched
+   loosely (case and punctuation aside, `Sr.` and `Senior` alike), whatever
+   their place: `Acme Robotics, Inc.` in `Remote, US` and `Acme Robotics`
+   in `Remote` are one job. A pick's company and title are its digest's
+   `posting.company` and `posting.title` when step 2 fetched it (never as
+   the fingerprint spells them), and otherwise the first two parts of its
+   fingerprint; an item's are its `company` and `title`. Every record of
+   any age and debrief counts toward a job. A job's **fingerprint** is its
+   newest `taken` pick's, or with none its earliest item's: it is the one
+   step 6 writes. Its **standing outcome** is read as a pick's is, over
+   the outcomes of every fingerprint its records carry.
 
-   An application is also each `applied-…` item in the `outcome` folder
-   (one a board's confirmation recorded, step 3) whose `on` is within the
-   last 120 days and whose role no pick in the list above has: its
-   fingerprint, `company` and `title` as the item gives them, and its day
-   its `on`. A role is `role()` (`src/fingerprint.ts`), the company and
-   the title without the place, so "Remote" and "Remote, US" are one role.
-   Two items of one role (two confirmations of one application) are one
-   application, the earlier day. Its standing outcome
-   is read as a pick's is, by its fingerprint. Step 3 adds to this list
-   the applications it records today.
+   An **application** is a job with, in the last 120 days, a pick whose
+   standing decision is `taken` and whose debrief's `result` is
+   `submitted`, from a digest of those days, or an `applied-…` item whose
+   `on` is in those days. For each such pick, fetch its digest
+   (`brief/items/digest-<day>.json`, Drive's `Brief/` copy for an archived
+   one; one neither holds is asked back and stops the pass, as an archived
+   decisions file does). An application's day is the earliest of those: a
+   pick's digest day, or an item's `on` (no reply about it can come
+   before). Step 3 adds to the list the applications it records today.
 
    Step 4 skips an application whose standing
    outcome is already `offer`: mail has nothing more to say of it. For one
    whose standing outcome is `rejected`, step 4 still searches, but keeps
    only what step 5 reads as another `rejected` (a second rejection email
    about the same job) and leaves everything else untouched. Step 1
-   spares more than this list: every job I ever applied to.
+   spares more than this list: every job, application or not.
 
 3. **Confirmations** (C1941). Search the inbox for the confirmations job
    boards and hiring systems send when I apply, from the last 60 days
    (today less 60, in America/Los_Angeles):
 
    ```text
-   -category:promotions -category:social ("your application" OR "application submitted" OR "application received" OR "thank you for applying" OR "thanks for applying" OR "applied to") after:<YYYY/MM/DD> in:inbox
+   -category:social ("your application" OR "application submitted" OR "application received" OR "thank you for applying" OR "thanks for applying" OR "applied to") after:<YYYY/MM/DD> in:inbox
    ```
 
    Nothing older than 60 days is read for this, and nothing older is
@@ -197,10 +202,11 @@ the pass reads of a message stays in this session.
    - it names exactly one role and the company it is at, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
      or a role with no company, is left;
-   - its role (`role()` of the company and title it names) is not the
-     role of any `taken` pick in any decisions file, whatever its debrief
-     or age, nor of any `applied-…` item step 2 found or step 3 kept
-     today: that application was taken on the phone, or recorded already.
+   - its company and title are not one job (as step 2 matches them) with
+     an application in step 2's list, nor with one step 3 kept today: that
+     application is known already. One that is a job step 2 knows but not
+     an application (a pick not debriefed yet, or from more than 120 days
+     ago) is recorded, and its job becomes an application.
 
    For each kept message, note the company, the title and the place as
    the confirmation names them, word for word with no space at either end
@@ -210,20 +216,16 @@ the pass reads of a message stays in this session.
    `workday`), `linkedin` for LinkedIn's, and `other` for any other.
    Write it as one line of bare JSON, keys in this order, to a scratch file
    named `applied-mail-<message id>.json` (`applicationFileName`), with no
-   line break at the end (`printf '%s' '<the line>' > <file>`). In the
-   line, a `"` or `\` in a name is escaped as JSON escapes it (`\"`, `\\`),
-   and a `'` is written `'\''` for the shell (`Macy'\''s`); the check below
-   catches a line that went wrong. The fingerprint is `fingerprint()`
-   of the three, and `sent` and `on` are as step 6 makes them:
+   line break at the end. Write it with this session's file-writing tool,
+   never through a shell (`printf`, `echo`, a heredoc): its text comes from
+   the email, and in a shell a `$`, a backtick or a quote in it would run.
+   A `"` or `\` in a name is escaped as JSON escapes it (`\"`, `\\`).
+   `sent` and `on` are as step 6 makes them. For the fingerprint, write
+   `x|x|x` first: the check below then says the one the three make (`The
+fingerprint must be "…"`); write that in, and check again.
 
    ```text
-   {"schema":"some-ui.job-application/1","id":"mail-<message id>","fingerprint":"<fingerprint of the three>","company":"<company>","title":"<title>","location":"<place>","board":"<board>","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"Applied, by email"}
-   ```
-
-   Get the fingerprint from this package, never by hand:
-
-   ```sh
-   pnpm --filter @some-ui/job-desk --silent fingerprint "<company>" "<title>" "<place>"
+   {"schema":"some-ui.job-application/1","id":"mail-<message id>","fingerprint":"<as the check says>","company":"<company>","title":"<title>","location":"<place>","board":"<board>","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"Applied, by email"}
    ```
 
    Check the file and put it as step 6 checks and
@@ -263,15 +265,12 @@ the pass reads of a message stays in this session.
      for it, by that company's full name in its sender or its text; when
      it could fit more than one company I applied to (`Acme Health` and
      `Acme Robotics`), or names two of them, leave it;
-   - it is about one application: the title it names matches exactly one
-     job I ever applied to at that company (every `taken` pick in any
-     decisions file, whatever its age or debrief, by its digest's
-     `posting.title` or else the title in its fingerprint, and every
-     `applied-…` item of any age, by its `title`), and that application is
-     in step 2's list. When it could be read as more than one
-     (`Software Engineer` and `Senior Software Engineer`, or the same
-     title applied to twice), matches one step 2 didn't list, or matches only a job at
-     another company, leave it;
+   - it is about one application: the title it names matches the title of
+     exactly one job at that company (step 2's jobs, application or not),
+     and that job is an application in step 2's list. When it could be read
+     as more than one job (`Software Engineer` and `Senior Software
+Engineer`), matches a job that isn't an application, or matches only
+     a job at another company, leave it;
    - it was sent on or after that application's day (its `internalDate`'s
      day in America/Los_Angeles, as step 6 gives `on`),
      and the message itself, not only its thread, is in the inbox;
@@ -288,20 +287,21 @@ the pass reads of a message stays in this session.
    (below); anything else is left untouched.
 
    **Replies that wait** (C1942). Then search for the replies that answer
-   an application of mine but that the searches above didn't match, from
-   the last 7 days:
+   an application of mine but that step 4's searches by company didn't
+   match, from the last 7 days:
 
    ```text
    -category:promotions -category:social ("your application" OR "you applied" OR "applying" OR interview OR "phone screen" OR assessment OR "next steps" OR availability OR offer) after:<YYYY/MM/DD> in:inbox
    ```
 
-   Leave alone a message with a file in the folder, one step 3 kept, and
+   Leave alone a message with a file in the folder, one step 3 kept, one
+   step 4 matched to an application (whatever it then did with it), and
    one this pass tried to put today, even if the put went unanswered (it
-   may be kept). Leave alone too one about an application step 4 skipped
-   or limited (its standing outcome `offer` or `rejected`): that company
-   has decided. Read each other result, together with every message the
-   searches above left unmatched, and keep it as a reply that waits only
-   when all hold:
+   may be kept). Leave alone too one that names the company and the title
+   of a job whose standing outcome is `offer` or `rejected`, as step 4
+   would match it: that application is settled. Read each other result,
+   together with every message step 4's searches by company left
+   unmatched, and keep it as a reply that waits only when all hold:
 
    - it is from a company, or a hiring system writing for it, about an
      application of mine or a step in hiring me there, as the message
@@ -337,7 +337,9 @@ the pass reads of a message stays in this session.
 6. **Keep it, then trash a rejection.** For each message from step 5, write
    its outcome as one line of bare JSON, keys in this order, to a scratch
    file named `outcome-mail-<message id>.json` (`outcomeFileName`), with no
-   line break at the end (`printf '%s'`). `sent` is `internalDate` cut to
+   line break at the end, with this session's file-writing tool, never
+   through a shell (a reply that waits carries a company's name from the
+   email). `sent` is `internalDate` cut to
    the second, with no fraction, in UTC (`1765131730987` is
    `2025-12-07T18:22:10Z`: `date -u -d @1765131730 +%Y-%m-%dT%H:%M:%SZ`),
    and `on` is that instant's day in America/Los_Angeles:
@@ -408,17 +410,14 @@ the pass reads of a message stays in this session.
 and never in a way that says how many were rejections (C1896): whether
 the pass ran, was off, or stopped, and why (waiting for files on their
 way back is one reason); how many
-promotions it trashed, and how many it spared for naming a company I applied
-to; how many applications it recorded from confirmations; how many replies
+promotions it trashed, and how many it spared, for any of step 1's
+reasons; how many applications it recorded from confirmations; how many replies
 it recorded against an application that wait on me (a reply, a screen, an
 interview, an offer), by outcome, and how many as viewed; how many replies
 that wait it recorded with no application, by outcome, a count apart from
-those; how many it left untouched because it couldn't be sure, of the
-messages step 4's searches by company found (not one skipped because its
-file is kept, nor one about an application already rejected; step 3 and
-the search for replies that wait count only what they record, since what
-they read and leave would be mostly rejections); and how many files it
+those; and how many files it
 couldn't put (a put not taken), with no word of which outcome. A failed
 or held-back trash is never counted: step 7 finishes it. Never a count of replies trashed, or of every
 message trashed: on a day with no promotion trashed, either would be the
-number of rejections.
+number of rejections. Nor a count of what it read and left untouched: most
+of that is rejections it couldn't pin to a job (C1896).
