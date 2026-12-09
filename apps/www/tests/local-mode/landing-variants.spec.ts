@@ -249,7 +249,7 @@ test("the script moves each slot to a picked theme's variant", async ({
 })
 
 for (const scheme of ["light", "dark"] as const)
-  test(`with the device ${scheme}, every themed face shows its media`, async ({
+  test(`with the device ${scheme}, no themed face fails, and a clip shows`, async ({
     browser,
   }) => {
     const { page: p } = await open(browser, { scheme, js: true })
