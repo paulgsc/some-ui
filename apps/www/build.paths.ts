@@ -325,6 +325,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "web-only code: the Android app has no account to move sessions to or sign out of, nor a list of the account's phones to name or sign out (SIGNIN7), and the public site is a CV with no account (C1055)",
     },
     {
+      modules: ["packages/video-render/src/cuts.ts"],
+      profiles: [MOBILE_PROFILE],
+      why: "the frames an episode's video is cut for (PDG2 d2, #3599): Studio's episode list reads which cuts home holds, and only the Android app has Studio; home's recorder cuts them in the render stage, not in a page",
+    },
+    {
       modules: ["packages/some-styles/src/brand/genres.ts"],
       profiles: [MOBILE_PROFILE],
       why: "each genre's paint and shape (EPISODES3, C1026): Studio's episode rows draw them, and only the Android app has Studio; the thumbnails home renders draw the same data in the render stage, not in a page",

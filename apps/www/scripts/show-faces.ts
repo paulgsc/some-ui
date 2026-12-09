@@ -22,6 +22,9 @@
 // names (a `screen` face, #3473) from the bundle's APK pictures, the
 // release build's where it has one. A route the show names
 // that the capture did not photograph is a warning on the run (below).
+// Given instead a capture pass's own folder with no bundle (the landing's
+// dark pass, C1928), it reads that pass's parts (`part-*.json`), which hold
+// the same records.
 //
 // Beside each face it writes the face's preview (`previewKey`): a still
 // itself, or a clip's middle frame (a cut opens on its fade in), 40 px on its long edge, as WebP, which the landing shows in the
@@ -32,13 +35,24 @@
 // run: the producer's own output, not the landing, is where that shows.
 
 import { execFileSync } from "node:child_process"
-import { appendFileSync, copyFileSync, mkdirSync, readFileSync } from "node:fs"
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+} from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { previewKey } from "@/landing/render"
 import type { EpisodeId } from "@/landing/show"
 import { facesToMake, SHOW } from "@/landing/show"
 import type { MediaVariant } from "@/landing/variants"
 import { MEDIA_VARIANTS, variantKey } from "@/landing/variants"
+import { SnipsManifestSchema } from "@some-ui/video-render/snip"
+
+import type { SnipRecord } from "@/lib/snips"
+import { parsePart } from "@/lib/snips"
 
 const EPISODES: ReadonlyArray<EpisodeId> = ["extensions", "android", "server"]
 const argv = process.argv.slice(2)
@@ -212,26 +226,29 @@ type Picture = {
   readonly name: string
 }
 
-/** The bundle's APK pictures, by route, from its manifest (docs/snips.md). */
+/**
+ * The APK pictures in `bundle`, by route: from its manifest (docs/snips.md),
+ * or, for a capture pass that makes no bundle (the dark pass of the show's
+ * routes, C1925), from its parts, which hold the same records.
+ */
 function apkPictures(bundle: string): ReadonlyArray<Picture> {
-  const manifest: unknown = JSON.parse(
-    readFileSync(join(bundle, "manifest.json"), "utf8")
+  const manifest = join(bundle, "manifest.json")
+  const records: ReadonlyArray<SnipRecord> = existsSync(manifest)
+    ? SnipsManifestSchema.parse(JSON.parse(readFileSync(manifest, "utf8")))
+        .snips
+    : (existsSync(bundle) ? readdirSync(bundle) : [])
+        .filter((f) => /^part-.+\.json$/.test(f))
+        .flatMap((f) => parsePart(readFileSync(join(bundle, f), "utf8")).snips)
+  // A bundle always has snips; a variant's pass that photographed nothing
+  // (it failed) has none, and each of its routes is then a warning below.
+  if (records.length === 0 && existsSync(manifest))
+    throw new Error(`${bundle} has no snips`)
+  return records.flatMap(
+    (snip): ReadonlyArray<Picture> =>
+      snip.surface === "apk"
+        ? [{ route: snip.route, build: snip.build, name: snip.image.name }]
+        : []
   )
-  const snips =
-    typeof manifest === "object" && manifest !== null && "snips" in manifest
-      ? manifest.snips
-      : undefined
-  if (!Array.isArray(snips)) throw new Error(`${bundle} has no snips`)
-  return snips.flatMap((snip: unknown): ReadonlyArray<Picture> => {
-    if (typeof snip !== "object" || snip === null) return []
-    if (!("surface" in snip) || snip.surface !== "apk") return []
-    if (!("route" in snip) || typeof snip.route !== "string") return []
-    if (!("build" in snip) || typeof snip.build !== "string") return []
-    const image = "image" in snip ? snip.image : undefined
-    if (typeof image !== "object" || image === null) return []
-    if (!("name" in image) || typeof image.name !== "string") return []
-    return [{ route: snip.route, build: snip.build, name: image.name }]
-  })
 }
 
 // A route the show names that the capture didn't photograph is called out
@@ -254,7 +271,10 @@ if (screens.length > 0) {
       pictures.find((p) => p.route === route && p.build === "release") ??
       pictures.find((p) => p.route === route)
     if (found === undefined) {
-      const line = `The landing names ${route}, which this capture did not photograph (see the manifest's \`unreached\`): ${key} shows its title card.`
+      const line =
+        variant === undefined
+          ? `The landing names ${route}, which this capture did not photograph (see the manifest's \`unreached\`): ${key} shows its title card.`
+          : `The landing names ${route}, which this capture's ${variant} pass did not photograph: ${key} is missing, so the landing shows the other variant's in both themes.`
       // A workflow command's data escapes %, CR and LF.
       const data = line
         .replaceAll("%", "%25")

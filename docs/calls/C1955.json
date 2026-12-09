@@ -1,0 +1,19 @@
+{
+  "id": "C1955",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "server:crates/db/jobs/src/model.rs",
+    "server:crates/db/jobs/src/lib.rs",
+    "server:docs/identity.md"
+  ],
+  "chose": "The owner's answer to an outcome waiting on them is the Jobs record's `answered` event {id, at, outcomeId, answer: done|go|no-go, reason?, readiness?, note?}: a no-go always says why (interview|assessment|role|company|pay|timing|other; interview and assessment mean 'I expect I won't do well at it'), and nothing else does; a go may say how ready (ready|unsure|not-ready); a note is the owner's own words, at most 500 code points; a present null is refused. It names an outcome the record holds, of its own subject, and only the phone writes it, append-only. Why a next step is declined is kept as data about the owner (the owner, 2026-12-09, close paraphrase, #3789 comment 7538081218: 'we are also studying me. I'm a first-class artifact. So what I say, especially when I reject a follow-up on a next step, is very important: why?').",
+  "options": [
+    "one `answered` event with answer, reason, readiness and note",
+    "a bare `answered` (done only), with go/no-go as a later event",
+    "outcome-withdrawn reused as 'answered'"
+  ],
+  "gray": "An outcome may carry several answers; the record keeps every one, and the newest answer stands as the phone reads it.",
+  "undo": "Stop the phone writing `answered`; keep Event::Answered readable once any is stored, since Event denies unknown types.",
+  "refs": ["#3789", "server#1421"]
+}

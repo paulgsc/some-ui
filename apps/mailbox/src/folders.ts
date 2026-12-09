@@ -7,6 +7,7 @@
  *   beyond its own (full text: README.md, "Gray-area invariants").
  */
 
+import { JOB_BRIEF_NAME, JOB_PREP_NAME, jobBriefRefusal } from "./brief-shapes"
 import {
   DEPLOY_NAME,
   deployAppliedRefusal,
@@ -191,6 +192,23 @@ const FOLDERS: {
         name: /^interview-essay-\d{4}-w\d{2}(-r(?:[2-9]|[1-9]\d+))?\.json$/,
         schema: "some-ui.interview-essay/1",
         refuses: essayRefusal("interview-essay"),
+      },
+      // A brief on a job that waits on the owner, and the prep plan once they
+      // said go, from the brief routine, for home to keep and serve to the
+      // phone (JOBMAIL-BRIEF, the owner's words of 2026-12-09 on
+      // paulgsc/some-ui#3789: "that routine should crawl the internet to
+      // study that company, and provide it in digestible snack bites").
+      {
+        folder: "brief",
+        name: JOB_BRIEF_NAME,
+        schema: "some-ui.job-brief/1",
+        refuses: jobBriefRefusal("brief"),
+      },
+      {
+        folder: "brief",
+        name: JOB_PREP_NAME,
+        schema: "some-ui.job-brief/1",
+        refuses: jobBriefRefusal("prep"),
       },
     ],
   },

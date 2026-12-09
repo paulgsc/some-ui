@@ -39,6 +39,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
     const keeping: JobsRecordPort = {
       state: () => EMPTY,
       answered: () => undefined,
+      briefsFetched: () => undefined,
       merged: (events) => {
         restored.push(events)
         return true
@@ -74,6 +75,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
       {
         state: () => EMPTY,
         answered: () => undefined,
+        briefsFetched: () => undefined,
         merged: () => true,
         fetched: (digests) => {
           fetched.push(digests)

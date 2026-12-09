@@ -40,7 +40,8 @@ export const SPEAKER_DEADLINE_MS = 4 * 60_000
  * it ("3.5", "example.com"), or one a lower-case word follows ("e.g. at"),
  * ends nothing.
  */
-const SENTENCE_END = /(?<=[.!?…]["'”’)\]]*)(\s+)(?=["'“‘([]*[\p{Lu}\p{N}])/u
+export const SENTENCE_END =
+  /(?<=[.!?…]["'”’)\]]*)(\s+)(?=["'“‘([]*[\p{Lu}\p{N}])/u
 
 /** A run of `text` to pack, and the whitespace before it, as written. */
 type Unit = { readonly before: string; readonly text: string }

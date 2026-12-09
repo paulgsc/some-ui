@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { Application, Course } from "@/lib/jobs/course"
+import type { Application, Course, Owed } from "@/lib/jobs/course"
 import type { Outcome } from "@/lib/jobs/model"
 import type { Row } from "@/lib/jobs/record-view"
 import {
@@ -11,6 +11,7 @@ import {
   rowOf,
   sortRows,
   standOf,
+  waitingOnYou,
 } from "@/lib/jobs/record-view"
 
 import { digest } from "./fixture"
@@ -34,16 +35,22 @@ function row(day: string, company: string, course: Course): Row {
   return rowOf(application, course)
 }
 
-const waiting = (since: string, reached: Outcome | null = null): Course => ({
+const waiting = (
+  since: string,
+  reached: Outcome | null = null,
+  owed: Owed | null = null
+): Course => ({
   kind: "waiting",
   since,
   reached,
   next: [],
+  owed,
 })
 
 const ended = (
   since: string,
-  by: "offer" | "rejected" | "no-reply-30d"
+  by: "offer" | "rejected" | "no-reply-30d",
+  owed: Owed | null = null
 ): Course => ({
   kind: "ended",
   since,
@@ -51,6 +58,7 @@ const ended = (
   on: since,
   reached: null,
   next: [],
+  owed,
 })
 
 describe("standOf", () => {
@@ -64,6 +72,31 @@ describe("standOf", () => {
     expect(standOf(ended("2026-10-01", "offer"))).toBe("offer")
     expect(standOf(ended("2026-10-01", "rejected"))).toBe("rejected")
     expect(standOf(ended("2026-10-01", "no-reply-30d"))).toBe("silent")
+  })
+})
+
+describe("waitingOnYou", () => {
+  it("keeps the rows whose next step is mine, longest waiting first", () => {
+    const owedAt = (since: string, reached: "reply" | "interview"): Course =>
+      waiting(since, reached, { id: `o-${since}`, event: reached })
+    const offer = ended("2026-10-03", "offer", {
+      id: "o-offer",
+      event: "offer",
+    })
+    const rows = [
+      row("2026-10-05", "Late", owedAt("2026-10-05", "interview")),
+      row("2026-10-01", "Viewed", waiting("2026-10-01", "viewed")),
+      // Answered: a reply I said I did my part on waits on me no more.
+      row("2026-10-02", "Answered", waiting("2026-10-02", "reply")),
+      row("2026-10-03", "Offer", offer),
+      row("2026-10-04", "Rejected", ended("2026-10-04", "rejected")),
+      row("2026-10-02", "Early", owedAt("2026-10-02", "reply")),
+    ]
+    expect(waitingOnYou(rows).map((r) => r.application.company)).toEqual([
+      "Early",
+      "Offer",
+      "Late",
+    ])
   })
 })
 

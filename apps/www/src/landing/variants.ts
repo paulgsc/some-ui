@@ -39,8 +39,9 @@ export type Shown<A> = { readonly key: string; readonly asset: A }
 
 /**
  * A slot's media as the page shows it: its one file, or both its variants.
- * Both or neither: a slot with one variant and not the other shows its own
- * file, so no theme is left with nothing.
+ * A slot with one variant and not the other shows its own file, or, with
+ * none of its own (a producer whose other leg failed), the variant it has,
+ * so no theme is left with nothing.
  */
 export type Themed<A> =
   | ({ readonly kind: "one" } & Shown<A>)
@@ -63,7 +64,7 @@ export function themedOf<A>(
   const dark = at(variantKey(key, "dark"))
   if (light !== undefined && dark !== undefined)
     return { kind: "pair", light, dark }
-  const one = at(key)
+  const one = at(key) ?? light ?? dark
   return one === undefined ? undefined : { kind: "one", ...one }
 }
 

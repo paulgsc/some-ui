@@ -26,14 +26,18 @@ import type {
   DEBRIEF_RESULTS,
   Digest,
   FRICTION,
+  JobBrief,
   JobsRun,
+  NextStepReason,
   OUTCOMES,
   PASS_REASONS,
+  Readiness,
   WaitingOutcome,
 } from "@some-ui/job-desk"
 import {
   DebriefMinutesSchema,
   FrictionSchema,
+  MAX_ANSWER_NOTE,
   MAX_NOTE,
   MAX_POSTING_TEXT,
   MAX_SCOUT_TITLE,
@@ -41,7 +45,7 @@ import {
   pacificDay,
 } from "@some-ui/job-desk"
 
-import { standingOutcomes } from "./course"
+import { isYours, standingOutcomes } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
@@ -97,6 +101,19 @@ export type VoiceNote = {
    */
   filed?: { ref: string; at: string }
 }
+
+/**
+ * How I answered what waited on me (`answered`, #3789): `done` is "I've done
+ * my part"; `go` and `no-go` are a verdict on taking the next step. A no-go
+ * says why, from job-desk's closed list (`NEXT_STEP_REASONS`), since why I
+ * decline is data about me (the owner, #3789 comment 7538081218); a go may
+ * say how ready I feel. The decisions file shares each one in the same shape
+ * (`NextStepAnswerSchema`).
+ */
+export type Answer =
+  | { answer: "done" }
+  | { answer: "go"; readiness?: Readiness }
+  | { answer: "no-go"; reason: NextStepReason }
 
 /** A scout as the form makes it; the runtime gives it its `id`. */
 export type ScoutDraft = {
@@ -188,6 +205,12 @@ export type JobEvent = { id: string; at: string } & (
     }
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
+  /**
+   * I did my part on the outcome recorded as `outcomeId` (a reply answered,
+   * a screen taken, an interview set): it no longer waits on me, until a
+   * later outcome does (#3789, JOBMAIL-FIRST). It stays in the log.
+   */
+  | ({ type: "answered"; outcomeId: string; note?: string } & Answer)
   | { type: "disagree"; day: string; fingerprint: string; note: string }
   | { type: "scout"; scout: Scout; voice: ReadonlyArray<string> }
   | {
@@ -245,7 +268,23 @@ type JobsHome = {
   runs: ReadonlyArray<JobsRun> | null
   /** Whether home tells this phone when a morning run is in (`./notice`). */
   notice: NoticeState
+  /**
+   * The name of the last brief or prep plan home served (`./home` step 5),
+   * which the next exchange reads after; null to read from the first.
+   */
+  briefsAfter: string | null
+  /**
+   * Briefs home served that this build couldn't read, by name: while any
+   * is listed, the phone reads every brief from the first again each time
+   * it opens, so a build that can read one gets it.
+   */
+  briefsUnread: ReadonlyArray<string>
+  /** The build that couldn't read them, so the next build reads again once. */
+  briefsUnreadBy: string | null
 }
+
+/** A brief or prep plan home keeps for a job that waits on me, under its name. */
+export type HeldBrief = { readonly name: string; readonly file: JobBrief }
 
 export type JobsState = {
   /** By day, newest last. */
@@ -255,6 +294,11 @@ export type JobsState = {
   /** When each kept digest first came to this phone, opened or taken in from home, by its day. */
   firstOpened: Readonly<Record<string, string>>
   log: ReadonlyArray<JobEvent>
+  /**
+   * The briefs and prep plans home served, as they arrived (JOBMAIL-BRIEF):
+   * copies of home's, each once by name. Which stands is `standingBriefs`'.
+   */
+  briefs: ReadonlyArray<HeldBrief>
   /** Voice notes whose audio is on the phone, or once was. */
   voice: ReadonlyArray<VoiceNote>
   home: JobsHome
@@ -271,6 +315,7 @@ export const EMPTY: JobsState = {
   current: null,
   firstOpened: {},
   log: [],
+  briefs: [],
   voice: [],
   home: {
     held: [],
@@ -279,6 +324,9 @@ export const EMPTY: JobsState = {
     lookedAt: null,
     runs: null,
     notice: NO_NOTICE,
+    briefsAfter: null,
+    briefsUnread: [],
+    briefsUnreadBy: null,
   },
   carried: {},
 }
@@ -301,6 +349,18 @@ export type JobsAction =
       digests: ReadonlyArray<Digest>
       runs?: ReadonlyArray<JobsRun>
       at: string
+    }
+  /**
+   * Briefs and prep plans home served since `briefsAfter`, and the name to
+   * read after next time (`./home` step 5).
+   */
+  | {
+      type: "briefs-fetched"
+      files: ReadonlyArray<HeldBrief>
+      after: string | null
+      /** Names served that this build couldn't read, and which build it is. */
+      unread: ReadonlyArray<string>
+      build: string | null
     }
   /** A note kept; `supersedes` names the draft's note a Redo recorded again (D2). */
   | { type: "voice-kept"; note: VoiceNote; supersedes?: string | null }
@@ -409,6 +469,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "applied":
     case "mail-waiting":
     case "outcome-withdrawn":
+    case "answered":
     case "disagree":
     case "arrived":
     case "shared": {
@@ -456,6 +517,10 @@ export function fitNoteSays(
 /** Whether `event`'s texts are within what home takes. */
 function withinLimits(event: Draft): boolean {
   switch (event.type) {
+    case "answered": {
+      // By code points, as home counts them.
+      return [...(event.note ?? "")].length <= MAX_ANSWER_NOTE
+    }
     case "passed":
     case "outcome":
     case "disagree": {
@@ -509,6 +574,17 @@ function fits(state: JobsState, event: Draft): boolean {
   if (event.type === "scout") return true
   if (event.type === "outcome-withdrawn")
     return standingOutcomes(state.log).some((o) => o.id === event.outcomeId)
+  // Answered again, the newest answer stands (`standingAnswers`). A reply
+  // that waits is never taken back, so each one may be answered.
+  if (event.type === "answered")
+    return state.log.some(
+      (e) =>
+        e.id === event.outcomeId &&
+        (e.type === "mail-waiting" ||
+          (e.type === "outcome" &&
+            isYours(e.event) &&
+            standingOutcomes(state.log).includes(e)))
+    )
   if (
     event.type === "debrief" &&
     !(
@@ -592,6 +668,38 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         action.digest.day
       )
       return { ...state, digests, current: action.digest.day, firstOpened }
+    }
+    case "briefs-fetched": {
+      // Each once by name: a read from the first again (home's 422) serves
+      // what the phone holds already.
+      const held = new Set(state.briefs.map((b) => b.name))
+      const fresh = action.files.filter((b) => {
+        if (held.has(b.name)) return false
+        held.add(b.name)
+        return true
+      })
+      // Unread until a build reads it: then it is a brief like any other.
+      const unread = [
+        ...new Set([...state.home.briefsUnread, ...action.unread]),
+      ].filter((name) => !held.has(name))
+      if (
+        fresh.length === 0 &&
+        action.after === state.home.briefsAfter &&
+        unread.length === state.home.briefsUnread.length
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        briefs: [...state.briefs, ...fresh],
+        home: {
+          ...state.home,
+          briefsAfter: action.after,
+          briefsUnread: unread,
+          briefsUnreadBy:
+            action.unread.length > 0 ? action.build : state.home.briefsUnreadBy,
+        },
+      }
     }
     case "fetched": {
       // A day the phone holds is never replaced: it may be the one a person

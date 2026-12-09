@@ -1,0 +1,21 @@
+{
+  "id": "C1970",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:packages/job-desk/BRIEF.md",
+    "some-ui:apps/mailbox/src/brief-shapes.ts",
+    "some-ui:apps/mailbox/src/folders.ts"
+  ],
+  "chose": "Reach, rung 2 (fold in): the brief is one more member of the family a routine already uses to reach the phone. A routine puts a versioned schema in the mailbox's `brief` folder as an MB2 `also` kind, home keeps it and serves it, and the phone reads it, as the interview week (IW4) and the digest do. The research is the routine's own web search, the fit is the daily run's evidence and scoring (ROUTINE.md §1, §5), and the answer reaches the routine in the decisions file beside outcomes and withdrawals. What is built is only the gap: `some-ui.job-brief/1` (a brief of six fixed cards, or a prep plan), its checks, what is owed (`owed`), and later a shared paged deck on the phone. What is ours: a brief that keeps the owner in their own app and off email, and records their answer as data about them.",
+  "options": [
+    "fold the brief into the existing routine-to-phone family, web search as the research tool (chosen)",
+    "a research service or company-data API (a third party, and none was tried on real use)",
+    "a folder and pipeline of its own for briefs (a second pipeline for the same family, and one more listing on home's idle pass under MI6)",
+    "carry briefs inside the daily digest (couples the research's schedule and failures to the jobs run)"
+  ],
+  "gray": "The owner asked for the brief (2026-12-09 on #3789) but not for its machinery; which existing pipe carries it, and whether to build a researcher, no check or earlier call settles.",
+  "undo": "Turn BRIEF.md's switch off and drop the two `also` kinds once home keeps none; with any kept, keep home's and the phone's reading, since the record is append-only.",
+  "refs": ["#3789"]
+}

@@ -180,11 +180,19 @@ export function decisionsFile(
   const withdrawals = fresh.flatMap((e) =>
     e.type === "outcome-withdrawn" ? [{ id: e.id, outcome: e.outcomeId }] : []
   )
+  // Every answer to what waited on me, as given: the brief pass reads a go
+  // to write its prep plan (JOBMAIL-BRIEF), and the newest stands.
+  const nextSteps = fresh.flatMap((e) => {
+    if (e.type !== "answered") return []
+    const { type: _type, note, ...answer } = e
+    return [{ ...answer, ...(note?.trim() ? { note } : {}) }]
+  })
   if (
     picks.length +
       disagreements.length +
       outcomes.length +
-      withdrawals.length ===
+      withdrawals.length +
+      nextSteps.length ===
     0
   )
     return null
@@ -199,6 +207,7 @@ export function decisionsFile(
     disagreements,
     outcomes,
     withdrawals,
+    nextSteps,
   })
   if (!parsed.success) return unshareable("decisions", parsed.error.issues)
   const file: Decisions = parsed.data

@@ -154,6 +154,16 @@ and only while that file's switch reads `on`.
   or the pass's summary, which counts what it did and names
   nothing.
 
+JOBMAIL-BRIEF (#3789; the owner, 2026-12-09: a brief on the company when a job
+waits on me, on the phone, never in email) adds no third party and no new
+data to one. The brief pass (`packages/job-desk/BRIEF.md`, a daily routine of
+its own, only while its switch reads `on`) reads, in its session and model,
+the mailbox's `outcome`, `decisions` and `brief` folders and the résumé, as
+the jobs run already does. Its web searches carry only a company's name and a
+role's title, both public. Its briefs and prep plans go through the Jobs
+mailbox to home, which keeps them; the owner's go or no-go and why stays in
+the Jobs record on home, and reaches the routine only in the decisions file.
+
 ## The two questions
 
 |                    | Asks                                       | Answers                                                                                                         |

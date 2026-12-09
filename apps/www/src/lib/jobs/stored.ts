@@ -19,10 +19,13 @@ import {
   DigestSchema,
   FRICTION,
   FrictionSchema,
+  JobBriefSchema,
   JobsRunSchema,
   MAX_POSTING_TEXT,
+  NEXT_STEP_REASONS,
   OUTCOMES,
   PASS_REASONS,
+  READINESS,
   TrackedSchema,
   WAITING_OUTCOMES,
 } from "@some-ui/job-desk"
@@ -39,6 +42,12 @@ const VERSION = 1
 const Stamp = { id: z.string(), at: z.string() }
 const PickRef = { day: z.string(), pickId: z.string(), fingerprint: z.string() }
 const Ids = z.array(z.string())
+const Answered = {
+  ...Stamp,
+  type: z.literal("answered"),
+  outcomeId: z.string(),
+  note: z.string().optional(),
+}
 
 export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
   z.object({ ...Stamp, ...PickRef, type: z.literal("taken") }),
@@ -107,6 +116,19 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     type: z.literal("outcome-withdrawn"),
     outcomeId: z.string(),
   }),
+  z.discriminatedUnion("answer", [
+    z.object({ ...Answered, answer: z.literal("done") }),
+    z.object({
+      ...Answered,
+      answer: z.literal("go"),
+      readiness: z.enum(READINESS).optional(),
+    }),
+    z.object({
+      ...Answered,
+      answer: z.literal("no-go"),
+      reason: z.enum(NEXT_STEP_REASONS),
+    }),
+  ]),
   z.object({
     ...Stamp,
     type: z.literal("disagree"),
@@ -146,6 +168,18 @@ const StoredSchema = z.object({
   current: z.string().nullable(),
   firstOpened: z.record(z.string(), z.string()),
   log: z.array(EventSchema),
+  // A record kept before briefs came home has none. Each is a copy of home's,
+  // so one this build can't read is left out, and the phone then reads them
+  // all from home again (`parse`), each kept once by name.
+  briefs: z
+    .array(z.object({ name: z.string(), file: z.unknown() }))
+    .default([])
+    .transform((briefs) =>
+      briefs.flatMap(({ name, file }) => {
+        const read = JobBriefSchema.safeParse(file)
+        return read.success ? [{ name, file: read.data }] : []
+      })
+    ),
   voice: z.array(
     z.object({
       id: z.string(),
@@ -191,6 +225,10 @@ const StoredSchema = z.object({
           filed: z.string().nullable(),
         })
         .default(NO_NOTICE),
+      // A record kept before briefs came home reads them from the first.
+      briefsAfter: z.string().nullable().default(null),
+      briefsUnread: z.array(z.string()).default([]),
+      briefsUnreadBy: z.string().nullable().default(null),
     })
     .default({
       held: [],
@@ -199,6 +237,9 @@ const StoredSchema = z.object({
       lookedAt: null,
       runs: null,
       notice: NO_NOTICE,
+      briefsAfter: null,
+      briefsUnread: [],
+      briefsUnreadBy: null,
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),
@@ -214,20 +255,78 @@ export type Opened =
   | { kind: "empty" }
   | { kind: "unreadable" }
 
-function parse(raw: string): JobsState | null {
-  try {
-    const stored = StoredSchema.safeParse(JSON.parse(raw))
-    if (!stored.success) return null
-    const { digests, current, firstOpened, log, voice, home, carried } =
-      stored.data
-    return { digests, current, firstOpened, log, voice, home, carried }
-  } catch {
-    return null
-  }
-}
+/**
+ * The build this is, as a brief it couldn't read is named against
+ * (`home.briefsUnreadBy`); null in a build that doesn't say.
+ */
+export const THIS_BUILD: string | null =
+  import.meta.env.VITE_BUILD_COMMIT || null
 
-export function openStored(storage: KeyedStorage): Opened {
-  const opened = openRecord(storage, STORAGE_KEY, parse, QUARANTINE_PREFIX)
+/** How many briefs a kept record lists, read or not. */
+const BriefCount = z.object({ briefs: z.array(z.unknown()).default([]) })
+
+/**
+ * The kept record, as `build` opens it. A brief the record names as unread
+ * by another build, or one kept that this build can't read, sends the phone
+ * back to read every brief from the first (`briefsAfter`), once per build:
+ * a build that can read it gets it, and one that can't doesn't read the
+ * whole history again on every open.
+ */
+const parseFor =
+  (build: string | null) =>
+  (raw: string): JobsState | null => {
+    try {
+      const json: unknown = JSON.parse(raw)
+      const stored = StoredSchema.safeParse(json)
+      if (!stored.success) return null
+      const {
+        digests,
+        current,
+        firstOpened,
+        log,
+        briefs,
+        voice,
+        home,
+        carried,
+      } = stored.data
+      const listed = BriefCount.safeParse(json).data?.briefs.length ?? 0
+      const unreadByAnother =
+        home.briefsUnread.length > 0 && home.briefsUnreadBy !== build
+      // Read again once per build: the read is this build's from now on, so an
+      // open before it finishes carries on from where it stopped.
+      const reread =
+        listed > briefs.length || unreadByAnother
+          ? {
+              ...home,
+              briefsAfter: null,
+              ...(unreadByAnother ? { briefsUnreadBy: build } : {}),
+            }
+          : home
+      return {
+        digests,
+        current,
+        firstOpened,
+        log,
+        briefs,
+        voice,
+        home: reread,
+        carried,
+      }
+    } catch {
+      return null
+    }
+  }
+
+export function openStored(
+  storage: KeyedStorage,
+  build: string | null = THIS_BUILD
+): Opened {
+  const opened = openRecord(
+    storage,
+    STORAGE_KEY,
+    parseFor(build),
+    QUARANTINE_PREFIX
+  )
   if (opened.kind === "kept") return { kind: "kept", state: opened.value }
   return opened.kind === "moved" ? { kind: "empty" } : opened
 }
@@ -236,7 +335,7 @@ export function openStored(storage: KeyedStorage): Opened {
 export function writeStored(storage: KeyedStorage, state: JobsState): boolean {
   try {
     const text = JSON.stringify({ v: VERSION, ...state })
-    return writeRecord(storage, STORAGE_KEY, text, parse)
+    return writeRecord(storage, STORAGE_KEY, text, parseFor(THIS_BUILD))
   } catch {
     return false
   }

@@ -24,11 +24,29 @@ const COURSES: ReadonlyArray<Course> = [
   { kind: "applying" },
   { kind: "unsent", result: "gave-up" },
   { kind: "unsent", result: "closed" },
-  { kind: "waiting", since: DAY, reached: null, next: [] },
-  { kind: "waiting", since: DAY, reached: "screen", next: [] },
-  { kind: "waiting", since: DAY, reached: "reply", next: [] },
-  { kind: "waiting", since: DAY, reached: "interview", next: [] },
-  { kind: "waiting", since: DAY, reached: "viewed", next: [] },
+  { kind: "waiting", since: DAY, reached: null, next: [], owed: null },
+  {
+    kind: "waiting",
+    since: DAY,
+    reached: "screen",
+    next: [],
+    owed: { id: "o-screen", event: "screen" },
+  },
+  {
+    kind: "waiting",
+    since: DAY,
+    reached: "reply",
+    next: [],
+    owed: { id: "o-reply", event: "reply" },
+  },
+  {
+    kind: "waiting",
+    since: DAY,
+    reached: "interview",
+    next: [],
+    owed: { id: "o-interview", event: "interview" },
+  },
+  { kind: "waiting", since: DAY, reached: "viewed", next: [], owed: null },
   {
     kind: "ended",
     since: DAY,
@@ -36,6 +54,7 @@ const COURSES: ReadonlyArray<Course> = [
     on: DAY,
     reached: "offer",
     next: [],
+    owed: { id: "o-offer", event: "offer" },
   },
   {
     kind: "ended",
@@ -44,6 +63,7 @@ const COURSES: ReadonlyArray<Course> = [
     on: DAY,
     reached: null,
     next: [],
+    owed: null,
   },
 ]
 
@@ -159,11 +179,26 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
       outcomes: [],
     }),
   ],
-  inboxWaitsHeading: [words.inboxWaitsHeading],
   inboxWaitsWhy: [words.inboxWaitsWhy],
   inboxWaitSays: (["reply", "screen", "interview", "offer"] as const).map((e) =>
     words.inboxWaitSays("Acme", e, DAY)
   ),
+  didMyPart: [words.didMyPart],
+  didMyPartAsk: [words.didMyPartAsk("Acme")],
+  didMyPartWhy: [words.didMyPartWhy],
+  waitsOnYouHeading: [words.waitsOnYouHeading],
+  waitsOnYouFirst: [
+    words.waitsOnYouFirst(1, 0),
+    words.waitsOnYouFirst(0, 2),
+    words.waitsOnYouFirst(1, 1),
+  ],
+  onToNewPicks: [true, false].map(words.onToNewPicks),
+  waitsOnYouNow: [
+    words.waitsOnYouNow(1, 0),
+    words.waitsOnYouNow(0, 1),
+    words.waitsOnYouNow(2, 1),
+  ],
+  showWaiting: [1, 2].map(words.showWaiting),
   courseBadge: COURSES.map(words.courseBadge),
   courseSays: COURSES.flatMap((c) => words.courseSays(c) ?? []),
   heardSince: [true, false].map(words.heardSince),

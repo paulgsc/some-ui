@@ -1,40 +1,55 @@
 /**
- * Jobs › Record's replies that wait in my inbox (C1942): each one home read
- * from mail that asks something of me but named no job it could match, by
- * company only. Read-only here: marking one answered is JOBMAIL-FIRST's
- * `answered` event, in its "Waits on you" view. Never a rejection: the mail
- * pass leaves an unmatched one in the inbox, unread by anyone.
+ * One reply in my inbox that waits on me (C1942): one home read from mail
+ * that asks something of me but named no job it could match, by company
+ * only. It sits in Jobs › Today's Waits on you with the applications that
+ * wait, and leaves it once I say I did my part (`answered`); it stays in the
+ * record. Never a rejection: the mail pass leaves an unmatched one in the
+ * inbox, unread by anyone.
  */
 import type { JSX } from "react"
+import { Button, useConfirmSheet } from "@some-ui/shared"
 
-import { waitingReplies } from "@/lib/jobs/course"
+import { phoneJobs } from "@/lib/jobs"
+import type { JobEvent } from "@/lib/jobs/model"
 import {
+  didMyPart,
+  didMyPartAsk,
+  didMyPartWhy,
   inboxWaitSays,
-  inboxWaitsHeading,
   inboxWaitsWhy,
 } from "@/lib/jobs/words"
-import { sectionHeading } from "@/components/job-reading"
 
-import { useJobs } from "./parts"
+import { BriefLinks } from "./brief-links"
 
-export const InboxWaits = (): JSX.Element | null => {
-  const { state } = useJobs()
-  const waiting = waitingReplies(state.log)
-  if (waiting.length === 0) return null
+export const InboxWait = ({
+  reply,
+}: {
+  reply: JobEvent & { type: "mail-waiting" }
+}): JSX.Element => {
+  const { ask, sheet } = useConfirmSheet()
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className={sectionHeading}>{inboxWaitsHeading}</h2>
-      <p className="text-muted-foreground text-xs">{inboxWaitsWhy}</p>
-      <ul className="flex flex-col gap-2">
-        {waiting.map((w) => (
-          <li
-            key={w.id}
-            className="border-primary/50 bg-card rounded-xl border p-3 text-sm"
-          >
-            {inboxWaitSays(w.company, w.event, w.on)}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <li className="border-primary/50 bg-card flex flex-col gap-2 rounded-xl border p-3">
+      <span className="text-sm font-semibold">
+        {inboxWaitSays(reply.company, reply.event, reply.on)}
+      </span>
+      <span className="text-muted-foreground text-xs">{inboxWaitsWhy}</span>
+      <BriefLinks outcomes={[reply.id]} owed={reply.id} />
+      <Button
+        type="button"
+        size="sm"
+        className="self-start"
+        onClick={() =>
+          ask({
+            title: didMyPartAsk(reply.company),
+            description: didMyPartWhy,
+            confirm: didMyPart,
+            onConfirm: () => phoneJobs().answerOutcome(reply.id),
+          })
+        }
+      >
+        {didMyPart}
+      </Button>
+      {sheet}
+    </li>
   )
 }

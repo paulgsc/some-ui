@@ -1,0 +1,17 @@
+{
+  "id": "C1975",
+  "made": "2026-12-09",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:packages/job-desk/BRIEF.md"
+  ],
+  "chose": "A prep plan is generic: its steps, points and sources name no company, and `briefFindings` refuses one that names the brief's company or the fingerprint's. Only the brief, which is about the company, names it. The owner, verbatim, on #3789 (comment 7538139911): \"No, like using real trademark and copyright makes zero logical sense. It's like the actual prep is abstract and generic of any company acts. Like, why would we ever need to use a real company?\"",
+  "options": [
+    "a generic prep that names no company (chosen)",
+    "a prep, and its practice questions, written for the real company"
+  ],
+  "gray": "The interview week's companies are faux by the owner's rule of 2026-11-13; whether a prep for a real next step could name the real company was open until the owner answered.",
+  "undo": "A call by the owner that moves this one; then drop the company check from prepFindings.",
+  "refs": ["#3789"]
+}
