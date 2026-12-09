@@ -210,9 +210,11 @@ Health` and `Acme Robotics` are two); the same title (case and
      an application, a message about a reply, or anything about a job I
      didn't apply to;
    - it asks nothing of me. A confirmation that also asks something (an
-     assessment to complete, a time to pick, a question) is left for
-     step 4: one message holds one file, and what waits on me comes before
-     recording the application;
+     assessment to complete, a time to pick, a question) is not recorded
+     as an application: step 3 writes it as a reply that waits instead
+     (step 6's `waiting` file, read as step 5 reads a reply: `screen` for
+     an assessment, `reply` for a time to pick or a question), since one
+     message holds one file and what waits on me comes first;
    - it names exactly one role and the company it is at, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
      or a role with no company, is left;
@@ -294,9 +296,8 @@ Engineer`, or one title in two places it doesn't tell apart), matches
      and the message itself, not only its thread, is in the inbox;
    - it says something happened to the application (below, step 5), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
-     the application itself ("we received your application") that asks
-     nothing of me. A receipt that also asks something (an assessment, a
-     time to pick) is step 3's handoff, read here as what it asks.
+     the application itself ("we received your application"), which step
+     3 handles.
 
    A message that names the company but no title is not matched, even
    when only one application there is in the list: I may have applied there
