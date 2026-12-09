@@ -158,10 +158,10 @@ export const DecisionsSchema = z.object({
     .array(z.object({ id: EventIdSchema, outcome: EventIdSchema }))
     .default([]),
   /**
-   * Every answer I gave a job that waits on me (`./next-step`): done, go or
-   * no-go, each kept, the newest standing (`standingAnswers`). The brief
-   * routine (BRIEF.md) reads them to write a prep plan for a go. Files
-   * before it had none.
+   * Every answer I gave a next step a reply asked of me (`./next-step`):
+   * scheduled, done or no-go (and a retired go), each kept, the newest
+   * standing (`standingAnswers`). The mail pass reads them so it writes no
+   * brief for a step I already answered. Files before it had none.
    */
   nextSteps: z.array(NextStepAnswerSchema).default([]),
 })

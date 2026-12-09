@@ -1,0 +1,18 @@
+{
+  "id": "C1988",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/brief.ts"
+  ],
+  "chose": "The deck carries one link out of the message: the employer's page where the step is done (a booking page, the assessment, their portal), as the step card's `portal`, written as the message gives it even when it carries a token of mine or a click-tracking redirect, since that is how I get there; null when there is no link to the step. Never a link that unsubscribes or changes my email settings. It is the one link that leaves mail, kept to the Jobs mailbox and home, and MAIL.md still writes no other. The owner, verbatim, on #3789 (comment 7554956243): \"And going through is basically going through to their portal to do whatever they want, whether it's booking the appointment, whether it's doing the assessment or whatever.\"",
+  "options": [
+    "the portal link in the deck alone (chosen)",
+    "no link: the owner finds the email again",
+    "every link in the message"
+  ],
+  "gray": "MAIL.md let no link leave mail; the owner's story sends them to the portal. A link can carry a personal token, and the Jobs mailbox is a third party (Cloudflare) on its way home, so keeping the link puts that token there.",
+  "undo": "Make `portal` always null in MAIL.md step 8; the schema keeps reading kept links.",
+  "refs": ["#3789"]
+}

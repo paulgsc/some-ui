@@ -1,0 +1,16 @@
+{
+  "id": "C1983",
+  "made": "2026-12-09",
+  "by": "owner",
+  "paths": ["some-ui:packages/job-desk/src/brief.ts"],
+  "chose": "The deck is six cards in a fixed order: the step (its kind, by when, how long, and their page), the job, the company, why I fit, why I might not, and a suggestion on going through (go or no-go, with why). Each card past the first keeps C1972's bite: one to three points of at most 25 words (240 characters), each cited. The prep plan and its step counts are retired. The owner, verbatim, on #3789 (comment 7554956243): \"Second, it's a series of cards that I go through to basically ramp up on the context of A, the job itself, and B, the company itself. And then after those, then I basically say whether I'll decide to go through.\" Their answer on the cards (comment 7554982487): \"Context plus fit\".",
+  "options": [
+    "context plus fit: the job and the company, then why I fit, why I might not, and a suggestion (chosen)",
+    "context only: the job and the company, then the decision",
+    "the six company cards of C1972 (about, highlights, lowlights, fit for, fit against, verdict)"
+  ],
+  "gray": "Which cards ramp me up was the owner's to say; the bite's numbers carry over from C1972 and stay policy that moves with the story.",
+  "undo": "A call by the owner that moves this one; then change BRIEF_CARDS and the tuple in brief.ts, with the Worker's and home's mirrors.",
+  "refs": ["#3789"],
+  "moves": "C1972"
+}

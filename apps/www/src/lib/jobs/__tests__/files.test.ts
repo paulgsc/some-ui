@@ -259,7 +259,7 @@ describe("decisionsFile", () => {
     ).toEqual([{ id: shared.log.at(-1)!.id, outcome: reply }])
   })
 
-  it("shares every answer to what waited on me, as given (JOBMAIL-BRIEF)", () => {
+  it("shares every answer to what waited on me, as given (JOBMAIL-STEP)", () => {
     let state = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
     state = record(state, {
       type: "outcome",
@@ -279,10 +279,10 @@ describe("decisionsFile", () => {
     state = record(state, {
       type: "answered",
       outcomeId: screen,
-      answer: "go",
-      readiness: "unsure",
+      answer: "scheduled",
+      on: "2026-10-22",
     })
-    const [no, go] = state.log.slice(-2)
+    const [no, set] = state.log.slice(-2)
     const shared = JSON.parse(
       fileOf(decisionsFile(state, "2026-10-18", "2026-10-18T23:00:00Z")).json
     ).nextSteps
@@ -296,11 +296,11 @@ describe("decisionsFile", () => {
         note: "Timed tests freeze me",
       },
       {
-        id: go.id,
-        at: go.at,
+        id: set.id,
+        at: set.at,
         outcomeId: screen,
-        answer: "go",
-        readiness: "unsure",
+        answer: "scheduled",
+        on: "2026-10-22",
       },
     ])
   })

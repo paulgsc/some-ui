@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs"
-import type { Brief, JobBrief, Prep } from "@job-desk/brief"
+import type { JobBrief } from "@job-desk/brief"
 import {
   briefFileName,
   briefFindings,
   isBriefFileFor,
+  KINDS_OF,
+  NEXT_STEP_KINDS,
   parseJobBrief,
   standingBriefs,
 } from "@job-desk/brief"
+import { WAITING_OUTCOMES } from "@job-desk/waiting"
 import { describe, expect, it } from "vitest"
 
 const read = (name: string): string =>
@@ -18,20 +21,9 @@ const parsed = (raw: string): JobBrief => {
   return result.value
 }
 
-const briefOf = (file: JobBrief): Brief => {
-  if (file.kind !== "brief") throw new Error("not a brief")
-  return file
-}
-
-const prepOf = (file: JobBrief): Prep => {
-  if (file.kind !== "prep") throw new Error("not a prep")
-  return file
-}
-
-const BRIEF = briefOf(parsed(read("sample.brief.json")))
-const PREP = prepOf(parsed(read("sample.prep.json")))
-const BRIEF_AS = briefFileName("brief", BRIEF.outcomeId)
-const PREP_AS = briefFileName("prep", PREP.outcomeId)
+const BRIEF = parsed(read("sample.brief.json"))
+const BRIEF_AS = briefFileName(BRIEF.outcomeId)
+const [STEP, JOB, ...REST] = BRIEF.cards
 
 const first = <T>(list: ReadonlyArray<T>): T => {
   const [head] = list
@@ -42,40 +34,59 @@ const first = <T>(list: ReadonlyArray<T>): T => {
 const parses = (value: unknown): boolean =>
   parseJobBrief(JSON.stringify(value)).ok
 
-describe("some-ui.job-brief/1", () => {
-  it("takes the samples, each ready to put", () => {
+describe("some-ui.job-brief/2", () => {
+  it("takes the sample, ready to put", () => {
     expect(briefFindings(BRIEF, BRIEF_AS)).toEqual([])
-    expect(briefFindings(PREP, PREP_AS, BRIEF.company)).toEqual([])
   })
 
-  it("holds a brief's six cards in their order", () => {
-    const [about, highlights, ...rest] = BRIEF.cards
-    expect(parses({ ...BRIEF, cards: [highlights, about, ...rest] })).toBe(
-      false
-    )
-    expect(
-      parses({ ...BRIEF, cards: [about, highlights, ...rest, about] })
-    ).toBe(false)
+  it("holds the six cards in their order, the step first", () => {
+    expect(parses({ ...BRIEF, cards: [JOB, STEP, ...REST] })).toBe(false)
+    expect(parses({ ...BRIEF, cards: [...BRIEF.cards, JOB] })).toBe(false)
     expect(parses({ ...BRIEF, cards: BRIEF.cards.slice(0, 5) })).toBe(false)
   })
 
+  it("refuses a /1 file, retired whole", () => {
+    expect(parses({ ...BRIEF, schema: "some-ui.job-brief/1" })).toBe(false)
+  })
+
   it.each([
-    [
-      "a card of four points",
-      { points: Array(4).fill(BRIEF.cards[0].points[0]) },
-    ],
+    ["a step in words of the email", { ...STEP, asks: "Book a time" }],
+    ["a step of a kind the phone has no words for", { ...STEP, kind: "chat" }],
+    ["a plain http portal", { ...STEP, portal: "http://assess.example" }],
+    ["a day with a time", { ...STEP, by: "2026-12-12T09:00:00Z" }],
+    ["no minutes at all", { ...STEP, minutes: 0 }],
+    ["past a working day", { ...STEP, minutes: 481 }],
+    ["points on the step", { ...STEP, points: JOB.points }],
+  ])("refuses %s", (_, step) => {
+    expect(parses({ ...BRIEF, cards: [step, JOB, ...REST] })).toBe(false)
+  })
+
+  it("takes a step with nothing known but its kind", () => {
+    const bare = {
+      card: "step",
+      kind: "reply",
+      by: null,
+      minutes: null,
+      portal: null,
+    }
+    expect(
+      parses({ ...BRIEF, outcome: "reply", cards: [bare, JOB, ...REST] })
+    ).toBe(true)
+  })
+
+  it.each([
+    ["a card of four points", { points: Array(4).fill(first(JOB.points)) }],
     ["a point that cites nothing", { points: [{ text: "Acme.", cites: [] }] }],
     ["a blank point", { points: [{ text: "", cites: [{ source: "s1" }] }] }],
   ])("refuses %s", (_, change) => {
-    const [about, ...rest] = BRIEF.cards
     expect(
-      parses({ ...BRIEF, cards: [{ ...about, ...change }, ...rest] })
+      parses({ ...BRIEF, cards: [STEP, { ...JOB, ...change }, ...REST] })
     ).toBe(false)
   })
 
   it.each([
     ["a key the schema lacks", { ...BRIEF, email: "words of the email" }],
-    ["a step that doesn't wait on me", { ...BRIEF, step: "rejected" }],
+    ["an outcome that doesn't wait on me", { ...BRIEF, outcome: "rejected" }],
     [
       "a plain http source",
       {
@@ -83,22 +94,20 @@ describe("some-ui.job-brief/1", () => {
         sources: [{ ...first(BRIEF.sources), url: "http://acme.example" }],
       },
     ],
-    ["a prep's steps on a brief", { ...BRIEF, steps: PREP.steps }],
-    ["a prep with no steps", { ...PREP, steps: [] }],
   ])("refuses %s", (_, value) => {
     expect(parses(value)).toBe(false)
   })
 
   it("holds a point to 240 characters, its one bound (C1972)", () => {
-    const [about, ...rest] = BRIEF.cards
     const at = (n: number): unknown => ({
       ...BRIEF,
       cards: [
+        STEP,
         {
-          ...about,
+          ...JOB,
           points: [{ text: "a".repeat(n), cites: [{ source: "s1" }] }],
         },
-        ...rest,
+        ...REST,
       ],
     })
     expect(parses(at(240))).toBe(true)
@@ -106,20 +115,86 @@ describe("some-ui.job-brief/1", () => {
   })
 
   it("finds a point past the words a bite holds", () => {
-    const [about, ...rest] = BRIEF.cards
     const long = { text: "word ".repeat(26).trim(), cites: [{ source: "s1" }] }
     expect(
       briefFindings(
-        { ...BRIEF, cards: [{ ...about, points: [long] }, ...rest] },
+        { ...BRIEF, cards: [STEP, { ...JOB, points: [long] }, ...REST] },
         BRIEF_AS
       )
-    ).toEqual([expect.stringMatching(/^A point on about runs past 25 words/)])
+    ).toEqual([expect.stringMatching(/^A point on job runs past 25 words/)])
+  })
+
+  it("finds a fit that claims what the evidence doesn't, and lets a lack say it", () => {
+    const point = (
+      text: string
+    ): { text: string; cites: Array<{ evidence: string }> } => ({
+      text,
+      cites: [{ evidence: "resume" }],
+    })
+    const with_ = (forText: string, againstText: string): JobBrief => {
+      const [step, job, company, fitFor, fitAgainst, suggestion] = BRIEF.cards
+      return {
+        ...BRIEF,
+        cards: [
+          step,
+          job,
+          company,
+          { ...fitFor, points: [point(forText)] },
+          { ...fitAgainst, points: [point(againstText)] },
+          suggestion,
+        ],
+      }
+    }
+    expect(
+      briefFindings(
+        with_("I run Kubernetes clusters daily.", "No Looker."),
+        BRIEF_AS
+      )
+    ).toEqual([
+      'A point on fit-for claims "Kubernetes", which the evidence doesn\'t support.',
+    ])
+    expect(
+      briefFindings(
+        with_(
+          "SQL on clinic data.",
+          "It wants Kubernetes, which I haven't used."
+        ),
+        BRIEF_AS
+      )
+    ).toEqual([])
+  })
+
+  it("finds a step its outcome can't be, for every outcome and kind", () => {
+    for (const outcome of WAITING_OUTCOMES) {
+      for (const kind of NEXT_STEP_KINDS) {
+        const file: JobBrief = {
+          ...BRIEF,
+          outcome,
+          cards: [{ ...STEP, kind }, JOB, ...REST],
+        }
+        const fits = KINDS_OF[outcome].includes(kind)
+        expect(briefFindings(file, BRIEF_AS), `${outcome} ${kind}`).toEqual(
+          fits
+            ? []
+            : [expect.stringMatching(new RegExp(`^A ${outcome} asks for `))]
+        )
+      }
+    }
+  })
+
+  it("gives every kind to exactly one outcome", () => {
+    const given = WAITING_OUTCOMES.flatMap((o) => KINDS_OF[o])
+    expect([...given].sort()).toEqual([...NEXT_STEP_KINDS].sort())
   })
 
   it("finds a source cited and not listed, and one listed and not cited", () => {
     expect(
       briefFindings({ ...BRIEF, sources: BRIEF.sources.slice(1) }, BRIEF_AS)
-    ).toEqual(["A point on about cites s1, which sources doesn't list."])
+    ).toEqual([
+      "A point on job cites s1, which sources doesn't list.",
+      "A point on job cites s1, which sources doesn't list.",
+      "A point on suggestion cites s1, which sources doesn't list.",
+    ])
     expect(
       briefFindings(
         {
@@ -134,140 +209,33 @@ describe("some-ui.job-brief/1", () => {
     ).toEqual(["No point cites s4: cite it or drop it."])
   })
 
-  it("names a file for its kind and outcome, a correction from -r2", () => {
+  it("names a file for its outcome, a correction from -r2", () => {
     expect(BRIEF_AS).toBe("job-brief-mail-18c2f0a9b3d4e5f7.json")
-    expect(briefFileName("prep", "x", 2)).toBe("job-prep-x-r2.json")
-    expect(isBriefFileFor("job-prep-x-r2.json", "prep", "x")).toBe(true)
-    expect(isBriefFileFor("job-prep-x-r1.json", "prep", "x")).toBe(false)
-    expect(isBriefFileFor("job-prep-x-r02.json", "prep", "x")).toBe(false)
-    expect(isBriefFileFor("job-brief-x.json", "prep", "x")).toBe(false)
+    expect(briefFileName("x", 2)).toBe("job-brief-x-r2.json")
+    expect(isBriefFileFor("job-brief-x-r2.json", "x")).toBe(true)
+    expect(isBriefFileFor("job-brief-x-r1.json", "x")).toBe(false)
+    expect(isBriefFileFor("job-brief-x-r02.json", "x")).toBe(false)
+    expect(isBriefFileFor("job-prep-x.json", "x")).toBe(false)
     // An id that itself ends in -r2 is its own file, not a correction of another.
-    expect(isBriefFileFor("job-brief-x-r2.json", "brief", "x-r2")).toBe(true)
-    expect(briefFindings(BRIEF, "job-prep-mail-18c2f0a9b3d4e5f7.json")).toEqual(
-      [`The file must be named ${BRIEF_AS}, or -r2 and on for a correction.`]
-    )
-  })
-})
-
-describe("a prep plan", () => {
-  const step = first(PREP.steps)
-
-  it("names no company, the brief's or the fingerprint's (C1975)", () => {
-    const naming = {
-      ...PREP,
-      steps: [
-        { ...step, title: "Read up on ACME's clinics" },
-        ...PREP.steps.slice(1),
-      ],
-    }
-    expect(briefFindings(naming, PREP_AS, "Acme Inc.")).toEqual([
-      'A prep plan names no company, and this one names "Acme Inc." (C1975).',
-      'A prep plan names no company, and this one names "acme" (C1975).',
+    expect(isBriefFileFor("job-brief-x-r2.json", "x-r2")).toBe(true)
+    expect(briefFindings(BRIEF, "job-brief-mail-other.json")).toEqual([
+      `The file must be named ${BRIEF_AS}, or -r2 and on for a correction.`,
     ])
-    const linked = {
-      ...PREP,
-      sources: [
-        { ...first(PREP.sources), url: "https://acme.example/careers" },
-      ],
-    }
-    expect(briefFindings(linked, PREP_AS, null)).toEqual([
-      'A prep plan names no company, and this one names "acme" (C1975).',
-    ])
-  })
-
-  it("reads a company's name as whole words, its generic words left out", () => {
-    const words = {
-      ...PREP,
-      steps: [
-        { ...step, title: "Practise the screen" },
-        ...PREP.steps.slice(1),
-      ],
-    }
-    expect(briefFindings(words, PREP_AS, "Screen Labs")).toEqual([
-      'A prep plan names no company, and this one names "Screen Labs" (C1975).',
-    ])
-    expect(briefFindings(PREP, PREP_AS, "Acmeology")).toEqual([])
-    expect(briefFindings(PREP, PREP_AS, "The Company Inc")).toEqual([])
-  })
-
-  it.each([
-    ["meta platforms inc|data analyst|remote", "Read Meta's engineering blog"],
-    ["amazon com|sde|seattle", "Study Amazon leadership principles"],
-    ["hp|data analyst|remote", "Research HP's printer line"],
-    ["hp inc|data analyst|remote", "Research HP's printer line"],
-    ["3m company|data analyst|remote", "Study 3M's adhesives"],
-    ["at t|data analyst|remote", "Study AT&T's network"],
-  ])(
-    "finds a company called by one word of its name (%s)",
-    (fingerprint, title) => {
-      const prep = {
-        ...PREP,
-        fingerprint,
-        steps: [{ ...step, title }, ...PREP.steps.slice(1)],
-      }
-      expect(briefFindings(prep, PREP_AS, null)).toHaveLength(1)
-    }
-  )
-
-  it.each([
-    ["teach for america|data analyst|remote", "Practise for the screen"],
-    ["at t|data analyst|remote", "Arrive at the call early"],
-  ])(
-    "leaves the short common words of a name alone (%s)",
-    (fingerprint, title) => {
-      const prep = {
-        ...PREP,
-        fingerprint,
-        steps: [{ ...step, title }, ...PREP.steps.slice(1)],
-      }
-      expect(briefFindings(prep, PREP_AS, null)).toEqual([])
-    }
-  )
-
-  it("asks for the company when no fingerprint names it", () => {
-    expect(
-      briefFindings({ ...PREP, fingerprint: null }, PREP_AS, null)
-    ).toEqual([
-      "A prep plan for a reply with no application is checked against its brief's company: pass it.",
-    ])
-  })
-
-  it("covers a screen as a phone screen, then an assessment", () => {
-    const swapped = { ...PREP, steps: [...PREP.steps].reverse() }
-    expect(briefFindings(swapped, PREP_AS, "Acme")).toEqual([
-      "The plan for this screen has steps for phone-screen then assessment only, in that order.",
-    ])
-    const interview = { ...PREP, step: "interview" as const }
-    expect(briefFindings(interview, PREP_AS, "Acme")).toEqual([
-      "The plan for this interview has steps for interview only, in that order.",
-      "The plan needs 3 to 5 steps for interview, not 0.",
-    ])
-  })
-
-  it("is fuller when I'm unsure or not ready (C1972)", () => {
-    expect(
-      briefFindings({ ...PREP, readiness: "unsure" }, PREP_AS, "Acme")
-    ).toEqual([
-      "The plan needs 5 to 8 steps for phone-screen, not 3.",
-      "The plan needs 5 to 8 steps for assessment, not 3.",
-    ])
-    expect(
-      briefFindings({ ...PREP, readiness: null }, PREP_AS, "Acme")
-    ).toEqual([])
   })
 })
 
 describe("the file that stands", () => {
-  it("is the highest revision per kind and outcome, whatever order it came in", () => {
+  it("is the highest revision per outcome, whatever order it came in", () => {
     const fixed = { ...BRIEF, company: "Acme Health" }
+    const other = { ...BRIEF, outcomeId: "mail-2" }
     const standing = standingBriefs([
-      { name: briefFileName("brief", BRIEF.outcomeId, 3), file: fixed },
+      { name: briefFileName(BRIEF.outcomeId, 3), file: fixed },
       { name: BRIEF_AS, file: BRIEF },
-      { name: PREP_AS, file: PREP },
-      { name: briefFileName("brief", BRIEF.outcomeId, 2), file: BRIEF },
+      { name: briefFileName("mail-2"), file: other },
+      { name: briefFileName(BRIEF.outcomeId, 2), file: BRIEF },
     ])
-    expect(standing.get(`brief:${BRIEF.outcomeId}`)).toBe(fixed)
-    expect(standing.get(`prep:${PREP.outcomeId}`)).toBe(PREP)
+    expect(standing.get(BRIEF.outcomeId)).toBe(fixed)
+    expect(standing.get("mail-2")).toBe(other)
     expect(standing.size).toBe(2)
   })
 

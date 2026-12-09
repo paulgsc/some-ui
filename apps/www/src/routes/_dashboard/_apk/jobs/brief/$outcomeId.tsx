@@ -3,17 +3,16 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { BriefScreen } from "@/components/jobs/brief"
 
-type BriefSearch = { card?: number; plan?: boolean }
+type BriefSearch = { card?: number }
 
-/** A job's brief, or its plan (`plan`), at card `card` (JOBMAIL-BRIEF). */
+/** A next step's deck, at card `card` (JOBMAIL-STEP). */
 const BriefRoute = (): JSX.Element | null => {
   const { outcomeId } = Route.useParams()
-  const { card, plan } = Route.useSearch()
+  const { card } = Route.useSearch()
   const navigate = Route.useNavigate()
   return import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
     <BriefScreen
       outcomeId={outcomeId}
-      plan={plan === true}
       card={card ?? 0}
       onCard={(to) =>
         void navigate({
@@ -33,6 +32,5 @@ export const Route = createFileRoute("/_dashboard/_apk/jobs/brief/$outcomeId")({
     search.card >= 0
       ? { card: search.card }
       : {}),
-    ...(search.plan === true ? { plan: true } : {}),
   }),
 })

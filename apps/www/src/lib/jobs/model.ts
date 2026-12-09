@@ -37,6 +37,7 @@ import type {
 import {
   DebriefMinutesSchema,
   FrictionSchema,
+  isAnswerDay,
   MAX_ANSWER_NOTE,
   MAX_NOTE,
   MAX_POSTING_TEXT,
@@ -103,14 +104,18 @@ export type VoiceNote = {
 }
 
 /**
- * How I answered what waited on me (`answered`, #3789): `done` is "I've done
- * my part"; `go` and `no-go` are a verdict on taking the next step. A no-go
- * says why, from job-desk's closed list (`NEXT_STEP_REASONS`), since why I
- * decline is data about me (the owner, #3789 comment 7538081218); a go may
- * say how ready I feel. The decisions file shares each one in the same shape
+ * What I did about a next step a reply asked of me (`answered`, #3789,
+ * JOBMAIL-STEP; the owner: "Scheduled, then done"): `scheduled` is booked or
+ * set, on the day `on` when there is one; `done` is "I've done my part";
+ * `no-go` says why not, from job-desk's closed list (`NEXT_STEP_REASONS`),
+ * since why I decline is data about me (the owner, #3789 comment
+ * 7538081218). `go`, with how ready I felt, is retired: the phone never
+ * records one now, and reads each one kept as going through with no day.
+ * The decisions file shares each one in the same shape
  * (`NextStepAnswerSchema`).
  */
 export type Answer =
+  | { answer: "scheduled"; on?: string }
   | { answer: "done" }
   | { answer: "go"; readiness?: Readiness }
   | { answer: "no-go"; reason: NextStepReason }
@@ -269,7 +274,7 @@ type JobsHome = {
   /** Whether home tells this phone when a morning run is in (`./notice`). */
   notice: NoticeState
   /**
-   * The name of the last brief or prep plan home served (`./home` step 5),
+   * The name of the last brief home served (`./home` step 5),
    * which the next exchange reads after; null to read from the first.
    */
   briefsAfter: string | null
@@ -283,7 +288,7 @@ type JobsHome = {
   briefsUnreadBy: string | null
 }
 
-/** A brief or prep plan home keeps for a job that waits on me, under its name. */
+/** A next step's brief home keeps for a reply that waits on me, under its name. */
 export type HeldBrief = { readonly name: string; readonly file: JobBrief }
 
 export type JobsState = {
@@ -295,7 +300,7 @@ export type JobsState = {
   firstOpened: Readonly<Record<string, string>>
   log: ReadonlyArray<JobEvent>
   /**
-   * The briefs and prep plans home served, as they arrived (JOBMAIL-BRIEF):
+   * The briefs home served, as they arrived (JOBMAIL-STEP):
    * copies of home's, each once by name. Which stands is `standingBriefs`'.
    */
   briefs: ReadonlyArray<HeldBrief>
@@ -351,7 +356,7 @@ export type JobsAction =
       at: string
     }
   /**
-   * Briefs and prep plans home served since `briefsAfter`, and the name to
+   * Briefs home served since `briefsAfter`, and the name to
    * read after next time (`./home` step 5).
    */
   | {
@@ -518,8 +523,15 @@ export function fitNoteSays(
 function withinLimits(event: Draft): boolean {
   switch (event.type) {
     case "answered": {
-      // By code points, as home counts them.
-      return [...(event.note ?? "")].length <= MAX_ANSWER_NOTE
+      // By code points, as home counts them. A go is retired: read, never
+      // recorded again. A day is a real one, as home holds it.
+      return (
+        [...(event.note ?? "")].length <= MAX_ANSWER_NOTE &&
+        event.answer !== "go" &&
+        (event.answer !== "scheduled" ||
+          event.on === undefined ||
+          isAnswerDay(event.on))
+      )
     }
     case "passed":
     case "outcome":

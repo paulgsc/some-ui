@@ -1,50 +1,100 @@
 /**
- * The brief deck's words (JOBMAIL-BRIEF), in the person's terms: what each
- * card is, what I can answer, and where the plan is. One table, so no
- * machinery reaches the screen (CLAUDE.md, "State in the person's terms").
+ * The next step's deck words (JOBMAIL-STEP), in the person's terms: what the
+ * step is and what going through means, one template per kind of step, what
+ * each card is, and what I can say I did. One table, so no machinery reaches
+ * the screen (CLAUDE.md, "State in the person's terms").
  */
+import { formatDay } from "@some-ui/core-utils"
 import type {
   BriefCardKind,
+  NextStepKind,
   NextStepReason,
-  PrepPart,
-  Readiness,
 } from "@some-ui/job-desk"
 
+/** A kind of step: its name, what they ask, and what going through means. */
+type StepWords = {
+  readonly name: string
+  readonly asks: string
+  readonly through: string
+}
+
+/** The template for each kind of next step: the deck's first card. */
+const STEP: Readonly<Record<NextStepKind, StepWords>> = {
+  "phone-screen": {
+    name: "A phone screen",
+    asks: "They’d like a first call with you.",
+    through: "Book a time on their page, then say here when it is.",
+  },
+  assessment: {
+    name: "An assessment",
+    asks: "They’d like you to take a test or a take-home.",
+    through:
+      "Take it on their page and say here it’s done, or set a day for it.",
+  },
+  interview: {
+    name: "An interview",
+    asks: "They’d like to set up an interview.",
+    through: "Book it on their page, then say here when it is.",
+  },
+  form: {
+    name: "Something to send",
+    asks: "They’re asking for a form, answers, documents or your availability.",
+    through: "Send it on their page or by email, then say here it’s done.",
+  },
+  offer: {
+    name: "An offer",
+    asks: "They’ve offered you the job.",
+    through: "Answer it on their page or by email, then say here it’s done.",
+  },
+  reply: {
+    name: "A reply",
+    asks: "Someone wrote back and is waiting on your answer.",
+    through: "Write back on their page or by email, then say here it’s done.",
+  },
+}
+
 export const BRIEF_WORDS = {
-  /** On a job that waits, the way into its brief. */
+  /** On a job or reply, the way into its deck. */
   read: "Read the brief",
-  /** On a job I said go to, the way into its plan. */
-  plan: "Your plan",
   /** The deck's name, for a screen reader. */
   cards: "cards",
-  steps: "steps",
   back: "Back to Jobs",
   title: (company: string, role: string | null): string =>
     role === null ? company : `${role} at ${company}`,
   card: {
-    about: "What they are",
-    highlights: "Highlights",
-    lowlights: "Lowlights",
+    step: "What they’re asking",
+    job: "The job",
+    company: "The company",
     "fit-for": "Why you fit",
     "fit-against": "Why you might not",
-    verdict: "Go on, or not",
+    suggestion: "Go through, or not",
   } satisfies Record<BriefCardKind, string>,
-  /** The brief's own recommendation, on its last card. */
-  recommends: { go: "It says go on.", "no-go": "It says let this one pass." },
+  step: STEP,
+  /** The step's facts, on its card. */
+  /** Their day: when it's due, or when it's set for, which the reply may not tell apart. */
+  by: (day: string): string => `Their date: ${formatDay(day)}`,
+  minutes: (n: number): string => `About ${String(n)} minutes`,
+  /** The way out to their page, where the step is done. */
+  portal: "Open their page",
+  noPortal:
+    "No page to open: answer them by email, then say here what you did.",
+  /** The deck's own suggestion, on its last card. */
+  suggests: {
+    go: "It suggests going through.",
+    "no-go": "It suggests letting this one pass.",
+  },
   /** Where the points came from, under each card. */
   from: "From",
   yourWork: "your résumé",
-  go: "I’ll go on",
+  /** What I did, each kept with one tap. */
+  scheduled: "I’ve scheduled it",
+  done: "I’ve done it",
   noGo: "Not this one",
-  /** After Go, how ready I feel; any one records it. */
-  readyAsk: "How ready do you feel?",
-  ready: {
-    ready: "Ready",
-    unsure: "Unsure",
-    "not-ready": "Not ready",
-  } satisfies Record<Readiness, string>,
-  /** Records a go without saying how ready. */
-  skipReady: "Rather not say",
+  /** After Scheduled: on what day, which may be left unset. */
+  whenAsk: "On what day?",
+  day: "Day",
+  keepDay: "Keep",
+  noDay: "No set day",
   /** After No-go, why; any one records it. */
   whyAsk: "Why not?",
   reason: {
@@ -58,47 +108,34 @@ export const BRIEF_WORDS = {
   } satisfies Record<NextStepReason, string>,
   /** An optional line of my own, sent with the tap. */
   ownWords: "In your own words (optional)",
-  /** What I said, kept: shown on the last card once I answered. */
+  /** What I said, kept: shown on the first and last cards once I answered. */
   said: {
-    go: (readiness: Readiness | undefined): string =>
-      readiness === undefined
-        ? "You said you’ll go on."
-        : `You said you’ll go on, feeling ${BRIEF_WORDS_READY_LOWER[readiness]}.`,
+    scheduled: (on: string | undefined): string =>
+      on === undefined
+        ? "You scheduled it."
+        : `You scheduled it for ${formatDay(on)}.`,
+    /** A go kept from before it was retired: going through, no day. */
+    go: "You said you’d go through.",
+    done: "You said it’s done.",
     "no-go": (reason: NextStepReason): string =>
-      `You let this one pass: ${BRIEF_WORDS_REASON_LOWER[reason]}.`,
-    done: "You said you did your part.",
+      `You let this one pass: ${REASON_LOWER[reason]}.`,
   },
   /** Answering again is kept too, and the newest answer stands. */
   changeMind: "Change your answer",
   /** Said over the screen once an answer is kept. */
   kept: "Kept. It’s in your record.",
   notKept: "That wasn’t kept on this phone. Try again.",
-  /** Before the plan comes. */
-  planComing: "Your plan is on its way. It comes here by tomorrow morning.",
-  /** On a card, before the plan has come. */
-  planSoon: "Your plan is on its way",
-  noBrief: "No brief for this one yet. It comes here by tomorrow morning.",
-  /** Today's list of jobs I said I'll go on with. */
-  gettingReady: "Getting ready",
-  /** Takes a job off Getting ready: I did my part (kept as done). */
-  doneReady: "I’ve done this step",
-  part: {
-    "phone-screen": "The phone screen",
-    assessment: "The assessment",
-    interview: "The interview",
-    offer: "The offer",
-    reply: "Your reply",
-  } satisfies Record<PrepPart, string>,
-  minutes: (n: number): string => `About ${String(n)} minutes`,
+  noBrief: "No brief for this one.",
+  /** Today's list of steps I scheduled and haven't done. */
+  comingUp: "Coming up",
+  /** A step on Coming up: its kind when a brief says, and its day. */
+  booked: (kind: NextStepKind | null, on: string | null): string =>
+    `${kind === null ? "A next step" : STEP[kind].name}${on === null ? ", no set day" : ` on ${formatDay(on)}`}`,
+  /** Takes a step off Coming up (kept as done). */
+  doneBooked: "It’s done",
 } as const
 
-const BRIEF_WORDS_READY_LOWER: Record<Readiness, string> = {
-  ready: "ready",
-  unsure: "unsure",
-  "not-ready": "not ready",
-}
-
-const BRIEF_WORDS_REASON_LOWER: Record<NextStepReason, string> = {
+const REASON_LOWER: Readonly<Record<NextStepReason, string>> = {
   interview: "you don’t expect to do well in the interview",
   assessment: "you don’t expect to do well in the test",
   role: "the role",

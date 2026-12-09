@@ -1,0 +1,18 @@
+{
+  "id": "C1987",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:apps/www/src/lib/jobs/brief-words.ts"
+  ],
+  "chose": "The next step's kind is a closed union, `phone-screen | assessment | interview | form | offer | reply`, each with one template of words on the phone (what they want, and what going through means), and the deck's first card holds only facts: the kind, by when, how long, and their page. A kind must fit what the mail pass read the reply as (`KINDS_OF`: a screen is a phone screen or an assessment, a reply is a form or a reply), which `briefFindings` holds. The owner, verbatim, on #3789 (comment 7554956243): \"So basically, what this is supposed to be is a clear description of what that next follow-up is. So, and that means we have a template for the various types, whether it's a phone screen, whether it's an assessment, whether it's a book an appointment for an interview, and so forth.\"",
+  "options": [
+    "a closed union of kinds with the phone's words per kind, facts only in the file (chosen)",
+    "the model writes card 1 in its own words",
+    "the mail outcome's four kinds (reply, screen, interview, offer) as they are"
+  ],
+  "gray": "The owner named the templates but not the list of kinds or where the words live.",
+  "undo": "Add or split a kind in NEXT_STEP_KINDS, KINDS_OF and the phone's STEP words in one change, with the Worker's and home's mirrors.",
+  "refs": ["#3789"]
+}
