@@ -15,7 +15,7 @@ owed is code's (`src/brief-owed.ts`): you write only the words.
 End, whatever happened, with the summary below: it is this pass's only
 record.
 
-**Brief pass: off.**
+**Brief pass: on.**
 
 The line above is the switch. Unless it reads exactly `**Brief pass: on.**`,
 do nothing else and say in the summary only that the brief pass is off: a

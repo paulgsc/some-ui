@@ -46,7 +46,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   is owed (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`)
   from my answers (`src/next-step.ts`: done, go or no-go and why), which the
   decisions file shares as `nextSteps`. Its `**Brief pass: …**` line is the
-  switch, `off` until home keeps briefs and the phone shows them.
+  switch: it runs only while that reads `on` (#3789).
 - `src/sample.digest.json` (`sampleDigest()`) is a complete digest on made-up
   postings: the template a run copies, and what the web builds' `/job-run`
   page reads to a viewer, since the real digests stay on the phone.
