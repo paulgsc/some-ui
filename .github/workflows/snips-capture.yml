@@ -138,14 +138,15 @@ jobs:
       - name: Check the pictures for wrapped colours
         run: nix develop .#ci --command pnpm --filter www exec tsx scripts/snips-wrapped.ts "$GITHUB_WORKSPACE/snips-apk" "$GITHUB_WORKSPACE/walks"
       # The landing's dark pass (C1928) under the same check, but only a
-      # warning: its pictures are dropped, so the landing shows the light
-      # faces in both themes, and the run and its snips stand.
+      # warning: the pass is marked dropped (DROPPED, which apk-clip reads),
+      # so the landing shows the light faces in both themes, and the run and
+      # its snips stand. Its pictures are kept in the upload, for reading.
       - name: Check the dark pass for wrapped colours
         run: |
           if [ -d "$GITHUB_WORKSPACE/dark" ] &&
             ! nix develop .#ci --command pnpm --filter www exec tsx scripts/snips-wrapped.ts "$GITHUB_WORKSPACE/dark"; then
-            echo "::warning title=Wrapped colours::the dark pass shows wrapped colours, so it is dropped: the landing shows the light Android faces in both themes"
-            rm -rf "$GITHUB_WORKSPACE/dark"
+            echo "::warning title=Wrapped colours::the dark pass did not pass its colour check (above), so it is dropped: the landing shows the light Android faces in both themes"
+            touch "$GITHUB_WORKSPACE/dark/DROPPED"
           fi
       # Retention: read by this run's bundle job, and by a person reading a
       # failed capture right after the run; a later look is a dispatch away.
@@ -422,7 +423,9 @@ jobs:
           cp -r "$RUNNER_TEMP/faces-light/." "$RUNNER_TEMP/site-assets/"
           # The dark variant only adds to the light (C1928): a dark render
           # that fails is a warning, and none of its faces ship.
-          if [ ! -f "$GITHUB_WORKSPACE/dark/walks/jobs/walk.json" ]; then
+          if [ -f "$GITHUB_WORKSPACE/dark/DROPPED" ]; then
+            echo "::warning title=Landing faces::The dark pass was dropped (its colour check): the landing shows the light Android faces in both themes."
+          elif [ ! -f "$GITHUB_WORKSPACE/dark/walks/jobs/walk.json" ]; then
             echo "::warning title=Landing faces::There is no dark Jobs walk in this run: the landing shows the light Android faces in both themes."
           elif render dark mochi-night "$GITHUB_WORKSPACE/dark/walks/jobs" "$GITHUB_WORKSPACE/dark/snips"; then
             cp -r "$RUNNER_TEMP/faces-dark/." "$RUNNER_TEMP/site-assets/"
