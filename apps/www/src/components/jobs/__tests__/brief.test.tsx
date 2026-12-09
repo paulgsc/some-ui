@@ -151,6 +151,28 @@ describe("a job's brief (JOBMAIL-BRIEF)", () => {
     ).toBeTruthy()
   })
 
+  it("says the plan is on its way when it hasn't come, never the brief in its place", async () => {
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    phoneJobs().addOutcome(FP, "screen")
+    const id = phoneJobs().getSnapshot().state.log.at(-1)!.id
+    const name = `job-brief-${id}.json`
+    phoneJobs().keeping.briefsFetched(
+      [{ name, file: { ...sampleBrief(), outcomeId: id, fingerprint: FP } }],
+      name,
+      []
+    )
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    render(<BriefScreen outcomeId={id} plan card={0} onCard={vi.fn()} />)
+    expect(
+      screen.getByText(
+        "Your plan is on its way. It comes here by tomorrow morning."
+      )
+    ).toBeTruthy()
+    expect(screen.queryByRole("heading", { name: "What they are" })).toBeNull()
+  })
+
   it("says the brief is still to come when none has", async () => {
     mockJobs()
     const { BriefScreen } = await import("@/components/jobs/brief")

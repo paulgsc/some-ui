@@ -274,19 +274,21 @@ export const BriefScreen = ({
   const [kept, setKept] = useState<Kept>(null)
   // What I'm saying on the last card, kept while I turn pages.
   const [saying, setSaying] = useState<Saying>(NOT_SAYING)
-  const pages =
-    plan && view.prep !== null
-      ? PrepCards({ prep: view.prep })
-      : view.brief !== null
-        ? BriefCards({
-            brief: view.brief,
-            outcomeId,
-            answered: view.answer,
-            saying,
-            onSaying: setSaying,
-            onKept: setKept,
-          })
-        : []
+  // The plan, or none yet: never the brief under the plan's name.
+  const pages = plan
+    ? view.prep === null
+      ? []
+      : PrepCards({ prep: view.prep })
+    : view.brief !== null
+      ? BriefCards({
+          brief: view.brief,
+          outcomeId,
+          answered: view.answer,
+          saying,
+          onSaying: setSaying,
+          onKept: setKept,
+        })
+      : []
   const page = Math.min(Math.max(card, 0), Math.max(pages.length - 1, 0))
   const heading =
     view.brief === null ? null : W.title(view.brief.company, view.brief.role)
