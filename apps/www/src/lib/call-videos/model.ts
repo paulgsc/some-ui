@@ -85,14 +85,15 @@ const EpisodeSchema = z.object({
   origin: z.enum(["weekly-legacy", "cut-list", "conversation"]).optional(),
   /**
    * Each file of its video, by the frame it is cut for (`CUTS`), in that
-   * order, while home has it: a conversation has both, every other episode
-   * one. Absent from a home before it.
+   * order: a conversation has both, every other episode one. A cut whose
+   * file home doesn't keep (not made yet, or let go) has no bytes or length,
+   * as `videoBytes` has none then (FV1). Absent from a home before it.
    */
   cuts: z
     .array(
       z.object({
         cut: z.enum(CUTS),
-        videoBytes: z.number().int().nonnegative(),
+        videoBytes: z.number().int().nonnegative().nullable(),
         durationMs: z.number().int().nonnegative().nullable(),
       })
     )
