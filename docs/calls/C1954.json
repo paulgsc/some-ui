@@ -10,6 +10,6 @@
     "refuse as `rewritten` through the open/passed-over path (C1906)"
   ],
   "gray": "Its bytes are kept in mailbox_item though never recorded; and when an application shadows its own message's waiting outcome, the record permanently lacks that outcome.",
-  "undo": "Roll back and return `Recorded::Refused(\"rewritten\")` at keep_mail_read's two `HELD_OTHERWISE` sites (`rewritten` is still in metrics::mailbox::REFUSALS).",
+  "undo": "Roll back and return `Recorded::Refused(\"rewritten\")` at keep_mail_read's two `HELD_OTHERWISE` sites (`rewritten` is still in metrics::mailbox::REFUSALS), and remove the `held_outcome_of` / shadowed branch, so a second file of a message is recorded as its own event with no `SECOND_FILE` or `SHADOWED` count.",
   "refs": ["#3789", "server#1423"]
 }
