@@ -4386,7 +4386,7 @@
         "server:apps/servers/file_host/src/metrics/conversation_renders.rs",
         "server:infra/render",
         "server:infra/compose/call-render.yml",
-        "server:migrations/20261206000100_create_conversation_render.up.sql"
+        "server:migrations/20261209000100_create_conversation_render.up.sql"
       ],
       "modules": [],
       "objectives": [
@@ -4433,6 +4433,16 @@
               "class": "structural",
               "says": "A topic names its feed, and one without is a cards essay's, as some-ui's schema reads it.",
               "ref": "server:crates/db/conversation/src/tests.rs#a_topic_names_its_feed_and_one_without_is_a_cards_essay"
+            },
+            {
+              "class": "structural",
+              "says": "A version a newer one superseded loses its takes, and its podcast, if not yet made, is never rendered.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_superseded_versions_takes_go_and_its_unmade_podcast_is_never_rendered"
+            },
+            {
+              "class": "structural",
+              "says": "A superseded podcast already made keeps its input, and a failed one's worker log goes.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_superseded_podcast_already_made_keeps_its_input_and_a_failed_one_its_log_goes"
             }
           ],
           "tracked": "some-ui#3599",
