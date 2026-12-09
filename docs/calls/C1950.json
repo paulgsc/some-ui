@@ -8,13 +8,13 @@
     "server:apps/servers/file_host/src/mailbox/pass.rs",
     "server:docs/identity.md"
   ],
-  "chose": "An application the Jobs routine read in the owner's mail is the record's new `applied` event {id, at=sent, fingerprint, company, title, location, board, on, note, source:'mail'}, written only by the mailbox poller (Writer::Mail), not a `taken`: no digest pick is behind it and the phone's applicationsOf drops a taken with no pick. jobs_repo::applied_to counts a taken or an applied, and invariant 16 is amended (the owner, 2026-12-09, close paraphrase, #3789 comment 7537938911).",
+  "chose": "An application the Jobs routine read in the owner's mail is the record's new `applied` event {id, at=sent, fingerprint, company, title, location, board, on, note, source:'mail'}, written only by the mailbox poller (Writer::Mail), not a `taken`: no digest pick is behind it and the phone's applicationsOf drops a taken with no pick. jobs_repo::applied_to counts a taken or an applied, and invariant 16 is amended for the owner's ask (the owner, 2026-12-09, close paraphrase, #3789 comment 7537938911: 'Indeed will automatically generate the email confirming the application. So we need that routine to read that and do the reconciliation').",
   "options": [
     "a new `applied` event naming its posting",
     "a `taken` with source mail and a made-up pick",
     "a separate table"
   ],
   "gray": "Its fingerprint must be job-desk's fingerprint() of its company, title and location; home mirrors that function, so a change to it in job-desk must land here too.",
-  "undo": "Stop reading `applied-*.json` in mail_read; keep Event::Applied readable once any is stored.",
+  "undo": "Stop reading `applied-*.json` in mail_read and have `@some-ui/job-desk` stop putting `some-ui.job-application/1` files; keep Event::Applied readable once any is stored.",
   "refs": ["#3789", "#3804", "server#1423"]
 }

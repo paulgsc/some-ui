@@ -4,12 +4,12 @@
   "by": "claude",
   "moves": "C1906",
   "paths": ["server:apps/servers/file_host/src/mailbox/pass.rs"],
-  "chose": "A file read in mail under an id the Jobs record holds as another event is kept, never recorded, and counted once (a read_body failure), so the cursor moves on and nothing stays open. One message is one event; the record is never rewritten.",
+  "chose": "A file read in mail under an id the Jobs record holds as another event is kept, never recorded, and counted once (a read_body failure), so the cursor moves on and nothing stays open. One message is one event; the record is never rewritten. A second file of a message whose outcome still waits under its id: a waiting reply is kept and not recorded, and the outcome keeps waiting; an application is recorded, and that outcome is then never recorded, counted once.",
   "options": [
     "keep, don't record, count once",
     "refuse as `rewritten` through the open/passed-over path (C1906)"
   ],
-  "gray": "Its bytes are kept in mailbox_item though never recorded.",
-  "undo": "Return Recorded::Refused(\"rewritten\") again in keep_mail_read.",
+  "gray": "Its bytes are kept in mailbox_item though never recorded; and when an application shadows its own message's waiting outcome, the record permanently lacks that outcome.",
+  "undo": "Roll back and return `Recorded::Refused(\"rewritten\")` at keep_mail_read's two `HELD_OTHERWISE` sites (`rewritten` is still in metrics::mailbox::REFUSALS).",
   "refs": ["#3789", "server#1423"]
 }

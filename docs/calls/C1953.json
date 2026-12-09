@@ -5,15 +5,16 @@
   "paths": [
     "server:crates/db/jobs/src/model.rs",
     "server:crates/db/jobs/src/lib.rs",
-    "server:apps/servers/file_host/src/mailbox/pass.rs"
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "server:docs/identity.md"
   ],
-  "chose": "A reply read in mail that waits on the owner (reply|screen|interview|offer) but matches no application is the record's `mail-waiting` event {id, at, company, event, on, note, source:'mail'}, recorded as it is kept, Writer::Mail only; an `answered` may name it as it names an outcome.",
+  "chose": "A reply read in mail that waits on the owner (reply|screen|interview|offer) but that the routine matched to no application is the record's `mail-waiting` event {id, at=sent, company, event, on (sent's day in the Jobs time zone), note, source:'mail'}, recorded as it is kept, Writer::Mail only; an `answered` may name it as it names an outcome.",
   "options": [
     "a `mail-waiting` event",
     "an `outcome` with no fingerprint",
     "drop it"
   ],
   "gray": "It is named by company alone; if its application is read later, the waiting reply stays as itself.",
-  "undo": "Stop reading `waiting-*.json`; keep Event::MailWaiting readable once stored.",
+  "undo": "Stop reading `waiting-*.json` and have `@some-ui/job-desk` stop putting `some-ui.job-waiting/1` files; keep Event::MailWaiting readable once stored.",
   "refs": ["#3789", "#3804", "server#1423"]
 }
