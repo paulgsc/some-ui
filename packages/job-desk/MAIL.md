@@ -453,7 +453,7 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 
 8. **The deck** (JOBMAIL-STEP, #3789).
 
-   **Deck step: off.**
+   **Deck step: on.**
 
    The line above is this step's own switch. Unless it reads exactly
    `**Deck step: on.**`, skip this step and say in the summary that the
