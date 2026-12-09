@@ -1,0 +1,15 @@
+{
+  "id": "C1972",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": ["some-ui:packages/job-desk/src/brief.ts"],
+  "chose": "Policy for a bite (the owner's words, 2026-12-09: \"digestible snack bites, not a blob of text I'm not going to read\"): a brief is six cards in a fixed order (about, highlights, lowlights, fit for, fit against, a go or no-go verdict), each card one to three points of at most 25 words (240 characters), and every point cites a web source the file lists or the résumé evidence it restates. A prep plan has three to five steps for each part of its next step, five to eight when I said I'm unsure or not ready; a screen's plan has a phone-screen part then an assessment part.",
+  "options": [
+    "six fixed cards, three points of 25 words, cited (chosen)",
+    "free-form cards the model chooses",
+    "a longer brief with sections"
+  ],
+  "gray": "The owner set the cards' subjects and the bite, not the numbers. These limits are policy and move with the story (CLAUDE.md, \"Policy limits move with the story\").",
+  "undo": "Move the constants in brief.ts (MAX_POINTS, MAX_POINT_WORDS, PREP_STEPS) in a change that records a call moving this one.",
+  "refs": ["#3789"]
+}

@@ -49,6 +49,7 @@ function decisions(
     disagreements: [],
     outcomes: [],
     withdrawals: [],
+    nextSteps: [],
   }
 }
 
