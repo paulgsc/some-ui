@@ -176,8 +176,9 @@ the pass reads of a message stays in this session.
    recorded: on the first run that is the backlog the pass reconciles, and
    each run after searches the same 60 days again, which is meant (a put
    of a file already kept answers `200` and changes nothing). Leave alone,
-   unread, a message whose `applied-mail-<its id>.json` step 2 found in the
-   folder. Read each other result, and keep it only when all hold:
+   unread, a message with any file step 2 found in the folder
+   (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`):
+   one message is one event, whatever its kind, and home refuses a second. Read each other result, and keep it only when all hold:
 
    - it confirms that an application of mine was sent: "your application
      was sent to", "thank you for applying", "we received your
@@ -236,9 +237,10 @@ the pass reads of a message stays in this session.
    left. A message is counted at most once in the summary.
 
    Leave alone, unread and uncounted, a message whose outcome is already
-   kept: one whose `outcome-mail-<its id>.json` or
-   `waiting-mail-<its id>.json` step 2 found in the `outcome` folder, or
-   one step 3 read today. Its finish, if any, is step 7's. A message read on an
+   kept: one with any file step 2 found in the `outcome` folder
+   (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`),
+   or one step 3 read today. One message is one event, whatever its kind:
+   home refuses a second file for it. Its finish, if any, is step 7's. A message read on an
    earlier day and left untouched has no outcome, so it is read again,
    which is meant: a later day may know more. Read each other result and
    keep it only when all hold:
