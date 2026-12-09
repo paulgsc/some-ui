@@ -209,12 +209,7 @@ Health` and `Acme Robotics` are two); the same title (case and
      application". Not a job alert, a recommendation, a reminder to finish
      an application, a message about a reply, or anything about a job I
      didn't apply to;
-   - it asks nothing of me. A confirmation that also asks something (an
-     assessment to complete, a time to pick, a question) is not recorded
-     as an application: step 3 writes it as a reply that waits instead
-     (step 6's `waiting` file, read as step 5 reads a reply: `screen` for
-     an assessment, `reply` for a time to pick or a question), since one
-     message holds one file and what waits on me comes first;
+   - it asks nothing of me (one that does is below);
    - it names exactly one role and the company it is at, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
      or a role with no company, is left;
@@ -225,6 +220,15 @@ Health` and `Acme Robotics` are two); the same title (case and
      become one application on the list;
    - its company, title and place carry no line break or other control
      character (one that does can't pass the check, so it is left).
+
+   **A confirmation that asks something** (an assessment to complete, a
+   time to pick, a question) is never recorded as an application, whatever
+   the conditions above say of its title, its roles or the list: one
+   message holds one file, and what waits on me comes first. When it names
+   one company and the message itself is in the inbox, step 3 writes it
+   as a reply that waits: step 6's `waiting` file, its outcome as step 5
+   reads what it asks (`screen`, `interview`, `reply` or `offer`), checked
+   and put as step 6 says. Otherwise it is left untouched.
 
    For each kept message, note the company, the title and the place as
    the confirmation names them, word for word with no space at either end
