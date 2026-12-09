@@ -233,7 +233,8 @@ export const ALLOWLISTED_PROFILES: ReadonlyArray<Deployable> = ["pages"]
  * reaches the record through, and the landing's one script, which only
  * enhances its show (C1422): the phone's deck, the media's reveal and the
  * clips' pausing, with the words they say and the show's clock they read,
- * and each pool's draw (`draw.ts`, `pool-dom.ts`, #3473).
+ * each pool's draw (`draw.ts`, `pool-dom.ts`, #3473), and the reader's
+ * theme's variant of each slot's media (`variants.ts`, C1925).
  */
 const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/authorship.tsx",
@@ -242,6 +243,7 @@ const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/enhance.ts",
   "apps/www/src/landing/pool-dom.ts",
   "apps/www/src/landing/timeline.ts",
+  "apps/www/src/landing/variants.ts",
   "apps/www/src/landing/words.ts",
   "apps/www/src/lib/build-profile/index.ts",
   "apps/www/src/lib/web-surface/burn-ins/authorship.tsx",
