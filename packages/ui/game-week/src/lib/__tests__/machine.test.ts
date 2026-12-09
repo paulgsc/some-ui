@@ -1,4 +1,5 @@
 import type { Said } from "@game-week/lib/bite"
+import { GAME_OVER_AFTER_MS } from "@game-week/lib/day"
 import type {
   GameWeekEvent,
   GameWeekState,
@@ -9,6 +10,7 @@ import {
   biteView,
   currentGame,
   initialState,
+  noGameWhy,
   offerView,
   phaseOf,
   RECENT_BITES,
@@ -61,14 +63,58 @@ describe("a tap", () => {
     expect(phaseOf(next.state)).toBe("recording")
   })
 
-  it("starts nothing without a game, and says why", () => {
-    const empty = run(initialState(INITIAL_PREFS, T0), {
+  it("takes a bite about a game today with no week here (GWB22)", () => {
+    // 2026-11-01 21:00 UTC is already Nov 2 at UTC+9.
+    const empty = run(initialState(INITIAL_PREFS, T0, 540), {
       type: "fed",
-      feed: { games: [], offer: null, link: "live", offsetMs: null },
+      feed: { games: [], offer: null, link: "away", offsetMs: null },
     }).state
-    const next = step(empty, { type: "say", said: THIRD })
-    expect(next.effects).toEqual([])
-    expect(next.state.notice).toBe(NOTICES.pickFirst)
+    expect(noGameWhy(empty)).toBe("none")
+    const next = step(empty, { type: "say", said: { how: "said-first" } })
+    expect(next.effects).toContainEqual({ type: "openMic" })
+    expect(
+      next.state.activity.kind === "taking" && next.state.activity.moment
+    ).toEqual({
+      gameId: "day:2026-11-02",
+      seq: null,
+      strip: "",
+      watching: true,
+      mode: "standard",
+      offsetMs: null,
+      zone: 540,
+    })
+  })
+
+  it("takes a bite about a game today when the week here is over (GWB22)", () => {
+    const week = here()
+    expect(noGameWhy(week)).toBeNull()
+    const later = T0 + 7 * 24 * 3_600_000
+    const stale = step(week, { type: "clock", now: later, zone: -300 }).state
+    expect(currentGame(stale)).toBeNull()
+    expect(noGameWhy(stale)).toBe("over")
+    expect(offerView(stale)).toBeNull()
+    const next = step(stale, { type: "say", said: THIRD }).state
+    expect(
+      next.activity.kind === "taking" && next.activity.moment
+    ).toMatchObject({
+      gameId: "day:2026-11-08",
+      seq: null,
+      watching: true,
+      zone: -300,
+    })
+  })
+
+  it("keeps a game on screen while one of the week's is still on", () => {
+    // The week's last game kicks off three hours after T0.
+    const state = step(here(), {
+      type: "clock",
+      now: T0 + 3 * 3_600_000 + GAME_OVER_AFTER_MS - 1,
+      zone: 0,
+    }).state
+    expect(currentGame(state)?.id).toBe("401772981")
+    expect(
+      step(state, { type: "clock", now: state.now + 1, zone: 0 }).state
+    ).toSatisfy((over: GameWeekState) => currentGame(over) === null)
   })
 
   it("notes what the screen showed when talking started", () => {
@@ -80,6 +126,7 @@ describe("a tap", () => {
       watching: true,
       mode: "standard",
       offsetMs: 1_250,
+      zone: null,
     })
   })
 })
@@ -236,6 +283,24 @@ describe("keeping a bite (GW3, GW4)", () => {
     expect(undone.state.takes.playback).toEqual({ kind: "quiet" })
   })
 
+  it("shows today's bites under the recorder while no game is on screen (GWB22)", () => {
+    const stale = step(here(), {
+      type: "clock",
+      now: T0 + 7 * 24 * 3_600_000,
+      zone: 0,
+    }).state
+    const at = stale.now
+    const state = storing(
+      stale,
+      { id: "today", at, gameId: "day:2026-11-08" },
+      { id: "game", at, gameId: "401772981" },
+      { id: "yesterday", at, gameId: "day:2026-11-07" }
+    )
+    expect(biteView(state).recent.map(({ row }) => row.take.id)).toEqual([
+      "today",
+    ])
+  })
+
   it("shows the game's newest bites under the recorder, other games' left out (GWB14)", () => {
     const at = (n: number): number => T0 + n * 60_000
     const state = storing(
@@ -269,7 +334,11 @@ describe("keeping a bite (GW3, GW4)", () => {
     const meanwhile = storing(undone, { id: "b1", at: T0 + 5_000 })
     expect(biteView(meanwhile).recent).toEqual([])
     // Too late: the bite is still kept, on its way home.
-    const failed = step(meanwhile, { type: "undoFailed", id: "b1" }).state
+    const failed = step(meanwhile, {
+      type: "undoFailed",
+      id: "b1",
+      onItsWay: true,
+    }).state
     expect(biteView(failed).recent.map(({ row }) => row.take.id)).toEqual([
       "b1",
     ])
@@ -346,7 +415,7 @@ describe("keeping a bite (GW3, GW4)", () => {
     run(
       stopped(),
       { type: "taken", take: take(), id: "b1", at: T0 + 5_000 },
-      { type: "keepFailed", id: "b1" }
+      { type: "keepFailed", id: "b1", saved: false }
     ).state
 
   it("leaves a bite the store could not keep to the store, and says so", () => {
@@ -364,9 +433,26 @@ describe("keeping a bite (GW3, GW4)", () => {
     expect(undone.effects).toEqual([{ type: "undo", id: "b1" }])
     expect(undone.state.keeping).toEqual([])
     expect(undone.state.notice).toBe(NOTICES.thrownAway)
-    const late = step(state, { type: "clock", now: T0 + 5_000 + UNDO_MS })
+    const late = step(state, {
+      type: "clock",
+      now: T0 + 5_000 + UNDO_MS,
+      zone: 0,
+    })
     expect(late.state.undo).toBeNull()
     expect(step(late.state, { type: "undo" }).effects).toEqual([])
+  })
+
+  it("says a bite the store could only save on the phone is saved, and kept once a try keeps it", () => {
+    const saved = run(
+      stopped(),
+      { type: "taken", take: take(), id: "b1", at: T0 + 5_000 },
+      { type: "keepFailed", id: "b1", saved: true }
+    ).state
+    expect(saved.notice).toBe(NOTICES.savedNotKept)
+    expect(saved.keeping).toEqual(failed().keeping)
+    expect(step(saved, { type: "kept", id: "b1" }).state.notice).toBe(
+      NOTICES.keptNow
+    )
   })
 
   it("hears when a later try keeps a held bite, and leaves its Undo as it was", () => {
@@ -382,8 +468,8 @@ describe("keeping a bite (GW3, GW4)", () => {
     const late = run(
       stopped(),
       { type: "taken", take: take(), id: "b1", at: T0 + 5_000 },
-      { type: "clock", now: T0 + 5_000 + UNDO_MS },
-      { type: "keepFailed", id: "b1" }
+      { type: "clock", now: T0 + 5_000 + UNDO_MS, zone: 0 },
+      { type: "keepFailed", id: "b1", saved: false }
     ).state
     expect(late.undo).toBeNull()
   })
@@ -409,8 +495,10 @@ describe("Undo", () => {
   it("closes after a few seconds, and the bite may go home", () => {
     const state = kept()
     const until = state.undo?.until ?? 0
-    expect(step(state, { type: "clock", now: until - 1 }).effects).toEqual([])
-    const closed = step(state, { type: "clock", now: until })
+    expect(
+      step(state, { type: "clock", now: until - 1, zone: 0 }).effects
+    ).toEqual([])
+    const closed = step(state, { type: "clock", now: until, zone: 0 })
     expect(closed.effects).toEqual([{ type: "release", id: "b1" }])
     expect(step(closed.state, { type: "undo" }).effects).toEqual([])
   })
@@ -426,16 +514,17 @@ describe("Undo", () => {
       recording(),
       { type: "done" },
       { type: "taken", take: take(), id: "b1", at: T0 + 5_000 },
-      { type: "clock", now: T0 + 8_000 },
+      { type: "clock", now: T0 + 8_000, zone: 0 },
       { type: "kept", id: "b1" }
     ).state
     expect(late.undo).toEqual({ id: "b1", until: T0 + 5_000 + UNDO_MS })
   })
 
   it("says so when the bite had already gone", () => {
-    expect(step(kept(), { type: "undoFailed", id: "b1" }).state.notice).toBe(
-      NOTICES.tooLateToUndo
-    )
+    expect(
+      step(kept(), { type: "undoFailed", id: "b1", onItsWay: true }).state
+        .notice
+    ).toBe(NOTICES.tooLateToUndo)
   })
 })
 
@@ -470,7 +559,7 @@ describe("say it first", () => {
     )
     expect(state.undo).toEqual({ id: "b2", until: null })
     // An open question lasts as long as the bite's hold.
-    const later = step(state, { type: "clock", now: T0 + 60_000 })
+    const later = step(state, { type: "clock", now: T0 + 60_000, zone: 0 })
     expect(later.effects).toEqual([])
     expect(phaseOf(later.state)).toBe("asking")
   })
@@ -479,9 +568,9 @@ describe("say it first", () => {
     const ends = T0 + 5_000 + ASK_HOLD_MS
     const state = asking()
     expect(
-      step(state, { type: "clock", now: ends - 1 }).state.activity.kind
+      step(state, { type: "clock", now: ends - 1, zone: 0 }).state.activity.kind
     ).toBe("asking")
-    const closed = step(state, { type: "clock", now: ends })
+    const closed = step(state, { type: "clock", now: ends, zone: 0 })
     // The store already let it go as it was: nothing to amend or release.
     expect(closed.effects).toEqual([])
     expect(phaseOf(closed.state)).toBe("idle")
@@ -508,7 +597,7 @@ describe("say it first", () => {
       recording({ how: "said-first" }),
       { type: "done" },
       { type: "taken", take: take(), id: "b2", at: T0 + 5_000 },
-      { type: "keepFailed", id: "b2" }
+      { type: "keepFailed", id: "b2", saved: false }
     )
     expect(phaseOf(s.state)).toBe("asking")
     expect(s.state.undo).toEqual({ id: "b2", until: null })
@@ -564,7 +653,7 @@ describe("say it first", () => {
       { type: "done" },
       { type: "taken", take: take(), id: "b2", at: T0 + 5_000 },
       { type: "answer", said: null },
-      { type: "keepFailed", id: "b2" }
+      { type: "keepFailed", id: "b2", saved: false }
     )
     // The amend left with the answer, after the keep: the store applies it
     // to the bite it holds.
@@ -580,7 +669,7 @@ describe("say it first", () => {
       recording({ how: "said-first" }),
       { type: "done" },
       { type: "taken", take: take(), id: "b2", at: T0 + 5_000 },
-      { type: "clock", now: T0 + 7_000 },
+      { type: "clock", now: T0 + 7_000, zone: 0 },
       { type: "answer", said: null }
     ).state
     expect(answered.keeping).toEqual([
@@ -637,7 +726,7 @@ describe("GB1: every bite keeps how it was chosen", () => {
   const LEFT: After = { stop: { type: "left" }, then: [], picked: null }
   const KEEP_FAILED: After = {
     stop: done,
-    then: [{ type: "keepFailed", id: "b9" }],
+    then: [{ type: "keepFailed", id: "b9", saved: false }],
     picked: null,
   }
 
@@ -651,14 +740,14 @@ describe("GB1: every bite keeps how it was chosen", () => {
     Later: { stop: done, then: [{ type: "answer", said: null }], picked: null },
     "the hold ran out": {
       stop: done,
-      then: [{ type: "clock", now: T0 + 5_000 + ASK_HOLD_MS }],
+      then: [{ type: "clock", now: T0 + 5_000 + ASK_HOLD_MS, zone: 0 }],
       picked: null,
     },
     "the page was left": LEFT,
     "a keep failed, then a pick": {
       stop: done,
       then: [
-        { type: "keepFailed", id: "b9" },
+        { type: "keepFailed", id: "b9", saved: false },
         { type: "answer", said: THIRD },
       ],
       picked: THIRD,

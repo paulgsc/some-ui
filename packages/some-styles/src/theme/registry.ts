@@ -335,6 +335,12 @@ export const BOUNDARY_OVERRIDE_CLASSES: ReadonlyArray<string> = Array.from(
 )
 
 export type SessionThemeId = (typeof SESSION_THEMES)[number]["id"]
+
+/**
+ * Where the app keeps the reader's theme preference (`controller.ts` reads
+ * and writes it; a walk opens the app in a theme by setting it).
+ */
+export const THEME_STORAGE_KEY = "some-ui.theme"
 export type FeatureAppearanceId = (typeof FEATURE_APPEARANCES)[number]["id"]
 
 export const SESSION_THEME_IDS: ReadonlyArray<SessionThemeId> =

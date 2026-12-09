@@ -8,10 +8,10 @@ import { join } from "node:path"
 import { DECK_QUERY } from "@/landing/deck"
 import { landingMochi, mochiSvg } from "@/landing/mochi"
 import { SITE_BASE } from "@/landing/output"
-import type { LandingMedia } from "@/landing/render"
+import type { LandingAsset, LandingMedia } from "@/landing/render"
 import {
   escapeHtml,
-  landingMediaKeys,
+  landingSlotKeys,
   pairTall,
   PHOTO,
   previewKey,
@@ -22,6 +22,7 @@ import {
 } from "@/landing/render"
 import type { ResolvedEpisode } from "@/landing/show"
 import { SHOW, showFor } from "@/landing/show"
+import { variantKey } from "@/landing/variants"
 import { LANDING_WORDS } from "@/landing/words"
 import { resumeData } from "@some-ui/resume"
 import { MOCHI_BODY } from "@some-ui/styles/brand/mark"
@@ -77,6 +78,19 @@ const MEDIA: LandingMedia = new Map([
   [LANDING_WORDS.gaps[0].visual, { width: 800, height: 600 }],
   [PHOTO, null],
 ])
+/** A build that carries every asset the page names, so every link is drawn. */
+const full = renderLanding(
+  resume,
+  landingMochi(),
+  LANDING_WORDS,
+  new Map(
+    landingSlotKeys(LANDING_WORDS, EPISODES).map((key) => [
+      key,
+      key === PHOTO ? null : { width: 1080, height: 1920 },
+    ])
+  ),
+  EPISODES
+)
 const withMedia = renderLanding(
   resume,
   landingMochi(),
@@ -93,6 +107,7 @@ describe("renderLanding", () => {
     expect(header).toContain(`href="mailto:${resume.profile.email}"`)
     expect(header).toContain(`href="https://${resume.profile.github}"`)
     expect(header).toContain('href="resume.pdf"')
+    expect(header).toContain('href="resume/"')
   })
 
   it("has the photo slot, holding the mochi until a photo is bundled", () => {
@@ -172,11 +187,14 @@ describe("renderLanding", () => {
       expect(mochiSvg()).toContain(`data-part="${part}"`)
   })
 
-  it("shows the show, then each gap under its own title, with a slot each", () => {
+  it("shows the show, then the experience, then each gap under its own title, with a slot each (#3792)", () => {
     const projects = page.indexOf(escapeHtml(LANDING_WORDS.projectsTitle))
     const gaps = page.indexOf(escapeHtml(LANDING_WORDS.gapsTitle))
     expect(projects).toBeGreaterThan(-1)
     expect(gaps).toBeGreaterThan(projects)
+    expect(gaps).toBeGreaterThan(
+      page.indexOf(escapeHtml(LANDING_WORDS.experienceTitle))
+    )
     for (const episode of EPISODES) {
       const at = page.indexOf(escapeHtml(episode.title))
       expect(at).toBeGreaterThan(projects)
@@ -301,6 +319,62 @@ describe("renderLanding", () => {
     expect(page).not.toMatch(/<video|<img/)
   })
 
+  it("shows a slot's light and dark variants, each kept to its theme, the hidden one never fetched (C1925)", () => {
+    const [clip, still] = firstFaces
+    const android = LANDING_WORDS.features.find((f) =>
+      f.actions.some((a) => a.kind === "demo")
+    )
+    const demo = android?.actions.find((a) => a.kind === "demo")
+    if (android === undefined || demo?.kind !== "demo")
+      throw new Error("no feature with a demo")
+    const pair = (key: string): Array<[string, LandingAsset]> =>
+      (["light", "dark"] as const).map((v) => [
+        variantKey(key, v),
+        {
+          width: 1080,
+          height: 1920,
+          seconds: 20,
+          preview: previewKey(variantKey(key, v)),
+        },
+      ])
+    const html = renderLanding(
+      resume,
+      landingMochi(),
+      LANDING_WORDS,
+      new Map([
+        ...pair(clip.key),
+        ...pair(still.key),
+        ...pair(android.picture.still),
+        ...pair(demo.clip),
+      ]),
+      EPISODES
+    )
+    const src = (key: string): string => `${SITE_BASE}media/${key}`
+    const dark = (key: string): string =>
+      `<picture data-themed><source data-variant="dark" media="(prefers-color-scheme: dark)" srcset="${src(variantKey(key, "dark"))}" width="1080" height="1920" />`
+    // A still is one picture: the device's setting picks its source, so
+    // only the shown one is fetched.
+    expect(html).toContain(
+      `${dark(still.key)}<img class="media" src="${src(variantKey(still.key, "light"))}" alt="" aria-hidden="true" decoding="async" /></picture>`
+    )
+    expect(html).toContain(
+      `<source data-variant="dark" media="(prefers-color-scheme: dark)" srcset="${src(previewKey(variantKey(still.key, "dark")))}"`
+    )
+    expect(html.replace(/\s+</g, "<")).toContain(
+      `${dark(android.picture.still)}<img class="still" src="${src(variantKey(android.picture.still, "light"))}"`
+    )
+    // A clip is one video, a source for each device setting.
+    expect(html).toContain(
+      `<source data-variant="light" media="(prefers-color-scheme: light)" src="${src(variantKey(clip.key, "light"))}" type="video/mp4" /><source data-variant="dark" media="(prefers-color-scheme: dark)" src="${src(variantKey(clip.key, "dark"))}" type="video/mp4" /></video>`
+    )
+    expect(html).not.toContain(`src="${src(clip.key)}"`)
+    expect(html).toContain('<div class="aperture" data-themed')
+    // A demo opens the light variant with no script; the script plays the theme's.
+    expect(html).toContain(
+      `href="${src(variantKey(demo.clip, "light"))}" data-demo data-dark="${src(variantKey(demo.clip, "dark"))}"`
+    )
+  })
+
   it("sets a face's media in an aperture of its own shape, over its preview, its title card kept for a failure (C1422)", () => {
     const [clip, still] = firstFaces
     const withPreview = renderLanding(
@@ -397,11 +471,91 @@ describe("renderLanding", () => {
     expect(style(LANDING_WORDS.gaps[1].visual)).toBe("--ar: 4 / 3; --r: 1.3333")
   })
 
-  it("puts no link or control on a card: the page's header leads to the code", () => {
-    const cards = [...withMedia.matchAll(/<article\b[\s\S]*?<\/article>/g)]
-    expect(cards.length).toBeGreaterThan(0)
-    for (const [card] of cards)
+  it("puts no link or control on a card but a feature's proof or demo (C1065, moved by C1919)", () => {
+    const cards = [...full.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(
+      ([card]) => card
+    )
+    const features = cards.filter((card) =>
+      card.startsWith('<article class="feature')
+    )
+    expect(features.length).toBe(LANDING_WORDS.features.length)
+    for (const card of cards.filter((c) => !features.includes(c)))
       expect(card).not.toMatch(/<a\b|<button|controls/)
+    // A feature's only links are its proof and its demo.
+    const proofs = LANDING_WORDS.features.flatMap((f) =>
+      f.actions.flatMap((a) => (a.kind === "proof" ? [a.href] : []))
+    )
+    for (const f of LANDING_WORDS.features) {
+      const card = features.find((c) => c.includes(`data-feature="${f.id}"`))
+      expect(card).toBeDefined()
+      if (f.actions.some((a) => a.kind === "demo"))
+        expect(card).toContain(" data-demo ")
+    }
+    for (const card of features) {
+      expect(card).not.toMatch(/<button|controls/)
+      for (const [a] of card.matchAll(/<a\b[^>]*>/g))
+        expect(
+          a.includes(" data-demo") ||
+            proofs.some((href) => a.includes(`href="${escapeHtml(href)}"`))
+        ).toBe(true)
+    }
+  })
+
+  it("leads with each feature: its claim, its still as sample data, and what proves it (#3792)", () => {
+    const projects = page.indexOf(escapeHtml(LANDING_WORDS.projectsTitle))
+    const show = page.indexOf(escapeHtml(LANDING_WORDS.showTitle))
+    for (const f of LANDING_WORDS.features) {
+      const at = page.indexOf(`data-feature="${f.id}"`)
+      expect(at).toBeGreaterThan(projects)
+      expect(at).toBeLessThan(show)
+      for (const line of f.lines) expect(page).toContain(escapeHtml(line))
+      expect(page).toContain(
+        `${escapeHtml(f.picture.note)} · ${escapeHtml(LANDING_WORDS.rowSample)}`
+      )
+    }
+    const proofs = LANDING_WORDS.features.flatMap((f) =>
+      f.actions.flatMap((a) => (a.kind === "proof" ? [a] : []))
+    )
+    expect(proofs.length).toBeGreaterThan(0)
+    for (const proof of proofs) {
+      // A permalink: one commit's full id, so the lines it names never move.
+      expect(proof.href).toMatch(/\/blob\/[0-9a-f]{40}\//)
+      expect(page).toContain(`href="${escapeHtml(proof.href)}"`)
+    }
+  })
+
+  it("heads each feature in words of its own, never holding an episode's title, so a reader hears each episode once", () => {
+    // The e2e test finds a heading by name as Playwright does: a
+    // case-insensitive substring, so a feature's heading may not even
+    // contain an episode's title.
+    for (const f of LANDING_WORDS.features)
+      for (const e of EPISODES)
+        expect(f.title.toLowerCase()).not.toContain(e.title.toLowerCase())
+  })
+
+  it("offers a feature's demo only where the build carries its clip, and its still as a picture", () => {
+    const android = LANDING_WORDS.features.find((f) => f.id === "android")
+    const demo = android?.actions.find((a) => a.kind === "demo")
+    if (android === undefined || demo?.kind !== "demo")
+      throw new Error("the Android feature has no demo")
+    expect(page).not.toContain("data-demo")
+    const built = renderLanding(
+      resume,
+      landingMochi(),
+      LANDING_WORDS,
+      new Map([
+        [android.picture.still, { width: 1080, height: 1920 }],
+        [demo.clip, { width: 1080, height: 1920, seconds: 20.2 }],
+      ]),
+      EPISODES
+    )
+    // The button says the clip's own length, read from its file.
+    expect(built).toContain(
+      `media/${demo.clip}" data-demo data-label="${escapeHtml(demo.clipLabel)}">Watch 20-second demo</a>`
+    )
+    expect(demo.label(null)).not.toMatch(/\d/)
+    expect(built).toContain(`alt="${escapeHtml(android.picture.alt)}"`)
+    expect(built).toContain('class="feature feature--tall"')
   })
 
   it("lets a plate's row still load only once the band is shown, so a phone never fetches one (C1443)", () => {
@@ -556,9 +710,9 @@ describe("renderLanding", () => {
   })
 
   it("names every slot's asset among the keys the build looks for", () => {
-    const keys = landingMediaKeys(LANDING_WORDS, EPISODES)
-    for (const key of keys) expect(page).toContain(`data-asset="${key}"`)
-    expect(keys).toContain(PHOTO)
+    const slots = landingSlotKeys(LANDING_WORDS, EPISODES)
+    for (const key of slots) expect(page).toContain(`data-asset="${key}"`)
+    expect(slots).toContain(PHOTO)
   })
 
   it("lists every role the résumé holds, with its dates", () => {
@@ -574,8 +728,10 @@ describe("renderLanding", () => {
     }
   })
 
-  it("renders no script of its own (the template's one enhancement aside, C1422) and links nowhere but GitHub, mail and its own PDF", () => {
-    const html = page + renderLandingHead()
+  it("renders no script of its own (the template's one enhancement aside, C1422) and links nowhere but GitHub, mail and its own résumé", () => {
+    // Built with every asset it names, so the demo's link is drawn too.
+    expect(full).toContain(" data-demo ")
+    const html = page + full + renderLandingHead()
     expect(html).not.toMatch(/<script/i)
     const template = readFileSync(
       join(import.meta.dirname, "../../../landing/index.html"),
@@ -588,7 +744,7 @@ describe("renderLanding", () => {
     expect(hrefs.length).toBeGreaterThan(0)
     for (const href of hrefs) {
       expect(href).toMatch(
-        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$)/
+        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$|resume\/$|%site:base%media\/clips\/)/
       )
     }
   })

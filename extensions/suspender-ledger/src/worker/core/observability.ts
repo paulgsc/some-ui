@@ -428,9 +428,6 @@ async function collectInvariantContext(): Promise<InvariantContext> {
   let alarmScheduledTime: number | undefined
   try {
     const alarm = await chrome.alarms.get(CHECK_ALARM)
-    // The typings mark the result non-optional; it is absent at runtime when
-    // no alarm is registered — which is precisely what this reads.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     alarmScheduledTime = alarm ? alarm.scheduledTime : undefined
   } catch {
     alarmScheduledTime = undefined

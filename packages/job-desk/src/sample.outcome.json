@@ -1,0 +1,9 @@
+{
+  "schema": "some-ui.job-outcome/1",
+  "id": "mail-18c2f0a9b3d4e5f6",
+  "fingerprint": "acme|backend engineer|remote",
+  "outcome": "rejected",
+  "on": "2026-12-07",
+  "sent": "2026-12-07T18:22:10Z",
+  "note": "A rejection by email"
+}

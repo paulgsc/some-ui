@@ -22,12 +22,14 @@
 import { assertNever } from "@some-ui/core-utils"
 import type {
   AdjacentFamily,
+  Board,
   DEBRIEF_RESULTS,
   Digest,
   FRICTION,
   JobsRun,
   OUTCOMES,
   PASS_REASONS,
+  WaitingOutcome,
 } from "@some-ui/job-desk"
 import {
   DebriefMinutesSchema,
@@ -149,6 +151,40 @@ export type JobEvent = { id: string; at: string } & (
       event: Outcome
       on: string
       note: string
+      /**
+       * `mail` when the mail pass read it from a reply (#3789) and home kept
+       * it; absent on every outcome the phone records.
+       */
+      source?: "mail"
+    }
+  /**
+   * An application home read from a board's confirmation email (#3789,
+   * C1940): one the phone never saw, such as one sent through Indeed. Only
+   * home records it; the phone takes it in and never sends it back.
+   */
+  | {
+      type: "applied"
+      fingerprint: string
+      company: string
+      title: string
+      location: string
+      board: Board
+      /** The day it was sent, in America/Los_Angeles. */
+      on: string
+      note: string
+      source: "mail"
+    }
+  /**
+   * A reply home read from mail that waits on me but answers no application
+   * the pass could name (C1942): only its company. Only home records it.
+   */
+  | {
+      type: "mail-waiting"
+      company: string
+      event: WaitingOutcome
+      on: string
+      note: string
+      source: "mail"
     }
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
@@ -168,6 +204,15 @@ export type JobEvent = { id: string; at: string } & (
   /** A share's files arrived (filed with home, or confirmed before HF2): they count as sent. */
   | { type: "arrived"; shareId: string }
 )
+
+/**
+ * Whether home recorded `event` from the owner's mail (#3789): the mail
+ * pass's family (C1940). No file of the phone's carries one, it is never
+ * something I did, and it is never sent back.
+ */
+export function fromMail(event: JobEvent): boolean {
+  return "source" in event && event.source === "mail"
+}
 
 /** One event home would not hold, and why it said so. */
 export type HomeRefusal = { id: string; why: string }
@@ -282,8 +327,22 @@ export type JobsAction =
       held: ReadonlyArray<string>
       refused: ReadonlyArray<HomeRefusal>
     }
-  /** Home's copy, taken in by a phone whose own log is empty. */
-  | { type: "restored"; events: ReadonlyArray<JobEvent> }
+  /**
+   * Events home holds, read back: each one the log lacks, by id, is taken
+   * in (after the log, or before it for home's whole copy) and counts as held, so it is never sent back. On a phone
+   * whose log is empty that is home's whole copy; on any other, what home
+   * recorded itself, such as an outcome the mail pass read from mail (#3789).
+   */
+  | {
+      type: "home-record"
+      events: ReadonlyArray<JobEvent>
+      /**
+       * Home's whole record, read for a log that was empty: its events go
+       * before any the phone recorded while the read was out, where the
+       * shares it holds count them from.
+       */
+      whole: boolean
+    }
   /** Home refused the file of this name (`./home`). */
   | { type: "file-refused"; name: string }
   | NoticeAction
@@ -347,6 +406,8 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "apply-opened":
     case "read":
     case "outcome":
+    case "applied":
+    case "mail-waiting":
     case "outcome-withdrawn":
     case "disagree":
     case "arrived":
@@ -427,6 +488,11 @@ function withinLimits(event: Draft): boolean {
     case "shared":
     case "arrived": {
       return true
+    }
+    // Only home records these, from mail: the phone never drafts one.
+    case "applied":
+    case "mail-waiting": {
+      return false
     }
     default: {
       return assertNever(event)
@@ -640,12 +706,27 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       if (notice === state.home.notice) return state
       return { ...state, home: { ...state.home, notice } }
     }
-    case "restored": {
-      if (state.log.length > 0 || action.events.length === 0) return state
+    case "home-record": {
+      const inLog = new Set(state.log.map((e) => e.id))
+      const lacking = action.events.filter((e) => {
+        if (inLog.has(e.id)) return false
+        inLog.add(e.id)
+        return true
+      })
+      if (lacking.length === 0) return state
+      const held = new Set(state.home.held)
       return {
         ...state,
-        log: [...action.events],
-        home: { ...state.home, held: action.events.map((e) => e.id) },
+        log: action.whole
+          ? [...lacking, ...state.log]
+          : [...state.log, ...lacking],
+        home: {
+          ...state.home,
+          held: [
+            ...state.home.held,
+            ...lacking.flatMap((e) => (held.has(e.id) ? [] : [e.id])),
+          ],
+        },
       }
     }
     default: {

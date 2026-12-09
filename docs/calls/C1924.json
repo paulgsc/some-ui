@@ -1,0 +1,18 @@
+{
+  "id": "C1924",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/words.ts",
+    "some-ui:apps/www/src/landing/render.ts"
+  ],
+  "chose": "The header links the HTML résumé, 'Résumé (web page)', at resume/, beside the PDF's button, as a plain link like the mail and GitHub ones.",
+  "options": [
+    "'Résumé (web page)' as a plain link",
+    "'Résumé (HTML)'",
+    "a second button"
+  ],
+  "gray": "Its words and weight sit in the first line a reader sees.",
+  "undo": "Remove resumePage from LANDING_WORDS and its link from the header.",
+  "refs": ["#3792"]
+}

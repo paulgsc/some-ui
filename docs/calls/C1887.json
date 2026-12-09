@@ -1,0 +1,15 @@
+{
+  "id": "C1887",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": ["server:crates/db/clock/src/heard.rs"],
+  "chose": "A sleep is a night only when its end crosses midnight from its start on the clock's face (or its end is said alone): then its bare end five to eleven is the morning. Otherwise its end keeps both readings, so 'slept from 3 till 6' and 'slept from 6pm till 7' are unread while 'slept from eleven till half six' and 'slept till half six' read.",
+  "options": [
+    "(c) a night only when its end crosses midnight",
+    "(a) a bare sleep end five to eleven is always the morning",
+    "(b) only a lone end is the morning; paired ends keep both readings"
+  ],
+  "gray": "A convention: (a) reads naps as nights, (b) leaves the commonest night sentence unread. The spec's phone half shows what goes unread as \"I didn't catch: …\"; asking \"morning or evening?\" there is a proposal for the phone half, not built. The owner may move it.",
+  "undo": "Change the night test in clock_repo::heard::placed and its tests.",
+  "refs": ["#3712"]
+}

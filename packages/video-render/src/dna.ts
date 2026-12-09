@@ -56,7 +56,7 @@ const NOTE_ROUTES: ReadonlySet<string> = new Set([
 
 /** A voice note's id, as home reads one in a take. */
 const noteId = id.refine((note) => !NOTE_ROUTES.has(note), {
-  message: "a voice note's id is never one of home's routes",
+  error: "a voice note's id is never one of home's routes",
 })
 
 /** A control character (Unicode's `Cc`), which home refuses in a title. */
@@ -99,10 +99,10 @@ export const VideoDnaSchema = z.strictObject({
   rev: z.number().int().positive(),
   title: words
     .refine((title) => [...title].length <= VIDEO_DNA_TITLE_MAX_CHARS, {
-      message: `a title has at most ${VIDEO_DNA_TITLE_MAX_CHARS} characters`,
+      error: `a title has at most ${VIDEO_DNA_TITLE_MAX_CHARS} characters`,
     })
     .refine((title) => !CONTROL.test(title), {
-      message: "a title is one line, with no control characters",
+      error: "a title is one line, with no control characters",
     }),
   /** When the owner finished it, ISO 8601. */
   queuedAt: z.iso.datetime(),

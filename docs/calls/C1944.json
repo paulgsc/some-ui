@@ -1,0 +1,19 @@
+{
+  "id": "C1944",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/application.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts",
+    "some-ui:apps/www/src/lib/jobs/words.ts"
+  ],
+  "chose": "An application read from a confirmation names its board from a closed list, BOARDS: indeed, linkedin, greenhouse, lever, ashby, workday, other. The phone says it in the application's line (\"sent through Indeed, recorded from its email\"), and a later count can go by it. A board not on the list is `other` until a change adds it.",
+  "options": [
+    "a closed list with `other` (chosen)",
+    "free text, as the confirmation names it",
+    "no board at all"
+  ],
+  "gray": "Which boards are named is a guess at where the owner applies today; one they move to reads as `other` until the list grows.",
+  "undo": "Widen BOARDS in job-desk and the Worker together; a board already recorded keeps its word.",
+  "refs": ["#3789"]
+}

@@ -20,6 +20,7 @@ import {
   WALKTHROUGH_FILES,
 } from "@/landing/show"
 import { timedScenes } from "@/landing/timeline"
+import { LANDING_WORDS } from "@/landing/words"
 import { describe, expect, it } from "vitest"
 
 /** A file in the repo, parsed, as the build reads a walkthrough. */
@@ -533,5 +534,40 @@ describe("showMediaKeys", () => {
       "stills/server/02.png",
       "stills/android/03.png",
     ])
+  })
+})
+
+describe("the Android feature's caption (#3792)", () => {
+  it("quotes the interview week's chapter of the Jobs walkthrough, word for word", () => {
+    const walk: unknown = JSON.parse(
+      readFileSync(
+        join(
+          import.meta.dirname,
+          "../../../../..",
+          "apps/www/tests/walk/jobs-walkthrough.json"
+        ),
+        "utf8"
+      )
+    )
+    const chapters =
+      typeof walk === "object" &&
+      walk !== null &&
+      "fill" in walk &&
+      typeof walk.fill === "object" &&
+      walk.fill !== null &&
+      "chapters" in walk.fill &&
+      Array.isArray(walk.fill.chapters)
+        ? walk.fill.chapters
+        : []
+    const chapter: unknown = chapters[2]
+    const narration =
+      typeof chapter === "object" && chapter !== null && "narration" in chapter
+        ? chapter.narration
+        : null
+    const android = LANDING_WORDS.features.find((f) => f.id === "android")
+    expect(android).toBeDefined()
+    expect(Array.isArray(narration) ? narration.slice(0, 2) : null).toEqual(
+      android?.lines
+    )
   })
 })

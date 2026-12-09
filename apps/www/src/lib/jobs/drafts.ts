@@ -111,6 +111,8 @@ export function draftRecordedBy(event: Draft): string | null {
     case "apply-opened":
     case "read":
     case "outcome":
+    case "applied":
+    case "mail-waiting":
     case "outcome-withdrawn":
     case "disagree":
     case "scout":

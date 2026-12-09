@@ -139,16 +139,16 @@ const optionsDiffer = (ask: {
   new Set(ask.options.map((o) => o.says)).size === ask.options.length
 
 const RECOMMENDS = {
-  message: "it recommends an option it doesn't list",
+  error: "it recommends an option it doesn't list",
   path: ["recommended"],
 }
-const SAME = { message: "two options say the same", path: ["options"] }
+const SAME = { error: "two options say the same", path: ["options"] }
 
 const stepsDiffer = (ask: {
   readonly steps: ReadonlyArray<{ readonly says: string }>
 }): boolean => new Set(ask.steps.map((s) => s.says)).size === ask.steps.length
 
-const SAME_STEPS = { message: "two steps say the same", path: ["steps"] }
+const SAME_STEPS = { error: "two steps say the same", path: ["steps"] }
 
 /** A `some-ui.ask/1` block: a decision before kinds, read as one. */
 const AskV1Schema = z

@@ -50,7 +50,7 @@ import { journey, mostUrgent } from "@/lib/journey"
 import type { Outgoing } from "./files"
 import { isFile } from "./files"
 import type { JobEvent, JobsState, ShareKind } from "./model"
-import { DIGESTS_KEPT } from "./model"
+import { DIGESTS_KEPT, fromMail } from "./model"
 import { coveredBy } from "./sent"
 import { isPickStep } from "./standing"
 
@@ -87,6 +87,8 @@ type ShareLeg = {
 /** Which file an event goes out in, or null for one no file carries. */
 function kindOf(e: JobEvent): ShareKind | null {
   if (e.type === "scout") return "scouts"
+  // Home recorded it from mail: no file of the phone's carries it (#3789).
+  if (fromMail(e)) return null
   if (
     isPickStep(e) ||
     e.type === "outcome" ||

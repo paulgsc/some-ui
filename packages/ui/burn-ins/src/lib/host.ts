@@ -68,7 +68,7 @@ const common = {
             (i === 0 || w.startMs >= (ws[i - 1]?.startMs ?? 0))
         ),
       {
-        message: "each heard word ends after it starts, and they come in order",
+        error: "each heard word ends after it starts, and they come in order",
       }
     )
     .optional(),
@@ -104,7 +104,7 @@ const wordsOf = <C extends HostCharacter>(
             (i === 0 || w.startMs >= (ws[i - 1]?.startMs ?? 0))
         ),
       {
-        message: "each word ends after it starts, and the words come in order",
+        error: "each word ends after it starts, and the words come in order",
       }
     )
 
@@ -144,12 +144,12 @@ export const HostParamsSchema = z.object({
     .refine(
       (beats) =>
         beats.every((b, i) => i === 0 || b.atMs >= (beats[i - 1]?.atMs ?? 0)),
-      { message: "the beats start in order" }
+      { error: "the beats start in order" }
     )
     .refine(
       (beats) => beats.every((b) => !b.speaking || b.words !== undefined),
       {
-        message:
+        error:
           "a speaking beat names its words (HOST5): the mouth moves with them",
       }
     )
@@ -164,7 +164,7 @@ export const HostParamsSchema = z.object({
               b.words.every((w) => w.level !== undefined))
         ),
       {
-        message:
+        error:
           "a beat behind a cover names its words, each with its level (#3659): how far out it shows follows them",
       }
     ),

@@ -19,6 +19,7 @@ import { Button, Label, Notice, Switch } from "@some-ui/shared"
 import type { Pairing } from "@/lib/home-link"
 import { useHomeLink } from "@/lib/home-link"
 import { appEventsLane } from "@/lib/home-link/app-events"
+import { clockLane } from "@/lib/home-link/clock"
 import { jobsLane } from "@/lib/home-link/jobs"
 import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
 import type {
@@ -35,10 +36,12 @@ import {
 } from "@/lib/home-link/lanes"
 import { practiceLane } from "@/lib/home-link/practice"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
-import { useUnsendable, voiceLane } from "@/lib/home-link/voice"
+import { useRefusals, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import {
   KEPT_ON_HOME,
   lookedAt,
+  REFUSED,
+  refusedLine,
   SHEET,
   unsentLines,
 } from "@/lib/home-link/words"
@@ -65,6 +68,7 @@ const PAGES: Readonly<Record<LaneId, BoardPage>> = {
   voice: "home-settings",
   "rust-rounds": "practice",
   "app-events": "home-settings",
+  clock: "home-settings",
 }
 
 /**
@@ -213,13 +217,53 @@ const JobsRow = (): JSX.Element => (
   </Row>
 )
 
+/**
+ * Each voice note home will never take, why, and Try again where trying
+ * again can change the answer (GWB23). Nothing here deletes: a note home
+ * never held is deleted where it was recorded.
+ */
+const RefusedNotes = (): JSX.Element | null => {
+  const { refused, retry } = useRefusals()
+  if (refused.length === 0) return null
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-medium">{REFUSED.title}</p>
+      <ul className="space-y-1">
+        {refused.map((refusal) => (
+          <li
+            key={refusal.id}
+            className="text-muted-foreground flex items-center justify-between gap-2 text-xs"
+          >
+            <span>{refusedLine(refusal)}</span>
+            {refusal.because === "too-long" ? null : refusal.retrying ? (
+              <span>{REFUSED.retrying}</span>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => retry(refusal.id)}
+              >
+                {REFUSED.tryAgain}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground text-xs">{REFUSED.remove}</p>
+    </div>
+  )
+}
+
 const VoiceRow = (): JSX.Element => (
   <Row
     id="voice"
     reading={useLaneView(voiceLane)}
     lane={voiceLane}
     more={unsentLines(useUnsendable())}
-  />
+  >
+    <RefusedNotes />
+  </Row>
 )
 
 const RustRoundsRow = (): JSX.Element => (
@@ -236,6 +280,10 @@ const AppEventsRow = (): JSX.Element => (
     reading={useLaneView(appEventsLane)}
     lane={appEventsLane}
   />
+)
+
+const ClockRow = (): JSX.Element => (
+  <Row id="clock" reading={useLaneView(clockLane)} lane={clockLane} />
 )
 
 /**
@@ -259,6 +307,7 @@ export function useLaneRows(): {
       laneRow("voice", useLaneView(voiceLane), unsentLines(useUnsendable())),
       laneRow("rust-rounds", useLaneView(rustRoundsLane)),
       laneRow("app-events", useLaneView(appEventsLane)),
+      laneRow("clock", useLaneView(clockLane)),
     ],
     pairing: practice.pairing,
   }
@@ -277,6 +326,7 @@ export const KeptOnHome = (): JSX.Element => (
       <VoiceRow />
       <RustRoundsRow />
       <AppEventsRow />
+      <ClockRow />
     </ul>
     <div className="space-y-1">
       <p className="text-sm font-medium">{KEPT_ON_HOME.neverTitle}</p>

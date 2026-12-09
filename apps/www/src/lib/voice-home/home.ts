@@ -13,6 +13,36 @@
  * did not arrive (Android 7's native request sends none): not the note's
  * fault, so it ends the exchange and the note waits.
  * A `409` coded `deleted_for_good` is let go instead (`DeletedPort`, LA8).
+ *
+ * **VO1 (promise): a note home fails on holds back no note behind it.**
+ * - _Claim:_ in `exchangeVoice`, a note home answers otherwise (a status
+ *   the link hands back other than `401`, `429` or a `422` naming only the
+ *   body, each of which ends the exchange at once; another hash; an answer
+ *   it can't read) waits, and the exchange goes on to the next note; only
+ *   a second such answer with no note held between them, home's trouble
+ *   rather than the note's, ends it. The exchange then ends failed with
+ *   the first such answer, so the run is asked again as before.
+ * - _Family:_ the order of answers across the waiting notes (held, refused,
+ *   let go, failing, one after another in any interleaving) × home's answer
+ *   to a failing note (a status but `401`, `429` or a body-only `422`,
+ *   another hash, an unreadable body).
+ * - _Proof:_ the "VO1" tests in `__tests__/home.test.ts`: a failing note
+ *   ahead of held ones, failures interleaved with held notes, two in a row,
+ *   two with only a refused or let-go note between them, an unreadable
+ *   answer ahead of a held note, another hash among held
+ *   notes, which failure is reported, a `429` ending it at once, and a
+ *   `429` or body-only `422` after a failure reporting the failure.
+ * - _Tolerance:_ two failing notes with no held note between them hold back
+ *   the notes behind them, so a home that is down costs one extra request,
+ *   not one per note; when the failures are the notes' own, every run ends
+ *   at the same pair, and the notes behind wait until either goes. And a
+ *   run whose exchange failed sends nothing after it
+ *   (`lib/home-link/voice-run`: Drive's word, ideas, episode notes,
+ *   set-aside marks, videos, conveyor moves) until a run's notes all go
+ *   (#3722).
+ *
+ * A `429` (home busy) ends the exchange at once, as before: every request
+ * after it would be answered busy.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
@@ -96,6 +126,10 @@ export async function exchangeVoice(
   deleted: DeletedPort,
   pairing: string
 ): Promise<HomeExchanged> {
+  // The first answer home gave otherwise this run (VO1), and whether the
+  // last note sent got one too.
+  let first: HomeExchanged | null = null
+  let failedLast = false
   for (const note of port.state().waiting) {
     if (heldBack(deleted, note)) continue
     const blob = await port.audio(note.id)
@@ -104,6 +138,7 @@ export async function exchangeVoice(
         kind: "refused",
         id: note.id,
         why: "its recording is gone from this phone",
+        because: "gone",
       })
       continue
     }
@@ -112,6 +147,7 @@ export async function exchangeVoice(
         kind: "refused",
         id: note.id,
         why: "longer than home keeps",
+        because: "too-long",
       })
       continue
     }
@@ -136,26 +172,34 @@ export async function exchangeVoice(
         kind: "refused",
         id: note.id,
         why: "home holds another recording under its name",
+        because: "other-recording",
       })
       continue
     }
     if (answer.status === 422) {
-      if (bodyOnly(answer.body)) return unexpectedAnswer("a voice note", 422)
+      if (bodyOnly(answer.body))
+        return first ?? unexpectedAnswer("a voice note", 422)
       port.answered({
         kind: "refused",
         id: note.id,
         why: refusalOf(answer.body),
+        because: "fields",
       })
       continue
     }
     const held = readAs(NoteAnswer, answer.body)?.note ?? null
-    if (answer.status !== 200 || held?.id !== note.id) {
-      return unexpectedAnswer("a voice note", answer.status)
+    if (
+      answer.status !== 200 ||
+      held?.id !== note.id ||
+      held.sha256 !== sha256
+    ) {
+      first ??= unexpectedAnswer("a voice note", answer.status)
+      if (failedLast || answer.status === 429) return first
+      failedLast = true
+      continue
     }
-    if (held.sha256 !== sha256) {
-      return unexpectedAnswer("a voice note", answer.status)
-    }
+    failedLast = false
     port.answered({ kind: "held", id: note.id, pairing })
   }
-  return { kind: "synced" }
+  return first ?? { kind: "synced" }
 }

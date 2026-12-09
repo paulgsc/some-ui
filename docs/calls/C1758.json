@@ -1,0 +1,21 @@
+{
+  "id": "C1758",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "packages/engagement/src/lib/registry.ts",
+    "packages/engagement/src/lib/pipelines/jobs.ts"
+  ],
+  "chose": "A flow's places can now say an exercise was done there (`exercisedAt`), read like the others: by where a sitting leaves the affordance for another screen, never by a step between its own places. Of what Clock plans, only the interview week's places fire today, so only it declares a flow. Leaving on saying an answer is finishing; leaving while reading the answer, reading it aloud or reading a script is leaving after an exercise; the way in, the lists, a question and how a week goes are part-way; past weeks is none. TOPIK's read-aloud sets and Rust Rounds' cards emit no places yet, and a week ticket's place says only which ticket is on screen, so none of them declares a flow until its places can say what was done.",
+  "options": [
+    "the interview week's places as above, and no flow where places don't fire or don't say what was done",
+    "a flow on every affordance Clock queues, whether or not its places fire",
+    "no flow anywhere, so time alone decides how far a session got"
+  ],
+  "gray": "It decides what counts as practice done in Clock's reckoning, and the owner would see it in how the plan held up. No check or earlier decision says which places count.",
+  "undo": "Edit the affordance's flow lists in the pipelines. Events keep their place ids, so past sessions read again under the new lists.",
+  "refs": [
+    "#3703",
+    "#3709"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "C1879",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile/place.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "game_feed::pass::POST_GRACE (8 h) bounds a day bite's candidates from its own week W as well as the week before's: a game is a candidate only if it kicked off by t and less than POST_GRACE before it (Looking::candidates). A game of W that kicked off longer before t cannot have been in play, and one stuck unfinal would otherwise hold the bite.",
+  "options": [
+    "POST_GRACE bounds W's games and the week before's (chosen)",
+    "bound only the week before's late kickoffs; every game of W that kicked off by t is a candidate"
+  ],
+  "gray": "server#1388's body bounded every game of W by POST_GRACE, while the design agreed in its comments bounded only the week before's late games; which games can hold a bite waiting on a final turns on that, and no check settles it. The choice follows the issue body.",
+  "undo": "Record a call that moves this one; in Looking::candidates, drop the POST_GRACE bound for W's own games, keeping it for the week before's.",
+  "refs": ["server#1400", "server#1388", "#2074", "#3721"]
+}

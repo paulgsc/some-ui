@@ -1,0 +1,20 @@
+{
+  "id": "C1850",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/game_feed",
+    "server:apps/servers/file_host/src/handlers/games.rs",
+    "server:crates/db/game_feed/src/lib.rs",
+    "server:migrations/20261207000100_add_schedule_to_game_feed_response.up.sql"
+  ],
+  "chose": "A chosen team's season comes from ESPN's team schedule, fetched by the game feed's existing poll about once a day and kept raw like every feed answer (one table rebuild to allow the new kind), and served to a paired phone at GET /api/v1/games/schedule.",
+  "options": [
+    "ESPN's team schedule, fetched about daily by the existing poll and kept raw",
+    "future weeks' scoreboards, several fetches a day",
+    "kept only in memory, never stored"
+  ],
+  "gray": "Each gives Clock the season; which fetch, how often and whether it is kept is a trade between replayability and storage that no check settles.",
+  "undo": "Revert paulgsc/server#1362; its down migration drops the record of each season fetch, and the fetched bodies stay in game_feed_body.",
+  "refs": ["#3703", "server#1346", "server#1362"]
+}

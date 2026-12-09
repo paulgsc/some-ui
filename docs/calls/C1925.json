@@ -1,0 +1,21 @@
+{
+  "id": "C1925",
+  "made": "2026-12-08",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/landing/render.ts",
+    "some-ui:apps/www/src/landing/themes.ts",
+    "some-ui:apps/www/src/landing/enhance.ts",
+    "some-ui:apps/www/landing/index.html",
+    "some-ui:.github/workflows/site-assets.yml",
+    "some-ui:.github/workflows/snips-capture.yml"
+  ],
+  "chose": "The owner (2026-12-08, on #3792), verbatim: \"yes do 1 and 2\". This chooses the themed media for the CV landing's cards. (1) Clips and stills are rendered on the default theme's own ground (Mochi), replacing the baked navy #111821. (2) Each clip and still comes in a light and a dark variant (Mochi and Mochi Night), and the reader's active theme picks one: the device's setting, or the picker's theme, with every other theme mapped to the nearer variant. Any space a card leaves around its picture is filled with the media's own ground. PUBREAD builds it through the existing PaletteSchema and `ground` parameters.",
+  "options": [
+    "1 and 2: media on Mochi's ground, in a light and a dark variant picked by the theme (chosen)",
+    "1 alone: media on Mochi's ground, one variant",
+    "keep the media on the baked navy ground"
+  ],
+  "undo": "Record a call that moves this one; the landing falls back to a slot's single key whenever both variants are missing, so the producers can go back to writing one.",
+  "refs": ["#3792"]
+}

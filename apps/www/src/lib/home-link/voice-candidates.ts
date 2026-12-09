@@ -8,6 +8,7 @@
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
+import { dayTakesDesk } from "@/lib/day-takes"
 import { phoneGameBites } from "@/lib/game-bites"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
@@ -32,6 +33,7 @@ import type { VoiceOut } from "@/lib/voice-home/model"
 import { servesNow } from "./serves-now"
 import {
   asideAt,
+  dayNote,
   gameNote,
   hunchNote,
   ideaNote,
@@ -184,6 +186,10 @@ function listed(
     note: hunchNote(take),
     audio: (): Promise<Blob | null> => hunchTakesDesk.audio(take.id),
   }))
+  const days = dayTakesDesk.kept().map((take) => ({
+    note: dayNote(take),
+    audio: (): Promise<Blob | null> => dayTakesDesk.audio(take.id),
+  }))
   const leetype = leetypeTakesDesk.kept().map((take) => ({
     note: leetypeNote(take),
     audio: (): Promise<Blob | null> => leetypeTakesDesk.audio(take.id),
@@ -254,6 +260,7 @@ function listed(
     ...sounds,
     ...lens,
     ...hunches,
+    ...days,
     ...leetype,
     ...rust,
     ...week,

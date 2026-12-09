@@ -23,10 +23,10 @@ const SEGMENT = "[A-Za-z0-9_][A-Za-z0-9._~-]*"
 export const path = z
   .string()
   .regex(new RegExp(`^${SEGMENT}(/${SEGMENT})*$`), {
-    message: "names a file inside the video's folder",
+    error: "names a file inside the video's folder",
   })
   .refine((p) => !p.split("/").includes(".."), {
-    message: "names a file inside the video's folder",
+    error: "names a file inside the video's folder",
   })
 
 /** Times that only move forward. */
@@ -95,14 +95,14 @@ export const MotionSchema = z.discriminatedUnion("kind", [
       .min(1)
       .readonly()
       .refine((ks) => increasing(ks.map(([t]) => t)), {
-        message: "pan keys move forward in time",
+        error: "pan keys move forward in time",
       }),
   }),
   /** At the first time a quick zoom in by `amount`, back out at the next, and so on. */
   z.object({
     kind: z.literal("punch-in"),
     at: z.array(ms).min(1).readonly().refine(increasing, {
-      message: "punch-in times move forward",
+      error: "punch-in times move forward",
     }),
     amount: z.number().gt(0).max(1),
   }),

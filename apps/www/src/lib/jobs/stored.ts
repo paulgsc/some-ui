@@ -12,6 +12,8 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { openRecord, writeRecord } from "@some-ui/core-utils"
 import {
+  AppliedPartSchema,
+  BOARDS,
   DEBRIEF_RESULTS,
   DebriefMinutesSchema,
   DigestSchema,
@@ -22,6 +24,7 @@ import {
   OUTCOMES,
   PASS_REASONS,
   TrackedSchema,
+  WAITING_OUTCOMES,
 } from "@some-ui/job-desk"
 import { z } from "zod"
 
@@ -76,6 +79,28 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     event: z.enum(OUTCOMES),
     on: z.string(),
     note: z.string(),
+    source: z.literal("mail").optional(),
+  }),
+  z.object({
+    ...Stamp,
+    type: z.literal("applied"),
+    fingerprint: z.string(),
+    company: AppliedPartSchema,
+    title: AppliedPartSchema,
+    location: AppliedPartSchema,
+    board: z.enum(BOARDS),
+    on: z.string(),
+    note: z.string(),
+    source: z.literal("mail"),
+  }),
+  z.object({
+    ...Stamp,
+    type: z.literal("mail-waiting"),
+    company: AppliedPartSchema,
+    event: z.enum(WAITING_OUTCOMES),
+    on: z.string(),
+    note: z.string(),
+    source: z.literal("mail"),
   }),
   z.object({
     ...Stamp,

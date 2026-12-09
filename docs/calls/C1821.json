@@ -1,0 +1,19 @@
+{
+  "id": "C1821",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/game-bites/runtime.ts",
+    "packages/ui/game-week/src/lib/ports.ts",
+    "packages/ui/game-week/src/lib/words.ts"
+  ],
+  "chose": "A game bite the phone's storage refuses is saved, with its audio, on the bites' own IndexedDB shelf, and the recorder says it is saved but not yet among the bites; only one the shelf refuses too is said to be lost if the app closes.",
+  "options": [
+    "save it on the bites' shelf beside its audio, and say saved or in memory only, apart",
+    "keep holding it in memory only, and say plainly that closing the app loses it",
+    "save it on the shelf and say nothing different from a kept bite"
+  ],
+  "gray": "Where a refused bite waits, and whether the person hears the difference between saved on the phone and in memory only, is not settled by any rule; it changes what the recorder says after a keep.",
+  "undo": "Drop `park` and `recoverParked` from the store, return `keep` to `Promise<void>`, and remove the `saved` notice and outbox line.",
+  "refs": ["#3719", "#2074"]
+}

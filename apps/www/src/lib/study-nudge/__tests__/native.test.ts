@@ -44,7 +44,7 @@ const NUDGE = {
   at: DUE,
   decision: {
     kind: "nudge" as const,
-    sessionId: "s1",
+    for: { k: "session" as const, sessionId: "s1" },
     title: "Korean review",
     body: "Ready when you are",
   },
@@ -56,7 +56,7 @@ describe("scheduleNativeNudge", () => {
       at: new Date(2026, 8, 30, 14, 0, 0),
       decision: {
         kind: "nudge",
-        sessionId: "s1",
+        for: { k: "session" as const, sessionId: "s1" },
         title: "Korean review",
         body: "Ready when you are",
       },
@@ -167,5 +167,19 @@ describe('the nudge\'s "Not today" button', () => {
     expect(nudgeTarget("tap", undefined)).toBeNull()
     build.apk = false
     expect(nudgeTarget("not-today", extra)).toBe("/sessions/s1")
+  })
+})
+
+describe("CLN1: a tapped Clock nudge opens where its practice is done", () => {
+  it("each practice, and a session", async () => {
+    const { nudgeUrl } = await import("@/lib/study-nudge/native")
+    expect(nudgeUrl({ k: "planned", practice: "topik" })).toBe("/practice")
+    expect(nudgeUrl({ k: "planned", practice: "rust-rounds" })).toBe(
+      "/rust-rounds"
+    )
+    expect(nudgeUrl({ k: "planned", practice: "interview" })).toBe(
+      "/jobs/interview"
+    )
+    expect(nudgeUrl({ k: "session", sessionId: "s1" })).toBe("/sessions/s1")
   })
 })

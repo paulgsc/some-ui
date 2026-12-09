@@ -24,12 +24,12 @@ export const ReadTakeSchema = z
   .object({
     words: HeardWordsSchema.refine(
       (words) => spokenTokens(words).length <= READ_WORDS_MAX,
-      { message: "the read is longer than a read" }
+      { error: "the read is longer than a read" }
     ),
     script: z.string(),
   })
   .refine((take) => tokens(take.script).length <= READ_WORDS_MAX, {
-    message: "the script is longer than a read",
+    error: "the script is longer than a read",
   })
 // Written out, not inferred, so a caller may pass a readonly array.
 export type ReadTake = { words: ReadonlyArray<HeardWord>; script: string }

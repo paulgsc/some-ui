@@ -1,5 +1,6 @@
 /**
- * The landing's one script (C1422): it enhances the show, and nothing else.
+ * The landing's one script (C1422): it enhances the show and the features'
+ * demos (C1921), and nothing else.
  * The page reads whole without it, as the flat list a reader who blocks
  * scripts gets. It keeps nothing and asks nothing of any origin.
  *
@@ -13,9 +14,16 @@
  * - **The draw** (#3473): an episode with a pool shows a fresh draw of its
  *   snacks each visit (`drawSnacks`, `pool-dom.ts`), put in the places of the first draw
  *   the page was built with, before anything else here reads them.
+ * - **A demo** (#3792): a feature's "Watch" link, which with no script opens
+ *   the clip in the browser's own player, plays it in place of the still
+ *   instead, with controls, from the start each time it is pressed.
  * - **The clips** stay ambient (no controls, muted, looping, inline), but
  *   play only while their face is in view: on screen, and on the stage only
  *   while the show's clock has their scene up (`data-on`, timeline.ts).
+ * - **The theme's variant** (C1925, `variants.ts`): the CSS shows a still's
+ *   variant by itself; a clip's source the device's setting picks, so when
+ *   a reader picks a theme of the other mode, its clips move to that
+ *   variant, and each face shows the variant now in view.
  */
 import type { PagerRuntime, PagerState, Turn } from "@some-ui/shared"
 import { createPager, offsetOf } from "@some-ui/shared"
@@ -24,6 +32,8 @@ import type { DeckEvent, DeckState } from "./deck.ts"
 import { DECK_QUERY, restAt, step, viewOf } from "./deck.ts"
 import { drawPools } from "./pool-dom.ts"
 import { faceOn } from "./timeline.ts"
+import type { MediaVariant } from "./variants.ts"
+import { DEVICE_QUERY, variantNamed } from "./variants.ts"
 import { LANDING_WORDS } from "./words.ts"
 
 const REDUCE = "(prefers-reduced-motion: reduce)"
@@ -245,6 +255,36 @@ function deck(): void {
   fit()
 }
 
+/** The variant the page's CSS shows now (`variantCss`'s `--media-variant`). */
+const shownVariant = (): MediaVariant =>
+  variantNamed(
+    getComputedStyle(document.documentElement).getPropertyValue(
+      "--media-variant"
+    )
+  )
+
+/** The variant the device's own setting shows. */
+const deviceVariant = (): MediaVariant =>
+  matchMedia(DEVICE_QUERY.dark).matches ? "dark" : "light"
+
+/**
+ * Moves a themed clip to the variant shown: its sources follow the
+ * device's setting as the page loads; a picked theme of the other mode, or
+ * a device that changed since, moves it. False when it is already there.
+ */
+function followVariant(video: HTMLVideoElement): boolean {
+  const variant = shownVariant()
+  const wanted = video.querySelector<HTMLSourceElement>(
+    `source[data-variant="${variant}"]`
+  )
+  if (wanted === null) return false
+  const selecting = video.currentSrc === "" && variant === deviceVariant()
+  if (selecting || video.currentSrc === wanted.src) return false
+  video.src = wanted.src
+  video.load()
+  return true
+}
+
 /** A face's media, shown over its preview once it can be, or its title card. */
 function reveal(aperture: HTMLElement): void {
   const media = aperture.querySelector<HTMLElement>(".media")
@@ -258,6 +298,17 @@ function reveal(aperture: HTMLElement): void {
   }
   aperture.dataset["state"] = "pending"
   media.addEventListener("error", failed, { once: true })
+  // A clip's source that fails says so on itself, not on the clip. So does
+  // one the browser passes over because its media doesn't match, which is
+  // no failure: only the source the device's setting picks counts.
+  for (const source of media.querySelectorAll("source"))
+    source.addEventListener(
+      "error",
+      () => {
+        if (source.media === "" || matchMedia(source.media).matches) failed()
+      },
+      { once: true }
+    )
   if (media instanceof HTMLImageElement) {
     const decoded = (): void => {
       media.decode().then(ready, failed)
@@ -268,6 +319,19 @@ function reveal(aperture: HTMLElement): void {
       else failed()
     else media.addEventListener("load", decoded, { once: true })
   } else if (media instanceof HTMLVideoElement) {
+    followVariant(media)
+    // A themed clip whose every source failed before this ran: no error is
+    // left to hear, only a clip with nothing to play. Asked a task later,
+    // past the moment a clip just put on the page (a drawn snack's) starts
+    // choosing its source, which reads the same.
+    if (media.querySelector("source") !== null)
+      setTimeout(() => {
+        if (
+          media.networkState === HTMLMediaElement.NETWORK_NO_SOURCE &&
+          media.readyState === HTMLMediaElement.HAVE_NOTHING
+        )
+          failed()
+      }, 0)
     if (media.error !== null) failed()
     else if (media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) ready()
     else media.addEventListener("loadeddata", ready, { once: true })
@@ -353,10 +417,85 @@ function clips(): void {
   }, CLIP_CHECK_MS)
 }
 
+/**
+ * Each feature's demo, played in place of its still with explicit controls
+ * (#3792, C1921): the link's own clip, the still as its poster. The clip is
+ * not `.media`, so the show's clips() never pauses it.
+ */
+function demos(): void {
+  for (const button of document.querySelectorAll<HTMLAnchorElement>(
+    "a[data-demo]"
+  )) {
+    const pic = button.closest(".feature")?.querySelector<HTMLElement>(".pic")
+    if (pic == null) continue
+    button.addEventListener("click", (event) => {
+      event.preventDefault()
+      let video = pic.querySelector<HTMLVideoElement>("video.demo")
+      if (video === null) {
+        video = document.createElement("video")
+        video.className = "demo"
+        video.controls = true
+        video.playsInline = true
+        video.preload = "auto"
+        video.src = button.href
+        const label = button.dataset["label"]
+        if (label !== undefined) video.setAttribute("aria-label", label)
+        const dark = button.dataset["dark"]
+        if (dark !== undefined) {
+          video.dataset["light"] = button.href
+          video.dataset["dark"] = dark
+          if (shownVariant() === "dark") video.src = dark
+        }
+        const still = pic.querySelector<HTMLImageElement>("img.still")
+        if (still !== null) video.poster = still.currentSrc || still.src
+        pic.replaceChildren(video)
+      }
+      video.currentTime = 0
+      video.focus({ preventScroll: true })
+      video.play().catch(() => {
+        // Ignored: a clip the browser won't start still shows its
+        // controls, where the reader presses play themselves.
+      })
+    })
+  }
+}
+
 document.documentElement.classList.add("enhanced")
 // A fresh seed each visit.
 drawPools((Math.random() * 2 ** 32) >>> 0)
 for (const aperture of document.querySelectorAll<HTMLElement>(".aperture"))
   reveal(aperture)
+// A theme of the other mode, picked or the device's own: each themed
+// picture's dark source is shown or not as the theme says, each themed clip
+// moves to its variant, and a demo not playing too.
+const followTheme = (): void => {
+  const variant = shownVariant()
+  const media = variant === "dark" ? "all" : "not all"
+  for (const source of document.querySelectorAll<HTMLSourceElement>(
+    'picture[data-themed] source[data-variant="dark"]'
+  ))
+    if (source.media !== media) source.media = media
+  for (const aperture of document.querySelectorAll<HTMLElement>(
+    ".aperture[data-themed]"
+  ))
+    reveal(aperture)
+  for (const demo of document.querySelectorAll<HTMLVideoElement>(
+    "video.demo"
+  )) {
+    const src = demo.dataset[variant]
+    if (
+      src !== undefined &&
+      demo.paused &&
+      demo.src !== new URL(src, location.href).href
+    )
+      demo.src = src
+  }
+}
+matchMedia(DEVICE_QUERY.dark).addEventListener("change", followTheme)
+for (const radio of document.querySelectorAll<HTMLInputElement>(
+  'input[name="theme"]'
+))
+  radio.addEventListener("change", followTheme)
 clips()
+demos()
 deck()

@@ -1,0 +1,18 @@
+{
+  "id": "C1971",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/BRIEF.md",
+    "some-ui:packages/job-desk/src/brief-owed.ts"
+  ],
+  "chose": "The brief is written by a pass of its own (BRIEF.md) on its own scheduled task, once a day after the mail pass, not by the mail pass or the daily jobs run: company research has its own schedule and its own ways to fail (a slow or empty search), and it needs web search and no Gmail. It reads only the mailbox (the `outcome`, `decisions` and `brief` folders) and writes only `brief`. Code decides what is owed (`owed`): one brief per application for its earliest outcome that waits, while I haven't answered; one prep per standing go; at most `MAX_OWED_PER_RUN` (5) files a run, oldest first, briefs before preps.",
+  "options": [
+    "a pass of its own after the mail pass (chosen)",
+    "a step of the mail pass (mixes Gmail with web research in one session, and a failed search would hold up trashing)",
+    "a step of the daily jobs run (ties briefs to the run that picks postings)"
+  ],
+  "gray": "CLAUDE.md's one job per process names the rule but not where the line falls for a step that reads the same mailbox.",
+  "undo": "Fold BRIEF.md's steps into MAIL.md and retire its scheduled task; the files and their shape stay.",
+  "refs": ["#3789"]
+}

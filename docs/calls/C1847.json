@@ -1,0 +1,23 @@
+{
+  "id": "C1847",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/handlers/voice.rs",
+    "server:apps/servers/file_host/src/reconcile.rs",
+    "server:crates/db/voice/src/bite_match.rs",
+    "server:crates/db/voice/src/takes.rs",
+    "server:migrations/20261207000400_add_tz_to_game_bite.up.sql",
+    "server:migrations/20261207000500_place_a_day_bite.up.sql",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "Ship day-bite intake without placement, ahead of some-ui's half. Kept: intake (a game ref is ESPN's event id or day:YYYY-MM-DD; tz on a day ref only, in game_bite.tz_minutes), the wire (about.placedFrom, about.game the day while unplaced, the unplaced method and its reason), bite_match.placed_in and reason with their CHECKs, unused until placement, and the reconciler leaving day refs out, so a day bite gets no row and is never counted no_final or never_fetched. Dropped: all placement, its board reads and migration 20261207000600 (never shipped). Placement moves to server#1388, by a lookup in ESPN's league calendar (leagues[0].calendar, each week's start and end). This ends C1845 as well as C1846: a fourth review still found placement guessing at week boundaries from scoreboard snapshots.",
+  "options": [
+    "ship intake without placement; place later by ESPN's league calendar (chosen)",
+    "fix round 4's findings in C1846's per-week placement and ship both together"
+  ],
+  "gray": "A fourth review round found must-fixes in the same mechanism (a bite between weeks held forever, a season-type change read as the next week, a postponed game played after the roll), and under \"Drift is loud\" it was raised to the coordinator rather than patched: whether to ship intake alone, with day bites coming back unplaced for now, is a choice about what the owner sees in Takes.",
+  "undo": "Record a call that moves this one; placement lands with server#1388. To take intake back out, refuse day refs and tz again in voice.rs; the tz_minutes, placed_in and reason columns stay (additive).",
+  "refs": ["server#1391", "server#1388", "#3721", "#2074"],
+  "moves": "C1846"
+}

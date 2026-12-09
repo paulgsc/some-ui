@@ -121,3 +121,14 @@ export const UNIT_WORDS: Readonly<Record<Unit, string>> = {
   "special-teams": "Special teams",
   coaching: "Coaching",
 }
+
+/**
+ * A play's moment as the screen says it: its quarter and game clock, "Q3
+ * 4:12", overtime as "OT", and the quarter alone when the clock is unknown.
+ * One wording for every screen that names a play's moment.
+ */
+export const playClockWords = (
+  period: number,
+  clock: string | undefined
+): string =>
+  [period > 4 ? "OT" : `Q${String(period)}`, clock].filter(Boolean).join(" ")

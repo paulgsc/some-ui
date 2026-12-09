@@ -265,7 +265,10 @@ function pngSize(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
 
-export async function openApkStage(spec: ApkStageSpec): Promise<Stage> {
+export async function openApkStage(
+  spec: ApkStageSpec,
+  scheme: "light" | "dark" = "light"
+): Promise<Stage> {
   const device = (await android.devices()).at(0)
   if (!device) throw new Error("no device: the emulator is not up")
   try {
@@ -274,7 +277,7 @@ export async function openApkStage(spec: ApkStageSpec): Promise<Stage> {
     )
     const webview = await device.webView({ pkg: spec.pkg })
     const page = await webview.page()
-    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" })
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme })
     const errors: Array<string> = []
     page.on("pageerror", (e) => errors.push(e.message))
     await page.route("**/*", async (route) => {

@@ -1,0 +1,18 @@
+{
+  "id": "C1844",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile.rs",
+    "server:apps/servers/file_host/src/failure.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "A bite with no measured clock offset keeps the 90 s window, since a wider one matches more bites to the wrong play. Instead, a miss is counted: when the reconciler adds an unmatched row for such a bite because its play search found nothing, it counts failures_total{process=\"bite-matched\",step=\"unmeasured_clock\"} once, which HomeFailures tells the owner. It is an event, not a level, because the offset is never measured later and nothing would clear one. No schema change: game_bite.clock_offset_ms already says whether the offset was measured. A bad clock that moves a bite onto another play stays silent. Taken under the owner's standing word for this run, \"go with the recommendations\" (recorded on server#1355 and amended there from a held level to a counted event).",
+  "options": [
+    "keep the window and count a miss on an unmeasured clock (chosen)",
+    "widen the window for a bite whose clock offset was never measured"
+  ],
+  "gray": "server#1355 left open whether an unmeasured bite gets a wider window or is flagged instead, and asked for it to be raised as a judgment call: it trades wrong matches for missed ones.",
+  "undo": "Record a call that moves this one; remove the unmeasured_clock count from reconcile.rs and failure.rs, and the paragraph in game-feed.md. No stored data changes.",
+  "refs": ["server#1355", "server#1369", "#2074"]
+}

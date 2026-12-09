@@ -7,6 +7,7 @@
  *   beyond its own (full text: README.md, "Gray-area invariants").
  */
 
+import { JOB_BRIEF_NAME, JOB_PREP_NAME, jobBriefRefusal } from "./brief-shapes"
 import {
   DEPLOY_NAME,
   deployAppliedRefusal,
@@ -14,6 +15,14 @@ import {
   deployWantedRefusal,
 } from "./deploy-shapes"
 import { indexRefusal } from "./index-shapes"
+import {
+  applicationRefusal,
+  APPLIED_NAME,
+  OUTCOME_NAME,
+  outcomeRefusal,
+  WAITING_NAME,
+  waitingRefusal,
+} from "./outcome-shapes"
 import { isCalendarDay } from "./shape-checks"
 import {
   driveTakesRefusal,
@@ -184,6 +193,23 @@ const FOLDERS: {
         schema: "some-ui.interview-essay/1",
         refuses: essayRefusal("interview-essay"),
       },
+      // A brief on a job that waits on the owner, and the prep plan once they
+      // said go, from the brief routine, for home to keep and serve to the
+      // phone (JOBMAIL-BRIEF, the owner's words of 2026-12-09 on
+      // paulgsc/some-ui#3789: "that routine should crawl the internet to
+      // study that company, and provide it in digestible snack bites").
+      {
+        folder: "brief",
+        name: JOB_BRIEF_NAME,
+        schema: "some-ui.job-brief/1",
+        refuses: jobBriefRefusal("brief"),
+      },
+      {
+        folder: "brief",
+        name: JOB_PREP_NAME,
+        schema: "some-ui.job-brief/1",
+        refuses: jobBriefRefusal("prep"),
+      },
     ],
   },
   decisions: DECISIONS,
@@ -305,6 +331,32 @@ const FOLDERS: {
     name: DEPLOYED_NAME,
     schema: "some-ui.deploy-applied/1",
     refuses: deployAppliedRefusal,
+  },
+  outcome: {
+    // What the mail pass read of one reply to an application,
+    // named for its event id, for home to add to the application's record
+    // (#3789).
+    folder: "outcome",
+    name: OUTCOME_NAME,
+    schema: "some-ui.job-outcome/1",
+    refuses: outcomeRefusal,
+    // MB2: the rest of the family of jobs events read from mail (C1940),
+    // each a file per message: an application a board's confirmation
+    // records, and a reply that waits but answers none the pass can name.
+    also: [
+      {
+        folder: "outcome",
+        name: APPLIED_NAME,
+        schema: "some-ui.job-application/1",
+        refuses: applicationRefusal,
+      },
+      {
+        folder: "outcome",
+        name: WAITING_NAME,
+        schema: "some-ui.job-waiting/1",
+        refuses: waitingRefusal,
+      },
+    ],
   },
 }
 

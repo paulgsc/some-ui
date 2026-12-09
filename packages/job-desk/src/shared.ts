@@ -1,3 +1,4 @@
+import { pacificDay } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { ADJACENT_FAMILIES, TRACKS } from "./policy"
@@ -12,6 +13,28 @@ export const FingerprintSchema = z.string().regex(/^[^|]+\|[^|]+\|[^|]+$/)
 
 /** The phone's id for the event an entry came from. */
 export const EventIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+
+/**
+ * When a message the mail pass read was sent: an instant in UTC to the
+ * second or finer, as the mailbox and home hold it (`./mail`).
+ */
+export const SentSchema = z.iso
+  .datetime()
+  .regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?Z$/)
+
+/**
+ * What is wrong with a mail event's day: `on` must be the day `sent` falls
+ * on in America/Los_Angeles, as the phone dates it. Empty when it is.
+ */
+export function sentDayFindings(event: {
+  on: string
+  sent: string
+}): ReadonlyArray<string> {
+  const day = pacificDay(new Date(event.sent))
+  return event.on === day
+    ? []
+    : [`on must be ${day}, the day it was sent in Pacific time.`]
+}
 
 export const CommitSchema = z.string().regex(/^[0-9a-f]{7,40}$/)
 

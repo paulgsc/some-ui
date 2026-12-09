@@ -129,7 +129,7 @@ vi.mock("@/lib/jobs", () => ({
     keeping: {
       state: () => home.jobs.snapshot?.state,
       answered: (): void => undefined,
-      restored: (): boolean => false,
+      merged: (): boolean => false,
     },
   }),
 }))

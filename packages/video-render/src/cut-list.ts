@@ -69,7 +69,7 @@ const PictureSchema = z.discriminatedUnion("kind", [
     taps: z
       .array(ms)
       .default([])
-      .refine(increasing, { message: "taps move forward in time" }),
+      .refine(increasing, { error: "taps move forward in time" }),
   }),
   z.object({ kind: z.literal("still"), source: path }),
   /**
@@ -138,7 +138,7 @@ const PictureSchema = z.discriminatedUnion("kind", [
         steps: z
           .tuple([z.number().int().min(1), z.number().int().min(1)])
           .refine(([first, last]) => first <= last, {
-            message: "its first step comes before its last",
+            error: "its first step comes before its last",
           })
           .optional(),
       }),
@@ -262,7 +262,7 @@ export const SayableSchema = z
     `home's speaker says at most ${SAY_MOST_CHARS} characters in one line`
   )
   .refine((text) => /[\p{L}\p{N}]/u.test(text), {
-    message: "it has no letter or digit, so the speaker has nothing to say",
+    error: "it has no letter or digit, so the speaker has nothing to say",
   })
 
 /**

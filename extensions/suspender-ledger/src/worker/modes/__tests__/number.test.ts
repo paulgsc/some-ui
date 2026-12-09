@@ -94,11 +94,9 @@ beforeEach(() => {
 
 /** Make `tabs.query` answer with `tabs`. */
 function withTabs(...tabs: Array<chrome.tabs.Tab>): void {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  vi.mocked(chrome.tabs.query).mockImplementation(((
-    _opts: unknown,
-    cb: QueryCb
-  ) => cb(tabs)) as never)
+  vi.mocked(chrome.tabs.query).mockImplementation(
+    (_opts: unknown, cb: QueryCb) => cb(tabs)
+  )
 }
 
 /** Make every collector probe answer {@link readyResult} with `over`. */
@@ -172,6 +170,11 @@ describe("number.check — auto-discard", () => {
     [
       "skips a pre-existing tab that is too young by tab.lastAccessed",
       { id: 51, lastAccessed: Date.now() - 60 * 1000 }, // 1 min ago — within period
+      { time: undefined },
+    ],
+    [
+      "skips a tab whose browser reports no lastAccessed and no content-script time",
+      { id: 52, lastAccessed: undefined },
       { time: undefined },
     ],
   ] satisfies Array<

@@ -19,6 +19,7 @@ const MOMENT: BiteMoment = {
   watching: true,
   mode: "standard",
   offsetMs: null,
+  zone: null,
 }
 
 const STARTED = Date.UTC(2026, 10, 1, 21, 0, 3, 250)
@@ -108,6 +109,17 @@ describe("biteFields (GW4)", () => {
     expect([86_400_000, -86_400_000, 86_400_001, -172_800_000].map(at)).toEqual(
       ["86400000", "-86400000", undefined, undefined]
     )
+  })
+
+  it("says the phone's offset from UTC with a bite about a game today, and with no other (GWB22)", () => {
+    const day = { ...MOMENT, gameId: "day:2026-11-01", seq: null, zone: -480 }
+    expect(biteFields({ how: "said-first" }, day, STARTED).tz).toBe("-480")
+    expect(
+      biteFields({ how: "said-first" }, { ...day, zone: 0 }, STARTED).tz
+    ).toBe("0")
+    expect(
+      biteFields({ how: "said-first" }, MOMENT, STARTED)
+    ).not.toHaveProperty("tz")
   })
 
   it("keeps the strip and context to one line home takes", () => {

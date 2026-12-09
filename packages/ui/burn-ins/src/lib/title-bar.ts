@@ -63,7 +63,7 @@ export const TitleBarParamsSchema = z
       .min(1),
   })
   .refine((p) => p.states[0]?.fromMs === 0, {
-    message: "the first state starts at 0 ms",
+    error: "the first state starts at 0 ms",
     path: ["states"],
   })
   .refine(
@@ -71,10 +71,10 @@ export const TitleBarParamsSchema = z
       p.states.every(
         (s, i) => i === 0 || s.fromMs > (p.states[i - 1]?.fromMs ?? 0)
       ),
-    { message: "each state starts after the one before", path: ["states"] }
+    { error: "each state starts after the one before", path: ["states"] }
   )
   .refine((p) => p.states.every((s) => s.counts.length === p.chips.length), {
-    message: "each state counts every chip",
+    error: "each state counts every chip",
     path: ["states"],
   })
 

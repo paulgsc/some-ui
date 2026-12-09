@@ -27,6 +27,15 @@ export function nextNudge(
   input: Omit<NudgeInput, "now" | "pageVisible">,
   from: Date
 ): ScheduledNudge | null {
+  // With Clock, only a planned hour nudges: none ahead, none to find.
+  if (input.clock?.planned.length === 0) return null
+  // With Clock, the first moment it may nudge too: a planned hour's window
+  // is shorter than the step, so leaving a few minutes into one still nudges.
+  if (input.clock != null) {
+    const soon = new Date(from.getTime() + MIN_DELAY_MS)
+    const decision = decideNudge({ ...input, now: soon, pageVisible: false })
+    if (decision.kind === "nudge") return { at: soon, decision }
+  }
   // Aligned to the step grid, so "the hour quiet hours end" lands on :00.
   const first = Math.ceil((from.getTime() + MIN_DELAY_MS) / STEP_MS) * STEP_MS
   for (let t = first; t <= from.getTime() + HORIZON_MS; t += STEP_MS) {

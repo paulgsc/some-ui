@@ -121,8 +121,17 @@ jobs:
           # nothing): the stand-in home is reached by IP, and the live
           # public data the app reads (GitHub's asks, the clips index)
           # cannot load into a picture on either build.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 192.0.2.1
+          # ANGLE over SwiftShader, as mobile-apk.yml's launch test runs:
+          # swiftshader_indirect wrapped colours outside sRGB instead of
+          # clamping them, so Mochi's cream (red 255.84) came out cyan in
+          # every picture (CAP1, #3792). The next step checks for it.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 192.0.2.1
           script: nix develop .#ci --command bash apps/mobile/snips/capture-apk.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/snips-apk" "$GITHUB_WORKSPACE/walks"
+      # CAP1 (#3792): no picture shows a theme colour the renderer wrapped
+      # rather than clamped. A finding fails the run, so the bundle job
+      # never takes these snips; the uploads below still run, to read them.
+      - name: Check the pictures for wrapped colours
+        run: nix develop .#ci --command pnpm --filter www exec tsx scripts/snips-wrapped.ts "$GITHUB_WORKSPACE/snips-apk" "$GITHUB_WORKSPACE/walks"
       # Retention: read by this run's bundle job, and by a person reading a
       # failed capture right after the run; a later look is a dispatch away.
       - name: Upload the APK half

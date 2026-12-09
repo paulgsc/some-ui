@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@some-ui/core-utils": "workspace:*",
+    "@some-ui/game-scenarios": "workspace:*",
     "@some-ui/shared": "workspace:*",
     "@some-ui/video-render": "workspace:*",
     "@some-ui/voice-capture": "workspace:*",

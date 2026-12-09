@@ -126,6 +126,29 @@ export function quarantine(
 }
 
 /**
+ * The values `quarantine` copied under `prefix`, from the first slot to the
+ * first empty one; none when storage throws.
+ */
+export function quarantined(
+  storage: KeyedStorage | null,
+  prefix: string
+): ReadonlyArray<string> {
+  const found: Array<string> = []
+  try {
+    for (
+      let held = storage?.getItem(`${prefix}1`) ?? null;
+      held !== null;
+      held = storage?.getItem(`${prefix}${found.length + 1}`) ?? null
+    ) {
+      found.push(held)
+    }
+  } catch {
+    return found
+  }
+  return found
+}
+
+/**
  * Reads `key` through `read`, which says what it could read of the value
  * (null for none of it). A value it could not read whole is copied aside
  * under `quarantinePrefix` first, never overwritten, so a bad write or an

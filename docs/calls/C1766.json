@@ -1,0 +1,15 @@
+{
+  "id": "C1766",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/observed.ts"],
+  "chose": "'Say it' is parsed rules-first on home into rows the owner confirms. A model is used only if the rules miss on real notes, only on home, and never a third party (the mandates: a third party may not hold the owner's personal data).",
+  "options": [
+    "rules first on home, confirm each row",
+    "a model on home from the start",
+    "a third-party speech or language API"
+  ],
+  "gray": "How a spoken note becomes a record decides what is kept and where, and no earlier call settles it.",
+  "undo": "Swap CLK9's parser for a model on home; the confirm step stays.",
+  "refs": ["#3703", "#3712"]
+}

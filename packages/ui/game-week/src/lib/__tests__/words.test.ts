@@ -41,6 +41,8 @@ const ON_HOME_SINCE = Date.UTC(2026, 9, 28, 12)
 
 const NONE = {
   notKept: 0,
+  saved: 0,
+  unread: { bites: 0, whole: 0 },
   waiting: 0,
   refused: 0,
   sending: true,
@@ -49,17 +51,23 @@ const NONE = {
 
 function everyPhrase(): Array<string> {
   const views = [0, 1, 2].flatMap((notKept) =>
-    [0, 1, 3].flatMap((waiting) =>
-      [0, 1, 2].flatMap((refused) =>
-        [true, false].flatMap((sending) =>
-          [0, 1, 12].map((count) =>
-            outboxLine({
-              notKept,
-              waiting,
-              refused,
-              sending,
-              onHome: count === 0 ? null : { count, since: ON_HOME_SINCE },
-            })
+    [0, 1, 2].flatMap((saved) =>
+      [0, 1, 2].flatMap((unread) =>
+        [0, 1, 3].flatMap((waiting) =>
+          [0, 1, 2].flatMap((refused) =>
+            [true, false].flatMap((sending) =>
+              [0, 1, 12].map((count) =>
+                outboxLine({
+                  notKept,
+                  saved,
+                  unread: { bites: unread, whole: unread === 2 ? 1 : 0 },
+                  waiting,
+                  refused,
+                  sending,
+                  onHome: count === 0 ? null : { count, since: ON_HOME_SINCE },
+                })
+              )
+            )
           )
         )
       )
@@ -83,7 +91,11 @@ function everyPhrase(): Array<string> {
     keptLine(4_200),
     ago(40_000),
     ago(150_000),
-    ...LINKS.flatMap((link) => [noOfferLine(link), noGamesLine(link)]),
+    ...LINKS.flatMap((link) => [
+      noOfferLine(link),
+      noGamesLine(link, "none"),
+      noGamesLine(link, "over"),
+    ]),
     gameLabel("SF", "SEA"),
     wantLine("SF"),
     ...Object.values(TIER_TITLES),
@@ -116,8 +128,20 @@ describe("the recorder's words", () => {
     expect(outboxLine({ ...none, waiting: 2, sending: null })).toBe(
       "2 bites wait on this phone."
     )
+    expect(outboxLine({ ...none, unread: { bites: 1, whole: 0 } })).toBe(
+      "This phone holds 1 bite it can't read. It stays here and doesn't go home."
+    )
+    expect(outboxLine({ ...none, unread: { bites: 0, whole: 1 } })).toBe(
+      "Part of this phone's record of bites can't be read. It stays here and doesn't go home."
+    )
     expect(outboxLine({ ...none, notKept: 2, waiting: 1 })).toBe(
-      "2 bites couldn't be kept on this phone yet. The app keeps trying while it's open. 1 bite waits on this phone until home has it."
+      "2 bites are held only while the app is open: closing it loses them. 1 bite waits on this phone until home has it."
+    )
+    expect(outboxLine({ ...none, notKept: 1, saved: 1 })).toBe(
+      "1 bite is held only while the app is open: closing it loses the bite. 1 bite is saved on this phone but isn't among your bites yet. It goes home once the app can add it."
+    )
+    expect(outboxLine({ ...none, saved: 2 })).toBe(
+      "2 bites are saved on this phone but aren't among your bites yet. They go home once the app can add them."
     )
   })
 
@@ -141,7 +165,12 @@ describe("the recorder's words", () => {
     expect(noOfferLine("away")).toBe(
       "Home is out of reach, so nothing is offered live. Say it first, or pick from every scenario. Your bites wait on this phone until home has them."
     )
-    expect(noGamesLine("not-following")).toMatch(/^Home isn't following games/)
+    expect(noGamesLine("not-following", "none")).toMatch(
+      /^Home isn't following games/
+    )
+    expect(noGamesLine("live", "over")).toBe(
+      "This week's games are over. A bite said now is kept as one about a game today."
+    )
     expect(gameLabel("SF", "SEA")).toBe("SEA at SF")
     expect([wantLine("SF"), wantLine(null)]).toEqual(["SF win", ""])
   })

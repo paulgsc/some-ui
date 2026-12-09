@@ -2,6 +2,7 @@ import type { FileRoutesByTo } from "@/routeTree.gen"
 
 import { hasAudience } from "@/lib/build-profile"
 import { CAST_WORDS } from "@/lib/cast/words"
+import { CLOCK_WORDS } from "@/lib/clock/words"
 import { VIEWER_BUILD } from "@/lib/data-mode"
 import type { Purpose } from "@/lib/purpose"
 import { offeredHere } from "@/lib/purpose"
@@ -30,6 +31,7 @@ export type WingId =
   | "studio"
   | "jobs"
   | "cast"
+  | "clock"
   | "operate"
   | "public"
 
@@ -136,6 +138,15 @@ export const WINGS: ReadonlyArray<Wing> = [
     web: null,
   },
   {
+    // CLK3 (#3706): the day planned as a guess, and what happened. The phone's alone.
+    id: "clock",
+    name: CLOCK_WORDS.wing.name,
+    job: CLOCK_WORDS.wing.job,
+    home: "/clock",
+    settings: null,
+    web: null,
+  },
+  {
     id: "operate",
     name: "Operate",
     job: "Lessons for every learner",
@@ -193,6 +204,31 @@ export const ROOMS: ReadonlyArray<Room> = [
   { id: "jobs", wing: "jobs", roots: ["/jobs"] },
   { id: "job-run", wing: "jobs", roots: ["/job-run"], nav: "Morning run" },
   { id: "cast", wing: "cast", roots: ["/cast"] },
+  {
+    id: "clock",
+    wing: "clock",
+    roots: ["/clock"],
+    tab: CLOCK_WORDS.tabs.today,
+  },
+  // CLK5 (#3708): beside Today, not under it, so each tab is current only on its own page.
+  {
+    id: "clock-week",
+    wing: "clock",
+    roots: ["/clock-week"],
+    tab: CLOCK_WORDS.tabs.week,
+  },
+  {
+    id: "clock-facts",
+    wing: "clock",
+    roots: ["/clock-facts"],
+    tab: CLOCK_WORDS.tabs.facts,
+  },
+  {
+    id: "clock-over-time",
+    wing: "clock",
+    roots: ["/clock-over-time"],
+    tab: CLOCK_WORDS.tabs.overTime,
+  },
   { id: "lessons", wing: "operate", roots: ["/lessons"], nav: "Lessons" },
   // Administration (#2357): offered from the home network's launcher and
   // front page (`lib/site-map`), not a sidebar, since Operate's web side is

@@ -68,14 +68,14 @@ export const StoryboardSchema = z
     (s) =>
       s.frames.every((f) => (f.by === "code") === f.said.trim().length > 0),
     {
-      message: "a frame's words are code's in full, or none",
+      error: "a frame's words are code's in full, or none",
       path: ["frames"],
     }
   )
   .refine(
     (s) => s.frames.every((f) => (f.by === "fill") === (f.kind === "section")),
     {
-      message: "the fill writes every section's words, and only those",
+      error: "the fill writes every section's words, and only those",
       path: ["frames"],
     }
   )
@@ -87,12 +87,12 @@ export const StoryboardSchema = z
           (f.kind === "section" || f.kind === "chapter")
       ),
     {
-      message: "a section or a chapter names its scene, and nothing else does",
+      error: "a section or a chapter names its scene, and nothing else does",
       path: ["frames"],
     }
   )
   .refine((s) => new Set(s.frames.map((f) => f.id)).size === s.frames.length, {
-    message: "two frames share an id",
+    error: "two frames share an id",
     path: ["frames"],
   })
 

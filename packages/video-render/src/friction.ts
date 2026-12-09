@@ -27,6 +27,8 @@
  */
 
 import { addDays, isoWeekMonday } from "@some-ui/core-utils"
+import type { Affordance } from "@some-ui/engagement"
+import { flowEnding, nextStep } from "@some-ui/engagement"
 import { z } from "zod"
 
 import type { Parsed } from "./cut-list"
@@ -139,10 +141,7 @@ export type FrictionRegistry = ReadonlyArray<{
     readonly surface: string
     readonly offer: string | null
     readonly places?: ReadonlyArray<{ readonly id: string }>
-    readonly flow?: {
-      readonly finishedAt: ReadonlyArray<string>
-      readonly partWayAt: ReadonlyArray<string>
-    }
+    readonly flow?: Affordance["flow"]
     readonly retired?: true
   }>
 }>
@@ -284,7 +283,6 @@ export function frictionOf(
         const wasSeen =
           measures.measuredDays > 0 &&
           seen.has(keyOf(pipeline.id, a.id, a.surface))
-        const inside = new Set(own.map((p) => p.id))
         return own.map((place, i): Friction["places"][number] => {
           const row = places.get(keyOf(pipeline.id, a.id, a.surface, place.id))
           const isLast = i === own.length - 1
@@ -294,11 +292,12 @@ export function frictionOf(
           const moved = isLast ? noData : counts(row?.movedOn ?? 0)
           const whole = measures.nextsBefore?.includes(a.surface) === true
           const out = (row?.nexts ?? [])
-            .filter((n) => !inside.has(n.next))
+            .filter((n) => nextStep(a, n.next) !== "within")
             .reduce((sum, n) => sum + n.left, 0)
           const went = whole ? counts(out) : noData
-          const finished = a.flow?.finishedAt.includes(place.id) ? went : noData
-          const partWay = a.flow?.partWayAt.includes(place.id) ? went : noData
+          const ending = flowEnding(a, place.id)
+          const finished = ending === "finished" ? went : noData
+          const partWay = ending === "part-way" ? went : noData
           const [shownMoved, shownFinished, shownPartWay] = beside(left, [
             moved,
             finished,

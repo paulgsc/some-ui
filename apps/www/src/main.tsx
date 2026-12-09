@@ -9,6 +9,7 @@ import { queryClient } from "@/providers/tanstack-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import ReactDOM from "react-dom/client"
 
+import { sweepDayTakes } from "@/lib/day-takes"
 import { seedDemo } from "@/lib/demo"
 import { bootDeviceBackend } from "@/lib/device-backend/boot"
 import { driveFiling } from "@/lib/drive-filing"
@@ -51,7 +52,7 @@ import.meta.glob(
 bootDeviceBackend()
 
 // Voice reflections, scene notes, grammar-lens takes, the shop's spoken
-// hunches, LeetType takes, Rust
+// hunches, days said for Clock, LeetType takes, Rust
 // Rounds' notes, the interview week's takes, Studio's idea takes and takes
 // with no scene, the notes on a video file, and their audio, each without
 // the other.
@@ -59,6 +60,7 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
   sweepOrphans()
   sweepLensTakes()
   sweepHunchTakes()
+  sweepDayTakes()
   sweepLeetypeTakes()
   sweepRustRoundsNotes()
   sweepInterviewTakes()

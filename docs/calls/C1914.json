@@ -1,0 +1,15 @@
+{
+  "id": "C1914",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": ["server:scripts/pr_gate.py"],
+  "chose": "PR gate fails a draft outright (DRAFT error added in look()), whatever its skipped runs say, as some-ui's CI Gate does.",
+  "options": [
+    "fail a draft outright",
+    "leave the gate pending on a draft",
+    "let the gate judge the skipped runs (a pass)"
+  ],
+  "gray": "A draft's PR gate shows red, not grey, so a draft list looks failing; and a red draft gate tells nothing about the code.",
+  "undo": "Drop draft_problem() from look() in scripts/pr_gate.py and the DRAFT constant (C1918 says how gate.yml's types go back).",
+  "refs": ["server#1412", "#2823", "server#1407"]
+}

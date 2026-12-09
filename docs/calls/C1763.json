@@ -1,0 +1,11 @@
+{
+  "id": "C1763",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/policy.ts"],
+  "chose": "The commute is refined from the timesheet's miles, never from phone location. Location would be a new permission and a Play declaration for personal data, and a Drive check-in already gives evidence of the commute.",
+  "options": ["from the timesheet's miles", "from phone GPS or location"],
+  "gray": "Which personal data Clock reads, and whether the APK asks for location, is a mandate-level choice no check settles.",
+  "undo": "Add a location source to the drive fact in a later story, with its permission and Play declaration.",
+  "refs": ["#3703", "#3710"]
+}

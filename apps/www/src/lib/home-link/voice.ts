@@ -14,8 +14,14 @@
  */
 import { useEffect, useSyncExternalStore } from "react"
 import { localStorageOrNull } from "@some-ui/core-utils"
-import type { OutboxPort, OutboxView, StoredBite } from "@some-ui/game-week"
+import type {
+  OutboxPort,
+  OutboxView,
+  StoredBite,
+  Unread,
+} from "@some-ui/game-week"
 
+import { dayTakesDesk } from "@/lib/day-takes"
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { phoneGameBites } from "@/lib/game-bites"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
@@ -29,14 +35,18 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import type { Unsendable, VoiceHomeState } from "@/lib/voice-home/model"
+import type {
+  Unsendable,
+  VoiceHomeState,
+  VoiceRefusal,
+} from "@/lib/voice-home/model"
 
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
 import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
-import { useLaneHome } from "./lanes"
+import { askLane, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
 import { candidates, storesRead } from "./voice-candidates"
@@ -109,6 +119,8 @@ export const voiceLane: Lane = {
     useSyncExternalStore(lens.subscribe, lens.getSnapshot)
     const hunches = hunchTakesDesk.phone().takes
     useSyncExternalStore(hunches.subscribe, hunches.getSnapshot)
+    const days = dayTakesDesk.phone().takes
+    useSyncExternalStore(days.subscribe, days.getSnapshot)
     const leetype = leetypeTakesDesk.phone().takes
     useSyncExternalStore(leetype.subscribe, leetype.getSnapshot)
     const ideas = ideaTakesDesk.phone()
@@ -176,6 +188,26 @@ export function useUnsendable(): Unsendable {
 }
 
 /**
+ * The voice notes home will never take, and the owner's way to try one again
+ * (GWB23): Settings' list reads this, never the record itself.
+ */
+export function useRefusals(): {
+  readonly refused: ReadonlyArray<VoiceRefusal>
+  readonly retry: (id: string) => void
+} {
+  const home = phoneVoiceHome()
+  const { refused } = useSyncExternalStore(home.subscribe, home.getSnapshot)
+  return {
+    refused,
+    // Tried again, it goes with the next send: ask for one now.
+    retry: (id): void => {
+      home.retry(id)
+      askLane(voiceLane)
+    },
+  }
+}
+
+/**
  * Sending voice notes home, and copying each new one, for as long as the
  * app shell is mounted.
  */
@@ -188,6 +220,7 @@ export function useVoiceHome(): KeptState {
  * What of the game bites is still only on this phone (`@some-ui/game-week`'s
  * `OutboxPort`), for the recorder to say in the person's terms: how many
  * the phone could not keep yet (held while the app is open), how many
+ * entries it couldn't read (kept aside on it), how many
  * home does not hold yet, how many home said it can't take (each stays on
  * this phone, its copy for home included), how many home holds instead
  * and since when, and whether this phone is paired with home, so they go.
@@ -195,27 +228,31 @@ export function useVoiceHome(): KeptState {
  */
 
 /**
- * The view from the bites not kept yet, the kept bites, what home
- * answered, and whether they are sent.
+ * The view from the bites not kept yet (held in memory only, or saved on
+ * the phone), the kept bites, what home answered, and whether they are
+ * sent.
  */
 export function outboxView(
-  notKept: number,
+  held: Pick<OutboxView, "notKept" | "saved">,
+  unread: Unread,
   bites: ReadonlyArray<StoredBite>,
   home: VoiceHomeState,
   sending: boolean | null
 ): OutboxView {
-  const held = new Set(home.held)
+  const homeHolds = new Set(home.held)
   const refused = new Set(home.refused.map(({ id }) => id))
   const since = bites.flatMap(({ homeSince }) =>
     homeSince === undefined ? [] : [homeSince]
   )
   return {
-    notKept,
+    notKept: held.notKept,
+    saved: held.saved,
+    unread,
     // A bite the record says home holds never waits, even if home's
     // answers here were lost.
     waiting: bites.filter(
       ({ id, homeSince }) =>
-        homeSince === undefined && !held.has(id) && !refused.has(id)
+        homeSince === undefined && !homeHolds.has(id) && !refused.has(id)
     ).length,
     refused: bites.filter(({ id }) => refused.has(id)).length,
     sending,
@@ -236,6 +273,9 @@ let last: OutboxView | null = null
 function sameView(a: OutboxView, b: OutboxView): boolean {
   return (
     a.notKept === b.notKept &&
+    a.saved === b.saved &&
+    a.unread.bites === b.unread.bites &&
+    a.unread.whole === b.unread.whole &&
     a.waiting === b.waiting &&
     a.refused === b.refused &&
     a.sending === b.sending &&
@@ -248,7 +288,8 @@ export const gameOutbox: OutboxPort = {
   getSnapshot(): OutboxView {
     const bites = phoneGameBites()
     const next = outboxView(
-      bites.unkept(),
+      { notKept: bites.unkept(), saved: bites.parked() },
+      bites.unread(),
       bites.getSnapshot(),
       phoneVoiceHome().getSnapshot(),
       sendsHome(pairing())

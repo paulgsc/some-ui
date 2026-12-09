@@ -110,6 +110,42 @@ by one `GET /voice-notes/on-drive` per 100 waiting takes, of their ids
 (`lib/home-link/on-drive.ts`), only under "Keep each until Drive has it
 too". Home never reaches Drive.
 
+JOBMAIL (#3789; the owner, 2026-12-08: the jobs routine reads my email for me,
+so that I see each job's status on the phone and never read a rejection)
+adds a third party a routine reads: **Gmail**, through the mail pass's Gmail connector (`packages/job-desk/MAIL.md`, a daily routine of its own),
+and only while that file's switch reads `on`.
+
+- **What it reads:** the owner's inbox, in that routine's session and its
+  model: Promotions-category mail, and mail since an application's digest
+  day that names the company of a pick the owner took and sent, in the last
+  120 days.
+- **What it trashes:** Promotions-category mail (never a starred message,
+  and never one whose sender, subject or text names the company of an
+  application the pass tracks: a pick the owner took and sent; none at all
+  on a day it couldn't read every application), and a reply
+  that rejects an application and names its role, only once the mailbox took
+  its outcome.
+  Single messages, never a thread, and to Gmail's trash, which keeps them 30
+  days. Nothing else is trashed, and it never replies, sends or labels.
+- **What leaves the mail:** one `outcome` file per reply it is sure of
+  (`some-ui.job-outcome/1`, `packages/job-desk/src/outcome.ts`): the
+  application's fingerprint, the outcome, the day and instant it was sent,
+  and a fixed note per outcome. It goes through the Jobs mailbox on
+  Cloudflare to home, which adds it to the application's record. No
+  subject, sender, person's name, quoted text or link leaves, in that file
+  or the pass's summary, which counts what it did and names
+  nothing.
+
+JOBMAIL-BRIEF (#3789; the owner, 2026-12-09: a brief on the company when a job
+waits on me, on the phone, never in email) adds no third party and no new
+data to one. The brief pass (`packages/job-desk/BRIEF.md`, a daily routine of
+its own, only while its switch reads `on`) reads, in its session and model,
+the mailbox's `outcome`, `decisions` and `brief` folders and the résumé, as
+the jobs run already does. Its web searches carry only a company's name and a
+role's title, both public. Its briefs and prep plans go through the Jobs
+mailbox to home, which keeps them; the owner's go or no-go and why stays in
+the Jobs record on home, and reaches the routine only in the decisions file.
+
 ## The two questions
 
 |                    | Asks                                       | Answers                                                                                                         |
@@ -952,7 +988,9 @@ note and stays when home refused it, and that a copy nothing names is swept
 (`lib/voice-home/__tests__/runtime.test.ts`); that a note counts as home's
 only once home answers with its SHA-256, that a replay counts as held, that
 other audio under its id or a field home won't take is a refusal kept and
-never sent again, and that a body home did not get or a forgotten phone
+never sent again unasked (the owner's Try again marks it to go once its store
+offers it again, and only the same audio is copied over its copy there, VO2
+in `lib/voice-home/model.ts`), and that a body home did not get or a forgotten phone
 refuses nothing (`home.test.ts`); and that the copies' store is reached only
 from the voice lane, a copy made only in `voice-copy.ts`, the watch started
 only from the lane's hook and the scene notes read for home only there
@@ -1184,13 +1222,15 @@ was silent, so the run ended as if all had gone.
 - _Claim:_ on a paired phone, the count Settings says waits
   (`voiceLane.useCounts`) is only notes this phone can still copy or send;
   one it can never send is named with why (`unsentLines`: gone from this
-  phone, as the Jobs notes let go before LG1 are), and a run whose copy pass left a
+  phone, as the Jobs notes let go before LG1 are; and each note home refused
+  is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
   fault, `fault`, before its lack of room, `room`), which `laneView` words.
 - _Family:_ every source state of a note: still on the phone; a Jobs note a
   Drive share carried, copied before or not; its audio gone; its
   copy refused by the shelf (no room), by storage that won't keep the record,
-  or by an error; and every outcome of the exchange after the pass (sent all,
+  or by an error; refused by home, of each refusal kind, tried again or
+  not; and every outcome of the exchange after the pass (sent all,
   home forgot the phone, home answered otherwise), with a run before it or
   none.
 - _Proof:_ `lib/home-link/__tests__/voice-copy.test.ts` (a Jobs note a Drive
@@ -1200,7 +1240,8 @@ was silent, so the run ended as if all had gone.
   run and stops waiting, no room fails the run and waits until it fits, a
   read that throws or storage that won't keep the record fails it as the
   phone's fault and the pass goes on, and a Jobs note whose audio is gone is
-  named gone; each before any run and after one);
+  named gone; each before any run and after one; and "VO2": a refused note
+  stays listed and is never named gone, tried again or not);
   `lib/voice-home/__tests__/model.test.ts` ("how a run ends after a copy pass
   (LA14)": every pair of note ends, with and without a gone note, against
   every exchange end); `lib/voice-home/__tests__/runtime.test.ts` (`copy`

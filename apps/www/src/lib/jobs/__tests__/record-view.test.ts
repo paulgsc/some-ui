@@ -19,13 +19,15 @@ const [PICK] = digest("2026-10-01").picks
 
 /** An application picked on `day` from `company`, standing by `course`. */
 function row(day: string, company: string, course: Course): Row {
+  const id = `${company}-${day}`
   const application: Application = {
+    via: "pick",
+    key: id,
     day,
-    pick: {
-      ...PICK,
-      id: `${company}-${day}`,
-      posting: { ...PICK.posting, company },
-    },
+    fingerprint: PICK.fingerprint,
+    company,
+    title: PICK.posting.title,
+    pick: { ...PICK, id, posting: { ...PICK.posting, company } },
     progress: { kind: "done", result: "submitted" },
     outcomes: [],
   }
@@ -73,7 +75,7 @@ describe("sortRows", () => {
     row("2026-10-09", "Cobalt", { kind: "unsent", result: "gave-up" }),
   ]
   const order = (sort: Parameters<typeof sortRows>[1]): ReadonlyArray<string> =>
-    sortRows(rows, sort).map((r) => r.application.pick.id)
+    sortRows(rows, sort).map((r) => r.application.key)
 
   it("sorts by the day sent, newest or oldest first", () => {
     expect(order("newest")).toEqual([

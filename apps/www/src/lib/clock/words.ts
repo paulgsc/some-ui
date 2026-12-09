@@ -1,0 +1,636 @@
+/**
+ * What Clock says (#3706, CLK3): every word its screens show, in one pure
+ * table (CLAUDE.md, "State in the person's terms"). Where a block came from
+ * is said as the owner knows it ("You said", "From your timesheet"), never
+ * as the model's names for it.
+ */
+import { assertNever, counted } from "@some-ui/core-utils"
+
+import type { Change } from "@/lib/clock/correct"
+import type { Effect } from "@/lib/clock/facts"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import type { Proposal } from "@/lib/clock/propose"
+import type { TunedParam } from "@/lib/clock/tune"
+import type { Kind, Minute, PracticeId, PredictorId } from "@/lib/clock/types"
+import type { Look } from "@/lib/clock/week"
+
+const KINDS: Readonly<Record<Kind, string>> = {
+  sleep: "Sleep",
+  work: "Work",
+  drive: "Drive",
+  leisure: "Leisure",
+  rest: "Rest",
+  appointment: "Appointment",
+  practice: "Practice",
+  other: "Something else",
+  unknown: "Don't remember",
+}
+
+const PRACTICES: Readonly<Record<PracticeId, string>> = {
+  topik: "TOPIK",
+  "rust-rounds": "Rust Rounds",
+  interview: "Interview",
+}
+
+/** Where a block came from, as its tag says it. */
+export type Source =
+  | "said"
+  | "recorded"
+  | "timesheet"
+  | "corrected"
+  | "shift"
+  | "schedule"
+  | "event"
+  | "guess"
+  | "planned"
+  | "skipped"
+  | "not-said"
+
+const SOURCES: Readonly<Record<Source, string>> = {
+  said: "You said",
+  recorded: "Recorded by the app",
+  timesheet: "From your timesheet",
+  corrected: "As you corrected it",
+  shift: "From your shift",
+  schedule: "From the NFL schedule",
+  event: "From what you added",
+  guess: "Clock's guess",
+  planned: "Planned practice",
+  skipped: "You skipped it",
+  "not-said": "Not said",
+}
+
+/** Why the phone didn't keep a record (`keepClockRecord`). */
+export type Refusal = "full" | "unwritable" | "too-long" | "malformed" | "taken"
+
+const REFUSED: Readonly<Record<Refusal, string>> = {
+  full: "This phone keeps no more of what you tell Clock. What you typed is still here.",
+  unwritable:
+    "This phone couldn't save it just now. What you typed is still here: try Save again.",
+  "too-long":
+    "That note is longer than Clock keeps. Shorten it and save again.",
+  malformed: "Clock couldn't keep that as it is. What you typed is still here.",
+  taken:
+    "Clock couldn't keep it just now. What you typed is still here: try Save again.",
+}
+
+const LOOK_WORDS: Readonly<Record<Look, string>> = {
+  practice: "Practice done",
+  said: "What you said",
+  fact: "Fixed: a shift, the drive, a game, an appointment",
+  guess: "Clock's guess",
+  planned: "Practice planned",
+  skipped: "Skipped",
+  "not-said": "Not said",
+  free: "Free",
+}
+
+const lower = (text: string): string =>
+  text.charAt(0).toLowerCase() + text.slice(1)
+
+/** What was said, by its practice when it is practice. */
+const saidAs = (kind: Kind, practice: PracticeId | undefined): string =>
+  practice === undefined ? KINDS[kind] : PRACTICES[practice]
+
+/** One thing a correction changes, as its preview says it before Save, its times as `hm` writes them. */
+function change(c: Change, hm: (m: Minute) => string): string {
+  switch (c.k) {
+    case "empty": {
+      return "The end has to be after the start."
+    }
+    case "shift": {
+      return `This corrects the day's shift to ${hm(c.span.from)}–${hm(c.span.until)}.`
+    }
+    case "stays": {
+      return `${PRACTICES[c.practice]} at ${hm(c.from)} stays as the app recorded it.`
+    }
+    case "replaces": {
+      return `This replaces what you said here (${saidAs(c.was.kind, c.was.practice)}).`
+    }
+    case "covers": {
+      return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`
+    }
+    case "drops": {
+      return `Clock's guess of ${lower(c.guess.label)} ${hm(c.guess.from)}–${hm(c.guess.until)} is dropped, since you gave the ${c.guess.side === "after" ? "end" : "start"}.`
+    }
+    case "takes-in": {
+      return `The ${length(c.guess.until - c.guess.from)} of ${lower(c.guess.label)} left ${c.guess.side} it is taken in.`
+    }
+    default: {
+      return assertNever(c)
+    }
+  }
+}
+
+/** What adding an appointment or errand does to its day, as the sheet says it before Add. */
+function effect(e: Effect, hm: (m: Minute) => string): string {
+  switch (e.k) {
+    case "empty": {
+      return "The end has to be after the start."
+    }
+    case "covers-shift": {
+      return "It takes the whole shift: Clock counts no work then. Correct the shift if that's not right."
+    }
+    case "work-after": {
+      return `The shift starts after it, at ${hm(e.at)}.`
+    }
+    case "work-stops": {
+      return e.resumes === null
+        ? `The shift stops at ${hm(e.at)}. Correct the shift if that's not right.`
+        : `The shift stops at ${hm(e.at)} and picks up again at ${hm(e.resumes)}. Correct the shift if you're not going back.`
+    }
+    case "whole-day": {
+      return `Clock will guess the rest of that day (${hm(e.span.from)}–${hm(e.span.until)}) is taken, so it plans no practice then.`
+    }
+    case "around": {
+      return e.before === e.after
+        ? `Clock will guess about ${length(e.before)} either side is taken.`
+        : `Clock will guess about ${length(e.before)} before and ${length(e.after)} after are taken.`
+    }
+    case "errand": {
+      return "An errand takes just its own time: Clock guesses nothing around it."
+    }
+    default: {
+      return assertNever(e)
+    }
+  }
+}
+
+/** Each guess Clock makes, named, with its rule as the policy sets it now. */
+function guesses(
+  p: ClockPolicy,
+  hm: (m: Minute) => string
+): ReadonlyArray<{
+  readonly predictor: PredictorId
+  readonly name: string
+  readonly rule: string
+}> {
+  const appt = p.around.appointment
+  const weekdays = [
+    "Mondays",
+    "Tuesdays",
+    "Wednesdays",
+    "Thursdays",
+    "Fridays",
+    "Saturdays",
+    "Sundays",
+  ]
+  return [
+    {
+      predictor: "sleep",
+      name: "How long you sleep",
+      rule: `${length(p.sleep.workdayMinutes)} before a work day, ${length(p.sleep.offMinutes)} before a day off`,
+    },
+    {
+      predictor: "windDown",
+      name: "Winding down after work",
+      rule: `${length(p.windDownMinutes)} after you get home from a shift`,
+    },
+    {
+      predictor: "around",
+      name: "Around games and appointments",
+      rule: `Games: ${length(p.around.game.before)} before and ${length(p.around.game.after)} after. Appointments: ${length(appt.before)} either side, or the whole day for a ${appt.wholeDay.join(" or ")}`,
+    },
+    {
+      predictor: "shows",
+      name: "Shows you watch",
+      rule:
+        p.shows.length === 0
+          ? "None"
+          : p.shows
+              .map(
+                (s) =>
+                  `${s.label}, ${weekdays[s.weekday] ?? ""} at ${hm(s.from)}`
+              )
+              .join("; "),
+    },
+  ]
+}
+
+/** How far off one number ran, `by` minutes either way, as a sentence about the owner (CLK11). */
+function ranOff(param: TunedParam, by: number): string {
+  const x = length(Math.abs(by))
+  const more = by > 0
+  switch (param) {
+    case "sleep.workdayMinutes": {
+      return `You sleep about ${x} ${more ? "more" : "less"} than guessed before work days`
+    }
+    case "sleep.offMinutes": {
+      return `You sleep about ${x} ${more ? "more" : "less"} than guessed before days off`
+    }
+    case "sleep.offWake": {
+      return `You get up about ${x} ${more ? "later" : "earlier"} than guessed on days off`
+    }
+    case "windDownMinutes": {
+      return `You wind down about ${x} ${more ? "longer" : "less"} than guessed after work`
+    }
+    default: {
+      return assertNever(param)
+    }
+  }
+}
+
+/** What one number is, at `value`, as Clock would guess it. */
+function guessedAs(
+  param: TunedParam,
+  value: number,
+  hm: (m: Minute) => string
+): string {
+  switch (param) {
+    case "sleep.workdayMinutes": {
+      return `${length(value)} of sleep before work days`
+    }
+    case "sleep.offMinutes": {
+      return `${length(value)} of sleep before days off`
+    }
+    case "sleep.offWake": {
+      return `getting up at ${hm(value)} on days off`
+    }
+    case "windDownMinutes": {
+      return `${length(value)} winding down after work`
+    }
+    default: {
+      return assertNever(param)
+    }
+  }
+}
+
+/** Each number, named as Facts says how close it ran. */
+const NEAR: Readonly<Record<TunedParam, string>> = {
+  "sleep.workdayMinutes": "Sleep before work days",
+  "sleep.offMinutes": "Sleep before days off",
+  "sleep.offWake": "Getting up on days off",
+  windDownMinutes: "Winding down",
+}
+
+/** How close one number ran lately, as Facts says it under its guess. */
+function lately(param: TunedParam, by: number | null, least: number): string {
+  if (by === null) return `${NEAR[param]}: not enough said lately to tell.`
+  if (Math.abs(by) < least) return `${NEAR[param]}: close to the guess lately.`
+  return `Lately: ${lower(ranOff(param, by))}.`
+}
+
+/** How long, as the owner reads it: "4 h", "45 min", "1 h 30 min". */
+function length(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${String(m)} min`
+  return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m)} min`
+}
+
+export const CLOCK_WORDS = {
+  /** The wing's name and what you come in for. */
+  wing: {
+    name: "Clock",
+    job: "Your day as Clock guessed it, the practice it planned, and what happened",
+  },
+  kind: (kind: Kind): string => KINDS[kind],
+  practice: (practice: PracticeId): string => PRACTICES[practice],
+  /** The kinds the Now sheet offers, in its order. */
+  kinds: [
+    "rest",
+    "leisure",
+    "practice",
+    "work",
+    "drive",
+    "appointment",
+    "sleep",
+    "other",
+  ] as const satisfies ReadonlyArray<Kind>,
+  practices: [
+    "topik",
+    "rust-rounds",
+    "interview",
+  ] as const satisfies ReadonlyArray<PracticeId>,
+  source: (source: Source): string => SOURCES[source],
+  length,
+  day: {
+    today: "Today",
+    yesterday: "Yesterday",
+    tomorrow: "Tomorrow",
+    pagerLabel: "days",
+  },
+  now: {
+    label: "Now",
+    nothing: "Not said",
+    since: (what: string, at: string): string => `${what}, since ${at}`,
+    recording: (practice: string): string => `${practice}, recording`,
+    fact: (what: string, from: string): string => `${what} · ${from}`,
+    hint: "Tap to say what you're doing, and since when",
+  },
+  notSaid: (minutes: number, spans: ReadonlyArray<string>, more: boolean) =>
+    `${length(minutes)} not said · ${spans.join(", ")}${more ? "…" : ""}`,
+  plan: {
+    line: (
+      today: boolean,
+      done: number,
+      skipped: number,
+      planned: number
+    ): string =>
+      `Practice ${today ? "today" : "that day"}: ${String(done)} done${
+        skipped > 0 ? `, ${String(skipped)} skipped` : ""
+      } · ${String(planned)} planned`,
+    version: (v: number, at: string): string =>
+      `Plan version ${String(v)}, made ${at}`,
+    none: "No plan was kept that day.",
+    /** Today, before its plan is kept: the one Clock would make now. */
+    unkept: "Today's plan as Clock would make it now",
+    refused:
+      "Clock couldn't keep today's plan on this phone, so it shows the plan it would make now.",
+    ahead: (day: string): string =>
+      `${day} is Clock's guess and plan. It is kept when the day comes.`,
+    factsChanged:
+      "What's fixed for later today changed: a shift, a day off, an appointment or an errand.",
+    replan: "Re-plan the rest of today",
+    replanned: (at: string): string => `Re-planned from ${at}.`,
+    notReplanned:
+      "Clock couldn't keep the new plan on this phone, so the plan stays as it was.",
+  },
+  free: "Free",
+  /** Planned practice the owner skipped, and why if they said. */
+  skipped: (practice: string, why: string): string =>
+    why === "" ? `${practice} skipped` : `${practice} skipped · ${why}`,
+  timeline: {
+    label: "The day, hour by hour",
+    nowMark: (at: string): string => `Now ${at}`,
+  },
+  heldUp: {
+    title: (today: boolean): string =>
+      today ? "How today's plan held up" : "How the plan held up",
+    asPlanned: (minutes: number): string =>
+      `${length(minutes)} went as Clock guessed`,
+    different: (n: number): string =>
+      `${counted(n, "stretch", "stretches")} went differently`,
+    notSaid: (minutes: number): string => `${length(minutes)} not said`,
+    practice: (done: number, planned: number): string =>
+      `Practice: ${String(done)} of ${String(planned)} planned hours done`,
+  },
+  sheet: {
+    title: "What are you doing now?",
+    since: "Since",
+    ago: [
+      { label: "just now", minutes: 0 },
+      { label: "15 min ago", minutes: 15 },
+      { label: "30 min ago", minutes: 30 },
+      { label: "1 h ago", minutes: 60 },
+      { label: "2 h ago", minutes: 120 },
+    ],
+    which: "Which practice",
+    note: "Note",
+    notePlaceholder: "couch, laundry, a walk…",
+    left: (n: number): string => `${counted(n, "character")} left`,
+    save: "Save",
+    cancel: "Cancel",
+    pickFirst: "Pick what you're doing first.",
+    saved: (what: string, at: string): string => `Now: ${what}, since ${at}`,
+  },
+  /** The kinds a correction offers: the Now sheet's, and Don't remember (C1762). */
+  answers: [
+    "rest",
+    "leisure",
+    "practice",
+    "work",
+    "drive",
+    "appointment",
+    "sleep",
+    "other",
+    "unknown",
+  ] as const satisfies ReadonlyArray<Kind>,
+  /** A time a picker offers; one before the day's midnight, or after the next, says so. */
+  time: (at: string, dayBefore: boolean, dayAfter = false): string =>
+    dayBefore ? `${at} (day before)` : dayAfter ? `${at} (next day)` : at,
+  /** The wing's tabs (CLK5). */
+  tabs: { today: "Today", week: "Week", facts: "Facts", overTime: "Over time" },
+  /** The Over time tab (CLK5): does planning help? */
+  overTime: {
+    title: "Over time",
+    question: "Does planning help?",
+    about:
+      'Practice sessions a week: done in a planned hour, and done at another time. "Before" is the week before Clock planned anything.',
+    before: "Before",
+    week: (monday: string): string => `Week of ${monday}`,
+    inPlan: "In a planned hour",
+    other: "At another time",
+    tally: (done: number, planned: number, before: boolean): string =>
+      before
+        ? `${counted(done, "session")}`
+        : `${counted(done, "session")} · ${counted(planned, "hour")} planned`,
+    skipped: (n: number): string => `${counted(n, "hour")} skipped`,
+    none: "Nothing yet: weeks show here once Clock has kept a day's plan.",
+    guesses: "How close the guesses were",
+    guessesAbout:
+      "Shows once Clock has learned from what you've said, guess by guess.",
+  },
+  /** The Facts tab (CLK5): what Clock knows, and how it guesses. */
+  facts: {
+    title: "Facts",
+    about: "What Clock knows, and how it guesses",
+    shifts: "Work shifts",
+    shiftsAbout:
+      "Clock plans around the shifts you give here. Tap a day to give its shift or mark it off.",
+    week: (offset: number): string =>
+      offset === 0 ? "This week" : "Next week",
+    shift: (from: string, until: string): string => `${from}–${until}`,
+    off: "Off",
+    drive: "Drive",
+    driveAbout: (minutes: number): string =>
+      `${length(minutes)} each way, before and after each shift.`,
+    games: "Games",
+    game: (label: string, when: string, kickoff: string): string =>
+      `${label}, ${when}, kickoff ${kickoff}`,
+    noGames: "None ahead.",
+    events: "Appointments and errands",
+    event: (kind: string, when: string, from: string, until: string): string =>
+      `${kind} · ${when} ${from}–${until}`,
+    noEvents: "None coming up.",
+    unnamed: "(no name)",
+    add: "Add an appointment or errand",
+    remove: "Remove",
+    removeOne: (what: string): string => `Remove ${what}`,
+    removed: (what: string): string => `Removed ${what}`,
+    undo: "Undo",
+    restored: (what: string): string => `${what} is back`,
+    guesses: "How Clock guesses",
+    guessesAbout:
+      "Nothing to fill in. Each guess and its rule, and how far off it has run lately, from what you've said over the last few weeks.",
+    guess: guesses,
+    /** How close one number ran lately (CLK11). */
+    lately,
+    /** Guesses Clock doesn't measure, and why, in a line; null for one it measures. */
+    unlearned: {
+      sleep: null,
+      windDown: null,
+      around:
+        "Games and appointments come too seldom for Clock to tell how far off this runs.",
+      shows: "A show's time is the broadcast's, so there's nothing to learn.",
+    } satisfies Readonly<Record<PredictorId, string | null>>,
+    /** A move Clock proposes, as the owner reads it before answering. */
+    proposal: (p: Proposal, hm: (m: Minute) => string): string =>
+      `${ranOff(p.param, p.bias)}, ${String(p.weeks)} weeks running. Guess ${guessedAs(p.param, p.to, hm)} instead of ${guessedAs(p.param, p.from, hm)}?`,
+    accept: "Accept",
+    notNow: "Not now",
+    accepted: (p: Proposal, hm: (m: Minute) => string): string =>
+      `Clock now guesses ${guessedAs(p.param, p.to, hm)}. Plans made from now on use it; the ones already made stay as they were.`,
+    declined: (p: Proposal, hm: (m: Minute) => string): string =>
+      `Clock keeps guessing ${guessedAs(p.param, p.from, hm)}. It won't ask again while this run of weeks lasts. If a week breaks the run and it runs off again, it will.`,
+  },
+  /** A day's shift, from Facts (CLK5, CLK12). */
+  shiftSheet: {
+    title: (day: string): string => `Shift on ${day}`,
+    start: "Start",
+    end: "End",
+    save: "Save",
+    off: "Day off",
+    cancel: "Cancel",
+    saved: (day: string): string => `Shift saved for ${day}`,
+    offSaved: (day: string): string => `${day} marked as a day off`,
+  },
+  /** Adding an appointment or errand, from Facts (CLK5). */
+  eventSheet: {
+    title: "Add an appointment or errand",
+    appointment: "Appointment",
+    errand: "Errand",
+    what: "What",
+    whatPlaceholder: "Dentist, haircut, groceries…",
+    day: "Day",
+    from: "From",
+    to: "To",
+    effect,
+    add: "Add",
+    cancel: "Cancel",
+    added: (when: string): string => `Added for ${when}`,
+  },
+  /** The Week tab (CLK5): seven days of hours. */
+  week: {
+    title: (offset: number): string =>
+      offset === 0 ? "This week" : offset > 0 ? "Next week" : "Last week",
+    range: (from: string, until: string): string => `${from} – ${until}`,
+    hint: "Solid is what happened or is fixed, hatched is Clock's guess, coloured is practice done and outlined is practice planned. Tap a day to open it, or an hour to see what's there.",
+    look: (look: Look): string => LOOK_WORDS[look],
+    session: "A practice session started",
+    tapHour: "Tap an hour to see what's there.",
+    hour: (when: string, label: string, from: string): string =>
+      from === "" ? `${when}: ${label}` : `${when}: ${label} (${lower(from)})`,
+    pagerLabel: "weeks",
+    key: "Key",
+  },
+  /** "What happened here?", from a tap on any block before now (CLK4). */
+  correct: {
+    title: "What happened here?",
+    showing: (label: string, tag: string): string =>
+      tag === "" ? `Now showing: ${label}` : `Now showing: ${label} (${tag})`,
+    from: "From",
+    to: "To",
+    note: "Note",
+    notePlaceholder: "e.g. groceries, couch, left work early",
+    shiftHint: "Keeping it as Work with new times corrects this day's shift.",
+    skipInstead: (practice: string): string =>
+      `${practice} was planned: I skipped it`,
+    change,
+    save: "Save",
+    cancel: "Cancel",
+    saved: (what: string, from: string, until: string): string =>
+      `Saved: ${what} ${from}–${until}`,
+    shiftSaved: (from: string, until: string): string =>
+      `Shift corrected: ${from}–${until}`,
+  },
+  /** Practice an app recorded: its own record, shown as it is. */
+  recorded: {
+    title: (practice: string, from: string, until: string): string =>
+      `${practice}, ${from}–${until}`,
+    about: (practice: string): string =>
+      `Recorded by ${practice} itself. It's the app's own record, so it stays as it is.`,
+    close: "Close",
+  },
+  skip: {
+    title: (practice: string, at: string | null): string =>
+      at === null ? `Skip ${practice}?` : `Skip ${practice} at ${at}?`,
+    ask: "Why? It helps see when planning works and when it doesn't.",
+    reasons: [
+      "Too tired",
+      "No time",
+      "Didn't feel like it",
+      "Something came up",
+      "Did other practice",
+    ],
+    own: "Or in your words",
+    ownPlaceholder: "optional",
+    save: "Skip it",
+    cancel: "Cancel",
+    saved: (practice: string): string => `${practice} skipped`,
+    ahead: (label: string): string =>
+      `${label} hasn't happened yet. You can skip it now.`,
+  },
+  unskip: {
+    about:
+      "You skipped this planned practice. It counts as skipped, not as not done.",
+    undo: "Undo the skip",
+    close: "Close",
+    done: "Skip undone",
+  },
+  /** Fill in: the day's gaps as unticked lines (CLK4). */
+  fill: {
+    open: "Fill in ›",
+    title: "What happened in the gaps?",
+    hint: "Nothing is saved unless you tick it. Each line shows Clock's guess: tick it if that's right, or change the times or what it was first.",
+    tick: "Save this line",
+    what: "What",
+    skipped: (practice: string): string =>
+      `Skipped ${practice} (say why in the note)`,
+    practice: (practice: string): string => `Practice: ${practice}`,
+    guessed: (label: string): string => `Clock guessed: ${label}`,
+    planned: (practice: string): string => `${practice} was planned`,
+    noGuess: "Clock had no guess here",
+    notePlaceholder: (skip: boolean): string =>
+      skip ? "why you skipped it, if you like" : "optional",
+    save: "Save ticked lines",
+    notNow: "Not now",
+    saved: (n: number): string =>
+      n === 0 ? "Nothing ticked, nothing saved" : `Saved ${counted(n, "line")}`,
+    none: "Nothing before now is left unsaid.",
+    /** Ticked lines that can't be kept as they stand: an end before the start, or a skip no longer over the planned hour. */
+    unsaved: (saved: number, unsaved: number): string =>
+      `${saved === 0 ? "" : `Saved ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be saved as ${unsaved === 1 ? "it stands" : "they stand"}: check ${unsaved === 1 ? "its" : "their"} times.`,
+  },
+  /** A day said aloud (CLK9): Say your day, and Here's what I heard. */
+  said: {
+    title: "Say your day",
+    hint: "Say what you slept, worked, drove or practised. Home hears it, and you choose what Clock keeps.",
+    say: "Say it",
+    full: "This phone keeps no more days said. Each one home has is kept there.",
+    open: (at: string): string => `What you said at ${at}`,
+    waiting: "Home is hearing it…",
+    held: "Home has it and hasn't heard it yet.",
+    going: "It hasn't reached home yet.",
+    failed: "Home couldn't say what it heard just now.",
+    unheard: "Home couldn't make out words in it.",
+    askAgain: "Ask again",
+    sheetTitle: "Here's what I heard",
+    nothing: "Home heard nothing it could put on your day.",
+    unread: "I didn't catch:",
+    tick: "Keep this",
+    kept: "Kept",
+    from: "From",
+    until: "Until",
+    which: "Which practice",
+    span: (what: string, from: string | null, until: string | null): string =>
+      from === null
+        ? `${what} until ${until ?? "?"}`
+        : until === null
+          ? `${what} from ${from}`
+          : `${what} ${from}–${until}`,
+    minutes: (what: string, minutes: number): string =>
+      `${what}, ${counted(minutes, "minute")}`,
+    shift: (from: string, until: string): string =>
+      `Your shift ${from}–${until}`,
+    now: (what: string, from: string): string => `${what} since ${from}`,
+    needs: "Give what's missing to keep it.",
+    order: "Its end comes before its start: check its times.",
+    saved: (n: number): string =>
+      n === 0 ? "Nothing ticked, nothing kept" : `Kept ${counted(n, "line")}`,
+    unsaved: (saved: number, unsaved: number): string =>
+      `${saved === 0 ? "" : `Kept ${counted(saved, "line")}. `}${counted(unsaved, "ticked line")} can't be kept as ${unsaved === 1 ? "it stands" : "they stand"}: give what's missing, or check the times.`,
+  },
+  /** Why something said wasn't kept; what was typed stays in its field. */
+  notKept: (why: Refusal): string => REFUSED[why],
+} as const

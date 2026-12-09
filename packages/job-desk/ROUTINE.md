@@ -229,7 +229,8 @@ Record both commits in `evidence`, and the some-ui commit as each build's
 ## 2. What I said since the last run
 
 **When home's index stands (§0.5)**, it has done this section's bookkeeping,
-and nothing below is downloaded or compared to work it out:
+and nothing below is downloaded or compared to work it out, but for the
+rubric's calibration (below), which reads every file on every run:
 
 - **What is new** is its `new`: each decisions file (`new.decisions`) and
   scouts file (`new.scout`) that no digest names in `read`. Fetch each from
@@ -389,16 +390,18 @@ For each new file:
      pick's `dontClaim`, or a phone number or address. A pick no longer open
      gets no redraft: say so in the summary.
    - **Debriefs and outcomes:** how applying went and what came of it. Report
-     them in the summary. A debrief's `result` is always there, but its
+     the debriefs in the summary, and of the outcomes only those that wait
+     on me (a reply, a screen, an interview, an offer). Never name or count
+     a rejection there: a rejection is kept, never put in front of me (the
+     owner, 2026-12-08; `docs/calls/C1896.json`). A debrief's `result` is
+     always there, but its
      `minutes` and `friction` may be `null`: I ended it in one tap and didn't
      say. Leave those out of any count or average and say how many went
-     unsaid; never read a missing one as zero minutes or as smooth. Once
-     there are 30 or more outcomes, compare them with
-     the odds each pick was given and say in the summary whether the rubric
-     reads high or low. Don't change the rubric yourself.
+     unsaid; never read a missing one as zero minutes or as smooth.
      An outcome named in any file's `withdrawals` (by its `id`) was taken
      back: said by mistake, or no longer standing. Leave it out of every
-     count and comparison, and say in the summary which were withdrawn.
+     count and comparison. Say in the summary which were withdrawn, but
+     never a withdrawn rejection.
 
 A pick is known by its fingerprint (each entry also names the digest day it
 came from). When a later decisions file restates a pick, I changed my mind:
@@ -407,6 +410,22 @@ the newest entry is the decision that stands.
 A posting picked in any earlier digest, or named in any decisions file, is
 never picked again, unless a disagreement brought it back. With home's index
 (above), those are the fingerprints in its `picked`.
+
+**The rubric's calibration.** On every run, whether or not a new file came
+in and whether or not home's index stands, count the outcomes so far, all
+of them on one scope: read every decisions file the mailbox holds (listed
+from `after=0` as above, Drive's `Decisions/` for one it archived, as
+`MAIL.md` step 2 reads them), for their outcomes and their `withdrawals`,
+and the mailbox's `outcome` folder, listed the same way, for those the mail
+pass read, which no decisions file carries (a withdrawal of one is in a
+decisions file like any other). Home doesn't archive outcomes yet
+(JOBMAIL-SRV, #3789), and the run can neither list nor ask back an archived
+one, so a change that has home archive them changes this paragraph first. Leave out every withdrawn outcome, and count an application's outcomes of
+one kind once (the mail pass can read two rejection emails about one job). Once there are 30 or more, compare
+them with the odds each pick was given, by track and by each score §5 gave
+it, and say in the summary, in words, whether the rubric reads high or low
+and where, never how many were rejected. Fewer than 30 say nothing yet, and
+one outcome never moves a pick. Don't change the rubric yourself.
 
 ### Home's transcripts
 
@@ -977,7 +996,7 @@ so it is written even when nothing else was. The shape is `JobsRunSchema` in
 End with: the queue (each open pick with its digest day, which postings
 closed, each pick that lapsed, and each track's free slots); each pick with its track, scores and
 résumé; the PR this run opened, or why it opened none; how many postings
-were set aside, by reason; what each new decisions file and voice note said;
+were set aside, by reason; what each new decisions file and voice note said (no rejection: §2);
 each redraft, by its pick, or why a fit note got none; each
 scout's verdict; the calibration note, once there are enough outcomes; the
 mailbox (whether the digest was added, was already there or was refused, and

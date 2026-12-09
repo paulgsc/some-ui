@@ -15,10 +15,28 @@ import { DEFAULT_MODE, isModeId } from "./modes"
  * it (ms since the epoch) once it does. The record stays when its sound has
  * left for home (#2080).
  */
-export type StoredBite = KeptBite & { readonly homeSince?: number }
+export type StoredBite = KeptBite & {
+  readonly homeSince?: number
+  /**
+   * When the store noted it on its way home, its hold run out (GWB25): at
+   * whichever of the store's steps comes first once it has (its wake, a
+   * launch, a retry, any write, a release). From then on it stays on its
+   * way, whatever the clock.
+   */
+  readonly wentAt?: number
+}
 
 /** What became of an answer: noted, or too late, the bite already on its way. */
 type AmendOutcome = "noted" | "on-its-way"
+
+/**
+ * Where a bite `keep` resolved: kept, or saved on this phone with its audio
+ * but not yet among its bites (storage refused it), the store trying again.
+ */
+export type KeepOutcome = "kept" | "saved"
+
+/** What became of an Undo: thrown away, or too late, the bite already on its way. */
+export type UndoOutcome = "undone" | "on-its-way"
 
 /**
  * Where bites wait on the phone until home holds them (GW3). Calls run in
@@ -34,10 +52,11 @@ type AmendOutcome = "noted" | "on-its-way"
 export type BiteStore = {
   /**
    * Keeps `bite` and its audio, both or neither, held back until
-   * `bite.holdUntil`. Rejects when it could not, and holds the bite to try
-   * again.
+   * `bite.holdUntil`. Resolves `"saved"` when it could only save them on
+   * this phone, and rejects when it could not even do that, the bite held
+   * in memory only; either way it holds the bite and tries again.
    */
-  keep: (bite: KeptBite, audio: Blob) => Promise<void>
+  keep: (bite: KeptBite, audio: Blob) => Promise<KeepOutcome>
   /**
    * Says again what a held-back bite is about, held back until `holdUntil`.
    * Resolves `"on-its-way"`, changing nothing, once the bite is no longer
@@ -50,8 +69,12 @@ export type BiteStore = {
   ) => Promise<AmendOutcome>
   /** Lets a held-back bite start on its way home now. */
   release: (id: string) => Promise<void>
-  /** Throws a held-back bite away; rejects once it is no longer held back. */
-  undo: (id: string) => Promise<void>
+  /**
+   * Throws a held-back bite away. Resolves `"on-its-way"`, changing nothing,
+   * once the bite is no longer held back; rejects, changing nothing, when
+   * the phone wouldn't let it go.
+   */
+  undo: (id: string) => Promise<UndoOutcome>
   /** A kept bite's audio while this phone has it; null once it has gone. */
   audio: (id: string) => Promise<Blob | null>
   /** Every bite kept on this phone, of every game, home's or not yet. */
@@ -62,13 +85,29 @@ export type BiteStore = {
   subscribe: (listener: () => void) => () => void
 }
 
+/**
+ * What of the record of bites this build couldn't read, kept aside on this
+ * phone and never sent: bites in a shape it doesn't know (a newer build's),
+ * and whole copies it can't read at all (a write cut short), whose bites
+ * can't be counted.
+ */
+export type Unread = { readonly bites: number; readonly whole: number }
+
 /** What of the kept bites is still only on this phone, in the person's terms. */
 export type OutboxView = {
   /**
-   * Recorded here but not kept yet: the phone's storage refused them, and
-   * the app holds them and tries again while it is open.
+   * Recorded here but not kept yet, held only in the app's memory: the
+   * phone refused them, so closing the app loses them. The app tries
+   * again while it is open.
    */
   readonly notKept: number
+  /**
+   * Saved on this phone with their audio, not yet among its bites: storage
+   * refused them, and the app tries again. They don't go home until then.
+   */
+  readonly saved: number
+  /** What of this phone's record of bites the app couldn't read, kept aside on it. */
+  readonly unread: Unread
   /** Kept here, not yet held by home. */
   readonly waiting: number
   /** Home said it can't take these; each stays on this phone. */

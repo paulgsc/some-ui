@@ -601,7 +601,7 @@ In the `CLAUDE.md` "Gray-area invariants" shape.
 >   activity (`MainActivity`), `MainActivity.java` and its launcher
 >   intent-filter in `android/app/src/main/AndroidManifest.xml`; the wings'
 >   launcher icons (`WingPractice`, `WingSelf`, `WingStudio`, `WingJobs`,
->   `WingCast`), their `<activity-alias>` entries in that manifest,
+>   `WingCast`, `WingClock`), their `<activity-alias>` entries in that manifest,
 >   `MainActivity`'s wing table and `apps/www/src/lib/wings/`.
 > - _Scope:_ `apps/mobile/review/policy.json`, the code listed above, and
 >   those library declarations.
@@ -775,7 +775,14 @@ OS delivers the nudge as a **scheduled local notification**
 - **Coming back:** a nudge whose time has passed becomes the cooldown, and a
   pending one is cancelled, because sessions or preferences may be about to
   change.
-- **Tapping it:** the app opens the session it names.
+- **Tapping it:** the app opens the session it names, or, for a Clock hour,
+  where that practice is done.
+- **With Clock** (CLK10): once the owner keeps anything in Clock, its day
+  shapes the nudge (`study-nudge/plan-next`). The hours Clock guesses they
+  sleep replace the fixed quiet hours, and the nudge comes only as an hour
+  Clock planned for practice starts, naming that practice. "Studied today"
+  and the cooldown still hold. It is the same notifier, with Clock as one
+  more input to `decideNudge`.
 
 The Android permission prompt comes from the reminders toggle under
 **Settings → Study reminders**.

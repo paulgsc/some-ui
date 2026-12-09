@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { NextStepAnswerSchema } from "./next-step"
 import {
   EventIdSchema,
   FingerprintSchema,
@@ -150,11 +151,19 @@ export const DecisionsSchema = z.object({
   ),
   /**
    * Outcomes I took back, each by the `id` it had in `outcomes` of this file
-   * or an earlier one. Files before it had none.
+   * or an earlier one, or, for one the mail pass read, its `mail-…` id
+   * (MAIL.md). Files before it had none.
    */
   withdrawals: z
     .array(z.object({ id: EventIdSchema, outcome: EventIdSchema }))
     .default([]),
+  /**
+   * Every answer I gave a job that waits on me (`./next-step`): done, go or
+   * no-go, each kept, the newest standing (`standingAnswers`). The brief
+   * routine (BRIEF.md) reads them to write a prep plan for a go. Files
+   * before it had none.
+   */
+  nextSteps: z.array(NextStepAnswerSchema).default([]),
 })
 
 export type Decisions = z.infer<typeof DecisionsSchema>
