@@ -59,7 +59,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   or a run record, the way the phone will read it, after a build. It prints
   `[]` when the file is ready to upload. A run record is also held to its file
   name, to what its outcome means, and to problems said in my terms
-  (`runFindings`).
+  (`runFindings`). It checks each file the mail pass puts, too, held to its
+  name (`mailFindings`).
 
 The files are append-only by convention: a later one adds to what an earlier
 one said, and the routine never replaces a digest.

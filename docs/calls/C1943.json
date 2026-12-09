@@ -1,0 +1,15 @@
+{
+  "id": "C1943",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": ["some-ui:packages/job-desk/MAIL.md"],
+  "chose": "A confirmation the mail pass records stays in the inbox, untouched: it is not a rejection, so the owner's reason to trash one doesn't hold, and the pass may not archive or label (MAIL.md, \"What it may do\"), which keeps its Gmail permissions as they were.",
+  "options": [
+    "leave it in the inbox (chosen)",
+    "archive it once recorded (a new Gmail action for the pass)",
+    "trash it once recorded, as a rejection is"
+  ],
+  "gray": "The inbox keeps one confirmation per application, which the owner may find clutter; trashing it would lose the only copy of what the board confirmed, and archiving widens what the pass may do to the owner's mail.",
+  "undo": "Have step 3 archive or trash a confirmation once its file is kept, and add that action to \"What it may do\".",
+  "refs": ["#3789"]
+}

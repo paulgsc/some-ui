@@ -26,14 +26,18 @@ import type {
   DEBRIEF_RESULTS,
   Digest,
   FRICTION,
+  JobBrief,
   JobsRun,
+  NextStepReason,
   OUTCOMES,
   PASS_REASONS,
+  Readiness,
   WaitingOutcome,
 } from "@some-ui/job-desk"
 import {
   DebriefMinutesSchema,
   FrictionSchema,
+  MAX_ANSWER_NOTE,
   MAX_NOTE,
   MAX_POSTING_TEXT,
   MAX_SCOUT_TITLE,
@@ -101,28 +105,15 @@ export type VoiceNote = {
 /**
  * How I answered what waited on me (`answered`, #3789): `done` is "I've done
  * my part"; `go` and `no-go` are a verdict on taking the next step. A no-go
- * says why, from a closed list, since why I decline is data about me (the
- * owner, #3789 comment 7538081218); a go may say how ready I feel.
+ * says why, from job-desk's closed list (`NEXT_STEP_REASONS`), since why I
+ * decline is data about me (the owner, #3789 comment 7538081218); a go may
+ * say how ready I feel. The decisions file shares each one in the same shape
+ * (`NextStepAnswerSchema`).
  */
-export const DECLINE_REASONS = [
-  "interview",
-  "assessment",
-  "role",
-  "company",
-  "pay",
-  "timing",
-  "other",
-] as const
-
-export const READINESS = ["ready", "unsure", "not-ready"] as const
-
-/** The most an answer's own words may hold. */
-export const MAX_ANSWER_NOTE = 500
-
-type Answer =
+export type Answer =
   | { answer: "done" }
-  | { answer: "go"; readiness?: (typeof READINESS)[number] }
-  | { answer: "no-go"; reason: (typeof DECLINE_REASONS)[number] }
+  | { answer: "go"; readiness?: Readiness }
+  | { answer: "no-go"; reason: NextStepReason }
 
 /** A scout as the form makes it; the runtime gives it its `id`. */
 export type ScoutDraft = {
@@ -277,7 +268,23 @@ type JobsHome = {
   runs: ReadonlyArray<JobsRun> | null
   /** Whether home tells this phone when a morning run is in (`./notice`). */
   notice: NoticeState
+  /**
+   * The name of the last brief or prep plan home served (`./home` step 5),
+   * which the next exchange reads after; null to read from the first.
+   */
+  briefsAfter: string | null
+  /**
+   * Briefs home served that this build couldn't read, by name: while any
+   * is listed, the phone reads every brief from the first again each time
+   * it opens, so a build that can read one gets it.
+   */
+  briefsUnread: ReadonlyArray<string>
+  /** The build that couldn't read them, so the next build reads again once. */
+  briefsUnreadBy: string | null
 }
+
+/** A brief or prep plan home keeps for a job that waits on me, under its name. */
+export type HeldBrief = { readonly name: string; readonly file: JobBrief }
 
 export type JobsState = {
   /** By day, newest last. */
@@ -287,6 +294,11 @@ export type JobsState = {
   /** When each kept digest first came to this phone, opened or taken in from home, by its day. */
   firstOpened: Readonly<Record<string, string>>
   log: ReadonlyArray<JobEvent>
+  /**
+   * The briefs and prep plans home served, as they arrived (JOBMAIL-BRIEF):
+   * copies of home's, each once by name. Which stands is `standingBriefs`'.
+   */
+  briefs: ReadonlyArray<HeldBrief>
   /** Voice notes whose audio is on the phone, or once was. */
   voice: ReadonlyArray<VoiceNote>
   home: JobsHome
@@ -303,6 +315,7 @@ export const EMPTY: JobsState = {
   current: null,
   firstOpened: {},
   log: [],
+  briefs: [],
   voice: [],
   home: {
     held: [],
@@ -311,6 +324,9 @@ export const EMPTY: JobsState = {
     lookedAt: null,
     runs: null,
     notice: NO_NOTICE,
+    briefsAfter: null,
+    briefsUnread: [],
+    briefsUnreadBy: null,
   },
   carried: {},
 }
@@ -333,6 +349,18 @@ export type JobsAction =
       digests: ReadonlyArray<Digest>
       runs?: ReadonlyArray<JobsRun>
       at: string
+    }
+  /**
+   * Briefs and prep plans home served since `briefsAfter`, and the name to
+   * read after next time (`./home` step 5).
+   */
+  | {
+      type: "briefs-fetched"
+      files: ReadonlyArray<HeldBrief>
+      after: string | null
+      /** Names served that this build couldn't read, and which build it is. */
+      unread: ReadonlyArray<string>
+      build: string | null
     }
   /** A note kept; `supersedes` names the draft's note a Redo recorded again (D2). */
   | { type: "voice-kept"; note: VoiceNote; supersedes?: string | null }
@@ -640,6 +668,38 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         action.digest.day
       )
       return { ...state, digests, current: action.digest.day, firstOpened }
+    }
+    case "briefs-fetched": {
+      // Each once by name: a read from the first again (home's 422) serves
+      // what the phone holds already.
+      const held = new Set(state.briefs.map((b) => b.name))
+      const fresh = action.files.filter((b) => {
+        if (held.has(b.name)) return false
+        held.add(b.name)
+        return true
+      })
+      // Unread until a build reads it: then it is a brief like any other.
+      const unread = [
+        ...new Set([...state.home.briefsUnread, ...action.unread]),
+      ].filter((name) => !held.has(name))
+      if (
+        fresh.length === 0 &&
+        action.after === state.home.briefsAfter &&
+        unread.length === state.home.briefsUnread.length
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        briefs: [...state.briefs, ...fresh],
+        home: {
+          ...state.home,
+          briefsAfter: action.after,
+          briefsUnread: unread,
+          briefsUnreadBy:
+            action.unread.length > 0 ? action.build : state.home.briefsUnreadBy,
+        },
+      }
     }
     case "fetched": {
       // A day the phone holds is never replaced: it may be the one a person

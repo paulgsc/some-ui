@@ -23,6 +23,8 @@ export {
   PREP_STEPS,
   prepPartsFor,
   prepStepsFor,
+  revisionOf,
+  standingBriefs,
 } from "./brief"
 export type { Owed, OwedInput, Waiting } from "./brief-owed"
 export { MAX_OWED_PER_RUN, owed } from "./brief-owed"

@@ -4386,7 +4386,12 @@
         "server:apps/servers/file_host/src/metrics/conversation_renders.rs",
         "server:infra/render",
         "server:infra/compose/call-render.yml",
-        "server:migrations/20261209000100_create_conversation_render.up.sql"
+        "server:migrations/20261209000100_create_conversation_render.up.sql",
+        "server:migrations/20261209000200_create_conversation_render_withdrawal.up.sql",
+        "server:migrations/20261209000300_create_conversation_render_link_and_deletion.up.sql",
+        "server:apps/servers/file_host/src/feeds.rs",
+        "server:apps/servers/file_host/src/feeds/conversation.rs",
+        "server:apps/servers/file_host/src/feeds/conversation"
       ],
       "modules": [],
       "objectives": [
@@ -4397,7 +4402,7 @@
           "claim": "Every podcast version of a conversation becomes one podcast on home whose measured length the record keeps as heard, and every green-lit version becomes both of its cuts, listed in the feed its topic names, or the job is refused and said.",
           "requirement": "The render worker's conversation job runs record:conversation: the podcast stage says each agent's line in the job's line voice (refusing one home's speaker doesn't say, never falling back), conditions each span of the owner's takes, writes each turn's audio and words, podcast.wav and podcast.timed.json; home appends heard from podcast.wav's length; the video stage renders portrait.mp4 and landscape.mp4 from those same turn files through the splice (conversationCutLists), refusing a conversation that isn't green-lit.",
           "verdict": "unproven",
-          "conclusion": "Home gives each version's podcast once, in the job's voice, keeps its measured length as heard through the record's own step, and gives each green-lit version for its video, and a failed pass or render reaches the owner (paulgsc/server#1344); the episode is not yet listed in the feed its topic names, which is the server's second half of #3599.",
+          "conclusion": "Home gives each version's podcast once, in the job's voice, keeps its measured length as heard through the record's own step, and gives each green-lit version for its video, and a failed pass or render reaches the owner (paulgsc/server#1344); each green-lit version's episode is listed in the feed its topic names with both cuts, served by cut, and linked, and let go where its feed lets episodes go (not the cards-essay feed), and a key a cards essay shares is refused and said on whichever side comes second (paulgsc/server#1437, C1981); no conversation has rendered on home yet.",
           "evidence": [
             {
               "class": "structural",
@@ -4443,6 +4448,86 @@
               "class": "structural",
               "says": "A superseded podcast already made keeps its input, and a failed one's worker log goes.",
               "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_superseded_podcast_already_made_keeps_its_input_and_a_failed_one_its_log_goes"
+            },
+            {
+              "class": "structural",
+              "says": "A deleted take withdraws the given version that plays it, and its files go, whatever its render's state.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_deleted_take_withdraws_the_given_version_that_plays_it_and_its_files_go_whatever_its_render"
+            },
+            {
+              "class": "structural",
+              "says": "A green-lit version's video is withdrawn with its podcast, and is never given again.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_green_lit_versions_video_is_withdrawn_with_its_podcast_and_never_given_again"
+            },
+            {
+              "class": "structural",
+              "says": "A version whose take went before it was given is withdrawn, not refused on every pass.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_version_whose_take_went_before_it_was_given_is_withdrawn_not_refused_each_pass"
+            },
+            {
+              "class": "structural",
+              "says": "A withdrawal's receipt is kept once, is append-only, and leaves with the account.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_withdrawal_is_kept_once_is_append_only_and_leaves_with_the_account"
+            },
+            {
+              "class": "structural",
+              "says": "Only a failed log of a step still given counts as a failed render.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#only_a_failed_log_of_a_step_still_given_counts_as_a_failed_render"
+            },
+            {
+              "class": "structural",
+              "says": "A conversation episode is listed in its topic's feed with its origin and both cuts.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_conversation_episode_is_listed_in_its_topics_feed_with_its_origin_and_both_cuts"
+            },
+            {
+              "class": "structural",
+              "says": "Each cut is served by its name, and a cut the episode lacks, or another subject's episode, is not found.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#each_cut_is_served_by_its_name_and_a_cut_it_lacks_or_another_subject_is_not_found"
+            },
+            {
+              "class": "structural",
+              "says": "A conversation episode is linked and let go, both cuts and its input first.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_conversation_episode_is_linked_and_let_go_both_cuts_and_its_input_first"
+            },
+            {
+              "class": "structural",
+              "says": "In the cards-essay feed a conversation is listed by its day beside the essays, and never let go.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_cards_essay_feeds_conversation_is_listed_by_its_day_beside_the_essays_and_never_let_go"
+            },
+            {
+              "class": "structural",
+              "says": "A withdrawn version's episode is neither listed nor served.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_withdrawn_versions_episode_is_not_listed_or_served"
+            },
+            {
+              "class": "structural",
+              "says": "The link and deletion tables are append-only, ordered, and leave with the account.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#the_link_and_deletion_tables_are_append_only_ordered_and_leave_with_the_account"
+            },
+            {
+              "class": "structural",
+              "says": "A video is never given a key a cards essay holds: the step is counted as failed each pass and nothing is given.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_video_is_never_given_a_key_a_cards_essay_holds_and_says_so"
+            },
+            {
+              "class": "structural",
+              "says": "An essay whose key a conversation episode holds is refused and said, until that episode is withdrawn.",
+              "ref": "server:apps/servers/file_host/src/cards_essays/pass.rs#an_essay_whose_key_a_conversation_episode_holds_is_refused_and_said_until_it_is_withdrawn"
+            },
+            {
+              "class": "structural",
+              "says": "An essay whose key anyone's conversation episode holds is listed to no one; the episode is listed to its own subject by its day.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#an_essay_whose_key_anyones_conversation_holds_is_listed_to_no_one"
+            },
+            {
+              "class": "structural",
+              "says": "A conversation episode never shows the title or link of a withdrawn essay that held its key.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_conversation_episode_never_shows_a_withdrawn_essays_title_or_link_for_its_key"
+            },
+            {
+              "class": "structural",
+              "says": "A step of a withdrawn conversation episode finished again leaves the feed's own folders of that key alone.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_withdrawn_conversation_episodes_step_finished_again_leaves_the_feeds_own_folders_alone"
             }
           ],
           "tracked": "some-ui#3599",
@@ -4464,6 +4549,37 @@
               "class": "structural",
               "says": "The poller gives each version's podcast once and each green-lit version's video once, so a version holds at most two rows; nothing is kept for an account that is gone.",
               "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_versions_podcast_is_given_once_in_the_jobs_voice_with_its_record"
+            }
+          ],
+          "tracked": "some-ui#3599",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "CR3",
+          "kind": "RE9",
+          "property": "work",
+          "claim": "What home keeps beside a conversation episode once it is listed grows by at most one row per YouTube link the owner records and two receipts per episode the owner lets go; it leaves with the account.",
+          "requirement": "server:conversation_render_link gains one append-only row per link the owner records for an episode, and server:conversation_render_deletion one append-only receipt per step let go, the video before the rest, so at most two per episode; in a feed that lets episodes go (playoff-delta; the cards-essay feed never does) only a linked episode is let go, its video step taking its input and then both cuts and its rest step, never before the video's, the rest of its folder, and a step finished again for a version withdrawn since never takes a feed folder of the same name; both tables leave with the account.",
+          "verdict": "unproven",
+          "conclusion": "Structural on both tables (append-only, ordered, gone with the account, paulgsc/server#1437); how often the owner links or lets go an episode is unknown until conversations render on home.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The link and deletion tables are append-only, ordered, and leave with the account.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#the_link_and_deletion_tables_are_append_only_ordered_and_leave_with_the_account"
+            },
+            {
+              "class": "structural",
+              "says": "A conversation episode is linked and let go, both cuts and its input first.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_conversation_episode_is_linked_and_let_go_both_cuts_and_its_input_first"
+            },
+            {
+              "class": "structural",
+              "says": "A step of a withdrawn conversation episode finished again leaves the feed's own folders of that key alone.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_withdrawn_conversation_episodes_step_finished_again_leaves_the_feeds_own_folders_alone"
             }
           ],
           "tracked": "some-ui#3599",
@@ -5852,6 +5968,27 @@
       "class": "derived",
       "growth": "One row per step home gave the render worker: per (subject, conversation, version, stage), so at most two per version (its podcast and its video), growing with the versions the agent writes; append-only.",
       "horizon": "kept with the record it was given from; it goes only with the account",
+      "family": "conversation-rendered"
+    },
+    {
+      "store": "server:conversation_render_withdrawal",
+      "class": "record",
+      "growth": "One receipt per conversation version withdrawn because a take it plays was deleted from My data or its recording let go (cause take-deleted, naming the subject's note, and when): at most one per version home ever gave, and only on a take's deletion; append-only, its trigger aborting UPDATE.",
+      "horizon": "kept for good, a receipt of what was withdrawn; it names the subject's note, so it goes only with the account",
+      "family": "conversation-rendered"
+    },
+    {
+      "store": "server:conversation_render_link",
+      "class": "record",
+      "growth": "One tiny row per YouTube link the owner records for a conversation episode (the subject, the episode's key <conversation>-<YYYY-MM-DD>, the video's id, when); append-only, a trigger aborting UPDATE, so a recorded link is never rewritten.",
+      "horizon": "kept for good; the episode is the subject's own, since it plays the owner's takes, so its rows go only with the account",
+      "family": "conversation-rendered"
+    },
+    {
+      "store": "server:conversation_render_deletion",
+      "class": "record",
+      "growth": "Per step of a conversation episode the owner lets go from My data (its video, then the rest, in that order): one small receipt row (the subject, the episode's key, the step, its YouTube video's id, the bytes that went, when), at most two per episode let go; append-only, a trigger aborting UPDATE.",
+      "horizon": "kept for good, a receipt of what went; it is the subject's, so it goes only with the account",
       "family": "conversation-rendered"
     },
     {

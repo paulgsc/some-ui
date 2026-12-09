@@ -87,6 +87,7 @@ import { ScreenVisitContext, useScreenVisit } from "@/lib/screen-visit"
 import { postingLine, sectionHeading } from "@/components/job-reading"
 
 import { ApplicationCard } from "./applications"
+import { GettingReady } from "./brief-links"
 import { InboxWait } from "./inbox-waits"
 import { MorningCard } from "./morning-card"
 import { OpenDigest, Problem, useJourneyContext } from "./parts"
@@ -669,6 +670,7 @@ const Today = (): JSX.Element => {
           </Button>
         </section>
       )}
+      <GettingReady />
       {(!first || onward) && <TodayPicks />}
     </div>
   )

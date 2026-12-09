@@ -1,0 +1,18 @@
+{
+  "id": "C1980",
+  "made": "2026-12-09",
+  "by": "owner",
+  "paths": [
+    "server:apps/servers/file_host/src/conversation_renders/pass.rs",
+    "server:docs/identity.md",
+    "server:infra/render/render-calls.sh"
+  ],
+  "chose": "\"go with 1\" (the owner, 2026-12-09, on server#1345): a conversation essay's podcast and video are the same recording exception as a cards essay's spoken cards, under the same four rules. (a) the takes are the subject's own, and a deleted account's inputs, renders, work and worker logs go within a minute; (b) the copy of the owner's takes given beside a version goes once its podcast is made (the code keeps it until the podcast's `heard` is kept, one pass later, so a podcast that does not read can be made again), or once a newer version supersedes it, when a superseded version's input goes whole while its podcast is unmade, so it is never rendered; (c) a take a version plays that is deleted from My data, or whose recording is let go, is to withdraw that version's podcast and video, with receipts in `conversation_render_withdrawal`, once server#1426 lands (until then a deleted take does not withdraw them); (d) My data says a conversation episode holds the owner's voice (some-ui's side).",
+  "options": [
+    "1: the same exception as cards essays, under the same four rules",
+    "2: another rule, e.g. a deleted take re-renders the version without it, or the podcast keeps no owner audio past the green light"
+  ],
+  "gray": "Where home may hold a copy of the owner's recordings is the owner's to rule (docs/identity.md: `voice_note_audio` is the only place, but for named exceptions); PDG2 d2's render (HOST13, #3555) copies the owner's takes into its input and their voice into its outputs, and no ruling named conversation essays until this one.",
+  "undo": "Stop giving a version's takes to the render and remove the exception's text in docs/identity.md; the input copies already made go by the pass's tidy, while the owner's voice in podcasts and videos already made stays until their versions or the account are deleted, or (c) withdraws them.",
+  "refs": ["server#1345", "server#1344", "server#1426", "#3599", "#3555"]
+}

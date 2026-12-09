@@ -19,6 +19,8 @@ import {
   inboxWaitsWhy,
 } from "@/lib/jobs/words"
 
+import { BriefLinks } from "./brief-links"
+
 export const InboxWait = ({
   reply,
 }: {
@@ -31,6 +33,7 @@ export const InboxWait = ({
         {inboxWaitSays(reply.company, reply.event, reply.on)}
       </span>
       <span className="text-muted-foreground text-xs">{inboxWaitsWhy}</span>
+      <BriefLinks outcomes={[reply.id]} owed={reply.id} />
       <Button
         type="button"
         size="sm"

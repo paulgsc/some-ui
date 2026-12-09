@@ -453,6 +453,12 @@
         ]
       }
     },
+    "GET /api/v1/jobs/briefs": {
+      "status": 200,
+      "body": {
+        "briefs": []
+      }
+    },
     "GET /api/v1/interview-weeks": {
       "status": 200,
       "body": {
