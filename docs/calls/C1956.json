@@ -1,0 +1,19 @@
+{
+  "id": "C1956",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "server:crates/db/jobs/src/brief.rs",
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "server:crates/db/mailbox/src/lib.rs"
+  ],
+  "chose": "The Jobs brief routine's briefs and prep plans are kept verbatim in mailbox_item's `brief` folder, as digests are, only when each reads as some-ui.job-brief/1 under its own name (jobs_repo::brief, a hand mirror of JobBriefSchema, never stricter than the phone's parse), and refused as `not_a_brief` otherwise; no new table.",
+  "options": [
+    "mailbox_item, as digests",
+    "a jobs_brief table",
+    "keep any file in brief unread"
+  ],
+  "gray": "The mirror follows job-desk by hand: a change to JobBriefSchema must land in jobs_repo::brief too.",
+  "undo": "Drop the not_a_brief check in read_one; files stay as plain mailbox_item rows.",
+  "refs": ["#3789", "#3806", "server#1425"]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "C1957",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/handlers/jobs.rs",
+    "server:crates/db/mailbox/src/lib.rs",
+    "server:apps/servers/file_host/src/contract.rs"
+  ],
+  "chose": "GET /api/v1/jobs/briefs?after=<name> serves briefs and prep plans in arrival order (the mailbox's seq), those that arrived after the named file, 20 a page, verbatim; no after is from the first; an after naming no held brief is a 422 and the phone starts over. Never name order, which would never serve a correction (-r2 sorts before its original) or a brief arriving after a prep plan. Contract epoch 37.",
+  "options": [
+    "arrival order after a named file",
+    "name order after a name",
+    "the phone re-reads everything each time"
+  ],
+  "gray": "A phone holding a name from an account since deleted gets a 422 and starts over.",
+  "undo": "Drop the route in a PR that raises the epoch to 38 and OLDEST_SUPPORTED with it, labelled client-breaking-route (the epoch never goes down); files stay held.",
+  "refs": ["#3789", "server#1425"]
+}
