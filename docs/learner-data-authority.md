@@ -119,13 +119,12 @@ and only while that file's switch reads `on`.
   model: Promotions-category mail; mail since an application's day that
   names the company of a pick the owner took and sent, or of an
   application a confirmation recorded, in the last 120 days; from the last
-  60 days, outside Social, mail whose words read like a
+  60 days, mail whose words read like a
   confirmation of an application ("your application", "applied to",
   "thank you for applying"), whatever company it names, which finds
   replies and rejections too, though only a confirmation is recorded
   (C1941); and, from the last 7 days (or back to its last put, at most
-  60), outside
-  Social, mail whose words read like a reply about an
+  60), mail whose words read like a reply about an
   application (an interview, a screen, an offer, "your application"),
   whatever company it names (C1945). Those last two reach mail the pass
   didn't read before: the owner asked that it reconcile every job,

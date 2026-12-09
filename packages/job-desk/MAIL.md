@@ -96,7 +96,7 @@ the pass reads of a message stays in this session.
    its `company`). Spare too, whatever company it names and however old,
    one that reads as a confirmation of an application of mine or as a
    reply about one, a rejection included: a confirmation or a reply can
-   land in Promotions, and only steps 3, 4 and 6 decide what becomes of
+   land in Promotions, and only the later steps decide what becomes of
    it. Match
    loosely: any distinctive word of the company's name, in any case, with
    Inc, LLC, Ltd, Corporation and the like left out (`acme` spares mail
@@ -190,7 +190,7 @@ Health` and `Acme Robotics` are two); the same title (case and
    (today less 60, in America/Los_Angeles):
 
    ```text
-   -category:social ("your application" OR "application submitted" OR "application received" OR "thank you for applying" OR "thanks for applying" OR "applied to") after:<YYYY/MM/DD> in:inbox
+   ("your application" OR "application submitted" OR "application received" OR "thank you for applying" OR "thanks for applying" OR "applied to") after:<YYYY/MM/DD> in:inbox
    ```
 
    Nothing older than 60 days is read for this, and nothing older is
@@ -199,7 +199,7 @@ Health` and `Acme Robotics` are two); the same title (case and
    message with a file is skipped unread, and a put of a file already kept
    answers `200`). The search also finds replies, rejections among them:
    step 3 keeps only confirmations, reads nothing else further, and counts
-   only what it records. A reply it found is still step 4's to read. Leave alone,
+   only what it records. A reply it found is still the later steps' to read. Leave alone,
    unread, a message with any file step 2 found in the folder
    (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`):
    one message is one event, whatever its kind, and home refuses a second. Read each other result, and keep it only when all hold:
@@ -209,6 +209,10 @@ Health` and `Acme Robotics` are two); the same title (case and
      application". Not a job alert, a recommendation, a reminder to finish
      an application, a message about a reply, or anything about a job I
      didn't apply to;
+   - it asks nothing of me. A confirmation that also asks something (an
+     assessment to complete, a time to pick, a question) is left for
+     step 4: one message holds one file, and what waits on me comes before
+     recording the application;
    - it names exactly one role and the company it is at, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
      or a role with no company, is left;
@@ -275,7 +279,9 @@ fingerprint must be "…"`); write that in, and check again.
    - it is from one company I applied to, or from a hiring system writing
      for it, by that company's full name in its sender or its text; when
      it could fit more than one company I applied to (`Acme Health` and
-     `Acme Robotics`), or names two of them, leave it;
+     `Acme Robotics`), or is from or about two of them, leave it (a board
+     writing for one, and a company named only in an ad, a footer or a list
+     of jobs I might like, are not a second);
    - it is about one application: the title it names (and its place, when
      it names one) matches exactly one application at that company in
      step 2's list, and no other record of the last 120 days. When it could
@@ -300,12 +306,12 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 
    **Replies that wait** (C1942). Then search for the replies that answer
    an application of mine but that step 4's searches by company didn't
-   match, from the last 7 days, or back to the newest `on` among the
-   folder's files when the pass last put one more than 7 days ago (at
-   most 60 days):
+   match, from the last 7 days, or, when the newest `sent` among the
+   folder's files as step 2 listed them (before any put today) is more than
+   7 days ago, back to that day (at most 60 days):
 
    ```text
-   -category:social ("your application" OR "you applied" OR "applying" OR interview OR "phone screen" OR assessment OR "next steps" OR availability OR offer) after:<YYYY/MM/DD> in:inbox
+   ("your application" OR "you applied" OR "applying" OR interview OR "phone screen" OR assessment OR "next steps" OR availability OR offer) after:<YYYY/MM/DD> in:inbox
    ```
 
    Leave alone a message with a file in the folder, one step 3 kept, one
@@ -320,8 +326,10 @@ Engineer`, or one title in two places it doesn't tell apart), matches
      application of mine or a step in hiring me there, as the message
      itself says, whether or not step 2's list has that application (not a
      recruiter's first approach, a job alert, a newsletter, a survey or a
-     receipt); it names the company in its sender or its text, and one
-     that names two companies is left;
+     receipt); it names the company in its sender or its text. One from or
+     about two companies is left; a board or hiring system writing for the
+     company (Indeed's "Acme sent you a message"), and companies named only
+     in an ad, a footer or a list of jobs I might like, are not a second;
    - step 5 reads it as `reply`, `screen`, `interview` or `offer`: it asks
      something of me (of a message with several readings, the one that
      asks the most: `offer`, then `interview`, `screen`, `reply`). One
@@ -332,7 +340,7 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 
    A reply that waits is written in step 6, as a `waiting` file.
 
-5. **What it says.** Each message kept in step 4 says exactly one of:
+5. **What it says.** Each message kept in step 4 should say exactly one of:
 
    - `rejected`: they are not moving forward with me for this role;
    - `offer`: they offer me the job;
@@ -350,7 +358,8 @@ Engineer`, or one title in two places it doesn't tell apart), matches
    gives it, such as `18c2f0a9b3d4e5f6`) and its `internalDate`, the milliseconds since 1970
    Gmail gives it. Never use its `Date:` header.
 
-6. **Keep it, then trash a rejection.** For each message from step 5, write
+6. **Keep it, then trash a rejection.** For each message from step 5, and
+   each reply that waits from step 4, write
    its outcome as one line of bare JSON, keys in this order, to a scratch
    file named `outcome-mail-<message id>.json` (`outcomeFileName`), with no
    line break at the end, with this session's file-writing tool, never
@@ -427,8 +436,9 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 and never in a way that says how many were rejections (C1896): whether
 the pass ran, was off, or stopped, and why (waiting for files on their
 way back is one reason); how many
-promotions step 1 trashed, and how many it spared, for any of step 1's
-reasons; how many applications it recorded from confirmations; how many replies
+promotions step 1 trashed, and how many it spared for naming a company I
+applied to (not those spared for reading as a confirmation or a reply,
+which can be rejections); how many applications it recorded from confirmations; how many replies
 it recorded against an application that wait on me (a reply, a screen, an
 interview, an offer), by outcome, and how many as viewed; how many replies
 that wait it recorded with no application, by outcome, a count apart from
