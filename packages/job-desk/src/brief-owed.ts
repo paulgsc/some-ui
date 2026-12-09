@@ -1,6 +1,6 @@
 import { assertNever } from "@some-ui/core-utils"
 
-import { isBriefFileFor, type JobBrief } from "./brief"
+import { isBriefFileFor, type Brief, type JobBrief } from "./brief"
 import type { Decisions } from "./decisions"
 import type { MailEvent } from "./mail"
 import type { Readiness } from "./next-step"
@@ -19,9 +19,13 @@ import { WAITING_OUTCOMES } from "./waiting"
  * outcome back, the job is rejected after it, or I answer done or no-go.
  *
  * - **A brief** is owed for each application that waits, once: for its
- *   earliest outcome that waits, while no brief for any outcome of it is
- *   held and I haven't answered. A reply no application was matched to is
- *   its own application.
+ *   earliest outcome that waits and that I haven't answered, while the
+ *   mailbox holds no brief for the application (`briefs`, by fingerprint,
+ *   whatever outcome it was written for). A reply no application was matched
+ *   to is its own application. An outcome I answered before a brief came
+ *   needs none; a later outcome of the same application gets one. A brief
+ *   archived (a month on) no longer counts, so a step a month later gets
+ *   the company read afresh.
  * - **A prep** is owed for each outcome whose standing answer is go, while
  *   none for it is held.
  */
@@ -63,6 +67,8 @@ export type OwedInput = {
   readonly decisions: ReadonlyArray<Decisions>
   /** The names the `brief` folder holds. */
   readonly held: ReadonlyArray<string>
+  /** The briefs the `brief` folder holds (`job-brief-…`), each parsed. */
+  readonly briefs: ReadonlyArray<Brief>
 }
 
 /** Every outcome that waits on me, and the applications rejected, from `input`. */
@@ -162,9 +168,8 @@ function everyOwed(input: OwedInput): ReadonlyArray<Owed> {
   const waiting = waitingOf(input)
   const standing = standingAnswers(input.decisions.flatMap((d) => d.nextSteps))
   const application = (w: Waiting): string => w.fingerprint ?? w.outcomeId
-  const briefed = new Set(
-    waiting.filter((w) => held(input, "brief", w.outcomeId)).map(application)
-  )
+  // Every application a held brief covers, whichever outcome it was for.
+  const briefed = new Set(input.briefs.map((b) => b.fingerprint ?? b.outcomeId))
   const briefs: Array<Owed> = []
   for (const w of waiting) {
     const key = application(w)

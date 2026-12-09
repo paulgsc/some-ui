@@ -173,6 +173,21 @@ describe("a prep plan", () => {
     expect(briefFindings(PREP, PREP_AS, "The Company Inc")).toEqual([])
   })
 
+  it.each([
+    ["meta platforms inc|data analyst|remote", "Read Meta's engineering blog"],
+    ["amazon com|sde|seattle", "Study Amazon leadership principles"],
+  ])(
+    "finds a company called by one word of its name (%s)",
+    (fingerprint, title) => {
+      const prep = {
+        ...PREP,
+        fingerprint,
+        steps: [{ ...step, title }, ...PREP.steps.slice(1)],
+      }
+      expect(briefFindings(prep, PREP_AS, null)).toHaveLength(1)
+    }
+  )
+
   it("asks for the company when no fingerprint names it", () => {
     expect(
       briefFindings({ ...PREP, fingerprint: null }, PREP_AS, null)

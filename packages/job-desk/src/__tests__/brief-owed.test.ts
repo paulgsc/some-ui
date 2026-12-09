@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs"
+import type { Brief } from "@job-desk/brief"
+import { parseJobBrief } from "@job-desk/brief"
 import { MAX_OWED_PER_RUN, owed as owedAll } from "@job-desk/brief-owed"
 import type { Decisions } from "@job-desk/decisions"
 import type { MailEvent } from "@job-desk/mail"
@@ -5,6 +8,20 @@ import type { NextStepAnswer } from "@job-desk/next-step"
 import { describe, expect, it } from "vitest"
 
 const FP = "acme|data analyst|remote"
+
+const SAMPLE: Brief = (() => {
+  const parsed = parseJobBrief(
+    readFileSync(new URL("../sample.brief.json", import.meta.url), "utf8")
+  )
+  if (!parsed.ok || parsed.value.kind !== "brief") throw new Error("no sample")
+  return parsed.value
+})()
+
+const briefFor = (outcomeId: string, fingerprint: string | null): Brief => ({
+  ...SAMPLE,
+  outcomeId,
+  fingerprint,
+})
 
 const owed = (
   input: Parameters<typeof owedAll>[0]
@@ -65,6 +82,7 @@ describe("what the brief routine owes", () => {
       ],
       decisions: [],
       held: [],
+      briefs: [],
     })
     expect(result).toEqual([
       {
@@ -87,6 +105,7 @@ describe("what the brief routine owes", () => {
         ],
         decisions: [],
         held: ["job-brief-mail-1-r2.json"],
+        briefs: [briefFor("mail-1", FP)],
       })
     ).toEqual([])
   })
@@ -106,6 +125,7 @@ describe("what the brief routine owes", () => {
       ],
       decisions: [],
       held: [],
+      briefs: [],
     })
     expect(result).toEqual([
       expect.objectContaining({
@@ -134,6 +154,7 @@ describe("what the brief routine owes", () => {
         }),
       ],
       held: [],
+      briefs: [],
     })
     expect(result).toEqual([
       expect.objectContaining({
@@ -173,6 +194,7 @@ describe("what the brief routine owes", () => {
         mail: [outcome("mail-1", "screen", "2026-12-07"), ...mail],
         decisions: [file],
         held: [],
+        briefs: [],
       })
     ).toEqual([])
   })
@@ -186,6 +208,7 @@ describe("what the brief routine owes", () => {
         ],
         decisions: [],
         held: [],
+        briefs: [],
       })
     ).toHaveLength(1)
   })
@@ -205,6 +228,7 @@ describe("what the brief routine owes", () => {
       mail: [outcome("mail-1", "screen", "2026-12-07")],
       decisions: [go],
       held: ["job-brief-mail-1.json"],
+      briefs: [],
     }
     expect(owed(input)).toEqual([
       expect.objectContaining({
@@ -214,7 +238,11 @@ describe("what the brief routine owes", () => {
       }),
     ])
     expect(
-      owed({ ...input, held: [...input.held, "job-prep-mail-1.json"] })
+      owed({
+        ...input,
+        held: [...input.held, "job-prep-mail-1.json"],
+        briefs: [],
+      })
     ).toEqual([])
   })
 
@@ -234,6 +262,7 @@ describe("what the brief routine owes", () => {
         mail: [outcome("mail-1", "screen", "2026-12-07")],
         decisions: [changed],
         held: [],
+        briefs: [],
       })
     ).toEqual([])
   })
@@ -242,8 +271,39 @@ describe("what the brief routine owes", () => {
     const mail = Array.from({ length: MAX_OWED_PER_RUN + 2 }, (_, n) =>
       outcome(`mail-${String(n)}`, "screen", "2026-12-07", `c${String(n)}|t|p`)
     )
-    const result = owedAll({ mail, decisions: [], held: [] })
+    const result = owedAll({ mail, decisions: [], held: [], briefs: [] })
     expect(result.now).toHaveLength(MAX_OWED_PER_RUN)
     expect(result.later).toBe(2)
+  })
+
+  it("owes no second brief once one is held for the application, its outcome gone", () => {
+    expect(
+      owed({
+        mail: [
+          outcome("m1", "screen", "2026-11-01"),
+          outcome("m2", "rejected", "2026-11-05"),
+          outcome("m3", "interview", "2026-11-10"),
+        ],
+        decisions: [],
+        held: ["job-brief-m1.json"],
+        briefs: [briefFor("m1", FP)],
+      })
+    ).toEqual([])
+  })
+
+  it("owes a brief for a later outcome when I answered an earlier one before any brief", () => {
+    expect(
+      owed({
+        mail: [
+          outcome("m1", "reply", "2026-11-01"),
+          outcome("m3", "interview", "2026-11-10"),
+        ],
+        decisions: [
+          decisions({ nextSteps: [answer("m1", { answer: "done" })] }),
+        ],
+        held: [],
+        briefs: [],
+      })
+    ).toEqual([expect.objectContaining({ kind: "brief", outcomeId: "m3" })])
   })
 })

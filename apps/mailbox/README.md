@@ -138,7 +138,9 @@ The folders are `brief`, `decisions`, `scout`, `scene`, `drama`, `run`, `opened`
 `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy`, `deployed` and `outcome`. `brief` also holds the
 build-journal session's lists of the takes Drive holds (`drive-takes-…`) and the Monday
 routine's weeks of Rust Rounds (`rust-week-…`) and the essays that answer them
-(`rust-essay-…`), and the interview week's routine's weeks (`interview-week-…`), which home finds in the listing it makes of
+(`rust-essay-…`), the interview week's routine's weeks (`interview-week-…`) and essays
+(`interview-essay-…`), and the brief pass's job briefs and prep plans (`job-brief-…`,
+`job-prep-…`), which home finds in the listing it makes of
 `brief` every pass anyway, so they cost no listing of their own (MI6). Home's record of each
 final week goes back the same way, as the Rust Rounds routine's index in `index` (below), a
 folder home already puts to: no new folder and no new listing.

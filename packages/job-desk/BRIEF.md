@@ -64,8 +64,8 @@ link.
    pnpm --filter @some-ui/job-desk build
    ```
 
-Make a scratch folder outside the checkout, `<run>`, with `outcome/` and
-`decisions/` in it.
+Make a scratch folder outside the checkout, `<run>`, with `outcome/`,
+`decisions/` and `brief/` in it.
 
 ## 1. Pull
 
@@ -75,7 +75,8 @@ lists a folder (`/v1/<folder>/items?after=<seq>&limit=50`, paging until
 `<run>/outcome/` and `<run>/decisions/`, and check each one's `sha256`
 against its listing; skip a file that doesn't match and name it in the
 summary. Write the `brief` folder's names, as a JSON array, to
-`<run>/brief.json`. Live files only: an archived one is older than a
+`<run>/brief.json`, and fetch each `job-brief-…` file in it into
+`<run>/brief/` the same way. Live files only: an archived one is older than a
 month, and its wait has long been answered or lapsed.
 
 ## 2. What is owed
@@ -135,7 +136,9 @@ Steps per part: three to five, or five to eight when my `readiness` is
 it takes, and one to three points of at most 25 words saying what to do.
 It is generic: what anyone prepares for this kind of step, built on the
 résumé evidence where it helps me say my own work. It never names the
-company, its products, its people or its site.
+company, its products, its people or its site. `check` refuses any word of
+the company's name (its Inc, Platforms and the like aside), so a company
+named by a plain word ("Block") means saying that word another way.
 
 Write `<run>/job-prep-<outcomeId>.json` and check it against the company
 its brief names (the held brief's `company`, else the record's name as §3
@@ -175,5 +178,6 @@ nothing was owed, say so in one line.
 - It reads live mailbox files only, so a wait older than a month gets no
   brief.
 - A brief is written once per application, for its first outcome that
-  waits. A later step of the same application gets a prep plan once I say
-  go, not a new brief.
+  waits and that I haven't answered. A later step of the same application
+  gets a prep plan once I say go, not a new brief, unless the brief has
+  been archived (a month on): then the company is read afresh.

@@ -263,23 +263,35 @@ const GENERIC = new Set([
   "llc",
   "ltd",
   "co",
+  "com",
   "corp",
   "corporation",
   "company",
   "the",
+  "and",
+  "of",
   "group",
   "holdings",
+  "platforms",
+  "systems",
+  "solutions",
+  "services",
+  "software",
   "technologies",
   "technology",
   "labs",
 ])
 
-/** Whether `text` names `company`: its distinctive words, in a row, as whole words. */
+/**
+ * Whether `text` names `company`: any distinctive word of its name, as a
+ * whole word. A company is often called by one word of its legal name
+ * ("Meta" for Meta Platforms, Inc.), so one word is enough. It errs toward
+ * refusing: a company named by a plain word ("Block") refuses that word in a
+ * prep, which the routine words another way (C1975).
+ */
 function names(text: string, company: string): boolean {
-  const name = tokens(company).filter((t) => !GENERIC.has(t))
-  if (name.length === 0) return false
-  const said = tokens(text)
-  return said.some((_, i) => name.every((t, j) => said[i + j] === t))
+  const name = new Set(tokens(company).filter((t) => !GENERIC.has(t)))
+  return tokens(text).some((t) => name.has(t))
 }
 
 /**
