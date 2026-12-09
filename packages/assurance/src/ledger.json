@@ -5891,14 +5891,14 @@
     {
       "store": "server:conversation_render_link",
       "class": "record",
-      "growth": "Per YouTube video the owner records for a conversation episode: one tiny row (the subject, the episode's key <conversation>-<YYYY-MM-DD>, the video's id, when), the newest standing; about one per episode; append-only, a recorded link never rewritten.",
+      "growth": "One tiny row per YouTube link the owner records for a conversation episode (the subject, the episode's key <conversation>-<YYYY-MM-DD>, the video's id, when); append-only, a recorded link never rewritten.",
       "horizon": "kept for good; the episode is the subject's own, since it plays the owner's takes, so its rows go only with the account",
       "family": "conversation-rendered"
     },
     {
       "store": "server:conversation_render_deletion",
       "class": "record",
-      "growth": "Per step of a conversation episode the owner lets go from My data (video, then the rest): one small receipt row (the subject, the episode's key, the step, its YouTube video's id, the bytes that went, when), at most two per episode let go; append-only.",
+      "growth": "Per step of a conversation episode the owner lets go from My data (its video, or the rest): one small receipt row (the subject, the episode's key, the step, its YouTube video's id, the bytes that went, when), at most two per episode let go; append-only.",
       "horizon": "kept for good, a receipt of what went; it is the subject's, so it goes only with the account",
       "family": "conversation-rendered"
     },
