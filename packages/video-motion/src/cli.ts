@@ -35,7 +35,7 @@ import { compositionPort } from "./node"
 import { HYPERFRAMES_VERSION } from "./pin"
 import { promoCutList, releaseProblems, ReleaseSchema } from "./promo"
 import { renderComposition } from "./render"
-import { themePalette, themeScript } from "./theme-palette"
+import { themePalette, walkLook } from "./theme-palette"
 import { openMetrics, WEEK } from "./walk/dashboard-telemetry"
 import {
   homeCall,
@@ -386,10 +386,9 @@ async function renderVideo(
   )
 }
 
-/** The walk of `app` on its stage, from `sample`, into `out`. */
 /**
  * The app's theme `--theme` names (C1925), or none: a promo or walkthrough
- * is drawn in its palette, and a walk's app opens in it.
+ * is drawn in its palette, and a walk is shown in it (`walkLook`).
  */
 function theme(): SessionThemeId | undefined {
   if (values.theme === undefined) return undefined
@@ -404,6 +403,7 @@ function themed<W extends { readonly palette?: unknown }>(words: W): W {
   return id === undefined ? words : { ...words, palette: themePalette(id) }
 }
 
+/** The walk of `app` on its stage, from `sample`, into `out`. */
 async function walkInto(
   app: string,
   sample: unknown,
@@ -422,7 +422,7 @@ async function walkInto(
     walked,
     browser,
     out,
-    id === undefined ? [] : [themeScript(id)]
+    id === undefined ? undefined : walkLook(id)
   )
 }
 

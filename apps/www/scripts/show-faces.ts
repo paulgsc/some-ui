@@ -48,9 +48,11 @@ const option = (
   name: string
 ): [string | undefined, ReadonlyArray<string>] => {
   const at = from.indexOf(name)
-  return at === -1
-    ? [undefined, from]
-    : [from.at(at + 1), from.filter((_, i) => i !== at && i !== at + 1)]
+  if (at === -1) return [undefined, from]
+  const value = from.at(at + 1)
+  if (value === undefined || value.startsWith("--"))
+    throw new Error(`${name} needs a value`)
+  return [value, from.filter((_, i) => i !== at && i !== at + 1)]
 }
 const [rowsDir, rest] = option(argv, "--rows")
 const [variantGiven, args] = option(rest, "--variant")

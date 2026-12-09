@@ -7,11 +7,15 @@
  * scenes in Mochi and in Mochi Night; nothing here keeps a colour of its own.
  */
 import type { SessionThemeId } from "@some-ui/styles/theme/registry"
-import { THEME_STORAGE_KEY } from "@some-ui/styles/theme/registry"
+import {
+  getSessionTheme,
+  THEME_STORAGE_KEY,
+} from "@some-ui/styles/theme/registry"
 import { sessionColours } from "@some-ui/styles/theme/sources"
 import type { z } from "zod"
 
 import type { PaletteSchema } from "./promo"
+import type { WalkLook } from "./walk/run"
 
 /** The palette's roles, each as the theme's own role. */
 const ROLES = {
@@ -40,8 +44,16 @@ export function themePalette(
 }
 
 /**
- * The script a walk's page runs before its own, so the app opens in theme
+ * The script a walk's page runs before its own, so our app opens in theme
  * `id`: the preference the app's own picker stores.
  */
 export const themeScript = (id: SessionThemeId): string =>
   `localStorage.setItem(${JSON.stringify(THEME_STORAGE_KEY)}, ${JSON.stringify(id)})`
+
+/** How a walk shows theme `id`: in its mode, and the app opened in it. */
+export function walkLook(id: SessionThemeId): WalkLook {
+  const mode = getSessionTheme(id)?.mode
+  if (mode !== "light" && mode !== "dark")
+    throw new Error(`${id} is neither light nor dark`)
+  return { scheme: mode, init: [themeScript(id)] }
+}

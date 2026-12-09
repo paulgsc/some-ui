@@ -3,10 +3,13 @@
  * that theme's own colours, and a walk's app opens in it.
  */
 import { THEME_STORAGE_KEY } from "@some-ui/styles/theme/registry"
-import { sessionColours } from "@some-ui/styles/theme/sources"
 import { MOCHI_NIGHT } from "@some-ui/styles/theme/video-palette"
 import { PaletteSchema } from "@video-motion/promo"
-import { themePalette, themeScript } from "@video-motion/theme-palette"
+import {
+  themePalette,
+  themeScript,
+  walkLook,
+} from "@video-motion/theme-palette"
 import { describe, expect, it } from "vitest"
 
 describe("themePalette", () => {
@@ -17,21 +20,22 @@ describe("themePalette", () => {
     expect(night.ink).toBe(MOCHI_NIGHT.ink)
   })
 
-  it("draws Mochi in its own roles, on its light ground", () => {
+  it("draws Mochi on its light cream ground, a light walk's", () => {
     const mochi = themePalette("mochi")
-    const roles = sessionColours("mochi", [
-      "--background",
-      "--foreground",
-      "--primary",
-      "--primary-foreground",
-    ])
-    expect(PaletteSchema.parse(mochi)).toEqual({
-      ground: roles["--background"],
-      ink: roles["--foreground"],
-      accent: roles["--primary"],
-      accentInk: roles["--primary-foreground"],
+    expect(PaletteSchema.parse(mochi)).toEqual(mochi)
+    expect(mochi.ground).toBe("#fff5e7")
+    expect(mochi.ink).not.toBe(mochi.ground)
+    expect(walkLook("mochi").scheme).toBe("light")
+  })
+})
+
+describe("walkLook", () => {
+  it("shows a walk in the theme's own light or dark, with the app opened in it", () => {
+    expect(walkLook("mochi-night")).toEqual({
+      scheme: "dark",
+      init: [themeScript("mochi-night")],
     })
-    expect(mochi.ground).not.toBe(themePalette("mochi-night").ground)
+    expect(walkLook("mochi").scheme).toBe("light")
   })
 })
 

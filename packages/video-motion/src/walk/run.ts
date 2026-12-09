@@ -153,16 +153,29 @@ export function stepProblems(
   return problems
 }
 
-/** The stage `spec` names, open; `chrome` is asked for only by a stage that draws with its own browser. */
-function openStage(spec: StageSpec, chrome: () => string): Promise<Stage> {
+/**
+ * The stage `spec` names, open; `chrome` is asked for only by a stage that
+ * draws with its own browser. `scheme` is the light or dark its page is told
+ * the reader prefers, each stage's own where none is given; Grafana draws in
+ * its own theme, so it takes none.
+ */
+function openStage(
+  spec: StageSpec,
+  chrome: () => string,
+  scheme: "light" | "dark" | undefined
+): Promise<Stage> {
   switch (spec.kind) {
     case "sandbox": {
-      return openSandboxStage(spec, chrome())
+      return openSandboxStage(spec, chrome(), scheme)
     }
     case "apk": {
-      return openApkStage(spec)
+      return openApkStage(spec, scheme)
     }
     case "grafana": {
+      if (scheme !== undefined)
+        return Promise.reject(
+          new Error("a Grafana walk draws in Grafana's own theme: no --theme")
+        )
       return openGrafanaStage(spec, chrome())
     }
     default: {
@@ -255,21 +268,29 @@ async function leftAt(stage: Stage, out: string, label: string): Promise<void> {
   }
 }
 
+/** How a walk's stage shows a theme (theme-palette.ts, `walkLook`). */
+export type WalkLook = {
+  /** The light or dark the page is told the reader prefers: an extension's popup follows it. */
+  readonly scheme: "light" | "dark"
+  /** Run before the page's own scripts: our app's stored theme. */
+  readonly init: ReadonlyArray<string>
+}
+
 /**
  * Replays `walk` on its stage, writing its snips and `walk.json` to `out`;
- * `init` runs on its page before the page's own scripts (a theme to open
- * the app in, theme-palette.ts).
+ * with a `look` (theme-palette.ts), in that theme's light or dark, the
+ * look's scripts run before the page's own.
  */
 export async function runWalk(
   walk: Walk,
   chrome: () => string,
   out: string,
-  init: ReadonlyArray<string> = []
+  look?: WalkLook
 ): Promise<WalkFile> {
   const refused = stepProblems(walk.steps)
   if (refused.length > 0) throw new Error(refused.join("; "))
   await mkdir(join(out, "snips"), { recursive: true })
-  const stage = await openStage(walk.stage, chrome).catch(
+  const stage = await openStage(walk.stage, chrome, look?.scheme).catch(
     async (e: unknown): Promise<never> => {
       // The screen as the stage last saw it (WALK9, #3489), the failure's
       // evidence: no page is open yet to leave failed.png from.
@@ -284,7 +305,7 @@ export async function runWalk(
     const first = walk.steps[0]?.label ?? walk.app
     try {
       await stage.open([
-        ...init,
+        ...(look?.init ?? []),
         ...(walk.microphone === undefined
           ? []
           : [microphoneScript(walk.microphone)]),
