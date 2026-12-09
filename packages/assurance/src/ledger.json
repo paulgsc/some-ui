@@ -4388,7 +4388,9 @@
         "server:infra/compose/call-render.yml",
         "server:migrations/20261209000100_create_conversation_render.up.sql",
         "server:migrations/20261209000200_create_conversation_render_withdrawal.up.sql",
-        "server:migrations/20261209000300_create_conversation_render_link_and_deletion.up.sql"
+        "server:migrations/20261209000300_create_conversation_render_link_and_deletion.up.sql",
+        "server:apps/servers/file_host/src/feeds.rs",
+        "server:apps/servers/file_host/src/feeds/conversation"
       ],
       "modules": [],
       "objectives": [
@@ -4470,6 +4472,46 @@
               "class": "structural",
               "says": "Only a failed log of a step still given counts as a failed render.",
               "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#only_a_failed_log_of_a_step_still_given_counts_as_a_failed_render"
+            },
+            {
+              "class": "structural",
+              "says": "A conversation episode is listed in its topic's feed with its origin and both cuts.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_conversation_episode_is_listed_in_its_topics_feed_with_its_origin_and_both_cuts"
+            },
+            {
+              "class": "structural",
+              "says": "Each cut is served by its name, and a cut the episode lacks, or another subject's episode, is not found.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#each_cut_is_served_by_its_name_and_a_cut_it_lacks_or_another_subject_is_not_found"
+            },
+            {
+              "class": "structural",
+              "says": "A conversation episode is linked and let go, both cuts and its input first.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_conversation_episode_is_linked_and_let_go_both_cuts_and_its_input_first"
+            },
+            {
+              "class": "structural",
+              "says": "In the cards-essay feed a conversation is listed by its day beside the essays, and never let go.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_cards_essay_feeds_conversation_is_listed_by_its_day_beside_the_essays_and_never_let_go"
+            },
+            {
+              "class": "structural",
+              "says": "A withdrawn version's episode is neither listed nor served.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_withdrawn_versions_episode_is_not_listed_or_served"
+            },
+            {
+              "class": "structural",
+              "says": "The link and deletion tables are append-only, ordered, and leave with the account.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#the_link_and_deletion_tables_are_append_only_ordered_and_leave_with_the_account"
+            },
+            {
+              "class": "structural",
+              "says": "A video is never given a key a cards essay holds, and the step says so (key-taken).",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_video_is_never_given_a_key_a_cards_essay_holds_and_says_so"
+            },
+            {
+              "class": "structural",
+              "says": "An essay whose key a conversation episode holds is refused and said, until that episode is withdrawn.",
+              "ref": "server:apps/servers/file_host/src/cards_essays/pass.rs#an_essay_whose_key_a_conversation_episode_holds_is_refused_and_said_until_it_is_withdrawn"
             }
           ],
           "tracked": "some-ui#3599",
@@ -5891,14 +5933,14 @@
     {
       "store": "server:conversation_render_link",
       "class": "record",
-      "growth": "One tiny row per YouTube link the owner records for a conversation episode (the subject, the episode's key <conversation>-<YYYY-MM-DD>, the video's id, when); append-only, a recorded link never rewritten.",
+      "growth": "One tiny row per YouTube link the owner records for a conversation episode (the subject, the episode's key <conversation>-<YYYY-MM-DD>, the video's id, when); append-only, a trigger aborting UPDATE, so a recorded link is never rewritten.",
       "horizon": "kept for good; the episode is the subject's own, since it plays the owner's takes, so its rows go only with the account",
       "family": "conversation-rendered"
     },
     {
       "store": "server:conversation_render_deletion",
       "class": "record",
-      "growth": "Per step of a conversation episode the owner lets go from My data (its video, or the rest): one small receipt row (the subject, the episode's key, the step, its YouTube video's id, the bytes that went, when), at most two per episode let go; append-only.",
+      "growth": "Per step of a conversation episode the owner lets go from My data (its video, then the rest, in that order): one small receipt row (the subject, the episode's key, the step, its YouTube video's id, the bytes that went, when), at most two per episode let go; append-only, a trigger aborting UPDATE.",
       "horizon": "kept for good, a receipt of what went; it is the subject's, so it goes only with the account",
       "family": "conversation-rendered"
     },
