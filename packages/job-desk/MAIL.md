@@ -226,9 +226,12 @@ Health` and `Acme Robotics` are two); the same title (case and
    the conditions above say of its title, its roles or the list: one
    message holds one file, and what waits on me comes first. When it names
    one company and the message itself is in the inbox, step 3 writes it
-   as a reply that waits: step 6's `waiting` file, its outcome as step 5
-   reads what it asks (`screen`, `interview`, `reply` or `offer`), checked
-   and put as step 6 says. Otherwise it is left untouched.
+   as a reply that waits: step 6's `waiting` file, its outcome what it asks,
+   as step 5 reads it (`screen`, `interview`, `reply` or `offer`): when it
+   asks more than one thing, the one that asks the most (`offer`, then
+   `interview`, `screen`, `reply`), and when what it asks fits none of
+   them (an automated question, a form), `reply`. It is checked and put as
+   step 6 says. Otherwise it is left untouched.
 
    For each kept message, note the company, the title and the place as
    the confirmation names them, word for word with no space at either end
