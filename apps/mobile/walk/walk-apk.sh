@@ -46,9 +46,11 @@ source "$here/pair-ui.sh"
 # or, given, <into>/<app> with the app in that theme.
 walk() {
   local app=$1 sample=$2 into=${3:-$walks} theme=${4:-}
+  # Its logs' name: the app, and the theme when it has one.
+  local tag=$app${theme:+-$theme}
   node "$here/stub-home.mjs" --port 8787 --control 8788 \
     --routes "$here/stub-routes.json" --routes "$sample" \
-    --cert "$certs/home.pem" --key "$certs/home.key" > "$out/stub-$app.log" 2>&1 &
+    --cert "$certs/home.pem" --key "$certs/home.key" > "$out/stub-$tag.log" 2>&1 &
   stub_pid=$!
   local up=no
   for _ in $(seq 1 20); do
@@ -59,7 +61,7 @@ walk() {
     sleep 0.5
   done
   if [ "$up" != yes ]; then
-    echo "::error title=Walks::the stand-in home never answered for $app (logs/stub-$app.log)"
+    echo "::error title=Walks::the stand-in home never answered for $app (logs/stub-$tag.log)"
     kill "$stub_pid" 2>/dev/null || true
     stub_pid=
     return 1
@@ -69,8 +71,8 @@ walk() {
   # one pairing can land on a form scrolled past its first field.
   paired() { install "$debug_apk" && pair_by_ui; }
   if ! paired && ! paired; then
-    adb exec-out screencap -p > "$out/pair-failed-$app.png" || true
-    echo "::error title=Walks::the $app walk's app could not be installed and paired (logs/logcat.txt, logs/pair-failed-$app.png)"
+    adb exec-out screencap -p > "$out/pair-failed-$tag.png" || true
+    echo "::error title=Walks::the $app walk's app could not be installed and paired (logs/logcat.txt, logs/pair-failed-$tag.png)"
     ok=no
   else
     # The walk's microphone is the page's own (WALK3); granted so Android

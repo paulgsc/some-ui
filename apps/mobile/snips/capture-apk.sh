@@ -122,12 +122,21 @@ source "$here/pair-ui.sh"
 take() {
   local build=$1 apk=$2 theme=${3:-} into=${4:-$snips}
   if ! install "$apk"; then
-    echo "::error title=Snips::the $build APK's database never opened (logs/logcat.txt)"
+    if [ -n "$theme" ]; then
+      echo "::warning title=Snips::the $build-$theme pass's database never opened (logs/logcat.txt)"
+    else
+      echo "::error title=Snips::the $build APK's database never opened (logs/logcat.txt)"
+    fi
     return 1
   fi
   if ! pair_by_ui; then
-    adb exec-out screencap -p > "$out/pair-failed-$build.png" || true
-    echo "::error title=Snips::the $build APK's Pair form could not be driven (logs/ui-errors.txt, logs/pair-failed-$build.png)"
+    local pass=$build${theme:+-$theme}
+    adb exec-out screencap -p > "$out/pair-failed-$pass.png" || true
+    if [ -n "$theme" ]; then
+      echo "::warning title=Snips::the $pass pass's Pair form could not be driven (logs/ui-errors.txt, logs/pair-failed-$pass.png)"
+    else
+      echo "::error title=Snips::the $build APK's Pair form could not be driven (logs/ui-errors.txt, logs/pair-failed-$pass.png)"
+    fi
     return 1
   fi
   (cd "$repo" && SNIPS_OUT="$into" SNIPS_APK_BUILD="$build" SNIPS_THEME="$theme" \

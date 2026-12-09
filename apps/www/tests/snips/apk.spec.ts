@@ -74,14 +74,18 @@ test.describe("snips: apk", () => {
     !OUT || (BUILD !== "release" && BUILD !== "debug"),
     "SNIPS_OUT and SNIPS_APK_BUILD are not set: run by apps/mobile/snips/capture-apk.sh"
   )
-  test.skip(
-    THEME !== undefined &&
-      (BUILD !== "debug" || (MODE !== "light" && MODE !== "dark")),
-    "SNIPS_THEME names a light or dark app theme, on the debug build"
-  )
   test.setTimeout(60 * 60_000)
 
   test("every screen the APK shows", async () => {
+    // Fails rather than skipping, so a pass asked for that makes nothing
+    // is a failure its caller hears.
+    if (
+      THEME !== undefined &&
+      (BUILD !== "debug" || (MODE !== "light" && MODE !== "dark"))
+    )
+      throw new Error(
+        `SNIPS_THEME ${THEME} is not a light or dark app theme on the debug build`
+      )
     const appVersion = appVersionOf(
       readFileSync(join(WWW, "package.json"), "utf8")
     )

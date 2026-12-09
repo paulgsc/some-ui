@@ -136,7 +136,17 @@ jobs:
       # rather than clamped. A finding fails the run, so the bundle job
       # never takes these snips; the uploads below still run, to read them.
       - name: Check the pictures for wrapped colours
-        run: nix develop .#ci --command pnpm --filter www exec tsx scripts/snips-wrapped.ts "$GITHUB_WORKSPACE/snips-apk" "$GITHUB_WORKSPACE/walks" "$GITHUB_WORKSPACE/dark"
+        run: nix develop .#ci --command pnpm --filter www exec tsx scripts/snips-wrapped.ts "$GITHUB_WORKSPACE/snips-apk" "$GITHUB_WORKSPACE/walks"
+      # The landing's dark pass (C1928) under the same check, but only a
+      # warning: its pictures are dropped, so the landing shows the light
+      # faces in both themes, and the run and its snips stand.
+      - name: Check the dark pass for wrapped colours
+        run: |
+          if [ -d "$GITHUB_WORKSPACE/dark" ] &&
+            ! nix develop .#ci --command pnpm --filter www exec tsx scripts/snips-wrapped.ts "$GITHUB_WORKSPACE/dark"; then
+            echo "::warning title=Wrapped colours::the dark pass shows wrapped colours, so it is dropped: the landing shows the light Android faces in both themes"
+            rm -rf "$GITHUB_WORKSPACE/dark"
+          fi
       # Retention: read by this run's bundle job, and by a person reading a
       # failed capture right after the run; a later look is a dispatch away.
       - name: Upload the APK half
@@ -393,25 +403,31 @@ jobs:
           nix develop .#ci-playwright --command \
             pnpm --filter @some-ui/video-render render sounds --out "$RUNNER_TEMP/brand/sounds"
           # render <variant> <app theme> <walk> <route stills>: the walkthrough
-          # in that theme, cut into the variant's faces. The landing plays no
-          # sound (C1064): each cut drops its sound track, and the script
-          # refuses one that still has one.
+          # in that theme, cut into the variant's faces in a folder of its
+          # own. The landing plays no sound (C1064): each cut drops its sound
+          # track, and the script refuses one that still has one.
           render() {
             nix develop .#ci-playwright --command \
               pnpm --filter @some-ui/video-motion motion walkthrough \
               "$GITHUB_WORKSPACE/apps/www/tests/walk/jobs-walkthrough.json" \
               --walk "$3" --out "$RUNNER_TEMP/walkthrough-$1" \
-              --brand "$RUNNER_TEMP/brand" --theme "$2"
-            nix develop .#ci-playwright --command \
-              pnpm --filter www exec tsx scripts/show-faces.ts android \
-              "$RUNNER_TEMP/walkthrough-$1" "$RUNNER_TEMP/site-assets" \
-              "$4" --variant "$1"
+              --brand "$RUNNER_TEMP/brand" --theme "$2" &&
+              nix develop .#ci-playwright --command \
+                pnpm --filter www exec tsx scripts/show-faces.ts android \
+                "$RUNNER_TEMP/walkthrough-$1" "$RUNNER_TEMP/faces-$1" \
+                "$4" --variant "$1"
           }
           render light mochi "$GITHUB_WORKSPACE/walks/jobs" "$GITHUB_WORKSPACE/snips-bundle"
-          if [ -f "$GITHUB_WORKSPACE/dark/walks/jobs/walk.json" ]; then
-            render dark mochi-night "$GITHUB_WORKSPACE/dark/walks/jobs" "$GITHUB_WORKSPACE/dark/snips"
+          mkdir -p "$RUNNER_TEMP/site-assets"
+          cp -r "$RUNNER_TEMP/faces-light/." "$RUNNER_TEMP/site-assets/"
+          # The dark variant only adds to the light (C1928): a dark render
+          # that fails is a warning, and none of its faces ship.
+          if [ ! -f "$GITHUB_WORKSPACE/dark/walks/jobs/walk.json" ]; then
+            echo "::warning title=Landing faces::There is no dark Jobs walk in this run: the landing shows the light Android faces in both themes."
+          elif render dark mochi-night "$GITHUB_WORKSPACE/dark/walks/jobs" "$GITHUB_WORKSPACE/dark/snips"; then
+            cp -r "$RUNNER_TEMP/faces-dark/." "$RUNNER_TEMP/site-assets/"
           else
-            echo "::warning title=Landing faces::The dark Jobs walk failed in this run: the landing shows the light Android faces in both themes."
+            echo "::warning title=Landing faces::The dark render failed in this run: the landing shows the light Android faces in both themes."
           fi
           echo "made=true" >> "$GITHUB_OUTPUT"
       # Retention: pages.yml reads the newest of this family at the next

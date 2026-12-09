@@ -22,6 +22,9 @@
 // names (a `screen` face, #3473) from the bundle's APK pictures, the
 // release build's where it has one. A route the show names
 // that the capture did not photograph is a warning on the run (below).
+// Given instead a capture pass's own folder with no bundle (the landing's
+// dark pass, C1928), it reads that pass's parts (`part-*.json`), which hold
+// the same records.
 //
 // Beside each face it writes the face's preview (`previewKey`): a still
 // itself, or a clip's middle frame (a cut opens on its fade in), 40 px on its long edge, as WebP, which the landing shows in the
