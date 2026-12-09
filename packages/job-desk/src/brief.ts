@@ -270,6 +270,10 @@ const GENERIC = new Set([
   "the",
   "and",
   "of",
+  "for",
+  "with",
+  "from",
+  "into",
   "group",
   "holdings",
   "platforms",
@@ -290,7 +294,10 @@ const GENERIC = new Set([
  * prep, which the routine words another way (C1975).
  */
 function names(text: string, company: string): boolean {
-  const name = new Set(tokens(company).filter((t) => !GENERIC.has(t)))
+  // A word of one or two letters ("at" in AT&T, "a", "in") is too common to tell.
+  const name = new Set(
+    tokens(company).filter((t) => t.length > 2 && !GENERIC.has(t))
+  )
   return tokens(text).some((t) => name.has(t))
 }
 

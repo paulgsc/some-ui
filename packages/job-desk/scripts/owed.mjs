@@ -3,7 +3,7 @@
 // <run dir> holds `outcome/` and `decisions/`, each the mailbox folder's live
 // files as fetched, `brief/`, the `job-brief-…` files the `brief` folder
 // holds, and `brief.json`, every name the `brief` folder lists (BRIEF.md §1). Prints what the brief routine owes, briefs first.
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import {
   owed,
@@ -20,10 +20,11 @@ if (dir === undefined || rest.length > 0) {
 const at = resolve(process.env.INIT_CWD ?? process.cwd(), dir)
 
 /** Every file in `folder` parsed by `parse`; one that doesn't parse stops the run. */
-function parsedIn(folder, parse) {
+function parsedIn(folder, parse, prefix = "") {
   const path = join(at, folder)
+  if (!existsSync(path)) return []
   return readdirSync(path)
-    .filter((name) => name.endsWith(".json"))
+    .filter((name) => name.startsWith(prefix) && name.endsWith(".json"))
     .sort()
     .map((name) => {
       const parsed = parse(readFileSync(join(path, name), "utf8"))
@@ -40,6 +41,8 @@ const result = owed({
   mail: parsedIn("outcome", parseMailEvent),
   decisions: parsedIn("decisions", parseDecisions),
   held,
-  briefs: parsedIn("brief", parseJobBrief).filter((b) => b.kind === "brief"),
+  briefs: parsedIn("brief", parseJobBrief, "job-brief-").filter(
+    (b) => b.kind === "brief"
+  ),
 })
 process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)

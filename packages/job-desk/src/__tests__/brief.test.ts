@@ -188,6 +188,21 @@ describe("a prep plan", () => {
     }
   )
 
+  it.each([
+    ["teach for america|data analyst|remote", "Practise for the screen"],
+    ["at t|data analyst|remote", "Arrive at the call early"],
+  ])(
+    "leaves the short common words of a name alone (%s)",
+    (fingerprint, title) => {
+      const prep = {
+        ...PREP,
+        fingerprint,
+        steps: [{ ...step, title }, ...PREP.steps.slice(1)],
+      }
+      expect(briefFindings(prep, PREP_AS, null)).toEqual([])
+    }
+  )
+
   it("asks for the company when no fingerprint names it", () => {
     expect(
       briefFindings({ ...PREP, fingerprint: null }, PREP_AS, null)
