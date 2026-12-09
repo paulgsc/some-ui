@@ -1,7 +1,6 @@
 /**
  * Jobs › Record: every pick taken and every application read from a
- * confirmation email, what came of each, the replies that wait in my inbox
- * (`./inbox-waits`), and today's decisions
+ * confirmation email, what came of each, and today's decisions
  * on their way to the morning run, the card wearing where they are
  * (`./applications`).
  */
@@ -16,7 +15,6 @@ import { lastDelivered } from "@/lib/jobs/sent"
 import { FILE_NAMES } from "@/lib/jobs/words"
 
 import { Applications } from "./applications"
-import { InboxWaits } from "./inbox-waits"
 import {
   FileProblem,
   JourneyCard,
@@ -65,7 +63,6 @@ export const JobsRecord = (): JSX.Element => {
         <FileProblem kind="decisions" />
       </JourneyCard>
       <Problem />
-      <InboxWaits />
       {applications.length > 0 && (
         <Applications
           rows={applications.map((a) =>

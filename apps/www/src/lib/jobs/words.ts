@@ -10,6 +10,7 @@ import {
   counted,
   formatDay,
   formatMonth,
+  listed,
 } from "@some-ui/core-utils"
 import type { Board, Track, WaitingOutcome } from "@some-ui/job-desk"
 import { LAPSE_DAYS } from "@some-ui/job-desk"
@@ -351,11 +352,9 @@ export function applicationLine(a: Application): string {
   return `${a.company} · ${a.day}${where}`
 }
 
-/** The replies in my inbox that wait on me and answer no application here. */
-export const inboxWaitsHeading = "Replies waiting in your inbox"
-
+/** Why a reply that waits names only a company: it matched no job here. */
 export const inboxWaitsWhy =
-  "Each wants an answer, and none named a job I could match. The email is still in your inbox."
+  "It named no job I could match. The email is still in your inbox."
 
 /** One reply that waits: "Acme asked for an interview, Dec 7". */
 export const inboxWaitSays = (
@@ -370,6 +369,42 @@ const inboxWaitAsks: Readonly<Record<WaitingOutcome, string>> = {
   interview: "asked for an interview",
   offer: "made an offer",
 }
+
+/** Says I did my part on what an application waits on me for (`answered`). */
+export const didMyPart = "I’ve done my part"
+
+export const didMyPartAsk = (company: string): string =>
+  `Done your part for ${company}?`
+
+export const didMyPartWhy =
+  "It leaves Waits on you until they write again. It stays in the record."
+
+/** Today's first section while any application waits on me (JOBMAIL-FIRST). */
+export const waitsOnYouHeading = "Waits on you"
+
+/** "1 job", "2 replies", "1 job and 1 reply": what waits, named truly. */
+function waitingOnes(jobs: number, replies: number): string {
+  return listed([
+    ...(jobs > 0 ? [counted(jobs, "job")] : []),
+    ...(replies > 0 ? [counted(replies, "reply", "replies")] : []),
+  ])
+}
+
+const waits = (n: number): string => (n === 1 ? "waits" : "wait")
+
+export const waitsOnYouFirst = (jobs: number, replies: number): string =>
+  `${waitingOnes(jobs, replies)} ${waits(jobs + replies)} on you. Answer ${jobs + replies === 1 ? "it" : "them"} before picking new jobs.`
+
+/** Said over Today when something waits on me that wasn't when it opened (C1961). */
+export const waitsOnYouNow = (jobs: number, replies: number): string =>
+  `${waitingOnes(jobs, replies)} now ${waits(jobs + replies)} on you.`
+
+export const showWaiting = (n: number): string =>
+  n === 1 ? "Show it" : "Show them"
+
+/** Opens, or closes, today's picks behind what waits on me. */
+export const onToNewPicks = (open: boolean): string =>
+  open ? "Hide new picks" : "Go on to new picks"
 
 /** The badge on an application's card under Record: where it stands. */
 export function courseBadge(course: Course): string {
@@ -422,7 +457,7 @@ export function courseSays(course: Course): string | null {
       return "Never sent, so nothing to wait for."
     }
     case "waiting": {
-      // Every stage past `viewed` is one that waits on you, said above.
+      // A stage past `viewed` that still waits on you is said above.
       return `Sent ${formatDay(course.since)}. Waiting to hear.`
     }
     case "ended": {

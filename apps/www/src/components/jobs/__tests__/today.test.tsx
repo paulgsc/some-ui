@@ -3,7 +3,8 @@
  *
  * Today says when the picks on show are not today's (by the Pacific day the
  * morning run goes by) and what brings the rest, and keeps the file picker as
- * the way in only when nothing arrives on its own.
+ * the way in only when nothing arrives on its own. While an application
+ * waits on me, Today opens on it, with the picks one step behind.
  */
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -56,6 +57,18 @@ async function showToday(
   const { KeptOnHome } = await import("@/components/jobs/parts")
   render(
     <KeptOnHome value={pairing}>
+      <JobsToday />
+    </KeptOnHome>
+  )
+}
+
+/** Today opened again over the same record, as a later visit would. */
+async function reopenToday(): Promise<void> {
+  cleanup()
+  const { JobsToday } = await import("@/components/jobs/today")
+  const { KeptOnHome } = await import("@/components/jobs/parts")
+  render(
+    <KeptOnHome value={UNPAIRED}>
       <JobsToday />
     </KeptOnHome>
   )
@@ -350,5 +363,214 @@ describe("Today, once picks lapse (J5)", () => {
     expect(
       screen.getByText(new RegExp(`^2026-10-18 · ${left.posting.title}`))
     ).toBeTruthy()
+  })
+})
+
+describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
+  it("keeps the picks on screen when an outcome is heard while I use them", async () => {
+    await showToday("2026-10-22T14:00:00Z", "2026-10-22")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const [, second] = digest("2026-10-22").picks
+    const ref: PickRef = {
+      day: "2026-10-22",
+      pickId: second.id,
+      fingerprint: second.fingerprint,
+    }
+    act(() => {
+      phoneJobs().record({ type: "taken", ...ref })
+      phoneJobs().record({
+        type: "debrief",
+        ...ref,
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "",
+        voice: [],
+        result: "submitted",
+      })
+      phoneJobs().addOutcome(second.fingerprint, "interview")
+    })
+    expect(screen.getByText(/Today: /)).toBeTruthy()
+    expect(screen.queryByText("Waits on you")).toBeNull()
+    // Said over the screen instead (C1961), with a way to it.
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+    act(() => {
+      fireEvent.click(screen.getByText("Show it"))
+    })
+    expect(screen.getByText("Waits on you")).toBeTruthy()
+    expect(screen.queryByText("1 job now waits on you.")).toBeNull()
+    expect(screen.queryByText(/Today: /)).toBeNull()
+  })
+
+  it("opens on what waits on me, keeps the picks one step behind, and lets them through once I did my part", async () => {
+    await showToday("2026-10-22T14:00:00Z", "2026-10-22")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const [, second] = digest("2026-10-22").picks
+    const ref: PickRef = {
+      day: "2026-10-22",
+      pickId: second.id,
+      fingerprint: second.fingerprint,
+    }
+    act(() => {
+      phoneJobs().record({ type: "taken", ...ref })
+      phoneJobs().record({
+        type: "debrief",
+        ...ref,
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "",
+        voice: [],
+        result: "submitted",
+      })
+    })
+    expect(screen.queryByText("Waits on you")).toBeNull()
+    act(() => {
+      phoneJobs().addOutcome(second.fingerprint, "screen")
+    })
+    // Heard while Today was open: said over it, and opened on at my next visit.
+    expect(screen.queryByText("Waits on you")).toBeNull()
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+    await reopenToday()
+    expect(screen.queryByText("1 job now waits on you.")).toBeNull()
+    expect(screen.getByText("Waits on you")).toBeTruthy()
+    expect(
+      screen.getByText("1 job waits on you. Answer it before picking new jobs.")
+    ).toBeTruthy()
+    // Today's picks sit behind one step, never gone.
+    expect(screen.queryByText(/Today: /)).toBeNull()
+    act(() => {
+      fireEvent.click(screen.getByText("Go on to new picks"))
+    })
+    expect(screen.getByText(/Today: /)).toBeTruthy()
+    act(() => {
+      fireEvent.click(screen.getByText("Hide new picks"))
+    })
+    expect(screen.queryByText(/Today: /)).toBeNull()
+    // Saying I did my part asks first, then the list empties and Today opens as before.
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "I’ve done my part" }))
+    })
+    const confirms = screen.getAllByRole("button", {
+      name: "I’ve done my part",
+    })
+    act(() => {
+      fireEvent.click(confirms[confirms.length - 1])
+    })
+    expect(screen.queryByText("Waits on you")).toBeNull()
+    expect(screen.getByText(/Today: /)).toBeTruthy()
+    expect(
+      phoneJobs()
+        .getSnapshot()
+        .state.log.map((e) => e.type)
+    ).toEqual(["taken", "debrief", "outcome", "answered"])
+    // What is heard after I went on to the picks leaves them where they are.
+    act(() => {
+      phoneJobs().addOutcome(second.fingerprint, "interview")
+    })
+    expect(screen.getByText(/Today: /)).toBeTruthy()
+    expect(screen.queryByText("Waits on you")).toBeNull()
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+  })
+
+  it("never puts a job that waits since into the list I opened on: says so over it", async () => {
+    await showToday("2026-10-22T14:00:00Z", "2026-10-22")
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const [first, second] = digest("2026-10-22").picks
+    const sent = (pick: typeof first): void => {
+      const ref: PickRef = {
+        day: "2026-10-22",
+        pickId: pick.id,
+        fingerprint: pick.fingerprint,
+      }
+      phoneJobs().record({ type: "taken", ...ref })
+      phoneJobs().record({
+        type: "debrief",
+        ...ref,
+        minutes: null,
+        friction: null,
+        chips: [],
+        what: "",
+        voice: [],
+        result: "submitted",
+      })
+    }
+    act(() => {
+      sent(first)
+      sent(second)
+      phoneJobs().addOutcome(second.fingerprint, "screen")
+    })
+    await reopenToday()
+    act(() => {
+      fireEvent.click(screen.getByText("Go on to new picks"))
+    })
+    expect(
+      screen.getByText("1 job waits on you. Answer it before picking new jobs.")
+    ).toBeTruthy()
+    act(() => {
+      phoneJobs().addOutcome(first.fingerprint, "interview")
+    })
+    // The list and the picks below it hold still; the news is over them.
+    expect(
+      screen.getByText("1 job waits on you. Answer it before picking new jobs.")
+    ).toBeTruthy()
+    expect(screen.getByText(/Today: /)).toBeTruthy()
+    expect(screen.getByText("1 job now waits on you.")).toBeTruthy()
+    act(() => {
+      fireEvent.click(screen.getByText("Show it"))
+    })
+    expect(
+      screen.getByText(
+        "2 jobs wait on you. Answer them before picking new jobs."
+      )
+    ).toBeTruthy()
+    expect(screen.queryByText("1 job now waits on you.")).toBeNull()
+  })
+
+  it("lists a reply in my inbox that matched no job, until I did my part", async () => {
+    vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    phoneJobs().keeping.merged(
+      [
+        {
+          id: "mail-w1",
+          at: "2026-10-20T18:00:00Z",
+          type: "mail-waiting",
+          company: "Bland",
+          event: "interview",
+          on: "2026-10-20",
+          note: "",
+          source: "mail",
+        },
+      ],
+      false
+    )
+    await reopenToday()
+    expect(screen.getByText("Waits on you")).toBeTruthy()
+    expect(screen.getByText(/^Bland asked for an interview/)).toBeTruthy()
+    expect(
+      screen.getByText(
+        "1 reply waits on you. Answer it before picking new jobs."
+      )
+    ).toBeTruthy()
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "I’ve done my part" }))
+    })
+    const confirms = screen.getAllByRole("button", {
+      name: "I’ve done my part",
+    })
+    act(() => {
+      fireEvent.click(confirms[confirms.length - 1])
+    })
+    expect(screen.queryByText(/^Bland asked/)).toBeNull()
+    expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
+      type: "answered",
+      outcomeId: "mail-w1",
+      answer: "done",
+    })
   })
 })

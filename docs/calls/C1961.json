@@ -1,0 +1,15 @@
+{
+  "id": "C1961",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": ["some-ui:apps/www/src/components/jobs/today.tsx"],
+  "chose": "Jobs › Today chooses what it opens on once, as it opens, so a job that starts waiting on the owner while they work through the picks (most often an outcome home read from mail, heard a moment after Today opened) never replaces the screen (HS1). It says so over the screen instead, with a Notice: \"1 job now waits on you.\" and \"Show it\", which opens Today on Waits on you. Dismissing it, or opening the list, counts those jobs as told, so it isn't said again for them.",
+  "options": [
+    "a Notice over the screen with a way to the list (chosen)",
+    "nothing until the next visit (the owner learns late, against \"be on that page first\")",
+    "switch Today to the list as soon as one is heard (takes the screen from under the owner, against HS1)"
+  ],
+  "gray": "Outcomes from mail usually reach the phone after Today has opened, so whether and how the owner hears of them in the moment decides whether the waiting list is really first. The coordinator ruled for the Notice when JOBMAIL-FIRST put the question.",
+  "undo": "Record a call that moves this one, and drop the Notice and the `known` set from today.tsx; Today then says nothing until it next opens.",
+  "refs": ["#3789", "#3803"]
+}
