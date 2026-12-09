@@ -8,7 +8,6 @@ const GO = {
   at: "2026-12-09T10:00:00Z",
   answer: "go",
   readiness: "unsure",
-  note: "",
 } satisfies NextStepAnswer
 
 const { readiness: _, ...BASE } = GO
@@ -16,6 +15,10 @@ const { readiness: _, ...BASE } = GO
 describe("an answer to a job that waits", () => {
   it.each([
     ["a go", GO],
+    [
+      "a go with how ready left unsaid and a note",
+      { ...BASE, answer: "go", note: "Short notice" },
+    ],
     ["a done", { ...BASE, answer: "done" }],
     ["a no-go and why", { ...BASE, answer: "no-go", reason: "interview" }],
   ])("takes %s", (_, value) => {
@@ -28,6 +31,8 @@ describe("an answer to a job that waits", () => {
     ["a no-go with no reason", { ...BASE, answer: "no-go" }],
     ["a reason beyond the set", { ...BASE, answer: "no-go", reason: "mood" }],
     ["a note past 500 characters", { ...GO, note: "a".repeat(501) }],
+    ["an empty note, which is left out instead", { ...GO, note: "" }],
+    ["a null readiness, which is left out instead", { ...GO, readiness: null }],
   ])("refuses %s", (_, value) => {
     expect(NextStepAnswerSchema.safeParse(value).success).toBe(false)
   })
@@ -39,7 +44,6 @@ describe("an answer to a job that waits", () => {
       at: "2026-12-08T10:00:00Z",
       answer: "no-go",
       reason: "timing",
-      note: "",
     }
     const tie: NextStepAnswer = { ...BASE, id: "a2", answer: "done" }
     const other: NextStepAnswer = { ...no, outcomeId: "mail-2" }

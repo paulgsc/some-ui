@@ -54,17 +54,22 @@ const answerBase = {
   outcomeId: EventIdSchema,
   /** When I answered. */
   at: z.iso.datetime(),
-  note: z.string().max(MAX_ANSWER_NOTE),
+  /** Words of my own; absent when I said none, never empty. */
+  note: z.string().min(1).max(MAX_ANSWER_NOTE).optional(),
 }
 
-/** One answer, as the decisions file shares it. A reason only on a no-go, a readiness only on a go. */
+/**
+ * One answer, as the decisions file shares it, in the shape of the phone's
+ * and home's `answered` event: a reason only on a no-go, a readiness only on
+ * a go, and what was left unsaid absent, never null or empty.
+ */
 export const NextStepAnswerSchema = z.discriminatedUnion("answer", [
   z.strictObject({ ...answerBase, answer: z.literal("done") }),
   z.strictObject({
     ...answerBase,
     answer: z.literal("go"),
-    /** Null when I didn't say. */
-    readiness: z.enum(READINESS).nullable(),
+    /** Absent when I didn't say, as the `answered` event holds it. */
+    readiness: z.enum(READINESS).optional(),
   }),
   z.strictObject({
     ...answerBase,
