@@ -15,9 +15,10 @@ import {
   getSessionTheme,
   SESSION_THEME_CLASSES,
   SESSION_THEMES,
+  THEME_STORAGE_KEY,
 } from "./registry"
 
-export const THEME_STORAGE_KEY = "some-ui.theme"
+export { THEME_STORAGE_KEY }
 
 /** "system" follows the OS setting; any other value is a {@link SessionThemeId}. */
 export const SYSTEM_PREFERENCE = "system"
