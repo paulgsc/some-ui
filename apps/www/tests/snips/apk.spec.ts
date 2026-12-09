@@ -17,6 +17,12 @@
  *
  * It skips unless `SNIPS_OUT` and `SNIPS_APK_BUILD` are set.
  *
+ * With `SNIPS_THEME` (an app theme, the debug build only), the pass is the
+ * landing's dark variant of its route stills (C1925, #3792): only the routes
+ * the show names (`facesToMake`), with the app opened in that theme, written
+ * as its own part (`part-apk-debug-<theme>.json`), which the APK faces job
+ * reads directly (`show-faces.ts`), apart from the bundle.
+ *
  * No owner data can reach a picture: the app is a clean install whose only
  * home is the stand-in on the runner, and the emulator resolves no names, so
  * the live public data the app reads (`OFFLINE_BY_DESIGN`) cannot load on
@@ -26,7 +32,12 @@
 
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { facesToMake, SHOW } from "@/landing/show"
 import { _android as android, expect, test } from "@playwright/test"
+import {
+  getSessionTheme,
+  THEME_STORAGE_KEY,
+} from "@some-ui/styles/theme/registry"
 
 import {
   APK_VIEWPORT,
@@ -41,6 +52,10 @@ import { releaseWalk } from "./release-walk"
 
 const OUT = process.env["SNIPS_OUT"]
 const BUILD = process.env["SNIPS_APK_BUILD"]
+/** The app theme this pass is in (debug only), or the app's own default. */
+const THEME_GIVEN = process.env["SNIPS_THEME"]
+const THEME = THEME_GIVEN === "" ? undefined : THEME_GIVEN
+const MODE = THEME === undefined ? undefined : getSessionTheme(THEME)?.mode
 const PKG = "dev.paulgsc.someui"
 /** Where Capacitor serves the app (`apps/mobile/capacitor.config.ts`). */
 const APP = "https://localhost"
@@ -58,6 +73,11 @@ test.describe("snips: apk", () => {
   test.skip(
     !OUT || (BUILD !== "release" && BUILD !== "debug"),
     "SNIPS_OUT and SNIPS_APK_BUILD are not set: run by apps/mobile/snips/capture-apk.sh"
+  )
+  test.skip(
+    THEME !== undefined &&
+      (BUILD !== "debug" || (MODE !== "light" && MODE !== "dark")),
+    "SNIPS_THEME names a light or dark app theme, on the debug build"
   )
   test.setTimeout(60 * 60_000)
 
@@ -85,14 +105,27 @@ test.describe("snips: apk", () => {
       return
     }
 
+    const named = new Set(
+      facesToMake(SHOW, "android").screens.map((s) => s.route)
+    )
     const routes = routesFor(
       "apk",
       parseRouteTree(readFileSync(join(WWW, "src/routeTree.gen.ts"), "utf8"))
-    )
+    ).filter((r) => THEME === undefined || named.has(r.path))
     const webview = await device.webView({ pkg: PKG })
     const page = await webview.page()
     await page.clock.setFixedTime(new Date(FROZEN_AT))
-    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" })
+    await page.emulateMedia({
+      reducedMotion: "reduce",
+      colorScheme: MODE === "dark" ? "dark" : "light",
+    })
+    if (THEME !== undefined)
+      await page.addInitScript(
+        ([key, theme]) => {
+          localStorage.setItem(key, theme)
+        },
+        [THEME_STORAGE_KEY, THEME] as const
+      )
     const leaked: Array<string> = []
     await page.route("**/*", async (route) => {
       const url = route.request().url()
@@ -138,7 +171,11 @@ test.describe("snips: apk", () => {
     expect(part.snips.length, "the debug APK showed a screen").toBeGreaterThan(
       0
     )
-    writePart(OUT!, part, "apk-debug")
+    writePart(
+      OUT!,
+      part,
+      THEME === undefined ? "apk-debug" : `apk-debug-${THEME}`
+    )
     await device.close()
   })
 })

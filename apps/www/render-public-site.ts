@@ -160,7 +160,7 @@ const media: LandingMedia = new Map(
         )
       )
       const t = themedOf(found, slot)
-      const shown = t === undefined ? [] : t.kind === "pair" ? variants : [slot]
+      const shown = t === undefined ? [] : t.kind === "pair" ? variants : [t.key]
       return shown.flatMap(
         (key): ReadonlyArray<readonly [string, LandingAsset | null]> => {
           const asset = found.get(key)

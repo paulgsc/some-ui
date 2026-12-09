@@ -1,0 +1,22 @@
+{
+  "id": "C1928",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/snips/capture-apk.sh",
+    "some-ui:apps/mobile/walk/walk-apk.sh",
+    "some-ui:apps/www/tests/snips/apk.spec.ts",
+    "some-ui:apps/www/scripts/show-faces.ts",
+    "some-ui:apps/www/src/landing/variants.ts",
+    "some-ui:.github/workflows/snips-capture.yml"
+  ],
+  "chose": "Under C1925, the landing's dark Android faces come from a dark pass inside Snips Capture's apk job, on the debug build only, with the app in Mochi Night. The pass covers only what the landing shows: the 13 routes the show names (apk.spec.ts with SNIPS_THEME, written as its own part, which show-faces reads without a bundle) and one more Jobs walk (`motion walk --theme`). The bundle, home's snips and every other route stay light. apk-clip renders the Jobs walkthrough twice, light in Mochi's palette and dark in Mochi Night's. The cost: a full second capture would add roughly the apk job's own 40–65 min of runner time to every capture; this pass is estimated at 5–10 min. That saves about 35–55 runner-minutes per capture, while the wall time grows by the same 5–10 min, since both passes share one emulator. A dark pass that fails is a warning, not a red run. A slot whose producer made only one variant shows that variant in both themes, rather than nothing.",
+  "options": [
+    "a dark pass of only the landing's faces, on the debug build (chosen; coordinator agreed)",
+    "a full second capture in Mochi Night, as a matrix leg",
+    "dark route stills from the release build, reached by its own taps"
+  ],
+  "gray": "Dark stills from the debug build are the same JavaScript as the release build but not the app as it ships. A full dark capture would also give home dark snips, which no one has asked for, at the price of a second emulator run on every capture.",
+  "undo": "Drop the <dark-dir> argument from the apk job's capture-apk.sh call and the dark render from apk-clip; the landing then shows the light Android faces in both themes.",
+  "refs": ["#3792"]
+}

@@ -78,7 +78,12 @@ describe("themedOf", () => {
         key
       )
     ).toEqual({ kind: "one", key, asset: 0 })
-    expect(themedOf(new Map([[light, 1]]), key)).toBeUndefined()
+    // With no file of its own, the variant it has.
+    expect(themedOf(new Map([[dark, 2]]), key)).toEqual({
+      kind: "one",
+      key: dark,
+      asset: 2,
+    })
     expect(themedOf(new Map(), key)).toBeUndefined()
   })
 })

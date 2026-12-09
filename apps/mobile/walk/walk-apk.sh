@@ -6,7 +6,11 @@
 # its snips are taken, on the screen it readied (demo-mode status bar, the
 # clock at FROZEN_AT, animations off).
 #
-#   bash apps/mobile/walk/walk-apk.sh <debug-apk> <walks-dir> <certs-dir>
+#   bash apps/mobile/walk/walk-apk.sh <debug-apk> <walks-dir> <certs-dir> [<dark-walks-dir> <app theme>]
+#
+# With <dark-walks-dir>, the Jobs walk is made again with the app in <app
+# theme> (`motion walk --theme`), into that folder: the landing's dark
+# variant of its Android faces (C1925, #3792).
 #
 # <certs-dir> holds the stand-in home's certificate (home.pem, home.key),
 # from the CA capture-apk.sh had the emulator trust. Each walk gets a clean
@@ -20,6 +24,8 @@ set -euo pipefail
 debug_apk=$1
 walks=$2
 certs=$3
+dark_walks=${4:-}
+dark_theme=${5:-}
 here=$(cd "$(dirname "$0")/../compat" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 out="$walks/logs"
@@ -35,10 +41,11 @@ trap 'kill $stub_pid "$logcat_pid" 2>/dev/null || true' EXIT
 # shellcheck source=apps/mobile/compat/pair-ui.sh
 source "$here/pair-ui.sh"
 
-# walk <app> <sample>: the stand-in home on that sample, a clean install
-# paired with it, then the walk.
+# walk <app> <sample> [<into> <app theme>]: the stand-in home on that
+# sample, a clean install paired with it, then the walk, into <walks-dir>/<app>
+# or, given, <into>/<app> with the app in that theme.
 walk() {
-  local app=$1 sample=$2
+  local app=$1 sample=$2 into=${3:-$walks} theme=${4:-}
   node "$here/stub-home.mjs" --port 8787 --control 8788 \
     --routes "$here/stub-routes.json" --routes "$sample" \
     --cert "$certs/home.pem" --key "$certs/home.key" > "$out/stub-$app.log" 2>&1 &
@@ -77,7 +84,7 @@ walk() {
       echo "::error title=Walks::the device's clock could not be set for $app"
       ok=no
     elif ! (cd "$repo" && pnpm --filter @some-ui/video-motion motion walk "$app" \
-      --sample "$sample" --out "$walks/$app"); then
+      --sample "$sample" --out "$into/$app" ${theme:+--theme "$theme"}); then
       echo "::error title=Walks::the $app walk failed ($app/failed.png and failed.txt from a step, or $app/failed-ui.xml when the stage never saw the WebView laid out)"
       ok=no
     fi
@@ -102,4 +109,8 @@ walk rust-rounds "$repo/apps/mobile/snips/sample-routes.json" || failed=1
 # Studio's Renders, the same Monday: an essay waiting for an oven, one in
 # line, down to Coming below the fold, then Run it again (#3476).
 walk renders "$repo/apps/mobile/snips/sample-routes.json" || failed=1
+if [ -n "$dark_walks" ]; then
+  mkdir -p "$dark_walks"
+  walk jobs "$repo/apps/www/tests/walk/jobs-week.json" "$dark_walks" "$dark_theme" || failed=1
+fi
 exit "$failed"
