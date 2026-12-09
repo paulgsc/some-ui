@@ -1,0 +1,20 @@
+{
+  "id": "C1981",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/conversation_renders/pass.rs",
+    "server:apps/servers/file_host/src/cards_essays/pass.rs",
+    "server:apps/servers/file_host/src/feeds.rs",
+    "server:apps/servers/file_host/src/feeds/conversation.rs"
+  ],
+  "chose": "In the cards-essay feed a conversation episode's key (`<conversation>-<YYYY-MM-DD>`, conversation_render.key) has a cut-list essay's shape (`<slug>-<YYYY-MM-DD>`), and the feed's routes name an episode by key alone. Home lets one hold a key: the conversation pass never gives a video a key a cards essay holds (`key-taken`, a failed step each pass, which ConversationRendersFailing says), and the cards pass refuses an essay whose key a conversation episode holds, said as every refused essay is (its failed log and `.refused`, `reason=key-taken`: a failed row on Studio > Renders and CardsEssayRenderFailed), until that episode is withdrawn. The feed lists the conversation's episode to its subject and the essay to no one.",
+  "options": [
+    "refuse the second holder of a key, loudly, on both sides",
+    "list conversation episodes under a prefixed key (`c.<conversation>-<day>`)",
+    "let the cards essay win and hide the conversation episode while they collide"
+  ],
+  "gray": "Two kinds of episode share one key space in one feed only once conversations join the cards-essay feed (d2b, #3599 §5); no check or earlier call says which wins. A prefix would break key = conversation_render.key, which some-ui's keyDay and the feed's records rely on, and letting one win silently hides an episode.",
+  "undo": "Drop the two key checks (conversation_renders::pass::give, cards_essays::pass::export) and the feed's filter; a colliding key then names whichever the feed resolves first.",
+  "refs": ["server#1343", "server#1435", "server#1437", "#3599"]
+}
