@@ -180,8 +180,9 @@ export function decisionsFile(
   const withdrawals = fresh.flatMap((e) =>
     e.type === "outcome-withdrawn" ? [{ id: e.id, outcome: e.outcomeId }] : []
   )
-  // Every answer to what waited on me, as given: the brief pass reads a go
-  // to write its prep plan (JOBMAIL-BRIEF), and the newest stands.
+  // Every answer to a next step, as given: the mail pass reads them so it
+  // writes no deck for one I already answered (JOBMAIL-STEP), and the newest
+  // stands.
   const nextSteps = fresh.flatMap((e) => {
     if (e.type !== "answered") return []
     const { type: _type, note, ...answer } = e

@@ -38,15 +38,15 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   but answers no application it can name (`src/waiting.ts`), each one file per
   message, with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
   switch: it runs only while that reads `on` (#3789).
-- `BRIEF.md` is the brief pass's instructions, a routine of its own on its own
-  scheduled task (C1971): for a job that waits on me it researches the company
-  on the web and writes a brief of six cards, and once I say go, a generic
-  plan to prepare for the next step (`some-ui.job-brief/1`, `src/brief.ts`,
-  with `src/sample.brief.json` and `src/sample.prep.json`). Code decides what
-  is owed (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`)
-  from my answers (`src/next-step.ts`: done, go or no-go and why), which the
-  decisions file shares as `nextSteps`. Its `**Brief pass: …**` line is the
-  switch, `off` until home keeps briefs and the phone shows them.
+- When a reply asks me for a next step, the mail pass also writes its deck
+  (`MAIL.md` step 8, JOBMAIL-STEP): the step itself, from a closed list of
+  kinds the phone has a template for, then the job, the company, why I fit,
+  why I might not, and a suggestion (`some-ui.job-brief/2`, `src/brief.ts`,
+  with `src/sample.brief.json`). Code decides which replies are owed one
+  (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`) from my
+  answers (`src/next-step.ts`: scheduled, done, or no-go and why), which the
+  decisions file shares as `nextSteps`. Its `**Deck step: …**` line is the
+  switch, `off` until home keeps decks and records a scheduled step.
 - `src/sample.digest.json` (`sampleDigest()`) is a complete digest on made-up
   postings: the template a run copies, and what the web builds' `/job-run`
   page reads to a viewer, since the real digests stay on the phone.

@@ -1,0 +1,19 @@
+{
+  "id": "C1991",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/briefs.ts",
+    "some-ui:apps/www/src/lib/jobs/model.ts",
+    "some-ui:apps/www/src/components/jobs/brief-links.tsx"
+  ],
+  "chose": "The phone reads the owner's \"I'm planning to do\" as `scheduled` with no day. A `go` kept from before it was retired reads as going through with no day, the same place in the course as that, so no answer is lost, and the phone never records a new one. A scheduled step leaves Waits on you and shows under Today's Coming up, soonest day first and those with no day after, with the way back into its deck, until I say it's done or a later reply of its application reaches the record.",
+  "options": [
+    "planning is scheduled with no day; a kept go reads the same (chosen)",
+    "a `planned` answer of its own",
+    "read a kept go as done"
+  ],
+  "gray": "The owner named \"Scheduled, then done\" but not where planning sits or how an answer from the retired go reads.",
+  "undo": "A call that moves this one, adding an answer of its own for planning; kept answers stay readable.",
+  "refs": ["#3789"]
+}

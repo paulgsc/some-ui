@@ -3,26 +3,34 @@ import { z } from "zod"
 import { EventIdSchema } from "./shared"
 
 /**
- * The owner's answer to a job that waits on them (JOBMAIL-FIRST, JOBMAIL-BRIEF,
- * #3789): one family, one event on home (`answered`), each answer a member.
+ * What I did about a next step a reply asked of me (JOBMAIL-FIRST,
+ * JOBMAIL-STEP, #3789): one family, one event on home (`answered`), each
+ * answer a member. The owner, 2026-12-09: going through "is basically going
+ * through to their portal to do whatever they want … and all the APK does is
+ * record that I did that … And then we basically wait for the next stage".
+ * Their answer on the states: "Scheduled, then done".
  *
- * - `done`: I did my part (a reply answered, a screen booked). It waits on
- *   me no more.
- * - `go`: I'll take the next step. It may say how ready I feel, and the brief
- *   routine (BRIEF.md) writes a prep plan for it, a fuller one when I'm unsure
- *   or not ready (C1972).
- * - `no-go`: I won't take it, and why, from a closed set (the owner, 2026-12-09,
- *   on #3789: "what I say, especially when I reject a follow-up on a next
- *   step, is very important: why?"). The reason is data about me, joined later
- *   with how I practise. It waits on me no more, and no prep follows.
+ * - `scheduled`: I booked it, or set a day to do it, on the day `on` when
+ *   there is one. The job then waits on that step, not on me deciding.
+ * - `done`: I did my part (a reply answered, an assessment taken, a screen
+ *   held). A one-step task is done straight away. It waits on me no more.
+ * - `no-go`: I won't take it, and why, from a closed set (the owner,
+ *   2026-12-09, on #3789: "what I say, especially when I reject a follow-up
+ *   on a next step, is very important: why?"). The reason is data about me
+ *   (#3802). It waits on me no more.
+ * - `go`, with how ready I felt: retired (JOBMAIL-STEP). It meant "I'll take
+ *   the next step" under the brief that had a prep plan behind it. Nothing
+ *   offers it now, but every one already kept still reads, as the same place
+ *   in the course as `scheduled` with no day (never lose the record).
  *
  * The phone records each as an `answered` event, and home keeps it in the
- * jobs record; the decisions file (`./decisions`) shares every one, so the
- * brief routine, which cannot reach home, sees them. Every answer is kept:
- * a changed mind is a later answer, and the newest stands (`standingAnswers`).
+ * jobs record; the decisions file (`./decisions`) shares every one. Every
+ * answer is kept: a changed mind is a later answer, and the newest stands
+ * (`standingAnswers`).
  */
 
-export const NEXT_STEP_ANSWERS = ["done", "go", "no-go"] as const
+/** The answers the phone offers today; `go` is read, never offered. */
+export const NEXT_STEP_ANSWERS = ["scheduled", "done", "no-go"] as const
 
 /**
  * Why I said no to a next step. `interview` and `assessment` both mean "I
@@ -38,11 +46,19 @@ export const NEXT_STEP_REASONS = [
   "other",
 ] as const
 
-/** How ready I feel for a next step I said yes to. */
+/** How ready I felt for a next step I said go to: kept on a retired `go`, never asked now. */
 export const READINESS = ["ready", "unsure", "not-ready"] as const
 
 /** The longest note of my own an answer carries. */
 export const MAX_ANSWER_NOTE = 500
+
+/** A scheduled step's day: a calendar day, no time, as home holds it. */
+const AnswerDaySchema = z.iso.date()
+
+/** Whether `day` is a day a scheduled step may be set for. */
+export function isAnswerDay(day: string): boolean {
+  return AnswerDaySchema.safeParse(day).success
+}
 
 export type NextStepReason = (typeof NEXT_STEP_REASONS)[number]
 export type Readiness = (typeof READINESS)[number]
@@ -66,10 +82,17 @@ const answerBase = {
 
 /**
  * One answer, as the decisions file shares it, in the shape of the phone's
- * and home's `answered` event: a reason only on a no-go, a readiness only on
- * a go, and what was left unsaid absent, never null or empty.
+ * and home's `answered` event: a day only on a scheduled, a reason only on a
+ * no-go, a readiness only on a retired go, and what was left unsaid absent,
+ * never null or empty.
  */
 export const NextStepAnswerSchema = z.discriminatedUnion("answer", [
+  z.strictObject({
+    ...answerBase,
+    answer: z.literal("scheduled"),
+    /** The day it is set for; absent when I set none. */
+    on: AnswerDaySchema.optional(),
+  }),
   z.strictObject({ ...answerBase, answer: z.literal("done") }),
   z.strictObject({
     ...answerBase,

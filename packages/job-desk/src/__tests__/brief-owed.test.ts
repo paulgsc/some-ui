@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs"
-import type { Brief } from "@job-desk/brief"
-import { parseJobBrief } from "@job-desk/brief"
 import { MAX_OWED_PER_RUN, owed as owedAll } from "@job-desk/brief-owed"
 import type { Decisions } from "@job-desk/decisions"
 import type { MailEvent } from "@job-desk/mail"
@@ -9,36 +6,23 @@ import { describe, expect, it } from "vitest"
 
 const FP = "acme|data analyst|remote"
 
-const SAMPLE: Brief = (() => {
-  const parsed = parseJobBrief(
-    readFileSync(new URL("../sample.brief.json", import.meta.url), "utf8")
-  )
-  if (!parsed.ok || parsed.value.kind !== "brief") throw new Error("no sample")
-  return parsed.value
-})()
-
-const briefFor = (outcomeId: string, fingerprint: string | null): Brief => ({
-  ...SAMPLE,
-  outcomeId,
-  fingerprint,
-})
-
 const owed = (
   input: Parameters<typeof owedAll>[0]
 ): ReturnType<typeof owedAll>["now"] => owedAll(input).now
 
 const outcome = (
   id: string,
-  outcome: "reply" | "screen" | "interview" | "rejected",
+  outcome: "reply" | "screen" | "interview" | "offer" | "viewed" | "rejected",
   on: string,
-  fingerprint = FP
+  fingerprint = FP,
+  time = "18:00:00"
 ): MailEvent => ({
   schema: "some-ui.job-outcome/1",
   id,
   fingerprint,
   outcome,
   on,
-  sent: `${on}T18:00:00Z`,
+  sent: `${on}T${time}Z`,
   note: "",
 })
 
@@ -61,74 +45,74 @@ const decisions = (
 const answer = (
   outcomeId: string,
   value:
+    | { answer: "scheduled"; on?: string }
     | { answer: "done" }
-    | { answer: "go"; readiness?: "ready" | "unsure" | "not-ready" }
-    | { answer: "no-go"; reason: "interview" },
-  at = "2026-12-09T21:00:00Z"
+    | { answer: "go" }
+    | { answer: "no-go"; reason: "interview" }
 ): NextStepAnswer => ({
-  id: `a-${outcomeId}-${at}`,
+  id: `a-${outcomeId}`,
   outcomeId,
-  at,
+  at: "2026-12-09T21:00:00Z",
   ...value,
 })
 
-describe("what the brief routine owes", () => {
-  it("owes one brief per application, for its earliest outcome that waits", () => {
-    const result = owed({
-      mail: [
-        outcome("mail-2", "interview", "2026-12-08"),
-        outcome("mail-1", "screen", "2026-12-07"),
-      ],
-      decisions: [],
-      held: [],
-      briefs: [],
-    })
-    expect(result).toEqual([
+describe("which replies the mail pass owes a deck", () => {
+  it("owes one per reply that asks a next step, oldest first", () => {
+    expect(
+      owed({
+        mail: [
+          outcome("mail-2", "interview", "2026-12-08"),
+          outcome("mail-1", "screen", "2026-12-07"),
+          outcome("mail-0", "viewed", "2026-12-06"),
+        ],
+        decisions: [],
+        held: [],
+      })
+    ).toEqual([
       {
-        kind: "brief",
         outcomeId: "mail-1",
         fingerprint: FP,
         company: null,
-        step: "screen",
+        outcome: "screen",
         on: "2026-12-07",
+        sent: "2026-12-07T18:00:00Z",
       },
+      expect.objectContaining({ outcomeId: "mail-2", outcome: "interview" }),
     ])
   })
 
-  it("owes none once a brief for any outcome of the application is held", () => {
+  it("owes none for a reply whose deck is held, a correction or archived alike", () => {
     expect(
       owed({
         mail: [
           outcome("mail-1", "screen", "2026-12-07"),
-          outcome("mail-2", "interview", "2026-12-08"),
+          outcome("mail-2", "offer", "2026-12-08"),
         ],
         decisions: [],
-        held: ["job-brief-mail-1-r2.json"],
-        briefs: [briefFor("mail-1", FP)],
+        held: ["job-brief-mail-1-r2.json", "job-brief-mail-2.json"],
       })
     ).toEqual([])
   })
 
-  it("owes a brief for a reply no application was matched to, by its company", () => {
-    const result = owed({
-      mail: [
-        {
-          schema: "some-ui.job-waiting/1",
-          id: "mail-9",
-          company: "Globex",
-          outcome: "reply",
-          on: "2026-12-08",
-          sent: "2026-12-08T18:00:00Z",
-          note: "",
-        },
-      ],
-      decisions: [],
-      held: [],
-      briefs: [],
-    })
-    expect(result).toEqual([
+  it("owes a deck for a reply no application was matched to, by its company", () => {
+    expect(
+      owed({
+        mail: [
+          {
+            schema: "some-ui.job-waiting/1",
+            id: "mail-9",
+            company: "Globex",
+            outcome: "reply",
+            on: "2026-12-08",
+            sent: "2026-12-08T18:00:00Z",
+            note: "",
+          },
+        ],
+        decisions: [],
+        held: [],
+      })
+    ).toEqual([
       expect.objectContaining({
-        kind: "brief",
         outcomeId: "mail-9",
         company: "Globex",
         fingerprint: null,
@@ -136,32 +120,26 @@ describe("what the brief routine owes", () => {
     ])
   })
 
-  it("reads outcomes recorded on the phone too", () => {
-    const result = owed({
-      mail: [],
-      decisions: [
-        decisions({
-          outcomes: [
-            {
-              id: "p-1",
-              fingerprint: FP,
-              event: "offer",
-              on: "2026-12-08",
-              note: "",
-            },
-          ],
-        }),
-      ],
-      held: [],
-      briefs: [],
-    })
-    expect(result).toEqual([
-      expect.objectContaining({
-        kind: "brief",
-        outcomeId: "p-1",
-        step: "offer",
-      }),
-    ])
+  it("owes none for an outcome recorded on the phone: there is no message to read", () => {
+    expect(
+      owed({
+        mail: [],
+        decisions: [
+          decisions({
+            outcomes: [
+              {
+                id: "p-1",
+                fingerprint: FP,
+                event: "offer",
+                on: "2026-12-08",
+                note: "",
+              },
+            ],
+          }),
+        ],
+        held: [],
+      })
+    ).toEqual([])
   })
 
   it.each([
@@ -171,34 +149,62 @@ describe("what the brief routine owes", () => {
       [],
     ],
     [
-      "rejected after",
+      "rejected after, by mail",
       decisions({}),
       [outcome("mail-3", "rejected", "2026-12-08")],
     ],
     [
-      "answered done",
+      "rejected after, on the phone",
+      decisions({
+        outcomes: [
+          {
+            id: "p-2",
+            fingerprint: FP,
+            event: "rejected",
+            on: "2026-12-08",
+            note: "",
+          },
+        ],
+      }),
+      [],
+    ],
+    [
+      "scheduled",
+      decisions({
+        nextSteps: [
+          answer("mail-1", { answer: "scheduled", on: "2026-12-12" }),
+        ],
+      }),
+      [],
+    ],
+    [
+      "done",
       decisions({ nextSteps: [answer("mail-1", { answer: "done" })] }),
       [],
     ],
     [
-      "answered no-go",
+      "declined",
       decisions({
         nextSteps: [answer("mail-1", { answer: "no-go", reason: "interview" })],
       }),
       [],
     ],
-  ])("owes nothing for an outcome %s", (_, file, mail) => {
+    [
+      "answered with a retired go",
+      decisions({ nextSteps: [answer("mail-1", { answer: "go" })] }),
+      [],
+    ],
+  ])("owes nothing for a reply %s", (_, file, mail) => {
     expect(
       owed({
         mail: [outcome("mail-1", "screen", "2026-12-07"), ...mail],
         decisions: [file],
         held: [],
-        briefs: [],
       })
     ).toEqual([])
   })
 
-  it("still owes for a wait that came after a rejection", () => {
+  it("still owes for a reply that came after a rejection, or whose rejection was taken back", () => {
     expect(
       owed({
         mail: [
@@ -207,98 +213,75 @@ describe("what the brief routine owes", () => {
         ],
         decisions: [],
         held: [],
-        briefs: [],
+      })
+    ).toHaveLength(1)
+    expect(
+      owed({
+        mail: [
+          outcome("mail-1", "screen", "2026-12-07"),
+          outcome("mail-3", "rejected", "2026-12-08"),
+        ],
+        decisions: [
+          decisions({ withdrawals: [{ id: "w", outcome: "mail-3" }] }),
+        ],
+        held: [],
       })
     ).toHaveLength(1)
   })
 
-  it("owes a prep for a standing go, with how ready I said I feel", () => {
-    const go = decisions({
-      nextSteps: [
-        answer(
-          "mail-1",
-          { answer: "no-go", reason: "interview" },
-          "2026-12-09T08:00:00Z"
-        ),
-        answer("mail-1", { answer: "go", readiness: "not-ready" }),
-      ],
-    })
-    const input = {
-      mail: [outcome("mail-1", "screen", "2026-12-07")],
-      decisions: [go],
-      held: ["job-brief-mail-1.json"],
-      briefs: [],
-    }
-    expect(owed(input)).toEqual([
-      expect.objectContaining({
-        kind: "prep",
-        outcomeId: "mail-1",
-        readiness: "not-ready",
-      }),
-    ])
-    expect(
+  it("tells a rejection from a reply the same day by when each was sent", () => {
+    const reply = outcome("mail-1", "screen", "2026-12-07", FP, "10:00:00")
+    const at = (time: string): ReturnType<typeof owed> =>
       owed({
-        ...input,
-        held: [...input.held, "job-prep-mail-1.json"],
-        briefs: [],
-      })
-    ).toEqual([])
-  })
-
-  it("owes no prep once I change my mind to no-go", () => {
-    const changed = decisions({
-      nextSteps: [
-        answer("mail-1", { answer: "go" }, "2026-12-09T08:00:00Z"),
-        answer("mail-1", { answer: "no-go", reason: "interview" }),
-      ],
-    })
-    expect(
-      owed({
-        mail: [outcome("mail-1", "screen", "2026-12-07")],
-        decisions: [changed],
+        mail: [reply, outcome("mail-3", "rejected", "2026-12-07", FP, time)],
+        decisions: [],
         held: [],
-        briefs: [],
       })
-    ).toEqual([])
+    expect(at("12:00:00")).toEqual([])
+    expect(at("09:00:00")).toHaveLength(1)
+    // One recorded on the phone has no time: the reply stays owed.
+    expect(
+      owed({
+        mail: [reply],
+        decisions: [
+          decisions({
+            outcomes: [
+              {
+                id: "p-3",
+                fingerprint: FP,
+                event: "rejected",
+                on: "2026-12-07",
+                note: "",
+              },
+            ],
+          }),
+        ],
+        held: [],
+      })
+    ).toHaveLength(1)
   })
 
-  it("writes at most a run's share, the rest left for later runs (C1971)", () => {
-    const mail = Array.from({ length: MAX_OWED_PER_RUN + 2 }, (_, n) =>
-      outcome(`mail-${String(n)}`, "screen", "2026-12-07", `c${String(n)}|t|p`)
-    )
-    const result = owedAll({ mail, decisions: [], held: [], briefs: [] })
-    expect(result.now).toHaveLength(MAX_OWED_PER_RUN)
-    expect(result.later).toBe(2)
-  })
-
-  it("owes no second brief once one is held for the application, its outcome gone", () => {
+  it("owes a later step of the same application its own deck", () => {
     expect(
       owed({
         mail: [
           outcome("m1", "screen", "2026-11-01"),
-          outcome("m2", "rejected", "2026-11-05"),
-          outcome("m3", "interview", "2026-11-10"),
-        ],
-        decisions: [],
-        held: ["job-brief-m1.json"],
-        briefs: [briefFor("m1", FP)],
-      })
-    ).toEqual([])
-  })
-
-  it("owes a brief for a later outcome when I answered an earlier one before any brief", () => {
-    expect(
-      owed({
-        mail: [
-          outcome("m1", "reply", "2026-11-01"),
           outcome("m3", "interview", "2026-11-10"),
         ],
         decisions: [
           decisions({ nextSteps: [answer("m1", { answer: "done" })] }),
         ],
         held: [],
-        briefs: [],
       })
-    ).toEqual([expect.objectContaining({ kind: "brief", outcomeId: "m3" })])
+    ).toEqual([expect.objectContaining({ outcomeId: "m3" })])
+  })
+
+  it("writes at most a run's share, the rest left for later runs", () => {
+    const mail = Array.from({ length: MAX_OWED_PER_RUN + 2 }, (_, n) =>
+      outcome(`mail-${String(n)}`, "screen", "2026-12-07", `c${String(n)}|t|p`)
+    )
+    const result = owedAll({ mail, decisions: [], held: [] })
+    expect(result.now).toHaveLength(MAX_OWED_PER_RUN)
+    expect(result.later).toBe(2)
   })
 })

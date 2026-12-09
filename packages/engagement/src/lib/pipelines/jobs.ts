@@ -120,12 +120,12 @@ const jobs: Pipeline = {
       touches: true,
       places: [{ id: "record", name: "How each went" }],
     },
-    // A job that waits on me: its brief, a go or no-go on its next step,
-    // and the plan once I go on (JOBMAIL-BRIEF).
+    // A reply that asks me a next step: its deck, and what I did about it
+    // (JOBMAIL-STEP).
     {
       id: "brief",
       surface: "apk",
-      name: "A job's brief",
+      name: "A next step's brief",
       routes: ["/jobs/brief/$outcomeId"],
       offer: null,
       emits: ["taken"],

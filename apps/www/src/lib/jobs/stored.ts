@@ -117,6 +117,11 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     outcomeId: z.string(),
   }),
   z.discriminatedUnion("answer", [
+    z.object({
+      ...Answered,
+      answer: z.literal("scheduled"),
+      on: z.string().optional(),
+    }),
     z.object({ ...Answered, answer: z.literal("done") }),
     z.object({
       ...Answered,

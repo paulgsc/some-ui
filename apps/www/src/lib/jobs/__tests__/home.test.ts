@@ -530,7 +530,7 @@ describe("exchangeJobs, the digests home holds", () => {
   })
 })
 
-describe("exchangeJobs, the briefs home holds (JOBMAIL-BRIEF)", () => {
+describe("exchangeJobs, the briefs home holds (JOBMAIL-STEP)", () => {
   const sample = sampleBrief()
   const brief = (name: string): { name: string; body: unknown } => ({
     name,
@@ -581,7 +581,7 @@ describe("exchangeJobs, the briefs home holds (JOBMAIL-BRIEF)", () => {
     const lost = home((call) =>
       call.path === "/jobs/briefs?after=job-brief-a.json"
         ? { status: 422, body: { error: "after" } }
-        : serving(["job-brief-a.json", "job-prep-a.json"])(call)
+        : serving(["job-brief-a.json", "job-brief-b.json"])(call)
     )
     expect(await exchangeJobs(k, lost.send)).toEqual({ kind: "synced" })
     expect(briefCalls(lost.calls)).toEqual([
@@ -590,7 +590,7 @@ describe("exchangeJobs, the briefs home holds (JOBMAIL-BRIEF)", () => {
     ])
     expect(k.current.briefs.map((b) => b.name)).toEqual([
       "job-brief-a.json",
-      "job-prep-a.json",
+      "job-brief-b.json",
     ])
   })
 

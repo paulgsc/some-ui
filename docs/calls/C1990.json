@@ -1,0 +1,18 @@
+{
+  "id": "C1990",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/brief-owed.ts",
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "Which replies the mail pass owes a deck: one per reply read from mail that asks a next step (each step gets its own, since its first card is that step), while I haven't answered it, it isn't taken back, no deck is held for it live or archived, and its application wasn't rejected after it, by day and within a day by when each was sent (a rejection recorded on the phone, with no time, ends only replies of earlier days). A reply recorded on the phone gets none: there is no message to read the step from. At most `MAX_OWED_PER_RUN` (5) a run, oldest first.",
+  "options": [
+    "one deck per reply, 5 a run, oldest first (chosen)",
+    "one deck per application, as /1 had it",
+    "no cap a run"
+  ],
+  "gray": "The owner set what a deck holds, not how a backlog clears or which replies get one; the cap is policy that moves with the story.",
+  "undo": "Move MAX_OWED_PER_RUN or the rules in brief-owed.ts in a change that records a call moving this one.",
+  "refs": ["#3789"]
+}

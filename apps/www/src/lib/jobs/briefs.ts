@@ -1,114 +1,126 @@
 /**
- * The brief and the prep plan a job that waits on me has (JOBMAIL-BRIEF,
- * #3789): which of the files home served stands for an outcome, and what I
- * answered it. Pure: the screens read it from the record.
+ * The deck a reply that asks me a next step has (JOBMAIL-STEP, #3789), and
+ * what I did about it. Pure: the screens read it from the record.
  *
- * A brief is written once per application, for its first outcome that
- * waited, so a later outcome of the same application finds it by the
- * application's fingerprint. A prep plan is written for the outcome I said
- * go to. Of several versions, the highest `-rN` stands (`standingBriefs`),
- * whatever order home served them in.
+ * The mail pass writes one deck per reply, for that reply's step, so a deck
+ * is found by the reply's own id. Of several versions, the highest `-rN`
+ * stands (`standingBriefs`), whatever order home served them in.
  */
-import type { Brief, Prep } from "@some-ui/job-desk"
+import type { JobBrief, NextStepKind } from "@some-ui/job-desk"
 import { standingBriefs } from "@some-ui/job-desk"
 
-import { standingAnswers, standingOutcomes } from "./course"
+import type { Application } from "./course"
+import { applicationsOf, standingAnswers, standingOutcomes } from "./course"
 import type { JobEvent, JobsState } from "./model"
 
-/** What a job that waits on me has: its brief, its plan, and my standing answer. */
+type Answered = JobEvent & { type: "answered" }
+
+/** A reply's deck, and my standing answer to it. */
 export type BriefView = {
-  readonly brief: Brief | null
-  readonly prep: Prep | null
-  readonly answer: (JobEvent & { type: "answered" }) | null
+  readonly brief: JobBrief | null
+  readonly answer: Answered | null
 }
 
-/** The application an outcome or reply answers, by fingerprint; null for a reply no application was matched to. */
-function fingerprintOf(state: JobsState, outcomeId: string): string | null {
-  const event = state.log.find((e) => e.id === outcomeId)
-  return event?.type === "outcome" ? event.fingerprint : null
-}
-
-/** The brief, plan and answer for the outcome or reply recorded as `outcomeId`. */
+/** The deck and answer for the reply recorded as `outcomeId`. */
 export function briefView(state: JobsState, outcomeId: string): BriefView {
-  const standing = [...standingBriefs(state.briefs).values()]
-  const fingerprint = fingerprintOf(state, outcomeId)
-  const briefs = standing.filter((f): f is Brief => f.kind === "brief")
-  // The outcome's own brief first, then its application's.
-  const brief =
-    briefs.find((f) => f.outcomeId === outcomeId) ??
-    briefs.find((f) => fingerprint !== null && f.fingerprint === fingerprint) ??
-    null
-  const prep =
-    standing.find(
-      (f): f is Prep => f.kind === "prep" && f.outcomeId === outcomeId
-    ) ?? null
   return {
-    brief,
-    prep,
+    brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
     answer: standingAnswers(state.log).get(outcomeId) ?? null,
   }
 }
 
 /**
- * Where a card on Jobs leads for one application or reply, by outcome id:
- * to its brief while something of it waits on me (`owed`) and a brief has
- * come, and to its plan when I said go to one of `outcomes`, the newest.
+ * Whether an answer means I'm going through with the step and haven't said
+ * it's done: scheduled, or a retired go, read as going through with no day.
  */
-export function briefLinks(
+const goingThrough = (
+  a: Answered
+): a is Answered & { answer: "scheduled" | "go" } =>
+  a.answer === "scheduled" || a.answer === "go"
+
+/**
+ * Which deck a card on Jobs leads to, by its reply's id, among `outcomes`
+ * (every reply of an application, or a lone reply): the one that waits on
+ * me (`owed`) when its deck has come, else the newest I'm going through
+ * with, so the portal stays a tap away until I say it's done. Null when
+ * neither has a deck.
+ */
+export function briefLink(
   state: JobsState,
   outcomes: ReadonlyArray<string>,
   owed: string | null
-): {
-  readonly brief: string | null
-  readonly plan: string | null
-  /** Whether the plan `plan` leads to has come. */
-  readonly planned: boolean
-} {
+): string | null {
+  const briefs = standingBriefs(state.briefs)
+  if (owed !== null && briefs.has(owed)) return owed
   const answers = standingAnswers(state.log)
-  const went = outcomes
+  const going = outcomes
     .flatMap((id) => {
       const a = answers.get(id)
-      return a?.answer === "go" ? [a] : []
+      return a !== undefined && goingThrough(a) && briefs.has(id) ? [a] : []
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .at(0)
-  return {
-    brief: owed !== null && briefView(state, owed).brief !== null ? owed : null,
-    plan: went?.outcomeId ?? null,
-    planned:
-      went !== undefined && briefView(state, went.outcomeId).prep !== null,
-  }
+  return going?.outcomeId ?? null
 }
 
-/** A job I said I'll go on with, for Today's "Getting ready". */
-export type GoingOn = {
+/** A step I'm going through with, for Today's "Coming up". */
+export type Booked = {
   readonly outcomeId: string
-  /** The company, and the role when named, as the brief has it. */
+  /** The company, and the role when known, from the deck or the record. */
   readonly company: string
   readonly role: string | null
-  /** Whether its plan has come. */
-  readonly planned: boolean
+  /** What kind of step, when a deck says. */
+  readonly kind: NextStepKind | null
+  /** The day I set, when I set one. */
+  readonly on: string | null
+  /** Whether a deck came, to open again for its portal. */
+  readonly brief: boolean
+}
+
+/** The company and role a reply is about, from the record, when no deck says. */
+function namesOf(
+  state: JobsState,
+  applications: ReadonlyArray<Application>,
+  outcomeId: string
+): { company: string; role: string | null } | null {
+  const event = state.log.find((e) => e.id === outcomeId)
+  if (event?.type === "mail-waiting")
+    return { company: event.company, role: null }
+  if (event?.type !== "outcome") return null
+  const application = applications.find(
+    (a) => a.fingerprint === event.fingerprint
+  )
+  return application === undefined
+    ? null
+    : { company: application.company, role: application.title }
+}
+
+/** The application a reply answers, by fingerprint; null for a reply no application was matched to. */
+function fingerprintOf(state: JobsState, outcomeId: string): string | null {
+  const event = state.log.find((e) => e.id === outcomeId)
+  return event?.type === "outcome" ? event.fingerprint : null
 }
 
 /**
- * Every outcome or reply whose standing answer is go and that has a brief,
- * newest answer first, while no other outcome of its application reached
- * the record after the answer (one that waits on me instead, or ends it);
- * those in `held` stay whatever came since, so a list on screen holds still
- * (HS1). By place in the log, not by date: an outcome read from mail is
- * dated when it was sent, which can be before the answer it follows. A
- * reply with no application stays until I answer it otherwise.
+ * Every step I scheduled (or said go to, before that was retired) and
+ * haven't said is done, soonest day first and those with no day after, while
+ * no other outcome of its application reached the record after the answer
+ * (a later reply moves it on, or ends it); those in `held` stay whatever
+ * came since, so a list on screen holds still (HS1). By place in the log,
+ * not by date: an outcome read from mail is dated when it was sent, which
+ * can be before the answer it follows.
  */
-export function goingOn(
+export function booked(
   state: JobsState,
   held: ReadonlySet<string> = new Set()
-): ReadonlyArray<GoingOn> {
+): ReadonlyArray<Booked> {
   const standing = standingOutcomes(state.log)
   const place = new Map(state.log.map((e, i) => [e.id, i]))
+  const briefs = standingBriefs(state.briefs)
+  const applications = applicationsOf(state)
   return [...standingAnswers(state.log).values()]
-    .filter((a) => a.answer === "go")
-    .sort((a, b) => (place.get(b.id) ?? 0) - (place.get(a.id) ?? 0))
-    .flatMap((a) => {
+    .filter(goingThrough)
+    .flatMap((a): ReadonlyArray<Booked> => {
       const fingerprint = fingerprintOf(state, a.outcomeId)
       const answeredAt = place.get(a.id) ?? 0
       const since = standing.some(
@@ -118,15 +130,34 @@ export function goingOn(
           o.id !== a.outcomeId &&
           (place.get(o.id) ?? 0) > answeredAt
       )
-      const view = briefView(state, a.outcomeId)
-      if ((since && !held.has(a.outcomeId)) || view.brief === null) return []
+      if (since && !held.has(a.outcomeId)) return []
+      const brief = briefs.get(a.outcomeId) ?? null
+      const names =
+        brief === null
+          ? namesOf(state, applications, a.outcomeId)
+          : { company: brief.company, role: brief.role }
+      if (names === null) return []
       return [
         {
           outcomeId: a.outcomeId,
-          company: view.brief.company,
-          role: view.brief.role,
-          planned: view.prep !== null,
+          ...names,
+          kind: brief?.cards[0].kind ?? null,
+          on: a.answer === "scheduled" ? (a.on ?? null) : null,
+          brief: brief !== null,
         },
       ]
     })
+    .sort((a, b) =>
+      a.on === b.on
+        ? a.outcomeId < b.outcomeId
+          ? -1
+          : 1
+        : a.on === null
+          ? 1
+          : b.on === null
+            ? -1
+            : a.on < b.on
+              ? -1
+              : 1
+    )
 }

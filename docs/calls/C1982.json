@@ -1,0 +1,18 @@
+{
+  "id": "C1982",
+  "made": "2026-12-09",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/brief-owed.ts"
+  ],
+  "chose": "The deck for a next step is written by the mail pass, in the run that records the reply (MAIL.md step 8), not by a brief pass of its own; BRIEF.md and its scheduled task are retired, never having run. Which replies are owed a deck, and how many a run, is C1990's. The owner, verbatim, on #3789 (comment 7554956243): \"That's all. Like, so there isn't like, that means that the routine that finds that job already has done that preparation and has already set up those cards.\"",
+  "options": [
+    "the mail pass writes the deck when it records the reply (chosen)",
+    "a brief pass of its own after the mail pass, as C1971 chose"
+  ],
+  "gray": "C1971 put the research in a pass of its own under the one-job rule; the owner's correction names the routine that finds the reply as the one that sets up the cards.",
+  "undo": "A call by the owner that moves this one; then move step 8 back into a pass of its own, keeping the files and their shape.",
+  "refs": ["#3789"],
+  "moves": "C1971"
+}

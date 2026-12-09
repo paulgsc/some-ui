@@ -40,8 +40,8 @@
  *    `DIGESTS_PER_RUN` are taken in (`fetched` decides which are kept), with
  *    step 3's records, so a look at home says both or neither. A digest the
  *    phone can't read is skipped and the rest are taken;
- * 5. the briefs and prep plans home keeps for jobs that wait on me
- *    (`GET /jobs/briefs?after=<name>`, JOBMAIL-BRIEF), in the order they
+ * 5. the next-step briefs home keeps for replies that wait on me
+ *    (`GET /jobs/briefs?after=<name>`, JOBMAIL-STEP), in the order they
  *    arrived, a page of 20 at a time from the last name the phone holds,
  *    and from the first on a `422` (home holds no file by that name). A home
  *    that doesn't serve them yet (a `404`) tells none. One the phone can't
@@ -93,7 +93,7 @@ export type JobsRecordPort = {
     runs?: ReadonlyArray<JobsRun>
   ) => void
   /**
-   * Briefs and prep plans home served, as they arrived, and the name to
+   * Briefs home served, as they arrived, and the name to
    * read after next time.
    */
   briefsFetched: (

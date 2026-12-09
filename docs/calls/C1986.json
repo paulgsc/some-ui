@@ -1,0 +1,20 @@
+{
+  "id": "C1986",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:apps/mailbox/src/brief-shapes.ts",
+    "some-ui:apps/mailbox/src/folders.ts"
+  ],
+  "chose": "The deck is `some-ui.job-brief/2`, a version bump rather than a reshaped /1, under the same `job-brief-<outcomeId>[-rN].json` name in the mailbox's `brief` folder, so home's listing and `/jobs/briefs` are unchanged and an older home refuses a /2 file loudly instead of reading it wrong. /1 is retired whole, and the Worker's `job-prep-` kind with it: the brief pass never ran, the mailbox held no job-brief or job-prep file when checked on 2026-12-09, and home keeps only what its mirror reads, so no /1 file exists to keep readable. C1970's reach stands: a routine's file through the mailbox to home and the phone.",
+  "options": [
+    "/2 under the same name, /1 and job-prep retired (chosen)",
+    "reshape /1 in place, since none was ever written",
+    "a new schema name and file prefix for the deck"
+  ],
+  "gray": "A schema no file was ever written under could be reshaped in place; whether to bump is a judgment of what an older home does with the new shape.",
+  "undo": "Keep /2's readers and add /1's back beside them; nothing kept is lost either way.",
+  "refs": ["#3789"],
+  "moves": "C1970"
+}
