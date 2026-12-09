@@ -19,17 +19,19 @@ import {
   DigestSchema,
   FRICTION,
   FrictionSchema,
+  JobBriefSchema,
   JobsRunSchema,
   MAX_POSTING_TEXT,
+  NEXT_STEP_REASONS,
   OUTCOMES,
   PASS_REASONS,
+  READINESS,
   TrackedSchema,
   WAITING_OUTCOMES,
 } from "@some-ui/job-desk"
 import { z } from "zod"
 
 import type { JobEvent, JobsState } from "./model"
-import { DECLINE_REASONS, READINESS } from "./model"
 import { NO_NOTICE } from "./notice"
 
 export const STORAGE_KEY = "some-ui:jobs"
@@ -124,7 +126,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     z.object({
       ...Answered,
       answer: z.literal("no-go"),
-      reason: z.enum(DECLINE_REASONS),
+      reason: z.enum(NEXT_STEP_REASONS),
     }),
   ]),
   z.object({
@@ -166,6 +168,18 @@ const StoredSchema = z.object({
   current: z.string().nullable(),
   firstOpened: z.record(z.string(), z.string()),
   log: z.array(EventSchema),
+  // A record kept before briefs came home has none. Each is a copy of home's,
+  // so one this build can't read is left out, and home serves it again from
+  // the first should the cursor ever be lost.
+  briefs: z
+    .array(z.object({ name: z.string(), file: z.unknown() }))
+    .default([])
+    .transform((briefs) =>
+      briefs.flatMap(({ name, file }) => {
+        const read = JobBriefSchema.safeParse(file)
+        return read.success ? [{ name, file: read.data }] : []
+      })
+    ),
   voice: z.array(
     z.object({
       id: z.string(),
@@ -211,6 +225,8 @@ const StoredSchema = z.object({
           filed: z.string().nullable(),
         })
         .default(NO_NOTICE),
+      // A record kept before briefs came home reads them from the first.
+      briefsAfter: z.string().nullable().default(null),
     })
     .default({
       held: [],
@@ -219,6 +235,7 @@ const StoredSchema = z.object({
       lookedAt: null,
       runs: null,
       notice: NO_NOTICE,
+      briefsAfter: null,
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),
@@ -238,9 +255,9 @@ function parse(raw: string): JobsState | null {
   try {
     const stored = StoredSchema.safeParse(JSON.parse(raw))
     if (!stored.success) return null
-    const { digests, current, firstOpened, log, voice, home, carried } =
+    const { digests, current, firstOpened, log, briefs, voice, home, carried } =
       stored.data
-    return { digests, current, firstOpened, log, voice, home, carried }
+    return { digests, current, firstOpened, log, briefs, voice, home, carried }
   } catch {
     return null
   }

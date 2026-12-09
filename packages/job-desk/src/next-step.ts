@@ -54,8 +54,14 @@ const answerBase = {
   outcomeId: EventIdSchema,
   /** When I answered. */
   at: z.iso.datetime(),
-  /** Words of my own; absent when I said none, never empty. */
-  note: z.string().min(1).max(MAX_ANSWER_NOTE).optional(),
+  /** Words of my own; absent when I said none, never empty. Counted by code points, as home and the phone count it. */
+  note: z
+    .string()
+    .min(1)
+    .refine((note) => [...note].length <= MAX_ANSWER_NOTE, {
+      message: `at most ${String(MAX_ANSWER_NOTE)} characters`,
+    })
+    .optional(),
 }
 
 /**

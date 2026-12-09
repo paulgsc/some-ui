@@ -39,7 +39,13 @@
  *    run's picks, which home takes from the mailbox. At most
  *    `DIGESTS_PER_RUN` are taken in (`fetched` decides which are kept), with
  *    step 3's records, so a look at home says both or neither. A digest the
- *    phone can't read is skipped and the rest are taken.
+ *    phone can't read is skipped and the rest are taken;
+ * 5. the briefs and prep plans home keeps for jobs that wait on me
+ *    (`GET /jobs/briefs?after=<name>`, JOBMAIL-BRIEF), in the order they
+ *    arrived, a page of 20 at a time from the last name the phone holds,
+ *    and from the first on a `422` (home holds no file by that name). A home
+ *    that doesn't serve them yet (a `404`) tells none. One the phone can't
+ *    read is skipped by name; which stands is `standingBriefs`'.
  *
  * What an exchange learned is handed over as it ends, however it ends: a
  * throw part way (a stop, no answer) keeps what home already confirmed.
@@ -48,13 +54,19 @@ import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
-import { DigestSchema, JobsRunSchema } from "@some-ui/job-desk"
+import { DigestSchema, JobBriefSchema, JobsRunSchema } from "@some-ui/job-desk"
 import { z } from "zod"
 
 import { newestDay } from "./digests"
 import type { Outgoing, OutgoingFile } from "./files"
 import { isFile } from "./files"
-import type { HomeRefusal, JobEvent, JobsState, ShareKind } from "./model"
+import type {
+  HeldBrief,
+  HomeRefusal,
+  JobEvent,
+  JobsState,
+  ShareKind,
+} from "./model"
 import { DIGESTS_PER_RUN } from "./model"
 import { noticeFiling } from "./notice"
 import { homeOutbox } from "./sent"
@@ -80,6 +92,11 @@ export type JobsRecordPort = {
     digests: ReadonlyArray<Digest>,
     runs?: ReadonlyArray<JobsRun>
   ) => void
+  /**
+   * Briefs and prep plans home served, as they arrived, and the name to
+   * read after next time.
+   */
+  briefsFetched: (files: ReadonlyArray<HeldBrief>, after: string | null) => void
   /** The file of `kind` to file now, as the runtime builds it. */
   outgoing: (kind: ShareKind) => Outgoing
   /** Home holds `file`: recorded shared and arrived. False if not kept. */
@@ -102,6 +119,14 @@ const DigestsAnswer = z.object({
 const RunsAnswer = z.object({
   runs: z.array(z.object({ name: z.string(), run: z.unknown() })),
 })
+/** Each file is read by job-desk's own schema, not by this one. */
+const BriefsAnswer = z.object({
+  briefs: z.array(z.object({ name: z.string(), body: z.unknown() })),
+})
+/** What home serves in one answer: fewer means there is no more. */
+const BRIEFS_PER_ANSWER = 20
+/** The most answers one exchange reads, so a long backlog comes over a few. */
+const BRIEF_PAGES = 10
 type Learned = { held: Array<string>; refused: Array<HomeRefusal> }
 
 /** Step 1. Null when every event is dealt with and the exchange goes on. */
@@ -279,6 +304,67 @@ export async function readDigests(
   return null
 }
 
+/**
+ * Step 5. Null when the exchange goes on to its end. What it read is kept
+ * however it ends, so a later page that fails loses nothing before it.
+ */
+export async function readBriefs(
+  keeping: JobsRecordPort,
+  send: HomeCall
+): Promise<HomeExchanged | null> {
+  let after = keeping.state().home.briefsAfter
+  let restarted = false
+  const files: Array<HeldBrief> = []
+  const keep = (): void => {
+    if (files.length > 0 || after !== keeping.state().home.briefsAfter) {
+      keeping.briefsFetched(files, after)
+    }
+  }
+  for (let page = 0; page < BRIEF_PAGES; page += 1) {
+    const path =
+      after === null
+        ? "/jobs/briefs"
+        : `/jobs/briefs?after=${encodeURIComponent(after)}`
+    const answer = await send("GET", path)
+    if (answer.status === 401) {
+      keep()
+      return { kind: "forgotten" }
+    }
+    // A home from before briefs: nothing to read, and nothing wrong.
+    if (answer.status === 404) break
+    // Home holds no file by that name: read again from the first, once.
+    if (answer.status === 422 && after !== null && !restarted) {
+      after = null
+      restarted = true
+      continue
+    }
+    const held = readAs(BriefsAnswer, answer.body)
+    if (answer.status !== 200 || held === null) {
+      keep()
+      return unexpectedAnswer("the briefs", answer.status)
+    }
+    for (const { name, body } of held.briefs) {
+      const parsed = JobBriefSchema.safeParse(body)
+      if (parsed.success) {
+        files.push({ name, file: parsed.data })
+        continue
+      }
+      // The name only, never the file: it names a company and a role.
+      reportFailure({
+        port: "home server (briefs)",
+        error: {
+          ...toIntentError(null),
+          summary: `The brief ${name} couldn't be read.`,
+        },
+      })
+    }
+    after = held.briefs.at(-1)?.name ?? after
+    if (held.briefs.length < BRIEFS_PER_ANSWER) break
+  }
+  keep()
+  return null
+}
+
 const FILED: ReadonlyArray<ShareKind> = ["decisions", "scouts"]
 
 /** Step 2½. Null when the exchange goes on to its end. */
@@ -327,10 +413,12 @@ async function exchange(
   if (filed !== null) return filed
   const told = await fileNotice(keeping, send)
   if (told !== null) return told
-  return (await readDigests(keeping, send)) ?? { kind: "synced" }
+  const digests = await readDigests(keeping, send)
+  if (digests !== null) return digests
+  return (await readBriefs(keeping, send)) ?? { kind: "synced" }
 }
 
-/** Steps 1 to 4 through `send`. Throws what `send` throws. */
+/** Steps 1 to 5 through `send`. Throws what `send` throws. */
 export async function exchangeJobs(
   keeping: JobsRecordPort,
   send: HomeCall
