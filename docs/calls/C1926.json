@@ -1,0 +1,19 @@
+{
+  "id": "C1926",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/variants.ts",
+    "some-ui:apps/www/src/landing/render.ts",
+    "some-ui:apps/www/src/landing/enhance.ts"
+  ],
+  "chose": "Under C1925, a still's two variants are both on the page, the hidden one display: none and loading=\"lazy\", as #3792 planned. A clip is one <video> whose two <source>s the device's setting picks (media=\"(prefers-color-scheme: dark)\"), and the script moves it to a picked theme's variant. Measured in Chromium, a hidden autoplaying video is fetched even with preload=\"none\", so two videos would fetch both. With no script, a picked theme of the other mode shows its stills but keeps the device's clips. Each theme maps to a variant by its registry mode, not by its --bg lightness. A slot shows its variants only when the build carries both; otherwise it shows its own file in every theme.",
+  "options": [
+    "stills as two lazy images, clips as one video with media-picked sources, the script following the picker (chosen)",
+    "two videos, the hidden one display: none (fetched anyway)",
+    "every variant chosen by the script (no variant with no script)"
+  ],
+  "gray": "With no script, the picker can't change a clip's source. A reader who blocks scripts and picks a theme of the other mode sees that theme's stills beside the device's clips.",
+  "undo": "Render clip pairs as two <video>s with data-variant, and drop the source swap from enhance.ts's reveal.",
+  "refs": ["#3792"]
+}

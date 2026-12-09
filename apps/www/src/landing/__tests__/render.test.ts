@@ -8,10 +8,11 @@ import { join } from "node:path"
 import { DECK_QUERY } from "@/landing/deck"
 import { landingMochi, mochiSvg } from "@/landing/mochi"
 import { SITE_BASE } from "@/landing/output"
-import type { LandingMedia } from "@/landing/render"
+import type { LandingAsset, LandingMedia } from "@/landing/render"
 import {
   escapeHtml,
   landingMediaKeys,
+  landingSlotKeys,
   pairTall,
   PHOTO,
   previewKey,
@@ -22,6 +23,7 @@ import {
 } from "@/landing/render"
 import type { ResolvedEpisode } from "@/landing/show"
 import { SHOW, showFor } from "@/landing/show"
+import { variantKey } from "@/landing/variants"
 import { LANDING_WORDS } from "@/landing/words"
 import { resumeData } from "@some-ui/resume"
 import { MOCHI_BODY } from "@some-ui/styles/brand/mark"
@@ -83,7 +85,7 @@ const full = renderLanding(
   landingMochi(),
   LANDING_WORDS,
   new Map(
-    landingMediaKeys(LANDING_WORDS, EPISODES).map((key) => [
+    landingSlotKeys(LANDING_WORDS, EPISODES).map((key) => [
       key,
       key === PHOTO ? null : { width: 1080, height: 1920 },
     ])
@@ -316,6 +318,62 @@ describe("renderLanding", () => {
       escapeHtml(LANDING_WORDS.gaps[0].visualNote)
     )
     expect(page).not.toMatch(/<video|<img/)
+  })
+
+  it("shows a slot's light and dark variants, each kept to its theme, the hidden one never fetched (C1925)", () => {
+    const [clip, still] = firstFaces
+    const android = LANDING_WORDS.features.find((f) =>
+      f.actions.some((a) => a.kind === "demo")
+    )
+    const demo = android?.actions.find((a) => a.kind === "demo")
+    if (android === undefined || demo?.kind !== "demo")
+      throw new Error("no feature with a demo")
+    const pair = (key: string): Array<[string, LandingAsset]> =>
+      (["light", "dark"] as const).map((v) => [
+        variantKey(key, v),
+        {
+          width: 1080,
+          height: 1920,
+          seconds: 20,
+          preview: previewKey(variantKey(key, v)),
+        },
+      ])
+    const html = renderLanding(
+      resume,
+      landingMochi(),
+      LANDING_WORDS,
+      new Map([
+        ...pair(clip.key),
+        ...pair(still.key),
+        ...pair(android.picture.still),
+        ...pair(demo.clip),
+      ]),
+      EPISODES
+    )
+    const src = (key: string): string => `${SITE_BASE}media/${key}`
+    for (const v of ["light", "dark"] as const) {
+      expect(html).toContain(
+        `<img class="media" src="${src(variantKey(still.key, v))}" alt="" aria-hidden="true" decoding="async" data-variant="${v}" loading="lazy" />`
+      )
+      expect(html).toContain(
+        `<img src="${src(previewKey(variantKey(still.key, v)))}" alt="" decoding="async" data-variant="${v}" loading="lazy" />`
+      )
+      expect(html).toMatch(
+        new RegExp(
+          `<img class="still" src="${src(variantKey(android.picture.still, v))}"[^>]* data-variant="${v}" loading="lazy" />`
+        )
+      )
+    }
+    // A clip is one video: the device's setting picks its source.
+    expect(html).toContain(
+      `<source data-variant="dark" media="(prefers-color-scheme: dark)" src="${src(variantKey(clip.key, "dark"))}" type="video/mp4" /><source data-variant="light" src="${src(variantKey(clip.key, "light"))}" type="video/mp4" /></video>`
+    )
+    expect(html).not.toContain(`src="${src(clip.key)}"`)
+    expect(html).toContain('<div class="aperture" data-themed')
+    // A demo opens the light variant with no script; the script plays the theme's.
+    expect(html).toContain(
+      `href="${src(variantKey(demo.clip, "light"))}" data-demo data-dark="${src(variantKey(demo.clip, "dark"))}"`
+    )
   })
 
   it("sets a face's media in an aperture of its own shape, over its preview, its title card kept for a failure (C1422)", () => {
@@ -652,10 +710,21 @@ describe("renderLanding", () => {
     )
   })
 
-  it("names every slot's asset among the keys the build looks for", () => {
+  it("names every slot's asset among the keys the build looks for, each with its variants' (C1925)", () => {
+    const slots = landingSlotKeys(LANDING_WORDS, EPISODES)
+    for (const key of slots) expect(page).toContain(`data-asset="${key}"`)
+    expect(slots).toContain(PHOTO)
     const keys = landingMediaKeys(LANDING_WORDS, EPISODES)
-    for (const key of keys) expect(page).toContain(`data-asset="${key}"`)
     expect(keys).toContain(PHOTO)
+    expect(keys).not.toContain("photo/light/portrait.webp")
+    for (const key of slots.filter((k) => k !== PHOTO))
+      expect(keys).toEqual(
+        expect.arrayContaining([
+          key,
+          variantKey(key, "light"),
+          variantKey(key, "dark"),
+        ])
+      )
   })
 
   it("lists every role the résumé holds, with its dates", () => {

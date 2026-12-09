@@ -20,6 +20,10 @@
  * - **The clips** stay ambient (no controls, muted, looping, inline), but
  *   play only while their face is in view: on screen, and on the stage only
  *   while the show's clock has their scene up (`data-on`, timeline.ts).
+ * - **The theme's variant** (C1925, `variants.ts`): the CSS shows a still's
+ *   variant by itself; a clip's source the device's setting picks, so when
+ *   a reader picks a theme of the other mode, its clips move to that
+ *   variant, and each face shows the variant now in view.
  */
 import type { PagerRuntime, PagerState, Turn } from "@some-ui/shared"
 import { createPager, offsetOf } from "@some-ui/shared"
@@ -28,6 +32,8 @@ import type { DeckEvent, DeckState } from "./deck.ts"
 import { DECK_QUERY, restAt, step, viewOf } from "./deck.ts"
 import { drawPools } from "./pool-dom.ts"
 import { faceOn } from "./timeline.ts"
+import type { MediaVariant } from "./variants.ts"
+import { variantNamed } from "./variants.ts"
 import { LANDING_WORDS } from "./words.ts"
 
 const REDUCE = "(prefers-reduced-motion: reduce)"
@@ -249,9 +255,23 @@ function deck(): void {
   fit()
 }
 
+/** The variant the page's CSS shows now (`variantCss`'s `--media-variant`). */
+const shownVariant = (): MediaVariant =>
+  variantNamed(
+    getComputedStyle(document.documentElement).getPropertyValue(
+      "--media-variant"
+    )
+  )
+
+/** A face's media in the variant shown: of a still's two, the one not hidden. */
+const shownMedia = (aperture: HTMLElement): HTMLElement | null =>
+  aperture.querySelector<HTMLElement>(
+    `.media[data-variant="${shownVariant()}"]`
+  ) ?? aperture.querySelector<HTMLElement>(".media")
+
 /** A face's media, shown over its preview once it can be, or its title card. */
 function reveal(aperture: HTMLElement): void {
-  const media = aperture.querySelector<HTMLElement>(".media")
+  const media = shownMedia(aperture)
   if (media === null) return
   const ready = (): void => {
     if (aperture.dataset["state"] === "pending")
@@ -272,6 +292,22 @@ function reveal(aperture: HTMLElement): void {
       else failed()
     else media.addEventListener("load", decoded, { once: true })
   } else if (media instanceof HTMLVideoElement) {
+    // A clip with variants plays the one shown. Its sources follow the
+    // device's setting as the page loads; a picked theme of the other
+    // mode, or a device that changed since, moves it.
+    const variant = shownVariant()
+    const wanted = media.querySelector<HTMLSourceElement>(
+      `source[data-variant="${variant}"]`
+    )
+    const device: MediaVariant = matchMedia("(prefers-color-scheme: dark)")
+      .matches
+      ? "dark"
+      : "light"
+    const selecting = media.currentSrc === "" && variant === device
+    if (wanted !== null && !selecting && media.currentSrc !== wanted.src) {
+      media.src = wanted.src
+      media.load()
+    }
     if (media.error !== null) failed()
     else if (media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) ready()
     else media.addEventListener("loadeddata", ready, { once: true })
@@ -380,11 +416,14 @@ function demos(): void {
         video.src = button.href
         const label = button.dataset["label"]
         if (label !== undefined) video.setAttribute("aria-label", label)
-        const still = pic.querySelector<HTMLImageElement>("img.still")
-        if (still !== null) {
-          video.poster = still.currentSrc || still.src
-          still.replaceWith(video)
-        } else pic.replaceChildren(video)
+        const dark = button.dataset["dark"]
+        if (dark !== undefined && shownVariant() === "dark") video.src = dark
+        const still =
+          pic.querySelector<HTMLImageElement>(
+            `img.still[data-variant="${shownVariant()}"]`
+          ) ?? pic.querySelector<HTMLImageElement>("img.still")
+        if (still !== null) video.poster = still.currentSrc || still.src
+        pic.replaceChildren(video)
       }
       video.currentTime = 0
       video.focus({ preventScroll: true })
@@ -401,6 +440,22 @@ document.documentElement.classList.add("enhanced")
 drawPools((Math.random() * 2 ** 32) >>> 0)
 for (const aperture of document.querySelectorAll<HTMLElement>(".aperture"))
   reveal(aperture)
+// A theme of the other mode, picked or the device's own: each face with
+// variants shows the one now in view.
+const revealThemed = (): void => {
+  for (const aperture of document.querySelectorAll<HTMLElement>(
+    ".aperture[data-themed]"
+  ))
+    reveal(aperture)
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener(
+  "change",
+  revealThemed
+)
+for (const radio of document.querySelectorAll<HTMLInputElement>(
+  'input[name="theme"]'
+))
+  radio.addEventListener("change", revealThemed)
 clips()
 demos()
 deck()

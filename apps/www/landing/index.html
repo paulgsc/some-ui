@@ -624,6 +624,15 @@
       .screen {
         background: var(--screen);
       }
+      /* Media in the reader's theme (C1925) was drawn on that theme's own
+         ground, so whatever room its card leaves around it is that ground
+         too (--media-ground, themes.ts), never a band of another colour. */
+      .screen:has(> .aperture[data-themed]),
+      .pic:has(> [data-variant]),
+      .pic .still[data-variant],
+      .pic .media[data-variant] {
+        background: var(--media-ground);
+      }
       /* The scene's line naming its episode: the deck's alone (the flat
          list has the episode's own heading). */
       .scene-of {
@@ -1026,6 +1035,11 @@
           margin: 10px 10px 0;
           border-radius: calc(var(--radius) - 6px);
           background: color-mix(in oklab, var(--card) 82%, var(--fg));
+        }
+        /* Where a cube stands taller than its picture, the room left is
+           the picture's own ground (C1925). */
+        .ring--cube .screen:has(> .aperture[data-themed]) {
+          background: var(--media-ground);
         }
         .ring--cube .title-card {
           font-size: clamp(1rem, 7cqi, 1.4rem);

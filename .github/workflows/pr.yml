@@ -378,7 +378,9 @@ jobs:
       # the Pages build (its static pages reach no other origin, and its
       # connect-src policy is present and enforced), and the capture build,
       # the one viewer build that runs the app (a viewer's storage is the
-      # in-memory copy: VS1, #3121).
+      # in-memory copy: VS1, #3121). Beside them, the landing's media in the
+      # reader's theme (C1925): the page, rendered with both variants of
+      # every slot, never fetches the variant it hides.
       #
       # The spec fails, not skips, when a build is missing under CI, so a
       # broken build step cannot turn this into a green run that measured
@@ -400,7 +402,8 @@ jobs:
             WWW_DIST_LAN=apps/www/dist WWW_DIST_PAGES=apps/www/dist-pages \
             WWW_DIST_SNIPS=apps/www/dist-snips \
             pnpm --filter www test:e2e tests/local-mode/no-egress.spec.ts \
-            tests/local-mode/viewer-storage.spec.ts
+            tests/local-mode/viewer-storage.spec.ts \
+            tests/local-mode/landing-variants.spec.ts
 
       # #1193's own review flagged that this directory - both the sessions
       # badge/completion-summary regression and the session-viewport overflow

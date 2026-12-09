@@ -115,6 +115,17 @@ opens behind the app's own palette icon, drawn from lucide at build time
 it, on Escape, or when a theme is picked: its open state is a popover, which the browser
 dismisses.
 
+A slot's media may come in a light and a dark variant (C1925, `variants.ts`): drawn on
+Mochi and on Mochi Night, kept beside each other under the slot's folder as `light/` and
+`dark/` (`stills/android/light/09.png`). Each theme shows the variant of its own mode: the
+device's by default, the picked theme's over it. A still's two variants are both on the
+page, the hidden one `display: none` and lazy, so the browser never fetches it; a clip is
+one video whose sources the device's setting picks, and the script moves it to a picked
+theme's. Room a card leaves around a themed picture (a cube taller than its picture) is
+the variant's own ground, `--media-ground`. A slot without both variants shows its own
+file in every theme. `tests/local-mode/landing-variants.spec.ts` holds that the hidden
+variant is never fetched.
+
 ## The mochi
 
 Until the owner's photo is bundled, the photo slot holds the mochi (`mochi.ts`). It blinks
