@@ -13,7 +13,7 @@ import { drawSnacks } from "@/landing/draw"
 import { landingMochi } from "@/landing/mochi"
 import { drawPools } from "@/landing/pool-dom"
 import type { LandingMedia } from "@/landing/render"
-import { landingMediaKeys, previewKey, renderLanding } from "@/landing/render"
+import { landingSlotKeys, previewKey, renderLanding } from "@/landing/render"
 import { SHOW, showFor } from "@/landing/show"
 import { LANDING_WORDS } from "@/landing/words"
 import { resumeData } from "@some-ui/resume"
@@ -30,7 +30,7 @@ const EPISODES = resolved.episodes
 // Every face's asset carried, with its preview, so every place holds a
 // clip or still and a preview to go stale.
 const MEDIA: LandingMedia = new Map(
-  landingMediaKeys(LANDING_WORDS, EPISODES).map((key) => [
+  landingSlotKeys(LANDING_WORDS, EPISODES).map((key) => [
     key,
     { width: 1080, height: 1920, preview: previewKey(key) },
   ])

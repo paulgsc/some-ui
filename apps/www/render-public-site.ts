@@ -37,7 +37,7 @@ import type { ResumeVersion } from "./src/landing/pages.ts"
 import { renderNotFound, renderResumePages } from "./src/landing/pages.ts"
 import type { LandingAsset, LandingMedia } from "./src/landing/render.ts"
 import {
-  landingMediaKeys,
+  landingSlotKeys,
   PHOTO,
   PREVIEW_BUDGET,
   previewKey,
@@ -48,6 +48,7 @@ import { SHOW, showFor } from "./src/landing/show.ts"
 import { THEME_ICONS } from "./src/landing/theme-icons.ts"
 import type { ThemePicker } from "./src/landing/themes.ts"
 import { landingThemes } from "./src/landing/themes.ts"
+import { MEDIA_VARIANTS, themedOf, variantKey } from "./src/landing/variants.ts"
 import type { ResumeComposition } from "./src/lib/resume-files.ts"
 import {
   DEFAULT_RESUME_COMPOSITION,
@@ -146,17 +147,35 @@ function previewFor(key: string): number | undefined {
   return stat.size
 }
 
+// Each slot's files: its light and dark variants where the build has both
+// (C1925), else its own, read in that order so a file the page won't show
+// spends nothing of the preview budget.
 const media: LandingMedia = new Map(
-  landingMediaKeys(undefined, episodes).flatMap(
-    (key): ReadonlyArray<readonly [string, LandingAsset | null]> => {
-      const found = mediaFor(key)
-      if (found === undefined) return []
-      if (found === null) return [[key, null] as const]
-      const asset: LandingAsset =
-        previewFor(key) === undefined
-          ? found
-          : { ...found, preview: previewKey(key) }
-      return [[key, asset] as const]
+  landingSlotKeys(undefined, episodes).flatMap(
+    (slot): ReadonlyArray<readonly [string, LandingAsset | null]> => {
+      const variants = MEDIA_VARIANTS.map((v) => variantKey(slot, v))
+      const found = new Map(
+        (slot === PHOTO ? [slot] : [...variants, slot]).map(
+          (key) => [key, mediaFor(key)] as const
+        )
+      )
+      const t = themedOf(found, slot)
+      const shown = t === undefined ? [] : t.kind === "pair" ? variants : [slot]
+      return shown.flatMap(
+        (key): ReadonlyArray<readonly [string, LandingAsset | null]> => {
+          const asset = found.get(key)
+          if (asset === undefined) return []
+          if (asset === null) return [[key, null] as const]
+          return [
+            [
+              key,
+              previewFor(key) === undefined
+                ? asset
+                : { ...asset, preview: previewKey(key) },
+            ] as const,
+          ]
+        }
+      )
     }
   )
 )
@@ -194,5 +213,5 @@ writeFileSync(
   } satisfies RenderedSite)
 )
 process.stdout.write(
-  `[www] rendered the public site's ${pages.length} pages, with ${media.size} of its ${landingMediaKeys(undefined, episodes).length} media, into ${SITE_FILE}\n`
+  `[www] rendered the public site's ${pages.length} pages, with ${media.size} media for its ${landingSlotKeys(undefined, episodes).length} slots, into ${SITE_FILE}\n`
 )

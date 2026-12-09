@@ -1,0 +1,19 @@
+{
+  "id": "C1926",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/variants.ts",
+    "some-ui:apps/www/src/landing/render.ts",
+    "some-ui:apps/www/src/landing/enhance.ts"
+  ],
+  "chose": "Under C1925, each slot with variants stays one element whose sources the device's setting picks: a still is a <picture> whose dark <source media=\"(prefers-color-scheme: dark)\"> sits over the light <img>, and a clip is one <video> with a source for each setting. The browser fetches only the variant it shows, with scripting on or off. Measured in Chromium, a hidden lazy <img> is fetched when scripting is off, and a hidden autoplaying video always is, so the plan's two images under display: none would have fetched both. When a reader picks a theme of the other mode, the page's script moves each slot to it (a picture's dark source to media all or not all, a clip's src). The CSS names the variant (--media-variant) and its ground. With no script, the picker changes the page's colours but not its media. Each theme maps to a variant by its registry mode; for all six session themes this agrees with nearest-by-lightness. A slot shows its variants only when the build carries both; otherwise it shows its own file in every theme.",
+  "options": [
+    "one element per slot, its sources picked by the device's setting, and the script following the picker (chosen)",
+    "both variants as images under display: none and loading=lazy (both are fetched when scripting is off)",
+    "two videos, the hidden one display: none (fetched anyway)"
+  ],
+  "gray": "With no script, the picker can't change a source, so a reader who blocks scripts and picks a theme of the other mode sees that theme's colours around the device's media. Making the picker move media with no script would mean fetching both variants for everyone who blocks scripts.",
+  "undo": "Render each variant as its own element hidden by CSS, and drop followTheme from enhance.ts.",
+  "refs": ["#3792"]
+}
