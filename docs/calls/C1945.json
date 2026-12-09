@@ -1,0 +1,18 @@
+{
+  "id": "C1945",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "To find replies about jobs home doesn't hold, the mail pass also searches the last 7 days of the inbox outside Promotions and Social for mail that reads like a reply about an application (\"your application\", an interview, a phone screen, an assessment, next steps, availability, an offer), whatever company it names, and reads what it finds in its session. It records one only as an outcome of an application it matches, or as a reply that waits (C1942); anything else is left untouched and nothing of it leaves the session. The data-authority doc says what more of the owner's mail the routine's model now reads.",
+  "options": [
+    "a 7-day search by hiring words, read in the session (chosen)",
+    "read only mail naming a company home holds, as before (the Dec 9 interview invitation stays unseen)",
+    "read the whole inbox of the last days"
+  ],
+  "gray": "The routine's model, a third party under the mandates, now reads mail it didn't before: any inbox message with those words, from any sender, for 7 days. Nothing more leaves it than a company's name and what the reply asks, and the owner asked that every job be reconciled, whether or not home holds it.",
+  "undo": "Remove the search \"Replies that wait\" from MAIL.md step 4 and its line in docs/learner-data-authority.md; replies matched to a known application still record as before.",
+  "refs": ["#3789"]
+}

@@ -418,7 +418,11 @@ from `after=0` as above, Drive's `Decisions/` for one it archived, as
 `MAIL.md` step 2 reads them), for their outcomes and their `withdrawals`,
 and the mailbox's `outcome` folder, listed the same way, for those the mail
 pass read, which no decisions file carries (a withdrawal of one is in a
-decisions file like any other). Home doesn't archive outcomes yet
+decisions file like any other). Only its `outcome-…` items are outcomes:
+its `applied-…` and `waiting-…` items are the mail pass's other files
+(`MAIL.md`), and an outcome whose fingerprint no pick in any digest has
+(one about an application a confirmation recorded) has no odds to compare,
+so it isn't counted. Home doesn't archive outcomes yet
 (JOBMAIL-SRV, #3789), and the run can neither list nor ask back an archived
 one, so a change that has home archive them changes this paragraph first. Leave out every withdrawn outcome, and count an application's outcomes of
 one kind once (the mail pass can read two rejection emails about one job). Once there are 30 or more, compare

@@ -116,9 +116,15 @@ adds a third party a routine reads: **Gmail**, through the mail pass's Gmail con
 and only while that file's switch reads `on`.
 
 - **What it reads:** the owner's inbox, in that routine's session and its
-  model: Promotions-category mail, and mail since an application's digest
-  day that names the company of a pick the owner took and sent, in the last
-  120 days.
+  model: Promotions-category mail; mail since an application's day that
+  names the company of a pick the owner took and sent, or of an
+  application a confirmation recorded, in the last 120 days; application
+  confirmations from the last 60 days; and, from the last 7 days, outside
+  Promotions and Social, mail whose words read like a reply about an
+  application (an interview, a screen, an offer, "your application"),
+  whatever company it names (C1945). Those last two reach mail the pass
+  didn't read before: the owner asked that it reconcile every job,
+  whether or not home holds it (2026-12-09, #3789).
 - **What it trashes:** Promotions-category mail (never a starred message,
   and never one whose sender, subject or text names the company of an
   application the pass tracks: a pick the owner took and sent; none at all
@@ -127,10 +133,17 @@ and only while that file's switch reads `on`.
   its outcome.
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
-- **What leaves the mail:** one `outcome` file per reply it is sure of
-  (`some-ui.job-outcome/1`, `packages/job-desk/src/outcome.ts`): the
+- **What leaves the mail:** one file per message it is sure of, in the
+  mailbox's `outcome` folder (`MailEventSchema`,
+  `packages/job-desk/src/mail.ts`): for a reply about an application, the
   application's fingerprint, the outcome, the day and instant it was sent,
-  and a fixed note per outcome. It goes through the Jobs mailbox on
+  and a fixed note per outcome; for a board's confirmation of an
+  application, the posting's company, title and place as it names them,
+  their fingerprint, the board, when it was sent and a fixed note; for a
+  reply that waits on the owner but names no job it can match, the
+  company, what it asks, when it was sent and a fixed note. The company,
+  title and place are the posting's facts, as a digest already carries
+  them to the mailbox. It goes through the Jobs mailbox on
   Cloudflare to home, which adds it to the application's record. No
   subject, sender, person's name, quoted text or link leaves, in that file
   or the pass's summary, which counts what it did and names

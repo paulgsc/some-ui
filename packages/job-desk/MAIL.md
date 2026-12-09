@@ -2,15 +2,22 @@
 
 A scheduled task runs this once a day, after the morning jobs run
 (`ROUTINE.md`), in a fresh session. It reads my email for the jobs I
-applied to: it records each reply it is sure of as that job's outcome on
-home, through the mailbox's `outcome` folder, and trashes promotions and
-rejections. It is its own job, with its own connector and its own ways to
+applied to: it records each application a board's confirmation email
+tells of, each reply it is sure of as that job's outcome, and each reply
+that waits on me but names no job it can match, on home, through the
+mailbox's `outcome` folder, and trashes promotions and rejections. It is its own job, with its own connector and its own ways to
 fail, so it runs on its own (C1897, CLAUDE.md "One job per file, one job
 per process").
 
-The shapes are this package's: `some-ui.job-outcome/1`
-(`src/outcome.ts`, with `OUTCOME_NOTES`), and `src/sample.outcome.json` is
-one to copy.
+The shapes are this package's, one family of files, one per message
+(`MailEventSchema`, `src/mail.ts`; C1940): `some-ui.job-outcome/1` for a
+reply about an application (`src/outcome.ts`, with `OUTCOME_NOTES`),
+`some-ui.job-application/1` for an application a confirmation records
+(`src/application.ts`, with `BOARDS` and `APPLIED_NOTE`), and
+`some-ui.job-waiting/1` for a reply that waits on me but answers no
+application the pass can name (`src/waiting.ts`). `src/sample.outcome.json`,
+`src/sample.application.json` and `src/sample.waiting.json` are ones to
+copy.
 
 End, whatever happened, with the summary below: it is this pass's only
 record.
@@ -32,6 +39,13 @@ records a rejection and then trashes it; anything else about one of my
 applications (an interview, a screen, something waiting on me) it records as
 that job's status. I see the status on the phone, never in the email.
 
+And (the owner, 2026-12-09, close paraphrase): many of my applications go
+through Indeed, which nothing can crawl, so they never reach home, and I
+have no energy for the data entry. Indeed and other boards email a
+confirmation of each application. So the pass reads those and records the
+application on home itself, and matches every later reply to every job,
+whether or not I picked it on the phone.
+
 It is a job of its own, apart from the morning jobs run (`ROUTINE.md`): its
 own scheduled task, once a day after that run, with the Gmail connector,
 the mailbox (`JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN`, checked as
@@ -51,33 +65,39 @@ pnpm --filter @some-ui/job-desk build
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox;
-trash a message as steps 1, 5 and 6 say. It never replies, sends, forwards,
+trash a message as steps 1, 6 and 7 say. It never replies, sends, forwards,
 drafts, labels, archives, marks as spam or read, deletes for good, or
 changes a message in Sent, Drafts or Trash. It trashes single messages,
 never a thread. A starred message is never trashed. Mail it isn't sure
 about is left exactly as it was: a message it wrongly leaves costs me one
 email; one it wrongly trashes could cost me a job.
 
-**What leaves the mail.** Only an `outcome` file (below): the application's
-fingerprint, one of `OUTCOMES`, when the reply was sent, and the fixed note
-`OUTCOME_NOTES` gives that outcome. Never a subject, a sender, a person's
-name, a quoted line or a link, in the file, the summary or any PR. What
+**What leaves the mail.** Only the files below, in the mailbox's `outcome`
+folder: an outcome (the application's fingerprint, one of `OUTCOMES`, when
+the reply was sent, and the fixed note `OUTCOME_NOTES` gives that outcome);
+an application (the posting's company, title and place as its confirmation
+names them, their fingerprint, the board, when it was sent, and
+`APPLIED_NOTE`); and a reply that waits (the company, what it asks, when it
+was sent, and the outcome's note). Never a subject, a sender, a person's
+name, a quoted line or a link, in a file, the summary or any PR. What
 the pass reads of a message stays in this session.
 
-1. **Promotions.** Work out step 2 first: if it stopped the pass, there
-   is nothing more to do. Then search for
+1. **Promotions.** Work out steps 2 and 3 first: if step 2 stopped the
+   pass, there is nothing more to do. Then search for
    `-is:starred in:inbox category:promotions`, newest first, at most 500
    messages a day (the rest wait for the next day), and read each. Trash
    each one, except one that names, anywhere in its sender, subject or
-   text, the company of any pick I ever took: every `taken` pick in any
-   decisions file step 2 read, whatever its age, its debrief or its
-   outcome (its company is the first part of its fingerprint). Match
+   text, the company of any job I ever applied to: every `taken` pick in
+   any decisions file step 2 read, whatever its age, its debrief or its
+   outcome (its company is the first part of its fingerprint), and every
+   application read from mail (step 2's `applied-…` items, of any age, and
+   those step 3 put today, by their `company`). Match
    loosely: any distinctive word of the company's name, in any case, with
    Inc, LLC, Ltd, Corporation and the like left out (`acme` spares mail
    for `Acme Corporation`). When in doubt, spare it: a promotion's
    category can be wrong, and a hiring system can write from an address
    that names no company. Only those companies are spared: one I applied
-   to outside these picks isn't known to the pass.
+   to with no pick and no confirmation the pass read isn't known to it.
 
 2. **My applications.** Don't rely on home's index for this (`ROUTINE.md`
    §0.5): it carries fingerprints, not applications. List the mailbox's
@@ -113,7 +133,10 @@ the pass reads of a message stays in this session.
      doesn't settle it (a decisions file's outcome has none), the mail
      outcome wins; between two mail outcomes, the one with the greater
      `seq` in the folder's listing. Home taking an outcome into the record
-     leaves it in the folder, so the listing holds every one.
+     leaves it in the folder, so the listing holds every one. Only the
+     folder's `outcome-…` items are outcomes; its `applied-…` and
+     `waiting-…` items are the other members of the family (`src/mail.ts`),
+     read below.
 
    An application is a pick whose standing decision is `taken` and whose
    debrief's `result` is `submitted`, from a digest of the last 120 days.
@@ -123,14 +146,81 @@ the pass reads of a message stays in this session.
    fingerprint, its
    `posting.company` and `posting.title` as the digest gives them (never as
    the fingerprint spells them), and its day (the digest's: no reply about
-   it can come before). Step 3 skips an application whose standing
-   outcome is already `offer`: mail has nothing more to say of it. For one
-   whose standing outcome is `rejected`, step 3 still searches, but keeps
-   only what step 4 reads as another `rejected` (a second rejection email
-   about the same job) and leaves everything else untouched. Step 1
-   spares more than this list: every pick I ever took.
+   it can come before).
 
-3. **Find replies.** For each application step 2 didn't skip, search the
+   An application is also each `applied-…` item in the `outcome` folder
+   (one a board's confirmation recorded, step 3) whose `on` is within the
+   last 120 days and whose `fingerprint` no pick in the list above has: its
+   fingerprint, `company` and `title` as the item gives them, and its day
+   its `on`. Two items with one fingerprint (two confirmations of one
+   application) are one application, the earlier day. Its standing outcome
+   is read as a pick's is, by its fingerprint. Step 3 adds to this list
+   the applications it records today.
+
+   Step 4 skips an application whose standing
+   outcome is already `offer`: mail has nothing more to say of it. For one
+   whose standing outcome is `rejected`, step 4 still searches, but keeps
+   only what step 5 reads as another `rejected` (a second rejection email
+   about the same job) and leaves everything else untouched. Step 1
+   spares more than this list: every job I ever applied to.
+
+3. **Confirmations** (C1941). Search the inbox for the confirmations job
+   boards and hiring systems send when I apply, from the last 60 days
+   (today less 60, in America/Los_Angeles):
+
+   ```text
+   ("your application" OR "application submitted" OR "application received" OR "thank you for applying" OR "thanks for applying" OR "applied to") after:<YYYY/MM/DD> in:inbox
+   ```
+
+   Nothing older than 60 days is read for this, and nothing older is
+   recorded: on the first run that is the backlog the pass reconciles, and
+   each run after searches the same 60 days again, which is meant (a put
+   of a file already kept answers `200` and changes nothing). Leave alone,
+   unread, a message whose `applied-mail-<its id>.json` step 2 found in the
+   folder. Read each other result, and keep it only when all hold:
+
+   - it confirms that an application of mine was sent: "your application
+     was sent to", "thank you for applying", "we received your
+     application". Not a job alert, a recommendation, a reminder to finish
+     an application, a message about a reply, or anything about a job I
+     didn't apply to;
+   - it names exactly one role and the company it is at, and the message
+     itself, not only its thread, is in the inbox. One naming two roles,
+     or a role with no company, is left;
+   - its role is not already an application in step 2's list, by the
+     company and the title as step 4 matches them (that one was taken on
+     the phone, or an earlier confirmation recorded it).
+
+   For each kept message, note the company, the title and the place as
+   the confirmation names them, word for word with no space at either end
+   (a place it doesn't name is `Not stated`), and the board it came
+   through, one of `BOARDS`: the board that sent it (Indeed's confirmation
+   is `indeed`), or the hiring system's (`greenhouse`, `lever`, `ashby`,
+   `workday`), `linkedin` for LinkedIn's, and `other` for any other.
+   Write it as one line of bare JSON, keys in this order, to a scratch file
+   named `applied-mail-<message id>.json` (`applicationFileName`), with no
+   line break at the end (`printf '%s'`). The fingerprint is `fingerprint()`
+   of the three, and `sent` and `on` are as step 6 makes them:
+
+   ```text
+   {"schema":"some-ui.job-application/1","id":"mail-<message id>","fingerprint":"<fingerprint of the three>","company":"<company>","title":"<title>","location":"<place>","board":"<board>","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"Applied, by email"}
+   ```
+
+   Get the fingerprint from this package, never by hand:
+
+   ```sh
+   pnpm --filter @some-ui/job-desk --silent fingerprint "<company>" "<title>" "<place>"
+   ```
+
+   Check the file and put it as step 6 checks and
+   puts an outcome, under `$JOBS_MAILBOX_URL/v1/outcome/items/applied-mail-<message id>.json`:
+   it must print `[]`, and `201` or `200` mean it is kept, `409` that an
+   earlier pass read the message otherwise (the first reading stands).
+   A kept one joins step 2's list of applications, with its day its `on`.
+   Its message stays in the inbox, untouched (C1943): a confirmation is no
+   rejection, and the pass never archives.
+
+4. **Find replies.** For each application step 2 didn't skip, search the
    inbox for mail since its day that names its company, by the same
    distinctive word step 1 matches (`acme` for `Acme Corporation`):
 
@@ -146,38 +236,69 @@ the pass reads of a message stays in this session.
    left. A message is counted at most once in the summary.
 
    Leave alone, unread and uncounted, a message whose outcome is already
-   kept: one whose `outcome-mail-<its id>.json` step 2 found in the
-   `outcome` folder. Its finish, if any, is step 6's. A message read on an
+   kept: one whose `outcome-mail-<its id>.json` or
+   `waiting-mail-<its id>.json` step 2 found in the `outcome` folder, or
+   one step 3 read today. Its finish, if any, is step 7's. A message read on an
    earlier day and left untouched has no outcome, so it is read again,
    which is meant: a later day may know more. Read each other result and
    keep it only when all hold:
 
    - it is from one company I applied to, or from a hiring system writing
      for it, by that company's full name in its sender or its text; when
-     it could fit more than one company I took a pick at (`Acme Health`
-     and `Acme Robotics`), or names two of them, leave it;
+     it could fit more than one company I applied to (`Acme Health` and
+     `Acme Robotics`), or names two of them, leave it;
    - it is about one application: the title it names matches exactly one
-     pick I ever took at that company (every `taken` pick in any decisions
-     file, whatever its age or debrief, by its digest's `posting.title`
-     or else the title in its fingerprint), and that pick is in step 2's
-     list. When it could be read as more than one (`Software Engineer` and
-     `Senior Software Engineer`, or the same title taken twice), matches
-     a pick step 2 didn't list, or matches only a job at another company,
-     leave it;
+     job I ever applied to at that company (every `taken` pick in any
+     decisions file, whatever its age or debrief, by its digest's
+     `posting.title` or else the title in its fingerprint, and every
+     `applied-…` item of any age, by its `title`), and that application is
+     in step 2's list. When it could be read as more than one (`Software
+Engineer` and `Senior Software Engineer`, or the same title applied
+     to twice), matches one step 2 didn't list, or matches only a job at
+     another company, leave it;
    - it was sent on or after that application's day (its `internalDate`'s
-     day in America/Los_Angeles, as step 5 gives `on`),
+     day in America/Los_Angeles, as step 6 gives `on`),
      and the message itself, not only its thread, is in the inbox;
-   - it says something happened to the application (below, step 4), not a
+   - it says something happened to the application (below, step 5), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
      the application itself ("we received your application").
 
-   A message that names the company but no title is left untouched, even
+   A message that names the company but no title is not matched, even
    when only one application there is in the list: I may have applied there
    on my own. Two applications it could answer, a message that only might
    be about the application, and one in a language the pass can't read
-   with confidence are all left untouched.
+   with confidence are not matched either. Each of those, and each reply
+   about a job no application names, may still be a reply that waits
+   (below); anything else is left untouched.
 
-4. **What it says.** Each message kept in step 3 says exactly one of:
+   **Replies that wait** (C1942). Then search for the replies that answer
+   an application of mine but that the searches above didn't match, from
+   the last 7 days:
+
+   ```text
+   -category:promotions -category:social ("your application" OR "you applied" OR "applying" OR interview OR "phone screen" OR assessment OR "next steps" OR availability OR offer) after:<YYYY/MM/DD> in:inbox
+   ```
+
+   Leave alone a message already handled today or kept in the folder (as
+   above). Read each other result, together with every message the
+   searches above left unmatched, and keep it as a reply that waits only
+   when all hold:
+
+   - it is from a company, or a hiring system writing for it, about an
+     application of mine or a step in hiring me there, as the message
+     itself says, whether or not step 2's list has that application (not a
+     recruiter's first approach, a job alert, a newsletter, a survey or a
+     receipt); it names the company in its sender or its text, and one
+     that names two companies is left;
+   - step 5 reads it as `reply`, `screen`, `interview` or `offer`: it asks
+     something of me. One step 5 reads as `rejected` or `viewed`, or reads
+     as nothing, is left untouched and uncounted beyond "couldn't be sure":
+     a rejection I can't pin to a job is never put before me (C1896);
+   - the message itself, not only its thread, is in the inbox.
+
+   A reply that waits is written in step 6, as a `waiting` file.
+
+5. **What it says.** Each message kept in step 4 says exactly one of:
 
    - `rejected`: they are not moving forward with me for this role;
    - `offer`: they offer me the job;
@@ -194,7 +315,7 @@ the pass reads of a message stays in this session.
    gives it, such as `18c2f0a9b3d4e5f6`) and its `internalDate`, the milliseconds since 1970
    Gmail gives it. Never use its `Date:` header.
 
-5. **Keep it, then trash a rejection.** For each message from step 4, write
+6. **Keep it, then trash a rejection.** For each message from step 5, write
    its outcome as one line of bare JSON, keys in this order, to a scratch
    file named `outcome-mail-<message id>.json` (`outcomeFileName`), with no
    line break at the end (`printf '%s'`). `sent` is `internalDate` cut to
@@ -206,12 +327,21 @@ the pass reads of a message stays in this session.
    {"schema":"some-ui.job-outcome/1","id":"mail-<message id>","fingerprint":"<the application's>","outcome":"rejected","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"A rejection by email"}
    ```
 
+   A reply that waits (step 4) is written instead to
+   `waiting-mail-<message id>.json` (`waitingFileName`): the company as
+   the message names it, word for word with no space at either end, and
+   no fingerprint and no title:
+
+   ```text
+   {"schema":"some-ui.job-waiting/1","id":"mail-<message id>","company":"<company>","outcome":"interview","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"An interview asked for by email"}
+   ```
+
    The note is the one `OUTCOME_NOTES` gives that outcome, word for word, so
    the same message read on two days is the same bytes. Check it as `ROUTINE.md` §8
    checks the digest:
 
    ```sh
-   pnpm --filter @some-ui/job-desk check <scratch>/outcome-mail-<message id>.json
+   pnpm --filter @some-ui/job-desk check <scratch>/<its file>
    ```
 
    It must print `[]`; a file that can't be made to pass isn't put, and its
@@ -221,8 +351,8 @@ the pass reads of a message stays in this session.
    curl -sS --max-time 30 -X PUT \
      -H "Authorization: Bearer $JOBS_MAILBOX_TOKEN" \
      -H "Content-Type: application/json" \
-     --data-binary @<scratch>/outcome-mail-<message id>.json -w '\n%{http_code}\n' \
-     "$JOBS_MAILBOX_URL/v1/outcome/items/outcome-mail-<message id>.json"
+     --data-binary @<scratch>/<its file> -w '\n%{http_code}\n' \
+     "$JOBS_MAILBOX_URL/v1/outcome/items/<its file>"
    ```
 
    `201` (added) and `200` (unchanged: this exact file is already kept, on
@@ -232,17 +362,18 @@ the pass reads of a message stays in this session.
    the summary that one reply was read two ways. Anything else (or no
    answer): trash nothing, don't retry, and say so in the summary. A
    trash that fails, or a starred message that can't be trashed, is
-   neither retried nor counted here: step 6 finishes it on a later day
+   neither retried nor counted here: step 7 finishes it on a later day
    (a starred one once I unstar it).
-   Every other outcome's message stays in the inbox: I see its status on
-   the phone, and the message is there when I go to answer it.
+   Every other outcome's message, and every reply that waits, stays in the
+   inbox: I see its status on the phone, and the message is there when I
+   go to answer it. A reply that waits is never trashed.
 
-6. **Finish.** A rejection whose outcome is kept but whose message an
+7. **Finish.** A rejection whose outcome is kept but whose message an
    earlier pass couldn't trash (its trash failed, or it stopped in
    between) is finished here, whatever the application's standing now and
    however old it is. Step 2 read every decisions file, so every
-   withdrawal is known: for each `rejected` item step 2 listed in
-   the `outcome` folder (not one put today: today's failures wait for
+   withdrawal is known: for each `outcome-…` item whose outcome is
+   `rejected` that step 2 listed in the `outcome` folder (not one put today: today's failures wait for
    tomorrow) that no file's `withdrawals` names, ask Gmail for that one
    message's labels by the id its name carries, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
@@ -259,12 +390,14 @@ and never in a way that says how many were rejections (C1896): whether
 the pass ran, was off, or stopped, and why (waiting for files on their
 way back is one reason); how many
 promotions it trashed, and how many it spared for naming a company I applied
-to; how many replies it recorded that wait on me (a reply, a screen, an
-interview, an offer), by outcome, and how many as viewed; how many it
-left untouched because it couldn't be sure (in step 3 or 4, not one
-skipped because its outcome is kept, nor one about an application already
-rejected); and how many outcomes it
+to; how many applications it recorded from confirmations; how many replies
+it recorded that wait on me (a reply, a screen, an interview, an offer),
+by outcome, and how many as viewed; how many of those waiting it couldn't
+match to an application (recorded as replies that wait); how many it
+left untouched because it couldn't be sure (in step 3, 4 or 5, not one
+skipped because its file is kept, nor one about an application already
+rejected); and how many files it
 couldn't put (a put not taken), with no word of which outcome. A failed
-or held-back trash is never counted: step 6 finishes it. Never a count of replies trashed, or of every
+or held-back trash is never counted: step 7 finishes it. Never a count of replies trashed, or of every
 message trashed: on a day with no promotion trashed, either would be the
 number of rejections.
