@@ -12,7 +12,7 @@
     "read only mail naming a company home holds, as before (the Dec 9 interview invitation stays unseen)",
     "read the whole inbox of the last days"
   ],
-  "gray": "The routine's model, a third party under the mandates, now reads mail it didn't before: any inbox message with those words, from any sender, for 7 days. Nothing more leaves it than a company's name and what the reply asks, and the owner asked that every job be reconciled, whether or not home holds it.",
+  "gray": "The routine's model, a third party under the mandates, now reads mail it didn't before: any inbox message with those words, from any sender, for 7 days. Nothing more leaves it than a company's name and what the reply asks, and the owner asked for it: the pass \"scans for all jobs, regardless of whether they're on home or not\" (2026-12-09, #3789 comment 7537938911). The routine's model already reads their Gmail; the rule stays that only a company name and what the reply asks leave the mail.",
   "undo": "Remove the search \"Replies that wait\" from MAIL.md step 4 and its line in docs/learner-data-authority.md; replies matched to a known application still record as before.",
   "refs": ["#3789"]
 }
