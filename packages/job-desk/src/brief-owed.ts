@@ -180,7 +180,7 @@ function everyOwed(input: OwedInput): ReadonlyArray<Owed> {
   const preps: Array<Owed> = waiting.flatMap((w) => {
     const answer = standing.get(w.outcomeId)
     if (answer?.answer !== "go" || held(input, "prep", w.outcomeId)) return []
-    return [{ kind: "prep", ...w, readiness: answer.readiness }]
+    return [{ kind: "prep", ...w, readiness: answer.readiness ?? null }]
   })
   return [...briefs, ...preps]
 }

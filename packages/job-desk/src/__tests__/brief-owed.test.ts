@@ -62,14 +62,13 @@ const answer = (
   outcomeId: string,
   value:
     | { answer: "done" }
-    | { answer: "go"; readiness: "ready" | "unsure" | "not-ready" | null }
+    | { answer: "go"; readiness?: "ready" | "unsure" | "not-ready" }
     | { answer: "no-go"; reason: "interview" },
   at = "2026-12-09T21:00:00Z"
 ): NextStepAnswer => ({
   id: `a-${outcomeId}-${at}`,
   outcomeId,
   at,
-  note: "",
   ...value,
 })
 
@@ -249,11 +248,7 @@ describe("what the brief routine owes", () => {
   it("owes no prep once I change my mind to no-go", () => {
     const changed = decisions({
       nextSteps: [
-        answer(
-          "mail-1",
-          { answer: "go", readiness: null },
-          "2026-12-09T08:00:00Z"
-        ),
+        answer("mail-1", { answer: "go" }, "2026-12-09T08:00:00Z"),
         answer("mail-1", { answer: "no-go", reason: "interview" }),
       ],
     })
