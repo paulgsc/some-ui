@@ -41,7 +41,7 @@ import {
   pacificDay,
 } from "@some-ui/job-desk"
 
-import { standingOutcomes, waitingReplies } from "./course"
+import { standingOutcomes } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
@@ -186,10 +186,7 @@ export type JobEvent = { id: string; at: string } & (
       note: string
       source: "mail"
     }
-  /**
-   * An outcome taken back, by its event's id, or a reply that waits set
-   * aside once answered; it stays in the log.
-   */
+  /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
   | { type: "disagree"; day: string; fingerprint: string; note: string }
   | { type: "scout"; scout: Scout; voice: ReadonlyArray<string> }
@@ -511,10 +508,7 @@ function fits(state: JobsState, event: Draft): boolean {
   if (!withinLimits(event)) return false
   if (event.type === "scout") return true
   if (event.type === "outcome-withdrawn")
-    return (
-      standingOutcomes(state.log).some((o) => o.id === event.outcomeId) ||
-      waitingReplies(state.log).some((w) => w.id === event.outcomeId)
-    )
+    return standingOutcomes(state.log).some((o) => o.id === event.outcomeId)
   if (
     event.type === "debrief" &&
     !(

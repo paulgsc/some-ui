@@ -4231,6 +4231,8 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
     [{ ...APPLIED_BODY, board: "monster" }, "board must be one"],
     [{ ...APPLIED_BODY, note: "via Indeed" }, "note must be"],
     [{ ...APPLIED_BODY, title: "Analyst " }, "company, title and location"],
+    [{ ...APPLIED_BODY, title: "Data\tAnalyst" }, "company, title and"],
+    [{ ...APPLIED_BODY, company: "Acme\u0085" }, "company, title and"],
     [{ ...APPLIED_BODY, company: "" }, "company, title and location"],
     [{ ...APPLIED_BODY, location: "a".repeat(201) }, "company, title and"],
     [
@@ -4248,6 +4250,17 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
       422,
       expect.stringContaining(why),
     ])
+  })
+
+  it("takes U+FEFF at an edge, as job-desk does: it is no White_Space", async () => {
+    const body = {
+      ...APPLIED_BODY,
+      company: "\uFEFFAcme",
+      fingerprint: "acme|data analyst|remote",
+    }
+    expect(
+      (await asRoutine(deps(), APPLIED_AS, JSON.stringify(body))).status
+    ).toBe(201)
   })
 
   it("takes a fingerprint of accents and punctuation as job-desk makes it", async () => {

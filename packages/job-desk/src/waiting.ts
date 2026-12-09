@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { AppliedPartSchema } from "./application"
-import { OUTCOME_NOTES } from "./outcome"
+import { MAX_OUTCOME_NOTE, OUTCOME_NOTES } from "./outcome"
 import {
   EventIdSchema,
   parseWith,
@@ -44,7 +44,7 @@ export const JobWaitingSchema = z.strictObject({
   on: z.iso.date(),
   /** When the reply was sent, UTC. */
   sent: SentSchema,
-  note: z.string(),
+  note: z.string().max(MAX_OUTCOME_NOTE),
 })
 
 export type JobWaiting = z.infer<typeof JobWaitingSchema>

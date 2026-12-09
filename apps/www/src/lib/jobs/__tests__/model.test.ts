@@ -966,20 +966,35 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
     expect(applicationsOf(state).map((a) => a.via)).toEqual(["pick"])
   })
 
-  it("never lets the phone draft either: only home records them", () => {
-    const { id: _id, at: _at, ...draft } = APPLIED
-    expect(record(EMPTY, draft)).toBe(EMPTY)
+  it("lists one read from mail when the pick of its posting was passed", () => {
+    const passed = record(record(opened, { type: "taken", ...ref() }), {
+      type: "passed",
+      ...ref(),
+      reasons: [],
+      note: "",
+      voice: [],
+    })
+    const state = fromHome(passed, [
+      { ...APPLIED, fingerprint: SW.fingerprint },
+    ])
+    expect(applicationsOf(state).map((a) => a.via)).toEqual(["mail"])
   })
 
-  it("keeps a reply that waits until I set it aside, which keeps it in the record", () => {
+  it.each([APPLIED, WAITING])(
+    "never lets the phone draft $type: only home records it",
+    ({ id: _id, at: _at, ...draft }) => {
+      expect(record(EMPTY, draft)).toBe(EMPTY)
+    }
+  )
+
+  it("lists a reply that waits, and takes no withdrawal of it: answering is another event", () => {
     const state = fromHome(EMPTY, [WAITING])
     expect(waitingReplies(state.log).map((w) => w.id)).toEqual(["mail-w1"])
-    const aside = record(state, {
+    const withdrawn = record(state, {
       type: "outcome-withdrawn",
       outcomeId: "mail-w1",
     })
-    expect(waitingReplies(aside.log)).toEqual([])
-    expect(aside.log.map((e) => e.id)).toContain("mail-w1")
-    expect(applicationsOf(aside)).toEqual([])
+    expect(withdrawn).toBe(state)
+    expect(applicationsOf(state)).toEqual([])
   })
 })

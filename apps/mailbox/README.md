@@ -564,7 +564,11 @@ and commit, nothing else`). Home acts on it only as "The deploy relay" says.
   reply was sent in America/Los_Angeles and the instant in UTC; and a note of at most 200
   characters the run writes itself, which may be empty. No other key is taken, so the email's
   subject, text, sender and any person's name cannot ride along. The same reply read again is
-  the same bytes, `200 unchanged`; read otherwise, `409`, and home keeps the first. The tests
+  the same bytes, `200 unchanged`; read otherwise, `409`, and home keeps the first. One
+  message is one event whatever its kind: the Worker keeps `outcome-`, `applied-` and
+  `waiting-` names apart, so a message put under two of them is two files here, and home
+  refuses the second (`rewritten`), as it refuses an id it holds as another event; the mail
+  pass never puts a message that has a file of any kind (`MAIL.md`). The tests
   put job-desk's own `src/sample.outcome.json`.
 - **An application read from a confirmation** is
   `{"schema":"some-ui.job-application/1","id","fingerprint","company","title","location","board","on","sent","note"}`
@@ -865,10 +869,13 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, fingerprint, `on` or `sent` looser than job-desk's, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), loosens the
   `applied` name or `applicationRefusal` (a key beyond `schema`, `id`, `fingerprint`, `company`,
   `title`, `location`, `board`, `on`, `sent` and `note`, a fingerprint that is not the three
-  parts' own, a board beyond job-desk's `BOARDS`, a part past 200 characters, or a note other
-  than `Applied, by email`), loosens the `waiting` name or `waitingRefusal` (a key beyond
-  `schema`, `id`, `company`, `outcome`, `on`, `sent` and `note`, or an outcome beyond `reply`,
-  `screen`, `interview` and `offer`), or adds `deploy` or
+  parts' own, a board beyond job-desk's `BOARDS`, a part past 200 characters or held looser
+  than `isLine`, or a note other than `Applied, by email`), loosens the `waiting` name or
+  `waitingRefusal` (a key beyond `schema`, `id`, `company`, `outcome`, `on`, `sent` and
+  `note`, an outcome beyond `reply`, `screen`, `interview` and `offer`, a company held looser
+  than `isLine` or past 200 characters, or a note past 200 characters), loosens
+  `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
+  job-desk's, for either), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in

@@ -36,6 +36,7 @@ describe("some-ui.job-waiting/1", () => {
     ["a title the pass would be guessing", { ...WAITING, title: "Analyst" }],
     ["a fingerprint", { ...WAITING, fingerprint: "acme|analyst|remote" }],
     ["a blank company", { ...WAITING, company: "" }],
+    ["a note past the cap", { ...WAITING, note: "a".repeat(201) }],
   ])("refuses %s", (_, value) => {
     expect(parse(value)).toBe(false)
   })

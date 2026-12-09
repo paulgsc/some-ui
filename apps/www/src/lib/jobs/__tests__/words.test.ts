@@ -164,7 +164,6 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   inboxWaitSays: (["reply", "screen", "interview", "offer"] as const).map((e) =>
     words.inboxWaitSays("Acme", e, DAY)
   ),
-  inboxWaitDone: [words.inboxWaitDone],
   courseBadge: COURSES.map(words.courseBadge),
   courseSays: COURSES.flatMap((c) => words.courseSays(c) ?? []),
   heardSince: [true, false].map(words.heardSince),

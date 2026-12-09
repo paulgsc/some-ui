@@ -44,7 +44,9 @@ export type Application = {
 export function standingOutcomes(
   log: ReadonlyArray<JobEvent>
 ): ReadonlyArray<JobEvent & { type: "outcome" }> {
-  const withdrawn = withdrawnIn(log)
+  const withdrawn = new Set(
+    log.flatMap((e) => (e.type === "outcome-withdrawn" ? [e.outcomeId] : []))
+  )
   return log.filter(
     (e): e is JobEvent & { type: "outcome" } =>
       e.type === "outcome" && !withdrawn.has(e.id)
@@ -53,21 +55,14 @@ export function standingOutcomes(
 
 /**
  * The replies home read from mail that wait on me and answer no application
- * (C1942), oldest first, less those I set aside once answered.
+ * (C1942), oldest first. Marking one answered is JOBMAIL-FIRST's `answered`
+ * event, never `outcome-withdrawn`, which says an outcome was wrong.
  */
 export function waitingReplies(
   log: ReadonlyArray<JobEvent>
 ): ReadonlyArray<JobEvent & { type: "mail-waiting" }> {
-  const withdrawn = withdrawnIn(log)
   return log.filter(
-    (e): e is JobEvent & { type: "mail-waiting" } =>
-      e.type === "mail-waiting" && !withdrawn.has(e.id)
-  )
-}
-
-function withdrawnIn(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
-  return new Set(
-    log.flatMap((e) => (e.type === "outcome-withdrawn" ? [e.outcomeId] : []))
+    (e): e is JobEvent & { type: "mail-waiting" } => e.type === "mail-waiting"
   )
 }
 
@@ -98,8 +93,8 @@ function outcomesFor(
 /**
  * Every application, newest first, with what has happened since: each pick
  * taken, then each one home read from mail whose fingerprint no pick taken
- * has (the mail pass puts none for a pick it knows; one that slips through
- * is the pick's), once per fingerprint, the newest.
+ * has among those listed (the mail pass puts none for a pick it knows; one
+ * that slips through is the pick's), once per fingerprint, the newest.
  */
 export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
   const seen = new Set<string>()
@@ -108,7 +103,6 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
   const standing = standingOutcomes(state.log)
   for (const e of [...state.log].reverse()) {
     if (e.type !== "taken") continue
-    taken.add(e.fingerprint)
     const key = `${e.day}/${e.pickId}`
     if (seen.has(key)) continue
     seen.add(key)
@@ -116,6 +110,9 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
     const progress = progressOf(state, e.day, e.pickId)
     if (!pick || progress.kind === "passed" || progress.kind === "archived")
       continue
+    // Only a pick the list shows stands for its posting: one passed or
+    // archived leaves an application sent through a board to show.
+    taken.add(e.fingerprint)
     found.push({
       via: "pick",
       key,
