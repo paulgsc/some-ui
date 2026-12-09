@@ -177,6 +177,8 @@ describe("a prep plan", () => {
     ["meta platforms inc|data analyst|remote", "Read Meta's engineering blog"],
     ["amazon com|sde|seattle", "Study Amazon leadership principles"],
     ["hp|data analyst|remote", "Research HP's printer line"],
+    ["hp inc|data analyst|remote", "Research HP's printer line"],
+    ["3m company|data analyst|remote", "Study 3M's adhesives"],
     ["at t|data analyst|remote", "Study AT&T's network"],
   ])(
     "finds a company called by one word of its name (%s)",

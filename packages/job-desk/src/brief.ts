@@ -294,7 +294,10 @@ const GENERIC = new Set([
  * prep, which the routine words another way (C1975).
  */
 function names(text: string, company: string): boolean {
-  const whole = tokens(company)
+  const all = tokens(company)
+  // Its Inc, Company and the like aside, unless that leaves nothing.
+  const distinct = all.filter((t) => !GENERIC.has(t))
+  const whole = distinct.length > 0 ? distinct : all
   const said = tokens(text)
   // A word of one or two letters ("at" in AT&T, "a", "in") is too common to
   // tell on its own.
