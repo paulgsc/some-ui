@@ -1,10 +1,12 @@
 /**
- * A job's brief and its plan, on the phone (JOBMAIL-BRIEF, #3789): the
- * company and role in a short deck of cards, one a page, turned by the one
- * pager (`PagedDeck`, GES5), and on the last card a go or no-go, said with
- * one tap. A no-go says why and a go may say how ready I feel; either may
- * carry a line of my own (the owner, 2026-12-09: why I decline is data about
- * me). Once I go on, the plan for that kind of next step comes the same way.
+ * A next step's deck, on the phone (JOBMAIL-STEP, #3789): one card a page,
+ * turned by the one pager (`PagedDeck`, GES5). First what they're asking,
+ * from the template for its kind, with the day, how long, and the way out to
+ * their page; then the job, the company, why I fit, why I might not, and the
+ * deck's suggestion. On the last card I say what I did: scheduled (on a day
+ * when there is one), done, or not this one and why (the owner, 2026-12-09:
+ * "all the APK does is record that I did that"). Each is one tap, and may
+ * carry a line of my own.
  *
  * The page on screen is the route's (`card`), so the deck holds no copy of
  * it. What the deck shows comes from the record (`briefView`); what I answer
@@ -12,25 +14,30 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
-import type { Brief, Prep } from "@some-ui/job-desk"
+import { assertNever } from "@some-ui/core-utils"
+import type { JobBrief, StepCard } from "@some-ui/job-desk"
+import { MAX_ANSWER_NOTE, NEXT_STEP_REASONS } from "@some-ui/job-desk"
 import {
-  MAX_ANSWER_NOTE,
-  NEXT_STEP_REASONS,
-  READINESS,
-} from "@some-ui/job-desk"
-import { Button, Notice, PagedDeck, Textarea } from "@some-ui/shared"
+  Button,
+  Input,
+  Label,
+  Notice,
+  PagedDeck,
+  Textarea,
+} from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
-import { ChevronLeft } from "lucide-react"
+import { ChevronLeft, ExternalLink } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
+import type { BriefView } from "@/lib/jobs/briefs"
 import { briefView } from "@/lib/jobs/briefs"
 import type { Answer } from "@/lib/jobs/model"
 
 import { useJobs } from "./parts"
 
-type Point = Brief["cards"][number]["points"][number]
+type Point = JobBrief["cards"][1]["points"][number]
 
 /** One point, and where it came from, in small type under it. */
 const PointLine = ({
@@ -38,7 +45,7 @@ const PointLine = ({
   sources,
 }: {
   point: Point
-  sources: Brief["sources"]
+  sources: JobBrief["sources"]
 }): JSX.Element => {
   const from = point.cites.map((cite) =>
     "source" in cite
@@ -80,192 +87,249 @@ const BackLink = (): JSX.Element | null =>
     </Link>
   ) : null
 
+/** What I said, in words, or null before I answered. */
+function saidOf(answered: BriefView["answer"]): string | null {
+  if (answered === null) return null
+  switch (answered.answer) {
+    case "scheduled": {
+      return W.said.scheduled(answered.on)
+    }
+    case "go": {
+      return W.said.go
+    }
+    case "done": {
+      return W.said.done
+    }
+    case "no-go": {
+      return W.said["no-go"](answered.reason)
+    }
+    default: {
+      return assertNever(answered)
+    }
+  }
+}
+
+/** Card 1: the step, from its kind's template, and the way out to their page. */
+const StepFacts = ({
+  step,
+  said,
+}: {
+  step: StepCard
+  said: string | null
+}): JSX.Element => {
+  const words = W.step[step.kind]
+  const facts = [
+    ...(step.by === null ? [] : [W.by(step.by)]),
+    ...(step.minutes === null ? [] : [W.minutes(step.minutes)]),
+  ]
+  return (
+    <>
+      <p className="text-base font-semibold">{words.name}</p>
+      <p className="text-base leading-snug">{words.asks}</p>
+      {facts.length > 0 && (
+        <p className="text-muted-foreground text-sm">{facts.join(" · ")}</p>
+      )}
+      {step.portal !== null && <p className="text-sm">{words.through}</p>}
+      {step.portal === null ? (
+        <p className="text-muted-foreground text-sm">{W.noPortal}</p>
+      ) : (
+        <a
+          href={step.portal}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary flex items-center gap-1 self-start text-sm font-semibold underline underline-offset-2"
+        >
+          {W.portal}
+          <ExternalLink aria-hidden className="size-4" />
+        </a>
+      )}
+      {said !== null && <p className="text-sm font-medium">{said}</p>}
+    </>
+  )
+}
+
 type Kept = "kept" | "not-kept" | null
 
 /** What the last card's answer is being said with: kept above the deck, so a page turn loses nothing. */
 type Saying = {
-  readonly open: "go" | "no-go" | null
+  readonly open: "scheduled" | "no-go" | null
+  /** The day being set, `""` while none is. */
+  readonly day: string
   readonly note: string
 }
 
-const NOT_SAYING: Saying = { open: null, note: "" }
-
 /** The last card's answer: one tap records it, with my words if I wrote some. */
-const Verdict = ({
+const Decide = ({
   outcomeId,
-  answered,
+  said,
   saying,
   onSaying,
   onKept,
 }: {
   outcomeId: string
-  answered: ReturnType<typeof briefView>["answer"]
+  said: string | null
   saying: Saying
   onSaying: (saying: Saying) => void
   onKept: (kept: Kept) => void
 }): JSX.Element => {
-  const { open, note } = saying
-  const setOpen = (to: Saying["open"]): void =>
-    onSaying({ ...saying, open: to })
+  const { open, day, note } = saying
+  const toggle = (to: NonNullable<Saying["open"]>): void =>
+    onSaying({ ...saying, open: open === to ? null : to })
   const answer = (a: Answer): void => {
     const kept = phoneJobs().answerOutcome(outcomeId, a, note)
     onKept(kept ? "kept" : "not-kept")
-    if (kept) onSaying(NOT_SAYING)
+    if (kept) onSaying({ open: null, day: "", note: "" })
   }
-  const said =
-    answered === null
-      ? null
-      : answered.answer === "go"
-        ? W.said.go(answered.readiness)
-        : answered.answer === "no-go"
-          ? W.said["no-go"](answered.reason)
-          : W.said.done
+  const label = (words: string): string =>
+    said === null ? words : `${W.changeMind}: ${words}`
   return (
     <div className="flex flex-col gap-3">
       {said !== null && <p className="text-sm font-medium">{said}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          variant={open === "go" ? "default" : "outline"}
-          aria-expanded={open === "go"}
-          onClick={() => setOpen(open === "go" ? null : "go")}
+          variant={open === "scheduled" ? "default" : "outline"}
+          aria-expanded={open === "scheduled"}
+          onClick={() => toggle("scheduled")}
         >
-          {answered === null ? W.go : `${W.changeMind}: ${W.go}`}
+          {label(W.scheduled)}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => answer({ answer: "done" })}
+        >
+          {label(W.done)}
         </Button>
         <Button
           type="button"
           variant={open === "no-go" ? "default" : "outline"}
           aria-expanded={open === "no-go"}
-          onClick={() => setOpen(open === "no-go" ? null : "no-go")}
+          onClick={() => toggle("no-go")}
         >
-          {answered === null ? W.noGo : `${W.changeMind}: ${W.noGo}`}
+          {label(W.noGo)}
         </Button>
       </div>
-      {open !== null && (
+      {open === "scheduled" && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">
-            {open === "go" ? W.readyAsk : W.whyAsk}
-          </p>
-          <div role="group" className="flex flex-wrap gap-2">
-            {open === "go" ? (
-              <>
-                {READINESS.map((r) => (
-                  <Button
-                    key={r}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="rounded-full"
-                    onClick={() => answer({ answer: "go", readiness: r })}
-                  >
-                    {W.ready[r]}
-                  </Button>
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="rounded-full"
-                  onClick={() => answer({ answer: "go" })}
-                >
-                  {W.skipReady}
-                </Button>
-              </>
-            ) : (
-              NEXT_STEP_REASONS.map((reason) => (
-                <Button
-                  key={reason}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-auto rounded-full py-1.5 text-left whitespace-normal"
-                  onClick={() => answer({ answer: "no-go", reason })}
-                >
-                  {W.reason[reason]}
-                </Button>
-              ))
-            )}
-          </div>
-          {/* Typing here never turns the page. */}
-          <div data-claims-pointer="x">
-            <Textarea
-              aria-label={W.ownWords}
-              placeholder={W.ownWords}
-              value={note}
-              maxLength={MAX_ANSWER_NOTE}
-              rows={2}
-              onChange={(e) => onSaying({ ...saying, note: e.target.value })}
-            />
+          <p className="text-sm font-medium">{W.whenAsk}</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`day-${outcomeId}`}>{W.day}</Label>
+              <Input
+                id={`day-${outcomeId}`}
+                type="date"
+                value={day}
+                onChange={(e) => onSaying({ ...saying, day: e.target.value })}
+              />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={day === ""}
+              onClick={() => answer({ answer: "scheduled", on: day })}
+            >
+              {W.keepDay}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => answer({ answer: "scheduled" })}
+            >
+              {W.noDay}
+            </Button>
           </div>
         </div>
       )}
+      {open === "no-go" && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">{W.whyAsk}</p>
+          <div role="group" className="flex flex-wrap gap-2">
+            {NEXT_STEP_REASONS.map((reason) => (
+              <Button
+                key={reason}
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-auto rounded-full py-1.5 text-left whitespace-normal"
+                onClick={() => answer({ answer: "no-go", reason })}
+              >
+                {W.reason[reason]}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {/* Typing here never turns the page. */}
+      <div data-claims-pointer="x">
+        <Textarea
+          aria-label={W.ownWords}
+          placeholder={W.ownWords}
+          value={note}
+          maxLength={MAX_ANSWER_NOTE}
+          rows={2}
+          onChange={(e) => onSaying({ ...saying, note: e.target.value })}
+        />
+      </div>
     </div>
   )
 }
 
-const BriefCards = ({
+const DeckCards = ({
   brief,
   outcomeId,
-  answered,
+  said,
   saying,
   onSaying,
   onKept,
 }: {
-  brief: Brief
+  brief: JobBrief
   outcomeId: string
-  answered: ReturnType<typeof briefView>["answer"]
+  said: string | null
   saying: Saying
   onSaying: (saying: Saying) => void
   onKept: (kept: Kept) => void
-}): ReadonlyArray<JSX.Element> =>
-  brief.cards.map((card) => (
-    <Card key={card.card} title={W.card[card.card]}>
-      {card.card === "verdict" && (
-        <p className="text-sm font-semibold">{W.recommends[card.call]}</p>
-      )}
-      <ul className="flex flex-col gap-3">
-        {card.points.map((point) => (
-          <PointLine key={point.text} point={point} sources={brief.sources} />
-        ))}
-      </ul>
-      {card.card === "verdict" && (
-        <Verdict
-          outcomeId={outcomeId}
-          answered={answered}
-          saying={saying}
-          onSaying={onSaying}
-          onKept={onKept}
-        />
-      )}
-    </Card>
-  ))
-
-const PrepCards = ({ prep }: { prep: Prep }): ReadonlyArray<JSX.Element> =>
-  prep.steps.map((step, n) => (
-    <Card key={`${step.part}-${String(n)}`} title={step.title}>
-      <p className="text-muted-foreground text-xs">
-        {W.part[step.part]} · {W.minutes(step.minutes)}
-      </p>
-      <ul className="flex flex-col gap-3">
-        {step.points.map((point) => (
-          <PointLine key={point.text} point={point} sources={prep.sources} />
-        ))}
-      </ul>
-    </Card>
-  ))
+}): ReadonlyArray<JSX.Element> => {
+  const [step, ...rest] = brief.cards
+  return [
+    <Card key={step.card} title={W.card.step}>
+      <StepFacts step={step} said={said} />
+    </Card>,
+    ...rest.map((card) => (
+      <Card key={card.card} title={W.card[card.card]}>
+        {card.card === "suggestion" && (
+          <p className="text-sm font-semibold">{W.suggests[card.call]}</p>
+        )}
+        <ul className="flex flex-col gap-3">
+          {card.points.map((point) => (
+            <PointLine key={point.text} point={point} sources={brief.sources} />
+          ))}
+        </ul>
+        {card.card === "suggestion" && (
+          <Decide
+            outcomeId={outcomeId}
+            said={said}
+            saying={saying}
+            onSaying={onSaying}
+            onKept={onKept}
+          />
+        )}
+      </Card>
+    )),
+  ]
+}
 
 /**
- * The brief for the outcome or reply recorded as `outcomeId`, or its plan
- * when `plan`, at page `card` (the route's).
+ * The deck for the reply recorded as `outcomeId`, at page `card` (the
+ * route's).
  */
 export const BriefScreen = ({
   outcomeId,
-  plan,
   card,
   onCard,
 }: {
   outcomeId: string
-  plan: boolean
   card: number
   onCard: (card: number) => void
 }): JSX.Element => {
@@ -273,22 +337,22 @@ export const BriefScreen = ({
   const view = briefView(state, outcomeId)
   const [kept, setKept] = useState<Kept>(null)
   // What I'm saying on the last card, kept while I turn pages.
-  const [saying, setSaying] = useState<Saying>(NOT_SAYING)
-  // The plan, or none yet: never the brief under the plan's name.
-  const pages = plan
-    ? view.prep === null
+  const [saying, setSaying] = useState<Saying>({
+    open: null,
+    day: "",
+    note: "",
+  })
+  const pages =
+    view.brief === null
       ? []
-      : PrepCards({ prep: view.prep })
-    : view.brief !== null
-      ? BriefCards({
+      : DeckCards({
           brief: view.brief,
           outcomeId,
-          answered: view.answer,
+          said: saidOf(view.answer),
           saying,
           onSaying: setSaying,
           onKept: setKept,
         })
-      : []
   const page = Math.min(Math.max(card, 0), Math.max(pages.length - 1, 0))
   const heading =
     view.brief === null ? null : W.title(view.brief.company, view.brief.role)
@@ -307,28 +371,16 @@ export const BriefScreen = ({
         <h1 className="text-xl font-bold tracking-tight">{heading}</h1>
       )}
       {pages.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          {plan ? W.planComing : W.noBrief}
-        </p>
+        <p className="text-muted-foreground text-sm">{W.noBrief}</p>
       ) : (
         <PagedDeck
           page={page}
           pageCount={pages.length}
           onPage={onCard}
-          label={plan ? W.steps : W.cards}
+          label={W.cards}
         >
           {pages[page]}
         </PagedDeck>
-      )}
-      {hasAudience("apk") && !plan && view.answer?.answer === "go" && (
-        <Link
-          to="/jobs/brief/$outcomeId"
-          params={{ outcomeId }}
-          search={{ plan: true }}
-          className="text-sm font-semibold underline underline-offset-2"
-        >
-          {view.prep === null ? W.planComing : W.plan}
-        </Link>
       )}
     </div>
   )

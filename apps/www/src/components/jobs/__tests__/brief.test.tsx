@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * A job's brief on the phone (JOBMAIL-BRIEF): its cards one a page, the
- * page the route's, and on the last card a go or no-go said with one tap,
- * kept as an `answered` event with why or how ready, and my words if any.
+ * A next step's deck on the phone (JOBMAIL-STEP): its cards one a page, the
+ * page the route's, the step from its kind's template with the way out to
+ * their page, and on the last card what I did, said with one tap, kept as an
+ * `answered` event with its day or why, and my words if any.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -52,30 +53,37 @@ async function showBrief(card: number, onCard = vi.fn()): Promise<string> {
     []
   )
   const { BriefScreen } = await import("@/components/jobs/brief")
-  render(
-    <BriefScreen
-      outcomeId={screenId}
-      plan={false}
-      card={card}
-      onCard={onCard}
-    />
-  )
+  render(<BriefScreen outcomeId={screenId} card={card} onCard={onCard} />)
   return screenId
 }
 
-describe("a job's brief (JOBMAIL-BRIEF)", () => {
+describe("a next step's deck (JOBMAIL-STEP)", () => {
   it("shows the route's card, and asks for the next by Next", async () => {
     const onCard = vi.fn()
     await showBrief(0, onCard)
     expect(screen.getByText("Data Analyst at Acme")).toBeTruthy()
-    expect(screen.getByRole("heading", { name: "What they are" })).toBeTruthy()
+    expect(
+      screen.getByRole("heading", { name: "What they’re asking" })
+    ).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Next page of cards" }))
     expect(onCard).toHaveBeenCalledWith(1)
   })
 
+  it("says the step from its kind's template, with its day, length and their page", async () => {
+    await showBrief(0)
+    expect(screen.getByText("An assessment")).toBeTruthy()
+    expect(
+      screen.getByText("They’d like you to take a test or a take-home.")
+    ).toBeTruthy()
+    expect(screen.getByText(/^Their date: .* · About 60 minutes$/)).toBeTruthy()
+    expect(
+      screen.getByRole("link", { name: "Open their page" }).getAttribute("href")
+    ).toBe("https://assess.example/acme/start")
+  })
+
   it("keeps a no-go and why, with my words, in one tap", async () => {
     const id = await showBrief(5)
-    expect(screen.getByText("It says go on.")).toBeTruthy()
+    expect(screen.getByText("It suggests going through.")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
     fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
       target: { value: "Timed tests freeze me" },
@@ -117,7 +125,7 @@ describe("a job's brief (JOBMAIL-BRIEF)", () => {
     )
     const { BriefScreen } = await import("@/components/jobs/brief")
     const at = (card: number): React.JSX.Element => (
-      <BriefScreen outcomeId={id} plan={false} card={card} onCard={vi.fn()} />
+      <BriefScreen outcomeId={id} card={card} onCard={vi.fn()} />
     )
     const { rerender } = render(at(5))
     fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
@@ -131,58 +139,56 @@ describe("a job's brief (JOBMAIL-BRIEF)", () => {
     ).toHaveProperty("value", "Too far")
   })
 
-  it("keeps a go with how ready I feel, or without saying", async () => {
+  it("keeps a step scheduled on a day, or with no day", async () => {
     const id = await showBrief(5)
-    fireEvent.click(screen.getByRole("button", { name: "I’ll go on" }))
+    fireEvent.click(screen.getByRole("button", { name: "I’ve scheduled it" }))
+    fireEvent.change(screen.getByLabelText("Day"), {
+      target: { value: "2026-12-12" },
+    })
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Unsure" }))
+      fireEvent.click(screen.getByRole("button", { name: "Keep" }))
     })
     const { phoneJobs } = await import("@/lib/jobs")
     const said = phoneJobs().getSnapshot().state.log.at(-1)
     expect(said).toMatchObject({
       type: "answered",
       outcomeId: id,
-      answer: "go",
-      readiness: "unsure",
+      answer: "scheduled",
+      on: "2026-12-12",
     })
     expect(said).not.toHaveProperty("note")
-    expect(
-      screen.getByText("You said you’ll go on, feeling unsure.")
-    ).toBeTruthy()
+    expect(screen.getByText(/^You scheduled it for /)).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Change your answer: I’ve scheduled it",
+      })
+    )
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "No set day" }))
+    })
+    const again = phoneJobs().getSnapshot().state.log.at(-1)
+    expect(again).toMatchObject({ answer: "scheduled" })
+    expect(again).not.toHaveProperty("on")
   })
 
-  it("says the plan is on its way when it hasn't come, never the brief in its place", async () => {
-    mockJobs()
+  it("keeps a step done straight away", async () => {
+    const id = await showBrief(5)
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "I’ve done it" }))
+    })
     const { phoneJobs } = await import("@/lib/jobs")
-    const { sampleBrief } = await import("@some-ui/job-desk/sample")
-    phoneJobs().addOutcome(FP, "screen")
-    const id = phoneJobs().getSnapshot().state.log.at(-1)!.id
-    const name = `job-brief-${id}.json`
-    phoneJobs().keeping.briefsFetched(
-      [{ name, file: { ...sampleBrief(), outcomeId: id, fingerprint: FP } }],
-      name,
-      []
-    )
-    const { BriefScreen } = await import("@/components/jobs/brief")
-    render(<BriefScreen outcomeId={id} plan card={0} onCard={vi.fn()} />)
-    expect(
-      screen.getByText(
-        "Your plan is on its way. It comes here by tomorrow morning."
-      )
-    ).toBeTruthy()
-    expect(screen.queryByRole("heading", { name: "What they are" })).toBeNull()
+    expect(phoneJobs().getSnapshot().state.log.at(-1)).toMatchObject({
+      type: "answered",
+      outcomeId: id,
+      answer: "done",
+    })
+    expect(screen.getByText("You said it’s done.")).toBeTruthy()
   })
 
-  it("says the brief is still to come when none has", async () => {
+  it("says there is no brief when none has come", async () => {
     mockJobs()
     const { BriefScreen } = await import("@/components/jobs/brief")
-    render(
-      <BriefScreen outcomeId="mail-x" plan={false} card={0} onCard={vi.fn()} />
-    )
-    expect(
-      screen.getByText(
-        "No brief for this one yet. It comes here by tomorrow morning."
-      )
-    ).toBeTruthy()
+    render(<BriefScreen outcomeId="mail-x" card={0} onCard={vi.fn()} />)
+    expect(screen.getByText("No brief for this one.")).toBeTruthy()
   })
 })

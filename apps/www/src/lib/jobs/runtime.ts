@@ -137,9 +137,9 @@ export type JobsRuntime = {
   withdrawOutcome: (outcomeId: string) => boolean
   /**
    * Answers the outcome or reply recorded as `outcomeId`: I did my part
-   * (`done`, the default), or a go or no-go on its next step, with my own
-   * words if I said some (JOBMAIL-BRIEF). False when nothing waits under
-   * that id, or it wasn't kept.
+   * (`done`, the default), I scheduled its next step, or not this one and
+   * why, with my own words if I said some (JOBMAIL-STEP). False when nothing
+   * waits under that id, or it wasn't kept.
    */
   answerOutcome: (outcomeId: string, answer?: Answer, note?: string) => boolean
   /**

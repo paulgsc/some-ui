@@ -588,76 +588,62 @@ describe("an interview essay's script rides brief (MB2, IW6)", () => {
   })
 })
 
-describe("a job brief and its prep plan ride brief (MB2, JOBMAIL-BRIEF)", () => {
-  /** job-desk's own samples, so the Worker takes what the schema's owner writes. */
-  const sample = (file: string): string =>
-    readFileSync(
-      fileURLToPath(
-        new URL(`../../../../packages/job-desk/src/${file}`, import.meta.url)
-          .href
-      ),
-      "utf8"
-    )
-  const BRIEF = sample("sample.brief.json")
-  const PREP = sample("sample.prep.json")
+describe("a next step's brief rides brief (MB2, JOBMAIL-STEP)", () => {
+  /** job-desk's own sample, so the Worker takes what the schema's owner writes. */
+  const BRIEF = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../../packages/job-desk/src/sample.brief.json",
+        import.meta.url
+      ).href
+    ),
+    "utf8"
+  )
   const BRIEF_BODY: Record<string, unknown> = JSON.parse(BRIEF)
-  const PREP_BODY: Record<string, unknown> = JSON.parse(PREP)
   const id = String(BRIEF_BODY.outcomeId)
   const BRIEF_AS = `job-brief-${id}.json`
-  const PREP_AS = `job-prep-${id}.json`
 
-  it("the routine puts each, a correction as -r2, and home reads them", async () => {
+  it("the mail pass puts one, a correction as -r2, and home reads it", async () => {
     const d = deps()
-    for (const [name, body] of [
-      [BRIEF_AS, BRIEF],
-      [PREP_AS, PREP],
-      [`job-brief-${id}-r2.json`, BRIEF],
-    ] as const)
-      expect((await put(d, "brief", name, { body })).status).toBe(201)
+    for (const name of [BRIEF_AS, `job-brief-${id}-r2.json`])
+      expect((await put(d, "brief", name, { body: BRIEF })).status).toBe(201)
     expect((await put(d, "brief", BRIEF_AS, { body: BRIEF })).status).toBe(200)
-    const read = await send(d, "GET", `/v1/brief/items/${PREP_AS}`, {
+    const read = await send(d, "GET", `/v1/brief/items/${BRIEF_AS}`, {
       token: HOME,
     })
-    expect(await read.text()).toBe(PREP)
+    expect(await read.text()).toBe(BRIEF)
     expect(
       (await put(d, "brief", BRIEF_AS, { body: BRIEF, token: HOME })).status
     ).toBe(403)
   })
 
-  it("holds each kind to its own name and outcome", async () => {
+  it("holds it to its own name and outcome, and takes no prep plan", async () => {
     const d = deps()
-    expect(await json(await put(d, "brief", PREP_AS, { body: BRIEF }))).toEqual(
-      { error: 'kind must be "prep"' }
-    )
     expect(
       await json(await put(d, "brief", "job-brief-other.json", { body: BRIEF }))
     ).toEqual({ error: "the name must carry the outcome's id" })
+    for (const name of [`job-brief-${id}-r1.json`, `job-prep-${id}.json`])
+      expect((await put(d, "brief", name, { body: BRIEF })).status).toBe(422)
     expect(
-      (await put(d, "brief", `job-brief-${id}-r1.json`, { body: BRIEF })).status
+      (
+        await put(d, "brief", BRIEF_AS, {
+          body: JSON.stringify({
+            ...BRIEF_BODY,
+            schema: "some-ui.job-brief/1",
+          }),
+        })
+      ).status
     ).toBe(422)
   })
 
   it.each([
     [{ ...BRIEF_BODY, email: "the reply's words" }, "email is not part of"],
-    [{ ...BRIEF_BODY, steps: [] }, "steps is not part of"],
-    [{ ...BRIEF_BODY, step: "rejected" }, "step must be one that waits"],
+    [{ ...BRIEF_BODY, kind: "brief" }, "kind is not part of"],
+    [{ ...BRIEF_BODY, outcome: "rejected" }, "outcome must be one that waits"],
     [{ ...BRIEF_BODY, outcomeId: "a b" }, "outcomeId must be"],
     [{ ...BRIEF_BODY, cards: [] }, "cards must be a list"],
   ])("refuses the brief %j", async (body, why) => {
     const response = await put(deps(), "brief", BRIEF_AS, {
-      body: JSON.stringify(body),
-    })
-    expect([response.status, await response.text()]).toEqual([
-      422,
-      expect.stringContaining(why),
-    ])
-  })
-
-  it.each([
-    [{ ...PREP_BODY, company: "Acme" }, "company is not part of"],
-    [{ ...PREP_BODY, steps: "read up" }, "steps must be a list"],
-  ])("refuses the prep plan %j", async (body, why) => {
-    const response = await put(deps(), "brief", PREP_AS, {
       body: JSON.stringify(body),
     })
     expect([response.status, await response.text()]).toEqual([

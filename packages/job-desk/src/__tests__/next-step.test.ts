@@ -12,9 +12,14 @@ const GO = {
 
 const { readiness: _, ...BASE } = GO
 
-describe("an answer to a job that waits", () => {
+describe("an answer to a next step", () => {
   it.each([
-    ["a go", GO],
+    [
+      "a scheduled step on a day",
+      { ...BASE, answer: "scheduled", on: "2026-12-12" },
+    ],
+    ["a scheduled step with no day", { ...BASE, answer: "scheduled" }],
+    ["a retired go, still read", GO],
     [
       "a go with how ready left unsaid and a note",
       { ...BASE, answer: "go", note: "Short notice" },
@@ -27,6 +32,19 @@ describe("an answer to a job that waits", () => {
 
   it.each([
     ["a reason on a go", { ...GO, reason: "pay" }],
+    ["a day on a done", { ...BASE, answer: "done", on: "2026-12-12" }],
+    [
+      "a day with a time",
+      { ...BASE, answer: "scheduled", on: "2026-12-12T09:00:00Z" },
+    ],
+    [
+      "a null day, which is left out instead",
+      { ...BASE, answer: "scheduled", on: null },
+    ],
+    [
+      "a readiness on a scheduled",
+      { ...BASE, answer: "scheduled", readiness: "ready" },
+    ],
     ["a readiness on a no-go", { ...GO, answer: "no-go", reason: "pay" }],
     ["a no-go with no reason", { ...BASE, answer: "no-go" }],
     ["a reason beyond the set", { ...BASE, answer: "no-go", reason: "mood" }],

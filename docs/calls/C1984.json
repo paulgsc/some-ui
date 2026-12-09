@@ -1,0 +1,21 @@
+{
+  "id": "C1984",
+  "made": "2026-12-09",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/src/next-step.ts",
+    "some-ui:apps/www/src/lib/jobs/model.ts",
+    "some-ui:apps/www/src/lib/jobs/stored.ts",
+    "some-ui:apps/www/src/lib/jobs/briefs.ts"
+  ],
+  "chose": "What I did about a next step is the `answered` event's union `scheduled` (with an optional day, `on`) | `done` | `no-go` (with a reason from the closed set, kept as data about me, #3802). The phone records only what I did; I do the step on the employer's page. A one-step task is `done` straight away. How the phone reads \"I'm planning to do\" and a kept `go` is C1991's. The owner, verbatim, on #3789 (comment 7554956243): \"And it just, when I say that, then all the APK does is record that I did that, right? And then we basically wait for the next stage, right? After that happens. So obviously, then that job just moves to like, I booked an appointment for a phone screen, or I did an assessment, and so forth. Or I'm planning to do, or I scheduled to do an assessment or whatever.\" Their answer on the states (comment 7554982487): \"Scheduled, then done\".",
+  "options": [
+    "scheduled (day optional), then done, or no-go and why (chosen)",
+    "done only, as JOBMAIL-FIRST had it",
+    "go with readiness, then done, as C1973 had it"
+  ],
+  "gray": "The states the record keeps were the owner's to name; reading a kept go as scheduled with no day is how the record stays whole.",
+  "undo": "A call by the owner that moves this one; answers already kept stay readable as they are.",
+  "refs": ["#3789", "#3802"],
+  "moves": "C1973"
+}

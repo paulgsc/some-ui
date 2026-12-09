@@ -1,0 +1,15 @@
+{
+  "id": "C1985",
+  "made": "2026-12-09",
+  "by": "owner",
+  "paths": ["some-ui:packages/job-desk/src/brief.ts"],
+  "chose": "There is no prep plan, so the rule that a prep names no company, and `briefFindings`' company check, go with it. The deck names the real company, since it is about that company. The owner, verbatim, on #3789 (comment 7554956243): \"Wrong. This is a misreading of the user story I'm trying to implement.\"",
+  "options": [
+    "retire the prep and its company check (chosen)",
+    "keep a generic prep plan beside the deck"
+  ],
+  "gray": "C1975 was the owner's ruling on a prep plan their correction removes; whether anything of it survives is theirs.",
+  "undo": "A call by the owner that moves this one, bringing a prep plan back.",
+  "refs": ["#3789"],
+  "moves": "C1975"
+}

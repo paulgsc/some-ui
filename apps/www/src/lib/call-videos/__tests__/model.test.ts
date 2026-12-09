@@ -129,6 +129,41 @@ describe("readEpisodes: where an episode came from, and its cuts (PDG2 d2)", () 
       episodes: [legacy, essay, talk],
     })
   })
+  // FV1: every cut, of an episode of one cut or two, kept or not (its bytes
+  // and its length each a number or null), reads; none fails the list.
+  it("reads a cut home keeps no file of, whatever its other cut (FV1)", () => {
+    const states = [
+      { videoBytes: 10, durationMs: 1_000 },
+      { videoBytes: 10, durationMs: null },
+      { videoBytes: null, durationMs: null },
+      { videoBytes: null, durationMs: 1_000 },
+    ] as const
+    const one = states.map((state, i) =>
+      episode({
+        key: `2026-SF-0${String(i)}`,
+        videoBytes: state.videoBytes,
+        cuts: [{ cut: "portrait", ...state }],
+      })
+    )
+    const two = states.flatMap((first, i) =>
+      states.map((second, j) =>
+        episode({
+          key: `talk-${String(i)}${String(j)}-2026-12-06`,
+          videoBytes: first.videoBytes,
+          cuts: [
+            { cut: "portrait", ...first },
+            { cut: "landscape", ...second },
+          ],
+        })
+      )
+    )
+    const episodes = [...one, ...two]
+    const body = JSON.stringify({ episodes })
+    expect(readEpisodes({ status: 200, body })).toEqual({
+      kind: "read",
+      episodes,
+    })
+  })
 })
 
 describe("an episode's cuts (PDG2 d3)", () => {

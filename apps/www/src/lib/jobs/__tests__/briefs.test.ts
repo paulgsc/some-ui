@@ -1,19 +1,23 @@
 import type { JobBrief } from "@some-ui/job-desk"
-import { sampleBrief, samplePrep } from "@some-ui/job-desk/sample"
+import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import { briefLinks, briefView, goingOn } from "@/lib/jobs/briefs"
+import { booked, briefLink, briefView } from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 
 const FP = "acme|data analyst|remote"
 const AT = "2026-12-09T10:00:00.000Z"
 
-const outcome = (id: string, event: "screen" | "interview"): JobEvent => ({
+const outcome = (
+  id: string,
+  event: "screen" | "interview",
+  fingerprint = FP
+): JobEvent => ({
   id,
   at: AT,
   type: "outcome",
-  fingerprint: FP,
+  fingerprint,
   event,
   on: "2026-12-09",
   note: "",
@@ -24,7 +28,17 @@ const held = (name: string, file: JobBrief): JobsState["briefs"][number] => ({
   file,
 })
 
-describe("a job's brief and plan", () => {
+const answered = (
+  id: string,
+  outcomeId: string,
+  answer:
+    | { answer: "scheduled"; on?: string }
+    | { answer: "go" }
+    | { answer: "done" },
+  at = "2026-12-09T11:00:00.000Z"
+): JobEvent => ({ id, at, type: "answered", outcomeId, ...answer })
+
+describe("a reply's deck", () => {
   const brief = { ...sampleBrief(), outcomeId: "s1", fingerprint: FP }
   const state: JobsState = {
     ...EMPTY,
@@ -35,101 +49,76 @@ describe("a job's brief and plan", () => {
     ],
   }
 
-  it("finds the application's brief for any of its outcomes, the highest revision", () => {
+  it("is the reply's own, the highest revision, never another reply's", () => {
     expect(briefView(state, "s1").brief?.company).toBe("Acme Health")
-    expect(briefView(state, "i1").brief?.company).toBe("Acme Health")
+    expect(briefView(state, "i1").brief).toBeNull()
     expect(briefView(state, "other").brief).toBeNull()
   })
 
-  it("leads to the brief while one waits, and to the plan once I said go", () => {
-    expect(briefLinks(state, ["s1", "i1"], "i1")).toEqual({
-      brief: "i1",
-      plan: null,
-      planned: false,
-    })
-    const went: JobsState = {
+  it("leads to the deck that waits, then to the one I'm going through with, never one done", () => {
+    expect(briefLink(state, ["s1", "i1"], "s1")).toBe("s1")
+    // The interview waits but has no deck; nothing I'm going through with.
+    expect(briefLink(state, ["s1", "i1"], "i1")).toBeNull()
+    const scheduled: JobsState = {
       ...state,
       log: [
         ...state.log,
-        {
-          id: "a1",
-          at: AT,
-          type: "answered",
-          outcomeId: "i1",
-          answer: "go",
-          readiness: "ready",
-        },
-      ],
-      briefs: [
-        ...state.briefs,
-        held("job-prep-i1.json", { ...samplePrep(), outcomeId: "i1" }),
+        answered("a1", "s1", { answer: "scheduled", on: "2026-12-12" }),
       ],
     }
-    expect(briefLinks(went, ["s1", "i1"], null)).toEqual({
-      brief: null,
-      plan: "i1",
-      planned: true,
-    })
-    expect(briefView(went, "i1").prep?.outcomeId).toBe("i1")
-    expect(briefView(went, "i1").answer?.answer).toBe("go")
+    expect(briefLink(scheduled, ["s1", "i1"], null)).toBe("s1")
+    expect(briefView(scheduled, "s1").answer?.answer).toBe("scheduled")
+    const done: JobsState = {
+      ...scheduled,
+      log: [
+        ...scheduled.log,
+        answered("a2", "s1", { answer: "done" }, "2026-12-13T09:00:00.000Z"),
+      ],
+    }
+    expect(briefLink(done, ["s1", "i1"], null)).toBeNull()
   })
 })
 
-describe("which brief an outcome shows", () => {
-  it("is the outcome's own before its application's", () => {
-    const brief = { ...sampleBrief(), fingerprint: FP }
-    const state: JobsState = {
-      ...EMPTY,
-      log: [outcome("s1", "screen"), outcome("i1", "interview")],
-      briefs: [
-        held("job-brief-s1.json", {
-          ...brief,
-          outcomeId: "s1",
-          company: "Early",
-        }),
-        held("job-brief-i1.json", {
-          ...brief,
-          outcomeId: "i1",
-          company: "Own",
-        }),
-      ],
-    }
-    expect(briefView(state, "i1").brief?.company).toBe("Own")
-  })
-})
-
-describe("getting ready", () => {
+describe("coming up", () => {
   const brief = { ...sampleBrief(), outcomeId: "s1", fingerprint: FP }
-  const go: JobEvent = {
-    id: "a1",
-    at: "2026-12-09T11:00:00.000Z",
-    type: "answered",
-    outcomeId: "s1",
-    answer: "go",
-  }
+  const set = answered("a1", "s1", { answer: "scheduled", on: "2026-12-12" })
   const base: JobsState = {
     ...EMPTY,
-    log: [outcome("s1", "screen"), go],
+    log: [outcome("s1", "screen"), set],
     briefs: [held("job-brief-s1.json", brief)],
   }
 
-  it("lists a job I said go to, its plan to come or come", () => {
-    expect(goingOn(base)).toEqual([
+  it("lists a step I scheduled, with its kind and day from the deck", () => {
+    expect(booked(base)).toEqual([
       {
         outcomeId: "s1",
         company: "Acme",
         role: "Data Analyst",
-        planned: false,
+        kind: "assessment",
+        on: "2026-12-12",
+        brief: true,
       },
     ])
-    const planned: JobsState = {
+  })
+
+  it("reads a retired go as going through with no day, after the days set", () => {
+    const state: JobsState = {
       ...base,
+      log: [
+        // Another application, so the screen after it doesn't move it on.
+        outcome("s0", "screen", "globex|analyst|remote"),
+        answered("a0", "s0", { answer: "go" }),
+        ...base.log,
+      ],
       briefs: [
         ...base.briefs,
-        held("job-prep-s1.json", { ...samplePrep(), outcomeId: "s1" }),
+        held("job-brief-s0.json", { ...brief, outcomeId: "s0" }),
       ],
     }
-    expect(goingOn(planned)[0]?.planned).toBe(true)
+    expect(booked(state).map((b) => [b.outcomeId, b.on, b.brief])).toEqual([
+      ["s1", "2026-12-12", true],
+      ["s0", null, true],
+    ])
   })
 
   it("lets it go once something of the application reaches the record since, whatever its date", () => {
@@ -139,9 +128,9 @@ describe("getting ready", () => {
       at: "2026-12-09T09:00:00.000Z",
     }
     const moved = { ...base, log: [...base.log, later] }
-    expect(goingOn(moved)).toEqual([])
+    expect(booked(moved)).toEqual([])
     // Held while the list is on screen.
-    expect(goingOn(moved, new Set(["s1"]))).toHaveLength(1)
+    expect(booked(moved, new Set(["s1"]))).toHaveLength(1)
     // Taken back, it never happened.
     const back: JobEvent = {
       id: "w1",
@@ -149,12 +138,55 @@ describe("getting ready", () => {
       type: "outcome-withdrawn",
       outcomeId: "i1",
     }
-    expect(goingOn({ ...moved, log: [...moved.log, back] })).toHaveLength(1)
+    expect(booked({ ...moved, log: [...moved.log, back] })).toHaveLength(1)
   })
 
-  it("lets it go once I say I'm done", () => {
-    const done: JobEvent = { ...go, id: "a2", answer: "done" }
-    expect(goingOn({ ...base, log: [...base.log, done] })).toEqual([])
+  it("lists a reply no application was matched to, by its company, until I say it's done", () => {
+    const reply: JobEvent = {
+      id: "mail-w1",
+      at: AT,
+      type: "mail-waiting",
+      company: "Globex",
+      event: "interview",
+      on: "2026-12-09",
+      note: "",
+      source: "mail",
+    }
+    const state: JobsState = {
+      ...EMPTY,
+      log: [
+        reply,
+        answered("a1", "mail-w1", { answer: "scheduled" }),
+        outcome("i9", "interview"),
+      ],
+    }
+    expect(booked(state)).toEqual([
+      {
+        outcomeId: "mail-w1",
+        company: "Globex",
+        role: null,
+        kind: null,
+        on: null,
+        brief: false,
+      },
+    ])
+    const done = answered(
+      "a2",
+      "mail-w1",
+      { answer: "done" },
+      "2026-12-12T18:00:00.000Z"
+    )
+    expect(booked({ ...state, log: [...state.log, done] })).toEqual([])
+  })
+
+  it("lets it go once I say it's done", () => {
+    const done = answered(
+      "a2",
+      "s1",
+      { answer: "done" },
+      "2026-12-12T18:00:00.000Z"
+    )
+    expect(booked({ ...base, log: [...base.log, done] })).toEqual([])
   })
 })
 

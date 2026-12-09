@@ -1091,12 +1091,23 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
     expect(
       record(done, { type: "outcome-withdrawn", outcomeId: "mail-w1" })
     ).toBe(done)
-    const go = record(done, {
+    const set = record(done, {
       type: "answered",
       outcomeId: "mail-w1",
-      answer: "go",
+      answer: "scheduled",
     })
-    expect(standingAnswers(go.log).get("mail-w1")?.answer).toBe("go")
+    expect(standingAnswers(set.log).get("mail-w1")?.answer).toBe("scheduled")
+    // A go is retired: read when kept, never recorded again. A day is a real one.
+    for (const draft of [
+      { answer: "go" },
+      { answer: "go", readiness: "ready" },
+      { answer: "scheduled", on: "2026-02-30" },
+      { answer: "scheduled", on: "Friday" },
+    ] as const) {
+      expect(
+        record(done, { type: "answered", outcomeId: "mail-w1", ...draft })
+      ).toBe(done)
+    }
   })
 })
 
@@ -1160,8 +1171,10 @@ describe("an answer (`answered`, #3789)", () => {
     expect(log.some((e) => e.type === "answered")).toBe(true)
   })
 
-  it("reads each of done, go and no-go as home keeps them", () => {
+  it("reads each of scheduled, done, no-go and a retired go as home keeps them", () => {
     for (const event of [
+      { ...base, answer: "scheduled", on: "2026-10-24" },
+      { ...base, answer: "scheduled" },
       { ...base, answer: "done" },
       { ...base, answer: "go", readiness: "unsure" },
       { ...base, answer: "go" },

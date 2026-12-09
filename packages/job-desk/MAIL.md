@@ -18,7 +18,10 @@ reply about an application (`src/outcome.ts`, with `OUTCOME_NOTES`),
 `some-ui.job-waiting/1` for a reply that waits on me but answers no
 application the pass can name (`src/waiting.ts`). `src/sample.outcome.json`,
 `src/sample.application.json` and `src/sample.waiting.json` are ones to
-copy.
+copy. When a reply asks me for a next step, the pass also writes its deck
+(step 8): `some-ui.job-brief/2` (`src/brief.ts`, with
+`src/sample.brief.json`), and code decides which replies are owed one
+(`src/brief-owed.ts`).
 
 End, whatever happened, with the summary below: it is this pass's only
 record.
@@ -54,7 +57,8 @@ the mailbox (`JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN`, checked as
 `ROUTINE.md` §0.2 says: the `some-ui jobs` folder, and every result owned by
 my own account), and a checkout of this repo. Of the mailbox it reads what
 the phone and that run leave there, and puts nothing there but its
-files in `outcome` and its asks for archived files (`wanted`). Mail is never a reason to stop the jobs run, and the
+files in `outcome`, its asks for archived files (`wanted`), and step 8's
+decks in `brief`. Mail is never a reason to stop the jobs run, and the
 jobs run never waits on mail (C1897). Without the connector, or with a mailbox that
 isn't usable (`ROUTINE.md` §0.1), stop and say so in the summary: a
 rejection is trashed only once the mailbox has taken its outcome, and a
@@ -66,7 +70,9 @@ pnpm --filter @some-ui/job-desk build
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox;
-trash a message as steps 1, 6 and 7 say. It never replies, sends, forwards,
+trash a message as steps 1, 6 and 7 say; and, for step 8 only, search the
+web and read public pages over HTTPS, and read this repo's résumé evidence
+(`ROUTINE.md` §1). It never replies, sends, forwards,
 drafts, labels, archives, marks as spam or read, deletes for good, or
 changes a message in Sent, Drafts or Trash. It trashes single messages,
 never a thread. A starred message is never trashed. Mail it isn't sure
@@ -79,9 +85,12 @@ the reply was sent, and the fixed note `OUTCOME_NOTES` gives that outcome);
 an application (the posting's company, title and place as its confirmation
 names them, their fingerprint, the board, when it was sent, and
 `APPLIED_NOTE`); and a reply that waits (the company, what it asks, when it
-was sent, and the outcome's note). Never a subject, a sender, a person's
-name, a quoted line or a link, in a file, the summary or any PR. What
-the pass reads of a message stays in this session.
+was sent, and the outcome's note). Step 8's deck, in the `brief` folder,
+adds a next step's facts (its kind from a closed list, the day it is due or
+set for, how long it takes, and the link to the employer's page where I do
+it), the job and the company as the web describes them, and my fit. Never a subject, a sender, a person's
+name or a quoted line, in a file, the summary or any PR, and never a link
+but that one portal link, in the deck alone. What the pass reads of a message stays in this session.
 
 1. **Promotions.** Work out steps 2 and 3 first: if step 2 stopped the
    pass, there is nothing more to do. Then search for
@@ -442,6 +451,112 @@ Engineer`, or one title in two places it doesn't tell apart), matches
    pass never takes anything out of Trash. Gmail keeps a trashed message
    30 days, and I can bring one back from there myself.
 
+8. **The deck** (JOBMAIL-STEP, #3789).
+
+   **Deck step: off.**
+
+   The line above is this step's own switch. Unless it reads exactly
+   `**Deck step: on.**`, skip this step and say in the summary that the
+   deck step is off: a missing line or any other word counts as off. It is
+   turned on, by a PR that changes this one line, once home keeps and serves
+   `some-ui.job-brief/2` and records a `scheduled` answer; until then home
+   would refuse a deck put here.
+
+   Why it exists (the owner, 2026-12-09, verbatim on #3789): "by the time I
+   get any reply back, and conditional, and specifically, the next
+   follow-up, it's very likely that I don't even remember the company, I
+   don't remember the job I applied to specifically, I don't remember the
+   description, I don't know anything about the company … So first, it's
+   like what that next follow-up is. Second, it's a series of cards that I
+   go through to basically ramp up on the context of A, the job itself, and
+   B, the company itself. And then after those, then I basically say whether
+   I'll decide to go through … the routine that finds that job already has
+   done that preparation and has already set up those cards." Their answer on
+   the cards: "Context plus fit".
+
+   If this session can't run a web search and an HTTPS GET, skip the step
+   and say so in the summary: the replies stay owed for a later day.
+
+   **What is owed.** After step 7, list the mailbox's `brief` folder, live
+   and archived (`/v1/brief/items` and `/v1/brief/archived`, each from
+   `after=0` and paged as step 2 lists a folder), and write every name, as
+   one JSON array, to `<scratch>/brief.json`. Copy every `outcome` item step
+   2 fetched, and each file this pass put today that the mailbox kept
+   (`201` or `200`, never one answered `409` or not at all), into `<scratch>/outcome/`,
+   and the decisions files step 2 read into `<scratch>/decisions/`, each under
+   its own name. Then:
+
+   ```sh
+   pnpm --filter @some-ui/job-desk owed <scratch>
+   ```
+
+   It prints `now`, the replies this run writes a deck for, oldest first,
+   and `later`, how many wait for a later run (`MAX_OWED_PER_RUN`). Each
+   names its `outcomeId` (`mail-<message id>`), the application's
+   `fingerprint` (null for a reply no application was matched to, which
+   names its `company` instead) and the `outcome`. Never add to it or skip
+   one. For each:
+
+   1. **The step.** Read the message by the id its `outcomeId` carries
+      (never its thread's other messages, never its `Date:` header). Its
+      kind is one of `NEXT_STEP_KINDS` that the outcome allows
+      (`KINDS_OF`): a `screen` is `phone-screen` (a first call to book or
+      take) or `assessment` (a test or take-home to complete); an
+      `interview` is `interview`; a `reply` is `form` (a form, answers,
+      documents or my availability to send) or `reply` (write back to a
+      person); an `offer` is `offer`. `by` is the day they ask it by, or the
+      day they set it for, as `YYYY-MM-DD` in America/Los_Angeles, else
+      null; `minutes` is how long they say it takes, else null; `portal` is
+      the `https:` link in the message where I do the step (the booking
+      page, the assessment, their portal), written as the message gives it,
+      even when it carries a token of mine or goes through the sender's
+      click tracking: it is how I get there, and it goes only to the Jobs
+      mailbox and home (C1988). Never a link that unsubscribes, changes my
+      email settings or only shows the message in a browser; with no link
+      to the step, `portal` is null. Nothing else of the message is written.
+   2. **The job and the company.** With a fingerprint, take the company and
+      title as the record names them: the pick in a digest whose
+      fingerprint it is, else the application read from mail
+      (`applied-…`), else the fingerprint's own parts. Without one, the
+      entry's `company`, and the title the message names, else null. Search
+      the web for the posting (the title at the company) and for the
+      company: what it does, its size and how it is doing, recent news. Read
+      the pages, never a snippet; prefer the company's own site, the
+      posting itself, and reputable news. Every point cites a page you read
+      (`sources`, `s1` to `s12`). A search carries only the company's name
+      and the role's title, both public already (for a reply with no
+      application, as the message names them): never my name, my résumé's
+      words, a fingerprint or any other word of the message.
+   3. **The fit.** Read the résumé evidence as `ROUTINE.md` §1 says, and the
+      posting. `fit-for` and `fit-against` restate what the evidence says,
+      citing it as a digest's fit does
+      (`{"evidence":"personal · Natera, 2019–2020"}`). Never claim what the
+      evidence doesn't make: `fit-for` never names a `FORBIDDEN_TERMS` word,
+      which `check` refuses; `fit-against` may, as something I lack.
+   4. **Write** `<scratch>/job-brief-<outcomeId>.json`, with this session's
+      file-writing tool, never through a shell, with the six cards in order:
+      `step`, `job` (the title, and what the description asks), `company`,
+      `fit-for`, `fit-against`, and `suggestion`: `go` or `no-go` on going
+      through, with the reasons that decide it, a suggestion, not a ruling.
+      Each card past the first is one to three points of at most 25 words,
+      plain and first-person where it speaks of me. `outcome` is the
+      entry's; `written` is now, UTC.
+   5. **Check** it, and fix every finding until it prints `[]`; one that
+      can't be made to pass isn't put:
+
+      ```sh
+      pnpm --filter @some-ui/job-desk check <scratch>/job-brief-<outcomeId>.json
+      ```
+
+   6. **Put** it, once, as step 6 puts a file, to
+      `$JOBS_MAILBOX_URL/v1/brief/items/<its name>`. `201` and `200` mean it
+      is kept. `409` means the mailbox holds another file under that name:
+      that one is the record, so don't retry. Anything else: don't retry.
+      A deck is never put over another; a correction is a new name (`-r2`),
+      and only when I ask for one.
+
+   A deck nothing could be put for stays owed, and a later day writes it.
+
 **In the summary,** by count only, never by subject, sender or company,
 and never in a way that says how many were rejections (C1896): whether
 the pass ran, was off, or stopped, and why (waiting for files on their
@@ -460,3 +575,7 @@ or held-back trash is never counted: step 7 finishes it. Never a count of replie
 message trashed: on a day with no promotion trashed, either would be the
 number of rejections. Nor a count of what it read and left untouched: most
 of that is rejections it couldn't pin to a job (C1896).
+Of step 8: whether it ran, was off or was skipped, and why; how many decks
+it put, how many couldn't be put, and how many wait for `later`, by count
+only: a deck asks a next step, never a rejection, so its count says nothing
+of them.

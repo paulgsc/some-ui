@@ -4526,6 +4526,11 @@
             },
             {
               "class": "structural",
+              "says": "An essay listed under the key of a withdrawn, linked conversation episode shows only its own link, none until one is recorded.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#an_essay_of_a_withdrawn_linked_conversations_key_shows_its_own_link"
+            },
+            {
+              "class": "structural",
               "says": "A step of a withdrawn conversation episode finished again leaves the feed's own folders of that key alone.",
               "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_withdrawn_conversation_episodes_step_finished_again_leaves_the_feeds_own_folders_alone"
             }
@@ -4541,7 +4546,7 @@
           "kind": "RE9",
           "property": "work",
           "claim": "What home keeps for conversation renders grows by at most two rows per podcast version (its podcast and, once green-lit, its video) and one render folder per step; it leaves with the account.",
-          "requirement": "server:conversation_render gains one append-only row per (subject, conversation, version, stage) home gives the render worker, so at most two per version; the render worker keeps one folder per step: the podcast's (podcast.wav, podcast.timed.json, turns/) and the video's (portrait.mp4, landscape.mp4, cut-list.<cut>.json, thumbnail.png), its cut folders' caches dropped when it is moved; nothing lets a folder go yet; everything a subject's renders hold goes with the account.",
+          "requirement": "server:conversation_render gains one append-only row per (subject, conversation, version, stage) home gives the render worker, so at most two per version; the render worker keeps one folder per step: the podcast's (podcast.wav, podcast.timed.json, turns/) and the video's (portrait.mp4, landscape.mp4, cut-list.<cut>.json, thumbnail.png), its cut folders' caches dropped when it is moved; once the owner lets a version's episode go, in a feed that lets episodes go, its video's folder goes too (its input and both cuts, then the rest of that folder), with the receipts CR3 bounds kept, and the podcast's folder stays; everything a subject's renders hold goes with the account.",
           "verdict": "unproven",
           "conclusion": "Structural on home's table (one row per version and stage, append-only, paulgsc/server#1344); how large a podcast's and a video's folders are, and so the growth per version, is unknown until conversations render on home.",
           "evidence": [
@@ -4555,7 +4560,14 @@
           "watch": {
             "by": "none"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-09",
+              "change": "The requirement no longer says nothing lets a folder go: a let-go conversation episode's video folder (its input and both cuts, then the rest of that folder) is deleted on home, as Playoff Delta's are, and its podcast's folder stays, and the receipts of each step are kept (CR3).",
+              "why": "paulgsc/server#1437 lists conversation episodes in the feed their topic names and lets the owner let one go where the feed lets episodes go, so the folders a version keeps no longer only grow. The owner was asked \"May CR2 now say a let-go conversation episode's folders go, with receipts kept?\" and chose \"Yes, amend CR2\".",
+              "decision": "https://github.com/paulgsc/some-ui/issues/3599#issuecomment-7560407128"
+            }
+          ]
         },
         {
           "id": "CR3",

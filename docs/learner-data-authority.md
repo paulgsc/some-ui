@@ -154,15 +154,21 @@ and only while that file's switch reads `on`.
   or the pass's summary, which counts what it did and names
   nothing.
 
-JOBMAIL-BRIEF (#3789; the owner, 2026-12-09: a brief on the company when a job
-waits on me, on the phone, never in email) adds no third party and no new
-data to one. The brief pass (`packages/job-desk/BRIEF.md`, a daily routine of
-its own, only while its switch reads `on`) reads, in its session and model,
-the mailbox's `outcome`, `decisions` and `brief` folders and the résumé, as
-the jobs run already does. Its web searches carry only a company's name and a
-role's title, both public. Its briefs and prep plans go through the Jobs
-mailbox to home, which keeps them; the owner's go or no-go and why stays in
-the Jobs record on home, and reaches the routine only in the decisions file.
+JOBMAIL-STEP (#3789; the owner, 2026-12-09: when a reply asks a next step,
+the routine that finds it sets up cards on the step, the job and the company,
+on the phone, never in email) adds a web search engine as a third party, and
+new data on the Jobs mailbox (Cloudflare) on its way home: a next step's kind,
+the day it gives, how long it takes, and the link to the employer's page,
+which can carry a token of the owner's (C1988). The mail pass's deck step (`packages/job-desk/MAIL.md`
+step 8, only while its own switch reads `on`) reads, in its session and model,
+the message it already read, the mailbox's `outcome`, `decisions` and `brief`
+folders and the résumé, as the jobs run already does. Its web searches carry
+only a company's name and a role's title, both public. Its deck goes through
+the Jobs mailbox to home, which keeps it, and carries the step's facts and one
+link from the message: the employer's page where the step is done. What the
+owner did about the step (scheduled and on what day, done, or not and why)
+stays in the Jobs record on home, and reaches the routine only in the
+decisions file.
 
 ## The two questions
 

@@ -7,7 +7,7 @@
  *   beyond its own (full text: README.md, "Gray-area invariants").
  */
 
-import { JOB_BRIEF_NAME, JOB_PREP_NAME, jobBriefRefusal } from "./brief-shapes"
+import { JOB_BRIEF_NAME, jobBriefRefusal } from "./brief-shapes"
 import {
   DEPLOY_NAME,
   deployAppliedRefusal,
@@ -193,22 +193,16 @@ const FOLDERS: {
         schema: "some-ui.interview-essay/1",
         refuses: essayRefusal("interview-essay"),
       },
-      // A brief on a job that waits on the owner, and the prep plan once they
-      // said go, from the brief routine, for home to keep and serve to the
-      // phone (JOBMAIL-BRIEF, the owner's words of 2026-12-09 on
-      // paulgsc/some-ui#3789: "that routine should crawl the internet to
-      // study that company, and provide it in digestible snack bites").
+      // The deck for a next step a reply asks of the owner, from the mail
+      // pass, for home to keep and serve to the phone (JOBMAIL-STEP, the
+      // owner's words of 2026-12-09 on paulgsc/some-ui#3789: "the routine
+      // that finds that job already has done that preparation and has
+      // already set up those cards").
       {
         folder: "brief",
         name: JOB_BRIEF_NAME,
-        schema: "some-ui.job-brief/1",
-        refuses: jobBriefRefusal("brief"),
-      },
-      {
-        folder: "brief",
-        name: JOB_PREP_NAME,
-        schema: "some-ui.job-brief/1",
-        refuses: jobBriefRefusal("prep"),
+        schema: "some-ui.job-brief/2",
+        refuses: jobBriefRefusal,
       },
     ],
   },
