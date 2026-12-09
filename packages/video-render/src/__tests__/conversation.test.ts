@@ -34,6 +34,7 @@ import {
   heardMs,
   latestVersion,
   lineNotes,
+  lowerToV1,
   NEW_CONVERSATION,
   openFlags,
   ownerSpans,
@@ -1847,5 +1848,18 @@ describe("conversation/2", () => {
       ok: false,
       problems: ["lifted: it claims 9 events were lifted, and it holds 2"],
     })
+  })
+})
+
+describe("a topic's feed (PDG2 d2)", () => {
+  const topic = ALPHABET.topic
+  if (topic?.event !== "topic") throw new Error("the alphabet has a topic")
+  it("is never lowered to /1, which kept no feed", () => {
+    expect(
+      lowerToV1({
+        ...topic,
+        topic: { ...topic.topic, feed: "playoff-delta" },
+      })
+    ).toBeNull()
   })
 })

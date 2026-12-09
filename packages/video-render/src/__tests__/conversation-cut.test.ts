@@ -8,16 +8,16 @@ import {
   type ConversationTurn,
 } from "@video-render/conversation"
 import {
+  CONVERSATION_SERIES,
   conversationCutLists,
-  CUTS,
   placeNotes,
   type ConversationCutInput,
   type ConversationCuts,
   type HeardTurnTake,
 } from "@video-render/conversation-cut"
 import type { TimedWord } from "@video-render/cut-list"
-import { parseSeries } from "@video-render/series"
-import { series } from "@video-render/testing"
+import { CUTS, type Cut } from "@video-render/cuts"
+import { parseSeries, type Series } from "@video-render/series"
 import { describe, expect, it } from "vitest"
 
 const AT = "2026-12-06T10:00:00.000Z"
@@ -149,25 +149,35 @@ const HEARD: ReadonlyArray<HeardTurnTake> = [
   },
 ]
 
-const LANDSCAPE_SERIES = (() => {
+/** The series `cut` pins, as its sample keeps it. */
+function seriesOf(cut: Cut): Series {
+  const { id, version } = CONVERSATION_SERIES[cut]
   const parsed = parseSeries(
     JSON.parse(
       readFileSync(
-        join(import.meta.dirname, "../sample/series/cheat-sheet/v7.json"),
+        join(
+          import.meta.dirname,
+          `../sample/series/${id}/v${String(version)}.json`
+        ),
         "utf8"
       )
     )
   )
   if (!parsed.ok) throw new Error(parsed.problems.join("\n"))
   return parsed.value
-})()
+}
+
+const SERIES: Readonly<Record<Cut, Series>> = {
+  portrait: seriesOf("portrait"),
+  landscape: seriesOf("landscape"),
+}
 
 const input = (
   over: Partial<ConversationCutInput> = {}
 ): ConversationCutInput => ({
   state: stateOf(GREEN_LIT),
   title: "Week twelve",
-  series: { portrait: series(), landscape: LANDSCAPE_SERIES },
+  series: SERIES,
   heard: HEARD,
   ...over,
 })
@@ -301,7 +311,7 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
     if (k1 === undefined) throw new Error("no k1")
     const refused = conversationCutLists(
       input({
-        series: { portrait: LANDSCAPE_SERIES, landscape: LANDSCAPE_SERIES },
+        series: { portrait: SERIES.landscape, landscape: SERIES.landscape },
         heard: [
           k1,
           { ...k1, turn: "k9" },
@@ -318,7 +328,7 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
     expect(refused).toEqual({
       ok: false,
       problems: [
-        "portrait: its series cheat-sheet v7 draws 1920x1080, and a portrait cut is 1080x1920",
+        "portrait: its series conversation-wide v1 draws 1920x1080, and a portrait cut is 1080x1920",
         "o1: home heard nothing of this turn",
         "k9: the green-lit version has no such turn",
         "k1: it was heard twice",
