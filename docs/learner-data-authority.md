@@ -528,7 +528,9 @@ declared (checked by reading every call site and by the tests named).
   reads its board); on Watch, one
   `GET /feeds/:feed/videos/:key/video` per part
   of the episode's video, each a range of at most `PART_BYTES`, into the
-  phone's cache; when an episode's page opens, and again when the list says
+  phone's cache, with `?cut=portrait` or `?cut=landscape` for an episode
+  home keeps in cuts (the one the phone plays for how it is held; PDG2 d2,
+  #3599); when an episode's page opens, and again when the list says
   a file's step moved, one `GET /feeds/:feed/videos/:key/<file>` of each file
   beside the video (`ASKED_AS`: its chapters, `description`, SFEED4, #2763;
   its thumbnail, `thumbnail`, whole; ASSETS-R); on Save, one
@@ -536,7 +538,7 @@ declared (checked by reading every call site and by the tests named).
   link the owner pasted, only once it reads as a `YouTube` video; and, on
   Generate, one `POST /feeds/:feed/videos/:key/produce` of the name of the
   file to make (`{ asset }`, a file home makes alone); sending nothing of the
-  phone's but that link and that name; while the link is busy with another
+  phone's but that link, that name and the cut; while the link is busy with another
   run it asks again a second later, at most ten times; ST38, #2661; FEED4,
   #2647), Studio › Renders (`lib/renders`, through `lib/home-link/renders`'
   `keep`: one `GET /renders` each time Studio's index or the page opens, on a
