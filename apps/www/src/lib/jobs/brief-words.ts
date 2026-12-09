@@ -68,16 +68,20 @@ export const BRIEF_WORDS = {
       `You let this one pass: ${BRIEF_WORDS_REASON_LOWER[reason]}.`,
     done: "You said you did your part.",
   },
-  /** Answering again keeps the first: the newest stands. */
+  /** Answering again is kept too, and the newest answer stands. */
   changeMind: "Change your answer",
   /** Said over the screen once an answer is kept. */
   kept: "Kept. It’s in your record.",
   notKept: "That wasn’t kept on this phone. Try again.",
   /** Before the plan comes. */
-  planComing:
-    "Your plan comes with the next morning’s brief run, here on the phone.",
-  noBrief:
-    "No brief for this one yet. It comes with the next morning’s brief run.",
+  planComing: "Your plan is on its way. It comes here by tomorrow morning.",
+  /** On a card, before the plan has come. */
+  planSoon: "Your plan is on its way",
+  noBrief: "No brief for this one yet. It comes here by tomorrow morning.",
+  /** Today's list of jobs I said I'll go on with. */
+  gettingReady: "Getting ready",
+  /** Takes a job off Getting ready: I did my part (kept as done). */
+  doneReady: "I’ve done this step",
   part: {
     "phone-screen": "The phone screen",
     assessment: "The assessment",

@@ -48,7 +48,8 @@ async function showBrief(card: number, onCard = vi.fn()): Promise<string> {
         file: { ...sampleBrief(), outcomeId: screenId, fingerprint: FP },
       },
     ],
-    name
+    name,
+    []
   )
   const { BriefScreen } = await import("@/components/jobs/brief")
   render(
@@ -102,6 +103,34 @@ describe("a job's brief (JOBMAIL-BRIEF)", () => {
     ).toBeTruthy()
   })
 
+  it("keeps what I'm writing while I turn the pages", async () => {
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    phoneJobs().addOutcome(FP, "screen")
+    const id = phoneJobs().getSnapshot().state.log.at(-1)!.id
+    const name = `job-brief-${id}.json`
+    phoneJobs().keeping.briefsFetched(
+      [{ name, file: { ...sampleBrief(), outcomeId: id, fingerprint: FP } }],
+      name,
+      []
+    )
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    const at = (card: number): React.JSX.Element => (
+      <BriefScreen outcomeId={id} plan={false} card={card} onCard={vi.fn()} />
+    )
+    const { rerender } = render(at(5))
+    fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
+    fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
+      target: { value: "Too far" },
+    })
+    rerender(at(4))
+    rerender(at(5))
+    expect(
+      screen.getByLabelText("In your own words (optional)")
+    ).toHaveProperty("value", "Too far")
+  })
+
   it("keeps a go with how ready I feel, or without saying", async () => {
     const id = await showBrief(5)
     fireEvent.click(screen.getByRole("button", { name: "I’ll go on" }))
@@ -130,7 +159,7 @@ describe("a job's brief (JOBMAIL-BRIEF)", () => {
     )
     expect(
       screen.getByText(
-        "No brief for this one yet. It comes with the next morning’s brief run."
+        "No brief for this one yet. It comes here by tomorrow morning."
       )
     ).toBeTruthy()
   })

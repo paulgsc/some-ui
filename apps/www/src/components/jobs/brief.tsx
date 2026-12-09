@@ -13,6 +13,11 @@
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import type { Brief, Prep } from "@some-ui/job-desk"
+import {
+  MAX_ANSWER_NOTE,
+  NEXT_STEP_REASONS,
+  READINESS,
+} from "@some-ui/job-desk"
 import { Button, Notice, PagedDeck, Textarea } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { ChevronLeft } from "lucide-react"
@@ -77,25 +82,35 @@ const BackLink = (): JSX.Element | null =>
 
 type Kept = "kept" | "not-kept" | null
 
+/** What the last card's answer is being said with: kept above the deck, so a page turn loses nothing. */
+type Saying = {
+  readonly open: "go" | "no-go" | null
+  readonly note: string
+}
+
+const NOT_SAYING: Saying = { open: null, note: "" }
+
 /** The last card's answer: one tap records it, with my words if I wrote some. */
 const Verdict = ({
   outcomeId,
   answered,
+  saying,
+  onSaying,
   onKept,
 }: {
   outcomeId: string
   answered: ReturnType<typeof briefView>["answer"]
+  saying: Saying
+  onSaying: (saying: Saying) => void
   onKept: (kept: Kept) => void
 }): JSX.Element => {
-  const [open, setOpen] = useState<"go" | "no-go" | null>(null)
-  const [note, setNote] = useState("")
+  const { open, note } = saying
+  const setOpen = (to: Saying["open"]): void =>
+    onSaying({ ...saying, open: to })
   const answer = (a: Answer): void => {
     const kept = phoneJobs().answerOutcome(outcomeId, a, note)
     onKept(kept ? "kept" : "not-kept")
-    if (kept) {
-      setOpen(null)
-      setNote("")
-    }
+    if (kept) onSaying(NOT_SAYING)
   }
   const said =
     answered === null
@@ -134,7 +149,7 @@ const Verdict = ({
           <div role="group" className="flex flex-wrap gap-2">
             {open === "go" ? (
               <>
-                {(["ready", "unsure", "not-ready"] as const).map((r) => (
+                {READINESS.map((r) => (
                   <Button
                     key={r}
                     type="button"
@@ -157,17 +172,7 @@ const Verdict = ({
                 </Button>
               </>
             ) : (
-              (
-                [
-                  "interview",
-                  "assessment",
-                  "role",
-                  "company",
-                  "pay",
-                  "timing",
-                  "other",
-                ] as const
-              ).map((reason) => (
+              NEXT_STEP_REASONS.map((reason) => (
                 <Button
                   key={reason}
                   type="button"
@@ -181,14 +186,17 @@ const Verdict = ({
               ))
             )}
           </div>
-          <Textarea
-            aria-label={W.ownWords}
-            placeholder={W.ownWords}
-            value={note}
-            maxLength={500}
-            rows={2}
-            onChange={(e) => setNote(e.target.value)}
-          />
+          {/* Typing here never turns the page. */}
+          <div data-claims-pointer="x">
+            <Textarea
+              aria-label={W.ownWords}
+              placeholder={W.ownWords}
+              value={note}
+              maxLength={MAX_ANSWER_NOTE}
+              rows={2}
+              onChange={(e) => onSaying({ ...saying, note: e.target.value })}
+            />
+          </div>
         </div>
       )}
     </div>
@@ -199,11 +207,15 @@ const BriefCards = ({
   brief,
   outcomeId,
   answered,
+  saying,
+  onSaying,
   onKept,
 }: {
   brief: Brief
   outcomeId: string
   answered: ReturnType<typeof briefView>["answer"]
+  saying: Saying
+  onSaying: (saying: Saying) => void
   onKept: (kept: Kept) => void
 }): ReadonlyArray<JSX.Element> =>
   brief.cards.map((card) => (
@@ -217,7 +229,13 @@ const BriefCards = ({
         ))}
       </ul>
       {card.card === "verdict" && (
-        <Verdict outcomeId={outcomeId} answered={answered} onKept={onKept} />
+        <Verdict
+          outcomeId={outcomeId}
+          answered={answered}
+          saying={saying}
+          onSaying={onSaying}
+          onKept={onKept}
+        />
       )}
     </Card>
   ))
@@ -254,6 +272,8 @@ export const BriefScreen = ({
   const { state } = useJobs()
   const view = briefView(state, outcomeId)
   const [kept, setKept] = useState<Kept>(null)
+  // What I'm saying on the last card, kept while I turn pages.
+  const [saying, setSaying] = useState<Saying>(NOT_SAYING)
   const pages =
     plan && view.prep !== null
       ? PrepCards({ prep: view.prep })
@@ -262,6 +282,8 @@ export const BriefScreen = ({
             brief: view.brief,
             outcomeId,
             answered: view.answer,
+            saying,
+            onSaying: setSaying,
             onKept: setKept,
           })
         : []

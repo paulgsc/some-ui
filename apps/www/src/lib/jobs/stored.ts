@@ -169,8 +169,8 @@ const StoredSchema = z.object({
   firstOpened: z.record(z.string(), z.string()),
   log: z.array(EventSchema),
   // A record kept before briefs came home has none. Each is a copy of home's,
-  // so one this build can't read is left out, and home serves it again from
-  // the first should the cursor ever be lost.
+  // so one this build can't read is left out, and the phone then reads them
+  // all from home again (`parse`), each kept once by name.
   briefs: z
     .array(z.object({ name: z.string(), file: z.unknown() }))
     .default([])
@@ -227,6 +227,7 @@ const StoredSchema = z.object({
         .default(NO_NOTICE),
       // A record kept before briefs came home reads them from the first.
       briefsAfter: z.string().nullable().default(null),
+      briefsUnread: z.array(z.string()).default([]),
     })
     .default({
       held: [],
@@ -236,6 +237,7 @@ const StoredSchema = z.object({
       runs: null,
       notice: NO_NOTICE,
       briefsAfter: null,
+      briefsUnread: [],
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),
@@ -251,13 +253,32 @@ export type Opened =
   | { kind: "empty" }
   | { kind: "unreadable" }
 
+/** How many briefs a kept record lists, read or not. */
+const BriefCount = z.object({ briefs: z.array(z.unknown()).default([]) })
+
 function parse(raw: string): JobsState | null {
   try {
-    const stored = StoredSchema.safeParse(JSON.parse(raw))
+    const json: unknown = JSON.parse(raw)
+    const stored = StoredSchema.safeParse(json)
     if (!stored.success) return null
     const { digests, current, firstOpened, log, briefs, voice, home, carried } =
       stored.data
-    return { digests, current, firstOpened, log, briefs, voice, home, carried }
+    // A brief this build couldn't read: read them all again from the first.
+    const listed = BriefCount.safeParse(json).data?.briefs.length ?? 0
+    const reread =
+      listed > briefs.length || home.briefsUnread.length > 0
+        ? { ...home, briefsAfter: null }
+        : home
+    return {
+      digests,
+      current,
+      firstOpened,
+      log,
+      briefs,
+      voice,
+      home: reread,
+      carried,
+    }
   } catch {
     return null
   }

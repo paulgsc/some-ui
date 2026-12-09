@@ -225,6 +225,7 @@ function jobsRecord(events: number): void {
         runs: null,
         notice: NO_NOTICE,
         briefsAfter: null,
+        briefsUnread: [],
       },
     },
   }

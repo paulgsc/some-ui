@@ -121,9 +121,15 @@ function keeping(
     },
     briefsFetched: (
       files: ReadonlyArray<HeldBrief>,
-      after: string | null
+      after: string | null,
+      unread: ReadonlyArray<string>
     ): void => {
-      k.current = step(k.current, { type: "briefs-fetched", files, after })
+      k.current = step(k.current, {
+        type: "briefs-fetched",
+        files,
+        after,
+        unread,
+      })
     },
     state: (): JobsState => k.current,
     answered: (
@@ -246,6 +252,7 @@ describe("exchangeJobs", () => {
       runs: [],
       notice: NO_NOTICE,
       briefsAfter: null,
+      briefsUnread: [],
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
@@ -611,7 +618,44 @@ describe("exchangeJobs, the briefs home holds (JOBMAIL-BRIEF)", () => {
     )
     expect(await exchangeJobs(k, odd.send)).toEqual({ kind: "synced" })
     expect(k.current.briefs.map((b) => b.name)).toEqual(["job-brief-y.json"])
+    // Read on past it, and named, so the phone reads all again when it opens.
     expect(k.current.home.briefsAfter).toBe("job-brief-y.json")
+    expect(k.current.home.briefsUnread).toEqual(["job-brief-x.json"])
+    // A build that reads it takes it in, and it is unread no more.
+    const now = home((call) =>
+      call.path.startsWith("/jobs/briefs")
+        ? {
+            status: 200,
+            body: {
+              briefs: [brief("job-brief-x.json"), brief("job-brief-y.json")],
+            },
+          }
+        : holding()(call)
+    )
+    const after = keeping({
+      ...k.current,
+      home: { ...k.current.home, briefsAfter: null },
+    })
+    await exchangeJobs(after, now.send)
+    expect(after.current.briefs.map((b) => b.name)).toEqual([
+      "job-brief-y.json",
+      "job-brief-x.json",
+    ])
+    expect(after.current.home.briefsUnread).toEqual([])
+  })
+
+  it("keeps the pages it read when a later call throws", async () => {
+    const names = Array.from({ length: 20 }, (_, n) => `job-brief-m${n}.json`)
+    const k = keeping(withLog)
+    const page = serving(names)
+    const h = home(page)
+    const send: HomeCall = (method, path, body) =>
+      path.startsWith("/jobs/briefs?after=")
+        ? Promise.reject(new Error("no answer"))
+        : h.send(method, path, body)
+    await expect(exchangeJobs(k, send)).rejects.toThrow("no answer")
+    expect(k.current.briefs).toHaveLength(20)
+    expect(k.current.home.briefsAfter).toBe("job-brief-m19.json")
   })
 })
 

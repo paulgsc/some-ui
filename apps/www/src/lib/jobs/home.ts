@@ -96,7 +96,11 @@ export type JobsRecordPort = {
    * Briefs and prep plans home served, as they arrived, and the name to
    * read after next time.
    */
-  briefsFetched: (files: ReadonlyArray<HeldBrief>, after: string | null) => void
+  briefsFetched: (
+    files: ReadonlyArray<HeldBrief>,
+    after: string | null,
+    unread: ReadonlyArray<string>
+  ) => void
   /** The file of `kind` to file now, as the runtime builds it. */
   outgoing: (kind: ShareKind) => Outgoing
   /** Home holds `file`: recorded shared and arrived. False if not kept. */
@@ -306,63 +310,69 @@ export async function readDigests(
 
 /**
  * Step 5. Null when the exchange goes on to its end. What it read is kept
- * however it ends, so a later page that fails loses nothing before it.
+ * however it ends, a throw included, so a later page that fails loses
+ * nothing before it.
+ *
+ * The phone reads on from the last name home served (`briefsAfter`). A file
+ * it couldn't read is named in `briefsUnread`, and the phone reads every
+ * brief from the first again when it next opens (`./stored`), so a build
+ * that learns to read it gets it; each is kept once by name.
  */
 async function readBriefs(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {
-  let after = keeping.state().home.briefsAfter
+  const from = keeping.state().home.briefsAfter
+  // Where the next page starts, and where the next exchange starts.
+  let after = from
   let restarted = false
   const files: Array<HeldBrief> = []
-  const keep = (): void => {
-    if (files.length > 0 || after !== keeping.state().home.briefsAfter) {
-      keeping.briefsFetched(files, after)
-    }
-  }
-  for (let page = 0; page < BRIEF_PAGES; page += 1) {
-    const path =
-      after === null
-        ? "/jobs/briefs"
-        : `/jobs/briefs?after=${encodeURIComponent(after)}`
-    const answer = await send("GET", path)
-    if (answer.status === 401) {
-      keep()
-      return { kind: "forgotten" }
-    }
-    // A home from before briefs: nothing to read, and nothing wrong.
-    if (answer.status === 404) break
-    // Home holds no file by that name: read again from the first, once.
-    if (answer.status === 422 && after !== null && !restarted) {
-      after = null
-      restarted = true
-      continue
-    }
-    const held = readAs(BriefsAnswer, answer.body)
-    if (answer.status !== 200 || held === null) {
-      keep()
-      return unexpectedAnswer("the briefs", answer.status)
-    }
-    for (const { name, body } of held.briefs) {
-      const parsed = JobBriefSchema.safeParse(body)
-      if (parsed.success) {
-        files.push({ name, file: parsed.data })
+  const unread: Array<string> = []
+  try {
+    for (let page = 0; page < BRIEF_PAGES; page += 1) {
+      const path =
+        after === null
+          ? "/jobs/briefs"
+          : `/jobs/briefs?after=${encodeURIComponent(after)}`
+      const answer = await send("GET", path)
+      if (answer.status === 401) return { kind: "forgotten" }
+      // A home from before briefs: nothing to read, and nothing wrong.
+      if (answer.status === 404) break
+      // Home holds no file by that name: read again from the first, once.
+      if (answer.status === 422 && after !== null && !restarted) {
+        after = null
+        restarted = true
         continue
       }
-      // The name only, never the file: it names a company and a role.
-      reportFailure({
-        port: "home server (briefs)",
-        error: {
-          ...toIntentError(null),
-          summary: `The brief ${name} couldn't be read.`,
-        },
-      })
+      const held = readAs(BriefsAnswer, answer.body)
+      if (answer.status !== 200 || held === null) {
+        return unexpectedAnswer("the briefs", answer.status)
+      }
+      for (const { name, body } of held.briefs) {
+        after = name
+        const parsed = JobBriefSchema.safeParse(body)
+        if (parsed.success) {
+          files.push({ name, file: parsed.data })
+          continue
+        }
+        unread.push(name)
+        // The name only, never the file: it names a company and a role.
+        reportFailure({
+          port: "home server (briefs)",
+          error: {
+            ...toIntentError(null),
+            summary: `The brief ${name} couldn't be read.`,
+          },
+        })
+      }
+      if (held.briefs.length < BRIEFS_PER_ANSWER) break
     }
-    after = held.briefs.at(-1)?.name ?? after
-    if (held.briefs.length < BRIEFS_PER_ANSWER) break
+    return null
+  } finally {
+    if (files.length > 0 || unread.length > 0 || after !== from) {
+      keeping.briefsFetched(files, after, unread)
+    }
   }
-  keep()
-  return null
 }
 
 const FILED: ReadonlyArray<ShareKind> = ["decisions", "scouts"]

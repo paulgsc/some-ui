@@ -273,6 +273,12 @@ type JobsHome = {
    * which the next exchange reads after; null to read from the first.
    */
   briefsAfter: string | null
+  /**
+   * Briefs home served that this build couldn't read, by name: while any
+   * is listed, the phone reads every brief from the first again each time
+   * it opens, so a build that can read one gets it.
+   */
+  briefsUnread: ReadonlyArray<string>
 }
 
 /** A brief or prep plan home keeps for a job that waits on me, under its name. */
@@ -317,6 +323,7 @@ export const EMPTY: JobsState = {
     runs: null,
     notice: NO_NOTICE,
     briefsAfter: null,
+    briefsUnread: [],
   },
   carried: {},
 }
@@ -348,6 +355,8 @@ export type JobsAction =
       type: "briefs-fetched"
       files: ReadonlyArray<HeldBrief>
       after: string | null
+      /** Names served that this build couldn't read. */
+      unread: ReadonlyArray<string>
     }
   /** A note kept; `supersedes` names the draft's note a Redo recorded again (D2). */
   | { type: "voice-kept"; note: VoiceNote; supersedes?: string | null }
@@ -665,13 +674,25 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         held.add(b.name)
         return true
       })
-      if (fresh.length === 0 && action.after === state.home.briefsAfter) {
+      // Unread until a build reads it: then it is a brief like any other.
+      const unread = [
+        ...new Set([...state.home.briefsUnread, ...action.unread]),
+      ].filter((name) => !held.has(name))
+      if (
+        fresh.length === 0 &&
+        action.after === state.home.briefsAfter &&
+        unread.length === state.home.briefsUnread.length
+      ) {
         return state
       }
       return {
         ...state,
         briefs: [...state.briefs, ...fresh],
-        home: { ...state.home, briefsAfter: action.after },
+        home: {
+          ...state.home,
+          briefsAfter: action.after,
+          briefsUnread: unread,
+        },
       }
     }
     case "fetched": {

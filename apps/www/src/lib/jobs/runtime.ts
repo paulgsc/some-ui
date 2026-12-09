@@ -413,8 +413,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         commit(action, step(state, action).digests === state.digests)
       },
       // Copies of home's that nobody asked for: quiet.
-      briefsFetched(files, after): void {
-        commit({ type: "briefs-fetched", files, after }, true)
+      briefsFetched(files, after, unread): void {
+        commit({ type: "briefs-fetched", files, after, unread }, true)
       },
       outgoing: (kind) => fileFor(kind, ports.now()),
       // Home holds it, so it is shared and has arrived, in one change: a
