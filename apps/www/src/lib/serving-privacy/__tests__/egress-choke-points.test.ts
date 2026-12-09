@@ -390,7 +390,7 @@ const ATTENTION_SENDS = [
 const CALLS_READ = "lib/home-link/call-videos.ts"
 const CALLS_SENDS = [
   ['"GET"', "episodesPath(feed)"],
-  ['"GET"', 'assetPath(feed, key, "video")', "undefined", "{ start, end }"],
+  ['"GET"', "videoPath(feed, key, cut)", "undefined", "{ start, end }"],
   ['"PUT"', "linkPath(feed, key)", "JSON.stringify({ link })"],
   ['"GET"', "path", "undefined", '"whole"'],
   ['"GET"', "path"],
@@ -400,6 +400,9 @@ const CALLS_SENDS = [
 const CALLS_PATHS = [
   "return `/feeds/${feed}/videos`",
   "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/${asset}`",
+  // A video's cut, a closed union (`CUTS`), is the only query it carries.
+  'const path = assetPath(feed, key, "video")',
+  "return cut === null ? path : `${path}?cut=${cut}`",
   "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/link`",
   "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/produce`",
   "ASKED_AS[asset](send, assetPath(feed, key, asset))",

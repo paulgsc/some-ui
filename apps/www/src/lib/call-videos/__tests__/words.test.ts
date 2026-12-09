@@ -5,14 +5,18 @@
  * in the person's terms"): none of it names the machinery behind it, and an
  * episode is named by its days or its season and week, never its key's code.
  */
+import { CUTS } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
 import type { Feed } from "@/lib/call-videos/model"
 import { FEEDS } from "@/lib/call-videos/model"
 import {
   ASSET_WORDS,
+  CUT_WORDS,
+  cutTitle,
   episodeName,
   FEED_WORDS,
+  holdsVoice,
   share,
   VIDEOS_WORDS,
 } from "@/lib/call-videos/words"
@@ -57,8 +61,16 @@ const UNREAD: Record<Feed, ReadonlyArray<string>> = {
 const named = (feed: Feed, key: string): Array<string> => [
   FEED_WORDS[feed].label(key),
   FEED_WORDS[feed].shareTitle(key),
-  ...[FEED_WORDS[feed].legacy(key)].filter((line) => line !== null),
 ]
+
+describe("cutTitle (PDG2 d3)", () => {
+  it("names the cut a shared video is, and nothing for an episode of one", () => {
+    expect(cutTitle("Playoff Delta", "landscape")).toBe(
+      "Playoff Delta (sideways)"
+    )
+    expect(cutTitle("Playoff Delta", null)).toBe("Playoff Delta")
+  })
+})
 
 describe("VIDEOS_WORDS and FEED_WORDS", () => {
   it("name no machinery, in any line they can say", () => {
@@ -70,6 +82,12 @@ describe("VIDEOS_WORDS and FEED_WORDS", () => {
         [...KEYS[feed], ...UNREAD[feed]].flatMap((key) => named(feed, key))
       ),
       ...[0, 1, 50, 99, 100].map((done) => VIDEOS_WORDS.bringing(done, 100)),
+      ...CUTS.flatMap((cut) => [
+        VIDEOS_WORDS.playing(cut),
+        VIDEOS_WORDS.bringCut(cut),
+        cutTitle("Playoff Delta", cut),
+        CUT_WORDS[cut],
+      ]),
     ]
     for (const line of said) expect(line).not.toMatch(MACHINERY)
   })
@@ -112,14 +130,22 @@ describe("VIDEOS_WORDS and FEED_WORDS", () => {
     )
   })
 
-  it("marks every week of Playoff Delta's weekly story as legacy, and nothing else", () => {
-    for (const key of KEYS["playoff-delta"])
-      expect(FEED_WORDS["playoff-delta"].legacy(key)).toMatch(/^Legacy: /)
-    for (const key of UNREAD["playoff-delta"])
-      expect(FEED_WORDS["playoff-delta"].legacy(key)).toBeNull()
+  it("marks an episode legacy by the origin home gives it, never by its key (C1722 retired)", () => {
+    expect(FEED_WORDS["playoff-delta"].legacy("weekly-legacy")).toMatch(
+      /^Legacy: /
+    )
+    for (const origin of ["conversation", "cut-list", undefined] as const)
+      expect(FEED_WORDS["playoff-delta"].legacy(origin)).toBeNull()
     for (const feed of FEEDS.filter((f) => f !== "playoff-delta"))
-      for (const key of KEYS[feed])
-        expect(FEED_WORDS[feed].legacy(key)).toBeNull()
+      expect(FEED_WORDS[feed].legacy("weekly-legacy")).toBeNull()
+  })
+
+  it("says a conversation's episode holds the owner's voice, on any feed", () => {
+    expect(holdsVoice("playoff-delta", { origin: "conversation" })).toBe(true)
+    expect(holdsVoice("cards-essay", { origin: "conversation" })).toBe(true)
+    expect(holdsVoice("playoff-delta", { origin: "weekly-legacy" })).toBe(false)
+    expect(holdsVoice("cards-essay", { origin: "cut-list" })).toBe(false)
+    expect(holdsVoice("rust-essay", {})).toBe(true)
   })
 
   it("names a Rust Rounds essay by its year and week", () => {

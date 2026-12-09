@@ -7,7 +7,7 @@
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { assertNever, readAs } from "@some-ui/core-utils"
-import { CUTS } from "@some-ui/video-render"
+import { CUTS, type Cut } from "@some-ui/video-render/cuts"
 import { z } from "zod"
 
 import type { Feed } from "@/lib/feeds"
@@ -105,6 +105,78 @@ const EpisodesSchema = z.object({ episodes: z.array(EpisodeSchema) })
 /** An episode of a feed, as home lists it (`GET /feeds/:feed/videos`). */
 export type Episode = z.infer<typeof EpisodeSchema>
 
+/** The cuts home keeps an episode's video in, in `CUTS`' order: none named by a home before cuts. */
+export const cutsOf = (episode: Pick<Episode, "cuts">): ReadonlyArray<Cut> =>
+  (episode.cuts ?? []).map((c) => c.cut)
+
+/** The cuts whose file home keeps, in `CUTS`' order. */
+export const keptCutsOf = (
+  episode: Pick<Episode, "cuts">
+): ReadonlyArray<Cut> =>
+  (episode.cuts ?? []).flatMap((c) => (c.videoBytes === null ? [] : [c.cut]))
+
+/**
+ * The cut an episode plays on a phone held `landscape` or not (PDG2 d3):
+ * of the cuts whose file home keeps (every cut named, while it keeps none),
+ * the one for the way it is held, else the first; `null` for an episode
+ * whose home names no cut, its one video.
+ */
+export function cutFor(
+  episode: Pick<Episode, "cuts">,
+  landscape: boolean
+): Cut | null {
+  const kept = keptCutsOf(episode)
+  const cuts = kept.length > 0 ? kept : cutsOf(episode)
+  const held: Cut = landscape ? "landscape" : "portrait"
+  return cuts.includes(held) ? held : (cuts[0] ?? null)
+}
+
+/**
+ * What the phone calls one cut's file of an episode: the episode's own key
+ * for its first cut, or none named, as every copy kept before cuts is; and
+ * `<key>.<cut>` for another, a name no key takes (keys hold no `.`).
+ */
+export function fileKey(
+  episode: Pick<Episode, "key" | "cuts">,
+  cut: Cut | null
+): string {
+  return cut === null || cut === cutsOf(episode)[0]
+    ? episode.key
+    : `${episode.key}.${cut}`
+}
+
+/**
+ * Every name a file the phone keeps of episode `key` can have, whatever
+ * home's list says now (`fileKey`: the key itself, or `<key>.<cut>`), so
+ * letting the episode go takes every cut's copy even while the list is
+ * away or busy.
+ */
+export const fileKeysOf = (key: string): ReadonlyArray<string> => [
+  key,
+  ...CUTS.map((cut) => `${key}.${cut}`),
+]
+
+/**
+ * How many bytes of an episode's video home keeps: every cut's it keeps
+ * together, `null` while it keeps none, or its one video's for a home that
+ * names no cut (`videoBytes` is the first cut's alone, for a phone before
+ * cuts).
+ */
+export function videoBytesOf(episode: Episode): number | null {
+  if (episode.cuts === undefined || episode.cuts.length === 0)
+    return episode.videoBytes
+  const kept = episode.cuts.flatMap((c) =>
+    c.videoBytes === null ? [] : [c.videoBytes]
+  )
+  return kept.length === 0 ? null : kept.reduce((sum, b) => sum + b, 0)
+}
+
+/** How many bytes one cut's video is, while home has it; the episode's own for none named. */
+export function cutBytes(episode: Episode, cut: Cut | null): number | null {
+  if (cut === null) return episode.videoBytes
+  return episode.cuts?.find((c) => c.cut === cut)?.videoBytes ?? null
+}
+
 /** What home's list says. */
 export type EpisodesRead =
   | { readonly kind: "read"; readonly episodes: ReadonlyArray<Episode> }
@@ -193,7 +265,7 @@ export function readLinkSaved(feed: Feed, answer: HomeAnswer): LinkSaved {
  */
 export function homeBytes(episodes: ReadonlyArray<Episode>): number | null {
   const sum = episodes.reduce(
-    (total, one) => total + (one.videoBytes ?? 0) + (one.restBytes ?? 0),
+    (total, one) => total + (videoBytesOf(one) ?? 0) + (one.restBytes ?? 0),
     0
   )
   return sum === 0 ? null : sum
@@ -212,7 +284,7 @@ export function standing(episode: Episode): Standing {
   if (episode.receipts.some((receipt) => receipt.step === "video")) {
     return "letGo"
   }
-  return episode.videoBytes === null ? "waiting" : "kept"
+  return videoBytesOf(episode) === null ? "waiting" : "kept"
 }
 
 /** The list, as the screen shows it. */

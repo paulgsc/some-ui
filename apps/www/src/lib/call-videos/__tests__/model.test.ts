@@ -8,9 +8,14 @@ import { describe, expect, it } from "vitest"
 
 import type { Episode } from "@/lib/call-videos/model"
 import {
+  cutBytes,
+  cutFor,
+  fileKey,
+  fileKeysOf,
   homeBytes,
   INITIAL,
   isFeed,
+  keptCutsOf,
   listedEpisode,
   partOf,
   readEpisodes,
@@ -18,6 +23,7 @@ import {
   readPart,
   standing,
   step,
+  videoBytesOf,
 } from "@/lib/call-videos/model"
 
 const episode = (over: Partial<Episode> = {}): Episode => ({
@@ -157,6 +163,97 @@ describe("readEpisodes: where an episode came from, and its cuts (PDG2 d2)", () 
       kind: "read",
       episodes,
     })
+  })
+})
+
+describe("an episode's cuts (PDG2 d3)", () => {
+  const talk = episode({
+    key: "week-12-2026-12-06",
+    cuts: [
+      { cut: "portrait", videoBytes: 6, durationMs: 1_000 },
+      { cut: "landscape", videoBytes: 8, durationMs: 1_000 },
+    ],
+  })
+  const week = episode({
+    key: "2026-SF-08",
+    cuts: [{ cut: "portrait", videoBytes: 10, durationMs: 1_000 }],
+  })
+
+  it("plays the cut for the way the phone is held, else its one cut", () => {
+    expect(cutFor(talk, true)).toBe("landscape")
+    expect(cutFor(talk, false)).toBe("portrait")
+    expect(cutFor(week, true)).toBe("portrait")
+    expect(cutFor(episode(), true)).toBeNull()
+  })
+
+  it("keeps the first cut under the episode's own key, another beside it", () => {
+    expect(fileKey(talk, "portrait")).toBe("week-12-2026-12-06")
+    expect(fileKey(talk, "landscape")).toBe("week-12-2026-12-06.landscape")
+    expect(fileKey(episode(), null)).toBe("2026-10-30")
+    // Every name a cut's copy can have, whatever the list says: each
+    // `fileKey` of the episode is among them.
+    for (const cut of [null, "portrait", "landscape"] as const)
+      expect(fileKeysOf(talk.key)).toContain(fileKey(talk, cut))
+    expect(fileKeysOf("2026-10-30")).toEqual([
+      "2026-10-30",
+      "2026-10-30.portrait",
+      "2026-10-30.landscape",
+    ])
+  })
+
+  it("says each cut's bytes, and the episode's own for none named", () => {
+    expect(videoBytesOf(talk)).toBe(14)
+    expect(videoBytesOf(episode())).toBe(10)
+    expect(homeBytes([talk])).toBe(14 + 5)
+    expect(cutBytes(talk, "landscape")).toBe(8)
+    expect(cutBytes(week, "landscape")).toBeNull()
+    expect(cutBytes(episode(), null)).toBe(10)
+  })
+
+  it("reads a cut home doesn't keep a file of, and plays and counts only those it keeps", () => {
+    const half = episode({
+      key: "week-12-2026-12-06",
+      cuts: [
+        { cut: "portrait", videoBytes: 6, durationMs: 1_000 },
+        { cut: "landscape", videoBytes: null, durationMs: null },
+      ],
+    })
+    const gone = episode({
+      key: "2026-SF-08",
+      videoBytes: null,
+      cuts: [{ cut: "portrait", videoBytes: null, durationMs: null }],
+    })
+    const body = JSON.stringify({ episodes: [half, gone] })
+    expect(readEpisodes({ status: 200, body })).toEqual({
+      kind: "read",
+      episodes: [half, gone],
+    })
+    expect(cutFor(half, true)).toBe("portrait")
+    expect(cutFor(gone, true)).toBe("portrait")
+    expect(videoBytesOf(half)).toBe(6)
+    expect(videoBytesOf(gone)).toBeNull()
+    expect(cutBytes(half, "landscape")).toBeNull()
+    expect(keptCutsOf(half)).toEqual(["portrait"])
+    expect(keptCutsOf(gone)).toEqual([])
+  })
+
+  it("stands as kept while home keeps any cut, its first missing or not", () => {
+    const second = episode({
+      key: "week-12-2026-12-06",
+      videoBytes: null,
+      cuts: [
+        { cut: "portrait", videoBytes: null, durationMs: null },
+        { cut: "landscape", videoBytes: 8, durationMs: 1_000 },
+      ],
+    })
+    expect(standing(second)).toBe("kept")
+    expect(cutFor(second, false)).toBe("landscape")
+    expect(
+      standing({
+        ...second,
+        cuts: [{ cut: "portrait", videoBytes: null, durationMs: null }],
+      })
+    ).toBe("waiting")
   })
 })
 

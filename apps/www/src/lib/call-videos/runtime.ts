@@ -20,6 +20,7 @@
  *   holds it.
  */
 import { youtubeLink } from "@some-ui/core-utils"
+import type { Cut } from "@some-ui/video-render"
 
 import type {
   Episode,
@@ -30,7 +31,7 @@ import type {
   VideosEvent,
   VideosState,
 } from "./model"
-import { INITIAL, step } from "./model"
+import { cutBytes, cutsOf, fileKey, fileKeysOf, INITIAL, step } from "./model"
 import { bringVideo, keptCopy } from "./parts"
 
 /**
@@ -53,11 +54,18 @@ export type VideoFiles = {
 
 export type VideosPorts = {
   list: () => Promise<ListState>
-  part: (key: string, start: number, end: number) => Promise<PartAsked>
+  /** One part of `key`'s video, of `cut` where home keeps it in cuts. */
+  part: (
+    key: string,
+    start: number,
+    end: number,
+    cut: Cut | null
+  ) => Promise<PartAsked>
   files: VideoFiles
   share: (
     uri: string,
-    key: string
+    key: string,
+    cut: Cut | null
   ) => Promise<"shared" | "cancelled" | "failed">
   saveLink: (
     key: string,
@@ -72,8 +80,9 @@ export type FeedVideos = {
   getSnapshot: () => VideosState
   /** Reads the list (on open, a drag down, Try again). */
   open: () => Promise<void>
-  watch: (key: string) => Promise<void>
-  share: (key: string) => Promise<void>
+  /** Brings the phone `key`'s video, of `cut` where home keeps it in cuts. */
+  watch: (key: string, cut?: Cut | null) => Promise<void>
+  share: (key: string, cut?: Cut | null) => Promise<void>
   saveLink: (key: string, pasted: string) => Promise<void>
   /**
    * Lets go of the phone's copy of an episode's video, once My data let home's
@@ -96,17 +105,25 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
       ? state.list.episodes.find((episode) => episode.key === key)
       : undefined
 
-  /** An episode whose whole video the phone keeps reads as ready. */
-  const kept = async (episode: Episode): Promise<boolean> => {
-    if (episode.videoBytes === null) return false
-    const where = await keptCopy(ports.files, episode.key, episode.videoBytes)
+  /** A cut's file the phone keeps whole reads as ready, by its file's key. */
+  const kept = async (episode: Episode, cut: Cut | null): Promise<boolean> => {
+    const total = cutBytes(episode, cut)
+    if (total === null) return false
+    const file = fileKey(episode, cut)
+    const where = await keptCopy(ports.files, file, total)
     if (where === null) return false
     dispatch({
       type: "fetchMoved",
-      key: episode.key,
+      key: file,
       fetch: { kind: "ready", ...where },
     })
     return true
+  }
+
+  /** Each cut an episode's files are of: none named for a home before cuts. */
+  const cutsHeld = (episode: Episode): ReadonlyArray<Cut | null> => {
+    const cuts = cutsOf(episode)
+    return cuts.length === 0 ? [null] : cuts
   }
 
   /** Each episode's fetch while it runs, and the episodes `forget` is stopping. */
@@ -138,32 +155,40 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
     }
     dispatch({ type: "listEnded", list })
     if (list.kind !== "read") return
-    for (const episode of list.episodes) {
-      const now = state.fetches[episode.key]
-      if (now === undefined) {
-        await kept(episode)
-      } else if (now.kind === "ready" && !(await kept(episode))) {
-        // Android may clear the cache while the app stays open: Watch
-        // fetches it again.
-        dispatch({ type: "fetchForgotten", key: episode.key })
+    for (const episode of list.episodes)
+      for (const cut of cutsHeld(episode)) {
+        const file = fileKey(episode, cut)
+        const now = state.fetches[file]
+        if (now === undefined) {
+          await kept(episode, cut)
+        } else if (now.kind === "ready" && !(await kept(episode, cut))) {
+          // Android may clear the cache while the app stays open: Watch
+          // fetches it again.
+          dispatch({ type: "fetchForgotten", key: file })
+        }
       }
-    }
   }
 
-  const fetchVideo = (episode: Episode, total: number): Promise<void> =>
-    bringVideo(
+  const fetchVideo = (
+    episode: Episode,
+    cut: Cut | null,
+    total: number
+  ): Promise<void> => {
+    const file = fileKey(episode, cut)
+    return bringVideo(
       {
         files: ports.files,
-        part: (start, end) => ports.part(episode.key, start, end),
+        part: (start, end) => ports.part(episode.key, start, end, cut),
         partBytes: ports.partBytes,
         stopped: () => stopping.has(episode.key),
         moved: (fetch) => {
-          dispatch({ type: "fetchMoved", key: episode.key, fetch })
+          dispatch({ type: "fetchMoved", key: file, fetch })
         },
       },
-      episode.key,
+      file,
       total
     )
+  }
 
   return {
     subscribe(listener): () => void {
@@ -176,34 +201,40 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
 
     open,
 
-    async watch(key): Promise<void> {
-      const now = state.fetches[key]
-      if (now?.kind === "fetching" || now?.kind === "ready") return
+    async watch(key, cut = null): Promise<void> {
       const episode = episodeOf(key)
-      const total = episode?.videoBytes ?? null
+      const file = episode === undefined ? key : fileKey(episode, cut)
+      const now = state.fetches[file]
+      if (now?.kind === "fetching" || now?.kind === "ready") return
+      const total = episode === undefined ? null : cutBytes(episode, cut)
       if (episode === undefined || total === null) {
-        failed(key, "gone")
+        failed(file, "gone")
         return
       }
       // In flight before the first wait, so a second Watch finds it fetching.
       dispatch({
         type: "fetchMoved",
-        key,
+        key: file,
         fetch: { kind: "fetching", done: 0, total },
       })
-      const run = fetchVideo(episode, total)
-      fetching.set(key, run)
+      const run = fetchVideo(episode, cut, total)
+      fetching.set(file, run)
       try {
         await run
       } finally {
-        fetching.delete(key)
+        fetching.delete(file)
       }
     },
 
-    async share(key): Promise<void> {
-      const now = state.fetches[key]
+    async share(key, cut = null): Promise<void> {
+      const episode = episodeOf(key)
+      const now =
+        state.fetches[episode === undefined ? key : fileKey(episode, cut)]
       if (now?.kind !== "ready") return
-      const shared = await ports.share(now.uri, key)
+      // A cut is named only where the episode has two.
+      const named =
+        episode !== undefined && cutsOf(episode).length > 1 ? cut : null
+      const shared = await ports.share(now.uri, key, named)
       if (shared === "failed") dispatch({ type: "shareFailed", key })
     },
 
@@ -224,15 +255,18 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
 
     async forget(key): Promise<void> {
       // A fetch still running would write its part after the file went:
-      // stop it, and wait for the write it is in.
+      // stop it, and wait for the write it is in. Every cut's file goes.
+      const files = fileKeysOf(key)
       stopping.add(key)
       try {
-        await fetching.get(key)
-        if (await ports.files.remove(key)) {
-          dispatch({ type: "fetchForgotten", key })
-        } else if (state.fetches[key]?.kind === "fetching") {
-          // The fetch it stopped left a part that wouldn't go.
-          failed(key, "phone")
+        for (const file of files) {
+          await fetching.get(file)
+          if (await ports.files.remove(file)) {
+            dispatch({ type: "fetchForgotten", key: file })
+          } else if (state.fetches[file]?.kind === "fetching") {
+            // The fetch it stopped left a part that wouldn't go.
+            failed(file, "phone")
+          }
         }
       } finally {
         stopping.delete(key)

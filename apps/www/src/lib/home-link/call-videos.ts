@@ -7,7 +7,8 @@
  *   a Save home kept;
  * - an episode's video, one `GET /feeds/:feed/videos/:key/video` per part of
  *   it the phone fetches, each a range of at most `PART_BYTES`
- *   (`lib/call-videos/parts`), while Watch fetches it into the phone's cache;
+ *   (`lib/call-videos/parts`), while Watch fetches it into the phone's cache,
+ *   with `?cut=` for an episode home keeps in cuts (PDG2 d2);
  * - the episode's `YouTube` link, one `PUT /feeds/:feed/videos/:key/link` per
  *   Save, which a tap starts;
  * - each file its render left beside the video for `YouTube` (ASSETS-R,
@@ -23,6 +24,7 @@
  * screen makes of each answer is `lib/call-videos`'s, its one caller.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
+import type { Cut } from "@some-ui/video-render"
 import type { EpisodeAsset, ProducedAsset } from "@some-ui/video-render/assets"
 
 import type { ShownAsset } from "@/lib/call-videos/assets"
@@ -40,6 +42,15 @@ function episodesPath(feed: Feed): string {
 /** An episode's file: its video, or one beside it. */
 function assetPath(feed: Feed, key: string, asset: EpisodeAsset): string {
   return `/feeds/${feed}/videos/${encodeURIComponent(key)}/${asset}`
+}
+
+/**
+ * An episode's video, with the cut asked only of an episode home keeps in
+ * cuts (PDG2 d2): `?cut=portrait` or `?cut=landscape`, nothing else.
+ */
+function videoPath(feed: Feed, key: string, cut: Cut | null): string {
+  const path = assetPath(feed, key, "video")
+  return cut === null ? path : `${path}?cut=${cut}`
 }
 
 /** An episode's ask that home make one of its files. */
@@ -65,11 +76,13 @@ export function askVideoPart(
   feed: Feed,
   key: string,
   start: number,
-  end: number
+  end: number,
+  /** The cut, asked only of an episode home keeps in cuts (PDG2 d2). */
+  cut: Cut | null = null
 ): Promise<Asked> {
   return asked(() =>
     homeLink().keep((send) =>
-      send("GET", assetPath(feed, key, "video"), undefined, { start, end })
+      send("GET", videoPath(feed, key, cut), undefined, { start, end })
     )
   )
 }

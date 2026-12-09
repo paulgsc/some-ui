@@ -464,17 +464,21 @@ export const DELETING = {
    * cards essay, or a Rust Rounds or interview week's essay, that plays a
    * deleted take is withdrawn for good, its video on home with it. Home has
    * no YouTube access, so a copy uploaded there stays (the owner, 2026-11-21).
+   * A conversation's version that plays one is withdrawn the same way, its
+   * podcast and video with it (C1980, paulgsc/server#1426; PDG2 d2b, #3599).
    */
   goes: (n: number): ReadonlyArray<string> =>
     n === 1
       ? [
           "The recording, on home and on this phone",
           "Home's words for it",
+          "Any conversation's podcast and video on home that play it. Home won't make that version again.",
           "Any essay video on home that plays it, a cards essay's included. Home won't make that essay again. A copy you uploaded to YouTube is yours to take down.",
         ]
       : [
           "The recordings, on home and on this phone",
           "Home's words for them",
+          "Any conversation's podcast and video on home that play one of them. Home won't make that version again.",
           "Any essay video on home that plays one of them, a cards essay's included. Home won't make that essay again. A copy you uploaded to YouTube is yours to take down.",
         ],
   stays: (of: DeletableKind, n: number): ReadonlyArray<string> =>

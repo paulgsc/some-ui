@@ -12,7 +12,7 @@ import {
   formatTimecode,
 } from "@some-ui/core-utils"
 
-import { FEED_WORDS, VIDEOS_WORDS } from "@/lib/call-videos/words"
+import { CUT_WORDS, FEED_WORDS, VIDEOS_WORDS } from "@/lib/call-videos/words"
 import type { Feed } from "@/lib/feeds"
 
 import type { EpisodeStatus, Trouble } from "./index"
@@ -65,6 +65,11 @@ export const EPISODES_FEED_WORDS = {
   voice: "Your voice",
   /** Beside an episode a retired show made (`FEED_WORDS[feed].legacy`). */
   legacy: "Legacy",
+  /** Each cut an episode home keeps in two (PDG2 d3): the way to hold the phone. */
+  cut: CUT_WORDS,
+  /** What a row's cuts say together, to a screen reader. */
+  cuts: (names: ReadonlyArray<string>): string =>
+    `Made to watch ${names.map((n) => n.toLowerCase()).join(" or ")}`,
   /**
    * Where a feed couldn't be read: beside the episodes shown, or `alone`,
    * with none shown.

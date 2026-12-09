@@ -7,9 +7,14 @@
  */
 
 import type { ReactNode } from "react"
+import {
+  resetViewport,
+  setViewport,
+  turnViewport,
+} from "@/test-support/viewport"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as CallVideosModule from "@/lib/call-videos"
 import type { FeedVideos } from "@/lib/call-videos"
@@ -47,8 +52,12 @@ vi.mock("@/lib/call-videos", async (importOriginal) => {
     subscribe: () => () => undefined,
     getSnapshot: () => lists.state.get(feed) ?? INITIAL,
     open: () => Promise.resolve(),
-    watch: (key): Promise<void> => {
-      lists.watched.push(`${feed}/${key}`)
+    watch: (key, cut): Promise<void> => {
+      lists.watched.push(
+        cut === undefined || cut === null
+          ? `${feed}/${key}`
+          : `${feed}/${key}/${cut}`
+      )
       return Promise.resolve()
     },
     share: () => Promise.resolve(),
@@ -96,7 +105,12 @@ function draw(node: ReactNode): void {
   render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 }
 
+beforeEach(() => {
+  setViewport(false)
+})
+
 afterEach(() => {
+  resetViewport()
   cleanup()
   lists.state.clear()
   lists.watched.length = 0
@@ -138,7 +152,9 @@ describe("a cards essay in Studio's Episodes", () => {
 
 describe("a week of Playoff Delta's weekly story", () => {
   it("says it is legacy, and nothing can make it again", () => {
-    read("playoff-delta", [episode({ key: "2026-SF-10" })])
+    read("playoff-delta", [
+      episode({ key: "2026-SF-10", origin: "weekly-legacy" }),
+    ])
     draw(
       <EpisodeScreen
         feed="playoff-delta"
@@ -148,5 +164,90 @@ describe("a week of Playoff Delta's weekly story", () => {
     )
     expect(screen.getByText(/^Legacy: a week of the weekly story/)).toBeTruthy()
     expect(screen.getByRole("button", { name: /watch/i })).toBeTruthy()
+  })
+})
+
+describe("a conversation's episode, in two cuts (PDG2 d3)", () => {
+  const talk = episode({
+    key: "week-12-2026-12-06",
+    videoBytes: 6_000_000,
+    cuts: [
+      { cut: "portrait", videoBytes: 6_000_000, durationMs: 300_000 },
+      { cut: "landscape", videoBytes: 8_000_000, durationMs: 300_000 },
+    ],
+  })
+
+  it("brings the cut for the way the phone is held, and the other once it is turned", () => {
+    read("playoff-delta", [talk])
+    draw(
+      <EpisodeScreen
+        feed="playoff-delta"
+        episodeKey="week-12-2026-12-06"
+        pair={<span />}
+      />
+    )
+    fireEvent.click(screen.getByRole("button", { name: /watch/i }))
+    turnViewport(true)
+    fireEvent.click(screen.getByRole("button", { name: /watch/i }))
+    expect(lists.watched).toEqual([
+      "playoff-delta/week-12-2026-12-06/portrait",
+      "playoff-delta/week-12-2026-12-06/landscape",
+    ])
+  })
+
+  it("keeps playing the cut on the phone when it turns, and offers to bring the other (HS1)", () => {
+    read("playoff-delta", [talk], {
+      fetches: {
+        "week-12-2026-12-06": {
+          kind: "ready",
+          uri: "file:///x.mp4",
+          src: "/x.mp4",
+        },
+      },
+    })
+    draw(
+      <EpisodeScreen
+        feed="playoff-delta"
+        episodeKey="week-12-2026-12-06"
+        pair={<span />}
+      />
+    )
+    const playing = document.querySelector("video")
+    turnViewport(true)
+    expect(document.querySelector("video")).toBe(playing)
+    expect(
+      screen.getByText(
+        "To watch it sideways, bring the sideways cut to this phone."
+      )
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: /watch/i }))
+    expect(lists.watched).toEqual([
+      "playoff-delta/week-12-2026-12-06/landscape",
+    ])
+  })
+
+  it("says which cut plays once it is on the phone", () => {
+    read("playoff-delta", [talk], {
+      fetches: {
+        "week-12-2026-12-06.landscape": {
+          kind: "ready",
+          uri: "file:///x.mp4",
+          src: "/x.mp4",
+        },
+      },
+    })
+    setViewport(true)
+    draw(
+      <EpisodeScreen
+        feed="playoff-delta"
+        episodeKey="week-12-2026-12-06"
+        pair={<span />}
+      />
+    )
+    expect(
+      screen.getByText(
+        "Playing sideways. Turn the phone upright to watch it that way."
+      )
+    ).toBeTruthy()
   })
 })

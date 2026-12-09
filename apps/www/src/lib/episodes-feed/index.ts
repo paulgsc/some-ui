@@ -6,7 +6,7 @@
  * its test; the page (`components/studio/episodes-by-week`) only draws it.
  *
  * An episode is placed by the day home knows for it (`Episode.date`, C416),
- * else by the day its key names (`keyDay`); a Playoff Delta key names none,
+ * else by the day its key names (`keyDay`); a legacy Playoff Delta week's key names none,
  * so such a one is listed after the dated weeks, never at a guessed one. Nothing here makes
  * up a length: a row shows one only where home sends it.
  */
@@ -89,7 +89,14 @@ export function keyDay(feed: Feed, week: string): string | null {
       return isEssayKey(week) ? week.slice(-10) : null
     }
     case "playoff-delta": {
-      return null
+      // A conversation's `<id>-<YYYY-MM-DD>` (PDG2 d2); a legacy week's
+      // `<season>-<TEAM>-<NN>` names no day.
+      const day = week.slice(-10)
+      return week.length > 11 &&
+        week.charAt(week.length - 11) === "-" &&
+        isDay(day)
+        ? day
+        : null
     }
     default: {
       return assertNever(feed)

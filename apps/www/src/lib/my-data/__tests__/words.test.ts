@@ -222,6 +222,9 @@ describe("My data's words", () => {
       expect(essay).toMatch(
         /A copy you uploaded to YouTube is yours to take down/
       )
+      const talk = DELETING.goes(n).find((line) => /conversation/.test(line))
+      expect(talk).toMatch(/podcast and video on home/)
+      expect(talk).toMatch(/won't make that version again/)
     }
   })
 

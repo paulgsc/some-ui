@@ -6,6 +6,7 @@
  */
 import { addDays, clockOf, isoWeeksIn } from "@some-ui/core-utils"
 import { WEEK_ID, weekNumber } from "@some-ui/rust-rounds/entry"
+import type { Cut } from "@some-ui/video-render"
 
 import { essayName, isEssayKey } from "@/lib/cards-essay-key"
 import { FEED_FACTS, PLAYOFF_DELTA_ENDED } from "@/lib/studio-index/words"
@@ -44,14 +45,8 @@ const notLegacy: FeedWords["legacy"] = () => null
 /**
  * What a week of Playoff Delta's weekly story is, now that the story is
  * retired (#3598): nothing makes another. Said whether home still keeps its
- * video or the owner let it go.
- *
- * A week is told by its key's shape, `<season>-<TEAM>-<NN>`: nothing in
- * home's list says where an episode came from, and every Playoff Delta
- * episode it lists today came from the retired weekly story's intake. The
- * new door's PR (#3599) gives the episode a closed `origin` from home and
- * reads that instead (C1722). Until then, no conversation episode may take
- * this key shape.
+ * video or the owner let it go. A week is told by the `origin` home gives it
+ * (`weekly-legacy`; PDG2 d2b, #3599), never by its key (C1722 until then).
  */
 const PLAYOFF_DELTA_LEGACY = `Legacy: a week of the weekly story, which ended on ${PLAYOFF_DELTA_ENDED}. Nothing can make it again.`
 
@@ -100,11 +95,12 @@ type FeedWords = {
   readonly letGo: string
   readonly shareTitle: (key: string) => string
   /**
-   * What an episode a retired show made is, said wherever it is listed, or
-   * `null` for one of the feed's own: home keeps its video and data, and
+   * What an episode a retired show made is, by the `origin` home gives it,
+   * said wherever it is listed, or `null` for one of the feed's own (and
+   * from a home before `origin`): home keeps its video and data, and
    * nothing can make it again.
    */
-  readonly legacy: (key: string) => string | null
+  readonly legacy: (origin: Episode["origin"]) => string | null
   /** What a drag down couldn't read again. */
   readonly what: string
 }
@@ -151,8 +147,8 @@ export const FEED_WORDS = {
       const week = playoffDeltaWeek(key)
       return week === null ? "Playoff Delta" : `Playoff Delta, ${week}`
     },
-    legacy: (key: string): string | null =>
-      playoffDeltaWeek(key) === null ? null : PLAYOFF_DELTA_LEGACY,
+    legacy: (origin: Episode["origin"]): string | null =>
+      origin === "weekly-legacy" ? PLAYOFF_DELTA_LEGACY : null,
 
     what: "Playoff Delta's videos",
   },
@@ -253,6 +249,18 @@ export const FEED_WORDS = {
   },
 } as const satisfies Record<Feed, FeedWords>
 
+/**
+ * Whether an episode holds the owner's own voice: every one of a feed whose
+ * `voice` says so, and a conversation's, which plays the owner's takes
+ * (paulgsc/server docs/identity.md, C1980; PDG2 d2b, #3599).
+ */
+export function holdsVoice(
+  feed: Feed,
+  episode: Pick<Episode, "origin">
+): boolean {
+  return FEED_WORDS[feed].voice !== null || episode.origin === "conversation"
+}
+
 /** A part of a series, after what it is a part of: "part 2 of 3". */
 const partOf = (part: number, of: number): string =>
   `part ${String(part)} of ${String(of)}`
@@ -273,7 +281,30 @@ export function episodeName(
   return of > 1 ? `${label}, ${partOf(part, of)}` : label
 }
 
+/**
+ * Each cut of an episode's video, as the owner holds the phone to watch it
+ * (PDG2 d3, the owner's prototype): never the frame's name.
+ */
+export const CUT_WORDS: Readonly<Record<Cut, string>> = {
+  portrait: "Upright",
+  landscape: "Sideways",
+}
+
+/** A shared video's title, naming its cut where the episode has two. */
+export const cutTitle = (title: string, cut: Cut | null): string =>
+  cut === null ? title : `${title} (${CUT_WORDS[cut].toLowerCase()})`
+
 export const VIDEOS_WORDS = {
+  /** Which cut plays, and that turning the phone plays the other. */
+  /** The other cut, not on the phone yet: what Watch would bring. */
+  bringCut: (cut: Cut): string =>
+    cut === "portrait"
+      ? "To watch it upright, bring the upright cut to this phone."
+      : "To watch it sideways, bring the sideways cut to this phone.",
+  playing: (cut: Cut): string =>
+    cut === "portrait"
+      ? "Playing upright. Turn the phone to watch it sideways."
+      : "Playing sideways. Turn the phone upright to watch it that way.",
   reading: "Reading what home has…",
   away: "Home didn't answer. Try again in a moment.",
   busy: "This phone was busy with home just then. Try again in a moment.",

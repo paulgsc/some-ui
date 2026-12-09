@@ -344,11 +344,81 @@ describe("createFeedVideos", () => {
     await calls.share("2026-10-30")
     expect(ports.share).toHaveBeenCalledWith(
       "file:///2026-10-30.mp4",
-      "2026-10-30"
+      "2026-10-30",
+      null
     )
     expect(calls.getSnapshot().said).toEqual({
       kind: "shareFailed",
       key: "2026-10-30",
     })
+  })
+})
+
+describe("createFeedVideos: an episode home keeps in two cuts (PDG2 d3)", () => {
+  const talk = episode({
+    key: "week-12-2026-12-06",
+    videoBytes: 6,
+    cuts: [
+      { cut: "portrait", videoBytes: 6, durationMs: 1_000 },
+      { cut: "landscape", videoBytes: 8, durationMs: 1_000 },
+    ],
+  })
+
+  it("brings each cut as its own file, asking home for that cut", async () => {
+    const { ports, kept } = fakes({ kind: "read", episodes: [talk] })
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    await calls.watch(talk.key, "landscape")
+    expect(
+      ports.part.mock.calls.every(([, , , cut]) => cut === "landscape")
+    ).toBe(true)
+    expect(kept.get("week-12-2026-12-06.landscape")).toBe(8)
+    expect(
+      calls.getSnapshot().fetches["week-12-2026-12-06.landscape"]?.kind
+    ).toBe("ready")
+    // Its first cut keeps the episode's own key, as every copy kept before cuts.
+    await calls.watch(talk.key, "portrait")
+    expect(kept.get("week-12-2026-12-06")).toBe(6)
+  })
+
+  it("finds each cut already kept on open, and lets every cut's file go", async () => {
+    const { ports, kept } = fakes({ kind: "read", episodes: [talk] })
+    kept.set("week-12-2026-12-06", 6)
+    kept.set("week-12-2026-12-06.landscape", 8)
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    expect(Object.keys(calls.getSnapshot().fetches).sort()).toEqual([
+      "week-12-2026-12-06",
+      "week-12-2026-12-06.landscape",
+    ])
+    await calls.forget(talk.key)
+    expect(kept.size).toBe(0)
+    expect(calls.getSnapshot().fetches).toEqual({})
+  })
+
+  it("lets every cut's file go while home's list is away or busy", async () => {
+    for (const now of [{ kind: "away" }, { kind: "busy" }] as const) {
+      const { ports, kept } = fakes({ kind: "read", episodes: [talk] })
+      kept.set("week-12-2026-12-06", 6)
+      kept.set("week-12-2026-12-06.landscape", 8)
+      const calls = createFeedVideos(ports)
+      await calls.open()
+      ports.list.mockResolvedValueOnce(now)
+      await calls.open()
+      expect(calls.getSnapshot().list.kind).toBe(now.kind)
+      await calls.forget(talk.key)
+      expect(kept.size).toBe(0)
+      expect(calls.getSnapshot().fetches).toEqual({})
+    }
+  })
+
+  it("asks no cut of an episode home names none for", async () => {
+    const { ports } = fakes()
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    await calls.watch("2026-10-30")
+    expect(ports.part.mock.calls.every(([, , , cut]) => cut === null)).toBe(
+      true
+    )
   })
 })
