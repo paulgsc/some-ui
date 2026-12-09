@@ -4526,6 +4526,11 @@
             },
             {
               "class": "structural",
+              "says": "An essay listed under the key of a withdrawn, linked conversation episode shows only its own link, none until one is recorded.",
+              "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#an_essay_of_a_withdrawn_linked_conversations_key_shows_its_own_link"
+            },
+            {
+              "class": "structural",
               "says": "A step of a withdrawn conversation episode finished again leaves the feed's own folders of that key alone.",
               "ref": "server:apps/servers/file_host/src/feeds/conversation/tests.rs#a_withdrawn_conversation_episodes_step_finished_again_leaves_the_feeds_own_folders_alone"
             }
