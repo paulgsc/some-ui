@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import type { Course } from "@/lib/jobs/course"
-import { applicationsOf, courseOf } from "@/lib/jobs/course"
+import { applicationsOf, courseOf, waitingReplies } from "@/lib/jobs/course"
 import { kitOf } from "@/lib/jobs/digests"
 import type {
   Draft,
+  JobEvent,
   JobsState,
   Outcome,
   PickRef,
@@ -398,7 +399,7 @@ describe("progressOf", () => {
       kind: "done",
       result: "submitted",
     })
-    expect(applicationsOf(state).map((a) => a.pick.id)).toEqual([SW.id])
+    expect(applicationsOf(state).map((a) => a.key)).toEqual([`${DAY}/${SW.id}`])
     expect(progressOf(state, DAY, AD.id)).toEqual({ kind: "open", step: 0 })
 
     // Passed, then taken again: a new attempt, which the old debrief isn't.
@@ -639,7 +640,7 @@ describe("an archived pick, as an earlier phone recorded it", () => {
     state = record(state, { type: "archived", ...ref(AD) })
     expect(progressOf(state, DAY, AD.id)).toEqual({ kind: "archived" })
     expect(openOf(state, DAY).map((o) => o.pick.id)).toEqual([SW.id])
-    expect(applicationsOf(state).map((a) => a.pick.id)).toEqual([SW.id])
+    expect(applicationsOf(state).map((a) => a.key)).toEqual([`${DAY}/${SW.id}`])
 
     state = record(state, { type: "taken", ...ref(AD) })
     expect(progressOf(state, DAY, AD.id)).toEqual({ kind: "open", step: 2 })
@@ -882,5 +883,118 @@ describe("digests home holds (fetched)", () => {
     })
     expect(untouchedReported(state, DAY)).toBe(true)
     expect(untouchedReported(state, "2026-10-19")).toBe(false)
+  })
+})
+
+describe("what home read from mail beyond a reply (C1940, C1942)", () => {
+  const dayOf = (at: Date): string => at.toISOString().slice(0, 10)
+  const APPLIED: JobEvent = {
+    id: "mail-a1",
+    at: "2026-10-19T18:00:00Z",
+    type: "applied",
+    fingerprint: "acme|data analyst|remote",
+    company: "Acme",
+    title: "Data Analyst",
+    location: "Remote",
+    board: "indeed",
+    on: "2026-10-19",
+    note: "Applied, by email",
+    source: "mail",
+  }
+  const WAITING: JobEvent = {
+    id: "mail-w1",
+    at: "2026-10-20T18:00:00Z",
+    type: "mail-waiting",
+    company: "Bland",
+    event: "interview",
+    on: "2026-10-20",
+    note: "An interview asked for by email",
+    source: "mail",
+  }
+  const fromHome = (
+    state: JobsState,
+    events: ReadonlyArray<JobEvent>
+  ): JobsState => step(state, { type: "home-record", whole: false, events })
+
+  it("lists an application read from a confirmation, sent the day it was, beside the picks", () => {
+    const state = fromHome(record(opened, { type: "taken", ...ref() }), [
+      APPLIED,
+    ])
+    const [mailed, picked] = applicationsOf(state)
+    expect(mailed).toMatchObject({
+      via: "mail",
+      key: "mail/mail-a1",
+      company: "Acme",
+      title: "Data Analyst",
+      board: "indeed",
+      day: "2026-10-19",
+    })
+    expect(picked.via).toBe("pick")
+    expect(courseOf(state, mailed, "2026-10-20", dayOf)).toEqual({
+      kind: "waiting",
+      since: "2026-10-19",
+      reached: null,
+      next: ["viewed", "reply", "screen", "interview", "offer", "rejected"],
+    })
+  })
+
+  it("matches a later reply to it by fingerprint, as to a pick", () => {
+    const state = fromHome(EMPTY, [
+      APPLIED,
+      {
+        id: "mail-r1",
+        at: "2026-10-21T18:00:00Z",
+        type: "outcome",
+        fingerprint: "acme|data analyst|remote",
+        event: "screen",
+        on: "2026-10-21",
+        note: "A screen or an assessment by email that waits on you",
+        source: "mail",
+      },
+    ])
+    const [mailed] = applicationsOf(state)
+    expect(courseOf(state, mailed, "2026-10-22", dayOf)).toMatchObject({
+      kind: "waiting",
+      reached: "screen",
+    })
+  })
+
+  it("lists one the phone also took once, as the pick", () => {
+    const state = fromHome(record(opened, { type: "taken", ...ref() }), [
+      { ...APPLIED, fingerprint: SW.fingerprint },
+    ])
+    expect(applicationsOf(state).map((a) => a.via)).toEqual(["pick"])
+  })
+
+  it("lists one read from mail when the pick of its posting was passed", () => {
+    const passed = record(record(opened, { type: "taken", ...ref() }), {
+      type: "passed",
+      ...ref(),
+      reasons: [],
+      note: "",
+      voice: [],
+    })
+    const state = fromHome(passed, [
+      { ...APPLIED, fingerprint: SW.fingerprint },
+    ])
+    expect(applicationsOf(state).map((a) => a.via)).toEqual(["mail"])
+  })
+
+  it.each([APPLIED, WAITING])(
+    "never lets the phone draft $type: only home records it",
+    ({ id: _id, at: _at, ...draft }) => {
+      expect(record(EMPTY, draft)).toBe(EMPTY)
+    }
+  )
+
+  it("lists a reply that waits, and takes no withdrawal of it: answering is another event", () => {
+    const state = fromHome(EMPTY, [WAITING])
+    expect(waitingReplies(state.log).map((w) => w.id)).toEqual(["mail-w1"])
+    const withdrawn = record(state, {
+      type: "outcome-withdrawn",
+      outcomeId: "mail-w1",
+    })
+    expect(withdrawn).toBe(state)
+    expect(applicationsOf(state)).toEqual([])
   })
 })

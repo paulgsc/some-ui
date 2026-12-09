@@ -275,6 +275,38 @@ describe("exchangeJobs", () => {
     expect(own.current.log.map((e) => e.id)).toEqual(["mine"])
   })
 
+  it("takes in an application and a reply that waits home read from mail, as held, never sent back (C1940, C1942)", async () => {
+    const applied: JobEvent = {
+      id: "mail-a1",
+      at: "2026-10-20T18:00:00Z",
+      type: "applied",
+      fingerprint: "acme|data analyst|remote",
+      company: "Acme",
+      title: "Data Analyst",
+      location: "Remote",
+      board: "indeed",
+      on: "2026-10-20",
+      note: "Applied, by email",
+      source: "mail",
+    }
+    const waiting: JobEvent = {
+      id: "mail-w1",
+      at: "2026-10-20T19:00:00Z",
+      type: "mail-waiting",
+      company: "Bland",
+      event: "interview",
+      on: "2026-10-20",
+      note: "An interview asked for by email",
+      source: "mail",
+    }
+    const k = keeping(withLog)
+    const h = home(holding([...withLog.log, applied, waiting]))
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(k.current.log.slice(-2)).toEqual([applied, waiting])
+    expect(homeOutbox(k.current)).toEqual([])
+    expect(heldSent(k.current)).toBe(3)
+  })
+
   it("takes in an outcome home read from mail on a phone with a log, as held, and never sends it back (#3789)", async () => {
     const mail: JobEvent = {
       id: "mail-18c2f0a9b3d4e5f6",

@@ -34,7 +34,9 @@ and commit only, and home's **word on each deploy** it ran (`deployed`), so the 
 learns what home runs without reaching home (#3677). For the Jobs wing's mail: each **outcome**
 the mail pass (`packages/job-desk/MAIL.md`) read of a reply to an application (`outcome`), the application's fingerprint, the
 outcome, when the reply was sent and a short neutral note, never the email's words, which home
-adds to the application's record (#3789). Each side
+adds to the application's record (#3789); in the same folder, each **application** a board's
+confirmation records (the posting's company, title and place, and the board), and each **reply
+that waits** on the owner but answers no application the pass can name (the company only). Each side
 reaches it with its own token, so the files move between them without a hand-carried step.
 
 ## Why it exists
@@ -280,7 +282,11 @@ role, and it is the owner's call, so it is not built.
   serial (from 1, no leading zero), which is the body's `serial`, with `-<n>` (2 to 99) before
   `.json` for a later ask or outcome of the same release; and `outcome` takes
   `outcome-<id>.json`, named for the body's `id` (1 to 64 letters, digits, `-` or `_`; the run
-  makes it `mail-<the Gmail message's id>`), so one reply is one name forever. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
+  makes it `mail-<the Gmail message's id>`), so one reply is one name forever. `outcome` also
+  takes the rest of the family of jobs events read from mail (MB2, C1940, the owner's words of
+  2026-12-09 on paulgsc/some-ui#3789): `applied-<id>.json`, an application a board's
+  confirmation email records, and `waiting-<id>.json`, a reply that waits on the owner but
+  answers no application the pass can name, each named for the body's `id` as an outcome is. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
@@ -300,7 +306,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-application/1` and `some-ui.job-waiting/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
 scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -558,8 +564,28 @@ and commit, nothing else`). Home acts on it only as "The deploy relay" says.
   reply was sent in America/Los_Angeles and the instant in UTC; and a note of at most 200
   characters the run writes itself, which may be empty. No other key is taken, so the email's
   subject, text, sender and any person's name cannot ride along. The same reply read again is
-  the same bytes, `200 unchanged`; read otherwise, `409`, and home keeps the first. The tests
+  the same bytes, `200 unchanged`; read otherwise, `409`, and home keeps the first. One
+  message is one event whatever its kind: the Worker keeps `outcome-`, `applied-` and
+  `waiting-` names apart, so a message put under two of them is two files here, and home
+  refuses the second (`rewritten`), as it refuses an id it holds as another event; the mail
+  pass never puts a message that has a file of any kind (`MAIL.md`). The tests
   put job-desk's own `src/sample.outcome.json`.
+- **An application read from a confirmation** is
+  `{"schema":"some-ui.job-application/1","id","fingerprint","company","title","location","board","on","sent","note"}`
+  (`JobApplicationSchema` in `@some-ui/job-desk`, mirrored in `src/outcome-shapes.ts`): the
+  event's id, which the name carries; the posting's company, title and place as the
+  confirmation names them, each 1 to 200 characters with no space at either end; their
+  fingerprint, which must be job-desk's `fingerprint()` of the three (the Worker computes it
+  again); the board (`indeed`, `linkedin`, `greenhouse`, `lever`, `ashby`, `workday` or
+  `other`); the day and instant it was sent, as an outcome's; and the note `Applied, by email`.
+  No other key is taken. The tests put job-desk's own `src/sample.application.json`.
+- **A reply that waits** is
+  `{"schema":"some-ui.job-waiting/1","id","company","outcome","on","sent","note"}`
+  (`JobWaitingSchema` in `@some-ui/job-desk`, mirrored in `src/outcome-shapes.ts`): the event's
+  id, which the name carries; the company, 1 to 200 characters; what it asks (`reply`,
+  `screen`, `interview` or `offer`, never a rejection or a viewed); the day and instant it
+  was sent; and a note of at most 200 characters. No title and no fingerprint: the pass could
+  not name the application. The tests put job-desk's own `src/sample.waiting.json`.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -840,17 +866,26 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
   carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), loosens the
   `outcome` name or `outcomeRefusal` (`outcome-shapes.ts`: a key beyond `schema`, `id`,
-  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, fingerprint, `on` or `sent` looser than job-desk's, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), or adds `deploy` or
+  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, fingerprint, `on` or `sent` looser than job-desk's, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), loosens the
+  `applied` name or `applicationRefusal` (a key beyond `schema`, `id`, `fingerprint`, `company`,
+  `title`, `location`, `board`, `on`, `sent` and `note`, a fingerprint that is not the three
+  parts' own, a board beyond job-desk's `BOARDS`, a part past 200 characters or held looser
+  than `isLine`, or a note other than `Applied, by email`), loosens the `waiting` name or
+  `waitingRefusal` (a key beyond `schema`, `id`, `company`, `outcome`, `on`, `sent` and
+  `note`, an outcome beyond `reply`, `screen`, `interview` and `offer`, a company held looser
+  than `isLine` or past 200 characters, or a note past 200 characters), loosens
+  `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
+  job-desk's, for either), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
   `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
-  `grant.role`; or loosens `shapeRefusal` or `carriesRefusal` (`shape-checks.ts`), or an
+  `grant.role`; or loosens `shapeRefusal`, `carriesRefusal` or `isLine` (its `EDGE_SPACE`, `CONTROL` or count, which job-desk's `AppliedPartSchema` matches) (`shape-checks.ts`), or an
   index routine's rules (`index-shapes.ts`); when the PR description does not name the owner's
   decision to do so.
 - _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
   `core.ts` (`serve`, `listen`, `handle`), `routes.ts` (`METHODS`), `ring.ts` (`ring`),
-  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts` and `deploy-shapes.ts` (each kind's refusal),
+  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts`, `deploy-shapes.ts` and `outcome-shapes.ts` (each kind's refusal),
   `index-shapes.ts`, `shape-checks.ts`, `body.ts` (`bodyOf`), `items.ts` (`read`, `write`)
   and `archiving.ts` (`archive`, `restore`, `ask`); and `wrangler.jsonc`.
 - _Why not enforced:_ `__tests__/core.test.ts` pins today's matrix (every role against every

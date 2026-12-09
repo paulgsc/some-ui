@@ -4,6 +4,7 @@
  * yet.
  */
 import type { JobEvent, JobsState, ShareKind } from "./model"
+import { fromMail } from "./model"
 
 /**
  * The last share of `kind` recorded arrived: filed with home, or, before
@@ -68,11 +69,7 @@ export function untouchedReported(state: JobsState, day: string): boolean {
 
 /** How many of the phone's own events home holds: not those home read from mail. */
 export function heldSent(state: JobsState): number {
-  const mail = new Set(
-    state.log.flatMap((e) =>
-      e.type === "outcome" && e.source === "mail" ? [e.id] : []
-    )
-  )
+  const mail = new Set(state.log.flatMap((e) => (fromMail(e) ? [e.id] : [])))
   return state.home.held.filter((id) => !mail.has(id)).length
 }
 

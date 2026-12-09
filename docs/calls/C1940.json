@@ -1,0 +1,24 @@
+{
+  "id": "C1940",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/mail.ts",
+    "some-ui:packages/job-desk/src/application.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts",
+    "some-ui:apps/mailbox/src/folders.ts",
+    "some-ui:apps/www/src/lib/jobs/model.ts",
+    "some-ui:apps/www/src/lib/jobs/course.ts",
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "server:crates/db/jobs/src/model.rs"
+  ],
+  "chose": "What the mail pass reads from the owner's mail is one compile-time family, `MailEventSchema` in @some-ui/job-desk: a union over `schema` of one file per Gmail message in the mailbox's `outcome` folder, id `mail-<message id>`, which home takes into the Jobs record as one event under that id. Today's reply (`some-ui.job-outcome/1`, `outcome-<id>.json`, home's `outcome`) is its first member. A board's application confirmation, such as Indeed's, is a second member, `some-ui.job-application/1`, `applied-<id>.json`: the posting's company, title and place as the confirmation names them, their fingerprint (checked by job-desk, the Worker and home), the board, the sent day and instant, and the fixed note `Applied, by email`. Home records it as a new `applied` event with `source: \"mail\"`, not as `taken`: a `taken` names a pick in a digest, and an application sent through Indeed has none, so the event carries its own posting. The phone's Application becomes a union of a pick (`via: \"pick\"`) and one read from mail (`via: \"mail\"`), matched to outcomes by fingerprint either way, and home's applied_to counts an `applied` as it counts a `taken`, so a later reply is recorded against it.",
+  "options": [
+    "a member of the mail-event family in the `outcome` folder, recorded as a new `applied` event (chosen)",
+    "home's `taken` event with `source: \"mail\"` (needs a digest pick it hasn't got)",
+    "a folder and pipeline of its own for applications (a second pipeline for the same family; one more listing on every idle pass, which MI6 would have to rise for)"
+  ],
+  "gray": "The owner asked (2026-12-09, on #3789) that the pass record every application it reads a confirmation of, so they do no data entry for Indeed's. How it reaches the record is the agent's; the record now holds applications the owner never recorded on the phone, as it already holds outcomes read from mail (C1907).",
+  "undo": "Drop the member from MailEventSchema, the `also` kind from the Worker's `outcome` folder and `applied` from home and the phone's JobEvent once no `applied` is recorded; with any recorded, keep the phone's and home's decode, since the record is append-only, and stop the pass from writing new ones (MAIL.md).",
+  "refs": ["#3789"]
+}

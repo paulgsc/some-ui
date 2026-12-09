@@ -145,6 +145,25 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   takeBackAsk: [words.takeBackAsk(words.outcomeOn("rejected", DAY))],
   takeBackWhy: [words.takeBackWhy],
   takeBack: [words.takeBack],
+  boardLabels: Object.values(words.boardLabels),
+  applicationLine: [
+    words.applicationLine({
+      via: "mail",
+      key: "mail/mail-1",
+      day: DAY,
+      fingerprint: "acme|analyst|remote",
+      company: "Acme",
+      title: "Analyst",
+      location: "Remote",
+      board: "indeed",
+      outcomes: [],
+    }),
+  ],
+  inboxWaitsHeading: [words.inboxWaitsHeading],
+  inboxWaitsWhy: [words.inboxWaitsWhy],
+  inboxWaitSays: (["reply", "screen", "interview", "offer"] as const).map((e) =>
+    words.inboxWaitSays("Acme", e, DAY)
+  ),
   courseBadge: COURSES.map(words.courseBadge),
   courseSays: COURSES.flatMap((c) => words.courseSays(c) ?? []),
   heardSince: [true, false].map(words.heardSince),
