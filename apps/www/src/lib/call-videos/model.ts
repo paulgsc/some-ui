@@ -87,7 +87,7 @@ const EpisodeSchema = z.object({
    * Each file of its video, by the frame it is cut for (`CUTS`), in that
    * order: a conversation has both, every other episode one. A cut whose
    * file home doesn't keep (not made yet, or let go) has no bytes or length,
-   * as `videoBytes` has none then. Absent from a home before it.
+   * as `videoBytes` has none then (FV1). Absent from a home before it.
    */
   cuts: z
     .array(
