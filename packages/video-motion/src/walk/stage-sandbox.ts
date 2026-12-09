@@ -85,14 +85,15 @@ export async function settlePage(page: Page): Promise<void> {
 
 export async function openSandboxStage(
   spec: SandboxStageSpec,
-  chrome: string
+  chrome: string,
+  scheme: "light" | "dark" = "dark"
 ): Promise<Stage> {
   const browser = await chromium.launch({ executablePath: chrome })
   try {
     const context = await browser.newContext({
       viewport: spec.viewport,
       deviceScaleFactor: SCALE,
-      colorScheme: "dark",
+      colorScheme: scheme,
       reducedMotion: "reduce",
       locale: "en-US",
       timezoneId: "UTC",
