@@ -290,10 +290,17 @@ const parseFor =
         carried,
       } = stored.data
       const listed = BriefCount.safeParse(json).data?.briefs.length ?? 0
+      const unreadByAnother =
+        home.briefsUnread.length > 0 && home.briefsUnreadBy !== build
+      // Read again once per build: the read is this build's from now on, so an
+      // open before it finishes carries on from where it stopped.
       const reread =
-        listed > briefs.length ||
-        (home.briefsUnread.length > 0 && home.briefsUnreadBy !== build)
-          ? { ...home, briefsAfter: null }
+        listed > briefs.length || unreadByAnother
+          ? {
+              ...home,
+              briefsAfter: null,
+              ...(unreadByAnother ? { briefsUnreadBy: build } : {}),
+            }
           : home
       return {
         digests,

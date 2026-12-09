@@ -192,7 +192,9 @@ describe("briefs kept on the phone", () => {
 describe("briefs a build couldn't read", () => {
   it("sends the phone back to read every brief from the first when it opens", async () => {
     const { inMemoryStorage } = await import("@some-ui/core-utils")
-    const { openStored, STORAGE_KEY } = await import("@/lib/jobs/stored")
+    const { openStored, STORAGE_KEY, writeStored } = await import(
+      "@/lib/jobs/stored"
+    )
     const storage = inMemoryStorage()
     storage.setItem(
       STORAGE_KEY,
@@ -212,7 +214,16 @@ describe("briefs a build couldn't read", () => {
       return opened.kind === "kept" ? opened.state.home.briefsAfter : "none"
     }
     // A new build reads them all again; the build that couldn't doesn't.
-    expect(by("b2")).toBeNull()
     expect(by("b1")).toBe("job-brief-s9.json")
+    expect(by("b2")).toBeNull()
+    // Once: the read is the new build's, so it carries on from where it got.
+    const opened = openStored(storage, "b2")
+    if (opened.kind !== "kept") throw new Error("not kept")
+    expect(opened.state.home.briefsUnreadBy).toBe("b2")
+    writeStored(storage, {
+      ...opened.state,
+      home: { ...opened.state.home, briefsAfter: "job-brief-s4.json" },
+    })
+    expect(by("b2")).toBe("job-brief-s4.json")
   })
 })
