@@ -120,6 +120,17 @@ const jobs: Pipeline = {
       touches: true,
       places: [{ id: "record", name: "How each went" }],
     },
+    // A job that waits on me: its brief, a go or no-go on its next step,
+    // and the plan once I go on (JOBMAIL-BRIEF).
+    {
+      id: "brief",
+      surface: "apk",
+      name: "A job's brief",
+      routes: ["/jobs/brief/$outcomeId"],
+      offer: null,
+      emits: ["taken"],
+      touches: true,
+    },
     // Interview: the week's mock interview and reads, said aloud (IW5), with
     // its way in: the questions and how a week goes (IW15).
     {

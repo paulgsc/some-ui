@@ -308,7 +308,7 @@ export async function readDigests(
  * Step 5. Null when the exchange goes on to its end. What it read is kept
  * however it ends, so a later page that fails loses nothing before it.
  */
-export async function readBriefs(
+async function readBriefs(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {

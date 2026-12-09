@@ -110,7 +110,7 @@ export type VoiceNote = {
  * say how ready I feel. The decisions file shares each one in the same shape
  * (`NextStepAnswerSchema`).
  */
-type Answer =
+export type Answer =
   | { answer: "done" }
   | { answer: "go"; readiness?: Readiness }
   | { answer: "no-go"; reason: NextStepReason }
