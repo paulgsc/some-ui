@@ -145,15 +145,16 @@ export function fileKey(
     : `${episode.key}.${cut}`
 }
 
-/** Every file the phone may keep of an episode, one per cut, its first first. */
-export const fileKeysOf = (
-  episode: Pick<Episode, "key" | "cuts">
-): ReadonlyArray<string> => {
-  const cuts = cutsOf(episode)
-  return cuts.length === 0
-    ? [episode.key]
-    : cuts.map((cut) => fileKey(episode, cut))
-}
+/**
+ * Every name a file the phone keeps of episode `key` can have, whatever
+ * home's list says now (`fileKey`: the key itself, or `<key>.<cut>`), so
+ * letting the episode go takes every cut's copy even while the list is
+ * away or busy.
+ */
+export const fileKeysOf = (key: string): ReadonlyArray<string> => [
+  key,
+  ...CUTS.map((cut) => `${key}.${cut}`),
+]
 
 /**
  * How many bytes of an episode's video home keeps: every cut's it keeps

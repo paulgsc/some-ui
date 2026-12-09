@@ -396,6 +396,22 @@ describe("createFeedVideos: an episode home keeps in two cuts (PDG2 d3)", () => 
     expect(calls.getSnapshot().fetches).toEqual({})
   })
 
+  it("lets every cut's file go while home's list is away or busy", async () => {
+    for (const now of [{ kind: "away" }, { kind: "busy" }] as const) {
+      const { ports, kept } = fakes({ kind: "read", episodes: [talk] })
+      kept.set("week-12-2026-12-06", 6)
+      kept.set("week-12-2026-12-06.landscape", 8)
+      const calls = createFeedVideos(ports)
+      await calls.open()
+      ports.list.mockResolvedValueOnce(now)
+      await calls.open()
+      expect(calls.getSnapshot().list.kind).toBe(now.kind)
+      await calls.forget(talk.key)
+      expect(kept.size).toBe(0)
+      expect(calls.getSnapshot().fetches).toEqual({})
+    }
+  })
+
   it("asks no cut of an episode home names none for", async () => {
     const { ports } = fakes()
     const calls = createFeedVideos(ports)

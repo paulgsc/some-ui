@@ -256,8 +256,7 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
     async forget(key): Promise<void> {
       // A fetch still running would write its part after the file went:
       // stop it, and wait for the write it is in. Every cut's file goes.
-      const episode = episodeOf(key)
-      const files = episode === undefined ? [key] : fileKeysOf(episode)
+      const files = fileKeysOf(key)
       stopping.add(key)
       try {
         for (const file of files) {

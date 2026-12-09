@@ -190,11 +190,15 @@ describe("an episode's cuts (PDG2 d3)", () => {
     expect(fileKey(talk, "portrait")).toBe("week-12-2026-12-06")
     expect(fileKey(talk, "landscape")).toBe("week-12-2026-12-06.landscape")
     expect(fileKey(episode(), null)).toBe("2026-10-30")
-    expect(fileKeysOf(talk)).toEqual([
-      "week-12-2026-12-06",
-      "week-12-2026-12-06.landscape",
+    // Every name a cut's copy can have, whatever the list says: each
+    // `fileKey` of the episode is among them.
+    for (const cut of [null, "portrait", "landscape"] as const)
+      expect(fileKeysOf(talk.key)).toContain(fileKey(talk, cut))
+    expect(fileKeysOf("2026-10-30")).toEqual([
+      "2026-10-30",
+      "2026-10-30.portrait",
+      "2026-10-30.landscape",
     ])
-    expect(fileKeysOf(episode())).toEqual(["2026-10-30"])
   })
 
   it("says each cut's bytes, and the episode's own for none named", () => {
