@@ -4444,6 +4444,31 @@
               "class": "structural",
               "says": "A superseded podcast already made keeps its input, and a failed one's worker log goes.",
               "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_superseded_podcast_already_made_keeps_its_input_and_a_failed_one_its_log_goes"
+            },
+            {
+              "class": "structural",
+              "says": "A deleted take withdraws the given version that plays it, and its files go, whatever its render's state.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_deleted_take_withdraws_the_given_version_that_plays_it_and_its_files_go_whatever_its_render"
+            },
+            {
+              "class": "structural",
+              "says": "A green-lit version's video is withdrawn with its podcast, and is never given again.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_green_lit_versions_video_is_withdrawn_with_its_podcast_and_never_given_again"
+            },
+            {
+              "class": "structural",
+              "says": "A version whose take went before it was given is withdrawn, not refused on every pass.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_version_whose_take_went_before_it_was_given_is_withdrawn_not_refused_each_pass"
+            },
+            {
+              "class": "structural",
+              "says": "A withdrawal's receipt is kept once, is append-only, and leaves with the account.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_withdrawal_is_kept_once_is_append_only_and_leaves_with_the_account"
+            },
+            {
+              "class": "structural",
+              "says": "Only a failed log of a step still given counts as a failed render.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#only_a_failed_log_of_a_step_still_given_counts_as_a_failed_render"
             }
           ],
           "tracked": "some-ui#3599",
