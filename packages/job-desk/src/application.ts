@@ -49,15 +49,19 @@ export type Board = (typeof BOARDS)[number]
 export const APPLIED_NOTE = "Applied, by email"
 
 /**
- * A part of the posting as the confirmation names it: 1 to
- * `MAX_APPLIED_PART` characters with no space at either end, taken as
- * written (never trimmed into other bytes than the file's), as the Worker
- * and home hold it.
+ * A part of the posting as the confirmation names it, as the Worker's
+ * `isLine` and home hold text: 1 to `MAX_APPLIED_PART` characters, no
+ * control character, and no Unicode White_Space at either end (as Rust's
+ * `str::trim` takes it, so U+FEFF is not space). Taken as written, never
+ * trimmed into other bytes than the file's.
  */
 export const AppliedPartSchema = z
   .string()
   .max(MAX_APPLIED_PART)
-  .regex(/^\S(?:[\s\S]*\S)?$/)
+  .regex(
+    // eslint-disable-next-line no-control-regex -- the point is to refuse control characters, as the Worker's `isLine` does
+    /^(?!\p{White_Space})(?![\s\S]*\p{White_Space}$)[^\u0000-\u001f\u007f-\u009f]+$/u
+  )
 
 export const JobApplicationSchema = z.strictObject({
   schema: z.literal("some-ui.job-application/1"),

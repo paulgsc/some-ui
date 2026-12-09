@@ -37,6 +37,8 @@ describe("some-ui.job-application/1", () => {
     ["a note of its own", { ...APPLICATION, note: "Applied via Indeed" }],
     ["a blank company", { ...APPLICATION, company: "  " }],
     ["a title with space at its end", { ...APPLICATION, title: "Analyst " }],
+    ["a control character", { ...APPLICATION, title: "Data\tAnalyst" }],
+    ["U+0085 at an edge", { ...APPLICATION, company: "Acme\u0085" }],
     [
       "a title past the cap",
       { ...APPLICATION, title: "a".repeat(MAX_APPLIED_PART + 1) },
@@ -49,6 +51,10 @@ describe("some-ui.job-application/1", () => {
     ["another schema", { ...APPLICATION, schema: "some-ui.job-outcome/1" }],
   ])("refuses %s", (_, value) => {
     expect(parse(value).ok).toBe(false)
+  })
+
+  it("takes U+FEFF at an edge, as the Worker and home do (it is no White_Space)", () => {
+    expect(parse({ ...APPLICATION, company: "\uFEFFAcme" }).ok).toBe(true)
   })
 
   it("takes the sample the mailbox's tests put", () => {

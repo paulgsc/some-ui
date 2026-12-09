@@ -371,9 +371,6 @@ const inboxWaitAsks: Readonly<Record<WaitingOutcome, string>> = {
   offer: "made an offer",
 }
 
-/** Sets a reply that waits aside once it is answered; it stays in the record. */
-export const inboxWaitDone = "I've answered it"
-
 /** The badge on an application's card under Record: where it stands. */
 export function courseBadge(course: Course): string {
   switch (course.kind) {
