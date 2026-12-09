@@ -24,7 +24,7 @@ import {
 } from "@/lib/call-videos"
 import type { Feed } from "@/lib/call-videos/model"
 import { cutsOf, FEEDS } from "@/lib/call-videos/model"
-import { FEED_WORDS } from "@/lib/call-videos/words"
+import { FEED_WORDS, holdsVoice } from "@/lib/call-videos/words"
 import { useMinuteClock } from "@/lib/clock"
 import type { Chip, FeedView, Row, Trouble } from "@/lib/episodes-feed"
 import { feedView, partStatus, rowLength, rowStatus } from "@/lib/episodes-feed"
@@ -153,12 +153,12 @@ const EpisodeRow = ({ row }: { row: Row }): JSX.Element => {
               <Dot meaning={rowStatus(row)} />
               {statusWords(row)}
             </span>
-            {FEED_WORDS[feed].voice !== null && (
+            {holdsVoice(feed, first) && (
               <span className="bg-card inline-flex items-center rounded-full px-2 py-0.5 text-xs">
                 {WORDS.voice}
               </span>
             )}
-            {FEED_WORDS[feed].legacy(first.key) !== null && (
+            {FEED_WORDS[feed].legacy(first.origin) !== null && (
               <span className="bg-card inline-flex items-center rounded-full px-2 py-0.5 text-xs">
                 {WORDS.legacy}
               </span>

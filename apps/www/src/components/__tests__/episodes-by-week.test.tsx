@@ -73,7 +73,10 @@ const LISTS: FeedLists = {
     ],
   },
   "interview-essay": { kind: "read", episodes: [episode("2026-w46")] },
-  "playoff-delta": { kind: "read", episodes: [episode("2026-SF-10")] },
+  "playoff-delta": {
+    kind: "read",
+    episodes: [episode("2026-SF-10", { origin: "weekly-legacy" })],
+  },
   report: { kind: "read", episodes: [] },
   "rust-essay": { kind: "read", episodes: [] },
 }
@@ -142,6 +145,17 @@ describe("Studio's Episodes, by week", () => {
     expect(screen.getByText("Made to watch upright or sideways")).toBeTruthy()
     expect(screen.getAllByText("Upright")).toHaveLength(1)
     expect(screen.getAllByText("Sideways")).toHaveLength(1)
+  })
+
+  it("marks a conversation's episode as holding the owner's voice, and not a legacy week (PDG2 d2b)", () => {
+    const talk = episode("week-12-2026-12-06", { origin: "conversation" })
+    const week = episode("2026-SF-10", { origin: "weekly-legacy" })
+    draw("playoff-delta", {
+      ...LISTS,
+      "playoff-delta": { kind: "read", episodes: [talk, week] },
+    })
+    expect(screen.getAllByText("Your voice")).toHaveLength(1)
+    expect(screen.getAllByText("Legacy")).toHaveLength(1)
   })
 
   it("shows a week's parts on its row, each opening its part", () => {

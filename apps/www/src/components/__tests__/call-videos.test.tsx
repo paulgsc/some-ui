@@ -152,7 +152,9 @@ describe("a cards essay in Studio's Episodes", () => {
 
 describe("a week of Playoff Delta's weekly story", () => {
   it("says it is legacy, and nothing can make it again", () => {
-    read("playoff-delta", [episode({ key: "2026-SF-10" })])
+    read("playoff-delta", [
+      episode({ key: "2026-SF-10", origin: "weekly-legacy" }),
+    ])
     draw(
       <EpisodeScreen
         feed="playoff-delta"

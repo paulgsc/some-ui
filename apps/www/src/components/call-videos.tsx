@@ -229,7 +229,7 @@ const EpisodeRow = ({
   startAt?: number | undefined
 }): JSX.Element => {
   const stands = standing(episode)
-  const legacy = FEED_WORDS[feed].legacy(episode.key)
+  const legacy = FEED_WORDS[feed].legacy(episode.origin)
   return (
     <li className="flex flex-col gap-2 rounded-lg border p-3">
       <h2 className="font-medium">{episodeName(feed, episode)}</h2>
