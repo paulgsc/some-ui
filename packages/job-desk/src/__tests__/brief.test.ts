@@ -176,6 +176,8 @@ describe("a prep plan", () => {
   it.each([
     ["meta platforms inc|data analyst|remote", "Read Meta's engineering blog"],
     ["amazon com|sde|seattle", "Study Amazon leadership principles"],
+    ["hp|data analyst|remote", "Research HP's printer line"],
+    ["at t|data analyst|remote", "Study AT&T's network"],
   ])(
     "finds a company called by one word of its name (%s)",
     (fingerprint, title) => {

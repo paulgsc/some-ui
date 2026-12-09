@@ -294,11 +294,17 @@ const GENERIC = new Set([
  * prep, which the routine words another way (C1975).
  */
 function names(text: string, company: string): boolean {
-  // A word of one or two letters ("at" in AT&T, "a", "in") is too common to tell.
-  const name = new Set(
-    tokens(company).filter((t) => t.length > 2 && !GENERIC.has(t))
+  const whole = tokens(company)
+  const said = tokens(text)
+  // A word of one or two letters ("at" in AT&T, "a", "in") is too common to
+  // tell on its own.
+  const name = new Set(whole.filter((t) => t.length > 2 && !GENERIC.has(t)))
+  if (name.size > 0) return said.some((t) => name.has(t))
+  // A name of short words only ("HP", "AT&T"): the whole of it, in a row.
+  return (
+    whole.length > 0 &&
+    said.some((_, i) => whole.every((t, j) => said[i + j] === t))
   )
-  return tokens(text).some((t) => name.has(t))
 }
 
 /**
