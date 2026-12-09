@@ -294,6 +294,10 @@ role, and it is the owner's call, so it is not built.
   `rust-essay-YYYY-wNN.json` (MB2, RR16 paulgsc/some-ui#2691), the script of the essay that
   answers a week of Rust Rounds, named for that week, its `week.id`, and
   `rust-essay-YYYY-wNN-rN.json` for a correction, `N` from 2 with no leading zero.
+  `brief` also takes `job-brief-<id>.json` and `job-prep-<id>.json` (MB2, JOBMAIL-BRIEF, the
+  owner's words of 2026-12-09 on paulgsc/some-ui#3789), a brief on a job that waits on the owner
+  and the prep plan once they said go, each named for the body's `outcomeId` (1 to 64 letters,
+  digits, `-` or `_`), and `-rN` with `N` from 2 for a correction.
   `brief` also takes `interview-week-YYYY-wNN.json` (MB2, IW4 paulgsc/some-ui#2935), a week of
   mock interview named for the ISO week it opens, which is its `id`. Its questions' and cards'
   `id`s are what a take's ref names (`<week>:<question>`, `<week>:read:<card>`), so each must
@@ -306,7 +310,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-application/1` and `some-ui.job-waiting/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), and an interview week's question and card ids; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/1` for a job brief or a prep plan, `some-ui.job-application/1` and `some-ui.job-waiting/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a job brief's or prep plan's kind, `outcomeId` (the name's), next step and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
 scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -838,7 +842,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   IW4, [paulgsc/some-ui#2935](https://github.com/paulgsc/some-ui/issues/2935): "brief rules
   for `brief/interview-week-<id>.json` next to `rustWeekRefusal`"), and an interview essay's
   script (`interview-essay-…`, `essayRefusal`; IW6,
-  [paulgsc/some-ui#2937](https://github.com/paulgsc/some-ui/issues/2937)). Every request passes `authenticate` and then one of `serve`'s
+  [paulgsc/some-ui#2937](https://github.com/paulgsc/some-ui/issues/2937)), and a job brief and
+  its prep plan (`job-brief-…`, `job-prep-…`, `jobBriefRefusal`; JOBMAIL-BRIEF, the owner's words
+  of 2026-12-09 on [paulgsc/some-ui#3789](https://github.com/paulgsc/some-ui/issues/3789): "that
+  routine should crawl the internet to study that company, and provide it in digestible snack
+  bites"). Every request passes `authenticate` and then one of `serve`'s
   `may(grant.get | put | ask | move)` checks before anything reaches the store, and
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
@@ -877,6 +885,10 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
   job-desk's, for either), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
+  loosens the `job-brief` or `job-prep` name or `jobBriefRefusal` (`brief-shapes.ts`: a key
+  beyond its kind's, a kind other than the name's, an `outcomeId` the name does not carry or
+  looser than job-desk's `EventIdSchema`, a step beyond `reply`, `screen`, `interview` and
+  `offer`, or an empty or missing `cards` or `steps`),
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
   `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
@@ -1044,7 +1056,15 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   a put rings it (`HOME_READS`), the archive role moves it (`RECORDS`), and the routine neither
   lists it as archived nor asks it back (`ASKED`); `core.test.ts`' "an outcome read from a
   reply" pins each of those, job-desk's sample taken, a re-put `200` and a changed one `409`,
-  and every refusal.
+  and every refusal. _Checked at the job brief amendment (2026-12-09, JOBMAIL-BRIEF #3789,
+  `C1970`; the owner's words of 2026-12-09 on #3789, quoted in the claim):_ `ROLES` is unchanged;
+  `brief`'s `also` holds seven kinds, the sixth and seventh the job brief and its prep plan,
+  taken only as `job-brief-<id>.json` or `job-prep-<id>.json` (`-rN` with `N` from 2) and held to
+  `some-ui.job-brief/1` and `jobBriefRefusal` (the name's kind and `outcomeId`, a step that
+  waits, no key beyond the kind's, a non-empty list of cards or steps); `core.test.ts`' "a job
+  brief and its prep plan ride brief" pins that the routine puts both, job-desk's samples taken,
+  a correction under `-r2`, a re-put `200`, home reads them and may not put them, and every
+  refusal.
 
 **MB3: No token reaches the repo or a log.**
 
