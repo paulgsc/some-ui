@@ -273,7 +273,8 @@ export function waitingRefusal(
   if (!WAITING_OUTCOMES.has(body.outcome)) {
     return "outcome must be one that waits on the owner"
   }
-  if (typeof body.note !== "string" || body.note.length > MAX_NOTE) {
+  // Counted in code points, as job-desk's zod `.max` counts them.
+  if (typeof body.note !== "string" || [...body.note].length > MAX_NOTE) {
     return `note must be at most ${String(MAX_NOTE)} characters`
   }
   return null
