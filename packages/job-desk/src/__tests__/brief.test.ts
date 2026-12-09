@@ -5,6 +5,7 @@ import {
   briefFindings,
   isBriefFileFor,
   parseJobBrief,
+  standingBriefs,
 } from "@job-desk/brief"
 import { describe, expect, it } from "vitest"
 
@@ -253,5 +254,26 @@ describe("a prep plan", () => {
     expect(
       briefFindings({ ...PREP, readiness: null }, PREP_AS, "Acme")
     ).toEqual([])
+  })
+})
+
+describe("the file that stands", () => {
+  it("is the highest revision per kind and outcome, whatever order it came in", () => {
+    const fixed = { ...BRIEF, company: "Acme Health" }
+    const standing = standingBriefs([
+      { name: briefFileName("brief", BRIEF.outcomeId, 3), file: fixed },
+      { name: BRIEF_AS, file: BRIEF },
+      { name: PREP_AS, file: PREP },
+      { name: briefFileName("brief", BRIEF.outcomeId, 2), file: BRIEF },
+    ])
+    expect(standing.get(`brief:${BRIEF.outcomeId}`)).toBe(fixed)
+    expect(standing.get(`prep:${PREP.outcomeId}`)).toBe(PREP)
+    expect(standing.size).toBe(2)
+  })
+
+  it("leaves out a file under a name not its own", () => {
+    expect(
+      standingBriefs([{ name: "job-brief-other.json", file: BRIEF }]).size
+    ).toBe(0)
   })
 })

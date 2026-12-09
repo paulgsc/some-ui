@@ -211,12 +211,46 @@ export function isBriefFileFor(
   kind: JobBrief["kind"],
   outcomeId: string
 ): boolean {
+  return revisionOf(name, kind, outcomeId) !== null
+}
+
+/**
+ * Which version of `kind`'s file for `outcomeId` the name is: 1 for the
+ * first, `n` for `-rn`, or `null` for a name that isn't one of them.
+ */
+export function revisionOf(
+  name: string,
+  kind: JobBrief["kind"],
+  outcomeId: string
+): number | null {
   const stem = `${PREFIX[kind]}-${outcomeId}`
-  if (name === `${stem}.json`) return true
-  return (
-    name.startsWith(`${stem}-r`) &&
-    /^(?:[2-9]|[1-9]\d+)\.json$/.test(name.slice(stem.length + 2))
-  )
+  if (name === `${stem}.json`) return 1
+  if (!name.startsWith(`${stem}-r`)) return null
+  const r = /^([2-9]|[1-9]\d+)\.json$/.exec(name.slice(stem.length + 2))?.[1]
+  return r === undefined ? null : Number(r)
+}
+
+/**
+ * The file that stands for each kind and outcome among `files` (each a
+ * kept file under its name): the highest revision, whatever order they
+ * came in, since home serves them as they arrived (a correction can come
+ * after anything). A file whose name isn't its own is left out. Keyed
+ * `<kind>:<outcomeId>`.
+ */
+export function standingBriefs(
+  files: Iterable<{ readonly name: string; readonly file: JobBrief }>
+): ReadonlyMap<string, JobBrief> {
+  const best = new Map<string, { revision: number; file: JobBrief }>()
+  for (const { name, file } of files) {
+    const revision = revisionOf(name, file.kind, file.outcomeId)
+    if (revision === null) continue
+    const key = `${file.kind}:${file.outcomeId}`
+    const held = best.get(key)
+    if (held === undefined || revision > held.revision) {
+      best.set(key, { revision, file })
+    }
+  }
+  return new Map([...best].map(([key, { file }]) => [key, file]))
 }
 
 const words = (text: string): number =>
