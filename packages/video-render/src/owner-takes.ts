@@ -712,7 +712,7 @@ function saysWithin(
 }
 
 /** The words whose middles fall inside `span`, as the turn would be read. */
-const spanWords = (
+export const spanWords = (
   words: ReadonlyArray<TimedWord>,
   span: Stretch
 ): ReadonlyArray<TimedWord> =>

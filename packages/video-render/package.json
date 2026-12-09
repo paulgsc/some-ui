@@ -20,6 +20,7 @@
     ".": "./src/index.ts",
     "./assets": "./src/assets.ts",
     "./cues": "./src/cues.ts",
+    "./cuts": "./src/cuts.ts",
     "./feedback": "./src/feedback.ts",
     "./node": "./src/node.ts",
     "./opening": "./src/opening.ts",

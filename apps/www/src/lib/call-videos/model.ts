@@ -7,6 +7,7 @@
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { assertNever, readAs } from "@some-ui/core-utils"
+import { CUTS } from "@some-ui/video-render"
 import { z } from "zod"
 
 import type { Feed } from "@/lib/feeds"
@@ -75,6 +76,27 @@ const EpisodeSchema = z.object({
    * from a home before it, as is any file it doesn't say.
    */
   assets: AssetsSchema.optional(),
+  /**
+   * Where the episode came from (PDG2 d2, #3599), on the Playoff Delta and
+   * cards essay feeds: a week of the retired weekly show, a cut list a
+   * session wrote, or a conversation the owner green-lit. Absent from a home
+   * before it, and on every other feed.
+   */
+  origin: z.enum(["weekly-legacy", "cut-list", "conversation"]).optional(),
+  /**
+   * Each file of its video, by the frame it is cut for (`CUTS`), in that
+   * order, while home has it: a conversation has both, every other episode
+   * one. Absent from a home before it.
+   */
+  cuts: z
+    .array(
+      z.object({
+        cut: z.enum(CUTS),
+        videoBytes: z.number().int().nonnegative(),
+        durationMs: z.number().int().nonnegative().nullable(),
+      })
+    )
+    .optional(),
 })
 
 const EpisodesSchema = z.object({ episodes: z.array(EpisodeSchema) })
