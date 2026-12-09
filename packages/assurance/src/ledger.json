@@ -4386,7 +4386,8 @@
         "server:apps/servers/file_host/src/metrics/conversation_renders.rs",
         "server:infra/render",
         "server:infra/compose/call-render.yml",
-        "server:migrations/20261209000100_create_conversation_render.up.sql"
+        "server:migrations/20261209000100_create_conversation_render.up.sql",
+        "server:migrations/20261209000200_create_conversation_render_withdrawal.up.sql"
       ],
       "modules": [],
       "objectives": [
@@ -5852,6 +5853,13 @@
       "class": "derived",
       "growth": "One row per step home gave the render worker: per (subject, conversation, version, stage), so at most two per version (its podcast and its video), growing with the versions the agent writes; append-only.",
       "horizon": "kept with the record it was given from; it goes only with the account",
+      "family": "conversation-rendered"
+    },
+    {
+      "store": "server:conversation_render_withdrawal",
+      "class": "record",
+      "growth": "One receipt per conversation version withdrawn because a take it plays was deleted from My data or its recording let go (cause take-deleted, naming the subject's note, and when): at most one per version home ever gave, and only on a take's deletion; append-only, its trigger aborting UPDATE.",
+      "horizon": "kept for good, a receipt of what was withdrawn; it names the subject's note, so it goes only with the account",
       "family": "conversation-rendered"
     },
     {
