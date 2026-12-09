@@ -85,14 +85,15 @@ const EpisodeSchema = z.object({
   origin: z.enum(["weekly-legacy", "cut-list", "conversation"]).optional(),
   /**
    * Each file of its video, by the frame it is cut for (`CUTS`), in that
-   * order, while home has it: a conversation has both, every other episode
-   * one. Absent from a home before it.
+   * order: a conversation has both, every other episode one. A cut whose
+   * file home doesn't keep (not made yet, or let go) has no bytes or length,
+   * as `videoBytes` has none then. Absent from a home before it.
    */
   cuts: z
     .array(
       z.object({
         cut: z.enum(CUTS),
-        videoBytes: z.number().int().nonnegative(),
+        videoBytes: z.number().int().nonnegative().nullable(),
         durationMs: z.number().int().nonnegative().nullable(),
       })
     )
@@ -110,14 +111,17 @@ export const cutsOf = (episode: Pick<Episode, "cuts">): ReadonlyArray<Cut> =>
 
 /**
  * The cut an episode plays on a phone held `landscape` or not (PDG2 d3):
- * the one cut for the way it is held where home keeps it, else its first;
- * `null` for an episode whose home names no cut, its one video.
+ * of the cuts whose file home keeps (every cut named, while it keeps none),
+ * the one for the way it is held, else the first; `null` for an episode
+ * whose home names no cut, its one video.
  */
 export function cutFor(
   episode: Pick<Episode, "cuts">,
   landscape: boolean
 ): Cut | null {
-  const cuts = cutsOf(episode)
+  const named = episode.cuts ?? []
+  const kept = named.filter((c) => c.videoBytes !== null)
+  const cuts = (kept.length > 0 ? kept : named).map((c) => c.cut)
   const held: Cut = landscape ? "landscape" : "portrait"
   return cuts.includes(held) ? held : (cuts[0] ?? null)
 }
@@ -147,14 +151,19 @@ export const fileKeysOf = (
 }
 
 /**
- * How many bytes of an episode's video home keeps: every cut's together, or
- * its one video's for a home that names no cut (`videoBytes` is the first
- * cut's alone, for a phone before cuts).
+ * How many bytes of an episode's video home keeps: every cut's it keeps
+ * together, `null` while it keeps none, or its one video's for a home that
+ * names no cut (`videoBytes` is the first cut's alone, for a phone before
+ * cuts).
  */
-export const videoBytesOf = (episode: Episode): number | null =>
-  episode.cuts !== undefined && episode.cuts.length > 0
-    ? episode.cuts.reduce((sum, c) => sum + c.videoBytes, 0)
-    : episode.videoBytes
+export function videoBytesOf(episode: Episode): number | null {
+  if (episode.cuts === undefined || episode.cuts.length === 0)
+    return episode.videoBytes
+  const kept = episode.cuts.flatMap((c) =>
+    c.videoBytes === null ? [] : [c.videoBytes]
+  )
+  return kept.length === 0 ? null : kept.reduce((sum, b) => sum + b, 0)
+}
 
 /** How many bytes one cut's video is, while home has it; the episode's own for none named. */
 export function cutBytes(episode: Episode, cut: Cut | null): number | null {

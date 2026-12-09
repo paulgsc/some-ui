@@ -169,6 +169,31 @@ describe("an episode's cuts (PDG2 d3)", () => {
     expect(cutBytes(week, "landscape")).toBeNull()
     expect(cutBytes(episode(), null)).toBe(10)
   })
+
+  it("reads a cut home doesn't keep a file of, and plays and counts only those it keeps", () => {
+    const half = episode({
+      key: "week-12-2026-12-06",
+      cuts: [
+        { cut: "portrait", videoBytes: 6, durationMs: 1_000 },
+        { cut: "landscape", videoBytes: null, durationMs: null },
+      ],
+    })
+    const gone = episode({
+      key: "2026-SF-08",
+      videoBytes: null,
+      cuts: [{ cut: "portrait", videoBytes: null, durationMs: null }],
+    })
+    const body = JSON.stringify({ episodes: [half, gone] })
+    expect(readEpisodes({ status: 200, body })).toEqual({
+      kind: "read",
+      episodes: [half, gone],
+    })
+    expect(cutFor(half, true)).toBe("portrait")
+    expect(cutFor(gone, true)).toBe("portrait")
+    expect(videoBytesOf(half)).toBe(6)
+    expect(videoBytesOf(gone)).toBeNull()
+    expect(cutBytes(half, "landscape")).toBeNull()
+  })
 })
 
 describe("isFeed", () => {
