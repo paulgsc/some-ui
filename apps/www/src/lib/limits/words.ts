@@ -65,6 +65,12 @@ export const PHONE_LIMITS = {
     atLimit: "makes-room",
     then: "Your newest are always kept, and an older one stays until home has it. A new one is never turned away for lack of room.",
   },
+  clock: {
+    what: "What you told Clock, and its plans",
+    standing: kept,
+    atLimit: "refused",
+    then: "Past it, a new entry isn't kept, and nothing already kept goes. A paired phone sends each one home, which keeps it for good.",
+  },
   reflectionVoice: {
     what: "Room for voice reflections",
     standing: using,
@@ -91,6 +97,12 @@ export const PHONE_LIMITS = {
   },
   hunchTakes: {
     what: "Things you said to the shop",
+    standing: kept,
+    atLimit: "makes-room",
+    then: MAKES_ROOM,
+  },
+  dayTakes: {
+    what: "Days you said for Clock",
     standing: kept,
     atLimit: "makes-room",
     then: MAKES_ROOM,

@@ -1,0 +1,15 @@
+{
+  "id": "C1909",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": ["server:crates/db/storage/src/kept.rs", "server:docs/identity.md"],
+  "chose": "My data's count of the Jobs record (`GET /subjects/me/kept`, kind `jobs`) keeps counting the outcomes home recorded from mail: a plain total of the record names no outcome, company or rejection, so it tells the owner nothing of one (C1896), and My data keeps saying how many records home holds (server docs/identity.md invariant 33). storage_repo::kept and invariant 33 are unchanged.",
+  "options": [
+    "keep counting mail outcomes in the jobs total",
+    "count them apart, as their own kind",
+    "leave them out of the jobs count and amend invariant 33"
+  ],
+  "gray": "The jobs total moves by one when a mail outcome is recorded; among the phone's own events it reads as no signal of any one outcome. The owner's silence rule (\"I don't want to read rejection emails or know about them\") was read as about what is shown, not about a total.",
+  "undo": "Filter `json_extract(body, '$.source') IS NOT 'mail'` out of storage_repo::kept's jobs count and amend invariant 33 to say My data leaves them out.",
+  "refs": ["#3789", "server#1415"]
+}

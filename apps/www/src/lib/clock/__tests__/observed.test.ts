@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest"
+
+import { liveNow, observed, spanEnd } from "@/lib/clock/observed"
+import type { CheckIn, Recorded } from "@/lib/clock/types"
+
+import { at, orderings, said, SUNDAY, world } from "./world"
+
+const MON = 0
+const session: Recorded = {
+  from: at(MON, 19, 5),
+  minutes: 30,
+  practice: "topik",
+  reached: "finished",
+}
+
+describe("CLO1: what happened at a minute follows one order, whatever order things were recorded in", () => {
+  // Family: every ordering in which a recorded session, a span said later and a
+  // live check-in, all covering 19:10, reach the record.
+  const live = said({ from: at(MON, 19), kind: "rest" })
+  const recalled = said({
+    from: at(MON, 19),
+    until: at(MON, 20),
+    kind: "leisure",
+    recordedAt: at(MON, 21),
+  })
+  for (const order of orderings([0, 1, 2])) {
+    it(`recorded practice, then a span said later, then a live check-in (arrival ${order.join(",")})`, () => {
+      const recorded: Array<Recorded> = []
+      const checkIns: Array<CheckIn> = []
+      const arrive = [
+        (): number => recorded.push(session),
+        (): number => checkIns.push(recalled),
+        (): number => checkIns.push(live),
+      ]
+      for (const i of order) arrive[i]?.()
+      const happened = { recorded, checkIns }
+      const w = world(at(MON, 22), happened)
+      expect(observed(at(MON, 19, 10), w)).toEqual({
+        src: "practice",
+        recorded: session,
+      })
+      expect(observed(at(MON, 19, 40), w)).toEqual({
+        src: "said",
+        checkIn: recalled,
+      })
+    })
+  }
+
+  it("a session recorded from the same minute ends a live check-in, which does not come back after it", () => {
+    const rest = said({ from: at(MON, 19, 5), kind: "rest" })
+    const w = world(at(MON, 22), { checkIns: [rest], recorded: [session] })
+    expect(observed(at(MON, 19, 5), w)).toEqual({
+      src: "practice",
+      recorded: session,
+    })
+    expect(observed(at(MON, 19, 40), w)).toEqual({ src: "none" })
+  })
+
+  it("a fact answers when nothing was said, and nothing is none", () => {
+    const w = world(at(MON, 22))
+    expect(observed(at(MON, 10), w)).toMatchObject({
+      src: "fact",
+      cell: { label: "Work" },
+    })
+    expect(observed(at(MON, 20), w)).toEqual({ src: "none" })
+  })
+
+  it("a minute not yet reached has no answer", () => {
+    expect(observed(at(MON, 22), world(at(MON, 22)))).toBeNull()
+  })
+})
+
+describe("CLO2: two entries made at the same instant: the one saved last wins", () => {
+  it("for spans said later", () => {
+    const a = said({
+      from: at(MON, 18),
+      until: at(MON, 19),
+      kind: "other",
+      recordedAt: at(MON, 21),
+    })
+    const b = said({
+      from: at(MON, 18),
+      until: at(MON, 19),
+      kind: "leisure",
+      note: "groceries",
+      recordedAt: at(MON, 21),
+    })
+    for (const checkIns of orderings([a, b]))
+      expect(
+        observed(at(MON, 18, 30), world(at(MON, 22), { checkIns }))
+      ).toEqual({ src: "said", checkIn: b })
+  })
+  it("for live check-ins started at the same minute", () => {
+    const a = said({ from: at(MON, 18), kind: "rest" })
+    const b = said({ from: at(MON, 18), kind: "leisure" })
+    for (const checkIns of orderings([a, b]))
+      expect(
+        observed(at(MON, 18, 30), world(at(MON, 22), { checkIns }))
+      ).toEqual({ src: "said", checkIn: b })
+  })
+})
+
+describe("CLO3: a live check-in ends at the first of: a later check-in, a recorded session, a change of fact, its cap", () => {
+  const rest = said({ from: at(MON, 18), kind: "rest" })
+  it("its cap, four hours", () => {
+    expect(spanEnd(rest, world(at(MON, 23, 59)))).toBe(at(MON, 22))
+  })
+  it("a later live check-in", () => {
+    const next = said({ from: at(MON, 19), kind: "other" })
+    const w = world(at(MON, 23), { checkIns: [rest, next] })
+    expect(observed(at(MON, 18, 55), w)).toEqual({ src: "said", checkIn: rest })
+    expect(observed(at(MON, 19), w)).toEqual({ src: "said", checkIn: next })
+  })
+  it("a recorded session, which does not resume the check-in after it", () => {
+    const w = world(at(MON, 23), { checkIns: [rest], recorded: [session] })
+    expect(observed(at(MON, 19), w)).toEqual({ src: "said", checkIn: rest })
+    expect(observed(at(MON, 19, 40), w)).toEqual({ src: "none" })
+  })
+  it("a change of fact ends a check-in that started between five-minute steps on time", () => {
+    const rest = said({ from: at(MON, 8, 28), kind: "rest" })
+    expect(spanEnd(rest, world(at(MON, 12)))).toBe(at(MON, 8, 30))
+  })
+  it("a change of fact: rest said before the drive stops where the drive starts", () => {
+    const early = said({ from: at(MON, 7), kind: "rest" })
+    expect(spanEnd(early, world(at(MON, 12)))).toBe(at(MON, 8, 30))
+  })
+  it("sleep runs the sleep cap: shorter before a work day than before a day off", () => {
+    const beforeWork = said({ from: at(SUNDAY, 23), kind: "sleep" })
+    const beforeOff = said({ from: at(4, 23), kind: "sleep" })
+    expect(
+      spanEnd(beforeWork, world(at(SUNDAY + 1, 12))) - beforeWork.from
+    ).toBe(360)
+    expect(spanEnd(beforeOff, world(at(5, 12))) - beforeOff.from).toBe(480)
+  })
+})
+
+describe("CLO4: Now is never a span said afterwards", () => {
+  it("a gap filled up to now leaves Now as it was", () => {
+    const filled = said({
+      from: at(MON, 19),
+      until: at(MON, 20),
+      kind: "unknown",
+      recordedAt: at(MON, 20),
+    })
+    expect(liveNow(world(at(MON, 20), { checkIns: [filled] }))).toEqual({
+      src: "none",
+    })
+  })
+  it("a session still being recorded, reported up to now, is Now", () => {
+    const running = {
+      from: at(MON, 19, 30),
+      minutes: 10,
+      practice: "topik" as const,
+      reached: "stayed" as const,
+      running: true as const,
+    }
+    expect(liveNow(world(at(MON, 19, 40), { recorded: [running] }))).toEqual({
+      src: "practice",
+      recorded: running,
+    })
+  })
+  it("a sitting home recorded, already left, is not Now though it covers this minute", () => {
+    // As recordedOf makes it: 19:30 through 19:40, the minute it was left.
+    const left: Recorded = {
+      from: at(MON, 19, 30),
+      minutes: 11,
+      practice: "topik",
+      reached: "exercised",
+    }
+    const now = at(MON, 19, 40)
+    expect(liveNow(world(now, { recorded: [left] }))).toEqual({ src: "none" })
+    // A live check-in said as it was left shows instead.
+    const commute = said({ from: now, kind: "drive" })
+    expect(
+      liveNow(world(now, { recorded: [left], checkIns: [commute] }))
+    ).toMatchObject({ src: "said", checkIn: commute })
+    // Before now it still covers the minutes it ran.
+    expect(observed(at(MON, 19, 39), world(now, { recorded: [left] }))).toEqual(
+      { src: "practice", recorded: left }
+    )
+  })
+  it("a session that finished at this minute is not Now", () => {
+    const done = {
+      from: at(MON, 19, 30),
+      minutes: 10,
+      practice: "topik" as const,
+      reached: "finished" as const,
+    }
+    expect(liveNow(world(at(MON, 19, 40), { recorded: [done] }))).toEqual({
+      src: "none",
+    })
+  })
+  it("a check-in tapped at this minute is Now at once", () => {
+    const rest = said({ from: at(MON, 20), kind: "rest" })
+    expect(liveNow(world(at(MON, 20), { checkIns: [rest] }))).toEqual({
+      src: "said",
+      checkIn: rest,
+    })
+  })
+  it("a live check-in, or a session being recorded, is Now", () => {
+    const rest = said({ from: at(MON, 19, 30), kind: "rest" })
+    expect(liveNow(world(at(MON, 20), { checkIns: [rest] }))).toEqual({
+      src: "said",
+      checkIn: rest,
+    })
+    const recording: Recorded = { ...session, reached: "stayed", running: true }
+    expect(liveNow(world(at(MON, 19, 20), { recorded: [recording] }))).toEqual({
+      src: "practice",
+      recorded: recording,
+    })
+    // One already over is no longer Now, though it covers this minute.
+    expect(liveNow(world(at(MON, 19, 20), { recorded: [session] }))).toEqual({
+      src: "none",
+    })
+  })
+})

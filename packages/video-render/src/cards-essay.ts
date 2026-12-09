@@ -123,7 +123,7 @@ export const CardsIndexSchema = z
       index.essays.every(
         (e, i) => i === 0 || dayOf(e.key) <= dayOf(index.essays[i - 1]?.key)
       ) && new Set(index.essays.map((e) => e.key)).size === index.essays.length,
-    { message: "its essays aren't newest first, each once", path: ["essays"] }
+    { error: "its essays aren't newest first, each once", path: ["essays"] }
   )
 
 export type CardsIndex = z.infer<typeof CardsIndexSchema>

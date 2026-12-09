@@ -90,6 +90,7 @@ import type { LucideIcon } from "lucide-react"
 import {
   AudioLines,
   BriefcaseBusiness,
+  CalendarClock,
   CircleHelp,
   Clapperboard,
   Cog,
@@ -191,6 +192,7 @@ const MARKS: Readonly<Record<TakeKind, LucideIcon>> = {
   round: Cog,
   interview: MessagesSquare,
   hunch: ShoppingBasket,
+  day: CalendarClock,
   reflection: NotebookPen,
   jobs: BriefcaseBusiness,
   drama: Drama,

@@ -34,6 +34,7 @@ export {
   openKept,
   openRecord,
   quarantine,
+  quarantined,
   readJson,
   removeRecord,
   salvageEntries,

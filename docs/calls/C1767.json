@@ -1,0 +1,18 @@
+{
+  "id": "C1767",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/policy.ts",
+    "apps/www/src/lib/clock/plan.ts"
+  ],
+  "chose": "The hours around an event are one predictor, `around`, with defaults per kind, never a rule per team or per appointment: a game takes 2 h before kickoff and 2 h after, and an appointment 2 h either side or, when its note names a doctor or dentist, the whole day from 08:00 to 22:00. An errand takes only its own time. The owner's worked example, Niner mode (2026-12-06), is the game case.",
+  "options": [
+    "one `around` predictor with defaults per kind",
+    "a Niners-specific rule",
+    "no guess around events"
+  ],
+  "gray": "How much of a day an event takes shapes every plan around one, and no check settles it.",
+  "undo": "Edit `CLOCK_POLICY.around`; the words and spans are policy.",
+  "refs": ["#3703", "#3704"]
+}

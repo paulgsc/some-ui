@@ -363,7 +363,7 @@ export const CallWeekSchema = z.strictObject({
       .int()
       .min(1)
       .max(CALL_VERSION, {
-        message: `newer than this build knows: it draws up to version ${CALL_VERSION}, so publish a newer stage first`,
+        error: `newer than this build knows: it draws up to version ${CALL_VERSION}, so publish a newer stage first`,
       }),
   }),
   /** The days it covers, both included. */
@@ -406,7 +406,7 @@ export const CallIndexSchema = z
       index.weeks.every(
         (week, i) => i === 0 || week.from < (index.weeks[i - 1]?.from ?? "")
       ),
-    { message: "its weeks aren't newest first, each once", path: ["weeks"] }
+    { error: "its weeks aren't newest first, each once", path: ["weeks"] }
   )
 
 export type CallIndex = z.infer<typeof CallIndexSchema>

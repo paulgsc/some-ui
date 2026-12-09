@@ -11,6 +11,7 @@ import {
   formatDay,
   formatTimecode,
 } from "@some-ui/core-utils"
+import { playClockWords } from "@some-ui/game-scenarios"
 
 import type {
   Compartment,
@@ -29,16 +30,23 @@ const takes = (n: number): string => counted(n, "take")
 /**
  * What the kinds' ports say that isn't data (`./kinds`): a week, a
  * teleprompter read, a game named only by its day, the play a bite was
- * matched to or that none was found, a soundbite's start.
+ * matched to or that none was found, a bite home placed in a game by its
+ * time, couldn't, or hasn't yet, a soundbite's start.
  */
 export const ABOUT_WORDS: AboutPortWords = {
   week: (n) => `Week ${String(n)}`,
   read: "Read aloud",
   gameOn: (day) => `A game on ${day}`,
   aGame: "A game",
-  atPlay: (period, clock) =>
-    [period > 4 ? "OT" : `Q${String(period)}`, clock].filter(Boolean).join(" "),
+  atPlay: playClockWords,
   noPlay: "Not matched to a play",
+  placedByTime: "Placed in its game by when it was said",
+  notPlacedYet: "Not placed in a game yet",
+  unplaced: {
+    no_game_in_play: "No game was on when it was said",
+    several_in_play: "Several games were on when it was said",
+  },
+  notPlaced: "Not placed in a game",
   soundbiteFrom: (source) =>
     source === "direct" ? "Recorded on Soundbites" : "Recorded from a lesson",
 }
@@ -197,6 +205,11 @@ export const LIBRARY_WORDS = {
       one: "Something you said to the shop",
       many: "Things you said to the shop",
       line: "What you said you wanted to say, to find it in Korean.",
+    },
+    day: {
+      one: "Your day, said",
+      many: "Your days, said",
+      line: "What you said your day was, for Clock.",
     },
     other: {
       one: "Another kind",

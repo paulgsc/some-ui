@@ -5,8 +5,14 @@
  * exactly what Pages serves. vite.config.ts writes it into
  * `landing/index.html`, the Pages build's `index.html`.
  *
+ * It leads with the work (#3792): each feature a sharp still, its claim, and
+ * the code that proves it or a demo to watch; then the show, every project a
+ * scene at a time, as the extra; then experience, and last what I'm
+ * investigating.
+ *
  * The page reads whole with no script. Its one script (`enhance.ts`, C1422)
- * only enhances the show: the phone's deck turns by a swipe, a face's media
+ * only enhances the show and its demos: a feature's demo plays in place with
+ * controls (C1921), the phone's deck turns by a swipe, a face's media
  * crossfades in over its preview once it can be shown, and a clip plays only
  * while its face is in view. Every card is a picture with its words below
  * it, never over it (C1113). The photo slot holds the mochi, the brand
@@ -36,7 +42,9 @@ import {
   showTimeline,
   tracksOf,
 } from "./timeline.ts"
-import type { GapWords, LandingWords } from "./words.ts"
+import type { Shown, Themed } from "./variants.ts"
+import { DEVICE_QUERY, leadOf, MEDIA_VARIANTS, themedOf } from "./variants.ts"
+import type { FeatureWords, GapWords, LandingWords } from "./words.ts"
 import { LANDING_WORDS } from "./words.ts"
 
 /** Text into HTML, as text: the five characters that could open markup. */
@@ -51,7 +59,7 @@ export function escapeHtml(text: string): string {
 
 const e = escapeHtml
 
-/** A link the page offers; every one leaves for GitHub or mail. */
+/** A link the page offers: to GitHub, to mail, or to the site's own résumé. */
 const link = (label: string, href: string): string =>
   `<a href="${e(href)}">${e(label)}</a>`
 
@@ -59,11 +67,15 @@ const link = (label: string, href: string): string =>
 const mediaSrc = (key: string): string => `${SITE_BASE}${MEDIA_PATH}${e(key)}`
 
 /**
- * A slot's asset as the build carries it: its picture's size, and the key
- * of its tiny preview when the producer made one the build can afford
+ * A slot's asset as the build carries it: its picture's size, a clip's
+ * length, and the key of its tiny preview when the producer made one the build can afford
  * (`PREVIEW_BUDGET`, C1422).
  */
-export type LandingAsset = MediaSize & { readonly preview?: string }
+export type LandingAsset = MediaSize & {
+  readonly preview?: string
+  /** A clip's length, in seconds, read from its file (`mp4Seconds`). */
+  readonly seconds?: number
+}
 
 /** The media the build carries, by key, each with its picture's size when it has one. */
 export type LandingMedia = ReadonlyMap<string, LandingAsset | null>
@@ -90,19 +102,72 @@ const PLACEHOLDER: MediaSize = { width: 4, height: 3 }
 const shape = ({ width, height }: MediaSize): string =>
   `--ar: ${String(width)} / ${String(height)}; --r: ${(width / height).toFixed(4)}`
 
-/** The size of a slot's asset when the build carries it to show. */
-const shown = (media: LandingMedia, key: string): LandingAsset | undefined =>
-  media.get(key) ?? undefined
+/** A slot's media when the build carries it to show: its one file, or its light and dark variants (C1925). */
+const themed = (
+  media: LandingMedia,
+  key: string
+): Themed<LandingAsset> | undefined => themedOf(media, key)
+
+/** The facts of a slot's asset (its size, a clip's length) when the build carries it to show. */
+const shown = (media: LandingMedia, key: string): LandingAsset | undefined => {
+  const t = themed(media, key)
+  return t === undefined ? undefined : leadOf(t).asset
+}
+
+/**
+ * A picture of a slot, `img` drawing its `<img>` from a file: that one, or,
+ * for a slot with variants, a `<picture>` whose dark source the device's
+ * setting picks over the light `<img>`, so only the shown one is fetched
+ * (C1926). The script moves it to a picked theme's (`enhance.ts`).
+ */
+const pictureOf = (
+  t: Themed<LandingAsset>,
+  img: (file: Shown<LandingAsset>) => string
+): string =>
+  t.kind === "one"
+    ? img(t)
+    : `<picture data-themed><source data-variant="dark" media="${DEVICE_QUERY.dark}" srcset="${mediaSrc(t.dark.key)}" width="${String(t.dark.asset.width)}" height="${String(t.dark.asset.height)}" />${img(t.light)}</picture>`
 
 /**
  * A slot's asset, as the background of its picture: a clip plays muted on a
  * loop, inline, with no controls, on every screen (C1064; the owner on
- * #3470); a still just sits there; neither is a control nor read out.
+ * #3470); a still just sits there; neither is a control nor read out. A
+ * clip's two variants are one video's two sources, each for the device's
+ * own setting (C1926); the script moves it to a picked theme's.
  */
-const mediaTag = (key: string, slot: SlotKind): string =>
-  slot === "clip"
-    ? `<video class="media" src="${mediaSrc(key)}" autoplay muted loop playsinline disablepictureinpicture disableremoteplayback preload="metadata" aria-hidden="true"></video>`
-    : `<img class="media" src="${mediaSrc(key)}" alt="" aria-hidden="true" decoding="async" />`
+const mediaTag = (t: Themed<LandingAsset>, slot: SlotKind): string => {
+  if (slot === "still")
+    return pictureOf(
+      t,
+      (f) =>
+        `<img class="media" src="${mediaSrc(f.key)}" alt="" aria-hidden="true" decoding="async" />`
+    )
+  const attrs = `autoplay muted loop playsinline disablepictureinpicture disableremoteplayback preload="metadata" aria-hidden="true"`
+  return t.kind === "one"
+    ? `<video class="media" src="${mediaSrc(t.key)}" ${attrs}></video>`
+    : `<video class="media" data-themed ${attrs}>${MEDIA_VARIANTS.map(
+        (v) =>
+          `<source data-variant="${v}" media="${DEVICE_QUERY[v]}" src="${mediaSrc(t[v].key)}" type="video/mp4" />`
+      ).join("")}</video>`
+}
+
+/** A slot's preview, in the shown variant where both variants have one. */
+const previewTag = (t: Themed<LandingAsset>): string => {
+  const preview = (f: Shown<LandingAsset>): Shown<LandingAsset> | undefined =>
+    f.asset.preview === undefined
+      ? undefined
+      : { key: f.asset.preview, asset: f.asset }
+  const img = (f: Shown<LandingAsset>): string =>
+    `<img src="${mediaSrc(f.key)}" alt="" decoding="async" />`
+  if (t.kind === "one") {
+    const p = preview(t)
+    return p === undefined ? "" : img(p)
+  }
+  const [light, dark] = [preview(t.light), preview(t.dark)]
+  return light === undefined || dark === undefined
+    ? ""
+    : pictureOf({ kind: "pair", light, dark }, img)
+}
 
 /**
  * Where the show moves: a wide screen whose reader allows motion. Every
@@ -148,11 +213,15 @@ const plateBody = (
   media: LandingMedia,
   sample: string
 ): string => {
-  const asset = shown(media, row.key)
+  const t = themed(media, row.key)
   return `${
-    asset === undefined
+    t === undefined
       ? `<div class="plate-card"><span>${e(row.label)}</span></div>`
-      : `<img class="plate-media" src="${mediaSrc(row.key)}" alt="" loading="lazy" decoding="async" width="${String(asset.width)}" height="${String(asset.height)}" />`
+      : pictureOf(
+          t,
+          (f) =>
+            `<img class="plate-media" src="${mediaSrc(f.key)}" alt="" loading="lazy" decoding="async" width="${String(f.asset.width)}" height="${String(f.asset.height)}" />`
+        )
   }
               <figcaption class="plate-caption"><span class="plate-label">${e(row.label)}</span> · ${e(sample)}</figcaption>`
 }
@@ -202,18 +271,14 @@ function dashBand(
  * shape (C1064); on a cube's face the aperture sits whole inside it.
  */
 const screen = (face: ResolvedFace, media: LandingMedia): string => {
-  const asset = shown(media, face.key)
+  const t = themed(media, face.key)
   const card = (more: string): string =>
     `<div class="title-card${more}" aria-hidden="true"><span>${e(face.label)}</span></div>`
-  if (asset === undefined) return card("")
-  return `<div class="aperture" style="${shape(asset)}">
-                  <div class="preview" aria-hidden="true">${
-                    asset.preview === undefined
-                      ? ""
-                      : `<img src="${mediaSrc(asset.preview)}" alt="" decoding="async" />`
-                  }<span class="mark">${SKELETON_GLYPH[face.slot]}</span></div>
+  if (t === undefined) return card("")
+  return `<div class="aperture"${t.kind === "pair" ? " data-themed" : ""} style="${shape(leadOf(t).asset)}">
+                  <div class="preview" aria-hidden="true">${previewTag(t)}<span class="mark">${SKELETON_GLYPH[face.slot]}</span></div>
                   ${card(" title-card--failed")}
-                  ${mediaTag(face.key, face.slot)}
+                  ${mediaTag(t, face.slot)}
                 </div>`
 }
 
@@ -238,12 +303,13 @@ const cubeFace = (
               </div>`
 
 /**
- * Each skeleton's glyph (C1185): a frame with a play mark for a clip, a frame
- * with a sun over hills for a still. Drawn in the theme's ink by the page's
+ * Each skeleton's glyph (C1185): a strip of film for a clip, a frame with a
+ * sun over hills for a still. Neither is a control, so neither draws a play
+ * mark a reader would take for one (#3792, C1922). Drawn in the theme's ink by the page's
  * CSS (`currentColor`).
  */
 const SKELETON_GLYPH: Readonly<Record<SlotKind, string>> = {
-  clip: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><path d="M20 17.5v13l11-6.5z" fill="currentColor"/></svg>`,
+  clip: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><path d="M13 9v30M35 9v30M5 17h8M5 24h8M5 31h8M35 17h8M35 24h8M35 31h8"/></svg>`,
   still: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><circle cx="17" cy="19" r="3.5"/><path d="M8 35l11-11 8 8 5-5 9 9"/></svg>`,
 }
 
@@ -254,13 +320,11 @@ const SKELETON_GLYPH: Readonly<Record<SlotKind, string>> = {
  * take for content.
  */
 const skeletonSlot = (face: ResolvedFace, media: LandingMedia): string => {
-  const preview = shown(media, face.key)?.preview
+  const t = themed(media, face.key)
   return `
           <div class="skeleton" data-skeleton="${face.slot}">
             <div class="skeleton-screen">${
-              preview === undefined
-                ? ""
-                : `<img src="${mediaSrc(preview)}" alt="" decoding="async" />`
+              t === undefined ? "" : previewTag(t)
             }${SKELETON_GLYPH[face.slot]}</div>
             <div class="skeleton-band"><span></span></div>
           </div>`
@@ -513,6 +577,77 @@ function show(
       </div>`
 }
 
+/**
+ * What a feature offers to open (#3792, C1919): the code that proves its
+ * claim, or its demo. A demo with no script is a link to the clip, which
+ * the browser plays with its own controls; with the script (`enhance.ts`)
+ * it plays in place of the still, with controls. A demo the build has no
+ * clip for is left out, never a link to nothing.
+ */
+const featureAction = (
+  action: FeatureWords["actions"][number],
+  media: LandingMedia
+): string => {
+  if (action.kind === "proof")
+    return `<a class="btn" href="${e(action.href)}">${e(action.label)}</a>`
+  const t = themed(media, action.clip)
+  if (t === undefined) return ""
+  const { key, asset } = leadOf(t)
+  // With no script the link opens the light variant; the script plays the
+  // theme's (`enhance.ts`).
+  const dark = t.kind === "pair" ? ` data-dark="${mediaSrc(t.dark.key)}"` : ""
+  return `<a class="btn btn--demo" href="${mediaSrc(key)}" data-demo${dark} data-label="${e(action.clipLabel)}">${e(action.label(asset.seconds === undefined ? null : Math.round(asset.seconds)))}</a>`
+}
+
+/**
+ * A project the landing leads with (#3792): one sharp still in its own
+ * shape, said to be sample data, and beside it the claim in lines that stay
+ * put, and what to open to check it. A still the build doesn't carry shows
+ * its note on a card in its place.
+ */
+const feature = (
+  f: FeatureWords,
+  media: LandingMedia,
+  sample: string
+): string => {
+  const t = themed(media, f.picture.still)
+  const size = t === undefined ? undefined : leadOf(t).asset
+  const wide = (size ?? PLACEHOLDER).width > (size ?? PLACEHOLDER).height
+  const actions = f.actions.map((a) => featureAction(a, media)).join("")
+  return `
+        <article class="feature feature--${wide ? "wide" : "tall"}" data-feature="${f.id}">
+          <figure class="feature-pic">
+            <div class="pic" style="${shape(size ?? PLACEHOLDER)}">${
+              t === undefined
+                ? `
+              <div class="title-card"><span>${e(f.picture.note)}</span></div>`
+                : `
+              ${pictureOf(
+                t,
+                (still) =>
+                  `<img class="still" src="${mediaSrc(still.key)}" alt="${e(f.picture.alt)}" width="${String(still.asset.width)}" height="${String(still.asset.height)}" decoding="async" />`
+              )}`
+            }
+            </div>
+            <figcaption class="feature-note">${e(f.picture.note)} · ${e(sample)}</figcaption>
+          </figure>
+          <div class="feature-copy">
+            <p class="kicker">${e(f.kicker)}</p>
+            <h3>${e(f.title)}</h3>${f.lines
+              .map(
+                (line) => `
+            <p>${e(line)}</p>`
+              )
+              .join("")}${
+              actions === ""
+                ? ""
+                : `
+            <p class="feature-actions">${actions}</p>`
+            }
+          </div>
+        </article>`
+}
+
 /** The gap's drawn visual, by gap: what the still will show, drawn. */
 const GAP_DRAWING: Readonly<Record<GapWords["id"], string>> = {
   "page-filter": `<div class="drawing drawing--filter" aria-hidden="true"><div class="page light"><span class="part"></span></div><div class="page dark"><span class="part white"></span></div></div>`,
@@ -524,13 +659,14 @@ const GAP_DRAWING: Readonly<Record<GapWords["id"], string>> = {
  * carries one) in its own shape, and its words below it.
  */
 const gapCard = (g: GapWords, media: LandingMedia): string => {
-  const size = shown(media, g.visual)
+  const t = themed(media, g.visual)
+  const size = t === undefined ? undefined : leadOf(t).asset
   return `
         <article class="card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}">
           <div class="pic">
             ${
-              size !== undefined
-                ? mediaTag(g.visual, "still")
+              t !== undefined
+                ? mediaTag(t, "still")
                 : `${GAP_DRAWING[g.id]}
             <p class="note">${e(g.visualNote)}</p>`
             }
@@ -554,14 +690,18 @@ export const PHOTO = "photo/portrait.webp"
 const hug = (mochi: LandingMochi, words: LandingWords): string =>
   `<button type="button" class="hug" aria-label="${e(words.hug)}"><span class="hug-body">${mochi.svg}</span><span class="hug-heart" aria-hidden="true">${mochi.heart}</span></button>`
 
-/** Every asset key the landing's slots name: the photo, each face, each still. */
-export function landingMediaKeys(
+/** Every asset key the landing's slots name: the photo, each feature's still and demo, each face, each still. */
+export function landingSlotKeys(
   words: LandingWords = LANDING_WORDS,
   episodes: ReadonlyArray<ResolvedEpisode> = []
 ): ReadonlyArray<string> {
   return [
     ...new Set([
       PHOTO,
+      ...words.features.flatMap((f) => [
+        f.picture.still,
+        ...f.actions.flatMap((a) => (a.kind === "demo" ? [a.clip] : [])),
+      ]),
       ...showMediaKeys(episodes),
       ...words.gaps.map((g) => g.visual),
     ]),
@@ -655,6 +795,7 @@ export function renderLanding(
           <p class="role">${e(words.role + where)}</p>
           <div class="contact">
             <a class="btn" href="resume.pdf">${e(words.resume)}</a>
+            ${link(words.resumePage, "resume/")}
             ${link(profile.email, `mailto:${profile.email}`)}
             ${link(profile.github, `https://${profile.github}`)}
           </div>
@@ -664,10 +805,14 @@ export function renderLanding(
     <main>
       <p class="lede">${e(words.lede)}</p>
       <h2 class="section-title">${e(words.projectsTitle)}</h2>
+      <div class="features">${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
+      </div>${
+        episodes.length === 0
+          ? ""
+          : `
+      <h2 class="section-title">${e(words.showTitle)}</h2>`
+      }
 ${show(episodes, media, words.rowSample)}
-      <h2 class="section-title">${e(words.gapsTitle)}</h2>
-      <div class="grid gaps">${words.gaps.map((g) => gapCard(g, media)).join("")}
-      </div>
       <div class="two">
         <section aria-labelledby="h-exp">
           <h2 id="h-exp">${e(words.experienceTitle)}</h2>${jobs}
@@ -678,6 +823,9 @@ ${show(episodes, media, words.rowSample)}
           <h2>${e(words.educationTitle)}</h2>
           ${education}
         </section>
+      </div>
+      <h2 class="section-title">${e(words.gapsTitle)}</h2>
+      <div class="grid gaps">${words.gaps.map((g) => gapCard(g, media)).join("")}
       </div>
       <footer>${e(words.footerKeeps)}</footer>
     </main>`

@@ -1,5 +1,6 @@
 /**
- * Jobs › Record: every pick taken, what came of it, and today's decisions
+ * Jobs › Record: every pick taken and every application read from a
+ * confirmation email, what came of each, and today's decisions
  * on their way to the morning run, the card wearing where they are
  * (`./applications`).
  */
@@ -25,6 +26,8 @@ import {
 export const JobsRecord = (): JSX.Element => {
   const { state } = useJobs()
   const applications = applicationsOf(state)
+  const taken = applications.filter((a) => a.via === "pick").length
+  const mailed = applications.length - taken
   const debriefs = state.log.flatMap((e) => (e.type === "debrief" ? [e] : []))
   const passed = state.log.filter((e) => e.type === "passed").length
   const minutes = median(
@@ -38,11 +41,11 @@ export const JobsRecord = (): JSX.Element => {
       <section className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-sm tabular-nums">
         <span className="text-muted-foreground">Taken · passed</span>
         <span className="text-right">
-          {applications.length} · {passed}
+          {taken} · {passed}
         </span>
         <span className="text-muted-foreground">Applied</span>
         <span className="text-right">
-          {debriefs.filter((d) => d.result === "submitted").length}
+          {debriefs.filter((d) => d.result === "submitted").length + mailed}
         </span>
         <span className="text-muted-foreground">Median minutes</span>
         <span className="text-right">

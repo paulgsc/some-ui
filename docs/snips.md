@@ -39,6 +39,14 @@ request, and CI Gate does not need it. It photographs two surfaces:
   so the live public data the app reads by design (Studio's asks from
   GitHub, the clips index) never loads into a picture, on either build.
 
+  The emulator draws with ANGLE over SwiftShader (`-gpu swangle_indirect`).
+  Under `swiftshader_indirect` it wrapped theme colours outside sRGB instead
+  of clamping them, so Mochi's cream (red 255.84) came out cyan (CAP1,
+  #3792). After it photographs, `apps/www/scripts/snips-wrapped.ts` reads
+  every picture and its walks for the colour each such token becomes when
+  wrapped (`apps/www/src/lib/snips/wrapped.ts`). A picture where one covers
+  0.5% or more fails the run, so the bundle never takes it.
+
 - **`web`:** the viewer's build, at `desktop` (1440×900) and `phone`
   (412×915 at 2×). `apps/www/tests/snips/web.spec.ts` walks it. It is the
   `snips` profile (`apps/www/build.profiles.ts`), built by this capture only

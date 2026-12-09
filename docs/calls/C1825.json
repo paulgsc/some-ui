@@ -1,0 +1,20 @@
+{
+  "id": "C1825",
+  "made": "2026-12-07",
+  "by": "claude",
+  "moves": "C1824",
+  "paths": [
+    "apps/www/src/lib/voice-home/model.ts",
+    "apps/www/src/lib/home-link/voice-copy.ts",
+    "apps/www/src/lib/home-link/words.ts"
+  ],
+  "chose": "A voice note home refused stays listed in Settings for good, even once deleted where it was recorded, with words that say so; nothing on the phone clears the line. Try again marks it to go once its store offers it again, and sets it back when no store lists it or has its recording.",
+  "options": [
+    "keep every refusal listed, said plainly, and leave a way to clear the line to the owner (chosen)",
+    "forget a refusal once no store lists its note, taken for a delete; reviewed and refused, since Studio, Rust week lines and a reflection still saving list a note only once read, which re-sent refused notes unasked",
+    "a control to clear a refusal's line, a new path the coordinator ruled out for GWB23"
+  ],
+  "gray": "C1824 pointed to deleting a note where it was recorded as the way to remove it, which assumed the line went with it; no store says reliably that a note was deleted, so the line stays, and how the owner clears it is theirs to say.",
+  "undo": "A control that clears a refusal's line, as a call that moves this one with the owner's word; or a per-store word that a note was deleted, read by the copy pass.",
+  "refs": ["#3722", "#2074"]
+}

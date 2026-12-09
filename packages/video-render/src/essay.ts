@@ -624,7 +624,7 @@ export const EssaySchema = z.strictObject({
       .int()
       .min(1)
       .max(ESSAY_VERSION, {
-        message: `newer than this build knows: it draws up to version ${ESSAY_VERSION}, so publish a newer stage first`,
+        error: `newer than this build knows: it draws up to version ${ESSAY_VERSION}, so publish a newer stage first`,
       }),
   }),
   /** The week it answers: its id and days, both included. */

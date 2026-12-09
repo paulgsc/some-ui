@@ -14,7 +14,7 @@ import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answ
 import { whenSaid } from "@/lib/journey"
 import { OFFLINE_SET_WORDS } from "@/lib/session-reflection/policy"
 import type { How, Where } from "@/lib/sharing-marks"
-import type { Unsendable } from "@/lib/voice-home/model"
+import type { Unsendable, VoiceRefusal } from "@/lib/voice-home/model"
 import { NO_ROOM } from "@/lib/voice-home/model"
 
 import type { ClearEnd } from "./clear"
@@ -214,6 +214,26 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     clash: null,
     unread: null,
   },
+  clock: {
+    markLabel: "Where Clock's record is kept",
+    title: "Clock and home",
+    rows: [
+      {
+        kind: "clock",
+        label: "What you told Clock, and each plan it made",
+        one: "entry",
+        many: "entries",
+      },
+    ],
+    waits: waits("entry", "entries"),
+    phoneOnly: `Clock's record is only on this phone. ${PAIR}`,
+    partly:
+      "Some of Clock's record is on home. What you tell Clock stays on this phone until it is paired again.",
+    footnote:
+      "Each thing you tell Clock (what you were doing, an hour you skipped and why, a shift or an appointment) and each plan it made for a day goes to home, which keeps it for good. A correction is kept beside what it corrects. This phone keeps its own copy of all of it.",
+    clash: null,
+    unread: null,
+  },
 }
 
 /** The words every lane's sheet shares. */
@@ -230,6 +250,60 @@ export function unsentLines({ gone }: Unsendable): Array<string> {
   return [
     `${counted(gone, "voice note")} ${one ? "isn't" : "aren't"} on this phone any more, so ${one ? "it" : "they"} can't go to home.`,
   ]
+}
+
+/**
+ * The voice notes home will never take, as Settings lists them (GWB23): what
+ * each is, when it was recorded, why in the person's terms (home's own words
+ * stay off the screen), and what can be done: try again, or delete it where
+ * it was recorded. Nothing here deletes.
+ */
+export const REFUSED = {
+  title: "Voice notes home didn't take",
+  kinds: {
+    reflection: "A reflection",
+    jobs: "A Jobs note",
+    scene: "An ask for the next scene",
+    game: "A game bite",
+    studio: "A Studio recording",
+    soundbite: "A soundbite",
+    lens: "A grammar line read aloud",
+    leetype: "A LeetType answer",
+    "rust-round": "A Rust Rounds answer",
+    interview: "An interview answer",
+    hunch: "A hunch",
+    day: "Your day, said for Clock",
+  },
+  /** A refusal an earlier build kept, without the note it was. */
+  unknownKind: "A voice note",
+  because: {
+    gone: "its copy for home wasn't on this phone.",
+    "too-long": "it's longer than home keeps.",
+    "other-recording": "home keeps another recording under its name.",
+    fields: "home couldn't read what it's about.",
+  },
+  /** An earlier build's refusal, or a kind this build doesn't know. */
+  unknownBecause: "home didn't take it.",
+  tryAgain: "Try again",
+  /** Tried again: it goes once its recording is copied for home again. */
+  retrying: "Goes again with the next send.",
+  remove:
+    "Each stays listed here. To remove a recording for good, delete it where you recorded it.",
+} as const
+
+/** One refused note's line: what it is, when it was recorded, and why. */
+export function refusedLine(refusal: VoiceRefusal): string {
+  const what =
+    refusal.note === undefined
+      ? REFUSED.unknownKind
+      : REFUSED.kinds[refusal.note.of]
+  const at = Date.parse(refusal.note?.at ?? "")
+  const when = Number.isNaN(at) ? "" : ` recorded ${lookedAt(at)}`
+  const why =
+    refusal.because === undefined
+      ? REFUSED.unknownBecause
+      : REFUSED.because[refusal.because]
+  return `${what}${when}: ${why}`
 }
 
 /** Settings' Home server block, once paired: what goes, and when. */
@@ -257,6 +331,7 @@ export const KEPT_ON_HOME = {
     voice: "Voice notes",
     "rust-rounds": "Rust Rounds",
     "app-events": "How each recording ended",
+    clock: "Clock",
   } satisfies Record<LaneId, string>,
   neverTitle: "Never sent",
   never: [
@@ -281,6 +356,7 @@ export const KEPT_ON_HOME = {
     voice: "Settings",
     "rust-rounds": "Rust Rounds",
     "app-events": "Settings",
+    clock: "Clock",
   } satisfies Record<LaneId, string>,
 } as const
 

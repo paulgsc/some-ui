@@ -1,0 +1,18 @@
+{
+  "id": "C1884",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:crates/db/clock/src/heard.rs",
+    "server:apps/servers/file_host/src/handlers/voice.rs"
+  ],
+  "chose": "Each heard row is {id, words, row: span|shift|practice|check-in, ...its fields}, an absent from or until omitted; ids number the rows from 1 in what was said; the read answers {state: waiting} | {state: heard, rows, unread} | {state: unheard, verdict, reasons}.",
+  "options": [
+    "a flat row with a row tag and its fields",
+    "a nested {id, words, row: {...}}",
+    "one array of rows and unread clauses interleaved"
+  ],
+  "gray": "The spec fixed the union and the three states, not their JSON; a flat tag is the spelling the session chose (as the phone's Cell does with k), and no check settles it.",
+  "undo": "Change the serde attributes on Heard, DayRow and DayHeard with the phone's contract case.",
+  "refs": ["#3712"]
+}

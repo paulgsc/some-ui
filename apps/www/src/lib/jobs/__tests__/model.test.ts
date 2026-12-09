@@ -1,16 +1,29 @@
 import { describe, expect, it } from "vitest"
 
 import type { Course } from "@/lib/jobs/course"
-import { applicationsOf, courseOf } from "@/lib/jobs/course"
+import {
+  applicationsOf,
+  courseOf,
+  standingAnswers,
+  waitingReplies,
+  waitsOnYou,
+} from "@/lib/jobs/course"
 import { kitOf } from "@/lib/jobs/digests"
 import type {
   Draft,
+  JobEvent,
   JobsState,
   Outcome,
   PickRef,
   VoiceNote,
 } from "@/lib/jobs/model"
-import { DIGESTS_KEPT, EMPTY, RUNS_KEPT, step } from "@/lib/jobs/model"
+import {
+  DIGESTS_KEPT,
+  EMPTY,
+  MAX_ANSWER_NOTE,
+  RUNS_KEPT,
+  step,
+} from "@/lib/jobs/model"
 import { untouchedReported } from "@/lib/jobs/sent"
 import {
   decisionOf,
@@ -19,6 +32,7 @@ import {
   standingOf,
   timedMinutes,
 } from "@/lib/jobs/standing"
+import { EventSchema } from "@/lib/jobs/stored"
 import { draftVoice, formTakes, pickOwner } from "@/lib/jobs/voice-forms"
 
 import { digest, OPENED_AT, run } from "./fixture"
@@ -40,7 +54,8 @@ function record(state: JobsState, event: Draft): JobsState {
     event,
     stamp: {
       id: `e${n}`,
-      at: `2026-10-18T15:${String(n).padStart(2, "0")}:00Z`,
+      // A second apart, from 15:00, so a long file never runs out of minutes.
+      at: new Date(Date.UTC(2026, 9, 18, 15, 0, n)).toISOString(),
     },
   })
 }
@@ -398,7 +413,7 @@ describe("progressOf", () => {
       kind: "done",
       result: "submitted",
     })
-    expect(applicationsOf(state).map((a) => a.pick.id)).toEqual([SW.id])
+    expect(applicationsOf(state).map((a) => a.key)).toEqual([`${DAY}/${SW.id}`])
     expect(progressOf(state, DAY, AD.id)).toEqual({ kind: "open", step: 0 })
 
     // Passed, then taken again: a new attempt, which the old debrief isn't.
@@ -453,6 +468,67 @@ describe("courseOf", () => {
     })
   })
 
+  it("reads two outcomes of one day by when each happened", () => {
+    // I record an interview in the evening; the morning's rejection home
+    // read from mail reaches the phone after it.
+    const interview = step(debriefed("submitted"), {
+      type: "record",
+      event: {
+        type: "outcome",
+        fingerprint: SW.fingerprint,
+        event: "interview",
+        on: "2026-10-21",
+        note: "",
+      },
+      stamp: { id: "evening", at: "2026-10-21T20:00:00Z" },
+    })
+    const late = step(interview, {
+      type: "home-record",
+      whole: false,
+      events: [
+        {
+          id: "mail-2",
+          at: "2026-10-21T08:00:00Z",
+          type: "outcome",
+          fingerprint: SW.fingerprint,
+          event: "rejected",
+          on: "2026-10-21",
+          note: "A rejection by email",
+          source: "mail",
+        },
+      ],
+    })
+    expect(course(late, "2026-10-22")).toMatchObject({
+      kind: "waiting",
+      reached: "interview",
+    })
+  })
+
+  it("reads outcomes by the day each happened, not when the phone heard of it", () => {
+    const interview = heard(debriefed("submitted"), "interview", "2026-10-22")
+    // Home read an older rejection from mail, and the phone hears of it later.
+    const late = step(interview, {
+      type: "home-record",
+      whole: false,
+      events: [
+        {
+          id: "mail-1",
+          at: "2026-10-23T09:00:00.000Z",
+          type: "outcome",
+          fingerprint: SW.fingerprint,
+          event: "rejected",
+          on: "2026-10-21",
+          note: "A rejection by email",
+          source: "mail",
+        },
+      ],
+    })
+    expect(course(late, "2026-10-23")).toMatchObject({
+      kind: "waiting",
+      reached: "interview",
+    })
+  })
+
   it("leaves out outcomes dated before it was sent: they answered an earlier attempt", () => {
     const earlier = heard(debriefed("submitted"), "rejected", "2026-10-17")
     expect(course(earlier)).toMatchObject({ kind: "waiting", reached: null })
@@ -465,6 +541,7 @@ describe("courseOf", () => {
       since: DAY,
       reached: null,
       next: ["viewed", "reply", "screen", "interview", "offer", "rejected"],
+      owed: null,
     })
     expect(course(sent, "2026-11-17")).toMatchObject({
       next: expect.arrayContaining(["no-reply-30d"]),
@@ -481,11 +558,13 @@ describe("courseOf", () => {
         "no-reply-30d",
       ],
     })
-    expect(course(heard(viewed, "screen"), "2026-11-17")).toEqual({
+    const screened = heard(viewed, "screen")
+    expect(course(screened, "2026-11-17")).toEqual({
       kind: "waiting",
       since: DAY,
       reached: "screen",
       next: ["interview", "offer", "rejected"],
+      owed: { id: applicationsOf(screened)[0].outcomes[1].id, event: "screen" },
     })
   })
 
@@ -510,6 +589,71 @@ describe("courseOf", () => {
     expect(course(back)).toMatchObject({ kind: "waiting", reached: "screen" })
   })
 
+  it("waits on me until I say I did my part, and again once they answer", () => {
+    const screened = heard(debriefed("submitted"), "screen")
+    const [screen] = applicationsOf(screened)[0].outcomes
+    expect(waitsOnYou(course(screened))).toBe("screen")
+    expect(
+      record(screened, { type: "answered", outcomeId: "nope", answer: "done" })
+    ).toBe(screened)
+    const done = record(screened, {
+      type: "answered",
+      outcomeId: screen.id,
+      answer: "done",
+    })
+    expect(course(done)).toMatchObject({ reached: "screen", owed: null })
+    expect(waitsOnYou(course(done))).toBeNull()
+    // The interview they write back with waits on me again.
+    const asked = heard(done, "interview", "2026-10-31")
+    expect(waitsOnYou(course(asked))).toBe("interview")
+    // A reply after a screen I answered waits on me again, as a reply.
+    const wrote = heard(done, "reply", "2026-10-30")
+    expect(waitsOnYou(course(wrote))).toBe("reply")
+    expect(course(wrote)).toMatchObject({ reached: "screen" })
+    // An offer waits on my answer until I give it.
+    const offered = heard(asked, "offer", "2026-11-02")
+    const offer = applicationsOf(offered)[0].outcomes.at(-1)
+    expect(waitsOnYou(course(offered))).toBe("offer")
+    expect(
+      waitsOnYou(
+        course(
+          record(offered, {
+            type: "answered",
+            outcomeId: offer?.id ?? "",
+            answer: "done",
+          })
+        )
+      )
+    ).toBeNull()
+    // A rejection after a screen ends it: nothing waits on me.
+    expect(
+      waitsOnYou(course(heard(screened, "rejected", "2026-10-30")))
+    ).toBeNull()
+    // A viewing or a rejection never waits on me, so neither can be answered.
+    const viewed = heard(debriefed("submitted"), "viewed")
+    const [view] = applicationsOf(viewed)[0].outcomes
+    expect(course(viewed)).toMatchObject({ owed: null })
+    expect(
+      record(viewed, { type: "answered", outcomeId: view.id, answer: "done" })
+    ).toBe(viewed)
+  })
+
+  it("keeps an answer's own words within what home takes", () => {
+    const screened = heard(debriefed("submitted"), "screen")
+    const [screen] = applicationsOf(screened)[0].outcomes
+    const answer = (note: string): JobsState =>
+      record(screened, {
+        type: "answered",
+        outcomeId: screen.id,
+        answer: "no-go",
+        reason: "timing",
+        note,
+      })
+    expect(answer("x".repeat(MAX_ANSWER_NOTE + 1))).toBe(screened)
+    // Counted by code points, as home counts: 500 emoji fit.
+    expect(answer("🙂".repeat(MAX_ANSWER_NOTE))).not.toBe(screened)
+  })
+
   it("ends on a rejection, a silence or an offer, until a later outcome says otherwise", () => {
     const screened = heard(debriefed("submitted"), "screen")
     const rejected = heard(screened, "rejected", "2026-10-30")
@@ -520,8 +664,9 @@ describe("courseOf", () => {
       on: "2026-10-30",
       reached: "screen",
       next: ["interview", "offer"],
+      owed: null,
     })
-    expect(course(heard(rejected, "interview"))).toMatchObject({
+    expect(course(heard(rejected, "interview", "2026-10-31"))).toMatchObject({
       kind: "waiting",
       reached: "interview",
     })
@@ -578,7 +723,7 @@ describe("an archived pick, as an earlier phone recorded it", () => {
     state = record(state, { type: "archived", ...ref(AD) })
     expect(progressOf(state, DAY, AD.id)).toEqual({ kind: "archived" })
     expect(openOf(state, DAY).map((o) => o.pick.id)).toEqual([SW.id])
-    expect(applicationsOf(state).map((a) => a.pick.id)).toEqual([SW.id])
+    expect(applicationsOf(state).map((a) => a.key)).toEqual([`${DAY}/${SW.id}`])
 
     state = record(state, { type: "taken", ...ref(AD) })
     expect(progressOf(state, DAY, AD.id)).toEqual({ kind: "open", step: 2 })
@@ -821,5 +966,225 @@ describe("digests home holds (fetched)", () => {
     })
     expect(untouchedReported(state, DAY)).toBe(true)
     expect(untouchedReported(state, "2026-10-19")).toBe(false)
+  })
+})
+
+describe("what home read from mail beyond a reply (C1940, C1942)", () => {
+  const dayOf = (at: Date): string => at.toISOString().slice(0, 10)
+  const APPLIED: JobEvent = {
+    id: "mail-a1",
+    at: "2026-10-19T18:00:00Z",
+    type: "applied",
+    fingerprint: "acme|data analyst|remote",
+    company: "Acme",
+    title: "Data Analyst",
+    location: "Remote",
+    board: "indeed",
+    on: "2026-10-19",
+    note: "Applied, by email",
+    source: "mail",
+  }
+  const WAITING: JobEvent = {
+    id: "mail-w1",
+    at: "2026-10-20T18:00:00Z",
+    type: "mail-waiting",
+    company: "Bland",
+    event: "interview",
+    on: "2026-10-20",
+    note: "An interview asked for by email",
+    source: "mail",
+  }
+  const fromHome = (
+    state: JobsState,
+    events: ReadonlyArray<JobEvent>
+  ): JobsState => step(state, { type: "home-record", whole: false, events })
+
+  it("lists an application read from a confirmation, sent the day it was, beside the picks", () => {
+    const state = fromHome(record(opened, { type: "taken", ...ref() }), [
+      APPLIED,
+    ])
+    const [mailed, picked] = applicationsOf(state)
+    expect(mailed).toMatchObject({
+      via: "mail",
+      key: "mail/mail-a1",
+      company: "Acme",
+      title: "Data Analyst",
+      board: "indeed",
+      day: "2026-10-19",
+    })
+    expect(picked.via).toBe("pick")
+    expect(courseOf(state, mailed, "2026-10-20", dayOf)).toEqual({
+      kind: "waiting",
+      since: "2026-10-19",
+      reached: null,
+      next: ["viewed", "reply", "screen", "interview", "offer", "rejected"],
+      owed: null,
+    })
+  })
+
+  it("matches a later reply to it by fingerprint, as to a pick", () => {
+    const state = fromHome(EMPTY, [
+      APPLIED,
+      {
+        id: "mail-r1",
+        at: "2026-10-21T18:00:00Z",
+        type: "outcome",
+        fingerprint: "acme|data analyst|remote",
+        event: "screen",
+        on: "2026-10-21",
+        note: "A screen or an assessment by email that waits on you",
+        source: "mail",
+      },
+    ])
+    const [mailed] = applicationsOf(state)
+    expect(courseOf(state, mailed, "2026-10-22", dayOf)).toMatchObject({
+      kind: "waiting",
+      reached: "screen",
+    })
+  })
+
+  it("lists one the phone also took once, as the pick", () => {
+    const state = fromHome(record(opened, { type: "taken", ...ref() }), [
+      { ...APPLIED, fingerprint: SW.fingerprint },
+    ])
+    expect(applicationsOf(state).map((a) => a.via)).toEqual(["pick"])
+  })
+
+  it("lists one read from mail when the pick of its posting was passed", () => {
+    const passed = record(record(opened, { type: "taken", ...ref() }), {
+      type: "passed",
+      ...ref(),
+      reasons: [],
+      note: "",
+      voice: [],
+    })
+    const state = fromHome(passed, [
+      { ...APPLIED, fingerprint: SW.fingerprint },
+    ])
+    expect(applicationsOf(state).map((a) => a.via)).toEqual(["mail"])
+  })
+
+  it.each([APPLIED, WAITING])(
+    "never lets the phone draft $type: only home records it",
+    ({ id: _id, at: _at, ...draft }) => {
+      expect(record(EMPTY, draft)).toBe(EMPTY)
+    }
+  )
+
+  it("lists a reply that waits, and takes no withdrawal of it: answering is another event", () => {
+    const state = fromHome(EMPTY, [WAITING])
+    expect(waitingReplies(state.log).map((w) => w.id)).toEqual(["mail-w1"])
+    const withdrawn = record(state, {
+      type: "outcome-withdrawn",
+      outcomeId: "mail-w1",
+    })
+    expect(withdrawn).toBe(state)
+    expect(applicationsOf(state)).toEqual([])
+  })
+
+  it("keeps a reply that waits until I say I did my part, and takes a later answer", () => {
+    const state = fromHome(EMPTY, [WAITING])
+    const done = record(state, {
+      type: "answered",
+      outcomeId: "mail-w1",
+      answer: "done",
+    })
+    expect(waitingReplies(done.log)).toEqual([])
+    expect(done.log.map((e) => e.id)).toContain("mail-w1")
+    // A reply is never taken back; a later answer is kept, and the newest stands.
+    expect(
+      record(done, { type: "outcome-withdrawn", outcomeId: "mail-w1" })
+    ).toBe(done)
+    const go = record(done, {
+      type: "answered",
+      outcomeId: "mail-w1",
+      answer: "go",
+    })
+    expect(standingAnswers(go.log).get("mail-w1")?.answer).toBe("go")
+  })
+})
+
+describe("an answer (`answered`, #3789)", () => {
+  const stamp = { id: "a1", at: "2026-10-20T10:00:00.000Z" }
+  const base = { ...stamp, type: "answered", outcomeId: "o1" } as const
+
+  /** A log holding a screen, then `answers` given to it, in order. */
+  const answeredLog = (
+    ...answers: ReadonlyArray<Record<string, unknown>>
+  ): ReadonlyArray<JobEvent> =>
+    [
+      {
+        id: "o1",
+        at: "2026-10-19T10:00:00.000Z",
+        type: "outcome",
+        fingerprint: "f",
+        event: "screen",
+        on: "2026-10-19",
+        note: "",
+      },
+      ...answers.map((a) => ({ ...base, ...a })),
+    ].map((e) => EventSchema.parse(e))
+
+  it("lets the newest answer stand, by when it was given and then by id, keeping every one", () => {
+    const log = answeredLog(
+      { id: "a1", at: "2026-10-20T10:00:00.000Z", answer: "go" },
+      {
+        id: "a2",
+        at: "2026-10-21T10:00:00.000Z",
+        answer: "no-go",
+        reason: "interview",
+      }
+    )
+    expect(standingAnswers(log).get("o1")).toMatchObject({
+      id: "a2",
+      answer: "no-go",
+      reason: "interview",
+    })
+    // Heard out of order, the newest still stands.
+    expect(standingAnswers([...log].reverse()).get("o1")?.id).toBe("a2")
+    // The same instant: the greater id stands.
+    const tied = answeredLog(
+      { id: "a9", at: "2026-10-20T10:00:00.000Z", answer: "go" },
+      { id: "a3", at: "2026-10-20T10:00:00.000Z", answer: "done" }
+    )
+    expect(standingAnswers(tied).get("o1")?.id).toBe("a9")
+  })
+
+  it("lets no answer stand for an outcome taken back, while keeping it", () => {
+    const log = [
+      ...answeredLog({ answer: "done" }),
+      EventSchema.parse({
+        id: "w1",
+        at: "2026-10-22T10:00:00.000Z",
+        type: "outcome-withdrawn",
+        outcomeId: "o1",
+      }),
+    ]
+    expect(standingAnswers(log).size).toBe(0)
+    expect(log.some((e) => e.type === "answered")).toBe(true)
+  })
+
+  it("reads each of done, go and no-go as home keeps them", () => {
+    for (const event of [
+      { ...base, answer: "done" },
+      { ...base, answer: "go", readiness: "unsure" },
+      { ...base, answer: "go" },
+      { ...base, answer: "no-go", reason: "interview", note: "Not ready yet" },
+    ]) {
+      expect(EventSchema.parse(event)).toEqual(event)
+    }
+  })
+
+  it("refuses a no-go that says no why, and an answer it doesn't know", () => {
+    expect(EventSchema.safeParse({ ...base, answer: "no-go" }).success).toBe(
+      false
+    )
+    expect(
+      EventSchema.safeParse({ ...base, answer: "no-go", reason: "bored" })
+        .success
+    ).toBe(false)
+    expect(EventSchema.safeParse({ ...base, answer: "maybe" }).success).toBe(
+      false
+    )
   })
 })

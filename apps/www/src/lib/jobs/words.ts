@@ -10,11 +10,13 @@ import {
   counted,
   formatDay,
   formatMonth,
+  listed,
 } from "@some-ui/core-utils"
-import type { Track } from "@some-ui/job-desk"
+import type { Board, Track, WaitingOutcome } from "@some-ui/job-desk"
 import { LAPSE_DAYS } from "@some-ui/job-desk"
 
-import type { Course } from "./course"
+import type { Application, Course } from "./course"
+import { waitsOnYou } from "./course"
 import type {
   DebriefResult,
   FrictionChip,
@@ -326,6 +328,84 @@ export const takeBackWhy =
 
 export const takeBack = "Take it back"
 
+/** Where an application read from a confirmation email was sent. */
+export const boardLabels: Readonly<Record<Board, string>> = {
+  indeed: "Indeed",
+  linkedin: "LinkedIn",
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  ashby: "Ashby",
+  workday: "Workday",
+  other: "a careers page",
+}
+
+/**
+ * The line under an application's title: its company and day, and for one
+ * read from a confirmation email, where it was sent ("Acme · Dec 7 · sent
+ * through Indeed, recorded from its email").
+ */
+export function applicationLine(a: Application): string {
+  const where =
+    a.via === "mail"
+      ? ` · sent through ${boardLabels[a.board]}, recorded from its email`
+      : ""
+  return `${a.company} · ${a.day}${where}`
+}
+
+/** Why a reply that waits names only a company: it matched no job here. */
+export const inboxWaitsWhy =
+  "It named no job I could match. The email is still in your inbox."
+
+/** One reply that waits: "Acme asked for an interview, Dec 7". */
+export const inboxWaitSays = (
+  company: string,
+  event: WaitingOutcome,
+  on: string
+): string => `${company} ${inboxWaitAsks[event]}, ${formatDay(on)}`
+
+const inboxWaitAsks: Readonly<Record<WaitingOutcome, string>> = {
+  reply: "wrote back",
+  screen: "asked for a screen or an assessment",
+  interview: "asked for an interview",
+  offer: "made an offer",
+}
+
+/** Says I did my part on what an application waits on me for (`answered`). */
+export const didMyPart = "I’ve done my part"
+
+export const didMyPartAsk = (company: string): string =>
+  `Done your part for ${company}?`
+
+export const didMyPartWhy =
+  "It leaves Waits on you until they write again. It stays in the record."
+
+/** Today's first section while any application waits on me (JOBMAIL-FIRST). */
+export const waitsOnYouHeading = "Waits on you"
+
+/** "1 job", "2 replies", "1 job and 1 reply": what waits, named truly. */
+function waitingOnes(jobs: number, replies: number): string {
+  return listed([
+    ...(jobs > 0 ? [counted(jobs, "job")] : []),
+    ...(replies > 0 ? [counted(replies, "reply", "replies")] : []),
+  ])
+}
+
+const waits = (n: number): string => (n === 1 ? "waits" : "wait")
+
+export const waitsOnYouFirst = (jobs: number, replies: number): string =>
+  `${waitingOnes(jobs, replies)} ${waits(jobs + replies)} on you. Answer ${jobs + replies === 1 ? "it" : "them"} before picking new jobs.`
+
+/** Said over Today when something waits on me that wasn't when it opened (C1961). */
+export const waitsOnYouNow = (jobs: number, replies: number): string =>
+  `${waitingOnes(jobs, replies)} now ${waits(jobs + replies)} on you.`
+
+export const showWaiting = (n: number): string =>
+  n === 1 ? "Show it" : "Show them"
+
+/** Opens, or closes, today's picks behind what waits on me. */
+export const onToNewPicks = (open: boolean): string =>
+  open ? "Hide new picks" : "Go on to new picks"
+
 /** The badge on an application's card under Record: where it stands. */
 export function courseBadge(course: Course): string {
   switch (course.kind) {
@@ -349,8 +429,26 @@ export function courseBadge(course: Course): string {
   }
 }
 
+/** What an application waits on its owner for, said on its card. */
+const waitsOnYouSays: Readonly<
+  Record<NonNullable<ReturnType<typeof waitsOnYou>>, string>
+> = {
+  reply: "They wrote back, and the next step is yours.",
+  screen: "A screen or an assessment waits on you.",
+  interview: "An interview waits on you.",
+  offer: "An offer waits on your answer.",
+}
+
 /** The line on an application's card: what it still waits on, if anything. */
 export function courseSays(course: Course): string | null {
+  const yours = waitsOnYou(course)
+  if (
+    yours !== null &&
+    course.kind !== "applying" &&
+    course.kind !== "unsent"
+  ) {
+    return `Sent ${formatDay(course.since)}. ${waitsOnYouSays[yours]}`
+  }
   switch (course.kind) {
     case "applying": {
       return null
@@ -359,9 +457,8 @@ export function courseSays(course: Course): string | null {
       return "Never sent, so nothing to wait for."
     }
     case "waiting": {
-      return course.reached === null || course.reached === "viewed"
-        ? `Sent ${formatDay(course.since)}. Waiting to hear.`
-        : `Sent ${formatDay(course.since)}. Heard back; waiting on the next step.`
+      // A stage past `viewed` that still waits on you is said above.
+      return `Sent ${formatDay(course.since)}. Waiting to hear.`
     }
     case "ended": {
       return "Nothing more to wait for."
@@ -386,6 +483,13 @@ export const standLabels: Readonly<Record<Stand, string>> = {
   applying: "In progress",
   unsent: "Not sent",
 }
+
+/**
+ * The switch between what is still ahead and the whole record, rejections
+ * included (C1896). It says no count: a rejection is never announced.
+ */
+export const outlookSwitch = (every: boolean): string =>
+  every ? "Show only what’s ahead" : "Show every outcome"
 
 /** The filter chip that shows every application. */
 export const allStands = "All"
@@ -452,6 +556,9 @@ export const showAs = (table: boolean): string =>
 export const findApplication = "Find a company or role"
 
 export const noneMatch = "No application matches."
+
+/** Record's list with nothing open in it, before any search. */
+export const nothingAhead = "Nothing is open right now."
 
 /** Under a scout's link whose host the morning run can't open (`linkReach`). */
 export const cantOpenLink =

@@ -108,8 +108,13 @@ export type TakePatternOptions = {
   readonly limits: TakeLimits
   /** D2: the new take becomes the item's take; the earlier one is kept. */
   readonly redo: "supersede"
-  /** D3: out of the item and what routines read, kept. */
-  readonly letGo: "set-aside"
+  /**
+   * D3: out of the item and what routines read, kept (`set-aside`); or no
+   * Let go at all (`none`), for a take that is the owner's words home keeps
+   * as said (Clock's day said aloud, CLK9). `none` also keeps a take an
+   * `on-confirm` pattern would discard: no desk pairs the two.
+   */
+  readonly letGo: "set-aside" | "none"
   /** Play on every take listed, or only on the newest. */
   readonly play: "each" | "latest"
   /**
@@ -432,8 +437,8 @@ export function stepTakePattern(
       return { state: { ...state, playback: { kind: "quiet" } }, effects: [] }
     }
     case "letGo": {
-      // The row's actions wait while a take is under way.
-      if (busy) return { state, effects: [] }
+      // The row's actions wait while a take is under way; a pattern with no Let go keeps it.
+      if (busy || options.letGo === "none") return { state, effects: [] }
       const { playback } = state
       const quiet =
         playback.kind !== "quiet" && playback.id === event.id

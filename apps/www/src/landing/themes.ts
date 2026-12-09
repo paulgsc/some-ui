@@ -12,6 +12,8 @@ import type {
   SessionThemeId,
 } from "@some-ui/styles/theme/registry"
 
+import { variantCss } from "./variants.ts"
+
 /** The theme roles the landing reads, as `@some-ui/styles` names them. */
 export const THEME_ROLES = [
   "--background",
@@ -120,7 +122,9 @@ const pickId = (id: SessionThemeId | "device"): string => `theme-${id}`
 
 /**
  * The page's colours: the device's theme by default, and the one a reader
- * picks over it. Refuses a set without the device's two themes.
+ * picks over it, with the media variant each shows (`variantCss`, C1925):
+ * the light variant is drawn on the device's light theme's ground, the dark
+ * on its dark theme's. Refuses a set without the device's two themes.
  */
 export function themeCss(themes: ReadonlyArray<LandingTheme>): string {
   const of = (id: SessionThemeId): LandingTheme => {
@@ -134,6 +138,10 @@ export function themeCss(themes: ReadonlyArray<LandingTheme>): string {
     ...themes.map(
       (t) => `:root:has(#${pickId(t.id)}:checked) { ${declarations(t)} }`
     ),
+    variantCss(themes, (t) => pickId(t.id), {
+      light: of(DEVICE_THEMES.light).colours["--background"],
+      dark: of(DEVICE_THEMES.dark).colours["--background"],
+    }),
     // Each theme's row shows its radio's state: the radios sit in the
     // picker's popover, and their rows beside it (themePicker).
     ...(["device", ...themes.map((t) => t.id)] as const).map((id) => {

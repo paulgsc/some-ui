@@ -135,6 +135,11 @@ export type JobsRuntime = {
    */
   withdrawOutcome: (outcomeId: string) => boolean
   /**
+   * Says I did my part on the outcome recorded as `outcomeId`; false when no
+   * standing outcome has that id, it was said already, or it wasn't kept.
+   */
+  answerOutcome: (outcomeId: string) => boolean
+  /**
    * The forms' voice notes on the take pattern: each take answers its form's
    * owner (`pickOwner`, `SCOUT_OWNER`). Redo keeps the note it records
    * again, out of the draft (D2); Let go sets a draft's note aside, kept
@@ -392,7 +397,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       answered(held, refused): void {
         commit({ type: "home-answered", held, refused })
       },
-      restored: (events) => commit({ type: "restored", events }),
+      merged: (events, whole) => commit({ type: "home-record", events, whole }),
       fetched(digests, runs): void {
         const action: JobsAction = {
           type: "fetched",
@@ -510,6 +515,12 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       commit({
         type: "record",
         event: { type: "outcome-withdrawn", outcomeId },
+        stamp: stamp(),
+      }),
+    answerOutcome: (outcomeId) =>
+      commit({
+        type: "record",
+        event: { type: "answered", outcomeId, answer: "done" },
         stamp: stamp(),
       }),
     voice,

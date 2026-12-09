@@ -1,0 +1,15 @@
+{
+  "id": "C1883",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": ["server:crates/db/clock/src/heard.rs"],
+  "chose": "A day's rows carry a closed server enum of seven kinds: sleep, work, drive, practice, leisure, rest, other (the phone's Kind less appointment, which an event carries, and unknown, which no one says).",
+  "options": [
+    "closed server enum of the spec's seven kinds",
+    "the phone's nine kinds",
+    "kind as a Word from a server word table, the wire left open"
+  ],
+  "gray": "C1753 keeps Clock's vocabularies the phone's for what home accepts in a record; these are home's own parse results, which the phone confirms and then sends as ordinary records C1753 still governs. A compile-time union is the repo's preference; once the phone half lands, its contract case asserting every server kind is one of its Kind will be the drift guard.",
+  "undo": "Add or rename a variant in clock_repo::heard::SpanKind with the phone's contract case.",
+  "refs": ["#3712"]
+}

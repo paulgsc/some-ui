@@ -198,7 +198,7 @@ const takeId = z
 const scenarioId = z
   .string()
   .refine((id): id is ScenarioId => isScenarioId(id), {
-    message: "it isn't a scenario of the catalog",
+    error: "it isn't a scenario of the catalog",
   })
 
 const said = z.strictObject({ said: words })
@@ -287,7 +287,7 @@ export const GameEssaySchema = z.strictObject({
       .int()
       .min(1)
       .max(GAME_ESSAY_VERSION, {
-        message: `newer than this build knows: it draws up to version ${GAME_ESSAY_VERSION}, so publish a newer stage first`,
+        error: `newer than this build knows: it draws up to version ${GAME_ESSAY_VERSION}, so publish a newer stage first`,
       }),
   }),
   week: z.strictObject({ id: weekId, from: day, to: day }),

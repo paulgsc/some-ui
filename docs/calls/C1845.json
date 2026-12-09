@@ -1,0 +1,17 @@
+{
+  "id": "C1845",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "Place a day bite by the scoreboard, not by kept plays: its candidates are the games on the scoreboard kept by the bite's instant and the first kept after it (a late-rolled week), kicked off by then within POST_GRACE and not called off. A game's end is read from its whole final alone; while any candidate holds none the bite waits, with no row, counted overdue as no_final or never_fetched. Then the decision is final until an engine bump: 0 games in play is no_game_in_play, 1 is placed, more than 1 is placed only when exactly one has a followed team (game-teams), else several_in_play. Waits are keyed by the scoreboards and each candidate's newest summary. This replaces the branch's first build, which judged in play from kept plays; C1823's day ref and its rule stand. Built on claude/gwb22-day-bites (a6c0648d, 8c8de930) and itself moved by C1846; never on main.",
+  "options": [
+    "candidates from the scoreboard kept around the bite, decided once their finals are in (chosen)",
+    "in play judged from kept plays, with a whole-log marker relisting unplaced bites (the first build)"
+  ],
+  "gray": "A review of the first build found placement guessing and never converging, and under the server's \"Drift is loud\" rule the reshaped mechanism was raised to the coordinator rather than patched; which signal tells which games were in play is a design choice no check settles.",
+  "undo": "Moved by C1846 before it shipped, and placement was then dropped by C1847: nothing of it is on main to undo.",
+  "refs": ["server#1391", "server#1388", "#3721", "#2074"]
+}

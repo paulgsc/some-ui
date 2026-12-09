@@ -5,8 +5,7 @@
  * every phrase these functions can make to that.
  */
 import { counted, dayOf, formatDay } from "@some-ui/core-utils"
-import { scenarioOf, UNIT_WORDS } from "@some-ui/game-scenarios"
-import { ABOUT_WORDS } from "@some-ui/soundbites"
+import { playClockWords, scenarioOf, UNIT_WORDS } from "@some-ui/game-scenarios"
 import { TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
 
 import type { FeedLink } from "./feed"
@@ -64,16 +63,19 @@ export const NOTICES = {
   tooShort: TAKE_ENDING_WORDS.short,
   notTaken: "That one couldn't be kept. Try again?",
   notKept:
-    "That bite couldn't be kept on this phone yet. The app holds it and keeps trying while it's open.",
+    "That bite couldn't be kept on this phone yet. The app keeps trying while it's open, and the line below says whether closing it would lose the bite.",
+  savedNotKept:
+    "That bite is saved on this phone, but couldn't be added to your bites yet. The app keeps trying, and it can go home once it's added.",
   thrownAway: "Thrown away. Nothing kept.",
   tooLateToUndo: "Too late to undo: that bite is on its way home.",
+  notUndone:
+    "Couldn't throw that bite away, so it stays and goes home as it is. Undo can't be tried again.",
   notNoted:
     "Couldn't note what that was about. Home works it out from what you said.",
   keptNow: "That bite is kept on this phone now.",
   askClosed: "Noted as Later: home works it out from what you said.",
   tooLateToNote:
     "Too late to note what that was about: that bite is on its way home as Later.",
-  pickFirst: "Pick a game first.",
   notStarted: "The screen went away before the microphone opened.",
   // The take pattern's own words for a take stopped while it opened.
   early: TAKE_ENDING_WORDS.early,
@@ -108,15 +110,22 @@ export function noOfferLine(link: FeedLink): string {
   return `${WHY_NOT_LIVE[link]} Say it first, or pick from every scenario. Your bites wait on this phone until home has them.`
 }
 
-/** The line where the games would be, when the phone has none this week. */
-export function noGamesLine(link: FeedLink): string {
-  const why =
-    link === "live"
-      ? "Home has no games this week."
-      : link === "away" || link === "asking"
-        ? "This phone hasn't had this week's games from home yet."
-        : WHY_NOT_LIVE[link]
-  return `${why} Recording opens with a game; every scenario is listed under Every scenario meanwhile.`
+/**
+ * The line where the games would be, when none is on screen: the phone has
+ * no week (`none`), or only one whose games are all over (`over`). A bite
+ * is then kept as one about a game today (GWB22); the line says only that,
+ * true whether or not home places day bites yet.
+ */
+export function noGamesLine(link: FeedLink, why: "none" | "over"): string {
+  const reason =
+    why === "over"
+      ? "This week's games are over."
+      : link === "live"
+        ? "Home has no games this week."
+        : link === "away" || link === "asking"
+          ? "This phone hasn't had this week's games from home yet."
+          : WHY_NOT_LIVE[link]
+  return `${reason} A bite said now is kept as one about a game today.`
 }
 
 /** What a kept bite's toast says. */
@@ -174,16 +183,36 @@ export const MODE_WORDS: Readonly<
 export const MINUTE_LINE = "Every bite stops at one minute."
 
 /**
- * What the outbox line under the screen says, or "" when nothing waits and
- * home holds none.
+ * What the outbox line under the screen says, or "" when nothing waits,
+ * home holds none, and the phone holds nothing it can't read.
  */
 export function outboxLine(view: OutboxView): string {
   const lines: Array<string> = []
   if (view.notKept > 0) {
     lines.push(
       view.notKept === 1
-        ? "1 bite couldn't be kept on this phone yet. The app keeps trying while it's open."
-        : `${view.notKept} bites couldn't be kept on this phone yet. The app keeps trying while it's open.`
+        ? "1 bite is held only while the app is open: closing it loses the bite."
+        : `${view.notKept} bites are held only while the app is open: closing it loses them.`
+    )
+  }
+  if (view.saved > 0) {
+    lines.push(
+      view.saved === 1
+        ? "1 bite is saved on this phone but isn't among your bites yet. It goes home once the app can add it."
+        : `${view.saved} bites are saved on this phone but aren't among your bites yet. They go home once the app can add them.`
+    )
+  }
+  const { bites: unread, whole } = view.unread
+  if (unread > 0) {
+    lines.push(
+      unread === 1
+        ? "This phone holds 1 bite it can't read. It stays here and doesn't go home."
+        : `This phone holds ${unread} bites it can't read. They stay here and don't go home.`
+    )
+  }
+  if (whole > 0) {
+    lines.push(
+      "Part of this phone's record of bites can't be read. It stays here and doesn't go home."
     )
   }
   if (view.waiting > 0) {
@@ -237,9 +266,7 @@ export const MISSED_WORDS = { noBite: "No bite" } as const
 export function missedHead(moment: GameMoment): string {
   const { period, clock } = moment
   const when =
-    period === null
-      ? (clock ?? "")
-      : ABOUT_WORDS.atPlay(period, clock ?? undefined)
+    period === null ? (clock ?? "") : playClockWords(period, clock ?? undefined)
   return [when, scenarioOf(moment.scenario).name]
     .filter((part) => part !== "")
     .join(" · ")

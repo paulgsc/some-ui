@@ -1,0 +1,20 @@
+{
+  "id": "C1919",
+  "made": "2026-12-08",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/words.ts",
+    "some-ui:apps/www/src/landing/render.ts",
+    "some-ui:apps/www/landing/index.html"
+  ],
+  "chose": "The landing leads with features, each a project shown as evidence: one sharp still, a two-line claim that stays put, and what to open to check it (one family, FeatureAction: a proof permalink or a demo clip). The Rust service, file_host, leads with the résumé's overload claim (it answers at once with a 503 and counts the refusal on its own, so rejected work never reads as fast success), its still the Traffic, latency and errors dashboard row (Request Rate by Outcome shows served, 4xx, 5xx and refused) labelled sample data, and its one proof link a permalink to commit 9aee48cd9e67efce4c64c418e5c4cd99dd1173be of paulgsc/server, lines 231-245 of apps/servers/file_host/src/admission.rs, the test a_storm_past_every_limit_is_answered_within_the_bound. This moves C1065 for the features alone: the show's cards and the gap cards still carry no link.",
+  "options": [
+    "the overload claim, proved by admission.rs's storm test, on a commit permalink",
+    "the contract-check claim, proved by packages/contract-harness, on a path on main",
+    "the overload claim, proved by metrics/refusals.rs on a path on main"
+  ],
+  "gray": "C1065 (the owner's) took every source link off the cards; #3792, which the owner said go on (2026-12-08), asks for one link straight to the code or test that proves the lead claim. Which claim, which file and which kind of link were left to Claude. A permalink was chosen so the lines it names never move; it does not follow later changes to the test.",
+  "undo": "Remove `features` from LANDING_WORDS and the features block from renderLanding; the page returns to the show first, with no link on any card.",
+  "refs": ["#3792"],
+  "moves": "C1065"
+}

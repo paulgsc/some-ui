@@ -1,0 +1,18 @@
+{
+  "id": "C1765",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/policy.ts",
+    "apps/www/src/lib/clock/plan.ts"
+  ],
+  "chose": "The dose: at most 2 planned practice hours a day, in whole free hours from 08:00, held at that for the first 4 weeks, so that 'does planning help?' isn't confounded by a changing dose. It is policy in code (C771).",
+  "options": [
+    "at most 2 a day, held for 4 weeks",
+    "1 a day",
+    "every free hour"
+  ],
+  "gray": "How much Clock plans is the experiment's dose, which the owner would notice daily, and no check settles it.",
+  "undo": "Change `CLOCK_POLICY.dose.perDay` and bump `version`.",
+  "refs": ["#3703", "#3704"]
+}

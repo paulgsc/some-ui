@@ -19,6 +19,8 @@
  *   (`__tests__/feeling.test.ts` resolves the session themes' real CSS).
  */
 
+import type { Oklch } from "./gamut"
+import { oklchToLinearSrgb, toLab } from "./gamut"
 import type { SessionTheme } from "./registry"
 
 export const FEELING_KEYS = [
@@ -132,13 +134,7 @@ export const FEELING_POINTS: Readonly<Record<FeelingKey, FeelingPoint>> = {
 
 // ── Colour ──────────────────────────────────────────────────────────────────
 
-/** `[lightness 0..1, chroma, hue in degrees]`. */
-export type Oklch = readonly [number, number, number]
-
-const toLab = ([l, c, h]: Oklch): [number, number, number] => {
-  const radians = (h * Math.PI) / 180
-  return [l, c * Math.cos(radians), c * Math.sin(radians)]
-}
+export type { Oklch } from "./gamut"
 
 const toLch = ([l, a, b]: [number, number, number]): Oklch => {
   const chroma = Math.hypot(a, b)
@@ -158,18 +154,11 @@ export function mixOklab(from: Oklch, to: Oklch, weight: number): Oklch {
 /** Linear sRGB, each channel 0..1. */
 export type Rgb = readonly [number, number, number]
 
-/** Linear sRGB, clamped to the gamut. */
+/** Linear sRGB, clamped to the gamut (`oklchToLinearSrgb`, clamped). */
 function toLinearSrgb(color: Oklch): Rgb {
-  const [L, A, B] = toLab(color)
-  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3
-  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3
-  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3
   const clamp = (x: number): number => Math.min(1, Math.max(0, x))
-  return [
-    clamp(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    clamp(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    clamp(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-  ]
+  const [r, g, b] = oklchToLinearSrgb(color)
+  return [clamp(r), clamp(g), clamp(b)]
 }
 
 export function fromLinearSrgb([r, g, b]: Rgb): Oklch {

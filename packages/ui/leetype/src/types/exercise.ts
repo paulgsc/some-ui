@@ -134,7 +134,7 @@ export const RegionBlockSchema = z
     endDisplay: z.number().int().positive(),
   })
   .refine((region) => region.endDisplay > region.startDisplay, {
-    message:
+    error:
       "A region's end must come after its start — an empty span highlights nothing.",
     path: ["endDisplay"],
   })
@@ -579,19 +579,19 @@ const StepObjectSchema = z.object({
 })
 
 export const StepSchema = StepObjectSchema.refine(hasExactlyOneTypingBlock, {
-  message: ONE_TYPING_BLOCK_MESSAGE,
+  error: ONE_TYPING_BLOCK_MESSAGE,
   path: ["blocks"],
 })
   .refine(isWithinStepPromptBudget, {
-    message: STEP_PROMPT_BUDGET_MESSAGE,
+    error: STEP_PROMPT_BUDGET_MESSAGE,
     path: ["blocks"],
   })
   .refine(regionsFitTypingSource, {
-    message: REGION_SPAN_MESSAGE,
+    error: REGION_SPAN_MESSAGE,
     path: ["blocks"],
   })
   .refine(diffSourceMatchesSegments, {
-    message: DIFF_SOURCE_MISMATCH_MESSAGE,
+    error: DIFF_SOURCE_MISMATCH_MESSAGE,
     path: ["blocks"],
   })
 
@@ -632,30 +632,30 @@ export const StepSchema = StepObjectSchema.refine(hasExactlyOneTypingBlock, {
 
 export const DiagnosticStepSchema = DiagnosticStepObjectSchema.refine(
   hasExactlyOneTypingBlock,
-  { message: ONE_TYPING_BLOCK_MESSAGE, path: ["blocks"] }
+  { error: ONE_TYPING_BLOCK_MESSAGE, path: ["blocks"] }
 )
   .refine(isWithinStepPromptBudget, {
-    message: STEP_PROMPT_BUDGET_MESSAGE,
+    error: STEP_PROMPT_BUDGET_MESSAGE,
     path: ["blocks"],
   })
   .refine(regionsFitTypingSource, {
-    message: REGION_SPAN_MESSAGE,
+    error: REGION_SPAN_MESSAGE,
     path: ["blocks"],
   })
   .refine(diffSourceMatchesSegments, {
-    message: DIFF_SOURCE_MISMATCH_MESSAGE,
+    error: DIFF_SOURCE_MISMATCH_MESSAGE,
     path: ["blocks"],
   })
   .refine((step) => step.blocks.some((block) => block.kind === "trace"), {
-    message: DIAGNOSTIC_MISSING_TRACE_MESSAGE,
+    error: DIAGNOSTIC_MISSING_TRACE_MESSAGE,
     path: ["blocks"],
   })
   .refine(diagnosticRepairWithinCharBudget, {
-    message: DIAGNOSTIC_REPAIR_TOO_LONG_MESSAGE,
+    error: DIAGNOSTIC_REPAIR_TOO_LONG_MESSAGE,
     path: ["blocks"],
   })
   .refine(diagnosticRepairIsOneLocus, {
-    message: DIAGNOSTIC_REPAIR_NOT_ONE_LOCUS_MESSAGE,
+    error: DIAGNOSTIC_REPAIR_NOT_ONE_LOCUS_MESSAGE,
     path: ["blocks"],
   })
 
@@ -683,22 +683,22 @@ export const DiagnosticStepSchema = DiagnosticStepObjectSchema.refine(
 
 export const ConstructionStepSchema = ConstructionStepObjectSchema.refine(
   hasExactlyOneTypingBlock,
-  { message: ONE_TYPING_BLOCK_MESSAGE, path: ["blocks"] }
+  { error: ONE_TYPING_BLOCK_MESSAGE, path: ["blocks"] }
 )
   .refine(isWithinStepPromptBudget, {
-    message: STEP_PROMPT_BUDGET_MESSAGE,
+    error: STEP_PROMPT_BUDGET_MESSAGE,
     path: ["blocks"],
   })
   .refine(regionsFitTypingSource, {
-    message: REGION_SPAN_MESSAGE,
+    error: REGION_SPAN_MESSAGE,
     path: ["blocks"],
   })
   .refine(diffSourceMatchesSegments, {
-    message: DIFF_SOURCE_MISMATCH_MESSAGE,
+    error: DIFF_SOURCE_MISMATCH_MESSAGE,
     path: ["blocks"],
   })
   .refine((step) => step.blocks.length >= 2, {
-    message: CONSTRUCTION_MISSING_EVIDENCE_MESSAGE,
+    error: CONSTRUCTION_MISSING_EVIDENCE_MESSAGE,
     path: ["blocks"],
   })
 

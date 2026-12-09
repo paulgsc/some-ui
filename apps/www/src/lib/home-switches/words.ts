@@ -103,7 +103,7 @@ const switchWords = (words: SwitchWords): SettingWords<boolean> => ({
 export const GAME_TEAMS = {
   label: "Teams followed live",
   about:
-    "Only these teams' games get live plays, and home asks ESPN only around their kickoffs. None chosen follows every game.",
+    "Only these teams' games get live plays, and home asks ESPN only around their kickoffs. Clock on the phone knows these teams' games ahead and plans around them. None chosen follows every game, and then Clock knows no game ahead.",
   now: (teams: ReadonlyArray<string>) =>
     teams.length === 0 ? "Every game" : teams.join(", "),
   did: (teams: ReadonlyArray<string>) =>

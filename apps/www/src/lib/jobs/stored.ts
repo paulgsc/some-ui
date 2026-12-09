@@ -12,6 +12,8 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { openRecord, writeRecord } from "@some-ui/core-utils"
 import {
+  AppliedPartSchema,
+  BOARDS,
   DEBRIEF_RESULTS,
   DebriefMinutesSchema,
   DigestSchema,
@@ -22,10 +24,12 @@ import {
   OUTCOMES,
   PASS_REASONS,
   TrackedSchema,
+  WAITING_OUTCOMES,
 } from "@some-ui/job-desk"
 import { z } from "zod"
 
 import type { JobEvent, JobsState } from "./model"
+import { DECLINE_REASONS, READINESS } from "./model"
 import { NO_NOTICE } from "./notice"
 
 export const STORAGE_KEY = "some-ui:jobs"
@@ -36,6 +40,12 @@ const VERSION = 1
 const Stamp = { id: z.string(), at: z.string() }
 const PickRef = { day: z.string(), pickId: z.string(), fingerprint: z.string() }
 const Ids = z.array(z.string())
+const Answered = {
+  ...Stamp,
+  type: z.literal("answered"),
+  outcomeId: z.string(),
+  note: z.string().optional(),
+}
 
 export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
   z.object({ ...Stamp, ...PickRef, type: z.literal("taken") }),
@@ -76,12 +86,47 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     event: z.enum(OUTCOMES),
     on: z.string(),
     note: z.string(),
+    source: z.literal("mail").optional(),
+  }),
+  z.object({
+    ...Stamp,
+    type: z.literal("applied"),
+    fingerprint: z.string(),
+    company: AppliedPartSchema,
+    title: AppliedPartSchema,
+    location: AppliedPartSchema,
+    board: z.enum(BOARDS),
+    on: z.string(),
+    note: z.string(),
+    source: z.literal("mail"),
+  }),
+  z.object({
+    ...Stamp,
+    type: z.literal("mail-waiting"),
+    company: AppliedPartSchema,
+    event: z.enum(WAITING_OUTCOMES),
+    on: z.string(),
+    note: z.string(),
+    source: z.literal("mail"),
   }),
   z.object({
     ...Stamp,
     type: z.literal("outcome-withdrawn"),
     outcomeId: z.string(),
   }),
+  z.discriminatedUnion("answer", [
+    z.object({ ...Answered, answer: z.literal("done") }),
+    z.object({
+      ...Answered,
+      answer: z.literal("go"),
+      readiness: z.enum(READINESS).optional(),
+    }),
+    z.object({
+      ...Answered,
+      answer: z.literal("no-go"),
+      reason: z.enum(DECLINE_REASONS),
+    }),
+  ]),
   z.object({
     ...Stamp,
     type: z.literal("disagree"),

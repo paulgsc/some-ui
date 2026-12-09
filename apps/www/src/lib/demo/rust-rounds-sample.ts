@@ -13,6 +13,7 @@
  * `BORROWING_01_RUNS` is what rustc 1.97.0 (2d8144b78 2026-07-07) printed,
  * recorded as `record` in `lib/demo`'s test does it.
  */
+import { engage } from "@some-ui/engagement"
 import type {
   Round,
   RustcRun,
@@ -156,6 +157,7 @@ export function viewerRustRoundsPorts(): RustRoundsPorts {
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
     onVisibility: onPageVisibility,
+    engage,
     home: false,
   }
 }

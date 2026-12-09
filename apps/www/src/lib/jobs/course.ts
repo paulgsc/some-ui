@@ -1,23 +1,44 @@
 /**
- * The applications on the Jobs log (`./model`): every pick taken, the
- * outcomes that stand for it, and its course (applying, unsent, waiting or
- * ended) with what a later outcome could still say.
+ * The applications on the Jobs log (`./model`): every pick taken, and every
+ * application home read from a board's confirmation email (#3789, C1940),
+ * the outcomes that stand for each, and its course (applying, unsent,
+ * waiting or ended) with what a later outcome could still say. Beside them,
+ * the replies that wait on me but answer no application (C1942).
  */
 import { addDays } from "@some-ui/core-utils"
-import type { Pick } from "@some-ui/job-desk"
+import type { Board, Pick } from "@some-ui/job-desk"
 
 import { digestOf } from "./digests"
 import type { DebriefResult, JobEvent, JobsState, Outcome } from "./model"
 import type { Progress } from "./standing"
 import { debriefOf, progressOf } from "./standing"
 
+/**
+ * An application: a pick I took on the phone (`pick`), or one home read
+ * from a board's confirmation email (`mail`), which has no pick and no
+ * steps before it was sent. Either is matched to its outcomes by
+ * `fingerprint`.
+ */
 export type Application = {
+  /** Unique among the applications, for a list's key. */
+  key: string
+  /** The day it was picked, or for one from mail, the day it was sent. */
   day: string
-  pick: Pick
-  progress: Progress
-  /** The outcomes that stand, oldest first. */
-  outcomes: ReadonlyArray<{ id: string; event: Outcome; on: string }>
-}
+  fingerprint: string
+  company: string
+  title: string
+  /** The outcomes that stand, oldest first: by day, then by when within it. */
+  outcomes: ReadonlyArray<{
+    id: string
+    event: Outcome
+    on: string
+    /** When it was recorded: for one home read from mail, when the reply was sent. */
+    at: string
+  }>
+} & (
+  | { via: "pick"; pick: Pick; progress: Progress }
+  | { via: "mail"; board: Board; location: string }
+)
 
 /** The outcomes in `log` that no event withdrew, oldest first. */
 export function standingOutcomes(
@@ -32,9 +53,85 @@ export function standingOutcomes(
   )
 }
 
-/** Every pick taken, newest first, with what has happened since. */
+/**
+ * The replies home read from mail that wait on me and answer no application
+ * (C1942), oldest first, less those I answered (`standingAnswers`). A reply is
+ * never taken back: `outcome-withdrawn` says an outcome was wrong.
+ */
+export function waitingReplies(
+  log: ReadonlyArray<JobEvent>
+): ReadonlyArray<JobEvent & { type: "mail-waiting" }> {
+  const answered = standingAnswers(log)
+  return log.filter(
+    (e): e is JobEvent & { type: "mail-waiting" } =>
+      e.type === "mail-waiting" && !answered.has(e.id)
+  )
+}
+
+type Standing = ReadonlyArray<JobEvent & { type: "outcome" }>
+
+/**
+ * The outcomes of `standing` that answer `fingerprint`, by the day each
+ * happened, then when within it: an outcome home read from mail reaches the
+ * log when the phone next hears from home, which can be after one recorded
+ * since (#3789). Its `at` is when the reply was sent.
+ */
+function outcomesFor(
+  standing: Standing,
+  fingerprint: string
+): Application["outcomes"] {
+  return standing
+    .flatMap((o) =>
+      o.fingerprint === fingerprint
+        ? [{ id: o.id, event: o.event, on: o.on, at: o.at }]
+        : []
+    )
+    .sort(
+      (a, b) =>
+        a.on.localeCompare(b.on) || Date.parse(a.at) - Date.parse(b.at) || 0
+    )
+}
+
+/** An answer I gave to what waited on me. */
+type Answered = JobEvent & { type: "answered" }
+
+/**
+ * The answer that stands for each outcome or reply I answered, by its id:
+ * the newest, by when it was given and then by id, since I may answer one
+ * more than once and every answer is kept (home's invariant 16). An answer
+ * to an outcome I took back means nothing while it is taken back, so none
+ * stands for it. Any answer stops it waiting on me.
+ */
+export function standingAnswers(
+  log: ReadonlyArray<JobEvent>
+): ReadonlyMap<string, Answered> {
+  const withdrawn = new Set(
+    log.flatMap((e) => (e.type === "outcome-withdrawn" ? [e.outcomeId] : []))
+  )
+  const standing = new Map<string, Answered>()
+  for (const e of log) {
+    if (e.type !== "answered" || withdrawn.has(e.outcomeId)) continue
+    const held = standing.get(e.outcomeId)
+    if (
+      held === undefined ||
+      Date.parse(e.at) - Date.parse(held.at) > 0 ||
+      (e.at === held.at && e.id > held.id)
+    ) {
+      standing.set(e.outcomeId, e)
+    }
+  }
+  return standing
+}
+
+/**
+ * Every application, newest first, with what has happened since: each pick
+ * taken, then each one home read from mail whose fingerprint no pick taken
+ * has among those listed (the mail pass puts none for a pick it knows; one
+ * that slips through is the pick's), once per fingerprint, the newest.
+ */
 export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
   const seen = new Set<string>()
+  const taken = new Set<string>()
   const found: Array<Application> = []
   const standing = standingOutcomes(state.log)
   for (const e of [...state.log].reverse()) {
@@ -46,14 +143,37 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
     const progress = progressOf(state, e.day, e.pickId)
     if (!pick || progress.kind === "passed" || progress.kind === "archived")
       continue
-    const outcomes = standing.flatMap((o) =>
-      o.fingerprint === e.fingerprint
-        ? [{ id: o.id, event: o.event, on: o.on }]
-        : []
-    )
-    found.push({ day: e.day, pick, progress, outcomes })
+    // Only a pick the list shows stands for its posting: one passed or
+    // archived leaves an application sent through a board to show.
+    taken.add(e.fingerprint)
+    found.push({
+      via: "pick",
+      key,
+      day: e.day,
+      fingerprint: e.fingerprint,
+      company: pick.posting.company,
+      title: pick.posting.title,
+      pick,
+      progress,
+      outcomes: outcomesFor(standing, e.fingerprint),
+    })
   }
-  return found
+  for (const e of [...state.log].reverse()) {
+    if (e.type !== "applied" || taken.has(e.fingerprint)) continue
+    taken.add(e.fingerprint)
+    found.push({
+      via: "mail",
+      key: `mail/${e.id}`,
+      day: e.on,
+      fingerprint: e.fingerprint,
+      company: e.company,
+      title: e.title,
+      board: e.board,
+      location: e.location,
+      outcomes: outcomesFor(standing, e.fingerprint),
+    })
+  }
+  return found.sort((a, b) => b.day.localeCompare(a.day))
 }
 
 /** The steps an application climbs, in order. */
@@ -77,6 +197,11 @@ const NO_REPLY_DAYS = 30
  *   is what a later outcome could still say (a stage past `reached`, or a
  *   rejection after the silence), offered only when asked, since the log
  *   keeps the ending and the newest outcome is the one that stands.
+ *
+ * `owed`, on `waiting` and `ended`, is the id of the outcome whose next step
+ * is mine and that I haven't said I answered (`answered`): an offer that
+ * ended it, or the newest reply, screen or interview since it was sent.
+ * Null when nothing waits on me (`waitsOnYou`).
  */
 export type Course =
   | { kind: "applying" }
@@ -86,6 +211,7 @@ export type Course =
       since: string
       reached: Outcome | null
       next: ReadonlyArray<Outcome>
+      owed: Owed | null
     }
   | {
       kind: "ended"
@@ -94,10 +220,58 @@ export type Course =
       on: string
       reached: Outcome | null
       next: ReadonlyArray<Outcome>
+      owed: Owed | null
     }
+
+/**
+ * The outcomes after which the next step is the owner's: a reply that asks
+ * something, a screen or an assessment, an interview to set up, an offer
+ * to answer (#3789: what the mail pass reads shows here).
+ */
+type Yours = Exclude<(typeof STAGES)[number], "viewed">
+
+/** An outcome whose next step is mine, by its event's id. */
+export type Owed = { id: string; event: Yours }
+
+/** Every stage past `viewed`, so a stage added to `STAGES` waits on you too. */
+const YOURS: ReadonlyArray<Yours> = STAGES.filter(
+  (o): o is Yours => o !== "viewed"
+)
+
+/**
+ * What an application's standing waits on its owner for, or `null` when
+ * nothing does: an outcome I said I answered waits on me no more.
+ */
+export function waitsOnYou(course: Course): Yours | null {
+  if (course.kind === "applying" || course.kind === "unsent") return null
+  return course.owed?.event ?? null
+}
+
+/** Whether the next step after outcome `o` is the owner's. */
+export function isYours(o: Outcome): o is Yours {
+  return YOURS.some((y) => y === o)
+}
 
 function isEnding(o: Outcome): o is Ending {
   return ENDINGS.some((e) => e === o)
+}
+
+/**
+ * The day `application` was sent, or its course when it never was: a pick's
+ * by its debrief, one from mail the day its confirmation was sent.
+ */
+function sentOn(
+  state: JobsState,
+  application: Application,
+  dayOf: (at: Date) => string
+): string | Extract<Course, { kind: "applying" | "unsent" }> {
+  if (application.via === "mail") return application.day
+  const { progress } = application
+  if (progress.kind !== "done") return { kind: "applying" }
+  if (progress.result !== "submitted")
+    return { kind: "unsent", result: progress.result }
+  const debrief = debriefOf(state, application.day, application.pick.id)
+  return debrief ? dayOf(new Date(debrief.at)) : application.day
 }
 
 /** An application's course on local day `today`, its debrief day by `dayOf`. */
@@ -107,12 +281,8 @@ export function courseOf(
   today: string,
   dayOf: (at: Date) => string
 ): Course {
-  const { progress } = application
-  if (progress.kind !== "done") return { kind: "applying" }
-  if (progress.result !== "submitted")
-    return { kind: "unsent", result: progress.result }
-  const debrief = debriefOf(state, application.day, application.pick.id)
-  const since = debrief ? dayOf(new Date(debrief.at)) : application.day
+  const since = sentOn(state, application, dayOf)
+  if (typeof since !== "string") return since
   // Outcomes follow the posting, so one dated before this sending answered
   // an earlier attempt at it.
   const outcomes = application.outcomes.filter((o) => o.on >= since)
@@ -123,6 +293,16 @@ export function courseOf(
   const reached = furthest < 0 ? null : STAGES[furthest]
   const ahead = STAGES.slice(furthest + 1)
   const newest = outcomes.at(-1)
+  const answered = standingAnswers(state.log)
+  // What waits on me: the ending when it is an offer, or else the newest
+  // outcome whose next step is mine, so a reply after a screen I answered
+  // waits on me again.
+  const owedBy = (
+    o: { id: string; event: Outcome } | undefined
+  ): Owed | null =>
+    o !== undefined && isYours(o.event) && !answered.has(o.id)
+      ? { id: o.id, event: o.event }
+      : null
   if (newest && isEnding(newest.event)) {
     const by = newest.event
     return {
@@ -135,6 +315,7 @@ export function courseOf(
         ...ahead.filter((o) => o !== by),
         ...(by === "rejected" ? [] : (["rejected"] as const)),
       ],
+      owed: owedBy(newest),
     }
   }
   const unanswered = furthest <= STAGES.indexOf("viewed")
@@ -147,5 +328,6 @@ export function courseOf(
     since,
     reached,
     next: [...ahead, "rejected", ...silent],
+    owed: owedBy(outcomes.filter((o) => isYours(o.event)).at(-1)),
   }
 }

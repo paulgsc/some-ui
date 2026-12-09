@@ -79,6 +79,7 @@
  */
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
+import { dayTakesDesk } from "@/lib/day-takes"
 import { phoneGameBites } from "@/lib/game-bites"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
@@ -131,6 +132,7 @@ const DELETED_LETS_GO: Readonly<Record<VoiceOf, LetsGoDeleted>> = {
   interview: (deleted) => interviewDesk.letGoDeleted(deleted),
   lens: (deleted) => lensTakesDesk.letGoDeleted(deleted),
   hunch: (deleted) => hunchTakesDesk.letGoDeleted(deleted),
+  day: (deleted) => dayTakesDesk.letGoDeleted(deleted),
   leetype: (deleted) => leetypeTakesDesk.letGoDeleted(deleted),
   reflection: (deleted) =>
     Promise.resolve(letGoDeletedReflections([...deleted])),

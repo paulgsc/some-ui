@@ -2035,7 +2035,7 @@ const V1SayableSchema = z
   .min(1, "it says nothing")
   .max(4_000, "home's speaker says at most 4000 characters in one line")
   .refine((text) => /[\p{L}\p{N}]/u.test(text), {
-    message: "it has no letter or digit, so the speaker has nothing to say",
+    error: "it has no letter or digit, so the speaker has nothing to say",
   })
 
 const V1VersionSchema = z.strictObject({

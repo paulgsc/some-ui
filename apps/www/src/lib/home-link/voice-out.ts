@@ -25,6 +25,8 @@
  * - a grammar-lens take (`lib/lens-takes`): `lens`, the line, when taken;
  * - a hunch spoken in the shop (`lib/hunch-takes`): `hunch`, the hunch's
  *   name, when said;
+ * - a day said for Clock (`lib/day-takes`, CLK9): `day`, the ISO date it is
+ *   about, when said;
  * - a LeetType spoken answer's take (`lib/leetype-takes`): `leetype`, the
  *   session file and screen, when taken; its note goes as a study note;
  * - a Rust Rounds note (`lib/rust-rounds`, RR6 #2237): `rust-round`, the card
@@ -61,8 +63,9 @@
 import { assertNever } from "@some-ui/core-utils"
 import type { KeptBite } from "@some-ui/game-week"
 import type { Soundbite } from "@some-ui/soundbites"
-import { spokenPartOfLine } from "@some-ui/video-render"
+import { spokenPartOfLine } from "@some-ui/video-render/spoken-line"
 
+import type { DayTake } from "@/lib/day-takes"
 import type { HunchTake } from "@/lib/hunch-takes"
 import type { IdeaTake } from "@/lib/idea-takes"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
@@ -125,7 +128,10 @@ function jobsRef(event: JobEvent): string | null {
     case "apply-opened":
     case "read":
     case "outcome":
+    case "applied":
+    case "mail-waiting":
     case "outcome-withdrawn":
+    case "answered":
     case "disagree":
     case "shared":
     case "arrived": {
@@ -211,6 +217,9 @@ const deskNote =
 
 /** A hunch spoken in the shop, as home is told it: its ref is the hunch's name. */
 export const hunchNote: (take: HunchTake) => VoiceOut = deskNote("hunch")
+
+/** A day said for Clock, as home is told it: its ref is the ISO date it is about. */
+export const dayNote: (take: DayTake) => VoiceOut = deskNote("day")
 
 /** A grammar-lens take, as home is told it. */
 export const lensNote: (take: LensTake) => VoiceOut = deskNote("lens")

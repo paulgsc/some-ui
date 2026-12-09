@@ -271,6 +271,14 @@ function runCheck(reason: string): void {
 }
 
 /**
+ * Reads a tab's lastAccessed as optional, as Firefox's typings declare it (the
+ * chrome typings call it always set); callers treat undefined as just used.
+ */
+function lastAccessed(tb: { lastAccessed?: number }): number | undefined {
+  return tb.lastAccessed
+}
+
+/**
  * Read the currently-registered check alarm, or `undefined` when none exists.
  *
  * `alarms.get` is promise-shaped on Firefox and promise-or-callback on Chrome;
@@ -280,11 +288,7 @@ function runCheck(reason: string): void {
  */
 async function getCheckAlarm(): Promise<chrome.alarms.Alarm | undefined> {
   try {
-    const alarm = await chrome.alarms.get(CHECK_ALARM)
-    // The typings mark the result non-optional; at runtime it is absent when
-    // no alarm is registered.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    return alarm ?? undefined
+    return await chrome.alarms.get(CHECK_ALARM)
   } catch {
     return undefined
   }
@@ -415,7 +419,7 @@ const number: NumberMode = {
 
     // only check if idle
     if (prefs.idle) {
-      const state = await new Promise<chrome.idle.IdleState>((resolve) =>
+      const state = await new Promise<`${chrome.idle.IdleState}`>((resolve) =>
         chrome.idle.queryState(prefs["idle-timeout"], resolve)
       )
       if (state !== "idle") {
@@ -716,10 +720,11 @@ const number: NumberMode = {
           icon(tb, "tab is not discardable")
           return
         }
-        if (now - (meta.time ?? tb.lastAccessed ?? now) < prefs.period * 1000) {
+        const lastUsed = meta.time ?? lastAccessed(tb) ?? now
+        if (now - lastUsed < prefs.period * 1000) {
           log("discarding aborted", "tab is not old", tb)
           skipped(tb, "too-young", {
-            ageMs: now - (meta.time ?? tb.lastAccessed ?? now),
+            ageMs: now - lastUsed,
             thresholdMs: prefs.period * 1000,
             ageSource:
               meta.time !== undefined ? "content-script" : "lastAccessed",
@@ -955,9 +960,10 @@ chrome.idle.onStateChanged.addListener((state) => {
   chrome.storage.onChanged.addListener((ps) => {
     const change = ps.tmp_disable
     if (change) {
-      if (change.newValue !== 0) {
+      const hours: unknown = change.newValue
+      if (typeof hours === "number" && hours !== 0) {
         void chrome.alarms.create("tmp.disable", {
-          when: Date.now() + change.newValue * 60 * 60 * 1000,
+          when: Date.now() + hours * 60 * 60 * 1000,
         })
         exit()
       } else {
@@ -973,9 +979,6 @@ chrome.idle.onStateChanged.addListener((state) => {
     void storage<{ tmp_disable: number }>({ tmp_disable: 0 }).then((ps) => {
       if (ps.tmp_disable) {
         chrome.alarms.get("tmp.disable", (a) => {
-          // the typings mark the alarm non-optional, but it is absent at runtime
-          // when no timer is installed
-          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
           if (a) {
             exit()
           } else {

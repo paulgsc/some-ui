@@ -588,6 +588,85 @@ describe("an interview essay's script rides brief (MB2, IW6)", () => {
   })
 })
 
+describe("a job brief and its prep plan ride brief (MB2, JOBMAIL-BRIEF)", () => {
+  /** job-desk's own samples, so the Worker takes what the schema's owner writes. */
+  const sample = (file: string): string =>
+    readFileSync(
+      fileURLToPath(
+        new URL(`../../../../packages/job-desk/src/${file}`, import.meta.url)
+          .href
+      ),
+      "utf8"
+    )
+  const BRIEF = sample("sample.brief.json")
+  const PREP = sample("sample.prep.json")
+  const BRIEF_BODY: Record<string, unknown> = JSON.parse(BRIEF)
+  const PREP_BODY: Record<string, unknown> = JSON.parse(PREP)
+  const id = String(BRIEF_BODY.outcomeId)
+  const BRIEF_AS = `job-brief-${id}.json`
+  const PREP_AS = `job-prep-${id}.json`
+
+  it("the routine puts each, a correction as -r2, and home reads them", async () => {
+    const d = deps()
+    for (const [name, body] of [
+      [BRIEF_AS, BRIEF],
+      [PREP_AS, PREP],
+      [`job-brief-${id}-r2.json`, BRIEF],
+    ] as const)
+      expect((await put(d, "brief", name, { body })).status).toBe(201)
+    expect((await put(d, "brief", BRIEF_AS, { body: BRIEF })).status).toBe(200)
+    const read = await send(d, "GET", `/v1/brief/items/${PREP_AS}`, {
+      token: HOME,
+    })
+    expect(await read.text()).toBe(PREP)
+    expect(
+      (await put(d, "brief", BRIEF_AS, { body: BRIEF, token: HOME })).status
+    ).toBe(403)
+  })
+
+  it("holds each kind to its own name and outcome", async () => {
+    const d = deps()
+    expect(await json(await put(d, "brief", PREP_AS, { body: BRIEF }))).toEqual(
+      { error: 'kind must be "prep"' }
+    )
+    expect(
+      await json(await put(d, "brief", "job-brief-other.json", { body: BRIEF }))
+    ).toEqual({ error: "the name must carry the outcome's id" })
+    expect(
+      (await put(d, "brief", `job-brief-${id}-r1.json`, { body: BRIEF })).status
+    ).toBe(422)
+  })
+
+  it.each([
+    [{ ...BRIEF_BODY, email: "the reply's words" }, "email is not part of"],
+    [{ ...BRIEF_BODY, steps: [] }, "steps is not part of"],
+    [{ ...BRIEF_BODY, step: "rejected" }, "step must be one that waits"],
+    [{ ...BRIEF_BODY, outcomeId: "a b" }, "outcomeId must be"],
+    [{ ...BRIEF_BODY, cards: [] }, "cards must be a list"],
+  ])("refuses the brief %j", async (body, why) => {
+    const response = await put(deps(), "brief", BRIEF_AS, {
+      body: JSON.stringify(body),
+    })
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it.each([
+    [{ ...PREP_BODY, company: "Acme" }, "company is not part of"],
+    [{ ...PREP_BODY, steps: "read up" }, "steps must be a list"],
+  ])("refuses the prep plan %j", async (body, why) => {
+    const response = await put(deps(), "brief", PREP_AS, {
+      body: JSON.stringify(body),
+    })
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+})
+
 describe("a Rust Rounds essay's script rides brief (MB2, RR16)", () => {
   const essay = (week: string): string =>
     JSON.stringify({
@@ -3085,7 +3164,8 @@ describe("the bell (MBP1: MB2, MB6)", () => {
 
   it("rings for exactly what home reads: paulgsc/server's pass::READS, which lives in the other repo", () => {
     // `picked` is ahead of pass::READS until home's half of CONVEYOR3 adds it
-    // there (paulgsc/some-ui#2875); until then a `picked` ring runs a plain pass.
+    // there (paulgsc/some-ui#2875), and `outcome` until home's half of
+    // JOBMAIL does (#3789); until then such a ring runs a plain pass.
     expect(RINGS).toEqual([
       "brief",
       "scene",
@@ -3093,6 +3173,7 @@ describe("the bell (MBP1: MB2, MB6)", () => {
       "run",
       "leetype",
       "picked",
+      "outcome",
     ])
   })
 
@@ -3152,6 +3233,7 @@ describe("archiving", () => {
       "feedback",
       "pickup",
       "picked",
+      "outcome",
     ]) {
       expect(
         (await send(d, "GET", `/v1/${folder}/items`, { token: ARCHIVE })).status
@@ -4039,5 +4121,262 @@ describe("what home puts (MB7)", () => {
       },
       "words must be empty for a take home heard nothing in"
     )
+  })
+})
+
+describe("an outcome read from a reply (#3789)", () => {
+  /** job-desk's own sample, so the Worker takes what the schema's owner writes. */
+  const SAMPLE = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../../packages/job-desk/src/sample.outcome.json",
+        import.meta.url
+      ).href
+    ),
+    "utf8"
+  )
+  const READ: Record<string, unknown> = JSON.parse(SAMPLE)
+  const NAME = `outcome-${String(READ.id)}.json`
+  const asRoutine = (
+    d: Deps,
+    name: string = NAME,
+    body: string = SAMPLE
+  ): Promise<Response> => put(d, "outcome", name, { body })
+
+  it("the routine puts job-desk's sample once, which rings home, and home reads it", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await asRoutine(d)).status).toBe(201)
+    expect(rings).toEqual(["outcome"])
+    // The same message read again is the same item; read otherwise, a conflict.
+    expect((await asRoutine(d)).status).toBe(200)
+    expect(
+      (
+        await asRoutine(
+          d,
+          NAME,
+          JSON.stringify({ ...READ, outcome: "interview" })
+        )
+      ).status
+    ).toBe(409)
+    expect(rings).toEqual(["outcome"])
+    const path = `/v1/outcome/items/${NAME}`
+    const read = await send(d, "GET", path, { token: HOME })
+    expect(read.status).toBe(200)
+    expect(await read.text()).toBe(SAMPLE)
+    expect((await send(d, "GET", path)).status).toBe(200)
+    expect((await send(d, "GET", path, { token: ARCHIVE })).status).toBe(200)
+  })
+
+  it("home and the archive role put none, and the routine asks none back", async () => {
+    const d = deps()
+    expect(
+      (await put(d, "outcome", NAME, { token: HOME, body: SAMPLE })).status
+    ).toBe(403)
+    expect(
+      (await put(d, "outcome", NAME, { token: ARCHIVE, body: SAMPLE })).status
+    ).toBe(404)
+    expect((await asRoutine(d)).status).toBe(201)
+    expect((await send(d, "GET", "/v1/outcome/archived")).status).toBe(403)
+    expect((await send(d, "PUT", `/v1/outcome/wanted/${NAME}`)).status).toBe(
+      403
+    )
+  })
+
+  it("names an outcome only as outcome-<id>.json, the body's id", async () => {
+    const d = deps()
+    for (const name of [
+      "outcome-mail 1.json",
+      `outcome-${"a".repeat(65)}.json`,
+      `outcome-${String(READ.id)}.txt`,
+      `${String(READ.id)}.json`,
+    ]) {
+      expect([name, await json(await asRoutine(d, name))]).toEqual([
+        name,
+        { error: "the name does not fit this folder" },
+      ])
+    }
+    expect(await json(await asRoutine(d, "outcome-mail-other.json"))).toEqual({
+      error: "the name must carry the outcome's id",
+    })
+    expect(
+      await json(
+        await asRoutine(
+          d,
+          "outcome-x.json",
+          JSON.stringify({ ...READ, id: "mail 1" })
+        )
+      )
+    ).toEqual({ error: "id must be the outcome's event id" })
+  })
+
+  it.each([
+    [{ ...READ, body: "Dear applicant" }, "body is not part of a job outcome"],
+    [{ ...READ, from: "Ana" }, "from is not part of a job outcome"],
+    [{ ...READ, audio: "x" }, "an outcome carries no audio"],
+    [{ ...READ, driveFileId: "x" }, "an outcome names no Drive file"],
+    [{ ...READ, fingerprint: "acme" }, "fingerprint must name the application"],
+    [{ ...READ, outcome: "ghosted" }, "outcome must be one the record holds"],
+    [{ ...READ, on: "2026-02-30" }, "on must be the day the reply was sent"],
+    [
+      { ...READ, sent: "2026-12-07T10:22:10-08:00" },
+      "sent must be when the reply was sent, in UTC",
+    ],
+    [{ ...READ, sent: "2026-12-07T18:22Z" }, "sent must be when the reply"],
+    [{ ...READ, sent: "2026-02-30T00:00:00Z" }, "sent must be when the reply"],
+    [{ ...READ, sent: "2026-12-07T24:00:00Z" }, "sent must be when the reply"],
+    [{ ...READ, sent: 1765131730 }, "sent must be when the reply"],
+    [{ ...READ, fingerprint: 7 }, "fingerprint must name the application"],
+    [{ ...READ, note: "a".repeat(201) }, "note must be at most 200 characters"],
+    [{ ...READ, note: null }, "note must be at most 200 characters"],
+    [{ ...READ, schema: "some-ui.job-outcome/2" }, "schema must be"],
+  ])("refuses %j", async (body, why) => {
+    const response = await asRoutine(deps(), NAME, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it("takes an empty note and every outcome the record holds", async () => {
+    const d = deps()
+    for (const [n, outcome] of [
+      "viewed",
+      "reply",
+      "screen",
+      "interview",
+      "offer",
+      "rejected",
+      "no-reply-30d",
+    ].entries()) {
+      const id = `mail-${String(n)}`
+      const body = JSON.stringify({ ...READ, id, outcome, note: "" })
+      expect([
+        outcome,
+        (await asRoutine(d, `outcome-${id}.json`, body)).status,
+      ]).toEqual([outcome, 201])
+    }
+  })
+})
+
+describe("the rest of the family of jobs events read from mail (C1940)", () => {
+  /** job-desk's own samples, so the Worker takes what the schema's owner writes. */
+  const sample = (file: string): string =>
+    readFileSync(
+      fileURLToPath(
+        new URL(`../../../../packages/job-desk/src/${file}`, import.meta.url)
+          .href
+      ),
+      "utf8"
+    )
+  const APPLIED = sample("sample.application.json")
+  const WAITING = sample("sample.waiting.json")
+  const APPLIED_BODY: Record<string, unknown> = JSON.parse(APPLIED)
+  const WAITING_BODY: Record<string, unknown> = JSON.parse(WAITING)
+  const APPLIED_AS = `applied-${String(APPLIED_BODY.id)}.json`
+  const WAITING_AS = `waiting-${String(WAITING_BODY.id)}.json`
+  const asRoutine = (d: Deps, name: string, body: string): Promise<Response> =>
+    put(d, "outcome", name, { body })
+
+  it("the routine puts each sample once, under its own name, which rings home", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(201)
+    expect((await asRoutine(d, WAITING_AS, WAITING)).status).toBe(201)
+    expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(200)
+    expect(rings).toEqual(["outcome", "outcome"])
+    const read = await send(d, "GET", `/v1/outcome/items/${APPLIED_AS}`, {
+      token: HOME,
+    })
+    expect(await read.text()).toBe(APPLIED)
+  })
+
+  it("holds each member to its own name: no member under another's", async () => {
+    const d = deps()
+    const swapped = `outcome-${String(APPLIED_BODY.id)}.json`
+    expect((await asRoutine(d, swapped, APPLIED)).status).toBe(422)
+    expect(
+      (await asRoutine(d, `applied-${String(WAITING_BODY.id)}.json`, WAITING))
+        .status
+    ).toBe(422)
+    expect(
+      await json(await asRoutine(d, "applied-other.json", APPLIED))
+    ).toEqual({ error: "the name must carry the application's id" })
+  })
+
+  it.each([
+    [{ ...APPLIED_BODY, body: "Thanks for applying" }, "body is not part of"],
+    [{ ...APPLIED_BODY, recruiter: "Sam" }, "recruiter is not part of"],
+    [{ ...APPLIED_BODY, board: "monster" }, "board must be one"],
+    [{ ...APPLIED_BODY, note: "via Indeed" }, "note must be"],
+    [{ ...APPLIED_BODY, title: "Analyst " }, "company, title and location"],
+    [{ ...APPLIED_BODY, title: "Data\tAnalyst" }, "company, title and"],
+    [{ ...APPLIED_BODY, company: "Acme\u0085" }, "company, title and"],
+    [{ ...APPLIED_BODY, company: "" }, "company, title and location"],
+    [{ ...APPLIED_BODY, location: "a".repeat(201) }, "company, title and"],
+    [
+      { ...APPLIED_BODY, fingerprint: "acme|data analyst|new york" },
+      "fingerprint must be the posting's",
+    ],
+    [{ ...APPLIED_BODY, on: "2026-02-30" }, "on must be the day the message"],
+    [
+      { ...APPLIED_BODY, sent: "2026-12-07T10:22:10-08:00" },
+      "sent must be when the message was sent",
+    ],
+  ])("refuses the application %j", async (body, why) => {
+    const response = await asRoutine(deps(), APPLIED_AS, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it("takes U+FEFF at an edge, as job-desk does: it is no White_Space", async () => {
+    const body = {
+      ...APPLIED_BODY,
+      company: "\uFEFFAcme",
+      fingerprint: "acme|data analyst|remote",
+    }
+    expect(
+      (await asRoutine(deps(), APPLIED_AS, JSON.stringify(body))).status
+    ).toBe(201)
+  })
+
+  it("takes a fingerprint of accents and punctuation as job-desk makes it", async () => {
+    const body = {
+      ...APPLIED_BODY,
+      company: "Café Ünited, Inc.",
+      title: "Sr. Engineer (II)",
+      location: "São Paulo",
+      fingerprint: "cafe united inc|sr engineer ii|sao paulo",
+    }
+    expect(
+      (await asRoutine(deps(), APPLIED_AS, JSON.stringify(body))).status
+    ).toBe(201)
+  })
+
+  it("counts a waiting note in characters, as job-desk does", async () => {
+    const body = { ...WAITING_BODY, note: "\u{1F600}".repeat(150) }
+    expect(
+      (await asRoutine(deps(), WAITING_AS, JSON.stringify(body))).status
+    ).toBe(201)
+  })
+
+  it.each([
+    [
+      { ...WAITING_BODY, outcome: "rejected" },
+      "outcome must be one that waits",
+    ],
+    [{ ...WAITING_BODY, outcome: "viewed" }, "outcome must be one that waits"],
+    [{ ...WAITING_BODY, title: "Analyst" }, "title is not part of"],
+    [{ ...WAITING_BODY, fingerprint: "a|b|c" }, "fingerprint is not part of"],
+    [{ ...WAITING_BODY, company: " Acme" }, "company must be"],
+    [{ ...WAITING_BODY, note: "a".repeat(201) }, "note must be at most"],
+  ])("refuses the reply that waits %j", async (body, why) => {
+    const response = await asRoutine(deps(), WAITING_AS, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
   })
 })

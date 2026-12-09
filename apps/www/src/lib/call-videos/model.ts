@@ -7,7 +7,7 @@
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { assertNever, readAs } from "@some-ui/core-utils"
-import { CUTS, type Cut } from "@some-ui/video-render"
+import { CUTS, type Cut } from "@some-ui/video-render/cuts"
 import { z } from "zod"
 
 import type { Feed } from "@/lib/feeds"

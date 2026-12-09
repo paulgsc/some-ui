@@ -15,8 +15,13 @@
  */
 import { assertNever, dayOf, formatDay, weekNumber } from "@some-ui/core-utils"
 
-import type { MatchMethod } from "./take-ofs"
-import { MATCH_METHODS, TAKE_OFS } from "./take-ofs"
+import type { MatchMethod, UnplacedReason } from "./take-ofs"
+import {
+  DAY_REF_PREFIX,
+  MATCH_METHODS,
+  TAKE_OFS,
+  UNPLACED_REASONS,
+} from "./take-ofs"
 
 export { TAKE_OFS }
 
@@ -37,6 +42,7 @@ export const KIND_OF = {
   "rust-round": "round",
   interview: "interview",
   hunch: "hunch",
+  day: "day",
 } as const satisfies Record<OtherOf, string>
 
 /** A compartment named by a port, or `other` for a kind this phone doesn't know. */
@@ -108,6 +114,17 @@ export type AboutPortWords = {
   readonly atPlay: (period: number, clock: string | undefined) => string
   /** A bite home looked for a play for and found none. */
   readonly noPlay: string
+  /** A bite about a game today that home placed in its game by time (GWB22). */
+  readonly placedByTime: string
+  /**
+   * One home hasn't placed (GWB22): only what the phone knows, so it stays
+   * true whether or not home places day bites yet, which a phone not
+   * updated can't tell.
+   */
+  readonly notPlacedYet: string
+  /** One home couldn't place, by why; `notPlaced` when it said no reason. */
+  readonly unplaced: Readonly<Record<UnplacedReason, string>>
+  readonly notPlaced: string
   readonly soundbiteFrom: (source: string) => string
 }
 
@@ -147,6 +164,10 @@ function dayAtOrNull(iso: string | undefined): string | null {
 /** A ref's words: `-` and `_` read as spaces, as `refOf` wrote them. */
 const spoken = (ref: string): string => ref.replace(/[-_]+/g, " ").trim()
 
+/** Whether home said how it matched the bite, in a word this phone knows. */
+const matchedYet = (fields: Readonly<Record<string, string>>): boolean =>
+  MATCH_METHODS.some((each) => each === fields.matchedBy)
+
 /**
  * A bite's moment: the quarter and clock of the play home matched it to;
  * that no play was found, when home looked and found none; else the clock
@@ -173,6 +194,12 @@ function biteMoment(
     }
     case "unmatched": {
       return words.noPlay
+    }
+    case "unplaced": {
+      const reason = UNPLACED_REASONS.find(
+        (each) => each === fields.matchReason
+      )
+      return reason === undefined ? words.notPlaced : words.unplaced[reason]
     }
     case "not-a-play":
     case "no-scenario": {
@@ -203,8 +230,11 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
     }
   },
   scene: () => ({ kind: "drama", topic: null, parts: [] }),
-  game: ({ ref, fields = {} }, names, words) => {
+  game: ({ ref: told, fields = {} }, names, words) => {
     const day = dayAtOrNull(fields.started)
+    // A bite about a game today is about the game home placed it in, once
+    // it has (`placedGame`, GWB22); its own ref names only its day.
+    const ref = fields.placedGame ?? told
     // Home names the game it fetched (`label`); else the build; else its day.
     const label =
       fields.label ??
@@ -224,7 +254,18 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
     return {
       kind: "bite",
       topic: ref === "" ? null : topicOf(`game:${ref}`, label),
-      parts: present([half, biteMoment(fields, words), scenario, unit]),
+      parts: present([
+        // A bite about a game today: placed, or kept with no game yet.
+        fields.placedGame !== undefined
+          ? words.placedByTime
+          : told.startsWith(DAY_REF_PREFIX) && !matchedYet(fields)
+            ? words.notPlacedYet
+            : null,
+        half,
+        biteMoment(fields, words),
+        scenario,
+        unit,
+      ]),
     }
   },
   soundbite: ({ ref }, _names, words) => ({
@@ -280,6 +321,17 @@ export const ABOUT_PORTS: Readonly<Record<OtherOf, AboutPort>> = {
   },
   // A hunch spoken in KPLAY's shop: its words are what home heard.
   hunch: () => ({ kind: "hunch", topic: null, parts: [] }),
+  // A day said for Clock (CLK9): its ref is the day it is about.
+  day: ({ ref }) => ({
+    kind: "day",
+    topic: null,
+    // Midday on its date, read on this phone's calendar, so no zone moves it.
+    parts: present([
+      /^\d{4}-\d{2}-\d{2}$/.test(ref)
+        ? dayAtOrNull(`${ref}T12:00:00`)
+        : spoken(ref),
+    ]),
+  }),
 }
 
 /** What a take of a kind this phone doesn't know is about: nothing more than its kind. */

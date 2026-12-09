@@ -1,6 +1,7 @@
 import type { Pipeline, Unmeasured } from "@engagement/lib/registry"
 
 import { CAST } from "./cast"
+import { CLOCK } from "./clock"
 import { JOBS } from "./jobs"
 import { OPERATE } from "./operate"
 import { PRACTICE } from "./practice"
@@ -14,6 +15,7 @@ export const PIPELINES: ReadonlyArray<Pipeline> = [
   ...STUDIO,
   ...JOBS,
   ...CAST,
+  ...CLOCK,
   ...OPERATE,
 ]
 

@@ -3,10 +3,12 @@
  * none of it names the machinery. Every word in the table is sampled here, so
  * a new one cannot skip the check.
  */
+import { formatDay } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import type { Course } from "@/lib/jobs/course"
+import { waitsOnYou } from "@/lib/jobs/course"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import { PIVOTS } from "@/lib/jobs/record-view"
 import type { Standing } from "@/lib/jobs/standing"
@@ -22,8 +24,38 @@ const COURSES: ReadonlyArray<Course> = [
   { kind: "applying" },
   { kind: "unsent", result: "gave-up" },
   { kind: "unsent", result: "closed" },
-  { kind: "waiting", since: DAY, reached: null, next: [] },
-  { kind: "waiting", since: DAY, reached: "screen", next: [] },
+  { kind: "waiting", since: DAY, reached: null, next: [], owed: null },
+  {
+    kind: "waiting",
+    since: DAY,
+    reached: "screen",
+    next: [],
+    owed: { id: "o-screen", event: "screen" },
+  },
+  {
+    kind: "waiting",
+    since: DAY,
+    reached: "reply",
+    next: [],
+    owed: { id: "o-reply", event: "reply" },
+  },
+  {
+    kind: "waiting",
+    since: DAY,
+    reached: "interview",
+    next: [],
+    owed: { id: "o-interview", event: "interview" },
+  },
+  { kind: "waiting", since: DAY, reached: "viewed", next: [], owed: null },
+  {
+    kind: "ended",
+    since: DAY,
+    by: "offer",
+    on: DAY,
+    reached: "offer",
+    next: [],
+    owed: { id: "o-offer", event: "offer" },
+  },
   {
     kind: "ended",
     since: DAY,
@@ -31,6 +63,7 @@ const COURSES: ReadonlyArray<Course> = [
     on: DAY,
     reached: null,
     next: [],
+    owed: null,
   },
 ]
 
@@ -132,11 +165,46 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   takeBackAsk: [words.takeBackAsk(words.outcomeOn("rejected", DAY))],
   takeBackWhy: [words.takeBackWhy],
   takeBack: [words.takeBack],
+  boardLabels: Object.values(words.boardLabels),
+  applicationLine: [
+    words.applicationLine({
+      via: "mail",
+      key: "mail/mail-1",
+      day: DAY,
+      fingerprint: "acme|analyst|remote",
+      company: "Acme",
+      title: "Analyst",
+      location: "Remote",
+      board: "indeed",
+      outcomes: [],
+    }),
+  ],
+  inboxWaitsWhy: [words.inboxWaitsWhy],
+  inboxWaitSays: (["reply", "screen", "interview", "offer"] as const).map((e) =>
+    words.inboxWaitSays("Acme", e, DAY)
+  ),
+  didMyPart: [words.didMyPart],
+  didMyPartAsk: [words.didMyPartAsk("Acme")],
+  didMyPartWhy: [words.didMyPartWhy],
+  waitsOnYouHeading: [words.waitsOnYouHeading],
+  waitsOnYouFirst: [
+    words.waitsOnYouFirst(1, 0),
+    words.waitsOnYouFirst(0, 2),
+    words.waitsOnYouFirst(1, 1),
+  ],
+  onToNewPicks: [true, false].map(words.onToNewPicks),
+  waitsOnYouNow: [
+    words.waitsOnYouNow(1, 0),
+    words.waitsOnYouNow(0, 1),
+    words.waitsOnYouNow(2, 1),
+  ],
+  showWaiting: [1, 2].map(words.showWaiting),
   courseBadge: COURSES.map(words.courseBadge),
   courseSays: COURSES.flatMap((c) => words.courseSays(c) ?? []),
   heardSince: [true, false].map(words.heardSince),
   standLabels: Object.values(words.standLabels),
   allStands: [words.allStands],
+  outlookSwitch: [true, false].map(words.outlookSwitch),
   standFilter: [words.standFilter],
   sortHeading: [words.sortHeading],
   sortLabels: Object.values(words.sortLabels),
@@ -161,12 +229,34 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   showAs: [true, false].map(words.showAs),
   findApplication: [words.findApplication],
   noneMatch: [words.noneMatch],
+  nothingAhead: [words.nothingAhead],
   cantOpenLink: [words.cantOpenLink],
   postingTextLabel: [true, false].map(words.postingTextLabel),
   postingTextHint: [words.postingTextHint],
 }
 
 describe("Jobs' words", () => {
+  it("say plainly when the next step of an application is mine", () => {
+    expect(COURSES.map((c) => [waitsOnYou(c), words.courseSays(c)])).toEqual([
+      [null, null],
+      [null, "Never sent, so nothing to wait for."],
+      [null, "Never sent, so nothing to wait for."],
+      [null, `Sent ${formatDay(DAY)}. Waiting to hear.`],
+      [
+        "screen",
+        `Sent ${formatDay(DAY)}. A screen or an assessment waits on you.`,
+      ],
+      [
+        "reply",
+        `Sent ${formatDay(DAY)}. They wrote back, and the next step is yours.`,
+      ],
+      ["interview", `Sent ${formatDay(DAY)}. An interview waits on you.`],
+      [null, `Sent ${formatDay(DAY)}. Waiting to hear.`],
+      ["offer", `Sent ${formatDay(DAY)}. An offer waits on your answer.`],
+      [null, "Nothing more to wait for."],
+    ])
+  })
+
   it("never name the machinery", () => {
     const said = Object.values(SAID).flat()
     expect(said.filter((text) => MACHINERY.test(text))).toEqual([])

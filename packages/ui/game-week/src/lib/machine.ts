@@ -64,6 +64,7 @@ import {
 
 import type { BiteMoment, KeptBite, Said } from "./bite"
 import { biteAbout, biteFields, pickedAfter } from "./bite"
+import { dayRef, weekOver } from "./day"
 import type {
   Feed,
   FeedChoice,
@@ -81,6 +82,10 @@ import { hear, NOT_HEARD, quietEnough } from "./quiet"
 import type { RankedEntry } from "./ranked"
 import { nextUnit, otherSide, rankedList, unitOf } from "./ranked"
 import { keptLine, NOTICES } from "./words"
+
+/** Whether `notice` says a bite isn't kept yet, which news of it being kept replaces. */
+const notYetKept = (notice: string | null): boolean =>
+  notice === NOTICES.notKept || notice === NOTICES.savedNotKept
 
 /**
  * How many of the game's bites show under the recorder, newest first
@@ -158,6 +163,8 @@ export type GameWeekState = {
   readonly visible: boolean
   /** The clock, as last read. */
   readonly now: number
+  /** The phone's offset from UTC then, in minutes east (`./day`). */
+  readonly zone: number
   readonly games: ReadonlyArray<Game>
   readonly offer: Offer | null
   /** How the phone stands with home: why there is no live offer. */
@@ -224,7 +231,7 @@ type GameWeekSignal =
   | { readonly type: "left" }
   | { readonly type: "hidden" }
   | { readonly type: "shown" }
-  | { readonly type: "clock"; readonly now: number }
+  | { readonly type: "clock"; readonly now: number; readonly zone: number }
   | { readonly type: "fed"; readonly feed: Feed }
   | {
       readonly type: "ticked"
@@ -242,13 +249,23 @@ type GameWeekSignal =
     }
   | { readonly type: "takeFailed" }
   | { readonly type: "kept"; readonly id: string }
-  | { readonly type: "keepFailed"; readonly id: string }
+  | {
+      readonly type: "keepFailed"
+      readonly id: string
+      /** Saved on this phone with its audio; otherwise held in memory only. */
+      readonly saved: boolean
+    }
   | {
       readonly type: "amendFailed"
       /** The bite was already on its way home, as it was. */
       readonly onItsWay: boolean
     }
-  | { readonly type: "undoFailed"; readonly id: string }
+  | {
+      readonly type: "undoFailed"
+      readonly id: string
+      /** Too late: on its way home. Otherwise the phone wouldn't let it go. */
+      readonly onItsWay: boolean
+    }
   /** What the store keeps now, after a change. */
   | { readonly type: "stored"; readonly bites: ReadonlyArray<StoredBite> }
   | Extract<TakePatternEvent, { type: "loaded" | "played" }>
@@ -274,11 +291,16 @@ export type Step = {
   readonly effects: ReadonlyArray<GameWeekEffect>
 }
 
-export function initialState(prefs: Prefs, now: number): GameWeekState {
+export function initialState(
+  prefs: Prefs,
+  now: number,
+  zone: number
+): GameWeekState {
   return {
     page: "new",
     visible: true,
     now,
+    zone,
     games: [],
     offer: null,
     link: "asking",
@@ -298,13 +320,33 @@ export function initialState(prefs: Prefs, now: number): GameWeekState {
 
 const stay = (state: GameWeekState): Step => ({ state, effects: [] })
 
-/** The game the screen is on: the one picked, while the week still has it. */
+/**
+ * The game the screen is on: the one picked, while the week still has it;
+ * none while the phone has no week, or only one whose games are all over
+ * (GWB22), and a bite is then about a game today (`aboutNow`).
+ */
 export function currentGame(state: GameWeekState): Game | null {
+  if (weekOver(state.games, state.now)) return null
   return (
     state.games.find((game) => game.id === state.prefs.gameId) ??
     state.games[0] ??
     null
   )
+}
+
+/**
+ * What a bite said now is about: the game on screen, else a game today, by
+ * the day on the phone's calendar (`./day`), for home to place by time once
+ * it does.
+ */
+function aboutNow(state: GameWeekState): string {
+  return currentGame(state)?.id ?? dayRef(state.now, state.zone)
+}
+
+/** Why no game is on screen: no week here, or only one that is over. */
+export function noGameWhy(state: GameWeekState): "none" | "over" | null {
+  if (currentGame(state) !== null) return null
+  return state.games.length === 0 ? "none" : "over"
 }
 
 export function isWatching(prefs: Prefs, gameId: string): boolean {
@@ -446,7 +488,7 @@ export function biteView(state: GameWeekState): {
   readonly button: TakeButtonView
   readonly recent: ReadonlyArray<RecentBite>
 } {
-  const gameId = currentGame(state)?.id
+  const gameId = aboutNow(state)
   const recent = state.shelf
     .filter(
       (bite) => bite.gameId === gameId && !state.undoing.includes(bite.id)
@@ -542,15 +584,18 @@ function ended(state: GameWeekState, before: TakeEnded | null): Step {
 function start(state: GameWeekState, told: Said): Step {
   const said = withUnit(rankedNow(state), told)
   const game = currentGame(state)
-  if (game === null) return stay({ ...state, notice: NOTICES.pickFirst })
   const view = offerView(state)
+  // With no game on screen, a bite is about a game today (GWB22): it goes
+  // with the phone's offset from UTC, so home reads the day as lived.
   const moment: BiteMoment = {
-    gameId: game.id,
+    gameId: aboutNow(state),
     seq: view?.seq ?? null,
     strip: view?.strip ?? "",
-    watching: isWatching(state.prefs, game.id),
+    // With no game known, as any game is until said otherwise: watching.
+    watching: game === null || isWatching(state.prefs, game.id),
     mode: state.prefs.mode,
     offsetMs: state.offsetMs,
+    zone: game === null ? state.zone : null,
   }
   const closed = closeUndo(state)
   const opened = withTakes(
@@ -655,7 +700,7 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     }
 
     case "clock": {
-      const ticked = { ...state, now: event.now }
+      const ticked = { ...state, now: event.now, zone: event.zone }
       const { undo } = state
       if (activity.kind === "asking" && event.now >= activity.bite.holdUntil)
         // The store has let the bite start on its way home as it was: said
@@ -813,8 +858,7 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
       if (entry.held)
         return stay({
           ...settled,
-          notice:
-            state.notice === NOTICES.notKept ? NOTICES.keptNow : state.notice,
+          notice: notYetKept(state.notice) ? NOTICES.keptNow : state.notice,
         })
       // Kept after the next bite was taken: Undo offers only the bite on
       // screen, so this one may go home now.
@@ -837,14 +881,11 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
           each === entry ? { ...each, held: true } : each
         ),
       }
+      const notice = event.saved ? NOTICES.savedNotKept : NOTICES.notKept
       // Not the bite on screen any more: no Undo for it either.
-      if (state.lastTaken !== event.id)
-        return stay({ ...held, notice: NOTICES.notKept })
+      if (state.lastTaken !== event.id) return stay({ ...held, notice })
       const offered = offerUndo(held, entry)
-      return {
-        ...offered,
-        state: { ...offered.state, notice: NOTICES.notKept },
-      }
+      return { ...offered, state: { ...offered.state, notice } }
     }
 
     case "answer": {
@@ -922,7 +963,7 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
 
     case "amendFailed": {
       // That the bite itself isn't kept yet is the news that matters more.
-      if (state.notice === NOTICES.notKept) return stay(state)
+      if (notYetKept(state.notice)) return stay(state)
       return stay({
         ...state,
         notice: event.onItsWay ? NOTICES.tooLateToNote : NOTICES.notNoted,
@@ -940,11 +981,12 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     }
 
     case "undoFailed": {
-      // Still kept, and on its way home: its row comes back.
+      // Still kept, on its way home or still on this phone: its row comes
+      // back.
       return stay({
         ...state,
         undoing: state.undoing.filter((id) => id !== event.id),
-        notice: NOTICES.tooLateToUndo,
+        notice: event.onItsWay ? NOTICES.tooLateToUndo : NOTICES.notUndone,
       })
     }
 

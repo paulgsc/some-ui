@@ -37,11 +37,12 @@ type ClickInfo = {
 
 {
   const onStartup = (): void => {
-    const contexts: Array<chrome.contextMenus.ContextType> = ["action"]
+    const contexts: [
+      `${chrome.contextMenus.ContextType}`,
+      ...Array<`${chrome.contextMenus.ContextType}`>,
+    ] = ["action"]
     if (prefs["tab.context"]) {
-      // "tab" is a Firefox-only context absent from the chrome typings
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-      contexts.push("tab" as chrome.contextMenus.ContextType)
+      contexts.push("tab")
     }
     if (prefs["page.context"]) {
       contexts.push("page")

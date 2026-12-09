@@ -1,0 +1,14 @@
+{
+  "id": "C1764",
+  "made": "2026-12-06",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/policy.ts"],
+  "chose": "A guess's parameters move by propose-and-accept. When a predictor's bias holds for 3 weeks or more, Clock proposes the move in plain words ('You sleep about 1 h more than guessed before work days'), and the owner taps to accept. The move is a new policy version, and the old one stays on record. Never a silent move.",
+  "options": [
+    "Clock proposes, the owner accepts",
+    "Clock moves it and records the change"
+  ],
+  "gray": "Who changes the hypothesis decides what the bias measures over time, and no check settles it.",
+  "undo": "Let CLK11 apply a move with a recorded policy version and no tap.",
+  "refs": ["#3703", "#3714"]
+}

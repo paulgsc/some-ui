@@ -106,6 +106,14 @@ describe("one item's takes", () => {
     })
   })
 
+  it("offers no Let go on any take under a pattern with none (CLK9)", () => {
+    const view = takeItemView(IDLE, [taken("t1", "01")], "card-1", {
+      ...ONE,
+      letGo: "none",
+    })
+    expect(view.current[0]).toMatchObject({ canRedo: true, canLetGo: false })
+  })
+
   it('marks a take that never left the phone under `send: "on-confirm"`, and only that one (ST26)', () => {
     const held: TakePatternOptions = { ...ONE, send: "on-confirm" }
     const takes = [

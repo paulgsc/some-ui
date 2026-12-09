@@ -123,6 +123,7 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/limits/**",
   "apps/www/src/lib/lens-takes/**",
   "apps/www/src/lib/hunch-takes/**",
+  "apps/www/src/lib/day-takes/**",
   "apps/www/src/lib/moves/**",
   "apps/www/src/lib/my-data/**",
   "apps/www/src/lib/leetype-files/**",
@@ -232,7 +233,8 @@ export const ALLOWLISTED_PROFILES: ReadonlyArray<Deployable> = ["pages"]
  * reaches the record through, and the landing's one script, which only
  * enhances its show (C1422): the phone's deck, the media's reveal and the
  * clips' pausing, with the words they say and the show's clock they read,
- * and each pool's draw (`draw.ts`, `pool-dom.ts`, #3473).
+ * each pool's draw (`draw.ts`, `pool-dom.ts`, #3473), and the reader's
+ * theme's variant of each slot's media (`variants.ts`, C1925).
  */
 const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/authorship.tsx",
@@ -241,6 +243,7 @@ const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/enhance.ts",
   "apps/www/src/landing/pool-dom.ts",
   "apps/www/src/landing/timeline.ts",
+  "apps/www/src/landing/variants.ts",
   "apps/www/src/landing/words.ts",
   "apps/www/src/lib/build-profile/index.ts",
   "apps/www/src/lib/web-surface/burn-ins/authorship.tsx",
@@ -264,6 +267,48 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       modules: ["apps/www/src/lib/app-events/index.ts"],
       profiles: [MOBILE_PROFILE],
       why: "the notes of how each take on the phone ended, kept until home holds them (CK2): only the Android app records takes and sends them home",
+    },
+    {
+      modules: [
+        "apps/www/src/components/clock/**",
+        "apps/www/src/lib/clock/bias.ts",
+        "apps/www/src/lib/clock/blocks.ts",
+        "apps/www/src/lib/clock/correct.ts",
+        "apps/www/src/lib/clock/keeping.ts",
+        "apps/www/src/lib/clock/day.ts",
+        "apps/www/src/lib/clock/day-hearing.ts",
+        "apps/www/src/lib/clock/day-hearing-home.ts",
+        "apps/www/src/lib/clock/facts.ts",
+        "apps/www/src/lib/clock/fold.ts",
+        "apps/www/src/lib/clock/heard-day.ts",
+        "apps/www/src/lib/clock/heard-kept.ts",
+        "apps/www/src/lib/clock/nudge.ts",
+        "apps/www/src/lib/clock/observed.ts",
+        "apps/www/src/lib/clock/over-time.ts",
+        "apps/www/src/lib/clock/plan.ts",
+        "apps/www/src/lib/clock/plan-version.ts",
+        "apps/www/src/lib/clock/policy.ts",
+        "apps/www/src/lib/clock/propose.ts",
+        "apps/www/src/lib/clock/reckon.ts",
+        "apps/www/src/lib/clock/record.ts",
+        "apps/www/src/lib/clock/recorded.ts",
+        "apps/www/src/lib/clock/records.ts",
+        "apps/www/src/lib/clock/season.ts",
+        "apps/www/src/lib/clock/season-home.ts",
+        "apps/www/src/lib/clock/sittings-asks.ts",
+        "apps/www/src/lib/clock/sittings-held.ts",
+        "apps/www/src/lib/clock/sittings-home.ts",
+        "apps/www/src/lib/clock/stamp.ts",
+        "apps/www/src/lib/clock/time.ts",
+        "apps/www/src/lib/clock/today.ts",
+        "apps/www/src/lib/clock/tune.ts",
+        "apps/www/src/lib/clock/types.ts",
+        "apps/www/src/lib/clock/week.ts",
+        "apps/www/src/lib/study-nudge/clock-source.ts",
+        "apps/www/src/lib/study-nudge/plan-next.ts",
+      ],
+      profiles: [MOBILE_PROFILE],
+      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), and a day said aloud and what home heard in it (CLK9). Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [
@@ -333,7 +378,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     {
       modules: ["packages/video-render/src/spoken-line.ts"],
       profiles: [MOBILE_PROFILE],
-      why: "how a take's ref names a spoken card's part (#3339): Takes groups a spoken card's takes by card, and a take home couldn't hear links back to its part, both in the Android app's Studio (@some-ui/soundbites, lib/library and lib/reconcile); the web builds keep no takes",
+      why: "how a take's ref names a spoken card's part (#3339): Takes groups a spoken card's takes by card, and a take home couldn't hear links back to its part, both in the Android app's Studio (@some-ui/soundbites, lib/library and lib/reconcile), and the voice lane names a spoken card's take for home by it (src/lib/home-link/voice-out.ts); the web builds keep no takes",
     },
     {
       modules: ["packages/video-render/src/pending.ts"],
@@ -357,9 +402,12 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "a conversation essay's record and the previews it offers, and the owner's picks on them (HOST16, #3558): only the Android app's Studio shows Previews and keeps a pick on home (src/routes/_dashboard/_apk/journal/previews.tsx, src/lib/home-link)",
     },
     {
-      modules: ["apps/www/src/lib/shop-home/**"],
+      modules: [
+        "apps/www/src/lib/shop-home/**",
+        "apps/www/src/lib/home-hearing/**",
+      ],
       profiles: [MOBILE_PROFILE],
-      why: "KPLAY's shop asks home to look a hunch up (KP4, #2853): only the Android app's Korean offers the hunch door (src/components/player/session-viewport.tsx, src/lib/home-link)",
+      why: "KPLAY's shop asks home to look a hunch up (KP4, #2853), and the wait on home's hearing it shares with Clock's day said aloud (CLK9): only the Android app's Korean offers the hunch door, and only the Android app has Clock (src/components/player/session-viewport.tsx, src/lib/home-link)",
     },
     {
       modules: ["packages/video-render/src/feedback.ts"],

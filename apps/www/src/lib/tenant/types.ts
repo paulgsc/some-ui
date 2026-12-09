@@ -1,4 +1,5 @@
 import type { SessionActivity, TopikLevel } from "@some-ui/activity-catalog"
+import type { SessionRecord as WireSessionRecord } from "@some-ui/server-routes"
 import type { SceneConfig, SlotId } from "@some-ui/types"
 import type { LayoutNode } from "wireframes"
 
@@ -30,12 +31,8 @@ export type UserSettings = {
   notifications: NudgePreferences
 }
 
-export type SessionStatus =
-  | "draft"
-  | "scheduled"
-  | "active"
-  | "paused"
-  | "completed"
+/** A session's state, as the server serialises it (its generated type). */
+export type SessionStatus = WireSessionRecord["status"]
 
 /**
  * One activity as a stored session holds it. The id is a `string`, not an
@@ -47,32 +44,33 @@ export type StoredSessionActivity = Omit<SessionActivity, "activityId"> & {
   activityId: string
 }
 
-export type SessionRecord = {
-  id: string
-  name: string
-  status: SessionStatus
+/**
+ * A stored session: the server's record (`@some-ui/server-routes`, generated
+ * from file_host by `dump-types`), with the fields it keeps opaque given the
+ * shapes this client owns. Every other field, its name, type and optionality,
+ * is the server's, so a change there reaches here as a type error on the
+ * route snapshot's PR (the server's own PR checks server-routes alone).
+ * `finalElapsedMs` is how far playback actually got, in ms, set when the
+ * session reaches a terminal state.
+ */
+export type SessionRecord = Omit<
+  WireSessionRecord,
+  "origin" | "activities" | "scenes" | "layout"
+> & {
   /**
    * Who made it: the person (`user`), or home proposing it (`system`, until
    * the person opens or edits it). Home always sends it; a session this
    * device kept before it did has none.
    */
-  origin?: "user" | "system"
+  origin?: WireSessionRecord["origin"]
   /** Friendly source config - lets a draft/scheduled session round-trip back into the composer. */
   activities: Array<StoredSessionActivity>
   /** Finalized, playable scenes - the source of truth once Advanced editing may have touched them. */
   scenes: Array<SceneConfig>
-  layoutMode: "basic" | "advanced"
   /**
    * The session's own `Layout(t)`, one tree for its lifetime. Absent means a
    * single leaf filling `V`; only the live editor sets it. Scenes bind leaves
    * (`ui.panels`), never topology.
    */
   layout?: LayoutNode<SlotId>
-  totalDurationMs: number
-  createdAt: string
-  updatedAt: string
-  startedAt?: string
-  completedAt?: string
-  /** How far playback actually got, in ms - set when the session reaches a terminal state. */
-  finalElapsedMs?: number
 }

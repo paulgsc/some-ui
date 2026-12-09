@@ -333,6 +333,36 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(waiting()).toBe(0)
   })
 
+  it("VO2: keeps a refused note listed while its store lists it not, and Try again sends it as its store offers it, or leaves it refused with no recording", async () => {
+    setUp(5, { v1: new Blob(["a"]), v2: new Blob(["b"]), v3: new Blob(["c"]) })
+    const refuseAll: HomeCall = () =>
+      Promise.resolve({
+        status: 422,
+        body: JSON.stringify({ error: { code: "invalid", field: "ref" } }),
+      })
+    await sendVoice(refuseAll, AT_PAIRING)
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    const refused = (): ReadonlyArray<string> =>
+      home.getSnapshot().refused.map(({ id }) => id)
+    expect(refused()).toEqual(["v1", "v2", "v3"])
+    // v2's store lists it no more (deleted, or not read yet): still listed.
+    fakes.jobs = record(["v1", "v3"])
+    // v3's recording is gone from its store.
+    fakes.audio.delete("v3")
+    home.retry("v1")
+    home.retry("v2")
+    home.retry("v3")
+    await sendVoice(send, AT_PAIRING)
+    expect(home.getSnapshot().held).toEqual(["v1"])
+    expect(refused()).toEqual(["v2", "v3"])
+    expect(home.getSnapshot().refused.some(({ retrying }) => retrying)).toBe(
+      false
+    )
+    // A refusal is never named among the notes this phone can't send.
+    expect(renderHook(() => useUnsendable()).result.current.gone).toBe(0)
+  })
+
   it("fails as the phone's fault when a note's audio can't be read, and goes on to the next", async () => {
     setUp(5, { broken: new Error("read failed"), v2: new Blob(["b"]) })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({
@@ -424,6 +454,9 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
   })
 })
 
+/** The takes Studio's store lists, as a test sets them. */
+let studioLists: ReadonlyArray<string> = ["t1"]
+
 /**
  * Hands Studio's store in, as its route does: one take, t1, home doesn't hold
  * yet. `keepStudio` has no undo, so every test after sees it too.
@@ -433,21 +466,22 @@ function handStudioIn(): void {
   keepStudio({
     store: {
       list: () => Promise.resolve([]),
-      audio: (project: string, id: string) =>
-        Promise.resolve(project === "p1" && id === "t1" ? take : null),
+      audio: (project: string, asked: string) =>
+        Promise.resolve(
+          project === "p1" && studioLists.includes(asked) ? take : null
+        ),
       friction: () => Promise.resolve([]),
       subscribe: () => (): void => undefined,
     },
     timeLog: () => [],
-    notesForHome: () => [
-      {
-        id: "t1",
-        ref: "p1:s1:t1",
+    notesForHome: () =>
+      studioLists.map((id) => ({
+        id,
+        ref: `p1:s1:${id}`,
         at: "2026-10-29T08:00:00.000Z",
         contentType: "audio/webm",
         project: "p1",
-      },
-    ],
+      })),
     letGoHeldTakes: () => Promise.resolve(0),
     letGoDeletedTakes: (deleted) => {
       if (fakes.deleteFails) return Promise.reject(new Error("disk full"))
@@ -481,6 +515,36 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(waiting()).toBe(0)
     // No choice yet: home is not asked which takes Drive has.
     expect(sent.some((path) => path.includes("on-drive"))).toBe(false)
+  })
+
+  it("VO2: a Studio take tried again is judged by Studio's store as this pass reads it, never by an earlier list", async () => {
+    setUp(5, {})
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    // t7, refused and tried again, before Studio's store lists it.
+    const t7 = {
+      id: "t7",
+      of: "studio" as const,
+      ref: "p1:s1:t7",
+      at: "2026-10-29T08:00:00.000Z",
+      contentType: "audio/webm",
+    }
+    await home.copy(t7, new Blob(["take"]))
+    home.keeping.answered({
+      kind: "refused",
+      id: "t7",
+      why: "x",
+      because: "fields",
+    })
+    home.retry("t7")
+    handStudioIn()
+    studioLists = ["t7"]
+    try {
+      await sendVoice(send, AT_PAIRING)
+    } finally {
+      studioLists = ["t1"]
+    }
+    expect(home.getSnapshot()).toMatchObject({ refused: [], held: ["t7"] })
   })
 
   it("MD3: home's receipt retires a copy still waiting for an answer this phone never heard, and lets Studio's take go", async () => {

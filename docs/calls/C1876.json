@@ -1,0 +1,20 @@
+{
+  "id": "C1876",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:migrations/20261207000700_index_placed_day_bites.up.sql",
+    "server:migrations/20261207000700_index_placed_day_bites.down.sql",
+    "server:crates/db/voice/src/bite_match.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "Home keeps a second index for day bites placed in a game (GWB22): bite_match_by_placed_game on bite_match (placed_in, subject_id, note_id) WHERE placed_in IS NOT NULL, in its own migration (20261207000700_index_placed_day_bites). A placed bite is a bite of its game, so bites_of_game, bite_state, needs_match and games_to_match find it by its match's placed_in, which bite_match_by_bite cannot seek. The owner's call C1870 named only the scoreboard index, so this second one is its own call.",
+  "options": [
+    "a partial index on placed_in in its own migration (chosen)",
+    "no index: each probe for a game's placed bites scans bite_match",
+    "hold the placed bites in the worker's memory instead of reading them by an index"
+  ],
+  "gray": "R2 says which games need a match is read through indexes, but no check says whether a placed bite needs one of its own or another way to be found, and the owner's word (C1870) covered only the scoreboard index. Without it, \"a placed bite is a bite of its game\" means scanning bite_match per probe.",
+  "undo": "Record a call that moves this one; a migration drops bite_match_by_placed_game, and each probe for a game's placed bites then scans bite_match.",
+  "refs": ["server#1400", "server#1388", "#2074", "#3721", "server#1390"]
+}

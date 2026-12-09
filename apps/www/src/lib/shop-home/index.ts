@@ -8,13 +8,13 @@
 import type { Lookup, ShopPort } from "@some-ui/topik"
 import { z } from "zod"
 
+import { hearOnHome } from "@/lib/home-hearing"
 import { askFastTrack } from "@/lib/home-link/fast-track"
 import { askHeard } from "@/lib/home-link/heard"
 import { readHome } from "@/lib/home-link/home-read"
 import { askLookup } from "@/lib/home-link/phrase-lookup"
 import { phoneHunchTakes } from "@/lib/hunch-takes"
 
-import { hearOnHome } from "./hear"
 import { hunchOutbox } from "./outbox"
 
 /** `POST /phrases/lookup`'s `200`: the phrases that do it, or kept. */
@@ -38,10 +38,24 @@ export const phoneShop: ShopPort = {
   takes: phoneHunchTakes(),
   lookUp: lookUpOnHome,
   keep: hunchOutbox.keep,
-  hear: (note, _hunch, gone) =>
-    hearOnHome(
+  hear: async (note, _hunch, gone) => {
+    const heard = await hearOnHome(
       note,
-      { fastTrack: askFastTrack, heard: askHeard, wait, now: Date.now },
+      {
+        fastTrack: askFastTrack,
+        read: async (id) => {
+          const said = await askHeard(id)
+          return said.kind === "heard"
+            ? { kind: "heard", value: said.text }
+            : said
+        },
+        wait,
+        now: Date.now,
+      },
       gone
-    ),
+    )
+    return heard.kind === "heard"
+      ? { kind: "heard", words: heard.value }
+      : heard
+  },
 }

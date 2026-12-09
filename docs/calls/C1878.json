@@ -1,0 +1,17 @@
+{
+  "id": "C1878",
+  "made": "2026-12-07",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/reconcile/place.rs",
+    "server:apps/servers/file_host/docs/game-feed.md"
+  ],
+  "chose": "A bite said before the oldest calendar home holds (an older season's, which an ENGINE_VERSION bump places again) is looked up in its own season's calendar: the newest readable board before the oldest held calendar starts whose calendar starts earlier (Calendars::older). That walk takes from the same per-pass budget of place::READS boards as every other and resumes where it stopped.",
+  "options": [
+    "read the older season's own calendar back from the oldest one held (chosen)",
+    "look every bite up in the newest calendar only"
+  ],
+  "gray": "A bite older than the newest calendar is reached chiefly by an engine bump over last season (or an undecided one re-read after a restart), and whether to pay for walking back to that season's calendar, or treat such bites by the newest calendar alone, is a choice no check or earlier decision made.",
+  "undo": "Record a call that moves this one; drop Calendars::older, and in Calendars::lookup read a t before every held calendar as Lookup::NoGame (not Lookup::Unknown, which would carry it forever), so such a bite is decided no_game_in_play at once, even one said in a game last season.",
+  "refs": ["server#1400", "server#1388", "#2074", "#3721"]
+}

@@ -1,5 +1,7 @@
 /**
- * Jobs › Today: what I have done today, then one pick to go on with and
+ * Jobs › Today: first what waits on me (a reply, a screen, an interview or
+ * an offer), while anything does, with today's picks one step behind it.
+ * Then what I have done today, one pick to go on with and
  * what is ready for its form. Every other pick, and how they were picked,
  * sit behind a tap. Today counts what is done, never what is left, and its
  * words are `lib/jobs/words`.
@@ -18,7 +20,7 @@ import {
   TRACKS,
 } from "@some-ui/job-desk"
 import { useShelf } from "@some-ui/react-hooks"
-import { Badge, Button, CardLink, Textarea } from "@some-ui/shared"
+import { Badge, Button, CardLink, Notice, Textarea } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { Check } from "lucide-react"
 
@@ -26,11 +28,14 @@ import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
+import { applicationsOf, courseOf, waitingReplies } from "@/lib/jobs/course"
 import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
 import { pickOffer, TODAY_PLACES } from "@/lib/jobs/offers"
 import type { PickAffordance } from "@/lib/jobs/offers"
+import type { Row } from "@/lib/jobs/record-view"
+import { rowOf, waitingOnYou } from "@/lib/jobs/record-view"
 import {
   decisionOf,
   openOf,
@@ -56,6 +61,7 @@ import {
   leftOut,
   newerHeld,
   notToday,
+  onToNewPicks,
   openIt,
   openOfTrack,
   pickedForYou,
@@ -68,14 +74,20 @@ import {
   saidWouldHavePicked,
   seeAll,
   sendIt,
+  showWaiting,
   stillOpen,
   trackHeading,
+  waitsOnYouFirst,
+  waitsOnYouHeading,
+  waitsOnYouNow,
   whyItFits,
   wouldHavePicked,
 } from "@/lib/jobs/words"
 import { ScreenVisitContext, useScreenVisit } from "@/lib/screen-visit"
 import { postingLine, sectionHeading } from "@/components/job-reading"
 
+import { ApplicationCard } from "./applications"
+import { InboxWait } from "./inbox-waits"
 import { MorningCard } from "./morning-card"
 import { OpenDigest, Problem, useJourneyContext } from "./parts"
 
@@ -570,7 +582,108 @@ export const JobsToday = (): JSX.Element => {
   )
 }
 
+/**
+ * Today, opened on what waits on me while anything does: answering a reply,
+ * a screen, an interview or an offer comes before picking new jobs (the
+ * owner, #3789: "we want to be on that page first"; C1960). The replies in
+ * my inbox that matched no job wait there too. Today's picks sit one step
+ * behind, never hidden.
+ *
+ * Which it opens on is chosen once, as it opens, and let go for good once
+ * nothing waits, so what is heard while I work through the picks never takes
+ * the screen from under me (HS1). It says so over the screen instead, with a
+ * way to what now waits (C1961).
+ */
 const Today = (): JSX.Element => {
+  const { state } = useJourneyContext()
+  const day = dayOf(useMinuteClock())
+  const rows = waitingOnYou(
+    applicationsOf(state).map((a) => rowOf(a, courseOf(state, a, day, dayOf)))
+  )
+  const replies = waitingReplies(state.log)
+  const owed = [
+    ...rows.flatMap((r) => owedId(r) ?? []),
+    ...replies.map((w) => w.id),
+  ]
+  // What waited when the list was last shown or I was told of it. Only
+  // those are listed; one that waits since is said over the screen, never
+  // put into the list under me (HS1, C1961).
+  const [known, setKnown] = useState<ReadonlySet<string>>(() => new Set(owed))
+  const shownRows = rows.filter((r) => {
+    const id = owedId(r)
+    return id !== null && known.has(id)
+  })
+  const shownReplies = replies.filter((w) => known.has(w.id))
+  const shown = shownRows.length + shownReplies.length
+  const fresh = owed.filter((id) => !known.has(id))
+  const freshReplies = replies.filter((w) => !known.has(w.id)).length
+  // Read once, as Today opens, and let go for good once nothing listed waits.
+  const [opensOnWaiting, setOpensOnWaiting] = useState(shown > 0)
+  if (opensOnWaiting && shown === 0) setOpensOnWaiting(false)
+  const [onward, setOnward] = useState(false)
+  const first = opensOnWaiting && shown > 0
+  const told = (): void => setKnown(new Set([...known, ...owed]))
+  return (
+    <div className="flex flex-col gap-4">
+      <Problem />
+      {fresh.length > 0 && (
+        <Notice
+          onDismiss={told}
+          action={{
+            label: showWaiting(fresh.length),
+            onClick: () => {
+              told()
+              setOpensOnWaiting(true)
+              setOnward(false)
+            },
+          }}
+        >
+          {waitsOnYouNow(fresh.length - freshReplies, freshReplies)}
+        </Notice>
+      )}
+      {first && (
+        <section className="flex flex-col gap-3">
+          <h2 className={sectionHeading}>{waitsOnYouHeading}</h2>
+          <p className="text-muted-foreground text-sm">
+            {waitsOnYouFirst(shownRows.length, shownReplies.length)}
+          </p>
+          <ul className="flex flex-col gap-2">
+            {shownRows.map((r) => (
+              <ApplicationCard
+                key={r.application.key}
+                row={r}
+                outlook="ahead"
+              />
+            ))}
+            {shownReplies.map((w) => (
+              <InboxWait key={w.id} reply={w} />
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="outline"
+            aria-expanded={onward}
+            onClick={() => setOnward((open) => !open)}
+          >
+            {onToNewPicks(onward)}
+          </Button>
+        </section>
+      )}
+      {(!first || onward) && <TodayPicks />}
+    </div>
+  )
+}
+
+/** The id of the outcome a row waits on me for, or null. */
+function owedId(row: Row): string | null {
+  const { course } = row
+  return course.kind === "waiting" || course.kind === "ended"
+    ? (course.owed?.id ?? null)
+    : null
+}
+
+/** Today's picks: the morning's card, the one to go on with, and the rest. */
+const TodayPicks = (): JSX.Element => {
   const { state, pairing } = useJourneyContext()
   const now = useMinuteClock()
   const today = pacificDay(now)
@@ -582,14 +695,7 @@ const Today = (): JSX.Element => {
     </MorningCard>
   )
 
-  if (digest === null) {
-    return (
-      <div className="flex flex-col gap-4">
-        {card}
-        <Problem />
-      </div>
-    )
-  }
+  if (digest === null) return card
 
   const earlier = digest.day < today
   // Opening an older file shows it even when a newer digest is held.
@@ -610,7 +716,6 @@ const Today = (): JSX.Element => {
           {!offersDrive(morning) && <OpenDigest />}
         </section>
       )}
-      <Problem />
       {next !== null && (
         <NextPick state={state} day={next.day} pick={next.pick} />
       )}
