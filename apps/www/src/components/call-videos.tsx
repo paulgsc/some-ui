@@ -38,6 +38,7 @@ import {
   cutsOf,
   fileKey,
   homeBytes,
+  keptCutsOf,
   listedEpisode,
   standing,
 } from "@/lib/call-videos/model"
@@ -133,7 +134,7 @@ const Watching = ({
             if (playing) void event.currentTarget.play()
           }}
         />
-        {cut !== null && cutsOf(episode).length > 1 && (
+        {cut !== null && keptCutsOf(episode).length > 1 && (
           <p className="text-muted-foreground text-xs">{WORDS.playing(cut)}</p>
         )}
         {other !== null && (

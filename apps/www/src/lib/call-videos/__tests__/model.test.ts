@@ -15,6 +15,7 @@ import {
   homeBytes,
   INITIAL,
   isFeed,
+  keptCutsOf,
   listedEpisode,
   partOf,
   readEpisodes,
@@ -193,6 +194,27 @@ describe("an episode's cuts (PDG2 d3)", () => {
     expect(videoBytesOf(half)).toBe(6)
     expect(videoBytesOf(gone)).toBeNull()
     expect(cutBytes(half, "landscape")).toBeNull()
+    expect(keptCutsOf(half)).toEqual(["portrait"])
+    expect(keptCutsOf(gone)).toEqual([])
+  })
+
+  it("stands as kept while home keeps any cut, its first missing or not", () => {
+    const second = episode({
+      key: "week-12-2026-12-06",
+      videoBytes: null,
+      cuts: [
+        { cut: "portrait", videoBytes: null, durationMs: null },
+        { cut: "landscape", videoBytes: 8, durationMs: 1_000 },
+      ],
+    })
+    expect(standing(second)).toBe("kept")
+    expect(cutFor(second, false)).toBe("landscape")
+    expect(
+      standing({
+        ...second,
+        cuts: [{ cut: "portrait", videoBytes: null, durationMs: null }],
+      })
+    ).toBe("waiting")
   })
 })
 

@@ -23,7 +23,7 @@ import {
   videosRefresher,
 } from "@/lib/call-videos"
 import type { Feed } from "@/lib/call-videos/model"
-import { cutsOf, FEEDS } from "@/lib/call-videos/model"
+import { FEEDS, keptCutsOf } from "@/lib/call-videos/model"
 import { FEED_WORDS, holdsVoice } from "@/lib/call-videos/words"
 import { useMinuteClock } from "@/lib/clock"
 import type { Chip, FeedView, Row, Trouble } from "@/lib/episodes-feed"
@@ -164,12 +164,12 @@ const EpisodeRow = ({ row }: { row: Row }): JSX.Element => {
               </span>
             )}
           </span>
-          {cutsOf(first).length > 1 && (
+          {keptCutsOf(first).length > 1 && (
             <span className="flex flex-wrap gap-1.5">
               <span className="sr-only">
-                {WORDS.cuts(cutsOf(first).map((c) => WORDS.cut[c]))}
+                {WORDS.cuts(keptCutsOf(first).map((c) => WORDS.cut[c]))}
               </span>
-              {cutsOf(first).map((c) => (
+              {keptCutsOf(first).map((c) => (
                 <span
                   key={c}
                   aria-hidden

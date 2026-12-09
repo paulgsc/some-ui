@@ -109,6 +109,12 @@ export type Episode = z.infer<typeof EpisodeSchema>
 export const cutsOf = (episode: Pick<Episode, "cuts">): ReadonlyArray<Cut> =>
   (episode.cuts ?? []).map((c) => c.cut)
 
+/** The cuts whose file home keeps, in `CUTS`' order. */
+export const keptCutsOf = (
+  episode: Pick<Episode, "cuts">
+): ReadonlyArray<Cut> =>
+  (episode.cuts ?? []).flatMap((c) => (c.videoBytes === null ? [] : [c.cut]))
+
 /**
  * The cut an episode plays on a phone held `landscape` or not (PDG2 d3):
  * of the cuts whose file home keeps (every cut named, while it keeps none),
@@ -119,9 +125,8 @@ export function cutFor(
   episode: Pick<Episode, "cuts">,
   landscape: boolean
 ): Cut | null {
-  const named = episode.cuts ?? []
-  const kept = named.filter((c) => c.videoBytes !== null)
-  const cuts = (kept.length > 0 ? kept : named).map((c) => c.cut)
+  const kept = keptCutsOf(episode)
+  const cuts = kept.length > 0 ? kept : cutsOf(episode)
   const held: Cut = landscape ? "landscape" : "portrait"
   return cuts.includes(held) ? held : (cuts[0] ?? null)
 }
@@ -278,7 +283,7 @@ export function standing(episode: Episode): Standing {
   if (episode.receipts.some((receipt) => receipt.step === "video")) {
     return "letGo"
   }
-  return episode.videoBytes === null ? "waiting" : "kept"
+  return videoBytesOf(episode) === null ? "waiting" : "kept"
 }
 
 /** The list, as the screen shows it. */
