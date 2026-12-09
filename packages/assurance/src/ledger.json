@@ -4381,9 +4381,14 @@
         "some-ui:apps/www/tests/record/conversation.ts",
         "some-ui:apps/www/tests/record/voiced.ts",
         "server:apps/servers/file_host/src/conversations",
-        "server:infra/render"
+        "server:apps/servers/file_host/src/conversation_renders.rs",
+        "server:apps/servers/file_host/src/conversation_renders",
+        "server:apps/servers/file_host/src/metrics/conversation_renders.rs",
+        "server:infra/render",
+        "server:infra/compose/call-render.yml",
+        "server:migrations/20261206000100_create_conversation_render.up.sql"
       ],
-      "modules": [],
+      "modules": ["conversation_renders"],
       "objectives": [
         {
           "id": "CR1",
@@ -4392,12 +4397,63 @@
           "claim": "Every podcast version of a conversation becomes one podcast on home whose measured length the record keeps as heard, and every green-lit version becomes both of its cuts, listed in the feed its topic names, or the job is refused and said.",
           "requirement": "The render worker's conversation job runs record:conversation: the podcast stage says each agent's line in the job's line voice (refusing one home's speaker doesn't say, never falling back), conditions each span of the owner's takes, writes each turn's audio and words, podcast.wav and podcast.timed.json; home appends heard from podcast.wav's length; the video stage renders portrait.mp4 and landscape.mp4 from those same turn files through the splice (conversationCutLists), refusing a conversation that isn't green-lit.",
           "verdict": "unproven",
-          "conclusion": "The recorder and its pure steps exist and are tested in some-ui; home's poller, its store and the job that runs them are paulgsc/server's half of #3599, not yet built.",
+          "conclusion": "Home gives each version's podcast once, in the job's voice, keeps its measured length as heard through the record's own step, and gives each green-lit version for its video, and a failed pass or render reaches the owner (paulgsc/server#1344); the episode is not yet listed in the feed its topic names, which is the server's second half of #3599.",
           "evidence": [
             {
               "class": "structural",
               "says": "podcastPlan, laidPodcast, heardTurnTakes and conversationCutLists are pure and tested; record:conversation carries them out.",
               "ref": "some-ui:packages/video-render/src/conversation-podcast.ts"
+            },
+            {
+              "class": "structural",
+              "says": "The poller gives a version's podcast once, in the job's voice, with its record.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_versions_podcast_is_given_once_in_the_jobs_voice_with_its_record"
+            },
+            {
+              "class": "structural",
+              "says": "A made podcast is measured from its WAV and kept as the record's heard, through the record's own step.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_made_podcast_is_measured_and_kept_as_homes_heard_through_the_records_step"
+            },
+            {
+              "class": "structural",
+              "says": "A green-lit version is given for its video, keyed <conversation>-<YYYY-MM-DD> by the green light's day on home's clock.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_green_lit_version_is_given_for_its_video_keyed_by_the_green_lights_day_on_homes_clock"
+            },
+            {
+              "class": "structural",
+              "says": "Nothing is given or heard for a deleted account, and its inputs go.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#nothing_is_given_or_heard_for_a_deleted_account_and_its_inputs_go"
+            },
+            {
+              "class": "structural",
+              "says": "A write for an account gone since the read keeps nothing.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_write_for_an_account_gone_since_the_read_keeps_nothing"
+            },
+            {
+              "class": "structural",
+              "says": "A topic names its feed, and one without is a cards essay's, as some-ui's schema reads it.",
+              "ref": "server:crates/db/conversation/src/tests.rs#a_topic_names_its_feed_and_one_without_is_a_cards_essay"
+            }
+          ],
+          "tracked": "some-ui#3599",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        },
+        {
+          "id": "CR2",
+          "kind": "RE9",
+          "property": "work",
+          "claim": "What home keeps for conversation renders grows by at most two rows per podcast version (its podcast and, once green-lit, its video) and one render folder per step; it leaves with the account.",
+          "requirement": "server:conversation_render gains one append-only row per (subject, conversation, version, stage) home gives the render worker, so at most two per version; the render worker keeps one folder per step: the podcast's (podcast.wav, podcast.timed.json, turns/) and the video's (portrait.mp4, landscape.mp4, cut-list.<cut>.json, thumbnail.png), its cut folders' caches dropped when it is moved; nothing lets a folder go yet; everything a subject's renders hold goes with the account.",
+          "verdict": "unproven",
+          "conclusion": "Structural on home's table (one row per version and stage, append-only, paulgsc/server#1344); how large a podcast's and a video's folders are, and so the growth per version, is unknown until conversations render on home.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The poller gives each version's podcast once and each green-lit version's video once, so a version holds at most two rows; nothing is kept for an account that is gone.",
+              "ref": "server:apps/servers/file_host/src/conversation_renders/pass/tests.rs#a_versions_podcast_is_given_once_in_the_jobs_voice_with_its_record"
             }
           ],
           "tracked": "some-ui#3599",
@@ -5780,6 +5836,13 @@
       "growth": "Per event of a conversation essay's record (HOST16-S, paulgsc/server#1243; some-ui.conversation/2, #3573; paulgsc/server invariant 40): one row per topic, point, podcast version, flag, withdrawal, measure, green light, notes or preview approval, the event as sent, numbered without a gap per conversation; body <= BODY_CEILING = 1 MiB, and a version of at most 40 turns is the largest; append-only (UPDATE aborts), and a refused event is never written.",
       "horizon": "kept for good: the record is the owner's (CLAUDE.md, \"Never lose the record\"); it goes only with the account",
       "family": "what-is-kept"
+    },
+    {
+      "store": "server:conversation_render",
+      "class": "derived",
+      "growth": "One row per step home gave the render worker: per (subject, conversation, version, stage), so at most two per version (its podcast and its video), growing with the versions the agent writes; append-only.",
+      "horizon": "kept with the record it was given from; it goes only with the account",
+      "family": "conversation-rendered"
     },
     {
       "store": "server:clock_record",
@@ -7273,12 +7336,23 @@
           ]
         },
         {
+          "id": "poller",
+          "name": "A poller on home reads each subject's conversations, gives the render worker each version's podcast and each green-lit version's video once, and keeps a made podcast's length as the record's heard. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/conversation_renders.rs",
+            "server:apps/servers/file_host/src/conversation_renders"
+          ]
+        },
+        {
           "id": "render",
           "name": "The render worker's conversation job says the podcast, and after the green light renders both cuts. Ours, on home.",
           "owner": "ours",
           "on": "home",
           "paths": [
             "server:infra/render",
+            "server:infra/compose/call-render.yml",
             "some-ui:apps/www/tests/record/conversation.ts",
             "some-ui:packages/video-render/src/conversation-podcast.ts",
             "some-ui:packages/video-render/src/conversation-cut.ts"
@@ -7287,9 +7361,9 @@
       ],
       "signals": [
         {
-          "says": "Slack is told when a conversation's podcast or video fails to render, as the cards essays' alerts do; it comes with home's conversation job.",
-          "status": "planned",
-          "tracked": "some-ui#3599"
+          "says": "Slack is told when the poller's passes stop or keep failing, or a conversation's render fails (ConversationRendersStale, ConversationRendersFailing, ConversationRenderFailed); it misses a render that never starts while passes succeed.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/metrics/conversation_renders.rs"
         }
       ],
       "checks": []
