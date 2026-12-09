@@ -41,6 +41,14 @@ describe("some-ui.job-waiting/1", () => {
     expect(parse(value)).toBe(false)
   })
 
+  // Home and the Worker count the note's 200 in code points. zod's `.max`
+  // must too: counting UTF-16 units, job-desk would refuse a note of 101 to
+  // 200 emoji that the Worker and home take, and the copies would disagree.
+  it("counts a note's 200 in code points, as home and the Worker do", () => {
+    expect(parse({ ...WAITING, note: "\u{1F600}".repeat(200) })).toBe(true)
+    expect(parse({ ...WAITING, note: "\u{1F600}".repeat(201) })).toBe(false)
+  })
+
   it("finds a wrong name, a note of its own, and a day off the sent instant", () => {
     expect(
       waitingFindings(

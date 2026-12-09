@@ -1,0 +1,18 @@
+{
+  "id": "C1973",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/next-step.ts",
+    "some-ui:packages/job-desk/src/decisions.ts"
+  ],
+  "chose": "The owner's answer to a job that waits is one family, `answer: done | go | no-go`, a case of JOBMAIL-FIRST's `answered` event rather than a new event per answer: a no-go carries its reason from a closed set (interview, assessment, role, company, pay, timing, other) and a go may carry readiness (ready, unsure, not-ready), each with an optional note of the owner's own up to 500 characters. The compiler holds a reason only on a no-go and a readiness only on a go. The decisions file shares every answer (`nextSteps`), and the newest per outcome stands, by `at` then `id` (`standingAnswers`), the phone's order. The reasons are named once, `NEXT_STEP_REASONS`, for home, the phone and the later join with practice to read.",
+  "options": [
+    "one `answered` event with an answer union (chosen)",
+    "a `brief-go` event of its own beside `answered`",
+    "a free-text reason"
+  ],
+  "gray": "FIRST's `answered` event and the brief's go/no-go both answer a wait; whether they are one event is a shape no check decides. The owner made the reason first-class data (2026-12-09 on #3789) but did not choose its shape.",
+  "undo": "Split go/no-go into an event of its own; answers already kept stay readable as they are.",
+  "refs": ["#3789"]
+}
