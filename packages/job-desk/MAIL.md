@@ -54,7 +54,7 @@ the mailbox (`JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN`, checked as
 `ROUTINE.md` §0.2 says: the `some-ui jobs` folder, and every result owned by
 my own account), and a checkout of this repo. Of the mailbox it reads what
 the phone and that run leave there, and puts nothing there but its
-outcomes and its asks for archived files (`wanted`). Mail is never a reason to stop the jobs run, and the
+files in `outcome` and its asks for archived files (`wanted`). Mail is never a reason to stop the jobs run, and the
 jobs run never waits on mail (C1897). Without the connector, or with a mailbox that
 isn't usable (`ROUTINE.md` §0.1), stop and say so in the summary: a
 rejection is trashed only once the mailbox has taken its outcome, and a
@@ -109,7 +109,8 @@ the pass reads of a message stays in this session.
    §0.5): it carries fingerprints, not applications. List the mailbox's
    `decisions` folder from `after=0` as `ROUTINE.md` §2 does, fetch every
    live file in it and check each one's `sha256` against the listing, as
-   §2 does (a file that doesn't match stops the pass, as below); read
+   §2 does (a file that doesn't match stops the pass, as a mailbox that
+   isn't usable does); read
    Drive's `Decisions/` too when this session has Drive, for a file the
    mailbox has archived. An archived one neither holds is asked back
    (`wanted`, as `ROUTINE.md` §2 does): then the pass stops here for the
@@ -152,7 +153,10 @@ the pass reads of a message stays in this session.
    three parts of its fingerprint; an item's are its `company`, `title`
    and `location`.
 
-   Two records are **one application** only when all hold: the same
+   Records join into applications oldest first: a record is part of an
+   application when it and that application's earliest record are one,
+   and otherwise starts one of its own. Two records are one only when
+   all hold: the same
    company by its full name (case, punctuation and Inc, LLC, Ltd and the
    like aside: `Acme Robotics, Inc.` and `Acme Robotics` are one, `Acme
 Health` and `Acme Robotics` are two); the same title (case and
@@ -175,12 +179,11 @@ Health` and `Acme Robotics` are two); the same title (case and
    archived decisions file does). Step 3 adds to the list the applications
    it records today.
 
-   Step 4 skips an application whose standing
-   outcome is already `offer`: mail has nothing more to say of it. For one
-   whose standing outcome is `rejected`, step 4 still searches, but keeps
-   only what step 5 reads as another `rejected` (a second rejection email
-   about the same job) and leaves everything else untouched. Step 1
-   spares more than this list: the company of every record.
+   Step 4 searches for every application on the list, whatever its
+   standing outcome: after a rejection or an offer, a later reply can
+   still ask something of me (an interview for another opening, a form),
+   and a newer outcome stands over the older. Step 1 spares more than
+   this list: the company of every record.
 
 3. **Confirmations** (C1941). Search the inbox for the confirmations job
    boards and hiring systems send when I apply, from the last 60 days
@@ -241,11 +244,11 @@ fingerprint must be "…"`); write that in, and check again.
    puts an outcome, under `$JOBS_MAILBOX_URL/v1/outcome/items/applied-mail-<message id>.json`:
    it must print `[]`, and `201` or `200` mean it is kept, `409` that an
    earlier pass read the message otherwise (the first reading stands).
-   A kept one joins step 2's list of applications, with its day its `on`.
+   A kept one joins step 2's list as a record, as step 2 joins records.
    Its message stays in the inbox, untouched (C1943): a confirmation is no
    rejection, and the pass never archives.
 
-4. **Find replies.** For each application step 2 didn't skip, search the
+4. **Find replies.** For each application on step 2's list, search the
    inbox for mail since its day that names its company, by the same
    distinctive word step 1 matches (`acme` for `Acme Corporation`):
 
@@ -256,8 +259,7 @@ fingerprint must be "…"`); write that in, and check again.
    Gather every search's results first, and handle each message once,
    by its Gmail id, however many searches found it. The company it is
    from and the title it names decide which application it is about (the
-   conditions below), and that application's limits from step 2 apply
-   (an `offer` is skipped, a `rejected` takes only another rejection). One about an application step 2 didn't list is
+   conditions below). One about an application step 2 didn't list is
    left. A message is counted at most once in the summary.
 
    Leave alone, unread and uncounted, a message whose outcome is already
@@ -276,10 +278,10 @@ fingerprint must be "…"`); write that in, and check again.
      `Acme Robotics`), or names two of them, leave it;
    - it is about one application: the title it names (and its place, when
      it names one) matches exactly one application at that company in
-     step 2's list, and no record that list leaves out. When it could be
-     read as more than one (`Software Engineer` and `Senior Software
+     step 2's list, and no other record of the last 120 days. When it could
+     be read as more than one (`Software Engineer` and `Senior Software
 Engineer`, or one title in two places it doesn't tell apart), matches
-     a record the list leaves out, or matches only one at another company,
+     such a record the list leaves out, or matches only one at another company,
      leave it;
    - it was sent on or after that application's day (its `internalDate`'s
      day in America/Los_Angeles, as step 6 gives `on`),
@@ -298,21 +300,21 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 
    **Replies that wait** (C1942). Then search for the replies that answer
    an application of mine but that step 4's searches by company didn't
-   match, from the last 7 days:
+   match, from the last 7 days, or back to the newest `on` among the
+   folder's files when the pass last put one more than 7 days ago (at
+   most 60 days):
 
    ```text
    -category:social ("your application" OR "you applied" OR "applying" OR interview OR "phone screen" OR assessment OR "next steps" OR availability OR offer) after:<YYYY/MM/DD> in:inbox
    ```
 
    Leave alone a message with a file in the folder, one step 3 kept, one
-   step 4 matched to an application (whatever it then did with it), and
-   one this pass tried to put today, even if the put went unanswered (it
-   may be kept). Leave alone too one that names the company and the title
-   (and the place, when it names one) of exactly one application whose
-   standing outcome is `offer` or `rejected`: that application is settled.
-   Read each other result, together with every message step 4's searches
-   by company left unmatched that was sent in the last 7 days, and keep it
-   as a reply that waits only when all hold:
+   step 4 matched to an application that step 5 read as exactly one
+   outcome, and one this pass tried to put today, even if the put went
+   unanswered (it may be kept). Read each other result, together with
+   every message step 4 left unmatched, or matched but step 5 couldn't
+   read as one outcome, that was sent in that window, and keep it as a
+   reply that waits only when all hold:
 
    - it is from a company, or a hiring system writing for it, about an
      application of mine or a step in hiring me there, as the message
@@ -321,8 +323,10 @@ Engineer`, or one title in two places it doesn't tell apart), matches
      receipt); it names the company in its sender or its text, and one
      that names two companies is left;
    - step 5 reads it as `reply`, `screen`, `interview` or `offer`: it asks
-     something of me. One step 5 reads as `rejected` or `viewed`, or reads
-     as nothing, is left untouched and uncounted: a rejection I can't pin
+     something of me (of a message with several readings, the one that
+     asks the most: `offer`, then `interview`, `screen`, `reply`). One
+     step 5 reads only as `rejected` or `viewed`, or as nothing, is left
+     untouched and uncounted: a rejection I can't pin
      to a job is never put before me, not even as a count (C1896);
    - the message itself, not only its thread, is in the inbox.
 
@@ -340,7 +344,8 @@ Engineer`, or one title in two places it doesn't tell apart), matches
      above;
    - `viewed`: they say my application was viewed, and nothing more.
 
-   A message that fits none, or more than one, is left untouched. Keep its
+   A message that fits none, or more than one, isn't recorded against the
+   application: step 4's search for replies that wait reads it again. Keep its
    Gmail message id (the message's, never its thread's, exactly as Gmail
    gives it, such as `18c2f0a9b3d4e5f6`) and its `internalDate`, the milliseconds since 1970
    Gmail gives it. Never use its `Date:` header.
@@ -391,8 +396,9 @@ Engineer`, or one title in two places it doesn't tell apart), matches
    the mailbox or already on home) mean it is kept. Only then, and only for
    `rejected`, trash that one message. `409` means an earlier pass read the
    message otherwise: the first reading stands, so trash nothing, and say in
-   the summary that one reply was read two ways. Anything else (or no
-   answer): trash nothing, don't retry, and say so in the summary. A
+   the summary that a reply was read two ways. Anything else (or no
+   answer): trash nothing, don't retry, and say in the summary that a file
+   couldn't be put. A
    trash that fails, or a starred message that can't be trashed, is
    neither retried nor counted here: step 7 finishes it on a later day
    (a starred one once I unstar it).
@@ -421,13 +427,15 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 and never in a way that says how many were rejections (C1896): whether
 the pass ran, was off, or stopped, and why (waiting for files on their
 way back is one reason); how many
-promotions it trashed, and how many it spared, for any of step 1's
+promotions step 1 trashed, and how many it spared, for any of step 1's
 reasons; how many applications it recorded from confirmations; how many replies
 it recorded against an application that wait on me (a reply, a screen, an
 interview, an offer), by outcome, and how many as viewed; how many replies
 that wait it recorded with no application, by outcome, a count apart from
-those; how many replies were read two ways (a `409`); and how many files it
-couldn't put (a put not taken), with no word of which outcome. A failed
+those; and whether any file couldn't be put or a reply was read two ways
+(a `409`), with no number and no word of which kind or outcome: a count
+of them, beside the counts of what was kept, would say how many
+rejections there were. A failed
 or held-back trash is never counted: step 7 finishes it. Never a count of replies trashed, or of every
 message trashed: on a day with no promotion trashed, either would be the
 number of rejections. Nor a count of what it read and left untouched: most

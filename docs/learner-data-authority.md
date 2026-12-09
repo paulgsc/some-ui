@@ -123,7 +123,8 @@ and only while that file's switch reads `on`.
   confirmation of an application ("your application", "applied to",
   "thank you for applying"), whatever company it names, which finds
   replies and rejections too, though only a confirmation is recorded
-  (C1941); and, from the last 7 days, outside
+  (C1941); and, from the last 7 days (or back to its last put, at most
+  60), outside
   Social, mail whose words read like a reply about an
   application (an interview, a screen, an offer, "your application"),
   whatever company it names (C1945). Those last two reach mail the pass
@@ -131,8 +132,9 @@ and only while that file's switch reads `on`.
   whether or not home holds it (2026-12-09, #3789).
 - **What it trashes:** Promotions-category mail, never a starred message,
   and never one that names the company of a job the owner applied to (any
-  pick they took, and any application a confirmation recorded), nor one the
-  pass would record as a confirmation or as a reply that waits; none at all
+  pick they took, and any application a confirmation recorded), nor one
+  that reads as a confirmation of an application or a reply about one,
+  whatever its company or age; none at all
   on a day it couldn't read every application. And a reply that rejects an
   application and names its role, only once the mailbox took its outcome.
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
