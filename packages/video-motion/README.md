@@ -48,6 +48,13 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
     (`src/walk/rust-rounds.ts`, #3476), on the snips' sample
     (`apps/mobile/snips/sample-routes.json`), the Monday the APK's snips show. Both are
     run by `apps/mobile/walk/walk-apk.sh` inside Snips Capture's emulator.
+  - **In an app theme** (C1925, C1927): `motion walk`, `motion promo` and
+    `motion walkthrough` take `--theme <app theme>`. A promo or walkthrough is then drawn
+    in that theme's own palette (`src/theme-palette.ts`: ground, ink, accent and accent
+    ink from its `--background`, `--foreground`, `--primary` and `--primary-foreground`).
+    A walk's stage is told the theme's light or dark, and our app opens in the theme. A
+    Grafana walk refuses it. The landing's light and dark media are drawn this way, in
+    Mochi and in Mochi Night.
   - **grafana** (`src/walk/stage-grafana.ts`): a throwaway Grafana, each page opened at one
     size, dark, in UTC, over the sample week (`WEEK`). A page is a single panel (`/d-solo/`),
     or a whole dashboard in kiosk that names one of its rows (`walk-row`, `ROW_PARAM`): the

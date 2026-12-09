@@ -309,7 +309,10 @@ as a screen in motion, so the owner sees the app used, not only its
 pictures. The trip is the pages' one, keyed by the run.
 
 1. **The capture.** Snips Capture's APK job walks each app with a walk
-   (`apps/mobile/walk/walk-apk.sh`), and its dashboards job walks the
+   (`apps/mobile/walk/walk-apk.sh`), then the Jobs walk once more with the app in Mochi
+   Night, beside the routes the landing's show names photographed in it on the debug
+   build, for the landing's dark faces (the `dark-<run>` artifact, C1928). Its dashboards
+   job walks the
    server's dashboards an essay shows, `home-call`, `home-pipelines` and
    `home-pressure`,
    on a throwaway Grafana over the sample week, each screen banded as
