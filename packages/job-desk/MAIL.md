@@ -294,7 +294,9 @@ Engineer`, or one title in two places it doesn't tell apart), matches
      and the message itself, not only its thread, is in the inbox;
    - it says something happened to the application (below, step 5), not a
      job alert, a newsletter, a survey, a marketing note or a receipt for
-     the application itself ("we received your application").
+     the application itself ("we received your application") that asks
+     nothing of me. A receipt that also asks something (an assessment, a
+     time to pick) is step 3's handoff, read here as what it asks.
 
    A message that names the company but no title is not matched, even
    when only one application there is in the list: I may have applied there
@@ -326,7 +328,7 @@ Engineer`, or one title in two places it doesn't tell apart), matches
      application of mine or a step in hiring me there, as the message
      itself says, whether or not step 2's list has that application (not a
      recruiter's first approach, a job alert, a newsletter, a survey or a
-     receipt); it names the company in its sender or its text. One from or
+     receipt that asks nothing of me); it names the company in its sender or its text. One from or
      about two companies is left; a board or hiring system writing for the
      company (Indeed's "Acme sent you a message"), and companies named only
      in an ad, a footer or a list of jobs I might like, are not a second;
@@ -437,8 +439,8 @@ and never in a way that says how many were rejections (C1896): whether
 the pass ran, was off, or stopped, and why (waiting for files on their
 way back is one reason); how many
 promotions step 1 trashed, and how many it spared for naming a company I
-applied to (not those spared for reading as a confirmation or a reply,
-which can be rejections); how many applications it recorded from confirmations; how many replies
+applied to and for nothing else (not one that also reads as a
+confirmation or a reply, which can be a rejection); how many applications it recorded from confirmations; how many replies
 it recorded against an application that wait on me (a reply, a screen, an
 interview, an offer), by outcome, and how many as viewed; how many replies
 that wait it recorded with no application, by outcome, a count apart from
