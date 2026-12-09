@@ -44,6 +44,7 @@
         "stage/main.tsx",
         "scripts/snips-bundle.ts",
         "scripts/walks-bundle.ts",
+        "scripts/snips-wrapped.ts",
         "scripts/show-faces.ts",
         "src/landing/authorship.tsx",
         "src/landing/enhance.ts",
