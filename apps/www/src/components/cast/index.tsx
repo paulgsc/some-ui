@@ -11,9 +11,8 @@ import {
   CardLink,
   CardLinkBody,
   HostPreview,
-  PageControls,
+  PagedDeck,
   useLoopTime,
-  usePager,
   type PreviewTime,
 } from "@some-ui/shared"
 import type { HostCharacter, Placement, Shot } from "@some-ui/styles/brand/host"
@@ -151,15 +150,6 @@ export const CastHome = ({
 }: CastHomeProps): JSX.Element => {
   const tMs = useLoopTime()
   const paged = pageOfLooks(looksOf(who), page)
-  const canPrev = paged.page > 0
-  const canNext = paged.page < paged.pageCount - 1
-  const previous = (): void => onPage(paged.page - 1)
-  const next = (): void => onPage(paged.page + 1)
-  const { attach } = usePager({
-    canPrev,
-    canNext,
-    onPage: (to) => (to === "next" ? next() : previous()),
-  })
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
       <CharacterChips who={who} onWho={onWho} />
@@ -169,8 +159,11 @@ export const CastHome = ({
           {CAST_WORDS.looks(who)}
         </h1>
         <p className="text-muted-foreground text-sm">{CAST_WORDS.looksHint}</p>
-        <div
-          ref={attach}
+        <PagedDeck
+          page={paged.page}
+          pageCount={paged.pageCount}
+          onPage={onPage}
+          label={CAST_WORDS.looksLabel}
           className="grid grid-cols-2 gap-3 landscape:grid-cols-3"
         >
           {paged.looks.map((look) => (
@@ -182,14 +175,7 @@ export const CastHome = ({
               tMs={tMs}
             />
           ))}
-        </div>
-        <PageControls
-          page={paged.page}
-          pageCount={paged.pageCount}
-          onPrevious={previous}
-          onNext={next}
-          label={CAST_WORDS.looksLabel}
-        />
+        </PagedDeck>
       </section>
     </div>
   )
