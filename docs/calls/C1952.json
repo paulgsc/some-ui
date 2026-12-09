@@ -1,0 +1,18 @@
+{
+  "id": "C1952",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "server:crates/db/mailbox/src/lib.rs"
+  ],
+  "chose": "Recording an application records, in the same transaction, the outcomes kept and waiting on its posting (ITEMS_PER_PASS at most), so the order the mail pass's files are read in never matters. The listing is still read in seq order, so the cursor's rule holds. waiting_outcomes takes an `applied` as the application and skips application files.",
+  "options": [
+    "record waiters when the application is recorded",
+    "read applications before outcomes within a pass",
+    "leave them to the once-per-process sweep"
+  ],
+  "gray": "More than ITEMS_PER_PASS outcomes waiting on one posting leave the rest to the next process's sweep.",
+  "undo": "Drop the waiting_outcomes call in keep_mail_read; the sweep alone records them.",
+  "refs": ["#3789", "server#1423"]
+}
