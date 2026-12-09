@@ -10,6 +10,7 @@
 import { assertNever, weekOf } from "@some-ui/core-utils"
 
 import type { Application, Course } from "./course"
+import { waitsOnYou } from "./course"
 import type { Outcome } from "./model"
 
 /** How an application stands, in the order the chart stacks them. */
@@ -161,6 +162,18 @@ export function sortRows(
       return assertNever(sort)
     }
   }
+}
+
+/**
+ * The rows whose next step is mine (`waitsOnYou`), longest waiting first:
+ * while any is left, Jobs › Today opens on them, and today's picks sit one
+ * step behind (JOBMAIL-FIRST, #3789). A rejection never waits on me, so
+ * none shows here (C1896).
+ */
+export function waitingOnYou(rows: ReadonlyArray<Row>): ReadonlyArray<Row> {
+  return rows
+    .filter((r) => waitsOnYou(r.course) !== null)
+    .sort((a, b) => a.on.localeCompare(b.on) || newestFirst(b, a))
 }
 
 /** The rows whose company or title holds `text`, any case; all when blank. */
