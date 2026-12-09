@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { PIPELINES } from "@some-ui/engagement"
+import type { SessionThemeId } from "@some-ui/styles/theme/registry"
 import { DEFAULT_POLICY, frictionOf } from "@some-ui/video-render"
 import type {
   CutList,
@@ -29,10 +30,12 @@ import { z } from "zod"
 
 import { browserRoots, findHeadlessShell } from "./browser"
 import { difference, saidOf } from "./difference"
+import { isMarkTheme } from "./mark"
 import { compositionPort } from "./node"
 import { HYPERFRAMES_VERSION } from "./pin"
 import { promoCutList, releaseProblems, ReleaseSchema } from "./promo"
 import { renderComposition } from "./render"
+import { themePalette, themeScript } from "./theme-palette"
 import { openMetrics, WEEK } from "./walk/dashboard-telemetry"
 import {
   homeCall,
@@ -60,10 +63,10 @@ const USAGE = [
   "usage: motion render <composition> --out <clip.mkv> [--variables <file>]",
   "       motion prove <composition> [--variables <file>] [--runs 2]",
   "       motion video <video folder> [--series <folder>] [--brand <folder>] [--prove]",
-  "       motion walk <app> --sample <file> --out <folder>",
+  "       motion walk <app> --sample <file> --out <folder> [--theme <app theme>]",
   "       motion dashboards-sample <folder> --origin <grafana url> --version <file_host version>",
-  "       motion promo <release folder> --out <folder> [--brand <folder>] [--prove]",
-  "       motion walkthrough <words.json> --walk <walk folder> --out <folder> [--home <weekly.json>] [--takes <folder> | --speaker <url>] [--brand <folder>] [--prove]",
+  "       motion promo <release folder> --out <folder> [--brand <folder>] [--theme <app theme>] [--prove]",
+  "       motion walkthrough <words.json> --walk <walk folder> --out <folder> [--home <weekly.json>] [--takes <folder> | --speaker <url>] [--brand <folder>] [--theme <app theme>] [--prove]",
 ].join("\n")
 
 /** A walk of one app: its sample's schema and the steps it makes of one. */
@@ -120,6 +123,7 @@ const { positionals, values } = parseArgs({
     work: { type: "string" },
     chrome: { type: "string" },
     prove: { type: "boolean", default: false },
+    theme: { type: "string" },
     runs: { type: "string", default: "2" },
     brand: { type: "string" },
     walk: { type: "string" },
@@ -383,6 +387,23 @@ async function renderVideo(
 }
 
 /** The walk of `app` on its stage, from `sample`, into `out`. */
+/**
+ * The app's theme `--theme` names (C1925), or none: a promo or walkthrough
+ * is drawn in its palette, and a walk's app opens in it.
+ */
+function theme(): SessionThemeId | undefined {
+  if (values.theme === undefined) return undefined
+  if (!isMarkTheme(values.theme))
+    throw new Refused(`--theme ${values.theme} is not one of the app's themes`)
+  return values.theme
+}
+
+/** `words` with its palette the `--theme`'s, where one is given. */
+function themed<W extends { readonly palette?: unknown }>(words: W): W {
+  const id = theme()
+  return id === undefined ? words : { ...words, palette: themePalette(id) }
+}
+
 async function walkInto(
   app: string,
   sample: unknown,
@@ -396,7 +417,13 @@ async function walkInto(
   }
   const walked = read(sample)
   await mkdir(out, { recursive: true })
-  return runWalk(walked, browser, out)
+  const id = theme()
+  return runWalk(
+    walked,
+    browser,
+    out,
+    id === undefined ? [] : [themeScript(id)]
+  )
 }
 
 async function walk(app: string): Promise<void> {
@@ -418,7 +445,7 @@ async function promo(folder: string): Promise<void> {
     await readJson(join(from, "release.json"))
   )
   if (!read.success) throw new Refused(`the release: ${read.error.message}`)
-  const release = read.data
+  const release = themed(read.data)
   const out = given("out")
   const walked = await walkInto(
     release.app,
@@ -555,7 +582,8 @@ async function walkthrough(file: string): Promise<void> {
     if (!parsed.ok) throw new Refused(parsed.problems.join("\n"))
     friction = parsed.value
   }
-  const problems = walkthroughProblems(read.data, walked.data, friction)
+  const words = themed(read.data)
+  const problems = walkthroughProblems(words, walked.data, friction)
   if (problems.length > 0) throw new Refused(problems.join("\n"))
   const out = given("out")
   await mkdir(out, { recursive: true })
@@ -566,7 +594,7 @@ async function walkthrough(file: string): Promise<void> {
     )
   await cp(join(from, "snips"), join(out, "snips"), { recursive: true })
   const lines = walkthroughLines(
-    voicedWalkthrough(read.data, walked.data, friction).cut
+    voicedWalkthrough(words, walked.data, friction).cut
   )
   await writeFile(
     join(out, "lines.json"),
@@ -596,7 +624,7 @@ async function walkthrough(file: string): Promise<void> {
   } else if (values.takes !== undefined) {
     takes = new Map(await takesIn(here(values.takes), lines))
   }
-  const voiced = voicedWalkthrough(read.data, walked.data, friction, takes)
+  const voiced = voicedWalkthrough(words, walked.data, friction, takes)
   const cut =
     saidInto === undefined
       ? voiced.cut

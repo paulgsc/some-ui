@@ -255,11 +255,16 @@ async function leftAt(stage: Stage, out: string, label: string): Promise<void> {
   }
 }
 
-/** Replays `walk` on its stage, writing its snips and `walk.json` to `out`. */
+/**
+ * Replays `walk` on its stage, writing its snips and `walk.json` to `out`;
+ * `init` runs on its page before the page's own scripts (a theme to open
+ * the app in, theme-palette.ts).
+ */
 export async function runWalk(
   walk: Walk,
   chrome: () => string,
-  out: string
+  out: string,
+  init: ReadonlyArray<string> = []
 ): Promise<WalkFile> {
   const refused = stepProblems(walk.steps)
   if (refused.length > 0) throw new Error(refused.join("; "))
@@ -278,9 +283,12 @@ export async function runWalk(
     // The first step's page: a failure opening it is that step's too.
     const first = walk.steps[0]?.label ?? walk.app
     try {
-      await stage.open(
-        walk.microphone === undefined ? [] : [microphoneScript(walk.microphone)]
-      )
+      await stage.open([
+        ...init,
+        ...(walk.microphone === undefined
+          ? []
+          : [microphoneScript(walk.microphone)]),
+      ])
       await stage.settle()
     } catch (e) {
       await leftAt(stage, out, first)

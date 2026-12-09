@@ -6,11 +6,16 @@
 // job (android), and by Site Assets' extensions job (extensions) and its
 // dashboards job (server, from the walk's own folder: no cut, so no video).
 //
-//   tsx scripts/show-faces.ts <episode> <render folder> <site-assets folder> [<snips bundle>] [--rows <rows walk>]
+//   tsx scripts/show-faces.ts <episode> <render folder> <site-assets folder> [<snips bundle>] [--rows <rows walk>] [--variant light|dark]
 //
 // With `--rows`, it copies each grouping's row the show names (a scene's
 // `row`, C1443) from that walk's snips: Site Assets' dashboards job passes
 // the `home-server-rows` walk.
+//
+// With `--variant light` or `--variant dark` (C1925), every face it writes is
+// that variant of its key (`stills/android/dark/09.png`), for a render made
+// in that theme (`motion ... --theme`); the landing shows a slot's variants
+// once it has both (apps/www/src/landing/variants.ts).
 //
 // From the Snips Capture bundle (docs/snips.md), which it needs whenever
 // the episode names route stills, it copies each route's still the show
@@ -32,13 +37,32 @@ import { dirname, join, resolve } from "node:path"
 import { previewKey } from "@/landing/render"
 import type { EpisodeId } from "@/landing/show"
 import { facesToMake, SHOW } from "@/landing/show"
+import type { MediaVariant } from "@/landing/variants"
+import { MEDIA_VARIANTS, variantKey } from "@/landing/variants"
 
 const EPISODES: ReadonlyArray<EpisodeId> = ["extensions", "android", "server"]
 const argv = process.argv.slice(2)
-const rowsAt = argv.indexOf("--rows")
-const rowsDir = rowsAt === -1 ? undefined : argv.at(rowsAt + 1)
-const args =
-  rowsAt === -1 ? argv : argv.filter((_, i) => i !== rowsAt && i !== rowsAt + 1)
+/** An option's value, and the arguments with it taken out. */
+const option = (
+  from: ReadonlyArray<string>,
+  name: string
+): [string | undefined, ReadonlyArray<string>] => {
+  const at = from.indexOf(name)
+  return at === -1
+    ? [undefined, from]
+    : [from.at(at + 1), from.filter((_, i) => i !== at && i !== at + 1)]
+}
+const [rowsDir, rest] = option(argv, "--rows")
+const [variantGiven, args] = option(rest, "--variant")
+const variant: MediaVariant | undefined =
+  variantGiven === undefined
+    ? undefined
+    : MEDIA_VARIANTS.find((v) => v === variantGiven)
+if (variantGiven !== undefined && variant === undefined)
+  throw new Error(`--variant is light or dark, not ${variantGiven}`)
+/** Where a face's key is written: its variant's, under `--variant`. */
+const written = (key: string): string =>
+  variant === undefined ? key : variantKey(key, variant)
 const [episode, renderDir, outDir, bundleDir] = [
   args.at(0),
   args.at(1),
@@ -48,7 +72,7 @@ const [episode, renderDir, outDir, bundleDir] = [
 const known = EPISODES.find((id) => id === episode)
 if (known === undefined || renderDir === undefined || outDir === undefined) {
   throw new Error(
-    "usage: tsx scripts/show-faces.ts <episode> <render folder> <site-assets folder> [<snips bundle>, needed when the episode names route stills] [--rows <rows walk>, needed when its scenes name dashboard rows]"
+    "usage: tsx scripts/show-faces.ts <episode> <render folder> <site-assets folder> [<snips bundle>, needed when the episode names route stills] [--rows <rows walk>, needed when its scenes name dashboard rows] [--variant light|dark]"
   )
 }
 const render = resolve(renderDir)
@@ -81,7 +105,8 @@ function makePreview(file: string, key: string, atS = 0): void {
 }
 
 // Each grouping's row (C1443): the band shows it as it is, with no preview.
-for (const { row, key } of rows) {
+for (const { row, key: face } of rows) {
+  const key = written(face)
   const target = join(out, key)
   mkdirSync(dirname(target), { recursive: true })
   copyFileSync(
@@ -95,7 +120,8 @@ for (const { row, key } of rows) {
   process.stdout.write(`[show-faces] ${key}: row ${String(row)}\n`)
 }
 
-for (const { snip, key } of stills) {
+for (const { snip, key: face } of stills) {
+  const key = written(face)
   const target = join(out, key)
   mkdirSync(dirname(target), { recursive: true })
   copyFileSync(
@@ -130,8 +156,9 @@ const timeOf = (shot: string): { startMs: number; durationMs: number } => {
   return { startMs: found.startMs, durationMs: found.durationMs }
 }
 
-for (const { shot, key } of cuts) {
+for (const { shot, key: face } of cuts) {
   const { startMs, durationMs } = timeOf(shot)
+  const key = written(face)
   const target = join(out, key)
   mkdirSync(dirname(target), { recursive: true })
   // Re-encoded, so the cut starts on its own frame; no sound track (C1064).
@@ -219,7 +246,8 @@ if (screens.length > 0) {
     )
   const bundle = resolve(bundleDir)
   const pictures = apkPictures(bundle)
-  for (const { route, key } of screens) {
+  for (const { route, key: face } of screens) {
+    const key = written(face)
     const found =
       pictures.find((p) => p.route === route && p.build === "release") ??
       pictures.find((p) => p.route === route)

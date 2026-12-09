@@ -1,0 +1,20 @@
+{
+  "id": "C1927",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-motion/src/theme-palette.ts",
+    "some-ui:packages/video-motion/src/cli.ts",
+    "some-ui:apps/www/scripts/show-faces.ts",
+    "some-ui:.github/workflows/site-assets.yml"
+  ],
+  "chose": "Under C1925, the landing's light and dark media are the same scenes drawn in an app theme's palette: `motion promo`, `motion walkthrough` and `motion walk` take `--theme <app theme>`. The promo and walkthrough fill PaletteSchema from that theme's own roles (ground --background, ink --foreground, accent --primary, accentInk --primary-foreground). A walk opens the app in that theme through the preference its own picker stores. Light is Mochi and dark is Mochi Night. Site Assets renders the extensions' promo once per variant, as a two-leg matrix whose artifacts are `site-assets-extensions-light` and `site-assets-extensions-dark`. `show-faces --variant` writes each face under its variant's key. The server's dashboard rows stay one dark file, since Grafana's light theme can't be checked from here (#3792, step 3). Mochi's light ground is not held to VIDEO_RULES, which are for YouTube encodes: it is used only for the landing's faces.",
+  "options": [
+    "the theme's own roles through PaletteSchema, via --theme (chosen)",
+    "a light palette written by hand into each release's and walkthrough's JSON",
+    "a new light composition set"
+  ],
+  "gray": "Which of a theme's roles become a scene's ground, ink and accent decides how every landing clip looks in light mode; nothing settles it but the eye.",
+  "undo": "Drop --theme from the Site Assets legs and the matrix; the promo then renders on its compositions' default navy under one key.",
+  "refs": ["#3792"]
+}

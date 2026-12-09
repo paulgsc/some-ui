@@ -74,10 +74,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # In the landing's light and dark variants (C1925): the same promo drawn
+  # in Mochi's palette and in Mochi Night's, each leg its own artifact, so
+  # the wall time stays one render's.
   extensions:
-    name: The extensions faces
+    name: The extensions faces (${{ matrix.variant }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: light
+            theme: mochi
+          - variant: dark
+            theme: mochi-night
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/node-ci-setup
@@ -100,7 +111,8 @@ jobs:
           nix develop .#ci-playwright --command \
             pnpm --filter @some-ui/video-render render sounds --out "$RUNNER_TEMP/brand/sounds"
           nix develop .#ci-playwright --command \
-            pnpm --filter @some-ui/video-motion motion promo "$data" --out "$RUNNER_TEMP/promo" --brand "$RUNNER_TEMP/brand"
+            pnpm --filter @some-ui/video-motion motion promo "$data" --out "$RUNNER_TEMP/promo" --brand "$RUNNER_TEMP/brand" \
+            --theme "${{ matrix.theme }}"
           # The landing show's Extensions faces (C1183): the promo's shots
           # as silent cuts and its walk's stills, as the show names them
           # (apps/www/scripts/show-faces.ts). The landing plays no sound
@@ -108,7 +120,8 @@ jobs:
           # one that still has one.
           nix develop .#ci-playwright --command \
             pnpm --filter www exec tsx scripts/show-faces.ts extensions \
-            "$RUNNER_TEMP/promo" "$RUNNER_TEMP/site-assets"
+            "$RUNNER_TEMP/promo" "$RUNNER_TEMP/site-assets" \
+            --variant "${{ matrix.variant }}"
       # Retention: pages.yml reads the newest of this family at the next
       # deploy, which waits on an approval and can come weeks after this
       # push. 30 days outlives that gap; its family keeps one. Once it is
@@ -117,7 +130,7 @@ jobs:
       - name: Upload the show's Extensions faces
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: site-assets-extensions-${{ github.sha }}
+          name: site-assets-extensions-${{ matrix.variant }}-${{ github.sha }}
           path: ${{ runner.temp }}/site-assets
           if-no-files-found: error
           retention-days: 30
