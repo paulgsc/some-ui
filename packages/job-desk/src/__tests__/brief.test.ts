@@ -88,6 +88,22 @@ describe("some-ui.job-brief/1", () => {
     expect(parses(value)).toBe(false)
   })
 
+  it("holds a point to 240 characters, its one bound (C1972)", () => {
+    const [about, ...rest] = BRIEF.cards
+    const at = (n: number): unknown => ({
+      ...BRIEF,
+      cards: [
+        {
+          ...about,
+          points: [{ text: "a".repeat(n), cites: [{ source: "s1" }] }],
+        },
+        ...rest,
+      ],
+    })
+    expect(parses(at(240))).toBe(true)
+    expect(parses(at(241))).toBe(false)
+  })
+
   it("finds a point past the words a bite holds", () => {
     const [about, ...rest] = BRIEF.cards
     const long = { text: "word ".repeat(26).trim(), cites: [{ source: "s1" }] }
