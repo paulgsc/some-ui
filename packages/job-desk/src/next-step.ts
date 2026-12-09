@@ -59,7 +59,7 @@ const answerBase = {
     .string()
     .min(1)
     .refine((note) => [...note].length <= MAX_ANSWER_NOTE, {
-      message: `at most ${String(MAX_ANSWER_NOTE)} characters`,
+      error: `at most ${String(MAX_ANSWER_NOTE)} characters`,
     })
     .optional(),
 }
