@@ -1,3 +1,4 @@
+import { MAX_ANSWER_NOTE } from "@some-ui/job-desk"
 import { describe, expect, it } from "vitest"
 
 import type { Course } from "@/lib/jobs/course"
@@ -17,13 +18,7 @@ import type {
   PickRef,
   VoiceNote,
 } from "@/lib/jobs/model"
-import {
-  DIGESTS_KEPT,
-  EMPTY,
-  MAX_ANSWER_NOTE,
-  RUNS_KEPT,
-  step,
-} from "@/lib/jobs/model"
+import { DIGESTS_KEPT, EMPTY, RUNS_KEPT, step } from "@/lib/jobs/model"
 import { untouchedReported } from "@/lib/jobs/sent"
 import {
   decisionOf,
@@ -871,9 +866,10 @@ describe("digests home holds (fetched)", () => {
     const logged = record(opened, { type: "taken", ...ref() })
     const state = fetch(logged, "2026-10-19")
     const { digests: _d, current: _c, firstOpened: _f, ...rest } = state
-    const { log, voice, home, carried } = logged
+    const { log, briefs, voice, home, carried } = logged
     expect(rest).toEqual({
       log,
+      briefs,
       voice,
       home: { ...home, lookedAt: FETCHED_AT },
       carried,

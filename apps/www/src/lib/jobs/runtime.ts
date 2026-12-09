@@ -32,6 +32,7 @@ import { decisionsFile, scoutsFile } from "./files"
 import type { JobsRecordPort } from "./home"
 import { deliveryView } from "./journey"
 import type {
+  Answer,
   Draft,
   JobsAction,
   JobsState,
@@ -42,7 +43,7 @@ import type {
 } from "./model"
 import { EMPTY, step } from "./model"
 import { readOn } from "./standing"
-import { openStored, writeStored } from "./stored"
+import { openStored, THIS_BUILD, writeStored } from "./stored"
 
 /** Reading a picked file: nothing in hand, reading, or not a digest (and why). */
 type Importing =
@@ -135,10 +136,12 @@ export type JobsRuntime = {
    */
   withdrawOutcome: (outcomeId: string) => boolean
   /**
-   * Says I did my part on the outcome recorded as `outcomeId`; false when no
-   * standing outcome has that id, it was said already, or it wasn't kept.
+   * Answers the outcome or reply recorded as `outcomeId`: I did my part
+   * (`done`, the default), or a go or no-go on its next step, with my own
+   * words if I said some (JOBMAIL-BRIEF). False when nothing waits under
+   * that id, or it wasn't kept.
    */
-  answerOutcome: (outcomeId: string) => boolean
+  answerOutcome: (outcomeId: string, answer?: Answer, note?: string) => boolean
   /**
    * The forms' voice notes on the take pattern: each take answers its form's
    * owner (`pickOwner`, `SCOUT_OWNER`). Redo keeps the note it records
@@ -409,6 +412,13 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         // that nobody asked for: quiet.
         commit(action, step(state, action).digests === state.digests)
       },
+      // Copies of home's that nobody asked for: quiet.
+      briefsFetched(files, after, unread): void {
+        commit(
+          { type: "briefs-fetched", files, after, unread, build: THIS_BUILD },
+          true
+        )
+      },
       outgoing: (kind) => fileFor(kind, ports.now()),
       // Home holds it, so it is shared and has arrived, in one change: a
       // record of one without the other would file it again. Both at one
@@ -517,10 +527,15 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         event: { type: "outcome-withdrawn", outcomeId },
         stamp: stamp(),
       }),
-    answerOutcome: (outcomeId) =>
+    answerOutcome: (outcomeId, answer = { answer: "done" }, note) =>
       commit({
         type: "record",
-        event: { type: "answered", outcomeId, answer: "done" },
+        event: {
+          type: "answered",
+          outcomeId,
+          ...answer,
+          ...(note?.trim() ? { note: note.trim() } : {}),
+        },
         stamp: stamp(),
       }),
     voice,

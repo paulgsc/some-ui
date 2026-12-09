@@ -73,6 +73,8 @@ import {
 import { Chips } from "@/components/chips"
 import { sectionHeading } from "@/components/job-reading"
 
+import { BriefLinks } from "./brief-links"
+
 /** Each stand's colour: light on the card, stepped for a dark one. */
 const SWATCH: Readonly<Record<Stand, string>> = {
   waiting: "bg-[#2a78d6] dark:bg-[#3987e5]",
@@ -430,6 +432,12 @@ export const ApplicationCard = ({
         </div>
       )}
       {says && <p className="text-muted-foreground text-xs">{says}</p>}
+      {hasAudience("apk") && (
+        <BriefLinks
+          outcomes={a.outcomes.map((o) => o.id)}
+          owed={owed?.id ?? null}
+        />
+      )}
       {owed !== null && (
         <Button
           type="button"

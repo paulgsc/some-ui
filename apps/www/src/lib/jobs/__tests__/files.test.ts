@@ -259,6 +259,52 @@ describe("decisionsFile", () => {
     ).toEqual([{ id: shared.log.at(-1)!.id, outcome: reply }])
   })
 
+  it("shares every answer to what waited on me, as given (JOBMAIL-BRIEF)", () => {
+    let state = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
+    state = record(state, {
+      type: "outcome",
+      fingerprint: SW.fingerprint,
+      event: "screen",
+      on: "2026-10-18",
+      note: "",
+    })
+    const screen = state.log.at(-1)!.id
+    state = record(state, {
+      type: "answered",
+      outcomeId: screen,
+      answer: "no-go",
+      reason: "assessment",
+      note: "Timed tests freeze me",
+    })
+    state = record(state, {
+      type: "answered",
+      outcomeId: screen,
+      answer: "go",
+      readiness: "unsure",
+    })
+    const [no, go] = state.log.slice(-2)
+    const shared = JSON.parse(
+      fileOf(decisionsFile(state, "2026-10-18", "2026-10-18T23:00:00Z")).json
+    ).nextSteps
+    expect(shared).toEqual([
+      {
+        id: no.id,
+        at: no.at,
+        outcomeId: screen,
+        answer: "no-go",
+        reason: "assessment",
+        note: "Timed tests freeze me",
+      },
+      {
+        id: go.id,
+        at: go.at,
+        outcomeId: screen,
+        answer: "go",
+        readiness: "unsure",
+      },
+    ])
+  })
+
   it("says an archived pick is archived, by the event that archived it", () => {
     const fresh = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
     const archived = record(fresh, { type: "archived", ...ref(AD) })

@@ -2,13 +2,20 @@ import type { HomeCall } from "@some-ui/core-utils"
 import type { ForeignFailure } from "@some-ui/intent-kit"
 import { addFailureSink } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
+import { sampleBrief } from "@some-ui/job-desk/sample"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Outgoing } from "@/lib/jobs/files"
 import { decisionsFile } from "@/lib/jobs/files"
 import type { JobsRecordPort } from "@/lib/jobs/home"
 import { exchangeJobs, readDigests } from "@/lib/jobs/home"
-import type { JobEvent, JobsState, PickRef, ShareKind } from "@/lib/jobs/model"
+import type {
+  HeldBrief,
+  JobEvent,
+  JobsState,
+  PickRef,
+  ShareKind,
+} from "@/lib/jobs/model"
 import { DIGESTS_PER_RUN, EMPTY, step } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import { heldSent, homeOutbox } from "@/lib/jobs/sent"
@@ -112,6 +119,19 @@ function keeping(
         at: OPENED_AT,
       })
     },
+    briefsFetched: (
+      files: ReadonlyArray<HeldBrief>,
+      after: string | null,
+      unread: ReadonlyArray<string>
+    ): void => {
+      k.current = step(k.current, {
+        type: "briefs-fetched",
+        files,
+        after,
+        unread,
+        build: "b1",
+      })
+    },
     state: (): JobsState => k.current,
     answered: (
       held: ReadonlyArray<string>,
@@ -165,6 +185,9 @@ const holding =
       return { status: 200, body: { digests } }
     }
     if (call.path === "/jobs/runs") return { status: 200, body: { runs } }
+    if (call.path.startsWith("/jobs/briefs")) {
+      return { status: 200, body: { briefs: [] } }
+    }
     // What home recorded itself: only the outcomes it read from mail.
     if (call.path === "/jobs?source=mail") {
       const mail = record.filter(
@@ -189,6 +212,7 @@ describe("exchangeJobs", () => {
       "GET /jobs?source=mail",
       "GET /jobs/runs",
       "GET /jobs/digests?after=2026-10-18",
+      "GET /jobs/briefs",
     ])
     expect(JSON.parse(h.calls[0]?.body ?? "")).toEqual(withLog.log[0])
     expect(k.current.home.held).toEqual(["e1", "e2", "e3"])
@@ -196,7 +220,12 @@ describe("exchangeJobs", () => {
 
     const again = home(holding())
     expect(await exchangeJobs(k, again.send)).toEqual({ kind: "synced" })
-    expect(again.calls.map((c) => c.method)).toEqual(["GET", "GET", "GET"])
+    expect(again.calls.map((c) => c.method)).toEqual([
+      "GET",
+      "GET",
+      "GET",
+      "GET",
+    ])
     expect(k.current.log).toEqual(withLog.log)
   })
 
@@ -223,6 +252,9 @@ describe("exchangeJobs", () => {
       lookedAt: OPENED_AT,
       runs: [],
       notice: NO_NOTICE,
+      briefsAfter: null,
+      briefsUnread: [],
+      briefsUnreadBy: null,
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
@@ -335,9 +367,10 @@ describe("exchangeJobs", () => {
     const again = home(holding([...withLog.log, mail]))
     expect(await exchangeJobs(k, again.send)).toEqual({ kind: "synced" })
     expect(again.calls.filter((c) => c.method === "PUT")).toEqual([])
-    expect(again.calls.map((c) => c.path).at(-1)).toBe(
-      "/jobs/digests?after=2026-10-18"
-    )
+    expect(again.calls.map((c) => c.path).slice(-2)).toEqual([
+      "/jobs/digests?after=2026-10-18",
+      "/jobs/briefs",
+    ])
     expect(k.current.log).toHaveLength(4)
   })
 
@@ -391,7 +424,7 @@ describe("exchangeJobs, the digests home holds", () => {
     const bare = { ...withLog, digests: [], current: null }
     const h = home(holding())
     await exchangeJobs(keeping(bare), h.send)
-    expect(h.calls.map((c) => `${c.method} ${c.path}`).at(-1)).toBe(
+    expect(h.calls.map((c) => `${c.method} ${c.path}`).at(-2)).toBe(
       "GET /jobs/digests"
     )
 
@@ -402,6 +435,7 @@ describe("exchangeJobs, the digests home holds", () => {
       "GET /jobs",
       "GET /jobs/runs",
       "GET /jobs/digests",
+      "GET /jobs/briefs",
     ])
   })
 
@@ -493,6 +527,137 @@ describe("exchangeJobs, the digests home holds", () => {
       expect(k.fetches).toEqual([])
       expect(k.current.digests).toEqual(withLog.digests)
     }
+  })
+})
+
+describe("exchangeJobs, the briefs home holds (JOBMAIL-BRIEF)", () => {
+  const sample = sampleBrief()
+  const brief = (name: string): { name: string; body: unknown } => ({
+    name,
+    body: sample,
+  })
+  /** A home holding `names` in the order they arrived, a page of `per`. */
+  const serving =
+    (names: ReadonlyArray<string>, per = 20) =>
+    (call: Call): { status: number; body: unknown } => {
+      if (!call.path.startsWith("/jobs/briefs")) return holding()(call)
+      const after = new URL(call.path, "http://home").searchParams.get("after")
+      const from = after === null ? 0 : names.indexOf(after) + 1
+      if (after !== null && from === 0) {
+        return { status: 422, body: { error: "after" } }
+      }
+      return {
+        status: 200,
+        body: { briefs: names.slice(from, from + per).map(brief) },
+      }
+    }
+  const briefCalls = (calls: ReadonlyArray<Call>): ReadonlyArray<string> =>
+    calls.flatMap((c) => (c.path.startsWith("/jobs/briefs") ? [c.path] : []))
+
+  it("reads page after page from the last name it holds, as they arrived", async () => {
+    const names = Array.from({ length: 25 }, (_, n) => `job-brief-m${n}.json`)
+    const k = keeping(withLog)
+    const h = home(serving(names))
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(briefCalls(h.calls)).toEqual([
+      "/jobs/briefs",
+      "/jobs/briefs?after=job-brief-m19.json",
+    ])
+    expect(k.current.briefs.map((b) => b.name)).toEqual(names)
+    expect(k.current.home.briefsAfter).toBe("job-brief-m24.json")
+
+    const next = home(serving([...names, "job-brief-m3-r2.json"]))
+    await exchangeJobs(k, next.send)
+    expect(briefCalls(next.calls)).toEqual([
+      "/jobs/briefs?after=job-brief-m24.json",
+    ])
+    expect(k.current.briefs.at(-1)?.name).toBe("job-brief-m3-r2.json")
+  })
+
+  it("reads from the first when home holds no file by the last name, each name once", async () => {
+    const k = keeping(withLog)
+    await exchangeJobs(k, home(serving(["job-brief-a.json"])).send)
+    // A home that lost the cursor's file serves everything from the first.
+    const lost = home((call) =>
+      call.path === "/jobs/briefs?after=job-brief-a.json"
+        ? { status: 422, body: { error: "after" } }
+        : serving(["job-brief-a.json", "job-prep-a.json"])(call)
+    )
+    expect(await exchangeJobs(k, lost.send)).toEqual({ kind: "synced" })
+    expect(briefCalls(lost.calls)).toEqual([
+      "/jobs/briefs?after=job-brief-a.json",
+      "/jobs/briefs",
+    ])
+    expect(k.current.briefs.map((b) => b.name)).toEqual([
+      "job-brief-a.json",
+      "job-prep-a.json",
+    ])
+  })
+
+  it("tells none from a home that doesn't serve them yet, and skips one it can't read by name", async () => {
+    const k = keeping(withLog)
+    const old = home((call) =>
+      call.path.startsWith("/jobs/briefs")
+        ? { status: 404, body: {} }
+        : holding()(call)
+    )
+    expect(await exchangeJobs(k, old.send)).toEqual({ kind: "synced" })
+    expect(k.current.briefs).toEqual([])
+    expect(k.current.home.briefsAfter).toBeNull()
+
+    const odd = home((call) =>
+      call.path.startsWith("/jobs/briefs")
+        ? {
+            status: 200,
+            body: {
+              briefs: [
+                { name: "job-brief-x.json", body: { schema: "other" } },
+                brief("job-brief-y.json"),
+              ],
+            },
+          }
+        : holding()(call)
+    )
+    expect(await exchangeJobs(k, odd.send)).toEqual({ kind: "synced" })
+    expect(k.current.briefs.map((b) => b.name)).toEqual(["job-brief-y.json"])
+    // Read on past it, and named, so the phone reads all again when it opens.
+    expect(k.current.home.briefsAfter).toBe("job-brief-y.json")
+    expect(k.current.home.briefsUnread).toEqual(["job-brief-x.json"])
+    // A build that reads it takes it in, and it is unread no more.
+    const now = home((call) =>
+      call.path.startsWith("/jobs/briefs")
+        ? {
+            status: 200,
+            body: {
+              briefs: [brief("job-brief-x.json"), brief("job-brief-y.json")],
+            },
+          }
+        : holding()(call)
+    )
+    const after = keeping({
+      ...k.current,
+      home: { ...k.current.home, briefsAfter: null },
+    })
+    await exchangeJobs(after, now.send)
+    expect(after.current.briefs.map((b) => b.name)).toEqual([
+      "job-brief-y.json",
+      "job-brief-x.json",
+    ])
+    expect(after.current.home.briefsUnread).toEqual([])
+  })
+
+  it("keeps the pages it read when a later call throws", async () => {
+    const names = Array.from({ length: 20 }, (_, n) => `job-brief-m${n}.json`)
+    const k = keeping(withLog)
+    const page = serving(names)
+    const h = home(page)
+    const send: HomeCall = (method, path, body) =>
+      path.startsWith("/jobs/briefs?after=")
+        ? Promise.reject(new Error("no answer"))
+        : h.send(method, path, body)
+    await expect(exchangeJobs(k, send)).rejects.toThrow("no answer")
+    expect(k.current.briefs).toHaveLength(20)
+    expect(k.current.home.briefsAfter).toBe("job-brief-m19.json")
   })
 })
 
@@ -715,6 +880,7 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
       "PUT /jobs/files/decisions-2026-10-20.json",
       "GET /jobs/runs",
       "GET /jobs/digests?after=2026-10-18",
+      "GET /jobs/briefs",
     ])
     const file = decisionsToday(withLog, "decisions")
     expect(h.calls[4]?.body).toBe(

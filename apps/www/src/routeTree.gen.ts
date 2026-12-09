@@ -75,6 +75,7 @@ import { Route as DashboardApkSettingsPhoneRouteImport } from './routes/_dashboa
 import { Route as DashboardApkSettingsStatusRouteImport } from './routes/_dashboard/_apk/settings/status'
 import { Route as DashboardLanAsksIndexRouteImport } from './routes/_dashboard/_lan/asks/index'
 import { Route as DashboardLanAsksViewRouteImport } from './routes/_dashboard/_lan/asks/$view'
+import { Route as DashboardApkJobsBriefOutcomeIdRouteImport } from './routes/_dashboard/_apk/jobs/brief/$outcomeId'
 import { Route as DashboardApkJobsInterviewIndexRouteImport } from './routes/_dashboard/_apk/jobs/interview/index'
 import { Route as DashboardApkJobsInterviewHowRouteImport } from './routes/_dashboard/_apk/jobs/interview/how'
 import { Route as DashboardApkJobsInterviewPastRouteImport } from './routes/_dashboard/_apk/jobs/interview/past'
@@ -461,6 +462,12 @@ const DashboardLanAsksViewRoute = DashboardLanAsksViewRouteImport.update({
   path: '/$view',
   getParentRoute: () => DashboardLanAsksRoute,
 } as any)
+const DashboardApkJobsBriefOutcomeIdRoute =
+  DashboardApkJobsBriefOutcomeIdRouteImport.update({
+    id: '/brief/$outcomeId',
+    path: '/brief/$outcomeId',
+    getParentRoute: () => DashboardApkJobsRoute,
+  } as any)
 const DashboardApkJobsInterviewIndexRoute =
   DashboardApkJobsInterviewIndexRouteImport.update({
     id: '/',
@@ -754,6 +761,7 @@ export interface FileRoutesByFullPath {
   '/journal/': typeof DashboardApkJournalIndexRoute
   '/practice/': typeof DashboardApkPracticeIndexRoute
   '/asks/': typeof DashboardLanAsksIndexRoute
+  '/jobs/brief/$outcomeId': typeof DashboardApkJobsBriefOutcomeIdRoute
   '/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
   '/jobs/interview/questions': typeof DashboardApkJobsInterviewQuestionsRoute
@@ -852,6 +860,7 @@ export interface FileRoutesByTo {
   '/journal': typeof DashboardApkJournalIndexRoute
   '/practice': typeof DashboardApkPracticeIndexRoute
   '/asks': typeof DashboardLanAsksIndexRoute
+  '/jobs/brief/$outcomeId': typeof DashboardApkJobsBriefOutcomeIdRoute
   '/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
   '/jobs/interview/questions': typeof DashboardApkJobsInterviewQuestionsRoute
@@ -959,6 +968,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal/': typeof DashboardApkJournalIndexRoute
   '/_dashboard/_apk/practice/': typeof DashboardApkPracticeIndexRoute
   '/_dashboard/_lan/asks/': typeof DashboardLanAsksIndexRoute
+  '/_dashboard/_apk/jobs/brief/$outcomeId': typeof DashboardApkJobsBriefOutcomeIdRoute
   '/_dashboard/_apk/jobs/interview/how': typeof DashboardApkJobsInterviewHowRoute
   '/_dashboard/_apk/jobs/interview/past': typeof DashboardApkJobsInterviewPastRoute
   '/_dashboard/_apk/jobs/interview/questions': typeof DashboardApkJobsInterviewQuestionsRoute
@@ -1064,6 +1074,7 @@ export interface FileRouteTypes {
     | '/journal/'
     | '/practice/'
     | '/asks/'
+    | '/jobs/brief/$outcomeId'
     | '/jobs/interview/how'
     | '/jobs/interview/past'
     | '/jobs/interview/questions'
@@ -1162,6 +1173,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/practice'
     | '/asks'
+    | '/jobs/brief/$outcomeId'
     | '/jobs/interview/how'
     | '/jobs/interview/past'
     | '/jobs/interview/questions'
@@ -1268,6 +1280,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/journal/'
     | '/_dashboard/_apk/practice/'
     | '/_dashboard/_lan/asks/'
+    | '/_dashboard/_apk/jobs/brief/$outcomeId'
     | '/_dashboard/_apk/jobs/interview/how'
     | '/_dashboard/_apk/jobs/interview/past'
     | '/_dashboard/_apk/jobs/interview/questions'
@@ -1788,6 +1801,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardLanAsksViewRouteImport
       parentRoute: typeof DashboardLanAsksRoute
     }
+    '/_dashboard/_apk/jobs/brief/$outcomeId': {
+      id: '/_dashboard/_apk/jobs/brief/$outcomeId'
+      path: '/brief/$outcomeId'
+      fullPath: '/jobs/brief/$outcomeId'
+      preLoaderRoute: typeof DashboardApkJobsBriefOutcomeIdRouteImport
+      parentRoute: typeof DashboardApkJobsRoute
+    }
     '/_dashboard/_apk/jobs/interview/': {
       id: '/_dashboard/_apk/jobs/interview/'
       path: '/'
@@ -2119,6 +2139,7 @@ interface DashboardApkJobsRouteChildren {
   DashboardApkJobsRecordRoute: typeof DashboardApkJobsRecordRoute
   DashboardApkJobsScoutRoute: typeof DashboardApkJobsScoutRoute
   DashboardApkJobsIndexRoute: typeof DashboardApkJobsIndexRoute
+  DashboardApkJobsBriefOutcomeIdRoute: typeof DashboardApkJobsBriefOutcomeIdRoute
   DashboardApkJobsPickDayPickIdRoute: typeof DashboardApkJobsPickDayPickIdRoute
 }
 
@@ -2127,6 +2148,7 @@ const DashboardApkJobsRouteChildren: DashboardApkJobsRouteChildren = {
   DashboardApkJobsRecordRoute: DashboardApkJobsRecordRoute,
   DashboardApkJobsScoutRoute: DashboardApkJobsScoutRoute,
   DashboardApkJobsIndexRoute: DashboardApkJobsIndexRoute,
+  DashboardApkJobsBriefOutcomeIdRoute: DashboardApkJobsBriefOutcomeIdRoute,
   DashboardApkJobsPickDayPickIdRoute: DashboardApkJobsPickDayPickIdRoute,
 }
 

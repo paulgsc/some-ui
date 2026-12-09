@@ -1,0 +1,18 @@
+{
+  "id": "C1974",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/shared/src/components/ui/paged-deck/index.tsx",
+    "some-ui:apps/www/src/components/cast/index.tsx"
+  ],
+  "chose": "A job's brief on the phone is a read-only deck turned by the one pager (GES5), so the deck is one generic component, `PagedDeck` in @some-ui/shared, not a jobs-only one: the page is the caller's (a route's search or a runtime's snapshot, so no copy frozen at mount), a swipe through `usePager` and the visible Prev and Next ask for the same turn, never past an end, and nothing turns while the page is held. Cast's looks, which wired `usePager` and `PageControls` by hand, are its second user in the same change, so it is generic on evidence. The Clock's week and the composer's steps wire the same by hand and are left for when they next change.",
+  "options": [
+    "a shared PagedDeck, Cast moved onto it (chosen)",
+    "a jobs-only brief deck",
+    "lift rust-week's flow (its page lives in a bundle and flow machine and holds during takes, so it can't be lifted)"
+  ],
+  "gray": "Whether the brief's deck is a new shared pattern or a screen of the Jobs wing is a shape no check decides; three screens already hand-wire the same pager.",
+  "undo": "Inline PagedDeck back into its callers and delete it.",
+  "refs": ["#3789"]
+}
