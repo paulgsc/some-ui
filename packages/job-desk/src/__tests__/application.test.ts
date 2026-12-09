@@ -53,6 +53,18 @@ describe("some-ui.job-application/1", () => {
     expect(parse(value).ok).toBe(false)
   })
 
+  // Home and the Worker count the 200 in code points. zod's `.max` must count
+  // them too: if it counted UTF-16 units, home would record a part the phone's
+  // strict decode refuses, and every read of home's record would fail.
+  it("counts a part's 200 in code points, as home and the Worker do", () => {
+    expect(parse({ ...APPLICATION, company: "\u{1F600}".repeat(200) }).ok).toBe(
+      true
+    )
+    expect(parse({ ...APPLICATION, company: "\u{1F600}".repeat(201) }).ok).toBe(
+      false
+    )
+  })
+
   it("takes U+FEFF at an edge, as the Worker and home do (it is no White_Space)", () => {
     expect(parse({ ...APPLICATION, company: "\uFEFFAcme" }).ok).toBe(true)
   })
