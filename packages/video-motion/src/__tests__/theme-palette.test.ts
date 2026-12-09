@@ -16,15 +16,23 @@ describe("themePalette", () => {
   it("draws Mochi Night on its own ground, ink and honey", () => {
     const night = themePalette("mochi-night")
     expect(PaletteSchema.parse(night)).toEqual(night)
-    expect(night.ground).toBe(MOCHI_NIGHT.background)
-    expect(night.ink).toBe(MOCHI_NIGHT.ink)
+    expect(night).toEqual({
+      ground: MOCHI_NIGHT.background,
+      ink: MOCHI_NIGHT.ink,
+      accent: MOCHI_NIGHT.honey,
+      accentInk: night.accentInk,
+    })
+    expect(night.accentInk).not.toBe(night.accent)
   })
 
   it("draws Mochi on its light cream ground, a light walk's", () => {
-    const mochi = themePalette("mochi")
-    expect(PaletteSchema.parse(mochi)).toEqual(mochi)
-    expect(mochi.ground).toBe("#fff5e7")
-    expect(mochi.ink).not.toBe(mochi.ground)
+    // Mochi's --background, --foreground, --primary and --primary-foreground.
+    expect(PaletteSchema.parse(themePalette("mochi"))).toEqual({
+      ground: "#fff5e7",
+      ink: "#482e20",
+      accent: "#5b3929",
+      accentInk: "#fff5e8",
+    })
     expect(walkLook("mochi").scheme).toBe("light")
   })
 })

@@ -416,6 +416,8 @@ async function walkInto(
     )
   }
   const walked = read(sample)
+  if (walked.stage.kind === "grafana" && values.theme !== undefined)
+    throw new Refused("a Grafana walk draws in Grafana's own theme: no --theme")
   await mkdir(out, { recursive: true })
   const id = theme()
   return runWalk(
