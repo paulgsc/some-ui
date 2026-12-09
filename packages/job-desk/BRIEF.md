@@ -19,10 +19,10 @@ record.
 
 The line above is the switch. Unless it reads exactly `**Brief pass: on.**`,
 do nothing else and say in the summary only that the brief pass is off: a
-missing line or any other word counts as off. It is turned on once home
+missing line or any other word counts as off. It is turned on only once home
 keeps and serves what this pass puts and the phone shows it, and I have said
-yes (#3789), by a PR that changes this one line. Until then a brief put here
-would wait unseen.
+yes (#3789), and off again by a PR that changes this one line. While home
+serves no briefs, one put here would wait unseen.
 
 Why it exists (the owner, 2026-12-09, close paraphrase): a next step often
 comes long after I applied, when I barely glanced at the company, and that
