@@ -4276,6 +4276,13 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
     ).toBe(201)
   })
 
+  it("counts a waiting note in characters, as job-desk does", async () => {
+    const body = { ...WAITING_BODY, note: "\u{1F600}".repeat(150) }
+    expect(
+      (await asRoutine(deps(), WAITING_AS, JSON.stringify(body))).status
+    ).toBe(201)
+  })
+
   it.each([
     [
       { ...WAITING_BODY, outcome: "rejected" },

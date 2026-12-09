@@ -880,7 +880,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
   `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
-  `grant.role`; or loosens `shapeRefusal` or `carriesRefusal` (`shape-checks.ts`), or an
+  `grant.role`; or loosens `shapeRefusal`, `carriesRefusal` or `isLine` (its `EDGE_SPACE`, `CONTROL` or count, which job-desk's `AppliedPartSchema` matches) (`shape-checks.ts`), or an
   index routine's rules (`index-shapes.ts`); when the PR description does not name the owner's
   decision to do so.
 - _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
