@@ -14,7 +14,14 @@ import {
   deployWantedRefusal,
 } from "./deploy-shapes"
 import { indexRefusal } from "./index-shapes"
-import { OUTCOME_NAME, outcomeRefusal } from "./outcome-shapes"
+import {
+  applicationRefusal,
+  APPLIED_NAME,
+  OUTCOME_NAME,
+  outcomeRefusal,
+  WAITING_NAME,
+  waitingRefusal,
+} from "./outcome-shapes"
 import { isCalendarDay } from "./shape-checks"
 import {
   driveTakesRefusal,
@@ -315,6 +322,23 @@ const FOLDERS: {
     name: OUTCOME_NAME,
     schema: "some-ui.job-outcome/1",
     refuses: outcomeRefusal,
+    // MB2: the rest of the family of jobs events read from mail (C1940),
+    // each a file per message: an application a board's confirmation
+    // records, and a reply that waits but answers none the pass can name.
+    also: [
+      {
+        folder: "outcome",
+        name: APPLIED_NAME,
+        schema: "some-ui.job-application/1",
+        refuses: applicationRefusal,
+      },
+      {
+        folder: "outcome",
+        name: WAITING_NAME,
+        schema: "some-ui.job-waiting/1",
+        refuses: waitingRefusal,
+      },
+    ],
   },
 }
 

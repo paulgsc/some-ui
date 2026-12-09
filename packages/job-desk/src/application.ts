@@ -1,0 +1,111 @@
+import { z } from "zod"
+
+import { fingerprint } from "./fingerprint"
+import {
+  EventIdSchema,
+  FingerprintSchema,
+  parseWith,
+  sentDayFindings,
+  SentSchema,
+  type Parsed,
+} from "./shared"
+
+/**
+ * `some-ui.job-application/1`: an application the mail pass (MAIL.md) read
+ * from a board's confirmation email, one member of the family of jobs events
+ * read from mail (`./mail`). It records an application the phone never saw,
+ * such as one sent through Indeed, whose postings the run can't open, so the
+ * owner does no data entry for it (#3789, the owner, 2026-12-09). Home takes
+ * it into the record as an `applied` event under `id`, and a later reply is
+ * matched to it as to a pick taken on the phone.
+ *
+ * It carries the posting as the confirmation names it (company, title,
+ * place, board), the facts a digest already carries, and no words of the
+ * email and no person's name. `fingerprint` is those three parts'
+ * `fingerprint()`, so a reply finds it as it finds a pick.
+ */
+
+/** The longest company, title or place an application read from mail carries. */
+export const MAX_APPLIED_PART = 200
+
+/**
+ * Where the application was sent, as its confirmation says (C1944): a closed
+ * list, so the phone can say it and a later reach can count by it. A board
+ * that isn't listed is `other`.
+ */
+export const BOARDS = [
+  "indeed",
+  "linkedin",
+  "greenhouse",
+  "lever",
+  "ashby",
+  "workday",
+  "other",
+] as const
+
+export type Board = (typeof BOARDS)[number]
+
+/** The one note an application read from mail carries, so a re-read is the same bytes. */
+export const APPLIED_NOTE = "Applied, by email"
+
+/**
+ * A part of the posting as the confirmation names it: 1 to
+ * `MAX_APPLIED_PART` characters with no space at either end, taken as
+ * written (never trimmed into other bytes than the file's), as the Worker
+ * and home hold it.
+ */
+export const AppliedPartSchema = z
+  .string()
+  .max(MAX_APPLIED_PART)
+  .regex(/^\S(?:[\s\S]*\S)?$/)
+
+export const JobApplicationSchema = z.strictObject({
+  schema: z.literal("some-ui.job-application/1"),
+  /** `mail-<Gmail message id>`: one message, one event, forever. */
+  id: EventIdSchema,
+  /** `fingerprint(company, title, location)`. */
+  fingerprint: FingerprintSchema,
+  company: AppliedPartSchema,
+  title: AppliedPartSchema,
+  location: AppliedPartSchema,
+  board: z.enum(BOARDS),
+  /** The day it was sent, the confirmation's, in America/Los_Angeles. */
+  on: z.iso.date(),
+  /** When the confirmation was sent, UTC. */
+  sent: SentSchema,
+  note: z.literal(APPLIED_NOTE),
+})
+
+export type JobApplication = z.infer<typeof JobApplicationSchema>
+
+export function parseJobApplication(raw: string): Parsed<JobApplication> {
+  return parseWith(JobApplicationSchema, "a job application", raw)
+}
+
+/** The mailbox name of the application read from mail with `id`. */
+export function applicationFileName(id: string): string {
+  return `applied-${id}.json`
+}
+
+/**
+ * What is wrong with an application the pass is about to put as `name`,
+ * beyond its schema: a name that isn't its id's, a fingerprint that isn't
+ * its posting's, or a day that isn't the sent instant's in
+ * America/Los_Angeles. Empty when it is ready.
+ */
+export function applicationFindings(
+  application: JobApplication,
+  name: string
+): ReadonlyArray<string> {
+  const findings: Array<string> = []
+  if (name !== applicationFileName(application.id)) {
+    findings.push(
+      `The file must be named ${applicationFileName(application.id)}.`
+    )
+  }
+  const expected = fingerprint(application)
+  if (application.fingerprint !== expected) {
+    findings.push(`The fingerprint must be ${JSON.stringify(expected)}.`)
+  }
+  return [...findings, ...sentDayFindings(application)]
+}

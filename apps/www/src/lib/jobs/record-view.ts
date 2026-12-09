@@ -152,11 +152,9 @@ export function sortRows(
     case "company": {
       return sorted.sort(
         (a, b) =>
-          a.application.pick.posting.company.localeCompare(
-            b.application.pick.posting.company,
-            "en",
-            { sensitivity: "base" }
-          ) || newestFirst(a, b)
+          a.application.company.localeCompare(b.application.company, "en", {
+            sensitivity: "base",
+          }) || newestFirst(a, b)
       )
     }
     default: {
@@ -172,10 +170,8 @@ export function matching(
 ): ReadonlyArray<Row> {
   const needle = text.trim().toLocaleLowerCase()
   if (needle === "") return rows
-  return rows.filter(({ application: { pick } }) =>
-    `${pick.posting.company} ${pick.posting.title}`
-      .toLocaleLowerCase()
-      .includes(needle)
+  return rows.filter(({ application: { company, title } }) =>
+    `${company} ${title}`.toLocaleLowerCase().includes(needle)
   )
 }
 
@@ -219,7 +215,7 @@ function keyOf(row: Row, pivot: Pivot): string {
       return row.on.slice(0, 7)
     }
     case "company": {
-      return row.application.pick.posting.company
+      return row.application.company
     }
     default: {
       return assertNever(pivot)

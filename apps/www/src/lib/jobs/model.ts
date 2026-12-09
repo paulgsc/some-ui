@@ -22,12 +22,14 @@
 import { assertNever } from "@some-ui/core-utils"
 import type {
   AdjacentFamily,
+  Board,
   DEBRIEF_RESULTS,
   Digest,
   FRICTION,
   JobsRun,
   OUTCOMES,
   PASS_REASONS,
+  WaitingOutcome,
 } from "@some-ui/job-desk"
 import {
   DebriefMinutesSchema,
@@ -39,7 +41,7 @@ import {
   pacificDay,
 } from "@some-ui/job-desk"
 
-import { standingOutcomes } from "./course"
+import { standingOutcomes, waitingReplies } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
 import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
@@ -155,7 +157,39 @@ export type JobEvent = { id: string; at: string } & (
        */
       source?: "mail"
     }
-  /** An outcome taken back, by its event's id; it stays in the log. */
+  /**
+   * An application home read from a board's confirmation email (#3789,
+   * C1940): one the phone never saw, such as one sent through Indeed. Only
+   * home records it; the phone takes it in and never sends it back.
+   */
+  | {
+      type: "applied"
+      fingerprint: string
+      company: string
+      title: string
+      location: string
+      board: Board
+      /** The day it was sent, in America/Los_Angeles. */
+      on: string
+      note: string
+      source: "mail"
+    }
+  /**
+   * A reply home read from mail that waits on me but answers no application
+   * the pass could name (C1942): only its company. Only home records it.
+   */
+  | {
+      type: "mail-waiting"
+      company: string
+      event: WaitingOutcome
+      on: string
+      note: string
+      source: "mail"
+    }
+  /**
+   * An outcome taken back, by its event's id, or a reply that waits set
+   * aside once answered; it stays in the log.
+   */
   | { type: "outcome-withdrawn"; outcomeId: string }
   | { type: "disagree"; day: string; fingerprint: string; note: string }
   | { type: "scout"; scout: Scout; voice: ReadonlyArray<string> }
@@ -173,6 +207,15 @@ export type JobEvent = { id: string; at: string } & (
   /** A share's files arrived (filed with home, or confirmed before HF2): they count as sent. */
   | { type: "arrived"; shareId: string }
 )
+
+/**
+ * Whether home recorded `event` from the owner's mail (#3789): the mail
+ * pass's family (C1940). No file of the phone's carries one, it is never
+ * something I did, and it is never sent back.
+ */
+export function fromMail(event: JobEvent): boolean {
+  return "source" in event && event.source === "mail"
+}
 
 /** One event home would not hold, and why it said so. */
 export type HomeRefusal = { id: string; why: string }
@@ -366,6 +409,8 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "apply-opened":
     case "read":
     case "outcome":
+    case "applied":
+    case "mail-waiting":
     case "outcome-withdrawn":
     case "disagree":
     case "arrived":
@@ -447,6 +492,11 @@ function withinLimits(event: Draft): boolean {
     case "arrived": {
       return true
     }
+    // Only home records these, from mail: the phone never drafts one.
+    case "applied":
+    case "mail-waiting": {
+      return false
+    }
     default: {
       return assertNever(event)
     }
@@ -461,7 +511,10 @@ function fits(state: JobsState, event: Draft): boolean {
   if (!withinLimits(event)) return false
   if (event.type === "scout") return true
   if (event.type === "outcome-withdrawn")
-    return standingOutcomes(state.log).some((o) => o.id === event.outcomeId)
+    return (
+      standingOutcomes(state.log).some((o) => o.id === event.outcomeId) ||
+      waitingReplies(state.log).some((w) => w.id === event.outcomeId)
+    )
   if (
     event.type === "debrief" &&
     !(

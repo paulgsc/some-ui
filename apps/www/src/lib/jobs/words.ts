@@ -11,10 +11,10 @@ import {
   formatDay,
   formatMonth,
 } from "@some-ui/core-utils"
-import type { Track } from "@some-ui/job-desk"
+import type { Board, Track, WaitingOutcome } from "@some-ui/job-desk"
 import { LAPSE_DAYS } from "@some-ui/job-desk"
 
-import type { Course } from "./course"
+import type { Application, Course } from "./course"
 import { waitsOnYou } from "./course"
 import type {
   DebriefResult,
@@ -326,6 +326,53 @@ export const takeBackWhy =
   "Do this if it was a mistake or no longer holds. It stays in the record and no longer counts."
 
 export const takeBack = "Take it back"
+
+/** Where an application read from a confirmation email was sent. */
+export const boardLabels: Readonly<Record<Board, string>> = {
+  indeed: "Indeed",
+  linkedin: "LinkedIn",
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  ashby: "Ashby",
+  workday: "Workday",
+  other: "a careers page",
+}
+
+/**
+ * The line under an application's title: its company and day, and for one
+ * read from a confirmation email, where it was sent ("Acme · Dec 7 · sent
+ * through Indeed, recorded from its email").
+ */
+export function applicationLine(a: Application): string {
+  const where =
+    a.via === "mail"
+      ? ` · sent through ${boardLabels[a.board]}, recorded from its email`
+      : ""
+  return `${a.company} · ${a.day}${where}`
+}
+
+/** The replies in my inbox that wait on me and answer no application here. */
+export const inboxWaitsHeading = "Replies waiting in your inbox"
+
+export const inboxWaitsWhy =
+  "Each wants an answer, and none named a job I could match. The email is still in your inbox."
+
+/** One reply that waits: "Acme asked for an interview, Dec 7". */
+export const inboxWaitSays = (
+  company: string,
+  event: WaitingOutcome,
+  on: string
+): string => `${company} ${inboxWaitAsks[event]}, ${formatDay(on)}`
+
+const inboxWaitAsks: Readonly<Record<WaitingOutcome, string>> = {
+  reply: "wrote back",
+  screen: "asked for a screen or an assessment",
+  interview: "asked for an interview",
+  offer: "made an offer",
+}
+
+/** Sets a reply that waits aside once it is answered; it stays in the record. */
+export const inboxWaitDone = "I've answered it"
 
 /** The badge on an application's card under Record: where it stands. */
 export function courseBadge(course: Course): string {

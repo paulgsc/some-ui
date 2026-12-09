@@ -7,6 +7,7 @@
 import type { Pick } from "@some-ui/job-desk"
 
 import type { JobEvent, JobsState } from "./model"
+import { fromMail } from "./model"
 import { openOf, progressOf } from "./standing"
 
 /**
@@ -65,7 +66,7 @@ export function doneOn(
     if (!DONE.has(e.type) || dayOf(new Date(e.at)) !== day) return false
     // An outcome the mail pass read is not something I did, and a
     // rejection among them is never counted where I see it (C1896).
-    if (e.type === "outcome" && e.source === "mail") return false
+    if (fromMail(e)) return false
     if (e.type !== "apply-opened") return true
     const key = `${e.day}/${e.pickId}`
     if (opened.has(key)) return false

@@ -1,13 +1,19 @@
 /**
- * The `outcome` folder's kind (README, "What a put must satisfy"): what the
- * jobs mail pass (`packages/job-desk/MAIL.md`) read of one reply to an application,
- * `some-ui.job-outcome/1`, which the routine puts and home takes into the
- * application's record as one more outcome (#3789).
+ * The `outcome` folder's kinds (README, "What a put must satisfy"): the
+ * family of jobs events the mail pass (`packages/job-desk/MAIL.md`) reads
+ * from the owner's mail (C1940), one file per message, which the routine
+ * puts and home takes into the Jobs record (#3789):
  *
- * The shape is `JobOutcomeSchema` in `@some-ui/job-desk`
- * (`packages/job-desk/src/outcome.ts`), which this Worker does not import
+ * - `some-ui.job-outcome/1`, `outcome-<id>.json`: a reply to an application;
+ * - `some-ui.job-application/1`, `applied-<id>.json`: an application a
+ *   board's confirmation email records (`also`);
+ * - `some-ui.job-waiting/1`, `waiting-<id>.json`: a reply that waits on the
+ *   owner but answers no application the pass can name (`also`).
+ *
+ * The shapes are `MailEventSchema`'s members in `@some-ui/job-desk`
+ * (`packages/job-desk/src/mail.ts`), which this Worker does not import
  * (it has no workspace dependency, #2112); it holds the same keys and the
- * same words, and `__tests__/core.test.ts` puts job-desk's own sample. Every
+ * same words, and `__tests__/core.test.ts` puts job-desk's own samples. Every
  * kind's scan (`shapeRefusal`) also refuses a Drive link, a `data:` URI or a
  * long encoded run anywhere in the text, which the schema does not: the
  * run's fixed notes and a posting's fingerprint carry none.
@@ -16,7 +22,7 @@
  *   text: README.md, "Gray-area invariants").
  */
 
-import { isCalendarDay, shapeRefusal } from "./shape-checks"
+import { isCalendarDay, isLine, shapeRefusal } from "./shape-checks"
 
 /** `outcome-<id>.json`, the id the body carries. */
 export const OUTCOME_NAME = /^outcome-[A-Za-z0-9_-]{1,64}\.json$/
@@ -96,6 +102,176 @@ export function outcomeRefusal(
     !isCalendarDay(body.sent.slice(0, 10))
   ) {
     return "sent must be when the reply was sent, in UTC"
+  }
+  if (typeof body.note !== "string" || body.note.length > MAX_NOTE) {
+    return `note must be at most ${String(MAX_NOTE)} characters`
+  }
+  return null
+}
+
+/** `applied-<id>.json`, the id the body carries. */
+export const APPLIED_NAME = /^applied-[A-Za-z0-9_-]{1,64}\.json$/
+
+/** `waiting-<id>.json`, the id the body carries. */
+export const WAITING_NAME = /^waiting-[A-Za-z0-9_-]{1,64}\.json$/
+
+const APPLIED_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "fingerprint",
+  "company",
+  "title",
+  "location",
+  "board",
+  "on",
+  "sent",
+  "note",
+])
+
+const WAITING_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "company",
+  "outcome",
+  "on",
+  "sent",
+  "note",
+])
+
+/** `BOARDS` in job-desk's `application.ts`, word for word. */
+const BOARDS: ReadonlySet<unknown> = new Set([
+  "indeed",
+  "linkedin",
+  "greenhouse",
+  "lever",
+  "ashby",
+  "workday",
+  "other",
+])
+
+/** `WAITING_OUTCOMES` in job-desk's `waiting.ts`: never a rejection or a viewed. */
+const WAITING_OUTCOMES: ReadonlySet<unknown> = new Set([
+  "reply",
+  "screen",
+  "interview",
+  "offer",
+])
+
+/** `APPLIED_NOTE` in job-desk's `application.ts`. */
+const APPLIED_NOTE = "Applied, by email"
+
+/** `MAX_APPLIED_PART` in job-desk. */
+const MAX_PART = 200
+
+/** One part of job-desk's `fingerprint()`, which this Worker cannot import. */
+function fingerprintPart(value: string): string {
+  return (
+    value
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim() || "-"
+  )
+}
+
+/** The id, the name, the day and the instant every mail event carries, as an outcome's are held. */
+function stampRefusal(
+  body: Readonly<Record<string, unknown>>,
+  name: string,
+  prefix: string,
+  what: string
+): string | null {
+  if (typeof body.id !== "string" || !EVENT_ID.test(body.id)) {
+    return `id must be the ${what}'s event id`
+  }
+  if (name !== `${prefix}-${body.id}.json`) {
+    return `the name must carry the ${what}'s id`
+  }
+  if (!isCalendarDay(body.on)) {
+    return "on must be the day the message was sent"
+  }
+  if (
+    typeof body.sent !== "string" ||
+    !SENT.test(body.sent) ||
+    !isCalendarDay(body.sent.slice(0, 10))
+  ) {
+    return "sent must be when the message was sent, in UTC"
+  }
+  return null
+}
+
+/**
+ * README, "What a put must satisfy": an application read from a board's
+ * confirmation is its id, the posting's company, title and place as the
+ * confirmation names them, their fingerprint, the board, the day and
+ * instant it was sent, and the one fixed note, and nothing else: no words of
+ * the email and no person's name.
+ */
+export function applicationRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    APPLIED_KEYS,
+    "an application carries no audio",
+    "an application names no Drive file",
+    "job application"
+  )
+  if (shape !== null) return shape
+  const stamp = stampRefusal(body, name, "applied", "application")
+  if (stamp !== null) return stamp
+  const { company, title, location } = body
+  if (
+    !isLine(company, MAX_PART) ||
+    !isLine(title, MAX_PART) ||
+    !isLine(location, MAX_PART)
+  ) {
+    return `company, title and location must each be 1 to ${String(MAX_PART)} characters`
+  }
+  const expected = [company, title, location].map(fingerprintPart).join("|")
+  if (body.fingerprint !== expected) {
+    return "fingerprint must be the posting's company, title and location"
+  }
+  if (!BOARDS.has(body.board)) {
+    return "board must be one the record names"
+  }
+  if (body.note !== APPLIED_NOTE) {
+    return `note must be ${JSON.stringify(APPLIED_NOTE)}`
+  }
+  return null
+}
+
+/**
+ * README, "What a put must satisfy": a reply that waits on the owner but
+ * answers no application the pass can name is its id, the company, what it
+ * asks (never a rejection or a viewed), the day and instant it was sent, and
+ * a short note, and nothing else.
+ */
+export function waitingRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    WAITING_KEYS,
+    "a reply carries no audio",
+    "a reply names no Drive file",
+    "reply that waits"
+  )
+  if (shape !== null) return shape
+  const stamp = stampRefusal(body, name, "waiting", "reply")
+  if (stamp !== null) return stamp
+  if (!isLine(body.company, MAX_PART)) {
+    return `company must be 1 to ${String(MAX_PART)} characters`
+  }
+  if (!WAITING_OUTCOMES.has(body.outcome)) {
+    return "outcome must be one that waits on the owner"
   }
   if (typeof body.note !== "string" || body.note.length > MAX_NOTE) {
     return `note must be at most ${String(MAX_NOTE)} characters`

@@ -40,6 +40,7 @@ import {
 } from "@/lib/jobs/record-view"
 import {
   allStands,
+  applicationLine,
   courseBadge,
   courseSays,
   findApplication,
@@ -158,7 +159,7 @@ export const Applications = ({
         <ul className="flex flex-col gap-2">
           {shown.map((r) => (
             <ApplicationCard
-              key={`${r.application.day}/${r.application.pick.id}`}
+              key={r.application.key}
               row={r}
               outlook={outlook}
             />
@@ -349,7 +350,7 @@ const ApplicationCard = ({
       )}
     >
       <div className="flex items-baseline justify-between gap-2">
-        {hasAudience("apk") ? (
+        {hasAudience("apk") && a.via === "pick" ? (
           <Link
             to="/jobs/pick/$day/$pickId"
             params={{ day: a.day, pickId: a.pick.id }}
@@ -358,7 +359,7 @@ const ApplicationCard = ({
               settled && "text-muted-foreground"
             )}
           >
-            {a.pick.posting.title}
+            {a.title}
           </Link>
         ) : (
           <span
@@ -367,7 +368,7 @@ const ApplicationCard = ({
               settled && "text-muted-foreground"
             )}
           >
-            {a.pick.posting.title}
+            {a.title}
           </span>
         )}
         <Badge
@@ -383,7 +384,7 @@ const ApplicationCard = ({
         </Badge>
       </div>
       <span className="text-muted-foreground text-xs">
-        {a.pick.posting.company} · {a.day}
+        {applicationLine(a)}
       </span>
       {recorded.length > 0 && (
         <div
@@ -431,8 +432,7 @@ const ApplicationCard = ({
               variant="outline"
               className="rounded-full"
               onClick={() => {
-                if (jobs.addOutcome(a.pick.fingerprint, event))
-                  setReopened(false)
+                if (jobs.addOutcome(a.fingerprint, event)) setReopened(false)
               }}
             >
               {outcomeLabels[event]}

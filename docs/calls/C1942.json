@@ -1,0 +1,20 @@
+{
+  "id": "C1942",
+  "made": "2026-12-09",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/waiting.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts",
+    "some-ui:apps/www/src/components/jobs/inbox-waits.tsx",
+    "some-ui:apps/www/src/lib/jobs/course.ts"
+  ],
+  "chose": "A reply the mail pass reads that waits on the owner (a reply, a screen, an interview, an offer) but answers no application it can name is recorded as the third member of the mail-event family (C1940), `some-ui.job-waiting/1`, `waiting-<id>.json`: the company only, what it asks, the sent day and instant, and the note OUTCOME_NOTES gives that outcome. Home records it as a `mail-waiting` event with `source: \"mail\"`, whatever the record holds. The phone lists it under Jobs › Record as a reply waiting in the inbox, and \"I've answered it\" sets it aside with `outcome-withdrawn`, which keeps it in the record. Its message is never trashed. It is never put for a rejection or a viewed: an unmatched rejection stays in the inbox, untouched and read by no one (C1896), and a viewed asks nothing.",
+  "options": [
+    "record it as a reply that waits, company only, and show it on the phone (chosen)",
+    "leave it untouched, as before (on 2026-12-09 that silently missed an interview invitation)",
+    "guess the application from the company alone (could pin a reply on the wrong job)"
+  ],
+  "gray": "The pass now records something about the owner's mail with no application behind it: a company and what it asks. It names no title, so it guesses nothing, but the phone shows a company the owner may not remember applying to.",
+  "undo": "Stop the pass writing the member (MAIL.md), then drop it from MailEventSchema and the Worker's `also`; keep the phone's and home's decode while any `mail-waiting` is recorded.",
+  "refs": ["#3789"]
+}

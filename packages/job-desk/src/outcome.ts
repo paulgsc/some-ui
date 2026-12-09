@@ -1,4 +1,3 @@
-import { pacificDay } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { OUTCOMES } from "./decisions"
@@ -6,12 +5,15 @@ import {
   EventIdSchema,
   FingerprintSchema,
   parseWith,
+  sentDayFindings,
+  SentSchema,
   type Parsed,
 } from "./shared"
 
 /**
  * `some-ui.job-outcome/1`: what the mail pass (MAIL.md) read of one reply to an
- * application (MAIL.md), put in the mailbox's `outcome` folder as
+ * application, one member of the family of jobs events read from mail
+ * (`./mail`), put in the mailbox's `outcome` folder as
  * `outcome-<id>.json` (`outcomeFileName`). Home takes each one into the
  * application's record as one more `outcome` event, under `id`, so the same
  * message read twice is the same event (#3789).
@@ -27,10 +29,6 @@ import {
 /** The longest note the run may write of a reply. */
 export const MAX_OUTCOME_NOTE = 200
 
-/** An instant in UTC to the second or finer, as the mailbox holds `sent` to. */
-const SENT =
-  /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?Z$/
-
 export const JobOutcomeSchema = z.strictObject({
   schema: z.literal("some-ui.job-outcome/1"),
   /** `mail-<Gmail message id>`: one message, one id, forever. */
@@ -41,7 +39,7 @@ export const JobOutcomeSchema = z.strictObject({
   /** The message's sent day in America/Los_Angeles, as the phone dates an outcome. */
   on: z.iso.date(),
   /** When the message was sent, UTC. */
-  sent: z.iso.datetime().regex(SENT),
+  sent: SentSchema,
   note: z.string().max(MAX_OUTCOME_NOTE),
 })
 
@@ -97,10 +95,5 @@ export function outcomeFindings(
       `The note must be ${JSON.stringify(OUTCOME_NOTES[outcome.outcome])}.`
     )
   }
-  if (outcome.on !== pacificDay(new Date(outcome.sent))) {
-    findings.push(
-      `on must be ${pacificDay(new Date(outcome.sent))}, the day it was sent in Pacific time.`
-    )
-  }
-  return findings
+  return [...findings, ...sentDayFindings(outcome)]
 }

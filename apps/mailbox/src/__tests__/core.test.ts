@@ -4179,3 +4179,105 @@ describe("an outcome read from a reply (#3789)", () => {
     }
   })
 })
+
+describe("the rest of the family of jobs events read from mail (C1940)", () => {
+  /** job-desk's own samples, so the Worker takes what the schema's owner writes. */
+  const sample = (file: string): string =>
+    readFileSync(
+      fileURLToPath(
+        new URL(`../../../../packages/job-desk/src/${file}`, import.meta.url)
+          .href
+      ),
+      "utf8"
+    )
+  const APPLIED = sample("sample.application.json")
+  const WAITING = sample("sample.waiting.json")
+  const APPLIED_BODY: Record<string, unknown> = JSON.parse(APPLIED)
+  const WAITING_BODY: Record<string, unknown> = JSON.parse(WAITING)
+  const APPLIED_AS = `applied-${String(APPLIED_BODY.id)}.json`
+  const WAITING_AS = `waiting-${String(WAITING_BODY.id)}.json`
+  const asRoutine = (d: Deps, name: string, body: string): Promise<Response> =>
+    put(d, "outcome", name, { body })
+
+  it("the routine puts each sample once, under its own name, which rings home", async () => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(201)
+    expect((await asRoutine(d, WAITING_AS, WAITING)).status).toBe(201)
+    expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(200)
+    expect(rings).toEqual(["outcome", "outcome"])
+    const read = await send(d, "GET", `/v1/outcome/items/${APPLIED_AS}`, {
+      token: HOME,
+    })
+    expect(await read.text()).toBe(APPLIED)
+  })
+
+  it("holds each member to its own name: no member under another's", async () => {
+    const d = deps()
+    const swapped = `outcome-${String(APPLIED_BODY.id)}.json`
+    expect((await asRoutine(d, swapped, APPLIED)).status).toBe(422)
+    expect(
+      (await asRoutine(d, `applied-${String(WAITING_BODY.id)}.json`, WAITING))
+        .status
+    ).toBe(422)
+    expect(
+      await json(await asRoutine(d, "applied-other.json", APPLIED))
+    ).toEqual({ error: "the name must carry the application's id" })
+  })
+
+  it.each([
+    [{ ...APPLIED_BODY, body: "Thanks for applying" }, "body is not part of"],
+    [{ ...APPLIED_BODY, recruiter: "Sam" }, "recruiter is not part of"],
+    [{ ...APPLIED_BODY, board: "monster" }, "board must be one"],
+    [{ ...APPLIED_BODY, note: "via Indeed" }, "note must be"],
+    [{ ...APPLIED_BODY, title: "Analyst " }, "company, title and location"],
+    [{ ...APPLIED_BODY, company: "" }, "company, title and location"],
+    [{ ...APPLIED_BODY, location: "a".repeat(201) }, "company, title and"],
+    [
+      { ...APPLIED_BODY, fingerprint: "acme|data analyst|new york" },
+      "fingerprint must be the posting's",
+    ],
+    [{ ...APPLIED_BODY, on: "2026-02-30" }, "on must be the day the message"],
+    [
+      { ...APPLIED_BODY, sent: "2026-12-07T10:22:10-08:00" },
+      "sent must be when the message was sent",
+    ],
+  ])("refuses the application %j", async (body, why) => {
+    const response = await asRoutine(deps(), APPLIED_AS, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it("takes a fingerprint of accents and punctuation as job-desk makes it", async () => {
+    const body = {
+      ...APPLIED_BODY,
+      company: "Café Ünited, Inc.",
+      title: "Sr. Engineer (II)",
+      location: "São Paulo",
+      fingerprint: "cafe united inc|sr engineer ii|sao paulo",
+    }
+    expect(
+      (await asRoutine(deps(), APPLIED_AS, JSON.stringify(body))).status
+    ).toBe(201)
+  })
+
+  it.each([
+    [
+      { ...WAITING_BODY, outcome: "rejected" },
+      "outcome must be one that waits",
+    ],
+    [{ ...WAITING_BODY, outcome: "viewed" }, "outcome must be one that waits"],
+    [{ ...WAITING_BODY, title: "Analyst" }, "title is not part of"],
+    [{ ...WAITING_BODY, fingerprint: "a|b|c" }, "fingerprint is not part of"],
+    [{ ...WAITING_BODY, company: " Acme" }, "company must be"],
+    [{ ...WAITING_BODY, note: "a".repeat(201) }, "note must be at most"],
+  ])("refuses the reply that waits %j", async (body, why) => {
+    const response = await asRoutine(deps(), WAITING_AS, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+})
