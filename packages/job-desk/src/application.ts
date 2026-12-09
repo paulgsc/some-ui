@@ -49,19 +49,24 @@ export type Board = (typeof BOARDS)[number]
 export const APPLIED_NOTE = "Applied, by email"
 
 /**
- * A part of the posting as the confirmation names it, as the Worker's
- * `isLine` and home hold text: 1 to `MAX_APPLIED_PART` characters, no
- * control character, and no Unicode White_Space at either end (as Rust's
- * `str::trim` takes it, so U+FEFF is not space). Taken as written, never
- * trimmed into other bytes than the file's.
+ * A line of text as the Worker's `isLine` and home hold it: 1 to `max`
+ * characters, no control character, and no Unicode White_Space at either
+ * end (as Rust's `str::trim` takes it, so U+FEFF is not space). Taken as
+ * written, never trimmed into other bytes than the file's. Each field states
+ * its bound once, here, so no chained `.max` hides a tighter one.
  */
-export const AppliedPartSchema = z
-  .string()
-  .max(MAX_APPLIED_PART)
-  .regex(
-    // eslint-disable-next-line no-control-regex -- the point is to refuse control characters, as the Worker's `isLine` does
-    /^(?!\p{White_Space})(?![\s\S]*\p{White_Space}$)[^\u0000-\u001f\u007f-\u009f]+$/u
-  )
+export function lineOf(max: number): z.ZodString {
+  return z
+    .string()
+    .max(max)
+    .regex(
+      // eslint-disable-next-line no-control-regex -- the point is to refuse control characters, as the Worker's `isLine` does
+      /^(?!\p{White_Space})(?![\s\S]*\p{White_Space}$)[^\u0000-\u001f\u007f-\u009f]+$/u
+    )
+}
+
+/** A part of the posting as the confirmation names it: a line of at most `MAX_APPLIED_PART`. */
+export const AppliedPartSchema = lineOf(MAX_APPLIED_PART)
 
 export const JobApplicationSchema = z.strictObject({
   schema: z.literal("some-ui.job-application/1"),

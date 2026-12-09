@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { AppliedPartSchema } from "./application"
+import { AppliedPartSchema, lineOf } from "./application"
 import { READINESS } from "./next-step"
 import {
   EventIdSchema,
@@ -90,17 +90,17 @@ const SourceSchema = z.strictObject({
   /** `s1` to `s12`, what a point cites. */
   id: SourceIdSchema,
   url: HttpsUrlSchema.max(MAX_URL),
-  title: AppliedPartSchema.max(MAX_SOURCE_TITLE),
+  title: lineOf(MAX_SOURCE_TITLE),
 })
 
 /** Where a point came from: a web source, or the résumé evidence a fit restates. */
 const CiteSchema = z.union([
   z.strictObject({ source: SourceIdSchema }),
-  z.strictObject({ evidence: AppliedPartSchema.max(MAX_EVIDENCE) }),
+  z.strictObject({ evidence: lineOf(MAX_EVIDENCE) }),
 ])
 
 const PointSchema = z.strictObject({
-  text: AppliedPartSchema.max(MAX_POINT),
+  text: lineOf(MAX_POINT),
   cites: z.array(CiteSchema).min(1),
 })
 
@@ -145,7 +145,7 @@ const BriefCardsSchema = z.tuple([
 
 const PrepStepSchema = z.strictObject({
   part: z.enum(PREP_PARTS),
-  title: AppliedPartSchema.max(MAX_STEP_TITLE),
+  title: lineOf(MAX_STEP_TITLE),
   minutes: z.int().min(5).max(MAX_STEP_MINUTES),
   points: pointsOf,
 })
