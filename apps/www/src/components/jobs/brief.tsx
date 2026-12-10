@@ -1,9 +1,11 @@
 /**
- * A next step's deck, on the phone (JOBMAIL-STEP, #3789): one card a page,
- * turned by the one pager (`PagedDeck`, GES5). First what they're asking,
- * from the template for its kind, with the day, how long, and the way out to
- * their page; then the job, the company, why I fit, why I might not, and the
- * deck's suggestion. On the last card I say what I did: scheduled (on a day
+ * A next step's deck, on the phone (JOBMAIL-STEP, JOBMAIL-ACT, #3789): one
+ * card a page, turned by the one pager (`PagedDeck`, GES5). First what
+ * they're asking, from the template for its kind, with the day, how long,
+ * and "Do it": their page, or my mail app with the reply already written
+ * (the owner, 2026-12-10: "I don't want to be in the email"). Then the job,
+ * the company, its highlights and lowlights, why I fit, why I might not, and
+ * the deck's suggestion. On the last card I say what I did: scheduled (on a day
  * when there is one), done, or not this one and why (the owner, 2026-12-09:
  * "all the APK does is record that I did that"). Each is one tap, and may
  * carry a line of my own.
@@ -14,9 +16,14 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
-import { assertNever } from "@some-ui/core-utils"
-import type { JobBrief, StepCard } from "@some-ui/job-desk"
-import { MAX_ANSWER_NOTE, NEXT_STEP_REASONS } from "@some-ui/job-desk"
+import { assertNever, mailtoOf } from "@some-ui/core-utils"
+import type { JobBrief, Step, StepState } from "@some-ui/job-desk"
+import {
+  contentCards,
+  MAX_ANSWER_NOTE,
+  NEXT_STEP_REASONS,
+  stepOf,
+} from "@some-ui/job-desk"
 import {
   Button,
   Input,
@@ -26,12 +33,11 @@ import {
   Textarea,
 } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
-import { ChevronLeft, ExternalLink } from "lucide-react"
+import { ChevronLeft, ExternalLink, Mail } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
-import type { BriefView } from "@/lib/jobs/briefs"
 import { briefView } from "@/lib/jobs/briefs"
 import type { Answer } from "@/lib/jobs/model"
 
@@ -87,34 +93,71 @@ const BackLink = (): JSX.Element | null =>
     </Link>
   ) : null
 
-/** What I said, in words, or null before I answered. */
-function saidOf(answered: BriefView["answer"]): string | null {
-  if (answered === null) return null
-  switch (answered.answer) {
-    case "scheduled": {
-      return W.said.scheduled(answered.on)
+/**
+ * Where the step stands, in words, or null while it is owed: what I said, or
+ * what my mail showed when I said nothing. A kept `go` reads as it was said.
+ */
+function saidOf(step: StepState, wentThrough: boolean): string | null {
+  switch (step.state) {
+    case "owed": {
+      return null
     }
-    case "go": {
-      return W.said.go
+    case "scheduled": {
+      if (step.by === "signal") return W.said.mailScheduled(step.on)
+      return wentThrough ? W.said.go : W.said.scheduled(step.on ?? undefined)
     }
     case "done": {
-      return W.said.done
+      return step.by === "signal" ? W.said.mailDone : W.said.done
     }
-    case "no-go": {
-      return W.said["no-go"](answered.reason)
+    case "declined": {
+      return W.said["no-go"](step.reason)
+    }
+    case "lapsed": {
+      return W.said.lapsed
     }
     default: {
-      return assertNever(answered)
+      return assertNever(step)
     }
   }
 }
 
-/** Card 1: the step, from its kind's template, and the way out to their page. */
+const DO_IT =
+  "text-primary flex items-center gap-1 self-start text-sm font-semibold underline underline-offset-2"
+
+/** "Do it": their page in the browser, or my mail app with the reply written. */
+const DoIt = ({ act }: { act: Step["act"] }): JSX.Element => {
+  if (act === null) {
+    return <p className="text-muted-foreground text-sm">{W.noAct}</p>
+  }
+  return (
+    <>
+      <p className="text-sm">{W.through[act.via]}</p>
+      {act.via === "link" ? (
+        <a
+          href={act.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={DO_IT}
+        >
+          {W.doIt.link}
+          <ExternalLink aria-hidden className="size-4" />
+        </a>
+      ) : (
+        <a href={mailtoOf(act)} className={DO_IT}>
+          {W.doIt.reply}
+          <Mail aria-hidden className="size-4" />
+        </a>
+      )}
+    </>
+  )
+}
+
+/** Card 1: the step, from its kind's template, and "Do it". */
 const StepFacts = ({
   step,
   said,
 }: {
-  step: StepCard
+  step: Step
   said: string | null
 }): JSX.Element => {
   const words = W.step[step.kind]
@@ -129,20 +172,7 @@ const StepFacts = ({
       {facts.length > 0 && (
         <p className="text-muted-foreground text-sm">{facts.join(" · ")}</p>
       )}
-      {step.portal !== null && <p className="text-sm">{words.through}</p>}
-      {step.portal === null ? (
-        <p className="text-muted-foreground text-sm">{W.noPortal}</p>
-      ) : (
-        <a
-          href={step.portal}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary flex items-center gap-1 self-start text-sm font-semibold underline underline-offset-2"
-        >
-          {W.portal}
-          <ExternalLink aria-hidden className="size-4" />
-        </a>
-      )}
+      <DoIt act={step.act} />
       {said !== null && <p className="text-sm font-medium">{said}</p>}
     </>
   )
@@ -291,12 +321,11 @@ const DeckCards = ({
   onSaying: (saying: Saying) => void
   onKept: (kept: Kept) => void
 }): ReadonlyArray<JSX.Element> => {
-  const [step, ...rest] = brief.cards
   return [
-    <Card key={step.card} title={W.card.step}>
-      <StepFacts step={step} said={said} />
+    <Card key="step" title={W.card.step}>
+      <StepFacts step={stepOf(brief)} said={said} />
     </Card>,
-    ...rest.map((card) => (
+    ...contentCards(brief).map((card) => (
       <Card key={card.card} title={W.card[card.card]}>
         {card.card === "suggestion" && (
           <p className="text-sm font-semibold">{W.suggests[card.call]}</p>
@@ -348,7 +377,7 @@ export const BriefScreen = ({
       : DeckCards({
           brief: view.brief,
           outcomeId,
-          said: saidOf(view.answer),
+          said: saidOf(view.step, view.answer?.answer === "go"),
           saying,
           onSaying: setSaying,
           onKept: setKept,

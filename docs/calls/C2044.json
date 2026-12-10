@@ -1,0 +1,18 @@
+{
+  "id": "C2044",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/step-work.ts"
+  ],
+  "chose": "A reply I said \"not this one\" to on the phone has its one message trashed by the next mail pass (MAIL.md step 9), when it is in the inbox and not starred; code lists the ids from the decisions files' standing answers, leaving any reply I took back. This is on at once: it needs nothing new from home. Nothing is counted, and a changed mind is undone from Gmail's Trash. The owner, verbatim, on #3789 (comment 7572802796): \"I don't feel comfortable, so actually you can go ahead and trash the email.\"",
+  "options": [
+    "trash on the next pass, on the standing no-go (chosen)",
+    "archive instead of trash",
+    "leave it; the phone only records the no-go"
+  ],
+  "gray": "MAIL.md never trashed a reply that asks something, and leaves alone what it isn't sure of; the owner's own answer is what makes it sure here.",
+  "undo": "Delete step 9's \"A reply I let pass\" paragraph from MAIL.md.",
+  "refs": ["#3789"]
+}

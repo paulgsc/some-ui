@@ -8,7 +8,10 @@
  * - `some-ui.job-application/1`, `applied-<id>.json`: an application a
  *   board's confirmation email records (`also`);
  * - `some-ui.job-waiting/1`, `waiting-<id>.json`: a reply that waits on the
- *   owner but answers no application the pass can name (`also`).
+ *   owner but answers no application the pass can name (`also`);
+ * - `some-ui.job-step/1`, `step-<outcomeId>.json`: what the owner's mail
+ *   showed of a step they left owed past its day (JOBMAIL-ACT; `also`), one
+ *   per step rather than per message.
  *
  * The shapes are `MailEventSchema`'s members in `@some-ui/job-desk`
  * (`packages/job-desk/src/mail.ts`), which this Worker does not import
@@ -276,6 +279,77 @@ export function waitingRefusal(
   // Counted in code points, as job-desk's zod `.max` counts them.
   if (typeof body.note !== "string" || [...body.note].length > MAX_NOTE) {
     return `note must be at most ${String(MAX_NOTE)} characters`
+  }
+  return null
+}
+
+/** `step-<outcomeId>.json`: the id the body carries is `step-<outcomeId>`. */
+export const STEP_NAME = /^step-[A-Za-z0-9_-]{1,64}\.json$/
+
+const STEP_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "outcomeId",
+  "due",
+  "settled",
+  "on",
+  "evidence",
+])
+
+/** `JobStepSchema` in job-desk's `step.ts`: what each settlement may carry as evidence. */
+const STEP_EVIDENCE: Readonly<Record<string, ReadonlySet<unknown>>> = {
+  scheduled: new Set(["booking", "invite"]),
+  done: new Set(["completed"]),
+  lapsed: new Set([undefined]),
+}
+
+/**
+ * README, "What a put must satisfy": a step settled from mail is its id
+ * (`step-` and the reply's), the reply it settles, the day it fell due, how
+ * it settled (scheduled, done or lapsed), what showed it (none for a lapse),
+ * and a day only on a scheduled one, and nothing else: no words of any email.
+ */
+export function stepRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    STEP_KEYS,
+    "a step carries no audio",
+    "a step names no Drive file",
+    "step settled from mail"
+  )
+  if (shape !== null) return shape
+  if (typeof body.outcomeId !== "string" || !EVENT_ID.test(body.outcomeId)) {
+    return "outcomeId must be the event id of the reply whose step it settles"
+  }
+  if (body.id !== `step-${body.outcomeId}` || !EVENT_ID.test(body.id)) {
+    return "id must be step- and the reply's id"
+  }
+  if (name !== `${body.id}.json`) {
+    return "the name must carry the step's id"
+  }
+  if (!isCalendarDay(body.due)) {
+    return "due must be the day the step fell due"
+  }
+  const settled = typeof body.settled === "string" ? body.settled : ""
+  const evidence = Object.hasOwn(STEP_EVIDENCE, settled)
+    ? STEP_EVIDENCE[settled]
+    : undefined
+  if (evidence === undefined) {
+    return "settled must be scheduled, done or lapsed"
+  }
+  if (!evidence.has(body.evidence)) {
+    return "evidence must be what showed it: a booking or an invite for a scheduled step, a completion for a done one, none for a lapse"
+  }
+  if (
+    body.on !== undefined &&
+    (settled !== "scheduled" || !isCalendarDay(body.on))
+  ) {
+    return "on must be the day a scheduled step is booked for, and only on one"
   }
   return null
 }

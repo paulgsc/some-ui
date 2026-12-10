@@ -8,6 +8,7 @@ import {
   NEXT_STEP_KINDS,
   parseJobBrief,
   standingBriefs,
+  stepOf,
 } from "@job-desk/brief"
 import { WAITING_OUTCOMES } from "@job-desk/waiting"
 import { describe, expect, it } from "vitest"
@@ -21,9 +22,43 @@ const parsed = (raw: string): JobBrief => {
   return result.value
 }
 
-const BRIEF = parsed(read("sample.brief.json"))
+type Brief3 = Extract<JobBrief, { schema: "some-ui.job-brief/3" }>
+
+const asBrief = (value: unknown): JobBrief => parsed(JSON.stringify(value))
+
+const SAMPLE = parsed(read("sample.brief.json"))
+if (SAMPLE.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
+const BRIEF: Brief3 = SAMPLE
 const BRIEF_AS = briefFileName(BRIEF.outcomeId)
 const [STEP, JOB, ...REST] = BRIEF.cards
+const [, , COMPANY, , , FIT_FOR, FIT_AGAINST, SUGGESTION] = BRIEF.cards
+
+/** The sample as a /2 deck: no highlights or lowlights, and a page as `portal`. */
+const BRIEF_2 = {
+  ...BRIEF,
+  schema: "some-ui.job-brief/2",
+  cards: [
+    {
+      card: "step",
+      kind: STEP.kind,
+      by: STEP.by,
+      minutes: STEP.minutes,
+      portal: STEP.act?.via === "link" ? STEP.act.url : null,
+    },
+    JOB,
+    COMPANY,
+    FIT_FOR,
+    FIT_AGAINST,
+    SUGGESTION,
+  ],
+}
+
+const READY_REPLY = {
+  via: "reply",
+  to: "recruiting@acme.example",
+  subject: "Re: Next steps for the Data Analyst role",
+  body: "Hi,\n\nThursday at 10am works for me. Thank you!",
+}
 
 const first = <T>(list: ReadonlyArray<T>): T => {
   const [head] = list
@@ -34,15 +69,64 @@ const first = <T>(list: ReadonlyArray<T>): T => {
 const parses = (value: unknown): boolean =>
   parseJobBrief(JSON.stringify(value)).ok
 
-describe("some-ui.job-brief/2", () => {
+describe("some-ui.job-brief/3", () => {
   it("takes the sample, ready to put", () => {
     expect(briefFindings(BRIEF, BRIEF_AS)).toEqual([])
   })
 
-  it("holds the six cards in their order, the step first", () => {
+  it("holds the eight cards in their order, the step first", () => {
     expect(parses({ ...BRIEF, cards: [JOB, STEP, ...REST] })).toBe(false)
     expect(parses({ ...BRIEF, cards: [...BRIEF.cards, JOB] })).toBe(false)
-    expect(parses({ ...BRIEF, cards: BRIEF.cards.slice(0, 5) })).toBe(false)
+    expect(parses({ ...BRIEF, cards: BRIEF.cards.slice(0, 7) })).toBe(false)
+    // A /3 without highlights and lowlights is a /2's cards under the wrong name.
+    expect(parses({ ...BRIEF_2, schema: "some-ui.job-brief/3" })).toBe(false)
+  })
+
+  it("still reads a /2 deck, and its page as a link", () => {
+    const old = asBrief(BRIEF_2)
+    expect(briefFindings(old, BRIEF_AS)).toEqual([])
+    expect(stepOf(old)).toEqual(stepOf(BRIEF))
+    expect(
+      stepOf(
+        asBrief({
+          ...BRIEF_2,
+          cards: [
+            { ...BRIEF_2.cards[0], portal: null },
+            ...BRIEF_2.cards.slice(1),
+          ],
+        })
+      ).act
+    ).toBeNull()
+    // A /2 with an act, or eight cards, is neither version.
+    expect(parses({ ...BRIEF, schema: "some-ui.job-brief/2" })).toBe(false)
+  })
+
+  it("takes a ready reply as the step's act", () => {
+    const file = asBrief({
+      ...BRIEF,
+      cards: [{ ...STEP, act: READY_REPLY }, JOB, ...REST],
+    })
+    expect(stepOf(file).act).toEqual(READY_REPLY)
+    // Tabs and CRLF line breaks are a mail body's own.
+    const crlf = { ...READY_REPLY, body: "Hi,\r\n\tThursday works." }
+    expect(
+      parses({ ...BRIEF, cards: [{ ...STEP, act: crlf }, JOB, ...REST] })
+    ).toBe(true)
+  })
+
+  it.each([
+    ["an address that isn't one", { ...READY_REPLY, to: "Acme recruiting" }],
+    ["a subject over two lines", { ...READY_REPLY, subject: "Re: a\nb" }],
+    ["an empty body", { ...READY_REPLY, body: "" }],
+    ["a body past its bound", { ...READY_REPLY, body: "a".repeat(1_501) }],
+    ["a body with a control character", { ...READY_REPLY, body: "a\u0007" }],
+    ["a body with a form feed", { ...READY_REPLY, body: "a\u000c" }],
+    ["a reply with a page too", { ...READY_REPLY, url: "https://a.example" }],
+    ["a way the phone doesn't have", { via: "call", to: "+15550100" }],
+  ])("refuses a reply act with %s", (_, act) => {
+    expect(parses({ ...BRIEF, cards: [{ ...STEP, act }, JOB, ...REST] })).toBe(
+      false
+    )
   })
 
   it("refuses a /1 file, retired whole", () => {
@@ -52,7 +136,11 @@ describe("some-ui.job-brief/2", () => {
   it.each([
     ["a step in words of the email", { ...STEP, asks: "Book a time" }],
     ["a step of a kind the phone has no words for", { ...STEP, kind: "chat" }],
-    ["a plain http portal", { ...STEP, portal: "http://assess.example" }],
+    [
+      "a plain http page",
+      { ...STEP, act: { via: "link", url: "http://assess.example" } },
+    ],
+    ["a /2 portal on a /3 step", { ...STEP, portal: "https://a.example" }],
     ["a day with a time", { ...STEP, by: "2026-12-12T09:00:00Z" }],
     ["no minutes at all", { ...STEP, minutes: 0 }],
     ["past a working day", { ...STEP, minutes: 481 }],
@@ -67,7 +155,7 @@ describe("some-ui.job-brief/2", () => {
       kind: "reply",
       by: null,
       minutes: null,
-      portal: null,
+      act: null,
     }
     expect(
       parses({ ...BRIEF, outcome: "reply", cards: [bare, JOB, ...REST] })
@@ -132,13 +220,16 @@ describe("some-ui.job-brief/2", () => {
       cites: [{ evidence: "resume" }],
     })
     const with_ = (forText: string, againstText: string): JobBrief => {
-      const [step, job, company, fitFor, fitAgainst, suggestion] = BRIEF.cards
+      const [step, job, company, high, low, fitFor, fitAgainst, suggestion] =
+        BRIEF.cards
       return {
         ...BRIEF,
         cards: [
           step,
           job,
           company,
+          high,
+          low,
           { ...fitFor, points: [point(forText)] },
           { ...fitAgainst, points: [point(againstText)] },
           suggestion,
@@ -193,6 +284,8 @@ describe("some-ui.job-brief/2", () => {
     ).toEqual([
       "A point on job cites s1, which sources doesn't list.",
       "A point on job cites s1, which sources doesn't list.",
+      "A point on highlights cites s1, which sources doesn't list.",
+      "A point on lowlights cites s1, which sources doesn't list.",
       "A point on suggestion cites s1, which sources doesn't list.",
     ])
     expect(

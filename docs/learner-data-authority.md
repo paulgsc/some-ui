@@ -170,6 +170,17 @@ owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
 decisions file.
 
+JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
+until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
+step-act switch), a step done by answering the email carries a ready reply in
+the deck: the address the reply came from, its subject, and a short body the
+pass writes (C2042), through the Jobs mailbox (Cloudflare) to home; the phone
+opens it in the owner's own mail app, and nothing sends without them. The
+pass's settlement of a step left past its day (`some-ui.job-step/1`, C2045)
+carries only how it settled and what showed it, from closed sets. And the pass
+now trashes the message of a reply the owner said "not this one" to (C2044),
+reading only its labels.
+
 ## The two questions
 
 |                    | Asks                                       | Answers                                                                                                         |

@@ -6,10 +6,13 @@
  * their page, and on the last card what I did, said with one tap, kept as an
  * `answered` event with its day or why, and my words if any.
  */
+import type { JobBrief } from "@some-ui/job-desk"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const FP = "acme|data analyst|remote"
+/** The last card's page: the suggestion, where I say what I did. */
+const LAST = 7
 
 function mockJobs(): void {
   vi.doMock("@/lib/jobs", async () => {
@@ -34,8 +37,15 @@ afterEach(() => {
   vi.resetModules()
 })
 
-/** A screen waiting on me, its brief served, and the deck at `card`. */
-async function showBrief(card: number, onCard = vi.fn()): Promise<string> {
+/**
+ * A screen waiting on me, its brief served (the sample, changed by `edit`),
+ * and the deck at `card`.
+ */
+async function showBrief(
+  card: number,
+  onCard = vi.fn(),
+  edit: (brief: JobBrief) => JobBrief = (b) => b
+): Promise<string> {
   mockJobs()
   const { phoneJobs } = await import("@/lib/jobs")
   const { sampleBrief } = await import("@some-ui/job-desk/sample")
@@ -46,7 +56,7 @@ async function showBrief(card: number, onCard = vi.fn()): Promise<string> {
     [
       {
         name,
-        file: { ...sampleBrief(), outcomeId: screenId, fingerprint: FP },
+        file: edit({ ...sampleBrief(), outcomeId: screenId, fingerprint: FP }),
       },
     ],
     name,
@@ -96,12 +106,14 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     ).toBeTruthy()
     expect(screen.getByText(/^Their date: .* · About 60 minutes$/)).toBeTruthy()
     expect(
-      screen.getByRole("link", { name: "Open their page" }).getAttribute("href")
+      screen
+        .getByRole("link", { name: "Do it on their page" })
+        .getAttribute("href")
     ).toBe("https://assess.example/acme/start")
   })
 
   it("keeps a no-go and why, with my words, in one tap", async () => {
-    const id = await showBrief(5)
+    const id = await showBrief(LAST)
     expect(screen.getByText("It suggests going through.")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
     fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
@@ -125,7 +137,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     expect(screen.getByText("Kept. It’s in your record.")).toBeTruthy()
     expect(
       screen.getByText(
-        "You let this one pass: you don’t expect to do well in the test."
+        "You let this one pass: you don’t expect to do well in the test. Its email goes to the trash on the next mail pass."
       )
     ).toBeTruthy()
   })
@@ -146,20 +158,20 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     const at = (card: number): React.JSX.Element => (
       <BriefScreen outcomeId={id} card={card} onCard={vi.fn()} />
     )
-    const { rerender } = render(at(5))
+    const { rerender } = render(at(LAST))
     fireEvent.click(screen.getByRole("button", { name: "Not this one" }))
     fireEvent.change(screen.getByLabelText("In your own words (optional)"), {
       target: { value: "Too far" },
     })
-    rerender(at(4))
-    rerender(at(5))
+    rerender(at(LAST - 1))
+    rerender(at(LAST))
     expect(
       screen.getByLabelText("In your own words (optional)")
     ).toHaveProperty("value", "Too far")
   })
 
   it("keeps a step scheduled on a day, or with no day", async () => {
-    const id = await showBrief(5)
+    const id = await showBrief(LAST)
     fireEvent.click(screen.getByRole("button", { name: "I’ve scheduled it" }))
     fireEvent.change(screen.getByLabelText("Day"), {
       target: { value: "2026-12-12" },
@@ -191,7 +203,7 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
   })
 
   it("keeps a step done straight away", async () => {
-    const id = await showBrief(5)
+    const id = await showBrief(LAST)
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "I’ve done it" }))
     })
@@ -202,6 +214,94 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
       answer: "done",
     })
     expect(screen.getByText("You said it’s done.")).toBeTruthy()
+  })
+
+  it("opens a ready reply in my mail app, addressed and written (JOBMAIL-ACT)", async () => {
+    await showBrief(0, vi.fn(), (b) => {
+      if (b.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
+      const [step, ...rest] = b.cards
+      return {
+        ...b,
+        cards: [
+          {
+            ...step,
+            act: {
+              via: "reply",
+              to: "jo+jobs@acme.example",
+              subject: "Re: Next steps",
+              body: "Hi Jo,\nThursday at 10 works. Thanks!",
+            },
+          },
+          ...rest,
+        ],
+      }
+    })
+    expect(
+      screen.getByRole("link", { name: "Open your reply" }).getAttribute("href")
+    ).toBe(
+      "mailto:jo%2Bjobs@acme.example?subject=Re%3A%20Next%20steps&body=Hi%20Jo%2C%0D%0AThursday%20at%2010%20works.%20Thanks!"
+    )
+  })
+
+  it("shows the company's highlights and lowlights as cards of their own", async () => {
+    await showBrief(3)
+    expect(screen.getByRole("heading", { name: "Highlights" })).toBeTruthy()
+  })
+
+  it("still shows a /2 deck, its page as Do it", async () => {
+    await showBrief(0, vi.fn(), (b) => {
+      if (b.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
+      const [step, job, company, , , fitFor, fitAgainst, suggestion] = b.cards
+      return {
+        ...b,
+        schema: "some-ui.job-brief/2",
+        cards: [
+          {
+            card: "step",
+            kind: step.kind,
+            by: step.by,
+            minutes: step.minutes,
+            portal: "https://assess.example/old",
+          },
+          job,
+          company,
+          fitFor,
+          fitAgainst,
+          suggestion,
+        ],
+      }
+    })
+    expect(
+      screen
+        .getByRole("link", { name: "Do it on their page" })
+        .getAttribute("href")
+    ).toBe("https://assess.example/old")
+  })
+
+  it("says what my mail showed of a step I left past its day", async () => {
+    const id = await showBrief(0)
+    const { phoneJobs } = await import("@/lib/jobs")
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: `step-${id}`,
+            at: "2026-12-13T10:00:00Z",
+            type: "step-settled",
+            outcomeId: id,
+            due: "2026-12-12",
+            settled: "lapsed",
+            source: "mail",
+          },
+        ],
+        false
+      )
+    })
+    expect(
+      screen.getByText(
+        "Its day passed, and nothing in your mail shows it was done."
+      )
+    ).toBeTruthy()
   })
 
   it("says there is no brief when none has come", async () => {

@@ -51,3 +51,11 @@ export {
   unitIntervalBySeed,
   unitIntervalsBySeed,
 } from "./seeded-random"
+export type {
+  OwnerAnswer,
+  TaskAct,
+  TaskBy,
+  TaskSignal,
+  TaskState,
+} from "./owed-task"
+export { mailtoOf, taskDueDay, taskState } from "./owed-task"

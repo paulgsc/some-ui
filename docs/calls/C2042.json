@@ -1,0 +1,21 @@
+{
+  "id": "C2042",
+  "made": "2026-12-10",
+  "by": "claude",
+  "moves": "C1988",
+  "paths": [
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:apps/www/src/components/jobs/brief.tsx",
+    "some-ui:apps/www/src/lib/jobs/briefs.ts"
+  ],
+  "chose": "A /3 step carries `act` in place of `portal`: `link` (the employer's page, as C1988 kept it) or `reply` (the address the reply came from, its subject with `Re: `, and a short body the mail pass writes with no signature, at most 1,500 characters). \"Do it\" opens the page, or opens my mail app through a `mailto:` with the reply addressed and written, for me to check and send; the pass still never sends or drafts. The address and subject leave mail for the deck alone, kept to the Jobs mailbox and home. The owner chose \"App opens a ready reply\" on #3789 (comment 7572908414), and said: \"I don't want to be at the email until like I need to be.\"",
+  "options": [
+    "a ready reply through mailto (chosen, the owner's pick)",
+    "the app sends the reply itself",
+    "no reply: the owner answers in their mail"
+  ],
+  "gray": "The kind doesn't fix how a step is done (a phone screen may be a booking page or a reply), and a ready reply puts a sender's address and a written body in the deck, which MAIL.md kept out of every file before.",
+  "undo": "Have MAIL.md write `act` only as a link or null; the schema keeps reading kept replies.",
+  "refs": ["#3789"]
+}

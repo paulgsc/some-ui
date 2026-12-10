@@ -1,8 +1,9 @@
 /**
  * The `brief` folder's next-step brief (JOBMAIL-STEP, #3789): the deck the
  * mail pass (`packages/job-desk/MAIL.md` step 8) writes when a reply asks the
- * owner for a next step, `some-ui.job-brief/2`, for home to keep and serve
- * to the phone. `job-brief-<outcomeId>.json`, `-r2` and on for a correction,
+ * owner for a next step, `some-ui.job-brief/3` (JOBMAIL-ACT: highlights,
+ * lowlights, and how the step is done) or `/2` before it, for home to keep
+ * and serve to the phone. `job-brief-<outcomeId>.json`, `-r2` and on for a correction,
  * so nothing is put over an earlier one. The `job-prep-` kind it once took
  * is retired with its pass, which never ran.
  *
