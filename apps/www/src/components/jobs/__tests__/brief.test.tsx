@@ -69,6 +69,25 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     expect(onCard).toHaveBeenCalledWith(1)
   })
 
+  it("turns on a swipe that starts on the deck's heading, outside the card's text", async () => {
+    const onCard = vi.fn()
+    await showBrief(1, onCard)
+    const heading = screen.getByRole("heading", {
+      name: "Data Analyst at Acme",
+    })
+    fireEvent.touchStart(heading, {
+      touches: [{ clientX: 200, clientY: 100, identifier: 0 }],
+    })
+    fireEvent.touchMove(heading, {
+      touches: [{ clientX: 150, clientY: 100, identifier: 0 }],
+    })
+    fireEvent.touchMove(heading, {
+      touches: [{ clientX: 110, clientY: 100, identifier: 0 }],
+    })
+    fireEvent.touchEnd(heading, { touches: [] })
+    expect(onCard).toHaveBeenCalledWith(2)
+  })
+
   it("says the step from its kind's template, with its day, length and their page", async () => {
     await showBrief(0)
     expect(screen.getByText("An assessment")).toBeTruthy()

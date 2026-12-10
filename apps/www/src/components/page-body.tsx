@@ -18,11 +18,17 @@ const pullsHere = (bounded: boolean): boolean => MOBILE_APP && !bounded
 
 export const PageBody = ({
   bounded,
+  fills,
   bare,
   children,
 }: {
   /** A surface the shell hands a definite height (`isBoundedRoute`). */
   bounded: boolean
+  /**
+   * A page route whose root grows to the foot of the screen
+   * (`lib/route-bounds`, `fills`): the body is a column it can fill.
+   */
+  fills: boolean
   /** The live player at phone width, where the screen is the session's. */
   bare: boolean
   children: ReactNode
@@ -36,7 +42,8 @@ export const PageBody = ({
       // scroll-intent: page — an ordinary document route scrolls as a
       // page; bounded routes take the overflow-hidden branch (docs/ui-fit,
       // docs/session-viewport/02-kill-the-cutoff.md).
-      bounded ? "min-h-0 overflow-hidden" : "overflow-auto"
+      bounded ? "min-h-0 overflow-hidden" : "overflow-auto",
+      fills && !bounded && "flex flex-col"
     )}
   >
     {/* Behind the device build's flag, which the build folds away, so the

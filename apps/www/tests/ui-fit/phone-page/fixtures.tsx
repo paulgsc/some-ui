@@ -54,6 +54,7 @@ import {
 
 import { APH_FIXTURES } from "./aph"
 import { ATTENTION_FIXTURES } from "./attention"
+import { BRIEF_FIXTURES } from "./brief"
 import { CAST_FIXTURES } from "./cast"
 import { EPISODES_FIXTURES } from "./episodes"
 import { INTERVIEW_FIXTURES } from "./interview"
@@ -422,6 +423,8 @@ export const PHONE_FIXTURES = {
   ...TAKES_FIXTURES,
   /** Takes › Needs your attention (`./attention`, `../attention-fit.spec.ts`). */
   ...ATTENTION_FIXTURES,
+  /** A next step's deck, first card and last (`./brief`, `../brief-fit.spec.ts`). */
+  ...BRIEF_FIXTURES,
   /** The interview week (`./interview`, `../interview-fit.spec.ts`). */
   ...INTERVIEW_FIXTURES,
   /** aph's logger and History (`./aph`, `../stays-put.spec.ts`). */
