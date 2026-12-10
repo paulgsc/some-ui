@@ -19,7 +19,7 @@ import type {
 } from "@/lib/jobs/model"
 import { DIGESTS_PER_RUN, EMPTY, step } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
-import { heldSent, homeOutbox } from "@/lib/jobs/sent"
+import { deliveredThrough, heldSent, homeOutbox } from "@/lib/jobs/sent"
 import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 
 import { digest, OPENED_AT, run } from "./fixture"
@@ -313,6 +313,61 @@ describe("exchangeJobs", () => {
     })
     await exchangeJobs(own, home(holding(withLog.log)).send)
     expect(own.current.log.map((e) => e.id)).toEqual(["mine"])
+  })
+
+  it("keeps what a reset phone's own shares delivered and carried when home's copy goes before them (JR1)", async () => {
+    // A reset record that filed a decisions share before it read home's copy.
+    const mine: JobEvent = {
+      id: "mine",
+      at: "2026-10-19T10:00:00.000Z",
+      type: "taken",
+      ...ref(AD),
+    }
+    const shared: JobEvent = {
+      id: "s-local",
+      at: "2026-10-19T10:05:00.000Z",
+      type: "shared",
+      kind: "decisions",
+      day: "2026-10-19",
+      file: "decisions-2026-10-19.json",
+      through: 1,
+      voice: [],
+    }
+    const arrived: JobEvent = {
+      id: "a-local",
+      at: "2026-10-19T10:06:00.000Z",
+      type: "arrived",
+      shareId: "s-local",
+    }
+    const reset = keeping({
+      ...opened,
+      log: [mine, shared, arrived],
+      carried: { "s-local": 0 },
+    })
+    const before = deliveredThrough(reset.current, "decisions")
+    const after = reset.current.log.slice(before).map((e) => e.id)
+    await exchangeJobs(reset, home(holding(withLog.log)).send)
+    const log = reset.current.log
+    expect(log.map((e) => e.id)).toEqual([
+      "e1",
+      "e2",
+      "e3",
+      "mine",
+      "s-local",
+      "a-local",
+    ])
+    // The share still covers "mine" and nothing of home's, and nothing it
+    // delivered is owed again.
+    const moved = log.find((e) => e.id === "s-local")
+    expect(
+      moved?.type === "shared" &&
+        log
+          .slice(reset.current.carried["s-local"], moved.through)
+          .map((e) => e.id)
+    ).toEqual(["mine"])
+    expect(
+      log.slice(deliveredThrough(reset.current, "decisions")).map((e) => e.id)
+    ).toEqual(after)
   })
 
   it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {

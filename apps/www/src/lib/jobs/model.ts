@@ -849,11 +849,23 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           : { ...state, home: { ...state.home, recordRead } }
       }
       const held = new Set(state.home.held)
+      // Home's whole copy goes before the log, where it happened. What the
+      // log already holds moves on by as many places, so each share's
+      // `through` and where its file began (`carried`) move with it: a
+      // share keeps covering what it covered (JR1, #3830).
+      const k = lacking.length
+      const rebased = (e: JobEvent): JobEvent =>
+        e.type === "shared" ? { ...e, through: e.through + k } : e
       return {
         ...state,
         log: action.whole
-          ? [...lacking, ...state.log]
+          ? [...lacking, ...state.log.map(rebased)]
           : [...state.log, ...lacking],
+        carried: action.whole
+          ? Object.fromEntries(
+              Object.entries(state.carried).map(([id, at]) => [id, at + k])
+            )
+          : state.carried,
         home: {
           ...state.home,
           recordRead,
