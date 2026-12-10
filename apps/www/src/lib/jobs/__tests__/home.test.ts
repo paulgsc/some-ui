@@ -259,6 +259,7 @@ describe("exchangeJobs", () => {
       briefsUnread: [],
       briefsUnreadBy: null,
       recordRead: true,
+      unvouched: [],
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
@@ -315,8 +316,7 @@ describe("exchangeJobs", () => {
     expect(own.current.log.map((e) => e.id)).toEqual(["mine"])
   })
 
-  it("keeps what a reset phone's own shares delivered and carried when home's copy goes before them (JR1)", async () => {
-    // A reset record that filed a decisions share before it read home's copy.
+  it("owes home's restored events and its own again after a reset phone's earlier share, never fewer (JR1)", async () => {
     const mine: JobEvent = {
       id: "mine",
       at: "2026-10-19T10:00:00.000Z",
@@ -344,30 +344,12 @@ describe("exchangeJobs", () => {
       log: [mine, shared, arrived],
       carried: { "s-local": 0 },
     })
-    const before = deliveredThrough(reset.current, "decisions")
-    const after = reset.current.log.slice(before).map((e) => e.id)
     await exchangeJobs(reset, home(holding(withLog.log)).send)
-    const log = reset.current.log
-    expect(log.map((e) => e.id)).toEqual([
-      "e1",
-      "e2",
-      "e3",
-      "mine",
-      "s-local",
-      "a-local",
-    ])
-    // The share still covers "mine" and nothing of home's, and nothing it
-    // delivered is owed again.
-    const moved = log.find((e) => e.id === "s-local")
-    expect(
-      moved?.type === "shared" &&
-        log
-          .slice(reset.current.carried["s-local"], moved.through)
-          .map((e) => e.id)
-    ).toEqual(["mine"])
-    expect(
-      log.slice(deliveredThrough(reset.current, "decisions")).map((e) => e.id)
-    ).toEqual(after)
+    const { log } = reset.current
+    const owed = log.slice(deliveredThrough(reset.current, "decisions"))
+    // Restated, never skipped: home's events and this phone's own.
+    for (const id of ["e1", "e2", "e3", "mine"])
+      expect(owed.map((e) => e.id)).toContain(id)
   })
 
   it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {

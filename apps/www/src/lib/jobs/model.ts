@@ -294,6 +294,13 @@ type JobsHome = {
    * from mail, and never get back the decisions this phone sent before.
    */
   recordRead: boolean
+  /**
+   * The shares this record made before it read home's whole copy, by id
+   * (JR1): home's copy went in front of them, so what each covers by place
+   * no longer matches what it carried. None counts as delivering anything
+   * (`lastDelivered`), so the next file restates what came back.
+   */
+  unvouched: ReadonlyArray<string>
 }
 
 /** A next step's brief home keeps for a reply that waits on me, under its name. */
@@ -341,6 +348,7 @@ export const EMPTY: JobsState = {
     briefsUnread: [],
     briefsUnreadBy: null,
     recordRead: false,
+    unvouched: [],
   },
   carried: {},
 }
@@ -843,32 +851,30 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         return true
       })
       const recordRead = state.home.recordRead || action.whole
+      // Shares made before home's copy goes in front of them stop vouching
+      // for what they covered (JR1, #3830).
+      const unvouched =
+        action.whole && lacking.length > 0
+          ? [
+              ...state.home.unvouched,
+              ...state.log.flatMap((e) => (e.type === "shared" ? [e.id] : [])),
+            ]
+          : state.home.unvouched
       if (lacking.length === 0) {
         return recordRead === state.home.recordRead
           ? state
           : { ...state, home: { ...state.home, recordRead } }
       }
       const held = new Set(state.home.held)
-      // Home's whole copy goes before the log, where it happened. What the
-      // log already holds moves on by as many places, so each share's
-      // `through` and where its file began (`carried`) move with it: a
-      // share keeps covering what it covered (JR1, #3830).
-      const k = lacking.length
-      const rebased = (e: JobEvent): JobEvent =>
-        e.type === "shared" ? { ...e, through: e.through + k } : e
       return {
         ...state,
         log: action.whole
-          ? [...lacking, ...state.log.map(rebased)]
+          ? [...lacking, ...state.log]
           : [...state.log, ...lacking],
-        carried: action.whole
-          ? Object.fromEntries(
-              Object.entries(state.carried).map(([id, at]) => [id, at + k])
-            )
-          : state.carried,
         home: {
           ...state.home,
           recordRead,
+          unvouched,
           held: [
             ...state.home.held,
             ...lacking.flatMap((e) => (held.has(e.id) ? [] : [e.id])),

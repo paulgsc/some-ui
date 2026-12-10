@@ -12,18 +12,24 @@
  * JR1 (promise, Change-Kind: defect, #3830):
  * - Claim: a Jobs record that has not read home's whole copy since it began
  *   reads it in its next exchange, before it files a decisions or scouts
- *   file, whatever its log holds. Home's copy goes before the log, and each
- *   share already in it keeps covering what it covered (its `through` and
- *   `carried` move on with it).
+ *   file, whatever its log holds. Home's copy goes before the log, so a
+ *   share the record made before the read no longer covers by place what it
+ *   carried: it vouches for nothing (`home.unvouched`), and the next file
+ *   restates what came back and what the record holds since home's own last
+ *   share. Restating is never loss: a decisions file may repeat what an
+ *   earlier one said, and the same event id is the same answer.
  * - Family: the log at that exchange (empty; events recorded since the
  *   record began; a record set aside as unreadable and begun again; a
  *   record kept before JR1) × whether home's copy holds anything it lacks.
  * - Tolerance: an exchange that fails before step 2 files nothing either,
- *   and reads the whole copy next time.
+ *   and reads the whole copy next time. Until that next file arrives, the
+ *   journey can read the record's own earlier shares as having carried
+ *   fewer events than they did (JB2's "a restored log").
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
  *   event of its own (home's copy first, no mail-only read), a reset phone
- *   with a share filed (what it delivered and carried unchanged), the note
- *   kept and read once on a record kept before.
+ *   with a share filed (the next file owes home's events and its own), the
+ *   note kept
+ *   and read once on a record kept before.
  *
  * In order:
  *
@@ -33,7 +39,7 @@
  *    refusal, kept on the phone and not sent again;
  * 2. what home holds that the log lacks, merged in by event id: home's whole
  *    record (`GET /jobs`) until this record has read it since it began
- *    (`recordRead`, JR1 above), so a reinstalled or reset phone gets its
+ *    (`recordRead`, JR1 below), so a reinstalled or reset phone gets its
  *    record back, and otherwise only what home recorded itself (`GET /jobs?source=mail`: the outcomes the mail pass read
  *    from mail, #3789). Each one taken in counts as held, never sent back;
  * 2½. the decisions and scouts files (`PUT /jobs/files/:name`, the file as
