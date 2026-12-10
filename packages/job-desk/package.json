@@ -52,6 +52,7 @@
     "prettier": "prettier . --ignore-path $(git rev-parse --show-toplevel)/.prettierignore --check --cache",
     "queue": "node scripts/queue.mjs",
     "stands": "node scripts/stands.mjs",
+    "steps": "node scripts/steps.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

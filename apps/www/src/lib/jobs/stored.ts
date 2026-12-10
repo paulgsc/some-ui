@@ -40,6 +40,14 @@ const QUARANTINE_PREFIX = "some-ui:jobs:unreadable:"
 const VERSION = 1
 
 const Stamp = { id: z.string(), at: z.string() }
+/** A step settled from mail (JOBMAIL-ACT), as home records it. */
+const Settled = {
+  ...Stamp,
+  type: z.literal("step-settled"),
+  outcomeId: z.string(),
+  due: z.string(),
+  source: z.literal("mail"),
+}
 const PickRef = { day: z.string(), pickId: z.string(), fingerprint: z.string() }
 const Ids = z.array(z.string())
 const Answered = {
@@ -47,6 +55,39 @@ const Answered = {
   type: z.literal("answered"),
   outcomeId: z.string(),
   note: z.string().optional(),
+}
+
+/** Every kind of event this build reads: a `Record`, so a kind left out fails to compile. */
+const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
+  answered: true,
+  applied: true,
+  "apply-opened": true,
+  archived: true,
+  arrived: true,
+  debrief: true,
+  disagree: true,
+  "fit-note": true,
+  "mail-waiting": true,
+  outcome: true,
+  "outcome-withdrawn": true,
+  passed: true,
+  read: true,
+  "resume-ready": true,
+  scout: true,
+  shared: true,
+  "step-settled": true,
+  taken: true,
+}
+
+/**
+ * Whether `raw` is an event of a kind this build doesn't know (one a newer
+ * home records): passed over on a read, where one of a known kind that
+ * doesn't parse fails it (JOBMAIL-ACT, C2046).
+ */
+export function isUnknownKind(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null || !("type" in raw)) return false
+  const { type } = raw
+  return typeof type === "string" && !Object.hasOwn(KNOWN_TYPES, type)
 }
 
 export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
@@ -111,6 +152,20 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     note: z.string(),
     source: z.literal("mail"),
   }),
+  z.discriminatedUnion("settled", [
+    z.object({
+      ...Settled,
+      settled: z.literal("scheduled"),
+      on: z.string().optional(),
+      evidence: z.enum(["booking", "invite"]),
+    }),
+    z.object({
+      ...Settled,
+      settled: z.literal("done"),
+      evidence: z.literal("completed"),
+    }),
+    z.object({ ...Settled, settled: z.literal("lapsed") }),
+  ]),
   z.object({
     ...Stamp,
     type: z.literal("outcome-withdrawn"),

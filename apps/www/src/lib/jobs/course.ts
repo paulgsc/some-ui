@@ -54,17 +54,30 @@ export function standingOutcomes(
 }
 
 /**
+ * The replies whose step no longer waits on me: those I answered
+ * (`standingAnswers`), and those my mail settled while I said nothing
+ * (`step-settled`, JOBMAIL-ACT: booked, done or lapsed).
+ */
+function stepsTaken(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
+  return new Set([
+    ...standingAnswers(log).keys(),
+    ...log.flatMap((e) => (e.type === "step-settled" ? [e.outcomeId] : [])),
+  ])
+}
+
+/**
  * The replies home read from mail that wait on me and answer no application
- * (C1942), oldest first, less those I answered (`standingAnswers`). A reply is
+ * (C1942), oldest first, less those whose step I answered or my mail
+ * settled (`stepsTaken`). A reply is
  * never taken back: `outcome-withdrawn` says an outcome was wrong.
  */
 export function waitingReplies(
   log: ReadonlyArray<JobEvent>
 ): ReadonlyArray<JobEvent & { type: "mail-waiting" }> {
-  const answered = standingAnswers(log)
+  const taken = stepsTaken(log)
   return log.filter(
     (e): e is JobEvent & { type: "mail-waiting" } =>
-      e.type === "mail-waiting" && !answered.has(e.id)
+      e.type === "mail-waiting" && !taken.has(e.id)
   )
 }
 
@@ -293,7 +306,7 @@ export function courseOf(
   const reached = furthest < 0 ? null : STAGES[furthest]
   const ahead = STAGES.slice(furthest + 1)
   const newest = outcomes.at(-1)
-  const answered = standingAnswers(state.log)
+  const answered = stepsTaken(state.log)
   // What waits on me: the ending when it is an offer, or else the newest
   // outcome whose next step is mine, so a reply after a screen I answered
   // waits on me again.

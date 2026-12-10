@@ -1,0 +1,20 @@
+{
+  "id": "C2041",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/briefs.ts",
+    "some-ui:apps/www/src/lib/jobs/words.ts",
+    "some-ui:apps/www/src/components/jobs/applications.tsx",
+    "some-ui:apps/www/src/components/jobs/inbox-waits.tsx"
+  ],
+  "chose": "A card that waits names its step's one kind from the deck alone (`stepKindOf`); before a deck comes it names no kind (\"A next step waits on you\"), never two. The mail outcome and the reply that waits keep their shapes: the deck, written in the same pass, is the one place the kind lives. The owner, verbatim, on #3789 (comment 7572908414): \"we can't have Schrodinger's cat here. Like, it's either one thing or the other.\"",
+  "options": [
+    "the deck's kind, and none before it (chosen)",
+    "the mail pass classifies the kind on the outcome and the reply that waits (new versions of both)",
+    "keep \"a screen or an assessment\" until the deck"
+  ],
+  "gray": "The kind could be read twice (on the outcome and in the deck) or once; reading it once leaves a card kind-less for the hour or day before its deck, which the owner sees.",
+  "undo": "Have `stepKindOf` return null always; the words fall back to the outcome's own, without \"or\".",
+  "refs": ["#3789"]
+}

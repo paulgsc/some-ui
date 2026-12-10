@@ -12,9 +12,15 @@ import {
   formatMonth,
   listed,
 } from "@some-ui/core-utils"
-import type { Board, Track, WaitingOutcome } from "@some-ui/job-desk"
+import type {
+  Board,
+  NextStepKind,
+  Track,
+  WaitingOutcome,
+} from "@some-ui/job-desk"
 import { LAPSE_DAYS } from "@some-ui/job-desk"
 
+import { BRIEF_WORDS } from "./brief-words"
 import type { Application, Course } from "./course"
 import { waitsOnYou } from "./course"
 import type {
@@ -356,16 +362,22 @@ export function applicationLine(a: Application): string {
 export const inboxWaitsWhy =
   "It named no job I could match. The email is still in your inbox."
 
-/** One reply that waits: "Acme asked for an interview, Dec 7". */
+/**
+ * One reply that waits: "Acme asked for an interview, Dec 7". Its step's one
+ * kind when a deck says it; before then, what the reply was read as, which
+ * names no kind it can't tell (JOBMAIL-ACT).
+ */
 export const inboxWaitSays = (
   company: string,
   event: WaitingOutcome,
-  on: string
-): string => `${company} ${inboxWaitAsks[event]}, ${formatDay(on)}`
+  on: string,
+  kind: NextStepKind | null
+): string =>
+  `${company} ${kind === null ? inboxWaitAsks[event] : BRIEF_WORDS.step[kind].asked}, ${formatDay(on)}`
 
 const inboxWaitAsks: Readonly<Record<WaitingOutcome, string>> = {
   reply: "wrote back",
-  screen: "asked for a screen or an assessment",
+  screen: "asked for a next step",
   interview: "asked for an interview",
   offer: "made an offer",
 }
@@ -434,20 +446,30 @@ const waitsOnYouSays: Readonly<
   Record<NonNullable<ReturnType<typeof waitsOnYou>>, string>
 > = {
   reply: "They wrote back, and the next step is yours.",
-  screen: "A screen or an assessment waits on you.",
+  screen: "A next step waits on you.",
   interview: "An interview waits on you.",
   offer: "An offer waits on your answer.",
 }
 
-/** The line on an application's card: what it still waits on, if anything. */
-export function courseSays(course: Course): string | null {
+/**
+ * The line on an application's card: what it still waits on, if anything,
+ * by its step's one kind when a deck says it (`kind`).
+ */
+export function courseSays(
+  course: Course,
+  kind: NextStepKind | null = null
+): string | null {
   const yours = waitsOnYou(course)
   if (
     yours !== null &&
     course.kind !== "applying" &&
     course.kind !== "unsent"
   ) {
-    return `Sent ${formatDay(course.since)}. ${waitsOnYouSays[yours]}`
+    const waits =
+      kind === null
+        ? waitsOnYouSays[yours]
+        : `${BRIEF_WORDS.step[kind].name} waits on you.`
+    return `Sent ${formatDay(course.since)}. ${waits}`
   }
   switch (course.kind) {
     case "applying": {

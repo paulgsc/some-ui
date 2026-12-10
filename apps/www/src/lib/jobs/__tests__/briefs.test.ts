@@ -2,7 +2,7 @@ import type { JobBrief } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import { booked, briefLink, briefView } from "@/lib/jobs/briefs"
+import { booked, briefLink, briefView, stepKindOf } from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 
@@ -99,6 +99,61 @@ describe("coming up", () => {
         brief: true,
       },
     ])
+  })
+
+  it("lists a step my mail showed booked while I said nothing, and mine over it (JOBMAIL-ACT)", () => {
+    const byMail: JobEvent = {
+      id: "step-s1",
+      at: "2026-12-13T10:00:00.000Z",
+      type: "step-settled",
+      outcomeId: "s1",
+      due: "2026-12-12",
+      settled: "scheduled",
+      on: "2026-12-15",
+      evidence: "invite",
+      source: "mail",
+    }
+    const quiet: JobsState = { ...base, log: [outcome("s1", "screen"), byMail] }
+    // Its deck stays a tap away from the application, as one I scheduled does.
+    expect(briefLink(quiet, ["s1"], null)).toBe("s1")
+    // Not once it lapsed or was done by mail, nor when I answered no or done over it.
+    for (const settled of [
+      {
+        ...byMail,
+        settled: "lapsed" as const,
+        on: undefined,
+        evidence: undefined,
+      },
+      {
+        ...byMail,
+        settled: "done" as const,
+        on: undefined,
+        evidence: "completed" as const,
+      },
+    ]) {
+      const s: JobsState = { ...base, log: [outcome("s1", "screen"), settled] }
+      expect(briefLink(s, ["s1"], null)).toBeNull()
+    }
+    const doneOver: JobsState = {
+      ...base,
+      log: [
+        outcome("s1", "screen"),
+        byMail,
+        answered("a2", "s1", { answer: "done" }),
+      ],
+    }
+    expect(briefLink(doneOver, ["s1"], null)).toBeNull()
+    expect(booked(quiet).map((b) => [b.outcomeId, b.on])).toEqual([
+      ["s1", "2026-12-15"],
+    ])
+    expect(briefView(quiet, "s1").step).toEqual({
+      state: "scheduled",
+      on: "2026-12-15",
+      by: "signal",
+    })
+    // What I said stands over what mail showed.
+    const mine: JobsState = { ...base, log: [...base.log, byMail] }
+    expect(booked(mine).map((b) => b.on)).toEqual(["2026-12-12"])
   })
 
   it("reads a retired go as going through with no day, after the days set", () => {
@@ -257,5 +312,24 @@ describe("briefs a build couldn't read", () => {
       home: { ...opened.state.home, briefsAfter: "job-brief-s4.json" },
     })
     expect(by("b2")).toBe("job-brief-s4.json")
+  })
+})
+
+describe("one kind of step", () => {
+  it("names a reply's kind from its deck alone, and none before one came", () => {
+    const state: JobsState = {
+      ...EMPTY,
+      log: [outcome("s1", "screen")],
+      briefs: [
+        held("job-brief-s1.json", {
+          ...sampleBrief(),
+          outcomeId: "s1",
+          fingerprint: FP,
+        }),
+      ],
+    }
+    expect(stepKindOf(state, "s1")).toBe("assessment")
+    expect(stepKindOf(state, "s2")).toBeNull()
+    expect(stepKindOf(state, null)).toBeNull()
   })
 })
