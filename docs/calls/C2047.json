@@ -1,0 +1,19 @@
+{
+  "id": "C2047",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/owed-task.ts",
+    "some-ui:packages/job-desk/src/step.ts",
+    "some-ui:packages/job-desk/src/brief.ts"
+  ],
+  "chose": "The owed task, the generic node of \"it arrives, I act on it in the app, it is reconciled later\" (#3826), lives in `@some-ui/core-utils` (`owed-task.ts`): the act (`link | reply`) and its `mailto:`, the states owed → scheduled(on?) → done | declined(reason) | lapsed marked by owner or signal, `taskState` with the owner's answer over the signal, and `taskDueDay` with the default days a member's policy. It is pure TypeScript with no dependency, so any domain's package can hold it, and core-utils already is the package every workspace reads. What is jobs' own stays in job-desk and the phone's jobs lib: the kinds and their words, the deck, the answers' file shapes (zod), `STEP_DUE_DAYS`, my mail as the signal (`some-ui.job-step/1`), MAIL.md, and the trash on a no-go. No other domain is built. The owner, verbatim, on #3826: \"let's not be too happy pattern overfit when we are implementing the patterns for this one, for the job. That is, it should be generic enough, because the true epic is we collapse all of our life events via the APK.\"",
+  "options": [
+    "a module in core-utils, zero-dependency (chosen)",
+    "a new workspace package (`@some-ui/owed-task`) with its own zod schemas",
+    "keep it in job-desk until a second domain arrives"
+  ],
+  "gray": "The coordinator relayed the owner's note asking for the node outside job-desk, in \"its own small package or module\"; whether a new workspace earns its place with one member (CLAUDE.md, \"Vestiges\") or a module in a shared library does, and whether schemas belong to the node or the member, is a choice of shape.",
+  "undo": "Move `owed-task.ts` into job-desk's `step.ts`; the phone's imports follow.",
+  "refs": ["#3789", "#3826"]
+}

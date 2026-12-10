@@ -28,6 +28,7 @@ import type {
   FRICTION,
   JobBrief,
   JobsRun,
+  JobStep,
   NextStepReason,
   OUTCOMES,
   PASS_REASONS,
@@ -208,6 +209,12 @@ export type JobEvent = { id: string; at: string } & (
       note: string
       source: "mail"
     }
+  /**
+   * What my mail showed of a next step I left owed past its day (JOBMAIL-ACT,
+   * `some-ui.job-step/1`): booked, done or lapsed. What I answer stands over
+   * it (`stepState`). Only home records it.
+   */
+  | ({ type: "step-settled"; source: "mail" } & SettledFields)
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
   /**
@@ -339,6 +346,13 @@ export const EMPTY: JobsState = {
 type Stamp = { id: string; at: string }
 
 /** An event as a screen asks for it: the runtime stamps `id` and `at`. */
+/** A `some-ui.job-step/1`'s fields as home records them: each member's, without the file's schema and id. */
+type SettledFields = JobStep extends infer S
+  ? S extends JobStep
+    ? Omit<S, "schema" | "id">
+    : never
+  : never
+
 export type Draft<T = JobEvent> = T extends unknown
   ? Omit<T, "id" | "at">
   : never
@@ -473,6 +487,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "outcome":
     case "applied":
     case "mail-waiting":
+    case "step-settled":
     case "outcome-withdrawn":
     case "answered":
     case "disagree":
@@ -568,7 +583,8 @@ function withinLimits(event: Draft): boolean {
     }
     // Only home records these, from mail: the phone never drafts one.
     case "applied":
-    case "mail-waiting": {
+    case "mail-waiting":
+    case "step-settled": {
       return false
     }
     default: {

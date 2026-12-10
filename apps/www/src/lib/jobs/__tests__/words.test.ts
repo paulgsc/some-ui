@@ -4,6 +4,7 @@
  * a new one cannot skip the check.
  */
 import { formatDay } from "@some-ui/core-utils"
+import { NEXT_STEP_KINDS } from "@some-ui/job-desk"
 import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
@@ -180,9 +181,14 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
     }),
   ],
   inboxWaitsWhy: [words.inboxWaitsWhy],
-  inboxWaitSays: (["reply", "screen", "interview", "offer"] as const).map((e) =>
-    words.inboxWaitSays("Acme", e, DAY)
-  ),
+  inboxWaitSays: [
+    ...(["reply", "screen", "interview", "offer"] as const).map((e) =>
+      words.inboxWaitSays("Acme", e, DAY, null)
+    ),
+    ...NEXT_STEP_KINDS.map((k) =>
+      words.inboxWaitSays("Acme", "screen", DAY, k)
+    ),
+  ],
   didMyPart: [words.didMyPart],
   didMyPartAsk: [words.didMyPartAsk("Acme")],
   didMyPartWhy: [words.didMyPartWhy],
@@ -200,7 +206,12 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
   ],
   showWaiting: [1, 2].map(words.showWaiting),
   courseBadge: COURSES.map(words.courseBadge),
-  courseSays: COURSES.flatMap((c) => words.courseSays(c) ?? []),
+  courseSays: [
+    ...COURSES.flatMap((c) => words.courseSays(c) ?? []),
+    ...NEXT_STEP_KINDS.flatMap((k) =>
+      COURSES.flatMap((c) => words.courseSays(c, k) ?? [])
+    ),
+  ],
   heardSince: [true, false].map(words.heardSince),
   standLabels: Object.values(words.standLabels),
   allStands: [words.allStands],
@@ -242,10 +253,7 @@ describe("Jobs' words", () => {
       [null, "Never sent, so nothing to wait for."],
       [null, "Never sent, so nothing to wait for."],
       [null, `Sent ${formatDay(DAY)}. Waiting to hear.`],
-      [
-        "screen",
-        `Sent ${formatDay(DAY)}. A screen or an assessment waits on you.`,
-      ],
+      ["screen", `Sent ${formatDay(DAY)}. A next step waits on you.`],
       [
         "reply",
         `Sent ${formatDay(DAY)}. They wrote back, and the next step is yours.`,
@@ -255,6 +263,23 @@ describe("Jobs' words", () => {
       ["offer", `Sent ${formatDay(DAY)}. An offer waits on your answer.`],
       [null, "Nothing more to wait for."],
     ])
+  })
+
+  it("name one kind of step and never two (JOBMAIL-ACT)", () => {
+    const screen = COURSES.find((c) => waitsOnYou(c) === "screen")
+    if (screen === undefined) throw new Error("a course that waits on a screen")
+    expect(words.courseSays(screen, "phone-screen")).toBe(
+      `Sent ${formatDay(DAY)}. A phone screen waits on you.`
+    )
+    expect(words.inboxWaitSays("Acme", "screen", DAY, "assessment")).toBe(
+      `Acme asked you to take an assessment, ${formatDay(DAY)}`
+    )
+    const said = Object.values(SAID).flat()
+    expect(
+      said.filter(
+        (text) => / or an? /.test(text) && /screen|assessment/.test(text)
+      )
+    ).toEqual([])
   })
 
   it("never name the machinery", () => {

@@ -1,0 +1,20 @@
+{
+  "id": "C2040",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/owed-task.ts",
+    "some-ui:packages/job-desk/src/step.ts",
+    "some-ui:apps/www/src/lib/jobs/briefs.ts",
+    "some-ui:apps/www/src/lib/jobs/course.ts"
+  ],
+  "chose": "A next step's course is jobs' member of the owed task (`taskState`, C2047; job-desk's `stepState`): owed, then scheduled (with a day or none), done, declined (with the reason) or lapsed, each scheduled or done marked by me or by mail (the outside signal). A step mail settled leaves Waits on you as one I answered does. What I answer on the phone stands over what the mail pass settles, in whatever order they arrive. The pass settles only a step still owed once its day has passed, and a booking or invite found in mail reads as scheduled, not done (the step was booked, not yet held). The owner, verbatim, on #3789 (comment 7572908414): \"you take the shape of the possible outcomes. It's not like it's this combinatorial explosion. It's literally the same, a small finite type state that we can know at compile time.\"",
+  "options": [
+    "one machine over every kind, the owner's answer standing over mail's (chosen)",
+    "mail's settlement as one more answer, the newest standing",
+    "a machine per kind of step"
+  ],
+  "gray": "The brief named done-by-mail; a booking confirmation shows the step booked, which the phone already calls scheduled. And whether a late answer from the owner overrides a settlement depends on order unless a rule says whose stands.",
+  "undo": "Read `step-settled` as nothing in `stepState` (owed stays owed); the files stay kept.",
+  "refs": ["#3789"]
+}

@@ -170,6 +170,17 @@ owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
 decisions file.
 
+JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
+until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
+step-act switch), a step done by answering the email carries a ready reply in
+the deck: the address the reply came from, its subject, and a short body the
+pass writes (C2042), through the Jobs mailbox (Cloudflare) to home; the phone
+opens it in the owner's own mail app, and nothing sends without them. The
+pass's settlement of a step left past its day (`some-ui.job-step/1`, C2045)
+carries only how it settled and what showed it, from closed sets. And the pass
+now trashes the message of a reply the owner said "not this one" to (C2044),
+reading only its labels.
+
 ## The two questions
 
 |                    | Asks                                       | Answers                                                                                                         |
@@ -528,7 +539,9 @@ declared (checked by reading every call site and by the tests named).
   reads its board); on Watch, one
   `GET /feeds/:feed/videos/:key/video` per part
   of the episode's video, each a range of at most `PART_BYTES`, into the
-  phone's cache; when an episode's page opens, and again when the list says
+  phone's cache, with `?cut=portrait` or `?cut=landscape` for an episode
+  home keeps in cuts (the one the phone plays for how it is held; PDG2 d2,
+  #3599); when an episode's page opens, and again when the list says
   a file's step moved, one `GET /feeds/:feed/videos/:key/<file>` of each file
   beside the video (`ASKED_AS`: its chapters, `description`, SFEED4, #2763;
   its thumbnail, `thumbnail`, whole; ASSETS-R); on Save, one
@@ -536,7 +549,7 @@ declared (checked by reading every call site and by the tests named).
   link the owner pasted, only once it reads as a `YouTube` video; and, on
   Generate, one `POST /feeds/:feed/videos/:key/produce` of the name of the
   file to make (`{ asset }`, a file home makes alone); sending nothing of the
-  phone's but that link and that name; while the link is busy with another
+  phone's but that link, that name and the cut; while the link is busy with another
   run it asks again a second later, at most ten times; ST38, #2661; FEED4,
   #2647), Studio › Renders (`lib/renders`, through `lib/home-link/renders`'
   `keep`: one `GET /renders` each time Studio's index or the page opens, on a

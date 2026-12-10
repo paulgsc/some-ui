@@ -62,7 +62,7 @@ const stepOf = (outcome: string): WaitingOutcome | undefined =>
   WAITING_OUTCOMES.find((step) => step === outcome)
 
 /** Every reply read from mail that asks me a next step, oldest first, less those a rejection ended. */
-function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
+export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
   const withdrawn = new Set(
     input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome))
   )
@@ -114,8 +114,10 @@ function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
         })
         break
       }
-      // An application asks nothing of me until a reply to it does.
-      case "some-ui.job-application/1": {
+      // An application asks nothing of me until a reply to it does, and a
+      // step's settlement asks nothing new.
+      case "some-ui.job-application/1":
+      case "some-ui.job-step/1": {
         break
       }
       default: {
