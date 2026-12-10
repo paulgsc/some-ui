@@ -9,16 +9,22 @@ import { fromMail } from "./model"
 /**
  * The last share of `kind` recorded arrived: filed with home, or, before
  * HF2, confirmed. A sheet's share nobody confirmed counts for nothing, so
- * what it carried is filed again.
+ * what it carried is filed again; nor does one the record made before it
+ * read home's whole copy (`home.unvouched`, JR1), whose cover no longer
+ * matches the log: what home's copy brought back is filed again.
  */
 export function lastDelivered(
   state: JobsState,
   kind: ShareKind
 ): (JobEvent & { type: "shared" }) | null {
+  const unvouched = new Set(state.home.unvouched)
   const found = state.log
     .filter(
       (e): e is JobEvent & { type: "shared" } =>
-        e.type === "shared" && e.kind === kind && hasArrived(state, e.id)
+        e.type === "shared" &&
+        e.kind === kind &&
+        hasArrived(state, e.id) &&
+        !unvouched.has(e.id)
     )
     .at(-1)
   return found ?? null
