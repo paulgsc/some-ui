@@ -7,16 +7,46 @@
  * `routes/jobs.rs`.
  *
  * Home's copy is a copy: the phone keeps its whole log either way, since its
- * shares count events by their place in it. In order:
+ * shares count events by their place in it.
+ *
+ * JR1 (promise, Change-Kind: defect, #3830):
+ * - Claim: a Jobs record that has not read home's whole copy since it began
+ *   reads it in its next exchange, before it files a decisions or scouts
+ *   file, whatever its log holds. Home's copy goes before the log, so a
+ *   share the record made before the read no longer covers by place what it
+ *   carried: it vouches for nothing (`home.unvouched`), and the next file
+ *   restates what came back and what the record holds since home's own last
+ *   share. Restating is never loss: a decisions file may repeat what an
+ *   earlier one said, and the same event id is the same answer.
+ * - Family: the log at that exchange (empty; events recorded since the
+ *   record began; a record set aside as unreadable and begun again; a
+ *   record kept before JR1) × whether home's copy holds anything it lacks.
+ * - Tolerance: an exchange that fails before step 2 files nothing either,
+ *   and reads the whole copy next time. A share made before the read
+ *   carried nothing the journey can place (JB2's "a restored log"): until
+ *   the next file arrives, what came back and the record's own events since
+ *   home's last share read as not yet sent. A whole read passes over an
+ *   event of a kind this build doesn't know: home's own kinds come back
+ *   through `?source=mail` once a build knows them, but one the phone
+ *   recorded on a newer build, restored onto an older one, stays on home
+ *   and out of this log (running a build older than the record is outside
+ *   JR1).
+ * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
+ *   event of its own (home's copy first, no mail-only read), a reset phone
+ *   with a share filed (the next file owes home's events and its own), the
+ *   note kept
+ *   and read once on a record kept before.
+ *
+ * In order:
  *
  * 1. each event in `homeOutbox`, once (`PUT /jobs/events/:id`, the event as
  *    the body). Home answers with the event it holds; a `409` (another event
  *    under that id) or a `422` (an event it won't take, with why) is a
  *    refusal, kept on the phone and not sent again;
  * 2. what home holds that the log lacks, merged in by event id: home's whole
- *    record (`GET /jobs`) on a phone whose own log is empty, so a
- *    reinstalled phone gets its record back, and otherwise only what home
- *    recorded itself (`GET /jobs?source=mail`: the outcomes the mail pass read
+ *    record (`GET /jobs`) until this record has read it since it began
+ *    (`recordRead`, JR1 below), so a reinstalled or reset phone gets its
+ *    record back, and otherwise only what home recorded itself (`GET /jobs?source=mail`: the outcomes the mail pass read
  *    from mail, #3789). Each one taken in counts as held, never sent back;
  * 2½. the decisions and scouts files (`PUT /jobs/files/:name`, the file as
  *    the body), what a run missed taken back in (`deliveryView`): home hands
@@ -174,8 +204,9 @@ async function sendEvents(
 }
 
 /**
- * Step 2: what home holds that the log lacks, merged in by event id. A phone
- * with no log reads home's whole record; any other reads only what home
+ * Step 2: what home holds that the log lacks, merged in by event id. A record
+ * that hasn't read home's whole copy since it began (`recordRead`, #3830)
+ * reads it, before anything is filed; any other reads only what home
  * recorded itself (`?source=mail`, the outcomes the mail pass read from mail,
  * #3789), since every other event home holds came from this phone. Null
  * when the exchange goes on.
@@ -184,12 +215,14 @@ async function readRecord(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {
-  const empty = keeping.state().log.length === 0
-  const answer = await send("GET", empty ? "/jobs" : "/jobs?source=mail")
+  // The whole copy until this record has read it once (#3830), not only
+  // while the log is empty: a reset record may hold an event already.
+  const whole = !keeping.state().home.recordRead
+  const answer = await send("GET", whole ? "/jobs" : "/jobs?source=mail")
   if (answer.status === 401) return { kind: "forgotten" }
   // A home before the mail outcomes that refuses the narrow read has
   // nothing of its own to give: the exchange goes on.
-  if (!empty && (answer.status === 400 || answer.status === 404)) return null
+  if (!whole && (answer.status === 400 || answer.status === 404)) return null
   const record = readAs(HeldSchema, answer.body)
   if (answer.status !== 200 || record === null) {
     return unexpectedAnswer("the record", answer.status)
@@ -215,7 +248,11 @@ async function readRecord(
   }
   const inLog = new Set(keeping.state().log.map((e) => e.id))
   const lacking = events.some((e) => !inLog.has(e.id))
-  if (lacking && !keeping.merged(events, empty)) {
+  // A whole read is merged even when nothing is lacking, so the record
+  // notes it read home's copy (`recordRead`) and reads only mail's after.
+  if (!lacking && !whole) return null
+  const kept = keeping.merged(events, whole)
+  if (lacking && !kept) {
     return { kind: "failed", why: "this phone couldn't keep home's record" }
   }
   return null

@@ -316,6 +316,17 @@ describe("JB2: a file home took without a tap", () => {
     const decision = read.log.findIndex((e) => e.type === "taken")
     expect(eventJourney(context(read), decision)?.id).toBe("read")
 
+    // JR1: a share made before home's whole copy went in front of it carries
+    // nothing placeable, so what it seemed to cover never reads as read.
+    const shareIds = read.log.flatMap((e) =>
+      e.type === "shared" ? [e.id] : []
+    )
+    const unvouched: JobsState = {
+      ...read,
+      home: { ...read.home, unvouched: shareIds },
+    }
+    expect(eventJourney(context(unvouched), decision)?.id).not.toBe("read")
+
     // Home gives the log back, but not the phone's notes of where shares began.
     const restored: JobsState = { ...read, carried: {} }
     expect(eventJourney(context(restored), decision)?.id).toBe("missed-run")

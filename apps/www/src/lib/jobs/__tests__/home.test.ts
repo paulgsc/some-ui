@@ -1,4 +1,5 @@
 import type { HomeCall } from "@some-ui/core-utils"
+import { inMemoryStorage } from "@some-ui/core-utils"
 import type { ForeignFailure } from "@some-ui/intent-kit"
 import { addFailureSink } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
@@ -18,7 +19,8 @@ import type {
 } from "@/lib/jobs/model"
 import { DIGESTS_PER_RUN, EMPTY, step } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
-import { heldSent, homeOutbox } from "@/lib/jobs/sent"
+import { deliveredThrough, heldSent, homeOutbox } from "@/lib/jobs/sent"
+import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 
 import { digest, OPENED_AT, run } from "./fixture"
 
@@ -31,6 +33,7 @@ const ref = (p = SW): PickRef => ({
 })
 
 const opened = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
+/** A phone with a log that has read home's whole copy since it began. */
 const withLog = [
   { type: "taken" as const, ...ref() },
   { type: "taken" as const, ...ref(AD) },
@@ -48,7 +51,7 @@ const withLog = [
       event,
       stamp: { id: `e${i + 1}`, at: `2026-10-18T16:0${i}:00.000Z` },
     }),
-  opened
+  { ...opened, home: { ...opened.home, recordRead: true } }
 )
 
 /**
@@ -295,6 +298,8 @@ describe("exchangeJobs", () => {
       briefsAfter: null,
       briefsUnread: [],
       briefsUnreadBy: null,
+      recordRead: true,
+      unvouched: [],
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
@@ -336,15 +341,176 @@ describe("exchangeJobs", () => {
       why: "this phone couldn't keep home's record",
     })
 
-    const own = keeping(opened)
-    const one = step(own.current, {
+    // A phone that has read home's copy reads only mail's, and never lays
+    // home's copy of its own events over its log.
+    const own = keeping({
+      ...opened,
+      home: { ...opened.home, recordRead: true },
+    })
+    own.current = step(own.current, {
       type: "record",
       event: { type: "taken", ...ref() },
       stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
     })
-    own.current = one
     await exchangeJobs(own, home(holding(withLog.log)).send)
     expect(own.current.log.map((e) => e.id)).toEqual(["mine"])
+  })
+
+  it("owes home's restored events and its own again after a reset phone's earlier share, never fewer (JR1)", async () => {
+    const mine: JobEvent = {
+      id: "mine",
+      at: "2026-10-19T10:00:00.000Z",
+      type: "taken",
+      ...ref(AD),
+    }
+    const shared: JobEvent = {
+      id: "s-local",
+      at: "2026-10-19T10:05:00.000Z",
+      type: "shared",
+      kind: "decisions",
+      day: "2026-10-19",
+      file: "decisions-2026-10-19.json",
+      through: 1,
+      voice: [],
+    }
+    const arrived: JobEvent = {
+      id: "a-local",
+      at: "2026-10-19T10:06:00.000Z",
+      type: "arrived",
+      shareId: "s-local",
+    }
+    const reset = keeping({
+      ...opened,
+      log: [mine, shared, arrived],
+      carried: { "s-local": 0 },
+    })
+    await exchangeJobs(reset, home(holding(withLog.log)).send)
+    const { log } = reset.current
+    const owed = log.slice(deliveredThrough(reset.current, "decisions"))
+    // Restated, never skipped: home's events and this phone's own.
+    for (const id of ["e1", "e2", "e3", "mine"])
+      expect(owed.map((e) => e.id)).toContain(id)
+  })
+
+  it("falls back to home's own last share, and vouches for a share made after the read (JR1)", async () => {
+    const hShare: JobEvent = {
+      id: "h-share",
+      at: "2026-10-18T17:00:00.000Z",
+      type: "shared",
+      kind: "decisions",
+      day: "2026-10-18",
+      file: "decisions-2026-10-18.json",
+      through: 2,
+      voice: [],
+    }
+    const hArrived: JobEvent = {
+      id: "h-arrived",
+      at: "2026-10-18T17:01:00.000Z",
+      type: "arrived",
+      shareId: "h-share",
+    }
+    const local = (id: string, through: number): ReadonlyArray<JobEvent> => [
+      {
+        id,
+        at: "2026-10-19T10:05:00.000Z",
+        type: "shared",
+        kind: "decisions",
+        day: "2026-10-19",
+        file: `decisions-2026-10-19-${id}.json`,
+        through,
+        voice: [],
+      },
+      {
+        id: `${id}-arrived`,
+        at: "2026-10-19T10:06:00.000Z",
+        type: "arrived",
+        shareId: id,
+      },
+    ]
+    const mine: JobEvent = {
+      id: "mine",
+      at: "2026-10-19T10:00:00.000Z",
+      type: "taken",
+      ...ref(AD),
+    }
+    const reset = keeping({ ...opened, log: [mine, ...local("s-before", 1)] })
+    const homeLog = [
+      ...withLog.log.slice(0, 2),
+      hShare,
+      hArrived,
+      ...withLog.log.slice(2),
+    ]
+    await exchangeJobs(reset, home(holding(homeLog)).send)
+    expect(reset.current.home.unvouched).toEqual(["s-before"])
+    const owedIds = (): ReadonlyArray<string> =>
+      reset.current.log
+        .slice(deliveredThrough(reset.current, "decisions"))
+        .map((e) => e.id)
+    // Home's own share covered e1 and e2: the rest is owed, this phone's own too.
+    expect(owedIds().slice(0, 3)).toEqual(["h-share", "h-arrived", "e3"])
+    expect(owedIds()).toContain("mine")
+    // A share made after the read vouches for what it covers.
+    const n = reset.current.log.length
+    reset.current = {
+      ...reset.current,
+      log: [...reset.current.log, ...local("s-after", n)],
+    }
+    expect(deliveredThrough(reset.current, "decisions")).toBe(n)
+    // The note is kept.
+    const storage = inMemoryStorage()
+    expect(writeStored(storage, reset.current)).toBe(true)
+    const kept = openStored(storage)
+    expect(kept.kind === "kept" && kept.state.home.unvouched).toEqual([
+      "s-before",
+    ])
+  })
+
+  it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {
+    const storage = inMemoryStorage()
+    const read = { ...withLog, home: { ...withLog.home, recordRead: true } }
+    expect(writeStored(storage, read)).toBe(true)
+    const kept = openStored(storage)
+    expect(kept.kind === "kept" && kept.state.home.recordRead).toBe(true)
+    // A record kept before JR1 has no such note: it reads home's copy once.
+    const { recordRead: _gone, ...before } = read.home
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...JSON.parse(storage.getItem(STORAGE_KEY) ?? "{}"),
+        home: before,
+      })
+    )
+    const old = openStored(storage)
+    expect(old.kind === "kept" && old.state.home.recordRead).toBe(false)
+  })
+
+  it("gives a reset phone its decisions back even after it recorded one, before it files anything (#3830)", async () => {
+    // A record set aside and begun again, then one event before the first
+    // exchange: the log isn't empty, but it never read home's copy.
+    const reset = keeping(opened)
+    reset.current = step(reset.current, {
+      type: "record",
+      event: { type: "taken", ...ref(AD) },
+      stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
+    })
+    const h = home(holding(withLog.log))
+    await exchangeJobs(reset, h.send)
+    // Home's copy came back, before the event recorded since.
+    expect(reset.current.log.map((e) => e.id)).toEqual([
+      "e1",
+      "e2",
+      "e3",
+      "mine",
+    ])
+    expect(reset.current.home.recordRead).toBe(true)
+    const calls = h.calls.map((c) => `${c.method} ${c.path}`)
+    expect(calls.indexOf("GET /jobs")).toBeGreaterThanOrEqual(0)
+    expect(calls).not.toContain("GET /jobs?source=mail")
+    // The next exchange reads only what home read from mail.
+    const again = home(holding(withLog.log))
+    await exchangeJobs(reset, again.send)
+    expect(again.calls.map((c) => c.path)).toContain("/jobs?source=mail")
+    expect(again.calls.map((c) => c.path)).not.toContain("/jobs")
   })
 
   it("takes in an application and a reply that waits home read from mail, as held, never sent back (C1940, C1942)", async () => {

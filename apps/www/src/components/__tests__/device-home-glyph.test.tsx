@@ -218,6 +218,7 @@ function jobsRecord(events: number): void {
         fingerprint: `f${i}`,
       })),
       home: {
+        ...EMPTY.home,
         held: [],
         refused: [],
         refusedFiles: [],
