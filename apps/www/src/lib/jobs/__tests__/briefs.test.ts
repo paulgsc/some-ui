@@ -2,13 +2,7 @@ import type { JobBrief } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
-import {
-  booked,
-  briefLink,
-  briefView,
-  mailtoOf,
-  stepKindOf,
-} from "@/lib/jobs/briefs"
+import { booked, briefLink, briefView, stepKindOf } from "@/lib/jobs/briefs"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
 
@@ -126,7 +120,7 @@ describe("coming up", () => {
     expect(briefView(quiet, "s1").step).toEqual({
       state: "scheduled",
       on: "2026-12-15",
-      by: "mail",
+      by: "signal",
     })
     // What I said stands over what mail showed.
     const mine: JobsState = { ...base, log: [...base.log, byMail] }
@@ -292,7 +286,7 @@ describe("briefs a build couldn't read", () => {
   })
 })
 
-describe("one kind of step, and a ready reply", () => {
+describe("one kind of step", () => {
   it("names a reply's kind from its deck alone, and none before one came", () => {
     const state: JobsState = {
       ...EMPTY,
@@ -308,18 +302,5 @@ describe("one kind of step, and a ready reply", () => {
     expect(stepKindOf(state, "s1")).toBe("assessment")
     expect(stepKindOf(state, "s2")).toBeNull()
     expect(stepKindOf(state, null)).toBeNull()
-  })
-
-  it("opens the reply addressed and written, line breaks as CRLF", () => {
-    expect(
-      mailtoOf({
-        via: "reply",
-        to: "jo@acme.example",
-        subject: "Re: Hi & welcome",
-        body: "Yes.\r\nThanks",
-      })
-    ).toBe(
-      "mailto:jo@acme.example?subject=Re%3A%20Hi%20%26%20welcome&body=Yes.%0D%0AThanks"
-    )
   })
 })

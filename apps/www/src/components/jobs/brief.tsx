@@ -16,7 +16,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, mailtoOf } from "@some-ui/core-utils"
 import type { JobBrief, Step, StepState } from "@some-ui/job-desk"
 import {
   contentCards,
@@ -38,7 +38,7 @@ import { ChevronLeft, ExternalLink, Mail } from "lucide-react"
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
-import { briefView, mailtoOf } from "@/lib/jobs/briefs"
+import { briefView } from "@/lib/jobs/briefs"
 import type { Answer } from "@/lib/jobs/model"
 
 import { useJobs } from "./parts"
@@ -103,11 +103,11 @@ function saidOf(step: StepState, wentThrough: boolean): string | null {
       return null
     }
     case "scheduled": {
-      if (step.by === "mail") return W.said.mailScheduled(step.on)
+      if (step.by === "signal") return W.said.mailScheduled(step.on)
       return wentThrough ? W.said.go : W.said.scheduled(step.on ?? undefined)
     }
     case "done": {
-      return step.by === "mail" ? W.said.mailDone : W.said.done
+      return step.by === "signal" ? W.said.mailDone : W.said.done
     }
     case "declined": {
       return W.said["no-go"](step.reason)

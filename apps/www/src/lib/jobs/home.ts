@@ -70,7 +70,7 @@ import type {
 import { DIGESTS_PER_RUN } from "./model"
 import { noticeFiling } from "./notice"
 import { homeOutbox } from "./sent"
-import { EventSchema } from "./stored"
+import { EventSchema, isUnknownKind } from "./stored"
 
 /** The record an exchange reads and the answers it hands back. */
 export type JobsRecordPort = {
@@ -115,11 +115,13 @@ export type JobsRecordPort = {
 
 const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
 /**
- * Each event is read on its own (JOBMAIL-ACT): one of a kind a newer home
- * records and this phone doesn't know is passed over and reported, never
- * the whole record with it.
+ * Each event's kind is read first (JOBMAIL-ACT, C2046): one of a kind a
+ * newer home records and this build doesn't know is passed over and
+ * reported, never the whole record with it. Such kinds are home's own, from
+ * mail, so a phone updated later reads them through `?source=mail`.
  */
 const HeldSchema = z.object({ events: z.array(z.unknown()) })
+const KnownEvents = z.array(EventSchema)
 /** Each digest is read by job-desk's own parser, not by this schema. */
 const DigestsAnswer = z.object({
   digests: z.array(z.object({ day: z.iso.date(), digest: z.unknown() })),
@@ -195,11 +197,13 @@ async function readRecord(
   // The merge is by id, so an event the log gained while the read was out
   // is never taken twice, and home's whole copy goes before it.
   // Nothing the log lacks is a read that went well, not one that wasn't kept.
-  const events = record.events.flatMap((raw) => {
-    const read = EventSchema.safeParse(raw)
-    return read.success ? [read.data] : []
-  })
-  const passed = record.events.length - events.length
+  // Only a kind this build doesn't know is passed over; one of a known kind
+  // that doesn't parse fails the read, as before.
+  const known = record.events.filter((raw) => !isUnknownKind(raw))
+  const read = KnownEvents.safeParse(known)
+  if (!read.success) return unexpectedAnswer("the record", answer.status)
+  const events = read.data
+  const passed = record.events.length - known.length
   if (passed > 0) {
     reportFailure({
       port: "home server (record)",

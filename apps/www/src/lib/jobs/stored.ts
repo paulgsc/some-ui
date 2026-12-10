@@ -57,6 +57,39 @@ const Answered = {
   note: z.string().optional(),
 }
 
+/** Every kind of event this build reads: a `Record`, so a kind left out fails to compile. */
+const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
+  answered: true,
+  applied: true,
+  "apply-opened": true,
+  archived: true,
+  arrived: true,
+  debrief: true,
+  disagree: true,
+  "fit-note": true,
+  "mail-waiting": true,
+  outcome: true,
+  "outcome-withdrawn": true,
+  passed: true,
+  read: true,
+  "resume-ready": true,
+  scout: true,
+  shared: true,
+  "step-settled": true,
+  taken: true,
+}
+
+/**
+ * Whether `raw` is an event of a kind this build doesn't know (one a newer
+ * home records): passed over on a read, where one of a known kind that
+ * doesn't parse fails it (JOBMAIL-ACT, C2046).
+ */
+export function isUnknownKind(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null || !("type" in raw)) return false
+  const { type } = raw
+  return typeof type === "string" && !Object.hasOwn(KNOWN_TYPES, type)
+}
+
 export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
   z.object({ ...Stamp, ...PickRef, type: z.literal("taken") }),
   z.object({ ...Stamp, ...PickRef, type: z.literal("archived") }),

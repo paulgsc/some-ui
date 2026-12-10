@@ -96,8 +96,8 @@ a reply ready for my mail app (the address the reply came from, its
 subject with `Re: `, and a body the pass writes, C2042). Step 9's
 settlement carries only what my mail showed, from closed sets. Never a
 subject, a sender, a person's name or a quoted line, in a file, the
-summary or any PR, but for a ready reply's address and subject in the
-deck alone; and never a link but that one page's, in the deck alone. What the pass reads of a message stays in this session.
+summary or any PR, but for a ready reply's address, subject and body
+(which may name what they offered, such as the times) in the deck alone; and never a link but that one page's, in the deck alone. What the pass reads of a message stays in this session.
 
 1. **Promotions.** Work out steps 2 and 3 first: if step 2 stopped the
    pass, there is nothing more to do. Then search for
@@ -157,9 +157,10 @@ deck alone; and never a link but that one page's, in the deck alone. What the pa
      outcome wins; between two mail outcomes, the one with the greater
      `seq` in the folder's listing. Home taking an outcome into the record
      leaves it in the folder, so the listing holds every one. Only the
-     folder's `outcome-…` items are outcomes; its `applied-…` and
-     `waiting-…` items are the other members of the family (`src/mail.ts`),
-     read below.
+     folder's `outcome-…` items are outcomes; its `applied-…`,
+     `waiting-…` and `step-…` items are the other members of the family
+     (`src/mail.ts`): the first two read below, and `step-…` (a step step 9
+     settled) read only by `steps`.
 
    **Records.** What I applied to is recorded two ways: a `taken` pick in
    a decisions file (taken in any file, whatever came after), and an
@@ -474,10 +475,7 @@ Engineer`, or one title in two places it doesn't tell apart), matches
    and `lowlights`, and the step's page as `portal` (the link, or null).
    It is turned on, by a PR that changes this one line, once home keeps
    `/3` and `some-ui.job-step/1`, and once I have installed a phone build
-   that reads them; until then home would refuse both. It is
-   turned on, by a PR that changes this one line, once home keeps and serves
-   `some-ui.job-brief/2` and records a `scheduled` answer; until then home
-   would refuse a deck put here.
+   that reads them; until then home would refuse both.
 
    Why it exists (the owner, 2026-12-09, verbatim on #3789): "by the time I
    get any reply back, and conditional, and specifically, the next
@@ -596,15 +594,17 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 
 9. **Steps I answered or left** (JOBMAIL-ACT, #3789). After step 8, have
    `<scratch>` hold what its "What is owed" sets up (set it up so, if step
-   8 was skipped), and fetch each `job-brief-…` item it listed, live and
-   archived, into `<scratch>/brief/` under its own name. Then, with today
+   8 was skipped), and fetch each `job-brief-…` item it listed as live
+   into `<scratch>/brief/` under its own name (`/v1/brief/items/<name>`). An
+   archived deck answers `410`: skip it, and never ask for it back; its
+   step is not looked at. Then, with today
    in America/Los_Angeles:
 
    ```sh
    pnpm --filter @some-ui/job-desk steps <scratch> <today YYYY-MM-DD>
    ```
 
-   It prints `trash`, `due` and `later`. Never add to either list or skip
+   It prints `trash`, `due` and `later`. Never add to any list or skip
    one.
 
    **A reply I let pass.** Each id in `trash` is a reply I said "not this

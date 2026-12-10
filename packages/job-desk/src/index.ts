@@ -40,7 +40,7 @@ export {
 } from "./brief"
 export type { Owed, OwedInput } from "./brief-owed"
 export { MAX_OWED_PER_RUN, owed } from "./brief-owed"
-export type { JobStep, StepBy, StepState } from "./step"
+export type { JobStep, StepState } from "./step"
 export {
   dueDay,
   JobStepSchema,

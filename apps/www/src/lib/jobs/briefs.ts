@@ -10,7 +10,6 @@ import type {
   JobBrief,
   JobStep,
   NextStepKind,
-  StepAct,
   StepState,
 } from "@some-ui/job-desk"
 import { standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
@@ -81,18 +80,6 @@ export function stepKindOf(
   if (outcomeId === null) return null
   const brief = standingBriefs(state.briefs).get(outcomeId)
   return brief === undefined ? null : stepOf(brief).kind
-}
-
-/**
- * The `mailto:` link that opens my mail app with a ready reply (RFC 6068):
- * addressed, with its subject and its body, line breaks as CRLF. The app
- * opens it; nothing sends until I do.
- */
-export function mailtoOf(act: StepAct & { via: "reply" }): string {
-  const encode = (text: string): string =>
-    encodeURIComponent(text.replace(/\r?\n/g, "\r\n"))
-  const to = encodeURIComponent(act.to).replace(/%40/g, "@")
-  return `mailto:${to}?subject=${encode(act.subject)}&body=${encode(act.body)}`
 }
 
 /**

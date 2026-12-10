@@ -49,7 +49,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   answers (`src/next-step.ts`: scheduled, done, or no-go and why), which the
   decisions file shares as `nextSteps`. Its `**Deck step: …**` line is the
   switch, `off` until home keeps decks and records a scheduled step.
-- Each step has one course (`src/step.ts`, JOBMAIL-ACT): owed, then
+- Each step has one course (`src/step.ts`, JOBMAIL-ACT), jobs' member of
+  the owed task in `@some-ui/core-utils` (#3826, C2047): owed, then
   scheduled, done, declined or lapsed, my answer standing over what my mail
   showed. The mail pass's step 9 trashes a reply I let pass, and settles a
   step I left past its day from my mail (`some-ui.job-step/1`); code decides

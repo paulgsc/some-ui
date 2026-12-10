@@ -145,18 +145,18 @@ describe("where a step stands", () => {
     const lapsed = settled("mail-1", { settled: "lapsed" })
     expect(stepState(answer("mail-1", { answer: "done" }), lapsed)).toEqual({
       state: "done",
-      by: "me",
+      by: "owner",
     })
     expect(
       stepState(
         answer("mail-1", { answer: "scheduled", on: "2026-12-12" }),
         lapsed
       )
-    ).toEqual({ state: "scheduled", on: "2026-12-12", by: "me" })
+    ).toEqual({ state: "scheduled", on: "2026-12-12", by: "owner" })
     expect(stepState(answer("mail-1", { answer: "go" }), null)).toEqual({
       state: "scheduled",
       on: null,
-      by: "me",
+      by: "owner",
     })
     expect(
       stepState(answer("mail-1", { answer: "no-go", reason: "company" }), null)
@@ -173,13 +173,13 @@ describe("where a step stands", () => {
           evidence: "invite",
         })
       )
-    ).toEqual({ state: "scheduled", on: "2026-12-12", by: "mail" })
+    ).toEqual({ state: "scheduled", on: "2026-12-12", by: "signal" })
     expect(
       stepState(
         null,
         settled("mail-1", { settled: "done", evidence: "completed" })
       )
-    ).toEqual({ state: "done", by: "mail" })
+    ).toEqual({ state: "done", by: "signal" })
     expect(stepState(null, settled("mail-1", { settled: "lapsed" }))).toEqual({
       state: "lapsed",
     })
@@ -289,6 +289,42 @@ describe("what the mail pass does about my steps", () => {
       },
     ])
     expect(work.later).toBe(0)
+  })
+
+  it("leaves a step a later reply of its application replaced", () => {
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1"), outcome("mail-2", "2026-12-03")],
+        briefs: [
+          held(deck("mail-1", "2026-12-05")),
+          held(deck("mail-2", "2026-12-08")),
+        ],
+      })
+    )
+    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-2"])
+  })
+
+  it("leaves a step an outcome recorded on the phone since moved on", () => {
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1")],
+        decisions: [
+          decisions({
+            outcomes: [
+              {
+                id: "p-1",
+                fingerprint: FP,
+                event: "interview",
+                on: "2026-12-04",
+                note: "",
+              },
+            ],
+          }),
+        ],
+        briefs: [held(deck("mail-1", "2026-12-05"))],
+      })
+    )
+    expect(work.due).toEqual([])
   })
 
   it("leaves a step its application's rejection ended", () => {

@@ -1,0 +1,54 @@
+import { mailtoOf, taskDueDay, taskState } from "@core-utils/lib/owed-task"
+import { describe, expect, it } from "vitest"
+
+describe("an owed task (#3826)", () => {
+  it("is owed with neither my answer nor the signal's", () => {
+    expect(taskState(null, null)).toEqual({ state: "owed" })
+  })
+
+  it("stands where I put it, over anything the signal showed", () => {
+    const lapsed = { settled: "lapsed" } as const
+    expect(taskState({ answer: "done" }, lapsed)).toEqual({
+      state: "done",
+      by: "owner",
+    })
+    expect(
+      taskState({ answer: "scheduled", on: "2026-12-12" }, { settled: "done" })
+    ).toEqual({ state: "scheduled", on: "2026-12-12", by: "owner" })
+    expect(taskState({ answer: "declined", reason: "pay" }, lapsed)).toEqual({
+      state: "declined",
+      reason: "pay",
+    })
+  })
+
+  it("stands where the signal put it when I said nothing", () => {
+    expect(taskState(null, { settled: "scheduled" })).toEqual({
+      state: "scheduled",
+      on: null,
+      by: "signal",
+    })
+    expect(taskState(null, { settled: "done" })).toEqual({
+      state: "done",
+      by: "signal",
+    })
+    expect(taskState(null, { settled: "lapsed" })).toEqual({ state: "lapsed" })
+  })
+
+  it("falls due on its own day, else the policy's days after it arrived", () => {
+    expect(taskDueDay("2026-12-05", "2026-12-01", 14)).toBe("2026-12-05")
+    expect(taskDueDay(null, "2026-12-25", 14)).toBe("2027-01-08")
+  })
+
+  it("opens a reply addressed and written, line breaks as CRLF", () => {
+    expect(
+      mailtoOf({
+        via: "reply",
+        to: "jo+jobs@acme.example",
+        subject: "Re: Hi & welcome",
+        body: "Yes.\nThanks",
+      })
+    ).toBe(
+      "mailto:jo%2Bjobs@acme.example?subject=Re%3A%20Hi%20%26%20welcome&body=Yes.%0D%0AThanks"
+    )
+  })
+})

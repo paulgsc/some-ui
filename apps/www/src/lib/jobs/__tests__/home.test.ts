@@ -228,6 +228,19 @@ describe("exchangeJobs", () => {
     expect(ids).not.toContain("x-1")
   })
 
+  it("still fails the read on an event of a known kind that doesn't parse", async () => {
+    const k = keeping(withLog)
+    const broken = {
+      id: "step-mail-2",
+      at: "2026-12-13T10:00:00Z",
+      type: "step-settled",
+      source: "mail",
+    }
+    const got = await exchangeJobs(k, home(holding([broken])).send)
+    expect(got.kind).not.toBe("synced")
+    expect(k.state().log.map((e) => e.id)).not.toContain("step-mail-2")
+  })
+
   it("sends each event home doesn't hold, once, and reads back only what home recorded itself for a phone with a log", async () => {
     const k = keeping(withLog)
     const h = home(holding())

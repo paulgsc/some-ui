@@ -1,3 +1,4 @@
+import type { TaskAct } from "@some-ui/core-utils"
 import { mentionsWord } from "@some-ui/core-utils"
 import { z } from "zod"
 
@@ -173,12 +174,16 @@ const StepActSchema = z.discriminatedUnion("via", [
       .string()
       .min(1)
       .max(MAX_REPLY_BODY)
-      // eslint-disable-next-line no-control-regex -- line breaks only, as a mail body holds them
-      .regex(/^[^\u0000-\u0009\u000b-\u001f\u007f-\u009f]+$/u),
+      // eslint-disable-next-line no-control-regex -- tabs and line breaks (LF or CRLF) only, as a mail body holds them
+      .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+$/u),
   }),
 ])
 
-export type StepAct = z.infer<typeof StepActSchema>
+/**
+ * The owed task's act (`@some-ui/core-utils`): `stepOf` hands the schema's
+ * value out as one, so a shape the node doesn't hold fails to compile.
+ */
+export type StepAct = TaskAct
 
 /** Card 1 of /3: the next step, as facts, and how "Do it" does it. */
 const StepSchema = z.strictObject({

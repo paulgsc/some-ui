@@ -16,7 +16,8 @@ import { dueDay } from "./step"
  *   makes the pass sure, so it trashes nothing else; a reply I took back
  *   (`withdrawals`) is left alone.
  * - `due`: each step with a deck that I neither answered nor the pass
- *   settled, whose day (`dueDay`) is before `today`, oldest first, at most
+ *   settled, and no later reply or outcome of its application replaced,
+ *   whose day (`dueDay`) is before `today`, oldest first, at most
  *   `MAX_DUE_PER_RUN`; `later` counts the rest.
  */
 
@@ -73,8 +74,30 @@ export function stepWork(input: StepWorkInput): {
     )
   )
   const decks = standingBriefs(input.briefs)
-  const all = waitingOf(input)
-    .filter((w) => !answers.has(w.outcomeId) && !settled.has(w.outcomeId))
+  const steps = waitingOf(input)
+  // A later reply or outcome of the same application moved it on: the step
+  // it replaced is never settled, as the phone's Coming up lets it go.
+  const replaced = (w: (typeof steps)[number]): boolean =>
+    w.fingerprint !== null &&
+    (steps.some(
+      (o) =>
+        o.fingerprint === w.fingerprint &&
+        o.outcomeId !== w.outcomeId &&
+        Date.parse(o.sent) > Date.parse(w.sent)
+    ) ||
+      input.decisions.some((d) =>
+        d.outcomes.some(
+          (o) =>
+            o.fingerprint === w.fingerprint &&
+            o.on > w.on &&
+            !withdrawn.has(o.id)
+        )
+      ))
+  const all = steps
+    .filter(
+      (w) =>
+        !answers.has(w.outcomeId) && !settled.has(w.outcomeId) && !replaced(w)
+    )
     .flatMap((w): ReadonlyArray<Due> => {
       const deck = decks.get(w.outcomeId)
       if (deck === undefined) return []

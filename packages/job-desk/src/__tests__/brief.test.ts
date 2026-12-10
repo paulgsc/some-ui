@@ -107,6 +107,11 @@ describe("some-ui.job-brief/3", () => {
       cards: [{ ...STEP, act: READY_REPLY }, JOB, ...REST],
     })
     expect(stepOf(file).act).toEqual(READY_REPLY)
+    // Tabs and CRLF line breaks are a mail body's own.
+    const crlf = { ...READY_REPLY, body: "Hi,\r\n\tThursday works." }
+    expect(
+      parses({ ...BRIEF, cards: [{ ...STEP, act: crlf }, JOB, ...REST] })
+    ).toBe(true)
   })
 
   it.each([
@@ -115,6 +120,7 @@ describe("some-ui.job-brief/3", () => {
     ["an empty body", { ...READY_REPLY, body: "" }],
     ["a body past its bound", { ...READY_REPLY, body: "a".repeat(1_501) }],
     ["a body with a control character", { ...READY_REPLY, body: "a\u0007" }],
+    ["a body with a form feed", { ...READY_REPLY, body: "a\u000c" }],
     ["a reply with a page too", { ...READY_REPLY, url: "https://a.example" }],
     ["a way the phone doesn't have", { via: "call", to: "+15550100" }],
   ])("refuses a reply act with %s", (_, act) => {

@@ -1,4 +1,5 @@
-import { assertNever } from "@some-ui/core-utils"
+import type { OwnerAnswer, TaskState } from "@some-ui/core-utils"
+import { assertNever, taskDueDay, taskState } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import type { JobBrief } from "./brief"
@@ -7,15 +8,15 @@ import type { NextStepAnswer, NextStepReason } from "./next-step"
 import { EventIdSchema, parseWith, type Parsed } from "./shared"
 
 /**
- * A next step's course (JOBMAIL-ACT, #3789): one closed machine for every
- * step a reply asks of me, whatever its kind. The owner, 2026-12-10: "It's
- * literally the same, a small finite type state that we can know at compile
- * time."
- *
- *     owed ──(me)──▶ scheduled(on?) ──(me)──▶ done
- *       │──(me)──▶ done
- *       │──(me)──▶ declined(reason)        the mail pass then trashes the reply
- *       │──(mail, past its day)──▶ scheduled(on?) | done | lapsed
+ * A next step's course (JOBMAIL-ACT, #3789): jobs' member of the owed task
+ * (`@some-ui/core-utils`, `owed-task`, #3826), the generic node every "it
+ * arrives, I act on it in the app, it is reconciled later" flow shares. The
+ * owner, 2026-12-10: "It's literally the same, a small finite type state
+ * that we can know at compile time." Jobs supplies its kinds
+ * (`NEXT_STEP_KINDS`), its answers (`./next-step`), its policy for a step
+ * with no day (`STEP_DUE_DAYS`), and my mail as the outside signal: this
+ * file's `some-ui.job-step/1`. A no-go also has the mail pass trash the
+ * reply.
  *
  * What I say on the phone (`answered`, `./next-step`) always stands over
  * what the mail pass settles, in whatever order they come: a changed mind is
@@ -97,71 +98,45 @@ export function stepFindings(
   return findings
 }
 
-/** Who moved a step there. */
-export type StepBy = "me" | "mail"
+/**
+ * Where a step stands: an owed task's state (`@some-ui/core-utils`,
+ * `owed-task`), whose outside signal is my mail and whose reason to decline
+ * is a no-go's.
+ */
+export type StepState = TaskState<NextStepReason>
 
-/** Where a step stands. */
-export type StepState =
-  | { readonly state: "owed" }
-  | {
-      readonly state: "scheduled"
-      readonly on: string | null
-      readonly by: StepBy
+/** A standing answer in the node's terms: a no-go declines, and a retired `go` is scheduled with no day (C1991). */
+function ownerOf(answer: NextStepAnswer): OwnerAnswer<NextStepReason> {
+  switch (answer.answer) {
+    case "scheduled": {
+      return answer.on === undefined
+        ? { answer: "scheduled" }
+        : { answer: "scheduled", on: answer.on }
     }
-  | { readonly state: "done"; readonly by: StepBy }
-  | { readonly state: "declined"; readonly reason: NextStepReason }
-  | { readonly state: "lapsed" }
+    case "go": {
+      return { answer: "scheduled" }
+    }
+    case "done": {
+      return { answer: "done" }
+    }
+    case "no-go": {
+      return { answer: "declined", reason: answer.reason }
+    }
+    default: {
+      return assertNever(answer)
+    }
+  }
+}
 
 /**
  * Where a step stands, from my standing answer and the pass's settlement,
- * either absent. Mine stands over the pass's; a retired `go` reads as
- * scheduled with no day (C1991).
+ * either absent: `taskState`, with mine over my mail's.
  */
 export function stepState(
   answer: NextStepAnswer | null,
   settled: JobStep | null
 ): StepState {
-  if (answer !== null) {
-    switch (answer.answer) {
-      case "scheduled": {
-        return { state: "scheduled", on: answer.on ?? null, by: "me" }
-      }
-      case "go": {
-        return { state: "scheduled", on: null, by: "me" }
-      }
-      case "done": {
-        return { state: "done", by: "me" }
-      }
-      case "no-go": {
-        return { state: "declined", reason: answer.reason }
-      }
-      default: {
-        return assertNever(answer)
-      }
-    }
-  }
-  if (settled === null) return { state: "owed" }
-  switch (settled.settled) {
-    case "scheduled": {
-      return { state: "scheduled", on: settled.on ?? null, by: "mail" }
-    }
-    case "done": {
-      return { state: "done", by: "mail" }
-    }
-    case "lapsed": {
-      return { state: "lapsed" }
-    }
-    default: {
-      return assertNever(settled)
-    }
-  }
-}
-
-/** `day` moved on by `n` days, as calendar days. */
-function plusDays(day: string, n: number): string {
-  const at = new Date(`${day}T00:00:00Z`)
-  at.setUTCDate(at.getUTCDate() + n)
-  return at.toISOString().slice(0, 10)
+  return taskState(answer === null ? null : ownerOf(answer), settled)
 }
 
 /** The calendar day of `instant` in America/Los_Angeles. */
@@ -179,7 +154,9 @@ export function laDay(instant: Date): string {
  * `STEP_DUE_DAYS` after the deck was written.
  */
 export function dueDay(brief: JobBrief): string {
-  return (
-    stepOf(brief).by ?? plusDays(laDay(new Date(brief.written)), STEP_DUE_DAYS)
+  return taskDueDay(
+    stepOf(brief).by,
+    laDay(new Date(brief.written)),
+    STEP_DUE_DAYS
   )
 }
