@@ -183,6 +183,20 @@ describe("heardTurnTakes: the podcast's turns, as the video plays them", () => {
       words: MADE[1]?.words,
     })
   })
+
+  it("joins a hyphenated word the hearing split, and keeps a sign", () => {
+    const said = (text: string, k: number): TimedWord => ({
+      text,
+      startMs: k * 100,
+      endMs: k * 100 + 80,
+    })
+    const words = ["one", "-to", "-one", "at", "-5"].map(said)
+    expect(heardTurnTakes([{ turn: "k1", ms: 600, words }])[0]?.words).toEqual([
+      { text: "one-to-one", startMs: 0, endMs: 280 },
+      said("at", 3),
+      said("-5", 4),
+    ])
+  })
 })
 
 describe("episodeTitle: an episode's title, in the topic's own words", () => {

@@ -71,7 +71,23 @@ const PictureSchema = z.discriminatedUnion("kind", [
       .default([])
       .refine(increasing, { error: "taps move forward in time" }),
   }),
-  z.object({ kind: z.literal("still"), source: path }),
+  z.object({
+    kind: z.literal("still"),
+    source: path,
+    /**
+     * The part of the file that holds its picture, in its pixels (#3827):
+     * a frame drawn with its own margins is cut to this before it is
+     * fitted to the window. The whole file when absent.
+     */
+    content: z
+      .object({
+        x: z.number().int().nonnegative(),
+        y: z.number().int().nonnegative(),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+      })
+      .optional(),
+  }),
   /**
    * A screen that home keeps or is handed (SNIPS4, #3114; C865): a snip of
    * the snip library by its id, a frame of the Clips Library by its

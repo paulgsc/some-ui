@@ -16,7 +16,9 @@
  *   green-lit version (`WordNote`), placed on the word home heard
  *   (`placeNotes`), since home's word list and the record's need not split
  *   a line alike;
- * - the layout, by the cut and the scene (`CUT_LAYOUTS`).
+ * - the layout, by the cut and the scene (`CUT_LAYOUTS`);
+ * - the picture a scene shows instead of a card, held over the turns after
+ *   it (`./turn-pictures`, #3827).
  *
  * It is pure: home's recorder hands it the heard turns and writes what it
  * returns (d2).
@@ -38,6 +40,7 @@ import { CUTS, type Cut } from "./cuts"
 import { tokenized } from "./heard"
 import type { Series } from "./series"
 import { CARD_KINDS } from "./stamp"
+import { scenePictures, type TurnPicture } from "./turn-pictures"
 
 /** A feeling a word carries (`EmotionNoteSchema`). */
 type EmotionName = NonNullable<TimedWord["notes"]>[number]["emotion"]
@@ -48,7 +51,7 @@ type EmotionName = NonNullable<TimedWord["notes"]>[number]["emotion"]
  */
 export const CONVERSATION_SERIES = {
   portrait: { id: "conversation-short", version: 1 },
-  landscape: { id: "conversation-wide", version: 1 },
+  landscape: { id: "conversation-wide", version: 2 },
 } as const satisfies Readonly<
   Record<Cut, { readonly id: SeriesId; readonly version: number }>
 >
@@ -108,6 +111,8 @@ export type ConversationCutInput = {
   /** One per turn of the green-lit version. */
   readonly heard: ReadonlyArray<HeardTurnTake>
   readonly cards?: ReadonlyArray<TurnCard>
+  /** The pictures scenes start to show, each held until the next card or picture. */
+  readonly pictures?: ReadonlyArray<TurnPicture>
   readonly stamp?: CutList["stamp"]
 }
 
@@ -193,6 +198,7 @@ function inputProblems(
   const turns = new Set(version.turns.map((t) => t.id))
   const heard = input.heard.map((h) => h.turn)
   const cards = (input.cards ?? []).map((c) => c.turn)
+  const pictured = (input.pictures ?? []).map((p) => p.turn)
   const twice = (ids: ReadonlyArray<string>): ReadonlyArray<string> =>
     once(ids.filter((id, i) => ids.indexOf(id) !== i))
   return [
@@ -222,6 +228,18 @@ function inputProblems(
     ...(input.cards ?? [])
       .filter((c) => !CARD_KINDS.has(c.card.kind))
       .map((c) => `${c.turn}: ${c.card.kind} isn't a data card`),
+    ...pictured
+      .filter((id) => !turns.has(id))
+      .map(
+        (id) => `${id}: a picture is shown on a turn the version doesn't have`
+      ),
+    ...twice(pictured).map((id) => `${id}: a turn starts one picture`),
+    ...once(pictured.filter((id) => cards.includes(id))).map(
+      (id) => `${id}: a turn shows a card or a picture, not both`
+    ),
+    ...(input.pictures ?? [])
+      .filter((p) => p.picture.kind === "promo" && !(p.picture.ms > 0))
+      .map((p) => `${p.turn}: its promo has no length`),
   ]
 }
 
@@ -237,20 +255,32 @@ function scenesOf(
   cut: Cut,
   version: PodcastVersion,
   laid: ReadonlyArray<LaidTurn>,
-  cards: ReadonlyArray<TurnCard>
+  cards: ReadonlyArray<TurnCard>,
+  pictures: ReadonlyArray<TurnPicture>
 ): Array<Shot> {
   const cardOf = new Map(cards.map((c) => [c.turn, c.card]))
   const characterOf = new Map(version.speakers.map((s) => [s.id, s.character]))
   const { voiceInMs, tailMs } = CONVERSATION_CUT_POLICY
+  const runs = (heard: HeardTurnTake): number =>
+    voiceInMs + heard.outMs - heard.inMs + tailMs
+  const pictureOf = scenePictures(
+    laid.map(({ turn, heard }) => ({
+      turn: turn.id,
+      durationMs: runs(heard),
+      card: cardOf.has(turn.id),
+    })),
+    pictures
+  )
   return laid.flatMap(({ turn, heard, words }) => {
     // A version's every turn names one of its speakers (`speaker-unknown`).
     const character = characterOf.get(turn.speaker)
     if (character === undefined) return []
     const card = cardOf.get(turn.id)
+    const picture = pictureOf.get(turn.id)
     const shot: Shot = {
       id: turn.id,
-      picture: { kind: "card" },
-      durationMs: voiceInMs + heard.outMs - heard.inMs + tailMs,
+      picture: picture ?? { kind: "card" },
+      durationMs: runs(heard),
       take: {
         file: heard.file,
         inMs: heard.inMs,
@@ -263,7 +293,11 @@ function scenesOf(
       voiceInMs,
       overrides: {},
       burnIns: card === undefined ? [] : [card],
-      layout: CUT_LAYOUTS[cut][card === undefined ? "talk" : "card"],
+      // A picture is drawn where a card is: the cast floats over it (C1485).
+      layout:
+        CUT_LAYOUTS[cut][
+          card === undefined && picture === undefined ? "talk" : "card"
+        ],
       idea:
         turn.voice === "owner"
           ? { origin: "you", from: { kind: "take", id: turn.take } }
@@ -277,7 +311,8 @@ function scenesOf(
  * A green-lit conversation as one cut list per cut (`CUTS`), or every
  * reason it can't be: a conversation not green-lit, a series whose frame
  * isn't its cut's, a turn home heard nothing of, a card that isn't one or
- * names no turn, and what any cut list is refused for (`parseCutList`).
+ * names no turn, a picture that names no turn or shares one with a card,
+ * and what any cut list is refused for (`parseCutList`).
  */
 export function conversationCutLists(
   input: ConversationCutInput
@@ -319,7 +354,13 @@ export function conversationCutLists(
       series: { id: series.id, version: series.version },
       look: series.defaultLook,
       voice: "mixed",
-      shots: scenesOf(cut, version, turns, input.cards ?? []),
+      shots: scenesOf(
+        cut,
+        version,
+        turns,
+        input.cards ?? [],
+        input.pictures ?? []
+      ),
       burnIns: [{ kind: "captions", params: {} }],
       ...(input.stamp === undefined ? {} : { stamp: input.stamp }),
     })

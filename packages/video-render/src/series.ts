@@ -53,6 +53,20 @@ const even = z
   .positive()
   .refine((n) => n % 2 === 0, { error: "an even number of pixels" })
 
+/** Whether `w` lies inside the frame. */
+const fits = (
+  w: z.infer<typeof WindowSchema>,
+  frame: { readonly width: number; readonly height: number }
+): boolean => w.x + w.width <= frame.width && w.y + w.height <= frame.height
+
+/** A box in the frame's pixels, where a picture sits. */
+const WindowSchema = z.object({
+  x: z.number().int().nonnegative(),
+  y: z.number().int().nonnegative(),
+  width: even,
+  height: even,
+})
+
 /**
  * A scene the series adds to every video: the ground for a card burn-in to
  * draw on, or a still from the series' content, checked by its sum so a
@@ -114,12 +128,14 @@ export const SeriesSchema = z
     /** The colour behind the picture, as `#rrggbb`. */
     ground: z.string().regex(/^#[0-9a-f]{6}$/),
     /** Where the picture sits in the frame, in the frame's pixels. */
-    window: z.object({
-      x: z.number().int().nonnegative(),
-      y: z.number().int().nonnegative(),
-      width: even,
-      height: even,
-    }),
+    window: WindowSchema,
+    /**
+     * Where the picture sits in a scene drawn in a given layout, over
+     * `window` (#3827): the room that layout's burn-ins leave a picture,
+     * such as the cards layout's under the cast's floating corner circles
+     * and over the captions. A layout it doesn't name takes `window`.
+     */
+    windows: z.record(BurnInLayoutSchema, WindowSchema).default({}),
     /** The look a new video in the series starts on. */
     defaultLook: z.enum(LOOKS),
     music: z
@@ -152,12 +168,14 @@ export const SeriesSchema = z
       path: ["intro"],
     }
   )
-  .refine(
-    (s) =>
-      s.window.x + s.window.width <= s.frame.width &&
-      s.window.y + s.window.height <= s.frame.height,
-    { error: "the window doesn't fit inside the frame", path: ["window"] }
-  )
+  .refine((s) => fits(s.window, s.frame), {
+    error: "the window doesn't fit inside the frame",
+    path: ["window"],
+  })
+  .refine((s) => Object.values(s.windows).every((w) => fits(w, s.frame)), {
+    error: "a layout's window doesn't fit inside the frame",
+    path: ["windows"],
+  })
 
 export type Series = z.infer<typeof SeriesSchema>
 
