@@ -58,7 +58,8 @@
  *   (the weekly call or Playoff Delta) it holds (`lib/home-link/call-videos`,
  *   one `GET /feeds/:feed/videos` per open, drag down, Try again, Save home
  *   kept or Generate home took), for an episode's video on Watch, a part at
- *   a time (one `GET /feeds/:feed/videos/:key/video` per part), and for each
+ *   a time (one `GET /feeds/:feed/videos/:key/video` per part, with
+ *   `?cut=` for an episode home keeps in cuts), and for each
  *   file beside it when its page opens or the file's step moves (one
  *   `GET /feeds/:feed/videos/:key/<file>`: its chapters, SFEED4; its
  *   thumbnail, whole; ASSETS-R); it sends an episode's link on Save (one
