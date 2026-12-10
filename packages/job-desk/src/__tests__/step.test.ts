@@ -304,6 +304,29 @@ describe("what the mail pass does about my steps", () => {
     expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-2"])
   })
 
+  it("counts a phone outcome on the reply's own day as later, and never a withdrawn one", () => {
+    const at = (
+      outcomes: Decisions["outcomes"],
+      withdrawals: Decisions["withdrawals"] = []
+    ): ReadonlyArray<string> =>
+      stepWork(
+        input({
+          mail: [outcome("mail-1")],
+          decisions: [decisions({ outcomes, withdrawals })],
+          briefs: [held(deck("mail-1", "2026-12-05"))],
+        })
+      ).due.map((d) => d.outcomeId)
+    const sameDay = {
+      id: "p-3",
+      fingerprint: FP,
+      event: "screen" as const,
+      on: "2026-12-01",
+      note: "",
+    }
+    expect(at([sameDay])).toEqual([])
+    expect(at([sameDay], [{ id: "w-3", outcome: "p-3" }])).toEqual(["mail-1"])
+  })
+
   it("still settles a step when the phone only recorded it was viewed since", () => {
     const work = stepWork(
       input({

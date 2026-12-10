@@ -116,6 +116,33 @@ describe("coming up", () => {
     const quiet: JobsState = { ...base, log: [outcome("s1", "screen"), byMail] }
     // Its deck stays a tap away from the application, as one I scheduled does.
     expect(briefLink(quiet, ["s1"], null)).toBe("s1")
+    // Not once it lapsed or was done by mail, nor when I answered no or done over it.
+    for (const settled of [
+      {
+        ...byMail,
+        settled: "lapsed" as const,
+        on: undefined,
+        evidence: undefined,
+      },
+      {
+        ...byMail,
+        settled: "done" as const,
+        on: undefined,
+        evidence: "completed" as const,
+      },
+    ]) {
+      const s: JobsState = { ...base, log: [outcome("s1", "screen"), settled] }
+      expect(briefLink(s, ["s1"], null)).toBeNull()
+    }
+    const doneOver: JobsState = {
+      ...base,
+      log: [
+        outcome("s1", "screen"),
+        byMail,
+        answered("a2", "s1", { answer: "done" }),
+      ],
+    }
+    expect(briefLink(doneOver, ["s1"], null)).toBeNull()
     expect(booked(quiet).map((b) => [b.outcomeId, b.on])).toEqual([
       ["s1", "2026-12-15"],
     ])
