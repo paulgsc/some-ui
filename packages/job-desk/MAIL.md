@@ -141,7 +141,8 @@ summary or any PR, but for a ready reply's address, subject and body
    From those files:
 
    - a pick's **standing decision** is the newest file's entry for its
-     fingerprint (`ROUTINE.md` §2);
+     fingerprint, but an `untouched` never stands over an earlier decided
+     entry (`ROUTINE.md` §2, JD1);
    - its **debrief** is the `debrief` of the newest file whose entry for it
      has one (a debrief carries no time of its own);
    - its **standing outcome** is, of its outcomes less those any file's
