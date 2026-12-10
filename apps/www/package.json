@@ -31,6 +31,7 @@
     "record:call": "tsx tests/record/call.ts",
     "record:cards": "tsx tests/record/cards.ts",
     "record:conversation": "tsx tests/record/conversation.ts",
+    "record:conversation-script": "tsx tests/record/conversation-script.ts",
     "record:essay": "tsx tests/record/essay.ts",
     "record:pages": "tsx tests/record/pages.ts",
     "record:preview": "tsx tests/record/preview.ts",

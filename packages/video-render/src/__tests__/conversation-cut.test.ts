@@ -295,6 +295,29 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
     ])
   })
 
+  it("holds a picture over the owner's turn in the cards layout, the window clear of the cast (#3827)", () => {
+    const picture = { kind: "still", source: "stills/chart.png" } as const
+    const { cuts } = cutsOf({ pictures: [{ turn: "k1", picture }] })
+    for (const cut of CUTS) {
+      expect(cuts[cut].shots.map((s) => s.picture)).toEqual([
+        picture,
+        picture,
+        picture,
+      ])
+      expect(cuts[cut].shots.map((s) => s.layout)).toEqual([
+        "cards",
+        "cards",
+        "cards",
+      ])
+    }
+    expect(SERIES.landscape.windows.cards).toEqual({
+      x: 330,
+      y: 30,
+      width: 1260,
+      height: 760,
+    })
+  })
+
   it("refuses a conversation that isn't green-lit", () => {
     expect(
       conversationCutLists(input({ state: stateOf(GREEN_LIT.slice(0, 4)) }))
@@ -323,12 +346,17 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
           { turn: "k2", card: { kind: "captions", params: {} } },
           { turn: "k2", card: { kind: "bars", params: {} } },
         ],
+        pictures: [
+          { turn: "k9", picture: { kind: "still", source: "a.png" } },
+          { turn: "k2", picture: { kind: "promo", source: "b.mp4", ms: 0 } },
+          { turn: "k2", picture: { kind: "still", source: "c.png" } },
+        ],
       })
     )
     expect(refused).toEqual({
       ok: false,
       problems: [
-        "portrait: its series conversation-wide v1 draws 1920x1080, and a portrait cut is 1080x1920",
+        "portrait: its series conversation-wide v2 draws 1920x1080, and a portrait cut is 1080x1920",
         "o1: home heard nothing of this turn",
         "k9: the green-lit version has no such turn",
         "k1: it was heard twice",
@@ -336,6 +364,11 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
         "k9: a card is shown on a turn the version doesn't have",
         "k2: a turn shows one card",
         "k2: captions isn't a data card",
+        "k9: a picture is shown on a turn the version doesn't have",
+        "k2: a turn starts one picture",
+        "k9: a turn shows a card or a picture, not both",
+        "k2: a turn shows a card or a picture, not both",
+        "k2: its promo has no length",
       ],
     })
   })

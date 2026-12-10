@@ -1,0 +1,25 @@
+{
+  "id": "C2100",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/turn-pictures.ts",
+    "some-ui:packages/video-render/src/conversation-cut.ts",
+    "some-ui:packages/video-render/src/series.ts",
+    "some-ui:packages/video-render/src/plan.ts",
+    "some-ui:packages/video-render/src/cut-list.ts",
+    "some-ui:packages/video-render/src/sample/series/conversation-wide/v2.json",
+    "some-ui:packages/video-render/src/backgrounds.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:apps/www/tests/record/conversation-cuts.ts"
+  ],
+  "chose": "The Satellites essay's picture handling lands as members of the conversation render family, not in a second recorder. A turn's scene shows a card or a picture (a still, or a promo that plays on), and the splice holds a picture over the turns after it, the owner's included, until the next card or picture; a held promo continues where the last scene left off and starts over when what is left can't cover a scene. Where a picture sits is the layout's: a series version names a window per layout, and conversation-wide v2 gives the cards layout the room clear of cast-v1's corner circles and the captions (x 330-1590, y 30-790). Trimming a still to its content is the asset's: a still may name its content box, which the backgrounds index can record. The backgrounds index on Drive gets a typed, versioned schema, podcast.backgrounds/1, and promo(name) and pic(name) resolve through it by file name. The script recorder reads a required --episode file and renders through the same module as home's recorder.",
+  "options": [
+    "pictures as a member of the splice's scene family, windows per layout on the series, content on the still (chosen)",
+    "land satellites.ts as handed over: a second recorder whose own loops hold pictures and continue promos, and fit.py as a preprocessing step",
+    "fit stills by hard-coding the clear area in the renderer for the cards layout, outside the series"
+  ],
+  "gray": "The owner asked for the processing to be reusable for other essays, demos and promos, and named six changes. Each could land where the scratch session wrote it or in the generic render family; which shape reuse takes is the session's call, and the owner would see it in how the next essay is made.",
+  "undo": "A call that moves this one: pin conversation-wide v1 again in CONVERSATION_SERIES and drop `pictures` from conversationCutLists' input; the script recorder then shows cards only.",
+  "refs": ["#3827", "#2980"]
+}

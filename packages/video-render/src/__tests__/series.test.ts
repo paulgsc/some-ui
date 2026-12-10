@@ -219,7 +219,17 @@ describe("the sample series", () => {
       window: { x: 54, y: 250, width: 1080, height: 1450 },
     })
     expect(parsed.ok ? [] : parsed.problems).toEqual([
-      "window: the window doesn't fit inside the frame",
+      "window: a window doesn't fit inside the frame",
+    ])
+  })
+
+  it("refuses a layout's window outside the frame", () => {
+    const parsed = parseSeries({
+      ...sample,
+      windows: { cards: { x: 54, y: 250, width: 1080, height: 1450 } },
+    })
+    expect(parsed.ok ? [] : parsed.problems).toEqual([
+      "window: a window doesn't fit inside the frame",
     ])
   })
 })

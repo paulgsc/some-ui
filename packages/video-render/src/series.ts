@@ -58,6 +58,14 @@ const even = z
  * draw on, or a still from the series' content, checked by its sum so a
  * pinned version draws the same picture until a new version names another.
  */
+/** A box in the frame's pixels, where a picture sits. */
+const WindowSchema = z.object({
+  x: z.number().int().nonnegative(),
+  y: z.number().int().nonnegative(),
+  width: even,
+  height: even,
+})
+
 const SeriesSceneSchema = z.object({
   picture: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("card") }),
@@ -114,12 +122,14 @@ export const SeriesSchema = z
     /** The colour behind the picture, as `#rrggbb`. */
     ground: z.string().regex(/^#[0-9a-f]{6}$/),
     /** Where the picture sits in the frame, in the frame's pixels. */
-    window: z.object({
-      x: z.number().int().nonnegative(),
-      y: z.number().int().nonnegative(),
-      width: even,
-      height: even,
-    }),
+    window: WindowSchema,
+    /**
+     * Where the picture sits in a scene drawn in a given layout, over
+     * `window` (#3827): the room that layout's burn-ins leave a picture,
+     * such as the cards layout's under the cast's floating corner circles
+     * and over the captions. A layout it doesn't name takes `window`.
+     */
+    windows: z.record(BurnInLayoutSchema, WindowSchema).default({}),
     /** The look a new video in the series starts on. */
     defaultLook: z.enum(LOOKS),
     music: z
@@ -154,9 +164,11 @@ export const SeriesSchema = z
   )
   .refine(
     (s) =>
-      s.window.x + s.window.width <= s.frame.width &&
-      s.window.y + s.window.height <= s.frame.height,
-    { error: "the window doesn't fit inside the frame", path: ["window"] }
+      [s.window, ...Object.values(s.windows)].every(
+        (w) =>
+          w.x + w.width <= s.frame.width && w.y + w.height <= s.frame.height
+      ),
+    { error: "a window doesn't fit inside the frame", path: ["window"] }
   )
 
 export type Series = z.infer<typeof SeriesSchema>
