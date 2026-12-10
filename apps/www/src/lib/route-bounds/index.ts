@@ -7,12 +7,16 @@
  * - `fills`: still a page, under the phone's bar and the drag down to check
  *   again, but its body is a column the route's root can grow to fill, so a
  *   short screen reaches the foot of what is visible (a step's deck, C2050).
+ *   Every layout between the body and the route passes the growth on by
+ *   growing itself (`flex-1` on a column) when `useDeclaredFit()` says
+ *   `fills`; today that is the Jobs wing's (`routes/_dashboard/_apk/jobs.tsx`).
+ *   A route that fills under a layout that doesn't is drawn as a page.
  * - `bounded`: the shell hands it the window's height and never lets the
  *   page scroll behind it; the bar and the drag down step aside. A bounded
  *   route fits its own content (docs/ui-fit).
  *
  * The composer and live player are still bounded by path in the shell (the
- * player's depends on runtime state); the composer could move to this flag.
+ * player's depends on runtime state); the composer could declare `bounded` here.
  */
 
 import { useMatches } from "@tanstack/react-router"

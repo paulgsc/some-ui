@@ -83,11 +83,14 @@ describe("PagedDeck (GES5)", () => {
     const surface = pageBox().parentElement
     if (surface === null) throw new Error("no surface")
     swipe(surface, 90)
-    // The space below the page, down to the controls.
-    const below = pageBox().nextElementSibling
-    if (below === null) throw new Error("no space below the page")
-    swipe(below, -90)
-    expect(onPage.mock.calls).toEqual([[2], [0], [2]])
+    expect(onPage.mock.calls).toEqual([[2], [0]])
+  })
+
+  it("leaves Prev and Next to taps: a swipe on them turns nothing", () => {
+    const onPage = vi.fn()
+    render(deck(1, onPage))
+    swipe(screen.getByRole("button", { name: "Next page of cards" }), -90)
+    expect(onPage).not.toHaveBeenCalled()
   })
 
   it("asks for nothing past either end", () => {

@@ -24,7 +24,8 @@ import { usePager } from "../pager"
 
 type Spacing = 3 | 4
 
-const SPACING: Record<Spacing, string> = { 3: "gap-3", 4: "gap-4" }
+/** Between its parts, and below the page down to the controls. */
+const SPACING: Record<Spacing, string> = { 3: "gap-3 pb-3", 4: "gap-4 pb-4" }
 
 export type PagedDeckProps = {
   /** The page on screen, 0-based. */
@@ -83,8 +84,6 @@ export const PagedDeck = ({
       >
         {lead}
         <div className={cn(className)}>{children}</div>
-        {/* The space down to the controls, inside what swipes. */}
-        <div aria-hidden />
       </div>
       <PageControls
         page={page}

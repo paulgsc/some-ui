@@ -5,19 +5,22 @@
   "paths": [
     "some-ui:apps/www/src/lib/route-bounds/index.ts",
     "some-ui:apps/www/src/components/page-body.tsx",
+    "some-ui:apps/www/src/routes/_dashboard.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_lan/lessons.tsx",
     "some-ui:apps/www/src/routes/_dashboard/_apk/jobs/brief/$outcomeId.tsx",
     "some-ui:apps/www/src/routes/_dashboard/_apk/jobs.tsx",
     "some-ui:apps/www/src/components/jobs/brief.tsx",
+    "some-ui:apps/www/src/components/cast/index.tsx",
     "some-ui:packages/ui/shared/src/components/ui/paged-deck/index.tsx"
   ],
-  "chose": "A route can declare that it fills: it stays a page, with the phone's bar along the bottom and the drag down to check again, but the shell's body becomes a column its root can grow in. A step's brief deck declares it, so the deck, its heading and the space down to Prev and Next reach the foot of the screen and all of it swipes; a card taller than that scrolls as a page, as before. A route's fit is one typed choice, page, fills or bounded, in place of the bounded flag alone.",
+  "chose": "A route can declare that it fills: it stays a page, with the phone's bar along the bottom and the drag down to check again, but the shell's body becomes a column its root can grow in. A step's brief deck declares it, so the deck, its heading and the space down to Prev and Next reach the foot of the screen and all of it swipes; a card taller than that scrolls as a page, as before. A route's fit is one typed choice, page, fills or bounded, in place of the bounded flag alone. Each layout between the shell's body and such a route grows too when the route fills; the Jobs wing's is the one that does today.",
   "options": [
     "a route that fills, inside the normal page layout (chosen)",
     "bound the brief's route, so it gets the window's height, at the cost of the bottom bar and the drag down to check again on that screen",
     "make the shell's body a column for every route, which would shrink-wrap any route's root that centres itself without a full width",
     "leave the route a page, the deck only as tall as its card and the space under a short card not swiping"
   ],
-  "gray": "The owner asked for the whole card to swipe; filling the screen needs the shell's help, and of the ways to get it only bounding changes how the owner moves around, which the coordinator asked to avoid.",
-  "undo": "A call that moves this one: drop `staticData: { fit: \"fills\" }` from the brief's route; the deck sizes to its card again, and swipes wherever it is drawn.",
+  "gray": "The owner asked for the whole card to swipe. Filling the screen needs the shell's help, and of the ways to get it, bounding the route would also take the bottom bar and the drag down to check again off this screen, which changes how the owner moves around beyond what they asked.",
+  "undo": "A call that moves this one: drop `staticData: { fit: \"fills\" }` from the brief's route; the deck sizes to its card again and swipes wherever it is drawn. The Jobs layout's growth and the card's `grow` then do nothing and can go.",
   "refs": ["#3789", "#2524"]
 }
