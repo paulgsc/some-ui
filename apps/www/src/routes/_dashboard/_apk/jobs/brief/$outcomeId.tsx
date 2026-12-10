@@ -5,7 +5,11 @@ import { BriefScreen } from "@/components/jobs/brief"
 
 type BriefSearch = { card?: number }
 
-/** A next step's deck, at card `card` (JOBMAIL-STEP). */
+/**
+ * A next step's deck, at card `card` (JOBMAIL-STEP). It fills the screen
+ * (`lib/route-bounds`, C2050): the deck grows to the foot of what is visible,
+ * so all of it swipes.
+ */
 const BriefRoute = (): JSX.Element | null => {
   const { outcomeId } = Route.useParams()
   const { card } = Route.useSearch()
@@ -25,6 +29,7 @@ const BriefRoute = (): JSX.Element | null => {
 }
 
 export const Route = createFileRoute("/_dashboard/_apk/jobs/brief/$outcomeId")({
+  staticData: { fit: "fills" },
   component: BriefRoute,
   validateSearch: (search): BriefSearch => ({
     ...(typeof search.card === "number" &&

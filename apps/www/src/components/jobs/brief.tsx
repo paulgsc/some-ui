@@ -75,7 +75,7 @@ const Card = ({
   title: string
   children: ReactNode
 }): JSX.Element => (
-  <article className="bg-card flex min-h-64 flex-col gap-3 rounded-2xl border p-4">
+  <article className="bg-card flex min-h-64 grow flex-col gap-3 rounded-2xl border p-4">
     <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
     {children}
   </article>
@@ -385,8 +385,14 @@ export const BriefScreen = ({
   const page = Math.min(Math.max(card, 0), Math.max(pages.length - 1, 0))
   const heading =
     view.brief === null ? null : W.title(view.brief.company, view.brief.role)
+  const title =
+    heading === null ? null : (
+      <h1 className="text-xl font-bold tracking-tight">{heading}</h1>
+    )
+  // The deck grows to the foot of the screen (the route fills, C2050), so a
+  // swipe anywhere on it turns the card; what is taller scrolls as a page.
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
       <BackLink />
       {kept !== null && (
         <Notice
@@ -396,17 +402,19 @@ export const BriefScreen = ({
           {kept === "kept" ? W.kept : W.notKept}
         </Notice>
       )}
-      {heading !== null && (
-        <h1 className="text-xl font-bold tracking-tight">{heading}</h1>
-      )}
       {pages.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{W.noBrief}</p>
+        <>
+          {title}
+          <p className="text-muted-foreground text-sm">{W.noBrief}</p>
+        </>
       ) : (
         <PagedDeck
           page={page}
           pageCount={pages.length}
           onPage={onCard}
           label={W.cards}
+          lead={title}
+          className="flex flex-1 flex-col"
         >
           {pages[page]}
         </PagedDeck>
