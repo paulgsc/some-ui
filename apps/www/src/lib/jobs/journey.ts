@@ -222,7 +222,10 @@ function ledger(state: JobsState, kind: ShareKind): ReadonlyArray<ShareLeg> {
       arrived?.index === index + 1 &&
       Math.abs(at(arrived.event.at) - at(e.at)) <= FILED_WITHIN_MS
     const before = legs.filter(
-      (l) => l.arrivalIndex >= 0 && l.arrivalIndex < index
+      (l) =>
+        l.arrivalIndex >= 0 &&
+        l.arrivalIndex < index &&
+        !unvouched.has(l.share.id)
     )
     legs.push({
       share: e,
