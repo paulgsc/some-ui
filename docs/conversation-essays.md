@@ -49,11 +49,12 @@ kept 4.4). The agent picks spans, not whole takes.
   asides, and points the essay can't answer with evidence.
 - **Cut on words, not seconds.** Snap a span to the hearing's word times, start at a word's
   start and end after a complete thought, with a little air either side (`M()` in the
-  reference script: 150 ms before, 250 ms after). Give an owner turn the words it plays as its
-  `transcript`, joined the way the captions join them (a hyphenated word the hearing split is
-  rejoined, `joinedHyphens` in `packages/video-render/src/heard.ts`). The record takes a turn
-  without one, but a note on its words (a tint) needs them, and the script recorder
-  (`record:conversation-script`) fills them from the hearing when the script shows none.
+  reference script: 150 ms before, 250 ms after). Where the hearing got an owner turn's words
+  wrong, give the turn the words it plays as its `transcript`, joined the way the captions join
+  them (a hyphenated word the hearing split is rejoined, `joinedHyphens` in
+  `packages/video-render/src/heard.ts`). A note on a turn's words (a tint) needs them, or the
+  words the owner reads (`reads`): the script recorder (`record:conversation-script`) leaves a
+  turn without either untinted and says so.
 - **One take can feed several turns,** in its own order or not. The order of the essay is the
   agent's.
 - **Most notes are left out, and that is the editing.** The record lists each take it leaves
@@ -74,7 +75,7 @@ kept 4.4). The agent picks spans, not whole takes.
 ## What is on screen
 
 - **The cast is always visible.** Over a picture or a card the two speakers float in the bottom
-  corners, in circles (C1485).
+  corners, in circles (C1548).
 - **The owner's app footage plays behind motivating moments only:** the opening, the owner's
   turns about why the app matters, and the part about the app as a whole. Footage comes from
   `podcast/backgrounds` on Drive: its `index.json` (schema `podcast.backgrounds/1`,
@@ -87,8 +88,9 @@ kept 4.4). The agent picks spans, not whole takes.
   picture, card or chapter. A clip held over several turns plays on rather than restarting
   (`packages/video-render/src/turn-pictures.ts`).
 - **Every still sits in the area the cast and captions leave clear.** The renderer does this
-  from the series version's window for the layout (`windows` in `conversation-wide` v2); a still
-  drawn with its own margins names its content box rather than being cropped by hand.
+  from the series version's window for the cards layout, the one a picture is drawn in
+  (`windows` in `conversation-wide` v2, C2100); a still drawn with its own margins names its
+  content box rather than being cropped by hand.
 
 ## Checking the voices
 
