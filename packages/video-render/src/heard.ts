@@ -427,3 +427,26 @@ export function rawOf(tokens: ReadonlyArray<Token>): Array<number> {
 /** Whether a gap holds more than fillers. */
 export const differs = (gap: Gap<Token>): boolean =>
   [...gap.a, ...gap.b].some((token) => !FILLERS.has(token.word))
+
+/**
+ * The words with each split hyphen piece joined back onto the word before
+ * it (#3827): a hearing writes "one-to-one" as "one", "-to", "-one", and a
+ * caption should show the word as said. Only a piece that starts with a
+ * hyphen and a letter joins: "-5" is a sign, a word of its own.
+ */
+export function joinedHyphens<W extends Pick<HeardWord, "text" | "endMs">>(
+  words: ReadonlyArray<W>
+): Array<W> {
+  const out: Array<W> = []
+  for (const w of words) {
+    const last = out.at(-1)
+    if (last !== undefined && /^-\p{L}/u.test(w.text))
+      out[out.length - 1] = {
+        ...last,
+        text: last.text + w.text,
+        endMs: w.endMs,
+      }
+    else out.push(w)
+  }
+  return out
+}

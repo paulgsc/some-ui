@@ -121,6 +121,41 @@ describe("planSegment", () => {
       "scale=972:730:flags=lanczos,setsar=1[pic];[bg][pic]overlay=x=54:y=610"
     )
   })
+
+  it("cuts a still to its content before it fits it", () => {
+    const content = { x: 40, y: 30, width: 320, height: 240 }
+    expect(
+      graph(
+        scene({
+          picture: { kind: "still", source: "captures/still.png", content },
+        })
+      )
+    ).toContain("[src]crop=320:240:40:30,scale=")
+  })
+
+  it("refuses a still whose content runs outside its file", () => {
+    const content = { x: 400, y: 0, width: 320, height: 240 }
+    expect(() =>
+      graph(
+        scene({
+          picture: { kind: "still", source: "captures/still.png", content },
+        })
+      )
+    ).toThrow("S1: its content runs outside captures/still.png (640x480)")
+  })
+
+  it("fits a picture in the window its series gives the scene's layout", () => {
+    const framed = series({
+      windows: { cards: { x: 100, y: 120, width: 640, height: 480 } },
+    })
+    const s = scene({
+      picture: { kind: "still", source: "captures/still.png" },
+    })
+    const args = planSegment(s, framed, FACTS, "out.mkv").args
+    expect(args[args.indexOf("-filter_complex") + 1]).toContain(
+      "scale=640:480:flags=lanczos,setsar=1[pic];[bg][pic]overlay=x=100:y=120"
+    )
+  })
 })
 
 describe("planAssembly", () => {

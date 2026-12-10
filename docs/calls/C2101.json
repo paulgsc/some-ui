@@ -1,0 +1,17 @@
+{
+  "id": "C2101",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/backgrounds.ts"
+  ],
+  "chose": "code.py and shot2.js, the tool that drew a source excerpt at a commit as a still for the APK-size essay, stay on Drive as episode tooling and do not land. A code-drawn deterministic still is the cards family's (the terminal card is its nearest member), so the repo's version is a code card in @some-ui/burn-ins, filed as its own story; landing a Python and pygments tool with its own Playwright screenshot step would be a second, untested drawing path that nothing in the repo installs or runs.",
+  "options": [
+    "leave it on Drive and file a code card kind as a story (chosen)",
+    "land code.py and shot2.js beside the renderer as handed over",
+    "rewrite it now as a TypeScript tool beside the renderer"
+  ],
+  "gray": "The owner's list named the tool for the PR; whether the repo carries it as a script or as a member of the card family is the session's call, and the owner would notice which one the next essay's code stills come from.",
+  "undo": "A call that moves this one: add the tool under packages/video-render with its install step.",
+  "refs": ["#3827"]
+}

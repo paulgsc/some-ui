@@ -31,6 +31,7 @@ import type {
 import type { HeardTurnTake } from "./conversation-cut"
 import type { Parsed, TimedWord } from "./cut-list"
 import { TimedWordSchema } from "./cut-list"
+import { joinedHyphens } from "./heard"
 import { SENTENCE_END } from "./speaker"
 import type { KokoroVoice } from "./voices"
 
@@ -273,7 +274,11 @@ export function laidPodcast(
   }
 }
 
-/** The turns as the splice plays them: each turn's own file, whole, its words in ms into it. */
+/**
+ * The turns as the splice plays them: each turn's own file, whole, its words
+ * in ms into it, a hyphenated word the hearing split joined back
+ * (`joinedHyphens`).
+ */
 export const heardTurnTakes = (
   made: ReadonlyArray<MadeTurn>
 ): ReadonlyArray<HeardTurnTake> =>
@@ -282,7 +287,7 @@ export const heardTurnTakes = (
     file: turnFile(m.turn),
     inMs: 0,
     outMs: Math.floor(m.ms),
-    words: m.words,
+    words: joinedHyphens(m.words),
   }))
 
 /**

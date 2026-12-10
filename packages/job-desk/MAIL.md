@@ -468,7 +468,7 @@ Engineer`, or one title in two places it doesn't tell apart), matches
    `**Deck step: on.**`, skip this step and say in the summary that the
    deck step is off: a missing line or any other word counts as off.
 
-   **Step act: off.**
+   **Step act: on.**
 
    The line above chooses the deck's version, and also switches step 9's
    deadlines (JOBMAIL-ACT). Unless it reads exactly `**Step act: on.**`,
