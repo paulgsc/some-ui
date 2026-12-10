@@ -106,10 +106,16 @@ export function briefLink(
   const briefs = standingBriefs(state.briefs)
   if (owed !== null && briefs.has(owed)) return owed
   const answers = standingAnswers(state.log)
+  const settled = settledSteps(state)
+  // Going through: what I scheduled, or, while I said nothing, what my
+  // mail showed booked (JOBMAIL-ACT), the newest first.
   const going = outcomes
-    .flatMap((id) => {
+    .flatMap((id): ReadonlyArray<{ outcomeId: string; at: string }> => {
+      if (!briefs.has(id)) return []
       const a = answers.get(id)
-      return a !== undefined && goingThrough(a) && briefs.has(id) ? [a] : []
+      if (a !== undefined) return goingThrough(a) ? [a] : []
+      const s = settled.get(id)
+      return s?.settled === "scheduled" ? [s] : []
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .at(0)

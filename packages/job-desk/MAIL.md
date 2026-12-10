@@ -594,8 +594,8 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 
 9. **Steps I answered or left** (JOBMAIL-ACT, #3789). After step 8, have
    `<scratch>` hold what its "What is owed" sets up (set it up so, if step
-   8 was skipped), and fetch each `job-brief-…` item it listed as live
-   into `<scratch>/brief/` under its own name (`/v1/brief/items/<name>`). An
+   8 was skipped), and fetch each `job-brief-…` name the live listing
+   (`/v1/brief/items`) gave into `<scratch>/brief/` under its own name (`/v1/brief/items/<name>`). An
    archived deck answers `410`: skip it, and never ask for it back; its
    step is not looked at. Then, with today
    in America/Los_Angeles:

@@ -304,6 +304,29 @@ describe("what the mail pass does about my steps", () => {
     expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-2"])
   })
 
+  it("still settles a step when the phone only recorded it was viewed since", () => {
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1")],
+        decisions: [
+          decisions({
+            outcomes: [
+              {
+                id: "p-2",
+                fingerprint: FP,
+                event: "viewed",
+                on: "2026-12-04",
+                note: "",
+              },
+            ],
+          }),
+        ],
+        briefs: [held(deck("mail-1", "2026-12-05"))],
+      })
+    )
+    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-1"])
+  })
+
   it("leaves a step an outcome recorded on the phone since moved on", () => {
     const work = stepWork(
       input({

@@ -75,8 +75,11 @@ export function stepWork(input: StepWorkInput): {
   )
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
-  // A later reply or outcome of the same application moved it on: the step
-  // it replaced is never settled, as the phone's Coming up lets it go.
+  // A later reply, or an outcome recorded on the phone that moves the
+  // application on (anything but a viewed), replaced the step, as the
+  // phone's course reads it (`courseOf`): it is never settled. A phone
+  // outcome carries a day and no time, so one the same day counts as later:
+  // the pass leaves alone what it can't order.
   const replaced = (w: (typeof steps)[number]): boolean =>
     w.fingerprint !== null &&
     (steps.some(
@@ -89,7 +92,8 @@ export function stepWork(input: StepWorkInput): {
         d.outcomes.some(
           (o) =>
             o.fingerprint === w.fingerprint &&
-            o.on > w.on &&
+            o.event !== "viewed" &&
+            o.on >= w.on &&
             !withdrawn.has(o.id)
         )
       ))

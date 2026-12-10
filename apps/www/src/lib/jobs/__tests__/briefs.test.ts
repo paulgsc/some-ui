@@ -114,6 +114,8 @@ describe("coming up", () => {
       source: "mail",
     }
     const quiet: JobsState = { ...base, log: [outcome("s1", "screen"), byMail] }
+    // Its deck stays a tap away from the application, as one I scheduled does.
+    expect(briefLink(quiet, ["s1"], null)).toBe("s1")
     expect(booked(quiet).map((b) => [b.outcomeId, b.on])).toEqual([
       ["s1", "2026-12-15"],
     ])
