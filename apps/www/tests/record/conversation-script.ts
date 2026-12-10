@@ -41,7 +41,6 @@ import {
   CUTS,
   DEFAULT_CONDITIONING,
   heardTurnTakes,
-  joinedHyphens,
   laidPodcast,
   parseBackgrounds,
   PODCAST_POLICY,
@@ -231,16 +230,11 @@ const SPEAKERS = [
 ] as const
 const SPEAKER = { tb: "tin", sp: "sparrow" } as const
 
-/** The record's version: each line the agent's, each span the owner's. */
 /**
- * The record's version: each line the agent's, each span the owner's. An
- * owner's span reads as `heard` says where the script shows no words of its
- * own, so the record always knows the words a note is placed on.
+ * The record's version: each line the agent's, each span the owner's, with
+ * the words the script shows for it (`shown`) as its transcript.
  */
-function versionOf(
-  turns: ReadonlyArray<Turn>,
-  heard: ReadonlyMap<string, string> = new Map()
-): PodcastVersion {
+function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
   const out = turns.map(
     (t): ConversationTurn =>
       t.who === "mo"
@@ -250,9 +244,7 @@ function versionOf(
             voice: "owner",
             take: t.take,
             span: { fromMs: t.fromMs, toMs: t.toMs },
-            ...((t.shown ?? heard.get(id(t.n))) === undefined
-              ? {}
-              : { transcript: t.shown ?? heard.get(id(t.n)) }),
+            ...(t.shown === undefined ? {} : { transcript: t.shown }),
           }
         : {
             id: id(t.n),
@@ -391,11 +383,21 @@ const CUES: ReadonlyArray<readonly [RegExp, string]> = [
 ]
 const bare = (w: string): string => w.toLowerCase().replace(/[^a-z']/gu, "")
 
-/** Each owner turn's notes, by the place of each word in the record's words for it (`turnWords`). */
+/**
+ * Each owner turn's notes, by the place of each word in the record's words
+ * for it (`turnWords`): a turn's `shown` words. A turn the script shows no
+ * words for is left untinted, and said so: the record keeps a transcript
+ * only where the words shown differ from home's hearing.
+ */
 function notesOf(episode: Episode, version: PodcastVersion): Array<unknown> {
   return version.turns.flatMap((t): Array<unknown> => {
     if (t.voice !== "owner") return []
-    const words = (turnWords(t) ?? []).flatMap((w, at) => {
+    const said = turnWords(t)
+    if (said === null) {
+      console.log(`untinted: ${t.id} shows no words of its own`)
+      return []
+    }
+    const words = said.flatMap((w, at) => {
       const hit = CUES.find(([re]) => re.test(bare(w)))
       return hit ? [{ at, notes: [{ emotion: hit[1], weight: 0.8 }] }] : []
     })
@@ -563,6 +565,16 @@ function picturesOf(
   const pictures: Array<TurnPicture> = []
   const files = new Map<string, string>()
   const problems: Array<string> = []
+  /** Whether `from` takes `source` in a cut's folder, which no other file holds. */
+  const placed = (turn: string, source: string, from: string): boolean => {
+    const taken = files.get(source)
+    if (taken !== undefined && taken !== from) {
+      problems.push(`${turn}: ${from} and ${taken} both go to ${source}`)
+      return false
+    }
+    files.set(source, from)
+    return true
+  }
   for (const t of turns) {
     const c = t.card
     if (c === undefined) continue
@@ -570,12 +582,7 @@ function picturesOf(
     if (c.kind === "still") {
       const from = resolve(scriptDir, c.source)
       const source = `pictures/${basename(from)}`
-      const taken = files.get(source)
-      if (taken !== undefined && taken !== from) {
-        problems.push(`${turn}: ${from} and ${taken} share one name`)
-        continue
-      }
-      files.set(source, from)
+      if (!placed(turn, source, from)) continue
       pictures.push({ turn, picture: { kind: "still", source } })
       continue
     }
@@ -595,7 +602,7 @@ function picturesOf(
     const asset = found.value
     const from = join(backgrounds.dir, asset.file)
     const source = `pictures/${asset.file}`
-    files.set(source, from)
+    if (!placed(turn, source, from)) continue
     pictures.push({
       turn,
       picture:
@@ -701,18 +708,8 @@ async function video(
   const cut = CUTS.find((c) => c === values.cut)
   if (cut === undefined)
     fail([`--cut ${String(values.cut)}: a cut is ${CUTS.join(" or ")}`])
-  const made = await madeTurns(root, versionOf(turns))
-  const version = versionOf(
-    turns,
-    new Map(
-      made.map((m) => [
-        m.turn,
-        joinedHyphens(m.words)
-          .map((w) => w.text)
-          .join(" "),
-      ])
-    )
-  )
+  const version = versionOf(turns)
+  const made = await madeTurns(root, version)
   const timed = z
     .object({ ms: z.number() })
     .parse(JSON.parse(await readFile(join(root, "podcast.timed.json"), "utf8")))

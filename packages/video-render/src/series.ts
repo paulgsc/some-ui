@@ -53,11 +53,6 @@ const even = z
   .positive()
   .refine((n) => n % 2 === 0, { error: "an even number of pixels" })
 
-/**
- * A scene the series adds to every video: the ground for a card burn-in to
- * draw on, or a still from the series' content, checked by its sum so a
- * pinned version draws the same picture until a new version names another.
- */
 /** Whether `w` lies inside the frame. */
 const fits = (
   w: z.infer<typeof WindowSchema>,
@@ -72,6 +67,11 @@ const WindowSchema = z.object({
   height: even,
 })
 
+/**
+ * A scene the series adds to every video: the ground for a card burn-in to
+ * draw on, or a still from the series' content, checked by its sum so a
+ * pinned version draws the same picture until a new version names another.
+ */
 const SeriesSceneSchema = z.object({
   picture: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("card") }),
