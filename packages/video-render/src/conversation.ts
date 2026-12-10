@@ -15,6 +15,8 @@
  *    (`conditioning`: tempo, loudness, the longest gap). The order and the
  *    segues are the agent's editorial work, never the owner's (the owner:
  *    "that is not on my end. That remains an editorial task by the AI").
+ *    How the agent does that work (slicing the takes, each voice's job,
+ *    what is on screen) is `docs/conversation-essays.md`.
  * 4. **Flags** (`flag`, `withdraw`): the owner flags a turn, a speaker or the
  *    whole conversation of the newest version, by one or more of a closed
  *    set of kinds keyed by voice, with an optional note.
