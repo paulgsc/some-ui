@@ -408,11 +408,9 @@ came from). When a later decisions file restates a pick, I changed my mind:
 the newest entry is the decision that stands. `untouched` is no decision: it
 never stands over a `taken`, `passed` or `archived` an earlier file gave the
 same pick (JD1, #3830). A phone that lost its record reports a pick it
-doesn't know as untouched. `queueOf` (step 1's `pnpm … queue`) holds this. Home's index does not yet:
-paulgsc/server's `queue_of` still lets the newest entry stand, so a queue read
-from the index can reopen such a pick until a server change mirrors JD1
-(#3830 stays open for it). The run still takes the index's queue as it
-stands.
+doesn't know as untouched. `queueOf` (step 1's `pnpm … queue`) holds this,
+and so does home's index: paulgsc/server's `queue_of` mirrors JD1
+(server#1444), so the index's queue never reopens such a pick either.
 
 A posting picked in any earlier digest, or named in any decisions file, is
 never picked again, unless a disagreement brought it back. With home's index
