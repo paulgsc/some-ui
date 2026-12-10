@@ -234,6 +234,9 @@ const StoredSchema = z.object({
       briefsAfter: z.string().nullable().default(null),
       briefsUnread: z.array(z.string()).default([]),
       briefsUnreadBy: z.string().nullable().default(null),
+      // A record kept before #3830 may be one that was reset and never read
+      // home's whole copy: it reads it once.
+      recordRead: z.boolean().default(false),
     })
     .default({
       held: [],
@@ -245,6 +248,7 @@ const StoredSchema = z.object({
       briefsAfter: null,
       briefsUnread: [],
       briefsUnreadBy: null,
+      recordRead: false,
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),

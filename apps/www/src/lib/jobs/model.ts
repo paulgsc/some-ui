@@ -286,6 +286,14 @@ type JobsHome = {
   briefsUnread: ReadonlyArray<string>
   /** The build that couldn't read them, so the next build reads again once. */
   briefsUnreadBy: string | null
+  /**
+   * Whether this record has read home's whole copy of it since it began
+   * (#3830). Until it has, the next exchange reads the whole copy, before it
+   * files anything, however many events the log already holds: a record
+   * reset and then given one event would otherwise read only what home read
+   * from mail, and never get back the decisions this phone sent before.
+   */
+  recordRead: boolean
 }
 
 /** A next step's brief home keeps for a reply that waits on me, under its name. */
@@ -332,6 +340,7 @@ export const EMPTY: JobsState = {
     briefsAfter: null,
     briefsUnread: [],
     briefsUnreadBy: null,
+    recordRead: false,
   },
   carried: {},
 }
@@ -833,7 +842,12 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         inLog.add(e.id)
         return true
       })
-      if (lacking.length === 0) return state
+      const recordRead = state.home.recordRead || action.whole
+      if (lacking.length === 0) {
+        return recordRead === state.home.recordRead
+          ? state
+          : { ...state, home: { ...state.home, recordRead } }
+      }
       const held = new Set(state.home.held)
       return {
         ...state,
@@ -842,6 +856,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           : [...state.log, ...lacking],
         home: {
           ...state.home,
+          recordRead,
           held: [
             ...state.home.held,
             ...lacking.flatMap((e) => (held.has(e.id) ? [] : [e.id])),

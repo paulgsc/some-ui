@@ -1,4 +1,5 @@
 import type { HomeCall } from "@some-ui/core-utils"
+import { inMemoryStorage } from "@some-ui/core-utils"
 import type { ForeignFailure } from "@some-ui/intent-kit"
 import { addFailureSink } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
@@ -19,6 +20,7 @@ import type {
 import { DIGESTS_PER_RUN, EMPTY, step } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import { heldSent, homeOutbox } from "@/lib/jobs/sent"
+import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 
 import { digest, OPENED_AT, run } from "./fixture"
 
@@ -31,6 +33,7 @@ const ref = (p = SW): PickRef => ({
 })
 
 const opened = step(EMPTY, { type: "opened", digest: D, at: OPENED_AT })
+/** A phone with a log that has read home's whole copy since it began. */
 const withLog = [
   { type: "taken" as const, ...ref() },
   { type: "taken" as const, ...ref(AD) },
@@ -48,7 +51,7 @@ const withLog = [
       event,
       stamp: { id: `e${i + 1}`, at: `2026-10-18T16:0${i}:00.000Z` },
     }),
-  opened
+  { ...opened, home: { ...opened.home, recordRead: true } }
 )
 
 /**
@@ -255,6 +258,7 @@ describe("exchangeJobs", () => {
       briefsAfter: null,
       briefsUnread: [],
       briefsUnreadBy: null,
+      recordRead: true,
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
@@ -296,15 +300,67 @@ describe("exchangeJobs", () => {
       why: "this phone couldn't keep home's record",
     })
 
-    const own = keeping(opened)
-    const one = step(own.current, {
+    // A phone that has read home's copy reads only mail's, and never lays
+    // home's copy of its own events over its log.
+    const own = keeping({
+      ...opened,
+      home: { ...opened.home, recordRead: true },
+    })
+    own.current = step(own.current, {
       type: "record",
       event: { type: "taken", ...ref() },
       stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
     })
-    own.current = one
     await exchangeJobs(own, home(holding(withLog.log)).send)
     expect(own.current.log.map((e) => e.id)).toEqual(["mine"])
+  })
+
+  it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {
+    const storage = inMemoryStorage()
+    const read = { ...withLog, home: { ...withLog.home, recordRead: true } }
+    expect(writeStored(storage, read)).toBe(true)
+    const kept = openStored(storage)
+    expect(kept.kind === "kept" && kept.state.home.recordRead).toBe(true)
+    // A record kept before JR1 has no such note: it reads home's copy once.
+    const { recordRead: _gone, ...before } = read.home
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...JSON.parse(storage.getItem(STORAGE_KEY) ?? "{}"),
+        home: before,
+      })
+    )
+    const old = openStored(storage)
+    expect(old.kind === "kept" && old.state.home.recordRead).toBe(false)
+  })
+
+  it("gives a reset phone its decisions back even after it recorded one, before it files anything (#3830)", async () => {
+    // A record set aside and begun again, then one event before the first
+    // exchange: the log isn't empty, but it never read home's copy.
+    const reset = keeping(opened)
+    reset.current = step(reset.current, {
+      type: "record",
+      event: { type: "taken", ...ref(AD) },
+      stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
+    })
+    const h = home(holding(withLog.log))
+    await exchangeJobs(reset, h.send)
+    // Home's copy came back, before the event recorded since.
+    expect(reset.current.log.map((e) => e.id)).toEqual([
+      "e1",
+      "e2",
+      "e3",
+      "mine",
+    ])
+    expect(reset.current.home.recordRead).toBe(true)
+    const calls = h.calls.map((c) => `${c.method} ${c.path}`)
+    expect(calls.indexOf("GET /jobs")).toBeGreaterThanOrEqual(0)
+    expect(calls).not.toContain("GET /jobs?source=mail")
+    // The next exchange reads only what home read from mail.
+    const again = home(holding(withLog.log))
+    await exchangeJobs(reset, again.send)
+    expect(again.calls.map((c) => c.path)).toContain("/jobs?source=mail")
+    expect(again.calls.map((c) => c.path)).not.toContain("/jobs")
   })
 
   it("takes in an application and a reply that waits home read from mail, as held, never sent back (C1940, C1942)", async () => {
