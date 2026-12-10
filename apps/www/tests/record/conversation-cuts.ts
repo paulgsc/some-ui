@@ -95,7 +95,7 @@ export async function renderConversationCuts(
     // The episode's one thumbnail is its portrait cut's: none when its title
     // didn't fit, as a cards essay's (`writeThumbnail` said why).
     const thumbnail = join(r.root, "portrait", "thumbnail.png")
-    if (existsSync(thumbnail))
+    if (r.cuts.some(([cut]) => cut === "portrait") && existsSync(thumbnail))
       await copyFile(thumbnail, join(r.root, "thumbnail.png"))
   } finally {
     await browser.close()

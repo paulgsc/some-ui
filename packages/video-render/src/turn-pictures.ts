@@ -10,7 +10,8 @@
  * - **A promo plays on.** Held over several scenes, each scene picks the
  *   clip up where the scene before it left off, so it never restarts under
  *   a turn; when what is left of the clip can't cover a scene, it starts
- *   over from its beginning.
+ *   over from its beginning. A scene longer than the whole clip plays it to
+ *   its end and holds that frame (`outMs`).
  *
  * Pure: the splice (`./conversation-cut`) lays what it returns into each
  * scene's picture.
@@ -84,6 +85,7 @@ export function scenePictures(
       kind: "capture",
       source: held.source,
       inMs,
+      ...(inMs + slot.durationMs > held.ms ? { outMs: held.ms } : {}),
       speed: 1,
       cssWidth: 412,
       framing: { mode: "full" },

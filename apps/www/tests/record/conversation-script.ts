@@ -50,6 +50,7 @@ import {
   spanWords,
   TITLE_MOST,
   turnFile,
+  turnWords,
   turnWordsFile,
   wordLevels,
 } from "@some-ui/video-render"
@@ -231,7 +232,15 @@ const SPEAKERS = [
 const SPEAKER = { tb: "tin", sp: "sparrow" } as const
 
 /** The record's version: each line the agent's, each span the owner's. */
-function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
+/**
+ * The record's version: each line the agent's, each span the owner's. An
+ * owner's span reads as `heard` says where the script shows no words of its
+ * own, so the record always knows the words a note is placed on.
+ */
+function versionOf(
+  turns: ReadonlyArray<Turn>,
+  heard: ReadonlyMap<string, string> = new Map()
+): PodcastVersion {
   const out = turns.map(
     (t): ConversationTurn =>
       t.who === "mo"
@@ -241,7 +250,9 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
             voice: "owner",
             take: t.take,
             span: { fromMs: t.fromMs, toMs: t.toMs },
-            ...(t.shown === undefined ? {} : { transcript: t.shown }),
+            ...((t.shown ?? heard.get(id(t.n))) === undefined
+              ? {}
+              : { transcript: t.shown ?? heard.get(id(t.n)) }),
           }
         : {
             id: id(t.n),
@@ -380,16 +391,12 @@ const CUES: ReadonlyArray<readonly [RegExp, string]> = [
 ]
 const bare = (w: string): string => w.toLowerCase().replace(/[^a-z']/gu, "")
 
-function notesOf(
-  episode: Episode,
-  turns: ReadonlyArray<Turn>,
-  made: ReadonlyArray<MadeTurn>
-): Array<unknown> {
-  const wordsOf = new Map(made.map((m) => [m.turn, joinedHyphens(m.words)]))
-  return turns.flatMap((t): Array<unknown> => {
-    if (t.who !== "mo") return []
-    const words = (wordsOf.get(id(t.n)) ?? []).flatMap((w, at) => {
-      const hit = CUES.find(([re]) => re.test(bare(w.text)))
+/** Each owner turn's notes, by the place of each word in the record's words for it (`turnWords`). */
+function notesOf(episode: Episode, version: PodcastVersion): Array<unknown> {
+  return version.turns.flatMap((t): Array<unknown> => {
+    if (t.voice !== "owner") return []
+    const words = (turnWords(t) ?? []).flatMap((w, at) => {
+      const hit = CUES.find(([re]) => re.test(bare(w)))
       return hit ? [{ at, notes: [{ emotion: hit[1], weight: 0.8 }] }] : []
     })
     return words.length === 0
@@ -399,7 +406,7 @@ function notesOf(
             event: "notes",
             by: "agent",
             at: episode.at,
-            turn: id(t.n),
+            turn: t.id,
             words,
             rules: ["cue-words"],
           },
@@ -563,6 +570,11 @@ function picturesOf(
     if (c.kind === "still") {
       const from = resolve(scriptDir, c.source)
       const source = `pictures/${basename(from)}`
+      const taken = files.get(source)
+      if (taken !== undefined && taken !== from) {
+        problems.push(`${turn}: ${from} and ${taken} share one name`)
+        continue
+      }
       files.set(source, from)
       pictures.push({ turn, picture: { kind: "still", source } })
       continue
@@ -689,8 +701,18 @@ async function video(
   const cut = CUTS.find((c) => c === values.cut)
   if (cut === undefined)
     fail([`--cut ${String(values.cut)}: a cut is ${CUTS.join(" or ")}`])
-  const version = versionOf(turns)
-  const made = await madeTurns(root, version)
+  const made = await madeTurns(root, versionOf(turns))
+  const version = versionOf(
+    turns,
+    new Map(
+      made.map((m) => [
+        m.turn,
+        joinedHyphens(m.words)
+          .map((w) => w.text)
+          .join(" "),
+      ])
+    )
+  )
   const timed = z
     .object({ ms: z.number() })
     .parse(JSON.parse(await readFile(join(root, "podcast.timed.json"), "utf8")))
@@ -744,7 +766,7 @@ async function video(
     },
     { event: "green-light", by: "owner", at, version: 1 },
     ...tint,
-    ...notesOf(episode, turns, made),
+    ...notesOf(episode, version),
   ]
   const record = z.array(ConversationEventSchema).safeParse(events)
   if (!record.success)

@@ -58,6 +58,12 @@ const even = z
  * draw on, or a still from the series' content, checked by its sum so a
  * pinned version draws the same picture until a new version names another.
  */
+/** Whether `w` lies inside the frame. */
+const fits = (
+  w: z.infer<typeof WindowSchema>,
+  frame: { readonly width: number; readonly height: number }
+): boolean => w.x + w.width <= frame.width && w.y + w.height <= frame.height
+
 /** A box in the frame's pixels, where a picture sits. */
 const WindowSchema = z.object({
   x: z.number().int().nonnegative(),
@@ -162,14 +168,14 @@ export const SeriesSchema = z
       path: ["intro"],
     }
   )
-  .refine(
-    (s) =>
-      [s.window, ...Object.values(s.windows)].every(
-        (w) =>
-          w.x + w.width <= s.frame.width && w.y + w.height <= s.frame.height
-      ),
-    { error: "a window doesn't fit inside the frame", path: ["window"] }
-  )
+  .refine((s) => fits(s.window, s.frame), {
+    error: "the window doesn't fit inside the frame",
+    path: ["window"],
+  })
+  .refine((s) => Object.values(s.windows).every((w) => fits(w, s.frame)), {
+    error: "a layout's window doesn't fit inside the frame",
+    path: ["windows"],
+  })
 
 export type Series = z.infer<typeof SeriesSchema>
 

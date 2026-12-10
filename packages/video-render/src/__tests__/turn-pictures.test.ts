@@ -80,6 +80,13 @@ describe("scenePictures (#3827)", () => {
     expect(t2?.kind === "capture" ? t2.inMs : null).toBe(0)
   })
 
+  it("plays a promo shorter than its scene to its end, and holds that frame", () => {
+    const shown = scenePictures([slot("t1", 12_000)], [promo("t1", 6_000)])
+    expect(shown.get("t1")).toMatchObject({ inMs: 0, outMs: 6_000 })
+    const fits = scenePictures([slot("t1", 1_000)], [promo("t1", 6_000)])
+    expect(fits.get("t1")).not.toHaveProperty("outMs")
+  })
+
   it("continues a promo shown again later from where it last left off", () => {
     const shown = scenePictures(
       [slot("t1", 1_000), slot("t2", 1_000, true), slot("t3", 1_000)],
