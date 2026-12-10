@@ -291,3 +291,79 @@ describe("a digest's queue", () => {
     expect(parsed.ok && parsed.value.queue).toBe(null)
   })
 })
+
+/**
+ * JD1 (#3830). Claim: in `queueOf`, a pick's standing decision is the newest
+ * decided entry (taken, passed or archived) any shared file gives it; an
+ * `untouched` stands only while no file decided it. Family: every order of
+ * the shares (before, after, the same `sharedAt` either way round) × every
+ * decided kind. Proof: this matrix. Not yet home's `queue_of` (server).
+ */
+describe("JD1: untouched is no decision (#3830)", () => {
+  /** Late enough that an untouched pick has lapsed, so it reads apart from an open one. */
+  const LATE = "2027-01-01"
+  const where = (
+    files: ReadonlyArray<Decisions>,
+    pickId: string
+  ): "open" | "lapsed" | "done" => {
+    const q = queueOf([sample()], files, LATE)
+    if (q.open.some((p) => p.pickId === pickId)) return "open"
+    if (q.lapsed.some((p) => p.pickId === pickId)) return "lapsed"
+    return "done"
+  }
+
+  // Every decided kind, and where it leaves the pick.
+  const DECIDED: ReadonlyArray<[string, Partial<Entry>, "open" | "done"]> = [
+    ["taken, no debrief", { decision: "taken" }, "open"],
+    ["taken and debriefed", { decision: "taken", debrief: DEBRIEF }, "done"],
+    ["passed", { decision: "passed" }, "done"],
+    ["archived", { decision: "archived" }, "done"],
+  ]
+  const UNTOUCHED: Partial<Entry> = { decision: "untouched", id: null }
+
+  it.each(DECIDED)(
+    "keeps %s over an untouched shared before, at the same time or after",
+    (_, decided, stands) => {
+      const digest = sample()
+      const [pickId] = ids(digest)
+      if (pickId === undefined) throw new Error("a pick")
+      const at = (when: string, answer: Partial<Entry>): Decisions =>
+        decisions(digest, when, { [pickId]: answer })
+      const t1 = "2026-10-19T10:00:00Z"
+      const t2 = "2026-10-20T10:00:00Z"
+      // Every order of the two shares, and the same instant either way round.
+      expect(where([at(t1, decided), at(t2, UNTOUCHED)], pickId)).toBe(stands)
+      expect(where([at(t2, UNTOUCHED), at(t1, decided)], pickId)).toBe(stands)
+      expect(where([at(t1, UNTOUCHED), at(t2, decided)], pickId)).toBe(stands)
+      expect(where([at(t1, decided), at(t1, UNTOUCHED)], pickId)).toBe(stands)
+      expect(where([at(t1, UNTOUCHED), at(t1, decided)], pickId)).toBe(stands)
+    }
+  )
+
+  it("still lets a later decision change an earlier one", () => {
+    const digest = sample()
+    const [pickId] = ids(digest)
+    if (pickId === undefined) throw new Error("a pick")
+    const files = [
+      decisions(digest, "2026-10-19T10:00:00Z", {
+        [pickId]: { decision: "taken" },
+      }),
+      decisions(digest, "2026-10-20T10:00:00Z", {
+        [pickId]: { decision: "passed" },
+      }),
+    ]
+    expect(where(files, pickId)).toBe("done")
+  })
+
+  it("leaves a pick no file decided untouched, and lapsed in time", () => {
+    const digest = sample()
+    const [pickId] = ids(digest)
+    if (pickId === undefined) throw new Error("a pick")
+    expect(
+      where(
+        [decisions(digest, "2026-10-19T10:00:00Z", { [pickId]: UNTOUCHED })],
+        pickId
+      )
+    ).toBe("lapsed")
+  })
+})

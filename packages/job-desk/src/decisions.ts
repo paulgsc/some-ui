@@ -23,7 +23,8 @@ import {
  * adds outcomes for earlier picks by fingerprint, withdraws an earlier
  * outcome by its id, and restates a pick only when I changed my mind about
  * it; the newest file's entry for a fingerprint is the decision that
- * stands. A second share on one day is `decisions-<day>-2.json`, then `-3`,
+ * stands, except that `untouched` is no decision: it never stands over a
+ * decided entry an earlier file gave (JD1, #3830). A second share on one day is `decisions-<day>-2.json`, then `-3`,
  * and so on (`decisionsFileName`).
  *
  * A pick I archived (`archived`) is one I let go with the rest of its
