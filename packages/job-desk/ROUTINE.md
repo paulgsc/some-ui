@@ -410,7 +410,7 @@ never stands over a `taken`, `passed` or `archived` an earlier file gave the
 same pick (JD1, #3830). A phone that lost its record reports a pick it
 doesn't know as untouched. `queueOf` (step 1's `pnpm … queue`) holds this,
 and so does home's index: paulgsc/server's `queue_of` mirrors JD1
-(server#1444), so the index's queue never reopens such a pick either.
+(paulgsc/server#1444), so the index's queue never reopens such a pick either.
 
 A posting picked in any earlier digest, or named in any decisions file, is
 never picked again, unless a disagreement brought it back. With home's index
