@@ -198,7 +198,8 @@ const ledgers = new WeakMap<
  * Every share of `kind`, in log order, with what each carried: from where
  * its file began (`carried`), or, for a share made before the phone noted
  * that, from the end of the last share that had arrived when it was made,
- * as `./files` built it then.
+ * as `./files` built it then. One the record made before it read home's
+ * whole copy (`home.unvouched`, JR1) carried nothing placeable.
  */
 function ledger(state: JobsState, kind: ShareKind): ReadonlyArray<ShareLeg> {
   const cached = ledgers.get(state)?.get(kind)
@@ -209,9 +210,13 @@ function ledger(state: JobsState, kind: ShareKind): ReadonlyArray<ShareLeg> {
       arrivals.set(e.shareId, { event: e, index })
     }
   })
+  const unvouched = new Set(state.home.unvouched)
   const legs: Array<ShareLeg> = []
   state.log.forEach((e, index) => {
     if (e.type !== "shared" || e.kind !== kind) return
+    // A share made before home's whole copy went in front of it (JR1)
+    // carried nothing that can be placed in the log now.
+    const vouched = !unvouched.has(e.id)
     const arrived = arrivals.get(e.id)
     const filed =
       arrived?.index === index + 1 &&
@@ -222,8 +227,8 @@ function ledger(state: JobsState, kind: ShareKind): ReadonlyArray<ShareLeg> {
     legs.push({
       share: e,
       index,
-      since: noted(state, e.id) ?? before.at(-1)?.through ?? 0,
-      through: coveredBy(e, index),
+      since: vouched ? (noted(state, e.id) ?? before.at(-1)?.through ?? 0) : 0,
+      through: vouched ? coveredBy(e, index) : 0,
       arrival: arrived?.event ?? null,
       arrivalIndex: arrived?.index ?? -1,
       filed,

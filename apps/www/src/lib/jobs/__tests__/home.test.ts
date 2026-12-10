@@ -352,6 +352,79 @@ describe("exchangeJobs", () => {
       expect(owed.map((e) => e.id)).toContain(id)
   })
 
+  it("falls back to home's own last share, and vouches for a share made after the read (JR1)", async () => {
+    const hShare: JobEvent = {
+      id: "h-share",
+      at: "2026-10-18T17:00:00.000Z",
+      type: "shared",
+      kind: "decisions",
+      day: "2026-10-18",
+      file: "decisions-2026-10-18.json",
+      through: 2,
+      voice: [],
+    }
+    const hArrived: JobEvent = {
+      id: "h-arrived",
+      at: "2026-10-18T17:01:00.000Z",
+      type: "arrived",
+      shareId: "h-share",
+    }
+    const local = (id: string, through: number): ReadonlyArray<JobEvent> => [
+      {
+        id,
+        at: "2026-10-19T10:05:00.000Z",
+        type: "shared",
+        kind: "decisions",
+        day: "2026-10-19",
+        file: `decisions-2026-10-19-${id}.json`,
+        through,
+        voice: [],
+      },
+      {
+        id: `${id}-arrived`,
+        at: "2026-10-19T10:06:00.000Z",
+        type: "arrived",
+        shareId: id,
+      },
+    ]
+    const mine: JobEvent = {
+      id: "mine",
+      at: "2026-10-19T10:00:00.000Z",
+      type: "taken",
+      ...ref(AD),
+    }
+    const reset = keeping({ ...opened, log: [mine, ...local("s-before", 1)] })
+    const homeLog = [
+      ...withLog.log.slice(0, 2),
+      hShare,
+      hArrived,
+      ...withLog.log.slice(2),
+    ]
+    await exchangeJobs(reset, home(holding(homeLog)).send)
+    expect(reset.current.home.unvouched).toEqual(["s-before"])
+    const owedIds = (): ReadonlyArray<string> =>
+      reset.current.log
+        .slice(deliveredThrough(reset.current, "decisions"))
+        .map((e) => e.id)
+    // Home's own share covered e1 and e2: the rest is owed, this phone's own too.
+    expect(owedIds().slice(0, 3)).toEqual(["h-share", "h-arrived", "e3"])
+    expect(owedIds()).toContain("mine")
+    // A share made after the read vouches for what it covers.
+    const n = reset.current.log.length
+    reset.current = {
+      ...reset.current,
+      log: [...reset.current.log, ...local("s-after", n)],
+    }
+    expect(deliveredThrough(reset.current, "decisions")).toBe(n)
+    // The note is kept.
+    const storage = inMemoryStorage()
+    expect(writeStored(storage, reset.current)).toBe(true)
+    const kept = openStored(storage)
+    expect(kept.kind === "kept" && kept.state.home.unvouched).toEqual([
+      "s-before",
+    ])
+  })
+
   it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {
     const storage = inMemoryStorage()
     const read = { ...withLog, home: { ...withLog.home, recordRead: true } }

@@ -22,9 +22,10 @@
  *   record began; a record set aside as unreadable and begun again; a
  *   record kept before JR1) × whether home's copy holds anything it lacks.
  * - Tolerance: an exchange that fails before step 2 files nothing either,
- *   and reads the whole copy next time. Until that next file arrives, the
- *   journey can read the record's own earlier shares as having carried
- *   fewer events than they did (JB2's "a restored log").
+ *   and reads the whole copy next time. A share made before the read
+ *   carried nothing the journey can place (JB2's "a restored log"): until
+ *   the next file arrives, what came back and the record's own events since
+ *   home's last share read as not yet sent.
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
  *   event of its own (home's copy first, no mail-only read), a reset phone
  *   with a share filed (the next file owes home's events and its own), the
