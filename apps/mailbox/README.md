@@ -288,7 +288,10 @@ role, and it is the owner's call, so it is not built.
   takes the rest of the family of jobs events read from mail (MB2, C1940, the owner's words of
   2026-12-09 on paulgsc/some-ui#3789): `applied-<id>.json`, an application a board's
   confirmation email records, and `waiting-<id>.json`, a reply that waits on the owner but
-  answers no application the pass can name, each named for the body's `id` as an outcome is. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
+  answers no application the pass can name, each named for the body's `id` as an outcome is;
+  and `step-<id>.json` (MB2, JOBMAIL-ACT, the owner's words of 2026-12-10 on #3789), what the
+  owner's mail showed of a next step left owed past its day, named for the body's `id`, which is
+  `step-` and the reply's own id: one per step, not per message. `brief` also takes `drive-takes-YYYYMMDDTHHMMSSZ.json`
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
@@ -298,7 +301,8 @@ role, and it is the owner's call, so it is not built.
   `rust-essay-YYYY-wNN-rN.json` for a correction, `N` from 2 with no leading zero.
   `brief` also takes `job-brief-<id>.json` (MB2, JOBMAIL-STEP, the owner's words of 2026-12-09
   on paulgsc/some-ui#3789), the deck for a next step a reply asks of the owner,
-  `some-ui.job-brief/2`, named for the body's `outcomeId` (1 to 64 letters, digits, `-` or `_`),
+  `some-ui.job-brief/3` (JOBMAIL-ACT: highlights, lowlights and how the step is done) or the
+  earlier `/2`, named for the body's `outcomeId` (1 to 64 letters, digits, `-` or `_`),
   and `-rN` with `N` from 2 for a correction. The `job-prep-…` kind it once took is retired.
   `brief` also takes `interview-week-YYYY-wNN.json` (MB2, IW4 paulgsc/some-ui#2935), a week of
   mock interview named for the ISO week it opens, which is its `id`. Its questions' and cards'
@@ -312,7 +316,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/2` for a next step's brief, `some-ui.job-application/1` and `some-ui.job-waiting/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
 scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -592,6 +596,13 @@ and commit, nothing else`). Home acts on it only as "The deploy relay" says.
   `screen`, `interview` or `offer`, never a rejection or a viewed); the day and instant it
   was sent; and a note of at most 200 characters. No title and no fingerprint: the pass could
   not name the application. The tests put job-desk's own `src/sample.waiting.json`.
+- **A step settled from mail** is
+  `{"schema":"some-ui.job-step/1","id","outcomeId","due","settled","on"?,"evidence"?}`
+  (`JobStepSchema` in `@some-ui/job-desk`, mirrored in `src/outcome-shapes.ts`, JOBMAIL-ACT):
+  `step-` and the reply's id, which the name carries; the reply's id; the day the step fell
+  due; how it settled (`scheduled`, `done` or `lapsed`); what showed it (`booking` or `invite`
+  for a scheduled step, `completed` for a done one, none for a lapse); and, on a scheduled step
+  only, the day it is booked for. No word of any email.
 - **A list of the takes Drive holds** is
   `{"schema":"some-ui.drive-takes/1","at","takes":[{"sha256"}]}`: when the build-journal
   session listed Drive's Build Journal takes folder (an instant, which the name carries to the
@@ -882,12 +893,16 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   than `isLine`, or a note other than `Applied, by email`), loosens the `waiting` name or
   `waitingRefusal` (a key beyond `schema`, `id`, `company`, `outcome`, `on`, `sent` and
   `note`, an outcome beyond `reply`, `screen`, `interview` and `offer`, a company held looser
-  than `isLine` or past 200 characters, or a note past 200 characters), loosens
+  than `isLine` or past 200 characters, or a note past 200 characters), loosens the `step` name
+  or `stepRefusal` (a key beyond `schema`, `id`, `outcomeId`, `due`, `settled`, `on` and
+  `evidence`, an id other than `step-` and the `outcomeId`, a name that does not carry it, a
+  `settled` beyond `scheduled`, `done` and `lapsed`, evidence beyond each one's, or an `on` on
+  anything but a scheduled step), loosens
   `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
   job-desk's, for either), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
   loosens the `job-brief` name or `jobBriefRefusal` (`brief-shapes.ts`: a key beyond
-  `some-ui.job-brief/2`'s, an `outcomeId` the name does not carry or looser than job-desk's
+  `some-ui.job-brief/3`'s and `/2`'s, a schema beyond those two, an `outcomeId` the name does not carry or looser than job-desk's
   `EventIdSchema`, an `outcome` beyond `reply`, `screen`, `interview` and `offer`, or an empty
   or missing `cards`), or takes a `job-prep` name again,
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
@@ -1073,7 +1088,13 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `job-prep-…` kind is gone, since its pass never ran and the mailbox held none; `core.test.ts`'
   "a next step's brief rides brief" pins that the mail pass puts one, job-desk's sample taken, a
   correction under `-r2`, a re-put `200`, home reads it and may not put it, a `job-prep-…` name
-  and a `/1` body are refused, and every refusal.
+  and a `/1` body are refused, and every refusal. _Checked at the next step's act amendment
+  (2026-12-10, JOBMAIL-ACT #3789; the owner's words of 2026-12-10 on #3789):_ `ROLES` is
+  unchanged; `brief`'s next-step brief takes `some-ui.job-brief/3` or `/2` and nothing else,
+  under the same name and `jobBriefRefusal`; `outcome`'s `also` holds three kinds, the third a
+  step settled from mail, taken only as `step-<id>.json` and held to `some-ui.job-step/1` and
+  `stepRefusal`; `core.test.ts`' "a next step's brief rides brief" pins a `/2` still taken, and
+  "a step settled from mail rides outcome" pins each settlement taken and every refusal.
 
 **MB3: No token reaches the repo or a log.**
 

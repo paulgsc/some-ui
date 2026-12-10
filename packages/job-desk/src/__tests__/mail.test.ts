@@ -16,6 +16,7 @@ describe("the family of jobs events read from mail", () => {
       "some-ui.job-outcome/1",
       "some-ui.job-application/1",
       "some-ui.job-waiting/1",
+      "some-ui.job-step/1",
     ])
   })
 

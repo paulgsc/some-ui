@@ -8,6 +8,7 @@ import {
 } from "./application"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
 import { parseWith, type Parsed } from "./shared"
+import { JobStepSchema, stepFileName, stepFindings } from "./step"
 import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
 
 /**
@@ -23,6 +24,9 @@ import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
  *   an application the phone never saw; home's `applied` event.
  * - `some-ui.job-waiting/1` (`./waiting`): a reply that waits on the owner
  *   but answers no application the pass can name; home's `mail-waiting` event.
+ * - `some-ui.job-step/1` (`./step`): what my mail showed of a step I left
+ *   owed past its day (JOBMAIL-ACT); home's `step-settled` event. Its id is
+ *   `step-<the reply's id>`: one per step, not per message.
  *
  * A new kind of mail event is a new member here, never a pipeline of its
  * own: the Worker (`apps/mailbox/src/outcome-shapes.ts`) and home
@@ -32,14 +36,18 @@ export const MailEventSchema = z.discriminatedUnion("schema", [
   JobOutcomeSchema,
   JobApplicationSchema,
   JobWaitingSchema,
+  JobStepSchema,
 ])
 
 export type MailEvent = z.infer<typeof MailEventSchema>
 
 /** The family's schemas, in the union's order. */
-export const MAIL_SCHEMAS = MailEventSchema.options.map(
-  (member) => member.shape.schema.value
-)
+export const MAIL_SCHEMAS: ReadonlyArray<MailEvent["schema"]> =
+  MailEventSchema.options.map((member) =>
+    "shape" in member
+      ? member.shape.schema.value
+      : member.options[0].shape.schema.value
+  )
 
 export function parseMailEvent(raw: string): Parsed<MailEvent> {
   return parseWith(MailEventSchema, "a jobs event read from mail", raw)
@@ -56,6 +64,9 @@ export function mailFileName(event: MailEvent): string {
     }
     case "some-ui.job-waiting/1": {
       return waitingFileName(event.id)
+    }
+    case "some-ui.job-step/1": {
+      return stepFileName(event.outcomeId)
     }
     default: {
       return assertNever(event)
@@ -77,6 +88,9 @@ export function mailFindings(
     }
     case "some-ui.job-waiting/1": {
       return waitingFindings(event, name)
+    }
+    case "some-ui.job-step/1": {
+      return stepFindings(event, name)
     }
     default: {
       return assertNever(event)

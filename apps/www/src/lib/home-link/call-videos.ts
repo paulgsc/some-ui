@@ -19,8 +19,9 @@
  *
  * All go through the link's `keep`, as Ideas on home's writes do.
  *
- * Nothing of the phone's is sent but the link the owner pasted and the name
- * of the file asked for. What the
+ * Nothing of the phone's is sent but the link the owner pasted, the name of
+ * the file asked for, and which cut of a video it fetches (portrait or
+ * landscape, for an episode home keeps in cuts). What the
  * screen makes of each answer is `lib/call-videos`'s, its one caller.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
@@ -48,7 +49,7 @@ function assetPath(feed: Feed, key: string, asset: EpisodeAsset): string {
  * An episode's video, with the cut asked only of an episode home keeps in
  * cuts (PDG2 d2): `?cut=portrait` or `?cut=landscape`, nothing else.
  */
-function videoPath(feed: Feed, key: string, cut: Cut | null): string {
+export function videoPath(feed: Feed, key: string, cut: Cut | null): string {
   const path = assetPath(feed, key, "video")
   return cut === null ? path : `${path}?cut=${cut}`
 }

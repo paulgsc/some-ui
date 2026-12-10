@@ -20,6 +20,7 @@ import { X } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
+import { stepKindOf } from "@/lib/jobs/briefs"
 import { waitsOnYou } from "@/lib/jobs/course"
 import type {
   Outlook,
@@ -74,6 +75,7 @@ import { Chips } from "@/components/chips"
 import { sectionHeading } from "@/components/job-reading"
 
 import { BriefLinks } from "./brief-links"
+import { useJobs } from "./parts"
 
 /** Each stand's colour: light on the card, stepped for a dark one. */
 const SWATCH: Readonly<Record<Stand, string>> = {
@@ -339,6 +341,7 @@ export const ApplicationCard = ({
   outlook: Outlook
 }): JSX.Element => {
   const jobs = phoneJobs()
+  const { state } = useJobs()
   const [reopened, setReopened] = useState(false)
   const { ask, sheet } = useConfirmSheet()
   // An offer ends the application, but its answer is still the owner's.
@@ -352,9 +355,9 @@ export const ApplicationCard = ({
     outlook
   )
   const recorded = outcomesIn(a.outcomes, outlook)
-  const says = courseSays(course)
   const owed =
     course.kind === "waiting" || course.kind === "ended" ? course.owed : null
+  const says = courseSays(course, stepKindOf(state, owed?.id ?? null))
   return (
     <li
       className={cn(

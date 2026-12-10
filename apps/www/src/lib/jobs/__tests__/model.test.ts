@@ -1078,6 +1078,19 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
     expect(applicationsOf(state)).toEqual([])
   })
 
+  it("lets a reply that waits go once my mail settled its step (JOBMAIL-ACT)", () => {
+    const settled = {
+      id: "step-mail-w1",
+      at: "2026-12-13T10:00:00.000Z",
+      type: "step-settled" as const,
+      outcomeId: "mail-w1",
+      due: "2026-12-12",
+      settled: "lapsed" as const,
+      source: "mail" as const,
+    }
+    expect(waitingReplies(fromHome(EMPTY, [WAITING, settled]).log)).toEqual([])
+  })
+
   it("keeps a reply that waits until I say I did my part, and takes a later answer", () => {
     const state = fromHome(EMPTY, [WAITING])
     const done = record(state, {

@@ -617,6 +617,14 @@ describe("a next step's brief rides brief (MB2, JOBMAIL-STEP)", () => {
     ).toBe(403)
   })
 
+  it("still takes a /2 deck, kept readable (JOBMAIL-ACT)", async () => {
+    const body = JSON.stringify({
+      ...BRIEF_BODY,
+      schema: "some-ui.job-brief/2",
+    })
+    expect((await put(deps(), "brief", BRIEF_AS, { body })).status).toBe(201)
+  })
+
   it("holds it to its own name and outcome, and takes no prep plan", async () => {
     const d = deps()
     expect(
@@ -4364,5 +4372,68 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
       422,
       expect.stringContaining(why),
     ])
+  })
+})
+
+describe("a step settled from mail rides outcome (MB2, JOBMAIL-ACT)", () => {
+  const STEP = {
+    schema: "some-ui.job-step/1",
+    id: "step-mail-18c2f0a9b3d4e5f6",
+    outcomeId: "mail-18c2f0a9b3d4e5f6",
+    due: "2026-12-12",
+    settled: "scheduled",
+    on: "2026-12-15",
+    evidence: "invite",
+  }
+  const STEP_AS = "step-mail-18c2f0a9b3d4e5f6.json"
+  const asRoutine = (body: unknown, name = STEP_AS): Promise<Response> =>
+    put(deps(), "outcome", name, { body: JSON.stringify(body) })
+
+  it.each([
+    ["a scheduled step", STEP],
+    [
+      "a done step",
+      { ...STEP, settled: "done", on: undefined, evidence: "completed" },
+    ],
+    [
+      "a lapsed step",
+      { ...STEP, settled: "lapsed", on: undefined, evidence: undefined },
+    ],
+  ])("takes %s", async (_, body) => {
+    expect((await asRoutine(body)).status).toBe(201)
+  })
+
+  it.each([
+    [
+      { ...STEP, subject: "Your interview is booked" },
+      "subject is not part of",
+    ],
+    [{ ...STEP, id: "step-mail-other" }, "id must be step- and the reply's id"],
+    [{ ...STEP, due: "2026-02-30" }, "due must be the day"],
+    [
+      { ...STEP, settled: "booked" },
+      "settled must be scheduled, done or lapsed",
+    ],
+    [{ ...STEP, evidence: "completed" }, "evidence must be what showed it"],
+    [
+      { ...STEP, settled: "lapsed", on: undefined },
+      "evidence must be what showed it",
+    ],
+    [
+      { ...STEP, settled: "done", evidence: "completed" },
+      "on must be the day a scheduled step",
+    ],
+  ])("refuses the step %j", async (body, why) => {
+    const response = await asRoutine(body)
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it("holds it to its own name", async () => {
+    expect(await json(await asRoutine(STEP, "step-mail-other.json"))).toEqual({
+      error: "the name must carry the step's id",
+    })
   })
 })

@@ -40,13 +40,23 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   switch: it runs only while that reads `on` (#3789).
 - When a reply asks me for a next step, the mail pass also writes its deck
   (`MAIL.md` step 8, JOBMAIL-STEP): the step itself, from a closed list of
-  kinds the phone has a template for, then the job, the company, why I fit,
-  why I might not, and a suggestion (`some-ui.job-brief/2`, `src/brief.ts`,
-  with `src/sample.brief.json`). Code decides which replies are owed one
+  kinds the phone has a template for and how "Do it" does it (their page, or
+  a reply ready in my mail app), then the job, the company, its highlights
+  and lowlights, why I fit, why I might not, and a suggestion
+  (`some-ui.job-brief/3`, `/2` before it, `src/brief.ts`, with
+  `src/sample.brief.json`). Code decides which replies are owed one
   (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`) from my
   answers (`src/next-step.ts`: scheduled, done, or no-go and why), which the
   decisions file shares as `nextSteps`. Its `**Deck step: …**` line is the
   switch, `off` until home keeps decks and records a scheduled step.
+- Each step has one course (`src/step.ts`, JOBMAIL-ACT), jobs' member of
+  the owed task in `@some-ui/core-utils` (#3826, C2047): owed, then
+  scheduled, done, declined or lapsed, my answer standing over what my mail
+  showed. The mail pass's step 9 trashes a reply I let pass, and settles a
+  step I left past its day from my mail (`some-ui.job-step/1`); code decides
+  both (`pnpm --filter @some-ui/job-desk steps <run> <today>`,
+  `src/step-work.ts`). Its `**Step act: …**` line switches the deadlines and
+  the deck's /3 together.
 - `src/sample.digest.json` (`sampleDigest()`) is a complete digest on made-up
   postings: the template a run copies, and what the web builds' `/job-run`
   page reads to a viewer, since the real digests stay on the phone.
