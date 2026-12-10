@@ -400,8 +400,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       answered(held, refused): void {
         commit({ type: "home-answered", held, refused })
       },
-      merged: (events, whole, complete) =>
-        commit({ type: "home-record", events, whole, complete }),
+      merged: (events, whole) => commit({ type: "home-record", events, whole }),
       fetched(digests, runs): void {
         const action: JobsAction = {
           type: "fetched",

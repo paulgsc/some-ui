@@ -433,17 +433,11 @@ export type JobsAction =
       type: "home-record"
       events: ReadonlyArray<JobEvent>
       /**
-       * Home's whole record, read until the record has once (`recordRead`):
-       * its events go before any the phone recorded, where the shares it
-       * holds count them from.
+       * Home's whole record, read for a log that was empty: its events go
+       * before any the phone recorded while the read was out, where the
+       * shares it holds count them from.
        */
       whole: boolean
-      /**
-       * Whether every event of the whole record was read: one of a kind this
-       * build doesn't know was passed over leaves `recordRead` unset, so the
-       * whole record is read again, and a later build takes it in.
-       */
-      complete?: boolean
     }
   /** Home refused the file of this name (`./home`). */
   | { type: "file-refused"; name: string }
@@ -872,8 +866,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         inLog.add(e.id)
         return true
       })
-      const recordRead =
-        state.home.recordRead || (action.whole && action.complete !== false)
+      const recordRead = state.home.recordRead || action.whole
       // Shares made before home's copy goes in front of them stop vouching
       // for what they covered (JR1, #3830).
       const unvouched =

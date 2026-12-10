@@ -142,17 +142,8 @@ function keeping(
     ): void => {
       k.current = step(k.current, { type: "home-answered", held, refused })
     },
-    merged: (
-      events: ReadonlyArray<JobEvent>,
-      whole: boolean,
-      complete?: boolean
-    ): boolean => {
-      const next = step(k.current, {
-        type: "home-record",
-        events,
-        whole,
-        complete,
-      })
+    merged: (events: ReadonlyArray<JobEvent>, whole: boolean): boolean => {
+      const next = step(k.current, { type: "home-record", events, whole })
       const changed = next !== k.current
       k.current = next
       return changed
@@ -472,17 +463,6 @@ describe("exchangeJobs", () => {
     expect(kept.kind === "kept" && kept.state.home.unvouched).toEqual([
       "s-before",
     ])
-  })
-
-  it("reads home's whole copy again while it holds a kind this build doesn't know (JR1)", async () => {
-    const newer = { id: "x-1", at: "2026-10-18T16:30:00Z", type: "newer" }
-    const reset = keeping(opened)
-    await exchangeJobs(reset, home(holding([...withLog.log, newer])).send)
-    expect(reset.current.log.map((e) => e.id)).toEqual(["e1", "e2", "e3"])
-    expect(reset.current.home.recordRead).toBe(false)
-    const again = home(holding([...withLog.log, newer]))
-    await exchangeJobs(reset, again.send)
-    expect(again.calls.map((c) => c.path)).toContain("/jobs")
   })
 
   it("keeps whether home's copy was read, and reads it once on a record kept before (JR1)", () => {
