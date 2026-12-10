@@ -22,6 +22,7 @@ export function series(over: Partial<Series> = {}): Series {
     frame: { width: 1080, height: 1920, fps: 30 },
     ground: "#111821",
     window: { x: 54, y: 250, width: 972, height: 1450 },
+    windows: {},
     defaultLook: "calm",
     music: { bed: { file: "kit/bed.wav", sha256: SUM }, gainDb: -14 },
     sounds: {

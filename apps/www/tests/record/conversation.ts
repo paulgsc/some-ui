@@ -31,20 +31,11 @@
  * `ffmpeg` and `ffprobe` on `PATH`.
  */
 
-import { existsSync } from "node:fs"
-import {
-  copyFile,
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  writeFile,
-} from "node:fs/promises"
-import { join, resolve } from "node:path"
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { parseArgs } from "node:util"
 import {
   conditionTake,
-  CONVERSATION_SERIES,
   conversationCutLists,
   ConversationJobSchema,
   CUTS,
@@ -66,32 +57,22 @@ import {
 import type {
   ConversationJob,
   ConversationState,
-  Cut,
   MadeTurn,
   PodcastVersion,
-  Series,
   TimedWord,
 } from "@some-ui/video-render"
 import {
   layAudio,
   nodePorts,
-  readSeries,
   rnnoiseModel,
   sayLines,
 } from "@some-ui/video-render/node"
 import { z } from "zod"
 
 import { CALL_OPTIONS } from "./call-recording"
-import { fail, here, jsonOr, launchChromium, runCommand } from "./command"
-import { clearThumbnail } from "./thumbnail"
-import { cardsEssayFacts } from "./thumbnail-facts"
-import { placeBed, policyOf, renderCut, siteOf } from "./voiced"
-
-/** The series each cut pins, sampled in the renderer's workspace. */
-const SERIES = resolve(
-  import.meta.dirname,
-  "../../../../packages/video-render/src/sample/series"
-)
+import { fail, here, jsonOr, runCommand } from "./command"
+import { conversationSeries, renderConversationCuts } from "./conversation-cuts"
+import { policyOf } from "./voiced"
 
 const { values } = parseArgs({
   options: {
@@ -275,15 +256,6 @@ async function podcast(
   console.log(`wrote ${join(root, "podcast.wav")}`)
 }
 
-/** The series `cut` pins, read from the renderer's samples. */
-async function seriesOf(cut: Cut): Promise<Series> {
-  const { id, version } = CONVERSATION_SERIES[cut]
-  const read = await readSeries(join(SERIES, id), version)
-  if (!read.ok)
-    fail([`${id} v${String(version)} can't be read:`, ...read.problems])
-  return read.value
-}
-
 /** The video stage: the green-lit version as both cuts, from the podcast's turns. */
 async function video(
   state: ConversationState,
@@ -300,8 +272,8 @@ async function video(
   const said = here(values.podcast)
   const made = await madeTurns(said, version)
   const series = {
-    portrait: await seriesOf("portrait"),
-    landscape: await seriesOf("landscape"),
+    portrait: await conversationSeries("portrait"),
+    landscape: await conversationSeries("landscape"),
   }
   const title = episodeTitle(state.topic.said)
   const cuts = conversationCutLists({
@@ -312,47 +284,14 @@ async function video(
   })
   if (!cuts.ok) fail(["It can't be cut:", ...cuts.problems])
   for (const line of cuts.value.unplaced) console.log(`untinted: ${line}`)
-  const policy = policyOf(values)
-  const site = await siteOf(values)
-  const browser = await launchChromium()
-  // A render that fails leaves no thumbnail of an earlier run beside it.
-  await clearThumbnail(root)
-  try {
-    for (const cut of CUTS) {
-      // Each cut in its own folder: its cut list, cache and brand files.
-      const folder = join(root, cut)
-      await mkdir(join(folder, "turns"), { recursive: true })
-      for (const turn of version.turns)
-        await copyFile(
-          join(said, turnFile(turn.id)),
-          join(folder, turnFile(turn.id))
-        )
-      const { id, version: pinned } = CONVERSATION_SERIES[cut]
-      await placeBed(join(SERIES, id), pinned, values.brand, folder)
-      await renderCut(folder, join(SERIES, id), cuts.value.cuts[cut], {
-        preview: false,
-        episode: `${cut}.mp4`,
-        thumbnail: cardsEssayFacts({ title }),
-        marks: () => [],
-        policy,
-        browser,
-        origin: site.origin,
-      })
-      await rename(join(folder, `${cut}.mp4`), join(root, `${cut}.mp4`))
-      await copyFile(
-        join(folder, "cut-list.json"),
-        join(root, `cut-list.${cut}.json`)
-      )
-    }
-    // The episode's one thumbnail is its portrait cut's: none when its title
-    // didn't fit, as a cards essay's (`writeThumbnail` said why).
-    const thumbnail = join(root, "portrait", "thumbnail.png")
-    if (existsSync(thumbnail))
-      await copyFile(thumbnail, join(root, "thumbnail.png"))
-  } finally {
-    await browser.close()
-    await site.close()
-  }
+  await renderConversationCuts({
+    root,
+    said,
+    turns: version.turns.map((t) => t.id),
+    title,
+    cuts: CUTS.map((cut) => [cut, cuts.value.cuts[cut]] as const),
+    values,
+  })
 }
 
 async function main(): Promise<void> {

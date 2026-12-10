@@ -19,7 +19,7 @@
 
 import { assertNever } from "@some-ui/core-utils"
 
-import type { Capture } from "./cut-list"
+import type { Capture, Picture } from "./cut-list"
 import type { ResolvedShot } from "./resolve"
 import type { Series } from "./series"
 import type { Placed } from "./timing"
@@ -122,14 +122,42 @@ const XFADE: Readonly<Record<Exclude<Transition, "cut">, string>> = {
 
 type Box = { readonly width: number; readonly height: number }
 
-/** The picture's size in the window: the window, or the source fitted in it. */
+/**
+ * Where a scene's picture sits: the window its series gives the scene's
+ * layout (`windows`), else the series' window.
+ */
+export const windowOf = (
+  shot: ResolvedShot,
+  series: Series
+): Series["window"] =>
+  series.windows[shot.shot.layout ?? series.layout] ?? series.window
+
+/**
+ * The part of a still's file it shows: its `content`, which must lie inside
+ * the file, else the whole file.
+ */
+function stillArea(
+  shot: ResolvedShot,
+  p: Extract<Picture, { kind: "still" }>,
+  f: SourceFacts
+): { readonly x: number; readonly y: number } & Box {
+  const c = p.content
+  if (c === undefined) return { x: 0, y: 0, width: f.width, height: f.height }
+  if (c.x + c.width > f.width || c.y + c.height > f.height)
+    throw new Error(
+      `${shot.shot.id}: its content runs outside ${p.source} (${String(f.width)}x${String(f.height)})`
+    )
+  return c
+}
+
+/** The picture's size in its window: the window, or the source fitted in it. */
 export function pictureBox(
   shot: ResolvedShot,
   series: Series,
   facts: Facts
 ): Box {
   const p = shot.shot.picture
-  const win = series.window
+  const win = windowOf(shot, series)
   if (p.kind === "composition") {
     throw new Error(`${shot.shot.id}: a composition is planned with its clip`)
   }
@@ -140,8 +168,9 @@ export function pictureBox(
   if (p.kind === "capture" && p.framing.mode === "crop") return win
   const f = facts.get(p.source)
   if (!f) throw new Error(`${shot.shot.id}: no facts for ${p.source}`)
-  const k = Math.min(win.width / f.width, win.height / f.height)
-  return { width: even(f.width * k), height: even(f.height * k) }
+  const area = p.kind === "still" ? stillArea(shot, p, f) : f
+  const k = Math.min(win.width / area.width, win.height / area.height)
+  return { width: even(area.width * k), height: even(area.height * k) }
 }
 
 /**
@@ -274,7 +303,14 @@ function spaceChain(
   if (p.kind === "capture") {
     const f = facts.get(p.source)
     if (!f) throw new Error(`${shot.shot.id}: no facts for ${p.source}`)
-    parts.push(captureCrop(p, shot.motion, series.window, f).replace(/,$/, ""))
+    parts.push(
+      captureCrop(p, shot.motion, windowOf(shot, series), f).replace(/,$/, "")
+    )
+  } else if (p.kind === "still" && p.content !== undefined) {
+    const f = facts.get(p.source)
+    if (!f) throw new Error(`${shot.shot.id}: no facts for ${p.source}`)
+    const c = stillArea(shot, p, f)
+    parts.push(`crop=${c.width}:${c.height}:${c.x}:${c.y}`)
   }
   parts.push(`scale=${box.width}:${box.height}:flags=lanczos`)
   const z = zoomExpr(shot.motion, durationMs)
@@ -407,8 +443,9 @@ export function planSegment(
     } else {
       filters.push(`[${pic}]${timed}[src]`)
     }
-    const x = series.window.x + (series.window.width - box.width) / 2
-    const y = series.window.y + (series.window.height - box.height) / 2
+    const win = windowOf(shot, series)
+    const x = win.x + (win.width - box.width) / 2
+    const y = win.y + (win.height - box.height) / 2
     filters.push(
       `[src]${spaceChain(shot, series, facts, box, placed.frames)}[pic]`,
       `[bg][pic]overlay=x=${x}:y=${y}:format=gbrp[framed]`
