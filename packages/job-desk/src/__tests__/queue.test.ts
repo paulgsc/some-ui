@@ -297,7 +297,8 @@ describe("a digest's queue", () => {
  * decided entry (taken, passed or archived) any shared file gives it; an
  * `untouched` stands only while no file decided it. Family: every order of
  * the shares (before, after, the same `sharedAt` either way round) × every
- * decided kind. Proof: this matrix. Not yet home's `queue_of` (server).
+ * decided kind. Proof: this matrix; home's `queue_of` mirrors it with its own
+ * (paulgsc/server#1444).
  */
 describe("JD1: untouched is no decision (#3830)", () => {
   /** Late enough that an untouched pick has lapsed, so it reads apart from an open one. */
