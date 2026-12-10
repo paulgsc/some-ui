@@ -154,16 +154,23 @@ export const CastHome = ({
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
       <CharacterChips who={who} onWho={onWho} />
       <RoleChips who={who} playing={playing} onPlaying={onPlaying} />
-      <section className="flex flex-col gap-3">
-        <h1 className="text-xl font-bold tracking-tight">
-          {CAST_WORDS.looks(who)}
-        </h1>
-        <p className="text-muted-foreground text-sm">{CAST_WORDS.looksHint}</p>
+      <section>
         <PagedDeck
           page={paged.page}
           pageCount={paged.pageCount}
           onPage={onPage}
           label={CAST_WORDS.looksLabel}
+          spacing={3}
+          lead={
+            <>
+              <h1 className="text-xl font-bold tracking-tight">
+                {CAST_WORDS.looks(who)}
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                {CAST_WORDS.looksHint}
+              </p>
+            </>
+          }
           className="grid grid-cols-2 gap-3 landscape:grid-cols-3"
         >
           {paged.looks.map((look) => (

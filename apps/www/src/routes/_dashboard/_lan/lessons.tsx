@@ -46,6 +46,6 @@ const LessonsRoute = (): JSX.Element => {
 }
 
 export const Route = createFileRoute("/_dashboard/_lan/lessons")({
-  staticData: { bounded: true },
+  staticData: { fit: "bounded" },
   component: LessonsRoute,
 })

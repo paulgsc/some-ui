@@ -38,7 +38,7 @@ import {
 import { authority } from "@/lib/authority"
 import { MOBILE_APP } from "@/lib/build-profile"
 import { useIsTerminal } from "@/lib/orchestrator"
-import { useIsDeclaredBounded } from "@/lib/route-bounds"
+import { useDeclaredFit } from "@/lib/route-bounds"
 import { navOf, owns, webSettingsOf, wingOf } from "@/lib/wings"
 import { AudioIndicator } from "@/components/audio/audio-indicator"
 import { AccountUnavailableBanner } from "@/components/auth/account-unavailable-banner"
@@ -214,9 +214,9 @@ const DashboardLayout = (): JSX.Element => {
    * from a route scrolled with the mobile chrome hidden, `dvh` is what is on
    * screen.
    */
-  const isDeclaredBounded = useIsDeclaredBounded()
+  const declaredFit = useDeclaredFit()
   const isBoundedRoute =
-    isLiveViewportRoute || isComposerPath(pathname) || isDeclaredBounded
+    isLiveViewportRoute || isComposerPath(pathname) || declaredFit === "bounded"
 
   /**
    * The one place the shell gets out of the way: on the session player at
@@ -286,7 +286,11 @@ const DashboardLayout = (): JSX.Element => {
           {import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
             <DeviceStoragePrompt />
           ) : null}
-          <PageBody bounded={isBoundedRoute} bare={bareViewport}>
+          <PageBody
+            bounded={isBoundedRoute}
+            fills={declaredFit === "fills"}
+            bare={bareViewport}
+          >
             <Outlet />
           </PageBody>
           {/* A persistent bar may not paint over a bounded surface

@@ -1,8 +1,10 @@
 import type { JSX } from "react"
 import { useEffect } from "react"
+import { cn } from "@some-ui/core-utils"
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
 import { registerJobsPull } from "@/lib/jobs/pull"
+import { useDeclaredFit } from "@/lib/route-bounds"
 import { useHomePairing } from "@/components/device-home-glyph"
 import { KeptOnHome } from "@/components/jobs/parts"
 import type { View } from "@/components/view-strip"
@@ -32,8 +34,18 @@ const KeptOutlet = (): JSX.Element => {
   )
 }
 
+/**
+ * A screen under it that fills (a step's deck, C2050) grows with it to the
+ * foot of the screen: this layout passes the growth on (`lib/route-bounds`).
+ */
 const JobsLayout = (): JSX.Element => (
-  <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
+  <div
+    className={cn(
+      "mx-auto flex w-full max-w-md flex-col gap-4",
+      // The screen that fills keeps its own space at the foot.
+      useDeclaredFit() === "fills" ? "flex-1" : "pb-6"
+    )}
+  >
     <ViewStrip label="Jobs" views={VIEWS} />
     {import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
       <KeptOutlet />

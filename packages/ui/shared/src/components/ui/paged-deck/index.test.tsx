@@ -20,6 +20,15 @@ function swipe(on: Element, dx: number): void {
   fireEvent.touchEnd(on, { touches: [] })
 }
 
+/** A finger down and up on `on`, then the click it ends in. */
+function tap(on: Element): void {
+  fireEvent.touchStart(on, {
+    touches: [{ clientX: 10, clientY: 10, identifier: 0 }],
+  })
+  fireEvent.touchEnd(on, { touches: [] })
+  fireEvent.click(on)
+}
+
 const deck = (
   page: number,
   onPage: (to: number) => void,
@@ -36,7 +45,7 @@ const deck = (
   </PagedDeck>
 )
 
-/** The page's own box, which the swipe lands on. */
+/** The page's own box. */
 function pageBox(): Element {
   const box = screen.getByTestId("card").parentElement
   if (box === null) throw new Error("no page box")
@@ -49,11 +58,39 @@ describe("PagedDeck (GES5)", () => {
     render(deck(1, onPage))
     expect(screen.getByTestId("card").textContent).toBe("card 2")
     swipe(pageBox(), -90)
+    // A click with no touch before it (TalkBack, a keyboard) still turns.
     fireEvent.click(screen.getByRole("button", { name: "Next page of cards" }))
-    fireEvent.click(
-      screen.getByRole("button", { name: "Previous page of cards" })
-    )
+    tap(screen.getByRole("button", { name: "Previous page of cards" }))
     expect(onPage.mock.calls).toEqual([[2], [2], [0]])
+  })
+
+  it("turns on a swipe anywhere on the deck, not only the page's box", () => {
+    const onPage = vi.fn()
+    render(
+      <PagedDeck
+        page={1}
+        pageCount={3}
+        onPage={onPage}
+        label="cards"
+        lead={<h1>the deck heading</h1>}
+      >
+        <p data-testid="card">card 2</p>
+      </PagedDeck>
+    )
+    const heading = screen.getByRole("heading", { name: "the deck heading" })
+    swipe(heading, -90)
+    // The surface itself: the space around the page, down to the controls.
+    const surface = pageBox().parentElement
+    if (surface === null) throw new Error("no surface")
+    swipe(surface, 90)
+    expect(onPage.mock.calls).toEqual([[2], [0]])
+  })
+
+  it("leaves Prev and Next to taps: a swipe on them turns nothing", () => {
+    const onPage = vi.fn()
+    render(deck(1, onPage))
+    swipe(screen.getByRole("button", { name: "Next page of cards" }), -90)
+    expect(onPage).not.toHaveBeenCalled()
   })
 
   it("asks for nothing past either end", () => {
