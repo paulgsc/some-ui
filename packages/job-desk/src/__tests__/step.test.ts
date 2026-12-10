@@ -1,0 +1,323 @@
+import { readFileSync } from "node:fs"
+import type { JobBrief } from "@job-desk/brief"
+import { briefFileName, parseJobBrief } from "@job-desk/brief"
+import type { Decisions } from "@job-desk/decisions"
+import type { MailEvent } from "@job-desk/mail"
+import { mailFileName, mailFindings, parseMailEvent } from "@job-desk/mail"
+import type { NextStepAnswer } from "@job-desk/next-step"
+import type { JobStep } from "@job-desk/step"
+import {
+  dueDay,
+  laDay,
+  parseJobStep,
+  STEP_DUE_DAYS,
+  stepFileName,
+  stepState,
+} from "@job-desk/step"
+import { MAX_DUE_PER_RUN, stepWork } from "@job-desk/step-work"
+import { describe, expect, it } from "vitest"
+
+const FP = "acme|data analyst|remote"
+
+const parsedBrief = (value: unknown): JobBrief => {
+  const result = parseJobBrief(JSON.stringify(value))
+  if (!result.ok) throw new Error(result.problem)
+  return result.value
+}
+
+const SAMPLE: unknown = JSON.parse(
+  readFileSync(new URL("../sample.brief.json", import.meta.url), "utf8")
+)
+
+/** The sample deck for `outcomeId`, its step due `by` (or none). */
+function deck(
+  outcomeId: string,
+  by: string | null,
+  written?: string
+): JobBrief {
+  const base = parsedBrief(SAMPLE)
+  if (base.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
+  const [step, ...rest] = base.cards
+  return parsedBrief({
+    ...base,
+    outcomeId,
+    written: written ?? base.written,
+    cards: [{ ...step, by }, ...rest],
+  })
+}
+
+const outcome = (
+  id: string,
+  on = "2026-12-01",
+  read: "screen" | "rejected" = "screen"
+): MailEvent => ({
+  schema: "some-ui.job-outcome/1",
+  id,
+  fingerprint: FP,
+  outcome: read,
+  on,
+  sent: `${on}T18:00:00Z`,
+  note:
+    read === "rejected"
+      ? "A rejection by email"
+      : "A screen or an assessment by email that waits on you",
+})
+
+const answer = (
+  outcomeId: string,
+  value:
+    | { answer: "scheduled"; on?: string }
+    | { answer: "done" }
+    | { answer: "go" }
+    | { answer: "no-go"; reason: "company" },
+  at = "2026-12-02T21:00:00Z"
+): NextStepAnswer => ({ id: `a-${outcomeId}-${at}`, outcomeId, at, ...value })
+
+const decisions = (
+  part: Partial<Pick<Decisions, "outcomes" | "withdrawals" | "nextSteps">>
+): Decisions => ({
+  schema: "some-ui.job-decisions/1",
+  day: "2026-12-09",
+  digestDay: "2026-12-09",
+  sharedAt: "2026-12-09T20:00:00Z",
+  picks: [],
+  notes: {},
+  disagreements: [],
+  outcomes: [],
+  withdrawals: [],
+  nextSteps: [],
+  ...part,
+})
+
+const settled = (
+  outcomeId: string,
+  value:
+    | { settled: "scheduled"; on?: string; evidence: "booking" | "invite" }
+    | { settled: "done"; evidence: "completed" }
+    | { settled: "lapsed" }
+): JobStep => ({
+  schema: "some-ui.job-step/1",
+  id: `step-${outcomeId}`,
+  outcomeId,
+  due: "2026-12-05",
+  ...value,
+})
+
+describe("some-ui.job-step/1", () => {
+  it("is a member of the family of mail events, named for its step", () => {
+    const step = settled("mail-1", { settled: "lapsed" })
+    const raw = JSON.stringify(step)
+    expect(parseMailEvent(raw)).toEqual({ ok: true, value: step })
+    expect(mailFileName(step)).toBe("step-mail-1.json")
+    expect(mailFindings(step, stepFileName("mail-1"))).toEqual([])
+    expect(mailFindings(step, "step-mail-2.json")).toEqual([
+      "The file must be named step-mail-1.json.",
+    ])
+    expect(
+      mailFindings({ ...step, id: "step-mail-2" }, stepFileName("mail-1"))
+    ).toEqual(["The id must be step-mail-1."])
+  })
+
+  it.each([
+    ["a done with a booking", { settled: "done", evidence: "booking" }],
+    ["a scheduled with nothing found", { settled: "scheduled" }],
+    ["a lapse with evidence", { settled: "lapsed", evidence: "invite" }],
+    [
+      "a day on a done",
+      { settled: "done", evidence: "completed", on: "2026-12-09" },
+    ],
+    ["a word of the email", { settled: "lapsed", subject: "Your booking" }],
+  ])("refuses %s", (_, value) => {
+    const raw = JSON.stringify({
+      ...settled("mail-1", { settled: "lapsed" }),
+      ...value,
+    })
+    expect(parseJobStep(raw).ok).toBe(false)
+  })
+})
+
+describe("where a step stands", () => {
+  it("is owed with neither my answer nor the pass's", () => {
+    expect(stepState(null, null)).toEqual({ state: "owed" })
+  })
+
+  it("is mine whenever I answered, over anything the pass found", () => {
+    const lapsed = settled("mail-1", { settled: "lapsed" })
+    expect(stepState(answer("mail-1", { answer: "done" }), lapsed)).toEqual({
+      state: "done",
+      by: "me",
+    })
+    expect(
+      stepState(
+        answer("mail-1", { answer: "scheduled", on: "2026-12-12" }),
+        lapsed
+      )
+    ).toEqual({ state: "scheduled", on: "2026-12-12", by: "me" })
+    expect(stepState(answer("mail-1", { answer: "go" }), null)).toEqual({
+      state: "scheduled",
+      on: null,
+      by: "me",
+    })
+    expect(
+      stepState(answer("mail-1", { answer: "no-go", reason: "company" }), null)
+    ).toEqual({ state: "declined", reason: "company" })
+  })
+
+  it("is the pass's when I left it", () => {
+    expect(
+      stepState(
+        null,
+        settled("mail-1", {
+          settled: "scheduled",
+          on: "2026-12-12",
+          evidence: "invite",
+        })
+      )
+    ).toEqual({ state: "scheduled", on: "2026-12-12", by: "mail" })
+    expect(
+      stepState(
+        null,
+        settled("mail-1", { settled: "done", evidence: "completed" })
+      )
+    ).toEqual({ state: "done", by: "mail" })
+    expect(stepState(null, settled("mail-1", { settled: "lapsed" }))).toEqual({
+      state: "lapsed",
+    })
+  })
+})
+
+describe("when a step falls due", () => {
+  it("is their day, else STEP_DUE_DAYS after the deck, in Los Angeles", () => {
+    expect(dueDay(deck("mail-1", "2026-12-05"))).toBe("2026-12-05")
+    // Written 02:50 UTC on Dec 10 is still Dec 9 in Los Angeles.
+    expect(dueDay(deck("mail-1", null, "2026-12-10T02:50:00Z"))).toBe(
+      `2026-12-${String(9 + STEP_DUE_DAYS)}`
+    )
+    expect(laDay(new Date("2026-12-10T02:50:00Z"))).toBe("2026-12-09")
+  })
+})
+
+describe("what the mail pass does about my steps", () => {
+  const input = (
+    part: Partial<Parameters<typeof stepWork>[0]>
+  ): Parameters<typeof stepWork>[0] => ({
+    mail: [],
+    decisions: [],
+    held: [],
+    briefs: [],
+    today: "2026-12-10",
+    ...part,
+  })
+  const held = (brief: JobBrief): { name: string; file: JobBrief } => ({
+    name: briefFileName(brief.outcomeId),
+    file: brief,
+  })
+
+  it("trashes each reply I let pass, and only those", () => {
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1"), outcome("mail-2"), outcome("mail-3")],
+        decisions: [
+          decisions({
+            nextSteps: [
+              answer("mail-1", { answer: "no-go", reason: "company" }),
+              answer("mail-2", { answer: "done" }),
+              // A no-go I later changed stands no more.
+              answer("mail-3", { answer: "no-go", reason: "company" }),
+              answer("mail-3", { answer: "scheduled" }, "2026-12-03T21:00:00Z"),
+              // A no-go on a step recorded on the phone has no message.
+              answer("phone-1", { answer: "no-go", reason: "company" }),
+            ],
+          }),
+        ],
+      })
+    )
+    expect(work.trash).toEqual(["mail-1"])
+  })
+
+  it("leaves a reply I took back, whatever I answered", () => {
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1")],
+        decisions: [
+          decisions({
+            nextSteps: [
+              answer("mail-1", { answer: "no-go", reason: "company" }),
+            ],
+            withdrawals: [{ id: "w-1", outcome: "mail-1" }],
+          }),
+        ],
+      })
+    )
+    expect(work.trash).toEqual([])
+  })
+
+  it("looks in mail for a step left owed past its day, and nothing else", () => {
+    const work = stepWork(
+      input({
+        mail: [
+          outcome("mail-1"),
+          outcome("mail-2"),
+          outcome("mail-3"),
+          outcome("mail-4"),
+          outcome("mail-5"),
+          settled("mail-4", { settled: "lapsed" }),
+        ],
+        decisions: [
+          decisions({ nextSteps: [answer("mail-3", { answer: "scheduled" })] }),
+        ],
+        briefs: [
+          held(deck("mail-1", "2026-12-09")),
+          // Due today is not yet past.
+          held(deck("mail-2", "2026-12-10")),
+          // Answered.
+          held(deck("mail-3", "2026-12-01")),
+          // Settled already.
+          held(deck("mail-4", "2026-12-01")),
+          // mail-5 has no deck: there is no step to settle.
+        ],
+      })
+    )
+    expect(work.due).toEqual([
+      {
+        outcomeId: "mail-1",
+        fingerprint: FP,
+        company: null,
+        kind: "assessment",
+        due: "2026-12-09",
+        sent: "2026-12-01T18:00:00Z",
+      },
+    ])
+    expect(work.later).toBe(0)
+  })
+
+  it("leaves a step its application's rejection ended", () => {
+    const work = stepWork(
+      input({
+        mail: [outcome("mail-1"), outcome("mail-9", "2026-12-04", "rejected")],
+        briefs: [held(deck("mail-1", "2026-12-05"))],
+      })
+    )
+    expect(work.due).toEqual([])
+  })
+
+  it("takes at most MAX_DUE_PER_RUN a run, oldest due first", () => {
+    const ids = Array.from(
+      { length: MAX_DUE_PER_RUN + 2 },
+      (_, i) => `mail-${String(i + 10)}`
+    )
+    const work = stepWork(
+      input({
+        mail: ids.map((id) => outcome(id)),
+        briefs: ids.map((id, i) =>
+          held(deck(id, `2026-11-${String(28 - i).padStart(2, "0")}`))
+        ),
+      })
+    )
+    expect(work.due.map((d) => d.due)).toEqual(
+      [...work.due.map((d) => d.due)].sort()
+    )
+    expect(work.due).toHaveLength(MAX_DUE_PER_RUN)
+    expect(work.later).toBe(2)
+  })
+})

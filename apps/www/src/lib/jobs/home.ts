@@ -114,7 +114,12 @@ export type JobsRecordPort = {
 }
 
 const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
-const HeldSchema = z.object({ events: z.array(EventSchema) })
+/**
+ * Each event is read on its own (JOBMAIL-ACT): one of a kind a newer home
+ * records and this phone doesn't know is passed over and reported, never
+ * the whole record with it.
+ */
+const HeldSchema = z.object({ events: z.array(z.unknown()) })
 /** Each digest is read by job-desk's own parser, not by this schema. */
 const DigestsAnswer = z.object({
   digests: z.array(z.object({ day: z.iso.date(), digest: z.unknown() })),
@@ -190,9 +195,23 @@ async function readRecord(
   // The merge is by id, so an event the log gained while the read was out
   // is never taken twice, and home's whole copy goes before it.
   // Nothing the log lacks is a read that went well, not one that wasn't kept.
+  const events = record.events.flatMap((raw) => {
+    const read = EventSchema.safeParse(raw)
+    return read.success ? [read.data] : []
+  })
+  const passed = record.events.length - events.length
+  if (passed > 0) {
+    reportFailure({
+      port: "home server (record)",
+      error: {
+        ...toIntentError(null),
+        summary: `${String(passed)} of home's events couldn't be read on this phone.`,
+      },
+    })
+  }
   const inLog = new Set(keeping.state().log.map((e) => e.id))
-  const lacking = record.events.some((e) => !inLog.has(e.id))
-  if (lacking && !keeping.merged(record.events, empty)) {
+  const lacking = events.some((e) => !inLog.has(e.id))
+  if (lacking && !keeping.merged(events, empty)) {
     return { kind: "failed", why: "this phone couldn't keep home's record" }
   }
   return null

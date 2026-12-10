@@ -5,8 +5,8 @@ A scheduled task runs this once a day, after the morning jobs run
 applied to: it records each application a board's confirmation email
 tells of, each reply it is sure of as that job's outcome, and each reply
 that waits on me but names no job it can match, on home, through the
-mailbox's `outcome` folder, and trashes promotions and the rejections it
-matched to an application. It is its own job, with its own connector and its own ways to
+mailbox's `outcome` folder, and trashes promotions, the rejections it
+matched to an application, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
 fail, so it runs on its own (C1897, CLAUDE.md "One job per file, one job
 per process").
 
@@ -19,9 +19,11 @@ reply about an application (`src/outcome.ts`, with `OUTCOME_NOTES`),
 application the pass can name (`src/waiting.ts`). `src/sample.outcome.json`,
 `src/sample.application.json` and `src/sample.waiting.json` are ones to
 copy. When a reply asks me for a next step, the pass also writes its deck
-(step 8): `some-ui.job-brief/2` (`src/brief.ts`, with
-`src/sample.brief.json`), and code decides which replies are owed one
-(`src/brief-owed.ts`).
+(step 8): `some-ui.job-brief/3`, or `/2` while the step switch is off
+(`src/brief.ts`, with `src/sample.brief.json`), and code decides which
+replies are owed one (`src/brief-owed.ts`). Step 9 settles each step I
+left owed past its day as `some-ui.job-step/1` (`src/step.ts`), and code
+decides which (`src/step-work.ts`).
 
 End, whatever happened, with the summary below: it is this pass's only
 record.
@@ -70,7 +72,7 @@ pnpm --filter @some-ui/job-desk build
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox;
-trash a message as steps 1, 6 and 7 say; and, for step 8 only, search the
+trash a message as steps 1, 6, 7 and 9 say; and, for step 8 only, search the
 web and read public pages over HTTPS, and read this repo's résumé evidence
 (`ROUTINE.md` §1). It never replies, sends, forwards,
 drafts, labels, archives, marks as spam or read, deletes for good, or
@@ -88,9 +90,14 @@ names them, their fingerprint, the board, when it was sent, and
 was sent, and the outcome's note). Step 8's deck, in the `brief` folder,
 adds a next step's facts (its kind from a closed list, the day it is due or
 set for, how long it takes, and the link to the employer's page where I do
-it), the job and the company as the web describes them, and my fit. Never a subject, a sender, a person's
-name or a quoted line, in a file, the summary or any PR, and never a link
-but that one portal link, in the deck alone. What the pass reads of a message stays in this session.
+it), the job and the company as the web describes them, and my fit; from
+/3 on, instead of the link, how I do the step from the app: that page, or
+a reply ready for my mail app (the address the reply came from, its
+subject with `Re: `, and a body the pass writes, C2042). Step 9's
+settlement carries only what my mail showed, from closed sets. Never a
+subject, a sender, a person's name or a quoted line, in a file, the
+summary or any PR, but for a ready reply's address and subject in the
+deck alone; and never a link but that one page's, in the deck alone. What the pass reads of a message stays in this session.
 
 1. **Promotions.** Work out steps 2 and 3 first: if step 2 stopped the
    pass, there is nothing more to do. Then search for
@@ -457,7 +464,17 @@ Engineer`, or one title in two places it doesn't tell apart), matches
 
    The line above is this step's own switch. Unless it reads exactly
    `**Deck step: on.**`, skip this step and say in the summary that the
-   deck step is off: a missing line or any other word counts as off. It is
+   deck step is off: a missing line or any other word counts as off.
+
+   **Step act: off.**
+
+   The line above chooses the deck's version, and also switches step 9's
+   deadlines (JOBMAIL-ACT). Unless it reads exactly `**Step act: on.**`,
+   write `some-ui.job-brief/2`: the six cards below without `highlights`
+   and `lowlights`, and the step's page as `portal` (the link, or null).
+   It is turned on, by a PR that changes this one line, once home keeps
+   `/3` and `some-ui.job-step/1`, and once I have installed a phone build
+   that reads them; until then home would refuse both. It is
    turned on, by a PR that changes this one line, once home keeps and serves
    `some-ui.job-brief/2` and records a `scheduled` answer; until then home
    would refuse a deck put here.
@@ -514,6 +531,22 @@ Engineer`, or one title in two places it doesn't tell apart), matches
       mailbox and home (C1988). Never a link that unsubscribes, changes my
       email settings or only shows the message in a browser; with no link
       to the step, `portal` is null. Nothing else of the message is written.
+
+      With the step act on, `/3`'s step has `act` instead of `portal`, how
+      "Do it" on the phone does the step (C2042):
+      `{"via":"link","url":"<that page>"}` when the step is done on a page;
+      `{"via":"reply","to","subject","body"}` when it is done by answering
+      the email (confirming a time they offered, accepting an offer,
+      sending my availability): `to` is the address the message came from
+      (its `Reply-To` when it has one), `subject` is the message's own with
+      `Re: ` before it (once), and `body` is a short reply, at most 1,500
+      characters, that does what the step asks and nothing more: a greeting
+      with no name, the answer, thanks, and no signature. Where the answer
+      is a choice only I can make (which of several times), the body names
+      what they offered and asks me to choose by leaving `[choose one]`
+      where the choice goes. Never a word of my résumé, no promise, no
+      figure about pay. With neither a page nor an address, `act` is null.
+
    2. **The job and the company.** With a fingerprint, take the company and
       title as the record names them: the pick in a digest whose
       fingerprint it is, else the application read from mail
@@ -534,9 +567,13 @@ Engineer`, or one title in two places it doesn't tell apart), matches
       evidence doesn't make: `fit-for` never names a `FORBIDDEN_TERMS` word,
       which `check` refuses; `fit-against` may, as something I lack.
    4. **Write** `<scratch>/job-brief-<outcomeId>.json`, with this session's
-      file-writing tool, never through a shell, with the six cards in order:
-      `step`, `job` (the title, and what the description asks), `company`,
-      `fit-for`, `fit-against`, and `suggestion`: `go` or `no-go` on going
+      file-writing tool, never through a shell, with the cards in order:
+      `step`, `job` (the title, and what the description asks), `company`
+      (what it does, its size and how it is doing), and, with the step act
+      on, `highlights` and `lowlights` (what speaks for and against the
+      company and the role, as the pages say: its funding, news, reviews,
+      the place and the pay; the owner, #3789: "some highlights,
+      lowlights"), then `fit-for`, `fit-against`, and `suggestion`: `go` or `no-go` on going
       through, with the reasons that decide it, a suggestion, not a ruling.
       Each card past the first is one to three points of at most 25 words,
       plain and first-person where it speaks of me. `outcome` is the
@@ -556,6 +593,72 @@ Engineer`, or one title in two places it doesn't tell apart), matches
       and only when I ask for one.
 
    A deck nothing could be put for stays owed, and a later day writes it.
+
+9. **Steps I answered or left** (JOBMAIL-ACT, #3789). After step 8, have
+   `<scratch>` hold what its "What is owed" sets up (set it up so, if step
+   8 was skipped), and fetch each `job-brief-…` item it listed, live and
+   archived, into `<scratch>/brief/` under its own name. Then, with today
+   in America/Los_Angeles:
+
+   ```sh
+   pnpm --filter @some-ui/job-desk steps <scratch> <today YYYY-MM-DD>
+   ```
+
+   It prints `trash`, `due` and `later`. Never add to either list or skip
+   one.
+
+   **A reply I let pass.** Each id in `trash` is a reply I said "not this
+   one" to on the phone (the owner, 2026-12-10: "I don't feel comfortable,
+   so actually you can go ahead and trash the email"). My answer is what
+   makes the pass sure of it, so this is the one reply that asks something
+   it trashes. Ask Gmail for that one message's labels by the id its name
+   carries, never its text: if it is in the inbox and not starred, trash
+   it; if it is in Trash, gone or starred, there is nothing to do. Nothing
+   is read or put, and nothing here is counted. A changed mind after the
+   trash is undone from Gmail's Trash, which keeps a message 30 days; the
+   pass never takes anything out of Trash.
+
+   **Deadlines.** With the step act off (step 8's second switch), skip
+   this and say in the summary that deadlines are off. Otherwise, for each
+   entry in `due`, a step I neither marked on the phone nor the pass
+   settled, whose day has passed (the owner, 2026-12-10: "if I haven't
+   confirmed in the APK that I've done it, that's the first gate … that
+   routine on the deadline will also look at the email to find if there
+   were such emails, and based on those two gates, you can confidently
+   make a declaration"):
+
+   1. Search my inbox, and only my inbox, for messages sent after the
+      entry's `sent`, from the company (by the sender's domain the deck's
+      reply came from, or the company's name), that show the step's side
+      effect: a booking or scheduling confirmation (`booking`), a calendar
+      invitation for it (`invite`), or a thanks for completing an
+      assessment, a form or what they asked (`completed`). Read only what
+      decides it; nothing of a message is written.
+   2. Settle it: a booking or invite is `scheduled`, with `on` the day it
+      is booked for, in America/Los_Angeles, when the message names one; a
+      completion is `done`; nothing found is `lapsed`. When what you read
+      fits none of these, or more than one step of the company could be
+      its side effect, write nothing: the step stays due and a later day
+      looks again. A message wrongly read could tell me a step lapsed that
+      I took.
+   3. Write `<scratch>/step-<outcomeId>.json` (`stepFileName`) with this
+      session's file-writing tool, one line of bare JSON, keys in this
+      order, `due` as `steps` printed it:
+
+      ```text
+      {"schema":"some-ui.job-step/1","id":"step-<outcomeId>","outcomeId":"<outcomeId>","due":"<due>","settled":"scheduled","on":"<the day>","evidence":"invite"}
+      ```
+
+      A `done` carries `"evidence":"completed"` and no `on`; a `lapsed`
+      carries neither.
+
+   4. Check it as step 6 checks a file, until it prints `[]`, and put it
+      once to `$JOBS_MAILBOX_URL/v1/outcome/items/<its name>`. `201` and
+      `200` mean it is kept; `409` means it was settled otherwise before,
+      and that one stands; anything else: don't retry, and the step stays
+      due.
+
+   A settlement never moves a message: what it found stays where it was.
 
 **In the summary,** by count only, never by subject, sender or company,
 and never in a way that says how many were rejections (C1896): whether
@@ -578,4 +681,8 @@ of that is rejections it couldn't pin to a job (C1896).
 Of step 8: whether it ran, was off or was skipped, and why; how many decks
 it put, how many couldn't be put, and how many wait for `later`, by count
 only: a deck asks a next step, never a rejection, so its count says nothing
-of them.
+of them. Of step 9's deadlines: whether they ran or were off; how many
+steps it settled, by how (scheduled, done, lapsed), how many it left due
+for being unsure, how many couldn't be put, and how many wait for `later`.
+Never a count of replies I let pass that it trashed: that is the phone's
+record, not the pass's.

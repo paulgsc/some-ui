@@ -201,6 +201,33 @@ const holding =
   }
 
 describe("exchangeJobs", () => {
+  it("passes over an event of a kind this phone doesn't know, never the whole record (JOBMAIL-ACT)", async () => {
+    const k = keeping(withLog)
+    const settled = {
+      id: "step-mail-1",
+      at: "2026-12-13T10:00:00Z",
+      type: "step-settled",
+      outcomeId: "mail-1",
+      due: "2026-12-12",
+      settled: "lapsed",
+      source: "mail",
+    }
+    const newer = {
+      id: "x-1",
+      at: "2026-12-13T10:00:00Z",
+      type: "newer",
+      source: "mail",
+    }
+    expect(await exchangeJobs(k, home(holding([newer, settled])).send)).toEqual(
+      {
+        kind: "synced",
+      }
+    )
+    const ids = k.state().log.map((e) => e.id)
+    expect(ids).toContain("step-mail-1")
+    expect(ids).not.toContain("x-1")
+  })
+
   it("sends each event home doesn't hold, once, and reads back only what home recorded itself for a phone with a log", async () => {
     const k = keeping(withLog)
     const h = home(holding())

@@ -1,0 +1,20 @@
+{
+  "id": "C2043",
+  "made": "2026-12-10",
+  "by": "claude",
+  "moves": "C1983",
+  "paths": [
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:apps/mailbox/src/folders.ts",
+    "some-ui:apps/www/src/lib/jobs/brief-words.ts"
+  ],
+  "chose": "The deck is `some-ui.job-brief/3`: eight cards, `highlights` and `lowlights` (the company's and the role's, as the pages say) after `company` and before the fit. /2 stays readable for good on the phone, the Worker and home (`stepOf`, `contentCards`), and the pass writes /2 until its step-act switch is on. The owner, verbatim, on #3789 (comment 7572802796): \"It reviews the job description, gives me like details about the company, some highlights, lowlights, and then it gives a good fit or not good fit\". The first deck the pass wrote (Bland.ai, 2026-12-10) had three upbeat company points and nothing against the company.",
+  "options": [
+    "two cards of their own (chosen)",
+    "a tone on each company point",
+    "fold lowlights into fit-against"
+  ],
+  "gray": "Fit-against is about the owner, not the company; whether a lowlight gets a card or a tag is a choice of shape the owner sees as cards.",
+  "undo": "Write /2 again in MAIL.md (turn the step-act switch off); /3 decks kept stay readable.",
+  "refs": ["#3789"]
+}

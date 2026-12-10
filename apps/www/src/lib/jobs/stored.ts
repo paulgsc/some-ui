@@ -40,6 +40,14 @@ const QUARANTINE_PREFIX = "some-ui:jobs:unreadable:"
 const VERSION = 1
 
 const Stamp = { id: z.string(), at: z.string() }
+/** A step settled from mail (JOBMAIL-ACT), as home records it. */
+const Settled = {
+  ...Stamp,
+  type: z.literal("step-settled"),
+  outcomeId: z.string(),
+  due: z.string(),
+  source: z.literal("mail"),
+}
 const PickRef = { day: z.string(), pickId: z.string(), fingerprint: z.string() }
 const Ids = z.array(z.string())
 const Answered = {
@@ -111,6 +119,20 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     note: z.string(),
     source: z.literal("mail"),
   }),
+  z.discriminatedUnion("settled", [
+    z.object({
+      ...Settled,
+      settled: z.literal("scheduled"),
+      on: z.string().optional(),
+      evidence: z.enum(["booking", "invite"]),
+    }),
+    z.object({
+      ...Settled,
+      settled: z.literal("done"),
+      evidence: z.literal("completed"),
+    }),
+    z.object({ ...Settled, settled: z.literal("lapsed") }),
+  ]),
   z.object({
     ...Stamp,
     type: z.literal("outcome-withdrawn"),

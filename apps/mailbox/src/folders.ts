@@ -20,6 +20,8 @@ import {
   APPLIED_NAME,
   OUTCOME_NAME,
   outcomeRefusal,
+  STEP_NAME,
+  stepRefusal,
   WAITING_NAME,
   waitingRefusal,
 } from "./outcome-shapes"
@@ -201,7 +203,8 @@ const FOLDERS: {
       {
         folder: "brief",
         name: JOB_BRIEF_NAME,
-        schema: "some-ui.job-brief/2",
+        // JOBMAIL-ACT: /3 adds highlights, lowlights and the step's act; /2 stays readable.
+        schema: ["some-ui.job-brief/3", "some-ui.job-brief/2"],
         refuses: jobBriefRefusal,
       },
     ],
@@ -336,7 +339,8 @@ const FOLDERS: {
     refuses: outcomeRefusal,
     // MB2: the rest of the family of jobs events read from mail (C1940),
     // each a file per message: an application a board's confirmation
-    // records, and a reply that waits but answers none the pass can name.
+    // records, and a reply that waits but answers none the pass can name;
+    // and one per step, what the owner's mail showed of a step past its day.
     also: [
       {
         folder: "outcome",
@@ -349,6 +353,13 @@ const FOLDERS: {
         name: WAITING_NAME,
         schema: "some-ui.job-waiting/1",
         refuses: waitingRefusal,
+      },
+      {
+        // JOBMAIL-ACT: a step the owner left owed past its day, settled from their mail.
+        folder: "outcome",
+        name: STEP_NAME,
+        schema: "some-ui.job-step/1",
+        refuses: stepRefusal,
       },
     ],
   },

@@ -6,27 +6,93 @@
  * is found by the reply's own id. Of several versions, the highest `-rN`
  * stands (`standingBriefs`), whatever order home served them in.
  */
-import type { JobBrief, NextStepKind } from "@some-ui/job-desk"
-import { standingBriefs } from "@some-ui/job-desk"
+import type {
+  JobBrief,
+  JobStep,
+  NextStepKind,
+  StepAct,
+  StepState,
+} from "@some-ui/job-desk"
+import { standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
 
 import type { Application } from "./course"
 import { applicationsOf, standingAnswers, standingOutcomes } from "./course"
 import type { JobEvent, JobsState } from "./model"
 
 type Answered = JobEvent & { type: "answered" }
+type Settled = JobEvent & { type: "step-settled" }
 
-/** A reply's deck, and my standing answer to it. */
+/**
+ * What the mail pass settled of each step I left owed past its day, by the
+ * reply's id (JOBMAIL-ACT): home records one per step, and the first stands.
+ */
+function settledSteps(state: JobsState): ReadonlyMap<string, Settled> {
+  const settled = new Map<string, Settled>()
+  for (const e of state.log) {
+    if (e.type === "step-settled" && !settled.has(e.outcomeId))
+      settled.set(e.outcomeId, e)
+  }
+  return settled
+}
+
+/** A settled event as job-desk's file, for `stepState`. */
+const asStep = (e: Settled): JobStep => {
+  const { type: _type, source: _source, at: _at, ...rest } = e
+  return { ...rest, schema: "some-ui.job-step/1" }
+}
+
+/** Where the step of the reply `outcomeId` stands: my answer over what mail showed. */
+function stateOf(
+  answer: Answered | undefined,
+  settled: Settled | undefined
+): StepState {
+  return stepState(
+    answer ?? null,
+    settled === undefined ? null : asStep(settled)
+  )
+}
+
+/** A reply's deck, my standing answer to it, and where its step stands. */
 export type BriefView = {
   readonly brief: JobBrief | null
   readonly answer: Answered | null
+  readonly step: StepState
 }
 
-/** The deck and answer for the reply recorded as `outcomeId`. */
+/** The deck, answer and step for the reply recorded as `outcomeId`. */
 export function briefView(state: JobsState, outcomeId: string): BriefView {
+  const answer = standingAnswers(state.log).get(outcomeId)
   return {
     brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
-    answer: standingAnswers(state.log).get(outcomeId) ?? null,
+    answer: answer ?? null,
+    step: stateOf(answer, settledSteps(state).get(outcomeId)),
   }
+}
+
+/**
+ * The one kind of step the reply `outcomeId` asks, from its deck alone, or
+ * null before a deck came: a card then names no kind rather than two (the
+ * owner, 2026-12-10: "it's either one thing or the other").
+ */
+export function stepKindOf(
+  state: JobsState,
+  outcomeId: string | null
+): NextStepKind | null {
+  if (outcomeId === null) return null
+  const brief = standingBriefs(state.briefs).get(outcomeId)
+  return brief === undefined ? null : stepOf(brief).kind
+}
+
+/**
+ * The `mailto:` link that opens my mail app with a ready reply (RFC 6068):
+ * addressed, with its subject and its body, line breaks as CRLF. The app
+ * opens it; nothing sends until I do.
+ */
+export function mailtoOf(act: StepAct & { via: "reply" }): string {
+  const encode = (text: string): string =>
+    encodeURIComponent(text.replace(/\r?\n/g, "\r\n"))
+  const to = encodeURIComponent(act.to).replace(/%40/g, "@")
+  return `mailto:${to}?subject=${encode(act.subject)}&body=${encode(act.body)}`
 }
 
 /**
@@ -102,8 +168,9 @@ function fingerprintOf(state: JobsState, outcomeId: string): string | null {
 }
 
 /**
- * Every step I scheduled (or said go to, before that was retired) and
- * haven't said is done, soonest day first and those with no day after, while
+ * Every step I scheduled (or said go to, before that was retired), or my
+ * mail showed booked while I said nothing (JOBMAIL-ACT), and haven't said is
+ * done, soonest day first and those with no day after, while
  * no other outcome of its application reached the record after the answer
  * (a later reply moves it on, or ends it); those in `held` stay whatever
  * came since, so a list on screen holds still (HS1). By place in the log,
@@ -118,8 +185,20 @@ export function booked(
   const place = new Map(state.log.map((e, i) => [e.id, i]))
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
-  return [...standingAnswers(state.log).values()]
-    .filter(goingThrough)
+  const answers = standingAnswers(state.log)
+  const going = [
+    ...[...answers.values()].filter(goingThrough).map((a) => ({
+      outcomeId: a.outcomeId,
+      id: a.id,
+      on: a.answer === "scheduled" ? (a.on ?? null) : null,
+    })),
+    ...[...settledSteps(state).values()].flatMap((e) =>
+      e.settled === "scheduled" && !answers.has(e.outcomeId)
+        ? [{ outcomeId: e.outcomeId, id: e.id, on: e.on ?? null }]
+        : []
+    ),
+  ]
+  return going
     .flatMap((a): ReadonlyArray<Booked> => {
       const fingerprint = fingerprintOf(state, a.outcomeId)
       const answeredAt = place.get(a.id) ?? 0
@@ -141,8 +220,8 @@ export function booked(
         {
           outcomeId: a.outcomeId,
           ...names,
-          kind: brief?.cards[0].kind ?? null,
-          on: a.answer === "scheduled" ? (a.on ?? null) : null,
+          kind: brief === null ? null : stepOf(brief).kind,
+          on: a.on,
           brief: brief !== null,
         },
       ]

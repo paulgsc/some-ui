@@ -70,9 +70,8 @@ const showEvery = (): void => {
 describe("Record's application cards", () => {
   it("while waiting, offers only the outcomes still ahead", async () => {
     await showRecord(["screen"])
-    expect(
-      screen.getByText(/A screen or an assessment waits on you\./)
-    ).toBeTruthy()
+    // No deck yet: one kind can't be told, so none is named (JOBMAIL-ACT).
+    expect(screen.getByText(/A next step waits on you\./)).toBeTruthy()
     expect(button("Interview")).toBeTruthy()
     expect(button("Screen")).toBeNull()
     // Recording a rejection by hand takes "Show every outcome" (C1896).

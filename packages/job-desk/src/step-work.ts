@@ -1,0 +1,109 @@
+import type { JobBrief, NextStepKind } from "./brief"
+import { standingBriefs, stepOf } from "./brief"
+import type { Owed, OwedInput } from "./brief-owed"
+import { waitingOf } from "./brief-owed"
+import { standingAnswers } from "./next-step"
+import { dueDay } from "./step"
+
+/**
+ * What the mail pass does about the steps I answered or left (MAIL.md step 7
+ * and "Deadlines", JOBMAIL-ACT), decided by code so the model only reads
+ * mail (as `owed` decides the decks).
+ *
+ * - `trash`: each reply I let pass on the phone (`no-go` standing), by its
+ *   `mail-<message id>`. The owner, 2026-12-10: "I don't feel comfortable,
+ *   so actually you can go ahead and trash the email." My answer is what
+ *   makes the pass sure, so it trashes nothing else; a reply I took back
+ *   (`withdrawals`) is left alone.
+ * - `due`: each step with a deck that I neither answered nor the pass
+ *   settled, whose day (`dueDay`) is before `today`, oldest first, at most
+ *   `MAX_DUE_PER_RUN`; `later` counts the rest.
+ */
+
+/** Policy: the most steps one run looks for in mail, so a backlog clears over a few days. */
+export const MAX_DUE_PER_RUN = 10
+
+export type Due = Pick<Owed, "outcomeId" | "fingerprint" | "company"> & {
+  readonly kind: NextStepKind
+  /** The day it fell due. */
+  readonly due: string
+  /** The reply's sent instant: the pass searches mail after it. */
+  readonly sent: string
+}
+
+export type StepWorkInput = OwedInput & {
+  /** The `brief` folder's decks, each under its name. */
+  readonly briefs: ReadonlyArray<{
+    readonly name: string
+    readonly file: JobBrief
+  }>
+  /** Today in America/Los_Angeles. */
+  readonly today: string
+}
+
+export function stepWork(input: StepWorkInput): {
+  readonly trash: ReadonlyArray<string>
+  readonly due: ReadonlyArray<Due>
+  readonly later: number
+} {
+  const withdrawn = new Set(
+    input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome))
+  )
+  const answers = standingAnswers(input.decisions.flatMap((d) => d.nextSteps))
+  const asked = new Set(
+    input.mail.flatMap((e) =>
+      e.schema === "some-ui.job-outcome/1" ||
+      e.schema === "some-ui.job-waiting/1"
+        ? [e.id]
+        : []
+    )
+  )
+  const trash = [...answers.values()]
+    .filter(
+      (a) =>
+        a.answer === "no-go" &&
+        asked.has(a.outcomeId) &&
+        !withdrawn.has(a.outcomeId)
+    )
+    .map((a) => a.outcomeId)
+    .sort()
+  const settled = new Set(
+    input.mail.flatMap((e) =>
+      e.schema === "some-ui.job-step/1" ? [e.outcomeId] : []
+    )
+  )
+  const decks = standingBriefs(input.briefs)
+  const all = waitingOf(input)
+    .filter((w) => !answers.has(w.outcomeId) && !settled.has(w.outcomeId))
+    .flatMap((w): ReadonlyArray<Due> => {
+      const deck = decks.get(w.outcomeId)
+      if (deck === undefined) return []
+      const due = dueDay(deck)
+      return due < input.today
+        ? [
+            {
+              outcomeId: w.outcomeId,
+              fingerprint: w.fingerprint,
+              company: w.company,
+              kind: stepOf(deck).kind,
+              due,
+              sent: w.sent,
+            },
+          ]
+        : []
+    })
+    .sort((a, b) =>
+      a.due === b.due
+        ? a.outcomeId < b.outcomeId
+          ? -1
+          : 1
+        : a.due < b.due
+          ? -1
+          : 1
+    )
+  return {
+    trash,
+    due: all.slice(0, MAX_DUE_PER_RUN),
+    later: Math.max(0, all.length - MAX_DUE_PER_RUN),
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "C2046",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": ["some-ui:apps/www/src/lib/jobs/home.ts"],
+  "chose": "The phone reads home's jobs record one event at a time: an event of a kind this build doesn't know is passed over and reported by count, never the whole record with it. Before, one unknown type made every read of the record fail, so a newer home could break an older phone. The coordinator's brief for JOBMAIL-ACT: \"a phone change reaching an older home must not break any list it reads.\"",
+  "options": [
+    "pass over the unknown event and report it (chosen)",
+    "keep the strict read and order releases so home never serves first",
+    "home asks which kinds a phone reads"
+  ],
+  "gray": "Passing over an event hides it from the owner until the phone is updated; failing the read hides everything.",
+  "undo": "Read `events` with `z.array(EventSchema)` again in home.ts.",
+  "refs": ["#3789"]
+}

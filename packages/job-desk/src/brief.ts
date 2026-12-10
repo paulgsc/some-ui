@@ -15,7 +15,8 @@ import type { WaitingOutcome } from "./waiting"
 import { WAITING_OUTCOMES } from "./waiting"
 
 /**
- * `some-ui.job-brief/2` (JOBMAIL-STEP, #3789): the deck the mail pass
+ * `some-ui.job-brief/3` (JOBMAIL-ACT, #3789), and `/2` before it
+ * (JOBMAIL-STEP): the deck the mail pass
  * (MAIL.md) writes when a reply asks me for a next step, for the phone to
  * show one card a page. The owner, 2026-12-09: by the time a reply comes "I
  * don't remember the company, I don't remember the job I applied to", so
@@ -26,11 +27,14 @@ import { WAITING_OUTCOMES } from "./waiting"
  *
  * 1. `step`: the next step itself, as facts only: its kind, from a closed set
  *    with a template of words for each on the phone (`NEXT_STEP_KINDS`), by
- *    when, how long, and the link to their portal.
+ *    when, how long, and how "Do it" does it (`StepActSchema`: their page,
+ *    or a reply ready in my mail app; /2 had only the page, `portal`).
  * 2. `job`: the job I applied to, the title and what the description said.
  * 3. `company`: the company.
- * 4. `fit-for` and 5. `fit-against`: why I fit, and why I might not.
- * 6. `suggestion`: go or no-go on going through, and why.
+ * 4. `highlights` and 5. `lowlights`: what speaks for and against the
+ *    company and the role (/3 only).
+ * 6. `fit-for` and 7. `fit-against`: why I fit, and why I might not.
+ * 8. `suggestion`: go or no-go on going through, and why.
  *
  * Every card past the first is at most `MAX_POINTS` points of at most
  * `MAX_POINT_WORDS` words (C1972), and every point cites where it came from:
@@ -41,12 +45,16 @@ import { WAITING_OUTCOMES } from "./waiting"
  * mail pass puts it in the mailbox's `brief` folder as
  * `job-brief-<outcomeId>.json`, `-r<n>` on for a correction, never over an
  * earlier one (`briefFileName`). Home keeps it and the phone reads it from
- * home. The Worker (`apps/mailbox/src/brief-shapes.ts`) and home mirror this
- * shape by hand. `/1` (a six-card company brief, or a prep plan) is retired
- * whole: its pass never ran, so no file of it exists.
+ * home. The Worker (`apps/mailbox/src/brief-shapes.ts`) and home mirror both
+ * versions by hand, never stricter than the phone. `/1` (a six-card company
+ * brief, or a prep plan) is retired whole: its pass never ran, so no file of
+ * it exists. A /2 deck stays readable for good (`stepOf`, `contentCards`).
  */
 
-export const BRIEF_SCHEMA = "some-ui.job-brief/2"
+/** The version the mail pass writes once its step switch is on (MAIL.md step 8). */
+export const BRIEF_SCHEMA = "some-ui.job-brief/3"
+/** The version it writes until then, and every deck kept before: read for good. */
+export const BRIEF_SCHEMA_2 = "some-ui.job-brief/2"
 
 /** Policy (C1972): what a card holds, so it reads as a bite. */
 export const MAX_POINTS = 3
@@ -60,15 +68,27 @@ const MAX_EVIDENCE = 120
 /** The longest a next step may say it takes, in minutes: a working day. */
 export const MAX_STEP_MINUTES = 480
 
-/** The deck's cards, in the order the phone shows them. */
+/**
+ * The deck's cards, in the order the phone shows them (/3). `highlights` and
+ * `lowlights` are the company's and the role's, not mine: the owner, on
+ * #3789, "details about the company, some highlights, lowlights, and then it
+ * gives a good fit or not good fit". A /2 deck has every card but those two.
+ */
 export const BRIEF_CARDS = [
   "step",
   "job",
   "company",
+  "highlights",
+  "lowlights",
   "fit-for",
   "fit-against",
   "suggestion",
 ] as const
+
+/** The longest subject a ready reply carries. */
+export const MAX_REPLY_SUBJECT = 200
+/** The longest body a ready reply carries, so its mail link opens on any phone. */
+export const MAX_REPLY_BODY = 1_500
 
 /**
  * What a reply asks me to do next. Each has a template of words on the
@@ -130,8 +150,50 @@ const PointSchema = z.strictObject({
 
 const pointsOf = z.array(PointSchema).min(1).max(MAX_POINTS)
 
-/** Card 1: the next step, as facts. Its words are the phone's, by `kind`. */
+/**
+ * How "Do it" does the step (JOBMAIL-ACT): one of two, read from the message,
+ * whatever its kind (a phone screen may be a booking page or a reply that
+ * confirms a time).
+ *
+ * - `link`: open the employer's page (a booking page, the assessment, their
+ *   portal), as the message gives it (C1988).
+ * - `reply`: open my mail app with a reply already addressed and written,
+ *   for me to check and send (the owner chose "App opens a ready reply"). The
+ *   pass never sends or drafts it. `to` is the address the reply came from,
+ *   `subject` the reply's own with `Re: `, and `body` what answers the step,
+ *   with no signature. Only the mailbox and home hold it: it is my own mail.
+ */
+const StepActSchema = z.discriminatedUnion("via", [
+  z.strictObject({ via: z.literal("link"), url: HttpsUrlSchema.max(MAX_URL) }),
+  z.strictObject({
+    via: z.literal("reply"),
+    to: z.email().max(254),
+    subject: lineOf(MAX_REPLY_SUBJECT),
+    body: z
+      .string()
+      .min(1)
+      .max(MAX_REPLY_BODY)
+      // eslint-disable-next-line no-control-regex -- line breaks only, as a mail body holds them
+      .regex(/^[^\u0000-\u0009\u000b-\u001f\u007f-\u009f]+$/u),
+  }),
+])
+
+export type StepAct = z.infer<typeof StepActSchema>
+
+/** Card 1 of /3: the next step, as facts, and how "Do it" does it. */
 const StepSchema = z.strictObject({
+  card: z.literal("step"),
+  kind: z.enum(NEXT_STEP_KINDS),
+  /** The day they ask it by, or the day it is set for; null when they named none. */
+  by: z.iso.date().nullable(),
+  /** How long they say it takes, in minutes; null when they didn't say. */
+  minutes: z.int().min(1).max(MAX_STEP_MINUTES).nullable(),
+  /** How it is done from the app; null when the message gives neither a page nor an address. */
+  act: StepActSchema.nullable(),
+})
+
+/** Card 1 of /2: the same facts, with only a page to open. */
+const StepSchema2 = z.strictObject({
   card: z.literal("step"),
   kind: z.enum(NEXT_STEP_KINDS),
   /** The day they ask it by, or the day it is set for; null when they named none. */
@@ -145,6 +207,14 @@ const StepSchema = z.strictObject({
 const JobSchema = z.strictObject({ card: z.literal("job"), points: pointsOf })
 const CompanySchema = z.strictObject({
   card: z.literal("company"),
+  points: pointsOf,
+})
+const HighlightsSchema = z.strictObject({
+  card: z.literal("highlights"),
+  points: pointsOf,
+})
+const LowlightsSchema = z.strictObject({
+  card: z.literal("lowlights"),
   points: pointsOf,
 })
 const FitForSchema = z.strictObject({
@@ -161,9 +231,21 @@ const SuggestionSchema = z.strictObject({
   points: pointsOf,
 })
 
-/** The six cards, each where `BRIEF_CARDS` puts it, so a seventh or a swap does not parse. */
+/** The eight cards, each where `BRIEF_CARDS` puts it, so a ninth or a swap does not parse. */
 const BriefCardsSchema = z.tuple([
   StepSchema,
+  JobSchema,
+  CompanySchema,
+  HighlightsSchema,
+  LowlightsSchema,
+  FitForSchema,
+  FitAgainstSchema,
+  SuggestionSchema,
+])
+
+/** /2's six cards: no highlights or lowlights, and a step with only a page. */
+const BriefCardsSchema2 = z.tuple([
+  StepSchema2,
   JobSchema,
   CompanySchema,
   FitForSchema,
@@ -171,8 +253,7 @@ const BriefCardsSchema = z.tuple([
   SuggestionSchema,
 ])
 
-export const JobBriefSchema = z.strictObject({
-  schema: z.literal(BRIEF_SCHEMA),
+const briefBase = {
   /** The reply that asks the next step, by its event id: what the deck answers. */
   outcomeId: EventIdSchema,
   /** The application, as the record names it; null for a reply no application was matched to. */
@@ -184,11 +265,54 @@ export const JobBriefSchema = z.strictObject({
   company: AppliedPartSchema,
   /** Null when neither the reply nor the application named one. */
   role: AppliedPartSchema.nullable(),
-  cards: BriefCardsSchema,
-})
+}
+
+/** Each version a deck may be, told apart by `schema`; the phone and home read both. */
+export const JobBriefSchema = z.discriminatedUnion("schema", [
+  z.strictObject({
+    schema: z.literal(BRIEF_SCHEMA),
+    ...briefBase,
+    cards: BriefCardsSchema,
+  }),
+  z.strictObject({
+    schema: z.literal(BRIEF_SCHEMA_2),
+    ...briefBase,
+    cards: BriefCardsSchema2,
+  }),
+])
 
 export type JobBrief = z.infer<typeof JobBriefSchema>
-export type StepCard = JobBrief["cards"][0]
+
+/** A deck's step, the same whatever its version. */
+export type Step = {
+  readonly kind: NextStepKind
+  readonly by: string | null
+  readonly minutes: number | null
+  readonly act: StepAct | null
+}
+
+/** The step a deck asks: a /2 page reads as a link, and no page as no act. */
+export function stepOf(brief: JobBrief): Step {
+  if (brief.schema === BRIEF_SCHEMA) {
+    const { kind, by, minutes, act } = brief.cards[0]
+    return { kind, by, minutes, act }
+  }
+  const { kind, by, minutes, portal } = brief.cards[0]
+  return {
+    kind,
+    by,
+    minutes,
+    act: portal === null ? null : { via: "link", url: portal },
+  }
+}
+
+/** Every card past the step, in the order the phone shows them. */
+export type ContentCard = Exclude<JobBrief["cards"][number], { card: "step" }>
+
+export function contentCards(brief: JobBrief): ReadonlyArray<ContentCard> {
+  const [, ...cards] = brief.cards
+  return cards
+}
 
 export function parseJobBrief(raw: string): Parsed<JobBrief> {
   return parseWith(JobBriefSchema, "a next step's brief", raw)

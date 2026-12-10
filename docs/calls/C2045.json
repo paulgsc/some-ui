@@ -1,0 +1,21 @@
+{
+  "id": "C2045",
+  "made": "2026-12-10",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/step.ts",
+    "some-ui:packages/job-desk/src/step-work.ts",
+    "some-ui:packages/job-desk/src/mail.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts"
+  ],
+  "chose": "A step I left owed past its day is settled by the mail pass on the owner's two gates: my answer on the phone first, then my mail (a booking, an invite, or a thanks for completing). It is written as `some-ui.job-step/1`, a member of the family of mail events named `step-<outcomeId>` (one per step, not per message), which home records as a `step-settled` event. A step with no day falls due `STEP_DUE_DAYS` (14) after its deck, and a run settles at most `MAX_DUE_PER_RUN` (10), both policy. When mail fits none or several, the pass writes nothing and the step stays due. Behind the step-act switch, off until home keeps the files and the owner runs a phone build that reads them. The owner, verbatim, on #3789 (comment 7572908414): \"based on those two gates, you can confidently make a declaration.\"",
+  "options": [
+    "a mail-family member, one per step, behind a switch (chosen)",
+    "an `answered` event written by the pass",
+    "a field on the deck, rewritten as a revision"
+  ],
+  "gray": "The pass's settlement must stay apart from the owner's own answers (telemetry about the owner's practice, #3802), and how long a step with no named day waits is a preference.",
+  "undo": "Leave MAIL.md's step-act switch off; settled files kept stay readable.",
+  "refs": ["#3789"]
+}

@@ -9,13 +9,19 @@ import type {
   BriefCardKind,
   NextStepKind,
   NextStepReason,
+  StepAct,
 } from "@some-ui/job-desk"
 
-/** A kind of step: its name, what they ask, and what going through means. */
+/**
+ * A kind of step: its name, what they ask, and how a card that waits says
+ * it, one kind and never two (the owner, 2026-12-10: "we can't have
+ * Schrodinger's cat here").
+ */
 type StepWords = {
   readonly name: string
   readonly asks: string
-  readonly through: string
+  /** After the company's name, on a reply that waits: "Acme asked for a phone screen". */
+  readonly asked: string
 }
 
 /** The template for each kind of next step: the deck's first card. */
@@ -23,33 +29,32 @@ const STEP: Readonly<Record<NextStepKind, StepWords>> = {
   "phone-screen": {
     name: "A phone screen",
     asks: "They’d like a first call with you.",
-    through: "Book a time on their page, then say here when it is.",
+    asked: "asked for a phone screen",
   },
   assessment: {
     name: "An assessment",
     asks: "They’d like you to take a test or a take-home.",
-    through:
-      "Take it on their page and say here it’s done, or set a day for it.",
+    asked: "asked you to take an assessment",
   },
   interview: {
     name: "An interview",
     asks: "They’d like to set up an interview.",
-    through: "Book it on their page, then say here when it is.",
+    asked: "asked for an interview",
   },
   form: {
     name: "Something to send",
     asks: "They’re asking for a form, answers, documents or your availability.",
-    through: "Send it on their page or by email, then say here it’s done.",
+    asked: "asked you to send something",
   },
   offer: {
     name: "An offer",
     asks: "They’ve offered you the job.",
-    through: "Answer it on their page or by email, then say here it’s done.",
+    asked: "made you an offer",
   },
   reply: {
     name: "A reply",
     asks: "Someone wrote back and is waiting on your answer.",
-    through: "Write back on their page or by email, then say here it’s done.",
+    asked: "wrote back and waits on your answer",
   },
 }
 
@@ -65,6 +70,8 @@ export const BRIEF_WORDS = {
     step: "What they’re asking",
     job: "The job",
     company: "The company",
+    highlights: "Highlights",
+    lowlights: "Lowlights",
     "fit-for": "Why you fit",
     "fit-against": "Why you might not",
     suggestion: "Go through, or not",
@@ -74,10 +81,19 @@ export const BRIEF_WORDS = {
   /** Their day: when it's due, or when it's set for, which the reply may not tell apart. */
   by: (day: string): string => `Their date: ${formatDay(day)}`,
   minutes: (n: number): string => `About ${String(n)} minutes`,
-  /** The way out to their page, where the step is done. */
-  portal: "Open their page",
-  noPortal:
-    "No page to open: answer them by email, then say here what you did.",
+  /** "Do it": how the step is done from here, by how the reply asks it (JOBMAIL-ACT). */
+  doIt: {
+    link: "Do it on their page",
+    reply: "Open your reply",
+  } satisfies Record<StepAct["via"], string>,
+  /** Under "Do it", what happens and what's left to me. */
+  through: {
+    link: "It opens their page. Then say here what you did.",
+    reply:
+      "It opens your mail app with the reply written and addressed. Check it, send it, then say here what you did.",
+  } satisfies Record<StepAct["via"], string>,
+  noAct:
+    "Nothing to open from here: answer them by email, then say here what you did.",
   /** The deck's own suggestion, on its last card. */
   suggests: {
     go: "It suggests going through.",
@@ -118,7 +134,14 @@ export const BRIEF_WORDS = {
     go: "You said you’d go through.",
     done: "You said it’s done.",
     "no-go": (reason: NextStepReason): string =>
-      `You let this one pass: ${REASON_LOWER[reason]}.`,
+      `You let this one pass: ${REASON_LOWER[reason]}. Its email goes to the trash on the next mail pass.`,
+    /** What my mail showed, when I hadn't said (JOBMAIL-ACT). */
+    mailScheduled: (on: string | null): string =>
+      on === null
+        ? "Your mail shows it’s booked."
+        : `Your mail shows it’s booked for ${formatDay(on)}.`,
+    mailDone: "Your mail shows it’s done.",
+    lapsed: "Its day passed, and nothing in your mail shows it was done.",
   },
   /** Answering again is kept too, and the newest answer stands. */
   changeMind: "Change your answer",
