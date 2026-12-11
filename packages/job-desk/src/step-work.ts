@@ -23,7 +23,7 @@ import { dueDay, stepState } from "./step"
  *   whose day (`dueDay`) is before `today`, oldest first, at most
  *   `MAX_DUE_PER_RUN`; `later` counts the rest.
  * - `booked`: each step with a deck, not replaced, declined or lapsed, until
- *   `BOOKED_DAYS` after its day (or the later day I set it for): a message
+ *   `BOOKED_DAYS` after its day (or the later day it is set for): a message
  *   confirming or reminding of its booking is evidence for it, never a
  *   reply that waits (#3843). `settle` says whether the pass writes that
  *   evidence (`signalMay`: owed, or scheduled by me, and not settled by
