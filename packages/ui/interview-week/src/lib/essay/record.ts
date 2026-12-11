@@ -25,6 +25,8 @@ const TakeRecord = {
 }
 
 const WeekRecordSchema = z.object({
+  // A week's only: a real step's session has no essay (#3844), so its record,
+  // which home lists beside the weeks, is left out here.
   week: z.string().regex(WEEK_ID),
   opens: Instant,
   due: Instant,
