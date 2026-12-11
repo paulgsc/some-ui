@@ -1,4 +1,4 @@
-import { signalMay } from "@some-ui/core-utils"
+import { addDays, signalMay } from "@some-ui/core-utils"
 
 import type { JobBrief, NextStepKind } from "./brief"
 import { standingBriefs, stepOf } from "./brief"
@@ -22,15 +22,21 @@ import { dueDay, stepState } from "./step"
  *   settled, and no later reply or outcome of its application replaced,
  *   whose day (`dueDay`) is before `today`, oldest first, at most
  *   `MAX_DUE_PER_RUN`; `later` counts the rest.
- * - `booked`: each step with a deck, not replaced, that is owed or
- *   scheduled, whatever its day: a message confirming its booking is
- *   evidence for it, never a reply that waits (#3843, `signalMay`). `settle`
- *   says whether the pass writes that evidence (the pass hasn't settled it
- *   yet); either way the message is no new step.
+ * - `booked`: each step with a deck, not replaced or declined, until
+ *   `BOOKED_DAYS` after its day (or the later day it is set for): a message
+ *   confirming or reminding of its booking is evidence for it, never a
+ *   reply that waits (#3843). `settle` says whether the pass writes that
+ *   evidence (`signalMay`: owed, or scheduled by me, and not settled by
+ *   mail yet); otherwise the message is only left. A reply with no deck yet
+ *   (one `owed` put off) is not here, so its confirmation can still read as
+ *   a reply: the honest limit until its deck comes.
  */
 
 /** Policy: the most steps one run looks for in mail, so a backlog clears over a few days. */
 export const MAX_DUE_PER_RUN = 10
+
+/** Policy (C771): how long after its day a step's confirmations are still looked for. */
+export const BOOKED_DAYS = 14
 
 export type Due = Pick<Owed, "outcomeId" | "fingerprint" | "company"> & {
   readonly kind: NextStepKind
@@ -132,7 +138,11 @@ export function stepWork(input: StepWorkInput): {
       due,
       sent: w.sent,
     }
-    return [{ step, state: state.state, may }]
+    const last =
+      state.state === "scheduled" && state.on !== null && state.on > due
+        ? state.on
+        : due
+    return [{ step, state: state.state, may, last }]
   })
   const all = open
     .flatMap(({ step, may }) => (may.includes("lapsed") ? [step] : []))
@@ -145,11 +155,12 @@ export function stepWork(input: StepWorkInput): {
           ? -1
           : 1
     )
+  const since = addDays(input.today, -BOOKED_DAYS)
   const booked = open.flatMap(
-    ({ step, state, may }): ReadonlyArray<Booked> =>
-      state === "owed" || state === "scheduled"
-        ? [{ ...step, settle: may.includes("scheduled") }]
-        : []
+    ({ step, state, may, last }): ReadonlyArray<Booked> =>
+      state === "declined" || last < since
+        ? []
+        : [{ ...step, settle: may.includes("scheduled") }]
   )
   return {
     trash,

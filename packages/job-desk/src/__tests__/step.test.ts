@@ -14,7 +14,7 @@ import {
   stepFileName,
   stepState,
 } from "@job-desk/step"
-import { MAX_DUE_PER_RUN, stepWork } from "@job-desk/step-work"
+import { BOOKED_DAYS, MAX_DUE_PER_RUN, stepWork } from "@job-desk/step-work"
 import { describe, expect, it } from "vitest"
 
 const FP = "acme|data analyst|remote"
@@ -440,6 +440,8 @@ describe("what the mail pass does about my steps", () => {
     )
     expect(work.booked.map((b) => [b.outcomeId, b.settle])).toEqual([
       ["mail-1", true],
+      // Done: a reminder of it is left.
+      ["mail-2", false],
       ["mail-4", false],
       ["mail-5", true],
       ["mail-6", true],
@@ -449,5 +451,49 @@ describe("what the mail pass does about my steps", () => {
       kind: "assessment",
     })
     expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-6"])
+  })
+
+  it("keeps a step I took or mail lapsed booked, only to leave its confirmations, until BOOKED_DAYS past", () => {
+    const work = stepWork(
+      input({
+        mail: [
+          outcome("mail-1"),
+          outcome("mail-2"),
+          outcome("mail-3"),
+          outcome("mail-4"),
+          settled("mail-1", { settled: "lapsed" }),
+        ],
+        decisions: [
+          decisions({
+            nextSteps: [
+              answer("mail-2", { answer: "done" }),
+              answer("mail-3", { answer: "scheduled", on: "2026-12-20" }),
+              answer("mail-4", { answer: "no-go", reason: "company" }),
+            ],
+          }),
+        ],
+        briefs: [
+          held(deck("mail-1", "2026-12-05")),
+          held(deck("mail-2", "2026-12-05")),
+          // Its day is long past, but the day I set it for is not.
+          held(deck("mail-3", "2026-11-01")),
+          held(deck("mail-4", "2026-12-20")),
+        ],
+      })
+    )
+    expect(work.booked.map((b) => [b.outcomeId, b.settle])).toEqual([
+      ["mail-1", false],
+      ["mail-2", false],
+      ["mail-3", true],
+    ])
+    const later = stepWork(
+      input({
+        mail: [outcome("mail-1"), settled("mail-1", { settled: "lapsed" })],
+        briefs: [held(deck("mail-1", "2026-11-25"))],
+        today: "2026-12-10",
+      })
+    )
+    expect(BOOKED_DAYS).toBe(14)
+    expect(later.booked).toEqual([])
   })
 })

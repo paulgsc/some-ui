@@ -302,8 +302,9 @@ fingerprint must be "…"`); write that in, and check again.
    `<scratch>` up as step 8's "What is owed" says, from what step 2
    fetched and step 3 kept, fetch the live decks into `<scratch>/brief/`
    as step 9 says, and run `steps` as step 9 does. Keep its `booked`: each
-   step I scheduled, or still owe, that nothing replaced, whatever its
-   day. Never add to it or skip one. For each, also search the inbox for
+   step of mine that nothing replaced and I didn't turn down, until a
+   while after its day. Its `trash` and `due` are step 9's: do nothing
+   with them here. Never add to it or skip one. For each, also search the inbox for
    mail since its `sent` day by its company's distinctive word (the
    fingerprint's first part, or its `company`), as above, and add the
    results to those gathered.
