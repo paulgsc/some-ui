@@ -529,11 +529,15 @@ export function prepare(input: {
   readonly rehearsals?: ReadonlyArray<Rehearsal>
 }): Prepared {
   const weeks: Array<InterviewWeek> = []
+  // Steps' sessions already written: only what the next step's session asks
+  // rotates past them, never the week.
+  const sessions: Array<InterviewWeek> = []
   const unread: Array<{ name: string; why: string }> = []
   for (const file of input.brief) {
-    if (!WEEK_FILE.test(file.name)) continue
+    const step = STEP_FILE.test(file.name)
+    if (!WEEK_FILE.test(file.name) && !step) continue
     const read = readWeek(file.body)
-    if (read.ok) weeks.push(read.week)
+    if (read.ok) (step ? sessions : weeks).push(read.week)
     else unread.push({ name: file.name, why: read.problems.join("; ") })
   }
   weeks.sort((a, b) => a.id.localeCompare(b.id))
@@ -554,11 +558,13 @@ export function prepare(input: {
       ],
     }
   }
+  const stepsAsked = askedIn([...weeks, ...sessions])
+  if (next !== null) spent([...next.questions], stepsAsked)
   const steps = stepSlots({
     rehearsals: input.rehearsals ?? [],
     now: input.now,
     corpus: input.corpus,
-    asked: askedIn(weeks),
+    asked: stepsAsked,
   })
   return {
     bundle: {

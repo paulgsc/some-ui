@@ -388,7 +388,7 @@ export const INTERVIEW_WORDS = {
      * opening (RR30): home couldn't be asked, or didn't answer.
      */
     unheard: (at: string): string =>
-      `Your send from ${weekday(at)} ${clock(at)} is shown below. This phone hasn't read home's record of the week, so it can't say what counted.`,
+      `Your send from ${weekday(at)} ${clock(at)} is shown below. This phone hasn't read home's record of it, so it can't say what counted.`,
     /**
      * Home's record names a send this phone didn't keep (another device's);
      * `mine`, this phone's own last send, shown below, if it kept one.

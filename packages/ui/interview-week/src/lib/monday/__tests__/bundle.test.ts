@@ -255,6 +255,20 @@ describe("a real step's choices (#3844)", () => {
     expect(calls[0]).not.toBe(calls[1])
   })
 
+  it("asks a step about another call than the week written in the same run", () => {
+    const { bundle } = prepare({
+      now: MONDAY,
+      commit: COMMIT,
+      brief: [],
+      corpus,
+      rehearsals: [rehearsal("mail-1", "interview", "2026-11-18")],
+    })
+    const week = bundle.next?.questions.find((q) => q.family === "decision")
+    const step = bundle.steps[0]?.questions.find((q) => q.family === "decision")
+    expect(week?.call?.id).toBeDefined()
+    expect(step?.call?.id).not.toBe(week?.call?.id)
+  })
+
   it("names no body of work when nothing is owed", () => {
     const { bundle } = prepare({
       now: MONDAY,
