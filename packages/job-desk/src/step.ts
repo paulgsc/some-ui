@@ -20,12 +20,16 @@ import { EventIdSchema, parseWith, type Parsed } from "./shared"
  *
  * What I say on the phone (`answered`, `./next-step`) always stands over
  * what the mail pass settles, in whatever order they come: a changed mind is
- * a later answer. The pass settles only a step still owed once its day has
- * passed (`stepsDue`, MAIL.md "Deadlines"), on two gates in the owner's
+ * a later answer. The pass rules on a step only once its day has passed
+ * and it is still owed (`stepWork`'s `due`, MAIL.md "Deadlines"), on two
+ * gates in the owner's
  * words: first, whether I marked it on the phone; then whether my mail shows
  * its side effect ("email reply confirming that I set up the appointment or
  * I did the assessment"). A booking or an invite is the step booked, a
  * "thanks for completing" is the step done, and nothing found is lapsed.
+ * Before then, and on a step I scheduled, a booking's confirmation is
+ * evidence too, settling it as booked (`stepWork`'s `booked`, #3843), so
+ * it never reads as a new step.
  */
 
 export const STEP_SCHEMA = "some-ui.job-step/1"

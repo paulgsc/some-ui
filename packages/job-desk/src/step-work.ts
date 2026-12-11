@@ -1,13 +1,16 @@
+import { signalMay } from "@some-ui/core-utils"
+
 import type { JobBrief, NextStepKind } from "./brief"
 import { standingBriefs, stepOf } from "./brief"
 import type { Owed, OwedInput } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
-import { dueDay } from "./step"
+import type { JobStep } from "./step"
+import { dueDay, stepState } from "./step"
 
 /**
- * What the mail pass does about the steps I answered or left (MAIL.md step 7
- * and "Deadlines", JOBMAIL-ACT), decided by code so the model only reads
+ * What the mail pass does about the steps I answered or left (MAIL.md steps
+ * 4 and 9, JOBMAIL-ACT), decided by code so the model only reads
  * mail (as `owed` decides the decks).
  *
  * - `trash`: each reply I let pass on the phone (`no-go` standing), by its
@@ -19,6 +22,11 @@ import { dueDay } from "./step"
  *   settled, and no later reply or outcome of its application replaced,
  *   whose day (`dueDay`) is before `today`, oldest first, at most
  *   `MAX_DUE_PER_RUN`; `later` counts the rest.
+ * - `booked`: each step with a deck, not replaced, that is owed or
+ *   scheduled, whatever its day: a message confirming its booking is
+ *   evidence for it, never a reply that waits (#3843, `signalMay`). `settle`
+ *   says whether the pass writes that evidence (the pass hasn't settled it
+ *   yet); either way the message is no new step.
  */
 
 /** Policy: the most steps one run looks for in mail, so a backlog clears over a few days. */
@@ -30,6 +38,12 @@ export type Due = Pick<Owed, "outcomeId" | "fingerprint" | "company"> & {
   readonly due: string
   /** The reply's sent instant: the pass searches mail after it. */
   readonly sent: string
+}
+
+/** A step a confirmation could be for, by its reply, oldest first. */
+export type Booked = Due & {
+  /** Whether a confirmation found is written as its settlement. */
+  readonly settle: boolean
 }
 
 export type StepWorkInput = OwedInput & {
@@ -46,6 +60,7 @@ export function stepWork(input: StepWorkInput): {
   readonly trash: ReadonlyArray<string>
   readonly due: ReadonlyArray<Due>
   readonly later: number
+  readonly booked: ReadonlyArray<Booked>
 } {
   const withdrawn = new Set(
     input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome))
@@ -68,11 +83,12 @@ export function stepWork(input: StepWorkInput): {
     )
     .map((a) => a.outcomeId)
     .sort()
-  const settled = new Set(
-    input.mail.flatMap((e) =>
-      e.schema === "some-ui.job-step/1" ? [e.outcomeId] : []
-    )
-  )
+  // The first settlement of a step stands, as home keeps it.
+  const settled = new Map<string, JobStep>()
+  for (const e of input.mail) {
+    if (e.schema === "some-ui.job-step/1" && !settled.has(e.outcomeId))
+      settled.set(e.outcomeId, e)
+  }
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
   // A later reply, or an outcome recorded on the phone that moves the
@@ -97,28 +113,29 @@ export function stepWork(input: StepWorkInput): {
             !withdrawn.has(o.id)
         )
       ))
-  const all = steps
-    .filter(
-      (w) =>
-        !answers.has(w.outcomeId) && !settled.has(w.outcomeId) && !replaced(w)
+  // What the signal may still say of each step with a deck that nothing
+  // replaced: a verdict past its day (`due`), a booking any day (`booked`).
+  const open = steps.flatMap((w) => {
+    const deck = decks.get(w.outcomeId)
+    if (deck === undefined || replaced(w)) return []
+    const due = dueDay(deck)
+    const state = stepState(
+      answers.get(w.outcomeId) ?? null,
+      settled.get(w.outcomeId) ?? null
     )
-    .flatMap((w): ReadonlyArray<Due> => {
-      const deck = decks.get(w.outcomeId)
-      if (deck === undefined) return []
-      const due = dueDay(deck)
-      return due < input.today
-        ? [
-            {
-              outcomeId: w.outcomeId,
-              fingerprint: w.fingerprint,
-              company: w.company,
-              kind: stepOf(deck).kind,
-              due,
-              sent: w.sent,
-            },
-          ]
-        : []
-    })
+    const may = signalMay(state, settled.has(w.outcomeId), due < input.today)
+    const step: Due = {
+      outcomeId: w.outcomeId,
+      fingerprint: w.fingerprint,
+      company: w.company,
+      kind: stepOf(deck).kind,
+      due,
+      sent: w.sent,
+    }
+    return [{ step, state: state.state, may }]
+  })
+  const all = open
+    .flatMap(({ step, may }) => (may.includes("lapsed") ? [step] : []))
     .sort((a, b) =>
       a.due === b.due
         ? a.outcomeId < b.outcomeId
@@ -128,9 +145,16 @@ export function stepWork(input: StepWorkInput): {
           ? -1
           : 1
     )
+  const booked = open.flatMap(
+    ({ step, state, may }): ReadonlyArray<Booked> =>
+      state === "owed" || state === "scheduled"
+        ? [{ ...step, settle: may.includes("scheduled") }]
+        : []
+  )
   return {
     trash,
     due: all.slice(0, MAX_DUE_PER_RUN),
     later: Math.max(0, all.length - MAX_DUE_PER_RUN),
+    booked,
   }
 }

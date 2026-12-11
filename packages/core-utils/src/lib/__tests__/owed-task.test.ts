@@ -1,4 +1,9 @@
-import { mailtoOf, taskDueDay, taskState } from "@core-utils/lib/owed-task"
+import {
+  mailtoOf,
+  signalMay,
+  taskDueDay,
+  taskState,
+} from "@core-utils/lib/owed-task"
 import { describe, expect, it } from "vitest"
 
 describe("an owed task (#3826)", () => {
@@ -32,6 +37,27 @@ describe("an owed task (#3826)", () => {
       by: "signal",
     })
     expect(taskState(null, { settled: "lapsed" })).toEqual({ state: "lapsed" })
+  })
+
+  it("takes a verdict from the signal only past its day, and a booking any day (#3843)", () => {
+    const owed = taskState(null, null)
+    expect(signalMay(owed, false, true)).toEqual([
+      "scheduled",
+      "done",
+      "lapsed",
+    ])
+    expect(signalMay(owed, false, false)).toEqual(["scheduled"])
+    const mine = taskState({ answer: "scheduled", on: "2026-12-17" }, null)
+    expect(signalMay(mine, false, false)).toEqual(["scheduled"])
+    expect(signalMay(mine, false, true)).toEqual(["scheduled"])
+    // The signal settles a task once.
+    expect(signalMay(mine, true, true)).toEqual([])
+    for (const answer of [
+      { answer: "done" },
+      { answer: "declined", reason: "pay" },
+    ] as const) {
+      expect(signalMay(taskState(answer, null), false, true)).toEqual([])
+    }
   })
 
   it("falls due on its own day, else the policy's days after it arrived", () => {

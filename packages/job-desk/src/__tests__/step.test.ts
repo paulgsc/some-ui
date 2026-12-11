@@ -402,4 +402,52 @@ describe("what the mail pass does about my steps", () => {
     expect(work.due).toHaveLength(MAX_DUE_PER_RUN)
     expect(work.later).toBe(2)
   })
+
+  it("names each step a confirmation could be for, whatever its day (#3843)", () => {
+    const work = stepWork(
+      input({
+        mail: [
+          outcome("mail-1"),
+          outcome("mail-2"),
+          outcome("mail-3"),
+          outcome("mail-4"),
+          outcome("mail-5"),
+          outcome("mail-6"),
+          settled("mail-4", { settled: "scheduled", evidence: "booking" }),
+        ],
+        decisions: [
+          decisions({
+            nextSteps: [
+              answer("mail-1", { answer: "scheduled", on: "2026-12-17" }),
+              answer("mail-2", { answer: "done" }),
+              answer("mail-3", { answer: "no-go", reason: "company" }),
+            ],
+          }),
+        ],
+        briefs: [
+          // Scheduled by me, its day ahead: its confirmation is settled.
+          held(deck("mail-1", null, "2026-12-09T18:00:00Z")),
+          held(deck("mail-2", "2026-12-20")),
+          held(deck("mail-3", "2026-12-20")),
+          // Booked by my mail already: a confirmation read again is left.
+          held(deck("mail-4", "2026-12-20")),
+          // Owed, its day ahead: a booking settles it, nothing else yet.
+          held(deck("mail-5", "2026-12-20")),
+          // Owed past its day: due, and a booking settles it too.
+          held(deck("mail-6", "2026-12-09")),
+        ],
+      })
+    )
+    expect(work.booked.map((b) => [b.outcomeId, b.settle])).toEqual([
+      ["mail-1", true],
+      ["mail-4", false],
+      ["mail-5", true],
+      ["mail-6", true],
+    ])
+    expect(work.booked[0]).toMatchObject({
+      due: "2026-12-23",
+      kind: "assessment",
+    })
+    expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-6"])
+  })
 })

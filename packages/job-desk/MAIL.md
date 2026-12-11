@@ -21,9 +21,10 @@ application the pass can name (`src/waiting.ts`). `src/sample.outcome.json`,
 copy. When a reply asks me for a next step, the pass also writes its deck
 (step 8): `some-ui.job-brief/3`, or `/2` while the step switch is off
 (`src/brief.ts`, with `src/sample.brief.json`), and code decides which
-replies are owed one (`src/brief-owed.ts`). Step 9 settles each step I
-left owed past its day as `some-ui.job-step/1` (`src/step.ts`), and code
-decides which (`src/step-work.ts`).
+replies are owed one (`src/brief-owed.ts`). Step 4 settles a step whose
+booking my mail confirms, and step 9 each step I left owed past its day,
+as `some-ui.job-step/1` (`src/step.ts`), and code decides which
+(`src/step-work.ts`).
 
 End, whatever happened, with the summary below: it is this pass's only
 record.
@@ -93,8 +94,8 @@ set for, how long it takes, and the link to the employer's page where I do
 it), the job and the company as the web describes them, and my fit; from
 /3 on, instead of the link, how I do the step from the app: that page, or
 a reply ready for my mail app (the address the reply came from, its
-subject with `Re: `, and a body the pass writes, C2042). Step 9's
-settlement carries only what my mail showed, from closed sets. Never a
+subject with `Re: `, and a body the pass writes, C2042). A step's
+settlement (steps 4 and 9) carries only what my mail showed, from closed sets. Never a
 subject, a sender, a person's name or a quoted line, in a file, the
 summary or any PR, but for a ready reply's address, subject and body
 (which may name what they offered, such as the times) in the deck alone; and never a link but that one page's, in the deck alone. What the pass reads of a message stays in this session.
@@ -160,7 +161,7 @@ summary or any PR, but for a ready reply's address, subject and body
      leaves it in the folder, so the listing holds every one. Only the
      folder's `outcome-…` items are outcomes; its `applied-…`,
      `waiting-…` and `step-…` items are the other members of the family
-     (`src/mail.ts`): the first two read below, and `step-…` (a step step 9
+     (`src/mail.ts`): the first two read below, and `step-…` (a step steps 4 or 9
      settled) read only by `steps`.
 
    **Records.** What I applied to is recorded two ways: a `taken` pick in
@@ -293,6 +294,38 @@ fingerprint must be "…"`); write that in, and check again.
    conditions below). One about an application step 2 didn't list is
    left. A message is counted at most once in the summary.
 
+   **Confirmations of my steps** (#3843, C2110). A confirmation of a step
+   I booked is that step's evidence, never a new step: the owner,
+   2026-12-11, "this is just confirmation email … it feels like it's a
+   task for me to do, but it's actually just coming up". With the step act
+   on (step 8's second switch), before reading any result above, set
+   `<scratch>` up as step 8's "What is owed" says, from what step 2
+   fetched and step 3 kept, fetch the live decks into `<scratch>/brief/`
+   as step 9 says, and run `steps` as step 9 does. Keep its `booked`: each
+   step I scheduled, or still owe, that nothing replaced, whatever its
+   day. Never add to it or skip one. For each, also search the inbox for
+   mail since its `sent` day by its company's distinctive word (the
+   fingerprint's first part, or its `company`), as above, and add the
+   results to those gathered.
+
+   A gathered message is a booked step's confirmation when all hold: it
+   is from that step's company, or a hiring system or calendar writing
+   for it; it was sent after that step's `sent`; it says that step is set
+   (a booking or scheduling confirmation, a calendar invitation for it, a
+   reminder of it); it asks nothing new of me (another round, another
+   step, a time to pick again); and it could be for no other booked step.
+   It is then no reply, matched or waiting, and gets no deck. When the
+   step's `settle` is true, settle it as step 9 writes, checks and puts a
+   settlement, `settled` `scheduled`, `evidence` `booking` for a
+   confirmation or a reminder and `invite` for a calendar invitation, `on`
+   the day it is set for when the message names one, and `due` as `steps`
+   printed it; once kept, copy it into `<scratch>/outcome/`, so steps 8
+   and 9 see it. When `settle` is false, its booking is known already:
+   leave the message. Either way it stays in the inbox, untouched, and is
+   read again on a later day, which is meant. A message that could be a
+   booked step's confirmation but fails a condition is read as below.
+   With the step act off, skip this paragraph and the last.
+
    Leave alone, unread and uncounted, a message whose outcome is already
    kept: one with any file step 2 found in the `outcome` folder
    (`outcome-mail-<its id>.json`, `applied-mail-…` or `waiting-mail-…`),
@@ -343,7 +376,7 @@ Engineer`, or one title in two places it doesn't tell apart), matches
    ```
 
    Leave alone a message with a file in the folder, one step 3 kept, one
-   step 4 matched to an application that step 5 read as exactly one
+   that confirmed a booked step (step 4), one step 4 matched to an application that step 5 read as exactly one
    outcome, and one this pass tried to put today, even if the put went
    unanswered (it may be kept). Read each other result, together with
    every message step 4 left unmatched, or matched but step 5 couldn't
@@ -682,7 +715,9 @@ of that is rejections it couldn't pin to a job (C1896).
 Of step 8: whether it ran, was off or was skipped, and why; how many decks
 it put, how many couldn't be put, and how many wait for `later`, by count
 only: a deck asks a next step, never a rejection, so its count says nothing
-of them. Of step 9's deadlines: whether they ran or were off; how many
+of them. Of the confirmations of my steps (step 4): how many steps they
+settled, and how many couldn't be put. Of step 9's deadlines: whether
+they ran or were off; how many
 steps it settled, by how (scheduled, done, lapsed), how many it left due
 for being unsure, how many couldn't be put, and how many wait for `later`.
 Never a count of replies I let pass that it trashed: that is the phone's
