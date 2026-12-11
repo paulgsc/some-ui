@@ -53,7 +53,7 @@ export {
   stepId,
   stepState,
 } from "./step"
-export type { Due, StepWorkInput } from "./step-work"
+export type { Booked, Due, StepWorkInput } from "./step-work"
 export { MAX_DUE_PER_RUN, stepWork } from "./step-work"
 export type { Rehearsal, RehearsedKind } from "./rehearsal"
 export {

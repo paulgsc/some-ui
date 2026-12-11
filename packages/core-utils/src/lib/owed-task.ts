@@ -1,4 +1,5 @@
 import { assertNever } from "./assert-never"
+import { addDays } from "./date-utils"
 
 /**
  * An owed task (#3826, JOBMAIL-ACT): the generic node behind every flow
@@ -18,12 +19,16 @@ import { assertNever } from "./assert-never"
  *   each scheduled or done marked by me (`owner`) or by the outside signal
  *   (`signal`);
  * - the rule that my answer always stands over the signal, in whatever
- *   order they arrive (`taskState`), and that the signal settles only a
- *   task still owed past its day (`dueDay`).
+ *   order they arrive (`taskState`), and what the signal may still say of
+ *   a task (`signalMay`): a verdict only on a task still owed past its day
+ *   (`dueDay`), and before that, or once I scheduled it, only that it is
+ *   booked, so a confirmation is evidence for its task, never a new one.
  *
  *     owed ──(owner)──▶ scheduled(on?) ──(owner)──▶ done
  *       │──(owner)──▶ done | declined(reason)
- *       │──(signal, past its day)──▶ scheduled(on?) | done | lapsed
+ *       │──(signal, any day)──▶ scheduled(on?)
+ *       │──(signal, past its day)──▶ done | lapsed
+ *     scheduled(owner) ──(signal, any day)──▶ scheduled(owner), its booking seen
  *
  * Pure, with no dependency, so any domain's package can hold it.
  */
@@ -134,11 +139,39 @@ export function dayAhead<Reason>(
   }
 }
 
-/** `day` (YYYY-MM-DD) moved on by `n` calendar days. */
-function plusDays(day: string, n: number): string {
-  const at = new Date(`${day}T00:00:00Z`)
-  at.setUTCDate(at.getUTCDate() + n)
-  return at.toISOString().slice(0, 10)
+/**
+ * What the outside signal may still settle a task as, once, from where it
+ * stands, whether the signal already settled it, and whether its day has
+ * passed (#3843):
+ *
+ * - owed past its day: whatever the signal shows (scheduled, done, lapsed);
+ * - owed before its day, or scheduled by me: only scheduled, a booking's
+ *   confirmation. It never rules a task done or lapsed early, and never
+ *   moves one I answered: mine stands (`taskState`);
+ * - settled by the signal already, or done, declined or lapsed: nothing.
+ */
+export function signalMay(
+  state: TaskState<unknown>,
+  signalled: boolean,
+  pastDue: boolean
+): ReadonlyArray<TaskSignal["settled"]> {
+  if (signalled) return []
+  switch (state.state) {
+    case "owed": {
+      return pastDue ? ["scheduled", "done", "lapsed"] : ["scheduled"]
+    }
+    case "scheduled": {
+      return ["scheduled"]
+    }
+    case "done":
+    case "declined":
+    case "lapsed": {
+      return []
+    }
+    default: {
+      return assertNever(state)
+    }
+  }
 }
 
 /**
@@ -150,7 +183,7 @@ export function taskDueDay(
   arrived: string,
   defaultDays: number
 ): string {
-  return by ?? plusDays(arrived, defaultDays)
+  return by ?? addDays(arrived, defaultDays)
 }
 
 /**

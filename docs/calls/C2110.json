@@ -1,0 +1,20 @@
+{
+  "id": "C2110",
+  "made": "2026-12-11",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/owed-task.ts",
+    "some-ui:packages/job-desk/src/step-work.ts",
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "A message confirming the booking of a step I scheduled, or still owe, is a new case of the owed task's outside signal: the generic node now lets the signal say 'booked' on any day (signalMay), while done and lapsed still wait for the step's day. The mail pass gets every such step from code (stepWork's booked) before it reads replies, settles the step with a some-ui.job-step/1 scheduled{on, evidence: booking|invite} file and writes no reply or deck for that message. The phone keeps Today's Coming up as the place for a scheduled step, since it already exists (#3789); no new tab.",
+  "options": [
+    "let the owed task's signal confirm a booking on any day, and have the pass settle the step from it (chosen)",
+    "have the pass skip a booking confirmation without recording it, leaving the step as it was",
+    "keep writing the confirmation as a reply that waits, and have the phone fold a reply from the same company into the scheduled step",
+    "add a separate Scheduled tab on the phone for jobs"
+  ],
+  "gray": "Whether a confirmation is a record of its own, a signal on the step, or nothing, and whether the phone needs a new place for what is scheduled, are choices no check or earlier decision settles, and the owner sees the result on Jobs and Today.",
+  "undo": "A call that moves this one: drop booked from stepWork and the Confirmations paragraph from MAIL.md step 4, and return signalMay to past-due only.",
+  "refs": ["#3843", "#3842", "#3789", "#3826"]
+}
