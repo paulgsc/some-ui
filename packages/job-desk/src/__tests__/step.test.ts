@@ -14,7 +14,7 @@ import {
   stepFileName,
   stepState,
 } from "@job-desk/step"
-import { BOOKED_DAYS, MAX_DUE_PER_RUN, stepWork } from "@job-desk/step-work"
+import { MAX_DUE_PER_RUN, stepWork } from "@job-desk/step-work"
 import { describe, expect, it } from "vitest"
 
 const FP = "acme|data analyst|remote"
@@ -453,7 +453,7 @@ describe("what the mail pass does about my steps", () => {
     expect(work.due.map((d) => d.outcomeId)).toEqual(["mail-6"])
   })
 
-  it("keeps a step I took or mail lapsed booked, only to leave its confirmations, until BOOKED_DAYS past", () => {
+  it("keeps a step I took booked, only to leave its confirmations, until BOOKED_DAYS past its day", () => {
     const work = stepWork(
       input({
         mail: [
@@ -461,6 +461,8 @@ describe("what the mail pass does about my steps", () => {
           outcome("mail-2"),
           outcome("mail-3"),
           outcome("mail-4"),
+          outcome("mail-5"),
+          outcome("mail-6"),
           settled("mail-1", { settled: "lapsed" }),
         ],
         decisions: [
@@ -469,31 +471,28 @@ describe("what the mail pass does about my steps", () => {
               answer("mail-2", { answer: "done" }),
               answer("mail-3", { answer: "scheduled", on: "2026-12-20" }),
               answer("mail-4", { answer: "no-go", reason: "company" }),
+              answer("mail-5", { answer: "done" }),
+              answer("mail-6", { answer: "done" }),
             ],
           }),
         ],
         briefs: [
+          // Lapsed by mail: a booking since is news, so it is not here.
           held(deck("mail-1", "2026-12-05")),
           held(deck("mail-2", "2026-12-05")),
           // Its day is long past, but the day I set it for is not.
           held(deck("mail-3", "2026-11-01")),
           held(deck("mail-4", "2026-12-20")),
+          // BOOKED_DAYS before today is kept, a day more is not.
+          held(deck("mail-5", "2026-11-26")),
+          held(deck("mail-6", "2026-11-25")),
         ],
       })
     )
     expect(work.booked.map((b) => [b.outcomeId, b.settle])).toEqual([
-      ["mail-1", false],
       ["mail-2", false],
       ["mail-3", true],
+      ["mail-5", false],
     ])
-    const later = stepWork(
-      input({
-        mail: [outcome("mail-1"), settled("mail-1", { settled: "lapsed" })],
-        briefs: [held(deck("mail-1", "2026-11-25"))],
-        today: "2026-12-10",
-      })
-    )
-    expect(BOOKED_DAYS).toBe(14)
-    expect(later.booked).toEqual([])
   })
 })

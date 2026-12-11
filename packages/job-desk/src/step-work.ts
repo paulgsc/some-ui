@@ -22,8 +22,8 @@ import { dueDay, stepState } from "./step"
  *   settled, and no later reply or outcome of its application replaced,
  *   whose day (`dueDay`) is before `today`, oldest first, at most
  *   `MAX_DUE_PER_RUN`; `later` counts the rest.
- * - `booked`: each step with a deck, not replaced or declined, until
- *   `BOOKED_DAYS` after its day (or the later day it is set for): a message
+ * - `booked`: each step with a deck, not replaced, declined or lapsed, until
+ *   `BOOKED_DAYS` after its day (or the later day I set it for): a message
  *   confirming or reminding of its booking is evidence for it, never a
  *   reply that waits (#3843). `settle` says whether the pass writes that
  *   evidence (`signalMay`: owed, or scheduled by me, and not settled by
@@ -36,7 +36,7 @@ import { dueDay, stepState } from "./step"
 export const MAX_DUE_PER_RUN = 10
 
 /** Policy (C771): how long after its day a step's confirmations are still looked for. */
-export const BOOKED_DAYS = 14
+const BOOKED_DAYS = 14
 
 export type Due = Pick<Owed, "outcomeId" | "fingerprint" | "company"> & {
   readonly kind: NextStepKind
@@ -158,7 +158,8 @@ export function stepWork(input: StepWorkInput): {
   const since = addDays(input.today, -BOOKED_DAYS)
   const booked = open.flatMap(
     ({ step, state, may, last }): ReadonlyArray<Booked> =>
-      state === "declined" || last < since
+      // A booking after a step lapsed is news, read as a reply that waits.
+      state === "declined" || state === "lapsed" || last < since
         ? []
         : [{ ...step, settle: may.includes("scheduled") }]
   )

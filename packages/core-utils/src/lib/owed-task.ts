@@ -1,4 +1,5 @@
 import { assertNever } from "./assert-never"
+import { addDays } from "./date-utils"
 
 /**
  * An owed task (#3826, JOBMAIL-ACT): the generic node behind every flow
@@ -145,13 +146,6 @@ export function signalMay(
   }
 }
 
-/** `day` (YYYY-MM-DD) moved on by `n` calendar days. */
-function plusDays(day: string, n: number): string {
-  const at = new Date(`${day}T00:00:00Z`)
-  at.setUTCDate(at.getUTCDate() + n)
-  return at.toISOString().slice(0, 10)
-}
-
 /**
  * The day a task falls due: the day it names, else `defaultDays` after the
  * day it arrived (the domain's policy).
@@ -161,7 +155,7 @@ export function taskDueDay(
   arrived: string,
   defaultDays: number
 ): string {
-  return by ?? plusDays(arrived, defaultDays)
+  return by ?? addDays(arrived, defaultDays)
 }
 
 /**
