@@ -310,7 +310,9 @@ fingerprint must be "…"`); write that in, and check again.
 
    A gathered message is a booked step's confirmation when all hold: it
    is from that step's company, or a hiring system or calendar writing
-   for it; it was sent after that step's `sent`; it says that step is set
+   for it, by the distinctive word of its name, with a domain's ending
+   (`.ai`, `.com`, `.io`) left out as Inc is (`Bland.ai` and `Bland` are
+   one); it was sent after that step's `sent`; it says that step is set
    (a booking or scheduling confirmation, a calendar invitation for it, a
    reminder of it); it asks nothing new of me (another round, another
    step, a time to pick again); and it could be for no other booked step.
@@ -323,7 +325,9 @@ fingerprint must be "…"`); write that in, and check again.
    and 9 see it. When `settle` is false, its booking is known already:
    leave the message. Either way it stays in the inbox, untouched, and is
    read again on a later day, which is meant. A message that could be a
-   booked step's confirmation but fails a condition is read as below.
+   booked step's confirmation but fails a condition, or that leaves any
+   doubt, is read as below: a reply that waits, never a guessed
+   settlement.
    With the step act off, skip this paragraph and the last.
 
    Leave alone, unread and uncounted, a message whose outcome is already
