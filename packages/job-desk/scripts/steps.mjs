@@ -4,7 +4,8 @@
 // folder's live files as fetched, and `brief.json`, every name the `brief`
 // folder lists. <today> is today in America/Los_Angeles (YYYY-MM-DD).
 // Prints the replies I let pass, whose messages the pass trashes (MAIL.md
-// step 7), and the steps due a look in mail (MAIL.md step 9), oldest first.
+// step 9), the steps due a look in mail (MAIL.md step 9), oldest first, and
+// the steps a confirmation could be for (MAIL.md step 4).
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import {
