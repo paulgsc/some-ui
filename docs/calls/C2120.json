@@ -1,0 +1,22 @@
+{
+  "id": "C2120",
+  "made": "2026-12-11",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/week/index.ts",
+    "some-ui:packages/ui/interview-week/src/lib/monday/finish.ts",
+    "some-ui:packages/ui/interview-week/ROUTINE.md",
+    "some-ui:packages/job-desk/src/rehearsal.ts",
+    "some-ui:apps/mailbox/src/folders.ts"
+  ],
+  "moves": "C279",
+  "chose": "A mock session for a real step (a phone screen, an interview or an assessment a reply asked of me) is the interview week's format with an occasion, some-ui.interview-week/3, written by the same routine for the real company and role from the step's deck, with no employer check: the faux rule and C279's check hold for the weekly mock only. One session per step, named step-<outcomeId>, due at the end of the step's day, never rewritten when the day moves. The routine may read public pages about how the company interviews, searching by the company's name and the role's title only, and lists each page it used in the session.",
+  "options": [
+    "the week's format with an occasion union (week | step), one routine writing both (chosen)",
+    "a separate jobs-only session format and routine beside the week's",
+    "keep the faux rule and invent a company like the real one"
+  ],
+  "gray": "The owner asked for mock sessions specifically for that company (#3844, 2026-12-11), which reverses the week's invented-company rule for these sessions; whether that lands as a new member of the week's family or a path of its own, and whether the routine may search the web about the company, no earlier decision settles, and the owner sees both on the phone.",
+  "undo": "A call that moves this one: drop the step occasion from the format and stop the routine writing step sessions; sessions already written stay in the record.",
+  "refs": ["#3844", "#3826", "#3789"]
+}

@@ -216,6 +216,14 @@ export function weekAround(now: Date): {
   }
 }
 
+/**
+ * The last minute of `day` (`YYYY-MM-DD`) on the owner's clock, 23:59, as an
+ * instant with its offset: a deadline set to a day, as a week's `due` is.
+ */
+export function pacificDayEnd(day: string): string {
+  return pacificInstant(day, 23, 59)
+}
+
 /** "Oct 2026", for a `YYYY-MM` month. */
 export function formatMonth(month: string): string {
   return dateOf(`${month}-01`).toLocaleDateString("en-US", {

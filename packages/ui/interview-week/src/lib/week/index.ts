@@ -41,19 +41,50 @@
  * the week's commit; on an open question a claim may. A first-version week,
  * written before, has no ready answers and still reads.
  *
+ * **A session for a real step** (`some-ui.interview-week/3`, #3844, C2120):
+ * the same practice, written for a step a job asked of me (a phone screen, an
+ * interview, an assessment) ahead of its day. Its `occasion` says which step
+ * (`for: "step"`): the reply it answers, the kind of step and its day. Its id
+ * is `step-<outcomeId>`, it opens when written and is due at the end of the
+ * step's day, and its company and role are the real ones, from the step's
+ * deck: the faux rule holds for the week only. It may list the public pages
+ * the routine read about the company's interviews (`research`). A week is the
+ * other occasion (`for: "week"`); a `/1` or `/2` file is always a week and
+ * names none.
+ *
  * The schema holds the shape and its counts. `readWeek` adds what relates one
  * field to another: dates, ids, and each family's variants and source.
  */
-import { assertNever, weekAround } from "@some-ui/core-utils"
+import { assertNever, pacificDayEnd, weekAround } from "@some-ui/core-utils"
+import type { RehearsedKind } from "@some-ui/job-desk"
+import { REHEARSED_KINDS } from "@some-ui/job-desk"
 import { z } from "zod"
 
 /** The version the routine writes: a week with ready answers (IW8). */
 export const INTERVIEW_WEEK_SCHEMA = "some-ui.interview-week/2"
 /** The first version (IW4), with no ready answers; weeks written before IW8 still read. */
 export const INTERVIEW_WEEK_SCHEMA_V1 = "some-ui.interview-week/1"
+/** The third (#3844): `/2` with its occasion, a week or a real step. */
+export const INTERVIEW_SESSION_SCHEMA = "some-ui.interview-week/3"
 
 /** A week's id: its ISO year and week in lower case, like `2026-w47` (rust-week's `WEEK_ID`, IW1's refs). */
 export const WEEK_ID = /^\d{4}-w(?:0[1-9]|[1-4]\d|5[0-3])$/
+
+/**
+ * A real step's session id: `step-` and the reply's event id, as the jobs
+ * record names it (`@some-ui/job-desk`'s `EventIdSchema`).
+ */
+export const STEP_SESSION_ID = /^step-[A-Za-z0-9_-]{1,64}$/
+
+/** The id of the session for the step `outcomeId` asks. */
+export const stepSessionId = (outcomeId: string): string => `step-${outcomeId}`
+
+/**
+ * The kinds of real step a session rehearses (#3844): the jobs record's, the
+ * next steps said aloud to someone (`REHEARSED_KINDS`).
+ */
+export const STEP_KINDS = REHEARSED_KINDS
+export type StepKind = RehearsedKind
 
 /** A question's or card's id: a kebab slug, as IW1's refs take it. */
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -69,13 +100,26 @@ export const RESERVED_QUESTION_ID = "read"
  * asked first. A variant's id never changes, since the weeks it was asked in
  * name it.
  */
-/** The families, in the order a week asks them. */
-export const FAMILY_IDS = [
+/** The families a week asks, in its order. */
+export const WEEK_FAMILY_IDS = [
   "about-yourself",
   "a-time-you",
   "why-this-role",
   "strengths-weaknesses",
   "decision",
+] as const
+
+/**
+ * Every family: a week's, and those only a real step's session asks
+ * (#3844, C2121): `logistics` (pay, availability, my questions for them),
+ * `the-role` (the role's own work, against mine) and an assessment's
+ * `approach`.
+ */
+export const FAMILY_IDS = [
+  ...WEEK_FAMILY_IDS,
+  "logistics",
+  "the-role",
+  "approach",
 ] as const
 export type Family = (typeof FAMILY_IDS)[number]
 
@@ -108,6 +152,24 @@ export const FAMILIES = {
     "the-trade-off": "What did that choice cost, and what did it buy?",
     "what-would-undo-it": "What would make you undo that choice?",
   },
+  logistics: {
+    pay: "What are you looking for in pay?",
+    availability: "When could you start, and how do you like to work?",
+    "questions-for-them": "What questions do you have for us?",
+  },
+  "the-role": {
+    "your-experience":
+      "Tell me about your experience with what this role needs most.",
+    "a-project-like-this":
+      "Walk me through a project of yours closest to this role's work.",
+    "how-you-would-start": "How would you approach your first months here?",
+  },
+  approach: {
+    "talk-me-through":
+      "Talk me through how you would approach a problem like the ones in this role.",
+    "trade-offs": "What trade-offs would you weigh in solving it?",
+    "testing-it": "How would you check that your solution works?",
+  },
 } as const satisfies Record<Family, Record<string, string>>
 
 /**
@@ -134,6 +196,9 @@ export const GROUND: Record<Family, Ground> = {
   "why-this-role": "open",
   "strengths-weaknesses": "open",
   decision: "work",
+  logistics: "open",
+  "the-role": "work",
+  approach: "open",
 }
 
 /** How long an answer in each family should run, in seconds: at most `TARGET_MAX_SECONDS` (#2931). */
@@ -143,6 +208,9 @@ export const TARGET_SECONDS: Record<Family, number> = {
   "why-this-role": 60,
   "strengths-weaknesses": 90,
   decision: 120,
+  logistics: 60,
+  "the-role": 120,
+  approach: 120,
 }
 
 /**
@@ -344,11 +412,40 @@ export const cardBounds = (
 const questionCount = `a week has ${QUESTIONS_MIN} to ${QUESTIONS_MAX} questions`
 const cardCount = `a week has ${CARDS_MIN} to ${CARDS_MAX} cards`
 
+/** The most public pages a step's session names as read about the company's interviews. */
+export const RESEARCH_MAX = 6
+
+/** A public page the routine read about how the company interviews. */
+const ResearchSchema = z.strictObject({
+  url: z.url({ protocol: /^https$/ }).max(2048),
+  title: TextSchema,
+})
+
+/** What a session is for: the week, or a real step ahead of its day (#3844). */
+const OccasionSchema = z.discriminatedUnion("for", [
+  z.strictObject({ for: z.literal("week") }),
+  z.strictObject({
+    for: z.literal("step"),
+    /** The reply that asked the step, by its event id in the jobs record. */
+    outcomeId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+    kind: z.enum(STEP_KINDS),
+    /** The step's day, on the owner's calendar: the session is due at its end. */
+    on: z.iso.date(),
+    research: z.array(ResearchSchema).max(RESEARCH_MAX),
+  }),
+])
+export type Occasion = z.infer<typeof OccasionSchema>
+
 export const InterviewWeekSchema = z.strictObject({
-  schema: z.enum([INTERVIEW_WEEK_SCHEMA, INTERVIEW_WEEK_SCHEMA_V1]),
-  id: z
-    .string()
-    .regex(WEEK_ID, "a week's id is its ISO year and week, like 2026-w47"),
+  schema: z.enum([
+    INTERVIEW_SESSION_SCHEMA,
+    INTERVIEW_WEEK_SCHEMA,
+    INTERVIEW_WEEK_SCHEMA_V1,
+  ]),
+  /** A week's ISO year and week, or a step's `step-<outcomeId>` (`readWeek` holds which). */
+  id: z.string(),
+  /** On a `/3` session only: what it is for. */
+  occasion: OccasionSchema.optional(),
   /** Which routine wrote it: `claude-routine`. */
   by: TextSchema,
   /** Monday 00:00, the owner's time. */
@@ -372,21 +469,86 @@ export const InterviewWeekSchema = z.strictObject({
 })
 export type InterviewWeek = z.infer<typeof InterviewWeekSchema>
 
+const WEEK: Occasion = { for: "week" }
+
+/** What `week` is for: a `/1` or `/2` file is always a week. */
+export const occasionOf = (week: Pick<InterviewWeek, "occasion">): Occasion =>
+  week.occasion ?? WEEK
+
+/** Whether `week` has ready answers: every version since `/2`. */
+const hasReady = (week: Pick<InterviewWeek, "schema">): boolean =>
+  week.schema !== INTERVIEW_WEEK_SCHEMA_V1
+
 export type WeekReading =
   | { ok: true; week: InterviewWeek }
   | { ok: false; problems: Array<string> }
 
-function relations(week: InterviewWeek): Array<string> {
+/** What relates a session's id, dates and families to its occasion. */
+function occasionProblems(week: InterviewWeek): Array<string> {
   const problems: Array<string> = []
-  const around = weekAround(new Date(week.opens))
-  if (week.opens !== around.opens || week.due !== around.due) {
+  if (
+    (week.schema === INTERVIEW_SESSION_SCHEMA) !==
+    (week.occasion !== undefined)
+  ) {
     problems.push(
-      `a week opens Monday 00:00 and is due Sunday 23:59, the owner's time: ${around.opens} and ${around.due}`
+      week.schema === INTERVIEW_SESSION_SCHEMA
+        ? `a ${INTERVIEW_SESSION_SCHEMA} session names its occasion`
+        : `only a ${INTERVIEW_SESSION_SCHEMA} session names an occasion`
     )
   }
-  if (week.id !== around.id) {
-    problems.push(`the week that opens ${around.monday} is ${around.id}`)
+  const occasion = occasionOf(week)
+  switch (occasion.for) {
+    case "week": {
+      week.questions.forEach((question, i) => {
+        if (!WEEK_FAMILY_IDS.some((f) => f === question.family)) {
+          problems.push(
+            `questions[${i}] ("${question.id}"): a week asks only ${WEEK_FAMILY_IDS.join(", ")}`
+          )
+        }
+      })
+      if (!WEEK_ID.test(week.id)) {
+        problems.push("a week's id is its ISO year and week, like 2026-w47")
+        return problems
+      }
+      const around = weekAround(new Date(week.opens))
+      if (week.opens !== around.opens || week.due !== around.due) {
+        problems.push(
+          `a week opens Monday 00:00 and is due Sunday 23:59, the owner's time: ${around.opens} and ${around.due}`
+        )
+      }
+      if (week.id !== around.id) {
+        problems.push(`the week that opens ${around.monday} is ${around.id}`)
+      }
+      return problems
+    }
+    case "step": {
+      if (week.id !== stepSessionId(occasion.outcomeId)) {
+        problems.push(
+          `a step's session is named ${stepSessionId(occasion.outcomeId)}`
+        )
+      }
+      const due = pacificDayEnd(occasion.on)
+      if (week.due !== due) {
+        problems.push(
+          `a step's session is due at the end of its day, 23:59 the owner's time: ${due}`
+        )
+      }
+      if (!(Date.parse(week.opens) < Date.parse(week.due))) {
+        problems.push("a step's session opens before it is due")
+      }
+      if (week.cards.some(isOpening)) {
+        problems.push("a step's session has no essay, so no essay's opening")
+      }
+      return problems
+    }
+    default: {
+      return assertNever(occasion)
+    }
   }
+}
+
+function relations(week: InterviewWeek): Array<string> {
+  const problems: Array<string> = occasionProblems(week)
   const ids = new Set<string>()
   week.questions.forEach((question, i) => {
     const at = `questions[${i}] ("${question.id}")`
@@ -401,13 +563,10 @@ function relations(week: InterviewWeek): Array<string> {
         `${at}: ${question.family}'s variants are ${Object.keys(variants).join(", ")}`
       )
     }
-    if (
-      (week.schema === INTERVIEW_WEEK_SCHEMA) !==
-      (question.ready !== undefined)
-    ) {
+    if (hasReady(week) !== (question.ready !== undefined)) {
       problems.push(
-        week.schema === INTERVIEW_WEEK_SCHEMA
-          ? `${at}: every question of a ${INTERVIEW_WEEK_SCHEMA} week has its ready answer`
+        hasReady(week)
+          ? `${at}: every question of a ${week.schema} week has its ready answer`
           : `${at}: a ${INTERVIEW_WEEK_SCHEMA_V1} week holds no ready answer`
       )
     }
@@ -419,13 +578,10 @@ function relations(week: InterviewWeek): Array<string> {
         `${at}: the ${question.family} family's ground is ${GROUND[question.family]}`
       )
     }
-    if (
-      (week.schema === INTERVIEW_WEEK_SCHEMA) !==
-      (question.ground !== undefined)
-    ) {
+    if (hasReady(week) !== (question.ground !== undefined)) {
       problems.push(
-        week.schema === INTERVIEW_WEEK_SCHEMA
-          ? `${at}: every question of a ${INTERVIEW_WEEK_SCHEMA} week names its ground`
+        hasReady(week)
+          ? `${at}: every question of a ${week.schema} week names its ground`
           : `${at}: a ${INTERVIEW_WEEK_SCHEMA_V1} week names no ground`
       )
     }
@@ -460,7 +616,7 @@ function relations(week: InterviewWeek): Array<string> {
         `${at}: the card named "${OPENING_CARD}" is the essay's opening, and no other card is`
       )
     }
-    if (opening && week.schema !== INTERVIEW_WEEK_SCHEMA) {
+    if (opening && !hasReady(week)) {
       problems.push(
         `${at}: a ${INTERVIEW_WEEK_SCHEMA_V1} week has no essay's opening`
       )

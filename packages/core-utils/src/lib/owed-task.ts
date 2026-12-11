@@ -106,6 +106,33 @@ export function taskState<Reason>(
   }
 }
 
+/**
+ * The day a task still ahead of me is for (#3844): the day it is scheduled
+ * on, else the day it is due by (`dueDay`, the member's policy); null once
+ * it is done, declined or lapsed, when nothing is ahead to prepare for.
+ */
+export function dayAhead<Reason>(
+  state: TaskState<Reason>,
+  dueDay: string
+): string | null {
+  switch (state.state) {
+    case "owed": {
+      return dueDay
+    }
+    case "scheduled": {
+      return state.on ?? dueDay
+    }
+    case "done":
+    case "declined":
+    case "lapsed": {
+      return null
+    }
+    default: {
+      return assertNever(state)
+    }
+  }
+}
+
 /** `day` (YYYY-MM-DD) moved on by `n` calendar days. */
 function plusDays(day: string, n: number): string {
   const at = new Date(`${day}T00:00:00Z`)

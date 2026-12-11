@@ -5,6 +5,7 @@ import type { Decisions } from "@job-desk/decisions"
 import type { MailEvent } from "@job-desk/mail"
 import { mailFileName, mailFindings, parseMailEvent } from "@job-desk/mail"
 import type { NextStepAnswer } from "@job-desk/next-step"
+import { rehearsalsOwed } from "@job-desk/rehearsal"
 import type { JobStep } from "@job-desk/step"
 import {
   dueDay,
@@ -401,5 +402,110 @@ describe("what the mail pass does about my steps", () => {
     )
     expect(work.due).toHaveLength(MAX_DUE_PER_RUN)
     expect(work.later).toBe(2)
+  })
+})
+
+describe("which steps are owed a mock session (#3844)", () => {
+  const held = (brief: JobBrief): { name: string; file: JobBrief } => ({
+    name: briefFileName(brief.outcomeId),
+    file: brief,
+  })
+  /** The sample deck asking a step of `kind`, due `by`. */
+  const kindDeck = (
+    outcomeId: string,
+    by: string | null,
+    kind: string
+  ): JobBrief => {
+    const base = deck(outcomeId, by)
+    if (base.schema !== "some-ui.job-brief/3") throw new Error("a /3 sample")
+    const [step, ...rest] = base.cards
+    return parsedBrief({ ...base, cards: [{ ...step, kind }, ...rest] })
+  }
+  const owed = (
+    part: Partial<Parameters<typeof rehearsalsOwed>[0]>
+  ): ReturnType<typeof rehearsalsOwed> =>
+    rehearsalsOwed({
+      mail: [],
+      decisions: [],
+      held: [],
+      briefs: [],
+      today: "2026-12-10",
+      rehearsed: new Set(),
+      ...part,
+    })
+
+  it("rehearses a step said aloud that is still ahead of me, on its day, nearest first", () => {
+    const work = owed({
+      mail: [
+        outcome("mail-1"),
+        outcome("mail-2"),
+        outcome("mail-3"),
+        outcome("mail-4"),
+        outcome("mail-5"),
+        outcome("mail-6"),
+      ],
+      decisions: [
+        decisions({
+          nextSteps: [
+            // Scheduled on a day of mine: rehearsed for that day.
+            answer("mail-1", { answer: "scheduled", on: "2026-12-12" }),
+            // Done: nothing ahead to prepare for.
+            answer("mail-3", { answer: "done" }),
+          ],
+        }),
+      ],
+      briefs: [
+        held(kindDeck("mail-1", "2026-12-20", "phone-screen")),
+        // Owed, due the 15th.
+        held(kindDeck("mail-2", "2026-12-15", "interview")),
+        held(kindDeck("mail-3", "2026-12-15", "interview")),
+        // A form is not said aloud.
+        held(kindDeck("mail-4", "2026-12-15", "form")),
+        // Its day has passed.
+        held(kindDeck("mail-5", "2026-12-09", "assessment")),
+        // Today still counts.
+        held(kindDeck("mail-6", "2026-12-10", "assessment")),
+      ],
+    })
+    expect(work.owed.map((r) => [r.outcomeId, r.kind, r.on])).toEqual([
+      ["mail-6", "assessment", "2026-12-10"],
+      ["mail-1", "phone-screen", "2026-12-12"],
+    ])
+    expect(work.later).toBe(1)
+  })
+
+  it("writes one session per step, and none for a step declined, lapsed or taken back", () => {
+    const work = owed({
+      mail: [
+        outcome("mail-1"),
+        outcome("mail-2"),
+        outcome("mail-3"),
+        outcome("mail-4"),
+        outcome("mail-5"),
+        settled("mail-3", { settled: "lapsed" }),
+      ],
+      decisions: [
+        decisions({
+          nextSteps: [answer("mail-2", { answer: "no-go", reason: "company" })],
+          withdrawals: [{ id: "w-1", outcome: "mail-4" }],
+        }),
+      ],
+      briefs: ["mail-1", "mail-2", "mail-3", "mail-4", "mail-5"].map((id) =>
+        held(kindDeck(id, "2026-12-15", "interview"))
+      ),
+      rehearsed: new Set(["mail-1"]),
+    })
+    expect(work.owed.map((r) => r.outcomeId)).toEqual(["mail-5"])
+  })
+
+  it("writes none for a step a later reply of its application replaced", () => {
+    const work = owed({
+      mail: [outcome("mail-1"), outcome("mail-2", "2026-12-03")],
+      briefs: [
+        held(kindDeck("mail-1", "2026-12-15", "interview")),
+        held(kindDeck("mail-2", "2026-12-16", "interview")),
+      ],
+    })
+    expect(work.owed.map((r) => r.outcomeId)).toEqual(["mail-2"])
   })
 })

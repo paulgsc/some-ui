@@ -1,4 +1,9 @@
-import { mailtoOf, taskDueDay, taskState } from "@core-utils/lib/owed-task"
+import {
+  dayAhead,
+  mailtoOf,
+  taskDueDay,
+  taskState,
+} from "@core-utils/lib/owed-task"
 import { describe, expect, it } from "vitest"
 
 describe("an owed task (#3826)", () => {
@@ -32,6 +37,20 @@ describe("an owed task (#3826)", () => {
       by: "signal",
     })
     expect(taskState(null, { settled: "lapsed" })).toEqual({ state: "lapsed" })
+  })
+
+  it("is ahead on the day it is scheduled for, else its due day, and behind me once settled (#3844)", () => {
+    const due = "2026-12-20"
+    expect(dayAhead({ state: "owed" }, due)).toBe(due)
+    expect(
+      dayAhead({ state: "scheduled", on: "2026-12-15", by: "owner" }, due)
+    ).toBe("2026-12-15")
+    expect(dayAhead({ state: "scheduled", on: null, by: "signal" }, due)).toBe(
+      due
+    )
+    expect(dayAhead({ state: "done", by: "owner" }, due)).toBeNull()
+    expect(dayAhead({ state: "declined", reason: "pay" }, due)).toBeNull()
+    expect(dayAhead({ state: "lapsed" }, due)).toBeNull()
   })
 
   it("falls due on its own day, else the policy's days after it arrived", () => {

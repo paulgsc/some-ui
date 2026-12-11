@@ -54,6 +54,12 @@ export {
 } from "./step"
 export type { Due, StepWorkInput } from "./step-work"
 export { MAX_DUE_PER_RUN, stepWork } from "./step-work"
+export type { Rehearsal, RehearsedKind } from "./rehearsal"
+export {
+  MAX_REHEARSALS_PER_RUN,
+  REHEARSED_KINDS,
+  rehearsalsOwed,
+} from "./rehearsal"
 export type { Decisions } from "./decisions"
 export {
   DEBRIEF_RESULTS,

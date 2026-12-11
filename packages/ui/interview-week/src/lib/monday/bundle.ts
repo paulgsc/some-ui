@@ -11,24 +11,32 @@ import type {
   Invariant,
   Material,
 } from "@interview-week/lib/monday/corpus"
+import {
+  STEP_CARD_SITUATIONS,
+  STEP_PLANS,
+} from "@interview-week/lib/monday/step"
 import type {
   CardSource,
   Family,
   InterviewWeek,
+  StepKind,
 } from "@interview-week/lib/week"
 import {
   FAMILIES,
-  FAMILY_IDS,
   OPENING_CARD,
   readWeek,
   SLUG_MAX,
+  stepSessionId,
   TARGET_SECONDS,
+  WEEK_FAMILY_IDS,
 } from "@interview-week/lib/week"
-import { assertNever, weekAround } from "@some-ui/core-utils"
+import { assertNever, pacificDayEnd, weekAround } from "@some-ui/core-utils"
+import type { Rehearsal } from "@some-ui/job-desk"
+import { contentCards } from "@some-ui/job-desk"
 import { MONIKER, parseInterviewEssay } from "@some-ui/video-render"
 import type { InterviewEssay } from "@some-ui/video-render"
 
-const BUNDLE_SCHEMA = "some-ui.interview-monday-bundle/2"
+const BUNDLE_SCHEMA = "some-ui.interview-monday-bundle/3"
 
 /** A card's script runs 1 to 2 minutes: about 150 to 300 words (#2935). */
 export const SCRIPT_WORDS = { min: 150, max: 300 } as const
@@ -59,7 +67,7 @@ export const OPENING_SITUATION =
 /** A week in the mailbox's `brief`, by its name. */
 export type MailboxFile = { readonly name: string; readonly body: unknown }
 
-type QuestionSlot = {
+export type QuestionSlot = {
   readonly id: string
   readonly family: Family
   readonly variant: string
@@ -70,7 +78,7 @@ type QuestionSlot = {
   readonly call?: Call
 }
 
-type CardSlot = {
+export type CardSlot = {
   readonly id: string
   readonly source: CardSource
   readonly situation: string
@@ -90,12 +98,16 @@ export type WorkEntry = {
   readonly path?: string
 }
 
-type Next = {
-  readonly id: string
+/** The body of work a ready answer may cite, at the checkout's commit (IW8). */
+export type Work = {
   /** The commit the body of work was read at: every source a ready answer names is in `sources`. */
   readonly commit: string
-  /** The body of work at `commit` (IW8): what a ready answer's claim may name as its source. */
+  /** The body of work at `commit`: what a ready answer's claim may name as its source. */
   readonly sources: ReadonlyArray<WorkEntry>
+}
+
+type Next = {
+  readonly id: string
   readonly opens: string
   readonly due: string
   /** The companies earlier weeks invented, so a new one is new. */
@@ -107,8 +119,12 @@ type Next = {
 export type Bundle = {
   readonly schema: typeof BUNDLE_SCHEMA
   readonly now: string
+  /** Null when there is nothing to write: neither the week nor a step's session. */
+  readonly work: Work | null
   /** Null when the mailbox already holds this week. */
   readonly next: Next | null
+  /** Each real step owed a session ahead of its day (#3844), nearest first. */
+  readonly steps: ReadonlyArray<StepSlot>
   /** Files in `brief` that look like a week but don't read as one. */
   readonly unread: ReadonlyArray<{
     readonly name: string
@@ -177,6 +193,16 @@ function essayRevision(
 }
 
 export const WEEK_FILE = /^interview-week-(\d{4}-w\d{2})\.json$/
+
+/** A step's session's file in `brief` (#3844): `interview-week-step-<outcomeId>.json`. */
+export const STEP_FILE = /^interview-week-step-([A-Za-z0-9_-]{1,64})\.json$/
+
+/** The outcome id a step's session's file is named for; null for another file. */
+export const stepOutcome = (name: string): string | null =>
+  STEP_FILE.exec(name)?.[1] ?? null
+
+/** A step's deck's name in `brief` begins so (`@some-ui/job-desk`'s `briefFileName`). */
+export const DECK_PREFIX = "job-brief-"
 
 /** `name` as a week's file in `brief`. */
 export const weekFileName = (id: string): string => `interview-week-${id}.json`
@@ -309,7 +335,7 @@ function questions(
   calls: ReadonlyArray<Call>,
   asked: Asked
 ): Array<QuestionSlot> {
-  return FAMILY_IDS.flatMap((family): Array<QuestionSlot> => {
+  return WEEK_FAMILY_IDS.flatMap((family): Array<QuestionSlot> => {
     const variants: Readonly<Record<string, string>> = FAMILIES[family]
     const variant =
       leastRecent(
@@ -362,7 +388,12 @@ function candidates(corpus: Corpus): Array<Array<Candidate>> {
 /** Cards a week carries: one of each kind where it can, topped up from any kind. */
 const CARDS = 3
 
-function cards(corpus: Corpus, asked: Map<string, string>): Array<CardSlot> {
+function cards(
+  corpus: Corpus,
+  asked: Map<string, string>,
+  count = CARDS,
+  situations: ReadonlyArray<string> = Object.keys(SITUATIONS)
+): Array<CardSlot> {
   const kinds = candidates(corpus)
   const chosen: Array<Candidate> = []
   const taken = new Set<string>()
@@ -374,12 +405,12 @@ function cards(corpus: Corpus, asked: Map<string, string>): Array<CardSlot> {
     taken.add(pick.id)
   }
   for (const kind of kinds) take(kind)
-  while (chosen.length < CARDS && kinds.flat().some((c) => !taken.has(c.id))) {
+  while (chosen.length < count && kinds.flat().some((c) => !taken.has(c.id))) {
     take(kinds.flat())
   }
-  return chosen.map((c) => {
+  return chosen.slice(0, count).map((c) => {
     const situation =
-      leastRecent(Object.keys(SITUATIONS), (s) => `situation:${s}`, asked) ?? ""
+      leastRecent(situations, (s) => `situation:${s}`, asked) ?? ""
     // A situation is spent once per week, so each card gets its own.
     asked.set(`situation:${situation}`, "￿")
     return {
@@ -392,19 +423,110 @@ function cards(corpus: Corpus, asked: Map<string, string>): Array<CardSlot> {
   })
 }
 
+/**
+ * A real step owed a session (#3844): which step, its dates, the real company
+ * and role from its deck, what the deck found, and every choice code makes.
+ */
+export type StepSlot = {
+  /** `step-<outcomeId>`, the session's id. */
+  readonly id: string
+  readonly outcomeId: string
+  readonly kind: StepKind
+  /** The step's day. */
+  readonly on: string
+  readonly opens: string
+  readonly due: string
+  /** The real company and role, as the deck names them; role null when it named none. */
+  readonly company: string
+  readonly role: string | null
+  /** What the deck's cards found, by card, each point's text. */
+  readonly found: Readonly<Record<string, ReadonlyArray<string>>>
+  /** The public pages the deck read, for the routine to start its own reading from. */
+  readonly pages: ReadonlyArray<{
+    readonly url: string
+    readonly title: string
+  }>
+  readonly questions: ReadonlyArray<QuestionSlot>
+  readonly cards: ReadonlyArray<CardSlot>
+}
+
+/** Questions from `plan`'s family and variant pairs; a decision takes the call asked longest ago, or is left out when there is none. */
+function plannedQuestions(
+  plan: ReadonlyArray<readonly [Family, string]>,
+  calls: ReadonlyArray<Call>,
+  asked: Asked
+): Array<QuestionSlot> {
+  return plan.flatMap(([family, variant]): Array<QuestionSlot> => {
+    const variants: Readonly<Record<string, string>> = FAMILIES[family]
+    const base = {
+      family,
+      variant,
+      asks: variants[variant] ?? "",
+      targetSeconds: TARGET_SECONDS[family],
+    }
+    if (family !== "decision") return [{ id: variant, ...base }]
+    const call = leastRecent(calls, (c) => `call:${c.id}`, asked)
+    return call === undefined
+      ? []
+      : [{ id: `decision-${call.id.toLowerCase()}`, ...base, call }]
+  })
+}
+
+/** Each step owed a session, as the bundle hands it over. */
+function stepSlots(input: {
+  readonly rehearsals: ReadonlyArray<Rehearsal>
+  readonly now: Date
+  readonly corpus: Corpus
+  readonly asked: Map<string, string>
+}): Array<StepSlot> {
+  return input.rehearsals.map((r) => ({
+    id: stepSessionId(r.outcomeId),
+    outcomeId: r.outcomeId,
+    kind: r.kind,
+    on: r.on,
+    opens: input.now.toISOString(),
+    due: pacificDayEnd(r.on),
+    company: r.deck.company,
+    role: r.deck.role,
+    found: Object.fromEntries(
+      contentCards(r.deck).map((card) => [
+        card.card,
+        card.points.map((p) => p.text),
+      ])
+    ),
+    pages: r.deck.sources.map(({ url, title }) => ({ url, title })),
+    questions: plannedQuestions(
+      STEP_PLANS[r.kind],
+      input.corpus.calls,
+      input.asked
+    ),
+    cards: cards(
+      input.corpus,
+      new Map(input.asked),
+      STEP_CARDS,
+      STEP_CARD_SITUATIONS
+    ),
+  }))
+}
+
+/** Cards a step's session carries: two reads of my work, as an interview asks for one. */
+const STEP_CARDS = 2
+
 export type Prepared = {
   readonly bundle: Bundle
   /** The earlier weeks, as read. */
   readonly weeks: ReadonlyArray<InterviewWeek>
 }
 
-/** The bundle for `now`, from the mailbox's weeks and the corpus. */
+/** The bundle for `now`, from the mailbox's weeks, the steps owed a session and the corpus. */
 export function prepare(input: {
   readonly now: Date
   /** The checkout's commit, which the corpus was read at. */
   readonly commit: string
   readonly brief: ReadonlyArray<MailboxFile>
   readonly corpus: Corpus
+  /** The real steps owed a session (`@some-ui/job-desk`'s `rehearsalsOwed`), nearest first. */
+  readonly rehearsals?: ReadonlyArray<Rehearsal>
 }): Prepared {
   const weeks: Array<InterviewWeek> = []
   const unread: Array<{ name: string; why: string }> = []
@@ -422,8 +544,6 @@ export function prepare(input: {
     const slots = questions(input.corpus.calls, asked)
     next = {
       id: around.id,
-      commit: input.commit,
-      sources: workOf(input.corpus),
       opens: around.opens,
       due: around.due,
       earlierCompanies: [...new Set(weeks.map((w) => w.company.name))],
@@ -434,11 +554,22 @@ export function prepare(input: {
       ],
     }
   }
+  const steps = stepSlots({
+    rehearsals: input.rehearsals ?? [],
+    now: input.now,
+    corpus: input.corpus,
+    asked: askedIn(weeks),
+  })
   return {
     bundle: {
       schema: BUNDLE_SCHEMA,
       now: input.now.toISOString(),
+      work:
+        next === null && steps.length === 0
+          ? null
+          : { commit: input.commit, sources: workOf(input.corpus) },
       next,
+      steps,
       unread,
     },
     weeks,

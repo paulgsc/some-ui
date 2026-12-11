@@ -42,14 +42,49 @@ export type StepWorkInput = OwedInput & {
   readonly today: string
 }
 
+/**
+ * Whether a step was replaced: a later reply, or an outcome recorded on the
+ * phone that moves the application on (anything but a viewed), as the
+ * phone's course reads it (`courseOf`). Such a step is never settled, nor
+ * rehearsed. A phone outcome carries a day and no time, so one the same day
+ * counts as later: the pass leaves alone what it can't order.
+ */
+export function replacedIn(
+  input: Pick<OwedInput, "decisions">,
+  steps: ReadonlyArray<Owed>,
+  withdrawn: ReadonlySet<string>
+): (w: Owed) => boolean {
+  return (w) =>
+    w.fingerprint !== null &&
+    (steps.some(
+      (o) =>
+        o.fingerprint === w.fingerprint &&
+        o.outcomeId !== w.outcomeId &&
+        Date.parse(o.sent) > Date.parse(w.sent)
+    ) ||
+      input.decisions.some((d) =>
+        d.outcomes.some(
+          (o) =>
+            o.fingerprint === w.fingerprint &&
+            o.event !== "viewed" &&
+            o.on >= w.on &&
+            !withdrawn.has(o.id)
+        )
+      ))
+}
+
+/** The replies taken back on the phone, by their outcome id. */
+export const withdrawnIn = (
+  input: Pick<OwedInput, "decisions">
+): ReadonlySet<string> =>
+  new Set(input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome)))
+
 export function stepWork(input: StepWorkInput): {
   readonly trash: ReadonlyArray<string>
   readonly due: ReadonlyArray<Due>
   readonly later: number
 } {
-  const withdrawn = new Set(
-    input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome))
-  )
+  const withdrawn = withdrawnIn(input)
   const answers = standingAnswers(input.decisions.flatMap((d) => d.nextSteps))
   const asked = new Set(
     input.mail.flatMap((e) =>
@@ -75,28 +110,7 @@ export function stepWork(input: StepWorkInput): {
   )
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
-  // A later reply, or an outcome recorded on the phone that moves the
-  // application on (anything but a viewed), replaced the step, as the
-  // phone's course reads it (`courseOf`): it is never settled. A phone
-  // outcome carries a day and no time, so one the same day counts as later:
-  // the pass leaves alone what it can't order.
-  const replaced = (w: (typeof steps)[number]): boolean =>
-    w.fingerprint !== null &&
-    (steps.some(
-      (o) =>
-        o.fingerprint === w.fingerprint &&
-        o.outcomeId !== w.outcomeId &&
-        Date.parse(o.sent) > Date.parse(w.sent)
-    ) ||
-      input.decisions.some((d) =>
-        d.outcomes.some(
-          (o) =>
-            o.fingerprint === w.fingerprint &&
-            o.event !== "viewed" &&
-            o.on >= w.on &&
-            !withdrawn.has(o.id)
-        )
-      ))
+  const replaced = replacedIn(input, steps, withdrawn)
   const all = steps
     .filter(
       (w) =>

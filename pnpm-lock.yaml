@@ -1405,6 +1405,9 @@ importers:
       '@some-ui/eslint-kit':
         specifier: workspace:*
         version: link:../../eslint
+      '@some-ui/job-desk':
+        specifier: workspace:*
+        version: link:../../job-desk
       '@some-ui/video-render':
         specifier: workspace:*
         version: link:../../video-render

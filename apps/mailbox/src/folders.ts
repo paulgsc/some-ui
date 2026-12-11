@@ -37,6 +37,7 @@ import {
   reflectionRefusal,
   rustWeekRefusal,
   snipsRefusal,
+  stepSessionRefusal,
   transcriptRefusal,
 } from "./shapes"
 import type { Folder } from "./store"
@@ -177,6 +178,14 @@ const FOLDERS: {
         // paulgsc/some-ui#3175); the first is the weeks written before it.
         schema: ["some-ui.interview-week/2", "some-ui.interview-week/1"],
         refuses: interviewWeekRefusal,
+      },
+      // A mock interview session for a real step a reply asked of the owner,
+      // ahead of its day, from the same routine (paulgsc/some-ui#3844).
+      {
+        folder: "brief",
+        name: /^interview-week-step-[A-Za-z0-9_-]{1,64}\.json$/,
+        schema: "some-ui.interview-week/3",
+        refuses: stepSessionRefusal,
       },
       // The script of the essay that answers a week, for home to keep and
       // render; `-r2` on is a correction (RR16, paulgsc/some-ui#2691; the
