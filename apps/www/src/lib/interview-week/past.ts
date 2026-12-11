@@ -26,6 +26,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 import type { InterviewWeek } from "@some-ui/interview-week"
+import { occasionOf } from "@some-ui/interview-week"
 
 import type { ListState } from "@/lib/call-videos/model"
 import { rowsOf, rowStatus } from "@/lib/episodes-feed"
@@ -114,7 +115,10 @@ export function essayOf(
   return { kind: "written" }
 }
 
-/** Every week held that closed by `at`, newest first, each with its last send and its essay. */
+/**
+ * Every week held that closed by `at`, newest first, each with its last send
+ * and its essay. A real step's session (#3844) has no essay, so it isn't one.
+ */
 export function pastWeeks(
   held: ReadonlyArray<HeldInterview>,
   sent: ReadonlyArray<InterviewSent>,
@@ -123,7 +127,7 @@ export function pastWeeks(
   board: Board | null
 ): ReadonlyArray<PastWeek> {
   return held
-    .filter(({ week }) => isClosed(week, at))
+    .filter(({ week }) => occasionOf(week).for === "week" && isClosed(week, at))
     .sort((a, b) => b.week.opens.localeCompare(a.week.opens))
     .map(({ week }) => ({
       week,

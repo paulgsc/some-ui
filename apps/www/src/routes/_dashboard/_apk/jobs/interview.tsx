@@ -7,9 +7,10 @@ import { homeHoldsInterviewSend } from "@/lib/home-link/interview"
 import { onHomeHeard } from "@/lib/home-link/rust-kept"
 import { askWeekRecord } from "@/lib/home-link/week-record"
 import { ideaHome } from "@/lib/idea-hearing"
-import { phoneInterviewPorts } from "@/lib/interview-week"
+import { phoneInterviewPorts, phoneOtherSessions } from "@/lib/interview-week"
 import { interviewPlaceOf } from "@/lib/interview-week/places"
 import { INTERVIEW_PLACES } from "@/lib/jobs/offers"
+import { WithOthers } from "@/components/jobs/interview/others"
 import {
   InterviewWeekRuntime,
   NoInterviewWeek,
@@ -35,33 +36,56 @@ const WeekPlace = (): null => {
   return null
 }
 
-const PhoneInterview = (): JSX.Element => {
-  // Made once per mount: the week is read once.
+const PhoneInterview = ({
+  initialSession,
+}: {
+  initialSession: string | null
+}): JSX.Element => {
+  // Made once per mount, and the layout mounts one per session: the session is read once.
   const [ports] = useState(() =>
-    phoneInterviewPorts({
-      home: ideaHome,
-      homeHolds: homeHoldsInterviewSend,
-      onHomeHolds: onHomeHeard,
-      homeSent: (week) => askWeekRecord("interview-weeks", week),
-    })
+    phoneInterviewPorts(
+      {
+        home: ideaHome,
+        homeHolds: homeHoldsInterviewSend,
+        onHomeHolds: onHomeHeard,
+        homeSent: (week) => askWeekRecord("interview-weeks", week),
+      },
+      initialSession
+    )
+  )
+  const [others] = useState(() =>
+    ports === null ? [] : phoneOtherSessions(ports.week.week.id)
   )
   return ports === null ? (
     <NoInterviewWeek />
   ) : (
     <InterviewWeekRuntime ports={ports}>
-      <WeekPlace />
-      <Outlet />
+      <WithOthers others={others}>
+        <WeekPlace />
+        <Outlet />
+      </WithOthers>
     </InterviewWeekRuntime>
   )
 }
 
 /**
  * The phone's alone: the flag is read inline, so other builds drop the
- * week's storage and microphone (vite-env.d.ts, VITE_DEVICE_BACKEND).
+ * week's storage and microphone (vite-env.d.ts, VITE_DEVICE_BACKEND). A
+ * real step's session (#3844) is chosen by the search's `session`; each
+ * session mounts its own runtime.
  */
-const InterviewLayout = (): JSX.Element | null =>
-  import.meta.env.VITE_DEVICE_BACKEND === "true" ? <PhoneInterview /> : null
+const InterviewLayout = (): JSX.Element | null => {
+  const { session } = Route.useSearch()
+  return import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
+    <PhoneInterview key={session ?? ""} initialSession={session ?? null} />
+  ) : null
+}
 
 export const Route = createFileRoute("/_dashboard/_apk/jobs/interview")({
   component: InterviewLayout,
+  // Parsed here, not by lib/interview-week, which only the phone's build carries.
+  validateSearch: (search): { session?: string } =>
+    typeof search.session === "string" && search.session !== ""
+      ? { session: search.session }
+      : {},
 })

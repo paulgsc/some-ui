@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   fakePorts,
   OPENING_CARD_OF_WEEK,
+  STEP,
   WEEK,
   WEEK_2,
   WEEK_2_OPENED,
@@ -106,8 +107,8 @@ describe("the interview week's pages on the phone (IW8)", () => {
 
     // The Interview page before anything is said: the way in (IW15), each
     // kind one tap away; Questions leads with today's question.
-    screen.getByText(WORDS.wayIn.title)
-    screen.getByText(WORDS.wayIn.line(WEEK.role.title, WEEK.company.name))
+    screen.getByText(WORDS.wayIn.title(WEEK))
+    screen.getByText(WORDS.wayIn.line(WEEK))
     expect(screen.queryByText(WORDS.wayIn.soFar)).toBeNull()
     expect(document.body.textContent).not.toMatch(/not said/i)
     await follow(new RegExp(`^${WORDS.questions}`))
@@ -115,7 +116,7 @@ describe("the interview week's pages on the phone (IW8)", () => {
     screen.getByText(WORDS.role(WEEK.role.title, WEEK.company.name))
     screen.getByText(WEEK.company.about)
     screen.getByText(WEEK.role.about)
-    screen.getByText(WORDS.invented)
+    screen.getByText(WORDS.about(WEEK))
     // Today's question carries the number the look over gives it.
     const todayIs = WORDS.questionLabel(2)
     await follow(new RegExp(`^${WORDS.today(todayIs)}`))
@@ -154,7 +155,7 @@ describe("the interview week's pages on the phone (IW8)", () => {
     screen.getByText(WORDS.role(WEEK.role.title, WEEK.company.name))
     screen.getByText(WORDS.wayIn.soFar)
     screen.getByText(conflict.prompt)
-    expect(screen.queryByText(WORDS.wayIn.title)).toBeNull()
+    expect(screen.queryByText(WORDS.wayIn.title(WEEK))).toBeNull()
 
     // A read on its own page: the script, its cue, then a take.
     await follow(new RegExp(`^${WORDS.reads}`))
@@ -236,7 +237,7 @@ describe("the interview week's pages on the phone (IW8)", () => {
       "/journal/takes/interview?about=interview%3A2026-w47"
     )
     await follow(WORDS.toInterview)
-    screen.getByText(WORDS.wayIn.title)
+    screen.getByText(WORDS.wayIn.title(WEEK))
   })
 
   it("lists past weeks with where each essay is (IW17)", async () => {
@@ -449,4 +450,22 @@ describe("a closed interview week reads back on home's word (RR30)", () => {
       expect(text()).not.toContain(WORDS.closed.late(SUN))
     })
   }
+})
+
+describe("a real step's session on the phone (#3844)", () => {
+  it("says the step, its real company and role, and keeps every link in the session", async () => {
+    open(STEP)
+    await settle()
+    screen.getByText(WORDS.heading(STEP))
+    screen.getByText(WORDS.wayIn.title(STEP))
+    screen.getByText(WORDS.wayIn.line(STEP))
+    const questions = screen.getByRole("link", {
+      name: new RegExp(`^${WORDS.questions}`),
+    })
+    expect(questions.getAttribute("href")).toContain("session=step-mail-1")
+    await follow(new RegExp(`^${WORDS.questions}`))
+    screen.getByText(WORDS.role(STEP.role.title, STEP.company.name))
+    screen.getByText(WORDS.about(STEP))
+    expect(screen.queryByText(WORDS.about(WEEK))).toBeNull()
+  })
 })

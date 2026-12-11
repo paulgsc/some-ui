@@ -5,6 +5,7 @@
  * (`hasAudience("apk")`, AUDIENCES.md A3); elsewhere it is its words.
  */
 import type { JSX, ReactNode } from "react"
+import { createContext, useContext } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import type { LinkOptions } from "@tanstack/react-router"
 import { Link, linkOptions, useNavigate } from "@tanstack/react-router"
@@ -18,6 +19,8 @@ export type Page =
   | {
       readonly page: "interview" | "questions" | "how" | "reads" | "past"
     }
+  /** Another session's first page: the week (null) or a real step's (#3844). */
+  | { readonly page: "session"; readonly session: string | null }
   /** A week's essay in Studio's Episodes, by the key its feed names it (IW17). */
   | { readonly page: "essay"; readonly key: string }
   /** Studio › Renders, which says why a render couldn't finish. */
@@ -35,14 +38,38 @@ export type Page =
       readonly rung: SayRung
     }
 
-/** Where a page of the week is: the one place its route is named. */
-function routeOf(to: Page): LinkOptions {
+/**
+ * The session the pages are of (#3844): a real step's id, or null for the
+ * week. The layout's runtime provides it, so every link stays in its
+ * session.
+ */
+const SessionContext = createContext<string | null>(null)
+
+/** Holds `session` for every link under it. */
+export const InSession = ({
+  session,
+  children,
+}: {
+  session: string | null
+  children: ReactNode
+}): JSX.Element => (
+  <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
+)
+
+/** `session` as the interview pages' search carries it. */
+const searchOf = (session: string | null): { session?: string } =>
+  session === null ? {} : { session }
+
+/** Where a page of the week is, in `session`: the one place its route is named. */
+function routeOf(to: Page, session: string | null): LinkOptions {
+  const search = searchOf(session)
   switch (to.page) {
-    case "interview": {
-      return linkOptions({ to: "/jobs/interview" })
+    case "interview":
+    case "session": {
+      return linkOptions({ to: "/jobs/interview", search })
     }
     case "questions": {
-      return linkOptions({ to: "/jobs/interview/questions" })
+      return linkOptions({ to: "/jobs/interview/questions", search })
     }
     case "takes": {
       return linkOptions({
@@ -53,10 +80,10 @@ function routeOf(to: Page): LinkOptions {
       })
     }
     case "how": {
-      return linkOptions({ to: "/jobs/interview/how" })
+      return linkOptions({ to: "/jobs/interview/how", search })
     }
     case "past": {
-      return linkOptions({ to: "/jobs/interview/past" })
+      return linkOptions({ to: "/jobs/interview/past", search })
     }
     case "essay": {
       return linkOptions({
@@ -69,37 +96,41 @@ function routeOf(to: Page): LinkOptions {
       return linkOptions({ to: "/journal/renders" })
     }
     case "reads": {
-      return linkOptions({ to: "/jobs/interview/reads" })
+      return linkOptions({ to: "/jobs/interview/reads", search })
     }
     case "read": {
       return linkOptions({
         to: "/jobs/interview/reads/$card",
         params: { card: to.card },
+        search,
       })
     }
     case "question": {
       return linkOptions({
         to: "/jobs/interview/q/$question",
         params: { question: to.question },
+        search,
       })
     }
     case "study": {
       return linkOptions({
         to: "/jobs/interview/q/$question/study",
         params: { question: to.question },
+        search,
       })
     }
     case "aloud": {
       return linkOptions({
         to: "/jobs/interview/q/$question/aloud",
         params: { question: to.question },
+        search,
       })
     }
     case "say": {
       return linkOptions({
         to: "/jobs/interview/q/$question/say",
         params: { question: to.question },
-        search: { rung: to.rung },
+        search: { rung: to.rung, ...search },
       })
     }
     default: {
@@ -126,13 +157,15 @@ export const To = ({
   className?: string
   children: ReactNode
 }): JSX.Element => {
+  const session = useContext(SessionContext)
   if (!hasAudience("apk")) return <span className={className}>{children}</span>
+  const where = routeOf(to, to.page === "session" ? to.session : session)
   return card === undefined ? (
-    <Link {...routeOf(to)} className={className}>
+    <Link {...where} className={className}>
       {children}
     </Link>
   ) : (
-    <CardRoute {...routeOf(to)} tone={card} className={className}>
+    <CardRoute {...where} tone={card} className={className}>
       {children}
     </CardRoute>
   )
@@ -143,8 +176,9 @@ export function useOpenItem(): (
   to: Page & { page: "question" | "read" }
 ) => void {
   const navigate = useNavigate()
+  const session = useContext(SessionContext)
   return (to) => {
     if (!hasAudience("apk")) return
-    void navigate(routeOf(to))
+    void navigate(routeOf(to, session))
   }
 }

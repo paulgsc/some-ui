@@ -2,6 +2,7 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import type { InterviewWeek, Ready } from "@some-ui/interview-week"
 import {
   GROUND,
+  INTERVIEW_SESSION_SCHEMA,
   INTERVIEW_WEEK_SCHEMA,
   INTERVIEW_WEEK_SCHEMA_V1,
   readWeek,
@@ -156,8 +157,26 @@ export const WEEK_2_OPENED: InterviewWeek = {
   cards: [OPENING_CARD_OF_WEEK, ...WEEK_2.cards],
 }
 
+/** A real step's session (#3844): a phone screen with Acme on Tuesday 24 November. */
+export const STEP: InterviewWeek = {
+  ...WEEK_2,
+  schema: INTERVIEW_SESSION_SCHEMA,
+  id: "step-mail-1",
+  occasion: {
+    for: "step",
+    outcomeId: "mail-1",
+    kind: "phone-screen",
+    on: "2026-11-24",
+    research: [],
+  },
+  opens: "2026-11-18T11:41:00.000Z",
+  due: "2026-11-24T23:59:00-08:00",
+  company: { name: "Acme", about: "Scheduling software for clinics." },
+  role: { title: "Data Analyst", about: "Owns the clinics' dashboards." },
+}
+
 // The fixtures come in by the one door a week does.
-for (const week of [WEEK, WEEK_2, WEEK_2_OPENED]) {
+for (const week of [WEEK, WEEK_2, WEEK_2_OPENED, STEP]) {
   if (!readWeek(week).ok) throw new Error(`${week.schema} fixture doesn't read`)
 }
 

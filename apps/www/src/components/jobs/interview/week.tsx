@@ -31,17 +31,20 @@ import {
 } from "@/lib/interview-week/spec"
 import { INTERVIEW_WORDS as WORDS } from "@/lib/interview-week/words"
 
+import { OtherPractice } from "./others"
 import type { Interview } from "./run"
 import { currentOf, labelOf, playOnly, useInterview, viewOf } from "./run"
 import type { Page } from "./to"
 import { To, useOpenItem } from "./to"
 
-/** What the invented company does, what the job is, and that both are invented. */
+/** What the company does, what the job is, and whether both are invented or real. */
 export const RoleAbout = ({ week }: { week: InterviewWeek }): JSX.Element => (
   <>
     <p className="text-muted-foreground">{week.company.about}</p>
     <p>{week.role.about}</p>
-    <p className="bg-card rounded-2xl p-3 text-sm italic">{WORDS.invented}</p>
+    <p className="bg-card rounded-2xl p-3 text-sm italic">
+      {WORDS.about(week)}
+    </p>
   </>
 )
 
@@ -155,11 +158,9 @@ const Fresh = ({ week }: { week: InterviewWeek }): JSX.Element => {
           {WORDS.heading(week)}
         </p>
         <h2 className="text-3xl font-extrabold text-balance">
-          {WORDS.wayIn.title}
+          {WORDS.wayIn.title(week)}
         </h2>
-        <p className="text-muted-foreground">
-          {WORDS.wayIn.line(week.role.title, week.company.name)}
-        </p>
+        <p className="text-muted-foreground">{WORDS.wayIn.line(week)}</p>
       </header>
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">{WORDS.wayIn.kinds}</h3>
@@ -192,6 +193,7 @@ const Fresh = ({ week }: { week: InterviewWeek }): JSX.Element => {
         />
         <p className="text-muted-foreground text-sm">{WORDS.wayIn.anyOrder}</p>
       </section>
+      <OtherPractice />
       <HowLink />
       <PastLink />
     </div>
@@ -280,6 +282,7 @@ const UnderWay = ({ held }: { held: Interview }): JSX.Element => {
         {WORDS.toReview}
       </Button>
       <TakesLink week={week} />
+      <OtherPractice />
       <HowLink />
       <PastLink />
     </div>
