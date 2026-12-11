@@ -7,6 +7,8 @@
 import type { JSX, ReactNode } from "react"
 import { createContext, useContext } from "react"
 import { assertNever } from "@some-ui/core-utils"
+import type { InterviewWeek } from "@some-ui/interview-week"
+import { occasionOf } from "@some-ui/interview-week"
 import type { LinkOptions } from "@tanstack/react-router"
 import { Link, linkOptions, useNavigate } from "@tanstack/react-router"
 
@@ -55,6 +57,10 @@ export const InSession = ({
 }): JSX.Element => (
   <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
 )
+
+/** The session `week` is, as a link names it: a real step's id, or null for the week. */
+export const sessionOf = (week: InterviewWeek): string | null =>
+  occasionOf(week).for === "step" ? week.id : null
 
 /** `session` as the interview pages' search carries it. */
 const searchOf = (session: string | null): { session?: string } =>

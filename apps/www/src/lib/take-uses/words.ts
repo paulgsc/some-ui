@@ -13,6 +13,9 @@ export function weekName(week: string): string {
   return n === undefined ? `the week ${week}` : `week ${String(Number(n))}`
 }
 
+/** A real step's mock session (`step-<outcomeId>`, #3844): no week, and no essay. */
+const isStepSession = (id: string): boolean => id.startsWith("step-")
+
 const quoted = (title: string | null): string | null =>
   title === null || title.trim() === "" ? null : `“${title.trim()}”`
 
@@ -72,6 +75,9 @@ export function whatLoses(use: TakeUse): string {
       }
     }
     case "interview": {
+      if (isStepSession(use.week)) {
+        return `It went home as ${use.as === "answer" ? "an answer" : "a read"} in your practice for a real interview step. Home keeps nothing else made from it.`
+      }
       return `It went home as ${use.as === "answer" ? "an answer" : "a read"} in your interview ${weekName(use.week)}. If home made that week's essay, the essay goes too.`
     }
     case "rust": {

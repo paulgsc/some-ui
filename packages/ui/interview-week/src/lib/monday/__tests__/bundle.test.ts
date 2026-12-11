@@ -238,6 +238,23 @@ describe("a real step's choices (#3844)", () => {
     expect(bundle.work?.commit).toBe(COMMIT)
   })
 
+  it("asks two interviews in one run about different calls", () => {
+    const { bundle } = prepare({
+      now: new Date("2026-12-11T15:00:00Z"),
+      commit: COMMIT,
+      brief: [],
+      corpus,
+      rehearsals: [
+        rehearsal("mail-1", "interview", "2026-12-15"),
+        rehearsal("mail-2", "interview", "2026-12-16"),
+      ],
+    })
+    const calls = bundle.steps.map(
+      (s) => s.questions.find((q) => q.family === "decision")?.call?.id
+    )
+    expect(calls[0]).not.toBe(calls[1])
+  })
+
   it("names no body of work when nothing is owed", () => {
     const { bundle } = prepare({
       now: MONDAY,

@@ -45,6 +45,16 @@ describe("which session the interview pages play (#3844)", () => {
     )
   })
 
+  it("plays the nearest open step over a week that has closed, and the closed week when nothing is open", () => {
+    const MONDAY_AFTER = Date.parse("2026-11-23T17:00:00Z")
+    expect(sessionToPlay(ALL, MONDAY_AFTER, null)?.week.id).toBe("step-mail-1")
+    expect(
+      otherSessions(ALL, MONDAY_AFTER, "step-mail-1").map(({ week }) => week.id)
+    ).toEqual(["step-mail-2"])
+    const LATE = Date.parse("2026-11-27T17:00:00Z")
+    expect(sessionToPlay(ALL, LATE, null)?.week.id).toBe("2026-w47")
+  })
+
   it("offers the week and each step still ahead beside the one playing, nearest first", () => {
     expect(
       otherSessions(ALL, TUESDAY, "2026-w47").map(({ week }) => week.id)

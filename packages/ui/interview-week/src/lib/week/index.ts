@@ -56,8 +56,7 @@
  * field to another: dates, ids, and each family's variants and source.
  */
 import { assertNever, pacificDayEnd, weekAround } from "@some-ui/core-utils"
-import type { RehearsedKind } from "@some-ui/job-desk"
-import { REHEARSED_KINDS } from "@some-ui/job-desk"
+import { EventIdSchema, REHEARSED_KINDS } from "@some-ui/job-desk"
 import { z } from "zod"
 
 /** The version the routine writes: a week with ready answers (IW8). */
@@ -70,21 +69,8 @@ export const INTERVIEW_SESSION_SCHEMA = "some-ui.interview-week/3"
 /** A week's id: its ISO year and week in lower case, like `2026-w47` (rust-week's `WEEK_ID`, IW1's refs). */
 export const WEEK_ID = /^\d{4}-w(?:0[1-9]|[1-4]\d|5[0-3])$/
 
-/**
- * A real step's session id: `step-` and the reply's event id, as the jobs
- * record names it (`@some-ui/job-desk`'s `EventIdSchema`).
- */
-export const STEP_SESSION_ID = /^step-[A-Za-z0-9_-]{1,64}$/
-
-/** The id of the session for the step `outcomeId` asks. */
+/** The id of the session for the step `outcomeId` asks: `step-` and the reply's event id. */
 export const stepSessionId = (outcomeId: string): string => `step-${outcomeId}`
-
-/**
- * The kinds of real step a session rehearses (#3844): the jobs record's, the
- * next steps said aloud to someone (`REHEARSED_KINDS`).
- */
-export const STEP_KINDS = REHEARSED_KINDS
-export type StepKind = RehearsedKind
 
 /** A question's or card's id: a kebab slug, as IW1's refs take it. */
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -416,7 +402,7 @@ const cardCount = `a week has ${CARDS_MIN} to ${CARDS_MAX} cards`
 export const RESEARCH_MAX = 6
 
 /** A public page the routine read about how the company interviews. */
-const ResearchSchema = z.strictObject({
+export const ResearchSchema = z.strictObject({
   url: z.url({ protocol: /^https$/ }).max(2048),
   title: TextSchema,
 })
@@ -427,8 +413,8 @@ const OccasionSchema = z.discriminatedUnion("for", [
   z.strictObject({
     for: z.literal("step"),
     /** The reply that asked the step, by its event id in the jobs record. */
-    outcomeId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
-    kind: z.enum(STEP_KINDS),
+    outcomeId: EventIdSchema,
+    kind: z.enum(REHEARSED_KINDS),
     /** The step's day, on the owner's calendar: the session is due at its end. */
     on: z.iso.date(),
     research: z.array(ResearchSchema).max(RESEARCH_MAX),

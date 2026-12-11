@@ -6,7 +6,12 @@
  * dates and targets are the bundle's (`bundle.ts`), so the model decides
  * nothing about the week's shape (LEVERS, #2162). Every object is strict.
  */
-import { ReadySchema, RESEARCH_MAX, TextSchema } from "@interview-week/lib/week"
+import {
+  ReadySchema,
+  RESEARCH_MAX,
+  ResearchSchema,
+  TextSchema,
+} from "@interview-week/lib/week"
 import { z } from "zod"
 
 export const VALUES_SCHEMA = "some-ui.interview-monday-values/3"
@@ -40,14 +45,7 @@ const StepValuesSchema = z.strictObject({
   outcomeId: z.string(),
   company: z.strictObject({ about: TextSchema }),
   role: z.strictObject({ title: TextSchema.optional(), about: TextSchema }),
-  research: z
-    .array(
-      z.strictObject({
-        url: z.url({ protocol: /^https$/ }).max(2048),
-        title: TextSchema,
-      })
-    )
-    .max(RESEARCH_MAX),
+  research: z.array(ResearchSchema).max(RESEARCH_MAX),
   questions: QuestionsValues,
   cards: CardsValues,
 })

@@ -8,7 +8,8 @@
  *   first; once a step's day has passed its session leaves the list, and
  *   its takes stay where they went.
  * - **A chosen one** (the page's `session`) plays when this phone holds it;
- *   otherwise the week does, else the nearest step's.
+ *   otherwise the week does while open, else the nearest step's, else the
+ *   week read back once closed.
  */
 import { weekOpenNow } from "@some-ui/core-utils"
 import { occasionOf } from "@some-ui/interview-week"
@@ -41,7 +42,7 @@ const openSteps = (
     )
     .sort((a, b) => Date.parse(a.week.due) - Date.parse(b.week.due))
 
-/** The session to play at `at`: `chosen` when held, else the week, else the nearest step's. */
+/** The session to play at `at`: `chosen` when held, else the open week, else the nearest step's, else the closed week. */
 export function sessionToPlay(
   weeks: ReadonlyArray<HeldInterview>,
   at: number,
@@ -49,17 +50,22 @@ export function sessionToPlay(
 ): HeldInterview | null {
   const picked =
     chosen === null ? undefined : weeks.find(({ week }) => week.id === chosen)
-  return (
-    picked ?? currentInterview(weeks, at) ?? openSteps(weeks, at).at(0) ?? null
-  )
+  if (picked !== undefined) return picked
+  const week = currentInterview(weeks, at)
+  const open = week !== null && !isClosed(week.week, new Date(at).toISOString())
+  return (open ? week : null) ?? openSteps(weeks, at).at(0) ?? week
 }
 
-/** The sessions to offer beside `playing`: the week and each open step's, less the one playing. */
+/** The sessions to offer beside `playing`: the week while open and each open step's, less the one playing. */
 export const otherSessions = (
   weeks: ReadonlyArray<HeldInterview>,
   at: number,
   playing: string
 ): Array<HeldInterview> =>
   [currentInterview(weeks, at), ...openSteps(weeks, at)].flatMap((held) =>
-    held === null || held.week.id === playing ? [] : [held]
+    held === null ||
+    held.week.id === playing ||
+    isClosed(held.week, new Date(at).toISOString())
+      ? []
+      : [held]
   )

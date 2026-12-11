@@ -14,7 +14,8 @@ the owner that is still ahead (#3844): a phone screen, an interview or an
 assessment, from the step's deck, made for that company, role and kind of
 step, as true to the real thing as it can be. Code decides which steps are
 owed one (`rehearsalsOwed` in `@some-ui/job-desk`: still owed or scheduled,
-its day today or later, none written for it yet, at most two a run) and
+with a day of its own, today or later, none written for it yet, at most two
+a run) and
 what each asks; you write the words. On a day with neither, the run is
 short: `prepare` says nothing is owed.
 

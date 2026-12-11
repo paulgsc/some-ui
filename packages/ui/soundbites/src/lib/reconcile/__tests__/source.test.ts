@@ -15,10 +15,20 @@ describe("where a take can be said again from (#3339)", () => {
     expect(sourceOf({ of: "interview", ref: "2026-w46:a-time-you" })).toEqual({
       kind: "question",
       question: "a-time-you",
+      session: null,
     })
     expect(
       sourceOf({ of: "interview", ref: "2026-w46:read:rust-ch4" })
-    ).toEqual({ kind: "read", card: "rust-ch4" })
+    ).toEqual({ kind: "read", card: "rust-ch4", session: null })
+    // A real step's mock session (#3844) leads back into that session.
+    expect(sourceOf({ of: "interview", ref: "step-mail-1:pay" })).toEqual({
+      kind: "question",
+      question: "pay",
+      session: "step-mail-1",
+    })
+    expect(
+      sourceOf({ of: "interview", ref: "step-mail-1:read:epic-2931" })
+    ).toEqual({ kind: "read", card: "epic-2931", session: "step-mail-1" })
     expect(sourceOf({ of: "interview", ref: "2026-w46" })).toBeNull()
     expect(sourceOf({ of: "interview", ref: "2026-w46:read:" })).toBeNull()
   })

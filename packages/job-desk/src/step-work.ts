@@ -73,6 +73,27 @@ export function replacedIn(
       ))
 }
 
+/** Oldest day first, then by outcome id, as each run of the pass takes them. */
+export const byDay =
+  <T extends { readonly outcomeId: string }>(day: (t: T) => string) =>
+  (a: T, b: T): number =>
+    day(a) === day(b)
+      ? a.outcomeId < b.outcomeId
+        ? -1
+        : 1
+      : day(a) < day(b)
+        ? -1
+        : 1
+
+/** The first `most` of `all`, and how many wait for a later run. */
+export const capped = <T>(
+  all: ReadonlyArray<T>,
+  most: number
+): { readonly first: ReadonlyArray<T>; readonly later: number } => ({
+  first: all.slice(0, most),
+  later: Math.max(0, all.length - most),
+})
+
 /** The replies taken back on the phone, by their outcome id. */
 export const withdrawnIn = (
   input: Pick<OwedInput, "decisions">
@@ -133,18 +154,7 @@ export function stepWork(input: StepWorkInput): {
           ]
         : []
     })
-    .sort((a, b) =>
-      a.due === b.due
-        ? a.outcomeId < b.outcomeId
-          ? -1
-          : 1
-        : a.due < b.due
-          ? -1
-          : 1
-    )
-  return {
-    trash,
-    due: all.slice(0, MAX_DUE_PER_RUN),
-    later: Math.max(0, all.length - MAX_DUE_PER_RUN),
-  }
+    .sort(byDay((d) => d.due))
+  const { first, later } = capped(all, MAX_DUE_PER_RUN)
+  return { trash, due: first, later }
 }

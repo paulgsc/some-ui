@@ -438,6 +438,7 @@ const ReadBack = ({ held }: { held: Interview }): JSX.Element => {
         )}
       </section>
       <SentList held={held} sent={shown} readOnly />
+      <OtherPractice />
       <PastLink />
     </div>
   )

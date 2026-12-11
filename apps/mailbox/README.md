@@ -299,6 +299,10 @@ role, and it is the owner's call, so it is not built.
   `rust-essay-YYYY-wNN.json` (MB2, RR16 paulgsc/some-ui#2691), the script of the essay that
   answers a week of Rust Rounds, named for that week, its `week.id`, and
   `rust-essay-YYYY-wNN-rN.json` for a correction, `N` from 2 with no leading zero.
+  `brief` also takes `interview-week-step-<id>.json` (MB2, paulgsc/some-ui#3844, the owner's
+  words of 2026-12-11), a mock interview session for a real step a reply asked of the owner,
+  `some-ui.interview-week/3`, named for its `id`, `step-` and the reply's event id (1 to 64
+  letters, digits, `-` or `_`), its questions' and cards' ids held as a week's are.
   `brief` also takes `job-brief-<id>.json` (MB2, JOBMAIL-STEP, the owner's words of 2026-12-09
   on paulgsc/some-ui#3789), the deck for a next step a reply asks of the owner,
   `some-ui.job-brief/3` (JOBMAIL-ACT: highlights, lowlights and how the step is done) or the
@@ -316,7 +320,7 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
 scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -855,7 +859,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   IW4, [paulgsc/some-ui#2935](https://github.com/paulgsc/some-ui/issues/2935): "brief rules
   for `brief/interview-week-<id>.json` next to `rustWeekRefusal`"), and an interview essay's
   script (`interview-essay-…`, `essayRefusal`; IW6,
-  [paulgsc/some-ui#2937](https://github.com/paulgsc/some-ui/issues/2937)), and a next step's
+  [paulgsc/some-ui#2937](https://github.com/paulgsc/some-ui/issues/2937)), and a real step's
+  mock interview session (`interview-week-step-…`, `stepSessionRefusal`; the owner's words of
+  2026-12-11 on [paulgsc/some-ui#3844](https://github.com/paulgsc/some-ui/issues/3844): "when
+  there's an actual real live pending interview … let's actually create a mock phone screen
+  interview sessions specifically for that company"), and a next step's
   brief (`job-brief-…`, `jobBriefRefusal`; JOBMAIL-STEP, the owner's words of 2026-12-09 on
   [paulgsc/some-ui#3789](https://github.com/paulgsc/some-ui/issues/3789): "the routine that finds
   that job already has done that preparation and has already set up those cards"). Every request passes `authenticate` and then one of `serve`'s
@@ -900,7 +908,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   anything but a scheduled step), loosens
   `stampRefusal` (an id, a name that does not carry it, an `on` or a `sent` looser than
   job-desk's, for either), or adds `deploy` or
-  `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`,
+  `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`, loosens the `interview-week-step` name or `stepSessionRefusal` (an id other than `step-` and 1 to 64 letters, digits, `-` or `_`, a name that does not carry it, or a schema beyond `some-ui.interview-week/3`),
   loosens the `job-brief` name or `jobBriefRefusal` (`brief-shapes.ts`: a key beyond
   `some-ui.job-brief/3`'s and `/2`'s, a schema beyond those two, an `outcomeId` the name does not carry or looser than job-desk's
   `EventIdSchema`, an `outcome` beyond `reply`, `screen`, `interview` and `offer`, or an empty
@@ -1095,6 +1103,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   step settled from mail, taken only as `step-<id>.json` and held to `some-ui.job-step/1` and
   `stepRefusal`; `core.test.ts`' "a next step's brief rides brief" pins a `/2` still taken, and
   "a step settled from mail rides outcome" pins each settlement taken and every refusal.
+  _Checked at the real step's session amendment (2026-12-11, paulgsc/some-ui#3844; the owner's
+  words of 2026-12-11 on #3844):_ `ROLES` is unchanged; `brief`'s `also` gains one kind, a
+  real step's mock session, taken only as `interview-week-step-<id>.json`, held to
+  `some-ui.interview-week/3` and `stepSessionRefusal` (its id the name's, its ids as a week's
+  through `takeIdsRefusal`); `core.test.ts`' "a real step's mock interview session rides
+  brief" pins one taken and each refusal.
 
 **MB3: No token reaches the repo or a log.**
 

@@ -108,8 +108,11 @@ function within(
   }
 }
 
+/** A session's file, as `put` takes it. */
+type WeekFile = { name: string; body: InterviewWeek }
+
 export type Finished =
-  | { ok: true; files: Array<{ name: string; body: InterviewWeek }> }
+  | { ok: true; files: Array<WeekFile> }
   | { ok: false; problems: Array<string> }
 
 /** A card's target: its script's words at the read pace, within its bounds (`cardBounds`). */
@@ -370,7 +373,7 @@ function filed(
   root: string,
   session: InterviewWeek,
   problems: Array<string>
-): { name: string; body: InterviewWeek } | null {
+): WeekFile | null {
   const read = readWeek(session)
   if (!read.ok) {
     problems.push(...read.problems.map((p) => `${root}: ${p}`))
@@ -417,7 +420,7 @@ function weekFile(
   work: Work,
   employers: ReadonlyArray<string>,
   problems: Array<string>
-): { name: string; body: InterviewWeek } | null {
+): WeekFile | null {
   const before = problems.length
   checkIds("week", next, values, problems)
   checkWeekCompany(values, next, problems)
@@ -449,7 +452,7 @@ function stepFile(
   values: StepValues,
   work: Work,
   problems: Array<string>
-): { name: string; body: InterviewWeek } | null {
+): WeekFile | null {
   const before = problems.length
   if ((slot.role === null) !== (values.role.title !== undefined)) {
     problems.push(
@@ -517,8 +520,8 @@ export function finish(input: {
   const { bundle } = input
   const { week, steps } = parsed.data
   const problems: Array<string> = []
-  const files: Array<{ name: string; body: InterviewWeek }> = []
-  const keep = (file: { name: string; body: InterviewWeek } | null): void => {
+  const files: Array<WeekFile> = []
+  const keep = (file: WeekFile | null): void => {
     if (file !== null) files.push(file)
   }
   const { next, work } = bundle

@@ -3,8 +3,8 @@ import { SAY_WORDS_PER_MINUTE } from "@interview-week/lib/monday/finish"
 import type { Values } from "@interview-week/lib/monday/values"
 import { VALUES_SCHEMA } from "@interview-week/lib/monday/values"
 import { OPENING_CARD } from "@interview-week/lib/week"
-import type { Ready, StepKind } from "@interview-week/lib/week"
-import type { Rehearsal } from "@some-ui/job-desk"
+import type { Ready } from "@interview-week/lib/week"
+import type { Rehearsal, RehearsedKind } from "@some-ui/job-desk"
 import { parseJobBrief } from "@some-ui/job-desk"
 
 const call = (id: string, made: string): Corpus["calls"][number] => ({
@@ -181,7 +181,7 @@ const point = (text: string, source = "s1"): unknown => ({
 /** A real step of `kind` on `on`, its deck naming `role` (null for none), as `rehearsalsOwed` hands it over. */
 export function rehearsal(
   outcomeId: string,
-  kind: StepKind,
+  kind: RehearsedKind,
   on: string,
   role: string | null = "Data Analyst"
 ): Rehearsal {

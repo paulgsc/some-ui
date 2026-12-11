@@ -10,7 +10,7 @@
     "some-ui:apps/mailbox/src/folders.ts"
   ],
   "moves": "C279",
-  "chose": "A mock session for a real step (a phone screen, an interview or an assessment a reply asked of me) is the interview week's format with an occasion, some-ui.interview-week/3, written by the same routine for the real company and role from the step's deck, with no employer check: the faux rule and C279's check hold for the weekly mock only. One session per step, named step-<outcomeId>, due at the end of the step's day, never rewritten when the day moves. The routine may read public pages about how the company interviews, searching by the company's name and the role's title only, and lists each page it used in the session.",
+  "chose": "A mock session for a real step (a phone screen, an interview or an assessment a reply asked of me) is the interview week's format with an occasion, some-ui.interview-week/3, written by the same routine for the real company and role from the step's deck, with no employer check: the faux rule and C279's check hold for the weekly mock only. One session per step, named step-<outcomeId>, due at the end of the step's day, never rewritten when the day moves. The routine may read public pages about how the company interviews, searching by the company's name and the role's title only, and lists each page it used in the session. A session is not written again when its step's day moves: until a later call moves this one, a session for a day moved later closes on the old day.",
   "options": [
     "the week's format with an occasion union (week | step), one routine writing both (chosen)",
     "a separate jobs-only session format and routine beside the week's",

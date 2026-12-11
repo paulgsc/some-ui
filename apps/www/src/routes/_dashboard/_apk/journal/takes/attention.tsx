@@ -58,6 +58,7 @@ const toSource = (take: AttentionTake): JSX.Element | null => {
         <Link
           to="/jobs/interview/q/$question"
           params={{ question: source.question }}
+          search={source.session === null ? {} : { session: source.session }}
           className={LINK}
         >
           {words}
@@ -69,6 +70,7 @@ const toSource = (take: AttentionTake): JSX.Element | null => {
         <Link
           to="/jobs/interview/reads/$card"
           params={{ card: source.card }}
+          search={source.session === null ? {} : { session: source.session }}
           className={LINK}
         >
           {words}

@@ -498,6 +498,24 @@ describe("which steps are owed a mock session (#3844)", () => {
     expect(work.owed.map((r) => r.outcomeId)).toEqual(["mail-5"])
   })
 
+  it("writes none for a step with no day of its own until I schedule it (never the policy's guess)", () => {
+    const mail = [outcome("mail-1")]
+    const briefs = [held(kindDeck("mail-1", null, "phone-screen"))]
+    expect(owed({ mail, briefs }).owed).toEqual([])
+    const scheduled = owed({
+      mail,
+      briefs,
+      decisions: [
+        decisions({
+          nextSteps: [
+            answer("mail-1", { answer: "scheduled", on: "2026-12-17" }),
+          ],
+        }),
+      ],
+    })
+    expect(scheduled.owed.map((r) => r.on)).toEqual(["2026-12-17"])
+  })
+
   it("writes none for a step a later reply of its application replaced", () => {
     const work = owed({
       mail: [outcome("mail-1"), outcome("mail-2", "2026-12-03")],

@@ -108,19 +108,20 @@ export function taskState<Reason>(
 
 /**
  * The day a task still ahead of me is for (#3844): the day it is scheduled
- * on, else the day it is due by (`dueDay`, the member's policy); null once
- * it is done, declined or lapsed, when nothing is ahead to prepare for.
+ * on, else `named`, the day it arrived naming; null when neither says one,
+ * and once it is done, declined or lapsed, when nothing is ahead to prepare
+ * for.
  */
 export function dayAhead<Reason>(
   state: TaskState<Reason>,
-  dueDay: string
+  named: string | null
 ): string | null {
   switch (state.state) {
     case "owed": {
-      return dueDay
+      return named
     }
     case "scheduled": {
-      return state.on ?? dueDay
+      return state.on ?? named
     }
     case "done":
     case "declined":

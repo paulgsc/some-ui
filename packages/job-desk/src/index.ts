@@ -21,6 +21,7 @@ export {
   BRIEF_CARDS,
   BRIEF_SCHEMA,
   BRIEF_SCHEMA_2,
+  BRIEF_PREFIX,
   briefFileName,
   briefFindings,
   contentCards,
@@ -156,6 +157,7 @@ export {
   scoutsFileName,
 } from "./scouts"
 export type { Parsed } from "./shared"
+export { EventIdSchema } from "./shared"
 export {
   IdSchema,
   MAX_NOTE,

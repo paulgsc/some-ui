@@ -48,6 +48,7 @@ describe("an owed task (#3826)", () => {
     expect(dayAhead({ state: "scheduled", on: null, by: "signal" }, due)).toBe(
       due
     )
+    expect(dayAhead({ state: "owed" }, null)).toBeNull()
     expect(dayAhead({ state: "done", by: "owner" }, due)).toBeNull()
     expect(dayAhead({ state: "declined", reason: "pay" }, due)).toBeNull()
     expect(dayAhead({ state: "lapsed" }, due)).toBeNull()

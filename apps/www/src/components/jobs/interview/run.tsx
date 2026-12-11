@@ -15,7 +15,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import type { InterviewWeek } from "@some-ui/interview-week"
-import { isOpening, occasionOf } from "@some-ui/interview-week"
+import { isOpening } from "@some-ui/interview-week"
 import { bundleConfirm, ConfirmSheet, useTakePattern } from "@some-ui/shared"
 import type { Prompter } from "@some-ui/shared"
 import type {
@@ -38,7 +38,7 @@ import type { InterviewAtHome, InterviewState } from "@/lib/interview-week/spec"
 import { cardOf, takeLine } from "@/lib/interview-week/spec"
 import { INTERVIEW_WORDS as WORDS } from "@/lib/interview-week/words"
 
-import { InSession } from "./to"
+import { InSession, sessionOf } from "./to"
 
 /** What every page of the week reads. */
 export type Interview = {
@@ -158,9 +158,7 @@ export const InterviewWeekRuntime = ({
         pace,
       }}
     >
-      <InSession session={occasionOf(week).for === "step" ? week.id : null}>
-        {children}
-      </InSession>
+      <InSession session={sessionOf(week)}>{children}</InSession>
       <ConfirmSheet
         request={bundleConfirm(
           { machine: run.machine, state, dispatch, words: WORDS },

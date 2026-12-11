@@ -19,7 +19,6 @@ import type {
   CardSource,
   Family,
   InterviewWeek,
-  StepKind,
 } from "@interview-week/lib/week"
 import {
   FAMILIES,
@@ -31,7 +30,7 @@ import {
   WEEK_FAMILY_IDS,
 } from "@interview-week/lib/week"
 import { assertNever, pacificDayEnd, weekAround } from "@some-ui/core-utils"
-import type { Rehearsal } from "@some-ui/job-desk"
+import type { Rehearsal, RehearsedKind } from "@some-ui/job-desk"
 import { contentCards } from "@some-ui/job-desk"
 import { MONIKER, parseInterviewEssay } from "@some-ui/video-render"
 import type { InterviewEssay } from "@some-ui/video-render"
@@ -201,9 +200,6 @@ export const STEP_FILE = /^interview-week-step-([A-Za-z0-9_-]{1,64})\.json$/
 export const stepOutcome = (name: string): string | null =>
   STEP_FILE.exec(name)?.[1] ?? null
 
-/** A step's deck's name in `brief` begins so (`@some-ui/job-desk`'s `briefFileName`). */
-export const DECK_PREFIX = "job-brief-"
-
 /** `name` as a week's file in `brief`. */
 export const weekFileName = (id: string): string => `interview-week-${id}.json`
 
@@ -331,29 +327,23 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "")
 }
 
+/** The week's questions: one per family, each family's variant asked longest ago. */
 function questions(
   calls: ReadonlyArray<Call>,
   asked: Asked
 ): Array<QuestionSlot> {
-  return WEEK_FAMILY_IDS.flatMap((family): Array<QuestionSlot> => {
-    const variants: Readonly<Record<string, string>> = FAMILIES[family]
-    const variant =
+  return plannedQuestions(
+    WEEK_FAMILY_IDS.map((family) => [
+      family,
       leastRecent(
-        Object.keys(variants),
+        Object.keys(FAMILIES[family]),
         (v) => `variant:${family}:${v}`,
         asked
-      ) ?? ""
-    const base = {
-      family,
-      variant,
-      asks: variants[variant] ?? "",
-      targetSeconds: TARGET_SECONDS[family],
-    }
-    if (family !== "decision") return [{ id: variant, ...base }]
-    const call = leastRecent(calls, (c) => `call:${c.id}`, asked)
-    if (call === undefined) return []
-    return [{ id: `decision-${call.id.toLowerCase()}`, ...base, call }]
-  })
+      ) ?? "",
+    ]),
+    calls,
+    asked
+  )
 }
 
 type Candidate = {
@@ -431,7 +421,7 @@ export type StepSlot = {
   /** `step-<outcomeId>`, the session's id. */
   readonly id: string
   readonly outcomeId: string
-  readonly kind: StepKind
+  readonly kind: RehearsedKind
   /** The step's day. */
   readonly on: string
   readonly opens: string
@@ -472,6 +462,17 @@ function plannedQuestions(
   })
 }
 
+/** `questions`, their calls marked asked, so the next step in the run takes another. */
+function spent(
+  questions: Array<QuestionSlot>,
+  asked: Map<string, string>
+): Array<QuestionSlot> {
+  for (const { call } of questions) {
+    if (call !== undefined) asked.set(`call:${call.id}`, "\uffff")
+  }
+  return questions
+}
+
 /** Each step owed a session, as the bundle hands it over. */
 function stepSlots(input: {
   readonly rehearsals: ReadonlyArray<Rehearsal>
@@ -495,9 +496,8 @@ function stepSlots(input: {
       ])
     ),
     pages: r.deck.sources.map(({ url, title }) => ({ url, title })),
-    questions: plannedQuestions(
-      STEP_PLANS[r.kind],
-      input.corpus.calls,
+    questions: spent(
+      plannedQuestions(STEP_PLANS[r.kind], input.corpus.calls, input.asked),
       input.asked
     ),
     cards: cards(

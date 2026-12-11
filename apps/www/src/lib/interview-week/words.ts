@@ -21,16 +21,13 @@ import {
   pacificWeekday as weekday,
   weekNumber,
 } from "@some-ui/core-utils"
-import type {
-  InterviewWeek,
-  StepKind,
-  WorkSource,
-} from "@some-ui/interview-week"
+import type { InterviewWeek, WorkSource } from "@some-ui/interview-week"
 import {
   occasionOf,
   TAKE_MAX_SECONDS,
   workSourceKey,
 } from "@some-ui/interview-week"
+import type { RehearsedKind } from "@some-ui/job-desk"
 import type { BundleWords } from "@some-ui/shared"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 
@@ -128,7 +125,7 @@ function sourceName(source: WorkSource): string {
 type Dated = Pick<InterviewWeek, "id" | "due" | "occasion">
 
 /** A real step's kind, as said (#3844). */
-const STEP_NAMES: Readonly<Record<StepKind, string>> = {
+const STEP_NAMES: Readonly<Record<RehearsedKind, string>> = {
   "phone-screen": "Phone screen",
   interview: "Interview",
   assessment: "Assessment",
@@ -377,10 +374,12 @@ export const INTERVIEW_WORDS = {
   },
   /** The week read back once it closed: nothing records or sends. */
   closed: {
-    title: (week: Pick<InterviewWeek, "id">): string =>
-      `Week ${weekNumber(week.id)} has closed.`,
-    line: (week: Pick<InterviewWeek, "due">): string =>
-      `It closed ${weekday(week.due)} ${clock(week.due)}. The send home had then is what counts, kept for good, and the essay comes from home. Nothing more can be said or sent here.`,
+    title: (week: Pick<InterviewWeek, "id" | "occasion" | "company">): string =>
+      `${sessionName(week)} has closed.`,
+    line: (week: Pick<InterviewWeek, "due" | "occasion">): string =>
+      occasionOf(week).for === "step"
+        ? `It closed at the end of ${weekday(week.due)}, the step's day. The send home had then is kept for good. Nothing more can be said or sent here.`
+        : `It closed ${weekday(week.due)} ${clock(week.due)}. The send home had then is what counts, kept for good, and the essay comes from home. Nothing more can be said or sent here.`,
     held: (n: number): string =>
       `The send home had at the deadline: ${takes(n)}.`,
     noSend: "Home had no send from you at the deadline.",

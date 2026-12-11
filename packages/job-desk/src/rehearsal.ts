@@ -5,9 +5,9 @@ import { standingBriefs, stepOf } from "./brief"
 import type { Owed } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
-import { dueDay, stepState } from "./step"
+import { stepState } from "./step"
 import type { StepWorkInput } from "./step-work"
-import { replacedIn, withdrawnIn } from "./step-work"
+import { byDay, capped, replacedIn, withdrawnIn } from "./step-work"
 
 /**
  * Which real steps are owed a mock session ahead of their day (#3844), decided
@@ -16,13 +16,10 @@ import { replacedIn, withdrawnIn } from "./step-work"
  * actually create a mock phone screen interview sessions specifically for
  * that company."
  *
- * Jobs' member of "a practice written ahead of an owed task's day": the
- * kinds of step said aloud to someone (`REHEARSED_KINDS`) are rehearsed, the
- * rest (a form, an offer, a reply) are not. A step is owed one while it is
- * still ahead of me (`dayAhead`: owed, or scheduled), its day is today or
- * later, no later reply or phone outcome replaced it, and no session for it is
- * held yet. One session per step, forever: a day moved later doesn't write
- * another, so none is ever rewritten (never lose the record).
+ * Jobs' member of "a practice written ahead of an owed task's day": only
+ * the kinds of step said aloud to someone are rehearsed. One session per
+ * step, forever: a day moved later doesn't write another, so none is ever
+ * rewritten (never lose the record).
  */
 
 /** The step kinds a mock session rehearses: said aloud to someone. */
@@ -41,7 +38,7 @@ export const MAX_REHEARSALS_PER_RUN = 2
 
 export type Rehearsal = Pick<Owed, "outcomeId" | "fingerprint"> & {
   readonly kind: RehearsedKind
-  /** The step's day: when it is scheduled, else when it is due. */
+  /** The step's own day: the day I scheduled it for, else the day its deck names. */
   readonly on: string
   /** The step's deck, for its company, role and points. */
   readonly deck: JobBrief
@@ -71,14 +68,16 @@ export function rehearsalsOwed(
     .flatMap((w): ReadonlyArray<Rehearsal> => {
       const deck = decks.get(w.outcomeId)
       if (deck === undefined) return []
-      const { kind } = stepOf(deck)
+      const { kind, by } = stepOf(deck)
       if (!isRehearsed(kind)) return []
       const on = dayAhead(
         stepState(
           answers.get(w.outcomeId) ?? null,
           settled.get(w.outcomeId) ?? null
         ),
-        dueDay(deck)
+        // The day the step is for, never `dueDay`'s guess for a step that
+        // names none: a session's day is said as the step's own.
+        by
       )
       return on === null || on < input.today
         ? []
@@ -93,17 +92,7 @@ export function rehearsalsOwed(
           ]
     })
     // The nearest day first: it is the one practice helps soonest.
-    .sort((a, b) =>
-      a.on === b.on
-        ? a.outcomeId < b.outcomeId
-          ? -1
-          : 1
-        : a.on < b.on
-          ? -1
-          : 1
-    )
-  return {
-    owed: all.slice(0, MAX_REHEARSALS_PER_RUN),
-    later: Math.max(0, all.length - MAX_REHEARSALS_PER_RUN),
-  }
+    .sort(byDay((r) => r.on))
+  const { first, later } = capped(all, MAX_REHEARSALS_PER_RUN)
+  return { owed: first, later }
 }

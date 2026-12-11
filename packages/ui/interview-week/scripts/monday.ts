@@ -8,7 +8,6 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Prepared } from "@interview-week/lib/monday/bundle"
 import {
-  DECK_PREFIX,
   ESSAY_FILE,
   prepare,
   STEP_FILE,
@@ -31,8 +30,9 @@ import { factsWindow } from "@interview-week/lib/monday/window"
 import { pacificDay } from "@some-ui/core-utils"
 import { callsInTree } from "@some-ui/eslint-kit/calls"
 import type { Call } from "@some-ui/eslint-kit/calls"
-import type { Rehearsal } from "@some-ui/job-desk"
+import type { Parsed, Rehearsal } from "@some-ui/job-desk"
 import {
+  BRIEF_PREFIX,
   parseDecisions,
   parseJobBrief,
   parseMailEvent,
@@ -74,7 +74,7 @@ async function pull(dir: string): Promise<void> {
       WEEK_FILE.test(item.name) ||
       STEP_FILE.test(item.name) ||
       ESSAY_FILE.test(item.name)
-    const deck = item.name.startsWith(DECK_PREFIX)
+    const deck = item.name.startsWith(BRIEF_PREFIX)
     if (!ours && !deck) continue
     await writeFile(
       join(dir, ours ? "brief" : join(JOBS, "brief"), item.name),
@@ -155,9 +155,7 @@ function recordIn(top: string): ReadonlyArray<Call> {
 /** Every file of `folder` that `parse` reads, by name; one it can't read is said and left out. */
 async function readable<T>(
   folder: string,
-  parse: (
-    raw: string
-  ) => { ok: true; value: T } | { ok: false; problem: string }
+  parse: (raw: string) => Parsed<T>
 ): Promise<Array<{ name: string; file: T }>> {
   const names = await readdir(folder).catch((): Array<string> => {
     // Ignored: a folder `pull` never made holds nothing.
@@ -178,16 +176,11 @@ async function readable<T>(
  */
 async function rehearsalsIn(
   dir: string,
-  now: Date
+  now: Date,
+  brief: ReadonlyArray<{ readonly name: string }>
 ): Promise<ReadonlyArray<Rehearsal>> {
   const at = join(dir, JOBS)
   const decks = await readable(join(at, "brief"), parseJobBrief)
-  const sessions = await readdir(join(dir, "brief")).catch(
-    (): Array<string> => {
-      // Ignored: a folder `pull` never made holds nothing.
-      return []
-    }
-  )
   return rehearsalsOwed({
     mail: (await readable(join(at, "outcome"), parseMailEvent)).map(
       (f) => f.file
@@ -198,7 +191,7 @@ async function rehearsalsIn(
     held: decks.map((d) => d.name),
     briefs: decks,
     today: pacificDay(now),
-    rehearsed: new Set(sessions.flatMap((name) => stepOutcome(name) ?? [])),
+    rehearsed: new Set(brief.flatMap(({ name }) => stepOutcome(name) ?? [])),
   }).owed
 }
 
@@ -217,14 +210,15 @@ async function preparedIn(dir: string, now: Date): Promise<Prepared> {
   }
   const top = root()
   const docs = await markdown(top)
+  const brief = await jsonFilesIn(join(dir, "brief"))
   return prepare({
     now,
     // The body of work is the checkout's: a ready answer's sources are read at this commit.
     commit: execFileSync("git", ["-C", top, "rev-parse", "HEAD"], {
       encoding: "utf8",
     }).trim(),
-    brief: await jsonFilesIn(join(dir, "brief")),
-    rehearsals: await rehearsalsIn(dir, now),
+    brief,
+    rehearsals: await rehearsalsIn(dir, now, brief),
     corpus: {
       calls: callsOf(recordIn(top)),
       epics: epicsOf(facts.data.epics),

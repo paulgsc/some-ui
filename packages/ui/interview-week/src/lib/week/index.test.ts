@@ -353,21 +353,6 @@ describe("a session for a real step (#3844)", () => {
       })
     ).toEqual(["a step's session has no essay, so no essay's opening"])
   })
-
-  it("refuses research that isn't a public https page, or more of it than RESEARCH_MAX", () => {
-    const s = stepSession()
-    const at = (research: unknown): Array<string> =>
-      problems({ ...s, occasion: { ...s.occasion, research } })
-    expect(at([{ url: "http://example.org", title: "Plain" }])).not.toEqual([])
-    expect(
-      at(
-        Array.from({ length: 7 }, (_, i) => ({
-          url: `https://example.org/${i}`,
-          title: "A page",
-        }))
-      )
-    ).not.toEqual([])
-  })
 })
 
 describe("today's question", () => {

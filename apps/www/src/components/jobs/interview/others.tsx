@@ -7,11 +7,10 @@
 import type { JSX, ReactNode } from "react"
 import { createContext, useContext } from "react"
 import type { InterviewWeek } from "@some-ui/interview-week"
-import { occasionOf } from "@some-ui/interview-week"
 
 import { INTERVIEW_WORDS as WORDS } from "@/lib/interview-week/words"
 
-import { To } from "./to"
+import { sessionOf, To } from "./to"
 
 const OthersContext = createContext<ReadonlyArray<InterviewWeek>>([])
 
@@ -37,10 +36,7 @@ export const OtherPractice = (): JSX.Element | null => {
         <To
           card="card"
           key={week.id}
-          to={{
-            page: "session",
-            session: occasionOf(week).for === "step" ? week.id : null,
-          }}
+          to={{ page: "session", session: sessionOf(week) }}
         >
           <span className="font-bold">{WORDS.wayIn.other(week)}</span>
           <span className="text-muted-foreground text-sm">
