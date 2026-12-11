@@ -20,7 +20,6 @@
  * under way stopped and kept first.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { weekOpenNow } from "@some-ui/core-utils"
 import type { Prompter } from "@some-ui/shared"
 import {
   heardOf,
@@ -366,9 +365,3 @@ export function createInterviewWeek(
     },
   }
 }
-
-/** The week this phone plays at `at`; null when it holds none. */
-export const currentInterview = (
-  weeks: ReadonlyArray<HeldInterview>,
-  at: number
-): HeldInterview | null => weekOpenNow(weeks, ({ week }) => week.opens, at)

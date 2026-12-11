@@ -552,6 +552,43 @@ describe("a week of mock interview rides brief (MB2, IW4)", () => {
   })
 })
 
+describe("a real step's mock interview session rides brief (#3844)", () => {
+  const session = (fields: Record<string, unknown> = {}): string =>
+    JSON.stringify({
+      schema: "some-ui.interview-week/3",
+      id: "step-mail-18c2f",
+      questions: [{ id: "pay" }],
+      cards: [{ id: "epic-2931" }],
+      ...fields,
+    })
+  const NAME = "interview-week-step-mail-18c2f.json"
+
+  it("the routine puts one in brief", async () => {
+    expect((await put(deps(), "brief", NAME, { body: session() })).status).toBe(
+      201
+    )
+  })
+
+  it("refuses one misnamed, of another version, or whose ids a take's ref can't name", async () => {
+    const refused = async (body: string, name = NAME): Promise<unknown> =>
+      json(await put(deps(), "brief", name, { body }))
+    expect(
+      await refused(session(), "interview-week-step-mail-other.json")
+    ).toEqual({ error: "the name must carry the session's id" })
+    expect(await refused(session({ id: "mail-18c2f" }))).toEqual({
+      error: "id must be the step's session's, like step-mail-18c2f",
+    })
+    expect(await refused(session({ questions: [{ id: "read" }] }))).toEqual({
+      error: "no question may be named read",
+    })
+    expect(
+      await refused(session({ schema: "some-ui.interview-week/2" }))
+    ).toEqual({
+      error: "the body's schema must be some-ui.interview-week/3",
+    })
+  })
+})
+
 describe("an interview essay's script rides brief (MB2, IW6)", () => {
   const essay = (week: string): string =>
     JSON.stringify({

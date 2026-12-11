@@ -1,0 +1,21 @@
+{
+  "id": "C2121",
+  "made": "2026-12-11",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/interview-week/src/lib/monday/step.ts",
+    "some-ui:packages/ui/interview-week/src/lib/week/index.ts",
+    "some-ui:packages/job-desk/src/rehearsal.ts",
+    "some-ui:packages/ui/interview-week/ROUTINE.md"
+  ],
+  "chose": "Each kind of real step asks a fixed plan of family and variant pairs, policy in code: a phone screen asks about yourself, why this company, why now, your experience with what the role needs, pay and your questions for them; an interview asks what you build, a project like the role's, two times you…, a decision and how you'd start; an assessment asks your experience, then talks through an approach, its trade-offs and how you'd check it. Three families join the closed list for steps only (logistics, the-role, approach); the week still asks its five. A step is owed a session while it is owed or scheduled and has a day of its own (the day I scheduled it for, else the day its deck names; never the 14-day guess for a step that names none) that is today or later, at most two a run, nearest first, and the routine runs daily at 03:41 Pacific so a step booked for tomorrow gets its session the morning before.",
+  "options": [
+    "a fixed plan per step kind, three step-only families, a daily run (chosen)",
+    "the week's five families for every step, worded for the company",
+    "let the model choose each step's questions",
+    "a second scheduled task for steps only, the weekly one left on Mondays"
+  ],
+  "gray": "Which questions make a mock true to a phone screen, an interview or an assessment, and how soon before the day it appears, are choices no check or earlier decision settles, and the owner sees them on the phone.",
+  "undo": "A call that moves this one: edit STEP_PLANS or the families, or set the scheduled task back to Mondays (steps then wait for the next Monday).",
+  "refs": ["#3844"]
+}

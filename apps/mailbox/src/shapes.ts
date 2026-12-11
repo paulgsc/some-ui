@@ -869,6 +869,31 @@ export function interviewWeekRefusal(
   )
 }
 
+/** A real step's session's id (#3844): `step-` and the reply's event id. */
+const STEP_SESSION_ID = /^step-[A-Za-z0-9_-]{1,64}$/
+
+/**
+ * A real step's mock interview session (`some-ui.interview-week/3`, #3844),
+ * named `interview-week-<id>.json` for its `step-<outcomeId>`, its ids as a
+ * week's, so each take's ref names one.
+ */
+export function stepSessionRefusal(
+  body: Readonly<Record<string, unknown>>,
+  _text: string,
+  name: string
+): string | null {
+  if (typeof body.id !== "string" || !STEP_SESSION_ID.test(body.id)) {
+    return "id must be the step's session's, like step-mail-18c2f"
+  }
+  if (name !== `interview-week-${body.id}.json`) {
+    return "the name must carry the session's id"
+  }
+  return (
+    takeIdsRefusal(body.questions, "question", "read") ??
+    takeIdsRefusal(body.cards, "card", null)
+  )
+}
+
 /**
  * An essay's script, named `<kind>-<week>.json` for the week it answers, and
  * `-r2` on for a correction: a Rust Rounds essay's (`rust-essay`,

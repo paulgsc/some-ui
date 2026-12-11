@@ -14,7 +14,7 @@ import {
 } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
-import { COMMIT, corpus, valuesFor } from "./fixture"
+import { COMMIT, corpus, rehearsal, valuesFor } from "./fixture"
 
 /** Monday 16 November 2026, 03:41 Pacific: when the routine runs. */
 const MONDAY = new Date("2026-11-16T11:41:00Z")
@@ -203,6 +203,93 @@ describe("the interview week's choices", () => {
     expect(bundle.unread.map((u) => u.name)).toEqual([
       "interview-week-2026-w40.json",
     ])
+  })
+})
+
+describe("a real step's choices (#3844)", () => {
+  it("hands each step owed its plan's questions, two reads of my work given in an interview, and the deck's facts", () => {
+    const { bundle } = prepare({
+      now: new Date("2026-12-11T15:00:00Z"),
+      commit: COMMIT,
+      brief: [],
+      corpus,
+      rehearsals: [rehearsal("mail-1", "assessment", "2026-12-15")],
+    })
+    const [step] = bundle.steps
+    expect(step).toMatchObject({
+      id: "step-mail-1",
+      kind: "assessment",
+      company: "Acme",
+      role: "Data Analyst",
+      due: "2026-12-15T23:59:00-08:00",
+      pages: [{ url: "https://acme.example/careers", title: "Careers" }],
+    })
+    expect(step?.found.job).toEqual(["SQL dashboards on clinic data."])
+    expect(step?.questions.map((q) => [q.id, q.family])).toEqual([
+      ["your-experience", "the-role"],
+      ["talk-me-through", "approach"],
+      ["trade-offs", "approach"],
+      ["testing-it", "approach"],
+    ])
+    expect(step?.cards.map((c) => c.situation)).toEqual([
+      SITUATIONS["interview-project"],
+      SITUATIONS["demo-opening"],
+    ])
+    expect(bundle.work?.commit).toBe(COMMIT)
+  })
+
+  it("asks two interviews in one run about different calls", () => {
+    const { bundle } = prepare({
+      now: new Date("2026-12-11T15:00:00Z"),
+      commit: COMMIT,
+      brief: [],
+      corpus,
+      rehearsals: [
+        rehearsal("mail-1", "interview", "2026-12-15"),
+        rehearsal("mail-2", "interview", "2026-12-16"),
+      ],
+    })
+    const calls = bundle.steps.map(
+      (s) => s.questions.find((q) => q.family === "decision")?.call?.id
+    )
+    expect(calls[0]).not.toBe(calls[1])
+  })
+
+  it("asks a step about another call than the week written in the same run", () => {
+    const { bundle } = prepare({
+      now: MONDAY,
+      commit: COMMIT,
+      brief: [],
+      corpus,
+      rehearsals: [rehearsal("mail-1", "interview", "2026-11-18")],
+    })
+    const week = bundle.next?.questions.find((q) => q.family === "decision")
+    const step = bundle.steps[0]?.questions.find((q) => q.family === "decision")
+    expect(week?.call?.id).toBeDefined()
+    expect(step?.call?.id).not.toBe(week?.call?.id)
+  })
+
+  it("names no body of work when nothing is owed", () => {
+    const { bundle } = prepare({
+      now: MONDAY,
+      commit: COMMIT,
+      brief: [],
+      corpus,
+    })
+    const done = finish({
+      bundle,
+      values: valuesFor(bundle),
+      resumeEmployers: [],
+    })
+    if (!done.ok) throw new Error("not ready")
+    const held = prepare({
+      now: MONDAY,
+      commit: COMMIT,
+      brief: [{ name: weekFileName("2026-w47"), body: done.files[0]?.body }],
+      corpus,
+    })
+    expect(held.bundle.work).toBeNull()
+    expect(held.bundle.steps).toEqual([])
   })
 })
 

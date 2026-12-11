@@ -112,6 +112,34 @@ export function taskState<Reason>(
 }
 
 /**
+ * The day a task still ahead of me is for (#3844): the day it is scheduled
+ * on, else `named`, the day it arrived naming; null when neither says one,
+ * and once it is done, declined or lapsed, when nothing is ahead to prepare
+ * for.
+ */
+export function dayAhead<Reason>(
+  state: TaskState<Reason>,
+  named: string | null
+): string | null {
+  switch (state.state) {
+    case "owed": {
+      return named
+    }
+    case "scheduled": {
+      return state.on ?? named
+    }
+    case "done":
+    case "declined":
+    case "lapsed": {
+      return null
+    }
+    default: {
+      return assertNever(state)
+    }
+  }
+}
+
+/**
  * What the outside signal may still settle a task as, once, from where it
  * stands, whether the signal already settled it, and whether its day has
  * passed (#3843):

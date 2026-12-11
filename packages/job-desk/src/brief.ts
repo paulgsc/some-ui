@@ -323,12 +323,13 @@ export function parseJobBrief(raw: string): Parsed<JobBrief> {
   return parseWith(JobBriefSchema, "a next step's brief", raw)
 }
 
-const PREFIX = "job-brief"
+/** What every brief's name in `brief` begins with (`briefFileName`). */
+export const BRIEF_PREFIX = "job-brief-"
 
 /** `job-brief-<outcomeId>.json`, or `-r<n>` on from 2 for a correction. */
 export function briefFileName(outcomeId: string, revision = 1): string {
   const r = revision <= 1 ? "" : `-r${String(revision)}`
-  return `${PREFIX}-${outcomeId}${r}.json`
+  return `${BRIEF_PREFIX}${outcomeId}${r}.json`
 }
 
 /**
@@ -345,7 +346,7 @@ export function isBriefFileFor(name: string, outcomeId: string): boolean {
  * `n` for `-rn`, or `null` for a name that isn't one of them.
  */
 export function revisionOf(name: string, outcomeId: string): number | null {
-  const stem = `${PREFIX}-${outcomeId}`
+  const stem = `${BRIEF_PREFIX}${outcomeId}`
   if (name === `${stem}.json`) return 1
   if (!name.startsWith(`${stem}-r`)) return null
   const r = /^([2-9]|[1-9]\d+)\.json$/.exec(name.slice(stem.length + 2))?.[1]

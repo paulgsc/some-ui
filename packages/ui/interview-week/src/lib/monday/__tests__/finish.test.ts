@@ -3,7 +3,15 @@ import { finish } from "@interview-week/lib/monday/finish"
 import { VALUES_SCHEMA } from "@interview-week/lib/monday/values"
 import { describe, expect, it } from "vitest"
 
-import { COMMIT, corpus, OPENING, script, valuesFor } from "./fixture"
+import {
+  COMMIT,
+  corpus,
+  OPENING,
+  rehearsal,
+  script,
+  stepValuesFor,
+  valuesFor,
+} from "./fixture"
 
 const { bundle } = prepare({
   commit: COMMIT,
@@ -260,7 +268,7 @@ describe("the interview week's finish", () => {
       problems({ ...values, week: { ...week, questions: heavy } })
     ).toEqual([
       expect.stringMatching(
-        /^the week is \d+ bytes, and home keeps one of at most 65536/
+        /^week: the session is \d+ bytes, and home keeps one of at most 65536/
       ),
     ])
   })
@@ -313,7 +321,7 @@ describe("the interview week's finish", () => {
     expect(
       finish({
         bundle: held,
-        values: { schema: VALUES_SCHEMA, week: null },
+        values: { schema: VALUES_SCHEMA, week: null, steps: [] },
         resumeEmployers: [],
       })
     ).toEqual({ ok: true, files: [] })
@@ -322,5 +330,93 @@ describe("the interview week's finish", () => {
         .ok
     ).toBe(false)
     expect(problems({ ...valuesFor(bundle), score: 3 })).not.toEqual([])
+  })
+})
+
+describe("a real step's session (#3844)", () => {
+  const { bundle: stepped } = prepare({
+    commit: COMMIT,
+    now: new Date("2026-12-11T15:00:00Z"),
+    brief: [],
+    corpus,
+    rehearsals: [
+      rehearsal("mail-1", "phone-screen", "2026-12-15"),
+      rehearsal("mail-2", "interview", "2026-12-18", null),
+    ],
+  })
+  const values = { ...valuesFor(stepped), steps: stepValuesFor(stepped) }
+
+  it("builds each step's session for its real company and role, due at the end of its day", () => {
+    const done = finish({ bundle: stepped, values, resumeEmployers: [] })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    const [, screen, interview] = done.files
+    expect(screen?.name).toBe("interview-week-step-mail-1.json")
+    expect(screen?.body).toMatchObject({
+      schema: "some-ui.interview-week/3",
+      id: "step-mail-1",
+      occasion: {
+        for: "step",
+        outcomeId: "mail-1",
+        kind: "phone-screen",
+        on: "2026-12-15",
+      },
+      opens: "2026-12-11T15:00:00.000Z",
+      due: "2026-12-15T23:59:00-08:00",
+      company: { name: "Acme" },
+      role: { title: "Data Analyst" },
+    })
+    expect(screen?.body.questions.map((q) => q.family)).toEqual([
+      "about-yourself",
+      "why-this-role",
+      "why-this-role",
+      "the-role",
+      "logistics",
+      "logistics",
+    ])
+    // The deck named no role: the title is the model's.
+    expect(interview?.body.role.title).toBe("Data analyst")
+  })
+
+  it("names the real company, which the week's faux rule would refuse", () => {
+    const real = {
+      ...values,
+      steps: values.steps.map((s) => ({
+        ...s,
+        company: { about: "Acme sells to clinics, as Google sells ads." },
+      })),
+    }
+    const done = finish({ bundle: stepped, values: real, resumeEmployers: [] })
+    expect(done.ok ? [] : done.problems).toEqual([])
+  })
+
+  it("refuses a step left out or unasked, a title the deck already names, and one it doesn't", () => {
+    const [first, second] = values.steps
+    const done = finish({
+      bundle: stepped,
+      values: {
+        ...values,
+        steps: [
+          { ...first!, role: { ...first!.role, title: "Analyst" } },
+          { ...second!, outcomeId: "mail-9" },
+        ],
+      },
+      resumeEmployers: [],
+    })
+    expect(done.ok ? [] : done.problems).toEqual([
+      'steps: "mail-9" isn\'t one the bundle asks for',
+      'steps: write "mail-2", as the bundle asks',
+      'steps[0] ("mail-1").role.title: the deck names the role "Data Analyst"; leave the title out',
+    ])
+    const untitled = finish({
+      bundle: stepped,
+      values: {
+        ...values,
+        steps: [first!, { ...second!, role: { about: second!.role.about } }],
+      },
+      resumeEmployers: [],
+    })
+    expect(untitled.ok ? [] : untitled.problems).toEqual([
+      'steps[1] ("mail-2").role.title: the deck names no role; write its title',
+    ])
   })
 })

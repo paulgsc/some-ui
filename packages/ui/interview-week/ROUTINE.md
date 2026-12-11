@@ -1,12 +1,23 @@
-# The interview week: the Monday routine
+# The interview week: the routine
 
-A scheduled cloud session runs this every Monday (IW4, #2935). It writes the
+A scheduled cloud session runs this every day (IW4, #2935; #3844, C2121). On
+a Monday it writes the
 week of mock interview that opens that day (`some-ui.interview-week/2`): an
 invented company and role, five questions to answer by voice (four while
 `docs/calls/` holds no call to ask about), and three teleprompter cards
 to read, after the essay's opening (IW10, #3177). First, it writes the essay on each week that ended
 (`some-ui.interview-essay/1`, IW6, #2937), the video home renders with the
 owner's own takes.
+
+On any day it also writes a **session for each real step** a job asked of
+the owner that is still ahead (#3844): a phone screen, an interview or an
+assessment, from the step's deck, made for that company, role and kind of
+step, as true to the real thing as it can be. Code decides which steps are
+owed one (`rehearsalsOwed` in `@some-ui/job-desk`: still owed or scheduled,
+with a day of its own, today or later, none written for it yet, at most two
+a run) and
+what each asks; you write the words. On a day with neither, the run is
+short: `prepare` says nothing is owed.
 
 This is a routine of its own, apart from Rust Rounds' `pnpm monday` (C277).
 The two share the mailbox client, the week's dates and `render call-facts`.
@@ -44,16 +55,19 @@ folder outside the checkout as `<run>`.
 ## Steps
 
 1. **Pull:** `pnpm monday pull --to <run>`. It copies the mailbox's interview
-   weeks and essays (`brief/interview-week-…`, `brief/interview-essay-…`) and
+   weeks, steps' sessions and essays (`brief/interview-week-…`,
+   `brief/interview-essay-…`), and the jobs record a step's session is owed
+   from (`brief/job-brief-…`, `outcome`, `decisions`, into `<run>/jobs`), and
    prints one more command.
 2. **Facts:** run the command `pull` printed. It writes `<run>/facts.json`:
    the epics that moved in the last week, each with its "Why", and the pull
    requests that merged.
 3. **Prepare:** `pnpm monday prepare --from <run>`. It writes
    `<run>/bundle.json` and prints what it chose. The bundle's `next` is
-   `null` when the mailbox already holds this week. Only in that case, write
-   `{"schema":"some-ui.interview-monday-values/2","week":null}` and go to
-   step 5.
+   `null` when the mailbox already holds this week, and its `steps` lists each
+   real step owed a session. When `next` is `null` and `steps` is empty,
+   write `{"schema":"some-ui.interview-monday-values/3","week":null,"steps":[]}`
+   and go to step 5.
 4. **Write `<run>/values.json`** from the bundle alone, as "What you write"
    says.
 5. **Finish:** `pnpm monday finish --from <run>`. It builds the week and
@@ -63,13 +77,16 @@ folder outside the checkout as `<run>`.
    a problem.
 6. **Put:** `pnpm monday put --from <run>`. `201` and `200` are success.
    Report any other answer in the summary and don't retry.
-7. **Summarize:** the file put and its answer, the company and role, the
-   questions and cards by id, and any file the bundle lists as `unread`. If
-   nothing was owed, say so in one line.
+7. **Summarize:** each file put and its answer; for the week, the company
+   and role, the questions and cards by id; for each step's session, the
+   company, the kind of step and its day, and the pages you read; and any file
+   the bundle lists as `unread`. If nothing was owed, say so in one line.
 
 ## What you write
 
-`values.json` is `{"schema":"some-ui.interview-monday-values/2","week":…}`:
+`values.json` is
+`{"schema":"some-ui.interview-monday-values/3","week":…,"steps":[…]}`. The
+week, or `null` when the bundle's `next` is:
 
 ```json
 {
@@ -82,7 +99,8 @@ folder outside the checkout as `<run>`.
 }
 ```
 
-Every object is strict. A field the bundle or code fills (a family, a
+Then one entry in `steps` for each of the bundle's `steps`, as "A real
+step's session" says. Every object is strict. A field the bundle or code fills (a family, a
 source, a date, a target) is refused there. Write one question for each of
 the bundle's `questions` and one card for each of its `cards`, by id.
 
@@ -148,17 +166,17 @@ the two kinds are written differently:
 
 For either kind:
 
-- **Ground what you cite** in the bundle's `next.sources`, the body of work at
-  `next.commit`: every recorded call, doc under `docs/` and declared invariant, and the
+- **Ground what you cite** in the bundle's `work.sources`, the body of work at
+  `work.commit`: every recorded call, doc under `docs/` and declared invariant, and the
   pull requests merged and epics that moved in the last week, in both repos.
   An older pull request is cited through the call that names it. A doc or
-  invariant is cited with its `path` as `next.sources` gives it. Pick the one or two pieces that answer the
+  invariant is cited with its `path` as `work.sources` gives it. Pick the one or two pieces that answer the
   question best for this role, and read them (`gh pr view`, the file, the
   call's JSON) before you write. A source is cited as
   `{"kind":"pull","repo":"some-ui","number":3170}`, `{"kind":"issue",…}`,
   `{"kind":"call","id":"C266"}`, `{"kind":"doc","path":"docs/…"}` or
   `{"kind":"invariant","id":"RS1","path":"CLAUDE.md"}`. `finish` refuses one
-  not in `next.sources`, and a week whose file would pass 64 KiB, the most
+  not in `work.sources`, and a week whose file would pass 64 KiB, the most
   home keeps. Never state a number, a count or a result the source
   doesn't show.
 - **What a body-of-work answer communicates:** the architecture and
@@ -219,6 +237,49 @@ brand. Left unread, the essay opens as it always has.
   pass or fail, and no finish line. The practice is ongoing: there's always
   another week. `finish` refuses a script that assesses.
 - **Length:** 25 to 90 words, so about 10 to 35 seconds, a breath a line.
+
+## A real step's session
+
+Each of the bundle's `steps` is a real step: its `kind` (`phone-screen`,
+`interview` or `assessment`), its day (`on`), the real `company` and `role`
+from its deck, what the deck `found` about the job, the company and the fit,
+and the public `pages` it read. Code chose its questions (`questions`, each
+with what it `asks`) and two cards. **The interview is real here** (owner,
+2026-12-11, #3844; C2120): name the company and the role, and make every
+question what this company would ask in this kind of step. The faux rule
+above is the week's alone.
+
+```json
+{
+  "outcomeId": "…",
+  "company": { "about": "…" },
+  "role": { "about": "…" },
+  "research": [{ "url": "https://…", "title": "…" }],
+  "questions": [
+    { "id": "…", "prompt": "…", "guidelines": ["…"], "ready": { "…": "…" } }
+  ],
+  "cards": [{ "id": "…", "script": "…" }]
+}
+```
+
+- **Read first.** Start from the deck's `pages`, then search the web for how
+  this company runs this kind of step: its own careers and hiring pages, and
+  what candidates say of it. Put each page you used in `research`, at most
+  6, `https` only. Read nothing that needs a sign-in. Search with the
+  company's name and the role's title only, never anything about the owner.
+- `company.about` and `role.about`: what the company does and what the role
+  owns, from the deck and your reading (8 to 60 words each). Write
+  `role.title` only when the bundle's `role` is `null`.
+- **Questions:** word each slot's `asks` as this company's interviewer would
+  in this step, from the job's points and your reading: a recruiter on a
+  phone screen, an engineer in an interview, an assessor talking through a
+  problem. `the-role` asks about what this role needs most; `approach` names
+  a problem of the kind this role's assessment sets. Guidelines and the
+  ready answer are written as for the week. A ready answer never claims
+  experience the body of work doesn't show: where the role asks for something
+  the owner hasn't done (the deck's `fit-against`), the answer says so
+  plainly and names the nearest thing they have done.
+- **Cards** are written as the week's, for the situation each names.
 
 ## The essay on the week that ended
 
@@ -325,11 +386,14 @@ first after the brand. Write nothing for it, and never count or judge it.
 
 ## When it runs
 
-The scheduled task fires every Monday at 03:41 Pacific
-(`CRON_TZ=America/Los_Angeles 41 3 * * 1`), after the phone's new week
-opens at Monday 00:00. Its prompt:
+The scheduled task fires every day at 03:41 Pacific
+(`CRON_TZ=America/Los_Angeles 41 3 * * *`; C2121), after the phone's new week
+opens at Monday 00:00, and early enough that a step booked for the next day
+gets its session the morning before. On a day that isn't Monday, the week
+is already in the mailbox, so only the steps' sessions may be owed. Its
+prompt:
 
 > Follow `packages/ui/interview-week/ROUTINE.md` on `main` of
-> paulgsc/some-ui, exactly: the interview week's Monday routine. Write only
+> paulgsc/some-ui, exactly: the interview week's routine. Write only
 > the values it asks for, put what `finish` makes ready, and end with its
 > summary.

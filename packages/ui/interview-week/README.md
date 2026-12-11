@@ -21,6 +21,15 @@ every claim citing the owner's body of work (`WorkSource`). A first-version
 week still reads, with no ready answers. `questionOfDay` is today's question:
 one a day, in the week's order from Monday, with nothing carried over.
 
+**A real step's session** (`some-ui.interview-week/3`, #3844, C2120): the
+same format with an `occasion`, written ahead of a phone screen, an
+interview or an assessment a job asked of me, for the real company and role
+from the step's deck. It is named `step-<outcomeId>`, is due at the end of
+the step's day, and asks the plan its kind of step asks (`lib/monday/step.ts`,
+C2121), with three families only a step asks (`logistics`, `the-role`,
+`approach`). `@some-ui/job-desk`'s `rehearsalsOwed` decides which steps are
+owed one. A step's session has no essay.
+
 `src/lib/monday` and `scripts/monday.ts` (#2935): the Monday routine that
 writes each week, run as `ROUTINE.md` says. Code chooses every question's
 family and variant, each decision question's recorded call, and each card's

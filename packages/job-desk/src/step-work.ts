@@ -62,15 +62,71 @@ export type StepWorkInput = OwedInput & {
   readonly today: string
 }
 
+/**
+ * Whether a step was replaced: a later reply, or an outcome recorded on the
+ * phone that moves the application on (anything but a viewed), as the
+ * phone's course reads it (`courseOf`). Such a step is never settled, nor
+ * rehearsed. A phone outcome carries a day and no time, so one the same day
+ * counts as later: the pass leaves alone what it can't order.
+ */
+export function replacedIn(
+  input: Pick<OwedInput, "decisions">,
+  steps: ReadonlyArray<Owed>,
+  withdrawn: ReadonlySet<string>
+): (w: Owed) => boolean {
+  return (w) =>
+    w.fingerprint !== null &&
+    (steps.some(
+      (o) =>
+        o.fingerprint === w.fingerprint &&
+        o.outcomeId !== w.outcomeId &&
+        Date.parse(o.sent) > Date.parse(w.sent)
+    ) ||
+      input.decisions.some((d) =>
+        d.outcomes.some(
+          (o) =>
+            o.fingerprint === w.fingerprint &&
+            o.event !== "viewed" &&
+            o.on >= w.on &&
+            !withdrawn.has(o.id)
+        )
+      ))
+}
+
+/** Oldest day first, then by outcome id, as each run of the pass takes them. */
+export const byDay =
+  <T extends { readonly outcomeId: string }>(day: (t: T) => string) =>
+  (a: T, b: T): number =>
+    day(a) === day(b)
+      ? a.outcomeId < b.outcomeId
+        ? -1
+        : 1
+      : day(a) < day(b)
+        ? -1
+        : 1
+
+/** The first `most` of `all`, and how many wait for a later run. */
+export const capped = <T>(
+  all: ReadonlyArray<T>,
+  most: number
+): { readonly first: ReadonlyArray<T>; readonly later: number } => ({
+  first: all.slice(0, most),
+  later: Math.max(0, all.length - most),
+})
+
+/** The replies taken back on the phone, by their outcome id. */
+export const withdrawnIn = (
+  input: Pick<OwedInput, "decisions">
+): ReadonlySet<string> =>
+  new Set(input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome)))
+
 export function stepWork(input: StepWorkInput): {
   readonly trash: ReadonlyArray<string>
   readonly due: ReadonlyArray<Due>
   readonly later: number
   readonly booked: ReadonlyArray<Booked>
 } {
-  const withdrawn = new Set(
-    input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome))
-  )
+  const withdrawn = withdrawnIn(input)
   const answers = standingAnswers(input.decisions.flatMap((d) => d.nextSteps))
   const asked = new Set(
     input.mail.flatMap((e) =>
@@ -97,28 +153,7 @@ export function stepWork(input: StepWorkInput): {
   }
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
-  // A later reply, or an outcome recorded on the phone that moves the
-  // application on (anything but a viewed), replaced the step, as the
-  // phone's course reads it (`courseOf`): it is never settled. A phone
-  // outcome carries a day and no time, so one the same day counts as later:
-  // the pass leaves alone what it can't order.
-  const replaced = (w: (typeof steps)[number]): boolean =>
-    w.fingerprint !== null &&
-    (steps.some(
-      (o) =>
-        o.fingerprint === w.fingerprint &&
-        o.outcomeId !== w.outcomeId &&
-        Date.parse(o.sent) > Date.parse(w.sent)
-    ) ||
-      input.decisions.some((d) =>
-        d.outcomes.some(
-          (o) =>
-            o.fingerprint === w.fingerprint &&
-            o.event !== "viewed" &&
-            o.on >= w.on &&
-            !withdrawn.has(o.id)
-        )
-      ))
+  const replaced = replacedIn(input, steps, withdrawn)
   // What the signal may still say of each step with a deck that nothing
   // replaced: a verdict past its day (`due`), a booking any day (`booked`).
   const open = steps.flatMap((w) => {
@@ -146,15 +181,7 @@ export function stepWork(input: StepWorkInput): {
   })
   const all = open
     .flatMap(({ step, may }) => (may.includes("lapsed") ? [step] : []))
-    .sort((a, b) =>
-      a.due === b.due
-        ? a.outcomeId < b.outcomeId
-          ? -1
-          : 1
-        : a.due < b.due
-          ? -1
-          : 1
-    )
+    .sort(byDay((d) => d.due))
   const since = addDays(input.today, -BOOKED_DAYS)
   const booked = open.flatMap(
     ({ step, state, may, last }): ReadonlyArray<Booked> =>
@@ -163,10 +190,6 @@ export function stepWork(input: StepWorkInput): {
         ? []
         : [{ ...step, settle: may.includes("scheduled") }]
   )
-  return {
-    trash,
-    due: all.slice(0, MAX_DUE_PER_RUN),
-    later: Math.max(0, all.length - MAX_DUE_PER_RUN),
-    booked,
-  }
+  const { first, later } = capped(all, MAX_DUE_PER_RUN)
+  return { trash, due: first, later, booked }
 }

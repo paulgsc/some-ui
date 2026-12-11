@@ -67,6 +67,7 @@ const EVERY_USE: ReadonlyArray<TakeUse> = [
   { kind: "interview", week: "2026-w47", as: "read" },
   { kind: "rust", week: "2026-w06", as: "answer" },
   { kind: "rust", week: "2026-w06", as: "opening" },
+  { kind: "interview", week: "step-mail-1", as: "answer" },
 ]
 
 describe("a take's uses, in words", () => {
@@ -87,6 +88,10 @@ describe("a take's uses, in words", () => {
     )
     expect(whatLoses(EVERY_USE[0])).toMatch(/^Part 2 of “Who I am” plays it\./u)
     expect(weekName("odd")).toBe("the week odd")
+    // A real step's session (#3844) has no week and no essay.
+    expect(whatLoses(EVERY_USE[EVERY_USE.length - 1])).toBe(
+      "It went home as an answer in your practice for a real interview step. Home keeps nothing else made from it."
+    )
   })
 
   it("say what deleting does to each video home names, by its kind (server#1138)", () => {

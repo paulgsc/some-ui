@@ -3,7 +3,14 @@
  * bundle's choices and the model's words, and answers the file to put or
  * every problem, so the model fixes exactly those in its values.
  */
-import type { Bundle, WorkEntry } from "@interview-week/lib/monday/bundle"
+import type {
+  Bundle,
+  CardSlot,
+  QuestionSlot,
+  StepSlot,
+  Work,
+  WorkEntry,
+} from "@interview-week/lib/monday/bundle"
 import {
   READ_WORDS_PER_MINUTE,
   SCRIPT_WORDS,
@@ -15,7 +22,7 @@ import {
   PLATFORMS,
 } from "@interview-week/lib/monday/employers"
 import { ValuesSchema } from "@interview-week/lib/monday/values"
-import type { WeekValues } from "@interview-week/lib/monday/values"
+import type { StepValues, WeekValues } from "@interview-week/lib/monday/values"
 import type {
   Card,
   InterviewWeek,
@@ -25,6 +32,7 @@ import type {
 import {
   cardBounds,
   GROUND,
+  INTERVIEW_SESSION_SCHEMA,
   INTERVIEW_WEEK_SCHEMA,
   OPENING_CARD,
   readWeek,
@@ -100,8 +108,11 @@ function within(
   }
 }
 
+/** A session's file, as `put` takes it. */
+type WeekFile = { name: string; body: InterviewWeek }
+
 export type Finished =
-  | { ok: true; files: Array<{ name: string; body: InterviewWeek }> }
+  | { ok: true; files: Array<WeekFile> }
   | { ok: false; problems: Array<string> }
 
 /** A card's target: its script's words at the read pace, within its bounds (`cardBounds`). */
@@ -111,37 +122,36 @@ const cardSeconds = (card: Pick<Card, "source">, script: string): number => {
   return Math.min(Math.max(seconds, min), max)
 }
 
+/** The words a session's company, role, questions and cards are written in. */
+type SessionWords = Pick<WeekValues, "company" | "role" | "questions" | "cards">
+
+/**
+ * A session's words: each within its bounds, every ready answer against its
+ * target and the body of work, and, with `employers`, no real employer named
+ * (the week's faux rule, C279). A real step's session names its real company,
+ * so it is checked with none (C2120).
+ */
 function checkWords(
-  values: WeekValues,
+  root: string,
+  values: SessionWords,
   problems: Array<string>,
-  employers: ReadonlyArray<string>,
-  next: NonNullable<Bundle["next"]>
+  employers: ReadonlyArray<string> | null,
+  slots: ReadonlyArray<QuestionSlot>,
+  work: Work
 ): void {
-  const { earlierCompanies } = next
-  const work = new Map(next.sources.map((s) => [s.key, s]))
-  within(problems, "week.company.name", values.company.name, WORDS.name)
-  within(problems, "week.company.about", values.company.about, WORDS.about)
-  within(problems, "week.role.title", values.role.title, WORDS.title)
-  within(problems, "week.role.about", values.role.about, WORDS.about)
-  // The essay restates the company and role as written (EF2).
-  problems.push(...interviewOpenFit(values))
-  if (
-    earlierCompanies.some(
-      (c) => c.toLowerCase() === values.company.name.trim().toLowerCase()
-    )
-  ) {
-    problems.push(
-      `week.company.name: "${values.company.name}" was an earlier week's; invent a new one`
-    )
-  }
+  const sources = new Map(work.sources.map((s) => [s.key, s]))
+  within(problems, `${root}.company.name`, values.company.name, WORDS.name)
+  within(problems, `${root}.company.about`, values.company.about, WORDS.about)
+  within(problems, `${root}.role.title`, values.role.title, WORDS.title)
+  within(problems, `${root}.role.about`, values.role.about, WORDS.about)
   const employer: Array<[string, string]> = [
-    ["week.company.name", values.company.name],
-    ["week.company.about", values.company.about],
-    ["week.role.title", values.role.title],
-    ["week.role.about", values.role.about],
+    [`${root}.company.name`, values.company.name],
+    [`${root}.company.about`, values.company.about],
+    [`${root}.role.title`, values.role.title],
+    [`${root}.role.about`, values.role.about],
   ]
   values.questions.forEach((q, i) => {
-    const at = `week.questions[${i}] ("${q.id}")`
+    const at = `${root}.questions[${i}] ("${q.id}")`
     within(problems, `${at}.prompt`, q.prompt, WORDS.prompt)
     const n = q.guidelines.length
     if (n < WORDS.guidelines.min || n > WORDS.guidelines.max) {
@@ -157,28 +167,30 @@ function checkWords(
     problems.push(...interviewQuestionFit({ ...q, id: at }))
     employer.push([`${at}.prompt`, q.prompt])
     q.guidelines.forEach((g, j) => employer.push([`${at}.guidelines[${j}]`, g]))
-    const slot = next.questions.find((s) => s.id === q.id)
+    const slot = slots.find((s) => s.id === q.id)
     if (slot !== undefined) {
       checkReady(
         at,
         q.ready,
         slot.targetSeconds,
-        work,
-        next.commit,
+        sources,
+        work.commit,
         problems,
         employer
       )
     }
   })
-  for (const [at, text] of employer) {
-    for (const name of employersIn(text, [...employers, ...PLATFORMS])) {
-      problems.push(
-        `${at}: names ${name}, a real employer; the interview is for an invented one`
-      )
+  if (employers !== null) {
+    for (const [at, text] of employer) {
+      for (const name of employersIn(text, [...employers, ...PLATFORMS])) {
+        problems.push(
+          `${at}: names ${name}, a real employer; the interview is for an invented one`
+        )
+      }
     }
   }
   values.cards.forEach((card, i) => {
-    const at = `week.cards[${i}] ("${card.id}").script`
+    const at = `${root}.cards[${i}] ("${card.id}").script`
     if (card.id === OPENING_CARD)
       problems.push(...openingProblems(card.script, at))
     else within(problems, at, card.script, SCRIPT_WORDS)
@@ -189,10 +201,28 @@ function checkWords(
         )
       }
     })
-    for (const name of employersIn(card.script, employers)) {
+    for (const name of employersIn(card.script, employers ?? [])) {
       problems.push(`${at}: names ${name}, a real employer`)
     }
   })
+}
+
+/** The week's own checks: the essay restates its company and role (EF2), and its company is new. */
+function checkWeekCompany(
+  values: WeekValues,
+  next: NonNullable<Bundle["next"]>,
+  problems: Array<string>
+): void {
+  problems.push(...interviewOpenFit(values))
+  if (
+    next.earlierCompanies.some(
+      (c) => c.toLowerCase() === values.company.name.trim().toLowerCase()
+    )
+  ) {
+    problems.push(
+      `week.company.name: "${values.company.name}" was an earlier week's; invent a new one`
+    )
+  }
 }
 
 /**
@@ -304,9 +334,174 @@ function checkSlots(
   }
 }
 
+/** The questions and cards of a session, from the bundle's slots and the model's words. */
+function built(
+  questions: ReadonlyArray<QuestionSlot>,
+  cards: ReadonlyArray<CardSlot>,
+  values: SessionWords
+): Pick<InterviewWeek, "questions" | "cards"> {
+  const words = (id: string): SessionWords["questions"][number] | undefined =>
+    values.questions.find((q) => q.id === id)
+  const scripts = (id: string): string =>
+    values.cards.find((c) => c.id === id)?.script ?? ""
+  return {
+    questions: questions.map((q) => ({
+      id: q.id,
+      family: q.family,
+      variant: q.variant,
+      prompt: words(q.id)?.prompt ?? "",
+      targetSeconds: q.targetSeconds,
+      guidelines: words(q.id)?.guidelines ?? [],
+      ground: GROUND[q.family],
+      ...(words(q.id) === undefined ? {} : { ready: words(q.id)?.ready }),
+      ...(q.call === undefined
+        ? {}
+        : { source: { kind: "call", id: q.call.id } as const }),
+    })),
+    cards: cards.map((c) => ({
+      id: c.id,
+      source: c.source,
+      situation: c.situation,
+      script: scripts(c.id),
+      targetSeconds: cardSeconds(c, scripts(c.id)),
+    })),
+  }
+}
+
+/** `session` read through its one door and weighed: the file to put, or its problems. */
+function filed(
+  root: string,
+  session: InterviewWeek,
+  problems: Array<string>
+): WeekFile | null {
+  const read = readWeek(session)
+  if (!read.ok) {
+    problems.push(...read.problems.map((p) => `${root}: ${p}`))
+    return null
+  }
+  // As `jsonText` writes it: two-space indent and a trailing newline.
+  const bytes = new TextEncoder().encode(
+    `${JSON.stringify(read.week, null, 2)}\n`
+  ).length
+  if (bytes > WEEK_BYTES_MOST) {
+    problems.push(
+      `${root}: the session is ${bytes} bytes, and home keeps one of at most ${WEEK_BYTES_MOST}: shorten the ready answers' notes and the poor answers first`
+    )
+    return null
+  }
+  return { name: weekFileName(read.week.id), body: read.week }
+}
+
+/** The questions' and cards' ids against the slots', under `root`. */
+function checkIds(
+  root: string,
+  slots: Pick<StepSlot, "questions" | "cards">,
+  values: SessionWords,
+  problems: Array<string>
+): void {
+  checkSlots(
+    `${root}.questions`,
+    slots.questions.map((q) => q.id),
+    values.questions.map((q) => q.id),
+    problems
+  )
+  checkSlots(
+    `${root}.cards`,
+    slots.cards.map((c) => c.id),
+    values.cards.map((c) => c.id),
+    problems
+  )
+}
+
+/** This week, from its slots and words. */
+function weekFile(
+  next: NonNullable<Bundle["next"]>,
+  values: WeekValues,
+  work: Work,
+  employers: ReadonlyArray<string>,
+  problems: Array<string>
+): WeekFile | null {
+  const before = problems.length
+  checkIds("week", next, values, problems)
+  checkWeekCompany(values, next, problems)
+  checkWords("week", values, problems, employers, next.questions, work)
+  if (problems.length > before) return null
+  return filed(
+    "week",
+    {
+      schema: INTERVIEW_WEEK_SCHEMA,
+      id: next.id,
+      by: BY,
+      opens: next.opens,
+      due: next.due,
+      company: values.company,
+      role: values.role,
+      ...built(next.questions, next.cards, values),
+    },
+    problems
+  )
+}
+
 /**
- * Next week from `bundle` and the model's `values`, checked; `employers` are
- * the owner's own (`resumeEmployers`), added to the closed list.
+ * A real step's session (#3844), from its slot and words: the company is
+ * the deck's, as is the role's title when the deck names one.
+ */
+function stepFile(
+  root: string,
+  slot: StepSlot,
+  values: StepValues,
+  work: Work,
+  problems: Array<string>
+): WeekFile | null {
+  const before = problems.length
+  if ((slot.role === null) !== (values.role.title !== undefined)) {
+    problems.push(
+      slot.role === null
+        ? `${root}.role.title: the deck names no role; write its title`
+        : `${root}.role.title: the deck names the role "${slot.role}"; leave the title out`
+    )
+    return null
+  }
+  const role = {
+    title: slot.role ?? values.role.title ?? "",
+    about: values.role.about,
+  }
+  const words: SessionWords = {
+    company: { name: slot.company, about: values.company.about },
+    role,
+    questions: values.questions,
+    cards: values.cards,
+  }
+  checkIds(root, slot, words, problems)
+  checkWords(root, words, problems, null, slot.questions, work)
+  if (problems.length > before) return null
+  return filed(
+    root,
+    {
+      schema: INTERVIEW_SESSION_SCHEMA,
+      id: slot.id,
+      occasion: {
+        for: "step",
+        outcomeId: slot.outcomeId,
+        kind: slot.kind,
+        on: slot.on,
+        research: values.research,
+      },
+      by: BY,
+      opens: slot.opens,
+      due: slot.due,
+      company: words.company,
+      role,
+      ...built(slot.questions, slot.cards, words),
+    },
+    problems
+  )
+}
+
+/**
+ * This week and each step's session from `bundle` and the model's `values`,
+ * checked; `employers` are the owner's own (`resumeEmployers`), added to the
+ * closed list the week is held to.
  */
 export function finish(input: {
   readonly bundle: Bundle
@@ -322,82 +517,49 @@ export function finish(input: {
       ),
     }
   }
-  const next = input.bundle.next
-  const values = parsed.data.week
-  if (next === null || values === null) {
-    return next === null && values === null
-      ? { ok: true, files: [] }
-      : {
-          ok: false,
-          problems: [
-            next === null
-              ? "week must be null: the mailbox already holds this week"
-              : `week is null, but the bundle asks for ${next.id}`,
-          ],
-        }
-  }
+  const { bundle } = input
+  const { week, steps } = parsed.data
   const problems: Array<string> = []
+  const files: Array<WeekFile> = []
+  const keep = (file: WeekFile | null): void => {
+    if (file !== null) files.push(file)
+  }
+  const { next, work } = bundle
+  if ((next === null) !== (week === null)) {
+    problems.push(
+      next === null
+        ? "week must be null: the mailbox already holds this week"
+        : `week is null, but the bundle asks for ${next.id}`
+    )
+  } else if (next !== null && week !== null && work !== null) {
+    keep(
+      weekFile(
+        next,
+        week,
+        work,
+        [...EMPLOYERS, ...input.resumeEmployers],
+        problems
+      )
+    )
+  }
   checkSlots(
-    "week.questions",
-    next.questions.map((q) => q.id),
-    values.questions.map((q) => q.id),
+    "steps",
+    bundle.steps.map((s) => s.outcomeId),
+    steps.map((s) => s.outcomeId),
     problems
   )
-  checkSlots(
-    "week.cards",
-    next.cards.map((c) => c.id),
-    values.cards.map((c) => c.id),
-    problems
-  )
-  checkWords(values, problems, [...EMPLOYERS, ...input.resumeEmployers], next)
-  if (problems.length > 0) return { ok: false, problems }
-
-  const words = (id: string): WeekValues["questions"][number] | undefined =>
-    values.questions.find((q) => q.id === id)
-  const scripts = (id: string): string =>
-    values.cards.find((c) => c.id === id)?.script ?? ""
-  const week: InterviewWeek = {
-    schema: INTERVIEW_WEEK_SCHEMA,
-    id: next.id,
-    by: BY,
-    opens: next.opens,
-    due: next.due,
-    company: values.company,
-    role: values.role,
-    questions: next.questions.map((q) => ({
-      id: q.id,
-      family: q.family,
-      variant: q.variant,
-      prompt: words(q.id)?.prompt ?? "",
-      targetSeconds: q.targetSeconds,
-      guidelines: words(q.id)?.guidelines ?? [],
-      ground: GROUND[q.family],
-      ...(words(q.id) === undefined ? {} : { ready: words(q.id)?.ready }),
-      ...(q.call === undefined
-        ? {}
-        : { source: { kind: "call", id: q.call.id } as const }),
-    })),
-    cards: next.cards.map((c) => ({
-      id: c.id,
-      source: c.source,
-      situation: c.situation,
-      script: scripts(c.id),
-      targetSeconds: cardSeconds(c, scripts(c.id)),
-    })),
-  }
-  const read = readWeek(week)
-  if (!read.ok) return { ok: false, problems: read.problems }
-  // As `jsonText` writes it: two-space indent and a trailing newline.
-  const bytes = new TextEncoder().encode(
-    `${JSON.stringify(read.week, null, 2)}\n`
-  ).length
-  if (bytes > WEEK_BYTES_MOST) {
-    return {
-      ok: false,
-      problems: [
-        `the week is ${bytes} bytes, and home keeps one of at most ${WEEK_BYTES_MOST}: shorten the ready answers' notes and the poor answers first`,
-      ],
-    }
-  }
-  return { ok: true, files: [{ name: weekFileName(week.id), body: read.week }] }
+  steps.forEach((values, i) => {
+    const slot = bundle.steps.find((s) => s.outcomeId === values.outcomeId)
+    if (slot === undefined || work === null) return
+    keep(
+      stepFile(
+        `steps[${i}] ("${values.outcomeId}")`,
+        slot,
+        values,
+        work,
+        problems
+      )
+    )
+  })
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, files }
 }

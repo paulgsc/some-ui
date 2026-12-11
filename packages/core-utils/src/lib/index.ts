@@ -58,4 +58,10 @@ export type {
   TaskSignal,
   TaskState,
 } from "./owed-task"
-export { mailtoOf, signalMay, taskDueDay, taskState } from "./owed-task"
+export {
+  dayAhead,
+  mailtoOf,
+  signalMay,
+  taskDueDay,
+  taskState,
+} from "./owed-task"

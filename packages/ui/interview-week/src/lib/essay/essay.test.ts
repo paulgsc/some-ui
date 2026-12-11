@@ -9,7 +9,7 @@
 import { prepareEssays } from "@interview-week/lib/essay/bundle"
 import type { EssayBundle } from "@interview-week/lib/essay/bundle"
 import { finishEssays, judgedFaults } from "@interview-week/lib/essay/finish"
-import { heardByNote } from "@interview-week/lib/essay/record"
+import { heardByNote, indexWeeks } from "@interview-week/lib/essay/record"
 import { ESSAY_VALUES_SCHEMA } from "@interview-week/lib/essay/values"
 import type { EssaysValues } from "@interview-week/lib/essay/values"
 import {
@@ -225,6 +225,24 @@ describe("the essays owed", () => {
       transcripts: [transcript("note-1", ANSWER)],
     }).bundle
     expect([bundle.essays, bundle.waiting]).toEqual([[], []])
+  })
+
+  it("are never owed for a real step's session, should its record reach the index (#3844)", () => {
+    const index = record()
+    const [week] = index.weeks
+    const step = { ...week, week: "step-mail-18c2f" }
+    expect(indexWeeks({ ...index, weeks: [step] })).toEqual([])
+    const bundle = prepareEssays({
+      now: new Date("2026-11-23T11:41:00Z"),
+      brief: [{ name: `interview-week-${W.id}.json`, body: W }],
+      index: { ...index, weeks: [week, step] },
+      transcripts: [
+        transcript("note-1", ANSWER),
+        transcript("note-2", C1.script.replaceAll("\n", " ")),
+      ],
+    }).bundle
+    expect(bundle.essays.map((e) => e.week)).toEqual([W.id])
+    expect(bundle.waiting).toEqual([])
   })
 
   it("chart a week prepared earlier in the same run", () => {

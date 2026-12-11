@@ -13,13 +13,14 @@
  * No set-aside marks: a take here is let go only by the week's Delete, Redo
  * or clean-up before Send, for good, and only while it waits.
  */
+import type { InterviewWeek } from "@some-ui/interview-week"
 import { onPageVisibility } from "@some-ui/voice-capture"
 
 import { patternDesk } from "@/lib/takes-desk"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import type { InterviewWeekPorts } from "./runtime"
-import { currentInterview } from "./runtime"
+import { otherSessions, sessionToPlay } from "./sessions"
 import type { InterviewsStore } from "./store"
 import { heldWeeks, TAKES_KEY } from "./store"
 import { INTERVIEW_TAKE_LIMITS, INTERVIEW_TAKE_SHAPE } from "./take"
@@ -50,16 +51,18 @@ export function phoneInterviews(): InterviewsStore {
 }
 
 /**
- * The week's ports, with the week open now among those this phone holds, or
- * null while it holds none; how home is reached is handed in by the route.
+ * The week's ports, with the session `chosen` (a real step's, #3844) or the
+ * week open now among those this phone holds (`sessionToPlay`), or null
+ * while it holds none; how home is reached is handed in by the route.
  */
 export function phoneInterviewPorts(
   reach: Pick<
     InterviewWeekPorts,
     "home" | "homeHolds" | "onHomeHolds" | "homeSent"
-  >
+  >,
+  chosen: string | null = null
 ): InterviewWeekPorts | null {
-  const week = currentInterview(phoneInterviews().held().weeks, Date.now())
+  const week = sessionToPlay(phoneInterviews().held().weeks, Date.now(), chosen)
   return week === null
     ? null
     : {
@@ -76,3 +79,11 @@ export function phoneInterviewPorts(
         },
       }
 }
+
+/** The other sessions this phone holds open now, beside `playing` (#3844). */
+export const phoneOtherSessions = (
+  playing: string
+): ReadonlyArray<InterviewWeek> =>
+  otherSessions(phoneInterviews().held().weeks, Date.now(), playing).map(
+    ({ week }) => week
+  )

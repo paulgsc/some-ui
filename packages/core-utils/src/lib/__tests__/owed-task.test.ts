@@ -1,4 +1,5 @@
 import {
+  dayAhead,
   mailtoOf,
   signalMay,
   taskDueDay,
@@ -58,6 +59,21 @@ describe("an owed task (#3826)", () => {
     ] as const) {
       expect(signalMay(taskState(answer, null), false, true)).toEqual([])
     }
+  })
+
+  it("is ahead on the day it is scheduled for, else its due day, and behind me once settled (#3844)", () => {
+    const due = "2026-12-20"
+    expect(dayAhead({ state: "owed" }, due)).toBe(due)
+    expect(
+      dayAhead({ state: "scheduled", on: "2026-12-15", by: "owner" }, due)
+    ).toBe("2026-12-15")
+    expect(dayAhead({ state: "scheduled", on: null, by: "signal" }, due)).toBe(
+      due
+    )
+    expect(dayAhead({ state: "owed" }, null)).toBeNull()
+    expect(dayAhead({ state: "done", by: "owner" }, due)).toBeNull()
+    expect(dayAhead({ state: "declined", reason: "pay" }, due)).toBeNull()
+    expect(dayAhead({ state: "lapsed" }, due)).toBeNull()
   })
 
   it("falls due on its own day, else the policy's days after it arrived", () => {

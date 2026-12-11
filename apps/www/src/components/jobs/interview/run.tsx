@@ -38,6 +38,8 @@ import type { InterviewAtHome, InterviewState } from "@/lib/interview-week/spec"
 import { cardOf, takeLine } from "@/lib/interview-week/spec"
 import { INTERVIEW_WORDS as WORDS } from "@/lib/interview-week/words"
 
+import { InSession, sessionOf } from "./to"
+
 /** What every page of the week reads. */
 export type Interview = {
   readonly run: InterviewWeekRun
@@ -156,7 +158,7 @@ export const InterviewWeekRuntime = ({
         pace,
       }}
     >
-      {children}
+      <InSession session={sessionOf(week)}>{children}</InSession>
       <ConfirmSheet
         request={bundleConfirm(
           { machine: run.machine, state, dispatch, words: WORDS },

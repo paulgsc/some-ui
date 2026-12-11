@@ -3,8 +3,10 @@ import type { InterviewWeek } from "@interview-week/lib/week"
 import {
   FAMILIES,
   GROUND,
+  INTERVIEW_SESSION_SCHEMA,
   INTERVIEW_WEEK_SCHEMA,
   INTERVIEW_WEEK_SCHEMA_V1,
+  occasionOf,
   OPENING_CARD,
   questionOfDay,
   readWeek,
@@ -242,6 +244,114 @@ describe("the interview week's format", () => {
       'questions[3] ("decision-c266").ready.another: a question about the body of work names a source for every claim',
     ])
     expect(at({ ...ready, score: 3 }).join("\n")).toMatch(/score/)
+  })
+})
+
+/** A second-version week, every question with its ready answer. */
+const weekV2 = (): InterviewWeek => ({
+  ...week(),
+  schema: INTERVIEW_WEEK_SCHEMA,
+  questions: week().questions.map((q) => ({
+    ...q,
+    ground: GROUND[q.family],
+    ready: readyFor(q.targetSeconds),
+  })),
+})
+
+/** A real step's session (#3844): a phone screen on 2026-12-15, written the 11th. */
+const stepSession = (): InterviewWeek => ({
+  ...weekV2(),
+  schema: INTERVIEW_SESSION_SCHEMA,
+  id: "step-mail-18c2f",
+  occasion: {
+    for: "step",
+    outcomeId: "mail-18c2f",
+    kind: "phone-screen",
+    on: "2026-12-15",
+    research: [
+      { url: "https://example.org/how-we-hire", title: "How we hire" },
+    ],
+  },
+  opens: "2026-12-11T09:00:00.000Z",
+  due: "2026-12-15T23:59:00-08:00",
+  questions: [
+    ...weekV2().questions.slice(0, 3),
+    {
+      id: "pay",
+      family: "logistics",
+      variant: "pay",
+      prompt: "What are you looking for in pay?",
+      targetSeconds: 60,
+      guidelines,
+      ground: "open",
+      ready: readyFor(60),
+    },
+  ],
+})
+
+describe("a session for a real step (#3844)", () => {
+  it("reads a step's session, named for its reply and due at the end of its day", () => {
+    expect(problems(stepSession())).toEqual([])
+    expect(occasionOf(stepSession())).toMatchObject({ for: "step" })
+    expect(occasionOf(week())).toEqual({ for: "week" })
+  })
+
+  it("reads a /3 week, held to the owner's Monday and Sunday and the week's families", () => {
+    const v3 = {
+      ...weekV2(),
+      schema: INTERVIEW_SESSION_SCHEMA,
+      occasion: { for: "week" },
+    }
+    expect(problems(v3)).toEqual([])
+    expect(
+      problems({
+        ...v3,
+        questions: [
+          { ...v3.questions[0]!, family: "logistics", variant: "pay" },
+          ...v3.questions.slice(1),
+        ],
+      })
+    ).toEqual([
+      'questions[0] ("walk-me-through"): a week asks only about-yourself, a-time-you, why-this-role, strengths-weaknesses, decision',
+    ])
+  })
+
+  it("names an occasion on a /3 session only", () => {
+    const { occasion: _occasion, ...bare } = stepSession()
+    expect(problems(bare)).toContain(
+      `a ${INTERVIEW_SESSION_SCHEMA} session names its occasion`
+    )
+    expect(problems({ ...weekV2(), occasion: { for: "week" } })).toEqual([
+      `only a ${INTERVIEW_SESSION_SCHEMA} session names an occasion`,
+    ])
+  })
+
+  it("refuses a step's session misnamed, due another time, opening after it is due, or with an essay's opening", () => {
+    const s = stepSession()
+    expect(problems({ ...s, id: "step-other" })).toEqual([
+      "a step's session is named step-mail-18c2f",
+    ])
+    expect(problems({ ...s, due: "2026-12-14T23:59:00-08:00" })).toEqual([
+      "a step's session is due at the end of its day, 23:59 the owner's time: 2026-12-15T23:59:00-08:00",
+    ])
+    expect(problems({ ...s, opens: "2026-12-16T09:00:00.000Z" })).toEqual([
+      "a step's session opens before it is due",
+    ])
+    expect(
+      problems({
+        ...s,
+        cards: [
+          {
+            id: "opening",
+            source: { kind: "opening" },
+            situation: "The opening.",
+            script: "I'm paulgsc.",
+            targetSeconds: 20,
+          },
+          ...s.cards,
+        ],
+      })
+    ).toEqual(["a step's session has no essay, so no essay's opening"])
   })
 })
 

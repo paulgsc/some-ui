@@ -13,13 +13,27 @@ import { spokenPartOfLine } from "@some-ui/video-render"
 export type TakeSource =
   /** Part `part` (from 0) of spoken card `card`. */
   | { readonly kind: "spoken"; readonly card: string; readonly part: number }
-  /** An interview week's question, by its id. */
-  | { readonly kind: "question"; readonly question: string }
-  /** An interview week's card read aloud, by its id. */
-  | { readonly kind: "read"; readonly card: string }
+  /**
+   * An interview question, by its id, in its `session`: a real step's mock
+   * session (`step-<outcomeId>`, #3844), or null for the week.
+   */
+  | {
+      readonly kind: "question"
+      readonly question: string
+      readonly session: string | null
+    }
+  /** An interview card read aloud, by its id, in its `session` as a question's. */
+  | {
+      readonly kind: "read"
+      readonly card: string
+      readonly session: string | null
+    }
 
 /** What an interview take's ref names after its week: a read is `read:<card>`. */
 const READ = "read:"
+
+/** What a real step's mock session's id begins with, where a week's id is (#3844). */
+const STEP = "step-"
 
 /** Where `take` can be said again from; null for none. */
 export function sourceOf(take: {
@@ -34,13 +48,15 @@ export function sourceOf(take: {
     // `<week>:<question>`, or `<week>:read:<card>` (www's interview spec).
     const at = take.ref.indexOf(":")
     const item = at === -1 ? "" : take.ref.slice(at + 1)
+    const first = take.ref.slice(0, Math.max(at, 0))
+    const session = first.startsWith(STEP) ? first : null
     if (item.startsWith(READ)) {
       const card = item.slice(READ.length)
-      return card === "" ? null : { kind: "read", card }
+      return card === "" ? null : { kind: "read", card, session }
     }
     return item === "" || item.includes(":")
       ? null
-      : { kind: "question", question: item }
+      : { kind: "question", question: item, session }
   }
   return null
 }

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest"
 
 import { INTERVIEW_WORDS } from "@/lib/interview-week/words"
 
-import { WEEK } from "./fixture"
+import { STEP, WEEK } from "./fixture"
 
 /** Every string the table can produce, with sample arguments. */
 function everyWord(value: unknown): Array<string> {
@@ -27,6 +27,7 @@ function everyWord(value: unknown): Array<string> {
             [3],
             [90],
             [WEEK],
+            [STEP],
             ["2026-11-17T10:00:00.000Z"],
             [{ kind: "pull", repo: "some-ui", number: 3170 }],
             [{ kind: "doc", path: "docs/calls/C266.json" }],

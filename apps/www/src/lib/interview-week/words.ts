@@ -6,8 +6,9 @@
  * name. What was done reads in the past tense ("Read aloud on Monday"). The
  * study page's names for the ready answers it shows ("Another good answer",
  * "A poor answer") are about those answers, never a take (owner, 2026-11-17). Nothing answers a take: the essay comes
- * from home after the deadline. The interview is invented (owner,
- * 2026-11-13), so the brief says to answer for its role.
+ * from home after the deadline. The week's interview is invented (owner,
+ * 2026-11-13), so the brief says to answer for its role; a real step's is
+ * real (#3844), and says so.
  *
  * The cards' and the look over's words are the shared bundle's parts'
  * (`@some-ui/shared`'s `BundleWords`), filled in here; a take's own are the
@@ -21,7 +22,12 @@ import {
   weekNumber,
 } from "@some-ui/core-utils"
 import type { InterviewWeek, WorkSource } from "@some-ui/interview-week"
-import { TAKE_MAX_SECONDS, workSourceKey } from "@some-ui/interview-week"
+import {
+  occasionOf,
+  TAKE_MAX_SECONDS,
+  workSourceKey,
+} from "@some-ui/interview-week"
+import type { RehearsedKind } from "@some-ui/job-desk"
 import type { BundleWords } from "@some-ui/shared"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 
@@ -116,7 +122,24 @@ function sourceName(source: WorkSource): string {
   return key.slice(key.indexOf(":") + 1)
 }
 
-type Dated = Pick<InterviewWeek, "id" | "due">
+type Dated = Pick<InterviewWeek, "id" | "due" | "occasion">
+
+/** A real step's kind, as said (#3844). */
+const STEP_NAMES: Readonly<Record<RehearsedKind, string>> = {
+  "phone-screen": "Phone screen",
+  interview: "Interview",
+  assessment: "Assessment",
+}
+
+/** What a session is for, as its name says it: "Week 47", or "Phone screen with Acme". */
+const sessionName = (
+  week: Pick<InterviewWeek, "id" | "occasion" | "company">
+): string => {
+  const occasion = occasionOf(week)
+  return occasion.for === "step"
+    ? `${STEP_NAMES[occasion.kind]} with ${week.company.name}`
+    : `Week ${weekNumber(week.id)}`
+}
 
 export const INTERVIEW_WORDS = {
   ...BUNDLE,
@@ -130,12 +153,19 @@ export const INTERVIEW_WORDS = {
     title: "No interview week on this phone yet",
     line: "Each Monday home writes a week: an invented company and role, a few questions to answer aloud, and a few short pieces to read aloud. It shows here once this phone has it from home.",
   },
-  /** The brief's heading: "Week 47 · due Sunday 23:59". */
-  heading: (week: Dated): string =>
-    `Week ${weekNumber(week.id)} · due ${weekday(week.due)} ${clock(week.due)}`,
+  /** The brief's heading: "Week 47 · due Sunday 23:59", or a real step's: "Phone screen · Tuesday". */
+  heading: (week: Dated): string => {
+    const occasion = occasionOf(week)
+    return occasion.for === "step"
+      ? `${STEP_NAMES[occasion.kind]} · ${weekday(week.due)}`
+      : `Week ${weekNumber(week.id)} · due ${weekday(week.due)} ${clock(week.due)}`
+  },
   role: (title: string, company: string): string => `${title} at ${company}`,
-  invented:
-    "The company and the role are invented. Answer as you would for this role.",
+  /** Whether the company and role are invented (a week) or real (a step's, #3844). */
+  about: (week: Pick<InterviewWeek, "occasion">): string =>
+    occasionOf(week).for === "step"
+      ? "The company and the role are the real ones. The questions are made from what was found about them, as close to the real thing as it could be."
+      : "The company and the role are invented. Answer as you would for this role.",
   questions: "Questions",
   // Its own name, apart from the ladder's "Read it aloud" and the phone's Read aloud.
   reads: "Scripts",
@@ -143,9 +173,18 @@ export const INTERVIEW_WORDS = {
     "Short scripts about why a piece of this work exists, read as written, the way you'd open a talk.",
   /** The Interview page, the way in (IW15): what this is, each kind and its time. */
   wayIn: {
-    title: "A practice interview, once a week",
-    line: (title: string, company: string): string =>
-      `For an invented job: ${title} at ${company}. You answer aloud, your takes go to home, your own computer, and once the week closes home makes a video essay of how you came across.`,
+    title: (week: Pick<InterviewWeek, "occasion">): string => {
+      const occasion = occasionOf(week)
+      return occasion.for === "step"
+        ? `Practice for your ${STEP_NAMES[occasion.kind].toLowerCase()}`
+        : "A practice interview, once a week"
+    },
+    line: (
+      week: Pick<InterviewWeek, "occasion" | "role" | "company" | "due">
+    ): string =>
+      occasionOf(week).for === "step"
+        ? `For the real job: ${week.role.title} at ${week.company.name}, on ${weekday(week.due)}. You answer aloud and your takes go to home, your own computer.`
+        : `For an invented job: ${week.role.title} at ${week.company.name}. You answer aloud, your takes go to home, your own computer, and once the week closes home makes a video essay of how you came across.`,
     kinds: "Two kinds of practice",
     anyOrder: "Do one kind or both, in any order, on any day this week.",
     questions: {
@@ -161,9 +200,16 @@ export const INTERVIEW_WORDS = {
     how: "How a week goes",
     takes: "Hear your takes",
     takesLine: "In Studio's Takes, with your other recordings",
-    /** The week's name on Takes' chip: "Week 47". */
-    weekName: (week: Pick<InterviewWeek, "id">): string =>
-      `Week ${weekNumber(week.id)}`,
+    /** The week's name on Takes' chip: "Week 47", or a real step's: "Phone screen with Acme". */
+    weekName: sessionName,
+    /** The other sessions this phone holds open, each a link (#3844). */
+    others: "Other practice",
+    other: (
+      week: Pick<InterviewWeek, "id" | "occasion" | "company" | "due">
+    ): string =>
+      occasionOf(week).for === "step"
+        ? `${sessionName(week)} · ${weekday(week.due)}`
+        : `${sessionName(week)} · this week's practice`,
     howLine: "Where your takes go, and when the essay comes",
     /** A week under way (IW16): what was done, each take where it is. */
     soFar: "So far this week",
@@ -328,10 +374,12 @@ export const INTERVIEW_WORDS = {
   },
   /** The week read back once it closed: nothing records or sends. */
   closed: {
-    title: (week: Pick<InterviewWeek, "id">): string =>
-      `Week ${weekNumber(week.id)} has closed.`,
-    line: (week: Pick<InterviewWeek, "due">): string =>
-      `It closed ${weekday(week.due)} ${clock(week.due)}. The send home had then is what counts, kept for good, and the essay comes from home. Nothing more can be said or sent here.`,
+    title: (week: Pick<InterviewWeek, "id" | "occasion" | "company">): string =>
+      `${sessionName(week)} has closed.`,
+    line: (week: Pick<InterviewWeek, "due" | "occasion">): string =>
+      occasionOf(week).for === "step"
+        ? `It closed at the end of ${weekday(week.due)}, the step's day. The send home had then is kept for good. Nothing more can be said or sent here.`
+        : `It closed ${weekday(week.due)} ${clock(week.due)}. The send home had then is what counts, kept for good, and the essay comes from home. Nothing more can be said or sent here.`,
     held: (n: number): string =>
       `The send home had at the deadline: ${takes(n)}.`,
     noSend: "Home had no send from you at the deadline.",
@@ -340,7 +388,7 @@ export const INTERVIEW_WORDS = {
      * opening (RR30): home couldn't be asked, or didn't answer.
      */
     unheard: (at: string): string =>
-      `Your send from ${weekday(at)} ${clock(at)} is shown below. This phone hasn't read home's record of the week, so it can't say what counted.`,
+      `Your send from ${weekday(at)} ${clock(at)} is shown below. This phone hasn't read home's record of it, so it can't say what counted.`,
     /**
      * Home's record names a send this phone didn't keep (another device's);
      * `mine`, this phone's own last send, shown below, if it kept one.
