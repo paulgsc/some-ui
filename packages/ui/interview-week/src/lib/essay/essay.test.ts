@@ -227,7 +227,7 @@ describe("the essays owed", () => {
     expect([bundle.essays, bundle.waiting]).toEqual([[], []])
   })
 
-  it("are never owed for a real step's session, whose record home lists beside the weeks (#3844)", () => {
+  it("are never owed for a real step's session, should its record reach the index (#3844)", () => {
     const index = record()
     const [week] = index.weeks
     const step = { ...week, week: "step-mail-18c2f" }

@@ -25,8 +25,8 @@ const TakeRecord = {
 }
 
 const WeekRecordSchema = z.object({
-  // A week's only: a real step's session has no essay (#3844), so its record,
-  // which home lists beside the weeks, is left out here.
+  // A week's only: a real step's session has no essay (#3844). Home keeps
+  // its record out of the interview index; this holds it out here too.
   week: z.string().regex(WEEK_ID),
   opens: Instant,
   due: Instant,
