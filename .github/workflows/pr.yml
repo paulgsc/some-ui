@@ -159,7 +159,7 @@ jobs:
       # to the calling package (`--workspace`), because knip invoked with the
       # package as its cwd cannot see the root manifest or knip.json: it then
       # reports every colocated *.test.ts as an unused file and every
-      # root-provided binary (tsc, eslint, vitest, …) as unlisted. Anchored,
+      # root-provided binary (tsc, oxlint, vitest, …) as unlisted. Anchored,
       # apps/www reports clean; unanchored it reports 23 phantom findings.
       - name: Knip (affected packages)
         run: |
@@ -185,7 +185,7 @@ jobs:
 
       - name: Lint (affected packages)
         run: |
-          nix develop .#ci --command pnpm turbo run lint:js lint:typed \
+          nix develop .#ci --command pnpm turbo run lint:js \
             --filter=...[HEAD^1] \
             --filter='!./extensions/**' \
             --filter='!./crates/*' \
@@ -575,9 +575,9 @@ jobs:
       - uses: ./.github/actions/nix-setup
 
       # At most one *.test.* per source directory, none in a src/routes/ tree
-      # outside __tests__/ (#772, #1475). A script rather than an ESLint rule
-      # because the verdict for one file depends on its siblings, which
-      # `eslint --cache` cannot see (packages/eslint/src/test-layout.ts).
+      # outside __tests__/ (#772, #1475). A script rather than a lint rule
+      # because the verdict for one file depends on its siblings, which a rule
+      # reading one file at a time cannot see (packages/eslint/src/test-layout.ts).
       - name: Check test layout
         run: nix develop .#ci --command node scripts/check-test-layout.ts
 
@@ -599,7 +599,7 @@ jobs:
       # ID is reused or dropped, debt labels name their issue and do not grow,
       # the paths and headings CLAUDE.md, REVIEW.md and AGENTS.md name exist,
       # each Held by line's check runs here, and AGENTS.md's digest matches
-      # REVIEW.md. A script rather than an ESLint rule because it reads other
+      # REVIEW.md. A script rather than a lint rule because it reads other
       # files (packages/eslint/src/policy-docs.ts).
       - name: Check the policy documents
         env:

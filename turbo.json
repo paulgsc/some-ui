@@ -1,7 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "concurrency": "50%",
-  "globalDependencies": [".oxlintrc.json"],
   "globalPassThroughEnv": [
     "NODE_EXTRA_CA_CERTS",
     "HTTP_PROXY",
@@ -50,11 +49,6 @@
     },
     "lint:js": {
       "dependsOn": ["^build", "@some-ui/eslint-kit#build"],
-      "cache": false,
-      "outputs": []
-    },
-    "lint:typed": {
-      "dependsOn": ["^build"],
       "cache": false,
       "outputs": []
     },

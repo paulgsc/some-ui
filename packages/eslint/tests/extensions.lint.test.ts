@@ -3,27 +3,22 @@
  * (these rules are syntactic: no TypeScript language service needed).
  */
 
-import {
-  extensionCharterPlugin,
-  default as extensionsCharterConfig,
-} from "@eslint/configs/extensions-charter.config.js"
+import { default as extensionsCharterConfig } from "@eslint/configs/extensions-charter.config.js"
 import extensionsSecurityConfig from "@eslint/configs/extensions-security.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, it } from "vitest"
 
-import type { SnippetCase } from "./helpers/eslint-resolver.js"
+import type { RuleEntry, SnippetCase } from "./helpers/oxlint.js"
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   expectSnippet,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TS_FILE = "src/content.ts"
 
-const SYNTAX = "no-restricted-syntax"
+const SYNTAX = "restricted/syntax"
 
 // These snippets are parsed as JavaScript. One that doesn't parse runs no
 // rule, so "does NOT fire" would pass having checked nothing.
@@ -168,28 +163,24 @@ describe("lint: extension-security", () => {
 
 // ── extension-charter (#285-#288) ─────────────────────────────────────────
 
-function charterConfig(
-  rule: string,
-  entry: Linter.RuleEntry = "error"
-): Array<Linter.Config> {
-  return defineConfig([
+function charterConfig(rule: string, entry: RuleEntry = "error"): Preset {
+  return [
     {
       files: ["**/*.{js,ts}"],
-      plugins: { "extension-charter": extensionCharterPlugin },
       rules: { [`extension-charter/${rule}`]: entry },
     },
-  ])
+  ]
 }
 
 const NAMESPACE = "extension-charter/no-unprefixed-namespace"
-const boyoNamespace = (allowlist: Array<string> = []): Array<Linter.Config> =>
+const boyoNamespace = (allowlist: Array<string> = []): Preset =>
   charterConfig("no-unprefixed-namespace", [
     "error",
     { prefix: "boyo-", allowlist },
   ])
 
 describe("lint: charter — no-unprefixed-namespace", () => {
-  it.each<[string, Array<Linter.Config>, string, boolean]>([
+  it.each<[string, Preset, string, boolean]>([
     [
       "fires when classList.add uses an unprefixed class",
       boyoNamespace(),
@@ -547,10 +538,10 @@ describe("lint: extension-charter — require-lifetime-comment (L3)", () => {
 
 describe("lint: extension-charter — no-direct-page-showing (L6)", () => {
   const RULE = "extension-charter/no-direct-page-showing"
-  const adopted = defineConfig([
+  const adopted: Preset = [
     ...extensionsCharterConfig,
     { rules: { [RULE]: "error" } },
-  ])
+  ]
 
   it("is off in the shared config", async () => {
     const code = `if (document.hidden) stop()`
@@ -591,10 +582,10 @@ describe("lint: extension-charter — no-direct-page-showing (L6)", () => {
 
 describe("lint: extension-charter — no-playback-polling (LP1)", () => {
   const RULE = "extension-charter/no-playback-polling"
-  const adopted = defineConfig([
+  const adopted: Preset = [
     ...extensionsCharterConfig,
     { rules: { [RULE]: "error" } },
-  ])
+  ]
 
   it("is off in the shared config", async () => {
     const code = `life.interval(() => read(), 1000)`
@@ -643,10 +634,7 @@ describe("lint: extension-charter — no-playback-polling (LP1)", () => {
   })
 
   it("does NOT fire on a type or a quoted field in one", async () => {
-    const typed = defineConfig([
-      ...adopted,
-      { files: ["**/*.ts"], languageOptions: { parser: typescriptParser } },
-    ])
+    const typed: Preset = [...adopted]
     for (const code of [
       `type Field = "progress"`,
       `interface Entry { "progress": number }`,
@@ -662,18 +650,15 @@ describe("lint: extension-charter — no-playback-polling (LP1)", () => {
 
 describe("lint: extension-charter — message-sent-only-through (LP2)", () => {
   const RULE = "extension-charter/message-sent-only-through"
-  const adopted = defineConfig([
+  const adopted: Preset = [
     ...extensionsCharterConfig,
     {
       rules: {
         [RULE]: ["error", { type: "LIVE_PLAYBACK", through: "livePublisher" }],
       },
     },
-  ])
-  const typed = defineConfig([
-    ...adopted,
-    { files: ["**/*.ts"], languageOptions: { parser: typescriptParser } },
-  ])
+  ]
+  const typed: Preset = [...adopted]
 
   it("is off in the shared config", async () => {
     const code = `broadcast({ type: "LIVE_PLAYBACK", live })`

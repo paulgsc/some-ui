@@ -81,7 +81,7 @@ pnpm -F @some-extension/suspender-ledger build:firefox
 # unit tests (Vitest)
 pnpm -F @some-extension/suspender-ledger test
 
-# full local gate: eslint, web-ext lint, MPL headers, typecheck
+# full local gate: oxlint, web-ext lint, MPL headers, typecheck
 pnpm -F @some-extension/suspender-ledger lint
 ```
 
@@ -91,8 +91,7 @@ Individual checks:
 | --------------- | ---------------------------------------------- |
 | `typecheck`     | `tsc --noEmit`                                 |
 | `test`          | Vitest unit suite                              |
-| `lint:js`       | ESLint                                         |
-| `lint:typed`    | Oxlint's type-aware rules                      |
+| `lint:js`       | Oxlint, the type-aware rules included          |
 | `check:headers` | MPL-2.0 headers present on ported files        |
 | `build:firefox` | Production Vite build → `dist/`                |
 | `lint:ext`      | `web-ext lint --source-dir dist --self-hosted` |
@@ -146,7 +145,7 @@ requires credentials and is a manual, local-only step.
 - [ ] `dist/worker.js` is a single flat file with no `import`/`import()`
 - [ ] `dist/manifest.json` is Firefox MV3 (`background.scripts`, explicit
       `content_security_policy`, stable `gecko.id`)
-- [ ] Typecheck, unit tests, ESLint, and MPL-header check all pass
+- [ ] Typecheck, unit tests, Oxlint, and MPL-header check all pass
 - [ ] `.env.local` populated with valid AMO credentials (local only)
 - [ ] `sign:firefox` produces a signed `.xpi` in `artifacts/`
 - [ ] Signed `.xpi` installs via `about:addons` and persists across a full

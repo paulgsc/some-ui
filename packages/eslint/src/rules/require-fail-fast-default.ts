@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 // ESTree shapes aren't narrowed cleanly by @types/eslint's Node union.
 /* oxlint-disable typescript/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */

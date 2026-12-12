@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 /**
  * A host that renders applets through `@some-ui/content-registry` gets them

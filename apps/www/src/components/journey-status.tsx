@@ -451,6 +451,7 @@ export type JourneyStatusProps = {
 export const JourneyStatus = ({
   journey,
   noun,
+  // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
   now = new Date(),
   ...bar
 }: JourneyStatusProps): JSX.Element => (

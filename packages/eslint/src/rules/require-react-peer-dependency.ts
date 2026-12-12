@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 // ESTree JSX nodes aren't in @types/eslint's Node union; narrowed by `.type`.
 

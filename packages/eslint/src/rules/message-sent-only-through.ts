@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 import { isKeyOrType, staticText, stringOption } from "./ast-names.js"
 

@@ -4,32 +4,27 @@
  *
  */
 
-import { wasmLoaderGuardPlugin } from "@eslint/configs/wasm-loader-guard.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TS_FILE = "src/example.ts"
 const RULE_ID = "wasm-loader-guard/no-bare-wasm-singleton"
 
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.ts"],
-      languageOptions: { parser: typescriptParser },
-      plugins: { "wasm-loader-guard": wasmLoaderGuardPlugin },
       rules: {
         "wasm-loader-guard/no-bare-wasm-singleton": "error",
       },
     },
-  ])
+  ]
 }
 
 describe("lint: wasm-loader-guard/no-bare-wasm-singleton", () => {

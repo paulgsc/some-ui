@@ -142,6 +142,7 @@ export const Soundbites = ({
   const { dispatch, pattern } = runtime
   const take = useTakePattern(pattern)
 
+  // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
   const now = new Date()
   // What the page asks for follows the runtime's way in, not the prop: the
   // route clears `?say=` as soon as listening starts, which must not turn

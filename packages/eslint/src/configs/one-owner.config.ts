@@ -1,36 +1,4 @@
-import {
-  noHandWrittenMicrophone,
-  noLocalAudio,
-  noLocalMicrophone,
-  noLocalPrimitive,
-  noLocalTakeWords,
-} from "@eslint/rules/index.js"
-import { defineConfig } from "eslint/config"
-
-/**
- * One owner per small primitive (#2112). Extensions are bundled on their own,
- * so `@some-extension/common` is theirs. A copy that has to stay carries a
- * disable that says why.
- *
- * The microphone has one owner too, `@some-ui/voice-capture` (MIC7, #2377).
- * Outside it these flag the ways in ordinary code takes: opening the
- * microphone or running a take of its own (`no-local-microphone`), a
- * microphone written by hand in a test (`no-hand-written-microphone`), and a
- * screen's own copy of how a take ended (`no-local-take-words`), and audio
- * played other than through the kit's player, which stops it when the page
- * is hidden (`no-local-audio`, VC4). Code written
- * to get past them (`Reflect.get`, an aliased namespace or `vi`) is not.
- */
-export const oneOwnerPlugin = {
-  meta: { name: "one-owner", version: "0.0.1" },
-  rules: {
-    "no-local-primitive": noLocalPrimitive,
-    "no-local-microphone": noLocalMicrophone,
-    "no-hand-written-microphone": noHandWrittenMicrophone,
-    "no-local-take-words": noLocalTakeWords,
-    "no-local-audio": noLocalAudio,
-  },
-}
+import type { Preset } from "@eslint/define-config.js"
 
 export const primitiveOwners = {
   assertNever: [
@@ -103,11 +71,10 @@ const TESTS = ["**/*.test.*", "**/__tests__/**"]
  */
 const TEST_CODE = [...TESTS, "**/*.spec.*", "**/tests/**"]
 
-export default defineConfig([
+const oneOwnerConfig: Preset = [
   {
     files: [SOURCES],
-    ignores: TESTS,
-    plugins: { "one-owner": oneOwnerPlugin },
+    excludeFiles: TESTS,
     rules: {
       "one-owner/no-local-primitive": ["error", { owners: primitiveOwners }],
       "one-owner/no-local-take-words": [
@@ -121,7 +88,6 @@ export default defineConfig([
     // Tests too: a test that opens the microphone, runs a take or writes a
     // recording by hand proves nothing about the phone's.
     files: [SOURCES],
-    plugins: { "one-owner": oneOwnerPlugin },
     rules: {
       "one-owner/no-local-microphone": ["error", microphoneOwner],
       "one-owner/no-hand-written-microphone": [
@@ -138,8 +104,7 @@ export default defineConfig([
     // The phone's own code records on the real microphone: the simulated
     // one, `/testing`, is for tests alone.
     files: [SOURCES],
-    ignores: TEST_CODE,
-    plugins: { "one-owner": oneOwnerPlugin },
+    excludeFiles: TEST_CODE,
     rules: {
       "one-owner/no-local-microphone": [
         "error",
@@ -147,4 +112,6 @@ export default defineConfig([
       ],
     },
   },
-])
+]
+
+export default oneOwnerConfig

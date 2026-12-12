@@ -2,7 +2,7 @@
   "name": "@some-ui/eslint-kit",
   "private": true,
   "version": "2.0.0",
-  "description": "Strict ESLint flat config kit for some-ui and related repos",
+  "description": "Strict Oxlint config kit for some-ui: house rules as JS plugins, presets, and the repo's check scripts",
   "type": "module",
   "main": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
@@ -10,7 +10,11 @@
     ".": {
       "import": "./dist/esm/index.js"
     },
-    "./calls": "./src/calls-record.ts"
+    "./calls": "./src/calls-record.ts",
+    "./syntax": {
+      "types": "./dist/esm/syntax.d.ts",
+      "import": "./dist/esm/syntax.js"
+    }
   },
   "files": [
     "dist"
@@ -18,47 +22,31 @@
   "scripts": {
     "build": "tsc -b tsconfig.esm.build.json && tsc-alias -p tsconfig.esm.build.json",
     "check-dist": "if [ ! -d dist ]; then pnpm run build; fi",
-    "clean": "rm -rf .turbo node_modules .eslintcache && pnpm clean:build",
+    "clean": "rm -rf .turbo node_modules && pnpm clean:build",
     "clean:build": "rm -rf ./dist ./tsconfig.tsbuildinfo",
-    "gen:fixtures": "tsx scripts/gen-ts-lint-fixtures.ts",
     "knip": "knip --directory \"$(git rev-parse --show-toplevel)\" --workspace \"$(git rev-parse --show-prefix | sed 's:/*$::')\"",
-    "lint": "pnpm lint:js && pnpm lint:typed && pnpm typecheck",
-    "lint:js": "pnpm run check-dist && eslint \"**/*.{js,mjs,ts,tsx}\" --cache",
-    "lint:typed": "oxlint --type-aware -c ../../.oxlintrc.json",
+    "lint": "pnpm lint:js && pnpm typecheck",
+    "lint:js": "pnpm run check-dist && oxlint --type-aware",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "pnpm run build && vitest run",
     "test:watch": "vitest"
   },
-  "peerDependencies": {
-    "eslint": ">=10.0.0"
-  },
   "dependencies": {
+    "eslint-plugin-react-you-might-not-need-an-effect": "1.4.0",
     "oxc-parser": "catalog:",
-    "typescript": "catalog:typescript6"
+    "picomatch": "2.3.2"
   },
   "devDependencies": {
-    "@eslint/compat": "2.1.1",
-    "@eslint/js": "10.0.1",
     "@some-ui/tsconfig": "workspace:*",
-    "@types/eslint-plugin-jsx-a11y": "6.10.0",
     "@types/estree": "1.0.9",
     "@types/node": "^26.6.6",
     "@types/picomatch": "2.3.4",
-    "@typescript-eslint/parser": "8.74.0",
-    "@typescript-eslint/utils": "^8.74.0",
-    "eslint": "10.16.0",
-    "eslint-config-prettier": "10.1.9",
-    "eslint-import-resolver-typescript": "4.4.5",
-    "eslint-plugin-import-x": "4.18.1",
-    "eslint-plugin-jsx-a11y": "6.10.2",
-    "eslint-plugin-react": "7.37.5",
-    "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-react-you-might-not-need-an-effect": "1.4.0",
-    "globals": "17.14.0",
-    "picomatch": "2.3.2",
+    "oxlint": "1.97.0",
     "tsc-alias": "^1.9.12",
-    "typescript-eslint": "8.74.0",
     "vitest": "^5.1.2",
     "yaml": "2.9.1"
+  },
+  "peerDependencies": {
+    "oxlint": "1.97.0"
   }
 }

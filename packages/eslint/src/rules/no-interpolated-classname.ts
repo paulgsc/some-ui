@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 const DEFAULT_ATTRIBUTE_NAMES = ["className", "class"]
 const DEFAULT_CALLEE_NAMES = [

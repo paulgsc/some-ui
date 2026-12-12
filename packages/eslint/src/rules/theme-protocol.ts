@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 /**
  * The two rules in this file enforce the theme protocol described in

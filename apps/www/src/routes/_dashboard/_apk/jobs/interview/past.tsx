@@ -34,6 +34,7 @@ const PhonePast = (): JSX.Element => {
   }, [essays])
   const renders = useQuery(rendersQuery)
   const board = renders.data?.kind === "read" ? renders.data.board : null
+  // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
   const at = new Date().toISOString()
   const weeks = pastWeeks(kept.held, kept.sent, at, list, board)
   const unknown = weeks.some(({ essay }) => essay.kind === "unknown")

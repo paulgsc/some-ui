@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 const RAW_STORAGE_APIS = new Set(["localStorage", "sessionStorage"])
 

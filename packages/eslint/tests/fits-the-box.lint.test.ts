@@ -14,36 +14,28 @@
    This file's whole job is feeding the rule the class strings it exists to
    catch. Every match below is a fixture, not a surface. */
 
-import fitsTheBoxConfig, {
-  fitsTheBoxPlugin,
-} from "@eslint/configs/fits-the-box.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import fitsTheBoxConfig from "@eslint/configs/fits-the-box.config.js"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
+import type { RuleEntry } from "./helpers/oxlint.js"
 
 const RULE = "fits-the-box/no-greedy-overflow"
 
-function makeConfig(options?: Record<string, unknown>): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(options?: Record<string, unknown>): Preset {
+  return [
     {
       files: ["**/*.tsx"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-      },
-      plugins: { "fits-the-box": fitsTheBoxPlugin },
       rules: {
         [RULE]: options ? ["error", options] : "error",
       },
     },
-  ])
+  ]
 }
 
 /** The two surfaces epic #852 is about, at their real paths. */
@@ -117,7 +109,7 @@ describe("lint: fits-the-box/no-greedy-overflow", () => {
  * rest. An assertion here would make the test pass on a config that had
  * silently changed shape.
  */
-function readAllowInFiles(entry: Linter.RuleEntry | undefined): Array<string> {
+function readAllowInFiles(entry: RuleEntry | undefined): Array<string> {
   if (!Array.isArray(entry)) return []
   const options: unknown = entry[1]
   if (typeof options !== "object" || options === null) return []
@@ -137,7 +129,11 @@ describe("the shipped fits-the-box config", () => {
    */
   it("does not exempt the launcher or the composer's picker", () => {
     const entry = fitsTheBoxConfig
-      .flatMap((block) => Object.entries(block.rules ?? {}))
+      .flatMap((block) =>
+        Object.entries(
+          block.ignorePatterns === undefined ? (block.rules ?? {}) : {}
+        )
+      )
       .find(([name]) => name === RULE)?.[1]
 
     expect(

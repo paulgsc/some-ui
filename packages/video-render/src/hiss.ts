@@ -6,7 +6,7 @@
  * twiddles are `synth.ts`'s arithmetic, but its levels are `Math.log10`
  * and `Math.hypot`, whose last bit is the engine's, so the bytes are held
  * by the render image's pinned Node, not by this file alone (it is not one
- * of eslint.config.js's `SAME_BYTES` files):
+ * of oxlint.config.ts's `SAME_BYTES` files):
  *
  * - **The spectral gate** (`spectralGate`): noisereduce's stationary gate
  *   (3.0.3, `stationary=True`), ported so home's render image needs no

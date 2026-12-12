@@ -432,7 +432,7 @@ function forkPickAt(
   view: FlowState,
   flow: FlowRuntime
 ): (n: number) => ReactNode {
-  return function forkPick(n: number): ReactNode {
+  return (n: number): ReactNode => {
     const fork = ticket.forks[n - 1]
     if (fork === undefined || fork.options.length === 0) return null
     return (

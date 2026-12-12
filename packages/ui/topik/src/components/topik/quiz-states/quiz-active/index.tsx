@@ -107,6 +107,7 @@ export const QuizActive = ({
                     size="icon"
                     variant="ghost"
                     onClick={() => {
+                      // oxlint-disable-next-line react/immutability -- a click handler's module-level id counter; Oxlint's port reports it, which eslint-plugin-react-hooks did not (C2193)
                       const msg_id = (nextId++).toString()
                       const msg: Message = {
                         id: msg_id,

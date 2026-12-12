@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 // SwitchCase.consequent/.test shapes aren't narrowed cleanly through
 // @types/eslint's Node union across this visitor, so this rule reads them as

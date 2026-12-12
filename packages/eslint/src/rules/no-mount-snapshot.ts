@@ -1,4 +1,4 @@
-import type { Rule, Scope } from "eslint"
+import type { Rule, Scope } from "./rule-api.js"
 
 import { hookName, within } from "./react-hook-ast.js"
 

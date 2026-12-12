@@ -11,6 +11,6 @@
       "@video-motion/*": ["./src/*"]
     }
   },
-  "include": ["src", "eslint.config.js", "vitest.config.ts"],
+  "include": ["src", "oxlint.config.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

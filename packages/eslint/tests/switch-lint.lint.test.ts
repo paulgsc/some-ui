@@ -4,10 +4,7 @@
  * @typescript-eslint/parser (no projectService) parses the snippets.
  */
 
-import { switchLintPlugin } from "@eslint/configs/switch-lint.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -16,24 +13,22 @@ import {
   expectSnippet,
   lintSnippet,
   lintSnippetFixed,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TS_FILE = "src/example.ts"
 
 function makeConfig(
   ruleName: "require-case-braces" | "require-fail-fast-default",
   options?: Record<string, unknown>
-): Array<Linter.Config> {
-  return defineConfig([
+): Preset {
+  return [
     {
       files: ["**/*.ts"],
-      languageOptions: { parser: typescriptParser },
-      plugins: { "switch-lint": switchLintPlugin },
       rules: {
         [`switch-lint/${ruleName}`]: options ? ["error", options] : "error",
       },
     },
-  ])
+  ]
 }
 
 // ── require-case-braces ──────────────────────────────────────────────────────

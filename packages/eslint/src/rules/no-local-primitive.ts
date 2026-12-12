@@ -1,5 +1,5 @@
-import type { Rule } from "eslint"
 import type * as ESTree from "estree"
+import type { Rule } from "./rule-api.js"
 
 /**
  * U4 (#2112): a small primitive the repo owns once (`assertNever`,

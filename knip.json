@@ -51,6 +51,9 @@
         "src/landing/page.css"
       ]
     },
+    "packages/eslint": {
+      "entry": ["src/index.ts", "src/syntax.ts", "src/plugins/*.ts"]
+    },
     "extensions/common": {
       "ignoreDependencies": ["@types/firefox-webext-browser"]
     },

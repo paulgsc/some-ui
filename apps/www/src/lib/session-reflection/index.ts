@@ -8,7 +8,7 @@
  * written reflection goes home through the drain (`lib/home-link/reflections`),
  * which tells this store what home holds (`trimOffline`); a spoken one goes as
  * its voice note (LA13), and the one-tap answers stay here. The import guard
- * is `eslint.config.js`.
+ * is `oxlint.config.ts`.
  */
 import {
   jsonOf,
