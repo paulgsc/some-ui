@@ -36,10 +36,10 @@ const EXCLUDED_PATHSPECS = [
   ":(exclude,glob)packages/ui/leetype/src/lib/leetype/proposition-register/**/*.test.ts",
 ]
 
-async function checkFreshness(root: string): Promise<Array<string>> {
+function checkFreshness(root: string): Array<string> {
   const outPath = path.join(root, GENERATED_RELATIVE_PATH)
   const current = existsSync(outPath) ? readFileSync(outPath, "utf8") : ""
-  const expected = await regenerate(root)
+  const expected = regenerate(root)
   if (current === expected) return []
   return [
     `${GENERATED_RELATIVE_PATH} is stale — it does not match what ${CANON_RELATIVE_PATH} §7 and Rem. 7.4 generate today. Run \`pnpm --filter @some-ui/leetype run generate:proposition-register\` and commit the result.`,
@@ -109,7 +109,7 @@ function withoutDefinitionSites(
   )
 }
 
-async function main(): Promise<void> {
+function main(): void {
   const root = repoRoot()
   const canonSource = readFileSync(path.join(root, CANON_RELATIVE_PATH), "utf8")
   const citations = withoutDefinitionSites(
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
   )
 
   const violations = [
-    ...(await checkFreshness(root)),
+    ...checkFreshness(root),
     ...checkCitations(citations, PROPOSITION_REGISTER),
   ]
 
@@ -137,4 +137,4 @@ async function main(): Promise<void> {
   }
 }
 
-await main()
+main()

@@ -1,0 +1,75 @@
+// The repo's formatter (C2156). Files git ignores are skipped already;
+// `ignorePatterns` below is only what git keeps but nobody formats. Its patterns are rooted at this file, so
+// they hold whatever directory oxfmt runs from, the editor's included.
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "trailingComma": "es5",
+  "printWidth": 80,
+  "sortPackageJson": false,
+  // The import order @ianvs/prettier-plugin-sort-imports kept: builtins,
+  // react, every other package (`@/routes` and the like included, so no
+  // `internalPattern`), then `@/types`, `@/lib`, `@/hooks`, `@/components`,
+  // then relative imports.
+  //
+  // C2155: imports never sort across a blank line, so keep one beside a
+  // side-effect import (`import "./index.css"`) and it never moves.
+  "sortImports": {
+    "internalPattern": [],
+    "newlinesBetween": false,
+    "partitionByNewline": true,
+    "sortSideEffects": false,
+    "customGroups": [
+      { "groupName": "react", "elementNamePattern": ["react", "react/**"] },
+      { "groupName": "alias-types", "elementNamePattern": ["@/types/**"] },
+      { "groupName": "alias-lib", "elementNamePattern": ["@/lib/**"] },
+      { "groupName": "alias-hooks", "elementNamePattern": ["@/hooks/**"] },
+      {
+        "groupName": "alias-components",
+        "elementNamePattern": ["@/components/**"],
+      },
+    ],
+    "groups": [
+      "builtin",
+      "react",
+      ["external", "subpath", "internal", "unknown"],
+      "alias-types",
+      "alias-lib",
+      "alias-hooks",
+      "alias-components",
+      ["parent", "sibling", "index"],
+    ],
+  },
+  "ignorePatterns": [
+    // Generated files checked in verbatim. Each generator writes its own
+    // style on every run, so formatting them here would not survive the next
+    // one. They are still typechecked and linted.
+    //   TanStack Router's route tree (its header says to exclude it).
+    "**/routeTree.gen.ts",
+    //   @some-ui/resume's data export, rewritten from the Typst source.
+    "packages/ui/resume/src/react/generated/",
+    //   paulgsc/server's route union, checked in as the server renders it
+    //   (some-ui#1040).
+    "packages/server-routes/src/generated/",
+    //   The lines-of-code snapshot scripts/loc-snapshot.ts overwrites.
+    "apps/www/src/generated/loc-snapshot.json",
+    // The AMO release record (extensions/scripts/amo-release.mjs): notes.md is
+    // submitted to AMO verbatim, and the rest is generated.
+    "extensions/*/release/",
+    // Static assets copied as they are (manifests, prepaint scripts).
+    "packages/**/public/",
+    "extensions/**/public/",
+    // The Capacitor Android project: checked in, but not ours to format.
+    "apps/mobile/android/",
+    // The calls record only grows, byte for byte (CLAUDE.md, "A gray-area
+    // call keeps who made it"); a reflow would edit files nobody may edit.
+    "docs/calls/",
+    // RS1 (CLAUDE.md): this workflow changes only by a person's re-check.
+    ".github/workflows/server-route-snapshot.yml",
+    // TOML is the Rust side's (Cargo, rustfmt, clippy, deny).
+    "*.toml",
+    "pnpm-lock.yaml",
+    // Oxfmt 0.82 cannot parse a `calc()` keyframe selector.
+    "packages/ui/shared/src/components/ui/border-beam/index.css",
+  ],
+}

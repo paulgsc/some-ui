@@ -107,8 +107,8 @@ mandates.
 ## Pre-commit verification (Claude Code Remote)
 
 `.husky/pre-commit` skips its `lint-staged` step when `CLAUDE_CODE_REMOTE=true` — for a
-commit spanning many workspaces, running per-package `eslint`, `tsc --noEmit`, and
-`prettier` there routinely exceeds this sandbox's command timeout, which hangs the
+commit spanning many workspaces, running per-package `eslint` and `tsc --noEmit` there
+routinely exceeds this sandbox's command timeout, which hangs the
 commit rather than failing it cleanly. `commit-msg` (commitlint and the Change-Kind check) still
 runs regardless.
 
@@ -119,7 +119,7 @@ commit past it:
 
 - `eslint --fix` (or at minimum a clean `eslint`) for every touched package
 - `tsc --noEmit` (project-aware typecheck) for every touched package
-- `prettier --check` (or `--write`) over touched files
+- `pnpm format` (Oxfmt, the whole repo in about a second; `pnpm format:write` fixes it)
 - `stylelint --allow-empty-input` over any touched `**/*.css` files
 
 Skipping this because the hook stayed quiet is not an option — the hook staying quiet in

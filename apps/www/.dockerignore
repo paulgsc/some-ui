@@ -61,8 +61,8 @@ Thumbs.db
 # ESLint
 .eslintcache
 
-# Prettier
-.prettierignore
+# Formatter
+.oxfmtrc.jsonc
 
 # TypeScript
 *.tsbuildinfo

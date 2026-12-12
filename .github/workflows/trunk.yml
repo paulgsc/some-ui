@@ -47,8 +47,8 @@ jobs:
         run: nix develop .#ci --command pnpm typecheck --concurrency=100%
       - name: Lint all packages
         run: nix develop .#ci --command pnpm lint:js --concurrency=100%
-      - name: Prettier all packages
-        run: nix develop .#ci --command pnpm prettier --concurrency=100%
+      - name: Format the whole repo
+        run: nix develop .#ci --command pnpm format
       # ci-playwright, unlike the steps above. `test` (= `turbo test`) fans
       # out to the 21 workspaces with a `test` script; 20 are Vitest, and
       # exactly one, @some-extension/common, is Playwright/Chromium. The

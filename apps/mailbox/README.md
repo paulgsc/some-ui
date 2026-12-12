@@ -1234,7 +1234,7 @@ the bell rings no one and the poll carries everything, as before.
 ## Working on it
 
 ```sh
-pnpm --filter @some-ui/mailbox lint        # eslint, prettier, tsc
+pnpm --filter @some-ui/mailbox lint        # eslint, tsc
 pnpm --filter @some-ui/mailbox test
 pnpm --filter @some-ui/mailbox knip
 pnpm --filter @some-ui/mailbox deploy:dry  # bundles the Worker; needs no account

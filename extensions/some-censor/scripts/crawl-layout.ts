@@ -27,6 +27,7 @@
  * `src/lib/content/layout/README.md` for when to recrawl.
  */
 
+import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -46,7 +47,6 @@ import type {
 import { assembleTable } from "@censor/lib/content/layout/table"
 import { chromium } from "@playwright/test"
 import type { BrowserContext } from "@playwright/test"
-import { format, resolveConfig } from "prettier"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_DIR = resolve(__dirname, "../tests/e2e/fixtures")
@@ -187,8 +187,7 @@ export const YOUTUBE_LAYOUT = ${JSON.stringify(table, null, 2)} as const satisfi
 }
 
 const table = await crawl()
-const config = (await resolveConfig(OUT)) ?? {}
-const formatted = await format(render(table), { ...config, filepath: OUT })
 mkdirSync(dirname(OUT), { recursive: true })
-writeFileSync(OUT, formatted)
+writeFileSync(OUT, render(table))
+execFileSync("oxfmt", [OUT])
 console.log(`[layout] wrote ${OUT}`)

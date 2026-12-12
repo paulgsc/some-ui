@@ -57,9 +57,6 @@
       "cache": false,
       "outputs": []
     },
-    "prettier": {
-      "cache": false
-    },
     "typecheck": {
       "dependsOn": ["^build"]
     },

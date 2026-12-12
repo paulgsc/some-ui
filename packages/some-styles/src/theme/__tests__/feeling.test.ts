@@ -7,8 +7,8 @@
  * theme re-runs the floor against what it now ships.
  */
 
+import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
-import { format, resolveConfig } from "prettier"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -77,12 +77,13 @@ describe("MK5: the contrast floor", () => {
 describe("themes/feeling.css", () => {
   const shipped = readFileSync(FEELING_CSS_PATH, "utf8")
 
-  it("is what the derivation writes (pnpm generate:feelings)", async () => {
-    const config = await resolveConfig(FEELING_CSS_PATH)
-    const expected = await format(feelingCss(), {
-      ...config,
-      filepath: FEELING_CSS_PATH,
-    })
+  it("is what the derivation writes (pnpm generate:feelings)", () => {
+    // As `pnpm format:write` would write it.
+    const expected = execFileSync(
+      "oxfmt",
+      [`--stdin-filepath=${FEELING_CSS_PATH}`],
+      { input: feelingCss(), encoding: "utf8" }
+    )
     expect(shipped).toBe(expected)
   })
 
