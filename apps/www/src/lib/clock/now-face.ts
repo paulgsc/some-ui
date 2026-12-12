@@ -19,7 +19,7 @@ import type { DayView } from "@/lib/clock/day"
 import type { Place, Task } from "@/lib/clock/modes"
 import { placeOf, practiceOf, taskOfPractice } from "@/lib/clock/modes"
 import type { Observed, World } from "@/lib/clock/observed"
-import { liveFacts, liveNow, saidUntil } from "@/lib/clock/observed"
+import { checkInEnd, liveFacts, liveNow } from "@/lib/clock/observed"
 import type { Minute } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
@@ -89,7 +89,9 @@ function median(xs: ReadonlyArray<number>): number {
 /**
  * How long `task` usually runs, from what was said or recorded of it before
  * `before` over the policy's days, rounded to the plan's step; null until it
- * ran `policy.usual.least` times.
+ * ran `policy.usual.least` times. A check-in runs as the timeline reads it
+ * (`checkInEnd`); a practice dialled and then recorded by its app counts
+ * once, as the app recorded it.
  */
 export function usualOf(
   task: Task,
@@ -100,15 +102,21 @@ export function usualOf(
   const { days, least } = world.policy.usual
   const since = before - days * DAY
   const within = (m: Minute): boolean => m >= since && m < before
-  const lengths: Array<number> = []
-  for (const c of world.happened.checkIns)
-    if (c.mode === task && within(c.from))
-      lengths.push((c.until ?? saidUntil(c, world, factAt)) - c.from)
   const practice = practiceOf(task)
-  if (practice !== null)
-    for (const r of world.happened.recorded)
-      if (r.practice === practice && r.running !== true && within(r.from))
-        lengths.push(r.minutes)
+  const sittings =
+    practice === null
+      ? []
+      : world.happened.recorded.filter(
+          (r) => r.practice === practice && r.running !== true && within(r.from)
+        )
+  const lengths: Array<number> = sittings.map((r) => r.minutes)
+  for (const c of world.happened.checkIns) {
+    if (c.mode !== task || !within(c.from)) continue
+    const end = checkInEnd(c, world, factAt)
+    // The app's own record of the same sitting is the one counted.
+    if (sittings.some((r) => r.from >= c.from && r.from <= end)) continue
+    lengths.push(end - c.from)
+  }
   const counted = lengths.filter((n) => n > 0)
   if (counted.length < least) return null
   return Math.max(STEP, Math.round(median(counted) / STEP) * STEP)

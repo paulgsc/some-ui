@@ -4,7 +4,7 @@
  * predicts comes next (`lib/clock/now-face`). The place in the header opens
  * the dial at its root ring (`./dial-sheet`, its shortcut ribbon below); a
  * task kept there is what the face shows next, and what was kept is said in
- * a Notice (HS1). The header's other three: Say my day, the Timesheet (the
+ * a Notice (HS1). The header's other three: Say your day, the Timesheet (the
  * days line by line, today first), and what Clock learned (Facts).
  *
  * It reads a snapshot and draws it. The one thing it writes on its own is
@@ -164,7 +164,8 @@ export const NowView = ({
           }
         >
           <SheetHeader className="px-0 text-left">
-            <SheetTitle className="text-xl">{W.say}</SheetTitle>
+            {/* Say your day names itself in its section. */}
+            <SheetTitle className="sr-only">{W.say}</SheetTitle>
           </SheetHeader>
           <DaySaid
             day={today}

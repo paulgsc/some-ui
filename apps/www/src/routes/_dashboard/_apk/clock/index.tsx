@@ -18,7 +18,8 @@ const PhoneClock = (): JSX.Element => {
     <ClockTimesheet
       offset={day}
       onOffset={(next) => show({ day: next, sheet: true }, true)}
-      onNow={() => show({ day: 0, sheet: false })}
+      // Back to Now replaces the Timesheet, so back from Now leaves Clock.
+      onNow={() => show({ day: 0, sheet: false }, true)}
     />
   ) : (
     <ClockNow

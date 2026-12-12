@@ -356,9 +356,9 @@ export const CLOCK_WORDS = {
     noUsual: "no usual length yet",
     left: (minutes: number): string => `${length(minutes)} left of the usual`,
     calm: "Longer than usual · nothing waits on it",
-    nextLine: (what: string, at: string): string =>
-      `Next: ${what}, about ${at}`,
-    say: "Say my day",
+    nextLine: (what: string, at: string | null): string =>
+      at === null ? `Next: ${what}, now` : `Next: ${what}, about ${at}`,
+    say: "Say your day",
     timesheet: "Timesheet",
     learned: "Clock learned",
     back: "Now",

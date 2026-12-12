@@ -52,9 +52,22 @@ export function taskOfCell(cell: Cell): Task | null {
       return taskOfPractice(cell.practice)
     }
     case "fact": {
-      if (cell.source === "schedule") return "home/leisure"
-      if (cell.source === "event") return "out/appointment"
-      return cell.kind === "drive" ? "car" : "work/working"
+      switch (cell.source) {
+        case "schedule": {
+          return "home/leisure"
+        }
+        case "event": {
+          return "out/appointment"
+        }
+        case "shift":
+        case "timesheet":
+        case "corrected": {
+          return cell.kind === "drive" ? "car" : "work/working"
+        }
+        default: {
+          return assertNever(cell.source)
+        }
+      }
     }
     case "guess": {
       switch (cell.predictor) {
@@ -130,11 +143,14 @@ function ofObserved(o: Observed, cell: Cell): Step {
       }
     }
     case "said": {
-      const { kind, practice, note } = o.checkIn
+      const { kind, practice, note, mode } = o.checkIn
+      // A task dialled is named as the dial and the Now face name it.
       const what =
-        practice === undefined
-          ? CLOCK_WORDS.kind(kind)
-          : CLOCK_WORDS.practice(practice)
+        mode !== undefined
+          ? CLOCK_WORDS.dial.mode(mode)
+          : practice === undefined
+            ? CLOCK_WORDS.kind(kind)
+            : CLOCK_WORDS.practice(practice)
       return {
         label: note === undefined ? what : `${what} · ${note}`,
         kind,

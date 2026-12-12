@@ -62,6 +62,47 @@ describe("CLL1: a task's usual length is learned from what was said, once it was
     expect(usualOf("home/clean", w, w.now)).toBe(45)
   })
 
+  it("ends a check-in where a recorded sitting cuts it, as the timeline does", () => {
+    const w = world(at(WED, 20), {
+      checkIns: [1, 2, 3].map((back) =>
+        said({
+          from: at(WED - back, 19),
+          kind: "other",
+          via: "dial",
+          mode: "home/clean",
+        })
+      ),
+      recorded: [1, 2, 3].map((back) => ({
+        from: at(WED - back, 19, 30),
+        minutes: 40,
+        practice: "topik" as const,
+        reached: "finished" as const,
+      })),
+    })
+    expect(usualOf("home/clean", w, w.now)).toBe(30)
+  })
+
+  it("counts a practice dialled and then recorded once, as the app recorded it", () => {
+    const w = world(at(WED, 20), {
+      checkIns: [1, 2, 3].map((back) =>
+        said({
+          from: at(WED - back, 19),
+          kind: "practice",
+          practice: "topik",
+          via: "dial",
+          mode: "home/study/topik",
+        })
+      ),
+      recorded: [1, 2, 3].map((back) => ({
+        from: at(WED - back, 19, 1),
+        minutes: 40,
+        practice: "topik" as const,
+        reached: "finished" as const,
+      })),
+    })
+    expect(usualOf("home/study/topik", w, w.now)).toBe(40)
+  })
+
   it("counts a practice's recorded sittings as its task's lengths", () => {
     const w = world(at(WED, 20), {
       recorded: [1, 2, 3].map((back) => ({

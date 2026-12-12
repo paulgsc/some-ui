@@ -60,13 +60,23 @@ function over(angle: number, r: number): { left: string; top: string } {
 const hueClass = (task: Next["task"]): string =>
   task === null ? "text-muted-foreground" : HUE_TEXT[hueOf(task)]
 
+/** When what comes next starts, or null when it is already due. */
+const nextAt = (next: Next, now: Minute): string | null =>
+  next.at <= now ? null : timeOf(next.at)
+
 /** What comes next, under the ring: one line, held whether or not there is one (HS1). */
-const NextLine = ({ next }: { next: Next | null }): JSX.Element => (
+const NextLine = ({
+  next,
+  now,
+}: {
+  next: Next | null
+  now: Minute
+}): JSX.Element => (
   <p
     aria-hidden
     className="text-muted-foreground h-5 truncate text-center text-sm"
   >
-    {next === null ? "" : W.nextLine(next.label, timeOf(next.at))}
+    {next === null ? "" : W.nextLine(next.label, nextAt(next, now))}
   </p>
 )
 
@@ -147,7 +157,7 @@ export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
         aria-label={
           next === null
             ? W.face
-            : `${W.face}. ${W.nextLine(next.label, timeOf(next.at))}`
+            : `${W.face}. ${W.nextLine(next.label, nextAt(next, now))}`
         }
         className="relative mx-auto aspect-square w-full max-w-[22rem]"
       >
@@ -264,7 +274,7 @@ export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
           <Hub face={face} />
         </div>
       </div>
-      <NextLine next={next} />
+      <NextLine next={next} now={now} />
     </div>
   )
 }
