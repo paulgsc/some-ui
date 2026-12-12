@@ -1,0 +1,196 @@
+/**
+ * Clock's Today (#3845, CLOCK-LIVE): the Now face alone. The task under way
+ * on its ring, how long so far against its usual length, and what Clock
+ * predicts comes next (`lib/clock/now-face`). The place in the header opens
+ * the dial at its root ring (`./dial-sheet`, its shortcut ribbon below); a
+ * task kept there is what the face shows next, and what was kept is said in
+ * a Notice (HS1). The header's other three: Say my day, the Timesheet (the
+ * days line by line, today first), and what Clock learned (Facts).
+ *
+ * It reads a snapshot and draws it. The one thing it writes on its own is
+ * today's plan, kept the first time Clock opens the day (C1755), as the
+ * Timesheet does: the face's next is read from it.
+ */
+import type { JSX } from "react"
+import { useLayoutEffect, useState, useSyncExternalStore } from "react"
+import { useTheme } from "@/providers/theme"
+import { cn } from "@some-ui/core-utils"
+import {
+  Button,
+  Notice,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@some-ui/shared"
+import { nightOf, sessionThemeProps } from "@some-ui/styles/theme"
+import { ChevronDown, MapPin, Mic, Sheet as Rows, Sparkles } from "lucide-react"
+
+import { dayView } from "@/lib/clock/day"
+import type { Known } from "@/lib/clock/fold"
+import { nowFace } from "@/lib/clock/now-face"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import { homeAt } from "@/lib/clock/sensed"
+import { sensedHome, subscribeSensedHome } from "@/lib/clock/sensed-home"
+import { keepTodaysPlan } from "@/lib/clock/today"
+import type { Minute } from "@/lib/clock/types"
+import { dayOf } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+import { DaySaid } from "./day-said"
+import { DialSheet } from "./dial-sheet"
+import { ModeGlyph } from "./glyphs"
+import { NowDial } from "./now-face"
+import { useClockKnown } from "./use-known"
+
+const W = CLOCK_WORDS.now
+
+const Icon = ({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: JSX.Element
+}): JSX.Element => (
+  <Button
+    variant="outline"
+    size="icon"
+    aria-label={label}
+    title={label}
+    className="size-11 shrink-0 rounded-full"
+    onClick={onClick}
+  >
+    {children}
+  </Button>
+)
+
+type Leave = {
+  onTimesheet: () => void
+  onLearned: () => void
+}
+
+/** The Now face over what Clock knows at `now`: what the screen draws, and what the ui-fit fixture mounts. */
+export const NowView = ({
+  now,
+  known,
+  policy,
+  homeNow,
+  onTimesheet,
+  onLearned,
+}: Leave & {
+  now: Minute
+  known: Known
+  policy: ClockPolicy
+  /** Home is sensed now. */
+  homeNow: boolean
+}): JSX.Element => {
+  // Drawn in the person's theme's night, as the dial is (#3845).
+  const night = nightOf(useTheme().resolved)
+  const today = dayOf(now)
+  const face = nowFace(dayView(today, known, now, policy), homeNow)
+  const [dial, setDial] = useState(false)
+  // Each opening starts the dial at the places again.
+  const [opened, setOpened] = useState(0)
+  const [saying, setSaying] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
+  const themed = sessionThemeProps(night)
+  return (
+    <>
+      {said !== null && <Notice onDismiss={() => setSaid(null)}>{said}</Notice>}
+      <div
+        data-theme={themed["data-theme"]}
+        style={themed.style}
+        className={cn(
+          themed.className,
+          "bg-background text-foreground mx-auto flex w-full max-w-md flex-col gap-4 rounded-3xl px-4 pt-3 pb-6"
+        )}
+      >
+        <header className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={W.change}
+            onClick={() => {
+              setOpened(opened + 1)
+              setDial(true)
+            }}
+            className="flex min-h-11 min-w-0 items-center gap-2 text-lg font-semibold"
+          >
+            {face.place === null ? (
+              <MapPin aria-hidden className="text-muted-foreground size-6" />
+            ) : (
+              <ModeGlyph mode={face.place} className="size-6" />
+            )}
+            <span className="truncate">{W.at(face.place)}</span>
+            <ChevronDown
+              aria-hidden
+              className="text-muted-foreground size-5 shrink-0"
+            />
+          </button>
+          <span className="min-w-0 flex-1" />
+          <Icon label={W.say} onClick={() => setSaying(true)}>
+            <Mic aria-hidden className="size-5" />
+          </Icon>
+          <Icon label={W.timesheet} onClick={onTimesheet}>
+            <Rows aria-hidden className="size-5" />
+          </Icon>
+          <Icon label={W.learned} onClick={onLearned}>
+            <Sparkles aria-hidden className="size-5" />
+          </Icon>
+        </header>
+        <NowDial face={face} />
+      </div>
+      <DialSheet
+        key={opened}
+        night={night}
+        open={dial}
+        now={now}
+        known={known}
+        policy={policy}
+        onClose={() => setDial(false)}
+        onKept={(line) => {
+          setDial(false)
+          setSaid(line)
+        }}
+      />
+      <Sheet open={saying} onOpenChange={setSaying}>
+        <SheetContent
+          side="bottom"
+          data-scroll-intent
+          className={
+            // scroll-intent: a day said aloud lists every take said for it, read top to bottom
+            "max-h-[90dvh] overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
+          }
+        >
+          <SheetHeader className="px-0 text-left">
+            <SheetTitle className="text-xl">{W.say}</SheetTitle>
+          </SheetHeader>
+          <DaySaid
+            day={today}
+            onSaved={(line) => {
+              setSaying(false)
+              setSaid(line)
+            }}
+          />
+        </SheetContent>
+      </Sheet>
+    </>
+  )
+}
+
+export const ClockNow = (leave: Leave): JSX.Element => {
+  const { now, known, policy } = useClockKnown()
+  // Today's plan is kept the first time Clock opens the day (C1755), before paint.
+  useLayoutEffect(keepTodaysPlan, [dayOf(now)])
+  const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
+  return (
+    <NowView
+      now={now}
+      known={known}
+      policy={policy}
+      homeNow={homeAt(sensing, now)}
+      {...leave}
+    />
+  )
+}

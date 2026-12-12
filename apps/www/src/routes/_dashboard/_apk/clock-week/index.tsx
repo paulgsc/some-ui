@@ -14,7 +14,9 @@ const PhoneClockWeek = (): JSX.Element => {
       onOffset={(next) =>
         void navigate({ search: { week: next }, replace: true })
       }
-      onDay={(day) => void navigate({ to: "/clock", search: { day } })}
+      onDay={(day) =>
+        void navigate({ to: "/clock", search: { day, sheet: true } })
+      }
     />
   )
 }

@@ -8,7 +8,7 @@ import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
 import type { Effect } from "@/lib/clock/facts"
-import type { Mode } from "@/lib/clock/modes"
+import type { Mode, Place } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Proposal } from "@/lib/clock/propose"
@@ -305,6 +305,14 @@ const MODE_NAMES: Readonly<Record<Mode, string>> = {
 
 const modeName = (mode: Mode): string => MODE_NAMES[mode]
 
+/** Where the owner is, as the Now face's header says it. */
+const AT_PLACE: Readonly<Record<Place, string>> = {
+  home: "At home",
+  car: "In the car",
+  work: "At work",
+  out: "Out",
+}
+
 /** A mode's path above it, as the legend's subtitle: "Home › Studying". */
 function pathAbove(mode: Mode): string {
   const parts: Array<string> = []
@@ -334,13 +342,26 @@ export const CLOCK_WORDS = {
     tomorrow: "Tomorrow",
     pagerLabel: "days",
   },
+  /** Today's Now face (#3845): the task under way on its ring. */
   now: {
-    label: "Now",
+    at: (place: Place | null): string =>
+      place === null ? "Where are you?" : AT_PLACE[place],
+    change: "Change what you're doing",
+    face: "What's happening now",
     nothing: "Not said",
-    since: (what: string, at: string): string => `${what}, since ${at}`,
-    recording: (practice: string): string => `${practice}, recording`,
-    fact: (what: string, from: string): string => `${what} · ${from}`,
-    hint: "Tap to dial what you're doing, and since when",
+    nothingHint: "Tap the place at the top to say what you're doing",
+    since: (at: string): string => `since ${at}`,
+    until: (at: string): string => `until ${at}`,
+    usually: (minutes: number): string => `usually about ${length(minutes)}`,
+    noUsual: "no usual length yet",
+    left: (minutes: number): string => `${length(minutes)} left of the usual`,
+    calm: "Longer than usual · nothing waits on it",
+    nextLine: (what: string, at: string): string =>
+      `Next: ${what}, about ${at}`,
+    say: "Say my day",
+    timesheet: "Timesheet",
+    learned: "Clock learned",
+    back: "Now",
   },
   notSaid: (minutes: number, spans: ReadonlyArray<string>, more: boolean) =>
     `${length(minutes)} not said · ${spans.join(", ")}${more ? "…" : ""}`,

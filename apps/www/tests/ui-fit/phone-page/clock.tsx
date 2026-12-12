@@ -3,6 +3,10 @@
  * open on the places, at 21:07 on a fixed day, with two windows kept since
  * the evening began (eating, then leisure) so the time face has arcs to
  * draw and Keep this? has a stretch to name.
+ *
+ * And Today's Now face (`clock-now`), at the same minute, home sensed:
+ * cleaning since 20:40, cleaned three evenings before so it has a usual
+ * length, and the night's practice planned ahead of it.
  */
 import type { JSX } from "react"
 import { useTheme } from "@/providers/theme"
@@ -14,6 +18,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { DAY } from "@/lib/clock/types"
 import { DialSheet } from "@/components/clock/dial-sheet"
+import { NowView } from "@/components/clock/now"
 
 /** 21:07 on a Thursday. */
 const NOW = 1045 * DAY + 21 * 60 + 7
@@ -39,6 +44,29 @@ function kept(): ReadonlyArray<ClockRecord> {
 }
 
 const KNOWN = fold(kept())
+
+/** The dial's evening, then cleaning since 20:40, after three evenings' cleaning of 30, 45 and 60 minutes. */
+function cleaning(): ReadonlyArray<ClockRecord> {
+  const out = [...kept()]
+  const windows = [
+    { from: at(19) - 3 * DAY, until: at(19, 30) - 3 * DAY },
+    { from: at(19) - 2 * DAY, until: at(19, 45) - 2 * DAY },
+    { from: at(19) - DAY, until: at(20) - DAY },
+    { from: at(20, 40) },
+  ]
+  windows.forEach((w, i) => {
+    out.push(
+      modeRecord("home/clean", w, out, {
+        id: `fit-clean-${String(i)}`,
+        at: "2026-12-11T20:40:00.000Z",
+        now: w.until ?? w.from,
+      })
+    )
+  })
+  return out
+}
+
+const CLEANING = fold(cleaning())
 const noop = (): void => undefined
 
 /** The dial in the page's theme's night, as Today draws it. */
@@ -54,6 +82,18 @@ const Dial = (): JSX.Element => (
   />
 )
 
-export const CLOCK_FIXTURES = { "clock-dial": Dial }
+/** Today's Now face. */
+const Now = (): JSX.Element => (
+  <NowView
+    now={NOW}
+    known={CLEANING}
+    policy={CLOCK_POLICY}
+    homeNow
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
+export const CLOCK_FIXTURES = { "clock-dial": Dial, "clock-now": Now }
 
 export type ClockId = keyof typeof CLOCK_FIXTURES

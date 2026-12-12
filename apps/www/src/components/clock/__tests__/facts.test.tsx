@@ -16,6 +16,7 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { Proposal } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
 import type * as Records from "@/lib/clock/records"
@@ -235,7 +236,11 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     expect(screen.getByText(W.facts.accepted(longer, timeOf))).toBeTruthy()
     expect(M.clockRecords().at(-1)).toMatchObject({
       kind: "tune",
-      body: { ...longer, decision: "accepted", policy: 3 },
+      body: {
+        ...longer,
+        decision: "accepted",
+        policy: CLOCK_POLICY.version,
+      },
     })
     expect(
       within(guesses).queryByText(W.facts.proposal(longer, timeOf))

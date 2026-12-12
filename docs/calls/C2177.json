@@ -1,0 +1,22 @@
+{
+  "id": "C2177",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/now-face.ts",
+    "some-ui:apps/www/src/lib/clock/blocks.ts",
+    "some-ui:apps/www/src/components/clock/now-face.tsx"
+  ],
+  "chose": "What comes next is the first block of today's plan ahead (blocksOf over the kept plan) that is something other than what is under way: a guess, planned practice or a fact, never free time, a skipped hour or anything said. Each block now names the task of the dial's tree it is (taskOfCell: a shift is working, its drive driving, a game leisure, each guess its predictor's), so the next is drawn with its task's glyph. It is drawn dashed on a track just inside the ring, so it never hides what is under way, with its glyph where it starts and its name and time on one line under the ring. Nothing sets it by hand.",
+  "options": [
+    "the plan's next different block, on an inner track, its words under the ring",
+    "the same on the ring itself, over the usual's remainder",
+    "the ring's next mode clockwise (the tree's cycle order)"
+  ],
+  "gray": "Which prediction the face shows, and where on the face, is what the owner sees first; the plan already holds Clock's guess, and the tree's cycle is only the dial's order, so either could be read as \"next\". Where it is drawn is a screen choice.",
+  "undo": "Change nextOf in now-face.ts, or draw the next on R instead of R_NEXT in components/clock/now-face.tsx.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

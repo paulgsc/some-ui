@@ -195,15 +195,26 @@ export function around<T>(ring: ReadonlyArray<T>, at: T, by: number): T {
 /** Every task, in the tree's order (depth first, each ring clockwise). */
 export const TASKS: ReadonlyArray<Task> = [...NODES.keys()].filter(isTask)
 
-const PRACTICE_OF: Readonly<Partial<Record<Task, PracticeId>>> = {
-  "home/study/topik": "topik",
-  "home/study/rust-rounds": "rust-rounds",
-  "home/study/interview": "interview",
-}
+const PRACTICES: ReadonlyArray<PracticeId> = [
+  "topik",
+  "rust-rounds",
+  "interview",
+]
+
+/** Each practice's task: where the dial keeps it. */
+const TASK_OF_PRACTICE = {
+  topik: "home/study/topik",
+  "rust-rounds": "home/study/rust-rounds",
+  interview: "home/study/interview",
+} as const satisfies Readonly<Record<PracticeId, Task>>
+
+/** The task a practice is kept as. */
+export const taskOfPractice = (practice: PracticeId): Task =>
+  TASK_OF_PRACTICE[practice]
 
 /** The practice a task is, if it is one. */
 export const practiceOf = (task: Task): PracticeId | null =>
-  PRACTICE_OF[task] ?? null
+  PRACTICES.find((p) => TASK_OF_PRACTICE[p] === task) ?? null
 
 /** Each task as the `Kind` the plan, the guesses and Held up read. */
 export const KIND_OF: Readonly<Record<Task, Kind>> = {

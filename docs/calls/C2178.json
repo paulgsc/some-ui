@@ -1,0 +1,23 @@
+{
+  "id": "C2178",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/clock/index.tsx",
+    "some-ui:apps/www/src/components/clock/index.tsx",
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/clock-week/index.tsx"
+  ],
+  "chose": "Today (/clock) is the Now face alone. The Timesheet is the day pager Today used to be, unchanged but for the Now bar and its dial, which it no longer has: /clock?sheet=true, opened on today, a week either way, with \"‹ Now\" back. The Week tab's tap on a day opens it there. Its not-said line, plan line, re-plan, timeline, Held up and Say your day stay where they were, behind the Timesheet. The Clock tabs (Today, Week, Facts, Over time) stay.",
+  "options": [
+    "the existing day pager as the Timesheet, behind a search flag on /clock",
+    "a new Timesheet route and tab",
+    "a list of days with today as its first row, built new"
+  ],
+  "gray": "The owner asked for the timeline and its chrome behind a timesheet with today as its first row; reusing the pager keeps every correction path as it is, where a list of days is a new screen. Which reads as the timesheet the owner meant is theirs to see.",
+  "undo": "Render ClockTimesheet at /clock again in the route; ClockNow is then unused.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

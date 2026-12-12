@@ -1,0 +1,164 @@
+import { describe, expect, it } from "vitest"
+
+import type { DayView } from "@/lib/clock/day"
+import { taskOfPractice } from "@/lib/clock/modes"
+import { nowFace, usualOf } from "@/lib/clock/now-face"
+import type { World } from "@/lib/clock/observed"
+import { plan } from "@/lib/clock/plan"
+import type { CheckIn, Day, Happened, Minute } from "@/lib/clock/types"
+import { dayOf } from "@/lib/clock/types"
+
+import { at, said, world } from "./world"
+
+/** A Wednesday: a 09:00–17:00 shift. */
+const WED: Day = 2 + 7 * 4
+
+/** Today's view at `now`, its plan the one Clock would make. */
+function today(w: World): DayView {
+  const day = dayOf(w.now)
+  return {
+    day,
+    when: "today",
+    kept: null,
+    shown: plan(day, w.facts, w.policy),
+    world: w,
+  }
+}
+
+/** A cleaning said on the dial, `minutes` long, `back` days before WED at 19:00. */
+const cleaned = (back: number, minutes: number): CheckIn =>
+  said({
+    from: at(WED - back, 19),
+    until: at(WED - back, 19) + minutes,
+    kind: "other",
+    via: "dial",
+    mode: "home/clean",
+  })
+
+const cleaningSince = (from: Minute): CheckIn =>
+  said({ from, kind: "other", via: "dial", mode: "home/clean" })
+
+const at1940 = (happened: Partial<Happened>): DayView =>
+  today(world(at(WED, 19, 40), happened))
+
+describe("CLL1: a task's usual length is learned from what was said, once it was often enough", () => {
+  it("says nothing until the task ran the policy's least times", () => {
+    const w = world(at(WED, 20), {
+      checkIns: [cleaned(1, 30), cleaned(2, 60)],
+    })
+    expect(usualOf("home/clean", w, w.now)).toBeNull()
+  })
+
+  it("is the middle length, on the plan's step, counting only the policy's days", () => {
+    const w = world(at(WED, 20), {
+      checkIns: [
+        cleaned(1, 30),
+        cleaned(2, 47),
+        cleaned(3, 60),
+        // Older than the policy's four weeks: not counted.
+        cleaned(40, 5),
+      ],
+    })
+    expect(usualOf("home/clean", w, w.now)).toBe(45)
+  })
+
+  it("counts a practice's recorded sittings as its task's lengths", () => {
+    const w = world(at(WED, 20), {
+      recorded: [1, 2, 3].map((back) => ({
+        from: at(WED - back, 20),
+        minutes: 40,
+        practice: "topik",
+        reached: "finished",
+      })),
+    })
+    expect(usualOf(taskOfPractice("topik"), w, w.now)).toBe(40)
+  })
+})
+
+describe("CLL2: the face shows what is under way against its usual length, calm past it", () => {
+  const before = [cleaned(1, 30), cleaned(2, 45), cleaned(3, 60)]
+
+  it("says how much of the usual is left", () => {
+    const f = nowFace(
+      at1940({ checkIns: [...before, cleaningSince(at(WED, 19, 15))] }),
+      true
+    )
+    expect(f.live).toMatchObject({
+      task: "home/clean",
+      from: at(WED, 19, 15),
+      usual: 45,
+      pill: { case: "left", minutes: 20 },
+    })
+    expect(f.place).toBe("home")
+  })
+
+  it("stays calm past it: nothing yet says what it costs", () => {
+    const f = nowFace(
+      at1940({ checkIns: [...before, cleaningSince(at(WED, 18, 40))] }),
+      true
+    )
+    expect(f.live?.pill).toEqual({ case: "calm" })
+  })
+
+  it("says no usual length for a task not yet said often enough", () => {
+    const f = nowFace(
+      at1940({ checkIns: [cleaningSince(at(WED, 19, 15))] }),
+      true
+    )
+    expect(f.live).toMatchObject({ usual: null, pill: { case: "none" } })
+  })
+
+  it("shows a fact with its own end, and where the owner is from it", () => {
+    const f = nowFace(today(world(at(WED, 12))), false)
+    expect(f.live).toMatchObject({
+      task: "work/working",
+      source: "timesheet",
+      from: at(WED, 9),
+      until: at(WED, 17),
+      pill: { case: "none" },
+    })
+    expect(f.place).toBe("work")
+  })
+
+  it("with nothing under way, says where only while home is sensed", () => {
+    const w = world(at(WED, 21, 30))
+    expect(nowFace(today(w), true)).toMatchObject({ live: null, place: "home" })
+    expect(nowFace(today(w), false).place).toBeNull()
+  })
+})
+
+describe("CLL3: what comes next is the plan's first block ahead that is something else", () => {
+  it("skips the plan's run of what is under way: the shift's next is the drive home", () => {
+    const f = nowFace(today(world(at(WED, 12))), false)
+    expect(f.next).toMatchObject({
+      task: "car",
+      at: at(WED, 17),
+      source: "fact",
+    })
+  })
+
+  it("takes planned practice under way in the plan from now, as its own task", () => {
+    const f = nowFace(
+      at1940({ checkIns: [cleaningSince(at(WED, 19, 15))] }),
+      true
+    )
+    expect(f.next?.source).toBe("planned")
+    expect(f.next?.at).toBe(at(WED, 19, 40))
+    expect(f.next?.task).toMatch(/^home\/study\//)
+  })
+
+  it("holds now, and what comes next within reach, on the ring", () => {
+    for (const v of [
+      today(world(at(WED, 12))),
+      at1940({ checkIns: [cleaningSince(at(WED, 19, 15))] }),
+      today(world(at(WED, 21, 30))),
+    ]) {
+      const f = nowFace(v, true)
+      const end = f.face.from + f.face.minutes
+      expect(f.face.from).toBeLessThanOrEqual(f.now)
+      expect(end).toBeGreaterThan(f.now)
+      if (f.next !== null && f.next.at - f.now < 120)
+        expect(end).toBeGreaterThan(f.next.at)
+    }
+  })
+})

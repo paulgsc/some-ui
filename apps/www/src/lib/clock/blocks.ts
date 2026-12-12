@@ -6,11 +6,15 @@
  * guess, tagged as not said, unless a correction dropped that guess
  * (`droppedAt`): then it is just not said. From now on a block is the plan. Planned
  * practice the owner skipped shows as skipped, before now or after (CLK4).
+ * Each block names the task of the dial's tree it is, where one is clear
+ * (`taskOfCell`), so the Now face draws it with that task's glyph (#3845).
  * Pure.
  */
 import { assertNever } from "@some-ui/core-utils"
 
 import type { DayView } from "@/lib/clock/day"
+import type { Task } from "@/lib/clock/modes"
+import { taskOfPractice } from "@/lib/clock/modes"
 import type { Observed } from "@/lib/clock/observed"
 import { liveFacts, observed } from "@/lib/clock/observed"
 import { droppedAt } from "@/lib/clock/reckon"
@@ -25,6 +29,8 @@ export type Block = {
   readonly label: string
   /** What it was, for its colour; null for free time. */
   readonly kind: Kind | null
+  /** The task of the dial's tree it is, or null where none is clear. */
+  readonly task: Task | null
   readonly source: Source | "free"
   /** Before now: what happened, rather than the plan. */
   readonly past: boolean
@@ -32,20 +38,72 @@ export type Block = {
 
 type Step = Omit<Block, "from" | "until">
 
+/**
+ * The task a plan's cell is, where one is clear: a shift is working, its
+ * drive driving, a game leisure at home, an event an appointment, planned
+ * practice its own task, and each guess its predictor's (the night is
+ * sleep, the hour after it getting up). Around an appointment is null: it
+ * could be anything.
+ */
+export function taskOfCell(cell: Cell): Task | null {
+  if (cell === null) return null
+  switch (cell.k) {
+    case "planned": {
+      return taskOfPractice(cell.practice)
+    }
+    case "fact": {
+      if (cell.source === "schedule") return "home/leisure"
+      if (cell.source === "event") return "out/appointment"
+      return cell.kind === "drive" ? "car" : "work/working"
+    }
+    case "guess": {
+      switch (cell.predictor) {
+        case "sleep": {
+          return cell.kind === "sleep" ? "home/sleep" : "home/wake"
+        }
+        case "windDown": {
+          return "home/wind-down"
+        }
+        case "shows": {
+          return "home/leisure"
+        }
+        case "around": {
+          return cell.kind === "leisure" ? "home/leisure" : null
+        }
+        default: {
+          return assertNever(cell.predictor)
+        }
+      }
+    }
+    default: {
+      return assertNever(cell)
+    }
+  }
+}
+
 function ofCell(cell: Cell, past: boolean): Step {
   if (cell === null)
     return past
       ? {
           label: CLOCK_WORDS.source("not-said"),
           kind: null,
+          task: null,
           source: "not-said",
           past,
         }
-      : { label: CLOCK_WORDS.free, kind: null, source: "free", past }
+      : {
+          label: CLOCK_WORDS.free,
+          kind: null,
+          task: null,
+          source: "free",
+          past,
+        }
+  const task = taskOfCell(cell)
   if (cell.k === "planned")
     return {
       label: CLOCK_WORDS.practice(cell.practice),
       kind: "practice",
+      task,
       source: past ? "not-said" : "planned",
       past,
     }
@@ -53,10 +111,11 @@ function ofCell(cell: Cell, past: boolean): Step {
     return {
       label: cell.label,
       kind: cell.kind,
+      task,
       source: past ? "not-said" : "guess",
       past,
     }
-  return { label: cell.label, kind: cell.kind, source: cell.source, past }
+  return { label: cell.label, kind: cell.kind, task, source: cell.source, past }
 }
 
 function ofObserved(o: Observed, cell: Cell): Step {
@@ -65,6 +124,7 @@ function ofObserved(o: Observed, cell: Cell): Step {
       return {
         label: CLOCK_WORDS.practice(o.recorded.practice),
         kind: "practice",
+        task: taskOfPractice(o.recorded.practice),
         source: "recorded",
         past: true,
       }
@@ -78,6 +138,9 @@ function ofObserved(o: Observed, cell: Cell): Step {
       return {
         label: note === undefined ? what : `${what} · ${note}`,
         kind,
+        task:
+          o.checkIn.mode ??
+          (practice === undefined ? null : taskOfPractice(practice)),
         source: "said",
         past: true,
       }
@@ -98,6 +161,7 @@ function ofSkip(skip: Skip, past: boolean): Step {
   return {
     label: CLOCK_WORDS.skipped(CLOCK_WORDS.practice(skip.practice), skip.why),
     kind: null,
+    task: null,
     source: "skipped",
     past,
   }
@@ -106,6 +170,7 @@ function ofSkip(skip: Skip, past: boolean): Step {
 const same = (a: Step, b: Step): boolean =>
   a.label === b.label &&
   a.kind === b.kind &&
+  a.task === b.task &&
   a.source === b.source &&
   a.past === b.past
 
