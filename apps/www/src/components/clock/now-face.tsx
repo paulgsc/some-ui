@@ -104,7 +104,10 @@ const Hub = ({ face }: { face: NowFace }): JSX.Element => {
       {live.task === null ? (
         <CircleDashed aria-hidden className="text-muted-foreground size-7" />
       ) : (
-        <ModeGlyph mode={live.task} className="size-7" />
+        // The label beside it names the task: the glyph is not read twice.
+        <span aria-hidden>
+          <ModeGlyph mode={live.task} className="size-7" />
+        </span>
       )}
       <span className="line-clamp-2 text-lg leading-tight font-semibold">
         {live.label}

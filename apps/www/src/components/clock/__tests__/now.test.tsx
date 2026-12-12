@@ -16,11 +16,19 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { modeRecord } from "@/lib/clock/day"
+import { fold } from "@/lib/clock/fold"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords } from "@/lib/clock/records"
+import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
-import { ClockNow } from "@/components/clock/now"
+import { ClockNow, NowView } from "@/components/clock/now"
 
 const W = CLOCK_WORDS
+
+/** Whether a screen reader reaches `el`: not inside an image's label, not hidden. */
+const readable = (el: HTMLElement): boolean =>
+  el.closest('[role="img"], [aria-hidden="true"]') === null
 
 beforeEach(() => localStorage.clear())
 afterEach(cleanup)
@@ -45,12 +53,9 @@ describe("CLL4: Today is the Now face, and the place opens the dial", () => {
     await mount()
     expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
     expect(screen.queryByLabelText(W.timeline.label)).toBeNull()
-    // The hub is read as words, not hidden inside an image's label.
-    expect(
-      within(screen.getByRole("region", { name: W.now.face })).getByText(
-        W.now.nothing
-      )
-    ).toBeTruthy()
+    // The hub is read as words, not hidden inside an image or from a reader.
+    const hub = within(screen.getByRole("region", { name: W.now.face }))
+    expect(readable(hub.getByText(W.now.nothing))).toBe(true)
   })
 
   it("opens the dial at the places from the header", async () => {
@@ -71,5 +76,37 @@ describe("CLL4: Today is the Now face, and the place opens the dial", () => {
   it("keeps today's plan the first time it opens", async () => {
     await mount()
     expect(clockRecords().some((r) => r.kind === "plan")).toBe(true)
+  })
+})
+
+describe("CLL5: a screen reader hears what is under way, its name once", () => {
+  it("reads the task, the time so far and the usual as words", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const known = fold([
+      modeRecord("home/clean", { from: now - 27 }, [], {
+        id: "c",
+        at: "2026-12-11T20:40:00.000Z",
+        now: now - 27,
+      }),
+    ])
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={known}
+          policy={CLOCK_POLICY}
+          homeNow
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    const hub = within(screen.getByRole("region", { name: W.now.face }))
+    const name = W.dial.mode("home/clean")
+    expect(readable(hub.getByText(name))).toBe(true)
+    expect(readable(hub.getByText(W.length(27)))).toBe(true)
+    expect(readable(hub.getByText(W.now.noUsual))).toBe(true)
+    // The glyph beside the name is not read as a second "Cleaning".
+    expect(hub.queryAllByRole("img", { name })).toHaveLength(0)
   })
 })

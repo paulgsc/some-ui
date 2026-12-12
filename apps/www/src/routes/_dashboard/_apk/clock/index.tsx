@@ -24,9 +24,9 @@ const PhoneClock = (): JSX.Element => {
       onOffset={(next) => show({ day: next, sheet: true, fromNow }, true)}
       // Opened from Now, the Timesheet is one entry on top of it: going back
       // pops it, so back from Now still leaves Clock. Opened another way
-      // (the Week tab), Now takes its place.
+      // (the Week tab), or with nothing under it, Now takes its place.
       onNow={() => {
-        if (fromNow) history.back()
+        if (fromNow && history.canGoBack()) history.back()
         else show({ day: 0, sheet: false, fromNow: false }, true)
       }}
     />
