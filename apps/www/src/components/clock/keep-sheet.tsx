@@ -125,7 +125,8 @@ const Draft = ({
 }): JSX.Element => {
   const [draft, setDraft] = useState<Keeping>(initialKeeping)
   const [refused, setRefused] = useState<string | null>(null)
-  const [anyway, setAnyway] = useState(false)
+  /** The stretch the owner said to keep over anyway: a different one warns again. */
+  const [anyway, setAnyway] = useState<Span | null>(null)
   const end = draft.until ?? now
   const covered = meets(kept, draft.from, end)
   const takes = covered.filter(mayTake)
@@ -139,7 +140,7 @@ const Draft = ({
     placeOf(draft.task) === "home"
       ? undefined
       : sensed.find((s) => s.from < end && s.until > draft.from)
-  const warned = atHome !== undefined && !anyway
+  const warned = atHome !== undefined && atHome !== anyway
   const inside =
     inBounds(draft.from, now) &&
     (draft.until === undefined ||
@@ -241,7 +242,7 @@ const Draft = ({
         <span className="min-w-0">
           {!inside
             ? W.invalid
-            : atHome === undefined || anyway
+            : !warned
               ? null
               : W.homeThen(
                   whenOf(atHome.from, today),
@@ -252,7 +253,7 @@ const Draft = ({
           <Button
             variant="ghost"
             className="h-10 shrink-0"
-            onClick={() => setAnyway(true)}
+            onClick={() => setAnyway(atHome)}
           >
             {W.anyway}
           </Button>

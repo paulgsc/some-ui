@@ -13,9 +13,9 @@
  *   place away from home.
  * - **A stretch is kept** when it ends (a new one starts), or when the page is
  *   put away and its end has moved `KEEP_EVERY` since it was last kept, so a
- *   day at home is a few records against Clock's cap (C1752). A page killed
- *   before it is put away loses only the stretch's tail since it was last
- *   kept, and the next page goes on from the stretch kept last.
+ *   day at home is a few records against Clock's cap (C1752). A page Android
+ *   reclaims, or kills, before the next keep loses less than `KEEP_EVERY` of
+ *   the stretch's end, and the next page goes on from the stretch kept last.
  *
  * Pure; `./sensed-home` feeds it.
  */
@@ -27,8 +27,8 @@ export const SENSED_GAP = 20
 /** How recent an answer says the phone is at home now. Policy. */
 export const HOME_NOW = 2
 
-/** How far a stretch's end moves before putting the page away keeps it again. Policy. */
-const KEEP_EVERY = 60
+/** How far a stretch's end moves before putting the page away keeps it again: the most a reclaimed page loses. Policy. */
+const KEEP_EVERY = SENSED_GAP
 
 export type Sensing = {
   /** The stretch under way, or null before the first answer. */

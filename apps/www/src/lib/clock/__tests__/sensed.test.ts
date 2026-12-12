@@ -71,17 +71,20 @@ describe("SH1: a stretch at home runs from its first answer to its last", () => 
     ).toEqual({ from: 600, until: 610 })
   })
 
-  it("putting the page away keeps it again only once its end moved an hour", () => {
-    const answers = [600, 615, 630, 645, 660, 675].map(answered)
+  it("putting the page away keeps it again only once its end moved twenty minutes", () => {
     const { kept } = run([
       answered(590),
+      answered(600),
       SETTLE,
-      ...answers,
+      answered(610),
       SETTLE,
-      answered(690),
+      answered(620),
       SETTLE,
     ])
-    expect(kept).toEqual([{ from: 590, until: 675 }])
+    expect(kept).toEqual([
+      { from: 590, until: 600 },
+      { from: 590, until: 620 },
+    ])
   })
 
   it("goes on from the stretch kept last, and keeps it whole when it ends", () => {
