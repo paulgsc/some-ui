@@ -702,3 +702,42 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
     expect(f.routine?.start).toBe(at(WED, 22))
   })
 })
+
+describe("CLG1: with nothing said, the face shows Clock's guess for now from the plan (C2206)", () => {
+  it("guesses the practice planned now, from where its hour starts", () => {
+    const f = nowFace(today(world(at(WED, 19, 30))), true)
+    expect(f.live).toBeNull()
+    expect(f.guess).toEqual({
+      task: "home/study/topik",
+      label: "TOPIK",
+      from: at(WED, 19),
+      source: "planned",
+    })
+  })
+
+  it("says what comes after the guess as next, never the guess again", () => {
+    const f = nowFace(today(world(at(WED, 19, 30))), true)
+    expect(f.next?.task).not.toBe(f.guess?.task)
+  })
+
+  it("guesses Clock's own guess for now, by its label", () => {
+    const f = nowFace(today(world(at(WED, 18, 15))), true)
+    expect(f.guess).toMatchObject({
+      label: "Winding down",
+      source: "guess",
+      from: at(WED, 17, 30),
+    })
+  })
+
+  it("guesses nothing for an hour skipped, for free time, or once something is said", () => {
+    const skips = [{ hour: at(WED, 19), practice: "topik" as const, why: "" }]
+    expect(
+      nowFace(today(world(at(WED, 19, 30), { skips })), true).guess
+    ).toBeNull()
+    expect(nowFace(today(world(at(WED, 23, 30))), true).guess).toBeNull()
+    const said = world(at(WED, 19, 30), {
+      checkIns: [cleaningSince(at(WED, 19, 20))],
+    })
+    expect(nowFace(today(said), true).guess).toBeNull()
+  })
+})
