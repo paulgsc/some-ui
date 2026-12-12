@@ -44,7 +44,7 @@ const noop = (): void => undefined
 /** The dial in the page's theme's night, as Today draws it. */
 const Dial = (): JSX.Element => (
   <DialSheet
-    night={nightOf(useTheme().resolved.id)}
+    night={nightOf(useTheme().resolved)}
     open
     now={NOW}
     known={KNOWN}

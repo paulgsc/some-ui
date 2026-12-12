@@ -6,29 +6,55 @@
 import { describe, expect, it } from "vitest"
 
 import { CONTRAST_FLOOR } from "../feeling"
-import { getSessionTheme, nightOf, SESSION_THEME_IDS } from "../registry"
+import { getSessionTheme, nightOf, SESSION_THEMES } from "../registry"
 import { sessionColours } from "../sources"
-import { contrast } from "../video-palette"
+import { channels, contrast } from "../video-palette"
 
 const HUES = ["red", "orange", "yellow", "green", "teal", "blue", "violet"]
 
-describe.each(SESSION_THEME_IDS)("the dial in %s", (id) => {
-  const night = nightOf(id)
+/** The dial draws a kept window's arc at this opacity (`dial-face.tsx`). */
+const KEPT_OPACITY = 0.75
 
-  it("is drawn in a dark theme", () => {
-    expect(getSessionTheme(night)?.mode).toBe("dark")
-  })
+/** `mark` at `alpha` over `ground`, as the page blends it. */
+function over(mark: string, ground: string, alpha: number): string {
+  const m = channels(mark)
+  const g = channels(ground)
+  return `#${m
+    .map((c, i) =>
+      Math.round(alpha * c + (1 - alpha) * (g[i] ?? 0))
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("")}`
+}
 
-  it.each(HUES)("%s is a mark on its ground", (hue) => {
-    const colours = sessionColours(night, ["--background", `--mode-${hue}`])
-    const ground = colours["--background"]
-    const mark = colours[`--mode-${hue}`]
-    expect(ground).toBeDefined()
-    expect(mark, hue).toBeDefined()
-    expect(contrast(mark!, ground!)).toBeGreaterThanOrEqual(CONTRAST_FLOOR.mark)
-  })
-})
+describe.each(SESSION_THEMES.map((t) => [t.id, t] as const))(
+  "the dial in %s",
+  (_, theme) => {
+    const night = nightOf(theme)
+
+    it("is drawn in a dark theme", () => {
+      expect(getSessionTheme(night)?.mode).toBe("dark")
+    })
+
+    it.each(HUES)("%s is a mark on its ground", (hue) => {
+      const colours = sessionColours(night, ["--background", `--mode-${hue}`])
+      const ground = colours["--background"]
+      const mark = colours[`--mode-${hue}`]
+      expect(ground).toBeDefined()
+      expect(mark, hue).toBeDefined()
+      expect(contrast(mark!, ground!)).toBeGreaterThanOrEqual(
+        CONTRAST_FLOOR.mark
+      )
+      expect(
+        contrast(over(mark!, ground!, KEPT_OPACITY), ground!),
+        `${hue} as a kept arc`
+      ).toBeGreaterThanOrEqual(CONTRAST_FLOOR.mark)
+    })
+  }
+)
 
 it("draws a theme the registry doesn't hold in the plain night", () => {
-  expect(nightOf("sepia")).toBe("dark")
+  const sepia = { ...SESSION_THEMES[0], id: "sepia" }
+  expect(nightOf(sepia)).toBe("dark")
 })

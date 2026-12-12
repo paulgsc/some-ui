@@ -351,9 +351,9 @@ const NIGHT_OF: Readonly<Record<SessionThemeId, SessionThemeId>> = {
   "harvest-sky": "harvest-sky",
 }
 
-/** `id`'s night; a theme this registry doesn't hold draws in the plain dark. */
-export function nightOf(id: string): SessionThemeId {
-  const known = SESSION_THEMES.find((t) => t.id === id)?.id
+/** `theme`'s night; a theme this registry doesn't hold draws in the plain dark. */
+export function nightOf(theme: SessionTheme): SessionThemeId {
+  const known = SESSION_THEMES.find((t) => t.id === theme.id)?.id
   return known === undefined ? "dark" : NIGHT_OF[known]
 }
 

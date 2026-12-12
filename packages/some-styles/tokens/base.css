@@ -89,17 +89,6 @@
   --chart-3: oklch(54.6% 0.245 262.881deg);
   --chart-4: oklch(48.8% 0.243 264.376deg);
   --chart-5: oklch(42.4% 0.199 265.638deg);
-
-  /* Clock's mode hues (#3845, C2138): a rainbow of seven, each a mark on
-     the dial's face, held to a 3:1 contrast against --background
-     (`src/theme/__tests__/mode-hues.test.ts`). */
-  --mode-red: oklch(58% 0.19 25deg);
-  --mode-orange: oklch(62% 0.16 55deg);
-  --mode-yellow: oklch(62% 0.13 90deg);
-  --mode-green: oklch(58% 0.15 145deg);
-  --mode-teal: oklch(58% 0.1 195deg);
-  --mode-blue: oklch(56% 0.16 255deg);
-  --mode-violet: oklch(56% 0.18 300deg);
   --sidebar: oklch(98.5% 0 0deg);
   --sidebar-foreground: oklch(14.5% 0 0deg);
   --sidebar-primary: oklch(20.5% 0 0deg);
@@ -190,6 +179,10 @@
 
 .dark {
   --background: oklch(14.5% 0 0deg);
+
+  /* Clock's mode hues (#3845, C2138): a rainbow of seven, drawn only on
+     the dial, which is always in its theme's night (C2139), so only the
+     dark palette sets them. */
   --mode-red: oklch(72% 0.16 25deg);
   --mode-orange: oklch(76% 0.14 55deg);
   --mode-yellow: oklch(84% 0.14 90deg);

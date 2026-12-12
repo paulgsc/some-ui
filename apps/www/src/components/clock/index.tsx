@@ -306,7 +306,7 @@ export const ClockToday = ({
   const { now, known, policy } = useClockKnown()
   // The dial's fine detail washes out on a light ground: it is drawn in the
   // person's theme's night (#3845).
-  const night = nightOf(useTheme().resolved.id)
+  const night = nightOf(useTheme().resolved)
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, policy)
   const [sheet, setSheet] = useState(false)
