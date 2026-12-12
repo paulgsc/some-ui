@@ -311,7 +311,9 @@ function runOf(
       holds(c, c.until)
     )
       done.set(c.mode ?? live.task, { from: c.from, until: c.until })
-  // Said before it, back while each began within the gap of the one after.
+  // Said before it, back while each began within the gap of the one after,
+  // and nothing outside the routine was said between them: leaving it ended
+  // that run (C2188), so a return starts a new one.
   let start = live.from
   for (const c of ofRing
     .filter((c) => c.from < live.from)
@@ -321,6 +323,13 @@ function runOf(
     if (!holds(c, end)) continue
     const until = Math.min(end, start)
     if (start - until > world.policy.routineGapMinutes) break
+    const left = world.happened.checkIns.some(
+      (o) =>
+        (o.mode === undefined || !ring.includes(o.mode)) &&
+        o.from > c.from &&
+        o.from < start
+    )
+    if (left) break
     if (c.mode !== undefined && c.mode !== live.task && !done.has(c.mode))
       done.set(c.mode, { from: c.from, until })
     start = c.from
@@ -370,8 +379,9 @@ function runOf(
 
 /**
  * The steps of `ring` marked with no time in the run that started at
- * `start` (or within the policy's gap before it, as the run grew back), each
- * by its newest mark; never the one under way.
+ * `start` or since, each by its newest mark; never the one under way. A mark
+ * is tied to the start its run had when it was kept, so a mark of a run
+ * left and then begun again does not carry over.
  */
 function marksIn(
   world: World,
@@ -382,11 +392,7 @@ function marksIn(
   const newest = new Map<Mode, StepMark>()
   for (const m of world.happened.marks) {
     if (m.task === live || !ring.includes(m.task)) continue
-    if (
-      m.routine < start - world.policy.routineGapMinutes ||
-      m.routine > world.now
-    )
-      continue
+    if (m.routine < start || m.routine > world.now) continue
     const was = newest.get(m.task)
     if (
       was === undefined ||

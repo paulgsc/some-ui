@@ -498,3 +498,51 @@ describe("CLL9: a step marked with no time is done or skipped in its run, never 
     expect(state("home/sleep/prepare/clothes")).toBe("ahead")
   })
 })
+
+describe("CLL11: leaving a routine ends its run, so a return begins a new one (C2188)", () => {
+  // Teeth at 9 PM, then the television at 9:05 PM: the routine was left,
+  // its other steps marked skipped then. Bathing at 9:50 PM begins again.
+  const tv = said({
+    from: at(WED, 21, 5),
+    kind: "leisure",
+    via: "dial",
+    mode: "home/leisure",
+  })
+  const leftThen = (
+    [
+      "home/sleep/prepare/bathe",
+      "home/sleep/prepare/clothes",
+      "home/sleep/prepare/bed",
+    ] as const
+  ).map((t) => marked(t, at(WED, 21), "skipped", at(WED, 21, 5)))
+  const f = nowFace(
+    today(
+      world(at(WED, 21, 55), {
+        checkIns: [
+          step("home/sleep/prepare/teeth", at(WED, 21)),
+          tv,
+          step("home/sleep/prepare/bathe", at(WED, 21, 50)),
+        ],
+        marks: leftThen,
+      })
+    ),
+    true
+  )
+
+  it("starts the run again at the return, the earlier step not part of it", () => {
+    expect(f.routine?.start).toBe(at(WED, 21, 50))
+    expect(
+      f.routine?.steps.find((st) => st.task === "home/sleep/prepare/teeth")
+        ?.state
+    ).toBe("ahead")
+  })
+
+  it("carries no mark from the run that was left, and predicts the next step", () => {
+    expect(
+      f.routine?.steps
+        .filter((st) => st.state === "skipped")
+        .map((st) => st.task)
+    ).toEqual([])
+    expect(f.next?.task).toBe("home/sleep/prepare/clothes")
+  })
+})

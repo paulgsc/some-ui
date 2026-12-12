@@ -166,6 +166,10 @@ export const DialSheet = ({
     readonly routine: Mode
     readonly start: Minute
     readonly undone: ReadonlyArray<Task>
+    /** The steps a mark may be kept for: those ahead, and those marked already. */
+    readonly markable: ReadonlyArray<Task>
+    /** When the step under way began: only a task kept from then on, still going, leaves it. */
+    readonly since: Minute
   }
   /** A task to open on, at its time face: a routine step ticked on the Now face. */
   initialTask?: Task
@@ -226,7 +230,12 @@ export const DialSheet = ({
       k.until === undefined ? null : timeOf(k.until)
     )
     // Leaving the routine finishes it (C2188): what is left undone is skipped.
-    if (run !== undefined && routineOf(k.task) !== run.routine) {
+    if (
+      run !== undefined &&
+      routineOf(k.task) !== run.routine &&
+      k.until === undefined &&
+      k.from >= run.since
+    ) {
       const finished = keepStepMarks(
         run.undone.map((task) => ({ task, mark: "skipped" as const })),
         run.start
@@ -326,7 +335,7 @@ export const DialSheet = ({
               <div className="absolute right-0 bottom-0 flex flex-col items-end gap-2">
                 {bubble &&
                   run !== undefined &&
-                  routineOf(dial.task) === run.routine &&
+                  run.markable.includes(dial.task) &&
                   (["done", "skipped"] as const).map((mark) => (
                     <Button
                       key={mark}

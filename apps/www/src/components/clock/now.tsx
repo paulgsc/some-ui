@@ -199,6 +199,15 @@ export const NowView = ({
                 undone: face.routine.steps
                   .filter((st) => st.state === "ahead")
                   .map((st) => st.task),
+                markable: face.routine.steps
+                  .filter(
+                    (st) =>
+                      st.state === "ahead" ||
+                      st.state === "ticked" ||
+                      st.state === "skipped"
+                  )
+                  .map((st) => st.task),
+                since: face.live?.from ?? now,
               }
         }
         night={night}
