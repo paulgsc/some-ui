@@ -24,8 +24,9 @@ import { inBounds } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import { mayTake, meets, startAfter } from "@/lib/clock/dial-kept"
 import type { Task } from "@/lib/clock/modes"
+import { placeOf } from "@/lib/clock/modes"
 import { hm } from "@/lib/clock/time"
-import type { Minute } from "@/lib/clock/types"
+import type { Minute, Span } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -43,6 +44,7 @@ export type Keeping = {
 
 export const KeepSheet = ({
   night,
+  sensed,
   initial,
   kept,
   now,
@@ -51,6 +53,8 @@ export const KeepSheet = ({
 }: {
   /** The session theme it is drawn in, as the dial is. */
   night: SessionThemeId
+  /** The stretches home was sensed in (C2133). */
+  sensed: ReadonlyArray<Span>
   /** The window as the dial left it; read once, then edited here. Null: closed. */
   initial: Keeping | null
   kept: ReadonlyArray<Kept>
@@ -85,6 +89,7 @@ export const KeepSheet = ({
           <Draft
             key={`${initial.task} ${String(initial.from)} ${String(initial.until)}`}
             initialKeeping={initial}
+            sensed={sensed}
             kept={kept}
             now={now}
             onCancel={onCancel}
@@ -98,6 +103,7 @@ export const KeepSheet = ({
 
 const Draft = ({
   initialKeeping,
+  sensed,
   kept,
   now,
   onCancel,
@@ -105,6 +111,7 @@ const Draft = ({
 }: {
   /** The window to edit, read once: the sheet is keyed by it. */
   initialKeeping: Keeping
+  sensed: ReadonlyArray<Span>
   kept: ReadonlyArray<Kept>
   now: Minute
   onCancel: () => void
@@ -118,7 +125,14 @@ const Draft = ({
   const stays = covered.filter((k) => !mayTake(k))
   const after = takes.length === 0 ? null : startAfter(kept, draft.from, end)
   const today = dayOf(now)
+  // A window away from home over a stretch home was sensed in is a claim
+  // the phone knows is impossible (C2133).
+  const atHome =
+    placeOf(draft.task) === "home"
+      ? undefined
+      : sensed.find((s) => s.from < end && s.until > draft.from)
   const valid =
+    atHome === undefined &&
     inBounds(draft.from, now) &&
     (draft.until === undefined ||
       (draft.until > draft.from && inBounds(draft.until, now)))
@@ -215,7 +229,11 @@ const Draft = ({
         </section>
       )}
       <p className="text-muted-foreground min-h-10 text-sm">
-        {valid ? null : W.invalid}
+        {valid
+          ? null
+          : atHome === undefined
+            ? W.invalid
+            : W.homeThen(hm(atHome.from), hm(atHome.until))}
       </p>
       <div className="flex gap-2">
         <Button

@@ -159,6 +159,8 @@ type Home = {
   readonly sent: Array<string>
   /** What the link told of home, once a stretch. */
   readonly told: Array<ForeignFailure>
+  /** When home answered, each time it did (C2133's `onAnswer`). */
+  readonly answers: Array<number>
   readonly clock: FakeClock
   /** Whether home answers: false is off the home network. */
   reachable: boolean
@@ -176,6 +178,7 @@ async function pairedHome(): Promise<Home> {
   const home: Home = {
     sent: [],
     told: [],
+    answers: [],
     clock,
     reachable: false,
     hold: false,
@@ -212,6 +215,7 @@ async function pairedHome(): Promise<Home> {
     now: clock.now,
     after: clock.after,
     report: (failure) => home.told.push(failure),
+    onAnswer: (at) => home.answers.push(at),
     onNetwork: (listener) => {
       window.addEventListener("online", listener)
       return (): void => {
@@ -339,6 +343,21 @@ describe("away from home over the real link (AW1)", () => {
     expect(theLink().getSnapshot().away).toBeNull()
     expect(home.sent.slice(1).sort()).toEqual(["/jobs", "/practice", "/voice"])
     expect(kinds(lanes)).toEqual(["synced", "synced", "synced"])
+  })
+
+  it("tells each answer, at home already or not, and no silence (C2133)", async () => {
+    const home = await pairedHome()
+    const lanes = threeLanes()
+    await settled(lanes)
+    expect(home.answers).toEqual([])
+    home.reachable = true
+    home.clock.pass(FIRST_HOLD_MS)
+    await settled(lanes)
+    const once = home.answers.length
+    expect(once).toBe(3)
+    lanes[0]?.edit()
+    await settled(lanes)
+    expect(home.answers).toHaveLength(once + 1)
   })
 
   it("a network change lets the next ask go at once, and shortens the next hold again", async () => {

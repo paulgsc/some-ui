@@ -99,6 +99,7 @@ describe("MD2: a mode record reads back by its shape, never by today's tree", ()
     ["open", { path: "car" }],
     ["closed", { path: "car", until: 660 }],
     ["a task the tree no longer has", { path: "home/nap" }],
+    ["home sensed", { path: "home", via: "link", until: 660 }],
   ])("keeps %s", (_, body) => {
     expect(isClockRecord(mode(body))).toBe(true)
   })
@@ -108,6 +109,8 @@ describe("MD2: a mode record reads back by its shape, never by today's tree", ()
     ["an empty path", { path: "" }],
     ["a path longer than home keeps", { path: "x".repeat(65) }],
     ["another way of saying", { path: "car", via: "tap" }],
+    ["home sensed without an end", { path: "home", via: "link" }],
+    ["home sensed somewhere else", { path: "car", via: "link", until: 660 }],
   ])("refuses %s", (_, body) => {
     expect(isClockRecord(mode(body))).toBe(false)
   })
@@ -169,6 +172,28 @@ describe("MD3: the fold reads a task dialled as a check-in", () => {
       { from: 700, kind: "other", via: "dial", recordedAt: 700, seq: 2 },
     ])
   })
+
+  it("home sensed: the newest record of a stretch's start holds its end, and is never a check-in", () => {
+    const link = (id: string, until: number, recordedAt: string): ClockRecord =>
+      rec(
+        id,
+        {
+          path: "home",
+          from: 600,
+          until,
+          via: "link",
+          recordedAt: until,
+          seq: 0,
+        },
+        recordedAt
+      )
+    const { happened } = fold([
+      link("x", 700, "2026-12-07T09:00:00.000Z"),
+      link("y", 760, "2026-12-07T10:00:00.000Z"),
+    ])
+    expect(happened.sensedHome).toEqual([{ from: 600, until: 760 }])
+    expect(happened.checkIns).toEqual([])
+  })
 })
 
 const NOW = at(1, 21, 7)
@@ -193,6 +218,30 @@ describe("MD4: the dial's chain, and the window's three cases (C2137)", () => {
       under: "home/study",
       marked: "home/study/rust-rounds",
     })
+  })
+
+  it("refuses a task away from home while home is sensed now (C2133)", () => {
+    expect(
+      step(AT_PLACES, {
+        type: "task",
+        task: "car",
+        defaultStart: NOW,
+        homeNow: true,
+      })
+    ).toBe(AT_PLACES)
+    const onCar: Dial = { at: "ring", under: null, marked: "car" }
+    expect(step(onCar, { type: "hub", defaultStart: NOW, homeNow: true })).toBe(
+      onCar
+    )
+    expect(
+      step(AT_PLACES, {
+        type: "task",
+        task: "home/sleep",
+        defaultStart: NOW,
+        homeNow: true,
+      }).at
+    ).toBe("time")
+    expect(step(onCar, { type: "hub", defaultStart: NOW }).at).toBe("time")
   })
 
   it("turns only to a mode on the ring shown", () => {

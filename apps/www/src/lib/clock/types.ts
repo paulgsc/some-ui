@@ -127,6 +127,8 @@ export type Happened = {
   readonly skips: ReadonlyArray<Skip>
   /** Guesses a correction contradicted (`around`), no longer shown as Clock's guess. */
   readonly dropped: ReadonlyArray<Span>
+  /** Stretches the phone found home answering (C2133): where the owner was, never what they said. */
+  readonly sensedHome: ReadonlyArray<Span>
 }
 
 /** Which predictor a guess came from: the closed set whose bias is kept (CLK11). */

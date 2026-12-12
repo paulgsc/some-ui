@@ -15,6 +15,7 @@ import type * as Records from "@/lib/clock/records"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { DialSheet } from "@/components/clock/dial-sheet"
+import { KeepSheet } from "@/components/clock/keep-sheet"
 
 const W = CLOCK_WORDS.dial
 
@@ -98,6 +99,24 @@ describe("the dial", () => {
     tap(W.bubble)
     tap(W.pinStart)
     expect(screen.queryByText(`${W.slide} ›`)).toBeNull()
+  })
+
+  it("refuses a window away from home over a stretch home was sensed in (C2133)", () => {
+    render(
+      <KeepSheet
+        night="mochi-night"
+        sensed={[{ from: NOW - 120, until: NOW - 30 }]}
+        initial={{ task: "car", from: NOW - 90, until: NOW - 60 }}
+        kept={[]}
+        now={NOW}
+        onCancel={vi.fn()}
+        onKeep={vi.fn()}
+      />
+    )
+    expect(screen.getByText(W.homeThen("19:07", "20:37"))).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: W.agree }).hasAttribute("disabled")
+    ).toBe(true)
   })
 
   it("CLT6: a refusal keeps the window as it was, and says why", () => {

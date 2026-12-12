@@ -122,6 +122,9 @@ const NATIVE_HTTP = "lib/device-backend/native-http/index.ts"
 /** LA8: who may call the native-HTTP module, and who may call the link. */
 const NATIVE_HTTP_CALLERS = new Set(["lib/home-link/index.ts"])
 const HOME_LINK_CALLERS = new Set([
+  // LA8 (C2133): Clock reads when home last answered (`home-link/answered`),
+  // to know the phone is on home's network; it sends nothing.
+  "lib/clock/sensed-home.ts",
   "components/settings/device-section.tsx",
   // LA8 (W5): Studio's Spoken, which per Play of a take whose audio isn't on
   // this phone asks home for it, and once a page asks home for the words of

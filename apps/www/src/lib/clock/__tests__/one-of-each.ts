@@ -93,4 +93,18 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
       seq: 0,
     },
   },
+  {
+    id: "m2",
+    kind: "mode",
+    day: 0,
+    recordedAt: AT,
+    body: {
+      path: "home",
+      from: at(0, 18),
+      until: at(0, 23),
+      via: "link",
+      recordedAt: at(0, 23),
+      seq: 1,
+    },
+  },
 ]

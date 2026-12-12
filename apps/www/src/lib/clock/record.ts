@@ -37,18 +37,29 @@ type KeptPlan = {
 
 /**
  * A task dialled (#3845, C2132): open (no `until`: still going, until the
- * next kept one) or a closed window. `path` is read as a word, never checked
- * against today's tree here, so a task renamed or retired later never turns a
- * kept record away (`isClockRecord`).
+ * next kept one) or a closed window. Or, `via: "link"`, a stretch the phone
+ * found home answering (C2133), from its first answer to its last: the
+ * newest record of a stretch's `from` holds. `path` is read as a word, never
+ * checked against today's tree here, so a task renamed or retired later never
+ * turns a kept record away (`isClockRecord`).
  */
-export type ModeBody = {
-  readonly path: string
-  readonly from: Minute
-  readonly until?: Minute
-  readonly via: "dial"
-  readonly recordedAt: Minute
-  readonly seq: number
-}
+export type ModeBody =
+  | {
+      readonly path: string
+      readonly from: Minute
+      readonly until?: Minute
+      readonly via: "dial"
+      readonly recordedAt: Minute
+      readonly seq: number
+    }
+  | {
+      readonly path: "home"
+      readonly from: Minute
+      readonly until: Minute
+      readonly via: "link"
+      readonly recordedAt: Minute
+      readonly seq: number
+    }
 
 /** Each kind of record and what it carries. */
 type Bodies = {
@@ -188,8 +199,12 @@ const BODY: {
     v.path.length > 0 &&
     v.path.length <= 64 &&
     int(v.from) &&
-    v.via === "dial" &&
-    (v.until === undefined || (int(v.until) && v.until > v.from)) &&
+    (v.via === "dial"
+      ? v.until === undefined || (int(v.until) && v.until > v.from)
+      : v.via === "link" &&
+        v.path === "home" &&
+        int(v.until) &&
+        v.until > v.from) &&
     int(v.recordedAt) &&
     int(v.seq),
   skip: (v) => int(v.hour) && isPractice(v.practice) && str(v.why),

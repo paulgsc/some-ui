@@ -48,20 +48,23 @@ export type Known = {
  * it was kept, its `kind` the task's. A path the tree no longer has reads as
  * `other`, so no kept record goes unread.
  */
-function dialled(r: Of<"mode">): CheckIn {
+function dialled(r: Of<"mode">): ReadonlyArray<CheckIn> {
   const b = r.body
+  if (b.via !== "dial") return []
   const task = isTask(b.path) ? b.path : null
   const practice = task === null ? null : practiceOf(task)
-  return {
-    from: b.from,
-    ...(b.until === undefined ? {} : { until: b.until }),
-    kind: task === null ? "other" : KIND_OF[task],
-    ...(practice === null ? {} : { practice }),
-    via: "dial",
-    recordedAt: b.recordedAt,
-    seq: b.seq,
-    ...(task === null ? {} : { mode: task }),
-  }
+  return [
+    {
+      from: b.from,
+      ...(b.until === undefined ? {} : { until: b.until }),
+      kind: task === null ? "other" : KIND_OF[task],
+      ...(practice === null ? {} : { practice }),
+      via: "dial",
+      recordedAt: b.recordedAt,
+      seq: b.seq,
+      ...(task === null ? {} : { mode: task }),
+    },
+  ]
 }
 
 const keptTune = (r: Of<"tune">): KeptTune => ({ ...r.body, day: r.day })
@@ -151,7 +154,7 @@ export function fold(
       recorded,
       checkIns: [
         ...records.filter(ofKind("check-in")).map((r) => r.body),
-        ...records.filter(ofKind("mode")).map(dialled),
+        ...records.filter(ofKind("mode")).flatMap(dialled),
       ],
       skips: [...skips.values()]
         .filter((r) => r.body.undone !== true)
@@ -159,6 +162,14 @@ export function fold(
       dropped: records
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
+      sensedHome: [
+        ...newestBy(
+          records.filter(ofKind("mode")).filter((r) => r.body.via === "link"),
+          (r) => r.body.from
+        ).values(),
+      ]
+        .map(({ body: { from, until } }) => ({ from, until: until ?? from }))
+        .sort((a, b) => a.from - b.from),
     },
     planOn: (day) => plans.get(day)?.plan ?? null,
     tunes: {

@@ -42,6 +42,7 @@ import { useDeclaredFit } from "@/lib/route-bounds"
 import { navOf, owns, webSettingsOf, wingOf } from "@/lib/wings"
 import { AudioIndicator } from "@/components/audio/audio-indicator"
 import { AccountUnavailableBanner } from "@/components/auth/account-unavailable-banner"
+import { ClockSensing } from "@/components/clock/sensing"
 import { DeviceHomeGlyph, HomeLanes } from "@/components/device-home-glyph"
 import { SignInMark, SignInWatch } from "@/components/device-sign-in-mark"
 import { LocIndicator } from "@/components/loc/loc-indicator"
@@ -231,6 +232,7 @@ const DashboardLayout = (): JSX.Element => {
     <SidebarProvider className={cn(isBoundedRoute && "h-dvh overflow-hidden")}>
       {/* The drain: what this phone keeps goes to its paired home from any screen (LA15). */}
       {import.meta.env.VITE_DEVICE_BACKEND === "true" && <HomeLanes />}
+      {import.meta.env.VITE_DEVICE_BACKEND === "true" && <ClockSensing />}
       {/* The phone navigates by the bar along the bottom instead. */}
       {!MOBILE_APP && <DashboardSidebarContent pathname={pathname} />}
       <SidebarInset
