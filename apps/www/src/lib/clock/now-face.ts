@@ -261,6 +261,13 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
 const targetOf = (task: Task, world: World): number | null =>
   routineOf(task) === null ? null : (world.policy.targets[task] ?? null)
 
+/** When something was said: the minute, and the order within it. */
+type Said = { readonly recordedAt: Minute; readonly seq: number }
+
+/** Whether `a` was said before `b`: by minute, then by order within it, as `observed` orders them. */
+const saidBefore = (a: Said, b: Said): boolean =>
+  a.recordedAt !== b.recordedAt ? a.recordedAt < b.recordedAt : a.seq < b.seq
+
 /** A step's length on the ring when it has no target. */
 const STEP_SHOWN = 10
 
@@ -317,11 +324,10 @@ function runOf(
   let start = live.from
   // When the step after each link was said: a task kept before then, while
   // the link was under way, is what left the routine (as the dial reads it).
-  let nextSaid =
-    world.happened.checkIns.find(
-      (c) =>
-        c.mode === live.task && c.from === live.from && c.until === undefined
-    )?.recordedAt ?? world.now
+  const saying = world.happened.checkIns.find(
+    (c) => c.mode === live.task && c.from === live.from && c.until === undefined
+  )
+  let nextSaid: Said = saying ?? { recordedAt: world.now, seq: Infinity }
   for (const c of ofRing
     .filter((c) => c.from < live.from)
     .sort((a, b) => b.from - a.from)) {
@@ -337,11 +343,11 @@ function runOf(
         (o.mode === undefined || !ring.includes(o.mode)) &&
         o.until === undefined &&
         o.from >= c.from &&
-        o.from < start &&
-        o.recordedAt < nextSaid
+        o.from <= start &&
+        saidBefore(o, nextSaid)
     )
     if (left) break
-    nextSaid = c.recordedAt
+    nextSaid = c
     if (c.mode !== undefined && c.mode !== live.task && !done.has(c.mode))
       done.set(c.mode, { from: c.from, until })
     start = c.from
