@@ -711,13 +711,46 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
       task: "home/study/topik",
       label: "TOPIK",
       from: at(WED, 19),
+      until: at(WED, 20),
       source: "planned",
     })
   })
 
-  it("says what comes after the guess as next, never the guess again", () => {
-    const f = nowFace(today(world(at(WED, 19, 30))), true)
-    expect(f.next?.task).not.toBe(f.guess?.task)
+  it("says what comes after the guess's own run as next, whatever its task", () => {
+    const f = nowFace(today(world(at(WED, 18, 15))), true)
+    // Winding down runs to 18:30; Korean at 19:00 comes after it.
+    expect(f.guess?.until).toBe(at(WED, 18, 30))
+    expect(f.next).toMatchObject({ task: "home/study/topik", at: at(WED, 19) })
+  })
+
+  it("guesses no practice already done today", () => {
+    const recorded = [
+      {
+        practice: "topik" as const,
+        reached: "finished" as const,
+        from: at(WED, 19),
+        minutes: 25,
+      },
+    ]
+    expect(
+      nowFace(today(world(at(WED, 19, 30), { recorded })), true).guess
+    ).toBeNull()
+  })
+
+  it("starts the guess where nothing answers it, after what was said", () => {
+    // Said afterwards: cooking from 17:30 to 18:00, inside Winding down.
+    const cooked = said({
+      from: at(WED, 17, 30),
+      until: at(WED, 18),
+      kind: "other",
+      via: "dial",
+      mode: "home/eat",
+    })
+    const f = nowFace(
+      today(world(at(WED, 18, 15), { checkIns: [cooked] })),
+      true
+    )
+    expect(f.guess?.from).toBe(at(WED, 18))
   })
 
   it("guesses Clock's own guess for now, by its label", () => {

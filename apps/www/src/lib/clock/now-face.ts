@@ -39,6 +39,7 @@ import {
   observed,
   saidUntil,
 } from "@/lib/clock/observed"
+import { sessionsOn } from "@/lib/clock/reckon"
 import type { Cell, CheckIn, Minute, StepMark } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
@@ -121,6 +122,8 @@ type Guess = {
   readonly task: Task
   readonly label: string
   readonly from: Minute
+  /** Where its run of the plan ends: what comes next is what comes after. */
+  readonly until: Minute
   readonly source: "guess" | "planned"
 }
 
@@ -464,10 +467,7 @@ function nextInRun(run: Run): Next | null {
 }
 
 /** Whether a block of the plan is what is under way, so it isn't what comes next. */
-/** What is under way, or guessed to be, as the next is told apart from it. */
-type Current = Pick<Live, "task" | "label">
-
-const sameAs = (live: Current, b: Block): boolean =>
+const sameAs = (live: Live, b: Block): boolean =>
   live.task !== null && b.task !== null
     ? live.task === b.task
     : live.label === b.label
@@ -475,7 +475,7 @@ const sameAs = (live: Current, b: Block): boolean =>
 /** The first block of the plan ahead that is something other than what is under way. */
 function nextOf(
   blocks: ReadonlyArray<Block>,
-  live: Current | null,
+  live: Live | null,
   now: Minute
 ): Next | null {
   for (const b of blocks) {
@@ -578,7 +578,7 @@ const sameCell = (a: Cell, b: Cell): boolean =>
  * of the plan starts. A skipped hour, a cell with no task, and free time are
  * no guess.
  */
-function guessOf(view: DayView): Guess | null {
+function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
   const { world } = view
   const cells = view.shown ?? []
   const start = view.day * DAY
@@ -587,22 +587,39 @@ function guessOf(view: DayView): Guess | null {
   if (cell === null || (cell.k !== "guess" && cell.k !== "planned")) return null
   const task = taskOfCell(cell)
   if (task === null) return null
-  if (
+  const skipped = (m: Minute): boolean =>
     cell.k === "planned" &&
     world.happened.skips.some(
       (k) =>
         k.practice === cell.practice &&
-        covers({ from: k.hour, until: k.hour + 60 }, world.now)
+        covers({ from: k.hour, until: k.hour + 60 }, m)
+    )
+  if (skipped(world.now)) return null
+  // A practice done today is not asked about again.
+  if (
+    cell.k === "planned" &&
+    sessionsOn(view.day, world, factAt).some(
+      (x) => x.practice === cell.practice
     )
   )
     return null
+  // Back to where its run starts, stopping at what was said, recorded or
+  // skipped: the guess is only for the time nothing answers.
   let first = i
-  while (first > 0 && sameCell(cells[first - 1] ?? null, cell)) first--
+  while (first > 0) {
+    const m = start + (first - 1) * STEP
+    if (!sameCell(cells[first - 1] ?? null, cell) || skipped(m)) break
+    if (observed(m, world, factAt)?.src !== "none") break
+    first--
+  }
+  let last = i + 1
+  while (last < cells.length && sameCell(cells[last] ?? null, cell)) last++
   return {
     task,
     label:
       cell.k === "guess" ? cell.label : CLOCK_WORDS.practice(cell.practice),
     from: start + first * STEP,
+    until: start + last * STEP,
     source: cell.k,
   }
 }
@@ -612,11 +629,18 @@ export function nowFace(view: DayView, homeNow: boolean): NowFace {
   const factAt = liveFacts(world)
   const live = costed(liveOf(world, factAt), view)
   const routine = live === null ? null : runOf(live, world, factAt)
-  const guess = live === null ? guessOf(view) : null
-  // With a guess for now, what comes next is what comes after it.
+  const guess = live === null ? guessOf(view, factAt) : null
+  // With a guess for now, what comes next is what comes after its run.
+  const blocks = blocksOf(view)
   const next =
     (routine === null ? null : nextInRun(routine)) ??
-    nextOf(blocksOf(view), live ?? guess, world.now)
+    (guess === null
+      ? nextOf(blocks, live, world.now)
+      : nextOf(
+          blocks.filter((b) => b.from >= guess.until),
+          null,
+          world.now
+        ))
   const place =
     live?.task != null ? placeOf(live.task) : homeNow ? "home" : null
   return {

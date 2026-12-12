@@ -125,10 +125,8 @@ const Hub = ({
   if (live === null && guess !== null)
     return (
       <>
-        <span aria-hidden>
-          <ModeGlyph mode={guess.task} className="size-7 opacity-70" />
-        </span>
-        <span className="line-clamp-2 text-lg leading-tight font-semibold">
+        {/* No glyph: the buttons need its room inside the ring. */}
+        <span className="line-clamp-1 text-lg leading-tight font-semibold">
           {guess.label}
         </span>
         <span className="text-muted-foreground text-xs">
