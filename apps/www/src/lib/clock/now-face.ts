@@ -26,8 +26,14 @@ import {
   taskOfPractice,
 } from "@/lib/clock/modes"
 import type { Observed, World } from "@/lib/clock/observed"
-import { checkInEnd, liveFacts, liveNow, saidUntil } from "@/lib/clock/observed"
-import type { Minute } from "@/lib/clock/types"
+import {
+  checkInEnd,
+  liveFacts,
+  liveNow,
+  observed,
+  saidUntil,
+} from "@/lib/clock/observed"
+import type { CheckIn, Minute } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -277,12 +283,23 @@ function runOf(
   )
   const done = new Map<Mode, { from: Minute; until: Minute }>()
   // Ticked while this step is under way: a window said with its end (C2186).
+  // A saying a later one took over in full (the dial's "takes the
+  // overlap") is no longer what happened there, so it ticks nothing.
+  const holds = (c: CheckIn, until: Minute): boolean => {
+    for (let m = Math.floor(c.from / STEP) * STEP; m < until; m += STEP) {
+      if (m < c.from) continue
+      const o = observed(m, world, factAt)
+      if (o?.src === "said" && o.checkIn === c) return true
+    }
+    return false
+  }
   for (const c of ofRing)
     if (
       c.mode !== live.task &&
       c.until !== undefined &&
       c.from >= live.from &&
-      c.from < world.now
+      c.from < world.now &&
+      holds(c, c.until)
     )
       done.set(c.mode ?? live.task, { from: c.from, until: c.until })
   // Said before it, back while each began within the gap of the one after.
@@ -290,7 +307,10 @@ function runOf(
   for (const c of ofRing
     .filter((c) => c.from < live.from)
     .sort((a, b) => b.from - a.from)) {
-    const until = Math.min(checkInEnd(c, world, factAt), start)
+    const end = checkInEnd(c, world, factAt)
+    // Taken over in full: not part of the run at all.
+    if (!holds(c, end)) continue
+    const until = Math.min(end, start)
     if (start - until > world.policy.routineGapMinutes) break
     if (c.mode !== undefined && c.mode !== live.task && !done.has(c.mode))
       done.set(c.mode, { from: c.from, until })

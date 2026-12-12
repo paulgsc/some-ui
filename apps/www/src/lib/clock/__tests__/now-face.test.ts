@@ -351,6 +351,42 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
     })
   })
 
+  it("ticks nothing for a step window a later one took over in full", () => {
+    // Teeth 10:00–10:05 PM, then bathing said over 10:00–10:06 PM, taking it.
+    const teeth = said({
+      from: at(WED, 22),
+      until: at(WED, 22, 5),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/teeth",
+      recordedAt: at(WED, 22, 5),
+    })
+    const bathe = said({
+      from: at(WED, 22),
+      until: at(WED, 22, 6),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/bathe",
+      recordedAt: at(WED, 22, 7),
+    })
+    const g = nowFace(
+      today(
+        world(at(WED, 22, 10), {
+          checkIns: [
+            teeth,
+            bathe,
+            step("home/sleep/prepare/clothes", at(WED, 22, 6)),
+          ],
+        })
+      ),
+      true
+    )
+    const state = (t: Task): string | undefined =>
+      g.routine?.steps.find((st) => st.task === t)?.state
+    expect(state("home/sleep/prepare/bathe")).toBe("done")
+    expect(state("home/sleep/prepare/teeth")).toBe("ahead")
+  })
+
   it("leaves a step said long before out of the run", () => {
     const g = nowFace(
       today(
