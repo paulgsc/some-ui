@@ -457,7 +457,7 @@ test.describe("the Pages build", () => {
       const cube = page.locator(".show .stage .block--copy")
       const track = cube.locator(".tk").first()
       await expect(track).toHaveCSS("animation-play-state", "running")
-      await cube.hover()
+      await page.locator(".show").hover({ position: { x: 12, y: 12 } })
       await expect(track).toHaveCSS("animation-play-state", "paused")
       await page.mouse.move(0, 0)
       await expect(track).toHaveCSS("animation-play-state", "running")
