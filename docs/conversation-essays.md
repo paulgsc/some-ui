@@ -76,8 +76,10 @@ kept 4.4). The agent picks spans, not whole takes.
   the problem before it and why that problem mattered, and only then the journey.
 - **The first chapter carries that order through the voices** (Claude's reading of the two
   rules above, so the voices keep their jobs): after the moderator's one-turn frame, the
-  owner says what now exists and why they wanted it; the agent shows it as it stands, from
-  what it measured or read; the owner says what the problem was before and why it mattered.
+  owner says what now exists and why they wanted it; a short moderator bridge; the agent shows
+  it as it stands, from what it measured or read; the owner says what the problem was before
+  and why it mattered. When the owner's takes don't say these, ask the owner for a take that
+  does (as the Clock essay's read-aloud did) rather than giving their part to another voice.
   The journey's chapters follow, each opening on one of the owner's asks.
 - **Each of the owner's asks becomes a chapter,** titled in the owner's terms ("The database:
   the part Mochi wasn't aware of"). The asks the owner stressed most get the most time.
