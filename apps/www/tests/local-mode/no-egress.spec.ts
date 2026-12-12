@@ -443,6 +443,27 @@ test.describe("the Pages build", () => {
     }
   })
 
+  test("hover holds the timed fallback in mid-width and short windows", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    for (const size of [
+      { width: 1000, height: 800 },
+      { width: 1280, height: 560 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.goto(`${app().origin}${BASE}`)
+      await expect(page.locator("[data-portfolio-workspace]")).toBeHidden()
+      const cube = page.locator(".show .stage .block--copy")
+      const track = cube.locator(".tk").first()
+      await expect(track).toHaveCSS("animation-play-state", "running")
+      await page.locator(".show").hover({ position: { x: 12, y: 12 } })
+      await expect(track).toHaveCSS("animation-play-state", "paused")
+      await page.mouse.move(0, 0)
+      await expect(track).toHaveCSS("animation-play-state", "running")
+    }
+  })
+
   test("reaches no other origin, and its policy is enforced", async ({
     browser,
     context,
@@ -450,6 +471,7 @@ test.describe("the Pages build", () => {
   }) => {
     const violations: Array<string> = []
     await page.addInitScript(() => {
+      Math.random = (): number => 0.5
       window.__policyViolations = []
       document.addEventListener("securitypolicyviolation", (event) => {
         window.__policyViolations?.push(event.blockedURI)
@@ -509,43 +531,31 @@ test.describe("the Pages build", () => {
         )
       )
     ).toBe(true)
-    // On a wide screen the show plays on its one clock (C1182): each
-    // episode is read out once, by the copy block, and every track that
-    // loops runs over the same cycle. The only tracks that play once are
-    // the dashboard band's first round (C1443), on its plates, each over
-    // within that cycle.
+    // Desktop offers one artifact at a time. The border itself completes
+    // the dwell; manual selection cancels it and leaves the artifact open.
     await page.setViewportSize({ width: 1280, height: 800 })
-    for (const episode of shownEpisodes())
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const sidebar = page.locator("[data-portfolio-items]")
+    const stage = page.locator("[data-portfolio-stage]")
+    const openRow = sidebar.locator('button[aria-expanded="true"]')
+    const closedRow = sidebar.locator('button[aria-expanded="false"]').first()
+    const nextTitle = await closedRow.innerText()
+    const activeBorder = openRow.locator(".portfolio-perimeter rect")
+    await expect(openRow).toHaveAttribute("data-counting", "")
+    await activeBorder.evaluate((line) => {
+      line.getAnimations()[0]?.finish()
+    })
+    await expect(openRow).toHaveText(nextTitle)
+    await expect(stage.locator(":scope > :not([hidden])")).toHaveCount(1)
+    for (const scene of drawnScenes(PINNED_SEED)) {
+      await sidebar
+        .getByRole("button", { name: scene.title, exact: true })
+        .click()
       await expect(
-        page.getByRole("heading", { level: 3, name: episode.title })
-      ).toHaveCount(1)
-    const tracks = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter(
-          (a) => a instanceof CSSAnimation && a.animationName.startsWith("s-")
-        )
-        .map((a) => {
-          const timing = a.effect?.getTiming()
-          const target =
-            a.effect instanceof KeyframeEffect ? a.effect.target : null
-          return {
-            duration: Number(timing?.duration),
-            loops: timing?.iterations === Infinity,
-            onPlate:
-              target instanceof Element && target.matches(".dash-band .plate"),
-          }
-        })
-    )
-    const loops = tracks.filter((t) => t.loops)
-    expect(loops.length).toBeGreaterThan(shownEpisodes().length * 3)
-    const durations = new Set(loops.map((t) => t.duration))
-    expect(durations.size).toBe(1)
-    const cycle = Math.max(...durations)
-    for (const once of tracks.filter((t) => !t.loops)) {
-      expect(once.onPlate).toBe(true)
-      expect(once.duration).toBeLessThan(cycle)
+        stage.getByRole("heading", { name: scene.title, level: 4 })
+      ).toBeVisible()
     }
+    await expect(sidebar.locator("[data-counting]")).toHaveCount(0)
     // For a reader who prefers less motion nothing turns, types or breathes.
     await page.emulateMedia({ reducedMotion: "reduce" })
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)

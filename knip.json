@@ -46,6 +46,7 @@
         "scripts/walks-bundle.ts",
         "scripts/snips-wrapped.ts",
         "scripts/show-faces.ts",
+        "scripts/check-landing-media.ts",
         "src/landing/authorship.tsx",
         "src/landing/enhance.ts",
         "src/landing/page.css"

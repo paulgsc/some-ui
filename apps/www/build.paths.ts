@@ -245,6 +245,7 @@ const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/timeline.ts",
   "apps/www/src/landing/variants.ts",
   "apps/www/src/landing/words.ts",
+  "apps/www/src/landing/portfolio.ts",
   "apps/www/src/lib/build-profile/index.ts",
   "apps/www/src/lib/web-surface/burn-ins/authorship.tsx",
   "apps/www/src/lib/web-surface/index.ts",
