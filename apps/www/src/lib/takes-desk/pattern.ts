@@ -181,20 +181,18 @@ export function createPatternTakes(
     take.waits === true ? ON_PHONE : ports.kept(take.id)
   const held = (id: string): boolean => homeHolds(ports.kept(id))
   const listed = (): ReadonlyArray<PatternTake> =>
-    ports.takes.read().map(
-      (take): PatternTake => ({
-        id: take.id,
-        answers: take.line,
-        durationMs: take.durationMs,
-        recordedAt: new Date(take.takenAt).toISOString(),
-        standing: take.standing ?? "current",
-        // One home deleted is on neither, and says so (LA19).
-        ...(take.deletedAt === undefined
-          ? { kept: keptOf(take) }
-          : { kept: null, deleted: new Date(take.deletedAt).toISOString() }),
-        ...(take.waits === true ? { waits: true as const } : {}),
-      })
-    )
+    ports.takes.read().map((take): PatternTake => ({
+      id: take.id,
+      answers: take.line,
+      durationMs: take.durationMs,
+      recordedAt: new Date(take.takenAt).toISOString(),
+      standing: take.standing ?? "current",
+      // One home deleted is on neither, and says so (LA19).
+      ...(take.deletedAt === undefined
+        ? { kept: keptOf(take) }
+        : { kept: null, deleted: new Date(take.deletedAt).toISOString() }),
+      ...(take.waits === true ? { waits: true as const } : {}),
+    }))
   let snapshot = listed()
   const publish = (): void => {
     snapshot = listed()

@@ -44,7 +44,7 @@ function fail(message) {
 
 // A parse+re-stringify round trip would reformat the whole file to
 // Node's JSON.stringify style (e.g. every array exploded onto its own
-// lines) instead of the Prettier style it's actually checked into with —
+// lines) instead of the formatter's style it's actually checked into with —
 // turning a one-line version bump into a wall of unrelated reformatting
 // in the diff. Replace just the first "version" field's value in place
 // instead. Also used by amo-release.mjs for package.json.

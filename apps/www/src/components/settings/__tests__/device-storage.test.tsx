@@ -164,9 +164,8 @@ vi.mock("@/lib/home-link/let-go", () => ({
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const { DeviceStoragePrompt } = await import(
-  "@/components/settings/device-storage"
-)
+const { DeviceStoragePrompt } =
+  await import("@/components/settings/device-storage")
 const { screenRefreshers } = await import("@/lib/pull-refresh/refreshers")
 
 const FINISHED = sessionRecord({

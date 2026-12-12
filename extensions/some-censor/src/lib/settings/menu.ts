@@ -51,15 +51,13 @@ export function menuItems(
     },
     { id: `${ID.on}-separator`, type: "separator" },
     { id: ID.mode, title: MENU_WORDS.mode, enabled: settings.enabled },
-    ...MODES.map(
-      (mode): MenuItem => ({
-        id: modeId(mode),
-        parentId: ID.mode,
-        title: MODE_WORDS[mode].name,
-        type: "radio",
-        checked: settings.mode === mode,
-      })
-    ),
+    ...MODES.map((mode): MenuItem => ({
+      id: modeId(mode),
+      parentId: ID.mode,
+      title: MODE_WORDS[mode].name,
+      type: "radio",
+      checked: settings.mode === mode,
+    })),
     {
       id: ID.autoplay,
       title: MENU_WORDS.autoplayStops,

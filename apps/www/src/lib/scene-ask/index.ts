@@ -92,11 +92,10 @@ export function afterHeld(
 ): Array<AskedPrompt> {
   const newest = kept.at(-1)?.stamp
   return kept
-    .map(
-      (prompt): AskedPrompt =>
-        prompt.held === true || stamps.has(prompt.stamp)
-          ? { stamp: prompt.stamp, at: prompt.at, held: true }
-          : prompt
+    .map((prompt): AskedPrompt =>
+      prompt.held === true || stamps.has(prompt.stamp)
+        ? { stamp: prompt.stamp, at: prompt.at, held: true }
+        : prompt
     )
     .filter((prompt) => prompt.held !== true || prompt.stamp === newest)
 }

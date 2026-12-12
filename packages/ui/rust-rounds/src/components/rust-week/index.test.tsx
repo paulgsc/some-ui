@@ -710,12 +710,10 @@ describe("the week's opening (#3269)", () => {
       Promise.resolve(new Blob(["a"], { type: "audio/webm" }))
     )
     const stopped = vi.fn()
-    const play = vi.fn(
-      (): Playback => ({
-        ended: new Promise<void>(() => undefined),
-        stop: stopped,
-      })
-    )
+    const play = vi.fn((): Playback => ({
+      ended: new Promise<void>(() => undefined),
+      stop: stopped,
+    }))
     const phone: RustWeekPorts = {
       ...ports(),
       week: OPENED,

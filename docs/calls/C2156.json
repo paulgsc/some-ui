@@ -1,0 +1,22 @@
+{
+  "id": "C2156",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:.oxfmtrc.jsonc",
+    "some-ui:package.json",
+    "some-ui:.stylelintrc.mjs",
+    "some-ui:.github/workflows/pr.yml"
+  ],
+  "chose": "One formatter run over the whole repo replaces Prettier: root pnpm format (oxfmt --check) in root pnpm lint, trunk, and PR CI's repo guards job, which runs on every PR whatever it touches, instead of a format script in each of the 50 workspaces. Its ignore list moves into .oxfmtrc.jsonc, rooted at the file so it holds from any directory and in the editor; stylelint gets its own ignoreFiles. It formats what Prettier did plus the root files no package held (docs, CLAUDE.md, workflows) and HTML, and leaves out TOML (the Rust side's) and docs/calls (the record only grows).",
+  "options": [
+    "one repo-wide check at the root",
+    "a format script per workspace under a turbo task, as Prettier had",
+    "keep .prettierignore as the shared ignore file both tools read"
+  ],
+  "gray": "Per-workspace scripts kept CI's affected-package filter and each extension's pnpm lint covering format; one root check drops 50 copies of one line and covers root files no package owned, at the cost of the repo guards job installing the root's dependencies on every PR. Formatting HTML and root files, and not TOML or the calls record, is a choice of what the formatter owns.",
+  "undo": "Give each workspace a format script (oxfmt --check .) and a turbo format task, have pr.yml's node-lint run it with --filter=...[HEAD^1] and each workspace's lint call it, and drop the guards job's format step and its root install; move the ignore list back to a .prettierignore if stylelint should share it.",
+  "refs": [
+    "#3854"
+  ]
+}

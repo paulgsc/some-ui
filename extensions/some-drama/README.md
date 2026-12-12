@@ -297,7 +297,7 @@ fails when the sheet would contain a utility no class string uses.
 
 ```bash
 pnpm --filter @some-extension/drama build   # → dist/
-pnpm --filter @some-extension/drama lint    # eslint + prettier + tsc
+pnpm --filter @some-extension/drama lint    # eslint + tsc
 pnpm --filter @some-extension/drama test    # vitest
 ```
 

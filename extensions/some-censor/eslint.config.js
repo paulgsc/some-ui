@@ -52,10 +52,10 @@ export default defineConfig(
   {
     // ── Tooling scripts ─────────────────────────────────────────────────────
     // `scripts/*.ts` are run with `tsx` from the workspace, never bundled into
-    // the extension. They resolve Playwright and prettier from the repository
-    // root exactly the way `tests/e2e/**` does — where the shared config
-    // already turns this rule off (overrides-deps.config.ts) — so the same
-    // exemption applies here, for the same reason.
+    // the extension. They resolve Playwright from the repository root exactly
+    // the way `tests/e2e/**` does — where the shared config already turns
+    // this rule off (overrides-deps.config.ts) — so the same exemption
+    // applies here, for the same reason.
     files: ["scripts/**/*.{ts,mjs}"],
     rules: {
       "import/no-extraneous-dependencies": "off",

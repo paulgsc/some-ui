@@ -12,10 +12,9 @@
     "clean": "rm -rf .turbo node_modules .eslintcache && pnpm clean:build",
     "clean:build": "rm -rf ./dist ./tsconfig.build.tsbuildinfo ./tsconfig.tsbuildinfo",
     "dev": "vite --configLoader runner",
-    "lint": "pnpm lint:js && pnpm prettier && pnpm typecheck",
+    "lint": "pnpm lint:js && pnpm typecheck",
     "lint:js": "NODE_OPTIONS='--max_old_space_size=4096' eslint \"**/*.{js,mjs,ts,tsx}\" --cache",
     "package:source": "bash ../scripts/package-source.sh",
-    "prettier": "prettier \"**/*.{js,mjs,ts,tsx,md,mdx,json,yml,css}\" --ignore-path $(git rev-parse --show-toplevel)/.prettierignore --check --cache",
     "test": "vitest",
     "typecheck": "tsc --noEmit"
   },

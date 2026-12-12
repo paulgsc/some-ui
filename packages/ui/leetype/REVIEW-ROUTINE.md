@@ -432,7 +432,7 @@ checkout:
    unused in both Drive's `LeetType/sessions/` and the mailbox's `leetype`
    folder, live and archived.
 2. It passes the lint: `pnpm --filter @some-ui/leetype lint:session-file
-<absolute path>` exits `0` and prints `OK`. On a single file it also prints
+   <absolute path>` exits `0` and prints `OK`. On a single file it also prints
    a `Rem. 10.3 (5): …` line about the whole corpus; that line is expected and
    is not a finding. Every other line is: fix it and run the lint again.
    Unknown `M`/`A` ids fail it.

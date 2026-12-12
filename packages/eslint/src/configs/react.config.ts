@@ -154,7 +154,7 @@ export default defineConfig([
       "import/named": "error",
       "import/export": "error",
       "import/no-anonymous-default-export": "error",
-      // Ordering is prettier's; duplicates are flagged here.
+      // Ordering is the formatter's (Oxfmt); duplicates are flagged here.
       "import/no-duplicates": "error",
       "import/no-extraneous-dependencies": [
         "error",

@@ -627,12 +627,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       module: "apps/www/src/routes/_dashboard/_apk**",
       why: SHARED_ROUTE_TREE,
     },
-    ...(["lan"] as const).flatMap(
-      (profile): Array<Debt> =>
-        [
-          "packages/voice-capture/dist/@some-ui/voice-capture.es.js",
-          "packages/voice-capture/dist/take-pattern-*.js",
-        ].map((module) => ({ profile, module, why: TAKE_PATTERN_ON_THE_WEB }))
+    ...(["lan"] as const).flatMap((profile): Array<Debt> =>
+      [
+        "packages/voice-capture/dist/@some-ui/voice-capture.es.js",
+        "packages/voice-capture/dist/take-pattern-*.js",
+      ].map((module) => ({ profile, module, why: TAKE_PATTERN_ON_THE_WEB }))
     ),
 
     ...[
@@ -653,12 +652,10 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       "_dashboard/resume.tsx*",
       "_dashboard/job-run.tsx*",
       "_dashboard/rust-rounds-sample.tsx*",
-    ].map(
-      (route): Debt => ({
-        profile: MOBILE_PROFILE,
-        module: `apps/www/src/routes/${route}`,
-        why: SHARED_ROUTE_TREE,
-      })
-    ),
+    ].map((route): Debt => ({
+      profile: MOBILE_PROFILE,
+      module: `apps/www/src/routes/${route}`,
+      why: SHARED_ROUTE_TREE,
+    })),
   ],
 })

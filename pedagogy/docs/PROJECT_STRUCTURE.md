@@ -281,12 +281,7 @@ level4/
 ```toml
 # Cargo.toml (root)
 [workspace]
-members = [
-    "level1",
-    "level2",
-    "level3",
-    "level4",
-]
+members = ["level1", "level2", "level3", "level4"]
 
 # level4/Cargo.toml
 [dependencies]

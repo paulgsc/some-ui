@@ -106,14 +106,12 @@ export function engagedOf(
       const placements = placementsOf(before, event.session)
       const unanswered = placements
         .filter((p) => !p.taken && !p.settled)
-        .map(
-          (p): EngagementEvent => ({
-            ...stamp(AFFORDANCE[p.placed.as], event.at),
-            kind: "passed-over",
-            offeredAt: p.placed.at,
-            ending: "moved-on",
-          })
-        )
+        .map((p): EngagementEvent => ({
+          ...stamp(AFFORDANCE[p.placed.as], event.at),
+          kind: "passed-over",
+          offeredAt: p.placed.at,
+          ending: "moved-on",
+        }))
       const started = before.find(
         (e) => e.session === event.session && e.type === "started"
       )

@@ -214,28 +214,24 @@ function mealsOf(held: Holdings, tally: Tally, now: Date): Array<Dish> {
   const waiting = held.scenes.filter((scene) => !scene.opened)
   const inScene = new Set(waiting.flatMap((scene) => scene.setIds))
   return [
-    ...waiting.map(
-      (scene): Dish => ({
-        portion: "meal",
-        key: `meal:routine:${scene.key}`,
-        start: { from: "routine", key: scene.key },
-        title: scene.title,
-        lines: null,
-        fresh: { kind: "new" },
-      })
-    ),
+    ...waiting.map((scene): Dish => ({
+      portion: "meal",
+      key: `meal:routine:${scene.key}`,
+      start: { from: "routine", key: scene.key },
+      title: scene.title,
+      lines: null,
+      fresh: { kind: "new" },
+    })),
     ...readable(held)
       .filter((set) => !inScene.has(set.id))
-      .map(
-        (set): Dish => ({
-          portion: "meal",
-          key: `meal:set:${set.id}`,
-          start: { from: "set", id: set.id },
-          title: set.title,
-          lines: set.lines.length,
-          fresh: freshOf(set.lines, tally, now),
-        })
-      ),
+      .map((set): Dish => ({
+        portion: "meal",
+        key: `meal:set:${set.id}`,
+        start: { from: "set", id: set.id },
+        title: set.title,
+        lines: set.lines.length,
+        fresh: freshOf(set.lines, tally, now),
+      })),
   ]
 }
 
@@ -399,35 +395,33 @@ export function holdingsOf({
       })
     : []
   const scenes = canRead
-    ? routine.flatMap(
-        (file): Array<HeldScene> =>
-          file.kind === "scene"
-            ? [
-                {
-                  key: openedKey(file),
-                  title: file.title,
-                  opened: opened.has(openedKey(file)),
-                  setIds: file.decks.flatMap((deck) => {
-                    const parsed = parseReadAloudDeck(deck)
-                    return parsed.ok ? [parsed.deck.id] : []
-                  }),
-                },
-              ]
-            : []
-      )
-    : []
-  const dramas = [
-    ...routine.flatMap(
-      (file): Array<HeldDrama> =>
-        file.kind === "drama"
+    ? routine.flatMap((file): Array<HeldScene> =>
+        file.kind === "scene"
           ? [
               {
-                start: { from: "routine", key: openedKey(file) },
-                title: titleOf(file.tree),
-                seen: opened.has(openedKey(file)),
+                key: openedKey(file),
+                title: file.title,
+                opened: opened.has(openedKey(file)),
+                setIds: file.decks.flatMap((deck) => {
+                  const parsed = parseReadAloudDeck(deck)
+                  return parsed.ok ? [parsed.deck.id] : []
+                }),
               },
             ]
           : []
+      )
+    : []
+  const dramas = [
+    ...routine.flatMap((file): Array<HeldDrama> =>
+      file.kind === "drama"
+        ? [
+            {
+              start: { from: "routine", key: openedKey(file) },
+              title: titleOf(file.tree),
+              seen: opened.has(openedKey(file)),
+            },
+          ]
+        : []
     ),
     ...(pasted === null
       ? []

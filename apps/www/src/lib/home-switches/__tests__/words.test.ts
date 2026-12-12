@@ -53,13 +53,11 @@ function statesOf<K extends SettingKey>(
 ): Array<SwitchesState<K>> {
   const read = values.flatMap((value) =>
     SETS.flatMap((set) =>
-      [null, ...values].map(
-        (setting): SwitchesState<K> => ({
-          kind: "read",
-          standing: { value, set },
-          setting,
-        })
-      )
+      [null, ...values].map((setting): SwitchesState<K> => ({
+        kind: "read",
+        standing: { value, set },
+        setting,
+      }))
     )
   )
   return [

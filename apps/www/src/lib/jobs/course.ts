@@ -310,9 +310,7 @@ export function courseOf(
   // What waits on me: the ending when it is an offer, or else the newest
   // outcome whose next step is mine, so a reply after a screen I answered
   // waits on me again.
-  const owedBy = (
-    o: { id: string; event: Outcome } | undefined
-  ): Owed | null =>
+  const owedBy = (o: { id: string; event: Outcome } | undefined): Owed | null =>
     o !== undefined && isYours(o.event) && !answered.has(o.id)
       ? { id: o.id, event: o.event }
       : null

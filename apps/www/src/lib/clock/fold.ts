@@ -139,15 +139,13 @@ export function fold(
       shiftOn,
       events: [...events.values()]
         .filter((r) => r.body.removed !== true)
-        .map(
-          ({ body: { id, kind, from, until, note } }): ClockEvent => ({
-            id,
-            kind,
-            from,
-            until,
-            note,
-          })
-        ),
+        .map(({ body: { id, kind, from, until, note } }): ClockEvent => ({
+          id,
+          kind,
+          from,
+          until,
+          note,
+        })),
       games,
     },
     happened: {

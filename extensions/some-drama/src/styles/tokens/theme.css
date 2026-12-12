@@ -43,9 +43,10 @@
   --dc-shadow: hsl(var(--dc-hue) calc(60% * var(--dc-sat)) 20% / 50%);
   --dc-shadow-strong: hsl(var(--dc-hue) calc(70% * var(--dc-sat)) 15% / 70%);
   --dc-shadow-glow: hsl(var(--dc-hue) calc(80% * var(--dc-sat)) 55% / 35%);
-  --dc-text-glow-warm: 0 0 12px
-      hsl(var(--dc-hue-2) calc(90% * var(--dc-sat)) 60% / 50%),
+  --dc-text-glow-warm:
+    0 0 12px hsl(var(--dc-hue-2) calc(90% * var(--dc-sat)) 60% / 50%),
     0 0 4px hsl(0deg 0% 0% / 80%), 0 1px 2px hsl(0deg 0% 0% / 60%);
-  --dc-text-glow-subtle: 0 1px 3px hsl(0deg 0% 0% / 70%),
+  --dc-text-glow-subtle:
+    0 1px 3px hsl(0deg 0% 0% / 70%),
     0 0 8px hsl(var(--dc-hue) calc(60% * var(--dc-sat)) 50% / 30%);
 }

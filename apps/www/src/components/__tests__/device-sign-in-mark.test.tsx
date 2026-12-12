@@ -74,9 +74,8 @@ beforeEach(() => {
 afterEach(cleanup)
 
 async function mark(): Promise<HTMLElement> {
-  const { SignInMark, SignInWatch } = await import(
-    "@/components/device-sign-in-mark"
-  )
+  const { SignInMark, SignInWatch } =
+    await import("@/components/device-sign-in-mark")
   render(
     <>
       <SignInWatch />

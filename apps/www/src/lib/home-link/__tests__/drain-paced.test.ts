@@ -70,18 +70,15 @@ beforeAll(() => {
 
 /** A finished LeetType session of `count` events. */
 function sessionOf(id: string, count: number): HomeSession {
-  const events = Array.from(
-    { length: count },
-    (_, i): HomeEvent => ({
-      id: `${id}-${String(i)}`,
-      at: "2026-10-24T20:00:00.000Z",
-      session: id,
-      type: "started",
-      file: "t1-01-one-node.json",
-      form: "full",
-      declaredMinutes: 10,
-    })
-  )
+  const events = Array.from({ length: count }, (_, i): HomeEvent => ({
+    id: `${id}-${String(i)}`,
+    at: "2026-10-24T20:00:00.000Z",
+    session: id,
+    type: "started",
+    file: "t1-01-one-node.json",
+    form: "full",
+    declaredMinutes: 10,
+  }))
   return { session: id, events }
 }
 

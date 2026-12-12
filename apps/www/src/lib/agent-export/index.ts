@@ -293,9 +293,8 @@ async function leetypeTakes(): Promise<Awaited<
 /** How each LeetType session went, from the phone's session log; null if unreadable. */
 async function leetypeSessions(): Promise<Array<SessionSummary> | null> {
   try {
-    const { createSessionLogStore, summariesOf } = await import(
-      "@some-ui/leetype"
-    )
+    const { createSessionLogStore, summariesOf } =
+      await import("@some-ui/leetype")
     const store = createSessionLogStore()
     return store.readOnly ? null : summariesOf(store.getSnapshot().log)
   } catch {

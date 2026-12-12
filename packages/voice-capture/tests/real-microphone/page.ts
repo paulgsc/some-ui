@@ -114,16 +114,14 @@ function watched(microphone: ScenarioMicrophone): Watched {
     },
     takes: () =>
       Promise.all(
-        handed.map(
-          async ({ take, openMs, peak }): Promise<TakeSeen> => ({
-            bytes: take.blob.size,
-            mimeType: take.mimeType,
-            openMs,
-            durationMs: take.durationMs,
-            decodedMs: await decodedMs(take.blob),
-            peak,
-          })
-        )
+        handed.map(async ({ take, openMs, peak }): Promise<TakeSeen> => ({
+          bytes: take.blob.size,
+          mimeType: take.mimeType,
+          openMs,
+          durationMs: take.durationMs,
+          decodedMs: await decodedMs(take.blob),
+          peak,
+        }))
       ),
   }
 }

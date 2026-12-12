@@ -59,12 +59,16 @@ export const lookId = (look: Look): string =>
 const looksFor = <C extends HostCharacter>(
   who: C
 ): ReadonlyArray<LookOf<C>> => [
-  ...emotionsOf(who).map(
-    (emotion): LookOf<C> => ({ character: who, kind: "emotion", emotion })
-  ),
-  ...ceremoniesOf(who).map(
-    (ceremony): LookOf<C> => ({ character: who, kind: "ceremony", ceremony })
-  ),
+  ...emotionsOf(who).map((emotion): LookOf<C> => ({
+    character: who,
+    kind: "emotion",
+    emotion,
+  })),
+  ...ceremoniesOf(who).map((ceremony): LookOf<C> => ({
+    character: who,
+    kind: "ceremony",
+    ceremony,
+  })),
 ]
 
 /** Every look `who` can take: its emotions, in the host's order, then its ceremonies. */

@@ -161,17 +161,16 @@ function describe(panel: SweptPanel, violation: Violation): string {
 }
 
 const SWEPT: ReadonlyArray<SweptPanel> = [
-  ...Object.entries(PANELS).flatMap(
-    ([key, coverage]): Array<SweptPanel> =>
-      "panel" in coverage
-        ? [
-            {
-              label: key,
-              panel: coverage.panel,
-              debt: "debt" in coverage ? coverage.debt : null,
-            },
-          ]
-        : []
+  ...Object.entries(PANELS).flatMap(([key, coverage]): Array<SweptPanel> =>
+    "panel" in coverage
+      ? [
+          {
+            label: key,
+            panel: coverage.panel,
+            debt: "debt" in coverage ? coverage.debt : null,
+          },
+        ]
+      : []
   ),
   ...PANEL_STAGES.map((panel) => ({ label: panel, panel, debt: null })),
 ]

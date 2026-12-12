@@ -19,6 +19,6 @@
   even though it was never reached by the live suspend flow — tab suspension
   uses the native `chrome.tabs.discard()` API only.
 - Added an explicit Content-Security-Policy (`script-src 'self'; object-src
-'self'`) to all extension pages.
+  'self'`) to all extension pages.
 - No changes to user-facing behavior — discard/resume, the popup, and
   keyboard shortcuts are unchanged from 0.1.0.

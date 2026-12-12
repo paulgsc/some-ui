@@ -162,9 +162,8 @@ afterEach(() => {
 })
 
 async function mount(): Promise<void> {
-  const { KeptOnHome } = await import(
-    "@/components/settings/device-kept-on-home"
-  )
+  const { KeptOnHome } =
+    await import("@/components/settings/device-kept-on-home")
   render(<KeptOnHome />)
   await act(() => Promise.resolve())
 }
@@ -286,9 +285,8 @@ async function rows(): Promise<{
   rows: ReadonlyArray<{ id: string; line: string; mark: unknown }>
   pairing: Pairing
 }> {
-  const { useLaneRows } = await import(
-    "@/components/settings/device-kept-on-home"
-  )
+  const { useLaneRows } =
+    await import("@/components/settings/device-kept-on-home")
   const seen: Array<ReturnType<typeof useLaneRows>> = []
   const Probe = (): null => {
     seen.push(useLaneRows())
@@ -334,9 +332,8 @@ describe("a pull on Settings (PULL3)", () => {
       return useLaneHome(voiceLane)
     }
     const { HomeLanes } = await import("@/components/device-home-glyph")
-    const { KeptOnHome } = await import(
-      "@/components/settings/device-kept-on-home"
-    )
+    const { KeptOnHome } =
+      await import("@/components/settings/device-kept-on-home")
     render(
       <>
         <HomeLanes />

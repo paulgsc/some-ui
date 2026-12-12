@@ -118,15 +118,13 @@ const STEPS: ReadonlyArray<Step> = [
     "clip-missing",
     "settling",
     "something-new",
-  ].map(
-    (reason): Step => ({
-      ...STEP,
-      state: "blocked",
-      reason,
-      items: ["a", "b"],
-      endedAt: 1_795_391_000,
-    })
-  ),
+  ].map((reason): Step => ({
+    ...STEP,
+    state: "blocked",
+    reason,
+    items: ["a", "b"],
+    endedAt: 1_795_391_000,
+  })),
   { ...STEP, state: "blocked", reason: "take-unheard" },
 ]
 

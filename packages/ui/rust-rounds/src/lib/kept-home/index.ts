@@ -77,31 +77,25 @@ export function keptGoing(
           (sent.verdicts ?? []).length === 0 &&
           (sent.opening ?? []).length === 0)
     )
-    .map(
-      (sent): KeptItem => ({
-        kind: "rustWeeks",
-        id: weekSendKey(sent),
-        path: `${week(sent.week)}/sent`,
-        wire: sent,
-      })
-    )
+    .map((sent): KeptItem => ({
+      kind: "rustWeeks",
+      id: weekSendKey(sent),
+      path: `${week(sent.week)}/sent`,
+      wire: sent,
+    }))
   const pastes = pasteStores(storage)
     .pastes.list()
-    .map(
-      ({ week: of, at, text, note }): KeptItem => ({
-        kind: "rustPastes",
-        id: at,
-        path: `${week(of)}/pastes/${encodeURIComponent(at)}`,
-        wire: { at, text, note },
-      })
-    )
-  const sittings = keptLog(storage).sessions.map(
-    (session): KeptItem => ({
-      kind: "roundLog",
-      id: session.id,
-      path: `/rust-round-log/sessions/${encodeURIComponent(session.id)}`,
-      wire: { schema: LOG_SCHEMA, ...session },
-    })
-  )
+    .map(({ week: of, at, text, note }): KeptItem => ({
+      kind: "rustPastes",
+      id: at,
+      path: `${week(of)}/pastes/${encodeURIComponent(at)}`,
+      wire: { at, text, note },
+    }))
+  const sittings = keptLog(storage).sessions.map((session): KeptItem => ({
+    kind: "roundLog",
+    id: session.id,
+    path: `/rust-round-log/sessions/${encodeURIComponent(session.id)}`,
+    wire: { schema: LOG_SCHEMA, ...session },
+  }))
   return [...weeks, ...pastes, ...sittings]
 }

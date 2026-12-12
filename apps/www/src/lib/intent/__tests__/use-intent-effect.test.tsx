@@ -124,8 +124,8 @@ describe("useIntentEffect", () => {
     // mounted between two of them, with no reset() in between.
     const wrapper = queryClientWrapper()
     const onSucceeded = vi.fn()
-    const mutationFn = vi.fn(
-      (_id: string): Promise<void> => Promise.resolve(undefined)
+    const mutationFn = vi.fn((_id: string): Promise<void> =>
+      Promise.resolve(undefined)
     )
 
     const { result } = renderHook(

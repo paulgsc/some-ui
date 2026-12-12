@@ -279,9 +279,8 @@ describe("briefs kept on the phone", () => {
 describe("briefs a build couldn't read", () => {
   it("sends the phone back to read every brief from the first when it opens", async () => {
     const { inMemoryStorage } = await import("@some-ui/core-utils")
-    const { openStored, STORAGE_KEY, writeStored } = await import(
-      "@/lib/jobs/stored"
-    )
+    const { openStored, STORAGE_KEY, writeStored } =
+      await import("@/lib/jobs/stored")
     const storage = inMemoryStorage()
     storage.setItem(
       STORAGE_KEY,

@@ -102,7 +102,7 @@ export function aligned(
   const isTimed = (k: number): boolean =>
     Number.isFinite(span[k]?.startMs ?? Infinity)
   const timed: Array<TimedWord> = []
-  for (let i = 0; i < words.length; ) {
+  for (let i = 0; i < words.length;) {
     const s = span[i]
     const before = timed.at(-1)?.endMs ?? 0
     let j = i + 1

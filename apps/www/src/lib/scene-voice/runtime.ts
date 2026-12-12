@@ -127,17 +127,15 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
   const listed = (
     notes: ReadonlyArray<KeptSceneNote>
   ): ReadonlyArray<PatternTake> =>
-    notes.map(
-      (note): PatternTake => ({
-        id: note.id,
-        answers: NEXT_SCENE,
-        durationMs: note.durationMs,
-        // A note kept before the phone noted when sorts as the oldest.
-        recordedAt: note.at ?? new Date(0).toISOString(),
-        standing: note.standing ?? "current",
-        kept: ports.kept(note.id),
-      })
-    )
+    notes.map((note): PatternTake => ({
+      id: note.id,
+      answers: NEXT_SCENE,
+      durationMs: note.durationMs,
+      // A note kept before the phone noted when sorts as the oldest.
+      recordedAt: note.at ?? new Date(0).toISOString(),
+      standing: note.standing ?? "current",
+      kept: ports.kept(note.id),
+    }))
 
   /** A note home holds may leave the phone once out of the draft, or asked with. */
   const leaves = (note: KeptSceneNote): boolean =>

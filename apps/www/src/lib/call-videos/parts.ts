@@ -56,7 +56,7 @@ export async function bringVideo(
     return true
   }
   if (ports.stopped() || (await ready())) return
-  for (let start = 0; start < total; ) {
+  for (let start = 0; start < total;) {
     const end = Math.min(start + ports.partBytes, total) - 1
     const part = await ports.part(start, end)
     if (ports.stopped()) return

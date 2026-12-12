@@ -23,6 +23,25 @@ const CUSTOM_AT_RULES = [
 // ]
 //
 export default {
+  // CSS that is built, copied or not ours.
+  ignoreFiles: [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/out/**",
+    "**/cjs/**",
+    "**/esm/**",
+    "**/coverage/**",
+    "**/test-results/**",
+    "**/playwright-report/**",
+    "**/.turbo/**",
+    "**/target/**",
+    // Static assets copied as they are.
+    "packages/**/public/**",
+    "extensions/**/public/**",
+    // `cap sync` copies apps/www/dist into the Android project.
+    "apps/mobile/android/**",
+  ],
   extends: ["stylelint-config-standard"],
   plugins: ["stylelint-order"],
   rules: {

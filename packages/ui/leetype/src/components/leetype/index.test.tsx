@@ -171,24 +171,21 @@ describe("Leetype", () => {
     // A window whose verdict the test turns, telling those listening.
     let mobile = true
     const listeners = new Set<EventListenerOrEventListenerObject>()
-    vi.stubGlobal(
-      "matchMedia",
-      (query: string): MediaQueryList => ({
-        get matches(): boolean {
-          return mobile
-        },
-        media: query,
-        onchange: null,
-        addEventListener: (
-          _type: string,
-          listener: EventListenerOrEventListenerObject
-        ): void => void listeners.add(listener),
-        removeEventListener: (): void => {},
-        addListener: (): void => {},
-        removeListener: (): void => {},
-        dispatchEvent: (): boolean => false,
-      })
-    )
+    vi.stubGlobal("matchMedia", (query: string): MediaQueryList => ({
+      get matches(): boolean {
+        return mobile
+      },
+      media: query,
+      onchange: null,
+      addEventListener: (
+        _type: string,
+        listener: EventListenerOrEventListenerObject
+      ): void => void listeners.add(listener),
+      removeEventListener: (): void => {},
+      addListener: (): void => {},
+      removeListener: (): void => {},
+      dispatchEvent: (): boolean => false,
+    }))
     const raw = SessionFileSchema.parse(AB_FIXTURES[1]?.raw)
     const store = {
       list: vi.fn(() =>

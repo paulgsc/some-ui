@@ -129,8 +129,8 @@ function violationsOf(
 /** The JSON objects in a reply; an array of them counts as each of them. */
 function objectsIn(reply: string): Array<Record<string, unknown>> {
   return jsonValues(reply)
-    .flatMap(
-      (value): Array<unknown> => (Array.isArray(value) ? value : [value])
+    .flatMap((value): Array<unknown> =>
+      Array.isArray(value) ? value : [value]
     )
     .filter(isRecord)
 }

@@ -51,9 +51,8 @@ describe("AppProviders: StudyNudgeWatcher waits for the authority to be decided"
   let AppProvidersUnderTest: (props: { children: ReactNode }) => JSX.Element
 
   it("is skipped while undecided, and runs for the device and for the account", async () => {
-    ;({ AppProviders: AppProvidersUnderTest } = await import(
-      "@/providers/index"
-    ))
+    ;({ AppProviders: AppProvidersUnderTest } =
+      await import("@/providers/index"))
 
     kind = "pending"
     const { rerender } = render(tree())

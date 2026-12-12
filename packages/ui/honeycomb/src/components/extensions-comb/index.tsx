@@ -875,26 +875,24 @@ function indexLevel(
 ): Level {
   const peeked = peek === null ? null : (EXTENSIONS[peek] ?? null)
 
-  const tools = EXTENSIONS.map(
-    (ext, i): CellSpec => ({
-      key: `index-${ext.id}`,
-      honey: ext.level,
-      beacon: ext.level >= 0.999,
-      label: ext.name,
-      onActivate: () => onPick(i),
-      onPeek: (on) => onPeek(on ? i : null),
-      art: () => (
-        <>
-          <Glyph
-            icon={EMBLEM_ICON[ext.emblem]}
-            size={56}
-            className="xcomb-emblem"
-          />
-          <Label text={ext.name} y={50} className="xcomb-name" />
-        </>
-      ),
-    })
-  )
+  const tools = EXTENSIONS.map((ext, i): CellSpec => ({
+    key: `index-${ext.id}`,
+    honey: ext.level,
+    beacon: ext.level >= 0.999,
+    label: ext.name,
+    onActivate: () => onPick(i),
+    onPeek: (on) => onPeek(on ? i : null),
+    art: () => (
+      <>
+        <Glyph
+          icon={EMBLEM_ICON[ext.emblem]}
+          size={56}
+          className="xcomb-emblem"
+        />
+        <Label text={ext.name} y={50} className="xcomb-name" />
+      </>
+    ),
+  }))
   const ring = [0, 1, 2, 3, 4, 5].map(
     (slot): CellSpec =>
       tools[slot] ?? { key: `index-ghost-${slot}`, ghost: true }
@@ -1047,23 +1045,21 @@ function facetLevel(
 
   const atoms: Array<CellSpec> =
     facet === "stage"
-      ? STAGE_ORDER.map(
-          (step: Stage, k: number): CellSpec => ({
-            key: `facet-stage-${step}`,
-            // A step reached is a full cell; one not yet reached is an
-            // empty one, not a faded full one — a faded honey still reads
-            // as honey, and the whole register is the difference.
-            honey: k <= reached ? 1 : 0,
-            describe: `${STAGE_LABEL[step]}${k <= reached ? ", reached" : ", not yet"}`,
-            art: () => (
-              <Label
-                text={STAGE_LABEL[step]}
-                y={0}
-                className={k > reached ? "xcomb-muted" : undefined}
-              />
-            ),
-          })
-        )
+      ? STAGE_ORDER.map((step: Stage, k: number): CellSpec => ({
+          key: `facet-stage-${step}`,
+          // A step reached is a full cell; one not yet reached is an
+          // empty one, not a faded full one — a faded honey still reads
+          // as honey, and the whole register is the difference.
+          honey: k <= reached ? 1 : 0,
+          describe: `${STAGE_LABEL[step]}${k <= reached ? ", reached" : ", not yet"}`,
+          art: () => (
+            <Label
+              text={STAGE_LABEL[step]}
+              y={0}
+              className={k > reached ? "xcomb-muted" : undefined}
+            />
+          ),
+        }))
       : [
           // First, this tool's own network answer; then what all five share.
           {
@@ -1075,23 +1071,21 @@ function facetLevel(
             ...atom,
             icon: PRIVACY_ICON[k] ?? UserX,
           })),
-        ].map(
-          (atom): CellSpec => ({
-            key: `facet-privacy-${atom.id}`,
-            describe: atom.label,
-            art: () => (
-              <>
-                <Glyph
-                  icon={atom.icon}
-                  size={50}
-                  y={-16}
-                  className="xcomb-accent"
-                />
-                <Label text={atom.label} y={44} className="xcomb-muted" />
-              </>
-            ),
-          })
-        )
+        ].map((atom): CellSpec => ({
+          key: `facet-privacy-${atom.id}`,
+          describe: atom.label,
+          art: () => (
+            <>
+              <Glyph
+                icon={atom.icon}
+                size={50}
+                y={-16}
+                className="xcomb-accent"
+              />
+              <Label text={atom.label} y={44} className="xcomb-muted" />
+            </>
+          ),
+        }))
 
   const ring = [0, 1, 2, 3, 4].map((slot) => atoms[slot] ?? ghost(slot))
   ring.push(backCell(`facet-${facet}-back`, "Back", LABEL.back, onUp))

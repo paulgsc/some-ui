@@ -50,9 +50,8 @@ vi.mock("sonner", () => ({
   ),
 }))
 
-const { SessionComposer } = await import(
-  "@/components/composer/session-composer"
-)
+const { SessionComposer } =
+  await import("@/components/composer/session-composer")
 
 type FetchCall = { method: string; url: string; body: unknown }
 

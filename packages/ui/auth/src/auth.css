@@ -6,7 +6,8 @@
 }
 
 .some-ui-auth-page__aside {
-  background: radial-gradient(
+  background:
+    radial-gradient(
       circle at 100% 0%,
       color-mix(in oklch, var(--primary) 16%, transparent),
       transparent 48%

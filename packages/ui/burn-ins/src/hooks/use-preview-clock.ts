@@ -14,8 +14,8 @@ export type PreviewClock = ClockSnapshot &
  * `initialAtMs` is read once, where the page opens.
  */
 export function usePreviewClock(initialAtMs = 0): PreviewClock {
-  const [clock] = useState(
-    (): Clock => createClock(browserClockPorts, initialAtMs)
+  const [clock] = useState((): Clock =>
+    createClock(browserClockPorts, initialAtMs)
   )
   useEffect(() => (): void => clock.pause(), [clock])
   const snapshot = useSyncExternalStore(clock.subscribe, clock.getSnapshot)

@@ -23,8 +23,8 @@ afterEach(() => {
 
 describe("askWhileBusy", () => {
   it("ends busy once the link stayed busy for every try", async () => {
-    const ask = vi.fn(
-      (): Promise<Answered | NotAnswered> => Promise.resolve({ kind: "busy" })
+    const ask = vi.fn((): Promise<Answered | NotAnswered> =>
+      Promise.resolve({ kind: "busy" })
     )
     const ended = askWhileBusy(ask)
     await vi.runAllTimersAsync()

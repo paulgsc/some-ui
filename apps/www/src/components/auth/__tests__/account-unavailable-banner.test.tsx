@@ -29,9 +29,8 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }))
 
-const { AccountUnavailableBanner } = await import(
-  "@/components/auth/account-unavailable-banner"
-)
+const { AccountUnavailableBanner } =
+  await import("@/components/auth/account-unavailable-banner")
 
 beforeEach(() => {
   window.localStorage.clear()

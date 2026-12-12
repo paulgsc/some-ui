@@ -275,16 +275,14 @@ const StepSchema = z
     reason: z.string().min(1).max(64).optional().catch(undefined),
     items: z.array(z.string().min(1)).optional().catch(undefined),
   })
-  .transform(
-    (step): Step => ({
-      state: step.state,
-      askedAt: step.askedAt,
-      startedAt: step.startedAt,
-      endedAt: step.endedAt,
-      reason: step.reason ?? null,
-      items: step.items ?? [],
-    })
-  )
+  .transform((step): Step => ({
+    state: step.state,
+    askedAt: step.askedAt,
+    startedAt: step.startedAt,
+    endedAt: step.endedAt,
+    reason: step.reason ?? null,
+    items: step.items ?? [],
+  }))
 
 /** Home's answer to a run again, as the screen means it. */
 export type AgainAnswer =

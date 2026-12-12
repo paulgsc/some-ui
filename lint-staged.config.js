@@ -124,7 +124,11 @@ function buildTscCommands(files) {
 const config = {
   "**/*.{js,mjs,ts,tsx}": buildEslintCommands,
   "**/*.{ts,tsx}": buildTscCommands,
-  "**/*.{js,mjs,ts,tsx,md,mdx,json,yml,css}": ["prettier --write"],
+  // Oxfmt skips what .oxfmtrc.jsonc ignores even when handed the path, and
+  // the flag keeps a commit of only ignored files from failing.
+  "**/*.{js,mjs,cjs,ts,mts,cts,tsx,md,mdx,json,jsonc,yml,yaml,css,html}": [
+    "oxfmt --no-error-on-unmatched-pattern",
+  ],
 
   "**/*.css": ["stylelint --allow-empty-input"],
 }

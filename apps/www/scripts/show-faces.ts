@@ -243,11 +243,10 @@ function apkPictures(bundle: string): ReadonlyArray<Picture> {
   // (it failed) has none, and each of its routes is then a warning below.
   if (records.length === 0 && existsSync(manifest))
     throw new Error(`${bundle} has no snips`)
-  return records.flatMap(
-    (snip): ReadonlyArray<Picture> =>
-      snip.surface === "apk"
-        ? [{ route: snip.route, build: snip.build, name: snip.image.name }]
-        : []
+  return records.flatMap((snip): ReadonlyArray<Picture> =>
+    snip.surface === "apk"
+      ? [{ route: snip.route, build: snip.build, name: snip.image.name }]
+      : []
   )
 }
 

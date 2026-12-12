@@ -235,23 +235,22 @@ const SPEAKER = { tb: "tin", sp: "sparrow" } as const
  * the words the script shows for it (`shown`) as its transcript.
  */
 function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
-  const out = turns.map(
-    (t): ConversationTurn =>
-      t.who === "mo"
-        ? {
-            id: id(t.n),
-            speaker: "mochi",
-            voice: "owner",
-            take: t.take,
-            span: { fromMs: t.fromMs, toMs: t.toMs },
-            ...(t.shown === undefined ? {} : { transcript: t.shown }),
-          }
-        : {
-            id: id(t.n),
-            speaker: SPEAKER[t.who],
-            voice: "kokoro",
-            said: t.said,
-          }
+  const out = turns.map((t): ConversationTurn =>
+    t.who === "mo"
+      ? {
+          id: id(t.n),
+          speaker: "mochi",
+          voice: "owner",
+          take: t.take,
+          span: { fromMs: t.fromMs, toMs: t.toMs },
+          ...(t.shown === undefined ? {} : { transcript: t.shown }),
+        }
+      : {
+          id: id(t.n),
+          speaker: SPEAKER[t.who],
+          voice: "kokoro",
+          said: t.said,
+        }
   )
   return { n: 1, speakers: [...SPEAKERS], turns: out, answers: [] }
 }

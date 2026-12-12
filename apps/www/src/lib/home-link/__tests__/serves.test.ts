@@ -292,9 +292,8 @@ describe("what waits on home's answer hears it (RR24, C681)", () => {
       askCompat: (): Promise<CompatAsked> =>
         Promise.resolve(answer({ supported: true })),
     }))
-    const { onServes, servesNow, servesRun } = await import(
-      "@/lib/home-link/serves-now"
-    )
+    const { onServes, servesNow, servesRun } =
+      await import("@/lib/home-link/serves-now")
     const heard = vi.fn()
     const stop = onServes(heard)
     expect(servesNow()).toBeNull()

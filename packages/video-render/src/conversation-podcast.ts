@@ -121,9 +121,7 @@ export type PodcastPlan = {
 }
 
 /** A Kokoro speaker's voice: its own, or the policy's. */
-const kokoroVoiceOf = (
-  speaker: ConversationSpeaker | undefined
-): KokoroVoice =>
+const kokoroVoiceOf = (speaker: ConversationSpeaker | undefined): KokoroVoice =>
   speaker?.voice.kind === "kokoro" && speaker.voice.id !== undefined
     ? speaker.voice.id
     : PODCAST_POLICY.kokoroVoice

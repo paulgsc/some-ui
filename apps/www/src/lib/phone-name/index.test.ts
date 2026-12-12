@@ -40,15 +40,7 @@ describe("a typed name for this phone", () => {
         kind: "refused",
       })
     }
-    for (const hidden of [
-      "a​b",
-      "a‮b",
-      "a⁦b",
-      "a‏b",
-      "a\nb",
-      "a b",
-      "a\u0007b",
-    ]) {
+    for (const hidden of ["a​b", "a‮b", "a⁦b", "a‏b", "a\nb", "a b", "a\u0007b"]) {
       expect(typedName(hidden)).toEqual({ kind: "refused" })
     }
   })

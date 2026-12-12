@@ -24,7 +24,7 @@ Today the game tests exactly one relation: **see a single Hangul jamo → type i
 romaja/QWERTY key.** That single assumption is baked into every layer:
 
 - `ActiveReveal` (`src/internal/types.rs`) is `{ hangul, expected_key,
-revealed_at_ms, cell_id }`. The _prompt_ is implicitly the `hangul` glyph
+  revealed_at_ms, cell_id }`. The _prompt_ is implicitly the `hangul` glyph
   rendered as text; the _answer_ is a single short `expected_key` QWERTY token
   derived by `spawning::hangul_to_qwerty`.
 - `GameMode::get_next_character()` (`src/internal/game_modes.rs`) yields a single

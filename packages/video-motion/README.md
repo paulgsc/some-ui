@@ -65,7 +65,7 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
     and a panel (on a row, one of its own) that draws "no data" fails it. Grafana's own Inter
     is given to every page before its scripts run, and every pixel is drawn on the CPU, so
     the same telemetry gives the same bytes. `scripts/dashboards-on-sample.sh <server
-checkout> <out>` builds that Grafana on any machine with docker: paulgsc/server's jsonnet
+    checkout> <out>` builds that Grafana on any machine with docker: paulgsc/server's jsonnet
     compiled by the dashboard-builder image its release pins, a Prometheus loaded with one
     made-up week (`src/walk/dashboard-telemetry.ts`, written by `motion dashboards-sample`),
     both images pinned by the same release. It then walks `home-server` (each grouping's two

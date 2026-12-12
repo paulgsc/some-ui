@@ -100,9 +100,8 @@ describe("bootDeviceBackend", () => {
   it("installs the native log at boot, before any request opens the database", async () => {
     vi.stubEnv("VITE_DEVICE_BACKEND", "true")
     vi.stubGlobal("window", { location: new URL("https://localhost/") })
-    vi.stubGlobal(
-      "fetch",
-      (): Promise<Response> => Promise.reject(new Error("unused"))
+    vi.stubGlobal("fetch", (): Promise<Response> =>
+      Promise.reject(new Error("unused"))
     )
     const { bootDeviceBackend } = await boot()
     bootDeviceBackend()

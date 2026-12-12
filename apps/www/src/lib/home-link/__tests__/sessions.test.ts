@@ -56,9 +56,11 @@ type Phone = {
   receipt: KeyedStorage | null
 }
 
-const phone = vi.hoisted(
-  (): Phone => ({ sessions: [], send: null, receipt: null })
-)
+const phone = vi.hoisted((): Phone => ({
+  sessions: [],
+  send: null,
+  receipt: null,
+}))
 
 vi.mock("@/lib/home-link/index", () => ({
   homeLink: (): {

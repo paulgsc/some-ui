@@ -15,6 +15,7 @@
  * without writing — the freshness half of `scripts/check-proposition-
  * citations.ts`, which CI runs as part of `lint:corpus`.
  */
+import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { formatGeneratedModule } from "@leetype/lib/leetype/proposition-register/format-generated-module"
@@ -30,7 +31,6 @@ import {
   assertNoRegisteredIdWasRemoved,
   idsInGeneratedFile,
 } from "@leetype/lib/leetype/proposition-register/registry-integrity"
-import * as prettier from "prettier"
 
 import {
   CANON_RELATIVE_PATH,
@@ -38,16 +38,16 @@ import {
   repoRoot,
 } from "./proposition-register-paths"
 
-async function formatForOutput(
+/** The module as `pnpm format:write` would write it. */
+function formatForOutput(
   root: string,
   entries: ReadonlyArray<PropositionRegisterEntry>,
   rules: ReadonlyArray<RuleRegisterEntry>
-): Promise<string> {
+): string {
   const outPath = path.join(root, GENERATED_RELATIVE_PATH)
-  const config = await prettier.resolveConfig(outPath)
-  return prettier.format(formatGeneratedModule(entries, rules), {
-    ...config,
-    filepath: outPath,
+  return execFileSync("oxfmt", [`--stdin-filepath=${outPath}`], {
+    input: formatGeneratedModule(entries, rules),
+    encoding: "utf8",
   })
 }
 
@@ -55,15 +55,15 @@ async function formatForOutput(
  * Parses the real canon, checks it against whatever `generated.ts` is
  * currently committed (refusing to silently drop a previously-registered
  * id), and formats the result through this
- * repo's own Prettier config. Shared by `regenerate` below and `main`, so
+ * repo's own formatter. Shared by `regenerate` below and `main`, so
  * both the freshness check (`check-proposition-citations.ts`) and an
  * actual write go through the same integrity guard.
  */
-async function generateFromCanon(root: string): Promise<{
+function generateFromCanon(root: string): {
   entries: ReadonlyArray<PropositionRegisterEntry>
   rules: ReadonlyArray<RuleRegisterEntry>
   contents: string
-}> {
+} {
   const canonSource = readFileSync(path.join(root, CANON_RELATIVE_PATH), "utf8")
   const entries = parsePropositionRegister(canonSource)
   const rules = parseRuleRegisters(canonSource)
@@ -77,7 +77,7 @@ async function generateFromCanon(root: string): Promise<{
     ...rules,
   ])
 
-  const contents = await formatForOutput(root, entries, rules)
+  const contents = formatForOutput(root, entries, rules)
   return { entries, rules, contents }
 }
 
@@ -85,15 +85,15 @@ async function generateFromCanon(root: string): Promise<{
  * The freshly-generated file contents — shared with `check-proposition-
  * citations.ts` so both scripts agree on what "fresh" means.
  */
-export async function regenerate(root: string): Promise<string> {
-  return (await generateFromCanon(root)).contents
+export function regenerate(root: string): string {
+  return generateFromCanon(root).contents
 }
 
-async function main(): Promise<void> {
+function main(): void {
   const checkOnly = process.argv.includes("--check")
   const root = repoRoot()
   const outPath = path.join(root, GENERATED_RELATIVE_PATH)
-  const { entries, rules, contents: generated } = await generateFromCanon(root)
+  const { entries, rules, contents: generated } = generateFromCanon(root)
 
   if (checkOnly) {
     const current = existsSync(outPath) ? readFileSync(outPath, "utf8") : ""
@@ -118,5 +118,5 @@ async function main(): Promise<void> {
 // without also running this file's CLI (write/--check) behavior.
 const invokedPath = process.argv[1]
 if (invokedPath !== undefined && import.meta.url === `file://${invokedPath}`) {
-  await main()
+  main()
 }

@@ -296,9 +296,10 @@ function everyLine(): Array<string> {
     { kind: "full", max: 5 },
   ]
   const said: Array<TakeSaid> = [
-    ...ENDINGS.map(
-      (ending): TakeSaid => ({ kind: "ended", ended: ended(ending) })
-    ),
+    ...ENDINGS.map((ending): TakeSaid => ({
+      kind: "ended",
+      ended: ended(ending),
+    })),
     { kind: "setAside", place: "phone" },
     { kind: "setAside", place: "going" },
     { kind: "setAside", place: "home" },

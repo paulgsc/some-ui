@@ -119,18 +119,15 @@ export const AphLog = ({
   const [refused, setRefused] = useState(false)
   const days = loggableDays(settings, today)
 
-  const [raw, dispatch] = useReducer(
-    stepDraft,
-    undefined,
-    (): Draft =>
-      newDraft(
-        initialSide,
-        null,
-        initialTarget,
-        initialDay !== null && DAY.test(initialDay) && initialDay < today
-          ? initialDay
-          : null
-      )
+  const [raw, dispatch] = useReducer(stepDraft, undefined, (): Draft =>
+    newDraft(
+      initialSide,
+      null,
+      initialTarget,
+      initialDay !== null && DAY.test(initialDay) && initialDay < today
+        ? initialDay
+        : null
+    )
   )
   // The checkpoint follows the clock, and the target the waiting list,
   // until I pick one (`atTime`).

@@ -135,9 +135,8 @@ async function writeAndShare(dir: string, title: string, files: Files): Shared {
     port: PORT,
     deadlineMs: WRITE_DEADLINE_MS,
     start: async (): Promise<Array<string>> => {
-      const { Directory, Encoding, Filesystem } = await import(
-        "@capacitor/filesystem"
-      )
+      const { Directory, Encoding, Filesystem } =
+        await import("@capacitor/filesystem")
       // Ignored: no folder from an earlier share is the usual case; writing
       // the files below fails in its own words if the folder is unusable.
       await Filesystem.rmdir({

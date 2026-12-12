@@ -498,7 +498,7 @@ mechanize eventually — write your own instance against each one, and treat
   reviewed and merged, a generated exercise and a hand-authored one are the
   same thing.
 - Run, before opening a PR: `CI=true pnpm --filter @some-ui/leetype test`,
-  `pnpm --filter @some-ui/leetype exec tsc --noEmit`, `lint:js`, `prettier`,
+  `pnpm --filter @some-ui/leetype exec tsc --noEmit`, `lint:js`, root `pnpm format`,
   `lint:corpus`, `knip`.
 
 ---

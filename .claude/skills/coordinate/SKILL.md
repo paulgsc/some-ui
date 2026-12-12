@@ -158,7 +158,7 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 
 - **Settle on the branch.** A branch has its fresh-context review, every fix, and its local
   checks (CLAUDE.md "Pre-commit verification"; server's fmt, clippy ratchet, tests, `sqlx
-prepare`) before it reaches a PR. Once it is a draft PR, Codex reviews it there (above,
+  prepare`) before it reaches a PR. Once it is a draft PR, Codex reviews it there (above,
   "Review before CI"); any other review after that is for the merge delta only.
 - **Every commit is reviewed before it is bucketed** (owner, Nov 22: "it has to pass the
   reviews"). A commit added after a branch's review (a fix, a hand-resolved merge of `main`, the

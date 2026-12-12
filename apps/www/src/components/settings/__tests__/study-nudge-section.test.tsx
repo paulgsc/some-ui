@@ -58,9 +58,8 @@ vi.mock(
   }
 )
 
-const { StudyNudgeSection } = await import(
-  "@/components/settings/study-nudge-section"
-)
+const { StudyNudgeSection } =
+  await import("@/components/settings/study-nudge-section")
 
 function renderSection(enabled: boolean): {
   onChange: ReturnType<typeof vi.fn>

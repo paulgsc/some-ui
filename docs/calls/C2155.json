@@ -1,0 +1,15 @@
+{
+  "id": "C2155",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": ["some-ui:.oxfmtrc.jsonc"],
+  "chose": "Oxfmt sorts imports with partitionByNewline on and sortSideEffects off, so a side-effect import (import \"./index.css\") never moves across a blank line, as @ianvs never moved one; the price is that Oxfmt no longer adds the blank line between the package, @/ and relative blocks, since it refuses per-group newlinesBetween markers beside partitionByNewline. It keeps the ones already written.",
+  "options": [
+    "partitionByNewline, with no per-group blank lines (side-effect imports stay put across a blank line)",
+    "per-group newlinesBetween markers as @ianvs had, letting side-effect imports join the sorted groups (moves import \"./index.css\" in apps/www/src/main.tsx, which changes CSS order)",
+    "turn sortImports off and keep the order by hand"
+  ],
+  "gray": "Oxfmt has no option that pins a side-effect import in place: even with sortSideEffects off it groups them, so the only pin is a partition. Choosing it trades the automatic blank lines between import blocks for CSS and setup order that cannot move, and a side-effect import written with no blank line beside it can still move within its run of lines.",
+  "undo": "In .oxfmtrc.jsonc, drop partitionByNewline and put { \"newlinesBetween\": true } markers between the package, @/ and relative groups, then run pnpm format:write and check every moved side-effect import by hand.",
+  "refs": ["#3854"]
+}

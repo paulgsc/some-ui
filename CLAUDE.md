@@ -107,8 +107,8 @@ mandates.
 ## Pre-commit verification (Claude Code Remote)
 
 `.husky/pre-commit` skips its `lint-staged` step when `CLAUDE_CODE_REMOTE=true` — for a
-commit spanning many workspaces, running per-package `eslint`, `tsc --noEmit`, and
-`prettier` there routinely exceeds this sandbox's command timeout, which hangs the
+commit spanning many workspaces, running per-package `eslint` and `tsc --noEmit` there
+routinely exceeds this sandbox's command timeout, which hangs the
 commit rather than failing it cleanly. `commit-msg` (commitlint and the Change-Kind check) still
 runs regardless.
 
@@ -119,7 +119,7 @@ commit past it:
 
 - `eslint --fix` (or at minimum a clean `eslint`) for every touched package
 - `tsc --noEmit` (project-aware typecheck) for every touched package
-- `prettier --check` (or `--write`) over touched files
+- `pnpm format` (Oxfmt, the whole repo in about a second; `pnpm format:write` fixes it)
 - `stylelint --allow-empty-input` over any touched `**/*.css` files
 
 Skipping this because the hook stayed quiet is not an option — the hook staying quiet in
@@ -852,7 +852,7 @@ never "sounds like good practice."
   declaring it), so `npx turbo run typecheck --filter=<pkg>` builds what it needs first
   (#1454). Anything run _outside_ turbo — `pnpm --filter <pkg> exec tsc --noEmit`, `vitest`,
   an extension's e2e — still needs the dependencies built: `npx turbo run build
---filter="www^..." --continue` (the `--continue` matters: without it, one unrelated package's
+  --filter="www^..." --continue` (the `--continue` matters: without it, one unrelated package's
   build failure aborts the whole graph, and `tsc --noEmit` then reports a wall of `Cannot find
   module '@some-ui/...'` errors that look real but just mean "never built"). Scope
   `tsc`/`vitest` to the package you're in (`pnpm exec vitest run <path>`), not the repo root.
@@ -925,10 +925,10 @@ never "sounds like good practice."
   warnings stay report-only) first appears after merge and approval, on a green PR. Build it here before
   pushing any change under `apps/mobile/android`: dl.google.com is reachable, so unzip
   Google's `commandlinetools` into the scratchpad, `sdkmanager --sdk_root=<dir>
-"platforms;android-36" "build-tools;36.0.0"`, then `pnpm exec cap sync android` from
+  "platforms;android-36" "build-tools;36.0.0"`, then `pnpm exec cap sync android` from
   `apps/mobile` (it generates the gitignored `capacitor-cordova-android-plugins/`, without
   which Gradle fails to configure) and `ANDROID_HOME=<dir> ./gradlew :app:lintRelease
-:app:assembleRelease`. Maven Central can answer 429 mid-download; that is rate limiting,
+  :app:assembleRelease`. Maven Central can answer 429 mid-download; that is rate limiting,
   so retry. Separately, vitest and every www Playwright suite but one run the `lan`, `pages`
   or `snips` build profile; the one is the ui-fit phone page (`build:fit-phone`), built under
   `mobile`, which mounts chosen screens as fixtures (`tests/ui-fit/phone-page/fixtures.tsx`),
@@ -955,7 +955,7 @@ never "sounds like good practice."
   embedded-NUL or other binary corruption that no lint, typecheck, or test will catch.
 - **The `some-censor` e2e suite needs an env var whose absence sends you somewhere that does
   not exist here.** Without it every spec fails in ~3 ms with `[BOYO]
-PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH is not set`, and the error's own remedy is "enter the
+  PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH is not set`, and the error's own remedy is "enter the
   playwright nix shell: `nix develop .#playwright`" — which is not available in this sandbox, so
   following it is a dead end. The browser is already installed; point at it:
   `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome`
@@ -970,12 +970,12 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH is not set`, and the error's own remedy is "
   `@playwright/test`) before the workspace's own `node_modules/.bin/playwright` — the
   script's own `exec playwright test "$@"` has no reason to prefer one over the other, and
   PATH order picks the global one. The result is `Error: Playwright Test did not expect
-test.describe() to be called here`, thrown from the _first_ `test.describe()` in whichever
+  test.describe() to be called here`, thrown from the _first_ `test.describe()` in whichever
   spec runs first — reads exactly like a real code/config bug (and the error's own listed
   causes don't mention PATH at all), for every spec in the suite, not just a new one you just
   added. Prepend the workspace root before invoking: `PATH="$(git rev-parse
---show-toplevel)/node_modules/.bin:$PATH" bash extensions/some-filter/scripts/claude-e2e.sh
-<args>`.
+  --show-toplevel)/node_modules/.bin:$PATH" bash extensions/some-filter/scripts/claude-e2e.sh
+  <args>`.
 - **A cancelled `Extension CI` run reads as a fully green PR — including from
   `get_check_runs` on the correct head.** Your own next push cancels the in-flight run for the
   same PR via its concurrency group, and a cancelled run contributes **no check runs at all**.

@@ -22,9 +22,8 @@ const plugin = vi.hoisted(() => ({
   schedule: vi.fn(() => Promise.resolve({ notifications: [] })),
   checkPermissions: vi.fn(() => Promise.resolve({ display: "granted" })),
   registerActionTypes: vi.fn(() => Promise.resolve()),
-  getPending: vi.fn(
-    (): Promise<{ notifications: Array<{ id: number }> }> =>
-      Promise.resolve({ notifications: [] })
+  getPending: vi.fn((): Promise<{ notifications: Array<{ id: number }> }> =>
+    Promise.resolve({ notifications: [] })
   ),
 }))
 vi.mock("@capacitor/local-notifications", () => ({

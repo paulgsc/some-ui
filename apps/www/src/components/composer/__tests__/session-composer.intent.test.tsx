@@ -33,9 +33,8 @@ vi.mock(
   }
 )
 
-const { SessionComposer } = await import(
-  "@/components/composer/session-composer"
-)
+const { SessionComposer } =
+  await import("@/components/composer/session-composer")
 
 const SAVE_AND_PLAY = /save.*play/i
 const SAVE_AS_DRAFT = /save as draft/i
