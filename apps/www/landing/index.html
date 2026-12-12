@@ -1647,21 +1647,31 @@
         }
         .story-cube-pagination {
           position: relative;
-          min-height: 22px;
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           justify-content: center;
-          gap: 0.45rem;
           margin-top: 0.35rem;
         }
         .story-cube-dot {
-          display: inline-block;
+          display: grid;
+          place-items: center;
+          width: 44px;
+          height: 44px;
+          padding: 0;
+          border: 0;
+          border-radius: 8px;
+          background: transparent;
+          cursor: pointer;
+        }
+        .story-cube-dot::after {
+          content: "";
           width: 0.52rem;
           height: 0.52rem;
           border-radius: 50%;
           border: 1px solid var(--muted);
         }
-        .story-cube-dot[data-current] {
+        .story-cube-dot[aria-current="step"]::after {
           background: var(--accent);
           border-color: var(--accent);
         }

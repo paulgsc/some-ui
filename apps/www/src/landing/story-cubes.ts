@@ -37,17 +37,23 @@ export function storyCubes(page: Document = document): void {
       cube.setAttribute("role", "group")
       cube.setAttribute(
         "aria-label",
-        "Story steps. Swipe left or right, or use the arrow keys."
+        "Story steps. Swipe, use the arrow keys, or select a step below."
       )
       cube.tabIndex = 0
       first.before(cube)
       cube.append(...faces)
       const pagination = page.createElement("div")
       pagination.className = "story-cube-pagination"
-      const dots = faces.map(() => {
-        const dot = page.createElement("span")
+      pagination.setAttribute("role", "group")
+      pagination.setAttribute("aria-label", "Choose a story step")
+      const dots = faces.map((_, index) => {
+        const dot = page.createElement("button")
+        dot.type = "button"
         dot.className = "story-cube-dot"
-        dot.setAttribute("aria-hidden", "true")
+        dot.setAttribute(
+          "aria-label",
+          `Step ${String(index + 1)} of ${String(faces.length)}`
+        )
         return dot
       })
       const status = page.createElement("span")
@@ -88,8 +94,10 @@ export function storyCubes(page: Document = document): void {
         )
       }
       const caption = (at: number): void => {
-        for (const [index, dot] of dots.entries())
-          dot.toggleAttribute("data-current", index === at)
+        for (const [index, dot] of dots.entries()) {
+          if (index === at) dot.setAttribute("aria-current", "step")
+          else dot.removeAttribute("aria-current")
+        }
         status.textContent = `Step ${String(at + 1)} of ${String(faces.length)}`
       }
       const landed = (at: number): void => {
@@ -162,13 +170,17 @@ export function storyCubes(page: Document = document): void {
               if (entries.some((entry) => !entry.isIntersecting)) stopVideo()
             })
       observer?.observe(cube)
-      cube.addEventListener("keydown", (event) => {
+      for (const [index, dot] of dots.entries())
+        dot.addEventListener("click", () => run({ type: "goto", at: index }))
+      const arrow = (event: KeyboardEvent): void => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
           return
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
         event.preventDefault()
         turn(event.key === "ArrowRight" ? "next" : "prev")
-      })
+      }
+      cube.addEventListener("keydown", arrow)
+      pagination.addEventListener("keydown", arrow)
       draw(view.performance.now())
       caption(0)
       detach.push(() => {
