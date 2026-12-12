@@ -42,7 +42,6 @@ const NOTHING: Happened = {
   checkIns: [],
   skips: [],
   dropped: [],
-  sensedHome: [],
 }
 
 export function world(

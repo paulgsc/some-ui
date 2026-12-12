@@ -14,9 +14,10 @@ import { usePager } from "@some-ui/shared"
 import { Clock } from "lucide-react"
 
 import type { Window } from "@/lib/clock/dial"
+import { handOf } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import type { Mode, Task } from "@/lib/clock/modes"
-import { hueOf, isTask, ringOf } from "@/lib/clock/modes"
+import { around, hueOf, isTask, ringOf } from "@/lib/clock/modes"
 import type { Minute } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import {
@@ -56,8 +57,7 @@ export const RingFace = ({
     canPrev: n > 1,
     canNext: n > 1,
     onPage: (to) => {
-      const next = ring.at((at + (to === "next" ? 1 : n - 1)) % n)
-      if (next !== undefined) onTurn(next)
+      onTurn(around(ring, marked, to === "next" ? 1 : -1))
     },
   })
   return (
@@ -150,11 +150,17 @@ function windowSpan(w: Window, now: Minute): readonly [Minute, Minute] {
   }
 }
 
-const hand = (w: Window): Minute => (w.case === "closed" ? w.end : w.hand)
-
 /** The task a kept stretch was dialled as, if it was. */
 export const dialledAs = (k: Kept): Task | null =>
   k.held.src === "said" ? (k.held.checkIn.mode ?? null) : null
+
+/** What a kept stretch was, in words. */
+export function whatOf(k: Kept): string {
+  if (k.held.src === "practice")
+    return CLOCK_WORDS.practice(k.held.recorded.practice)
+  const as = dialledAs(k)
+  return as === null ? CLOCK_WORDS.kind(k.held.checkIn.kind) : W.mode(as)
+}
 
 export const TimeFace = ({
   task,
@@ -177,9 +183,8 @@ export const TimeFace = ({
   onHub: () => void
 }): JSX.Element => {
   const face = useRef<HTMLDivElement>(null)
-  const start = bandStart(hand(w), now)
+  const start = bandStart(handOf(w), now)
   const end = start + FACE_MINUTES
-  // The handlers as last rendered, read by the runtime at each touch.
   const turned = useEffectEvent((m: number): void => onTurn(m))
   const settled = useEffectEvent((): void => onSettle())
   const tapped = useEffectEvent((angle: number): void =>
@@ -253,7 +258,7 @@ export const TimeFace = ({
             />
           )}
           <path
-            d={`M ${String(C)} ${String(C)} L ${at(hand(w), 88)}`}
+            d={`M ${String(C)} ${String(C)} L ${at(handOf(w), 88)}`}
             className="stroke-foreground"
             strokeWidth={3}
             strokeLinecap="round"

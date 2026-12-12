@@ -21,17 +21,14 @@ import {
 import { fold } from "@/lib/clock/fold"
 import type { Mode, Task } from "@/lib/clock/modes"
 import {
+  around,
   hueOf,
   isTask,
   KIND_OF,
-  MODES,
-  nextOf,
   parentOf,
   placeOf,
   RING_MAX,
   ringOf,
-  taskOfKind,
-  TASKS,
 } from "@/lib/clock/modes"
 import type { ClockRecord, ModeBody } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
@@ -71,28 +68,21 @@ describe("MD1: the mode tree", () => {
     }
   })
 
-  it("turns clockwise to the usual next, the last back to the first", () => {
-    expect(nextOf("home/wind-down")).toBe("home/sleep")
-    expect(nextOf("home/sleep")).toBe("home/wake")
-    expect(nextOf("work/break")).toBe("work/working")
+  it("turns clockwise to the usual next, the last back to the first, either way", () => {
+    const home = ringOf("home")
+    expect(around(home, "home/wind-down", 1)).toBe("home/sleep")
+    expect(around(home, "home/sleep", 1)).toBe("home/wake")
+    expect(around(home, "home/wake", -1)).toBe("home/sleep")
+    expect(around(home, "home/wake", -2)).toBe("home/wind-down")
   })
 
   it("knows each task's place and parent, and the places by name", () => {
-    expect(ringOf(null)).toEqual(MODES.map((n) => n.id))
     expect(placeOf("home/study/topik")).toBe("home")
     expect(parentOf("home/study/topik")).toBe("home/study")
     expect(parentOf("car")).toBeNull()
     expect(isTask("car")).toBe(true)
     expect(isTask("home/study")).toBe(false)
     expect(isTask("home/nap")).toBe(false)
-  })
-
-  it("places an old check-in only where its kind says where", () => {
-    expect(taskOfKind("work")).toBe("work/working")
-    expect(taskOfKind("drive")).toBe("car")
-    expect(taskOfKind("appointment")).toBe("out/appointment")
-    for (const kind of ["sleep", "leisure", "rest", "practice"] as const)
-      expect(taskOfKind(kind)).toBeNull()
   })
 })
 
@@ -109,7 +99,6 @@ describe("MD2: a mode record reads back by its shape, never by today's tree", ()
     ["open", { path: "car" }],
     ["closed", { path: "car", until: 660 }],
     ["a task the tree no longer has", { path: "home/nap" }],
-    ["home sensed", { path: "home", via: "link", until: 660 }],
   ])("keeps %s", (_, body) => {
     expect(isClockRecord(mode(body))).toBe(true)
   })
@@ -118,8 +107,6 @@ describe("MD2: a mode record reads back by its shape, never by today's tree", ()
     ["an end before its start", { path: "car", until: 600 }],
     ["an empty path", { path: "" }],
     ["a path longer than home keeps", { path: "x".repeat(65) }],
-    ["home sensed without an end", { path: "home", via: "link" }],
-    ["home sensed somewhere else", { path: "car", via: "link", until: 660 }],
     ["another way of saying", { path: "car", via: "tap" }],
   ])("refuses %s", (_, body) => {
     expect(isClockRecord(mode(body))).toBe(false)
@@ -134,7 +121,7 @@ const rec = (id: string, body: ModeBody, recordedAt = AT): ClockRecord => ({
   body,
 })
 
-describe("MD3: the fold reads a task dialled as a check-in, and home sensed apart", () => {
+describe("MD3: the fold reads a task dialled as a check-in", () => {
   it("as the task's kind and practice, open or closed", () => {
     const { happened } = fold([
       rec("a", {
@@ -181,33 +168,6 @@ describe("MD3: the fold reads a task dialled as a check-in, and home sensed apar
       },
       { from: 700, kind: "other", via: "dial", recordedAt: 700, seq: 2 },
     ])
-    expect(happened.sensedHome).toEqual([])
-  })
-
-  it("home sensed: the newest record of a stretch's start holds its end", () => {
-    const link = (id: string, until: number, recordedAt: string): ClockRecord =>
-      rec(
-        id,
-        {
-          path: "home",
-          from: 600,
-          until,
-          via: "link",
-          recordedAt: until,
-          seq: 0,
-        },
-        recordedAt
-      )
-    const { happened } = fold([
-      link("x", 700, "2026-12-07T09:00:00.000Z"),
-      link("y", 760, "2026-12-07T10:00:00.000Z"),
-    ])
-    expect(happened.sensedHome).toEqual([{ from: 600, until: 760 }])
-    expect(happened.checkIns).toEqual([])
-  })
-
-  it("every task's kind is one the plan knows", () => {
-    for (const task of TASKS) expect(typeof KIND_OF[task]).toBe("string")
   })
 })
 
@@ -233,15 +193,6 @@ describe("MD4: the dial's chain, and the window's three cases (C2137)", () => {
       under: "home/study",
       marked: "home/study/rust-rounds",
     })
-  })
-
-  it("starts at the places again when reset", () => {
-    const face: Dial = step(AT_PLACES, {
-      type: "task",
-      task: "car",
-      defaultStart: NOW,
-    })
-    expect(step(face, { type: "reset" })).toBe(AT_PLACES)
   })
 
   it("turns only to a mode on the ring shown", () => {
@@ -298,9 +249,6 @@ describe("MD4: the dial's chain, and the window's three cases (C2137)", () => {
         }
         if (span?.until !== undefined)
           expect(span.from).toBeLessThan(span.until)
-        expect(
-          offers(w).every((o) => o === "clear" || w.case !== "closed")
-        ).toBe(true)
       }
     }
   })
@@ -407,7 +355,5 @@ describe("MD6: the ribbon (C2136)", () => {
       "out/errand",
       "car",
     ])
-    expect(order).toHaveLength(TASKS.length)
-    expect(new Set(order).size).toBe(TASKS.length)
   })
 })

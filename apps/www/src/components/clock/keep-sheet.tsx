@@ -1,11 +1,9 @@
 /**
  * Keep this? (#3845, C2137): what the slide is about to keep, to agree to.
  * Started is editable; Ended is grey "still going" until tapped, which makes
- * the window a closed one. Each kept stretch the window covers is named:
- * what was said can be overlapped (the newest said wins over the overlap
- * only, and the older record stays as it was) or the start moved after it;
- * an app's own record always stays and is only named. Nothing is kept until
- * Keep it, and a refusal keeps the window as it was, with a Notice saying why.
+ * the window a closed one. Each kept stretch the window covers is named, with
+ * the choices `lib/clock/dial-kept` gives. Nothing is kept until Keep it, and
+ * a refusal keeps the window as it was, with a Notice saying why.
  */
 import type { JSX } from "react"
 import { useState } from "react"
@@ -19,7 +17,7 @@ import {
   SheetTitle,
 } from "@some-ui/shared"
 
-import { earliest } from "@/lib/clock/dial"
+import { inBounds } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import { mayTake, meets, startAfter } from "@/lib/clock/dial-kept"
 import type { Task } from "@/lib/clock/modes"
@@ -28,7 +26,7 @@ import type { Minute } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
-import { dialledAs } from "./dial-face"
+import { whatOf } from "./dial-face"
 import { ModeGlyph } from "./glyphs"
 import { TimeSelect } from "./time-select"
 
@@ -38,14 +36,6 @@ export type Keeping = {
   readonly task: Task
   readonly from: Minute
   readonly until?: Minute
-}
-
-/** What a kept stretch was, in words. */
-function whatOf(k: Kept): string {
-  if (k.held.src === "practice")
-    return CLOCK_WORDS.practice(k.held.recorded.practice)
-  const as = dialledAs(k)
-  return as === null ? CLOCK_WORDS.kind(k.held.checkIn.kind) : W.mode(as)
 }
 
 export const KeepSheet = ({
@@ -117,10 +107,9 @@ const Draft = ({
   const after = takes.length === 0 ? null : startAfter(kept, draft.from, end)
   const today = dayOf(now)
   const valid =
-    draft.from >= earliest(now) &&
-    draft.from <= now &&
+    inBounds(draft.from, now) &&
     (draft.until === undefined ||
-      (draft.until > draft.from && draft.until <= now))
+      (draft.until > draft.from && inBounds(draft.until, now)))
   return (
     <div className="space-y-4">
       {refused !== null && (

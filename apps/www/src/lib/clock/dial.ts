@@ -10,10 +10,8 @@
  *   its end;
  * - `closed`: both pinned.
  *
- * The hand never leaves `[start of yesterday, now]` (C2134): earlier is the
- * timesheet's and Week's. It moves in minutes while turned and settles on a
- * quarter hour when let go, or on now when let go near it. Pure: `now` comes
- * in with each event that needs it.
+ * The hand never leaves `[start of yesterday, now]` (C2134) and settles on a
+ * quarter hour, or on now. Pure: `now` comes in with each event that needs it.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -56,11 +54,13 @@ export type DialEvent =
   | { readonly type: "pinStart" }
   | { readonly type: "pinEnd" }
   | { readonly type: "clear"; readonly defaultStart: Minute }
-  /** Back to the places: the dial opened again, or a task kept. */
-  | { readonly type: "reset" }
 
 /** The first minute the hand may reach: yesterday's midnight. */
 export const earliest = (now: Minute): Minute => (dayOf(now) - 1) * DAY
+
+/** Whether a window's start or end may be at `m`: since yesterday's midnight, and not after now. */
+export const inBounds = (m: Minute, now: Minute): boolean =>
+  m >= earliest(now) && m <= now
 
 const clamp = (m: Minute, now: Minute): Minute =>
   Math.min(now, Math.max(earliest(now), m))
@@ -83,7 +83,9 @@ export function defaultStart(lastEnd: Minute | null, now: Minute): Minute {
 
 export const AT_PLACES: Dial = { at: "ring", under: null, marked: "home" }
 
-const hand = (w: Window): Minute => (w.case === "closed" ? w.end : w.hand)
+/** Where the hand is: the end of a closed window. */
+export const handOf = (w: Window): Minute =>
+  w.case === "closed" ? w.end : w.hand
 
 function moved(w: Window, to: Minute): Window {
   switch (w.case) {
@@ -130,12 +132,12 @@ export function step(dial: Dial, event: DialEvent): Dial {
     }
     case "drag": {
       if (dial.at !== "time") return dial
-      const to = clamp(hand(dial.window) + event.minutes, event.now)
+      const to = clamp(handOf(dial.window) + event.minutes, event.now)
       return { ...dial, window: moved(dial.window, to) }
     }
     case "settle": {
       if (dial.at !== "time") return dial
-      const to = settled(hand(dial.window), event.now)
+      const to = settled(handOf(dial.window), event.now)
       return { ...dial, window: moved(dial.window, to) }
     }
     case "pinStart": {
@@ -158,9 +160,6 @@ export function step(dial: Dial, event: DialEvent): Dial {
           end: Math.max(start, end),
         },
       }
-    }
-    case "reset": {
-      return AT_PLACES
     }
     case "clear": {
       if (dial.at !== "time") return dial

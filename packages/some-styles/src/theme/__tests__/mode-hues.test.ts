@@ -1,9 +1,4 @@
-/**
- * Clock's mode hues (#3845, C2138): seven, in the light and the dark base
- * palettes, each a mark the dial draws on the page's background, so each
- * holds the 3:1 a non-text mark needs (WCAG 1.4.11) against it. Named themes
- * set no hues of their own yet and inherit these.
- */
+/** Clock's mode hues (C2138), each a mark on its palette's background. */
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -11,6 +6,7 @@ import { describe, expect, it } from "vitest"
 
 import type { Oklch } from "../feeling"
 import { CONTRAST_FLOOR, contrastRatio } from "../feeling"
+import { parseOklch } from "../session-roles"
 
 const BASE = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "../../../tokens/base.css"),
@@ -25,10 +21,8 @@ function block(header: string): ReadonlyMap<string, Oklch> {
   expect(start, header).toBeGreaterThanOrEqual(0)
   const body = BASE.slice(start, BASE.indexOf("\n}", start))
   const out = new Map<string, Oklch>()
-  for (const m of body.matchAll(
-    /(--[a-z-]+):\s*oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)deg\)/g
-  ))
-    out.set(m[1]!, [Number(m[2]) / 100, Number(m[3]), Number(m[4])])
+  for (const m of body.matchAll(/(--[a-z-]+):\s*(oklch\([^)]*\))/g))
+    out.set(m[1]!, parseOklch(m[2]!))
   return out
 }
 

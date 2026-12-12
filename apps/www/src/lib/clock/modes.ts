@@ -9,8 +9,6 @@
  * dial's records unchanged. Pure. The order and the hues are policy
  * ("Policy limits move with the story").
  */
-import { assertNever } from "@some-ui/core-utils"
-
 import type { Kind, PracticeId } from "@/lib/clock/types"
 
 /** What a mode is drawn with: a glyph id, drawn in code (`components/clock/glyphs`). */
@@ -53,7 +51,7 @@ type Node = {
 }
 
 /** The tree. Every ring at most `RING_MAX` long; neighbours differ in hue, the ring wrapping. */
-export const MODES = [
+const MODES = [
   {
     id: "home",
     glyph: "house",
@@ -185,11 +183,13 @@ export function ringOf(mode: Mode | null): ReadonlyArray<Mode> {
   })
 }
 
-/** The mode clockwise after `mode` on its own ring, wrapping: the usual next. */
-export function nextOf(mode: Mode): Mode {
-  const ring = ringOf(parentOf(mode))
-  const at = ring.indexOf(mode)
-  return ring[(at + 1) % ring.length] ?? mode
+/** The item `by` steps clockwise from `at` on `ring`, wrapping: the usual next is one step. */
+export function around<T>(ring: ReadonlyArray<T>, at: T, by: number): T {
+  const n = ring.length
+  const i = Math.max(0, ring.indexOf(at))
+  const out = ring.at((((i + by) % n) + n) % n)
+  if (out === undefined) throw new Error("an empty ring")
+  return out
 }
 
 /** Every task, in the tree's order (depth first, each ring clockwise). */
@@ -222,36 +222,4 @@ export const KIND_OF: Readonly<Record<Task, Kind>> = {
   "out/appointment": "appointment",
   "out/errand": "other",
   "out/leisure": "leisure",
-}
-
-/**
- * What a check-in said before the dial (a `Kind`) reads as on the dial: a
- * task only where the kind names its place (work, the drive, an
- * appointment). Sleep, leisure, rest and the rest say nothing of where, so
- * they stay as said, never placed after the fact (#3845, "Never lose the
- * record").
- */
-export function taskOfKind(kind: Kind): Task | null {
-  switch (kind) {
-    case "work": {
-      return "work/working"
-    }
-    case "drive": {
-      return "car"
-    }
-    case "appointment": {
-      return "out/appointment"
-    }
-    case "sleep":
-    case "leisure":
-    case "rest":
-    case "practice":
-    case "other":
-    case "unknown": {
-      return null
-    }
-    default: {
-      return assertNever(kind)
-    }
-  }
 }

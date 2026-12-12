@@ -66,7 +66,7 @@ export function meets(
   return kept.filter((k) => k.from < until && k.until > from)
 }
 
-/** Whether a window may take a stretch's overlap: never an app's own record. */
+/** Whether a window may take a stretch's overlap. */
 export const mayTake = (k: Kept): boolean => k.held.src === "said"
 
 /**

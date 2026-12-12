@@ -1,9 +1,7 @@
 /**
- * The dial's turn as numbers (#3845, C2134): where a finger is on the face
- * as an angle, clockwise from twelve o'clock; how far it turned between two
- * readings, never more than half a turn (so crossing twelve is a small step,
- * not a whole turn back); and the twelve hours a face shows. Pure; the
- * pointer code is `./runtime`'s alone.
+ * The dial's turn as numbers (C2134, `./runtime`): angles clockwise from
+ * twelve o'clock, a turn between two readings never more than half a turn,
+ * and the twelve hours a face shows. Pure.
  */
 
 const TAU = 2 * Math.PI

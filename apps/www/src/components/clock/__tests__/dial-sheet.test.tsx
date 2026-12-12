@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  *
  * The dial (#3845): from place to task to a window kept, and Keep this?.
- * CLT6 carries over from the Now sheet it replaces: when the phone refuses
- * to keep a window, the window stays as it was and a Notice says why.
+ * CLT6: when the phone refuses to keep a window, the window stays as it was
+ * and a Notice says why.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

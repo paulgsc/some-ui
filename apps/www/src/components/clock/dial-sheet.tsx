@@ -1,5 +1,5 @@
 /**
- * What are you doing? (#3845): the dial, which replaces the Now sheet. Dial
+ * What are you doing? (#3845): the dial. Dial
  * the place, drill (the hub) and dial down to the task, or take it straight
  * from the ribbon; then turn the time face back to when it started, and slide
  * to keep. The usual window is open, still going until the next one kept; a
@@ -38,6 +38,7 @@ import type { Kept } from "@/lib/clock/dial-kept"
 import { keptSince, lastEnd } from "@/lib/clock/dial-kept"
 import type { Known } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
+import { around } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { ribbonOrder } from "@/lib/clock/ribbon"
@@ -46,7 +47,7 @@ import { hm } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
-import { dialledAs, RingFace, TimeFace } from "./dial-face"
+import { dialledAs, RingFace, TimeFace, whatOf } from "./dial-face"
 import { ModeGlyph } from "./glyphs"
 import type { Keeping } from "./keep-sheet"
 import { KeepSheet } from "./keep-sheet"
@@ -110,12 +111,7 @@ const KeptCard = ({
   onClose: () => void
 }): JSX.Element => {
   const as = dialledAs(kept)
-  const what =
-    kept.held.src === "practice"
-      ? CLOCK_WORDS.practice(kept.held.recorded.practice)
-      : as === null
-        ? CLOCK_WORDS.kind(kept.held.checkIn.kind)
-        : W.mode(as)
+  const what = whatOf(kept)
   const open = kept.held.src === "said" && kept.held.checkIn.until === undefined
   return (
     <button
@@ -177,36 +173,22 @@ export const DialSheet = ({
     () => ribbonOrder(known.happened.checkIns, now),
     [known, now]
   )
-  const at = ribbon.indexOf(
-    dial.at === "time" ? dial.task : (ribbon[0] ?? "car")
-  )
+  const current = dial.at === "time" ? dial.task : ribbon[0]
   const { attach: ribbonAttach } = usePager({
     canPrev: true,
     canNext: true,
     onPage: (to) => {
-      const n = ribbon.length
-      const task = ribbon.at(
-        (Math.max(0, at) + (to === "next" ? 1 : n - 1)) % n
-      )
-      if (task !== undefined)
-        dispatch({ type: "task", task, defaultStart: start })
+      const task = around(ribbon, current, to === "next" ? 1 : -1)
+      dispatch({ type: "task", task, defaultStart: start })
     },
   })
 
   const keep = (k: Keeping): string | null => {
     const result = keepClockRecord(
-      modeRecord(
-        k.task,
-        k.until === undefined
-          ? { from: k.from }
-          : { from: k.from, until: k.until },
-        clockRecords(),
-        stampNow()
-      )
+      modeRecord(k.task, k, clockRecords(), stampNow())
     )
     if (result !== "kept") return CLOCK_WORDS.notKept(result)
     setKeeping(null)
-    dispatch({ type: "reset" })
     onKept(
       W.kept(
         W.mode(k.task),
@@ -246,13 +228,7 @@ export const DialSheet = ({
           <div className="h-12">
             {dial.at === "time" && span !== null && (
               <SlideToKeep
-                onSlid={() =>
-                  setKeeping({
-                    task: dial.task,
-                    from: span.from,
-                    ...(span.until === undefined ? {} : { until: span.until }),
-                  })
-                }
+                onSlid={() => setKeeping({ task: dial.task, ...span })}
               />
             )}
           </div>
@@ -336,9 +312,7 @@ export const DialSheet = ({
             className="flex h-16 items-center justify-center gap-2 overflow-hidden"
           >
             {[-2, -1, 0, 1, 2].map((d) => {
-              const n = ribbon.length
-              const task = ribbon.at((((Math.max(0, at) + d) % n) + n) % n)
-              if (task === undefined) return null
+              const task = around(ribbon, current, d)
               return (
                 <button
                   key={d}
