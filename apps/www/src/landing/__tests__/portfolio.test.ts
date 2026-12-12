@@ -7,7 +7,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { portfolio } from "@/landing/portfolio"
 
 const PANEL = "[data-portfolio-stage] > :not([hidden])"
-function mount({ wide = true, reduced = false, stories = false } = {}): {
+function mount({
+  wide = true,
+  reduced = false,
+  stories = false,
+  recording = false,
+} = {}): {
   desktop: EventTarget & { matches: boolean }
   play: Mock<() => null>
   selected: () => string | null | undefined
@@ -18,6 +23,7 @@ function mount({ wide = true, reduced = false, stories = false } = {}): {
     <div data-portfolio-bar hidden>
       <button data-portfolio-section="work">Work</button>
       <button data-portfolio-section="experience">Experience</button>
+      <button data-portfolio-section="investigations">Investigations</button>
       <button data-portfolio-rotate>Pause</button>
     </div>
     <main>
@@ -30,6 +36,7 @@ function mount({ wide = true, reduced = false, stories = false } = {}): {
           <section data-story-beat>Queue</section>
           <section data-story-beat>Failed run</section>
           <section data-story-beat>Recovery</section>
+          ${recording ? '<section data-story-beat><video data-story-recording data-source="/recording.mp4" muted></video></section>' : ""}
         </article>
         <article data-portfolio-item="work" data-portfolio-story>
           <h3>Server story</h3>
@@ -41,6 +48,17 @@ function mount({ wide = true, reduced = false, stories = false } = {}): {
         <article data-portfolio-item="work"><h3 data-portfolio-title>Android</h3><a data-demo href="/demo.mp4">Play</a></article>
       </section>
       <section data-portfolio-item="experience"><h2 data-portfolio-title>Experience</h2></section>
+      <section data-portfolio-item="investigations">
+        <h2>Dark mode</h2>
+        <section id="dark-overview" data-investigation-pane="Overview">Plain summary</section>
+        <section id="dark-evidence" data-investigation-pane="Evidence">Screenshots</section>
+        <section id="dark-technical" data-investigation-pane="Technical notes">Callback timing</section>
+      </section>
+      <section data-portfolio-item="investigations">
+        <h2>CPU</h2>
+        <section id="cpu-overview" data-investigation-pane="Overview">Server summary</section>
+        <section id="cpu-evidence" data-investigation-pane="Evidence">Grafana</section>
+      </section>
       <div data-portfolio-workspace hidden>
         <div data-portfolio-items></div>
         <div data-portfolio-stage></div>
@@ -70,6 +88,34 @@ afterEach(() => {
 })
 
 describe("desktop portfolio workspace", () => {
+  it("uses the existing Next button to play a recording on explicit request without resuming rotation", () => {
+    const playClip = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockResolvedValue()
+    const { click, selected } = mount({
+      stories: true,
+      reduced: true,
+      recording: true,
+    })
+    const next = `${PANEL} [data-story-move=next]`
+    const media = document.querySelector<HTMLVideoElement>(
+      "video[data-story-recording]"
+    )
+    click(next)
+    click(next)
+    expect(document.querySelector(next)?.textContent).toBe("Watch recording")
+    expect(media?.hasAttribute("src")).toBe(false)
+    expect(playClip).not.toHaveBeenCalled()
+    click(next)
+    expect(playClip).toHaveBeenCalledOnce()
+    expect(media?.getAttribute("src")).toBe("/recording.mp4")
+    expect(media?.hasAttribute("controls")).toBe(false)
+    expect(selected()).toBe("Essay story")
+    expect(
+      document.querySelector("[data-portfolio-rotate]")?.textContent
+    ).toMatch(/resume/i)
+  })
+
   it("opens one article, advances it on time, and stops cycling after a manual pick", () => {
     vi.useFakeTimers()
     const { click, play, selected } = mount()
@@ -85,6 +131,36 @@ describe("desktop portfolio workspace", () => {
     click("[data-portfolio-rotate]")
     vi.advanceTimersByTime(10_000)
     expect(selected()).toBe("Android")
+  })
+
+  it("opens exactly one nested investigation pane without navigation", () => {
+    const { click, desktop, selected } = mount({ reduced: true })
+    const visible = (): string | undefined =>
+      document.querySelector(`${PANEL} [data-investigation-pane]:not([hidden])`)
+        ?.id
+    const expanded = (): number =>
+      document.querySelectorAll(".portfolio-investigation-links:not([hidden])")
+        .length
+    const url = location.href
+    click('[data-portfolio-section="investigations"]')
+    expect(selected()).toBe("Dark mode")
+    expect(visible()).toBe("dark-overview")
+    expect(expanded()).toBe(1)
+    click('[aria-controls="dark-evidence"]')
+    expect(visible()).toBe("dark-evidence")
+    expect(
+      document
+        .querySelector('[aria-controls="dark-evidence"]')
+        ?.getAttribute("aria-current")
+    ).toBe("true")
+    click('[aria-controls="dark-technical"]')
+    expect(visible()).toBe("dark-technical")
+    expect(location.href).toBe(url)
+    desktop.matches = false
+    desktop.dispatchEvent(new Event("change"))
+    expect(
+      document.querySelectorAll("[data-investigation-pane][hidden]")
+    ).toHaveLength(0)
   })
 
   it("switches section without moving focus and returns the same articles to the document on resize", () => {

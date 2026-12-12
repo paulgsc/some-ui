@@ -377,6 +377,8 @@ jobs:
         run: |
           nix develop .#ci-playwright --command pnpm --filter www exec tsx scripts/portfolio-story-assets.ts \
             "$GITHUB_WORKSPACE/walks" "$RUNNER_TEMP/story-assets"
+      # Retention: owner-approved Pages releases reuse the last main capture;
+      # these small public sample-media files bridge infrequent manual captures.
       - name: Upload the story stills for Pages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

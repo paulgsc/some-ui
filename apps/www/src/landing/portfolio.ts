@@ -6,8 +6,8 @@
  */
 import { LANDING_WORDS } from "./words.ts"
 
-const DESKTOP = "(min-width: 64rem) and (min-height: 38rem)"
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
+export const PORTFOLIO_DESKTOP = "(min-width: 64rem) and (min-height: 38rem)"
+const PORTFOLIO_REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 const READ_MS = 10_000
 const READY_MS = 4_000
 const MAX_DWELL_MS = 35_000
@@ -54,8 +54,8 @@ export function portfolio(
   )
   if (!view || !bar || !workspace || !list || !stage || !rotate) return
 
-  const wide = view.matchMedia(DESKTOP)
-  const reduced = view.matchMedia(REDUCED_MOTION)
+  const wide = view.matchMedia(PORTFOLIO_DESKTOP)
+  const reduced = view.matchMedia(PORTFOLIO_REDUCED_MOTION)
   const nav = Array.from(
     bar.querySelectorAll<HTMLButtonElement>("[data-portfolio-section]")
   )
@@ -108,6 +108,23 @@ export function portfolio(
       beatNav.append(previous, next)
       panel.append(beatNav)
     }
+    const paneNav = page.createElement("ul")
+    paneNav.className = "portfolio-investigation-links"
+    paneNav.hidden = true
+    const panes = Array.from(
+      panel.querySelectorAll<HTMLElement>("[data-investigation-pane]")
+    ).map((pane) => {
+      const row = page.createElement("li")
+      const control = page.createElement("button")
+      control.type = "button"
+      control.textContent = pane.dataset["investigationPane"] ?? ""
+      control.setAttribute("aria-controls", pane.id)
+      row.append(control)
+      paneNav.append(row)
+      return { pane, control }
+    })
+    const sidebar = panes.length === 0 ? heading : page.createElement("div")
+    if (panes.length > 0) sidebar.append(heading, paneNav)
     const originalId = panel.id
     const originalLabel = panel.getAttribute("aria-labelledby")
     const originalTitleId = title.id
@@ -119,7 +136,9 @@ export function portfolio(
         title,
         section,
         home,
-        heading,
+        sidebar,
+        paneNav,
+        panes,
         button,
         line,
         beats,
@@ -148,6 +167,7 @@ export function portfolio(
   let mediaListeners: AbortController | undefined
   let stageVideo: HTMLVideoElement | undefined
   let resumeDemo: HTMLVideoElement | undefined
+  let manualRecording: HTMLVideoElement | undefined
   let beatTimer: number | undefined
   let elapsed = 0
   let started: number | undefined
@@ -204,19 +224,29 @@ export function portfolio(
     return index < 0 ? item.beats.length - 1 : index
   }
 
+  const loadRecording = (video: HTMLVideoElement): void => {
+    const src = video.dataset["source"]
+    if (!video.hasAttribute("src") && src !== undefined) video.src = src
+    video.muted = true
+  }
+
   const syncRecording = (item: Item): void => {
     for (const video of item.panel.querySelectorAll<HTMLVideoElement>(
       "video[data-story-recording]"
     )) {
       const beat = video.closest<HTMLElement>("[data-story-beat]")
-      if (beat === null || beat.hidden || !mayAdvance() || reduced.matches) {
+      if (beat === null || beat.hidden || page.hidden) {
+        if (manualRecording === video) manualRecording = undefined
         if (!video.paused) video.pause()
         continue
       }
-      const src = video.dataset["source"]
-      if (!video.hasAttribute("src") && src !== undefined) video.src = src
+      if (manualRecording === video) continue
+      if (!mayAdvance() || reduced.matches) {
+        if (!video.paused) video.pause()
+        continue
+      }
       if (!video.paused || video.ended) continue
-      video.muted = true
+      loadRecording(video)
       void video.play().catch(() => {
         // Ignored: the poster and written outcome still carry the last beat.
       })
@@ -244,7 +274,14 @@ export function portfolio(
     else set()
     if (item.beatNav !== null) item.beatNav.hidden = item.beats.length < 2
     if (item.previous !== null) item.previous.disabled = index === 0
-    if (item.next !== null) item.next.disabled = index === item.beats.length - 1
+    if (item.next !== null) {
+      item.next.disabled = index === item.beats.length - 1
+      item.next.textContent =
+        item.beats.at(index + 1)?.querySelector("[data-story-recording]") !=
+        null
+          ? "Watch recording"
+          : LANDING_WORDS.portfolio.nextBeat
+    }
   }
   const showTime = (item: Item): void => {
     const index = indexOfBeat(item, storyElapsed())
@@ -334,6 +371,7 @@ export function portfolio(
       if (!video.paused) video.pause()
     stageVideo = undefined
     resumeDemo = undefined
+    manualRecording = undefined
     ready = false
   }
 
@@ -391,8 +429,18 @@ export function portfolio(
     }
   }
 
-  const select = (item: Item): void => {
+  const showInvestigationPane = (item: Item, index: number): void => {
+    for (const [i, { pane, control }] of item.panes.entries()) {
+      pane.hidden = index !== i
+      if (i === index) control.setAttribute("aria-current", "true")
+      else control.removeAttribute("aria-current")
+    }
+    stage.scrollTop = 0
+  }
+
+  const select = (item: Item, paneIndex?: number): void => {
     if (selected === item && active) {
+      if (paneIndex !== undefined) showInvestigationPane(item, paneIndex)
       schedule()
       return
     }
@@ -403,9 +451,11 @@ export function portfolio(
     for (const other of items) {
       const open = other === item
       other.panel.hidden = !open
+      other.paneNav.hidden = !open
       other.button.setAttribute("aria-expanded", String(open))
     }
     stage.scrollTop = 0
+    if (item.panes.length > 0) showInvestigationPane(item, paneIndex ?? 0)
     if (item.beats.length > 0) {
       showBeat(item, 0)
       ready = true
@@ -433,7 +483,7 @@ export function portfolio(
         button.setAttribute("aria-current", "true")
       else button.removeAttribute("aria-current")
     })
-    list.replaceChildren(...choices.map((item) => item.heading))
+    list.replaceChildren(...choices.map((item) => item.sidebar))
     select(
       selected !== undefined && choices.includes(selected) ? selected : first
     )
@@ -468,6 +518,7 @@ export function portfolio(
           item.panel.removeAttribute("aria-labelledby")
         else item.panel.setAttribute("aria-labelledby", item.originalLabel)
         item.panel.hidden = false
+        for (const { pane } of item.panes) pane.hidden = false
         for (const beat of item.beats) beat.hidden = false
         if (item.beatNav !== null) item.beatNav.hidden = true
       }
@@ -479,8 +530,14 @@ export function portfolio(
   for (const item of items) {
     item.button.addEventListener("click", () => {
       rotating = false
-      paint(() => select(item))
+      paint(() => select(item, item.panes.length > 0 ? 0 : undefined))
     })
+    for (const [index, { control }] of item.panes.entries()) {
+      control.addEventListener("click", () => {
+        rotating = false
+        paint(() => select(item, index))
+      })
+    }
     const move = (step: number): void => {
       if (selected !== item || item.beats.length === 0) return
       rotating = false
@@ -492,6 +549,18 @@ export function portfolio(
       elapsed = index === 0 ? 0 : (item.beatEnds.at(index - 1) ?? 0)
       paint(() => {
         showBeat(item, index)
+        const recording = item.beats
+          .at(index)
+          ?.querySelector<HTMLVideoElement>("video[data-story-recording]")
+        if (step > 0 && recording != null && !page.hidden) {
+          // The Next control explicitly says Watch recording on this beat.
+          // It does not resume rotation, including with reduced motion.
+          manualRecording = recording
+          loadRecording(recording)
+          void recording.play().catch(() => {
+            // Ignored: a blocked playback still has its poster and summary.
+          })
+        }
         schedule()
       })
     }
@@ -505,6 +574,7 @@ export function portfolio(
     })
   rotate.addEventListener("click", () => {
     rotating = !rotating
+    manualRecording = undefined
     // Keep keyboard focus visible on the control; only the toggle itself
     // is safe to leave focused while content changes.
     schedule()
