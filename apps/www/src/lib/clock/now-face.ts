@@ -340,7 +340,10 @@ function runOf(
     // it, kept still going, from when this step began, before the next was said.
     const left = world.happened.checkIns.some(
       (o) =>
-        (o.mode === undefined || !ring.includes(o.mode)) &&
+        // Only a task dialled leaves it: a sheet says no task, and finishes nothing.
+        o.via === "dial" &&
+        o.mode !== undefined &&
+        !ring.includes(o.mode) &&
         o.until === undefined &&
         o.from >= c.from &&
         o.from <= start &&
