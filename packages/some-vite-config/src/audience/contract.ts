@@ -1,11 +1,13 @@
 import { existsSync, readFileSync } from "fs"
 import { join } from "path"
-import ts from "typescript"
+import type { Node, ObjectExpression, PropertyKey } from "oxc-parser"
 
 // A relative import on purpose: scripts/check-ui-manifests.ts runs this from
 // source under tsx, which resolves no `@/` alias.
 // eslint-disable-next-line no-restricted-imports
 import { reachedFrom } from "../vitest/source-graph.js"
+// eslint-disable-next-line no-restricted-imports
+import { parseSource, stringText } from "../vitest/syntax.js"
 
 // A2 (AUDIENCES.md): a contract entry carries no implementation.
 //
@@ -39,30 +41,26 @@ const SHAPE =
  * text saying so, so it is not read.
  */
 function readConfig(viteConfig: string): ConfigRead {
-  const source = ts.createSourceFile(
-    "vite.config.ts",
-    viteConfig,
-    ts.ScriptTarget.Latest,
-    true
-  )
-  const nameOf = (name: ts.PropertyName): string | undefined =>
-    ts.isIdentifier(name) || ts.isStringLiteralLike(name)
-      ? name.text
-      : undefined
+  const source = parseSource("vite.config.ts", viteConfig)
+  const nameOf = (name: PropertyKey, computed: boolean): string | undefined =>
+    computed
+      ? undefined
+      : name.type === "Identifier"
+        ? name.name
+        : (stringText(name) ?? undefined)
   /** The plain properties of an object literal, or why it has other kinds. */
-  const plain = (
-    object: ts.ObjectLiteralExpression
-  ): Map<string, ts.Expression> | null => {
-    const found = new Map<string, ts.Expression>()
+  const plain = (object: ObjectExpression): Map<string, Node> | null => {
+    const found = new Map<string, Node>()
     for (const property of object.properties) {
       let name: string | undefined
-      let value: ts.Expression | undefined
-      if (ts.isPropertyAssignment(property)) {
-        name = nameOf(property.name)
-        value = property.initializer
-      } else if (ts.isShorthandPropertyAssignment(property)) {
-        name = property.name.text
-        value = property.name
+      let value: Node | undefined
+      if (
+        property.type === "Property" &&
+        property.kind === "init" &&
+        !property.method
+      ) {
+        name = nameOf(property.key, property.computed)
+        value = property.value
       }
       if (name === undefined || value === undefined || found.has(name))
         return null
@@ -71,18 +69,28 @@ function readConfig(viteConfig: string): ConfigRead {
     return found
   }
 
-  const exported = source.statements.filter(ts.isExportAssignment)
-  const call = exported.length === 1 ? exported[0]?.expression : undefined
+  // `export default <expression>` and `export = <expression>`; a default
+  // function or class is a declaration, not a call to read.
+  const exported = source.body.flatMap((statement) =>
+    statement.type === "TSExportAssignment"
+      ? [statement.expression]
+      : statement.type === "ExportDefaultDeclaration" &&
+          statement.declaration.type !== "FunctionDeclaration" &&
+          statement.declaration.type !== "ClassDeclaration" &&
+          statement.declaration.type !== "TSInterfaceDeclaration" &&
+          statement.declaration.type !== "TSDeclareFunction"
+        ? [statement.declaration]
+        : []
+  )
+  const call = exported.length === 1 ? exported[0] : undefined
   const options =
-    call && ts.isCallExpression(call) ? call.arguments[0] : undefined
+    call?.type === "CallExpression" ? call.arguments[0] : undefined
   if (
-    !call ||
-    !ts.isCallExpression(call) ||
-    !ts.isIdentifier(call.expression) ||
-    call.expression.text !== "createViteConfig" ||
+    call?.type !== "CallExpression" ||
+    call.callee.type !== "Identifier" ||
+    call.callee.name !== "createViteConfig" ||
     call.arguments.length !== 1 ||
-    options === undefined ||
-    !ts.isObjectLiteralExpression(options)
+    options?.type !== "ObjectExpression"
   )
     return { ok: false, why: SHAPE }
   const top = plain(options)
@@ -92,23 +100,22 @@ function readConfig(viteConfig: string): ConfigRead {
       why: "its createViteConfig options have a spread, a computed key, a method, a repeated key or `configOverrides`, any of which can change what the build uses",
     }
   const packageName = top.get("packageName")
-  if (packageName === undefined || !ts.isStringLiteralLike(packageName))
+  const packageText = packageName === undefined ? null : stringText(packageName)
+  if (packageText === null)
     return {
       ok: false,
       why: "its vite.config.ts has no `packageName` string to read",
     }
   const entries = top.get("entries")
-  const inner =
-    entries !== undefined && ts.isObjectLiteralExpression(entries)
-      ? plain(entries)
-      : null
+  const inner = entries?.type === "ObjectExpression" ? plain(entries) : null
   const contract = inner?.get("contract")
-  if (contract === undefined || !ts.isStringLiteralLike(contract))
+  const contractText = contract === undefined ? null : stringText(contract)
+  if (contractText === null)
     return {
       ok: false,
       why: 'its vite.config.ts has no `entries: { contract: "<source>" }` of plain properties to read',
     }
-  return { ok: true, packageName: packageName.text, contract: contract.text }
+  return { ok: true, packageName: packageText, contract: contractText }
 }
 
 /** Every string under an export's conditions. */

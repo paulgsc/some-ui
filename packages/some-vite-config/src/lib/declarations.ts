@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "fs"
 import { dirname, join, relative, resolve, sep } from "path"
-import ts from "typescript"
+import { parseTsconfig } from "get-tsconfig"
 import type { Plugin } from "vite"
 
 import type { ViteConfigOptions } from "@/types/index.js"
@@ -120,7 +120,7 @@ export function createDeclarationsPlugin(
         ),
         declarationDir,
         paths: compilerOptions.paths ?? {},
-        pathsBase: pathsBaseOf(compilerOptions, configFile),
+        pathsBase: compilerOptions.pathsBase ?? dirname(configFile),
       }
       const problems = rewriteAliases(layout)
       if (problems.length > 0) {
@@ -145,7 +145,7 @@ export function createDeclarationsPlugin(
 export type DeclarationLayout = {
   rootDir: string
   declarationDir: string
-  paths: ts.MapLike<Array<string>>
+  paths: Readonly<Record<string, ReadonlyArray<string>>>
   pathsBase: string
 }
 
@@ -183,34 +183,76 @@ function assertDeclarationsEmitted(declarationDir: string): void {
   }
 }
 
-function readBuildCompilerOptions(configFile: string): ts.CompilerOptions {
+/**
+ * The options A2, A3 and A7 read, as the build's tsconfig resolves them after
+ * `extends`: every path absolute, and `pathsBase` the directory `paths`
+ * targets are relative to.
+ */
+export type BuildCompilerOptions = {
+  readonly emitDeclarationOnly?: boolean
+  readonly declarationDir?: string
+  readonly rootDir?: string
+  readonly tsBuildInfoFile?: string
+  readonly incremental?: boolean
+  readonly composite?: boolean
+  readonly paths?: Readonly<Record<string, ReadonlyArray<string>>>
+  readonly pathsBase?: string
+}
+
+/**
+ * Read with get-tsconfig, which resolves `extends` (a package's config
+ * included) and `${configDir}` as `tsc` does, and gives each path option
+ * relative to the config read.
+ */
+function readBuildCompilerOptions(configFile: string): BuildCompilerOptions {
   if (!existsSync(configFile)) {
     throw new Error(
       `[some-ui:declarations] ${configFile} does not exist. Library ` +
         `declarations are emitted by \`tsc -p tsconfig.build.json\`.`
     )
   }
-  const parsed = ts.getParsedCommandLineOfConfigFile(
-    configFile,
-    {},
-    {
-      ...ts.sys,
-      onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
-        throw new Error(
-          `[some-ui:declarations] ${ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")}`
-        )
-      },
-    }
-  )
-  if (!parsed) {
-    throw new Error(`[some-ui:declarations] Could not read ${configFile}.`)
+  let options: NonNullable<ReturnType<typeof parseTsconfig>["compilerOptions"]>
+  try {
+    options = parseTsconfig(configFile).compilerOptions ?? {}
+  } catch (error) {
+    throw new Error(
+      `[some-ui:declarations] Could not read ${configFile}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    )
   }
-  return parsed.options
+  const base = dirname(configFile)
+  const absolute = (path: string | undefined): string | undefined =>
+    path === undefined ? undefined : resolve(base, path)
+  return {
+    emitDeclarationOnly: options.emitDeclarationOnly,
+    declarationDir: absolute(options.declarationDir),
+    rootDir: absolute(options.rootDir),
+    tsBuildInfoFile: absolute(options.tsBuildInfoFile),
+    incremental: options.incremental,
+    composite: options.composite,
+    paths: options.paths,
+    pathsBase: implicitBaseUrl(options),
+  }
+}
+
+/**
+ * The directory of the tsconfig that declared `paths`, when that is an
+ * extended one. get-tsconfig records it under a symbol it does not export
+ * (`implicitBaseUrl`), as the TypeScript compiler kept `pathsBasePath`, an
+ * internal field, before it; without it the paths came from the config read.
+ */
+function implicitBaseUrl(options: object): string | undefined {
+  const key = Object.getOwnPropertySymbols(options).find(
+    (symbol) => symbol.description === "implicitBaseUrl"
+  )
+  const value: unknown =
+    key === undefined ? undefined : Reflect.get(options, key)
+  return typeof value === "string" ? value : undefined
 }
 
 /** A2, A3 and A7. Returns the explicit rootDir. */
 export function assertDeclarationSettings(
-  compilerOptions: ts.CompilerOptions,
+  compilerOptions: BuildCompilerOptions,
   configFile: string,
   declarationDir: string
 ): string {
@@ -260,27 +302,13 @@ export function assertDeclarationSettings(
 }
 
 /**
- * The directory `paths` targets are relative to: the tsconfig that declared
- * `paths` (which may be an extended one). The parser records it as
- * `pathsBasePath`, an internal field it has set since TypeScript 4.1.
- */
-function pathsBaseOf(
-  compilerOptions: ts.CompilerOptions,
-  configFile: string
-): string {
-  // CompilerOptions' index signature reaches the internal field untyped.
-  const pathsBasePath = compilerOptions["pathsBasePath"]
-  return typeof pathsBasePath === "string" ? pathsBasePath : dirname(configFile)
-}
-
-/**
  * The files a `paths` alias would send `specifier` to, if any pattern matches
  * it. An exact key ("@some-ui/leetype-wasm") matches only itself; a wildcard
  * key ("@leetype/*") matches by prefix and suffix, as TypeScript does.
  */
 export function aliasTargets(
   specifier: string,
-  paths: ts.MapLike<Array<string>>,
+  paths: Readonly<Record<string, ReadonlyArray<string>>>,
   pathsBase: string
 ): Array<string> {
   return Object.entries(paths).flatMap(([key, targets]) => {
@@ -343,7 +371,7 @@ const SOURCE_SUFFIXES = [
  */
 export function aliasSource(
   specifier: string,
-  paths: ts.MapLike<Array<string>>,
+  paths: Readonly<Record<string, ReadonlyArray<string>>>,
   pathsBase: string
 ): string | null {
   for (const target of aliasTargets(specifier, paths, pathsBase)) {

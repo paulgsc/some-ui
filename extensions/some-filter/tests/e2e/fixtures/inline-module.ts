@@ -1,58 +1,58 @@
 /**
- * Compiles one of `src/adapter`'s zero-runtime-import modules
- * (`scope-registry.ts`, `custody-primitive.ts`) into a classic script to
- * inject into a bare test page.
- *
- * Their one cross-module reference is `import type` (erased), so there is no
- * module graph to resolve: `ts.transpileModule` strips types without a
- * bundler or a new test-only dependency.
- *
- * Wrapped in an IIFE assigning to `window[globalName]`: CommonJS output
- * needs only a local `exports`, and an inline `addScriptTag({ content })`
- * has no URL to resolve ES imports against.
+ * Compiles one `src/adapter` module into a classic script that real-Chromium
+ * specs inject into a bare test page (`addScriptTag({ content })`, which has
+ * no URL to resolve ES imports against). Vite's own lib build bundles its
+ * imports, strips the types and writes an IIFE whose top-level `var
+ * <globalName>` is `window[globalName]` in a classic script. `configFile:
+ * false` skips the extension's multi-entry `vite.config.ts`.
  */
 
-import fs from "fs"
 import path from "path"
 import { fileURLToPath } from "url"
-import ts from "typescript"
+import { build } from "vite"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const SRC_ADAPTER = path.resolve(__dirname, "../../../src/adapter")
+const PACKAGE_ROOT = path.resolve(__dirname, "../../..")
 
-export function compileAdapterModuleForBrowser(
+export async function compileAdapterModuleForBrowser(
   fileName: string,
   globalName: string
-): string {
-  const filePath = path.join(SRC_ADAPTER, fileName)
-  const source = fs.readFileSync(filePath, "utf8")
-
-  const { outputText, diagnostics } = ts.transpileModule(source, {
-    fileName: filePath,
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
+): Promise<string> {
+  const result = await build({
+    root: PACKAGE_ROOT,
+    configFile: false,
+    resolve: {
+      alias: {
+        "@filter": path.join(PACKAGE_ROOT, "src"),
+      },
     },
-    reportDiagnostics: true,
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: path.join(PACKAGE_ROOT, "src/adapter", fileName),
+        name: globalName,
+        formats: ["iife"],
+        fileName: () => `${globalName}.iife.js`,
+      },
+    },
+    logLevel: "warn",
   })
 
-  const errors = (diagnostics ?? []).filter(
-    (d) => d.category === ts.DiagnosticCategory.Error
-  )
-  if (errors.length > 0) {
-    const messages = errors
-      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))
-      .join("; ")
+  // `write: false` resolves to a `RolldownOutput` (or, in this configuration,
+  // an array of exactly one) whose `.output` holds the single IIFE chunk.
+  // Watch mode's `RolldownWatcher` is never requested.
+  const single = Array.isArray(result) ? result[0] : result
+  if (single === undefined || !("output" in single)) {
     throw new Error(
-      `[inline-module] ${fileName} failed to transpile for browser injection: ${messages}`
+      `[inline-module] vite build of ${fileName} returned an unexpected (watch-mode) result`
     )
   }
-
-  return [
-    `window[${JSON.stringify(globalName)}] = (function () {`,
-    `  const exports = {};`,
-    outputText,
-    `  return exports;`,
-    `})();`,
-  ].join("\n")
+  const [chunk] = single.output
+  if (chunk === undefined || chunk.type !== "chunk") {
+    throw new Error(
+      `[inline-module] vite build of ${fileName} produced no JS chunk`
+    )
+  }
+  return chunk.code
 }

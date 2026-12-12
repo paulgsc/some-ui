@@ -29,6 +29,8 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.3.1",
+    "get-tsconfig": "catalog:",
+    "oxc-parser": "catalog:",
     "typescript": "catalog:",
     "vite": "^8.4.1",
     "zod": "catalog:"
@@ -75,6 +77,10 @@
     "./vitest/source-graph": {
       "types": "./dist/esm/src/vitest/source-graph.d.ts",
       "import": "./dist/esm/src/vitest/source-graph.js"
+    },
+    "./vitest/syntax": {
+      "types": "./dist/esm/src/vitest/syntax.d.ts",
+      "import": "./dist/esm/src/vitest/syntax.js"
     },
     "./bundle-paths": {
       "types": "./dist/esm/src/bundle-paths/index.d.ts",

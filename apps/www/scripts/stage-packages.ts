@@ -22,7 +22,10 @@ import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, extname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 // eslint-disable-next-line import/no-extraneous-dependencies -- a devDependency, like vite to vite.config.ts
-import ts from "typescript"
+import { parseTsconfig } from "get-tsconfig"
+import type { Node } from "oxc-parser"
+// eslint-disable-next-line import/no-extraneous-dependencies -- a devDependency, like get-tsconfig above
+import { parseSync, Visitor } from "oxc-parser"
 
 const APP_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
 
@@ -40,21 +43,12 @@ type PathAlias = { prefix: string; wildcard: boolean; target: string }
 /** The app's tsconfig `paths`, each to its first target. */
 function pathAliases(appDir: string): Array<PathAlias> {
   const file = join(appDir, "tsconfig.json")
-  const read = ts.readConfigFile(file, ts.sys.readFile)
-  if (read.error !== undefined) {
+  let paths: unknown
+  try {
+    paths = parseTsconfig(file).compilerOptions?.paths
+  } catch {
     throw new Error(`stage-packages: ${file} does not parse`)
   }
-  // Narrowed in place: this runs before any workspace package is built, so
-  // @some-ui/core-utils' isRecord (dist/) cannot load yet.
-  const config: unknown = read.config
-  const options: unknown =
-    typeof config === "object" && config !== null && "compilerOptions" in config
-      ? config.compilerOptions
-      : undefined
-  const paths: unknown =
-    typeof options === "object" && options !== null && "paths" in options
-      ? options.paths
-      : undefined
   if (typeof paths !== "object" || paths === null) return []
   return Object.entries(paths).flatMap(([key, targets]: [string, unknown]) => {
     const first: unknown = Array.isArray(targets) ? targets[0] : undefined
@@ -120,41 +114,56 @@ export function specifiersOf(text: string, ext: string): Array<string> {
     ].map(([, spec]) => spec)
   }
   const found: Array<string> = []
-  const visit = (node: ts.Node): void => {
-    const typeOnly = ts.isImportDeclaration(node)
-      ? node.importClause?.isTypeOnly === true
-      : ts.isExportDeclaration(node) && node.isTypeOnly
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      !typeOnly &&
-      node.moduleSpecifier !== undefined &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
-      found.push(node.moduleSpecifier.text)
-    } else if (
-      ts.isImportEqualsDeclaration(node) ||
-      (ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === "require")
-    ) {
+  const { program, errors } = parseSync(`file${ext}`, text, {
+    ...(/^\.[cm]?js$/.test(ext) ? { lang: "jsx" as const } : {}),
+    astType: "ts",
+  })
+  if (errors.length > 0) {
+    throw new Error(
+      `stage-packages: a file oxc cannot parse: ${errors.map((error) => error.message).join("; ")}`
+    )
+  }
+  const source = (node: Node): string => text.slice(node.start, node.end)
+  const declaration = (
+    kind: string | undefined,
+    specifier: { value: string } | null
+  ): void => {
+    if (kind !== "type" && specifier !== null) found.push(specifier.value)
+  }
+  new Visitor({
+    ImportDeclaration: (node): void =>
+      declaration(node.importKind, node.source),
+    ExportNamedDeclaration: (node): void =>
+      declaration(node.exportKind, node.source),
+    ExportAllDeclaration: (node): void =>
+      declaration(node.exportKind, node.source),
+    TSImportEqualsDeclaration: (node): void => {
       throw new Error(
-        `stage-packages: a require, which this walk does not read: ${node.getText()}`
+        `stage-packages: a require, which this walk does not read: ${source(node)}`
       )
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword
-    ) {
-      const spec = node.arguments.at(0)
-      if (spec === undefined || !ts.isStringLiteralLike(spec)) {
+    },
+    CallExpression: (node): void => {
+      if (node.callee.type === "Identifier" && node.callee.name === "require")
         throw new Error(
-          `stage-packages: a dynamic import of no plain string: ${node.getText()}`
+          `stage-packages: a require, which this walk does not read: ${source(node)}`
+        )
+    },
+    ImportExpression: (node): void => {
+      const spec = node.source
+      const plain =
+        spec.type === "Literal" && typeof spec.value === "string"
+          ? spec.value
+          : spec.type === "TemplateLiteral" && spec.expressions.length === 0
+            ? (spec.quasis[0]?.value.cooked ?? undefined)
+            : undefined
+      if (plain === undefined) {
+        throw new Error(
+          `stage-packages: a dynamic import of no plain string: ${source(node)}`
         )
       }
-      found.push(spec.text)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(ts.createSourceFile(`file${ext}`, text, ts.ScriptTarget.Latest, true))
+      found.push(plain)
+    },
+  }).visit(program)
   return found
 }
 

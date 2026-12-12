@@ -103,7 +103,9 @@ for (const file of findManifests(ROOT)) {
   for (const block of BLOCKS) {
     for (const [dep, spec] of Object.entries(manifest[block] ?? {})) {
       if (typeof spec !== "string") continue
-      if (catalogued.has(dep) && spec !== "catalog:") {
+      // `catalog:<name>` names one of pnpm-workspace.yaml's named `catalogs:`,
+      // which keeps its version there too (packages/eslint's TypeScript 6).
+      if (catalogued.has(dep) && !spec.startsWith("catalog:")) {
         violations.push({ where, block, dep, spec })
       }
       if (NON_VERSION.test(spec)) continue
