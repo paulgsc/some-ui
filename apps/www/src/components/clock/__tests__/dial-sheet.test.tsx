@@ -9,10 +9,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import type * as Records from "@/lib/clock/records"
+import type { Sensing } from "@/lib/clock/sensed"
+import type * as SensedHome from "@/lib/clock/sensed-home"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { DialSheet } from "@/components/clock/dial-sheet"
@@ -34,22 +37,36 @@ vi.mock("@/lib/clock/records", async (importOriginal) => ({
   },
 }))
 
+const sensing: Sensing = vi.hoisted(() => ({
+  stretch: null,
+  keptUntil: null,
+  heard: null,
+}))
+
+vi.mock("@/lib/clock/sensed-home", async (importOriginal) => ({
+  ...(await importOriginal<typeof SensedHome>()),
+  sensedHome: (): Sensing => sensing,
+}))
+
 beforeEach(() => {
   kept.next = "kept"
   kept.records = []
+  Object.assign(sensing, { stretch: null, keptUntil: null, heard: null })
 })
 afterEach(cleanup)
 
 const NOW = 3 * DAY + 21 * 60 + 7
 
-function open(): ReturnType<typeof vi.fn> {
+function open(
+  records: ReadonlyArray<ClockRecord> = []
+): ReturnType<typeof vi.fn> {
   const onKept = vi.fn()
   render(
     <DialSheet
       night="mochi-night"
       open
       now={NOW}
-      known={fold([])}
+      known={fold(records)}
       policy={CLOCK_POLICY}
       onClose={vi.fn()}
       onKept={onKept}
@@ -114,6 +131,31 @@ describe("the dial", () => {
     fireEvent.click(screen.getByRole("img", { name: W.mode("home/leisure") }))
     expect(kept.records).toHaveLength(0)
     expect(onKept).toHaveBeenCalledWith(CLOCK_WORDS.notKept("too-long"))
+  })
+
+  it("CLP1: a tap on the task already under way keeps nothing, so it never starts again", () => {
+    const running = modeRecord("home/leisure", { from: NOW - 67 }, [], {
+      id: "running",
+      at: "2026-12-11T20:00:00.000Z",
+      now: NOW - 67,
+    })
+    const onKept = open([running])
+    tap(W.hubIn("home"))
+    fireEvent.click(screen.getByRole("img", { name: W.mode("home/leisure") }))
+    expect(kept.records).toHaveLength(0)
+    expect(onKept).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole("button", { name: W.hubIn("home/leisure") })
+    ).toBeTruthy()
+  })
+
+  it("CLP1: away from home while home is sensed, a tap only marks the task", () => {
+    Object.assign(sensing, { heard: NOW })
+    const onKept = open()
+    fireEvent.click(screen.getByRole("img", { name: W.mode("car") }))
+    expect(kept.records).toHaveLength(0)
+    expect(onKept).not.toHaveBeenCalled()
+    expect(screen.getByText(W.homeHere)).toBeTruthy()
   })
 
   it("takes a task straight from the ribbon, practice first", () => {
