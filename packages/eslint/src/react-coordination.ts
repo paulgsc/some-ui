@@ -96,6 +96,10 @@ function isHook(node: Node): boolean {
   // zustand's `create(...)`) is as much a hook as an arrow function.
   if (node.type === "VariableDeclarator")
     return node.id.type === "Identifier" && HOOK_NAME.test(node.id.name)
+  // `catch (useX)`: the compiler's tree made the binding a variable
+  // declaration, so it counted there too.
+  if (node.type === "CatchClause")
+    return node.param?.type === "Identifier" && HOOK_NAME.test(node.param.name)
   if (node.type !== "CallExpression") return false
   const callee = node.callee
   if (callee.type === "Identifier") return HOOK_NAME.test(callee.name)

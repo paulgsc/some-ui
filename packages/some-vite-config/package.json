@@ -31,13 +31,13 @@
     "@vitejs/plugin-react": "^6.3.1",
     "get-tsconfig": "catalog:",
     "oxc-parser": "catalog:",
-    "typescript": "catalog:",
     "vite": "^8.4.1",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@some-ui/tsconfig": "workspace:*",
     "tsc-alias": "^1.9.12",
+    "typescript": "catalog:",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {

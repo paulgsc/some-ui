@@ -54,12 +54,10 @@ export function stringText(node: Node): string | null {
   return null
 }
 
-/** The 1-based line of `offset` (a UTF-16 index, as oxc gives) in `text`. */
+/**
+ * The 1-based line of `offset` (a UTF-16 index, as oxc gives) in `text`,
+ * counting the line breaks TypeScript counted: CRLF, CR, LF, U+2028, U+2029.
+ */
 export function lineOf(text: string, offset: number): number {
-  let line = 1
-  for (let index = text.indexOf("\n"); index !== -1 && index < offset;) {
-    line += 1
-    index = text.indexOf("\n", index + 1)
-  }
-  return line
+  return text.slice(0, offset).split(/\r\n|[\r\n\u2028\u2029]/).length
 }

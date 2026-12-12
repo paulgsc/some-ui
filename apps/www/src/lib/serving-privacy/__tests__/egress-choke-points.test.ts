@@ -585,6 +585,9 @@ function namesRecordDelete(path: string, text: string): boolean {
 /** Every mention of `CapacitorHttp` in `text`: an import, a member, a string. */
 function nativeHttpUses(path: string, text: string): Array<string> {
   const found: Array<string> = []
+  // oxc gives `{ CapacitorHttp }` (an import, an export, a shorthand) two
+  // nodes at one place; the compiler's tree gave one.
+  const seen = new Set<number>()
   const file = parse(path, text)
   walk(file, (node) => {
     if (
@@ -592,6 +595,8 @@ function nativeHttpUses(path: string, text: string): Array<string> {
         node.name === "CapacitorHttp") ||
       stringText(node)?.includes("CapacitorHttp") === true
     ) {
+      if (seen.has(node.start)) return
+      seen.add(node.start)
       found.push(
         `${path}:${String(lineOf(text, node.start))} names CapacitorHttp outside ${NATIVE_HTTP} (LA8)`
       )

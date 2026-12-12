@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Guardrail: every dependency listed in pnpm-workspace.yaml's `catalog:` must
-// be declared as `"catalog:"` in workspace manifests, never as a literal
-// version range.
+// be declared as `"catalog:"` (or `"catalog:<name>"`, one of the named
+// `catalogs:`, which pnpm fails to install unless it lists the dependency) in
+// workspace manifests, never as a literal version range.
 //
 // Why this exists: apps/www was shipping six copies of lucide-react (0.378,
 // 0.474, 0.511, 0.522, 0.525, 0.562) and two majors of zod to the browser.
