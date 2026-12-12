@@ -45,14 +45,16 @@ import {
   deckOpened,
   deckShown,
   subscribeDeckNext,
+  watchDeckReturns,
 } from "@/lib/clock/deck-shown"
-import { deckDue } from "@/lib/clock/deck-timing"
+import { deckDue, settledOnOpen } from "@/lib/clock/deck-timing"
 import type { Known } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { homeAt } from "@/lib/clock/sensed"
 import { sensedHome, subscribeSensedHome } from "@/lib/clock/sensed-home"
+import { minuteOf } from "@/lib/clock/time"
 import { keepTodaysPlan } from "@/lib/clock/today"
 import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
@@ -272,9 +274,15 @@ export const ClockNow = (leave: Leave): JSX.Element => {
   const { now, known, policy } = useClockKnown()
   // Today's plan is kept the first time Clock opens the day (C1755), before paint.
   useLayoutEffect(keepTodaysPlan, [dayOf(now)])
-  // Before the face paints: a deck due as Clock opens waits for it to settle
-  // (C2204), so what the owner opened Clock to see, and a drag down, land.
-  useLayoutEffect(() => deckOpened(), [])
+  // A deck due as Clock opens, or as the app comes back to it, waits for the
+  // face to settle (C2204), so what the owner came to see, and a drag down,
+  // land. Read from the minute it opened, so the first paint already has it
+  // shut; kept before the face paints, for the deck's later moments.
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the minute Clock opened, read once: the open is what settles the deck */
+  const [openedAt] = useState(() => minuteOf(new Date()))
+  /* oxlint-enable owner-guard/no-mount-snapshot */
+  useLayoutEffect(() => deckOpened(openedAt), [openedAt])
+  useEffect(watchDeckReturns, [])
   const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
   const next = useSyncExternalStore(subscribeDeckNext, deckNext)
   return (
@@ -283,7 +291,7 @@ export const ClockNow = (leave: Leave): JSX.Element => {
       known={known}
       policy={policy}
       homeNow={homeAt(sensing, now)}
-      deckIsDue={deckDue(next, now)}
+      deckIsDue={deckDue(settledOnOpen(next, openedAt, policy), now)}
       onDeckShown={() => deckShown(now, policy)}
       {...leave}
     />

@@ -70,6 +70,20 @@ export function deckOpened(
 }
 
 /**
+ * Settles the deck whenever the app comes back into view (C2204), as it does
+ * when Clock opens: a moment that passed while the app was away waits for
+ * the face too. Its returned function stops it; Clock's face calls it once
+ * mounted and stops it on leaving.
+ */
+export function watchDeckReturns(): () => void {
+  const onReturn = (): void => {
+    if (document.visibilityState === "visible") deckOpened()
+  }
+  document.addEventListener("visibilitychange", onReturn)
+  return () => document.removeEventListener("visibilitychange", onReturn)
+}
+
+/**
  * The deck was shown and put away at `now`: it comes back at a random moment
  * after the policy's apart. Kept in memory even when the phone won't store
  * it, so this session still waits.

@@ -437,4 +437,20 @@ describe("LT2: opening Clock shows the face, never the deck, though its moment h
     expect(next - now).toBeGreaterThanOrEqual(CLOCK_POLICY.deck.settleMinutes)
     expect(next - now).toBeLessThanOrEqual(CLOCK_POLICY.deck.settleMinutes + 1)
   })
+
+  it("waits again when the app comes back to Clock after the moment passed", async () => {
+    const now = minuteOf(new Date())
+    await mount()
+    // The moment passed while the app was away.
+    act(() =>
+      deckShown(now - 60 - CLOCK_POLICY.deck.apartMinutes, CLOCK_POLICY, 0)
+    )
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(screen.queryByText(W.deck.title)).toBeNull()
+    expect((deckNext() ?? 0) - now).toBeGreaterThanOrEqual(
+      CLOCK_POLICY.deck.settleMinutes
+    )
+  })
 })
