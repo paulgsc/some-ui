@@ -1,0 +1,9 @@
+# Commits `git blame` skips: changes made by a tool alone, which moved lines
+# without changing what they say. GitHub reads this file by name; locally, run
+# `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
+#
+# Each entry is a full SHA that is on main, so the PR that lands it merges with
+# a merge commit (a squash or rebase would leave the SHA nowhere).
+
+# style: reformat the repo with oxfmt (#3854, phase 1)
+fd77bd1aa40f174406f30849cd61686294f42593
