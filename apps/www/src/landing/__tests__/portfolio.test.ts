@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { portfolio } from "@/landing/portfolio"
 
 const PANEL = "[data-portfolio-stage] > :not([hidden])"
-function mount({ wide = true, reduced = false } = {}): {
+function mount({ wide = true, reduced = false, stories = false } = {}): {
   desktop: EventTarget & { matches: boolean }
   play: Mock<() => null>
   selected: () => string | null | undefined
@@ -22,6 +22,21 @@ function mount({ wide = true, reduced = false } = {}): {
     </div>
     <main>
       <section data-original>
+        ${
+          stories
+            ? `
+        <article data-portfolio-item="work" data-portfolio-story>
+          <h3>Essay story</h3>
+          <section data-story-beat>Queue</section>
+          <section data-story-beat>Failed run</section>
+          <section data-story-beat>Recovery</section>
+        </article>
+        <article data-portfolio-item="work" data-portfolio-story>
+          <h3>Server story</h3>
+          <section data-story-beat>Refusals</section>
+        </article>`
+            : ""
+        }
         <article data-portfolio-item="work"><h3 data-portfolio-title>Rust</h3></article>
         <article data-portfolio-item="work"><h3 data-portfolio-title>Android</h3><a data-demo href="/demo.mp4">Play</a></article>
       </section>
@@ -90,6 +105,46 @@ describe("desktop portfolio workspace", () => {
       document.querySelectorAll("[data-original] > article:not([hidden])")
     ).toHaveLength(2)
     expect(document.querySelector(PANEL)).toBeNull()
+  })
+
+  it("finishes a scenario before moving to the next; pause and resume retain the beat", () => {
+    vi.useFakeTimers()
+    const { click, desktop, selected } = mount({ stories: true })
+    const beat = (): string | null | undefined =>
+      document.querySelector(`${PANEL} > [data-story-beat]:not([hidden])`)
+        ?.textContent
+    expect(selected()).toBe("Essay story")
+    expect(beat()).toBe("Queue")
+    vi.advanceTimersByTime(8_000)
+    expect(beat()).toBe("Failed run")
+    click("[data-portfolio-rotate]")
+    vi.advanceTimersByTime(24_000)
+    expect(beat()).toBe("Failed run")
+    click("[data-portfolio-rotate]")
+    vi.advanceTimersByTime(8_000)
+    expect(beat()).toBe("Recovery")
+    vi.advanceTimersByTime(8_000)
+    expect(selected()).toBe("Server story")
+    desktop.matches = false
+    desktop.dispatchEvent(new Event("change"))
+    expect(
+      document.querySelectorAll("[data-story-beat]:not([hidden])")
+    ).toHaveLength(4)
+  })
+
+  it("allows reading the scenario in order without rotation", () => {
+    vi.useFakeTimers()
+    const { click, selected } = mount({ reduced: true, stories: true })
+    const beat = (): string | null | undefined =>
+      document.querySelector(`${PANEL} > [data-story-beat]:not([hidden])`)
+        ?.textContent
+    vi.advanceTimersByTime(35_000)
+    expect(beat()).toBe("Queue")
+    click(`${PANEL} [data-story-move="next"]`)
+    expect(beat()).toBe("Failed run")
+    click(`${PANEL} [data-story-move="previous"]`)
+    expect(beat()).toBe("Queue")
+    expect(selected()).toBe("Essay story")
   })
 
   it("does not rotate or autoplay by default under reduced motion", () => {

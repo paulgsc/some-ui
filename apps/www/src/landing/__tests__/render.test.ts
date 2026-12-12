@@ -711,8 +711,24 @@ describe("renderLanding", () => {
 
   it("names every slot's asset among the keys the build looks for", () => {
     const slots = landingSlotKeys(LANDING_WORDS, EPISODES)
-    for (const key of slots) expect(page).toContain(`data-asset="${key}"`)
+    for (const key of slots) {
+      const markup = key.startsWith("stills/stories/") ? full : page
+      expect(markup).toContain(`data-asset="${key}"`)
+    }
     expect(slots).toContain(PHOTO)
+  })
+
+  it("shows full scenario articles with real frames, or keeps the original fallback", () => {
+    expect(page).not.toContain("data-portfolio-story")
+    const stories = [
+      ...full.matchAll(/<article class="portfolio-story"[\s\S]*?<\/article>/g),
+    ]
+    expect(stories).toHaveLength(5)
+    for (const [story] of stories) {
+      expect(story).toContain("Step 1 of")
+      expect(story).toContain("Step 3 of")
+      expect(story).not.toMatch(/<video|controls|<button/)
+    }
   })
 
   it("lists every role the résumé holds, with its dates", () => {

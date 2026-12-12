@@ -86,6 +86,8 @@ export type LandingWords = {
     readonly artifacts: string
     readonly pause: string
     readonly resume: string
+    readonly previousBeat: string
+    readonly nextBeat: string
   }
   /** The projects the landing leads with, each a claim beside its picture (#3792). */
   readonly features: ReadonlyArray<FeatureWords>
@@ -134,6 +136,8 @@ export const LANDING_WORDS: LandingWords = {
     artifacts: "Artifacts",
     pause: "Pause rotation",
     resume: "Resume rotation",
+    previousBeat: "Previous step",
+    nextBeat: "Next step",
   },
   features: [
     {

@@ -1,3 +1,4 @@
+import type { ResumeData } from "@some-ui/resume"
 /**
  * The public site's front page (PAGES, #3401; C1055): a CV a recruiter reads
  * in one screen, drawn at build time from the résumé's own data and the
@@ -19,7 +20,7 @@
  * cast's own drawing (`landingMochi`), until the owner's photo is bundled; a
  * reader can send it a hug (C1187).
  */
-import type { ResumeData } from "@some-ui/resume"
+import { PORTFOLIO_STORIES, storyStill } from "./stories.ts"
 
 import { SHOW_BREAK_PX } from "./deck.ts"
 import type { MediaSize } from "./media.ts"
@@ -703,9 +704,50 @@ export function landingSlotKeys(
         ...f.actions.flatMap((a) => (a.kind === "demo" ? [a.clip] : [])),
       ]),
       ...showMediaKeys(episodes),
+      ...PORTFOLIO_STORIES.flatMap((story) =>
+        story.beats.map((_, index) => storyStill(story, index))
+      ),
       ...words.gaps.map((g) => g.visual),
     ]),
   ]
+}
+
+/** Whole scenarios only. If a capture expired, keep the existing portfolio. */
+function storyPanels(media: LandingMedia): string {
+  const stories = PORTFOLIO_STORIES.filter((story) =>
+    story.beats.every((_, index) => media.get(storyStill(story, index)) != null)
+  )
+  if (stories.length === 0) return ""
+  return `
+      <section class="portfolio-stories" aria-label="A day with the tools I built">
+        <h2 class="section-title">A day with the tools I built</h2>
+        ${stories
+          .map(
+            (story) => `
+        <article class="portfolio-story" data-portfolio-item="work" data-portfolio-story>
+          <p class="kicker">${e(story.unit)} <span aria-hidden="true">·</span> Sample data</p>
+          <h3>${e(story.title)}</h3>
+          ${story.beats
+            .map(([frame, title, caption], index) => {
+              const key = storyStill(story, index)
+              const still = shown(media, key)
+              return `
+          <section class="portfolio-story-beat" data-story-beat>
+            <div class="portfolio-story-copy">
+              <p class="kicker">Step ${String(index + 1)} of ${String(story.beats.length)}</p>
+              <h4>${e(title)}</h4>
+              <p>${e(caption)}</p>
+            </div>
+            <figure class="portfolio-story-shot" data-asset="${e(key)}">
+              <img src="${mediaSrc(key)}" width="${String(still?.width ?? 1)}" height="${String(still?.height ?? 1)}" loading="lazy" decoding="async" alt="${e(frame)}" />
+            </figure>
+          </section>`
+            })
+            .join("")}
+        </article>`
+          )
+          .join("")}
+      </section>`
 }
 
 const role = (title: string, when: string, body: string): string => `
@@ -812,6 +854,7 @@ export function renderLanding(
     </div>
     <main>
       <p class="lede">${e(words.lede)}</p>
+      ${storyPanels(media)}
       <h2 class="section-title">${e(words.projectsTitle)}</h2>
       <div class="features">${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
       </div>${

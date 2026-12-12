@@ -211,6 +211,13 @@ export const ARTIFACT_FAMILIES: ReadonlyArray<ArtifactFamily> = [
   },
   {
     kind: "artifact",
+    name: "site-assets-stories-${{ github.sha }}",
+    workflows: ["Snips Capture"],
+    keep: 1,
+    ttlDays: 30,
+  },
+  {
+    kind: "artifact",
     name: "github-pages",
     workflows: ["Pages"],
     keep: 0,
