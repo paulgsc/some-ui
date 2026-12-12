@@ -337,7 +337,8 @@ function runOf(
     const until = Math.min(end, start)
     if (start - until > world.policy.routineGapMinutes) break
     // The same rule the dial finishes a routine by (C2188): a task outside
-    // it, kept still going, from when this step began, before the next was said.
+    // it, kept still going, from when this step began, said after this step
+    // and before the next. One said before the step is what the step replaced.
     const left = world.happened.checkIns.some(
       (o) =>
         // Only a task dialled leaves it: a sheet says no task, and finishes nothing.
@@ -347,6 +348,7 @@ function runOf(
         o.until === undefined &&
         o.from >= c.from &&
         o.from <= start &&
+        saidBefore(c, o) &&
         saidBefore(o, nextSaid)
     )
     if (left) break

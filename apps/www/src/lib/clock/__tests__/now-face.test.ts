@@ -663,4 +663,37 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
     )
     expect(f.routine?.start).toBe(at(WED, 22))
   })
+
+  it("keeps the run through a task the step replaced, said before it at the same minute", () => {
+    // Leisure dialled at 22:00, then teeth said over it from 22:00.
+    const leisure = said({
+      from: at(WED, 22),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+      recordedAt: at(WED, 22),
+      seq: 3000,
+    })
+    const teeth = said({
+      from: at(WED, 22),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/teeth",
+      recordedAt: at(WED, 22),
+      seq: 3001,
+    })
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 10), {
+          checkIns: [
+            leisure,
+            teeth,
+            step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 22))
+  })
 })
