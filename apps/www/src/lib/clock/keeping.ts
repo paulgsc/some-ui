@@ -1,8 +1,8 @@
 /**
  * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
  * its undo, a shift or a day off, an appointment or errand and its removal,
- * the answer to a proposed move of a guess (CLK11), and a row of a day said
- * aloud, once ticked (CLK9).
+ * the answer to a proposed move of a guess (CLK11), a row of a day said
+ * aloud, once ticked (CLK9), and a gap deck card's answer (#3845).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
@@ -17,7 +17,9 @@ import {
   skipRecords,
   undoRecords,
 } from "@/lib/clock/correct"
-import { checkInRecord } from "@/lib/clock/day"
+import type { Saying } from "@/lib/clock/day"
+import { checkInRecord, modeRecord } from "@/lib/clock/day"
+import type { DeckAnswer } from "@/lib/clock/deck"
 import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
 import {
   eventRecord,
@@ -128,6 +130,48 @@ export function keepHeard(ready: Ready): Kept {
     }
     default: {
       return assertNever(ready)
+    }
+  }
+}
+
+/**
+ * Keeps a gap deck card's answer: the task picked, said afterwards over its
+ * span, or "Don't remember" as the `unknown` check-in over it (C2180), which
+ * Clock counts as forgotten and never asks about again.
+ */
+export function keepDeckAnswer(answer: DeckAnswer): Kept {
+  const span = {
+    since: answer.from,
+    until: answer.until,
+    note: "",
+    via: "tap",
+  } as const
+  switch (answer.case) {
+    case "task": {
+      return keepClockRecord(
+        modeRecord(
+          answer.task,
+          { from: answer.from, until: answer.until },
+          clockRecords(),
+          stampNow()
+        )
+      )
+    }
+    case "really": {
+      const { kind, practice } = answer.checkIn
+      const saying: Saying =
+        kind === "practice" && practice !== undefined
+          ? { kind, practice, ...span }
+          : { kind: kind === "practice" ? "other" : kind, ...span }
+      return keepClockRecord(checkInRecord(saying, clockRecords(), stampNow()))
+    }
+    case "unrecalled": {
+      return keepClockRecord(
+        checkInRecord({ kind: "unknown", ...span }, clockRecords(), stampNow())
+      )
+    }
+    default: {
+      return assertNever(answer)
     }
   }
 }

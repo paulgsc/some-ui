@@ -1,0 +1,22 @@
+{
+  "id": "C2183",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/deck-card.ts",
+    "some-ui:apps/www/src/components/clock/deck-sheet.tsx",
+    "some-ui:apps/www/src/components/clock/dial-face.tsx"
+  ],
+  "chose": "A card is answered on the shipped dial's faces, small (a size on RingFace and TimeFace, not a copy). An unsaid card opens on the ring at Clock's guess, so one tap on the middle takes the guess over the whole piece; turning, going in and \"‹ up\" choose another task. A stuck card opens on the time face, its hand at the usual length in, turned to when it really ended; the middle then opens the ring for what came after, from there to the cap's end, or, with the hand at the cap's end, says it really ran that long. Don't remember covers the piece, or a stuck card from the hand to its cap. Cards turn by swiping their words or Prev/Next. A check-in said before the dial (a kind, no task) that really ran to its cap is said as its own kind over the stretch. Don't remember on a stuck card covers from where the hand is: its first place is Clock's usual-length guess, so Don't remember without turning keeps the start of the stretch as said and the rest as not remembered.",
+  "options": [
+    "the shipped faces, small, guess first",
+    "a list of kinds as Fill in has",
+    "a full-size dial per card"
+  ],
+  "gray": "How a card is answered is the most-touched part of the deck; the build plan named the small RingFace and TimeFace, but where each opens and what one tap keeps are the owner's to feel.",
+  "undo": "Change cardStart and cardStep in deck-card.ts; the sheet follows.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

@@ -79,6 +79,20 @@ export type ClockPolicy = {
    * owner's (C2175).
    */
   readonly usual: { readonly days: number; readonly least: number }
+  /**
+   * The gap deck (#3845): what it asks, from the last `days` days only (what a
+   * person can still recall), gaps of at least `leastMinutes` in pieces of at
+   * most `longestMinutes` (C2182), at most `most` cards; and when it comes back once shown, `apartMinutes` later and up to
+   * `spreadMinutes` more, drawn at random (C2181).
+   */
+  readonly deck: {
+    readonly days: number
+    readonly leastMinutes: number
+    readonly longestMinutes: number
+    readonly most: number
+    readonly apartMinutes: number
+    readonly spreadMinutes: number
+  }
   /** How Clock learns how far off its guesses run, and when it proposes a move (CLK11). */
   readonly tune: {
     /** A week's bias counts only when it is at least this far off, either way. */
@@ -108,7 +122,8 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 3: how far off the guesses run is measured week by week, and a run of
   // weeks proposes a move the owner accepts or declines (CLK11, `tune`).
   // 4: the Now face says how long each task usually runs (`usual`, #3845).
-  version: 4,
+  // 5: the gap deck asks what happened in the stretches not said (`deck`).
+  version: 5,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -163,6 +178,19 @@ export const CLOCK_POLICY: ClockPolicy = {
   // hold both kinds of week, short enough to follow a moved habit. Three
   // times: one is a time, two may be the same odd week.
   usual: { days: 28, least: 3 },
+  // Today and yesterday: past that, a stretch not said is past what anyone
+  // remembers well, and stays not said. Fifteen minutes, as Today's own
+  // gaps (`gaps`), and six cards, a sitting's worth. Three hours a card: a
+  // stretch longer than that is seldom one thing. Two hours apart and up to
+  // two more: often enough to catch a day, seldom enough not to nag.
+  deck: {
+    days: 2,
+    leastMinutes: 15,
+    longestMinutes: 180,
+    most: 6,
+    apartMinutes: 120,
+    spreadMinutes: 120,
+  },
   tune: {
     // Half an hour: less than that is within how loosely a time is said
     // ("about eleven"), and a quick pick moves by a quarter of an hour.

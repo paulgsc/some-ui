@@ -1,0 +1,21 @@
+{
+  "id": "C2182",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/deck.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts"
+  ],
+  "chose": "The deck asks about today and yesterday only (policy.deck.days 2). An unsaid card is a stretch at least 15 minutes long, closed before now, split where Clock's guess changes as Fill in splits it (fillLines), and in pieces of at most 3 hours (longestMinutes 180), a short tail joining the piece before. A stuck card is a check-in said live that nothing ended, run to its cap, whose tail is still read as it: the cap is the only trigger until per-context expectations exist (owner's ruling). Stuck cards come first, then the newest, at most 6 cards.",
+  "options": [
+    "two days, 15 minutes to 3 hours a card, stuck first, six at most",
+    "the whole gap as one card",
+    "every day in the pager's reach"
+  ],
+  "gray": "How far back Clock asks, how long one card may be and how many it deals are how the deck feels to answer; the owner set what it asks (cap only, random moments), not these bounds.",
+  "undo": "Change policy.deck, or the ranking in deckOf.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

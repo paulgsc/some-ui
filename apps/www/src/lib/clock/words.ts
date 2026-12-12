@@ -454,6 +454,30 @@ export const CLOCK_WORDS = {
       app: "The app's own record",
     },
   },
+  /** The gap deck (#3845): what Clock asks about stretches not said, today and yesterday. */
+  deck: {
+    title: "Fill the gaps",
+    chip: (yesterday: boolean, stuck: boolean): string =>
+      `${yesterday ? "Yesterday" : "Today"} · ${stuck ? "still running?" : "not said"}`,
+    unsaid: (from: string, until: string): string =>
+      `Nothing said, ${from} to ${until}`,
+    stuck: (what: string, from: string, minutes: number): string =>
+      `${what} since ${from}, ${length(minutes)}. Really?`,
+    guess: (what: string): string => `Clock's guess was ${what}.`,
+    noGuess: "What were you doing?",
+    ring: "Turn to it, then tap the middle to go in or choose.",
+    endAt: (at: string): string => `It ended at ${at}?`,
+    endHint: "Turn to when it really ended, then tap the middle.",
+    after: (at: string): string => `Then, from ${at}?`,
+    up: (name: string): string => `‹ ${name}`,
+    forgot: "Don't remember",
+    forgotKept: (from: string, until: string): string =>
+      `Kept as not remembered, ${from}–${until}. Clock won't ask again.`,
+    done: "That's all of them. The next ones come at a random moment, later.",
+    later: "Later",
+    laterSaid: "Left for now. They come back in a later deck.",
+    pagerLabel: "cards",
+  },
   /** The kinds a correction offers, Don't remember among them (C1762). */
   answers: [
     "rest",
