@@ -37,14 +37,25 @@
 //
 // Exact match, both ways, as in R1: a count that falls must be lowered in
 // the same change, so the pin always says what is there.
-import ts from "typescript"
+import type {
+  BindingPattern,
+  CallExpression,
+  Expression,
+  Node,
+  ObjectPropertyKind,
+  Program,
+  VariableDeclarator,
+} from "oxc-parser"
 
 import type { CountedCheck, CountViolation } from "./site-count.ts"
 import {
+  assertNever,
   describeCountViolation,
   findCountViolations,
+  forEachChild,
   parseSource,
   PROMISE_CHAIN,
+  stringText,
   unwrap,
 } from "./site-count.ts"
 
@@ -59,25 +70,32 @@ const BOUNDARY_MODULE = "@some-ui/intent-kit"
 const BOUNDARY_EXPORT = "callForeign"
 const REASON = /^#\s*(?:Unbounded|Grandfathered):\s*\S/
 
-function isForeignImport(node: ts.Node): boolean {
-  return (
-    ts.isCallExpression(node) &&
-    node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-    node.arguments.length > 0 &&
-    ts.isStringLiteralLike(node.arguments[0]!) &&
-    FOREIGN_MODULE.test(node.arguments[0].text)
-  )
+function isForeignImport(node: Node): boolean {
+  if (node.type !== "ImportExpression") return false
+  const specifier = stringText(node.source)
+  return specifier !== null && FOREIGN_MODULE.test(specifier)
 }
 
 const COMBINATORS = new Set(["all", "allSettled", "any", "race"])
 
+/** `name.property`, not computed: the property's name, else null. */
+function memberName(node: Node): string | null {
+  return node.type === "MemberExpression" &&
+    !node.computed &&
+    node.property.type === "Identifier"
+    ? node.property.name
+    : null
+}
+
 /** `Promise.all(...)` and its siblings: waits on what they are handed. */
-function isCombinator(callee: ts.Expression): boolean {
+function isCombinator(callee: Node): boolean {
+  const name = memberName(callee)
   return (
-    ts.isPropertyAccessExpression(callee) &&
-    ts.isIdentifier(callee.expression) &&
-    callee.expression.text === "Promise" &&
-    COMBINATORS.has(callee.name.text)
+    name !== null &&
+    callee.type === "MemberExpression" &&
+    callee.object.type === "Identifier" &&
+    callee.object.name === "Promise" &&
+    COMBINATORS.has(name)
   )
 }
 
@@ -88,90 +106,100 @@ function isCombinator(callee: ts.Expression): boolean {
  * handed, so `await post(subscription)` waits on `post`, ours, even when
  * `subscription` is foreign; `Promise.all([...])` waits on its elements.
  */
-function fromForeign(
-  node: ts.Expression,
-  foreign: ReadonlySet<string>
-): boolean {
+function fromForeign(node: Node, foreign: ReadonlySet<string>): boolean {
+  // A spread argument (`Promise.all(...waits)`) is not followed.
+  if (node.type === "SpreadElement") return false
   const value = unwrap(node)
   if (isForeignImport(value)) return true
-  if (ts.isIdentifier(value)) return foreign.has(value.text)
-  if (
-    ts.isPropertyAccessExpression(value) ||
-    ts.isElementAccessExpression(value) ||
-    ts.isNewExpression(value) ||
-    ts.isAwaitExpression(value)
-  )
+  if (value.type === "Identifier") return foreign.has(value.name)
+  // `a?.b()`: oxc wraps an optional chain; the compiler's tree did not.
+  if (value.type === "ChainExpression")
     return fromForeign(value.expression, foreign)
-  if (ts.isCallExpression(value))
-    return isCombinator(value.expression)
+  if (value.type === "MemberExpression")
+    return fromForeign(value.object, foreign)
+  if (value.type === "NewExpression") return fromForeign(value.callee, foreign)
+  if (value.type === "AwaitExpression")
+    return fromForeign(value.argument, foreign)
+  if (value.type === "CallExpression")
+    return isCombinator(value.callee)
       ? value.arguments.some((argument) => fromForeign(argument, foreign))
-      : fromForeign(value.expression, foreign)
-  if (ts.isArrayLiteralExpression(value))
+      : fromForeign(value.callee, foreign)
+  if (value.type === "ArrayExpression")
     return value.elements.some(
       (element) =>
-        !ts.isOmittedExpression(element) &&
+        element !== null &&
         fromForeign(
-          ts.isSpreadElement(element) ? element.expression : element,
+          element.type === "SpreadElement" ? element.argument : element,
           foreign
         )
     )
-  if (ts.isConditionalExpression(value))
+  if (value.type === "ConditionalExpression")
     return (
-      fromForeign(value.whenTrue, foreign) ||
-      fromForeign(value.whenFalse, foreign)
+      fromForeign(value.consequent, foreign) ||
+      fromForeign(value.alternate, foreign)
     )
-  if (
-    ts.isBinaryExpression(value) &&
-    [
-      ts.SyntaxKind.QuestionQuestionToken,
-      ts.SyntaxKind.BarBarToken,
-      ts.SyntaxKind.AmpersandAmpersandToken,
-    ].includes(value.operatorToken.kind)
-  )
+  if (value.type === "LogicalExpression")
     return fromForeign(value.left, foreign) || fromForeign(value.right, foreign)
   return false
 }
 
 /** Every name a binding pattern declares. */
-function boundNames(name: ts.BindingName): Array<string> {
-  if (ts.isIdentifier(name)) return [name.text]
-  return name.elements.flatMap((element) =>
-    ts.isOmittedExpression(element) ? [] : boundNames(element.name)
-  )
+function boundNames(name: BindingPattern): Array<string> {
+  switch (name.type) {
+    case "Identifier": {
+      return [name.name]
+    }
+    case "AssignmentPattern": {
+      return boundNames(name.left)
+    }
+    case "ArrayPattern": {
+      return name.elements.flatMap((element) =>
+        element === null
+          ? []
+          : boundNames(
+              element.type === "RestElement" ? element.argument : element
+            )
+      )
+    }
+    case "ObjectPattern": {
+      return name.properties.flatMap((property) =>
+        boundNames(
+          property.type === "RestElement" ? property.argument : property.value
+        )
+      )
+    }
+    default: {
+      return assertNever(name)
+    }
+  }
 }
 
-function foreignNames(file: ts.SourceFile): Set<string> {
+function foreignNames(file: Program): Set<string> {
   const foreign = new Set<string>()
   const declared = new Set<string>()
-  const declarations: Array<ts.VariableDeclaration> = []
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isImportDeclaration(node) &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
-      const clause = node.importClause
+  const declarations: Array<VariableDeclarator> = []
+  const visit = (node: Node): void => {
+    if (node.type === "ImportDeclaration" && node.importKind !== "type") {
       const names: Array<string> = []
-      if (
-        clause !== undefined &&
-        clause.phaseModifier !== ts.SyntaxKind.TypeKeyword
-      ) {
-        if (clause.name !== undefined) names.push(clause.name.text)
-        const bindings = clause.namedBindings
-        if (bindings !== undefined && ts.isNamespaceImport(bindings))
-          names.push(bindings.name.text)
-        if (bindings !== undefined && ts.isNamedImports(bindings))
-          for (const element of bindings.elements)
-            if (!element.isTypeOnly) names.push(element.name.text)
-      }
+      for (const specifier of node.specifiers)
+        if (
+          specifier.type !== "ImportSpecifier" ||
+          specifier.importKind !== "type"
+        )
+          names.push(specifier.local.name)
       for (const name of names) declared.add(name)
-      if (FOREIGN_MODULE.test(node.moduleSpecifier.text))
+      if (FOREIGN_MODULE.test(node.source.value))
         for (const name of names) foreign.add(name)
     }
-    if (ts.isVariableDeclaration(node)) {
+    if (node.type === "VariableDeclarator") {
       declarations.push(node)
-      for (const name of boundNames(node.name)) declared.add(name)
+      for (const name of boundNames(node.id)) declared.add(name)
     }
-    ts.forEachChild(node, visit)
+    // `catch (navigator)`: the compiler's tree made the binding a variable
+    // declaration, so it counted as declared there too.
+    if (node.type === "CatchClause" && node.param !== null)
+      for (const name of boundNames(node.param)) declared.add(name)
+    forEachChild(node, visit)
   }
   visit(file)
   // A file that declares `navigator` itself is not using the browser's.
@@ -183,12 +211,9 @@ function foreignNames(file: ts.SourceFile): Set<string> {
   while (grew) {
     grew = false
     for (const declaration of declarations) {
-      if (
-        declaration.initializer === undefined ||
-        !fromForeign(declaration.initializer, foreign)
-      )
+      if (declaration.init === null || !fromForeign(declaration.init, foreign))
         continue
-      for (const name of boundNames(declaration.name)) {
+      for (const name of boundNames(declaration.id)) {
         if (foreign.has(name)) continue
         foreign.add(name)
         grew = true
@@ -199,42 +224,45 @@ function foreignNames(file: ts.SourceFile): Set<string> {
 }
 
 /** The local names `callForeign` is imported under, and namespace imports. */
-function boundaryNames(file: ts.SourceFile): {
+function boundaryNames(file: Program): {
   direct: Set<string>
   namespaces: Set<string>
 } {
   const direct = new Set<string>()
   const namespaces = new Set<string>()
-  for (const statement of file.statements) {
+  for (const statement of file.body) {
     if (
-      !ts.isImportDeclaration(statement) ||
-      !ts.isStringLiteral(statement.moduleSpecifier) ||
-      statement.moduleSpecifier.text !== BOUNDARY_MODULE
+      statement.type !== "ImportDeclaration" ||
+      statement.source.value !== BOUNDARY_MODULE
     )
       continue
-    const bindings = statement.importClause?.namedBindings
-    if (bindings === undefined) continue
-    if (ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text)
-    else
-      for (const element of bindings.elements)
-        if ((element.propertyName ?? element.name).text === BOUNDARY_EXPORT)
-          direct.add(element.name.text)
+    for (const specifier of statement.specifiers) {
+      if (specifier.type === "ImportNamespaceSpecifier")
+        namespaces.add(specifier.local.name)
+      else if (
+        specifier.type === "ImportSpecifier" &&
+        (specifier.imported.type === "Identifier"
+          ? specifier.imported.name
+          : specifier.imported.value) === BOUNDARY_EXPORT
+      )
+        direct.add(specifier.local.name)
+    }
   }
   return { direct, namespaces }
 }
 
 function isBoundaryCall(
-  node: ts.Node,
+  node: Node,
   names: ReturnType<typeof boundaryNames>
-): node is ts.CallExpression {
-  if (!ts.isCallExpression(node)) return false
-  const callee = node.expression
-  if (ts.isIdentifier(callee)) return names.direct.has(callee.text)
+): node is CallExpression {
+  if (node.type !== "CallExpression") return false
+  const callee = node.callee
+  if (callee.type === "Identifier") return names.direct.has(callee.name)
   return (
-    ts.isPropertyAccessExpression(callee) &&
-    ts.isIdentifier(callee.expression) &&
-    names.namespaces.has(callee.expression.text) &&
-    callee.name.text === BOUNDARY_EXPORT
+    memberName(callee) === BOUNDARY_EXPORT &&
+    callee.type === "MemberExpression" &&
+    callee.object.type === "Identifier" &&
+    names.namespaces.has(callee.object.name)
   )
 }
 
@@ -244,26 +272,34 @@ function isBoundaryCall(
  * evaluated before the boundary exists (`start: await Plugin.make()` waits
  * unbounded), so they are counted like any other code.
  */
-function boundedStart(node: ts.Node): boolean {
-  if (!ts.isMethodDeclaration(node) && !ts.isPropertyAssignment(node))
+function boundedStart(node: ObjectPropertyKind): boolean {
+  if (
+    node.type !== "Property" ||
+    node.kind !== "init" ||
+    node.computed ||
+    node.shorthand ||
+    node.key.type !== "Identifier" ||
+    node.key.name !== "start"
+  )
     return false
-  if (!ts.isIdentifier(node.name) || node.name.text !== "start") return false
-  if (ts.isMethodDeclaration(node)) return true
-  const value = unwrap(node.initializer)
-  return ts.isArrowFunction(value) || ts.isFunctionExpression(value)
+  if (node.method) return true
+  const value = unwrap(node.value)
+  return (
+    value.type === "ArrowFunctionExpression" ||
+    value.type === "FunctionExpression"
+  )
 }
 
 /** What a site waits on, or null when `node` is not a site. */
-function awaited(node: ts.Node): ts.Expression | null {
-  if (ts.isAwaitExpression(node)) return node.expression
-  if (ts.isForOfStatement(node) && node.awaitModifier !== undefined)
-    return node.expression
+function awaited(node: Node): Expression | null {
+  if (node.type === "AwaitExpression") return node.argument
+  if (node.type === "ForOfStatement" && node.await) return node.right
   if (
-    ts.isCallExpression(node) &&
-    ts.isPropertyAccessExpression(node.expression) &&
-    PROMISE_CHAIN.has(node.expression.name.text)
+    node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    PROMISE_CHAIN.has(memberName(node.callee) ?? "")
   )
-    return node.expression.expression
+    return node.callee.object
   return null
 }
 
@@ -273,11 +309,11 @@ export function foreignSites(path: string, source: string): number {
   const foreign = foreignNames(file)
   const boundary = boundaryNames(file)
   let sites = 0
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     if (isBoundaryCall(node, boundary)) {
-      visit(node.expression)
+      visit(node.callee)
       for (const argument of node.arguments) {
-        if (!ts.isObjectLiteralExpression(argument)) visit(argument)
+        if (argument.type !== "ObjectExpression") visit(argument)
         else
           for (const property of argument.properties)
             if (!boundedStart(property)) visit(property)
@@ -291,7 +327,7 @@ export function foreignSites(path: string, source: string): number {
       fromForeign(operand, foreign)
     )
       sites += 1
-    ts.forEachChild(node, visit)
+    forEachChild(node, visit)
   }
   visit(file)
   return sites

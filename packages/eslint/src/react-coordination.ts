@@ -42,18 +42,20 @@
 //
 // Exact match, both ways: a count that falls must be lowered in the same
 // change too, so the pin always says what is there and a later rise is
-// visible against it. Parsed with the TypeScript compiler, not a regex: a
-// word "await" in JSX text or a comment is not a site.
-import ts from "typescript"
+// visible against it. Parsed with oxc, not a regex: a word "await" in JSX
+// text or a comment is not a site.
+import type { Node, Program } from "oxc-parser"
 
 import type { CountedCheck, CountViolation } from "./site-count.ts"
 import {
   describeCountViolation,
   findCountViolations,
+  forEachChild,
   isInScope,
   parseCountAllowlist,
   parseSource,
   PROMISE_CHAIN,
+  some,
 } from "./site-count.ts"
 
 export { isInScope }
@@ -68,14 +70,14 @@ const HOOK_NAME = /^use[A-Z0-9]/
 const NAMESPACE = /^[A-Z]/
 const REASON = /^#\s*(?:Coordination|Grandfathered):\s*\S/
 
-function importsReact(file: ts.SourceFile): boolean {
-  return file.statements.some(
+function importsReact(file: Program): boolean {
+  return file.body.some(
     (statement) =>
-      (ts.isImportDeclaration(statement) ||
-        ts.isExportDeclaration(statement)) &&
-      statement.moduleSpecifier !== undefined &&
-      ts.isStringLiteral(statement.moduleSpecifier) &&
-      REACT_LIBRARY.test(statement.moduleSpecifier.text)
+      (statement.type === "ImportDeclaration" ||
+        statement.type === "ExportNamedDeclaration" ||
+        statement.type === "ExportAllDeclaration") &&
+      statement.source !== null &&
+      REACT_LIBRARY.test(statement.source.value)
   )
 }
 
@@ -85,36 +87,41 @@ function importsReact(file: ts.SourceFile): boolean {
  * `Hooks.useSession`), the same call shapes eslint-plugin-react-hooks treats
  * as hooks. So `vi.useFakeTimers()` is not one.
  */
-function isHook(node: ts.Node): boolean {
-  if (ts.isFunctionDeclaration(node))
-    return node.name !== undefined && HOOK_NAME.test(node.name.text)
+function isHook(node: Node): boolean {
+  // An overload or `declare function` is TSDeclareFunction in oxc's tree;
+  // the TypeScript compiler's FunctionDeclaration held both.
+  if (node.type === "FunctionDeclaration" || node.type === "TSDeclareFunction")
+    return node.id !== null && HOOK_NAME.test(node.id.name)
   // Whatever the initializer: a factory's result (`createQueryHook(...)`,
   // zustand's `create(...)`) is as much a hook as an arrow function.
-  if (ts.isVariableDeclaration(node))
-    return ts.isIdentifier(node.name) && HOOK_NAME.test(node.name.text)
-  if (!ts.isCallExpression(node)) return false
-  const callee = node.expression
-  if (ts.isIdentifier(callee)) return HOOK_NAME.test(callee.text)
+  if (node.type === "VariableDeclarator")
+    return node.id.type === "Identifier" && HOOK_NAME.test(node.id.name)
+  // `catch (useX)`: the compiler's tree made the binding a variable
+  // declaration, so it counted there too.
+  if (node.type === "CatchClause")
+    return node.param?.type === "Identifier" && HOOK_NAME.test(node.param.name)
+  if (node.type !== "CallExpression") return false
+  const callee = node.callee
+  if (callee.type === "Identifier") return HOOK_NAME.test(callee.name)
   return (
-    ts.isPropertyAccessExpression(callee) &&
-    ts.isIdentifier(callee.expression) &&
-    NAMESPACE.test(callee.expression.text) &&
-    HOOK_NAME.test(callee.name.text)
+    callee.type === "MemberExpression" &&
+    !callee.computed &&
+    callee.object.type === "Identifier" &&
+    NAMESPACE.test(callee.object.name) &&
+    callee.property.type === "Identifier" &&
+    HOOK_NAME.test(callee.property.name)
   )
 }
 
-/** Whether `node` or anything under it is a hook; stops at the first. */
-function hasHook(node: ts.Node): boolean {
-  return isHook(node) || ts.forEachChild(node, hasHook) === true
-}
-
-function isSite(node: ts.Node): boolean {
-  if (ts.isAwaitExpression(node)) return true
-  if (ts.isForOfStatement(node) && node.awaitModifier !== undefined) return true
+function isSite(node: Node): boolean {
+  if (node.type === "AwaitExpression") return true
+  if (node.type === "ForOfStatement" && node.await) return true
   return (
-    ts.isCallExpression(node) &&
-    ts.isPropertyAccessExpression(node.expression) &&
-    PROMISE_CHAIN.has(node.expression.name.text)
+    node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    !node.callee.computed &&
+    node.callee.property.type === "Identifier" &&
+    PROMISE_CHAIN.has(node.callee.property.name)
   )
 }
 
@@ -124,12 +131,12 @@ function isSite(node: ts.Node): boolean {
  */
 export function coordinationSites(path: string, source: string): number | null {
   const file = parseSource(path, source)
-  if (!JSX_SOURCE.test(path) && !importsReact(file) && !hasHook(file))
+  if (!JSX_SOURCE.test(path) && !importsReact(file) && !some(file, isHook))
     return null
   let sites = 0
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     if (isSite(node)) sites += 1
-    ts.forEachChild(node, visit)
+    forEachChild(node, visit)
   }
   visit(file)
   return sites

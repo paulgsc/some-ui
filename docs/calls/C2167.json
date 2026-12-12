@@ -1,0 +1,21 @@
+{
+  "id": "C2167",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/eslint/src/site-count.ts",
+    "some-ui:packages/some-vite-config/src/vitest/syntax.ts",
+    "some-ui:packages/some-vite-config/src/lib/declarations.ts",
+    "some-ui:apps/www/scripts/stage-packages.ts",
+    "some-ui:extensions/some-filter/tests/e2e/fixtures/inline-module.ts"
+  ],
+  "chose": "Every reader of the repo's own source or tsconfig leaves the TypeScript API, not only the five check scripts named for phase 3: 13 files imported typescript. Syntax walks (the five checks, the build's source graph and audience contract, www's stage-packages and egress test) parse with oxc-parser. tsconfig reads (the declarations plugin, stage-packages, game-bites' independence test) use get-tsconfig, which resolves extends and ${configDir} as tsc does and agreed with TypeScript 6 on every tsconfig here. some-filter's one transpile builds with vite's own lib build (IIFE). The parse helpers live twice, in packages/eslint's site-count.ts and some-vite-config's vitest/syntax.ts (which www imports), because neither workspace sits above the other in the build graph.",
+  "options": [
+    "port the whole family to oxc-parser, get-tsconfig and vite",
+    "port the five checks and keep the other eight on @typescript/typescript6",
+    "keep all thirteen on @typescript/typescript6"
+  ],
+  "gray": "The other eight were outside the five the phase named, and an alias would have kept them working with no rewrite. It would also have kept TypeScript 6 in the build's and tests' runtime with no end date.",
+  "undo": "Point the readers' imports at @typescript/typescript6 and restore their ts.* code from git history.",
+  "refs": ["#3854"]
+}

@@ -88,7 +88,18 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { dirname, join, posix, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import ts from "typescript"
+import {
+  forEachChild,
+  lineOf,
+  parseSource,
+  stringText,
+} from "@some-ui/vite-config/vitest/syntax"
+import type {
+  ExportAllDeclaration,
+  ExportNamedDeclaration,
+  ImportDeclaration,
+  Node,
+} from "oxc-parser"
 import { describe, expect, it, vi } from "vitest"
 
 // EG1: a scan fails only on a violation, not on a busy CI host. Each scan
@@ -512,12 +523,18 @@ function sendCalls(path: string, text: string): Array<Array<string>> {
   const file = parse(path, text)
   walk(file, (node) => {
     if (
-      ts.isCallExpression(node) &&
-      ((ts.isIdentifier(node.expression) && node.expression.text === "send") ||
-        (ts.isPropertyAccessExpression(node.expression) &&
-          node.expression.name.text === "send"))
+      node.type === "CallExpression" &&
+      ((node.callee.type === "Identifier" && node.callee.name === "send") ||
+        (node.callee.type === "MemberExpression" &&
+          !node.callee.computed &&
+          node.callee.property.type === "Identifier" &&
+          node.callee.property.name === "send"))
     ) {
-      found.push(node.arguments.map((argument) => argument.getText(file)))
+      found.push(
+        node.arguments.map((argument) =>
+          text.slice(argument.start, argument.end)
+        )
+      )
     }
   })
   return found
@@ -551,9 +568,14 @@ function deleteRisks(
 function namesRecordDelete(path: string, text: string): boolean {
   const found = { method: false, record: false }
   walk(parse(path, text), (node) => {
-    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) {
-      if (node.text === "DELETE") found.method = true
-      if (/\/voice-notes\/|\/call\/videos\/|\/feeds\//.test(node.text))
+    // A string, or a template's text up to its first substitution.
+    const written =
+      node.type === "TemplateLiteral"
+        ? (node.quasis[0]?.value.cooked ?? null)
+        : stringText(node)
+    if (written !== null) {
+      if (written === "DELETE") found.method = true
+      if (/\/voice-notes\/|\/call\/videos\/|\/feeds\//.test(written))
         found.record = true
     }
   })
@@ -563,15 +585,20 @@ function namesRecordDelete(path: string, text: string): boolean {
 /** Every mention of `CapacitorHttp` in `text`: an import, a member, a string. */
 function nativeHttpUses(path: string, text: string): Array<string> {
   const found: Array<string> = []
+  // oxc gives `{ CapacitorHttp }` (an import, an export, a shorthand) two
+  // nodes at one place; the compiler's tree gave one.
+  const seen = new Set<number>()
   const file = parse(path, text)
   walk(file, (node) => {
     if (
-      (ts.isIdentifier(node) && node.text === "CapacitorHttp") ||
-      (ts.isStringLiteralLike(node) && node.text.includes("CapacitorHttp"))
+      ((node.type === "Identifier" || node.type === "JSXIdentifier") &&
+        node.name === "CapacitorHttp") ||
+      stringText(node)?.includes("CapacitorHttp") === true
     ) {
-      const { line } = file.getLineAndCharacterOfPosition(node.getStart(file))
+      if (seen.has(node.start)) return
+      seen.add(node.start)
       found.push(
-        `${path}:${String(line + 1)} names CapacitorHttp outside ${NATIVE_HTTP} (LA8)`
+        `${path}:${String(lineOf(text, node.start))} names CapacitorHttp outside ${NATIVE_HTTP} (LA8)`
       )
     }
   })
@@ -579,17 +606,19 @@ function nativeHttpUses(path: string, text: string): Array<string> {
 }
 
 /** Is this import or re-export one that brings in only types? */
-function typeOnly(node: ts.ImportDeclaration | ts.ExportDeclaration): boolean {
-  if (ts.isExportDeclaration(node)) return node.isTypeOnly
-  const clause = node.importClause
-  if (clause === undefined) return false
-  if (clause.isTypeOnly) return true
-  const bindings = clause.namedBindings
+function typeOnly(
+  node: ImportDeclaration | ExportNamedDeclaration | ExportAllDeclaration
+): boolean {
+  if (node.type !== "ImportDeclaration") return node.exportKind === "type"
+  if (node.importKind === "type") return true
+  // `import "x"` (and `import {} from "x"`) loads the module.
+  const specifiers = node.specifiers
   return (
-    clause.name === undefined &&
-    bindings !== undefined &&
-    ts.isNamedImports(bindings) &&
-    bindings.elements.every((element) => element.isTypeOnly)
+    specifiers.length > 0 &&
+    specifiers.every(
+      (specifier) =>
+        specifier.type === "ImportSpecifier" && specifier.importKind === "type"
+    )
   )
 }
 
@@ -618,22 +647,22 @@ function valueImportsOf(
   const found: Array<string> = []
   const file = parse(path, text)
   walk(file, (node) => {
-    let specifier: ts.Expression | undefined
+    let specifier: Node | null = null
     if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      (node.type === "ImportDeclaration" ||
+        node.type === "ExportNamedDeclaration" ||
+        node.type === "ExportAllDeclaration") &&
       !typeOnly(node)
     ) {
-      specifier = node.moduleSpecifier
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword
-    ) {
-      specifier = node.arguments[0]
+      specifier = node.source
+    } else if (node.type === "ImportExpression") {
+      specifier = node.source
     }
-    if (specifier === undefined || !ts.isStringLiteralLike(specifier)) return
-    const module = moduleOf(path, specifier.text)
+    const named = specifier === null ? null : stringText(specifier)
+    if (named === null) return
+    const module = moduleOf(path, named)
     if (module !== null && matches(module)) {
-      found.push(`${path} imports ${specifier.text}`)
+      found.push(`${path} imports ${named}`)
     }
   })
   return found
@@ -664,13 +693,11 @@ function sourceFiles(dir = SRC): Array<string> {
   return out
 }
 
-function parse(path: string, text: string): ts.SourceFile {
-  return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
-}
+const parse = parseSource
 
-function walk(node: ts.Node, visit: (n: ts.Node) => void): void {
+function walk(node: Node, visit: (n: Node) => void): void {
   visit(node)
-  ts.forEachChild(node, (child) => walk(child, visit))
+  forEachChild(node, (child) => walk(child, visit))
 }
 
 /** Every `createDataSource(...)` call in `text` whose text lacks `PUBLIC_READ`. */
@@ -682,14 +709,13 @@ function dataSourcesWithoutPublicRead(
   const file = parse(path, text)
   walk(file, (node) => {
     if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "createDataSource" &&
-      !node.getText(file).includes("PUBLIC_READ")
+      node.type === "CallExpression" &&
+      node.callee.type === "Identifier" &&
+      node.callee.name === "createDataSource" &&
+      !text.slice(node.start, node.end).includes("PUBLIC_READ")
     ) {
-      const { line } = file.getLineAndCharacterOfPosition(node.getStart(file))
       problems.push(
-        `${path}:${String(line + 1)} createDataSource without PUBLIC_READ (LA4)`
+        `${path}:${String(lineOf(text, node.start))} createDataSource without PUBLIC_READ (LA4)`
       )
     }
   })
@@ -724,18 +750,13 @@ function networkGlobalUses(path: string, text: string): Array<string> {
   const problems: Array<string> = []
   const file = parse(path, text)
   walk(file, (node) => {
-    const isCallee =
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      NETWORK_GLOBALS.has(node.expression.text)
-    const isConstruct =
-      ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      NETWORK_GLOBALS.has(node.expression.text)
-    if (isCallee || isConstruct) {
-      const { line } = file.getLineAndCharacterOfPosition(node.getStart(file))
+    if (
+      (node.type === "CallExpression" || node.type === "NewExpression") &&
+      node.callee.type === "Identifier" &&
+      NETWORK_GLOBALS.has(node.callee.name)
+    ) {
       problems.push(
-        `${path}:${String(line + 1)} uses a network global outside a choke point (LA1)`
+        `${path}:${String(lineOf(text, node.start))} uses a network global outside a choke point (LA1)`
       )
     }
   })
@@ -771,13 +792,13 @@ function transferCalls(path: string, text: string): Array<string> {
   const file = parse(path, text)
   walk(file, (node) => {
     if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
+      node.type === "CallExpression" &&
+      node.callee.type === "Identifier" &&
       // Own keys only: `in` would match a call named `valueOf` or
       // `toString` to the object's prototype.
-      Object.hasOwn(TRANSFER_CALLERS, node.expression.text)
+      Object.hasOwn(TRANSFER_CALLERS, node.callee.name)
     ) {
-      found.push(node.expression.text)
+      found.push(node.callee.name)
     }
   })
   return found
@@ -884,10 +905,10 @@ describe("LA2: the transfer to the account starts from one button", () => {
       "lib/auth/enter.ts",
       "lib/tenant/sessions-backend.ts",
     ]) {
-      const source = parse(file, readFileSync(join(SRC, file), "utf8"))
-      const imports = source.statements
-        .filter(ts.isImportDeclaration)
-        .map((node) => node.moduleSpecifier.getText(source))
+      const text = readFileSync(join(SRC, file), "utf8")
+      const imports = parse(file, text)
+        .body.filter((node) => node.type === "ImportDeclaration")
+        .map((node) => text.slice(node.source.start, node.source.end))
       expect(
         imports.filter((specifier) =>
           /sessions-(transfer|copy)/.test(specifier)

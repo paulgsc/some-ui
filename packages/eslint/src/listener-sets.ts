@@ -17,38 +17,38 @@
 // callbacks, an array or a `Map` of listeners, and a listener type that takes
 // an argument (`Set<(value: T) => void>`), which is an event bus rather than
 // a snapshot store's notify.
-import ts from "typescript"
+import type { Node, TSType } from "oxc-parser"
 
 import type { CountedCheck } from "./site-count.ts"
-import { parseSource } from "./site-count.ts"
+import { forEachChild, parseSource } from "./site-count.ts"
 
 const ALLOWLIST_FILE = "scripts/listener-sets.allowlist"
 
 const REASON = /^#\s*(?:Owner|Apart|Grandfathered):\s*\S/
 
 /** `() => void`: a function type with no parameters that returns `void`. */
-function isNotifyType(node: ts.TypeNode): boolean {
+function isNotifyType(node: TSType): boolean {
   return (
-    ts.isFunctionTypeNode(node) &&
-    node.parameters.length === 0 &&
-    (node.typeParameters?.length ?? 0) === 0 &&
-    node.type.kind === ts.SyntaxKind.VoidKeyword
+    node.type === "TSFunctionType" &&
+    node.params.length === 0 &&
+    (node.typeParameters?.params.length ?? 0) === 0 &&
+    node.returnType.typeAnnotation.type === "TSVoidKeyword"
   )
 }
 
 /** How many `new Set<() => void>()` sets `source` constructs. */
 export function listenerSetSites(path: string, source: string): number {
   let sites = 0
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     if (
-      ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "Set" &&
-      node.typeArguments?.length === 1 &&
-      isNotifyType(node.typeArguments[0]!)
+      node.type === "NewExpression" &&
+      node.callee.type === "Identifier" &&
+      node.callee.name === "Set" &&
+      node.typeArguments?.params.length === 1 &&
+      isNotifyType(node.typeArguments.params[0]!)
     )
       sites += 1
-    ts.forEachChild(node, visit)
+    forEachChild(node, visit)
   }
   visit(parseSource(path, source))
   return sites

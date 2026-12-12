@@ -42,10 +42,10 @@ type ScopeRegistryFixtures = {
   videoDir: string
 }
 
-let cachedScopeRegistryScript: string | undefined
-let cachedCustodyPrimitiveScript: string | undefined
+let cachedScopeRegistryScript: Promise<string> | undefined
+let cachedCustodyPrimitiveScript: Promise<string> | undefined
 
-function scopeRegistryScript(): string {
+function scopeRegistryScript(): Promise<string> {
   cachedScopeRegistryScript ??= compileAdapterModuleForBrowser(
     "scope-registry.ts",
     SCOPE_REGISTRY_GLOBAL
@@ -53,7 +53,7 @@ function scopeRegistryScript(): string {
   return cachedScopeRegistryScript
 }
 
-function custodyPrimitiveScript(): string {
+function custodyPrimitiveScript(): Promise<string> {
   cachedCustodyPrimitiveScript ??= compileAdapterModuleForBrowser(
     "custody-primitive.ts",
     CUSTODY_PRIMITIVE_GLOBAL
@@ -114,8 +114,8 @@ export const test = base.extend<ScopeRegistryFixtures>({
         // Two classic scripts, not one string: custody-primitive.ts's only
         // cross-file reference is type-only, so order never matters, and
         // this mirrors the module boundary.
-        await page.addScriptTag({ content: custodyPrimitiveScript() })
-        await page.addScriptTag({ content: scopeRegistryScript() })
+        await page.addScriptTag({ content: await custodyPrimitiveScript() })
+        await page.addScriptTag({ content: await scopeRegistryScript() })
         return page
       },
     })

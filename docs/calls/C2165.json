@@ -1,0 +1,15 @@
+{
+  "id": "C2165",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": ["some-ui:pnpm-workspace.yaml", "some-ui:.github/dependabot.yml"],
+  "chose": "The catalog moves typescript to 7.0.2, the latest stable, now, rather than waiting for 7.1. 7.1.1-rc shipped 2026-12-04 and Microsoft expects stable within two weeks of it, but after this change no code here imports typescript, so 7.1's new API changes nothing in this repo. Moving to 7.1 later is a minor bump through the catalog. Dependabot's ignore on typescript >=6.1 goes, since nothing holds the catalog back.",
+  "options": [
+    "7.0.2 now; 7.1 as a routine bump when it is stable",
+    "wait for 7.1 stable (about 2026-12-18) and land phase 3 on it",
+    "7.1.1-rc now"
+  ],
+  "gray": "Waiting a week buys a version with an API, which only matters to code that calls it. Taking an RC would put a pre-release compiler in every build.",
+  "undo": "Set the catalog's typescript back to 6.0.3, restore the dependabot ignore, and restore the typescript imports this change replaced (git history of #3854 phase 3).",
+  "refs": ["#3854"]
+}

@@ -122,6 +122,22 @@ describe("coordinationSites", () => {
     expect(coordinationSites("apps/www/src/lib/current.ts", source)).toBe(1)
   })
 
+  it("treats a hook-named catch binding or declared overload as React", () => {
+    // Both were variable or function declarations in the TypeScript
+    // compiler's tree; oxc gives a CatchClause param and a TSDeclareFunction.
+    const caught = `
+      export const load = async () => {
+        try { await fetch("/x") } catch (useFallback) { void useFallback }
+      }
+    `
+    expect(coordinationSites("packages/x/src/caught.ts", caught)).toBe(1)
+    const declared = `
+      export declare function useClock(): number
+      export const load = async () => { await fetch("/x") }
+    `
+    expect(coordinationSites("packages/x/src/declared.ts", declared)).toBe(1)
+  })
+
   it("does not take a lowercase object's use-named method for a hook", () => {
     const source = `
       import { vi } from "vitest"

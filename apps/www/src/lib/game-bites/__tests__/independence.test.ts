@@ -18,7 +18,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { reachedFrom } from "@some-ui/vite-config/vitest/source-graph"
-import ts from "typescript"
+import { parseTsconfig } from "get-tsconfig"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -90,10 +90,9 @@ const WORKSPACES: ReadonlyMap<string, Workspace> = new Map(
     const manifest = ManifestSchema.parse(
       JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
     )
+    const tsconfig = join(dir, "tsconfig.json")
     const config = TsconfigSchema.parse(
-      ts.readConfigFile(join(dir, "tsconfig.json"), (file) =>
-        existsSync(file) ? readFileSync(file, "utf8") : undefined
-      ).config
+      existsSync(tsconfig) ? parseTsconfig(tsconfig) : undefined
     )
     const paths = Object.entries(config?.compilerOptions?.paths ?? {})
       .flatMap(([alias, targets]) =>

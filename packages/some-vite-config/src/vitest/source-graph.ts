@@ -1,6 +1,13 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
-import ts from "typescript"
+import type {
+  ExportAllDeclaration,
+  ExportNamedDeclaration,
+  ImportDeclaration,
+  Node,
+} from "oxc-parser"
+
+import { forEachChild, lineOf, parseSource, stringText } from "./syntax.js"
 
 /** How a package's own imports name its source. */
 export type SourceGraph = {
@@ -96,31 +103,31 @@ function resolveImport(
 }
 
 /** Whether `node` is `import.meta.url`. */
-const isImportMetaUrl = (node: ts.Expression | undefined): boolean =>
+const isImportMetaUrl = (node: Node | undefined): boolean =>
   node !== undefined &&
-  ts.isPropertyAccessExpression(node) &&
-  node.name.text === "url" &&
-  ts.isMetaProperty(node.expression)
+  node.type === "MemberExpression" &&
+  !node.computed &&
+  node.property.type === "Identifier" &&
+  node.property.name === "url" &&
+  node.object.type === "MetaProperty"
 
 /** Whether an import or export declaration survives type erasure. */
-function isRuntime(node: ts.ImportDeclaration | ts.ExportDeclaration): boolean {
-  if (ts.isExportDeclaration(node)) {
-    if (node.isTypeOnly) return false
-    const clause = node.exportClause
-    if (clause && ts.isNamedExports(clause) && clause.elements.length > 0) {
-      return clause.elements.some((element) => !element.isTypeOnly)
-    }
+function isRuntime(
+  node: ImportDeclaration | ExportNamedDeclaration | ExportAllDeclaration
+): boolean {
+  if (node.type === "ExportAllDeclaration") return node.exportKind !== "type"
+  if (node.type === "ExportNamedDeclaration") {
+    if (node.exportKind === "type") return false
+    if (node.specifiers.length > 0)
+      return node.specifiers.some((element) => element.exportKind !== "type")
     return true
   }
-  const clause = node.importClause
-  if (!clause) return true // a side-effect import
-  if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) return false
-  if (clause.name) return true
-  const bindings = clause.namedBindings
-  if (!bindings || ts.isNamespaceImport(bindings)) return true
-  return (
-    bindings.elements.length === 0 ||
-    bindings.elements.some((element) => !element.isTypeOnly)
+  if (node.importKind === "type") return false
+  const specifiers = node.specifiers
+  if (specifiers.length === 0) return true // a side-effect import, or `{}`
+  return specifiers.some(
+    (specifier) =>
+      specifier.type !== "ImportSpecifier" || specifier.importKind !== "type"
   )
 }
 
@@ -144,23 +151,18 @@ export function reachedFrom(
     seen.add(file)
     if (parent !== null)
       via.set(relative(graph.src, file), relative(graph.src, parent))
-    const source = ts.createSourceFile(
-      file,
-      readFileSync(file, "utf-8"),
-      ts.ScriptTarget.Latest
-    )
-    const where = (node: ts.Node): string =>
-      `${relative(graph.src, file)}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`
-    const follow = (
-      specifier: ts.Expression | undefined,
-      runtime: boolean
-    ): void => {
+    const text = readFileSync(file, "utf-8")
+    const source = parseSource(file, text)
+    const where = (node: Node): string =>
+      `${relative(graph.src, file)}:${lineOf(text, node.start)}`
+    const follow = (specifier: Node | null, runtime: boolean): void => {
       if (!specifier) return
-      if (!ts.isStringLiteralLike(specifier)) {
+      const named = stringText(specifier)
+      if (named === null) {
         unreadable.push(where(specifier))
         return
       }
-      const target = resolveImport(graph, file, specifier.text)
+      const target = resolveImport(graph, file, named)
       if (target) {
         const from = relative(graph.src, file)
         imports.set(
@@ -169,56 +171,54 @@ export function reachedFrom(
         )
         visit(target, file)
       } else {
-        packages.add(specifier.text)
+        packages.add(named)
         if (runtime) {
-          const named = values.get(specifier.text) ?? []
-          named.push(where(specifier))
-          values.set(specifier.text, named)
+          const sites = values.get(named) ?? []
+          sites.push(where(specifier))
+          values.set(named, sites)
         }
       }
     }
     // Every node, not only top-level statements: a lazy `import()` anywhere
     // reaches its module as surely as a static import does.
-    const walk = (node: ts.Node): void => {
-      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    const walk = (node: Node): void => {
+      if (
+        node.type === "ImportDeclaration" ||
+        node.type === "ExportNamedDeclaration" ||
+        node.type === "ExportAllDeclaration"
+      ) {
         const runtime = isRuntime(node)
         if (graph.types === true || runtime) {
-          follow(node.moduleSpecifier, runtime)
+          follow(node.source, runtime)
         }
       } else if (
-        ts.isImportEqualsDeclaration(node) &&
-        (graph.types === true || !node.isTypeOnly) &&
-        ts.isExternalModuleReference(node.moduleReference)
+        node.type === "TSImportEqualsDeclaration" &&
+        (graph.types === true || node.importKind !== "type") &&
+        node.moduleReference.type === "TSExternalModuleReference"
       ) {
-        follow(node.moduleReference.expression, !node.isTypeOnly)
+        follow(node.moduleReference.expression, node.importKind !== "type")
+      } else if (node.type === "ImportExpression") {
+        follow(node.source, true)
+      } else if (graph.types === true && node.type === "TSImportType") {
+        follow(node.source, false)
       } else if (
-        ts.isCallExpression(node) &&
-        node.expression.kind === ts.SyntaxKind.ImportKeyword
-      ) {
-        follow(node.arguments[0], true)
-      } else if (
-        graph.types === true &&
-        ts.isImportTypeNode(node) &&
-        ts.isLiteralTypeNode(node.argument) &&
-        ts.isStringLiteralLike(node.argument.literal)
-      ) {
-        follow(node.argument.literal, false)
-      } else if (
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        ts.isMetaProperty(node.expression.expression) &&
-        node.expression.name.text.startsWith("glob")
+        node.type === "CallExpression" &&
+        node.callee.type === "MemberExpression" &&
+        !node.callee.computed &&
+        node.callee.object.type === "MetaProperty" &&
+        node.callee.property.type === "Identifier" &&
+        node.callee.property.name.startsWith("glob")
       ) {
         unreadable.push(where(node))
       } else if (
-        ts.isNewExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === "URL" &&
-        isImportMetaUrl(node.arguments?.at(1))
+        node.type === "NewExpression" &&
+        node.callee.type === "Identifier" &&
+        node.callee.name === "URL" &&
+        isImportMetaUrl(node.arguments.at(1))
       ) {
         unreadable.push(where(node))
       }
-      ts.forEachChild(node, walk)
+      forEachChild(node, walk)
     }
     walk(source)
   }
