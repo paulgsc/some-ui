@@ -286,12 +286,15 @@ function runOf(
   // A saying a later one took over in full (the dial's "takes the
   // overlap") is no longer what happened there, so it ticks nothing.
   const holds = (c: CheckIn, until: Minute): boolean => {
-    for (let m = Math.floor(c.from / STEP) * STEP; m < until; m += STEP) {
-      if (m < c.from) continue
+    // Its first minute, then the plan's grid after it: a window off the
+    // grid, or shorter than a step, is still read where it begins.
+    const minutes = [c.from]
+    for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < until; m += STEP)
+      minutes.push(m)
+    return minutes.some((m) => {
       const o = observed(m, world, factAt)
-      if (o?.src === "said" && o.checkIn === c) return true
-    }
-    return false
+      return o?.src === "said" && o.checkIn === c
+    })
   }
   for (const c of ofRing)
     if (

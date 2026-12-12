@@ -387,6 +387,25 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
     expect(state("home/sleep/prepare/teeth")).toBe("ahead")
   })
 
+  it("ticks a step said for a few minutes off the plan's grid", () => {
+    // Teeth from 10:03 PM, bathing from 10:04 PM: teeth held a minute.
+    const g = nowFace(
+      today(
+        world(at(WED, 22, 10), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 22, 3)),
+            step("home/sleep/prepare/bathe", at(WED, 22, 4)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(g.routine?.steps[0]).toMatchObject({
+      task: "home/sleep/prepare/teeth",
+      state: "done",
+    })
+  })
+
   it("leaves a step said long before out of the run", () => {
     const g = nowFace(
       today(
