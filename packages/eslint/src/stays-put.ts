@@ -14,11 +14,17 @@
 // Known blind spots, each the reviewer's and the walk's: a line with no role
 // (give it one, or say it with `Notice`); a role set by a spread or a
 // variable; text that changes length inside an element that stays.
-import ts from "typescript"
+import type { JSXAttributeItem, JSXOpeningElement, Node } from "oxc-parser"
 
 import { phoneSources } from "./phone-sources.ts"
 import type { CountedCheck, CountViolation } from "./site-count.ts"
-import { findCountViolations, parseSource, unwrap } from "./site-count.ts"
+import {
+  findCountViolations,
+  forEachChild,
+  parseSource,
+  stringText,
+  unwrap,
+} from "./site-count.ts"
 
 const ALLOWLIST_FILE = "scripts/notices.allowlist"
 
@@ -27,32 +33,32 @@ const REASON = /^#\s*(?:Content|Grandfathered):\s*\S/
 const JSX_SOURCE = /\.[jt]sx$/
 const MESSAGE_ROLES: ReadonlySet<string> = new Set(["alert", "status"])
 
-function roleOf(attributes: ts.JsxAttributes): string | null {
-  for (const property of attributes.properties) {
+function roleOf(attributes: ReadonlyArray<JSXAttributeItem>): string | null {
+  for (const property of attributes) {
     if (
-      !ts.isJsxAttribute(property) ||
-      !ts.isIdentifier(property.name) ||
-      property.name.text !== "role"
+      property.type !== "JSXAttribute" ||
+      property.name.type !== "JSXIdentifier" ||
+      property.name.name !== "role"
     )
       continue
-    const value = property.initializer
-    if (value === undefined) return null
-    if (ts.isStringLiteral(value)) return value.text
+    const value = property.value
+    if (value === null) return null
+    if (value.type === "Literal") return value.value
     const inner =
-      ts.isJsxExpression(value) && value.expression !== undefined
+      value.type === "JSXExpressionContainer" &&
+      value.expression.type !== "JSXEmptyExpression"
         ? unwrap(value.expression)
         : null
-    if (inner !== null && ts.isStringLiteralLike(inner)) return inner.text
+    const text = inner === null ? null : stringText(inner)
+    if (text !== null) return text
   }
   return null
 }
 
 /** An opening tag that draws an error or status line in the layout. */
-function isLineInLayout(
-  opening: ts.JsxOpeningElement | ts.JsxSelfClosingElement
-): boolean {
-  if (!ts.isIdentifier(opening.tagName)) return false
-  const tag = opening.tagName.text
+function isLineInLayout(opening: JSXOpeningElement): boolean {
+  if (opening.name.type !== "JSXIdentifier") return false
+  const tag = opening.name.name
   if (tag === "Notice") return false
   if (tag === "Alert") return true
   const role = roleOf(opening.attributes)
@@ -63,13 +69,9 @@ function isLineInLayout(
 export function staysPutSites(path: string, source: string): number | null {
   if (!JSX_SOURCE.test(path)) return null
   let sites = 0
-  const visit = (node: ts.Node): void => {
-    if (
-      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      isLineInLayout(node)
-    )
-      sites += 1
-    ts.forEachChild(node, visit)
+  const visit = (node: Node): void => {
+    if (node.type === "JSXOpeningElement" && isLineInLayout(node)) sites += 1
+    forEachChild(node, visit)
   }
   visit(parseSource(path, source))
   return sites

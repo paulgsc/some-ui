@@ -1,3 +1,4 @@
+import { execFileSync } from "child_process"
 import {
   existsSync,
   mkdirSync,
@@ -6,12 +7,15 @@ import {
   rmSync,
   writeFileSync,
 } from "fs"
+import { createRequire } from "module"
 import { tmpdir } from "os"
 import { dirname, join } from "path"
-import ts from "typescript"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import type { DeclarationLayout } from "@/lib/declarations.js"
+import type {
+  BuildCompilerOptions,
+  DeclarationLayout,
+} from "@/lib/declarations.js"
 import {
   aliasSource,
   aliasTargets,
@@ -42,7 +46,9 @@ function write(path: string, text = ""): string {
   return full
 }
 
-function layout(paths: ts.MapLike<Array<string>>): DeclarationLayout {
+function layout(
+  paths: Readonly<Record<string, ReadonlyArray<string>>>
+): DeclarationLayout {
   return {
     rootDir: root,
     declarationDir: join(root, "dist/types"),
@@ -197,7 +203,7 @@ describe("the types entry (A6)", () => {
 
 describe("assertDeclarationSettings (A2, A3, A7)", () => {
   const declarationDir = "/pkg/dist/types"
-  const valid: ts.CompilerOptions = {
+  const valid: BuildCompilerOptions = {
     emitDeclarationOnly: true,
     declarationDir,
     rootDir: "/pkg/src",
@@ -254,20 +260,20 @@ async function run(hook: unknown): Promise<void> {
 }
 
 describe("createDeclarationsPlugin, end to end over a real tsc emit", () => {
+  // `tsc -p tsconfig.build.json`, as a library's build script runs it.
   function emit(): void {
-    const parsed = ts.getParsedCommandLineOfConfigFile(
-      join(root, "tsconfig.build.json"),
-      {},
-      { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined }
+    const tsc = join(
+      dirname(
+        createRequire(import.meta.url).resolve("typescript/package.json")
+      ),
+      "bin/tsc"
     )
-    if (!parsed) throw new Error("unreadable tsconfig")
-    const program = ts.createProgram(parsed.fileNames, parsed.options)
-    const result = program.emit()
-    const errors = ts
-      .getPreEmitDiagnostics(program)
-      .concat(result.diagnostics)
-      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, " "))
-    expect(errors).toEqual([])
+    const output = execFileSync(
+      process.execPath,
+      [tsc, "-p", join(root, "tsconfig.build.json"), "--pretty", "false"],
+      { encoding: "utf8" }
+    )
+    expect(output.trim()).toBe("")
   }
 
   beforeEach(() => {

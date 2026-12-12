@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Guardrail: every dependency listed in pnpm-workspace.yaml's `catalog:` must
-// be declared as `"catalog:"` in workspace manifests, never as a literal
-// version range.
+// be declared as `"catalog:"` (or `"catalog:<name>"`, one of the named
+// `catalogs:`, which pnpm fails to install unless it lists the dependency) in
+// workspace manifests, never as a literal version range.
 //
 // Why this exists: apps/www was shipping six copies of lucide-react (0.378,
 // 0.474, 0.511, 0.522, 0.525, 0.562) and two majors of zod to the browser.
@@ -103,7 +104,9 @@ for (const file of findManifests(ROOT)) {
   for (const block of BLOCKS) {
     for (const [dep, spec] of Object.entries(manifest[block] ?? {})) {
       if (typeof spec !== "string") continue
-      if (catalogued.has(dep) && spec !== "catalog:") {
+      // `catalog:<name>` names one of pnpm-workspace.yaml's named `catalogs:`,
+      // which keeps its version there too (packages/eslint's TypeScript 6).
+      if (catalogued.has(dep) && !spec.startsWith("catalog:")) {
         violations.push({ where, block, dep, spec })
       }
       if (NON_VERSION.test(spec)) continue
