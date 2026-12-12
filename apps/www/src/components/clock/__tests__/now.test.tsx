@@ -17,9 +17,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { modeRecord } from "@/lib/clock/day"
+import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords } from "@/lib/clock/records"
+import { minuteOf } from "@/lib/clock/time"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { ClockNow, NowView } from "@/components/clock/now"
@@ -30,7 +32,11 @@ const W = CLOCK_WORDS
 const readable = (el: HTMLElement): boolean =>
   el.closest('[role="img"], [aria-hidden="true"]') === null
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  // The deck has just been put away: the face is what these tests read.
+  deckShown(minuteOf(new Date()), CLOCK_POLICY, 0)
+})
 afterEach(cleanup)
 
 const mount = async (): Promise<{
@@ -96,6 +102,8 @@ describe("CLL5: a screen reader hears what is under way, its name once", () => {
           known={known}
           policy={CLOCK_POLICY}
           homeNow
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
           onLearned={vi.fn()}
         />
@@ -108,5 +116,78 @@ describe("CLL5: a screen reader hears what is under way, its name once", () => {
     expect(readable(hub.getByText(W.now.noUsual))).toBe(true)
     // The glyph beside the name is not read as a second "Cleaning".
     expect(hub.queryAllByRole("img", { name })).toHaveLength(0)
+  })
+})
+
+describe("CLD5: the gap deck comes up over the face when its moment has come", () => {
+  it("asks about what is not said, and waits again once put away", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const shown = vi.fn()
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold([])}
+          policy={CLOCK_POLICY}
+          homeNow
+          deckIsDue
+          onDeckShown={shown}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    expect(screen.getByText(W.deck.title)).toBeTruthy()
+    expect(screen.getByRole("button", { name: W.deck.forgot })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: W.deck.later }))
+    expect(shown).toHaveBeenCalledOnce()
+  })
+
+  it("ends a sitting after the policy's many answers, though more gaps wait", () => {
+    const shown = vi.fn()
+    render(
+      <ThemeProvider>
+        <NowView
+          now={1045 * DAY + 21 * 60 + 7}
+          known={fold([])}
+          policy={{
+            ...CLOCK_POLICY,
+            deck: { ...CLOCK_POLICY.deck, most: 2 },
+          }}
+          homeNow
+          deckIsDue
+          onDeckShown={shown}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.deck.forgot }))
+    expect(shown).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: W.deck.forgot }))
+    expect(shown).toHaveBeenCalledOnce()
+  })
+
+  it("spends a moment that comes with nothing to ask, so the deck waits for the next", () => {
+    const shown = vi.fn()
+    render(
+      <ThemeProvider>
+        <NowView
+          now={1045 * DAY + 21 * 60 + 7}
+          known={fold([])}
+          policy={{
+            ...CLOCK_POLICY,
+            deck: { ...CLOCK_POLICY.deck, most: 0 },
+          }}
+          homeNow
+          deckIsDue
+          onDeckShown={shown}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    expect(screen.queryByText(W.deck.title)).toBeNull()
+    expect(shown).toHaveBeenCalledOnce()
   })
 })

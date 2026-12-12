@@ -4,6 +4,9 @@
  * (`findViolations`): nothing leaks past the column, and the page scrolls
  * down where it must.
  *
+ * Does the gap deck (#3845), a sheet over the Now face, fit as the dial's
+ * sheets do?
+ *
  * Does Clock's dial (#3845) fit the phone, at each of its sizes, held
  * sideways included: the places, a task's time face with the windows kept
  * that evening, and Keep this?. Each is a sheet, on the overlay plane the
@@ -112,6 +115,26 @@ test.describe("Clock's Now face fits the phone", () => {
       expect(
         violations.map((violation) => describeViolation(NOW, violation))
       ).toEqual([])
+    })
+  }
+})
+
+test.describe("Clock's gap deck fits the phone", () => {
+  const PAGE = servePhonePage()
+  PAGE.skipUnbuilt()
+  const DECK: ClockId = "clock-deck"
+  for (const phone of PHONE_VIEWPORTS) {
+    test(`at ${phone.name} (${phone.width}x${phone.height})`, async ({
+      page,
+    }) => {
+      PAGE.expectBuilt()
+      await page.setViewportSize({ width: phone.width, height: phone.height })
+      const errors: Array<string> = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await page.goto(PAGE.url(DECK), { waitUntil: "load" })
+      await expect(page.getByText(CLOCK_WORDS.deck.title)).toBeVisible()
+      await sheetFits(page, "the gap deck")
+      expect(errors, errors.join("\n")).toEqual([])
     })
   }
 })

@@ -61,6 +61,16 @@ export function liveFacts(world: World): (m: Minute) => Observed {
 const factKey = (o: Observed): string | null =>
   o.src === "fact" ? o.cell.label : null
 
+/** Where a live check-in's cap ends it: sleep before a work day or a day off, or anything else. */
+export function capEnd(c: CheckIn, world: World): Minute {
+  const { checkInCap: cap } = world.policy
+  const sleepCap =
+    world.facts.shiftOn(dayOf(c.from + 6 * 60)) === null
+      ? cap.sleepBeforeOff
+      : cap.sleepBeforeWork
+  return c.from + (c.kind === "sleep" ? sleepCap : cap.other)
+}
+
 /** Where a live check-in stops on its own: its cap, or the first change of fact after it starts. */
 export function spanEnd(
   c: CheckIn,
@@ -68,12 +78,7 @@ export function spanEnd(
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): Minute {
   if (c.until !== undefined) return c.until
-  const { checkInCap: cap } = world.policy
-  const sleepCap =
-    world.facts.shiftOn(dayOf(c.from + 6 * 60)) === null
-      ? cap.sleepBeforeOff
-      : cap.sleepBeforeWork
-  const end = c.from + (c.kind === "sleep" ? sleepCap : cap.other)
+  const end = capEnd(c, world)
   const start = factKey(factAt(c.from))
   // Facts change on the plan's grid: scan its boundaries, not the check-in's minute offset.
   for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < end; m += STEP)

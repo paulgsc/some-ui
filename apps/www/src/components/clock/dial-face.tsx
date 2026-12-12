@@ -32,9 +32,13 @@ import { HUE_TEXT, ModeGlyph } from "./glyphs"
 
 const W = CLOCK_WORDS.dial
 
-/** The face's side, and where its glyphs sit from the centre, in pixels. */
-const SIDE = 288
-const RING_R = 108
+/** The face's side, and where its glyphs sit from the centre, in pixels: full in the dial, small on a gap deck card. */
+const SIZE = {
+  full: { side: 288, ring: 108 },
+  small: { side: 224, ring: 82 },
+} as const
+
+type Size = keyof typeof SIZE
 
 const HUB =
   "bg-card absolute top-1/2 left-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm"
@@ -45,7 +49,9 @@ export const RingFace = ({
   homeNow,
   onTurn,
   onHub,
+  size = "full",
 }: {
+  size?: Size
   under: Mode | null
   marked: Mode
   /** Home is sensed now: modes away from home are dimmed, and the hub refuses them. */
@@ -53,6 +59,7 @@ export const RingFace = ({
   onTurn: (mode: Mode) => void
   onHub: () => void
 }): JSX.Element => {
+  const { side: SIDE, ring: RING_R } = SIZE[size]
   const ring = ringOf(under)
   const at = Math.max(0, ring.indexOf(marked))
   const n = ring.length
@@ -169,6 +176,7 @@ export function whatOf(k: Kept): string {
 export const TimeFace = ({
   task,
   window: w,
+  size = "full",
   kept,
   now,
   onTurn,
@@ -176,8 +184,10 @@ export const TimeFace = ({
   onTapAt,
   onHub,
 }: {
-  task: Task
+  /** The task whose time it is; null for a check-in said before the dial, by its kind only. */
+  task: Task | null
   window: Window
+  size?: Size
   kept: ReadonlyArray<Kept>
   now: Minute
   onTurn: (minutes: number) => void
@@ -186,6 +196,7 @@ export const TimeFace = ({
   onTapAt: (m: Minute) => void
   onHub: () => void
 }): JSX.Element => {
+  const { side: SIDE } = SIZE[size]
   const face = useRef<HTMLDivElement>(null)
   const start = bandStart(handOf(w), now)
   const end = start + FACE_MINUTES
@@ -258,7 +269,10 @@ export const TimeFace = ({
               fill="none"
               strokeWidth={10}
               strokeLinecap="round"
-              className={cn("stroke-current", HUE_TEXT[hueOf(task)])}
+              className={cn(
+                "stroke-current",
+                task === null ? "text-muted-foreground" : HUE_TEXT[hueOf(task)]
+              )}
             />
           )}
           <path
@@ -275,7 +289,11 @@ export const TimeFace = ({
         onClick={onHub}
         className={HUB}
       >
-        <ModeGlyph mode={task} className="size-9" />
+        {task === null ? (
+          <Clock aria-hidden className="text-muted-foreground size-8" />
+        ) : (
+          <ModeGlyph mode={task} className="size-9" />
+        )}
       </button>
     </div>
   )
