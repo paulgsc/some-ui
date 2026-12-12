@@ -443,6 +443,27 @@ test.describe("the Pages build", () => {
     }
   })
 
+  test("hover holds the timed fallback in mid-width and short windows", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    for (const size of [
+      { width: 1000, height: 800 },
+      { width: 1280, height: 560 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.goto(`${app().origin}${BASE}`)
+      await expect(page.locator("[data-portfolio-workspace]")).toBeHidden()
+      const cube = page.locator(".show .stage .block--copy")
+      const track = cube.locator(".tk").first()
+      await expect(track).toHaveCSS("animation-play-state", "running")
+      await cube.hover()
+      await expect(track).toHaveCSS("animation-play-state", "paused")
+      await page.mouse.move(0, 0)
+      await expect(track).toHaveCSS("animation-play-state", "running")
+    }
+  })
+
   test("reaches no other origin, and its policy is enforced", async ({
     browser,
     context,

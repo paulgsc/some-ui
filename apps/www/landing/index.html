@@ -951,6 +951,16 @@
         .block--copy {
           animation-delay: -7.3s;
         }
+        /* The mid-width and short-window show still uses the shared
+           clock. Let a mouse hold its evidence without affecting the
+           desktop workspace or leaving touch screens stuck on :hover. */
+        @media (hover: hover) {
+          html:not(.portfolio-desktop) .show:hover .tk,
+          html:not(.portfolio-desktop) .show:hover .block,
+          html:not(.portfolio-desktop) .show:hover .skeleton::after {
+            animation-play-state: paused;
+          }
+        }
         /* Every block is a cube in one family (C1424): it faces the
            reader square-on at rest, and its depth shows as it turns, the
            faces coming round on a closed, rounded shell. Its perspective
