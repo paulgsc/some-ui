@@ -16,9 +16,12 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { modeRecord } from "@/lib/clock/day"
+import { slotsOf } from "@/lib/clock/cost"
+import type { Stamp } from "@/lib/clock/day"
+import { modeRecord, planRecord } from "@/lib/clock/day"
 import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
+import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords } from "@/lib/clock/records"
@@ -366,5 +369,57 @@ describe("CLL10: leaving a routine through the dial finishes it, what is left un
         routine: now - 17,
       }),
     ])
+  })
+})
+
+describe("CLL16: an overrun says what it costs on the face, and offers nothing (C2202)", () => {
+  it("says which practice it pushes back, with no proposal to answer", () => {
+    const day = 1045
+    const stamp = (id: string, now: number): Stamp => ({
+      id,
+      at: "2026-12-11T20:56:00.000Z",
+      now,
+    })
+    const kept = freeze(day, fold([]).facts, CLOCK_POLICY, day * DAY + 6 * 60)
+    const slot = slotsOf(kept.cells, day).at(0)
+    if (slot === undefined) throw new Error("the plan has practice")
+    const now = slot.from - 20
+    const records = [1, 2, 3].reduce<Array<ClockRecord>>(
+      (out, back) => [
+        ...out,
+        modeRecord(
+          "home/clean",
+          { from: now - back * DAY, until: now - back * DAY + 30 },
+          out,
+          stamp(`c${String(back)}`, now - back * DAY)
+        ),
+      ],
+      [planRecord(kept, CLOCK_POLICY, stamp("p1", day * DAY + 6 * 60))]
+    )
+    const known = fold([
+      ...records,
+      modeRecord("home/clean", { from: now - 40 }, records, stamp("c0", now)),
+    ])
+    const before = clockRecords().length
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={known}
+          policy={CLOCK_POLICY}
+          homeNow={false}
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    expect(
+      screen.getByText(W.now.costly("usual", { k: "slot", slot }))
+    ).toBeTruthy()
+    // It says why; it is no planner (C2202).
+    expect(screen.queryByRole("button", { name: /^(Move|Split) / })).toBeNull()
+    expect(clockRecords()).toHaveLength(before)
   })
 })
