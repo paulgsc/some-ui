@@ -1,0 +1,21 @@
+{
+  "id": "C2171",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/time.ts",
+    "some-ui:apps/www/src/lib/clock/season-home.ts",
+    "some-ui:apps/www/src/lib/clock/sittings-home.ts",
+    "some-ui:apps/www/src/components/clock/day-said.tsx"
+  ],
+  "chose": "Clock keeps showing the phone's own time zone, which is Pacific while the owner is in Los Angeles and follows them if they travel, rather than pinning America/Los_Angeles. Every time Clock shows is a Minute of the phone's wall clock (minuteOf reads getHours), and every instant from home (a game's kickoff, a recorded sitting, a day said) is an ISO string parsed by Date and placed by minuteOf, so none is shown in UTC. Android's WebView takes its zone from the system's, so the APK shows what the phone's own clock shows. What read as \"not Pacific\" was the 24-hour clock (C2170): 21:00 is 9 PM Pacific.",
+  "options": [
+    "the phone's local zone, as now",
+    "pin America/Los_Angeles for every Clock time"
+  ],
+  "gray": "The owner asked for Los Angeles time. Pinning it would show LA times while the owner is elsewhere, against a phone clock that says otherwise, and Clock's Minutes and plans are made on the phone's wall clock; the phone's zone gives LA time whenever the phone is set to it.",
+  "undo": "Pin the zone: format minuteOf and instantOf with Intl.DateTimeFormat in America/Los_Angeles (as pacificMinutes does in @some-ui/core-utils) instead of getHours and setHours.",
+  "refs": [
+    "#3845"
+  ]
+}

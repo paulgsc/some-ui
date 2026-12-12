@@ -70,7 +70,7 @@ describe("the dial", () => {
     tap(W.hubIn("home/study"))
     tap(W.hubIn("home/study/topik"))
     expect(
-      screen.getByText(`${W.startAt("20:00")} · ${W.stillGoing}`)
+      screen.getByText(`${W.startAt("8:00 PM")} · ${W.stillGoing}`)
     ).toBeTruthy()
     tap(`${W.slide} ›`)
     tap(W.agree)
@@ -80,7 +80,7 @@ describe("the dial", () => {
       body: { path: "home/study/topik", from: NOW - 67, via: "dial" },
     })
     expect(kept.records[0]?.body).not.toHaveProperty("until")
-    expect(onKept).toHaveBeenCalledWith(W.kept("TOPIK", "20:00", null))
+    expect(onKept).toHaveBeenCalledWith(W.kept("TOPIK", "8:00 PM", null))
   })
 
   it("takes a task straight from the ribbon, practice first", () => {
@@ -113,7 +113,7 @@ describe("the dial", () => {
         onKeep={vi.fn()}
       />
     )
-    expect(screen.getByText(W.homeThen("19:07", "20:37"))).toBeTruthy()
+    expect(screen.getByText(W.homeThen("7:07 PM", "8:37 PM"))).toBeTruthy()
     expect(
       screen.getByRole("button", { name: W.agree }).hasAttribute("disabled")
     ).toBe(true)

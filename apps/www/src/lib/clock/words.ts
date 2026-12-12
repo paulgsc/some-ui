@@ -94,17 +94,17 @@ const lower = (text: string): string =>
 const saidAs = (kind: Kind, practice: PracticeId | undefined): string =>
   practice === undefined ? KINDS[kind] : PRACTICES[practice]
 
-/** One thing a correction changes, as its preview says it before Save, its times as `hm` writes them. */
-function change(c: Change, hm: (m: Minute) => string): string {
+/** One thing a correction changes, as its preview says it before Save, its times as `timeOf` writes them. */
+function change(c: Change, timeOf: (m: Minute) => string): string {
   switch (c.k) {
     case "empty": {
       return "The end has to be after the start."
     }
     case "shift": {
-      return `This corrects the day's shift to ${hm(c.span.from)}–${hm(c.span.until)}.`
+      return `This corrects the day's shift to ${timeOf(c.span.from)}–${timeOf(c.span.until)}.`
     }
     case "stays": {
-      return `${PRACTICES[c.practice]} at ${hm(c.from)} stays as the app recorded it.`
+      return `${PRACTICES[c.practice]} at ${timeOf(c.from)} stays as the app recorded it.`
     }
     case "replaces": {
       return `This replaces what you said here (${saidAs(c.was.kind, c.was.practice)}).`
@@ -113,7 +113,7 @@ function change(c: Change, hm: (m: Minute) => string): string {
       return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`
     }
     case "drops": {
-      return `Clock's guess of ${lower(c.guess.label)} ${hm(c.guess.from)}–${hm(c.guess.until)} is dropped, since you gave the ${c.guess.side === "after" ? "end" : "start"}.`
+      return `Clock's guess of ${lower(c.guess.label)} ${timeOf(c.guess.from)}–${timeOf(c.guess.until)} is dropped, since you gave the ${c.guess.side === "after" ? "end" : "start"}.`
     }
     case "takes-in": {
       return `The ${length(c.guess.until - c.guess.from)} of ${lower(c.guess.label)} left ${c.guess.side} it is taken in.`
@@ -125,7 +125,7 @@ function change(c: Change, hm: (m: Minute) => string): string {
 }
 
 /** What adding an appointment or errand does to its day, as the sheet says it before Add. */
-function effect(e: Effect, hm: (m: Minute) => string): string {
+function effect(e: Effect, timeOf: (m: Minute) => string): string {
   switch (e.k) {
     case "empty": {
       return "The end has to be after the start."
@@ -134,15 +134,15 @@ function effect(e: Effect, hm: (m: Minute) => string): string {
       return "It takes the whole shift: Clock counts no work then. Correct the shift if that's not right."
     }
     case "work-after": {
-      return `The shift starts after it, at ${hm(e.at)}.`
+      return `The shift starts after it, at ${timeOf(e.at)}.`
     }
     case "work-stops": {
       return e.resumes === null
-        ? `The shift stops at ${hm(e.at)}. Correct the shift if that's not right.`
-        : `The shift stops at ${hm(e.at)} and picks up again at ${hm(e.resumes)}. Correct the shift if you're not going back.`
+        ? `The shift stops at ${timeOf(e.at)}. Correct the shift if that's not right.`
+        : `The shift stops at ${timeOf(e.at)} and picks up again at ${timeOf(e.resumes)}. Correct the shift if you're not going back.`
     }
     case "whole-day": {
-      return `Clock will guess the rest of that day (${hm(e.span.from)}–${hm(e.span.until)}) is taken, so it plans no practice then.`
+      return `Clock will guess the rest of that day (${timeOf(e.span.from)}–${timeOf(e.span.until)}) is taken, so it plans no practice then.`
     }
     case "around": {
       return e.before === e.after
@@ -161,7 +161,7 @@ function effect(e: Effect, hm: (m: Minute) => string): string {
 /** Each guess Clock makes, named, with its rule as the policy sets it now. */
 function guesses(
   p: ClockPolicy,
-  hm: (m: Minute) => string
+  timeOf: (m: Minute) => string
 ): ReadonlyArray<{
   readonly predictor: PredictorId
   readonly name: string
@@ -202,7 +202,7 @@ function guesses(
           : p.shows
               .map(
                 (s) =>
-                  `${s.label}, ${weekdays[s.weekday] ?? ""} at ${hm(s.from)}`
+                  `${s.label}, ${weekdays[s.weekday] ?? ""} at ${timeOf(s.from)}`
               )
               .join("; "),
     },
@@ -236,7 +236,7 @@ function ranOff(param: TunedParam, by: number): string {
 function guessedAs(
   param: TunedParam,
   value: number,
-  hm: (m: Minute) => string
+  timeOf: (m: Minute) => string
 ): string {
   switch (param) {
     case "sleep.workdayMinutes": {
@@ -246,7 +246,7 @@ function guessedAs(
       return `${length(value)} of sleep before days off`
     }
     case "sleep.offWake": {
-      return `getting up at ${hm(value)} on days off`
+      return `getting up at ${timeOf(value)} on days off`
     }
     case "windDownMinutes": {
       return `${length(value)} winding down after work`
@@ -514,14 +514,14 @@ export const CLOCK_WORDS = {
       shows: "A show's time is the broadcast's, so there's nothing to learn.",
     } satisfies Readonly<Record<PredictorId, string | null>>,
     /** A move Clock proposes, as the owner reads it before answering. */
-    proposal: (p: Proposal, hm: (m: Minute) => string): string =>
-      `${ranOff(p.param, p.bias)}, ${String(p.weeks)} weeks running. Guess ${guessedAs(p.param, p.to, hm)} instead of ${guessedAs(p.param, p.from, hm)}?`,
+    proposal: (p: Proposal, timeOf: (m: Minute) => string): string =>
+      `${ranOff(p.param, p.bias)}, ${String(p.weeks)} weeks running. Guess ${guessedAs(p.param, p.to, timeOf)} instead of ${guessedAs(p.param, p.from, timeOf)}?`,
     accept: "Accept",
     notNow: "Not now",
-    accepted: (p: Proposal, hm: (m: Minute) => string): string =>
-      `Clock now guesses ${guessedAs(p.param, p.to, hm)}. Plans made from now on use it; the ones already made stay as they were.`,
-    declined: (p: Proposal, hm: (m: Minute) => string): string =>
-      `Clock keeps guessing ${guessedAs(p.param, p.from, hm)}. It won't ask again while this run of weeks lasts. If a week breaks the run and it runs off again, it will.`,
+    accepted: (p: Proposal, timeOf: (m: Minute) => string): string =>
+      `Clock now guesses ${guessedAs(p.param, p.to, timeOf)}. Plans made from now on use it; the ones already made stay as they were.`,
+    declined: (p: Proposal, timeOf: (m: Minute) => string): string =>
+      `Clock keeps guessing ${guessedAs(p.param, p.from, timeOf)}. It won't ask again while this run of weeks lasts. If a week breaks the run and it runs off again, it will.`,
   },
   /** A day's shift, from Facts (CLK5, CLK12). */
   shiftSheet: {

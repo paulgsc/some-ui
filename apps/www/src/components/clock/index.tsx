@@ -34,7 +34,7 @@ import { factsChangedSince } from "@/lib/clock/plan-version"
 import { CLOCK_REACH } from "@/lib/clock/reach"
 import type { HeldUp } from "@/lib/clock/reckon"
 import { gaps, heldUp } from "@/lib/clock/reckon"
-import { dateOf, hm } from "@/lib/clock/time"
+import { dateOf, timeOf } from "@/lib/clock/time"
 import {
   keepTodaysPlan,
   planRefusedOn,
@@ -76,7 +76,7 @@ function nowLine(world: World): string {
       const what = practice === undefined ? W.kind(kind) : W.practice(practice)
       return W.now.since(
         note === undefined ? what : `${what} · ${note}`,
-        hm(from)
+        timeOf(from)
       )
     }
     case "fact": {
@@ -93,8 +93,8 @@ function nowLine(world: World): string {
 
 const BlockLines = ({ block }: { block: Block }): JSX.Element => (
   <>
-    <time className="text-muted-foreground w-24 shrink-0 text-xs tabular-nums">
-      {hm(block.from)}–{hm(block.until)}
+    <time className="text-muted-foreground w-32 shrink-0 text-xs tabular-nums">
+      {timeOf(block.from)}–{timeOf(block.until)}
     </time>
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-sm">{block.label}</span>
@@ -215,7 +215,9 @@ const DayCard = ({
           <span>
             {W.notSaid(
               notSaidMinutes,
-              notSaid.slice(0, 2).map((g) => `${hm(g.from)}–${hm(g.until)}`),
+              notSaid
+                .slice(0, 2)
+                .map((g) => `${timeOf(g.from)}–${timeOf(g.until)}`),
               notSaid.length > 2
             )}
           </span>
@@ -239,7 +241,7 @@ const DayCard = ({
             held.practice.planned
           )}
           {" · "}
-          {W.plan.version(kept.v, hm(kept.madeAt))}
+          {W.plan.version(kept.v, timeOf(kept.madeAt))}
         </p>
       )}
       {changed && (
@@ -260,7 +262,7 @@ const DayCard = ({
               <BlockAndMark
                 key={b.from}
                 block={b}
-                mark={today && i === firstAhead ? hm(world.now) : null}
+                mark={today && i === firstAhead ? timeOf(world.now) : null}
                 onTap={
                   ask === null ? null : (): void => onAsk({ block: b, ask })
                 }
@@ -326,7 +328,7 @@ export const ClockToday = ({
     if (view.kept === null) return
     const madeAt = replanToday(view.kept, known.facts)
     setSaid(
-      madeAt === null ? W.plan.notReplanned : W.plan.replanned(hm(madeAt))
+      madeAt === null ? W.plan.notReplanned : W.plan.replanned(timeOf(madeAt))
     )
   }
 
