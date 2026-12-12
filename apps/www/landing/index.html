@@ -1634,7 +1634,9 @@
         .story-cube > .portfolio-story-beat[data-cube-face="rest"] {
           display: none;
         }
-        html:not(.portfolio-desktop) .story-cube > .portfolio-story-replay:not([data-cube-face="rest"]) {
+        html:not(.portfolio-desktop)
+          .story-cube
+          > .portfolio-story-replay:not([data-cube-face="rest"]) {
           display: grid;
         }
         .story-cube .portfolio-story-shot {
@@ -1689,7 +1691,9 @@
           transform: rotateY(var(--cube-angle, 0deg));
         }
         .story-cube > [data-cube-face="incoming"] {
-          transform: rotateY(calc(var(--cube-angle, 0deg) - var(--cube-offset, 0deg)));
+          transform: rotateY(
+            calc(var(--cube-angle, 0deg) - var(--cube-offset, 0deg))
+          );
         }
       }
       .portfolio-stage > .portfolio-story {
