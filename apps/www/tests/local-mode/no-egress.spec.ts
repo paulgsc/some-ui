@@ -471,6 +471,7 @@ test.describe("the Pages build", () => {
   }) => {
     const violations: Array<string> = []
     await page.addInitScript(() => {
+      Math.random = (): number => 0.5
       window.__policyViolations = []
       document.addEventListener("securitypolicyviolation", (event) => {
         window.__policyViolations?.push(event.blockedURI)
@@ -546,12 +547,10 @@ test.describe("the Pages build", () => {
     })
     await expect(openRow).toHaveText(nextTitle)
     await expect(stage.locator(":scope > :not([hidden])")).toHaveCount(1)
-    for (const episode of shownEpisodes()) {
-      await sidebar
-        .getByRole("button", { name: episode.title, exact: true })
-        .click()
+    for (const scene of drawnScenes(PINNED_SEED)) {
+      await sidebar.getByRole("button", { name: scene.title, exact: true }).click()
       await expect(
-        stage.getByRole("heading", { name: episode.title, level: 3 })
+        stage.getByRole("heading", { name: scene.title, level: 4 })
       ).toBeVisible()
     }
     await expect(sidebar.locator("[data-counting]")).toHaveCount(0)
