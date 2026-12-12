@@ -86,6 +86,8 @@ export type LandingWords = {
     readonly artifacts: string
     readonly pause: string
     readonly resume: string
+    readonly stories: string
+    readonly storyIntro: string
     readonly previousBeat: string
     readonly nextBeat: string
   }
@@ -136,6 +138,9 @@ export const LANDING_WORDS: LandingWords = {
     artifacts: "Artifacts",
     pause: "Pause rotation",
     resume: "Resume rotation",
+    stories: "Apps I built for everyday life",
+    storyIntro:
+      "I use them to practice job interviews, study Korean, and make videos. Pick a story to see one in action.",
     previousBeat: "Previous step",
     nextBeat: "Next step",
   },

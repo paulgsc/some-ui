@@ -13,6 +13,7 @@
  */
 
 import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { _android as android } from "playwright-core"
 
 import { heldStill } from "./held-still"
@@ -340,6 +341,31 @@ export async function openApkStage(
               (await heldStill(() => device.screenshot(), STILL_TRIES, 1_000))
                 .png
         )
+      },
+      record: async (out): Promise<() => Promise<void>> => {
+        const tmp = `/sdcard/portfolio-walk-${String(process.pid)}.mp4`
+        const pid = (
+          await device.shell(
+            `screenrecord --size 720x1280 --bit-rate 2200000 --time-limit 120 ${tmp} </dev/null >/dev/null 2>&1 & echo $!`
+          )
+        )
+          .toString()
+          .trim()
+        if (!/^\d+$/.test(pid))
+          throw new Error("The emulator did not start screenrecord")
+        return async (): Promise<void> => {
+          try {
+            await device.shell(
+              `kill -2 ${pid} 2>/dev/null || true; for n in 1 2 3 4 5 6 7 8; do kill -0 ${pid} 2>/dev/null || break; sleep 0.25; done`
+            )
+            const movie = await device.shell(`cat ${tmp}`)
+            if (movie.length < 1024)
+              throw new Error("The emulator produced no screen recording")
+            await writeFile(join(out, "screen.mp4"), movie)
+          } finally {
+            await device.shell(`rm -f ${tmp}`)
+          }
+        }
       },
       problems: (): ReadonlyArray<string> => errors,
       close: () => device.close(),

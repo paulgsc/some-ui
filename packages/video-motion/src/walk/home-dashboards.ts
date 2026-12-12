@@ -260,6 +260,28 @@ export const homeServer = {
     ),
 }
 
+/** A short, contiguous Grafana capture for the portfolio's refusal story. */
+export const homePortfolio = {
+  sample: SampleSchema,
+  walk: (sample: Sample): Walk =>
+    walkOf(
+      "home-portfolio",
+      panelPages(
+        SERVER_GROUPINGS.flatMap((g) => g.panels).filter(({ label }) =>
+          [
+            "Requests by outcome",
+            "Refusals by reason",
+            "The limiter's tokens",
+          ].includes(label)
+        ),
+        sample
+      ),
+      sample,
+      VIEWPORT,
+      { band: SAMPLE_BAND }
+    ),
+}
+
 /** The server episode on a wide screen: each grouping's whole row, in order. */
 export const homeServerRows = {
   sample: SampleSchema,

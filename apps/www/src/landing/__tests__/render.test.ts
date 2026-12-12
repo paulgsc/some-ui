@@ -86,7 +86,13 @@ const full = renderLanding(
   new Map(
     landingSlotKeys(LANDING_WORDS, EPISODES).map((key) => [
       key,
-      key === PHOTO ? null : { width: 1080, height: 1920 },
+      key === PHOTO
+        ? null
+        : {
+            width: 1080,
+            height: 1920,
+            ...(key.startsWith("clips/stories/") ? { seconds: 12 } : {}),
+          },
     ])
   ),
   EPISODES
@@ -712,22 +718,23 @@ describe("renderLanding", () => {
   it("names every slot's asset among the keys the build looks for", () => {
     const slots = landingSlotKeys(LANDING_WORDS, EPISODES)
     for (const key of slots) {
-      const markup = key.startsWith("stills/stories/") ? full : page
+      const markup = key.includes("/stories/") ? full : page
       expect(markup).toContain(`data-asset="${key}"`)
     }
     expect(slots).toContain(PHOTO)
   })
 
   it("shows full scenario articles with real frames, or keeps the original fallback", () => {
-    expect(page).not.toContain("data-portfolio-story")
+    expect(page).not.toContain('class="portfolio-story"')
     const stories = [
       ...full.matchAll(/<article class="portfolio-story"[\s\S]*?<\/article>/g),
     ]
-    expect(stories).toHaveLength(5)
+    expect(stories).toHaveLength(6)
     for (const [story] of stories) {
       expect(story).toContain("Step 1 of")
       expect(story).toContain("Step 3 of")
-      expect(story).not.toMatch(/<video|controls|<button/)
+      expect(story).toContain("muted playsinline preload=")
+      expect(story).not.toMatch(/\bcontrols\b|<audio|<button/)
     }
   })
 

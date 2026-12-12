@@ -41,6 +41,7 @@ import {
   homeCall,
   homeCores,
   homePipelines,
+  homePortfolio,
   homePressure,
   homeServer,
   homeServerRows,
@@ -51,6 +52,7 @@ import { runWalk, WalkFileSchema } from "./walk/run"
 import type { Walk, WalkFile } from "./walk/run"
 import { rustRounds } from "./walk/rust-rounds"
 import { suspenderLedger } from "./walk/suspender-ledger"
+import { hangulTopik } from "./walk/topik"
 import {
   voicedWalkthrough,
   walkthroughLines,
@@ -96,6 +98,8 @@ const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["jobs", entry(jobs)],
   ["rust-rounds", entry(rustRounds)],
   ["renders", entry(renders)],
+  ["hangul-topik", entry(hangulTopik)],
+  ["home-portfolio", entry(homePortfolio)],
   ["home-server", entry(homeServer)],
   ["home-server-rows", entry(homeServerRows)],
   ["home-cores", entry(homeCores)],

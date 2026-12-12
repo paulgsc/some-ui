@@ -20,7 +20,7 @@ import type { ResumeData } from "@some-ui/resume"
  * cast's own drawing (`landingMochi`), until the owner's photo is bundled; a
  * reader can send it a hug (C1187).
  */
-import { PORTFOLIO_STORIES, storyStill } from "./stories.ts"
+import { PORTFOLIO_STORIES, storyRecording, storyStill } from "./stories.ts"
 
 import { SHOW_BREAK_PX } from "./deck.ts"
 import type { MediaSize } from "./media.ts"
@@ -704,29 +704,39 @@ export function landingSlotKeys(
         ...f.actions.flatMap((a) => (a.kind === "demo" ? [a.clip] : [])),
       ]),
       ...showMediaKeys(episodes),
-      ...PORTFOLIO_STORIES.flatMap((story) =>
-        story.beats.map((_, index) => storyStill(story, index))
-      ),
+      ...PORTFOLIO_STORIES.flatMap((story) => [
+        ...story.beats.map((_, index) => storyStill(story, index)),
+        storyRecording(story),
+      ]),
       ...words.gaps.map((g) => g.visual),
     ]),
   ]
 }
 
 /** Whole scenarios only. If a capture expired, keep the existing portfolio. */
-function storyPanels(media: LandingMedia): string {
+function storyPanels(media: LandingMedia, heading: string): string {
   const stories = PORTFOLIO_STORIES.filter((story) =>
     story.beats.every((_, index) => media.get(storyStill(story, index)) != null)
   )
   if (stories.length === 0) return ""
   return `
-      <section class="portfolio-stories" aria-label="A day with the tools I built">
-        <h2 class="section-title">A day with the tools I built</h2>
+      <section class="portfolio-stories" aria-label="${e(heading)}">
+        <h2 class="section-title">${e(heading)}</h2>
         ${stories
-          .map(
-            (story) => `
+          .map((story) => {
+            const clipKey = storyRecording(story)
+            const clip = media.get(clipKey)
+            const seconds = clip?.seconds
+            const hasClip =
+              seconds !== undefined && Number.isFinite(seconds) && seconds > 0
+            const count = String(story.beats.length + Number(hasClip))
+            return `
         <article class="portfolio-story" data-portfolio-item="work" data-portfolio-story>
-          <p class="kicker">${e(story.unit)} <span aria-hidden="true">·</span> Sample data</p>
-          <h3>${e(story.title)}</h3>
+          <header class="portfolio-story-header">
+            <p class="kicker">${e(story.unit)} <span aria-hidden="true">·</span> Sample data</p>
+            <h3>${e(story.title)}</h3>
+            <p class="portfolio-story-purpose">${e(story.purpose)}</p>
+          </header>
           ${story.beats
             .map(([frame, title, caption], index) => {
               const key = storyStill(story, index)
@@ -734,7 +744,7 @@ function storyPanels(media: LandingMedia): string {
               return `
           <section class="portfolio-story-beat" data-story-beat>
             <div class="portfolio-story-copy">
-              <p class="kicker">Step ${String(index + 1)} of ${String(story.beats.length)}</p>
+              <p class="kicker">Step ${String(index + 1)} of ${count}</p>
               <h4>${e(title)}</h4>
               <p>${e(caption)}</p>
             </div>
@@ -744,8 +754,23 @@ function storyPanels(media: LandingMedia): string {
           </section>`
             })
             .join("")}
+          ${
+            hasClip
+              ? `
+          <section class="portfolio-story-beat portfolio-story-replay" data-story-beat data-story-ms="${String(Math.ceil(seconds * 1000) + 1500)}">
+            <div class="portfolio-story-copy">
+              <p class="kicker">Step ${count} of ${count}</p>
+              <h4>Watch the steps in context</h4>
+              <p>A silent recording of the same scenario on sample data.</p>
+            </div>
+            <figure class="portfolio-story-shot" data-asset="${e(clipKey)}">
+              <video data-story-recording data-source="${mediaSrc(clipKey)}" muted playsinline preload="none" poster="${mediaSrc(storyStill(story, story.beats.length - 1))}" aria-label="Silent screen recording"></video>
+            </figure>
+          </section>`
+              : ""
+          }
         </article>`
-          )
+          })
           .join("")}
       </section>`
 }
@@ -854,7 +879,7 @@ export function renderLanding(
     </div>
     <main>
       <p class="lede">${e(words.lede)}</p>
-      ${storyPanels(media)}
+      ${storyPanels(media, words.portfolio.stories)}
       <h2 class="section-title">${e(words.projectsTitle)}</h2>
       <div class="features">${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
       </div>${
@@ -880,8 +905,9 @@ ${show(episodes, media, words.rowSample)}
       </div>
       <footer>${e(words.footerKeeps)}</footer>
       <div class="portfolio-workspace" data-portfolio-workspace hidden>
-        <aside class="portfolio-sidebar" aria-label="${e(words.portfolio.artifacts)}">
-          <p class="portfolio-heading">${e(words.portfolio.artifacts)}</p>
+        <aside class="portfolio-sidebar" aria-labelledby="portfolio-sidebar-heading">
+          <p class="portfolio-heading" id="portfolio-sidebar-heading" data-portfolio-heading>${e(words.portfolio.artifacts)}</p>
+          <p class="portfolio-story-intro" data-portfolio-story-intro hidden>${e(words.portfolio.storyIntro)}</p>
           <div data-portfolio-items></div>
         </aside>
         <div class="portfolio-stage" data-portfolio-stage></div>

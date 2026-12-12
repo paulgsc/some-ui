@@ -113,6 +113,8 @@ jobs:
       # WebView loads blank (COMPAT, #3104) and the debug pass would show
       # nothing.
       - name: Photograph every screen
+        env:
+          PORTFOLIO_RECORD_WALKS: "1"
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -209,12 +211,14 @@ jobs:
       # Each walk's folder as the walks bundle reads it, `<app>/walk.json`
       # beside `<app>/snips/`.
       - name: Walk the dashboards on sample telemetry
+        env:
+          PORTFOLIO_RECORD_WALKS: "1"
         run: |
           nix develop .#ci --command pnpm turbo run build \
             --filter='@some-ui/video-motion^...' --concurrency=100%
           nix develop .#ci-playwright --command pnpm --filter @some-ui/video-motion exec \
             bash scripts/dashboards-on-sample.sh "$GITHUB_WORKSPACE/server-checkout" "$RUNNER_TEMP/dashboards" \
-            home-server home-call home-pipelines home-pressure
+            home-portfolio home-call home-pipelines home-pressure
           echo "Dashboards walked from paulgsc/server at $(git -C server-checkout rev-parse HEAD), on sample telemetry." >> "$GITHUB_STEP_SUMMARY"
       # Every walk that drew, kept even when the other failed: the bundle
       # leaves out a folder with no walk.json.
@@ -222,7 +226,7 @@ jobs:
         if: always()
         run: |
           mkdir -p "$GITHUB_WORKSPACE/dashboard-walks"
-          for app in home-server home-call home-pipelines home-pressure; do
+          for app in home-portfolio home-call home-pipelines home-pressure; do
             if [ -f "$RUNNER_TEMP/dashboards/walk-$app/walk.json" ]; then
               mv "$RUNNER_TEMP/dashboards/walk-$app" "$GITHUB_WORKSPACE/dashboard-walks/$app"
             fi
@@ -371,7 +375,7 @@ jobs:
           path: walks
       - name: Match the scenario beats to real captured frames
         run: |
-          nix develop .#ci --command pnpm --filter www exec tsx scripts/portfolio-story-assets.ts \
+          nix develop .#ci-playwright --command pnpm --filter www exec tsx scripts/portfolio-story-assets.ts \
             "$GITHUB_WORKSPACE/walks" "$RUNNER_TEMP/story-assets"
       - name: Upload the story stills for Pages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

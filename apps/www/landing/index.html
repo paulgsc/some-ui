@@ -1504,6 +1504,12 @@
         color: var(--muted);
         margin: 2px 6px 10px;
       }
+      .portfolio-story-intro {
+        margin: 0 6px 12px;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.4;
+      }
       .portfolio-item-heading {
         margin: 0 0 6px;
         font: inherit;
@@ -1537,6 +1543,22 @@
         stroke-dasharray: 100;
         stroke-dashoffset: 100;
       }
+      @media (prefers-reduced-motion: no-preference) {
+        .portfolio-desktop {
+          view-transition-name: none;
+        }
+        .portfolio-desktop .portfolio-stage {
+          view-transition-name: portfolio-evidence;
+        }
+        ::view-transition-group(portfolio-evidence) {
+          animation-duration: 160ms;
+        }
+        ::view-transition-old(portfolio-evidence),
+        ::view-transition-new(portfolio-evidence) {
+          animation-duration: 160ms;
+          animation-timing-function: ease-out;
+        }
+      }
       .portfolio-stage > :not([hidden]) {
         margin: 0;
       }
@@ -1550,6 +1572,11 @@
       .portfolio-story h4 {
         margin: 0.3rem 0 0.5rem;
       }
+      .portfolio-story-purpose {
+        margin: 0.35rem 0;
+        max-width: 44rem;
+        color: var(--muted);
+      }
       .portfolio-story-beat:not([hidden]) {
         display: grid;
         gap: 1rem;
@@ -1560,7 +1587,7 @@
         min-width: 0;
         text-align: center;
       }
-      .portfolio-story-shot img {
+      .portfolio-story-shot :is(img, video) {
         display: block;
         margin-inline: auto;
         width: auto;
@@ -1570,11 +1597,14 @@
         object-fit: contain;
         border-radius: 8px;
       }
+      html:not(.portfolio-desktop) .portfolio-story-replay {
+        display: none;
+      }
       .portfolio-stage > .portfolio-story {
         border: 0;
         height: 100%;
         display: grid;
-        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr) auto;
         gap: 0.5rem;
       }
       .portfolio-stage .portfolio-story-beat:not([hidden]) {
@@ -1585,10 +1615,13 @@
       .portfolio-stage .portfolio-story-shot {
         min-height: 0;
       }
-      .portfolio-stage .portfolio-story-shot img {
+      .portfolio-stage .portfolio-story-shot :is(img, video) {
         width: 100%;
         height: 100%;
         max-height: 100%;
+      }
+      .portfolio-story-shot video {
+        pointer-events: none;
       }
       .portfolio-story-nav:not([hidden]) {
         display: flex;
