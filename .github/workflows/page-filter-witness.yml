@@ -1,0 +1,35 @@
+name: Page Filter public-site witness
+
+on:
+  push:
+    branches: [dot/page-filter-witness]
+
+permissions:
+  contents: read
+
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/node-ci-setup
+        with:
+          build: none
+          resume-assets: "false"
+      - name: Build the current extension
+        run: |
+          nix develop .#ci --command pnpm turbo run build \
+            --filter='@some-extension/filter^...' --concurrency=100%
+          nix develop .#ci --command pnpm --filter @some-extension/filter build:chromium
+      - name: Check the public signed-out YouTube menu
+        working-directory: extensions/some-filter
+        run: nix develop .#ci-playwright --command node tests/stills/portfolio-witness.mjs "$RUNNER_TEMP/page-filter-witness"
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: page-filter-public-witness
+          path: ${{ runner.temp }}/page-filter-witness
+          if-no-files-found: error
+          retention-days: 7
