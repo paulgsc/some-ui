@@ -1,7 +1,17 @@
-import { createPager } from "@some-ui/shared"
-import type { Turn } from "@some-ui/shared"
+import { createPager, offsetOf } from "@some-ui/shared"
+import type { Deck, PagerState, Turn } from "@some-ui/shared"
+
+import type { DeckEvent } from "./deck.ts"
+import { restAt, step, viewOf } from "./deck.ts"
 
 import { PORTFOLIO_DESKTOP, PORTFOLIO_REDUCED_MOTION } from "./portfolio.ts"
+
+const ROUND: Deck = {
+  orientation: "horizontal",
+  canPrev: true,
+  canNext: true,
+  held: false,
+}
 
 /** One independently paged cube per story; each turn uses two adjacent faces. */
 export function storyCubes(page: Document = document): void {
@@ -27,22 +37,26 @@ export function storyCubes(page: Document = document): void {
       cube.setAttribute("role", "group")
       cube.setAttribute(
         "aria-label",
-        "Story steps. Swipe left or right, or use the step buttons."
+        "Story steps. Swipe left or right, or use the arrow keys."
       )
+      cube.tabIndex = 0
       first.before(cube)
       cube.append(...faces)
-      const nav = page.createElement("div")
-      nav.className = "story-cube-nav"
-      const previous = page.createElement("button")
-      const next = page.createElement("button")
+      const pagination = page.createElement("div")
+      pagination.className = "story-cube-pagination"
+      const dots = faces.map(() => {
+        const dot = page.createElement("span")
+        dot.className = "story-cube-dot"
+        dot.setAttribute("aria-hidden", "true")
+        return dot
+      })
       const status = page.createElement("span")
-      previous.type = next.type = "button"
-      previous.textContent = "Previous"
+      status.className = "story-cube-status"
       status.setAttribute("role", "status")
-      nav.append(previous, status, next)
-      cube.after(nav)
-      let at = 0
-      let timer: number | undefined
+      pagination.append(...dots, status)
+      cube.after(pagination)
+      let state = restAt(0)
+      let frame = 0
       let playing: HTMLVideoElement | null = null
       const stopVideo = (): void => {
         if (playing === null) return
@@ -50,63 +64,92 @@ export function storyCubes(page: Document = document): void {
         if (playing.readyState > 0) playing.currentTime = 0
         playing = null
       }
-      const settle = (): void => {
-        view.clearTimeout(timer)
+      const draw = (now: number): void => {
+        const rendered = viewOf(state, faces.length, now)
         for (const [index, face] of faces.entries()) {
-          face.dataset["cubeFace"] = index === at ? "active" : "rest"
-          face.inert = index !== at
-          if (index === at) face.removeAttribute("aria-hidden")
+          face.dataset["cubeFace"] =
+            index === rendered.at
+              ? "active"
+              : index === rendered.incoming
+                ? "incoming"
+                : "rest"
+          const accessible = index === rendered.at
+          face.inert = !accessible
+          if (accessible) face.removeAttribute("aria-hidden")
           else face.setAttribute("aria-hidden", "true")
         }
-        delete cube.dataset["turn"]
+        cube.style.setProperty(
+          "--cube-angle",
+          `${String(rendered.progress * 90)}deg`
+        )
+        cube.style.setProperty(
+          "--cube-offset",
+          `${String(rendered.side * 90)}deg`
+        )
       }
-      const caption = (): void => {
-        previous.disabled = at === 0
-        next.disabled = at === faces.length - 1
-        next.textContent =
-          faces.at(at + 1)?.querySelector("video[data-story-recording]") == null
-            ? "Next"
-            : "Watch recording"
+      const caption = (at: number): void => {
+        for (const [index, dot] of dots.entries())
+          dot.toggleAttribute("data-current", index === at)
         status.textContent = `Step ${String(at + 1)} of ${String(faces.length)}`
       }
-      const turn = (direction: Turn): void => {
-        const incoming = at + (direction === "next" ? 1 : -1)
-        const face = faces[incoming]
-        if (face === undefined) return
+      const landed = (at: number): void => {
         stopVideo()
-        settle()
-        const old = faces[at]
-        at = incoming
-        settle()
-        if (!reduced.matches && old !== undefined) {
-          old.dataset["cubeFace"] = "outgoing"
-          face.dataset["cubeFace"] = "incoming"
-          cube.dataset["turn"] = direction
-          timer = view.setTimeout(settle, 270)
-        }
-        caption()
-        const video = face.querySelector<HTMLVideoElement>(
+        caption(at)
+        const video = faces[at]?.querySelector<HTMLVideoElement>(
           "video[data-story-recording]"
         )
         const src = video?.dataset["source"]
-        if (video !== null && src !== undefined && !page.hidden) {
-          video.src = src
-          video.muted = true
-          playing = video
-          void video.play().catch(() => {
-            // The poster and the story captions remain usable.
+        if (video == null || src === undefined || page.hidden) return
+        if (!video.hasAttribute("src")) video.src = src
+        video.muted = true
+        playing = video
+        void video.play().catch(() => {
+          // The poster and story captions remain usable.
+        })
+      }
+      const run = (event: DeckEvent): void => {
+        const [next, effects] = step(
+          state,
+          event,
+          faces.length,
+          !reduced.matches
+        )
+        state = next
+        draw(event.type === "frame" ? event.now : view.performance.now())
+        for (const effect of effects) landed(effect.at)
+        if (state.kind === "settle" && frame === 0)
+          frame = view.requestAnimationFrame((now) => {
+            frame = 0
+            run({ type: "frame", now })
           })
+      }
+      const turn = (to: Turn): void =>
+        run({ type: "turn", to, now: view.performance.now() })
+      const pager = createPager({ deck: () => ROUND, page: turn })
+      let was: PagerState["kind"] = "idle"
+      const unsubscribe = pager.subscribe(() => {
+        const current = pager.getState()
+        const now = view.performance.now()
+        if (current.kind === "tracking" && was !== "tracking")
+          run({ type: "touch" })
+        if (current.kind === "dragging")
+          run({
+            type: "drag",
+            progress: offsetOf(current, ROUND) / (cube.clientWidth || 1),
+          })
+        if (current.kind === "idle" || current.kind === "passed")
+          run({ type: "release", now })
+        was = current.kind
+      })
+      const onMotion = (): void => {
+        if (!reduced.matches) return
+        run({ type: "touch" })
+        if (state.kind === "drag") {
+          state = restAt(state.at)
+          draw(view.performance.now())
         }
       }
-      const pager = createPager({
-        deck: () => ({
-          orientation: "horizontal",
-          canPrev: at > 0,
-          canNext: at < faces.length - 1,
-          held: false,
-        }),
-        page: turn,
-      })
+      reduced.addEventListener("change", onMotion)
       const release = pager.attach(cube, "horizontal")
       const background = (): void => {
         if (page.hidden) stopVideo()
@@ -119,30 +162,30 @@ export function storyCubes(page: Document = document): void {
               if (entries.some((entry) => !entry.isIntersecting)) stopVideo()
             })
       observer?.observe(cube)
-      previous.addEventListener("click", () => turn("prev"))
-      next.addEventListener("click", () => turn("next"))
-      nav.addEventListener("keydown", (event) => {
+      cube.addEventListener("keydown", (event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
           return
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
         event.preventDefault()
         turn(event.key === "ArrowRight" ? "next" : "prev")
       })
-      settle()
-      caption()
+      draw(view.performance.now())
+      caption(0)
       detach.push(() => {
+        unsubscribe()
         release()
+        reduced.removeEventListener("change", onMotion)
         observer?.disconnect()
         page.removeEventListener("visibilitychange", background)
         stopVideo()
-        view.clearTimeout(timer)
+        view.cancelAnimationFrame(frame)
         for (const face of faces) {
           delete face.dataset["cubeFace"]
           face.inert = false
           face.removeAttribute("aria-hidden")
         }
         cube.replaceWith(...faces)
-        nav.remove()
+        pagination.remove()
       })
     }
   }

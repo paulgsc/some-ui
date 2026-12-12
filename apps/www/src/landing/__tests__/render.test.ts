@@ -711,12 +711,10 @@ describe("renderLanding", () => {
     expect(deck).toMatch(/\.show\[data-deck\] [^{]*\{[^}]*transform:/)
     expect(motion).toMatch(/\.preview::after \{\s*animation: pass [^;]* 2;/)
     const cubeMotion =
-      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.story-cube\[data-turn="next"\][\s\S]*?\n      \}/.exec(
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.story-cube > \[data-cube-face="active"\][\s\S]*?\n      \}/.exec(
         outside
       )?.[0] ?? ""
-    expect(cubeMotion).toContain(
-      '.story-cube[data-turn] > [data-cube-face="incoming"]'
-    )
+    expect(cubeMotion).toContain('.story-cube > [data-cube-face="incoming"]')
     const keyframes = /@keyframes [a-z-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g
     const rules = outside
       .replace(deck, "")
