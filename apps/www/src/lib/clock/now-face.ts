@@ -267,13 +267,23 @@ function runOf(
   const routine = routineOf(live.task)
   if (routine === null) return null
   const ring = ringOf(routine)
+  // Every saying of the routine's steps but the one under way: an earlier
+  // saying of the same step is still a link in the chain back.
   const ofRing = world.happened.checkIns.filter(
-    (c) => c.mode !== undefined && c.mode !== live.task && ring.includes(c.mode)
+    (c) =>
+      c.mode !== undefined &&
+      ring.includes(c.mode) &&
+      !(c.mode === live.task && c.from === live.from && c.until === undefined)
   )
   const done = new Map<Mode, { from: Minute; until: Minute }>()
   // Ticked while this step is under way: a window said with its end (C2186).
   for (const c of ofRing)
-    if (c.until !== undefined && c.from >= live.from && c.from < world.now)
+    if (
+      c.mode !== live.task &&
+      c.until !== undefined &&
+      c.from >= live.from &&
+      c.from < world.now
+    )
       done.set(c.mode ?? live.task, { from: c.from, until: c.until })
   // Said before it, back while each began within the gap of the one after.
   let start = live.from
@@ -282,7 +292,7 @@ function runOf(
     .sort((a, b) => b.from - a.from)) {
     const until = Math.min(checkInEnd(c, world, factAt), start)
     if (start - until > world.policy.routineGapMinutes) break
-    if (c.mode !== undefined && !done.has(c.mode))
+    if (c.mode !== undefined && c.mode !== live.task && !done.has(c.mode))
       done.set(c.mode, { from: c.from, until })
     start = c.from
   }

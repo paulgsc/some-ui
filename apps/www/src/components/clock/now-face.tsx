@@ -55,7 +55,8 @@ const MARK_GAP = 0.42
 /**
  * Angles moved apart so no two are closer than `gap`, each kept where it was
  * when it can be: in order round the ring, a mark too close to the one before
- * moves on to `gap` past it. Pure, for the step marks.
+ * moves on to `gap` past it, and those that would pass the top are pulled
+ * back before it. Pure, for the step marks.
  */
 export function spreadMarks(
   angles: ReadonlyArray<number>,
@@ -68,6 +69,16 @@ export function spreadMarks(
     const at = Math.max(a, last + gap)
     out[i] = at
     last = at
+  }
+  // Never round past the top onto the first marks: what overflows is pulled
+  // back, each a gap before the one after it.
+  let limit = 2 * Math.PI - gap
+  for (const { i } of [...order].reverse()) {
+    const was = out[i] ?? 0
+    // Only what truly overflows moves: a mark already spaced stays put.
+    const at = was > limit + 1e-9 ? limit : was
+    out[i] = at
+    limit = Math.min(limit, at) - gap
   }
   return out
 }
@@ -352,12 +363,13 @@ export const NowDial = ({
           ) : (
             <span
               key={st.task}
-              role="img"
-              aria-label={
-                st.state === "done"
-                  ? W.ticked(CLOCK_WORDS.dial.mode(st.task))
-                  : CLOCK_WORDS.dial.mode(st.task)
-              }
+              // The one under way is named by the hub; a done one says so.
+              {...(st.state === "done"
+                ? {
+                    role: "img",
+                    "aria-label": W.ticked(CLOCK_WORDS.dial.mode(st.task)),
+                  }
+                : { "aria-hidden": true })}
               className={mark}
               style={style}
             >

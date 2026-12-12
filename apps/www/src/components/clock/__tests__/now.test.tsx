@@ -243,6 +243,17 @@ describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
     expect(spreadMarks([2, 0, 0], 0.5)).toEqual([2, 0, 0.5])
   })
 
+  it("never passes the top onto the first marks: what overflows is pulled back", () => {
+    const top = 2 * Math.PI
+    const out = spreadMarks([0, 5.6, 5.62, 5.64, 5.66], 0.42)
+    for (const a of out) expect(a).toBeLessThanOrEqual(top - 0.42 + 1e-9)
+    const sorted = [...out].sort((a, b) => a - b)
+    for (let i = 1; i < sorted.length; i++)
+      expect((sorted[i] ?? 0) - (sorted[i - 1] ?? 0)).toBeGreaterThanOrEqual(
+        0.42 - 1e-9
+      )
+  })
+
   it("ticks only a step still to do: the one under way and those done are not buttons", () => {
     const now = 1045 * DAY + 21 * 60 + 7
     const records = [

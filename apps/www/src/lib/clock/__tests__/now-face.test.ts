@@ -306,6 +306,26 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
     expect(g.next?.task).toBe("home/sleep/prepare/bed")
   })
 
+  it("keeps an earlier saying of the step under way as a link back to the steps before", () => {
+    const g = nowFace(
+      today(
+        world(at(WED, 20, 40), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 19), at(WED, 19, 5)),
+            step("home/sleep/prepare/bathe", at(WED, 19, 5)),
+            step("home/sleep/prepare/bathe", at(WED, 20, 30)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(g.live?.from).toBe(at(WED, 20, 30))
+    expect(g.routine?.steps[0]).toMatchObject({
+      task: "home/sleep/prepare/teeth",
+      state: "done",
+    })
+  })
+
   it("lays a step left undone before the one under way after the rest, and predicts in that order", () => {
     // Bathing first, teeth not yet: clothes and the bed come next, then teeth.
     const g = nowFace(
