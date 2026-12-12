@@ -1,0 +1,164 @@
+/**
+ * The gap deck's cards (#3845): what Clock asks about the days it can still
+ * ask about (`policy.deck.days`, today and yesterday). Two kinds, one family:
+ *
+ * - `unsaid`: a stretch nothing answers, split where Clock's guess changes
+ *   as Fill in splits it (`fillLines`), with that guess;
+ * - `stuck`: a check-in said live that nothing ended, so it ran to its cap
+ *   ("Driving since 3:30 PM, 4 h. Really?"). The cap is the only trigger
+ *   until there are per-context expectations (owner's ruling, 2026-12-12).
+ *
+ * A reader, not a record: a card leaves the deck once what is kept answers
+ * it, a span said afterwards or a "Don't remember", which is the existing
+ * `unknown` check-in with an end (C2180). A stretch still open at now is the
+ * Now face's to say, never the deck's. Pure.
+ */
+import { taskOfCell } from "@/lib/clock/blocks"
+import { fillLines } from "@/lib/clock/correct"
+import type { DayView } from "@/lib/clock/day"
+import type { Task } from "@/lib/clock/modes"
+import { taskOfPractice } from "@/lib/clock/modes"
+import { usualOf } from "@/lib/clock/now-face"
+import type { World } from "@/lib/clock/observed"
+import { capEnd, checkInEnd, liveFacts, observed } from "@/lib/clock/observed"
+import type { CheckIn, Day, Minute, Span } from "@/lib/clock/types"
+import { DAY, dayOf, STEP } from "@/lib/clock/types"
+
+export type Card =
+  | {
+      readonly kind: "unsaid"
+      readonly from: Minute
+      readonly until: Minute
+      /** What Clock guessed there, as a task, or null for no guess. */
+      readonly guess: Task | null
+    }
+  | {
+      readonly kind: "stuck"
+      readonly from: Minute
+      /** Where its cap ended it. */
+      readonly until: Minute
+      readonly checkIn: CheckIn
+      /** What it was said as, as a task, or null for a kind said before the dial. */
+      readonly task: Task | null
+      /** Where the time face's hand starts for its real end: its usual length in, inside the stretch. */
+      readonly endGuess: Minute
+    }
+
+/** A card's key, stable while it stays in the deck. */
+export const cardKey = (c: Card): string => `${c.kind}-${String(c.from)}`
+
+/** What a card's answer keeps: a task over a span, or "Don't remember" over it. */
+export type DeckAnswer =
+  | {
+      readonly case: "task"
+      readonly task: Task
+      readonly from: Minute
+      readonly until: Minute
+    }
+  | {
+      readonly case: "unrecalled"
+      readonly from: Minute
+      readonly until: Minute
+    }
+
+/** With nothing learned, where a stuck card's hand starts: an hour in. */
+const END_GUESS_DEFAULT = 60
+
+const taskOfCheckIn = (c: CheckIn): Task | null =>
+  c.mode ?? (c.practice === undefined ? null : taskOfPractice(c.practice))
+
+/** Unsaid cards for one day's view: Fill in's lines long enough and closed before now, each with its guess. */
+function unsaidOf(view: DayView): ReadonlyArray<Card> {
+  const { world } = view
+  const { leastMinutes, longestMinutes } = world.policy.deck
+  return fillLines(view)
+    .filter((l) => l.until < world.now && l.until - l.from >= leastMinutes)
+    .flatMap((l) =>
+      piecesOf(l, longestMinutes, leastMinutes).map((p) => ({
+        kind: "unsaid" as const,
+        ...p,
+        guess: taskOfCell(l.guess),
+      }))
+    )
+}
+
+/**
+ * A stretch in pieces of at most `longest`, from its start, so one answer
+ * never covers more than a person says in one go; a last piece shorter than
+ * `least` joins the one before it.
+ */
+export function piecesOf(
+  span: Span,
+  longest: number,
+  least: number
+): ReadonlyArray<Span> {
+  const out: Array<{ from: Minute; until: Minute }> = []
+  for (let from = span.from; from < span.until; from += longest)
+    out.push({ from, until: Math.min(span.until, from + longest) })
+  const last = out.at(-1)
+  const before = out.at(-2)
+  if (
+    last !== undefined &&
+    before !== undefined &&
+    last.until - last.from < least
+  ) {
+    before.until = last.until
+    out.pop()
+  }
+  return out
+}
+
+/**
+ * Stuck cards since `since`: each live check-in that nothing ended before
+ * its cap, whose last stretch is still read as it (nothing said over its
+ * tail yet), and whose cap is behind now.
+ */
+function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
+  const factAt = liveFacts(world)
+  const out: Array<Card> = []
+  for (const c of world.happened.checkIns) {
+    if (c.until !== undefined || c.from < since) continue
+    const cap = capEnd(c, world)
+    if (cap > world.now || checkInEnd(c, world, factAt) !== cap) continue
+    const tail = observed(cap - STEP, world, factAt)
+    if (tail?.src !== "said" || tail.checkIn !== c) continue
+    const task = taskOfCheckIn(c)
+    const usual = task === null ? null : usualOf(task, world, c.from, factAt)
+    const endGuess = Math.min(cap - STEP, c.from + (usual ?? END_GUESS_DEFAULT))
+    out.push({
+      kind: "stuck",
+      from: c.from,
+      until: cap,
+      checkIn: c,
+      task,
+      endGuess,
+    })
+  }
+  return out
+}
+
+/**
+ * The deck: the cards of `views` (the days it asks about, each with its
+ * plan), check-ins run to their cap first, then the newest first, at most
+ * the policy's many.
+ */
+export function deckOf(views: ReadonlyArray<DayView>): ReadonlyArray<Card> {
+  const world = views.at(0)?.world
+  if (world === undefined) return []
+  const first = Math.min(...views.map((v) => v.day))
+  const cards = [...views.flatMap(unsaidOf), ...stuckOf(world, first * DAY)]
+  // A check-in run to its cap first: it is still counting until answered.
+  const rank = (c: Card): number => (c.kind === "stuck" ? 0 : 1)
+  return cards
+    .sort((a, b) => rank(a) - rank(b) || b.from - a.from)
+    .slice(0, world.policy.deck.most)
+}
+
+/** The days the deck asks about, today last: today and the days before it, `policy.deck.days` in all. */
+export const deckDays = (world: World): ReadonlyArray<Day> => {
+  const today = dayOf(world.now)
+  return Array.from(
+    { length: world.policy.deck.days },
+    (_, i) => today - world.policy.deck.days + 1 + i
+  )
+}

@@ -1,0 +1,20 @@
+{
+  "id": "C2180",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/deck.ts",
+    "some-ui:apps/www/src/lib/clock/keeping.ts"
+  ],
+  "chose": "A gap deck card answered \"Don't remember\" keeps the existing check-in of kind unknown with an end, over the card's stretch, rather than a new `unrecalled` record kind. The owner's ruling (#3845, 2026-12-12, \"go with those defaults\": \"Don't remember\" is an append-only not-remembered record, so the same gap isn't asked again) asks three things of it, and this record already does each: it is append-only like every check-in, observed reads the stretch as said so it is no longer a gap and the deck never asks it again, and Held up counts it as don't remember (reckon). It needs nothing new on home: a new kind would be a Kind variant on the server (crates/db/clock). The coordinator agreed on 2026-12-12.",
+  "options": [
+    "the existing unknown check-in with an end",
+    "a new unrecalled record kind, with its server variant"
+  ],
+  "gray": "The owner ruled what the record must do, not its shape; either record meets the ruling, and which one is a choice of how the owner's history reads later.",
+  "undo": "Add an unrecalled kind (client record.ts and the server's Kind), keep it in keepDeckAnswer, and read it in observed as a said stretch.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

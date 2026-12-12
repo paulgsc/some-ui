@@ -7,6 +7,9 @@
  * And Today's Now face (`clock-now`), at the same minute, home sensed:
  * cleaning since 20:40, cleaned three evenings before so it has a usual
  * length, and the night's practice planned ahead of it.
+ *
+ * And the gap deck over that face (`clock-deck`), its moment come, with a
+ * drive dialled yesterday that nothing ended, so a stuck card too.
  */
 import type { JSX } from "react"
 import { useTheme } from "@/providers/theme"
@@ -67,6 +70,16 @@ function cleaning(): ReadonlyArray<ClockRecord> {
 }
 
 const CLEANING = fold(cleaning())
+
+/** The cleaning evening, and a drive dialled yesterday at 5:30 PM that nothing ended: the deck's stuck card. */
+const STUCK = fold([
+  ...cleaning(),
+  modeRecord("car", { from: at(17, 30) - DAY }, cleaning(), {
+    id: "fit-drive",
+    at: "2026-12-10T17:30:00.000Z",
+    now: at(17, 30) - DAY,
+  }),
+])
 const noop = (): void => undefined
 
 /** The dial in the page's theme's night, as Today draws it. */
@@ -89,11 +102,31 @@ const Now = (): JSX.Element => (
     known={CLEANING}
     policy={CLOCK_POLICY}
     homeNow
+    deckDue={false}
+    onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
   />
 )
 
-export const CLOCK_FIXTURES = { "clock-dial": Dial, "clock-now": Now }
+/** The gap deck over the face, its moment come: the evening's gap before the cleaning, and the day's before it. */
+const Deck = (): JSX.Element => (
+  <NowView
+    now={NOW}
+    known={STUCK}
+    policy={CLOCK_POLICY}
+    homeNow
+    deckDue
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
+export const CLOCK_FIXTURES = {
+  "clock-dial": Dial,
+  "clock-now": Now,
+  "clock-deck": Deck,
+}
 
 export type ClockId = keyof typeof CLOCK_FIXTURES

@@ -7,6 +7,11 @@
  * a Notice (HS1). The header's other three: Say your day, the Timesheet (the
  * days line by line, today first), and what Clock learned (Facts).
  *
+ * When this phone's deck moment has come (`lib/clock/deck-shown`) and
+ * something of today or yesterday is open, the gap deck comes up over the
+ * face (`./deck-sheet`), never over the dial or Say your day; put away or
+ * finished, it comes back at a random moment later.
+ *
  * It reads a snapshot and draws it. The one thing it writes on its own is
  * today's plan, kept the first time Clock opens the day (C1755), as the
  * Timesheet does: the face's next is read from it.
@@ -27,6 +32,9 @@ import { nightOf, sessionThemeProps } from "@some-ui/styles/theme"
 import { ChevronDown, MapPin, Mic, Sheet as Rows, Sparkles } from "lucide-react"
 
 import { dayView } from "@/lib/clock/day"
+import { deckDays, deckOf } from "@/lib/clock/deck"
+import { deckNext, deckShown, subscribeDeckNext } from "@/lib/clock/deck-shown"
+import { deckDue } from "@/lib/clock/deck-timing"
 import type { Known } from "@/lib/clock/fold"
 import { nowFace } from "@/lib/clock/now-face"
 import type { ClockPolicy } from "@/lib/clock/policy"
@@ -38,6 +46,7 @@ import { dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import { DaySaid } from "./day-said"
+import { DeckSheet } from "./deck-sheet"
 import { DialSheet } from "./dial-sheet"
 import { ModeGlyph } from "./glyphs"
 import { NowDial } from "./now-face"
@@ -77,6 +86,8 @@ export const NowView = ({
   known,
   policy,
   homeNow,
+  deckDue,
+  onDeckShown,
   onTimesheet,
   onLearned,
 }: Leave & {
@@ -85,11 +96,19 @@ export const NowView = ({
   policy: ClockPolicy
   /** Home is sensed now. */
   homeNow: boolean
+  /** This phone's moment for the gap deck has come. */
+  deckDue: boolean
+  /** The deck was put away or finished: it waits for its next moment. */
+  onDeckShown: () => void
 }): JSX.Element => {
   // Drawn in the person's theme's night, as the dial is (#3845).
   const night = nightOf(useTheme().resolved)
   const today = dayOf(now)
-  const face = nowFace(dayView(today, known, now, policy), homeNow)
+  const view = dayView(today, known, now, policy)
+  const face = nowFace(view, homeNow)
+  const cards = deckOf(
+    deckDays(view.world).map((day) => dayView(day, known, now, policy))
+  )
   const [dial, setDial] = useState(false)
   // Each opening starts the dial at the places again.
   const [opened, setOpened] = useState(0)
@@ -154,6 +173,19 @@ export const NowView = ({
           setSaid(line)
         }}
       />
+      <DeckSheet
+        night={night}
+        open={deckDue && cards.length > 0 && !dial && !saying}
+        cards={cards}
+        now={now}
+        known={known}
+        policy={policy}
+        onKept={setSaid}
+        onPutAway={(line) => {
+          onDeckShown()
+          setSaid(line)
+        }}
+      />
       <Sheet open={saying} onOpenChange={setSaying}>
         <SheetContent
           side="bottom"
@@ -185,12 +217,15 @@ export const ClockNow = (leave: Leave): JSX.Element => {
   // Today's plan is kept the first time Clock opens the day (C1755), before paint.
   useLayoutEffect(keepTodaysPlan, [dayOf(now)])
   const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
+  const next = useSyncExternalStore(subscribeDeckNext, deckNext)
   return (
     <NowView
       now={now}
       known={known}
       policy={policy}
       homeNow={homeAt(sensing, now)}
+      deckDue={deckDue(next, now)}
+      onDeckShown={() => deckShown(now, policy)}
       {...leave}
     />
   )

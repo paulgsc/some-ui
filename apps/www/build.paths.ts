@@ -276,6 +276,10 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/correct.ts",
         "apps/www/src/lib/clock/keeping.ts",
         "apps/www/src/lib/clock/day.ts",
+        "apps/www/src/lib/clock/deck.ts",
+        "apps/www/src/lib/clock/deck-card.ts",
+        "apps/www/src/lib/clock/deck-shown.ts",
+        "apps/www/src/lib/clock/deck-timing.ts",
         "apps/www/src/lib/clock/day-hearing.ts",
         "apps/www/src/lib/clock/day-hearing-home.ts",
         "apps/www/src/lib/clock/dial.ts",
@@ -315,7 +319,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/study-nudge/plan-next.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), a day said aloud and what home heard in it (CLK9), the dial a task is kept on and its turn, home sensed from its answers (#3845, C2133), and the Now face Today opens on. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
+      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), a day said aloud and what home heard in it (CLK9), the dial a task is kept on and its turn, home sensed from its answers (#3845, C2133), the Now face Today opens on, and the gap deck that asks about what was not said. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [
