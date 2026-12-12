@@ -267,47 +267,64 @@ function runOf(
   const routine = routineOf(live.task)
   if (routine === null) return null
   const ring = ringOf(routine)
-  const said = world.happened.checkIns
-    .filter(
-      (c) => c.mode !== undefined && ring.includes(c.mode) && c.from < live.from
-    )
-    .sort((a, b) => b.from - a.from)
+  const ofRing = world.happened.checkIns.filter(
+    (c) => c.mode !== undefined && c.mode !== live.task && ring.includes(c.mode)
+  )
   const done = new Map<Mode, { from: Minute; until: Minute }>()
+  // Ticked while this step is under way: a window said with its end (C2186).
+  for (const c of ofRing)
+    if (c.until !== undefined && c.from >= live.from && c.from < world.now)
+      done.set(c.mode ?? live.task, { from: c.from, until: c.until })
+  // Said before it, back while each began within the gap of the one after.
   let start = live.from
-  for (const c of said) {
+  for (const c of ofRing
+    .filter((c) => c.from < live.from)
+    .sort((a, b) => b.from - a.from)) {
     const until = Math.min(checkInEnd(c, world, factAt), start)
     if (start - until > world.policy.routineGapMinutes) break
     if (c.mode !== undefined && !done.has(c.mode))
       done.set(c.mode, { from: c.from, until })
     start = c.from
   }
+  const tasks = ring.filter(isTask)
+  const at = tasks.indexOf(live.task)
+  // Ahead in the order still to do: the steps after this one, then any
+  // before it left undone.
+  const ahead = [...tasks.slice(at + 1), ...tasks.slice(0, at)].filter(
+    (m) => !done.has(m)
+  )
+  const placed = new Map<Task, { from: Minute; until: Minute }>()
   let cursor = Math.max(world.now, live.from + (live.target ?? STEP_SHOWN))
-  const steps = ring.flatMap((m): ReadonlyArray<Step> => {
-    if (!isTask(m)) return []
+  for (const m of ahead) {
+    const from = cursor
+    cursor += targetOf(m, world) ?? STEP_SHOWN
+    placed.set(m, { from, until: cursor })
+  }
+  const steps = tasks.map((m): Step => {
     const target = targetOf(m, world)
     if (m === live.task)
-      return [
-        {
-          task: m,
-          state: "live",
-          from: live.from,
-          until: Math.max(world.now, live.from + (target ?? 0)),
-          target,
-        },
-      ]
+      return {
+        task: m,
+        state: "live",
+        from: live.from,
+        until: Math.max(world.now, live.from + (target ?? 0)),
+        target,
+      }
     const was = done.get(m)
-    if (was !== undefined) return [{ task: m, state: "done", ...was, target }]
-    const from = cursor
-    cursor += target ?? STEP_SHOWN
-    return [{ task: m, state: "ahead", from, until: cursor, target }]
+    if (was !== undefined) return { task: m, state: "done", ...was, target }
+    const slot = placed.get(m) ?? { from: cursor, until: cursor }
+    return { task: m, state: "ahead", ...slot, target }
   })
   return { routine, steps }
 }
 
-/** The routine's next step ahead after the one under way, in its order: what comes next in a routine. */
+/** The routine's next step ahead, soonest first: what comes next in a routine. */
 function nextInRun(run: Run): Next | null {
-  const at = run.steps.findIndex((st) => st.state === "live")
-  const next = run.steps.slice(at + 1).find((st) => st.state === "ahead")
+  // The step ahead placed soonest: after this one in order, then one left undone before it.
+  const next = run.steps
+    .filter((st) => st.state === "ahead")
+    .sort((a, b) => a.from - b.from)
+    .at(0)
   return next === undefined
     ? null
     : {

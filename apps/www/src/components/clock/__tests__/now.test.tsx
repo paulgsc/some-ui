@@ -26,6 +26,7 @@ import { minuteOf } from "@/lib/clock/time"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { ClockNow, NowView } from "@/components/clock/now"
+import { spreadMarks } from "@/components/clock/now-face"
 
 const W = CLOCK_WORDS
 
@@ -233,5 +234,70 @@ describe("CLL7: a routine's step is ticked on the dial's time face, from its mar
     expect(screen.getByText(W.dial.title)).toBeTruthy()
     expect(screen.getByRole("button", { name: W.dial.hubUp })).toBeTruthy()
     expect(screen.getAllByText(clothes).length).toBeGreaterThan(0)
+  })
+})
+
+describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
+  it("moves a mark too close to the one before it on, and leaves the rest where they are", () => {
+    expect(spreadMarks([0, 0.1, 1, 1.05, 3], 0.4)).toEqual([0, 0.4, 1, 1.4, 3])
+    expect(spreadMarks([2, 0, 0], 0.5)).toEqual([2, 0, 0.5])
+  })
+
+  it("ticks only a step still to do: the one under way and those done are not buttons", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const records = [
+      {
+        task: "home/sleep/prepare/teeth" as const,
+        from: now - 17,
+        until: now - 11,
+      },
+      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
+    ].reduce<Array<ClockRecord>>(
+      (out, w, i) => [
+        ...out,
+        modeRecord(w.task, w, out, {
+          id: `m${String(i)}`,
+          at: "2026-12-11T20:56:00.000Z",
+          now: w.from,
+        }),
+      ],
+      []
+    )
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold(records)}
+          policy={CLOCK_POLICY}
+          homeNow
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    const name = (t: Parameters<typeof W.dial.mode>[0]): string =>
+      W.dial.mode(t)
+    expect(
+      screen.queryByRole("button", {
+        name: W.now.tick(name("home/sleep/prepare/bathe")),
+      })
+    ).toBeNull()
+    expect(
+      screen.queryByRole("button", {
+        name: W.now.tick(name("home/sleep/prepare/teeth")),
+      })
+    ).toBeNull()
+    expect(
+      screen.getByRole("img", {
+        name: W.now.ticked(name("home/sleep/prepare/teeth")),
+      })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("button", {
+        name: W.now.tick(name("home/sleep/prepare/bed")),
+      })
+    ).toBeTruthy()
   })
 })

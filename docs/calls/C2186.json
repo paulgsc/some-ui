@@ -8,7 +8,7 @@
     "some-ui:apps/www/src/components/clock/now.tsx",
     "some-ui:apps/www/src/components/clock/dial-sheet.tsx"
   ],
-  "chose": "When the task under way is a step of a routine, the Now face measures it against its target ('target 20 min', 'N left of the target', calm past it), draws the run on the ring (steps done in their hue with a tick, the one under way, the rest dashed ahead from where it is meant to end) and predicts the routine's next step as what comes next. Each step's mark is a button: tapping it opens the shipped dial at that step's time face, so a tick is a timed one, kept as the dial keeps any task (a mode record); untimed ticks and skips wait for the step record (PR3b).",
+  "chose": "When the task under way is a step of a routine, the Now face measures it against its target ('target 20 min', 'N left of the target', calm past it), draws the run on the ring (steps done in their hue with a tick, the one under way, the rest dashed ahead from where it is meant to end) and predicts the routine's next step as what comes next. Each step's mark is a button: tapping it opens the shipped dial at that step's time face, so a tick is a timed one, kept as the dial keeps any task (a mode record); untimed ticks and skips wait for the step record (PR3b). Only a step still to do is tickable: the one under way and those done are marks, not buttons, since saying either again would restart it from now. A step ticked as a window while another is under way counts as done; one left undone before the step under way is laid out, and predicted, after the rest. Marks keep a mark's width apart.",
   "options": [
     "marks open the dial's time face for a timed tick",
     "a one-tap tick at now",

@@ -49,6 +49,29 @@ function arc(a: number, b: number, r: number): string {
   return `M ${pair(point(a, r))} A ${String(r)} ${String(r)} 0 ${String(large)} 1 ${pair(point(a + sweep, r))}`
 }
 
+/** The least angle between two step marks: a mark's width at the ring's radius, and a little more. */
+const MARK_GAP = 0.42
+
+/**
+ * Angles moved apart so no two are closer than `gap`, each kept where it was
+ * when it can be: in order round the ring, a mark too close to the one before
+ * moves on to `gap` past it. Pure, for the step marks.
+ */
+export function spreadMarks(
+  angles: ReadonlyArray<number>,
+  gap: number
+): ReadonlyArray<number> {
+  const order = angles.map((a, i) => ({ a, i })).sort((x, y) => x.a - y.a)
+  const out = [...angles]
+  let last = -Infinity
+  for (const { a, i } of order) {
+    const at = Math.max(a, last + gap)
+    out[i] = at
+    last = at
+  }
+  return out
+}
+
 /** Where a point of the drawing sits over it, as percentages, for what is laid over the svg. */
 function over(angle: number, r: number): { left: string; top: string } {
   const [x, y] = point(angle, r)
@@ -165,6 +188,14 @@ export const NowDial = ({
   const showNext =
     routine === null && next !== null && nextUntil !== null && next.at < end
   const others = routine?.steps.filter((st) => st.state !== "live") ?? []
+  // Each mark near its step's start, so the one under way stays clear of
+  // the hand, and never closer to the next than a mark's width.
+  const markAngles = spreadMarks(
+    (routine?.steps ?? []).map((st) =>
+      angle(st.from + Math.min((st.until - st.from) / 2, 4))
+    ),
+    MARK_GAP
+  )
   return (
     // A region, not an image: the drawing is hidden from a screen reader,
     // and the hub and the line under the ring are read as the words they are.
@@ -293,38 +324,53 @@ export const NowDial = ({
             )}
           </span>
         )}
-        {routine?.steps.map((st) => (
-          <button
-            key={st.task}
-            type="button"
-            aria-label={
-              st.state === "done"
-                ? W.ticked(CLOCK_WORDS.dial.mode(st.task))
-                : W.tick(CLOCK_WORDS.dial.mode(st.task))
-            }
-            onClick={() => onStep(st.task)}
-            className={cn(
-              "bg-background absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border",
-              st.state === "ahead" && "border-dashed",
-              st.state === "live" && "border-2"
-            )}
-            // Near the step's start, so the one under way stays clear of the hand.
-            style={over(
-              angle(st.from + Math.min((st.until - st.from) / 2, 4)),
-              R
-            )}
-          >
+        {routine?.steps.map((st, i) => {
+          const mark = cn(
+            "bg-background absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border",
+            st.state === "ahead" && "border-dashed",
+            st.state === "live" && "border-2"
+          )
+          const style = over(markAngles[i] ?? 0, R)
+          const glyph = (
             <span aria-hidden>
               <ModeGlyph mode={st.task} className="size-5" />
             </span>
-            {st.state === "done" && (
-              <Check
-                aria-hidden
-                className="bg-mode-green text-background absolute top-0 right-0 size-4 rounded-full p-0.5"
-              />
-            )}
-          </button>
-        ))}
+          )
+          // Only a step still to do is ticked here; the one under way and
+          // those done are said by the hub and their marks.
+          return st.state === "ahead" ? (
+            <button
+              key={st.task}
+              type="button"
+              aria-label={W.tick(CLOCK_WORDS.dial.mode(st.task))}
+              onClick={() => onStep(st.task)}
+              className={mark}
+              style={style}
+            >
+              {glyph}
+            </button>
+          ) : (
+            <span
+              key={st.task}
+              role="img"
+              aria-label={
+                st.state === "done"
+                  ? W.ticked(CLOCK_WORDS.dial.mode(st.task))
+                  : CLOCK_WORDS.dial.mode(st.task)
+              }
+              className={mark}
+              style={style}
+            >
+              {glyph}
+              {st.state === "done" && (
+                <Check
+                  aria-hidden
+                  className="bg-mode-green text-background absolute top-0 right-0 size-4 rounded-full p-0.5"
+                />
+              )}
+            </span>
+          )
+        })}
         <div className="absolute top-1/2 left-1/2 flex w-[50%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 text-center">
           <Hub face={face} />
         </div>
