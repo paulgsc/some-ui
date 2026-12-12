@@ -3,7 +3,7 @@
  *
  * | Layer | Mechanism | Catches | Cannot catch |
  * | --- | --- | --- | --- |
- * | Type | `matchIntent`'s required `IntentArms`, plus `@typescript-eslint/switch-exhaustiveness-check` (enabled for this workspace in `eslint.config.js`) | A rendered intent missing an arm; a raw `switch (intent.status)` missing a case | An effect that never became an intent in the first place |
+ * | Type | `matchIntent`'s required `IntentArms`, plus Oxlint's `typescript/switch-exhaustiveness-check` (enabled for this workspace in the root `.oxlintrc.json`) | A rendered intent missing an arm; a raw `switch (intent.status)` missing a case | An effect that never became an intent in the first place |
  * | Lint | `intent-guard/no-unbounded-intent` (same `eslint.config.js`) | An effect (`fetch`/`.mutate`/`.mutateAsync`) initiated from inside a JSX event handler without going through `useIntent`/`useAsyncIntent` | An intent whose `failed` arm renders `null` - that is well-typed and routes through the boundary correctly, it just renders nothing |
  * | Test | The sabotage suite (`**\/*.intent.test.tsx`, sabotaging `file_host` via `test-support/file-host-sabotage.ts`) | A user-visible outcome that isn't actually visible - the empty-`<div>` `failed` arm neither of the other two layers can see | Paths no spec drives |
  *

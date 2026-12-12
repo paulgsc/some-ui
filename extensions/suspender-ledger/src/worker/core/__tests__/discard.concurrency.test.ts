@@ -94,7 +94,7 @@ describe("discard — marker idempotency under repeated attempts", () => {
           title: "Example",
         })
 
-        // eslint-disable-next-line @typescript-eslint/no-misused-promises
+        // oxlint-disable-next-line typescript/no-misused-promises
         vi.mocked(chrome.tabs.discard).mockImplementation((id?: number) =>
           Promise.resolve(tab({ id, discarded: true }))
         )
@@ -120,14 +120,14 @@ describe("discard — in-flight re-entry", () => {
     try {
       const t = tab({ id: 960, url: "https://example.com/", title: "Example" })
       const pending: Array<(tab: chrome.tabs.Tab) => void> = []
-      /* eslint-disable @typescript-eslint/no-misused-promises -- mockImplementation's typed overloads include a void-returning form; the promise form is the one that's actually cross-browser-correct, see discard-adapter.ts */
+      /* oxlint-disable typescript/no-misused-promises -- mockImplementation's typed overloads include a void-returning form; the promise form is the one that's actually cross-browser-correct, see discard-adapter.ts */
       vi.mocked(chrome.tabs.discard).mockImplementation(
         () =>
           new Promise<chrome.tabs.Tab>((resolve) => {
             pending.push(resolve)
           })
       )
-      /* eslint-enable @typescript-eslint/no-misused-promises */
+      /* oxlint-enable typescript/no-misused-promises */
 
       void discard(t)
       // Past the legacy fixed debounce window (2000ms) — the first request's
@@ -157,11 +157,11 @@ describe("discard — queue de-duplication", () => {
         cb({ "simultaneous-jobs": 0 })
     )
     // never resolves — the occupying tab holds the only slot forever
-    /* eslint-disable @typescript-eslint/no-misused-promises -- see the in-flight re-entry test above for why the promise form (not the callback one) is correct here */
+    /* oxlint-disable typescript/no-misused-promises -- see the in-flight re-entry test above for why the promise form (not the callback one) is correct here */
     vi.mocked(chrome.tabs.discard).mockImplementation(
       () => new Promise<chrome.tabs.Tab>(() => undefined)
     )
-    /* eslint-enable @typescript-eslint/no-misused-promises */
+    /* oxlint-enable typescript/no-misused-promises */
 
     vi.useFakeTimers()
     try {

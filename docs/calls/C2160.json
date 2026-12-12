@@ -1,0 +1,23 @@
+{
+  "id": "C2160",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:.oxlintrc.json",
+    "some-ui:packages/eslint/src/configs/typescript.config.ts",
+    "some-ui:packages/eslint/src/configs/overrides-tests.config.ts",
+    "some-ui:packages/eslint/src/configs/overrides-tools.config.ts",
+    "some-ui:apps/www/eslint.config.js"
+  ],
+  "chose": "The 18 type-aware rules typescript-eslint ran move to Oxlint's type-aware mode (tsgolint), each with its options, in one root .oxlintrc.json that enables nothing else. ESLint drops those rules and projectService, so it builds no TypeScript program and nothing in lint ties the repo to TypeScript 6. Every exception carries over as an override (tests, tools and scripts, rollup configs, www's switch-exhaustiveness-check), and the Vite and Vitest configs' exclusion, an ignores block in ESLint, becomes a last override turning every rule off. The 65 eslint-disable and eslint-enable comments that named only typed rules become oxlint- comments with typescript/ names. Of the seven that also named ESLint rules, six were answered in code (a page.evaluate callback typed as returning unknown, String() around a parsed event detail) and one keeps an oxlint-disable range.",
+  "options": [
+    "Oxlint's type-aware mode at the root, ESLint without a program",
+    "keep some typed rules on typescript-eslint until Oxlint's ports leave nursery",
+    "per-workspace .oxlintrc.json files beside each eslint.config.js"
+  ],
+  "gray": "One root config keeps the typed rules in one place and lets lint-staged run them in one call; per-workspace configs would sit beside each eslint.config.js, as ESLint's own exceptions do. Converting the disable comments to Oxlint's spelling keeps ESLint's unused-directive warnings meaningful, at the cost of two spellings until phase 4.",
+  "undo": "Restore the typed rules and projectService in packages/eslint/src/configs/typescript.config.ts (and the test and tool overrides and www's switch block), convert the oxlint-disable comments back, and delete .oxlintrc.json, the lint:typed scripts and the turbo task.",
+  "refs": [
+    "#3854"
+  ]
+}

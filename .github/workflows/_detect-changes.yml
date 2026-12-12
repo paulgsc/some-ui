@@ -88,6 +88,7 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'turbo.json'
               - 'eslint.config.js'
+              - '.oxlintrc.json'
               - '.oxfmtrc.jsonc'
               - '.stylelintrc.mjs'
               - 'knip.json'

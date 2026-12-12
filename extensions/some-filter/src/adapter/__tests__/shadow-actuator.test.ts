@@ -57,7 +57,7 @@ describe("realizeShadowColors — adopts a per-color sheet", () => {
     // jsdom (this test's own environment) never initializes
     // adoptedStyleSheets to [] the way a real ShadowRoot does — see
     // shadow-actuator.ts's own header.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     expect(root.adoptedStyleSheets ?? []).toHaveLength(0)
   })
 })
@@ -279,7 +279,7 @@ describe("clearShadowSurfaceState", () => {
     // jsdom (this test's own environment) never initializes
     // adoptedStyleSheets to [] the way a real ShadowRoot does — see
     // shadow-actuator.ts's own header.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     expect(root.adoptedStyleSheets ?? []).toHaveLength(0)
   })
 
@@ -521,7 +521,7 @@ const repair: RepairForegroundAction = {
 }
 
 function repairSheetOf(root: ShadowRoot): CSSStyleSheet | undefined {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see shadow-actuator.ts's header (jsdom/jsdom#2916).
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- see shadow-actuator.ts's header (jsdom/jsdom#2916).
   return (root.adoptedStyleSheets ?? []).find((sheet) =>
     [...sheet.cssRules].some((rule) => rule.cssText.includes(REPAIR_ATTR))
   )
@@ -609,7 +609,7 @@ describe("clearShadowSurfaceState — the rendered-contrast channel's own tags (
     expect(el.hasAttribute("data-sw-patched")).toBe(false)
     expect(el.hasAttribute(LEGIBILITY_ATTR)).toBe(false)
     expect(el.hasAttribute(REPAIR_ATTR)).toBe(false)
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see shadow-actuator.ts's header.
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- see shadow-actuator.ts's header.
     expect(root.adoptedStyleSheets ?? []).toHaveLength(0)
   })
 })

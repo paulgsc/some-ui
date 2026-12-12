@@ -8,8 +8,8 @@ export default defineConfig({
   ],
   rules: {
     "no-console": "off",
-    // Tools & scripts may legitimately call deprecated APIs or use any
-    "@typescript-eslint/no-deprecated": "off",
+    // Tools & scripts may use any. (They may call deprecated APIs too:
+    // no-deprecated is off for them in .oxlintrc.json, where it runs.)
     "@typescript-eslint/no-explicit-any": "warn",
   },
 })

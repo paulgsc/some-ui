@@ -79,7 +79,7 @@ function isRetryableMode(mode: (typeof REJECTING_MODES)[number]): boolean {
 }
 
 async function click(button: HTMLElement): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/require-await -- act's async form is what flushes the microtask-queued mutation state update; see file-host-sabotage.ts's header.
+  // oxlint-disable-next-line typescript/require-await -- act's async form is what flushes the microtask-queued mutation state update; see file-host-sabotage.ts's header.
   await act(async () => {
     fireEvent.click(button)
   })

@@ -29,7 +29,7 @@ const EXPECTED_MINUTES = DEFAULT_PERIOD_SECONDS / 3 / 60 // period/3, clamped to
 function withExistingAlarm(alarm: AlarmShape | undefined): void {
   // The callback overload is the one the mock is typed by; we exercise the
   // promise form Firefox implements.
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
+  // oxlint-disable-next-line typescript/no-misused-promises
   vi.mocked(chrome.alarms.get).mockImplementation(() => Promise.resolve(alarm))
 }
 

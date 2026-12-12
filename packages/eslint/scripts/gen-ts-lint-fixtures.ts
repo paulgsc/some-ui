@@ -4,7 +4,10 @@
  * packages/eslint/tests/lint-fixtures/generated/
  *
  * WHY THIS EXISTS:
- *   typescript.config.ts uses `projectService: true`, which spins up the
+ *   (Historical since #3854 phase 2: typescript.config.ts no longer sets
+ *   `projectService`, so lintText() would now do. Phase 4 changes the
+ *   runner these fixtures feed.)
+ *   typescript.config.ts used `projectService: true`, which spins up the
  *   TypeScript language service. The language service resolves files through
  *   tsconfig.json — it cannot type-check virtual in-memory snippets that
  *   ESLint's lintText() passes as a fake filePath.  Depending on ESLint

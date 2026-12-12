@@ -3,7 +3,8 @@ import { defineConfig } from "eslint/config"
 
 /**
  * The lint half of the intent boundary (#937). The type layer
- * (`matchIntent`'s required arms, `@typescript-eslint/switch-exhaustiveness-check`)
+ * (`matchIntent`'s required arms, Oxlint's
+ * `typescript/switch-exhaustiveness-check`, on for www in `.oxlintrc.json`)
  * cannot see that `onClick={() => { void fetch(...) }}` bypasses `useIntent`
  * entirely - nothing about that expression is ill-typed. This plugin's one
  * rule, `no-unbounded-intent`, catches exactly that boundary crossing: an

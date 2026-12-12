@@ -65,7 +65,7 @@ export type FetchClient = {
     schema?: z.ZodType<T>
   ) => () => Promise<T>
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
   createMutationFn: <T, TVariables = unknown>(
     url: URL,
     method?: HttpMethod,
@@ -382,7 +382,7 @@ export const createFetchClient = (
     },
 
     /** A React Query `mutationFn`. */
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
     createMutationFn<T, TVariables = unknown>(
       url: URL,
       method: HttpMethod = "POST",

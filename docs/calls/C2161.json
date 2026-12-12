@@ -1,0 +1,22 @@
+{
+  "id": "C2161",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:turbo.json",
+    "some-ui:package.json",
+    "some-ui:.github/workflows/pr.yml",
+    "some-ui:.github/workflows/_detect-changes.yml",
+    "some-ui:lint-staged.config.js"
+  ],
+  "chose": "Type-aware lint runs per workspace as a lint:typed turbo task with dependsOn ^build, in the 48 workspaces that have lint:js, each with oxlint --type-aware -c pointing at the root config; each workspace's lint calls it, so extension CI's pnpm lint runs it, and pr.yml's node-lint runs it beside lint:js on the affected packages. .oxlintrc.json is a turbo globalDependency, so a change to it alone selects every package. lint-staged runs one oxlint --type-aware from the root over the staged TypeScript files.",
+  "options": [
+    "a per-workspace turbo task after ^build",
+    "one oxlint run over the whole repo at the root"
+  ],
+  "gray": "Measured on this sandbox's 4 cores with the dependencies built: one root run lints the repo in 15 s; the 48 workspaces one after another take 42 s, and turbo run lint:typed 78 s with its build cache replays; both give the same reports. The root run is faster, but tsgolint reads each dependency's built .d.ts, so in CI it would need every workspace built on every Node PR, where node-ci-setup builds only the affected ones; the per-workspace task reuses those builds and keeps extensions under their own CI. The globalDependency also changes every task's turbo hash when the config changes, a full rebuild once per edit.",
+  "undo": "Replace the lint:typed scripts and turbo task with a root script (oxlint --type-aware), run it in pr.yml after a full build, and drop .oxlintrc.json from turbo's globalDependencies.",
+  "refs": [
+    "#3854"
+  ]
+}

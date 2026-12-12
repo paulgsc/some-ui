@@ -59,7 +59,7 @@ describe("profile: save button, repository write fails", () => {
     fireEvent.change(input, { target: { value: "New name" } })
 
     const save = screen.getByRole("button", { name: /save changes/i })
-    // eslint-disable-next-line @typescript-eslint/require-await -- act's async form is what flushes the microtask-queued mutation state update; see test-support/file-host-sabotage.ts's header.
+    // oxlint-disable-next-line typescript/require-await -- act's async form is what flushes the microtask-queued mutation state update; see test-support/file-host-sabotage.ts's header.
     await act(async () => {
       fireEvent.click(save)
     })

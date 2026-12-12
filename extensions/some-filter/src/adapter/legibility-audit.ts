@@ -1047,7 +1047,7 @@ function adoptScopeFreeze(root: ShadowRoot): CSSStyleSheet | null {
     sheet.disabled = true
     scopeFreezeSheet = sheet
   }
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- jsdom has no adoptedStyleSheets accessor on ShadowRoot.prototype (jsdom/jsdom#2916); see shadow-actuator.ts's header.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- jsdom has no adoptedStyleSheets accessor on ShadowRoot.prototype (jsdom/jsdom#2916); see shadow-actuator.ts's header.
   const current = root.adoptedStyleSheets ?? []
   if (!current.includes(scopeFreezeSheet)) {
     root.adoptedStyleSheets = [...current, scopeFreezeSheet]
@@ -1072,7 +1072,7 @@ function adoptScopeFreeze(root: ShadowRoot): CSSStyleSheet | null {
  * something any observer in this codebase can see (#831 does not apply).
  */
 function releaseScopeFreeze(root: ShadowRoot, sheet: CSSStyleSheet): void {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see adoptScopeFreeze.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- see adoptScopeFreeze.
   const current = root.adoptedStyleSheets ?? []
   if (current.includes(sheet)) {
     root.adoptedStyleSheets = current.filter((s) => s !== sheet)

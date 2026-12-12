@@ -190,7 +190,7 @@ export const Clamped = ({
             display: "-webkit-box",
             // Chrome clamps lines only under the prefixed box model, which
             // needs this orient; there is no unprefixed line-clamp yet.
-            // eslint-disable-next-line @typescript-eslint/no-deprecated
+            // oxlint-disable-next-line typescript/no-deprecated
             WebkitBoxOrient: "vertical",
             WebkitLineClamp: lines,
             overflow: "hidden",

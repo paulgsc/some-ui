@@ -1,0 +1,153 @@
+// Oxlint's type-aware mode (tsgolint) runs the lint rules that need type
+// information; ESLint runs everything else, without building a TypeScript
+// program (C2160, #3854 phase 2). Each workspace runs it as `lint:typed`,
+// after its dependencies have built their `.d.ts` (turbo `^build`, C2161).
+// Globs here are rooted at this file, wherever oxlint is run from.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript"],
+  // Only the rules below: Oxlint's own defaults stay with ESLint until
+  // phase 4 moves the rest.
+  "categories": {
+    "correctness": "off",
+    "suspicious": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "style": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+  // What @some-ui/eslint-kit's base config ignores, where it holds a
+  // TypeScript file, plus the kit's own lint-test input.
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/public/**",
+    "**/fixtures/**",
+    "**/coverage/**",
+    "**/__snapshots__/**",
+    "**/build/**",
+    "**/out/**",
+    "**/vite-env.d.ts",
+    "packages/eslint/tests/lint-fixtures/**"
+  ],
+  "overrides": [
+    {
+      "files": ["**/*.{ts,tsx,cts,mts}"],
+      "rules": {
+        "typescript/no-unsafe-return": "error",
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unnecessary-condition": [
+          "error",
+          { "allowConstantLoopConditions": true }
+        ],
+        "typescript/no-floating-promises": ["error", { "ignoreVoid": true }],
+        "typescript/no-misused-promises": [
+          "error",
+          { "checksVoidReturn": { "attributes": false } }
+        ],
+        "typescript/await-thenable": "error",
+        "typescript/require-await": "error",
+        "typescript/no-deprecated": "error",
+        "typescript/no-mixed-enums": "error",
+        "typescript/prefer-string-starts-ends-with": [
+          "error",
+          { "allowSingleElementEquality": "always" }
+        ],
+        "typescript/restrict-template-expressions": [
+          "error",
+          {
+            "allowNumber": true,
+            "allowBoolean": false,
+            "allowAny": false,
+            "allowNullish": false,
+            "allowRegExp": true
+          }
+        ],
+        "typescript/prefer-nullish-coalescing": [
+          "error",
+          { "ignoreConditionalTests": true, "ignorePrimitives": true }
+        ],
+        // Off while Oxlint's port is nursery (C2162): it also reports
+        // `typeof window !== "undefined" && window.x`, whose suggested
+        // `window?.x` throws where `window` is undeclared, and
+        // `x !== null && x.k === v`, whose `x?.k === v` means the same only
+        // while `v` can't be undefined. typescript-eslint's reports neither.
+        "typescript/prefer-optional-chain": "off",
+        "typescript/no-unnecessary-type-arguments": "error",
+        "typescript/no-unnecessary-type-assertion": "error",
+        "typescript/no-unnecessary-type-parameters": "error",
+        "typescript/no-confusing-void-expression": [
+          "error",
+          { "ignoreArrowShorthand": true }
+        ]
+      }
+    },
+    // www's intent boundary: a `switch` over a union missing a case fails
+    // even with a `default`, which `switch-lint/require-fail-fast-default`
+    // makes fail fast rather than absorb.
+    {
+      "files": ["apps/www/**/*.{ts,tsx}"],
+      "rules": {
+        "typescript/switch-exhaustiveness-check": [
+          "error",
+          { "considerDefaultExhaustiveForUnions": false }
+        ]
+      }
+    },
+    // Rollup configs, tools and scripts may call deprecated APIs.
+    {
+      "files": [
+        "**/*rollup*.ts",
+        "**/tools/**/*.{ts,tsx,cts,mts}",
+        "**/scripts/**/*.{ts,tsx,cts,mts}"
+      ],
+      "rules": {
+        "typescript/no-deprecated": "off"
+      }
+    },
+    // Tests exercise deprecated paths and fire-and-forget `expect`s.
+    {
+      "files": [
+        "**/tests/**/*.{ts,tsx,cts,mts}",
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}"
+      ],
+      "rules": {
+        "typescript/no-deprecated": "off",
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    // Vite and Vitest configs sit outside most packages' tsconfig and pull
+    // in peer versions their own package doesn't type-check against, so no
+    // type-aware rule runs on them. Oxlint overrides have no `ignores`, so
+    // this restates ESLint's exclusion as every rule off, and comes last.
+    {
+      "files": [
+        "**/vitest.config.{ts,js}",
+        "**/vitest.config.*.{ts,js}",
+        "**/vite.config.{ts,js}",
+        "**/vite.config.*.{ts,js}"
+      ],
+      "rules": {
+        "typescript/await-thenable": "off",
+        "typescript/no-confusing-void-expression": "off",
+        "typescript/no-deprecated": "off",
+        "typescript/no-floating-promises": "off",
+        "typescript/no-misused-promises": "off",
+        "typescript/no-mixed-enums": "off",
+        "typescript/no-unnecessary-condition": "off",
+        "typescript/no-unnecessary-type-arguments": "off",
+        "typescript/no-unnecessary-type-assertion": "off",
+        "typescript/no-unnecessary-type-parameters": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/prefer-nullish-coalescing": "off",
+        "typescript/prefer-string-starts-ends-with": "off",
+        "typescript/require-await": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/switch-exhaustiveness-check": "off"
+      }
+    }
+  ]
+}

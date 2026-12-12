@@ -39,7 +39,7 @@ export function extractMetadata(): YTMetadata | null {
     document.querySelector<HTMLElement>(".watch-title")
 
   const title =
-    /* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition */
+    /* oxlint-disable-next-line typescript/no-unnecessary-condition */
     titleEl?.textContent?.trim() ||
     document.title
       .replace(/\s*[-–|]?\s*(YouTube Music|YouTube)\s*$/, "")
@@ -56,7 +56,7 @@ export function extractMetadata(): YTMetadata | null {
     document.querySelector<HTMLElement>(".ytd-channel-name a") ??
     document.querySelector<HTMLElement>("#owner-text a")
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  // oxlint-disable-next-line typescript/no-unnecessary-condition
   const artist = artistEl?.textContent?.trim() || "Unknown Artist"
 
   return {
