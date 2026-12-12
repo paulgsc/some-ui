@@ -72,6 +72,12 @@ kept 4.4). The agent picks spans, not whole takes.
   essay session reports the owner named this as that cut's key weakness. So every thing the
   essay names (a screen, a tool, a person, an earlier version, a term) is introduced in a
   turn before the one that relies on it: what it is, who it is for, and why it matters here.
+- **The source starts where the story starts** (from the Clock essay's first cut, 2026-12-12). Its
+  summary began mid-story because its source pack began at the turn that prompted the essay, and
+  the epic's paraphrase of the origin dropped the owner's own framing (24 slots, a cyclical
+  week). Before the script is written, the source pack names the owner's first message about
+  the story, with its date, and quotes the owner's words from there. A paraphrase (an epic's
+  "Why", a call's summary) says where to look; it is never the source.
 - **The order** (the owner, the same day, close paraphrase): what exists now, why it exists,
   the problem before it and why that problem mattered, and only then the journey.
 - **The first chapter carries that order through the voices** (Claude's reading of the two
