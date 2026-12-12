@@ -9,8 +9,9 @@ the AI").
 
 It is one essay's working method, written down after the owner green-lit it: "Why is the app
 5.4 MB?" v2 (#3827, 2026-12-10). The owner on that cut: "it reflects my mental model, and it
-reflects my evaluation of what I wanted as a digestible video essay." One green light is the
-only evidence so far. Change any rule here when a later review shows it wrong, and say so in
+reflects my evaluation of what I wanted as a digestible video essay." One green light, and the
+owner's review of the Clock essay's first cut (2026-12-12, "Structure"), are the evidence
+so far. Change any rule here when a later review shows it wrong, and say so in
 the PR.
 
 **When in doubt, see `podcast/reference/current.json` on Drive** (schema `podcast.reference/1`):
@@ -62,28 +63,31 @@ kept 4.4). The agent picks spans, not whole takes.
 
 ## Structure
 
-- **Nothing is left implicit** (the owner, 2026-12-12, on the Clock essay's first cut, close
-  paraphrase): "At no point do we allow room for implicit understanding. Everything must be
-  explicit. Never assume the audience knows the context, is ramped up, understands the
-  salience, the why, the who, the what. Never assume the audience is me, and even if it is,
-  don't assume it's fresh in my memory. Motivate everything explicitly; the dialogue form
-  exists to do that." The owner named this as that cut's key weakness. So every thing the
-  essay names (a screen, a tool, a person, an earlier version, a term) is introduced before
-  it is used: what it is, who it is for, and why it matters here.
-- **The order follows from that** (the owner, the same day): what exists now, why it exists,
-  the problem before it and why that problem mattered, and only then the journey. The
-  owner's question still opens the journey's first chapter; the moderator's opening frame
-  carries what exists now and why, so the question lands on a viewer who already knows
-  what it is about.
+- **Everything is introduced before it is used** (the owner, 2026-12-12, reviewing the
+  Clock essay's first cut, as relayed by the essay session; close paraphrase): "At no point
+  do we allow room for implicit understanding. Everything must be explicit. Never assume
+  the audience knows the context, is ramped up, understands the salience, the why, the who,
+  the what. Never assume the audience is me, and even if it is, don't assume it's fresh in
+  my memory. Motivate everything explicitly; the dialogue form exists to do that." The
+  essay session reports the owner named this as that cut's key weakness. So every thing the
+  essay names (a screen, a tool, a person, an earlier version, a term) is introduced in a
+  turn before the one that relies on it: what it is, who it is for, and why it matters here.
+- **The order** (the owner, the same day, close paraphrase): what exists now, why it exists,
+  the problem before it and why that problem mattered, and only then the journey.
+- **The first chapter carries that order through the voices** (Claude's reading of the two
+  rules above, so the voices keep their jobs): after the moderator's one-turn frame, the
+  owner says what now exists and why they wanted it; the agent shows it as it stands, from
+  what it measured or read; the owner says what the problem was before and why it mattered.
+  The journey's chapters follow, each opening on one of the owner's asks.
 - **Each of the owner's asks becomes a chapter,** titled in the owner's terms ("The database:
   the part Mochi wasn't aware of"). The asks the owner stressed most get the most time.
 - **A chapter's rhythm:** the owner's span, a short moderator bridge, the agent's answer, and
   the owner again where they had more to say. No chapter opens with the agent.
-- **The essay opens on the owner's question** (after the moderator's opening frame, above:
-  what exists now and why, the problem before and why it mattered), and **closes on a verdict:** the moderator asks for it, the agent gives it with
-  what to do, and the moderator closes in one line.
+- **The essay opens on the moderator's one-turn frame and the first chapter above,** and
+  **closes on a verdict:** the moderator asks for it, the agent gives it with what to do, and
+  the moderator closes in one line.
 - **Fit the policy:** at most 40 turns and 20 minutes (`turnsMost`, `mostMs`). Trimming means
-  fewer owner spans, not shorter answers.
+  fewer owner spans, not shorter answers, and never an introduction a later turn relies on.
 
 ## What is on screen
 
@@ -119,8 +123,9 @@ kept 4.4). The agent picks spans, not whole takes.
 The owner reviews the podcast version as audio and green-lights it (C1536). Check before
 sending it:
 
-- a reader with no context (a fresh agent given only the transcript and frames) lists every
-  thing it had to assume, and each item is either introduced earlier or cut;
+- a reader with no context (a fresh agent given only the transcript and the frame sheet)
+  lists every thing it had to assume; each item is introduced before its first use, or the
+  line that relies on it is cut, and the list is kept beside the cut list;
 - every owner span ends on a complete thought;
 - no moderator line answers anything;
 - every agent claim names what it measured;
