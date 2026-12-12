@@ -77,7 +77,7 @@ function freePort() {
 }
 
 // Written beside a build by other tasks (eslint's cache, tsc's build info, turbo's log).
-const NOT_THE_RENDER = new Set(["node_modules", ".turbo", ".eslintcache"])
+const NOT_THE_RENDER = new Set(["node_modules", ".turbo"])
 
 /** Every file under `dir`: path -> size and mtime. */
 function snapshot(dir) {

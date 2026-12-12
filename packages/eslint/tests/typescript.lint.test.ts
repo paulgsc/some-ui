@@ -54,11 +54,11 @@ const SNIPPETS: Readonly<Record<string, string>> = {
   "no-restricted-syntax/indexed-access.ts":
     "// fixture: no-restricted-syntax should FIRE (computed member access)\nconst arr = [1, 2, 3]\nexport const x = arr[0]\n",
   "no-unused-vars/js-file.js":
-    "// fixture: no @typescript-eslint rules should fire on .js\nasync function x() {\n  Promise.resolve(1)\n}\nexport { x }\n",
+    "// fixture: no typescript/ rules should fire on .js\nasync function x() {\n  Promise.resolve(1)\n}\nexport { x }\n",
   "no-unused-vars/underscore-var.ts":
     "// fixture: no-unused-vars should NOT fire (_-prefixed ignored)\nconst _ignored = 42\nexport const x = 1\n",
   "no-unused-vars/unused-var.ts":
-    "// fixture: no-unused-vars should FIRE (@typescript-eslint version)\nconst unused = 42\nexport const x = 1\n",
+    "// fixture: no-unused-vars should FIRE\nconst unused = 42\nexport const x = 1\n",
   "no-useless-constructor/empty-ctor.ts":
     "// fixture: no-useless-constructor should FIRE\nexport class Foo {\n  constructor() {}\n}\n",
   "no-useless-constructor/meaningful-ctor.ts":
@@ -215,20 +215,6 @@ describe("lint: typescript.config snippets", () => {
       fires,
       title
     )
-  })
-})
-
-// ── One unused-vars rule ──────────────────────────────────────────────────
-//
-// ESLint ran core `no-unused-vars` and typescript-eslint's beside it, the core
-// one off on TS. Oxlint has one rule that reads TypeScript, so the case that
-// the core rule stayed quiet becomes: an unused variable is reported once.
-
-describe("lint: one no-unused-vars report per unused variable", () => {
-  it("reports the unused variable once", async () => {
-    const file = "no-unused-vars/unused-var.ts"
-    const msgs = await lintSnippet(typescriptConfig, snippet(file), file)
-    expect(msgs.filter((m) => m.ruleId === "no-unused-vars")).toHaveLength(1)
   })
 })
 

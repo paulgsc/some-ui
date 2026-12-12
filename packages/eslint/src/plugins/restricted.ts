@@ -1,6 +1,6 @@
 import { restrictedSyntax } from "@eslint/rules/index.js"
 
-/** The `restricted` Oxlint JS plugin; each module here is one `jsPlugins` entry. */
+/** ESLint's `no-restricted-syntax`, as a house rule (C2191). */
 const restrictedPlugin = {
   meta: { name: "restricted" },
   rules: {

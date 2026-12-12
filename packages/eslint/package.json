@@ -11,10 +11,7 @@
       "import": "./dist/esm/index.js"
     },
     "./calls": "./src/calls-record.ts",
-    "./syntax": {
-      "types": "./dist/esm/syntax.d.ts",
-      "import": "./dist/esm/syntax.js"
-    }
+    "./syntax": "./src/syntax.ts"
   },
   "files": [
     "dist"

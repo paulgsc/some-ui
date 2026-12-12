@@ -14,7 +14,7 @@ import {
   expectError,
   expectOff,
   LINT_FIXTURES,
-  PACKAGE_ROOT,
+  OXLINT,
 } from "./helpers/oxlint.js"
 
 const TS = path.join(LINT_FIXTURES, "src/service.ts")
@@ -48,9 +48,7 @@ describe("typescript.config — error rules wired for .ts files", () => {
 
 // ── TS file: intentionally-off rules ──────────────────────────────────────
 //
-// The core rules tsc owns on TypeScript. (ESLint's list held core
-// `no-unused-vars`, off beside typescript-eslint's; Oxlint has one rule that
-// reads TypeScript, so it is on, above.)
+// The core rules tsc owns on TypeScript.
 
 describe("typescript.config — intentionally-off rules for .ts files", () => {
   const rulesPromise = calculateConfig(typescriptConfig, TS)
@@ -74,11 +72,7 @@ describe("typescript.config — needs no type information", () => {
     value: string
     type_aware: boolean
   }> = JSON.parse(
-    spawnSync(
-      path.resolve(PACKAGE_ROOT, "../../node_modules/.bin/oxlint"),
-      ["--rules", "-f", "json"],
-      { encoding: "utf8" }
-    ).stdout
+    spawnSync(OXLINT, ["--rules", "-f", "json"], { encoding: "utf8" }).stdout
   )
   const typeAware = new Set(
     listed

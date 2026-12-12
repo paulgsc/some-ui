@@ -1,7 +1,7 @@
 /**
  * Lint-time integration tests for the theme-protocol rules. They are
- * syntactic, so a plain @typescript-eslint/parser with JSX parses the
- * snippets (the filePath must end in .tsx).
+ * syntactic, so Oxlint lints the snippets with no type information (the
+ * filePath must end in .tsx).
  */
 
 import themeProtocolConfig, {

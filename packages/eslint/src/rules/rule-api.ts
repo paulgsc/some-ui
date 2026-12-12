@@ -6,6 +6,9 @@
  * Oxlint's own types (`@oxlint/plugins`) describe its oxc-shaped AST, whose
  * node names differ from ESTree's (`StaticMemberExpression`, `StringLiteral`);
  * the nodes a rule receives at runtime are ESTree's, which these name.
+ * `@types/eslint` would declare ESLint's whole runtime (code paths, languages,
+ * the Linter class), most of which Oxlint does not run; this declares only
+ * what the rules call, so a rule cannot reach for what Oxlint lacks.
  */
 import type * as ESTree from "estree"
 

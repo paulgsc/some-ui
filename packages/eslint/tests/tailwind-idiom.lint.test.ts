@@ -4,8 +4,8 @@
  *
  * Purely syntactic (TemplateLiteral/BinaryExpression shape checks against
  * ancestor JSXAttribute/CallExpression nodes, no type information needed),
- * so a plain @typescript-eslint/parser with ecmaFeatures.jsx is enough —
- * same rationale as switch-lint.lint.test.ts.
+ * so Oxlint lints the snippets with no type information, as
+ * switch-lint.lint.test.ts does.
  *
  * filePath passed to lintSnippet must end in .tsx for JSX syntax to parse.
  */

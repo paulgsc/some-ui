@@ -1,6 +1,6 @@
 import { noExtraneousDependencies } from "@eslint/rules/index.js"
 
-/** The `deps` Oxlint JS plugin; each module here is one `jsPlugins` entry. */
+/** import-x's `no-extraneous-dependencies`, as a house rule (C2191). */
 const depsPlugin = {
   meta: { name: "deps" },
   rules: {

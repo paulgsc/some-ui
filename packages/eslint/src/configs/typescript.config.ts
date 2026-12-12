@@ -142,6 +142,7 @@ const typescriptConfig: Preset = [
       // `no-redeclare` is the core rule, which cannot see TypeScript: it
       // reports a type and a value sharing a name, and a `declare` of a
       // built-in global, where typescript-eslint's version did not.
+      "no-redeclare": "off",
 
       // ── Imports / types ──────────────────────────────────────────────────
       "typescript/consistent-type-imports": [

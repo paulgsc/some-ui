@@ -1,6 +1,6 @@
 /**
  * Lint-time integration tests for wasm-loader-guard/no-bare-wasm-singleton
- * (#529). Syntactic, so a plain @typescript-eslint/parser suffices.
+ * (#529). Syntactic, so Oxlint's parser, with no type information, suffices.
  *
  */
 

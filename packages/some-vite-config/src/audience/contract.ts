@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from "fs"
 import { join } from "path"
 import type { Node, ObjectExpression, PropertyKey } from "oxc-parser"
 
-// oxlint-disable-next-line no-restricted-imports
 import { parseSource, stringText } from "@some-ui/eslint-kit/syntax"
 // A relative import on purpose: scripts/check-ui-manifests.ts runs this from
 // source under tsx, which resolves no `@/` alias.

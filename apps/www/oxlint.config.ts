@@ -88,8 +88,7 @@ const REFLECTION_IMPORTERS = [
   // Practice's footnote says the offline set in the strip's own words.
   "src/lib/home-link/words.ts",
   // The limits page counts the kept reflections and their audio's bytes,
-  // through `import()`, and sends nothing. ESLint's rule never read a dynamic
-  // import, so this importer went unlisted until Oxlint's did (C2193).
+  // through `import()`, and sends nothing (C2193).
   "src/lib/limits/index.ts",
   "src/main.tsx",
   "src/components/player/completion-summary.tsx",

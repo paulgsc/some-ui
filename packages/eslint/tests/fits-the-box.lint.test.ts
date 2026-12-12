@@ -7,7 +7,7 @@
  *   2. The shipped `allowInFiles` stays primitives and long-form surfaces;
  *      adding a launcher surface would quietly remove the guardrail.
  *
- * Syntactic, so a plain @typescript-eslint/parser with JSX suffices.
+ * Syntactic, so Oxlint's parser, with no type information, suffices.
  */
 
 /* oxlint-disable fits-the-box/no-greedy-overflow --

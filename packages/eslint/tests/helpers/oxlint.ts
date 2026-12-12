@@ -28,7 +28,7 @@ import {
 } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { defineConfig } from "@eslint/define-config.js"
+import { defineConfig, severityOf } from "@eslint/define-config.js"
 import type { Preset, Rules } from "@eslint/define-config.js"
 import picomatch from "picomatch"
 
@@ -41,7 +41,10 @@ export const PACKAGE_ROOT = path.resolve(
 // On-disk stubs, outside any ignored path.
 export const LINT_FIXTURES = path.join(PACKAGE_ROOT, "tests/lint-fixtures")
 
-const OXLINT = path.resolve(PACKAGE_ROOT, "../../node_modules/.bin/oxlint")
+export const OXLINT = path.resolve(
+  PACKAGE_ROOT,
+  "../../node_modules/.bin/oxlint"
+)
 const SCRATCH = path.join(PACKAGE_ROOT, "node_modules/.lint-snippets")
 
 export type RuleEntry = Rules[string]
@@ -55,7 +58,6 @@ export type LintMessage = {
   /** A parse error, which names no rule. */
   fatal: boolean
 }
-type Severity = 0 | 1 | 2
 
 type OxlintDiagnostic = {
   message: string
@@ -222,17 +224,6 @@ export function calculateConfig(
     Object.assign(rules, override.rules)
   }
   return Promise.resolve(rules)
-}
-
-// ── Severity normalisation ────────────────────────────────────────────────────
-
-function severityOf(entry: RuleEntry | undefined): Severity {
-  if (entry === undefined) return 0
-  const level = Array.isArray(entry) ? entry[0] : entry
-  if (level === "off" || level === "allow" || level === 0) return 0
-  if (level === "warn" || level === 1) return 1
-  if (level === "error" || level === "deny" || level === 2) return 2
-  return 0
 }
 
 // ── Assertion helpers ─────────────────────────────────────────────────────────

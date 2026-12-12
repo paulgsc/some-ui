@@ -2,13 +2,12 @@ import type { Preset } from "@eslint/define-config.js"
 
 /**
  * The rules that need type information, which Oxlint's type-aware mode
- * (tsgolint) runs (C2160). Phase 2 kept them in a root `.oxlintrc.json` run
- * beside ESLint; with ESLint gone (C2190) they are one more block of the kit, and
- * every workspace's one `oxlint --type-aware` runs them with the rest.
+ * (tsgolint) runs (C2160, C2190); every workspace's one `oxlint --type-aware`
+ * runs them with the rest.
  *
  * Vite and Vitest configs sit outside most packages' tsconfig and pull in
  * peer versions their package doesn't type-check against, so they are left
- * out of these rules, as they were.
+ * out of these rules.
  */
 const TOOL_CONFIGS = [
   "**/vitest.config.{ts,js}",

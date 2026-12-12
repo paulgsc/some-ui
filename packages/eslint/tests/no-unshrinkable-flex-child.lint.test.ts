@@ -2,8 +2,8 @@
  * Lint-time integration tests for fits-the-box/no-unshrinkable-flex-child.
  * The fixtures are #899's chains, before and after: an `h-full flex
  * flex-col` card around a `flex-1` body with no `min-h-0`. The rule reads the
- * parent/child relationship, not a single class. Syntactic, so a plain
- * @typescript-eslint/parser with JSX suffices.
+ * parent/child relationship, not a single class. Syntactic, so
+ * Oxlint's parser, with no type information, suffices.
  *
  */
 

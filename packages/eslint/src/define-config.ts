@@ -74,7 +74,7 @@ function jsPlugins(): Array<ExternalPluginEntry> {
 }
 
 /** What no workspace lints: build output, generated and vendored files. */
-export const BASE_IGNORES: ReadonlyArray<string> = [
+const BASE_IGNORES: ReadonlyArray<string> = [
   "**/jest.config.js",
   "**/tailwind.config.js",
   "**/node_modules/**",
@@ -100,13 +100,16 @@ export const BASE_IGNORES: ReadonlyArray<string> = [
 const isIgnoreBlock = (block: Block | IgnoreBlock): block is IgnoreBlock =>
   block.ignorePatterns !== undefined
 
-function severity(rule: DummyRule): string {
-  const level = Array.isArray(rule) ? rule[0] : rule
-  return String(level)
+/** A rule entry's level: 0 off, 1 warn, 2 error, however it is spelled. */
+export function severityOf(rule: DummyRule | undefined): 0 | 1 | 2 {
+  if (rule === undefined) return 0
+  const level: unknown = Array.isArray(rule) ? rule[0] : rule
+  if (level === "warn" || level === 1) return 1
+  if (level === "error" || level === "deny" || level === 2) return 2
+  return 0
 }
 
-const isOff = (rule: DummyRule): boolean =>
-  ["off", "allow", "0"].includes(severity(rule))
+const isOff = (rule: DummyRule): boolean => severityOf(rule) === 0
 
 const hasOptions = (rule: DummyRule): boolean =>
   Array.isArray(rule) && rule.length > 1

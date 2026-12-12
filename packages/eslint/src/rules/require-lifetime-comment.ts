@@ -8,7 +8,6 @@ const LIFETIME_RULES = new Set([
   "extension-charter/require-scoped-lifetime",
 ])
 
-// Oxlint honours both spellings, so both are read.
 const DIRECTIVE =
   /^\s*(?:ox|es)lint-disable(?:-next-line|-line)?(?:\s+([^]*))?$/
 

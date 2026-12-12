@@ -1,7 +1,7 @@
 /**
  * Lint-time integration tests for switch-lint/require-case-braces and
- * switch-lint/require-fail-fast-default. Both are syntactic, so a plain
- * @typescript-eslint/parser (no projectService) parses the snippets.
+ * switch-lint/require-fail-fast-default. Both are syntactic, so Oxlint
+ * lints the snippets with no type information.
  */
 
 import type { Preset } from "@eslint/define-config.js"

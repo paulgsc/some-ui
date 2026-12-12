@@ -40,7 +40,7 @@ import type { Preset } from "./define-config.js"
  * A workspace's `oxlint.config.ts` exports `defineConfig(preset, ...blocks)`:
  * see define-config.ts for how the blocks become Oxlint's config (C2190).
  */
-export { defineConfig, BASE_IGNORES } from "./define-config.js"
+export { defineConfig } from "./define-config.js"
 export type { Block, IgnoreBlock, Preset, Rules } from "./define-config.js"
 
 /**

@@ -1,8 +1,7 @@
-// The repository's one parse walk over its own source (#3854 phase 4):
-// oxc's parse, syntax only, with no types. The counted checks read it through
-// site-count.ts's users, the build's source graph and audience contract read
-// it as `@some-ui/eslint-kit/syntax`, and www's egress test does too. It
-// imports only oxc-parser, so the root's check scripts load it from source.
+// The repository's one parse walk over its own source: oxc's parse, syntax
+// only, with no types. It imports only oxc-parser, and the package exports it
+// as source (`@some-ui/eslint-kit/syntax`), so anything run from source, the
+// root's check scripts among them, loads it with no build.
 import type { Node, Program } from "oxc-parser"
 import { parseSync, visitorKeys } from "oxc-parser"
 

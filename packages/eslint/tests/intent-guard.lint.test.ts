@@ -1,7 +1,6 @@
 /**
  * Lint-time integration tests for intent-guard/no-unbounded-intent. The rule
- * is syntactic, so a plain @typescript-eslint/parser with JSX parses the
- * snippets.
+ * is syntactic, so Oxlint lints the snippets with no type information.
  */
 
 import type { Preset } from "@eslint/define-config.js"

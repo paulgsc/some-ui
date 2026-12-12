@@ -1,10 +1,9 @@
-import { existsSync, readFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { namesIn, nearestManifest } from "./nearest-manifest.js"
 import type { Rule } from "./rule-api.js"
 
-// ESTree JSX nodes aren't in @types/eslint's Node union; narrowed by `.type`.
+// ESTree JSX nodes aren't in rule-api.ts's Node union; narrowed by `.type`.
 
-/* oxlint-disable typescript/no-explicit-any -- ESTree JSX shapes not modeled by @types/eslint's Node union, see comment above */
+/* oxlint-disable typescript/no-explicit-any -- ESTree JSX shapes not modeled by rule-api.ts's Node union, see comment above */
 
 /**
  * A workspace that builds with the shared `@some-ui/vite-config` has react and
@@ -22,52 +21,16 @@ type PkgInfo = {
   name: string
 }
 
-// Keyed by directory; every dir walked while resolving a file is memoized to
-// the same result so the package.json read happens at most once per package
-// across the whole lint run.
-const dirCache = new Map<string, PkgInfo | null>()
-
 function resolvePkgInfo(fromFile: string): PkgInfo | null {
-  const chain: Array<string> = []
-  let dir = dirname(fromFile)
-
-  for (;;) {
-    const cached = dirCache.get(dir)
-    if (cached !== undefined) {
-      for (const d of chain) dirCache.set(d, cached)
-      return cached
-    }
-    chain.push(dir)
-
-    const pkgPath = join(dir, "package.json")
-    if (existsSync(pkgPath)) {
-      let info: PkgInfo | null
-      try {
-        const pkg: {
-          name?: string
-          devDependencies?: Record<string, string>
-          peerDependencies?: Record<string, string>
-        } = JSON.parse(readFileSync(pkgPath, "utf8"))
-        info = {
-          isViteConfigLib: Boolean(
-            pkg.devDependencies?.["@some-ui/vite-config"]
-          ),
-          peerDeps: new Set(Object.keys(pkg.peerDependencies ?? {})),
-          name: pkg.name ?? dir,
-        }
-      } catch {
-        info = null
-      }
-      for (const d of chain) dirCache.set(d, info)
-      return info
-    }
-
-    const parent = dirname(dir)
-    if (parent === dir) {
-      for (const d of chain) dirCache.set(d, null)
-      return null
-    }
-    dir = parent
+  const manifest = nearestManifest(fromFile)
+  if (manifest === null) return null
+  const name = manifest.fields.name
+  return {
+    isViteConfigLib: namesIn(manifest, "devDependencies").has(
+      "@some-ui/vite-config"
+    ),
+    peerDeps: namesIn(manifest, "peerDependencies"),
+    name: typeof name === "string" ? name : manifest.dir,
   }
 }
 

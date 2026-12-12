@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { isBuiltin } from "node:module"
 import { dirname, join } from "node:path"
 import type * as ESTree from "estree"
 import picomatch from "picomatch"
 
+import { namesIn, nearestManifest } from "./nearest-manifest.js"
 import type { Rule } from "./rule-api.js"
 
 /**
@@ -19,8 +20,7 @@ import type { Rule } from "./rule-api.js"
  * which import-x skipped as unresolved too. Type-only imports are skipped,
  * as import-x's `includeTypes: false` default did.
  */
-type Manifest = {
-  dir: string
+type Declared = {
   name: string | undefined
   exports: boolean
   dependencies: Set<string>
@@ -31,55 +31,20 @@ type Manifest = {
 
 type Options = { devDependencies?: boolean | Array<string> }
 
-const manifests = new Map<string, Manifest | null>()
 const installed = new Map<string, boolean>()
 
-function readManifest(path: string, dir: string): Manifest | null {
-  try {
-    const pkg: Record<string, unknown> = JSON.parse(readFileSync(path, "utf8"))
-    const keys = (field: string): Set<string> => {
-      const value = pkg[field]
-      return new Set(
-        typeof value === "object" && value !== null ? Object.keys(value) : []
-      )
-    }
-    return {
-      dir,
-      name: typeof pkg.name === "string" ? pkg.name : undefined,
-      exports: pkg.exports !== undefined,
-      dependencies: keys("dependencies"),
-      devDependencies: keys("devDependencies"),
-      peerDependencies: keys("peerDependencies"),
-      optionalDependencies: keys("optionalDependencies"),
-    }
-  } catch {
-    return null
-  }
-}
-
-/** The nearest `package.json` above `file`, read once per directory. */
-function manifestFor(file: string): Manifest | null {
-  const walked: Array<string> = []
-  let dir = dirname(file)
-  for (;;) {
-    const known = manifests.get(dir)
-    if (known !== undefined) {
-      for (const d of walked) manifests.set(d, known)
-      return known
-    }
-    walked.push(dir)
-    const path = join(dir, "package.json")
-    if (existsSync(path)) {
-      const manifest = readManifest(path, dir)
-      for (const d of walked) manifests.set(d, manifest)
-      return manifest
-    }
-    const parent = dirname(dir)
-    if (parent === dir) {
-      for (const d of walked) manifests.set(d, null)
-      return null
-    }
-    dir = parent
+/** What the nearest package.json above `file` declares. */
+function declaredFor(file: string): Declared | null {
+  const manifest = nearestManifest(file)
+  if (manifest === null) return null
+  const name = manifest.fields.name
+  return {
+    name: typeof name === "string" ? name : undefined,
+    exports: manifest.fields.exports !== undefined,
+    dependencies: namesIn(manifest, "dependencies"),
+    devDependencies: namesIn(manifest, "devDependencies"),
+    peerDependencies: namesIn(manifest, "peerDependencies"),
+    optionalDependencies: namesIn(manifest, "optionalDependencies"),
   }
 }
 
@@ -168,7 +133,7 @@ export const noExtraneousDependencies: Rule.RuleModule = {
   create(context) {
     const options: Options = context.options[0] ?? {}
     const filename = context.filename
-    const manifest = manifestFor(filename)
+    const manifest = declaredFor(filename)
     if (manifest === null) return {}
     const dev = options.devDependencies ?? true
     const allowDev =
