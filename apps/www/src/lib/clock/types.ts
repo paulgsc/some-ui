@@ -129,6 +129,22 @@ export type Happened = {
   readonly dropped: ReadonlyArray<Span>
   /** Stretches the phone found home answering (C2133): where the owner was, never what they said. */
   readonly sensedHome: ReadonlyArray<Span>
+  /** A routine's steps marked with no time of their own: done, or skipped (#3845, C2187). */
+  readonly marks: ReadonlyArray<StepMark>
+}
+
+/**
+ * A routine step marked without a time (#3845): done with no time of its
+ * own, or skipped. `routine` is the minute its run started, which ties it to
+ * that run; a later mark of the same step and run is what holds.
+ */
+export type StepMark = {
+  readonly task: Task
+  readonly routine: Minute
+  readonly mark: "done" | "skipped"
+  readonly why?: string
+  readonly recordedAt: Minute
+  readonly seq: number
 }
 
 /** Which predictor a guess came from: the closed set whose bias is kept (CLK11). */

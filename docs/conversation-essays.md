@@ -100,7 +100,7 @@ quotes.
 - **The essay opens on the moderator's one-turn frame and the first chapter above,** and
   **closes on a verdict:** the moderator asks for it, the agent gives it with what to do, and
   the moderator closes in one line.
-- **Fit the policy:** at most 40 turns and 20 minutes (`turnsMost`, `mostMs`). Trimming means
+- **Fit the policy:** at most 80 turns and 30 minutes (`turnsMost`, `mostMs`). Trimming means
   fewer owner spans, not shorter answers, and never an introduction a later turn relies on.
 
 ## What is on screen

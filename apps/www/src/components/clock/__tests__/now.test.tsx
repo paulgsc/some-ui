@@ -16,9 +16,12 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { modeRecord } from "@/lib/clock/day"
+import { slotsOf } from "@/lib/clock/cost"
+import type { Stamp } from "@/lib/clock/day"
+import { modeRecord, planRecord } from "@/lib/clock/day"
 import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
+import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords } from "@/lib/clock/records"
@@ -310,5 +313,113 @@ describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
         name: W.now.tick(name("home/sleep/prepare/bed")),
       })
     ).toBeTruthy()
+  })
+})
+
+describe("CLL10: leaving a routine through the dial finishes it, what is left undone skipped (C2188)", () => {
+  it("keeps the task left for, and marks each step still to do as skipped", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const records = [
+      {
+        task: "home/sleep/prepare/teeth" as const,
+        from: now - 17,
+        until: now - 11,
+      },
+      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
+    ].reduce<Array<ClockRecord>>(
+      (out, w, i) => [
+        ...out,
+        modeRecord(w.task, w, out, {
+          id: `l${String(i)}`,
+          at: "2026-12-11T20:56:00.000Z",
+          now: w.from,
+        }),
+      ],
+      []
+    )
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold(records)}
+          policy={CLOCK_POLICY}
+          homeNow={false}
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.now.change }))
+    fireEvent.click(screen.getByRole("img", { name: W.dial.mode("car") }))
+    fireEvent.click(screen.getByRole("button", { name: W.dial.hubIn("car") }))
+    fireEvent.click(screen.getByRole("button", { name: `${W.dial.slide} ›` }))
+    fireEvent.click(screen.getByRole("button", { name: W.dial.agree }))
+    const steps = clockRecords().filter((r) => r.kind === "step")
+    expect(steps.map((r) => r.body)).toEqual([
+      expect.objectContaining({
+        path: "home/sleep/prepare/clothes",
+        mark: "skipped",
+        routine: now - 17,
+      }),
+      expect.objectContaining({
+        path: "home/sleep/prepare/bed",
+        mark: "skipped",
+        routine: now - 17,
+      }),
+    ])
+  })
+})
+
+describe("CLL16: an overrun says what it costs on the face, and offers nothing (C2202)", () => {
+  it("says which practice it pushes back, with no proposal to answer", () => {
+    const day = 1045
+    const stamp = (id: string, now: number): Stamp => ({
+      id,
+      at: "2026-12-11T20:56:00.000Z",
+      now,
+    })
+    const kept = freeze(day, fold([]).facts, CLOCK_POLICY, day * DAY + 6 * 60)
+    const slot = slotsOf(kept.cells, day).at(0)
+    if (slot === undefined) throw new Error("the plan has practice")
+    const now = slot.from - 20
+    const records = [1, 2, 3].reduce<Array<ClockRecord>>(
+      (out, back) => [
+        ...out,
+        modeRecord(
+          "home/clean",
+          { from: now - back * DAY, until: now - back * DAY + 30 },
+          out,
+          stamp(`c${String(back)}`, now - back * DAY)
+        ),
+      ],
+      [planRecord(kept, CLOCK_POLICY, stamp("p1", day * DAY + 6 * 60))]
+    )
+    const known = fold([
+      ...records,
+      modeRecord("home/clean", { from: now - 40 }, records, stamp("c0", now)),
+    ])
+    const before = clockRecords().length
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={known}
+          policy={CLOCK_POLICY}
+          homeNow={false}
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    expect(
+      screen.getByText(W.now.costly("usual", { k: "slot", slot }))
+    ).toBeTruthy()
+    // It says why; it is no planner (C2202).
+    expect(screen.queryByRole("button", { name: /^(Move|Split) / })).toBeNull()
+    expect(clockRecords()).toHaveLength(before)
   })
 })

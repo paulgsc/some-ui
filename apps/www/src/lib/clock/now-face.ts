@@ -6,15 +6,17 @@
  * (`blocksOf`) that is something else, and the usual length is learned from
  * what was said and recorded (`policy.usual`).
  *
- * An overrun says only that nothing waits on it: what it costs the plan
- * (`costOf`, the week's squeeze) comes later in this story, and until then
- * the face stays calm (C2176). Pure: the day's view and whether home is
- * sensed come in, the face goes out.
+ * An overrun says what it costs (`costOf`, C2202): the planned slot today
+ * it pushes back, or the week it squeezes; with no cost, it stays calm
+ * (C2176). It says why and offers nothing. Pure: the day's view and whether
+ * home is sensed come in, the face goes out.
  */
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf, taskOfCell } from "@/lib/clock/blocks"
+import type { Cost } from "@/lib/clock/cost"
+import { costOf } from "@/lib/clock/cost"
 import type { DayView } from "@/lib/clock/day"
 import type { Mode, Place, Task } from "@/lib/clock/modes"
 import {
@@ -33,7 +35,7 @@ import {
   observed,
   saidUntil,
 } from "@/lib/clock/observed"
-import type { CheckIn, Minute } from "@/lib/clock/types"
+import type { CheckIn, Minute, StepMark } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -47,6 +49,8 @@ type Pill =
   | { readonly case: "left"; readonly minutes: number; readonly of: Against }
   /** Past it, with nothing planned waiting on it. */
   | { readonly case: "calm"; readonly of: Against }
+  /** Past it, and going on costs this (C2202). */
+  | { readonly case: "costly"; readonly of: Against; readonly cost: Cost }
   /** No usual length to measure against, or a fact, which runs to its own end. */
   | { readonly case: "none" }
 
@@ -79,14 +83,20 @@ export type Next = {
 /** A step of the routine under way, as the ring draws it. */
 type Step = {
   readonly task: Task
-  readonly state: "done" | "live" | "ahead"
+  /** Done with a time, under way, still to do, or marked with none: done, or skipped (C2187). */
+  readonly state: "done" | "live" | "ahead" | "ticked" | "skipped"
   readonly from: Minute
   readonly until: Minute
   readonly target: number | null
 }
 
 /** The run of a routine under way: its steps in their order, each done, under way or ahead. */
-type Run = { readonly routine: Mode; readonly steps: ReadonlyArray<Step> }
+type Run = {
+  readonly routine: Mode
+  /** Where the run started: what a step marked in it is tied to. */
+  readonly start: Minute
+  readonly steps: ReadonlyArray<Step>
+}
 
 export type NowFace = {
   readonly now: Minute
@@ -255,6 +265,13 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
 const targetOf = (task: Task, world: World): number | null =>
   routineOf(task) === null ? null : (world.policy.targets[task] ?? null)
 
+/** When something was said: the minute, and the order within it. */
+type Said = { readonly recordedAt: Minute; readonly seq: number }
+
+/** Whether `a` was said before `b`: by minute, then by order within it, as `observed` orders them. */
+const saidBefore = (a: Said, b: Said): boolean =>
+  a.recordedAt !== b.recordedAt ? a.recordedAt < b.recordedAt : a.seq < b.seq
+
 /** A step's length on the ring when it has no target. */
 const STEP_SHOWN = 10
 
@@ -305,8 +322,16 @@ function runOf(
       holds(c, c.until)
     )
       done.set(c.mode ?? live.task, { from: c.from, until: c.until })
-  // Said before it, back while each began within the gap of the one after.
+  // Said before it, back while each began within the gap of the one after,
+  // and nothing outside the routine was said between them: leaving it ended
+  // that run (C2188), so a return starts a new one.
   let start = live.from
+  // When the step after each link was said: a task kept before then, while
+  // the link was under way, is what left the routine (as the dial reads it).
+  const saying = world.happened.checkIns.find(
+    (c) => c.mode === live.task && c.from === live.from && c.until === undefined
+  )
+  let nextSaid: Said = saying ?? { recordedAt: world.now, seq: Infinity }
   for (const c of ofRing
     .filter((c) => c.from < live.from)
     .sort((a, b) => b.from - a.from)) {
@@ -315,16 +340,34 @@ function runOf(
     if (!holds(c, end)) continue
     const until = Math.min(end, start)
     if (start - until > world.policy.routineGapMinutes) break
+    // The same rule the dial finishes a routine by (C2188): a task outside
+    // it, kept still going, from when this step began, said after this step
+    // and before the next. One said before the step is what the step replaced.
+    const left = world.happened.checkIns.some(
+      (o) =>
+        // Only a task dialled leaves it: a sheet says no task, and finishes nothing.
+        o.via === "dial" &&
+        o.mode !== undefined &&
+        !ring.includes(o.mode) &&
+        o.until === undefined &&
+        o.from >= c.from &&
+        o.from <= start &&
+        saidBefore(c, o) &&
+        saidBefore(o, nextSaid)
+    )
+    if (left) break
+    nextSaid = c
     if (c.mode !== undefined && c.mode !== live.task && !done.has(c.mode))
       done.set(c.mode, { from: c.from, until })
     start = c.from
   }
   const tasks = ring.filter(isTask)
+  const marked = marksIn(world, ring, live.task, start)
   const at = tasks.indexOf(live.task)
   // Ahead in the order still to do: the steps after this one, then any
   // before it left undone.
   const ahead = [...tasks.slice(at + 1), ...tasks.slice(0, at)].filter(
-    (m) => !done.has(m)
+    (m) => !done.has(m) && !marked.has(m)
   )
   const placed = new Map<Task, { from: Minute; until: Minute }>()
   let cursor = Math.max(world.now, live.from + (live.target ?? STEP_SHOWN))
@@ -345,10 +388,47 @@ function runOf(
       }
     const was = done.get(m)
     if (was !== undefined) return { task: m, state: "done", ...was, target }
+    const mark = marked.get(m)
+    // Marked with no time: drawn at the run's start, taking no time on the ring.
+    if (mark !== undefined)
+      return {
+        task: m,
+        state: mark === "done" ? "ticked" : "skipped",
+        from: start,
+        until: start,
+        target,
+      }
     const slot = placed.get(m) ?? { from: cursor, until: cursor }
     return { task: m, state: "ahead", ...slot, target }
   })
-  return { routine, steps }
+  return { routine, start, steps }
+}
+
+/**
+ * The steps of `ring` marked with no time in the run that started at
+ * `start` or since, each by its newest mark; never the one under way. A mark
+ * is tied to the start its run had when it was kept, so a mark of a run
+ * left and then begun again does not carry over.
+ */
+function marksIn(
+  world: World,
+  ring: ReadonlyArray<Mode>,
+  live: Task,
+  start: Minute
+): ReadonlyMap<Mode, StepMark["mark"]> {
+  const newest = new Map<Mode, StepMark>()
+  for (const m of world.happened.marks) {
+    if (m.task === live || !ring.includes(m.task)) continue
+    if (m.routine < start || m.routine > world.now) continue
+    const was = newest.get(m.task)
+    if (
+      was === undefined ||
+      m.recordedAt > was.recordedAt ||
+      (m.recordedAt === was.recordedAt && m.seq > was.seq)
+    )
+      newest.set(m.task, m)
+  }
+  return new Map([...newest].map(([task, m]) => [task, m.mark]))
 }
 
 /** The routine's next step ahead, soonest first: what comes next in a routine. */
@@ -449,11 +529,27 @@ function faceOf(
   return { from: Math.max(from, end - minutes / ROOM), minutes }
 }
 
+/** `live` with what going on costs, once it is past its measure. */
+function costed(live: Live | null, view: DayView): Live | null {
+  if (live?.pill.case !== "calm") return live
+  const practice = live.task === null ? null : practiceOf(live.task)
+  // Looked ahead no further than the task's own measure (C2202).
+  const measure = live.target ?? live.usual ?? Infinity
+  const cost = costOf(
+    view,
+    practice,
+    Math.min(view.world.policy.cost.reachMinutes, measure)
+  )
+  return cost === null
+    ? live
+    : { ...live, pill: { case: "costly", of: live.pill.of, cost } }
+}
+
 /** Today's Now face. `view` is today's; `homeNow`, whether home is sensed now. */
 export function nowFace(view: DayView, homeNow: boolean): NowFace {
   const { world } = view
   const factAt = liveFacts(world)
-  const live = liveOf(world, factAt)
+  const live = costed(liveOf(world, factAt), view)
   const routine = live === null ? null : runOf(live, world, factAt)
   const next =
     (routine === null ? null : nextInRun(routine)) ??

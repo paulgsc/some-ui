@@ -161,6 +161,21 @@ export function fold(
       dropped: records
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
+      marks: records.filter(ofKind("step")).flatMap(({ body }) => {
+        const task = taskOfPath(body.path)
+        return task === null
+          ? []
+          : [
+              {
+                task,
+                routine: body.routine,
+                mark: body.mark,
+                ...(body.why === undefined ? {} : { why: body.why }),
+                recordedAt: body.recordedAt,
+                seq: body.seq,
+              },
+            ]
+      }),
       sensedHome: [
         ...newestBy(
           records.filter(ofKind("mode")).filter((r) => r.body.via === "link"),

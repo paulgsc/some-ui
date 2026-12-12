@@ -2,7 +2,8 @@
  * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
  * its undo, a shift or a day off, an appointment or errand and its removal,
  * the answer to a proposed move of a guess (CLK11), a row of a day said
- * aloud, once ticked (CLK9), and a gap deck card's answer (#3845).
+ * aloud, once ticked (CLK9), a gap deck card's answer, and a routine's
+ * steps marked with no time of their own (#3845).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
@@ -18,7 +19,7 @@ import {
   undoRecords,
 } from "@/lib/clock/correct"
 import type { Saying } from "@/lib/clock/day"
-import { checkInRecord, modeRecord } from "@/lib/clock/day"
+import { checkInRecord, modeRecord, stepRecord } from "@/lib/clock/day"
 import type { DeckAnswer } from "@/lib/clock/deck"
 import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
+import type { Task } from "@/lib/clock/modes"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -36,7 +38,14 @@ import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
-import type { ClockEvent, Day, Skip, Tune } from "@/lib/clock/types"
+import type {
+  ClockEvent,
+  Day,
+  Minute,
+  Skip,
+  StepMark,
+  Tune,
+} from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
 export type Kept = ReturnType<typeof keepClockRecord>
@@ -174,4 +183,25 @@ export function keepDeckAnswer(answer: DeckAnswer): Kept {
       return assertNever(answer)
     }
   }
+}
+
+/**
+ * Keeps routine steps marked with no time of their own (C2187), each in the
+ * run that started at `routine`: one done or skipped on the dial, or every
+ * step left undone when the owner leaves the routine (C2188).
+ */
+export function keepStepMarks(
+  marks: ReadonlyArray<{
+    readonly task: Task
+    readonly mark: StepMark["mark"]
+  }>,
+  routine: Minute
+): Kept {
+  for (const { task, mark } of marks) {
+    const kept = keepClockRecord(
+      stepRecord(task, routine, mark, clockRecords(), stampNow())
+    )
+    if (kept !== "kept") return kept
+  }
+  return "kept"
 }

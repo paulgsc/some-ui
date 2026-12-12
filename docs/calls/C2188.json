@@ -1,0 +1,22 @@
+{
+  "id": "C2188",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/dial-sheet.tsx",
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/lib/clock/keeping.ts"
+  ],
+  "chose": "Leaving a routine through the dial finishes it (owner, 2026-12-12: 'leaving a routine through the dial finishes it; unticked steps become skipped'): keeping a task outside the routine while one of its runs is under way marks each step still ahead as skipped in that run, after the task is kept, and the Notice says the routine finished and how many were left undone. A step done earlier with a time, or marked, is left as it is. Only a task kept from when the step under way began, still going, leaves the routine: a past window kept on the dial (an earlier drive, say) finishes nothing. Something said outside the routine also ends its run, so coming back to it later begins a new run, and the steps marked skipped on leaving do not carry over.",
+  "options": [
+    "mark each step still ahead skipped when a task outside the routine is kept",
+    "ask before marking them",
+    "mark nothing and let the run lapse"
+  ],
+  "gray": "The owner set the rule; when it fires (a task outside the routine kept on the dial, not a fact or the deck) and what the Notice says are the screen's.",
+  "undo": "Drop the `run` prop's leaving branch in dial-sheet.tsx; marks already kept stay.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

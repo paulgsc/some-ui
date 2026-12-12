@@ -6,7 +6,13 @@ import { taskOfPractice } from "@/lib/clock/modes"
 import { nowFace, usualOf } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
-import type { CheckIn, Day, Happened, Minute } from "@/lib/clock/types"
+import type {
+  CheckIn,
+  Day,
+  Happened,
+  Minute,
+  StepMark,
+} from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
 import { at, said, world } from "./world"
@@ -140,7 +146,7 @@ describe("CLL1: a task's usual length is learned from what was said, once it was
   })
 })
 
-describe("CLL2: the face shows what is under way against its usual length, calm past it", () => {
+describe("CLL2: the face shows what is under way against its usual length, calm past it unless it costs", () => {
   const before = [cleaned(1, 30), cleaned(2, 45), cleaned(3, 60)]
 
   it("says how much of the usual is left", () => {
@@ -157,9 +163,14 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
     expect(f.place).toBe("home")
   })
 
-  it("stays calm past it: nothing yet says what it costs", () => {
+  it("stays calm past it while nothing planned waits on it (C2202)", () => {
+    // 18:20: Korean at 19:00 is past the reach, and the week has its room.
     const f = nowFace(
-      at1940({ checkIns: [...before, cleaningSince(at(WED, 18, 40))] }),
+      today(
+        world(at(WED, 18, 20), {
+          checkIns: [...before, cleaningSince(at(WED, 17, 30))],
+        })
+      ),
       true
     )
     expect(f.live?.pill).toEqual({ case: "calm", of: "usual" })
@@ -427,5 +438,267 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       expect(st.from).toBeGreaterThanOrEqual(f.face.from)
       expect(st.until).toBeLessThanOrEqual(end)
     }
+  })
+})
+
+const marked = (
+  task: Task,
+  routine: Minute,
+  mark: "done" | "skipped",
+  recordedAt = routine + 30,
+  seq = 900
+): StepMark => ({ task, routine, mark, recordedAt, seq })
+
+describe("CLL9: a step marked with no time is done or skipped in its run, never ahead (C2187)", () => {
+  const checkIns = [
+    step("home/sleep/prepare/teeth", at(WED, 22), at(WED, 22, 6)),
+    step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+  ]
+
+  it("draws a step marked done or skipped as such, and predicts past it", () => {
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 15), {
+          checkIns,
+          marks: [marked("home/sleep/prepare/clothes", at(WED, 22), "skipped")],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 22))
+    expect(
+      f.routine?.steps.find((st) => st.task === "home/sleep/prepare/clothes")
+        ?.state
+    ).toBe("skipped")
+    expect(f.next?.task).toBe("home/sleep/prepare/bed")
+  })
+
+  it("holds the newest mark of a step, and ignores one from an earlier run", () => {
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 15), {
+          checkIns,
+          marks: [
+            marked(
+              "home/sleep/prepare/bed",
+              at(WED, 22),
+              "skipped",
+              at(WED, 22, 10)
+            ),
+            marked(
+              "home/sleep/prepare/bed",
+              at(WED, 22),
+              "done",
+              at(WED, 22, 12)
+            ),
+            marked("home/sleep/prepare/clothes", at(WED - 1, 22), "done"),
+          ],
+        })
+      ),
+      true
+    )
+    const state = (t: Task): string | undefined =>
+      f.routine?.steps.find((st) => st.task === t)?.state
+    expect(state("home/sleep/prepare/bed")).toBe("ticked")
+    expect(state("home/sleep/prepare/clothes")).toBe("ahead")
+  })
+})
+
+describe("CLL11: leaving a routine ends its run, so a return begins a new one (C2188)", () => {
+  // Teeth at 9 PM, then the television at 9:05 PM: the routine was left,
+  // its other steps marked skipped then. Bathing at 9:50 PM begins again.
+  const tv = said({
+    from: at(WED, 21, 5),
+    kind: "leisure",
+    via: "dial",
+    mode: "home/leisure",
+  })
+  const leftThen = (
+    [
+      "home/sleep/prepare/bathe",
+      "home/sleep/prepare/clothes",
+      "home/sleep/prepare/bed",
+    ] as const
+  ).map((t) => marked(t, at(WED, 21), "skipped", at(WED, 21, 5)))
+  const f = nowFace(
+    today(
+      world(at(WED, 21, 55), {
+        checkIns: [
+          step("home/sleep/prepare/teeth", at(WED, 21)),
+          tv,
+          step("home/sleep/prepare/bathe", at(WED, 21, 50)),
+        ],
+        marks: leftThen,
+      })
+    ),
+    true
+  )
+
+  it("starts the run again at the return, the earlier step not part of it", () => {
+    expect(f.routine?.start).toBe(at(WED, 21, 50))
+    expect(
+      f.routine?.steps.find((st) => st.task === "home/sleep/prepare/teeth")
+        ?.state
+    ).toBe("ahead")
+  })
+
+  it("carries no mark from the run that was left, and predicts the next step", () => {
+    expect(
+      f.routine?.steps
+        .filter((st) => st.state === "skipped")
+        .map((st) => st.task)
+    ).toEqual([])
+    expect(f.next?.task).toBe("home/sleep/prepare/clothes")
+  })
+})
+
+describe("CLL12: only what left the routine on the dial ends its run", () => {
+  it("keeps the run through a window said afterwards between two steps", () => {
+    const f = nowFace(
+      today(
+        world(at(WED, 21, 25), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 21)),
+            said({
+              from: at(WED, 21, 5),
+              until: at(WED, 21, 10),
+              kind: "other",
+              via: "dial",
+              mode: "home/clean",
+            }),
+            step("home/sleep/prepare/bathe", at(WED, 21, 20)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 21))
+  })
+
+  it("keeps the run through a task kept after the next step began, backdated before it", () => {
+    const bathe = said({
+      from: at(WED, 21, 7),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/bathe",
+      recordedAt: at(WED, 21, 7),
+    })
+    const late = said({
+      from: at(WED, 21, 5),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+      recordedAt: at(WED, 21, 9),
+    })
+    const f = nowFace(
+      today(
+        world(at(WED, 21, 12), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 21)),
+            bathe,
+            late,
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.live?.task).toBe("home/sleep/prepare/bathe")
+    expect(f.routine?.start).toBe(at(WED, 21))
+  })
+
+  it("ends the run on a task kept, still going, in the same minute the next step was then said", () => {
+    const away = said({
+      from: at(WED, 22, 10),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+      recordedAt: at(WED, 22, 15),
+      seq: 1000,
+    })
+    const bathe = said({
+      from: at(WED, 22, 15),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/bathe",
+      recordedAt: at(WED, 22, 15),
+      seq: 1001,
+    })
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 20), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 22)),
+            away,
+            bathe,
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 22, 15))
+  })
+
+  it("keeps the run through something said on a sheet, which finishes nothing", () => {
+    const sheet = said({
+      from: at(WED, 22, 15),
+      kind: "other",
+      via: "tap",
+      recordedAt: at(WED, 22, 15),
+      seq: 2000,
+    })
+    const bathe = said({
+      from: at(WED, 22, 15),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/bathe",
+      recordedAt: at(WED, 22, 15),
+      seq: 2001,
+    })
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 20), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 22)),
+            sheet,
+            bathe,
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 22))
+  })
+
+  it("keeps the run through a task the step replaced, said before it at the same minute", () => {
+    // Leisure dialled at 22:00, then teeth said over it from 22:00.
+    const leisure = said({
+      from: at(WED, 22),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+      recordedAt: at(WED, 22),
+      seq: 3000,
+    })
+    const teeth = said({
+      from: at(WED, 22),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/teeth",
+      recordedAt: at(WED, 22),
+      seq: 3001,
+    })
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 10), {
+          checkIns: [
+            leisure,
+            teeth,
+            step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 22))
   })
 })
