@@ -8,11 +8,11 @@
  */
 import type { JSX } from "react"
 import { useMemo, useRef, useState } from "react"
-import { cn } from "@some-ui/core-utils"
+import { cn, hourOfDay } from "@some-ui/core-utils"
 import { PageControls, usePager } from "@some-ui/shared"
 
 import { CLOCK_REACH, WEEK_REACH } from "@/lib/clock/reach"
-import { dateOf, hm } from "@/lib/clock/time"
+import { dateOf, timeOf } from "@/lib/clock/time"
 import { dayOf } from "@/lib/clock/types"
 import type { Hour, Look } from "@/lib/clock/week"
 import { LOOKS, weekOf, weekStart } from "@/lib/clock/week"
@@ -48,7 +48,7 @@ const dayAndDate = (day: number): string =>
 /** What tapping `hour` says. */
 const hourLine = (hour: Hour): string =>
   W.week.hour(
-    `${dayAndDate(dayOf(hour.from))} ${hm(hour.from)}`,
+    `${dayAndDate(dayOf(hour.from))} ${timeOf(hour.from)}`,
     hour.block.label,
     hour.block.source === "free" ? "" : W.source(hour.block.source)
   )
@@ -125,7 +125,7 @@ export const ClockWeek = ({
           </p>
         </header>
         <p className="text-muted-foreground text-sm">{W.week.hint}</p>
-        <div className="grid grid-cols-[1.5rem_repeat(7,minmax(0,1fr))] gap-0.5">
+        <div className="grid grid-cols-[2.25rem_repeat(7,minmax(0,1fr))] gap-0.5">
           <span />
           {days.map(({ day }) => {
             const reach = day - today
@@ -203,7 +203,7 @@ const Row = ({
 }): JSX.Element => (
   <>
     <span className="text-muted-foreground pr-1 text-right text-[10px] leading-6 tabular-nums">
-      {hour % 3 === 0 ? String(hour) : ""}
+      {hour % 3 === 0 ? hourOfDay(hour) : ""}
     </span>
     {days.map(({ day, hours }) => {
       const cell = hours.at(hour)

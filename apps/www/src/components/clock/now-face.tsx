@@ -1,0 +1,274 @@
+/**
+ * The Now face's drawing (#3845): one ring, the stretch `nowFace` gives it
+ * clockwise from the top. The task under way is its hue from when it began
+ * to now, past its usual length a paler run of the same hue (calm: nothing
+ * waits on it, C2176); what is left of the usual, or of a fact's own run,
+ * is a dashed run ahead with a mark where the usual ends. What Clock
+ * predicts comes next is dashed in its own hue on the track inside the
+ * ring, so it never hides what is under way, its glyph where it starts and
+ * its name and time under the ring.
+ * The hand is now. It reads the face and draws it: no gesture, no time of
+ * its own.
+ */
+import type { JSX } from "react"
+import { cn } from "@some-ui/core-utils"
+import { CircleDashed } from "lucide-react"
+
+import { hueOf } from "@/lib/clock/modes"
+import type { Next, NowFace } from "@/lib/clock/now-face"
+import { timeOf } from "@/lib/clock/time"
+import type { Minute } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+import { HUE_TEXT, ModeGlyph } from "./glyphs"
+
+const W = CLOCK_WORDS.now
+
+/** The drawing's centre, the ring's radius and width, and the margin outside it for labels. */
+const C = 100
+const R = 84
+const WIDTH = 14
+/** The track inside the ring that what comes next is drawn on. */
+const R_NEXT = R - WIDTH / 2 - 6
+const PAD = 14
+const BOX = 200 + 2 * PAD
+
+/** A point at `angle` (radians clockwise from the top), `r` from the centre. */
+function point(angle: number, r: number): readonly [number, number] {
+  return [C + r * Math.sin(angle), C - r * Math.cos(angle)]
+}
+
+const pair = ([x, y]: readonly [number, number]): string =>
+  `${String(x)} ${String(y)}`
+
+/** An arc between two angles (`a` ≤ `b`), `r` from the centre. */
+function arc(a: number, b: number, r: number): string {
+  const sweep = Math.min(b - a, 2 * Math.PI - 0.001)
+  const large = sweep > Math.PI ? 1 : 0
+  return `M ${pair(point(a, r))} A ${String(r)} ${String(r)} 0 ${String(large)} 1 ${pair(point(a + sweep, r))}`
+}
+
+/** Where a point of the drawing sits over it, as percentages, for what is laid over the svg. */
+function over(angle: number, r: number): { left: string; top: string } {
+  const [x, y] = point(angle, r)
+  return {
+    left: `${String(((x + PAD) / BOX) * 100)}%`,
+    top: `${String(((y + PAD) / BOX) * 100)}%`,
+  }
+}
+
+const hueClass = (task: Next["task"]): string =>
+  task === null ? "text-muted-foreground" : HUE_TEXT[hueOf(task)]
+
+/** When what comes next starts, or null when it is already due. */
+const nextAt = (next: Next, now: Minute): string | null =>
+  next.at <= now ? null : timeOf(next.at)
+
+/** What comes next, under the ring: one line, held whether or not there is one (HS1). */
+const NextLine = ({
+  next,
+  now,
+}: {
+  next: Next | null
+  now: Minute
+}): JSX.Element => (
+  <p className="text-muted-foreground h-5 truncate text-center text-sm">
+    {next === null ? "" : W.nextLine(next.label, nextAt(next, now))}
+  </p>
+)
+
+/** The hub: what is under way, how long so far, and against what. */
+const Hub = ({ face }: { face: NowFace }): JSX.Element => {
+  const { live, now } = face
+  if (live === null)
+    return (
+      <>
+        <span className="text-lg font-semibold">{W.nothing}</span>
+        <span className="text-muted-foreground text-xs">{W.nothingHint}</span>
+      </>
+    )
+  const against =
+    live.until !== null
+      ? W.until(timeOf(live.until))
+      : live.usual === null
+        ? W.noUsual
+        : W.usually(live.usual)
+  const pill =
+    live.pill.case === "left"
+      ? W.left(live.pill.minutes)
+      : live.pill.case === "calm"
+        ? W.calm
+        : null
+  return (
+    <>
+      {live.task === null ? (
+        <CircleDashed aria-hidden className="text-muted-foreground size-7" />
+      ) : (
+        // The label beside it names the task: the glyph is not read twice.
+        <span aria-hidden>
+          <ModeGlyph mode={live.task} className="size-7" />
+        </span>
+      )}
+      <span className="line-clamp-2 text-lg leading-tight font-semibold">
+        {live.label}
+      </span>
+      <span className="text-3xl font-semibold tracking-tight tabular-nums">
+        {CLOCK_WORDS.length(Math.max(0, now - live.from))}
+      </span>
+      <span className="text-muted-foreground text-xs tabular-nums">
+        {against}
+      </span>
+      <span className="text-muted-foreground text-xs tabular-nums">
+        {W.since(timeOf(live.from))}
+      </span>
+      {live.source !== "said" && (
+        <span className="text-muted-foreground text-xs">
+          {CLOCK_WORDS.source(live.source)}
+        </span>
+      )}
+      {pill !== null && (
+        <span className="bg-muted mt-1 rounded-full px-2.5 py-0.5 text-xs">
+          {pill}
+        </span>
+      )}
+    </>
+  )
+}
+
+export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
+  const { live, next, now } = face
+  const end = face.face.from + face.face.minutes
+  const angle = (m: Minute): number =>
+    ((Math.min(end, Math.max(face.face.from, m)) - face.face.from) /
+      face.face.minutes) *
+    2 *
+    Math.PI
+  const liveHue = live === null ? "text-muted-foreground" : hueClass(live.task)
+  const usualEnd = live?.usual == null ? null : live.from + live.usual
+  const doneUntil = usualEnd === null ? now : Math.min(now, usualEnd)
+  const ahead = live?.until ?? usualEnd
+  const nextUntil =
+    next === null ? null : Math.min(next.until, next.at + 60, end)
+  const showNext = next !== null && nextUntil !== null && next.at < end
+  return (
+    // A region, not an image: the drawing is hidden from a screen reader,
+    // and the hub and the line under the ring are read as the words they are.
+    <section aria-label={W.face} className="flex flex-col gap-1">
+      <div className="relative mx-auto aspect-square w-full max-w-[22rem]">
+        <svg
+          viewBox={`${String(-PAD)} ${String(-PAD)} ${String(BOX)} ${String(BOX)}`}
+          className="size-full overflow-visible"
+          aria-hidden
+        >
+          <circle
+            cx={C}
+            cy={C}
+            r={R}
+            fill="none"
+            strokeWidth={WIDTH}
+            className="stroke-muted"
+          />
+          {Array.from({ length: 12 }, (_, i) => {
+            const a = (i / 12) * 2 * Math.PI
+            return (
+              <path
+                key={i}
+                d={`M ${pair(point(a, R + WIDTH / 2 + 2))} L ${pair(point(a, R + WIDTH / 2 + (i % 3 === 0 ? 7 : 4)))}`}
+                className="stroke-muted-foreground"
+                strokeWidth={i % 3 === 0 ? 1.5 : 0.75}
+              />
+            )
+          })}
+          {[0, 0.5].map((part) => {
+            const [x, y] = point(part * 2 * Math.PI, R + WIDTH / 2 + 15)
+            return (
+              <text
+                key={part}
+                x={x}
+                y={y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                className="fill-muted-foreground text-[9px]"
+              >
+                {timeOf(Math.round(face.face.from + part * face.face.minutes))}
+              </text>
+            )
+          })}
+          {showNext && (
+            <path
+              d={arc(angle(next.at), angle(nextUntil), R_NEXT)}
+              fill="none"
+              strokeWidth={4}
+              strokeDasharray="3 2"
+              className={cn("stroke-current opacity-70", hueClass(next.task))}
+            />
+          )}
+          {live !== null && (
+            <g className={liveHue}>
+              <path
+                d={arc(angle(live.from), angle(doneUntil), R)}
+                fill="none"
+                strokeWidth={WIDTH + 4}
+                className="stroke-current"
+              />
+              {usualEnd !== null && now > usualEnd && (
+                <path
+                  d={arc(angle(usualEnd), angle(now), R)}
+                  fill="none"
+                  strokeWidth={WIDTH + 4}
+                  className="stroke-current opacity-50"
+                />
+              )}
+              {ahead !== null && ahead > now && (
+                <path
+                  d={arc(angle(now), angle(ahead), R)}
+                  fill="none"
+                  strokeWidth={WIDTH - 6}
+                  strokeDasharray="2 3"
+                  className="stroke-current opacity-60"
+                />
+              )}
+              {usualEnd !== null && (
+                <path
+                  d={`M ${pair(point(angle(usualEnd), R - WIDTH / 2 - 4))} L ${pair(point(angle(usualEnd), R + WIDTH / 2 + 4))}`}
+                  strokeWidth={1.5}
+                  strokeDasharray="2 1.5"
+                  className="stroke-foreground"
+                />
+              )}
+            </g>
+          )}
+          <path
+            d={`M ${pair(point(angle(now), R - WIDTH / 2 - 2))} L ${pair(point(angle(now), R + WIDTH / 2 + 3))}`}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            className="stroke-foreground"
+          />
+          <circle
+            cx={point(angle(now), R + WIDTH / 2 + 3)[0]}
+            cy={point(angle(now), R + WIDTH / 2 + 3)[1]}
+            r={3}
+            className="fill-foreground"
+          />
+        </svg>
+        {showNext && (
+          <span
+            aria-hidden
+            className="bg-background absolute flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-dashed"
+            style={over(angle(next.at), R)}
+          >
+            {next.task === null ? (
+              <CircleDashed className="text-muted-foreground size-5" />
+            ) : (
+              <ModeGlyph mode={next.task} className="size-5" />
+            )}
+          </span>
+        )}
+        <div className="absolute top-1/2 left-1/2 flex w-[50%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 text-center">
+          <Hub face={face} />
+        </div>
+      </div>
+      <NextLine next={next} now={now} />
+    </section>
+  )
+}

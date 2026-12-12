@@ -199,6 +199,6 @@ describe("the tracker's words", () => {
         Date.parse("2026-11-19T17:40:00Z"),
         Date.parse("2026-11-19T19:40:00Z")
       )
-    ).toBe("Counted 1 h 30 m at your desk on TB-101, 09:40 to 11:40.")
+    ).toBe("Counted 1 h 30 m at your desk on TB-101, 9:40 AM to 11:40 AM.")
   })
 })

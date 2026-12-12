@@ -20,7 +20,7 @@ import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type * as Records from "@/lib/clock/records"
-import { hm } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import type * as Correcting from "@/components/clock/correct-sheet"
@@ -131,7 +131,7 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
     })
     fireEvent.click(button(W.correct.save))
     expect(saved).toHaveBeenCalledWith(
-      W.correct.saved("Rest", "18:00", "19:30")
+      W.correct.saved("Rest", "6:00 PM", "7:30 PM")
     )
     expect(M.clockRecords().map((r) => [r.kind, r.body])).toEqual([
       [
@@ -158,12 +158,14 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
             k: "shift",
             span: { from: at(MON, 8), until: at(MON, 16, 30) },
           },
-          hm
+          timeOf
         )
       )
     ).toBeTruthy()
     fireEvent.click(button(W.correct.save))
-    expect(saved).toHaveBeenCalledWith(W.correct.shiftSaved("08:00", "16:30"))
+    expect(saved).toHaveBeenCalledWith(
+      W.correct.shiftSaved("8:00 AM", "4:30 PM")
+    )
     expect(fold(M.clockRecords()).facts.shiftOn(MON)).toEqual({
       from: at(MON, 8),
       until: at(MON, 16, 30),
@@ -191,14 +193,16 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
     const nextMorning = [...to.options].find(
       (o) => o.value === String(at(MON + 1, 6, 30))
     )
-    expect(nextMorning?.textContent).toBe(W.time("06:30", false, true))
+    expect(nextMorning?.textContent).toBe(W.time("6:30 AM", false, true))
   })
 
   it("an end before the start saves nothing, and says why", () => {
     open(monday(), at(MON, 19))
     pick(W.correct.from, at(MON, 20))
     pick(W.correct.to, at(MON, 19))
-    expect(screen.getByText(W.correct.change({ k: "empty" }, hm))).toBeTruthy()
+    expect(
+      screen.getByText(W.correct.change({ k: "empty" }, timeOf))
+    ).toBeTruthy()
     expect(button(W.correct.save).hasAttribute("disabled")).toBe(true)
   })
 
@@ -319,7 +323,7 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
     fill(monday(fold([]), now))
     const to = screen.getAllByLabelText<HTMLSelectElement>(W.correct.to).at(-1)
     expect(to?.value).toBe(String(now))
-    expect(to?.selectedOptions[0]?.textContent).toBe("21:37")
+    expect(to?.selectedOptions[0]?.textContent).toBe("9:37 PM")
   })
 
   it("one line ticked keeps that line as its guess said", () => {

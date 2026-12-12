@@ -1,4 +1,9 @@
 /**
+ * Does Clock's Now face (#3845) fit the phone's page at each of its sizes,
+ * held sideways included, measured as the panel sweep measures a page
+ * (`findViolations`): nothing leaks past the column, and the page scrolls
+ * down where it must.
+ *
  * Does Clock's dial (#3845) fit the phone, at each of its sizes, held
  * sideways included: the places, a task's time face with the windows kept
  * that evening, and Keep this?. Each is a sheet, on the overlay plane the
@@ -14,7 +19,12 @@ import type { Page } from "@playwright/test"
 
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
-import { PHONE_VIEWPORTS, servePhonePage } from "./harness"
+import {
+  describeViolation,
+  findViolations,
+  PHONE_VIEWPORTS,
+  servePhonePage,
+} from "./harness"
 import type { ClockId } from "./phone-page/clock"
 
 const W = CLOCK_WORDS.dial
@@ -76,6 +86,32 @@ test.describe("Clock's dial fits the phone", () => {
       await sheetFits(page, "Keep this?")
 
       expect(errors, errors.join("\n")).toEqual([])
+    })
+  }
+})
+
+test.describe("Clock's Now face fits the phone", () => {
+  const PAGE = servePhonePage()
+  PAGE.skipUnbuilt()
+  const NOW: ClockId = "clock-now"
+  for (const phone of PHONE_VIEWPORTS) {
+    test(`at ${phone.name} (${phone.width}x${phone.height})`, async ({
+      page,
+    }) => {
+      PAGE.expectBuilt()
+      await page.setViewportSize({ width: phone.width, height: phone.height })
+      const errors: Array<string> = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await page.goto(PAGE.url(NOW), { waitUntil: "load" })
+      await expect(
+        page.getByRole("button", { name: CLOCK_WORDS.now.change })
+      ).toBeVisible()
+      expect(errors, errors.join("\n")).toEqual([])
+      const { mounted, violations } = await findViolations(page)
+      expect(mounted).toBe(true)
+      expect(
+        violations.map((violation) => describeViolation(NOW, violation))
+      ).toEqual([])
     })
   }
 })

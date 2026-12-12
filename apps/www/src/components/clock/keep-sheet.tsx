@@ -25,7 +25,7 @@ import type { Kept } from "@/lib/clock/dial-kept"
 import { mayTake, meets, startAfter } from "@/lib/clock/dial-kept"
 import type { Task } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
-import { hm } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import type { Minute, Span } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -104,8 +104,8 @@ export const KeepSheet = ({
 /** A time as the warning says it: with "yesterday" when it isn't today. */
 const whenOf = (m: Minute, today: number): string =>
   dayOf(m) < today
-    ? `${CLOCK_WORDS.day.yesterday.toLowerCase()} ${hm(m)}`
-    : hm(m)
+    ? `${CLOCK_WORDS.day.yesterday.toLowerCase()} ${timeOf(m)}`
+    : timeOf(m)
 
 const Draft = ({
   initialKeeping,
@@ -213,12 +213,12 @@ const Draft = ({
           <ul className="space-y-1 text-sm">
             {takes.map((k) => (
               <li key={k.from}>
-                {whatOf(k)} · {hm(k.from)}–{hm(k.until)}
+                {whatOf(k)} · {timeOf(k.from)}–{timeOf(k.until)}
               </li>
             ))}
             {stays.map((k) => (
               <li key={k.from} className="text-muted-foreground">
-                {W.appStays(whatOf(k), hm(k.from), hm(k.until))}
+                {W.appStays(whatOf(k), timeOf(k.from), timeOf(k.until))}
               </li>
             ))}
           </ul>

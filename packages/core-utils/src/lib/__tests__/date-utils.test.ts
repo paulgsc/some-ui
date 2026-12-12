@@ -11,7 +11,10 @@ import {
   isoWeekOf,
   isoWeeksIn,
   pacificDay,
+  hourOfDay,
+  pacificClock,
   pacificMinutes,
+  timeOfDay,
   parseIsoWeek,
   weekAround,
   weekOf,
@@ -205,6 +208,38 @@ describe("pacificMinutes", () => {
     expect(pacificMinutes(new Date("2026-12-01T15:52:00Z"))).toBe(7 * 60 + 52)
     expect(pacificMinutes(new Date("2026-10-22T07:00:00Z"))).toBe(0)
     expect(pacificMinutes(new Date("2026-10-22T06:59:00Z"))).toBe(23 * 60 + 59)
+  })
+})
+
+describe("a time of day as the phone shows it (C2170)", () => {
+  it("is the 12-hour clock with AM or PM, never the 24-hour clock, at every minute of the day", () => {
+    for (let m = 0; m < 1440; m++)
+      expect(timeOfDay(m)).toMatch(/^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/)
+  })
+
+  it("puts midnight and noon at 12, and wraps a minute past the day", () => {
+    expect(timeOfDay(0)).toBe("12:00 AM")
+    expect(timeOfDay(5)).toBe("12:05 AM")
+    expect(timeOfDay(12 * 60)).toBe("12:00 PM")
+    expect(timeOfDay(20 * 60 + 30)).toBe("8:30 PM")
+    expect(timeOfDay(23 * 60 + 59)).toBe("11:59 PM")
+    expect(timeOfDay(1440 + 60)).toBe("1:00 AM")
+    expect(timeOfDay(-1)).toBe("11:59 PM")
+  })
+
+  it("marks a whole hour without its minutes", () => {
+    expect([0, 3, 12, 15, 21].map(hourOfDay)).toEqual([
+      "12 AM",
+      "3 AM",
+      "12 PM",
+      "3 PM",
+      "9 PM",
+    ])
+  })
+
+  it("reads the owner's clock in Los Angeles, whatever the offset", () => {
+    expect(pacificClock("2026-11-22T23:59:00-08:00")).toBe("11:59 PM")
+    expect(pacificClock("2026-10-22T14:52:00Z")).toBe("7:52 AM")
   })
 })
 

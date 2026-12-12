@@ -35,7 +35,7 @@ import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
-import { hm } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -159,7 +159,10 @@ const AnswerBody = ({
     }
     if (outcome.k === "shift")
       onSaved(
-        W.correct.shiftSaved(hm(outcome.span.from), hm(outcome.span.until))
+        W.correct.shiftSaved(
+          timeOf(outcome.span.from),
+          timeOf(outcome.span.until)
+        )
       )
     else if (outcome.k === "said")
       onSaved(
@@ -167,8 +170,8 @@ const AnswerBody = ({
           answer.kind === "practice"
             ? W.practice(answer.practice)
             : W.kind(answer.kind),
-          hm(outcome.save.from),
-          hm(outcome.save.until)
+          timeOf(outcome.save.from),
+          timeOf(outcome.save.until)
         )
       )
   }
@@ -249,7 +252,9 @@ const AnswerBody = ({
           aria-live="polite"
         >
           {changes.map((c) => (
-            <li key={W.correct.change(c, hm)}>{W.correct.change(c, hm)}</li>
+            <li key={W.correct.change(c, timeOf)}>
+              {W.correct.change(c, timeOf)}
+            </li>
           ))}
         </ul>
       )}
@@ -301,7 +306,7 @@ const SkipBody = ({
         <SheetTitle className="text-xl">
           {W.skip.title(
             practice,
-            past && first !== undefined ? hm(first) : null
+            past && first !== undefined ? timeOf(first) : null
           )}
         </SheetTitle>
       </SheetHeader>
@@ -398,7 +403,11 @@ const Body = ({
         <>
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="text-xl">
-              {W.recorded.title(practice, hm(block.from), hm(block.until))}
+              {W.recorded.title(
+                practice,
+                timeOf(block.from),
+                timeOf(block.until)
+              )}
             </SheetTitle>
           </SheetHeader>
           <p className="text-muted-foreground text-sm">

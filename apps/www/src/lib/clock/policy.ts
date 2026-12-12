@@ -72,6 +72,13 @@ export type ClockPolicy = {
   readonly stayedMinutes: number
   /** A sitting put away and come back to within this many minutes is one sitting. */
   readonly rejoinMinutes: number
+  /**
+   * A task's usual length, as the Now face says it (#3845): the middle of how
+   * long it ran when said or recorded over the last `days`, once it was at
+   * least `least` times. Learned, never set: routines' targets are the
+   * owner's (C2175).
+   */
+  readonly usual: { readonly days: number; readonly least: number }
   /** How Clock learns how far off its guesses run, and when it proposes a move (CLK11). */
   readonly tune: {
     /** A week's bias counts only when it is at least this far off, either way. */
@@ -100,7 +107,8 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 2: practice is also counted from the sittings home recorded (CLK15).
   // 3: how far off the guesses run is measured week by week, and a run of
   // weeks proposes a move the owner accepts or declines (CLK11, `tune`).
-  version: 3,
+  // 4: the Now face says how long each task usually runs (`usual`, #3845).
+  version: 4,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -151,6 +159,10 @@ export const CLOCK_POLICY: ClockPolicy = {
   stayedMinutes: 10,
   // As long as stayed: a pause shorter than a sitting that counts is part of it.
   rejoinMinutes: 10,
+  // Four weeks, as a bias is read (`tune.weeks` and more): long enough to
+  // hold both kinds of week, short enough to follow a moved habit. Three
+  // times: one is a time, two may be the same odd week.
+  usual: { days: 28, least: 3 },
   tune: {
     // Half an hour: less than that is within how loosely a time is said
     // ("about eleven"), and a quick pick moves by a quarter of an hour.

@@ -95,8 +95,8 @@ const save = (): void => {
 describe("CLK9: home's rows, offered back", () => {
   it("shows each row with its words, and what home didn't catch", () => {
     open(HEARD)
-    expect(screen.getByText(S.span("Sleep", null, "06:30"))).toBeTruthy()
-    expect(screen.getByText(S.shift("08:00", "16:30"))).toBeTruthy()
+    expect(screen.getByText(S.span("Sleep", null, "6:30 AM"))).toBeTruthy()
+    expect(screen.getByText(S.shift("8:00 AM", "4:30 PM"))).toBeTruthy()
     expect(screen.getByText("“Slept till half six”")).toBeTruthy()
     expect(screen.getByText(S.unread)).toBeTruthy()
     expect(screen.getByText("“napped from two to three”")).toBeTruthy()
@@ -148,7 +148,7 @@ describe("CLK9: home's rows, offered back", () => {
   it("leaves out a row already kept from the same take", () => {
     open(HEARD, new Set(["2"]))
     expect(ticks()).toHaveLength(1)
-    expect(screen.queryByText(S.shift("08:00", "16:30"))).toBeNull()
+    expect(screen.queryByText(S.shift("8:00 AM", "4:30 PM"))).toBeNull()
   })
 
   it("keeps what it can and says why when the phone refuses, the row staying ticked", () => {

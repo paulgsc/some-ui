@@ -8,7 +8,7 @@ import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { cellsOf, isClockRecord } from "@/lib/clock/record"
-import { dateOf, hm, minuteOf } from "@/lib/clock/time"
+import { dateOf, timeOf, minuteOf } from "@/lib/clock/time"
 import type { DayPlan } from "@/lib/clock/types"
 import { weekday } from "@/lib/clock/types"
 
@@ -55,7 +55,7 @@ describe("CLT1: a Clock minute is the phone's wall clock, a day always 1440 of t
         19,
         0
       )
-      expect(hm(minuteOf(evening))).toBe("19:00")
+      expect(timeOf(minuteOf(evening))).toBe("7:00 PM")
     }
   })
 
@@ -63,7 +63,7 @@ describe("CLT1: a Clock minute is the phone's wall clock, a day always 1440 of t
     // 1 November 2026: 01:50 PDT, then an hour later 01:50 PST.
     const first = new Date("2026-11-01T08:50:00Z")
     const second = new Date("2026-11-01T09:50:00Z")
-    expect(hm(minuteOf(first))).toBe("01:50")
+    expect(timeOf(minuteOf(first))).toBe("1:50 AM")
     expect(minuteOf(second)).toBe(minuteOf(first))
   })
 })
@@ -187,5 +187,13 @@ describe("CLT4: a check-in said now is a record Clock keeps", () => {
     expect(a.body).not.toHaveProperty("note")
     expect(b.body).toMatchObject({ note: "couch", seq: 1 })
     expect(b.body).not.toHaveProperty("practice")
+  })
+
+  it("shows a day's edges on the 12-hour clock, the next midnight as 12:00 AM (C2170)", () => {
+    expect([0, 1439, 1440].map((m) => timeOf(1440 * 3 + m))).toEqual([
+      "12:00 AM",
+      "11:59 PM",
+      "12:00 AM",
+    ])
   })
 })
