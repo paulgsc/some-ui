@@ -1,5 +1,11 @@
 # @some-ui/leetype-wasm
 
+## 0.0.16
+
+### Patch Changes
+
+- Preserve source changes already awaiting this WASM release.
+
 ## 0.0.15
 
 ### Patch Changes

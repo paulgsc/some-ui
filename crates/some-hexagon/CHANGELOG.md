@@ -1,5 +1,11 @@
 # @some-ui/some-hexagon
 
+## 0.0.11
+
+### Patch Changes
+
+- Preserve source changes already awaiting this WASM release.
+
 ## 0.0.10
 
 ### Patch Changes
