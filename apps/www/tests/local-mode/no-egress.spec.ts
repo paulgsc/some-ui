@@ -509,43 +509,31 @@ test.describe("the Pages build", () => {
         )
       )
     ).toBe(true)
-    // On a wide screen the show plays on its one clock (C1182): each
-    // episode is read out once, by the copy block, and every track that
-    // loops runs over the same cycle. The only tracks that play once are
-    // the dashboard band's first round (C1443), on its plates, each over
-    // within that cycle.
+    // Desktop offers one artifact at a time. The border itself completes
+    // the dwell; manual selection cancels it and leaves the artifact open.
     await page.setViewportSize({ width: 1280, height: 800 })
-    for (const episode of shownEpisodes())
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const sidebar = page.locator("[data-portfolio-items]")
+    const stage = page.locator("[data-portfolio-stage]")
+    const openRow = sidebar.locator('button[aria-expanded="true"]')
+    const closedRow = sidebar.locator('button[aria-expanded="false"]').first()
+    const nextTitle = await closedRow.innerText()
+    const activeBorder = openRow.locator(".portfolio-perimeter rect")
+    await expect(openRow).toHaveAttribute("data-counting", "")
+    await activeBorder.evaluate((line) => {
+      line.getAnimations()[0]?.finish()
+    })
+    await expect(openRow).toHaveText(nextTitle)
+    await expect(stage.locator(":scope > :not([hidden])")).toHaveCount(1)
+    for (const episode of shownEpisodes()) {
+      await sidebar
+        .getByRole("button", { name: episode.title, exact: true })
+        .click()
       await expect(
-        page.getByRole("heading", { level: 3, name: episode.title })
-      ).toHaveCount(1)
-    const tracks = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter(
-          (a) => a instanceof CSSAnimation && a.animationName.startsWith("s-")
-        )
-        .map((a) => {
-          const timing = a.effect?.getTiming()
-          const target =
-            a.effect instanceof KeyframeEffect ? a.effect.target : null
-          return {
-            duration: Number(timing?.duration),
-            loops: timing?.iterations === Infinity,
-            onPlate:
-              target instanceof Element && target.matches(".dash-band .plate"),
-          }
-        })
-    )
-    const loops = tracks.filter((t) => t.loops)
-    expect(loops.length).toBeGreaterThan(shownEpisodes().length * 3)
-    const durations = new Set(loops.map((t) => t.duration))
-    expect(durations.size).toBe(1)
-    const cycle = Math.max(...durations)
-    for (const once of tracks.filter((t) => !t.loops)) {
-      expect(once.onPlate).toBe(true)
-      expect(once.duration).toBeLessThan(cycle)
+        stage.getByRole("heading", { name: episode.title, level: 3 })
+      ).toBeVisible()
     }
+    await expect(sidebar.locator("[data-counting]")).toHaveCount(0)
     // For a reader who prefers less motion nothing turns, types or breathes.
     await page.emulateMedia({ reducedMotion: "reduce" })
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)

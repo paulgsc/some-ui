@@ -3,8 +3,8 @@
 import { statSync } from "node:fs"
 import { resolve } from "node:path"
 
-import { slotKeys } from "../src/landing/variants.ts"
-import { LANDING_WORDS } from "../src/landing/words.ts"
+import { slotKeys } from "@/landing/variants"
+import { LANDING_WORDS } from "@/landing/words"
 
 const root = process.argv[2] ?? resolve(import.meta.dirname, "../dist")
 const required = LANDING_WORDS.features.flatMap((feature) => [

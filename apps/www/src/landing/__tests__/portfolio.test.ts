@@ -1,12 +1,18 @@
 /**
  * @vitest-environment jsdom
  */
+import type { Mock } from "vitest"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { portfolio } from "../portfolio"
+import { portfolio } from "@/landing/portfolio"
 
 const PANEL = "[data-portfolio-stage] > :not([hidden])"
-function mount({ wide = true, reduced = false } = {}) {
+function mount({ wide = true, reduced = false } = {}): {
+  desktop: EventTarget & { matches: boolean }
+  play: Mock<() => null>
+  selected: () => string | null | undefined
+  click: (selector: string) => void
+} {
   document.documentElement.classList.remove("portfolio-desktop")
   document.body.innerHTML = `
     <div data-portfolio-bar hidden>
@@ -33,11 +39,12 @@ function mount({ wide = true, reduced = false } = {}) {
   )
   const play = vi.fn(() => null)
   portfolio(play)
-  const selected = () =>
+  const selected = (): string | null | undefined =>
     document.querySelector(PANEL)?.querySelector("h3, h2")?.textContent
-  const click = (selector: string) =>
+  const click = (selector: string): void => {
     document.querySelector<HTMLButtonElement>(selector)?.click()
-  return { desktop, motion, play, selected, click }
+  }
+  return { desktop, play, selected, click }
 }
 
 afterEach(() => {

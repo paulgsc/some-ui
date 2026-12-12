@@ -455,7 +455,7 @@ function playDemo(
     video.focus({ preventScroll: true })
   }
   void video.play().catch(() => {
-    // A blocked autoplay keeps the poster, native controls, and Play link.
+    // Ignored: a blocked autoplay keeps the poster, native controls, and Play link.
   })
   return video
 }

@@ -11,6 +11,24 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 const READ_MS = 10_000
 const READY_MS = 4_000
 const MAX_DWELL_MS = 35_000
+const SVG = "http://www.w3.org/2000/svg"
+
+function perimeter(page: Document): {
+  svg: SVGSVGElement
+  line: SVGRectElement
+} {
+  const svg = page.createElementNS(SVG, "svg")
+  svg.classList.add("portfolio-perimeter")
+  svg.setAttribute("aria-hidden", "true")
+  svg.setAttribute("focusable", "false")
+  const line = page.createElementNS(SVG, "rect")
+  line.setAttribute("x", "1.25")
+  line.setAttribute("y", "1.25")
+  line.setAttribute("rx", "6.75")
+  line.setAttribute("pathLength", "100")
+  svg.append(line)
+  return { svg, line }
+}
 
 export function portfolio(
   playDemo: (
@@ -49,7 +67,8 @@ export function portfolio(
     heading.append(button)
     button.type = "button"
     button.className = "portfolio-item"
-    button.textContent = title.textContent
+    const { svg, line } = perimeter(page)
+    button.append(title.textContent, svg)
     const originalId = panel.id
     const originalLabel = panel.getAttribute("aria-labelledby")
     const originalTitleId = title.id
@@ -63,6 +82,7 @@ export function portfolio(
         home,
         heading,
         button,
+        line,
         id,
         originalId,
         originalLabel,
@@ -79,6 +99,7 @@ export function portfolio(
   let rotating = !reduced.matches
   let ready = false
   let timer: number | undefined
+  let countdown: Animation | undefined
   let loadTimer: number | undefined
   let mediaListeners: AbortController | undefined
   let stageVideo: HTMLVideoElement | undefined
@@ -86,7 +107,15 @@ export function portfolio(
 
   const group = (): Array<Item> =>
     items.filter((item) => item.section === section)
-  const clearRotation = (): void => view.clearTimeout(timer)
+  const clearRotation = (): void => {
+    view.clearTimeout(timer)
+    if (countdown !== undefined) {
+      countdown.onfinish = null
+      countdown.cancel()
+      countdown = undefined
+    }
+    selected?.button.removeAttribute("data-counting")
+  }
   const mayAdvance = (): boolean =>
     active &&
     rotating &&
@@ -102,20 +131,37 @@ export function portfolio(
     rotate.textContent = rotating
       ? LANDING_WORDS.portfolio.pause
       : LANDING_WORDS.portfolio.resume
-    if (!ready || !mayAdvance()) return
+    if (!ready || !mayAdvance() || selected === undefined) return
     const duration = stageVideo?.duration
     const movieMs =
-      duration !== undefined && Number.isFinite(duration) && !stageVideo?.paused
-        ? (duration - (stageVideo?.currentTime ?? 0)) * 1000 + 1500
+      stageVideo !== undefined &&
+      duration !== undefined &&
+      Number.isFinite(duration) &&
+      !stageVideo.paused
+        ? (duration - stageVideo.currentTime) * 1000 + 1500
         : 0
     const delay = Math.min(MAX_DWELL_MS, Math.max(READ_MS, movieMs))
-    timer = view.setTimeout(() => {
+    const advance = (): void => {
       const choices = group()
       if (selected !== undefined && mayAdvance()) {
-        const next = choices[(choices.indexOf(selected) + 1) % choices.length]
+        const next = choices.at(
+          (choices.indexOf(selected) + 1) % choices.length
+        )
         if (next !== undefined) select(next)
       }
-    }, delay)
+    }
+    // The animation is the clock. Its finish event advances the row, so
+    // the outline cannot get ahead of (or lag behind) a separate timer.
+    if (!reduced.matches && typeof selected.line.animate === "function") {
+      selected.button.setAttribute("data-counting", "")
+      countdown = selected.line.animate(
+        [{ strokeDashoffset: "100" }, { strokeDashoffset: "0" }],
+        { duration: delay, fill: "forwards" }
+      )
+      countdown.onfinish = advance
+    } else {
+      timer = view.setTimeout(advance, delay)
+    }
   }
 
   const releaseMedia = (): void => {
@@ -173,6 +219,7 @@ export function portfolio(
       ready = true
       schedule()
     } else {
+      schedule()
       // A fetch that never settles must not trap rotation on a dead asset.
       loadTimer = view.setTimeout(() => {
         ready = true
@@ -186,6 +233,7 @@ export function portfolio(
       schedule()
       return
     }
+    clearRotation()
     releaseMedia()
     selected = item
     for (const other of items) {
@@ -195,7 +243,6 @@ export function portfolio(
     }
     stage.scrollTop = 0
     watchMedia(item)
-    schedule()
   }
 
   const choose = (next: string, manual: boolean): void => {
@@ -271,7 +318,9 @@ export function portfolio(
         demo.pause()
       }
     } else if (demo != null && resumeDemo === demo && !reduced.matches) {
-      void demo.play().catch(() => undefined)
+      void demo.play().catch(() => {
+        // Ignored: the visible native Play control remains usable.
+      })
       resumeDemo = undefined
     } else if (demo == null && selected !== undefined && !reduced.matches) {
       releaseMedia()

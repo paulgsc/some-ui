@@ -1499,8 +1499,33 @@
         font: inherit;
       }
       .portfolio-item {
+        position: relative;
         width: 100%;
         text-align: start;
+      }
+      .portfolio-item[data-counting] {
+        border-color: var(--line);
+      }
+      .portfolio-perimeter {
+        position: absolute;
+        inset: -1px;
+        width: calc(100% + 2px);
+        height: calc(100% + 2px);
+        pointer-events: none;
+        visibility: hidden;
+      }
+      .portfolio-item[data-counting] .portfolio-perimeter {
+        visibility: visible;
+      }
+      .portfolio-perimeter rect {
+        width: calc(100% - 2.5px);
+        height: calc(100% - 2.5px);
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 2.5px;
+        stroke-linecap: round;
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
       }
       .portfolio-stage > :not([hidden]) {
         margin: 0;
