@@ -103,6 +103,29 @@ describe("CLL1: a task's usual length is learned from what was said, once it was
     expect(usualOf("home/study/topik", w, w.now)).toBe(40)
   })
 
+  it("keeps a practice said up to where a separate sitting starts", () => {
+    const w = world(at(WED, 20), {
+      checkIns: [1, 2, 3].map((back) =>
+        said({
+          from: at(WED - back, 9),
+          until: at(WED - back, 9, 20),
+          kind: "practice",
+          practice: "topik",
+          via: "dial",
+          mode: "home/study/topik",
+        })
+      ),
+      recorded: [1, 2, 3].map((back) => ({
+        from: at(WED - back, 9, 20),
+        minutes: 40,
+        practice: "topik" as const,
+        reached: "finished" as const,
+      })),
+    })
+    // Six lengths, three said of 20 and three recorded of 40: the lower middle is 20.
+    expect(usualOf("home/study/topik", w, w.now)).toBe(20)
+  })
+
   it("counts a practice's recorded sittings as its task's lengths", () => {
     const w = world(at(WED, 20), {
       recorded: [1, 2, 3].map((back) => ({

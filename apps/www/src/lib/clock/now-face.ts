@@ -19,7 +19,7 @@ import type { DayView } from "@/lib/clock/day"
 import type { Place, Task } from "@/lib/clock/modes"
 import { placeOf, practiceOf, taskOfPractice } from "@/lib/clock/modes"
 import type { Observed, World } from "@/lib/clock/observed"
-import { checkInEnd, liveFacts, liveNow } from "@/lib/clock/observed"
+import { checkInEnd, liveFacts, liveNow, saidUntil } from "@/lib/clock/observed"
 import type { Minute } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
@@ -112,10 +112,11 @@ export function usualOf(
   const lengths: Array<number> = sittings.map((r) => r.minutes)
   for (const c of world.happened.checkIns) {
     if (c.mode !== task || !within(c.from)) continue
-    const end = checkInEnd(c, world, factAt)
-    // The app's own record of the same sitting is the one counted.
-    if (sittings.some((r) => r.from >= c.from && r.from <= end)) continue
-    lengths.push(end - c.from)
+    // The app's own record of the same sitting is the one counted: one
+    // that starts inside the check-in's own span, before what else ends it.
+    const own = c.until ?? saidUntil(c, world, factAt)
+    if (sittings.some((r) => r.from >= c.from && r.from < own)) continue
+    lengths.push(checkInEnd(c, world, factAt) - c.from)
   }
   const counted = lengths.filter((n) => n > 0)
   if (counted.length < least) return null
