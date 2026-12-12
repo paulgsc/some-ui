@@ -92,7 +92,8 @@ export type ClockPolicy = {
    * The gap deck (#3845): what it asks, from the last `days` days only (what a
    * person can still recall), gaps of at least `leastMinutes` in pieces of at
    * most `longestMinutes` (C2182), at most `most` cards; and when it comes back once shown, `apartMinutes` later and up to
-   * `spreadMinutes` more, drawn at random (C2181).
+   * `spreadMinutes` more, drawn at random (C2181); never as Clock opens,
+   * only once the face has shown `settleMinutes` (C2204).
    */
   readonly deck: {
     readonly days: number
@@ -101,6 +102,7 @@ export type ClockPolicy = {
     readonly most: number
     readonly apartMinutes: number
     readonly spreadMinutes: number
+    readonly settleMinutes: number
   }
   /**
    * What an overrun costs (#3845, C2202): a planned slot today starting
@@ -138,7 +140,9 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 4: the Now face says how long each task usually runs (`usual`, #3845).
   // 5: the gap deck asks what happened in the stretches not said (`deck`).
   // 6: routines' steps carry targets (`targets`, `routineGapMinutes`).
-  version: 7,
+  // 7: an overrun says what it costs (`cost`).
+  // 8: the gap deck waits for the face to settle before it comes (`deck.settleMinutes`).
+  version: 8,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -219,6 +223,9 @@ export const CLOCK_POLICY: ClockPolicy = {
     most: 6,
     apartMinutes: 120,
     spreadMinutes: 120,
+    // Two minutes: a look at the time is not interrupted, and a drag down
+    // to check again lands on the page (LT2); an owner still there is asked.
+    settleMinutes: 2,
   },
   cost: {
     // Half an hour: an overrun that long past the usual is seldom wrapped up
