@@ -10,14 +10,20 @@
  *
  * And the gap deck over that face (`clock-deck`), its moment come, with a
  * drive dialled yesterday that nothing ended, so a stuck card too.
+ *
+ * And an overrun with a cost (`clock-costly`): cleaning an hour, its usual
+ * half an hour, twenty minutes before the day's first planned practice, so
+ * the pill says which practice it pushes back.
  */
 import type { JSX } from "react"
 import { useTheme } from "@/providers/theme"
 import { nightOf } from "@some-ui/styles/theme"
 
-import { modeRecord } from "@/lib/clock/day"
+import { slotsOf } from "@/lib/clock/cost"
+import { modeRecord, planRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
+import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { DAY } from "@/lib/clock/types"
@@ -158,11 +164,58 @@ const Deck = (): JSX.Element => (
   />
 )
 
+/** The day's plan, kept at 6 AM, and its first planned practice. */
+const PLAN = freeze(1045, fold([]).facts, CLOCK_POLICY, at(6))
+const FIRST = slotsOf(PLAN.cells, 1045)[0]?.from ?? at(19)
+/** Twenty minutes before it. */
+const COSTLY_NOW = FIRST - 20
+
+/** The plan kept, three days' half hour of cleaning, and cleaning for an hour now. */
+const COSTLY = fold(
+  [
+    { from: COSTLY_NOW - 3 * DAY, until: COSTLY_NOW - 3 * DAY + 30 },
+    { from: COSTLY_NOW - 2 * DAY, until: COSTLY_NOW - 2 * DAY + 30 },
+    { from: COSTLY_NOW - DAY, until: COSTLY_NOW - DAY + 30 },
+    { from: COSTLY_NOW - 60 },
+  ].reduce<Array<ClockRecord>>(
+    (out, w, i) => [
+      ...out,
+      modeRecord("home/clean", w, out, {
+        id: `fit-cost-${String(i)}`,
+        at: "2026-12-11T06:00:00.000Z",
+        now: w.from,
+      }),
+    ],
+    [
+      planRecord(PLAN, CLOCK_POLICY, {
+        id: "fit-plan",
+        at: "2026-12-11T06:00:00.000Z",
+        now: at(6),
+      }),
+    ]
+  )
+)
+
+/** An overrun before planned practice: the pill says which practice it pushes back. */
+const Costly = (): JSX.Element => (
+  <NowView
+    now={COSTLY_NOW}
+    known={COSTLY}
+    policy={CLOCK_POLICY}
+    homeNow
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
 export const CLOCK_FIXTURES = {
   "clock-dial": Dial,
   "clock-now": Now,
   "clock-deck": Deck,
   "clock-routine": Routine,
+  "clock-costly": Costly,
 }
 
 export type ClockId = keyof typeof CLOCK_FIXTURES

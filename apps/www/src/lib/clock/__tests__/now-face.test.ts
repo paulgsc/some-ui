@@ -146,7 +146,7 @@ describe("CLL1: a task's usual length is learned from what was said, once it was
   })
 })
 
-describe("CLL2: the face shows what is under way against its usual length, calm past it", () => {
+describe("CLL2: the face shows what is under way against its usual length, calm past it unless it costs", () => {
   const before = [cleaned(1, 30), cleaned(2, 45), cleaned(3, 60)]
 
   it("says how much of the usual is left", () => {
@@ -163,9 +163,14 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
     expect(f.place).toBe("home")
   })
 
-  it("stays calm past it: nothing yet says what it costs", () => {
+  it("stays calm past it while nothing planned waits on it (C2202)", () => {
+    // 18:20: Korean at 19:00 is past the reach, and the week has its room.
     const f = nowFace(
-      at1940({ checkIns: [...before, cleaningSince(at(WED, 18, 40))] }),
+      today(
+        world(at(WED, 18, 20), {
+          checkIns: [...before, cleaningSince(at(WED, 17, 30))],
+        })
+      ),
       true
     )
     expect(f.live?.pill).toEqual({ case: "calm", of: "usual" })

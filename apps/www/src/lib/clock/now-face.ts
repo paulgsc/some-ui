@@ -6,15 +6,17 @@
  * (`blocksOf`) that is something else, and the usual length is learned from
  * what was said and recorded (`policy.usual`).
  *
- * An overrun says only that nothing waits on it: what it costs the plan
- * (`costOf`, the week's squeeze) comes later in this story, and until then
- * the face stays calm (C2176). Pure: the day's view and whether home is
- * sensed come in, the face goes out.
+ * An overrun says what it costs (`costOf`, C2202): the planned slot today
+ * it pushes back, or the week it squeezes; with no cost, it stays calm
+ * (C2176). It says why and offers nothing. Pure: the day's view and whether
+ * home is sensed come in, the face goes out.
  */
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf, taskOfCell } from "@/lib/clock/blocks"
+import type { Cost } from "@/lib/clock/cost"
+import { costOf } from "@/lib/clock/cost"
 import type { DayView } from "@/lib/clock/day"
 import type { Mode, Place, Task } from "@/lib/clock/modes"
 import {
@@ -47,6 +49,8 @@ type Pill =
   | { readonly case: "left"; readonly minutes: number; readonly of: Against }
   /** Past it, with nothing planned waiting on it. */
   | { readonly case: "calm"; readonly of: Against }
+  /** Past it, and going on costs this (C2202). */
+  | { readonly case: "costly"; readonly of: Against; readonly cost: Cost }
   /** No usual length to measure against, or a fact, which runs to its own end. */
   | { readonly case: "none" }
 
@@ -525,11 +529,27 @@ function faceOf(
   return { from: Math.max(from, end - minutes / ROOM), minutes }
 }
 
+/** `live` with what going on costs, once it is past its measure. */
+function costed(live: Live | null, view: DayView): Live | null {
+  if (live?.pill.case !== "calm") return live
+  const practice = live.task === null ? null : practiceOf(live.task)
+  // Looked ahead no further than the task's own measure (C2202).
+  const measure = live.target ?? live.usual ?? Infinity
+  const cost = costOf(
+    view,
+    practice,
+    Math.min(view.world.policy.cost.reachMinutes, measure)
+  )
+  return cost === null
+    ? live
+    : { ...live, pill: { case: "costly", of: live.pill.of, cost } }
+}
+
 /** Today's Now face. `view` is today's; `homeNow`, whether home is sensed now. */
 export function nowFace(view: DayView, homeNow: boolean): NowFace {
   const { world } = view
   const factAt = liveFacts(world)
-  const live = liveOf(world, factAt)
+  const live = costed(liveOf(world, factAt), view)
   const routine = live === null ? null : runOf(live, world, factAt)
   const next =
     (routine === null ? null : nextInRun(routine)) ??

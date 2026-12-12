@@ -7,6 +7,7 @@
 import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
+import type { Cost, Owed } from "@/lib/clock/cost"
 import type { Effect } from "@/lib/clock/facts"
 import type { Mode, Place } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
@@ -330,6 +331,11 @@ function pathAbove(mode: Mode): string {
   return parts.join(" › ")
 }
 
+/** What the week's plan asks for, as a squeeze names it (C2202). */
+const OWED = { practice: "practice" } as const satisfies Readonly<
+  Record<Owed, string>
+>
+
 export const CLOCK_WORDS = {
   /** The wing's name and what you come in for. */
   wing: {
@@ -370,6 +376,13 @@ export const CLOCK_WORDS = {
       of === "target"
         ? "Past the target · nothing waits on it"
         : "Longer than usual · nothing waits on it",
+    /** Past it, and why going on costs: the slot it pushes back, or the week it squeezes (C2202). */
+    costly: (of: "target" | "usual", cost: Cost): string =>
+      `${of === "target" ? "Past the target" : "Longer than usual"} · ${
+        cost.k === "slot"
+          ? `Pushing ${PRACTICES[cost.slot.practice]} back`
+          : `Squeezing the week's ${OWED[cost.of]}`
+      }`,
     tick: (step: string): string => `Tick ${step}: when was it?`,
     ticked: (step: string): string => `${step}, done`,
     skippedStep: (step: string): string => `${step}, skipped`,

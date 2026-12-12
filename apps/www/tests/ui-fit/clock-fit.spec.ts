@@ -99,6 +99,7 @@ test.describe("Clock's Now face fits the phone", () => {
   for (const NOW of [
     "clock-now",
     "clock-routine",
+    "clock-costly",
   ] as const satisfies ReadonlyArray<ClockId>)
     for (const phone of PHONE_VIEWPORTS) {
       test(`${NOW} at ${phone.name} (${phone.width}x${phone.height})`, async ({

@@ -1,0 +1,22 @@
+{
+  "id": "C2202",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/cost.ts",
+    "some-ui:apps/www/src/lib/clock/now-face.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts"
+  ],
+  "chose": "Past its usual length or target, a task's pill on the Now face says why going on costs, and offers nothing. Going on is looked at half an hour ahead (`policy.cost.reachMinutes`), or no further than the task's own usual length or target, so a five-minute step looks five minutes ahead. It reads \"Pushing <practice> back\" when a planned hour of practice today starts within that reach or is under way. That hour must not be skipped, its practice must not be done today already, and it must not be the practice under way. Otherwise it reads \"Squeezing the week's <kind>\" when ending at the reach would leave the week shorter than ending now. The week's room is every planned, unskipped practice hour: today re-planned from when the task ends (both instants re-plan from the same plan at now), plus each later day's plan. An hour planned for one practice holds whichever practice is still owed. Against it is what the plan's policy still asks for: today's amount less what is done or under way, plus each later day's. A week already short, such as an hour missed this morning, is not a cost of going on. Only practice has an amount today (`policy.dose`, which includes interview, the job search). A kind joins the closed `Owed` union when the policy asks for an amount of it. With neither cost, the pill stays calm. Each planned hour is a slot of its own, as a skip names it. Policy version 7.",
+  "options": [
+    "say the pushed slot, else the squeezed week; propose nothing",
+    "say only the next slot, with no week reading",
+    "propose a move or split of the slot from the pill"
+  ],
+  "gray": "How near a slot must be to count, and what makes the week squeezed, are numbers the owner sees on the screen. No check or earlier ruling settles them. The ruling that an alert names its cost or stays calm (C2176) sets the shape. The coordinator set the rest on 2026-12-12: the pill says why, and no planner.",
+  "undo": "Drop `costly` from `Pill` in now-face.ts; the face returns to calm past the usual.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

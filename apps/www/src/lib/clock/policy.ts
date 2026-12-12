@@ -102,6 +102,11 @@ export type ClockPolicy = {
     readonly apartMinutes: number
     readonly spreadMinutes: number
   }
+  /**
+   * What an overrun costs (#3845, C2202): a planned slot today starting
+   * within `reachMinutes` of now is the one it pushes back.
+   */
+  readonly cost: { readonly reachMinutes: number }
   /** How Clock learns how far off its guesses run, and when it proposes a move (CLK11). */
   readonly tune: {
     /** A week's bias counts only when it is at least this far off, either way. */
@@ -133,7 +138,7 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 4: the Now face says how long each task usually runs (`usual`, #3845).
   // 5: the gap deck asks what happened in the stretches not said (`deck`).
   // 6: routines' steps carry targets (`targets`, `routineGapMinutes`).
-  version: 6,
+  version: 7,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -214,6 +219,11 @@ export const CLOCK_POLICY: ClockPolicy = {
     most: 6,
     apartMinutes: 120,
     spreadMinutes: 120,
+  },
+  cost: {
+    // Half an hour: an overrun that long past the usual is seldom wrapped up
+    // in less, and a slot that soon is the next thing it pushes.
+    reachMinutes: 30,
   },
   tune: {
     // Half an hour: less than that is within how loosely a time is said

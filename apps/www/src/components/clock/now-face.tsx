@@ -135,7 +135,9 @@ const Hub = ({ face }: { face: NowFace }): JSX.Element => {
       ? W.left(live.pill.minutes, live.pill.of)
       : live.pill.case === "calm"
         ? W.calm(live.pill.of)
-        : null
+        : live.pill.case === "costly"
+          ? W.costly(live.pill.of, live.pill.cost)
+          : null
   return (
     <>
       {live.task === null ? (
