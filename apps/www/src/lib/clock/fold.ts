@@ -10,11 +10,15 @@
  * and the newest tune of each, either answer, is what Clock asks again by
  * (CLK11, `propose.ts`). Pure.
  */
+import { assertNever } from "@some-ui/core-utils"
+
+import { isContext } from "@/lib/clock/day-kind"
 import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
 import type {
   CheckIn,
+  PlanAnswer,
   ClockEvent,
   Day,
   Facts,
@@ -25,6 +29,50 @@ import type {
   Shift,
   Tune,
 } from "@/lib/clock/types"
+
+/** An answer as kept, read against this phone's tree and contexts; null when it names one this phone doesn't know. */
+function answerOf(r: Of<"answer">): PlanAnswer | null {
+  const b = r.body
+  const task = taskOfPath(b.path)
+  if (task === null) return null
+  const common = {
+    decision: b.decision,
+    policy: b.policy,
+    recordedAt: b.recordedAt,
+    seq: b.seq,
+  }
+  switch (b.of) {
+    case "split": {
+      const { context } = b
+      return isContext(context)
+        ? {
+            ...common,
+            of: "split",
+            task,
+            context,
+            as: b.as,
+            minutes: b.minutes,
+            usual: b.usual,
+            otherwise: b.otherwise,
+            seen: b.seen,
+            ofDays: b.ofDays,
+          }
+        : null
+    }
+    case "remind": {
+      return {
+        ...common,
+        of: "remind",
+        task,
+        missed: b.missed,
+        ofRuns: b.ofRuns,
+      }
+    }
+    default: {
+      return assertNever(b)
+    }
+  }
+}
 
 /** A tune as kept: what was said, and the day it was said on. */
 type KeptTune = Tune & { readonly day: Day }
@@ -41,6 +89,12 @@ export type Known = {
     /** The newest accepted of each: the number Clock guesses with now (`policyOf`). */
     readonly accepted: ReadonlyMap<string, KeptTune>
   }
+  /**
+   * The owner's answers to splits and reminders (C2203), in the order said.
+   * One whose task or context this phone doesn't know is left as kept and
+   * read by nothing here.
+   */
+  readonly answers: ReadonlyArray<PlanAnswer>
 }
 
 /**
@@ -194,5 +248,12 @@ export function fold(
         [...acceptedTunes].map(([param, r]) => [param, keptTune(r)])
       ),
     },
+    answers: records
+      .filter(ofKind("answer"))
+      .flatMap((r) => {
+        const a = answerOf(r)
+        return a === null ? [] : [a]
+      })
+      .sort((a, b) => a.recordedAt - b.recordedAt || a.seq - b.seq),
   }
 }

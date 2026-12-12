@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
-import { nowFace, usualOf } from "@/lib/clock/now-face"
+import { nowFace } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
 import type {
@@ -14,6 +14,7 @@ import type {
   StepMark,
 } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
+import { usualOf } from "@/lib/clock/usual"
 
 import { at, said, world } from "./world"
 

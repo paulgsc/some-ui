@@ -11,7 +11,7 @@ import type { Stamp } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
-import type { Proposal } from "@/lib/clock/propose"
+import type { TuneProposal } from "@/lib/clock/propose"
 import { learned, proposalOf, runOf, tuneRecord } from "@/lib/clock/propose"
 import type { Tune } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
@@ -36,7 +36,7 @@ const stamp = (day: number): Stamp => ({
 
 /** What Clock knows after the owner answered `proposal` on `day`. */
 const answered = (
-  proposal: Proposal,
+  proposal: TuneProposal,
   decision: Tune["decision"],
   day: number
 ): Pick<Known, "tunes"> => fold([tuneRecord(proposal, decision, stamp(day))])
@@ -44,12 +44,13 @@ const answered = (
 const propose = (
   biases: ReadonlyArray<number | null>,
   known: Pick<Known, "tunes"> = NONE
-): Proposal | null =>
+): TuneProposal | null =>
   proposalOf("sleep.workdayMinutes", weeks(...biases), known, P)
 
 describe("CLB2: a proposal stands on a run of whole weeks off the same way, at least the least", () => {
   it("three weeks at the least propose; two don't", () => {
     expect(propose([LEAST, LEAST, LEAST])).toEqual({
+      of: "tune",
       predictor: "sleep",
       param: "sleep.workdayMinutes",
       from: 360,

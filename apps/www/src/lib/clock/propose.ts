@@ -30,11 +30,19 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import type { TunedParam } from "@/lib/clock/tune"
 import { fits, TUNED, TUNED_PARAMS } from "@/lib/clock/tune"
-import type { Day, PredictorId, Tune } from "@/lib/clock/types"
+import type {
+  Day,
+  PredictorId,
+  RemindProposal,
+  SplitProposal,
+  Tune,
+} from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { weekStart } from "@/lib/clock/week"
 
-export type Proposal = {
+/** A move of one of a guess's numbers: the tune member of the proposals' family. */
+export type TuneProposal = {
+  readonly of: "tune"
   readonly predictor: PredictorId
   readonly param: TunedParam
   readonly from: number
@@ -42,6 +50,14 @@ export type Proposal = {
   readonly weeks: number
   readonly bias: number
 }
+
+/**
+ * Everything Clock proposes and the owner answers (C2201): a move of a
+ * guess's number, a context made its own case, a step pointed out. One
+ * family, answered through one path (`keepAnswerTo`); a tune keeps its own
+ * record on home, the rest an answer record.
+ */
+export type Proposal = TuneProposal | SplitProposal | RemindProposal
 
 /** The run of whole weeks up to the last, each off the same way by at least `least`; null when the last isn't. */
 export function runOf(
@@ -77,7 +93,7 @@ export function proposalOf(
   weeks: ReadonlyArray<WeekBias>,
   known: Pick<Known, "tunes">,
   policy: ClockPolicy
-): Proposal | null {
+): TuneProposal | null {
   const { leastMinutes, stepMinutes } = policy.tune
   const run = runOf(weeks, leastMinutes)
   if (run === null || run.length < policy.tune.weeks) return null
@@ -90,6 +106,7 @@ export function proposalOf(
   if (said?.decision === "declined" && run[0].start <= weekStart(said.day, -1))
     return null
   return {
+    of: "tune",
     predictor: TUNED[param].predictor,
     param,
     from,
@@ -104,7 +121,7 @@ export type Learned = {
   readonly param: TunedParam
   /** How far off it ran over the last `tune.weeks` whole weeks, in whole steps; null when too little was said. */
   readonly lately: number | null
-  readonly proposal: Proposal | null
+  readonly proposal: TuneProposal | null
 }
 
 /** How far off `measured` ran, as a weighted mean in whole steps, or null with too few. */
@@ -150,7 +167,7 @@ export function learned(
 
 /** The record that keeps the owner's answer to `proposal`. */
 export function tuneRecord(
-  proposal: Proposal,
+  proposal: TuneProposal,
   decision: Tune["decision"],
   stamp: Stamp
 ): ClockRecord {

@@ -12,7 +12,7 @@
  * - **How Clock guesses**: each guess and its rule, how far off it has run
  *   lately, and a move Clock proposes when a bias has held for weeks, which
  *   the owner accepts or declines (CLK11). Accepted, it is the guess from
- *   then on; either answer is kept (`keepTune`).
+ *   then on; either answer is kept (`keepAnswerTo`).
  *
  * It reads a snapshot (`useClockKnown`) and keeps through `lib/clock/keeping`.
  * What was kept, or why not, is a Notice over the screen.
@@ -30,19 +30,21 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@some-ui/shared"
+import { Minus, Plus } from "lucide-react"
 
 import type { EventDraft } from "@/lib/clock/facts"
 import { effectsOf, eventsAhead, gamesAhead, shiftsOf } from "@/lib/clock/facts"
 import type { Kept } from "@/lib/clock/keeping"
 import {
+  keepAnswerTo,
   keepEvent,
   keepRemoval,
   keepRestore,
   keepShift,
-  keepTune,
 } from "@/lib/clock/keeping"
+import { TASKS } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
-import type { Proposal } from "@/lib/clock/propose"
+import type { TuneProposal } from "@/lib/clock/propose"
 import { learned } from "@/lib/clock/propose"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { dateOf, timeOf } from "@/lib/clock/time"
@@ -52,10 +54,13 @@ import type {
   Day,
   Facts,
   Minute,
+  PlanAnswer,
   Shift,
+  SplitProposal,
   Tune,
 } from "@/lib/clock/types"
-import { DAY, dayOf } from "@/lib/clock/types"
+import { DAY, dayOf, STEP } from "@/lib/clock/types"
+import { splitOf } from "@/lib/clock/usual"
 import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -348,7 +353,7 @@ const Asked = ({
   proposal,
   onAnswer,
 }: {
-  proposal: Proposal
+  proposal: TuneProposal
   onAnswer: (decision: Tune["decision"]) => void
 }): JSX.Element => (
   <div className="bg-muted space-y-2 rounded-xl p-3">
@@ -371,6 +376,67 @@ const Asked = ({
   </div>
 )
 
+/**
+ * A split Clock proposes (C2203), the owner naming the number: prefilled
+ * with the usual on those days, moved five minutes at a time.
+ */
+const SplitAsked = ({
+  proposal,
+  initialMinutes,
+  onAnswer,
+}: {
+  proposal: SplitProposal
+  initialMinutes: number
+  onAnswer: (minutes: number, decision: PlanAnswer["decision"]) => void
+}): JSX.Element => {
+  const [minutes, setMinutes] = useState(initialMinutes)
+  const by = (step: number): void =>
+    setMinutes(Math.min(DAY, Math.max(STEP, minutes + step)))
+  return (
+    <div className="bg-muted space-y-2 rounded-xl p-3">
+      <p className="text-sm">{W.facts.split(proposal, minutes)}</p>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11 shrink-0"
+          aria-label={W.facts.less}
+          onClick={() => by(-STEP)}
+        >
+          <Minus aria-hidden className="size-4" />
+        </Button>
+        <span className="min-w-0 flex-1 text-center font-semibold tabular-nums">
+          {W.length(minutes)}
+        </span>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11 shrink-0"
+          aria-label={W.facts.more}
+          onClick={() => by(STEP)}
+        >
+          <Plus aria-hidden className="size-4" />
+        </Button>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          className="h-11 min-w-0 flex-1"
+          onClick={() => onAnswer(minutes, "accepted")}
+        >
+          {W.facts.makeCase}
+        </Button>
+        <Button
+          variant="outline"
+          className="h-11"
+          onClick={() => onAnswer(minutes, "declined")}
+        >
+          {W.facts.notNow}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 /** One of Facts' sheets, or none. */
 type Open =
   | { readonly k: "shift"; readonly giving: Giving }
@@ -386,6 +452,32 @@ export const ClockFacts = (): JSX.Element => {
     () => learned(known, policy, today),
     [known, policy, today]
   )
+  // `splitOf` reads the runs over before today, so a split holds all day.
+  const splits = useMemo(() => {
+    const world = {
+      facts: known.facts,
+      happened: known.happened,
+      policy,
+      now,
+    }
+    return TASKS.flatMap((task) => {
+      const split = splitOf(task, world, known.answers)
+      return split === null ? [] : [split]
+    })
+  }, [known, policy, now])
+  const answerSplit = (
+    p: SplitProposal,
+    minutes: number,
+    decision: PlanAnswer["decision"]
+  ): void =>
+    setSaid(
+      sayKept(
+        keepAnswerTo({ ...p, minutes }, decision),
+        decision === "accepted"
+          ? W.facts.splitAccepted(p, minutes)
+          : W.facts.splitDeclined(p, policy.usual.days / 7)
+      )
+    )
   const [open, setOpen] = useState<Open>(null)
   const [said, setSaid] = useState<Said | null>(null)
   const close = (): void => setOpen(null)
@@ -397,10 +489,10 @@ export const ClockFacts = (): JSX.Element => {
     setSaid(sayKept(keepRemoval(event), W.facts.removed(nameOf(event)), event))
   const restore = (event: ClockEvent): void =>
     setSaid(sayKept(keepRestore(event), W.facts.restored(nameOf(event))))
-  const answer = (p: Proposal, decision: Tune["decision"]): void =>
+  const answer = (p: TuneProposal, decision: Tune["decision"]): void =>
     setSaid(
       sayKept(
-        keepTune(p, decision),
+        keepAnswerTo(p, decision),
         decision === "accepted"
           ? W.facts.accepted(p, timeOf)
           : W.facts.declined(p, timeOf)
@@ -561,6 +653,27 @@ export const ClockFacts = (): JSX.Element => {
             )
           })}
         </ul>
+      </Section>
+      <Section title={W.facts.cases}>
+        <p className="text-muted-foreground text-sm">{W.facts.casesAbout}</p>
+        {policy.cases.length === 0 && splits.length === 0 && (
+          <p className="text-sm">{W.facts.noCases}</p>
+        )}
+        {policy.cases.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {policy.cases.map((c) => (
+              <li key={`${c.task} ${c.context} ${c.as}`}>{W.facts.case(c)}</li>
+            ))}
+          </ul>
+        )}
+        {splits.map((p) => (
+          <SplitAsked
+            key={`${p.task} ${p.context}`}
+            proposal={p}
+            initialMinutes={p.minutes}
+            onAnswer={(minutes, decision) => answerSplit(p, minutes, decision)}
+          />
+        ))}
       </Section>
       <Sheet
         open={open !== null}

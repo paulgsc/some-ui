@@ -19,7 +19,12 @@ import {
   undoRecords,
 } from "@/lib/clock/correct"
 import type { Saying } from "@/lib/clock/day"
-import { checkInRecord, modeRecord, stepRecord } from "@/lib/clock/day"
+import {
+  answerRecord,
+  checkInRecord,
+  modeRecord,
+  stepRecord,
+} from "@/lib/clock/day"
 import type { DeckAnswer } from "@/lib/clock/deck"
 import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
 import {
@@ -42,9 +47,9 @@ import type {
   ClockEvent,
   Day,
   Minute,
+  PlanAnswer,
   Skip,
   StepMark,
-  Tune,
 } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
@@ -110,11 +115,23 @@ export const keepRemoval = (event: ClockEvent): Kept =>
 export const keepRestore = (event: ClockEvent): Kept =>
   keepAll([restoreRecord(event, stampNow())])
 
-/** Keeps the owner's answer to `proposal` (CLK11): accepted, it moves the guess from now on. */
-export const keepTune = (
+/**
+ * Keeps the owner's answer to anything Clock proposed (C2201), one path for
+ * the whole family: a tune its own record (CLK11), a split or a reminder an
+ * answer record (C2203). An accepted split is a case from then on
+ * (`policyOf`); nothing else is written.
+ */
+export function keepAnswerTo(
   proposal: Proposal,
-  decision: Tune["decision"]
-): Kept => keepAll([tuneRecord(proposal, decision, stampNow())])
+  decision: PlanAnswer["decision"]
+): Kept {
+  const stamp = stampNow()
+  return keepAll([
+    proposal.of === "tune"
+      ? tuneRecord(proposal, decision, stamp)
+      : answerRecord(proposal, decision, clockRecords(), stamp),
+  ])
+}
 
 /**
  * Keeps a ticked row of a day said aloud (CLK9): a span as Fill in keeps one

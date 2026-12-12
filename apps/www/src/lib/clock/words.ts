@@ -8,13 +8,20 @@ import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
 import type { Cost, Owed } from "@/lib/clock/cost"
+import type { Context } from "@/lib/clock/day-kind"
 import type { Effect } from "@/lib/clock/facts"
 import type { Mode, Place } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
-import type { ClockPolicy } from "@/lib/clock/policy"
-import type { Proposal } from "@/lib/clock/propose"
+import type { Case, ClockPolicy } from "@/lib/clock/policy"
+import type { TuneProposal } from "@/lib/clock/propose"
 import type { TunedParam } from "@/lib/clock/tune"
-import type { Kind, Minute, PracticeId, PredictorId } from "@/lib/clock/types"
+import type {
+  Kind,
+  Minute,
+  PracticeId,
+  PredictorId,
+  SplitProposal,
+} from "@/lib/clock/types"
 import type { Look } from "@/lib/clock/week"
 
 const KINDS: Readonly<Record<Kind, string>> = {
@@ -336,6 +343,15 @@ const OWED = { practice: "practice" } as const satisfies Readonly<
   Record<Owed, string>
 >
 
+/** Each kind of day, as a phrase that follows a task (C2203). */
+const CONTEXT_NAMES = {
+  workday: "on workdays",
+  "first-off": "on the first day off after a work block",
+  off: "on days off",
+  "game-day": "on game days",
+  "late-night": "after a late night",
+} as const satisfies Readonly<Record<Context, string>>
+
 export const CLOCK_WORDS = {
   /** The wing's name and what you come in for. */
   wing: {
@@ -597,14 +613,36 @@ export const CLOCK_WORDS = {
       shows: "A show's time is the broadcast's, so there's nothing to learn.",
     } satisfies Readonly<Record<PredictorId, string | null>>,
     /** A move Clock proposes, as the owner reads it before answering. */
-    proposal: (p: Proposal, timeOf: (m: Minute) => string): string =>
+    proposal: (p: TuneProposal, timeOf: (m: Minute) => string): string =>
       `${ranOff(p.param, p.bias)}, ${String(p.weeks)} weeks running. Guess ${guessedAs(p.param, p.to, timeOf)} instead of ${guessedAs(p.param, p.from, timeOf)}?`,
     accept: "Accept",
     notNow: "Not now",
-    accepted: (p: Proposal, timeOf: (m: Minute) => string): string =>
+    accepted: (p: TuneProposal, timeOf: (m: Minute) => string): string =>
       `Clock now guesses ${guessedAs(p.param, p.to, timeOf)}. Plans made from now on use it; the ones already made stay as they were.`,
-    declined: (p: Proposal, timeOf: (m: Minute) => string): string =>
+    declined: (p: TuneProposal, timeOf: (m: Minute) => string): string =>
       `Clock keeps guessing ${guessedAs(p.param, p.from, timeOf)}. It won't ask again while this run of weeks lasts. If a week breaks the run and it runs off again, it will.`,
+    /** Kinds of day a task runs differently on (C2203). */
+    cases: "Days that run differently",
+    casesAbout:
+      "When a task runs clearly longer or shorter on one kind of day, Clock asks whether to make that day its own case. You name the number.",
+    noCases: "No kind of day runs differently yet.",
+    /** A case the owner made, as a line. */
+    case: (c: Case): string =>
+      `${modeName(c.task)} ${CONTEXT_NAMES[c.context]}: ${
+        c.as === "target" ? "target" : "usually"
+      } ${length(c.minutes)}`,
+    /** A split Clock proposes, with the number the owner is naming. */
+    split: (p: SplitProposal, minutes: number): string =>
+      `${modeName(p.task)} runs about ${length(p.usual)} ${CONTEXT_NAMES[p.context]} (${String(p.seen)} of the last ${String(p.ofDays)}), and about ${length(p.otherwise)} on other days. Make that its own case, with ${p.as === "target" ? "a target" : "a usual length"} of ${length(minutes)}?`,
+    less: "5 minutes less",
+    more: "5 minutes more",
+    makeCase: "Make it its own case",
+    splitAccepted: (p: SplitProposal, minutes: number): string =>
+      `${modeName(p.task)} ${CONTEXT_NAMES[p.context]}: ${
+        p.as === "target" ? "a target of" : "usually"
+      } ${length(minutes)}. Other days stay as they are.`,
+    splitDeclined: (p: SplitProposal, weeks: number): string =>
+      `${modeName(p.task)} stays the same every day. Clock won't ask about it ${CONTEXT_NAMES[p.context]} again for ${String(weeks)} weeks.`,
   },
   /** A day's shift, from Facts (CLK5, CLK12). */
   shiftSheet: {
