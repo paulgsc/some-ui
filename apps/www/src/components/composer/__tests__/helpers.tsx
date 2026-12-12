@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 /** Clicks inside act's async form, which flushes the microtask-queued
  * mutation state update (see test-support/file-host-sabotage.ts). */
 export async function click(element: HTMLElement): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/require-await -- act's async form is what flushes the update; nothing local to await
+  // oxlint-disable-next-line typescript/require-await -- act's async form is what flushes the update; nothing local to await
   await act(async () => {
     fireEvent.click(element)
   })

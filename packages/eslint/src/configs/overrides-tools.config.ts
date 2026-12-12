@@ -8,8 +8,7 @@ export default defineConfig({
   ],
   rules: {
     "no-console": "off",
-    // Tools & scripts may legitimately call deprecated APIs or use any
-    "@typescript-eslint/no-deprecated": "off",
+    // Tools & scripts may use any
     "@typescript-eslint/no-explicit-any": "warn",
   },
 })

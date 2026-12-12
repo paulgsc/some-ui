@@ -118,6 +118,9 @@ staged changes, and treat a failure the same way you would a failed hook — fix
 commit past it:
 
 - `eslint --fix` (or at minimum a clean `eslint`) for every touched package
+- `oxlint --type-aware` from the repo root over the touched TypeScript files (the lint
+  rules that need types, `.oxlintrc.json`; about fifteen seconds for the whole repo with
+  no paths)
 - `tsc --noEmit` (project-aware typecheck) for every touched package
 - `pnpm format` (Oxfmt, the whole repo in about a second; `pnpm format:write` fixes it)
 - `stylelint --allow-empty-input` over any touched `**/*.css` files
@@ -847,7 +850,7 @@ one session, or is a single incident with a silent failure mode and a near-free 
 never "sounds like good practice."
 
 - **A fresh clone has no prebuilt `dist/` — `pnpm install` alone isn't enough.** Through
-  turbo this is handled: `typecheck` and `lint:js` declare `dependsOn: ["^build"]` (and
+  turbo this is handled: `typecheck`, `lint:js` and `lint:typed` declare `dependsOn: ["^build"]` (and
   `lint:js` also `@some-ui/eslint-kit#build`, which most `eslint.config.js` files import without
   declaring it), so `npx turbo run typecheck --filter=<pkg>` builds what it needs first
   (#1454). Anything run _outside_ turbo — `pnpm --filter <pkg> exec tsc --noEmit`, `vitest`,

@@ -261,7 +261,7 @@ describe("createShadowScopeTheming.project — exoneration", () => {
 
     expect(reg.stateOf(id)?.kind).toBe("EXONERATED_NATIVE")
     expect(surface.hasAttribute("data-sw-patched")).toBe(false)
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     expect(shadow.adoptedStyleSheets ?? []).toHaveLength(0)
   })
 
@@ -699,7 +699,7 @@ describe("createShadowScopeTheming.observe/teardown — sheet-integrity poll (#1
     // Still COMMITTED (nothing invalidated it), but its sheets were never
     // reinstalled — the poll never fired.
     expect(reg.stateOf(id)?.kind).toBe("COMMITTED")
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     expect(shadow.adoptedStyleSheets ?? []).toHaveLength(0)
   })
 
@@ -956,7 +956,7 @@ describe("createShadowScopeTheming.project — rendered-contrast channel (#1342)
     const key = carrier.getAttribute(REPAIR_ATTR)
     expect(key).toBe("rgb(0, 0, 0)~rgb(20, 20, 20)")
 
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see shadow-actuator.ts's header.
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- see shadow-actuator.ts's header.
     const sheets = shadow.adoptedStyleSheets ?? []
     const repairRule = sheets
       .flatMap((sheet) => [...sheet.cssRules])

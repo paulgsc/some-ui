@@ -94,6 +94,22 @@ export async function calculateConfig(
   return calculated.rules
 }
 
+/** The parser options the merged config gives `filePath`. */
+export async function calculateParserOptions(
+  config: Linter.Config | Array<Linter.Config>,
+  filePath: string
+): Promise<Linter.ParserOptions> {
+  const eslint = new ESLint({
+    cwd: PACKAGE_ROOT,
+    overrideConfigFile: true,
+    overrideConfig: config,
+  })
+  const calculated = await eslint.calculateConfigForFile(
+    resolveSafePath(filePath)
+  )
+  return calculated?.languageOptions.parserOptions ?? {}
+}
+
 // ── lintSnippet ───────────────────────────────────────────────────────────────
 //
 // Pass a short relative filePath ("src/foo.ts"): globs resolve against cwd,

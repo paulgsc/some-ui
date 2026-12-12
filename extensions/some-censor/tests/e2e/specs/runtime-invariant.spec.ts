@@ -82,7 +82,7 @@ test("T2: card with no channel anchor is plated immediately, then backfills chan
 
   // Channel id is provisionally empty until backfill.
   expect(
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     entry.channelId === "" || entry.channelId === undefined,
     "channel should be provisional before hydration"
   ).toBe(true)
@@ -94,7 +94,7 @@ test("T2: card with no channel anchor is plated immediately, then backfills chan
     page,
     (d) => {
       const e = d.entries["vid_ddd444"]
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      // oxlint-disable-next-line typescript/no-unnecessary-condition
       return e !== undefined && e.channelId !== "" && e.channelId !== undefined
     },
     { timeout: 5000 }

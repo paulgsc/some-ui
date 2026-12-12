@@ -29,7 +29,7 @@
 
 import { expect, test } from "@playwright/test"
 
-/* eslint-disable @typescript-eslint/no-unnecessary-condition */
+/* oxlint-disable typescript/no-unnecessary-condition */
 /* eslint-disable extension-charter/no-raw-storage */
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -44,7 +44,7 @@ beforeEach(() => {
   // generic form, so the mock implementation needs an assertion (same pattern
   // as number.test.ts).
   vi.mocked(chrome.scripting.executeScript).mockImplementation(
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
+    // oxlint-disable-next-line typescript/no-misused-promises
     () => Promise.resolve([])
   )
 
@@ -52,7 +52,7 @@ beforeEach(() => {
   // discard-adapter.ts → discardOnce). It shares `discarded` with tabs.get,
   // which is ground truth for both rollback and post-success verification.
   discarded.clear()
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
+  // oxlint-disable-next-line typescript/no-misused-promises
   vi.mocked(chrome.tabs.discard).mockImplementation((id?: number) =>
     Promise.resolve(settleDiscard(id))
   )
@@ -192,7 +192,7 @@ describe("discard", () => {
     vi.useFakeTimers()
     prefs.prepends = "💤"
     let calls = 0
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
+    // oxlint-disable-next-line typescript/no-misused-promises
     vi.mocked(chrome.tabs.discard).mockImplementation((id?: number) => {
       calls += 1
       if (calls === 1) {
@@ -218,7 +218,7 @@ describe("discard", () => {
     // declines to discard (a beforeunload handler, a recently used tab).
     prefs.prepends = "💤"
     try {
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
+      // oxlint-disable-next-line typescript/no-misused-promises
       vi.mocked(chrome.tabs.discard).mockImplementation((id?: number) =>
         // Resolves happily; deliberately does NOT mark the tab discarded.
         Promise.resolve(tab({ id, discarded: false }))
@@ -242,7 +242,7 @@ describe("discard", () => {
     vi.useFakeTimers()
     prefs.prepends = "💤"
     try {
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
+      // oxlint-disable-next-line typescript/no-misused-promises
       vi.mocked(chrome.tabs.discard).mockImplementation((id?: number) => {
         setTimeout(() => {
           if (id !== undefined) {
@@ -291,7 +291,7 @@ describe("discard", () => {
     )
     const resolvers: Array<(tab: chrome.tabs.Tab) => void> = []
 
-    /* eslint-disable @typescript-eslint/no-misused-promises -- mockImplementation's typed overloads include a void-returning form; the promise form is the one that's actually cross-browser-correct, see discard-adapter.ts */
+    /* oxlint-disable typescript/no-misused-promises -- mockImplementation's typed overloads include a void-returning form; the promise form is the one that's actually cross-browser-correct, see discard-adapter.ts */
     vi.mocked(chrome.tabs.discard).mockImplementation(
       (id?: number) =>
         new Promise<chrome.tabs.Tab>((resolve) => {
@@ -301,7 +301,7 @@ describe("discard", () => {
           })
         })
     )
-    /* eslint-enable @typescript-eslint/no-misused-promises */
+    /* oxlint-enable typescript/no-misused-promises */
 
     discard(tab({ id: 10, url: "https://a.example.com/" }))
     discard(tab({ id: 11, url: "https://b.example.com/" }))

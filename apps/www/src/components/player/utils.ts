@@ -1,7 +1,12 @@
 import { getActivityByRegistryKey } from "@some-ui/activity-catalog"
 import type { ActiveLifetime, SlotId } from "@some-ui/types"
 
-type MinimalUiLayer = { panels?: Record<string, { registry_key: string }> }
+// Only the main panel is read, so only it is named: a `Record` index read
+// here is `T | undefined` under noUncheckedIndexedAccess, which Oxlint's
+// no-unnecessary-condition does not see through a dot access (C2162).
+type MinimalUiLayer = {
+  panels?: { readonly mainContent?: { registry_key: string } }
+}
 
 /** Translates a scene's registry_key into its Activity Catalog friendly name. */
 export function friendlyActivityName(

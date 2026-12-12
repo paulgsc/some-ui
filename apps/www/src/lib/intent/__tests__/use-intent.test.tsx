@@ -147,7 +147,7 @@ describe("useIntent", () => {
 
   it("reset() returns a succeeded intent to idle", async () => {
     const wrapper = queryClientWrapper()
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const mutationFn = vi.fn(async (_input: string) => "done")
 
     const { result } = renderHook(
@@ -173,7 +173,7 @@ describe("useIntent", () => {
 
   it("exposes the presentation option unchanged, for the renderer to read", () => {
     const wrapper = queryClientWrapper()
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const mutationFn = vi.fn(async () => "done")
 
     const { result } = renderHook(
@@ -186,7 +186,7 @@ describe("useIntent", () => {
 
   it("does not expose a raw status or isPending - only `state`, `presentation` and an opaque `attempt` are on the result", () => {
     const wrapper = queryClientWrapper()
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const mutationFn = vi.fn(async () => "done")
 
     const { result } = renderHook(
@@ -207,7 +207,7 @@ describe("useIntent", () => {
   it("leaves the underlying mutation's own onMutate/onSuccess/onSettled behaviour untouched", async () => {
     const wrapper = queryClientWrapper()
     const calls: Array<string> = []
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const mutationFn = vi.fn(async (input: string) => `created:${input}`)
 
     const { result } = renderHook(
@@ -249,7 +249,7 @@ describe("useIntent", () => {
 
   it("thundering-herd guard: two start() calls in the same burst dispatch only once", async () => {
     const wrapper = queryClientWrapper()
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const mutationFn = vi.fn(async (input: string) => `created:${input}`)
 
     const { result } = renderHook(

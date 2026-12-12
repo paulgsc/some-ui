@@ -79,13 +79,13 @@ beforeEach(() => {
   // typings mark it as returning void but number.ts awaits the result, so the
   // mock must return a real Promise of per-frame results.
   vi.mocked(chrome.scripting.executeScript).mockImplementation(
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
+    // oxlint-disable-next-line typescript/no-misused-promises
     () => Promise.resolve(readyResult())
   )
 
   // tabs.discard resolves immediately, promise form only (see
   // discard-adapter.ts → discardOnce).
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
+  // oxlint-disable-next-line typescript/no-misused-promises
   vi.mocked(chrome.tabs.discard).mockImplementation((id?: number) =>
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     Promise.resolve({ id, discarded: true } as chrome.tabs.Tab)
@@ -102,7 +102,7 @@ function withTabs(...tabs: Array<chrome.tabs.Tab>): void {
 /** Make every collector probe answer {@link readyResult} with `over`. */
 function withMeta(over: Record<string, unknown>): void {
   vi.mocked(chrome.scripting.executeScript).mockImplementation(
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
+    // oxlint-disable-next-line typescript/no-misused-promises
     () => Promise.resolve(readyResult(over))
   )
 }
@@ -127,7 +127,7 @@ describe("number.check — auto-discard", () => {
       withTabs(...Array.from({ length: 8 }, (_, i) => makeTab({ id: 10 + i })))
 
       vi.mocked(chrome.scripting.executeScript).mockImplementation(
-        // eslint-disable-next-line @typescript-eslint/no-misused-promises
+        // oxlint-disable-next-line typescript/no-misused-promises
         (injection: { target?: { tabId?: number } }) =>
           injection.target?.tabId === 10
             ? new Promise(() => undefined)
@@ -205,7 +205,7 @@ describe("number.check — auto-discard", () => {
 
     withTabs(older, newer)
     vi.mocked(chrome.scripting.executeScript).mockImplementation(
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
+      // oxlint-disable-next-line typescript/no-misused-promises
       (opts: chrome.scripting.ScriptInjection<Array<unknown>, unknown>) => {
         const time =
           opts.target.tabId === 20 ? now - 30 * 60 * 1000 : now - 20 * 60 * 1000

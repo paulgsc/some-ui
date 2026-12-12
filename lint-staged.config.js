@@ -123,6 +123,12 @@ function buildTscCommands(files) {
 
 const config = {
   "**/*.{js,mjs,ts,tsx}": buildEslintCommands,
+  // The type-aware rules (C2160): one run from the root, where
+  // .oxlintrc.json sits; it finds each file's tsconfig itself and skips what
+  // the config ignores (`public/` included), even when handed the path.
+  "**/*.{ts,tsx,cts,mts}": [
+    "oxlint --type-aware --no-error-on-unmatched-pattern",
+  ],
   "**/*.{ts,tsx}": buildTscCommands,
   // Oxfmt skips what .oxfmtrc.jsonc ignores even when handed the path, and
   // the flag keeps a commit of only ignored files from failing.

@@ -1,8 +1,6 @@
 /**
  * Lint-time integration tests for typescript.config.ts, run with lintFiles()
- * on real fixture files: `projectService: true` needs files on disk under a
- * tsconfig, and lintText() with a virtual path throws or silently disables
- * type-aware rules.
+ * on real fixture files (gen-ts-lint-fixtures.ts says why they are files).
  *
  * Fixtures live in tests/lint-fixtures/generated/ and are committed;
  * regenerate after changing a snippet with

@@ -232,7 +232,7 @@ function settleAndReadPerPage(
     })
     // Reassigned inside `act`'s callback, which the linter's control-flow
     // analysis cannot see into, so it narrows `advanced` to `false`.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (!advanced) return { readings, converged: true }
     readings.push(read())
   }

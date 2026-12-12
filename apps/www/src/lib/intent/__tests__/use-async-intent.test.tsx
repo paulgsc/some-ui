@@ -103,7 +103,7 @@ describe("useAsyncIntent", () => {
   it("never rejects even when fn never throws - a resolving fn that returns void still reaches succeeded", async () => {
     // As in study-nudge-section.tsx, every branch resolves, so `failed` is
     // only a backstop.
-    // eslint-disable-next-line @typescript-eslint/require-await -- fn's contract is Promise<void>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- fn's contract is Promise<void>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const fn = vi.fn(async (_enabled: boolean) => undefined)
 
     const { result } = renderHook(() =>
@@ -120,7 +120,7 @@ describe("useAsyncIntent", () => {
   })
 
   it("thundering-herd guard: two start() calls in the same burst dispatch only once", async () => {
-    // eslint-disable-next-line @typescript-eslint/require-await -- fn's contract is Promise<string>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- fn's contract is Promise<string>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const fn = vi.fn(async (input: string) => `done:${input}`)
 
     const { result } = renderHook(() =>
@@ -194,7 +194,7 @@ describe("useAsyncIntent", () => {
   })
 
   it("reset() returns a succeeded intent to idle", async () => {
-    // eslint-disable-next-line @typescript-eslint/require-await -- fn's contract is Promise<string>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- fn's contract is Promise<string>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const fn = vi.fn(async (_input: string) => "done")
 
     const { result } = renderHook(() =>
@@ -220,7 +220,7 @@ describe("useAsyncIntent", () => {
     // `fn` must not be captured once (study-nudge-section.tsx's changing
     // `onChange`/`preferences`): the ref is kept current by an effect.
     let latest = "first"
-    // eslint-disable-next-line @typescript-eslint/require-await -- fn's contract is Promise<string>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- fn's contract is Promise<string>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const fn = vi.fn(async (_variables: undefined) => latest)
 
     const { result, rerender } = renderHook(() =>

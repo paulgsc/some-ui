@@ -92,6 +92,7 @@ Individual checks:
 | `typecheck`     | `tsc --noEmit`                                 |
 | `test`          | Vitest unit suite                              |
 | `lint:js`       | ESLint                                         |
+| `lint:typed`    | Oxlint's type-aware rules                      |
 | `check:headers` | MPL-2.0 headers present on ported files        |
 | `build:firefox` | Production Vite build → `dist/`                |
 | `lint:ext`      | `web-ext lint --source-dir dist --self-hosted` |

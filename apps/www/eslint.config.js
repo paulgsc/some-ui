@@ -219,26 +219,4 @@ export default defineConfig([
       ],
     },
   },
-
-  // `switch-exhaustiveness-check` fires on a `switch` over a union missing a
-  // case (a new `Intent` status outside `matchIntent`). A `default` must not
-  // count as covering every case: `switch-lint/require-fail-fast-default`
-  // already makes a `default` fail fast rather than absorb.
-  {
-    files: ["**/*.{ts,tsx}"],
-    // The tool-config globs typescript.config.ts excludes from type-aware
-    // parsing; a type-aware rule would fail on them.
-    ignores: [
-      "**/vitest.config.{ts,js}",
-      "**/vitest.config.*.{ts,js}",
-      "**/vite.config.{ts,js}",
-      "**/vite.config.*.{ts,js}",
-    ],
-    rules: {
-      "@typescript-eslint/switch-exhaustiveness-check": [
-        "error",
-        { considerDefaultExhaustiveForUnions: false },
-      ],
-    },
-  },
 ])

@@ -28,7 +28,7 @@ new package against these two rather than an arbitrary sibling.
   `dependencies`. Get this wrong and you get duplicate-React or
   duplicate-store bugs at the consumer, not at build time.
 - **Scripts** (names matter — see §4 on turbo): `build`,
-  `clean`, `clean:build`, `lint`, `lint:js`,
+  `clean`, `clean:build`, `lint`, `lint:js`, `lint:typed`,
   `typecheck`. Add `test` if the package ships tests. Formatting is the
   root's `pnpm format` (Oxfmt over the whole repo), not a package script.
 - **`sideEffects`:** `["*.css"]` if the package ships a stylesheet, `false`

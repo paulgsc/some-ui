@@ -12,8 +12,9 @@
     "clean": "rm -rf .turbo node_modules .eslintcache && pnpm clean:build",
     "clean:build": "rm -rf ./dist ./tsconfig.build.tsbuildinfo ./tsconfig.tsbuildinfo",
     "dev": "vite --configLoader runner",
-    "lint": "pnpm lint:js && pnpm typecheck",
+    "lint": "pnpm lint:js && pnpm lint:typed && pnpm typecheck",
     "lint:js": "NODE_OPTIONS='--max_old_space_size=4096' eslint \"**/*.{js,mjs,ts,tsx}\" --cache",
+    "lint:typed": "oxlint --type-aware -c ../../.oxlintrc.json",
     "package:source": "bash ../scripts/package-source.sh",
     "test": "vitest",
     "typecheck": "tsc --noEmit"
