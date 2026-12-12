@@ -211,6 +211,7 @@ export const DialSheet = ({
   }
 
   const pickTask = (task: Task): void => {
+    if (awayFromHome(task, homeNow)) return
     setCard(null)
     setBubble(false)
     dispatch({ type: "task", task, defaultStart: start, homeNow })

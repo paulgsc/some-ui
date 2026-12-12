@@ -101,7 +101,7 @@ describe("the dial", () => {
     expect(screen.queryByText(`${W.slide} ›`)).toBeNull()
   })
 
-  it("refuses a window away from home over a stretch home was sensed in (C2133)", () => {
+  it("warns of a window away from home over a stretch home was sensed in, and keeps it only when asked (C2133)", () => {
     render(
       <KeepSheet
         night="mochi-night"
@@ -117,6 +117,10 @@ describe("the dial", () => {
     expect(
       screen.getByRole("button", { name: W.agree }).hasAttribute("disabled")
     ).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: W.anyway }))
+    expect(
+      screen.getByRole("button", { name: W.agree }).hasAttribute("disabled")
+    ).toBe(false)
   })
 
   it("CLT6: a refusal keeps the window as it was, and says why", () => {

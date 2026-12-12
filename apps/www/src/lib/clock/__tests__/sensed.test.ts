@@ -10,6 +10,7 @@ import { fold } from "@/lib/clock/fold"
 import { clockRecords } from "@/lib/clock/records"
 import type { Sensing, SensingEvent } from "@/lib/clock/sensed"
 import {
+  HOME_NOW,
   homeAt,
   SENSED_GAP,
   sensedSpans,
@@ -70,26 +71,37 @@ describe("SH1: a stretch at home runs from its first answer to its last", () => 
     ).toEqual({ from: 600, until: 610 })
   })
 
-  it("settling again after the end moved keeps the stretch again, under the same start", () => {
+  it("putting the page away keeps it again only once its end moved an hour", () => {
+    const answers = [600, 615, 630, 645, 660, 675].map(answered)
     const { kept } = run([
-      answered(600),
-      answered(610),
+      answered(590),
       SETTLE,
-      answered(620),
+      ...answers,
+      SETTLE,
+      answered(690),
       SETTLE,
     ])
-    expect(kept).toEqual([
-      { from: 600, until: 610 },
-      { from: 600, until: 620 },
-    ])
+    expect(kept).toEqual([{ from: 590, until: 675 }])
   })
 
-  it("goes on from the stretch kept last", () => {
+  it("goes on from the stretch kept last, and keeps it whole when it ends", () => {
     const { kept } = run(
-      [answered(710), SETTLE],
+      [answered(710), SETTLE, answered(800)],
       sensingFrom({ from: 600, until: 700 })
     )
     expect(kept).toEqual([{ from: 600, until: 710 }])
+  })
+
+  it("is home now only on an answer this page heard, within two minutes", () => {
+    const { s } = run([answered(600), answered(610)])
+    expect(homeAt(s, 610 + HOME_NOW)).toBe(true)
+    expect(homeAt(s, 611 + HOME_NOW)).toBe(false)
+    expect(homeAt(s, 609)).toBe(true)
+    expect(homeAt(sensingFrom({ from: 600, until: 610 }), 611)).toBe(false)
+    expect(homeAt(FRESH, 600)).toBe(false)
+    expect(sensedSpans([{ from: 600, until: 605 }], s)).toEqual([
+      { from: 600, until: 610 },
+    ])
   })
 
   it("never keeps a stretch of no length or twice the same end, over every ordering", () => {
@@ -106,16 +118,6 @@ describe("SH1: a stretch at home runs from its first answer to its last", () => 
         new Set(kept.map((k) => `${String(k.from)} ${String(k.until)}`)).size
       ).toBe(kept.length)
     }
-  })
-
-  it("is at home within the gap of the last answer, never before it", () => {
-    const { s } = run([answered(600), answered(610)])
-    expect(homeAt(s, 610 + SENSED_GAP)).toBe(true)
-    expect(homeAt(s, 611 + SENSED_GAP)).toBe(false)
-    expect(homeAt(FRESH, 600)).toBe(false)
-    expect(sensedSpans([{ from: 600, until: 605 }], s)).toEqual([
-      { from: 600, until: 610 },
-    ])
   })
 })
 

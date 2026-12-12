@@ -101,6 +101,12 @@ export const KeepSheet = ({
   )
 }
 
+/** A time as the warning says it: with "yesterday" when it isn't today. */
+const whenOf = (m: Minute, today: number): string =>
+  dayOf(m) < today
+    ? `${CLOCK_WORDS.day.yesterday.toLowerCase()} ${hm(m)}`
+    : hm(m)
+
 const Draft = ({
   initialKeeping,
   sensed,
@@ -119,23 +125,26 @@ const Draft = ({
 }): JSX.Element => {
   const [draft, setDraft] = useState<Keeping>(initialKeeping)
   const [refused, setRefused] = useState<string | null>(null)
+  const [anyway, setAnyway] = useState(false)
   const end = draft.until ?? now
   const covered = meets(kept, draft.from, end)
   const takes = covered.filter(mayTake)
   const stays = covered.filter((k) => !mayTake(k))
   const after = takes.length === 0 ? null : startAfter(kept, draft.from, end)
   const today = dayOf(now)
-  // A window away from home over a stretch home was sensed in is a claim
-  // the phone knows is impossible (C2133).
+  // A window away from home over a stretch home was sensed in: the phone
+  // says when it was on home's network, and the owner may keep it anyway,
+  // since a short trip out between two answers falls inside a stretch (C2133).
   const atHome =
     placeOf(draft.task) === "home"
       ? undefined
       : sensed.find((s) => s.from < end && s.until > draft.from)
-  const valid =
-    atHome === undefined &&
+  const warned = atHome !== undefined && !anyway
+  const inside =
     inBounds(draft.from, now) &&
     (draft.until === undefined ||
       (draft.until > draft.from && inBounds(draft.until, now)))
+  const valid = inside && !warned
   return (
     <div className="space-y-4">
       {refused !== null && (
@@ -228,13 +237,27 @@ const Draft = ({
           )}
         </section>
       )}
-      <p className="text-muted-foreground min-h-10 text-sm">
-        {valid
-          ? null
-          : atHome === undefined
+      <div className="text-muted-foreground flex min-h-10 items-center justify-between gap-2 text-sm">
+        <span className="min-w-0">
+          {!inside
             ? W.invalid
-            : W.homeThen(hm(atHome.from), hm(atHome.until))}
-      </p>
+            : atHome === undefined || anyway
+              ? null
+              : W.homeThen(
+                  whenOf(atHome.from, today),
+                  whenOf(atHome.until, today)
+                )}
+        </span>
+        {inside && warned && (
+          <Button
+            variant="ghost"
+            className="h-10 shrink-0"
+            onClick={() => setAnyway(true)}
+          >
+            {W.anyway}
+          </Button>
+        )}
+      </div>
       <div className="flex gap-2">
         <Button
           variant="outline"
