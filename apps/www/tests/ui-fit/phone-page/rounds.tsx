@@ -139,7 +139,7 @@ function rustPorts(refine: boolean): {
 
 /** Rust Rounds over its ports, made once for the page's life. */
 const RustFixture = ({ refine }: { refine: boolean }): JSX.Element => {
-  // eslint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as the app's is
+  // oxlint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as the app's is
   const [{ ports, actions }] = useState(() => rustPorts(refine))
   useFitActions(actions)
   return <RustRounds ports={ports} />

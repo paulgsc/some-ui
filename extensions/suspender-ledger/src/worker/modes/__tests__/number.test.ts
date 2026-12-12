@@ -87,7 +87,7 @@ beforeEach(() => {
   // discard-adapter.ts → discardOnce).
   // oxlint-disable-next-line typescript/no-misused-promises
   vi.mocked(chrome.tabs.discard).mockImplementation((id?: number) =>
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     Promise.resolve({ id, discarded: true } as chrome.tabs.Tab)
   )
 })

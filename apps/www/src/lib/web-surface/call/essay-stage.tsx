@@ -688,7 +688,7 @@ const Screen = ({
                     {row.name}
                   </th>
                   {row.cells.map((cell, i) => (
-                    // eslint-disable-next-line react/no-array-index-key
+                    // oxlint-disable-next-line react/no-array-index-key
                     <Cell key={i} cell={cell} />
                   ))}
                 </tr>

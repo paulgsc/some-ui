@@ -20,7 +20,7 @@
 import type { Node, TSType } from "oxc-parser"
 
 import type { CountedCheck } from "./site-count.ts"
-import { forEachChild, parseSource } from "./site-count.ts"
+import { forEachChild, parseSource } from "./syntax.ts"
 
 const ALLOWLIST_FILE = "scripts/listener-sets.allowlist"
 

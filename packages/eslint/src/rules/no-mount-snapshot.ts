@@ -1,10 +1,10 @@
-import type { Rule, Scope } from "eslint"
+import type { Rule, Scope } from "./rule-api.js"
 
 import { hookName, within } from "./react-hook-ast.js"
 
 // ESTree shapes aren't narrowed cleanly by @types/eslint's Node union.
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */
+/* oxlint-disable typescript/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */
 
 /**
  * A React component or hook that seeds `useState`/`useReducer` from one of

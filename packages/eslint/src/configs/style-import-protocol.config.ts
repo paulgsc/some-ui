@@ -1,4 +1,4 @@
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 
 import { parentRelativeImportPattern } from "./base.config.js"
 
@@ -36,13 +36,13 @@ export const compiledPackageStyleImportBanPattern = {
  * reachable. `uiRecommended` gets the same pattern through
  * theme-protocol.config.ts's own `no-restricted-imports` array instead of
  * this file's default export, because that file already owns the winning
- * declaration for packages/ui/* - flat config replaces (never merges) a
+ * declaration for packages/ui/* - a later block replaces (never merges) a
  * rule's value at the most specific matching config, so every override has
  * to restate the full pattern list rather than layering this file on top of
  * it (same convention documented on `parentRelativeImportPattern` and
  * `themeProviderBanPattern`).
  */
-export default defineConfig([
+const styleImportProtocolConfig: Preset = [
   {
     files: ["**/*.{ts,tsx}"],
     rules: {
@@ -57,4 +57,6 @@ export default defineConfig([
       ],
     },
   },
-])
+]
+
+export default styleImportProtocolConfig

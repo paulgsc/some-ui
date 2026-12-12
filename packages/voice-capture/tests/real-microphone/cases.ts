@@ -132,7 +132,7 @@ export type CaseRun = {
 }
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- augmenting `Window` needs an interface
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- augmenting `Window` needs an interface
   interface Window {
     /** Set by `page.ts`: plays the case named on both microphones. */
     playTakeCase?: (name: string) => Promise<CaseRun>

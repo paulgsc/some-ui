@@ -148,7 +148,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         join(outDir, `${stemFor(variant, template)}.pdf`),
         label
       )
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.log(
         `[resume] layout check passed: ${label} (${checked} adjacent line pairs)`
       )

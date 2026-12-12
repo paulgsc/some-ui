@@ -92,7 +92,7 @@ async function sendToTab<T>(tabId: number, msg: object): Promise<T | null> {
     return await browser.tabs.sendMessage(tabId, msg)
   } catch (err) {
     // Handles 'Could not establish connection' (tab closed or no listener)
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.error(err)
     return null
   }
@@ -133,7 +133,7 @@ function startPolling(): void {
   // and nulls the handle, and startPolling() is a no-op while one is live.
   // A background worker has no visibility to gate on; its lifetime is the
   // worker's.
-  // eslint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
+  // oxlint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
   pollTimer = setInterval(() => {
     void poll()
   }, POLL_INTERVAL_MS)
@@ -171,7 +171,7 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "ytmo:set-enabled") {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     enabled = msg.payload as boolean
     if (enabled) startPolling()
     else {

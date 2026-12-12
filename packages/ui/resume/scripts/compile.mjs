@@ -52,7 +52,7 @@ function renderAll(typstBin, fontPath) {
   for (const template of templates) {
     for (const variant of variants) {
       const stem = stemFor(variant, template)
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.log(`[resume] compiling ${variant} / ${template}...`)
       for (const format of ["pdf", "svg"]) {
         const result = spawnSync(
@@ -97,7 +97,7 @@ function verify() {
       "cannot read the rendered PDFs back. Install poppler-utils or set " +
       "PDFTOTEXT_BIN to a compatible executable."
     if (process.env["CI"]) throw new Error(message)
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.warn(
       `[resume] WARNING: ${message} Skipping ${EXTRACTOR_CHECKS.join(" and ")} ` +
         "for this local build; CI still runs them."
@@ -152,7 +152,7 @@ async function verifyPii(typstBin, fontPath, { extractor }) {
       if (!extractor) continue
       assertAtsText(result.pdf, { variant, template, pii, transcriptDir: null })
       checkDocument(result.pdf, label)
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.log(`[resume] ATS and layout checks passed: ${label}`)
     }
   }
@@ -181,7 +181,7 @@ async function main() {
   mkdirSync(outDir, { recursive: true })
 
   if (watch) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log("[resume] watching the backend/rail PDF and SVG composition...")
     const watchers = ["pdf", "svg"].map((format) =>
       spawn(
@@ -218,7 +218,7 @@ async function main() {
     await verifyPii(typstBin, fontPath, verify())
   } catch (err) {
     rmSync(outDir, { recursive: true, force: true })
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.error(
       "[resume] removed documents/ so no unverified artifacts are left behind"
     )
@@ -250,7 +250,7 @@ main().catch((err) => {
   // the actionable reason (an untrusted proxy CA, DNS) only on `err.cause`.
 
   const cause = err.cause?.message ?? err.cause
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(`[resume] ${err.message}${cause ? `: ${cause}` : ""}`)
   process.exitCode = 1
 })

@@ -593,6 +593,7 @@ export const DeviceMyData = (): JSX.Element => {
   const state = useMyData(null)
   return (
     <MyDataOverview
+      // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
       overview={overviewOf(state.home, state.phone?.notes ?? [], new Date())}
       record={state.home.kind === "read" ? state.home.record : undefined}
       unread={state.phone?.unread ?? null}
@@ -659,6 +660,7 @@ const KindList = ({
     state.of,
     state.home,
     state.phone?.notes ?? [],
+    // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
     new Date()
   )
   const unread =

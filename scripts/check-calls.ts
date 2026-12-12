@@ -13,18 +13,18 @@
 // stripping, with no install (see scripts/check-test-layout.ts).
 
 // Relative imports on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   callsAtCommit,
   callsInTree,
 } from "../packages/eslint/src/calls-record.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   CALLS_DIR,
   describeCallsFinding,
   ratchetCalls,
 } from "../packages/eslint/src/calls.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { repoRoot, resolveBaseRef } from "../packages/eslint/src/git-tree.ts"
 
 function fail(lines: ReadonlyArray<string>): void {

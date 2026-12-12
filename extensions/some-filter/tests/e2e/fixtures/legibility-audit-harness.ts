@@ -26,14 +26,14 @@ type LegibilityAuditWindowApi = {
 declare global {
   // `interface`, not `type`: augmenting the existing global `Window`
   // interface via declaration merging requires it — `type` cannot merge.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+  // oxlint-disable-next-line typescript/consistent-type-definitions
   interface Window {
     [LEGIBILITY_AUDIT_GLOBAL]?: LegibilityAuditWindowApi
   }
 }
 
 export const legibilityAuditTest = base.extend<{ scriptContent: string }>({
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern
   scriptContent: async ({}, use) => {
     await use(await legibilityAuditScript())
   },

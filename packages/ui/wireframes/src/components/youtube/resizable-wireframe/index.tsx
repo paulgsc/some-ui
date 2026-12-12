@@ -88,7 +88,7 @@ export const OrchestratedYouTubeViewport = <K extends string>({
       if (!scene.ui) continue
 
       scene.ui.forEach((layout, layoutIndex) => {
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        // oxlint-disable-next-line typescript/consistent-type-assertions
         for (const [region, panel] of Object.entries(
           layout.panels ?? {}
         ) as Array<[SlotId, { registry_key: K; props?: unknown }]>) {
@@ -96,7 +96,7 @@ export const OrchestratedYouTubeViewport = <K extends string>({
             renderRegistryComponent(
               componentRegistry,
               panel.registry_key,
-              // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- scene props are typed unknown; spreading is safe regardless of shape
+              // oxlint-disable-next-line typescript/consistent-type-assertions -- scene props are typed unknown; spreading is safe regardless of shape
               (panel.props as Record<string, unknown> | undefined) ?? {},
               {
                 enhanceComponent: withFocus(region),
@@ -111,7 +111,7 @@ export const OrchestratedYouTubeViewport = <K extends string>({
       })
     }
 
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     return Object.fromEntries(
       Object.entries(panels).map(([k, entries]) => [
         k,
@@ -158,7 +158,7 @@ export const OrchestratedYouTubeViewport = <K extends string>({
 
   const renderLeaf = useMemo(
     () =>
-      // eslint-disable-next-line react/no-unstable-nested-components, react/display-name
+      // oxlint-disable-next-line react/no-unstable-nested-components, react/display-name
       (id: SlotId): ReactNode => {
         if (typeof mergedPanels[id] !== "function")
           return (

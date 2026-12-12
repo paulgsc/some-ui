@@ -3,27 +3,22 @@
  * (these rules are syntactic: no TypeScript language service needed).
  */
 
-import {
-  extensionCharterPlugin,
-  default as extensionsCharterConfig,
-} from "@eslint/configs/extensions-charter.config.js"
+import { default as extensionsCharterConfig } from "@eslint/configs/extensions-charter.config.js"
 import extensionsSecurityConfig from "@eslint/configs/extensions-security.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, it } from "vitest"
 
-import type { SnippetCase } from "./helpers/eslint-resolver.js"
+import type { RuleEntry, SnippetCase } from "./helpers/oxlint.js"
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   expectSnippet,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TS_FILE = "src/content.ts"
 
-const SYNTAX = "no-restricted-syntax"
+const SYNTAX = "restricted/syntax"
 
 // These snippets are parsed as JavaScript. One that doesn't parse runs no
 // rule, so "does NOT fire" would pass having checked nothing.
@@ -168,28 +163,24 @@ describe("lint: extension-security", () => {
 
 // ── extension-charter (#285-#288) ─────────────────────────────────────────
 
-function charterConfig(
-  rule: string,
-  entry: Linter.RuleEntry = "error"
-): Array<Linter.Config> {
-  return defineConfig([
+function charterConfig(rule: string, entry: RuleEntry = "error"): Preset {
+  return [
     {
       files: ["**/*.{js,ts}"],
-      plugins: { "extension-charter": extensionCharterPlugin },
       rules: { [`extension-charter/${rule}`]: entry },
     },
-  ])
+  ]
 }
 
 const NAMESPACE = "extension-charter/no-unprefixed-namespace"
-const boyoNamespace = (allowlist: Array<string> = []): Array<Linter.Config> =>
+const boyoNamespace = (allowlist: Array<string> = []): Preset =>
   charterConfig("no-unprefixed-namespace", [
     "error",
     { prefix: "boyo-", allowlist },
   ])
 
 describe("lint: charter — no-unprefixed-namespace", () => {
-  it.each<[string, Array<Linter.Config>, string, boolean]>([
+  it.each<[string, Preset, string, boolean]>([
     [
       "fires when classList.add uses an unprefixed class",
       boyoNamespace(),
@@ -511,16 +502,18 @@ describe("lint: extension-charter — require-lifetime-comment (L3)", () => {
 
   it("fires on an exemption with no Lifetime: line directly above it", async () => {
     for (const code of [
-      `// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
-      `// polls the page\n// eslint-disable-next-line ${NAMED} -- see above\nsetInterval(f, 1000)`,
+      `// oxlint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
+      `// polls the page\n// oxlint-disable-next-line ${NAMED} -- see above\nsetInterval(f, 1000)`,
       // A code line breaks the block.
-      `// Lifetime: cleared by stop()\nconst x = 1\n// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
+      `// Lifetime: cleared by stop()\nconst x = 1\n// oxlint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
       // A blank line breaks it too.
-      `// Lifetime: cleared by stop()\n\n// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
+      `// Lifetime: cleared by stop()\n\n// oxlint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
       // The word must open the line.
-      `// No Lifetime: here\n// eslint-disable-next-line ${SCOPED}\ndocument.addEventListener("x", f)`,
-      `document.addEventListener("x", f) // eslint-disable-line ${SCOPED}`,
-      `/* eslint-disable ${NAMED}, no-console */\nsetInterval(f, 1000)`,
+      `// No Lifetime: here\n// oxlint-disable-next-line ${SCOPED}\ndocument.addEventListener("x", f)`,
+      `document.addEventListener("x", f) // oxlint-disable-line ${SCOPED}`,
+      `/* oxlint-disable ${NAMED}, no-console */\nsetInterval(f, 1000)`,
+      // The spelling Oxlint also honours exempts as surely.
+      `// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
     ]) {
       const msgs = await lintSnippet(extensionsCharterConfig, code, TS_FILE)
       expectMessageForRule(msgs, RULE, code)
@@ -529,12 +522,13 @@ describe("lint: extension-charter — require-lifetime-comment (L3)", () => {
 
   it("does NOT fire when the block above names the lifetime", async () => {
     for (const code of [
-      `// Lifetime: cleared by stop().\n// eslint-disable-next-line ${NAMED} -- lifetime stated above\nsetInterval(f, 1000)`,
+      `// Lifetime: cleared by stop().\n// oxlint-disable-next-line ${NAMED} -- lifetime stated above\nsetInterval(f, 1000)`,
+      `// Lifetime: cleared by stop().\n// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
       // Anywhere in the unbroken block, empty comment lines included.
-      `function f() {\n  // Lifetime: the page's; it only records a time.\n  //\n  // More on why.\n  // eslint-disable-next-line ${SCOPED}\n  document.addEventListener("x", g)\n}`,
-      `// Lifetime: the page's.\ndocument.addEventListener("x", f) // eslint-disable-line ${SCOPED}`,
+      `function f() {\n  // Lifetime: the page's; it only records a time.\n  //\n  // More on why.\n  // oxlint-disable-next-line ${SCOPED}\n  document.addEventListener("x", g)\n}`,
+      `// Lifetime: the page's.\ndocument.addEventListener("x", f) // oxlint-disable-line ${SCOPED}`,
       // Directives for other rules are not its business.
-      `// eslint-disable-next-line no-console\nconsole.log(1)`,
+      `// oxlint-disable-next-line no-console\nconsole.log(1)`,
     ]) {
       const msgs = await lintSnippet(extensionsCharterConfig, code, TS_FILE)
       expectQuiet(msgs, code)
@@ -547,10 +541,10 @@ describe("lint: extension-charter — require-lifetime-comment (L3)", () => {
 
 describe("lint: extension-charter — no-direct-page-showing (L6)", () => {
   const RULE = "extension-charter/no-direct-page-showing"
-  const adopted = defineConfig([
+  const adopted: Preset = [
     ...extensionsCharterConfig,
     { rules: { [RULE]: "error" } },
-  ])
+  ]
 
   it("is off in the shared config", async () => {
     const code = `if (document.hidden) stop()`
@@ -591,10 +585,10 @@ describe("lint: extension-charter — no-direct-page-showing (L6)", () => {
 
 describe("lint: extension-charter — no-playback-polling (LP1)", () => {
   const RULE = "extension-charter/no-playback-polling"
-  const adopted = defineConfig([
+  const adopted: Preset = [
     ...extensionsCharterConfig,
     { rules: { [RULE]: "error" } },
-  ])
+  ]
 
   it("is off in the shared config", async () => {
     const code = `life.interval(() => read(), 1000)`
@@ -643,10 +637,7 @@ describe("lint: extension-charter — no-playback-polling (LP1)", () => {
   })
 
   it("does NOT fire on a type or a quoted field in one", async () => {
-    const typed = defineConfig([
-      ...adopted,
-      { files: ["**/*.ts"], languageOptions: { parser: typescriptParser } },
-    ])
+    const typed: Preset = [...adopted]
     for (const code of [
       `type Field = "progress"`,
       `interface Entry { "progress": number }`,
@@ -662,18 +653,15 @@ describe("lint: extension-charter — no-playback-polling (LP1)", () => {
 
 describe("lint: extension-charter — message-sent-only-through (LP2)", () => {
   const RULE = "extension-charter/message-sent-only-through"
-  const adopted = defineConfig([
+  const adopted: Preset = [
     ...extensionsCharterConfig,
     {
       rules: {
         [RULE]: ["error", { type: "LIVE_PLAYBACK", through: "livePublisher" }],
       },
     },
-  ])
-  const typed = defineConfig([
-    ...adopted,
-    { files: ["**/*.ts"], languageOptions: { parser: typescriptParser } },
-  ])
+  ]
+  const typed: Preset = [...adopted]
 
   it("is off in the shared config", async () => {
     const code = `broadcast({ type: "LIVE_PLAYBACK", live })`

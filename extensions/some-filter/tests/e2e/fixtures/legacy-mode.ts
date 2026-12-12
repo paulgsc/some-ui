@@ -35,19 +35,19 @@ export async function enterLegacyMode(
   // module graph, so the raw (Chromium-only) chrome.* API is the tool.
   await sw.evaluate(
     async ({ urlSubstring, config }) => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       const tabs = await chrome.tabs.query({})
       const target = tabs.find((t) => t.url?.includes(urlSubstring))
       if (target?.id === undefined) {
         throw new Error(`no open tab matching "${urlSubstring}"`)
       }
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       await chrome.storage.local.set({
         filteredTabIds: [target.id],
         tabStates: { [target.id]: "legacy" },
         filterConfig: config,
       })
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       await chrome.tabs.sendMessage(target.id, {
         type: "TOGGLE_FILTER",
         enabled: true,

@@ -56,7 +56,7 @@ export class Disposables {
   interval(callback: () => void, ms: number): void {
     if (this.disposed) return
     // Lifetime: this Disposables — cleared by dispose(), and by nothing else.
-    // eslint-disable-next-line extension-charter/require-named-lifetime -- lifetime is this object; see above
+    // oxlint-disable-next-line extension-charter/require-named-lifetime -- lifetime is this object; see above
     const id = setInterval(callback, ms)
     this.add(() => clearInterval(id))
   }
@@ -99,7 +99,7 @@ export class Disposables {
       if (this.disposed) return
       // Lifetime: this Disposables — the pending frame is cancelled by
       // dispose(), which ends the loop.
-      // eslint-disable-next-line extension-charter/require-scoped-lifetime -- lifetime is this object; see above
+      // oxlint-disable-next-line extension-charter/require-scoped-lifetime -- lifetime is this object; see above
       id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
@@ -137,7 +137,7 @@ function runSafely(disposer: Disposer): void {
     disposer()
   } catch (err) {
     // A failing disposer must not strand the ones after it.
-    // eslint-disable-next-line no-console -- disposal has no caller to return to
+    // oxlint-disable-next-line no-console -- disposal has no caller to return to
     console.error("[Disposables] disposer failed:", err)
   }
 }

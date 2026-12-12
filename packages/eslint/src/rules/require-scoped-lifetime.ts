@@ -1,5 +1,5 @@
-import type { Rule, Scope } from "eslint"
 import type * as ESTree from "estree"
+import type { Rule, Scope } from "./rule-api.js"
 
 /**
  * Receivers whose listeners live as long as the page, whatever added them.

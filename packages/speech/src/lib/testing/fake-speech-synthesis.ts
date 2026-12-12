@@ -121,12 +121,12 @@ export function createFakeSpeechSynthesis(
       onerror: null,
       onboundary: null,
     }
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a fake utterance: the adapter sets the handlers and reads nothing else off it
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- a fake utterance: the adapter sets the handlers and reads nothing else off it
     return utterance as unknown as SpeechSynthesisUtterance
   }
 
   return {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- ditto: the slice of SpeechSynthesis the adapter calls, nothing more
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- ditto: the slice of SpeechSynthesis the adapter calls, nothing more
     synthesis: controls as unknown as SpeechSynthesis,
     controls,
     utteranceFactory,

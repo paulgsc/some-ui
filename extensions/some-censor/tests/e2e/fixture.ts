@@ -66,11 +66,11 @@ type BoyoDebug = {
 // ── Polling helpers ───────────────────────────────────────────────────────────
 
 async function readDebug(page: Page): Promise<BoyoDebug | null> {
-  /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
+  /* oxlint-disable typescript/no-explicit-any, typescript/consistent-type-assertions */
   return page.evaluate(
     () => ((window as any).__BOYO_DEBUG__ as BoyoDebug | undefined) ?? null
   )
-  /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
+  /* oxlint-enable typescript/no-explicit-any, typescript/consistent-type-assertions */
 }
 
 async function pollDebug(
@@ -131,7 +131,7 @@ type BoyoFixtures = {
 // ── Test fixture ──────────────────────────────────────────────────────────────
 
 export const test = base.extend<BoyoFixtures & { page: Page }>({
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern
   context: async ({}, use) => {
     const executablePath = process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"]
     if (!executablePath) {
@@ -161,7 +161,7 @@ export const test = base.extend<BoyoFixtures & { page: Page }>({
     })
 
     await context.addInitScript(
-      /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
+      /* oxlint-disable typescript/no-explicit-any, typescript/consistent-type-assertions */
       () => {
         document.addEventListener("boyo:debug-update", (e: any) => {
           window.__BOYO_DEBUG__ = JSON.parse(
@@ -169,14 +169,14 @@ export const test = base.extend<BoyoFixtures & { page: Page }>({
           ) as typeof window.__BOYO_DEBUG__
         })
       }
-      /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
+      /* oxlint-enable typescript/no-explicit-any, typescript/consistent-type-assertions */
     )
 
     // The profile outlives a test, and so would a setting one test changed.
     const worker = await extensionWorker(context)
     await worker.evaluate(
       (keys) =>
-        // eslint-disable-next-line no-restricted-globals -- Chromium's worker has no `browser`
+        // oxlint-disable-next-line no-restricted-globals -- Chromium's worker has no `browser`
         chrome.storage.local.remove(keys),
       [SETTINGS_KEY, BOUNDARY_CHANGES_KEY, CHOICE_CHANGES_KEY]
     )
@@ -210,9 +210,9 @@ export const test = base.extend<BoyoFixtures & { page: Page }>({
         method: string,
         ...args: Array<unknown>
       ): Promise<T> {
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        // oxlint-disable-next-line typescript/consistent-type-assertions
         return page.evaluate(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions
+          // oxlint-disable-next-line typescript/no-explicit-any, typescript/consistent-type-assertions
           ([m, a]): unknown => (window as any).__FIXTURE__[m](...a),
           [method, args] as const
         ) as Promise<T>
@@ -225,7 +225,7 @@ export const test = base.extend<BoyoFixtures & { page: Page }>({
         )
         await worker.evaluate(
           ([key, value]) =>
-            // eslint-disable-next-line no-restricted-globals -- Chromium's worker has no `browser`
+            // oxlint-disable-next-line no-restricted-globals -- Chromium's worker has no `browser`
             chrome.storage.local.set({ [key]: value }),
           [SETTINGS_KEY, write[SETTINGS_KEY]] as const
         )

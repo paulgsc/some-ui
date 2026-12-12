@@ -836,13 +836,13 @@ const Screen = (
 const noFlow = (): (() => void) => () => undefined
 
 const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime, and the week and takes it runs on, are made once per mount, as the idea bundle's are */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime, and the week and takes it runs on, are made once per mount, as the idea bundle's are */
   const [{ week, desk, held }] = useState(() => ({
     week: createRustWeek(ports),
     desk: ports.takes,
     held: ports.week,
   }))
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => week.attach(), [week])
   const state = useSyncExternalStore(
     week.bundle.subscribe,

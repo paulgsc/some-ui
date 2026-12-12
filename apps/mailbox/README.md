@@ -1120,11 +1120,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   the rule below cannot see (reassigning its parameter before the call, or a second function
   named `report`); that removes `.dev.vars` from this workspace's `.gitignore`, or deletes or
   moves that file; or that turns `log-guard/console-reports-message-only` off or narrows it, in
-  this workspace's `eslint.config.js` or in `logGuardConfig`
+  this workspace's `oxlint.config.ts` or in `logGuardConfig`
   (`packages/eslint/src/configs/log-guard.config.ts`).
 - _Scope:_ `apps/mailbox`.
 - _Why not enforced:_ the logging half is a lint rule. `log-guard/console-reports-message-only`
-  (`logGuardConfig` in `@some-ui/eslint-kit`, on in this workspace's `eslint.config.js`) fails any
+  (`logGuardConfig` in `@some-ui/eslint-kit`, on in this workspace's `oxlint.config.ts`) fails any
   use of `console`, bare or read or destructured from `globalThis`, outside a function named
   `report`, and any argument of its call other than a string or the error's `message`;
   `no-console` still asks for a visible disable at the call. What stays a reading: whether a
@@ -1234,7 +1234,7 @@ the bell rings no one and the poll carries everything, as before.
 ## Working on it
 
 ```sh
-pnpm --filter @some-ui/mailbox lint        # eslint, tsc
+pnpm --filter @some-ui/mailbox lint        # oxlint, tsc
 pnpm --filter @some-ui/mailbox test
 pnpm --filter @some-ui/mailbox knip
 pnpm --filter @some-ui/mailbox deploy:dry  # bundles the Worker; needs no account

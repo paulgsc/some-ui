@@ -138,7 +138,7 @@ function isElementNode(node: Node): node is Element {
 // namespaceURI getter returns verbatim, never a resource this extension
 // (or anything else) fetches; the http:// scheme here is part of the
 // spec's own literal string, not a network address to secure.
-// eslint-disable-next-line no-restricted-syntax
+// oxlint-disable-next-line restricted/syntax
 const XHTML_NS = "http://www.w3.org/1999/xhtml"
 
 export function isHTMLElementNode(node: Node): node is HTMLElement {

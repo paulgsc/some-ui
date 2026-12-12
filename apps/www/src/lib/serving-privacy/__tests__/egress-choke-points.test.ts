@@ -6,9 +6,9 @@
  *   call passes `PUBLIC_READ`; one that forgets sends the session cookie with
  *   a lesson request, and nothing fails.
  * - **LA1: nothing but the choke points names a network global.** The lint
- *   rule in `apps/www/eslint.config.js` restricts `fetch`, `XMLHttpRequest`,
+ *   rule in `apps/www/oxlint.config.ts` restricts `fetch`, `XMLHttpRequest`,
  *   `WebSocket`, `EventSource` and `navigator.sendBeacon`; this also pins the
- *   files that `eslint-disable` it, and the config's exemption list.
+ *   files that `oxlint-disable` it, and the config's exemption list.
  *
  * - **LA8: the phone reaches its home server through one module, and one
  *   block.** Native HTTP (`CapacitorHttp`) is not a browser global, so
@@ -93,7 +93,7 @@ import {
   lineOf,
   parseSource,
   stringText,
-} from "@some-ui/vite-config/vitest/syntax"
+} from "@some-ui/eslint-kit/syntax"
 import type {
   ExportAllDeclaration,
   ExportNamedDeclaration,
@@ -729,12 +729,12 @@ const NETWORK_GLOBALS = new Set([
   "EventSource",
 ])
 
-/** Every `eslint-disable` naming a restricted-network rule, with its line. */
+/** Every `oxlint-disable` (or `eslint-disable`, which Oxlint also honours) naming a restricted-network rule, with its line. */
 function networkLintDisables(path: string, text: string): Array<string> {
   const problems: Array<string> = []
   text.split("\n").forEach((line, i) => {
     if (
-      /eslint-disable/.test(line) &&
+      /(?:ox|es)lint-disable/.test(line) &&
       /no-restricted-(globals|properties)/.test(line)
     ) {
       problems.push(
@@ -846,7 +846,7 @@ describe("LA1: only the choke points name a network global", () => {
     expect(problems).toEqual([])
   })
 
-  it("has no eslint-disable for the network-global rules", () => {
+  it("has no oxlint-disable for the network-global rules", () => {
     const problems = sourceFiles()
       .filter((f) => !isTestFile(f))
       .flatMap((f) =>
@@ -855,8 +855,8 @@ describe("LA1: only the choke points name a network global", () => {
     expect(problems).toEqual([])
   })
 
-  it("keeps the exemption list in eslint.config.js to the same files", () => {
-    const config = readFileSync(join(SRC, "../eslint.config.js"), "utf8")
+  it("keeps the exemption list in oxlint.config.ts to the same files", () => {
+    const config = readFileSync(join(SRC, "../oxlint.config.ts"), "utf8")
     // The `files` of every block that turns either network rule off.
     const blocks = [
       ...config.matchAll(/"no-restricted-(globals|properties)": "off"/g),
@@ -1495,15 +1495,15 @@ describe("the checks themselves", () => {
     ).toEqual([ROUTINE_SENDS[0], ['"PUT"', "path", "body"]])
   })
 
-  it("flags an eslint-disable of the rule and nothing else", () => {
+  it("flags an oxlint-disable of the rule and nothing else", () => {
     expect(
       networkLintDisables(
         "x.ts",
-        "// eslint-disable-next-line no-restricted-globals\nfetch(x)"
+        "// oxlint-disable-next-line no-restricted-globals\nfetch(x)"
       )
     ).toHaveLength(1)
     expect(
-      networkLintDisables("x.ts", "// eslint-disable-next-line no-console")
+      networkLintDisables("x.ts", "// oxlint-disable-next-line no-console")
     ).toEqual([])
   })
 })

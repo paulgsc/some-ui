@@ -52,12 +52,9 @@ import {
   assertNever,
   describeCountViolation,
   findCountViolations,
-  forEachChild,
-  parseSource,
   PROMISE_CHAIN,
-  stringText,
-  unwrap,
 } from "./site-count.ts"
+import { forEachChild, parseSource, stringText, unwrap } from "./syntax.ts"
 
 const ALLOWLIST_FILE = "scripts/foreign-boundary.allowlist"
 

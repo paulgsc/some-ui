@@ -90,7 +90,7 @@ const Ticked = ({ text }: { text: string }): JSX.Element => (
   <>
     {tickedRuns(text).map((run, at) =>
       run.ticked ? (
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <code key={at} className="font-mono text-[0.9em]">
           {run.text.slice(1, -1)}
         </code>
@@ -432,7 +432,7 @@ function forkPickAt(
   view: FlowState,
   flow: FlowRuntime
 ): (n: number) => ReactNode {
-  return function forkPick(n: number): ReactNode {
+  return (n: number): ReactNode => {
     const fork = ticket.forks[n - 1]
     if (fork === undefined || fork.options.length === 0) return null
     return (

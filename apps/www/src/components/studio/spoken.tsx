@@ -215,7 +215,7 @@ const SpokenPartsBody = ({
         {card.parts.map((part, n) => {
           const pick = part.using === null ? -1 : part.takes.indexOf(part.using)
           return (
-            // eslint-disable-next-line react/no-array-index-key -- a part has no id but its place in the card, which never changes
+            // oxlint-disable-next-line react/no-array-index-key -- a part has no id but its place in the card, which never changes
             <li key={n}>
               <CardRoute
                 to="/journal/spoken/$card/$part"

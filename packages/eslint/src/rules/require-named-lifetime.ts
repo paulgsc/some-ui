@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 /**
  * Resources whose cost is *standing* — they keep running after the call

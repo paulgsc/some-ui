@@ -21,7 +21,7 @@ function beforeLoad(
   route: { options: { beforeLoad?: unknown } },
   href: string
 ): unknown {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the guards read only `location`, as `__root.test.ts` does
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the guards read only `location`, as `__root.test.ts` does
   const run = route.options.beforeLoad as BeforeLoadUnderTest
   return run({ location: { pathname: href, href } })
 }

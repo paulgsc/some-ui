@@ -37,7 +37,7 @@ const resumeEntry = join(
     .module
 )
 if (!existsSync(resumeEntry)) {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(
     "[www] @some-ui/resume is not built - its module entry " +
       `${resumeEntry} does not exist, and /resume imports it. Build it ` +
@@ -60,7 +60,7 @@ function syncResumePdfs() {
     for (const file of expected) {
       copyFileSync(join(resumeDir, file), join(publicDir, file))
     }
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(
       `[www] synced ${expected.length} résumé PDF(s) from @some-ui/resume`
     )
@@ -83,7 +83,7 @@ function syncResumePdfs() {
       )
     }
 
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.warn(
       `\n[www] ${detail} - the /resume route's download and desktop preview ` +
         "will 404 until they exist. Build the source package first:\n" +

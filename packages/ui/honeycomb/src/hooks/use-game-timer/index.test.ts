@@ -60,7 +60,7 @@ type MockGameTimerProps = {
 
 /** `WasmGameBridge` has private fields, so a mock needs this one cast. */
 function asGameTimerProps(props: MockGameTimerProps): UseGameTimerProps {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see comment above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see comment above
   return props as UseGameTimerProps
 }
 

@@ -36,7 +36,7 @@ type CSPProbeResult = {
 }
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- TS global augmentation requires `interface`, not `type`
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- TS global augmentation requires `interface`, not `type`
   interface Window {
     __cspProbeResult?: CSPProbeResult
   }

@@ -13,14 +13,14 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 // A relative import on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   readFilesAt,
   repoRoot,
   resolveBaseRef,
   worktreeFiles,
 } from "../packages/eslint/src/git-tree.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   describePolicyViolation,
   findDebtViolations,

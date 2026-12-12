@@ -8,7 +8,7 @@
 export const SHA256_HEX = /^[0-9a-f]{64}$/
 /** A git commit: its 40 lower-case hex digits. */
 export const COMMIT = /^[0-9a-f]{40}$/
-// eslint-disable-next-line no-control-regex -- the point is to find control characters
+// oxlint-disable-next-line no-control-regex -- the point is to find control characters
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
 /** A line or paragraph separator: text with one runs over more than one line. */
 export const LINE_BREAK = /[\u2028\u2029]/
@@ -122,7 +122,7 @@ export function shapeRefusal(
 /** `WEEK_ID` in `packages/ui/rust-rounds/src/lib/formats/week.ts`, which this Worker cannot import. */
 export const WEEK_ID = /^\d{4}-w(?:0[1-9]|[1-4]\d|5[0-3])$/
 
-// eslint-disable-next-line one-owner/no-local-primitive -- the deployed Worker has no core-utils dependency (#2112)
+// oxlint-disable-next-line one-owner/no-local-primitive -- the deployed Worker has no core-utils dependency (#2112)
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }

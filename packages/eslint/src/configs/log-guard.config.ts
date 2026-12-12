@@ -1,28 +1,9 @@
-import { consoleReportsMessageOnly } from "@eslint/rules/index.js"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 
-/**
- * `console-reports-message-only`, in two settings:
- *
- *   - the default export, opt-in, for a workspace whose reporter is
- *     `report` (apps/mailbox, MB3);
- *   - `failureLogConfig`, in every preset's `src/`: the reporter is
- *     `reportFailure` (@some-ui/intent-kit), and `console` is reported
- *     everywhere, a `no-console` disable notwithstanding; `reportFailure`'s
- *     own console line carries a disable. FT1, docs/monorepo-boundaries.md.
- */
-export const logGuardPlugin = {
-  meta: { name: "log-guard", version: "0.0.1" },
-  rules: {
-    "console-reports-message-only": consoleReportsMessageOnly,
-  },
-}
-
-export default defineConfig([
+const logGuardConfig: Preset = [
   {
     files: ["**/*.{js,mjs,ts,tsx}"],
-    ignores: ["**/*.test.*", "**/__tests__/**"],
-    plugins: { "log-guard": logGuardPlugin },
+    excludeFiles: ["**/*.test.*", "**/__tests__/**"],
     rules: {
       "log-guard/console-reports-message-only": [
         "error",
@@ -30,13 +11,14 @@ export default defineConfig([
       ],
     },
   },
-])
+]
 
-export const failureLogConfig = defineConfig([
+export default logGuardConfig
+
+export const failureLogConfig: Preset = [
   {
     files: ["src/**/*.{js,mjs,ts,tsx,jsx}"],
-    ignores: ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
-    plugins: { "log-guard": logGuardPlugin },
+    excludeFiles: ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
     rules: {
       "log-guard/console-reports-message-only": [
         "error",
@@ -47,4 +29,4 @@ export const failureLogConfig = defineConfig([
       ],
     },
   },
-])
+]

@@ -61,7 +61,7 @@ test.describe("eyeScoreVerdict", () => {
 test.describe("EyeScore JSON round-trip", () => {
   test("survives JSON.stringify/JSON.parse losslessly", () => {
     const original = score({ notes: "harsh, feels like staring at a monitor" })
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     const roundTripped = JSON.parse(JSON.stringify(original)) as EyeScore
     expect(roundTripped).toEqual(original)
   })

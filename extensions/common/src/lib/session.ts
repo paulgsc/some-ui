@@ -28,6 +28,6 @@ let _counter = 0
 /** Mint a fresh SessionId. Strictly increasing for the life of the bundle. */
 export function mkSession(): SessionId {
   // Brand constructor: the assertion is required because brands are type-only.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   return ++_counter as SessionId
 }

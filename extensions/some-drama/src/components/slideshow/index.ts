@@ -22,7 +22,7 @@ import type { TrendPoint } from "@drama/logic/verdict-log"
 import type { CardState, MomentTag } from "@drama/types"
 import type { Disposables } from "@some-extension/common"
 
-const SVG_NS = "http://www.w3.org/2000/svg" // eslint-disable-line no-restricted-syntax -- XML namespace identifier, not a fetched URL
+const SVG_NS = "http://www.w3.org/2000/svg" // oxlint-disable-line restricted/syntax -- XML namespace identifier, not a fetched URL
 
 // The rating slide's trend line, in viewBox units.
 const TREND_W = 56
@@ -481,7 +481,7 @@ export class Slideshow {
     this.momValue = el("span", "dc-mom-value")
     this.momValue.textContent = "50"
 
-    // eslint-disable-next-line no-restricted-syntax -- XML namespace identifier, not a fetched URL; the SVG spec fixes it at http://
+    // oxlint-disable-next-line restricted/syntax -- XML namespace identifier, not a fetched URL; the SVG spec fixes it at http://
     const svgNS = "http://www.w3.org/2000/svg"
     const svg = document.createElementNS(svgNS, "svg")
     svg.setAttribute("class", "dc-mom-arc")
@@ -552,7 +552,7 @@ function cap(s: string): string {
 // Simple sparkline arc in a 60×24 viewBox: rising curves up, falling curves
 // down, steady is flat. Quadratic Bézier control point carries the shape.
 function arcPath(direction: CardState["momentum"]["direction"]): string {
-  /* eslint-disable switch-lint/require-fail-fast-default */
+  /* oxlint-disable switch-lint/require-fail-fast-default */
   switch (direction) {
     case "rising": {
       return "M4 20 Q30 2 56 6"

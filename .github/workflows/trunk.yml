@@ -45,12 +45,11 @@ jobs:
         run: nix develop .#ci --command pnpm build --concurrency=100%
       - name: Typecheck all packages
         run: nix develop .#ci --command pnpm typecheck --concurrency=100%
+      # Every rule, the type-aware ones included: the only CI that reaches
+      # extensions/common, transport and filter-classifier (no manifest, so no
+      # Extension CI).
       - name: Lint all packages
         run: nix develop .#ci --command pnpm lint:js --concurrency=100%
-      # The type-aware rules, the only CI that reaches extensions/common,
-      # transport and filter-classifier (no manifest, so no Extension CI).
-      - name: Type-aware lint all packages
-        run: nix develop .#ci --command pnpm lint:typed --concurrency=100%
       - name: Format the whole repo
         run: nix develop .#ci --command pnpm format
       # ci-playwright, unlike the steps above. `test` (= `turbo test`) fans

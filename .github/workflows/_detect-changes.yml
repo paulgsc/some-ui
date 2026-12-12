@@ -87,8 +87,7 @@ jobs:
               - 'package.json'
               - 'pnpm-workspace.yaml'
               - 'turbo.json'
-              - 'eslint.config.js'
-              - '.oxlintrc.json'
+              - 'oxlint.config.ts'
               - '.oxfmtrc.jsonc'
               - '.stylelintrc.mjs'
               - 'knip.json'
@@ -107,7 +106,6 @@ jobs:
               - 'extensions/**'
               - 'crates/**'
               - 'pnpm-lock.yaml'
-              - '.oxlintrc.json'
               - '.github/workflows/extension.yml'
               - '.github/workflows/_extension-*.yml'
             wasm:

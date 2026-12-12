@@ -369,7 +369,7 @@ const Player = ({
           className="absolute inset-0 overflow-hidden"
           style={{ touchAction: "none" }}
         >
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Captions: burned into every essay this plays. */}
+          {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- Captions: burned into every essay this plays. */}
           <video
             ref={video}
             src={src}

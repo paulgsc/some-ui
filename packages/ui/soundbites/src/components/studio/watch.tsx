@@ -41,7 +41,7 @@ const ReviewVideo = ({
     [url]
   )
   return (
-    // eslint-disable-next-line jsx-a11y/media-has-caption -- the review render burns its subtitles into the picture (the captions burn-in); there is no separate track to give
+    // oxlint-disable-next-line jsx-a11y/media-has-caption -- the review render burns its subtitles into the picture (the captions burn-in); there is no separate track to give
     <video
       src={url}
       controls

@@ -43,8 +43,8 @@ const INLINE_KEYBINDINGS = `
 test.describe("modifiersMatch", () => {
   test("matches exact ctrl+shift on non-Mac", async ({ page }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -63,8 +63,8 @@ test.describe("modifiersMatch", () => {
 
   test("does not match when ctrl is missing on non-Mac", async ({ page }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -83,8 +83,8 @@ test.describe("modifiersMatch", () => {
 
   test("macOS: metaKey maps to the ctrl slot", async ({ page }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -103,8 +103,8 @@ test.describe("modifiersMatch", () => {
 
   test("macOS: ctrlKey does NOT fill the ctrl slot", async ({ page }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -123,8 +123,8 @@ test.describe("modifiersMatch", () => {
 
   test("non-Mac: metaKey does NOT fill the ctrl slot", async ({ page }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -143,8 +143,8 @@ test.describe("modifiersMatch", () => {
 
   test("non-Mac: rejects an unexpected meta modifier", async ({ page }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -165,8 +165,8 @@ test.describe("modifiersMatch", () => {
     page,
   }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -187,8 +187,8 @@ test.describe("modifiersMatch", () => {
     page,
   }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["modifiersMatch"] as (
         e: KeyboardEvent,
         m: object,
@@ -218,8 +218,8 @@ test.describe("isInputContext", () => {
   test("returns true for INPUT element", async ({ page }) => {
     await page.setContent(`<input id="el" />`)
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["isInputContext"] as (
         t: EventTarget | null
       ) => boolean
@@ -231,8 +231,8 @@ test.describe("isInputContext", () => {
   test("returns true for TEXTAREA element", async ({ page }) => {
     await page.setContent(`<textarea id="el"></textarea>`)
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["isInputContext"] as (
         t: EventTarget | null
       ) => boolean
@@ -244,8 +244,8 @@ test.describe("isInputContext", () => {
   test("returns true for SELECT element", async ({ page }) => {
     await page.setContent(`<select id="el"><option>x</option></select>`)
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["isInputContext"] as (
         t: EventTarget | null
       ) => boolean
@@ -257,8 +257,8 @@ test.describe("isInputContext", () => {
   test("returns true for contentEditable element", async ({ page }) => {
     await page.setContent(`<div id="el" contenteditable="true"></div>`)
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["isInputContext"] as (
         t: EventTarget | null
       ) => boolean
@@ -270,8 +270,8 @@ test.describe("isInputContext", () => {
   test("returns false for a plain DIV", async ({ page }) => {
     await page.setContent(`<div id="el"></div>`)
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["isInputContext"] as (
         t: EventTarget | null
       ) => boolean
@@ -282,8 +282,8 @@ test.describe("isInputContext", () => {
 
   test("returns false for null target", async ({ page }) => {
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["isInputContext"] as (
         t: EventTarget | null
       ) => boolean
@@ -303,8 +303,8 @@ test.describe("attachKeyBindings", () => {
   }) => {
     await page.setContent(`<body></body>`)
     const fired = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const attach = (window as any)["attachKeyBindings"] as (
         r: Record<string, () => void>,
         b: Array<unknown>
@@ -344,8 +344,8 @@ test.describe("attachKeyBindings", () => {
   }) => {
     await page.setContent(`<body></body>`)
     const fired = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const attach = (window as any)["attachKeyBindings"] as (
         r: Record<string, () => void>,
         b: Array<unknown>
@@ -380,8 +380,8 @@ test.describe("attachKeyBindings", () => {
   test("suppresses events dispatched from input context", async ({ page }) => {
     await page.setContent(`<input id="inp" />`)
     const fired = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const attach = (window as any)["attachKeyBindings"] as (
         r: Record<string, () => void>,
         b: Array<unknown>
@@ -415,8 +415,8 @@ test.describe("attachKeyBindings", () => {
   }) => {
     await page.setContent(`<body></body>`)
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const attach = (window as any)["attachKeyBindings"] as (
         r: Record<string, () => void>,
         b: Array<unknown>
@@ -455,8 +455,8 @@ test.describe("attachKeyBindings", () => {
     page,
   }) => {
     const threw = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const attach = (window as any)["attachKeyBindings"] as (
         r: Record<string, () => void>,
         b: Array<unknown>

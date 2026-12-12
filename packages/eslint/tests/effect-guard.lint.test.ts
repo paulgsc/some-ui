@@ -5,33 +5,25 @@
  * reads them.
  */
 
-import { effectGuardPlugin } from "@eslint/configs/react.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TSX_FILE = "src/example.tsx"
 const RULE = "effect-guard/no-latest-ref-effect"
 
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.tsx"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-      },
-      plugins: { "effect-guard": effectGuardPlugin },
       rules: { [RULE]: "error" },
     },
-  ])
+  ]
 }
 
 describe("lint: effect-guard/no-latest-ref-effect", () => {

@@ -1,13 +1,9 @@
 /**
  * Lint-time integration tests for intent-guard/no-unbounded-intent. The rule
- * is syntactic, so a plain @typescript-eslint/parser with JSX parses the
- * snippets.
+ * is syntactic, so Oxlint lints the snippets with no type information.
  */
 
-import { intentGuardPlugin } from "@eslint/configs/intent-guard.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -15,25 +11,20 @@ import {
   expectNoMessageForRule,
   expectSnippet,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TSX_FILE = "src/example.tsx"
 const RULE = "intent-guard/no-unbounded-intent"
 
-function makeConfig(options?: Record<string, unknown>): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(options?: Record<string, unknown>): Preset {
+  return [
     {
       files: ["**/*.tsx"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-      },
-      plugins: { "intent-guard": intentGuardPlugin },
       rules: {
         [RULE]: options ? ["error", options] : "error",
       },
     },
-  ])
+  ]
 }
 
 /** A component whose button's onClick is `name`, an arrow running `body`. */

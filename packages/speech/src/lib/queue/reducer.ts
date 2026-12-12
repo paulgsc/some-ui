@@ -193,7 +193,7 @@ export const speechReducer: Reducer<SpeechQueueState, SpeechAction> = (
       }
     }
 
-    // eslint-disable-next-line switch-lint/require-fail-fast-default -- every arm above is exhaustive over SpeechAction; an unrecognized action reaching a live queue (a stale bundle, a shim mid-upgrade) must leave state untouched rather than throw from inside a dispatch the speaking path is awaiting
+    // oxlint-disable-next-line switch-lint/require-fail-fast-default -- every arm above is exhaustive over SpeechAction; an unrecognized action reaching a live queue (a stale bundle, a shim mid-upgrade) must leave state untouched rather than throw from inside a dispatch the speaking path is awaiting
     default: {
       return state
     }

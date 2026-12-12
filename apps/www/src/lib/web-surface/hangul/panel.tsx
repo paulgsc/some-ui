@@ -1,7 +1,7 @@
 import type { ComponentProps, JSX } from "react"
 // This module is itself the lazy chunk: the door (`..`) reaches it only
 // through `import()`, so this static edge costs no host anything eagerly.
-// eslint-disable-next-line lazy-registry/no-eager-registry-import
+// oxlint-disable-next-line lazy-registry/no-eager-registry-import
 import { HangulHexGrid } from "@some-ui/honeycomb"
 
 import { useAudioPreferences } from "@/lib/audio-preferences/use-audio-preferences"

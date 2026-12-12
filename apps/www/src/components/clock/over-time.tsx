@@ -76,7 +76,7 @@ export const ClockOverTime = (): JSX.Element => {
         : weekStarts(first, monday)
             .filter((s) => s < monday)
             .map((s) => weekTally(s, known, first, now, policy)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` is read when these change, as said above
+    // oxlint-disable-next-line react/exhaustive-deps -- `now` is read when these change, as said above
     [known, first, monday, policy]
   )
   const thisWeek = useMemo(

@@ -1,5 +1,5 @@
-import type { Rule, Scope } from "eslint"
 import type * as ESTree from "estree"
+import type { Rule, Scope } from "./rule-api.js"
 
 import { keyName, propertyName } from "./ast-names.js"
 import { isGlobal, PAGE_LIFETIME_TARGETS } from "./require-scoped-lifetime.js"

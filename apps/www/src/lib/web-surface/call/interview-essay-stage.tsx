@@ -385,7 +385,7 @@ const Screen = ({
                   </th>
                   {row.cells.map((cell, i) => (
                     <td
-                      // eslint-disable-next-line react/no-array-index-key
+                      // oxlint-disable-next-line react/no-array-index-key
                       key={i}
                       className="border-border border text-center font-semibold"
                     >

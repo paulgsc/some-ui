@@ -45,7 +45,7 @@ const { content, entry, outFile, minify } = resolveContext(
 const started = Date.now()
 const { css } = await compileStyles({ content, entry, outFile, minify })
 
-// eslint-disable-next-line no-console
+// oxlint-disable-next-line no-console
 console.log(
   `[some-styles-build] ${relative(root, outFile) || outFile} — ${(
     css.length / 1024

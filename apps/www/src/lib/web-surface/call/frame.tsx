@@ -182,7 +182,7 @@ export const StageRefused = ({
 }): JSX.Element => (
   <ul data-refused={reason} className="p-6 font-mono text-sm">
     {problems.map((problem, i) => (
-      // eslint-disable-next-line react/no-array-index-key
+      // oxlint-disable-next-line react/no-array-index-key
       <li key={i}>{problem}</li>
     ))}
   </ul>

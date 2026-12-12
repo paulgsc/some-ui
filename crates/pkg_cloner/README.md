@@ -20,8 +20,8 @@ cargo run --manifest-path crates/pkg_cloner/Cargo.toml -- --workspaces packages/
 | `--force`, `-f`          | `false` | Overwrite an existing package directory and skip the confirmation prompt.                                                        |
 
 It deliberately stops at the mechanical parts. The vite-config call, the
-`src/index.ts` barrel, and the three registration points (root `tsconfig.json`
-paths, `packages/eslint/tsconfig.workspace-resolve.json`, and
-`pnpm-workspace.yaml` if a new top-level category is involved) are still a
+`src/index.ts` barrel, and the two registration points (root `tsconfig.json`
+paths, and `pnpm-workspace.yaml` if a new top-level category is involved) are
+still a
 manual step afterwards — see
 [`packages/README.md`](../../packages/README.md) §5–6.

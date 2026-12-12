@@ -307,7 +307,7 @@ function main() {
   // The pruned release build may not carry the harness at all; a full
   // checkout must, so a missing snapshot there is a failure, not a skip.
   if (WORKSPACE_PRUNED && !existsSync(routeSnapshot)) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(
       "[resume] claims check passed: no forbidden terms, no unqualified " +
         "production claims, no bare workspace-size numbers in resume " +
@@ -320,7 +320,7 @@ function main() {
   const { routeTotal } = checkRouteFigures([resumeSource, harnessReadme])
 
   if (WORKSPACE_PRUNED) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(
       "[resume] claims check passed: no forbidden terms, no unqualified " +
         "production claims, no bare workspace-size numbers in resume " +
@@ -352,7 +352,7 @@ function main() {
     )
   }
 
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(
     `[resume] claims check passed: ${packages.size} workspace packages, ` +
       `${extensions} browser extensions, route figures agree with ` +

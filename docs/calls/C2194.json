@@ -1,0 +1,22 @@
+{
+  "id": "C2194",
+  "made": "2026-12-12",
+  "by": "claude",
+  "moves": "C2161",
+  "paths": [
+    "some-ui:turbo.json",
+    "some-ui:.github/workflows/pr.yml",
+    "some-ui:.github/workflows/trunk.yml",
+    "some-ui:lint-staged.config.js"
+  ],
+  "chose": "The lint:typed task retires: each workspace's lint:js is `oxlint --type-aware`, which runs the typed rules with the rest, so turbo, pr.yml's node-lint, trunk and every workspace's lint name lint:js alone. .oxlintrc.json, gone, is no longer a turbo globalDependency or an Extension CI path; a change to the kit selects what depends on it, as any package does.",
+  "options": [
+    "one lint:js per workspace running every rule",
+    "keep lint:typed as a second oxlint run with only the typed blocks"
+  ],
+  "gray": "Both hold the same rules; one run halves the per-workspace starts and the task names CI and docs carry.",
+  "undo": "Split the typed blocks into their own config and restore a lint:typed script and turbo task.",
+  "refs": [
+    "#3854"
+  ]
+}

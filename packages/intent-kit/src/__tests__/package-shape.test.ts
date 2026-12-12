@@ -21,7 +21,7 @@ type PackageManifest = {
 
 function readManifest(): PackageManifest {
   const raw: unknown = JSON.parse(readFileSync(PACKAGE_JSON_PATH, "utf8"))
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- parsing package.json into a typed shape has no assertion-free alternative.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- parsing package.json into a typed shape has no assertion-free alternative.
   return raw as PackageManifest
 }
 

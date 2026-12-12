@@ -24,5 +24,5 @@ export const ext: typeof browser =
   // SAFETY:
   // In Chromium environments, `chrome` implements the API surface we use.
   // This cast is the boundary between the browser runtime and our typed wrapper.
-  /* eslint-disable-next-line @typescript-eslint/consistent-type-assertions */
+  /* oxlint-disable-next-line typescript/consistent-type-assertions */
   globalThis.chrome as unknown as typeof browser

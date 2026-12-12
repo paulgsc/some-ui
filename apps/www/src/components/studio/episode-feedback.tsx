@@ -264,6 +264,7 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
   const answered = notesAnswered()
   const storedAt =
     home.data?.kind === "read" ? home.data.storedAt : new Map<string, string>()
+  // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
   const today = dayOf(new Date())
   const place: Place = ({ id, feed }) => {
     const at = storedAt.get(id)

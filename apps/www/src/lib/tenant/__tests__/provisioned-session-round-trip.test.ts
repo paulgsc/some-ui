@@ -48,7 +48,7 @@ function assertIsSessionRecord(value: unknown): asserts value is SessionRecord {
     throw new Error("fixture did not parse to an object")
   }
   // The trust boundary this function checks: every field read is verified.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see above
   const record = value as Record<string, unknown>
 
   if (typeof record.id !== "string") {
@@ -93,7 +93,7 @@ function assertIsSessionRecord(value: unknown): asserts value is SessionRecord {
     if (typeof activity !== "object" || activity === null) {
       throw new Error("every activities[] entry must be an object")
     }
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- see above
     const { activityId, config } = activity as Record<string, unknown>
     if (typeof activityId !== "string") {
       throw new Error("activities[].activityId must be a string")

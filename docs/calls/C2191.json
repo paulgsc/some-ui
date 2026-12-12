@@ -1,0 +1,20 @@
+{
+  "id": "C2191",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/eslint/src/rules/restricted-syntax.ts",
+    "some-ui:packages/eslint/src/rules/no-extraneous-dependencies.ts"
+  ],
+  "chose": "Two rules Oxlint does not carry become house rules. restricted/syntax is ESLint's no-restricted-syntax, a selector per option mapped to an Oxlint visitor key, the one generic rule phase 0 measured on all 9 selectors (not one rule per selector). deps/no-extraneous-dependencies is import-x's rule with its messages and decisions (type-only imports skipped, `devDependencies` globs, a self-import without `exports`), but without a resolver: a specifier names a package when its name is a directory in a node_modules above the file, so a path alias is never read as a package.",
+  "options": [
+    "house rules in the kit",
+    "eslint-plugin-import-x as an Oxlint JS plugin under another name (it needs a resolver's settings and keeps eslint as a peer)",
+    "drop no-extraneous-dependencies and lean on knip's unlisted check (knip runs only where a workspace opts in, and does not check dev against prod)"
+  ],
+  "gray": "Each keeps a check on; they differ in what stays installed, and in how a dependency's kind is judged.",
+  "undo": "Delete either rule and its plugin module once Oxlint ships a built-in that covers it, and point the configs at that.",
+  "refs": [
+    "#3854"
+  ]
+}

@@ -14,7 +14,7 @@
 import { appendFileSync } from "node:fs"
 
 // A relative import on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   artifactFamily,
   plan,

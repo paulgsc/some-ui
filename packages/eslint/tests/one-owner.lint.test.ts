@@ -4,32 +4,25 @@
  * (`formatTimecode`, `formatTime`) take.
  */
 
-import {
-  oneOwnerPlugin,
-  primitiveOwners,
-} from "@eslint/configs/one-owner.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import { primitiveOwners } from "@eslint/configs/one-owner.config.js"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const RULE = "one-owner/no-local-primitive"
 
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.ts"],
-      languageOptions: { parser: typescriptParser },
-      plugins: { "one-owner": oneOwnerPlugin },
       rules: { [RULE]: ["error", { owners: primitiveOwners }] },
     },
-  ])
+  ]
 }
 
 describe("lint: one-owner/no-local-primitive", () => {

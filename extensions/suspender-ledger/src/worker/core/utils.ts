@@ -10,7 +10,7 @@ import { prefs } from "./prefs"
 /** Timestamped console logging, gated on the `log` preference. */
 export function log(...args: Array<unknown>): void {
   if (prefs.log) {
-    // eslint-disable-next-line no-console -- this is the project's logging primitive
+    // oxlint-disable-next-line no-console -- this is the project's logging primitive
     console.log(new Date().toLocaleTimeString(), ...args)
   }
 }

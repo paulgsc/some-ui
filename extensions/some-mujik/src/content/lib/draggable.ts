@@ -25,7 +25,7 @@ export function makeDraggable(
 
   if (storageKey) {
     try {
-      // eslint-disable-next-line extension-charter/no-raw-storage
+      // oxlint-disable-next-line extension-charter/no-raw-storage
       const stored = localStorage.getItem(storageKey)
       if (stored) {
         const { x, y } = JSON.parse(stored)
@@ -59,7 +59,7 @@ export function makeDraggable(
 
   function onPointerDown(e: PointerEvent): void {
     // Only drag on the card itself (not child interactive elements)
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     if ((e.target as HTMLElement).closest("button, a, input")) return
     dragging = true
     startX = e.clientX
@@ -87,7 +87,7 @@ export function makeDraggable(
 
     if (storageKey) {
       try {
-        // eslint-disable-next-line extension-charter/no-raw-storage
+        // oxlint-disable-next-line extension-charter/no-raw-storage
         localStorage.setItem(storageKey, JSON.stringify({ x: posX, y: posY }))
       } catch {
         // Ignored: storage refused: the position lasts this page.

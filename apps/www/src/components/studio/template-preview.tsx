@@ -39,7 +39,7 @@ const Watching = ({
   const fetch = state.fetch?.id === preview.id ? state.fetch.fetch : undefined
   if (fetch?.kind === "ready") {
     return (
-      // eslint-disable-next-line jsx-a11y/media-has-caption -- the preview's captions are burned into its frames, and home makes no caption file
+      // oxlint-disable-next-line jsx-a11y/media-has-caption -- the preview's captions are burned into its frames, and home makes no caption file
       <video
         src={fetch.src}
         controls

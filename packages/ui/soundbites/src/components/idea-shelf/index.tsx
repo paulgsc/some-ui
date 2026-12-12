@@ -372,10 +372,10 @@ export const IdeaShelf = ({
   studio,
   newIdea,
 }: IdeaShelfProps): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount, as Studio's is */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount, as Studio's is */
   const [resolved] = useState(() => ({ ...phoneShelfPorts(), ...ports }))
   const [runtime] = useState(() => createIdeaShelf(resolved))
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const { dispatch } = runtime
