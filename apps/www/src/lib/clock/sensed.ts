@@ -13,9 +13,12 @@
  *   place away from home.
  * - **A stretch is kept** when it ends (a new one starts), or when the page is
  *   put away and its end has moved `KEEP_EVERY` since it was last kept, so a
- *   day at home is a few records against Clock's cap (C1752). A page Android
- *   reclaims, or kills, before the next keep loses less than `KEEP_EVERY` of
- *   the stretch's end, and the next page goes on from the stretch kept last.
+ *   day at home is a few records against Clock's cap (C1752): at most about
+ *   three an hour at home, when the page is put away often. A page put away
+ *   and then reclaimed loses less than `KEEP_EVERY` of the stretch's end; one
+ *   that crashes in front, or hears answers while hidden and is then
+ *   reclaimed, loses all since the last keep. The next page goes on from the
+ *   stretch kept last.
  *
  * Pure; `./sensed-home` feeds it.
  */

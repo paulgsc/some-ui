@@ -140,7 +140,8 @@ const Draft = ({
     placeOf(draft.task) === "home"
       ? undefined
       : sensed.find((s) => s.from < end && s.until > draft.from)
-  const warned = atHome !== undefined && atHome !== anyway
+  // A stretch is known by its start: its end grows as home answers.
+  const warned = atHome !== undefined && atHome.from !== anyway?.from
   const inside =
     inBounds(draft.from, now) &&
     (draft.until === undefined ||

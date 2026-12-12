@@ -4,8 +4,8 @@
  * as a `mode` record with `via: "link"`, and settles when the page is put
  * away. It starts from the stretch kept last, so a page reopened at home goes
  * on with the same stretch. One per page load, started by the app shell; its
- * snapshot is what the dial reads. A page reclaimed before the next keep
- * loses at most the last twenty minutes of a stretch (`./sensed`).
+ * snapshot is what the dial reads. What a page reclaimed or crashed before
+ * the next keep loses is in `./sensed`.
  */
 import { createListeners } from "@some-ui/core-utils"
 
