@@ -1,9 +1,11 @@
 /**
- * Clock's Today (#3706, CLK3), on the phone. One day at a time, turned by the
- * pager (GES5) between a week back and a week ahead. Today shows the Now bar,
- * what is not said yet, the plan's line, the day hour by hour and how the
- * kept plan held up; a day before shows what happened against its plan, a
- * day ahead the plan Clock would make now.
+ * Clock's Timesheet (#3706, CLK3; behind the Now face since #3845), on the
+ * phone. One day at a time, today first, turned by the pager (GES5) between
+ * a week back and a week ahead. Today shows what is not said yet, the plan's
+ * line, the day hour by hour and how the kept plan held up; a day before
+ * shows what happened against its plan, a day ahead the plan Clock would
+ * make now. What is under way, and changing it, is the Now face's
+ * (`./now`).
  *
  * A tap on a block opens what it asks (CLK4): "What happened here?" before
  * now, a skip or its undo for planned practice, an app's own record as it is;
@@ -17,10 +19,7 @@
  */
 import type { JSX } from "react"
 import { useLayoutEffect, useState, useSyncExternalStore } from "react"
-import { useTheme } from "@/providers/theme"
-import { assertNever } from "@some-ui/core-utils"
 import { Button, Notice, PageControls, usePager } from "@some-ui/shared"
-import { nightOf } from "@some-ui/styles/theme"
 
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
@@ -28,8 +27,6 @@ import type { FillLine } from "@/lib/clock/correct"
 import { askOf, fillLines } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import { dayView } from "@/lib/clock/day"
-import type { World } from "@/lib/clock/observed"
-import { liveNow } from "@/lib/clock/observed"
 import { factsChangedSince } from "@/lib/clock/plan-version"
 import { CLOCK_REACH } from "@/lib/clock/reach"
 import type { HeldUp } from "@/lib/clock/reckon"
@@ -47,7 +44,6 @@ import { CLOCK_WORDS } from "@/lib/clock/words"
 import type { Asking } from "./correct-sheet"
 import { CorrectSheet } from "./correct-sheet"
 import { DaySaid } from "./day-said"
-import { DialSheet } from "./dial-sheet"
 import { FillSheet } from "./fill-sheet"
 import { useClockKnown } from "./use-known"
 
@@ -62,33 +58,6 @@ function dayName(offset: number, day: number): string {
     weekday: "long",
     day: "numeric",
   })
-}
-
-/** What the Now bar says. */
-function nowLine(world: World): string {
-  const o = liveNow(world)
-  switch (o.src) {
-    case "practice": {
-      return W.now.recording(W.practice(o.recorded.practice))
-    }
-    case "said": {
-      const { kind, practice, note, from } = o.checkIn
-      const what = practice === undefined ? W.kind(kind) : W.practice(practice)
-      return W.now.since(
-        note === undefined ? what : `${what} · ${note}`,
-        timeOf(from)
-      )
-    }
-    case "fact": {
-      return W.now.fact(o.cell.label, W.source(o.cell.source))
-    }
-    case "none": {
-      return W.now.nothing
-    }
-    default: {
-      return assertNever(o)
-    }
-  }
 }
 
 const BlockLines = ({ block }: { block: Block }): JSX.Element => (
@@ -154,7 +123,6 @@ const DayCard = ({
   view,
   offset,
   refused,
-  onNow,
   onReplan,
   onAsk,
   onFill,
@@ -164,7 +132,6 @@ const DayCard = ({
   offset: number
   /** Today's plan could not be kept on this phone. */
   refused: boolean
-  onNow: () => void
   onReplan: () => void
   onAsk: (asking: Asking) => void
   onFill: () => void
@@ -195,17 +162,6 @@ const DayCard = ({
           })}
         </p>
       </header>
-      {today && (
-        <button
-          type="button"
-          onClick={onNow}
-          className="bg-card flex flex-col items-start rounded-2xl p-4 text-left"
-        >
-          <span className="text-muted-foreground text-xs">{W.now.label}</span>
-          <span className="font-medium">{nowLine(world)}</span>
-          <span className="text-muted-foreground text-xs">{W.now.hint}</span>
-        </button>
-      )}
       {notSaidMinutes >= world.policy.notSaidLine && (
         <Button
           variant="outline"
@@ -297,23 +253,20 @@ const BlockAndMark = ({
 )
 
 /** Today and the days around it, one at a time. */
-export const ClockToday = ({
+export const ClockTimesheet = ({
   offset,
   onOffset,
+  onNow,
 }: {
   /** Days from today: 0 is today. */
   offset: number
   onOffset: (next: number) => void
+  /** Back to the Now face. */
+  onNow: () => void
 }): JSX.Element => {
   const { now, known, policy } = useClockKnown()
-  // The dial's fine detail washes out on a light ground: it is drawn in the
-  // person's theme's night (#3845).
-  const night = nightOf(useTheme().resolved)
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, policy)
-  const [sheet, setSheet] = useState(false)
-  // Each opening starts the dial at the places again.
-  const [opened, setOpened] = useState(0)
   const [asking, setAsking] = useState<Asking | null>(null)
   const [filling, setFilling] = useState<ReadonlyArray<FillLine> | null>(null)
   const [said, setSaid] = useState<string | null>(null)
@@ -345,15 +298,18 @@ export const ClockToday = ({
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
       {said !== null && <Notice onDismiss={() => setSaid(null)}>{said}</Notice>}
+      <Button
+        variant="outline"
+        className="h-11 self-start rounded-full"
+        onClick={onNow}
+      >
+        ‹ {W.now.back}
+      </Button>
       <div ref={attach}>
         <DayCard
           view={view}
           offset={offset}
           refused={refused}
-          onNow={() => {
-            setOpened(opened + 1)
-            setSheet(true)
-          }}
           onReplan={onReplan}
           onAsk={setAsking}
           onFill={() => setFilling(fillLines(view))}
@@ -382,19 +338,6 @@ export const ClockToday = ({
         onClose={() => setFilling(null)}
         onSaved={(line) => {
           setFilling(null)
-          setSaid(line)
-        }}
-      />
-      <DialSheet
-        key={opened}
-        night={night}
-        open={sheet}
-        now={now}
-        known={known}
-        policy={policy}
-        onClose={() => setSheet(false)}
-        onKept={(line) => {
-          setSheet(false)
           setSaid(line)
         }}
       />

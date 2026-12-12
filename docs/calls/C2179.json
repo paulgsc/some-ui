@@ -1,0 +1,20 @@
+{
+  "id": "C2179",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "The Now face's header has the place, which opens the shipped dial at the places with its ribbon (keeping returns to Now, said in a Notice), and three icons: Say my day opens the existing Say your day (DaySaid) for today in a sheet; Timesheet opens the Timesheet; Clock learned opens the Facts tab, where what Clock learned and its proposals already are. The face and its header are drawn in the theme's night, as the dial is (C2139).",
+  "options": [
+    "reuse DaySaid in a sheet and link Facts for what Clock learned",
+    "a new learned sheet of proposals over Today",
+    "no learned icon until PR3's proposals"
+  ],
+  "gray": "Where each of the owner's three header actions lands is what they see on tapping it; Facts already shows what Clock learned, and a second screen of the same would be a copy.",
+  "undo": "Point the icons elsewhere in components/clock/now.tsx.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

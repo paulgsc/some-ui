@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as Records from "@/lib/clock/records"
 import { CLOCK_WORDS } from "@/lib/clock/words"
-import { ClockToday } from "@/components/clock"
+import { ClockTimesheet } from "@/components/clock"
 
 const store = vi.hoisted(() => ({ refuse: false }))
 
@@ -38,7 +38,7 @@ const mount = async (): Promise<void> => {
   render(
     <StrictMode>
       <ThemeProvider>
-        <ClockToday offset={0} onOffset={vi.fn()} />
+        <ClockTimesheet offset={0} onOffset={vi.fn()} onNow={vi.fn()} />
       </ThemeProvider>
     </StrictMode>
   )

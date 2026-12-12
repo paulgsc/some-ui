@@ -111,13 +111,30 @@ export function saidUntil(
   return end
 }
 
+/**
+ * Where a check-in ends as the timeline reads it: its own end when said
+ * afterwards; live, where `saidUntil` ends it or a session recorded at or
+ * after its start cuts it.
+ */
+export function checkInEnd(
+  c: CheckIn,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): Minute {
+  if (c.until !== undefined) return c.until
+  let cut = saidUntil(c, world, factAt)
+  for (const r of world.happened.recorded)
+    if (r.from >= c.from) cut = Math.min(cut, r.from)
+  return cut
+}
+
 /** The live check-in running at `m`, if one is: never a span said afterwards. */
 function liveRunning(
   m: Minute,
   world: World,
   factAt: (m: Minute) => Observed
 ): CheckIn | null {
-  const { recorded, checkIns } = world.happened
+  const { checkIns } = world.happened
   let last: CheckIn | null = null
   for (const c of checkIns) {
     if (c.until !== undefined || c.from > m) continue
@@ -129,9 +146,7 @@ function liveRunning(
       last = c
   }
   if (last === null) return null
-  let cut = saidUntil(last, world, factAt)
-  for (const r of recorded) if (r.from >= last.from) cut = Math.min(cut, r.from)
-  return m < cut ? last : null
+  return m < checkInEnd(last, world, factAt) ? last : null
 }
 
 /** Steps 1, 3 and 4: what happened at `m` without spans said afterwards. */
