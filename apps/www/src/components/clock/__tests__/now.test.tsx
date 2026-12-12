@@ -143,6 +143,31 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
     expect(shown).toHaveBeenCalledOnce()
   })
 
+  it("ends a sitting after the policy's many answers, though more gaps wait", () => {
+    const shown = vi.fn()
+    render(
+      <ThemeProvider>
+        <NowView
+          now={1045 * DAY + 21 * 60 + 7}
+          known={fold([])}
+          policy={{
+            ...CLOCK_POLICY,
+            deck: { ...CLOCK_POLICY.deck, most: 2 },
+          }}
+          homeNow
+          deckIsDue
+          onDeckShown={shown}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.deck.forgot }))
+    expect(shown).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: W.deck.forgot }))
+    expect(shown).toHaveBeenCalledOnce()
+  })
+
   it("spends a moment that comes with nothing to ask, so the deck waits for the next", () => {
     const shown = vi.fn()
     render(

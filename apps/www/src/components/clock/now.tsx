@@ -190,6 +190,8 @@ export const NowView = ({
         }}
       />
       <DeckSheet
+        // Each sitting mounts afresh: its answers are counted from none.
+        key={String(deckIsDue)}
         night={night}
         open={deckIsDue && cards.length > 0 && !dial && !saying}
         cards={cards}

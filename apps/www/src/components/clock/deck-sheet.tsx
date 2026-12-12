@@ -13,7 +13,7 @@
  */
 import type { JSX } from "react"
 import { useMemo, useState } from "react"
-import { cn } from "@some-ui/core-utils"
+import { assertNever, cn } from "@some-ui/core-utils"
 import {
   Button,
   PageControls,
@@ -62,6 +62,29 @@ function promptOf(card: Card, state: CardState): string {
   return card.guess === null
     ? W.noGuess
     : W.guess(CLOCK_WORDS.dial.mode(card.guess))
+}
+
+/** What a kept answer says, in the Notice. */
+function keptLine(a: DeckAnswer, from: string, until: string): string {
+  switch (a.case) {
+    case "task": {
+      return CLOCK_WORDS.dial.kept(CLOCK_WORDS.dial.mode(a.task), from, until)
+    }
+    case "really": {
+      const { kind, practice } = a.checkIn
+      const what =
+        practice === undefined
+          ? CLOCK_WORDS.kind(kind)
+          : CLOCK_WORDS.practice(practice)
+      return CLOCK_WORDS.dial.kept(what, from, until)
+    }
+    case "unrecalled": {
+      return W.forgotKept(from, until)
+    }
+    default: {
+      return assertNever(a)
+    }
+  }
 }
 
 const DeckCard = ({
@@ -159,8 +182,13 @@ export const DeckSheet = ({
   onPutAway: (said: string) => void
 }): JSX.Element => {
   const [page, setPage] = useState(0)
-  const at = Math.min(page, Math.max(0, cards.length - 1))
-  const card = cards.at(at)
+  // A sitting asks at most the policy's many: a card answered is not replaced
+  // by an older one, which waits for the next deck. The sheet is mounted
+  // afresh for each sitting, so this counts this one's answers.
+  const [answered, setAnswered] = useState(0)
+  const shown = cards.slice(0, Math.max(0, policy.deck.most - answered))
+  const at = Math.min(page, Math.max(0, shown.length - 1))
+  const card = shown.at(at)
   const kept = useMemo(
     () =>
       keptSince(
@@ -171,7 +199,7 @@ export const DeckSheet = ({
   )
   const { attach } = usePager({
     canPrev: at > 0,
-    canNext: at < cards.length - 1,
+    canNext: at < shown.length - 1,
     onPage: (to) => setPage(to === "next" ? at + 1 : at - 1),
   })
   const answer = (a: DeckAnswer): void => {
@@ -182,15 +210,12 @@ export const DeckSheet = ({
     }
     const from = timeOf(a.from)
     const until = timeOf(a.until)
-    if (cards.length <= 1) {
+    setAnswered(answered + 1)
+    if (shown.length <= 1) {
       onPutAway(W.done)
       return
     }
-    onKept(
-      a.case === "task"
-        ? CLOCK_WORDS.dial.kept(CLOCK_WORDS.dial.mode(a.task), from, until)
-        : W.forgotKept(from, until)
-    )
+    onKept(keptLine(a, from, until))
   }
   const themed = sessionThemeProps(night)
   return (
@@ -233,7 +258,7 @@ export const DeckSheet = ({
             />
             <PageControls
               page={at}
-              pageCount={cards.length}
+              pageCount={shown.length}
               onPrevious={() => setPage(at - 1)}
               onNext={() => setPage(at + 1)}
               label={W.pagerLabel}
