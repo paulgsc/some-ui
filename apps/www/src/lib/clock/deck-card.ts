@@ -88,19 +88,23 @@ export function cardStep(
     }
     case "hub": {
       if (state.at === "end") {
-        if (
-          card.kind === "stuck" &&
-          card.task !== null &&
-          state.hand >= card.until
-        )
+        if (card.kind === "stuck" && state.hand >= card.until)
           return {
             state,
-            answer: {
-              case: "task",
-              task: card.task,
-              from: card.from,
-              until: card.until,
-            },
+            answer:
+              card.task === null
+                ? {
+                    case: "really",
+                    checkIn: card.checkIn,
+                    from: card.from,
+                    until: card.until,
+                  }
+                : {
+                    case: "task",
+                    task: card.task,
+                    from: card.from,
+                    until: card.until,
+                  },
           }
         return {
           state: {

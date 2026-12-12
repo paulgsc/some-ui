@@ -102,7 +102,7 @@ describe("CLL5: a screen reader hears what is under way, its name once", () => {
           known={known}
           policy={CLOCK_POLICY}
           homeNow
-          deckDue={false}
+          deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
           onLearned={vi.fn()}
@@ -130,7 +130,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
           known={fold([])}
           policy={CLOCK_POLICY}
           homeNow
-          deckDue
+          deckIsDue
           onDeckShown={shown}
           onTimesheet={vi.fn()}
           onLearned={vi.fn()}
@@ -140,6 +140,29 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
     expect(screen.getByText(W.deck.title)).toBeTruthy()
     expect(screen.getByRole("button", { name: W.deck.forgot })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: W.deck.later }))
+    expect(shown).toHaveBeenCalledOnce()
+  })
+
+  it("spends a moment that comes with nothing to ask, so the deck waits for the next", () => {
+    const shown = vi.fn()
+    render(
+      <ThemeProvider>
+        <NowView
+          now={1045 * DAY + 21 * 60 + 7}
+          known={fold([])}
+          policy={{
+            ...CLOCK_POLICY,
+            deck: { ...CLOCK_POLICY.deck, most: 0 },
+          }}
+          homeNow
+          deckIsDue
+          onDeckShown={shown}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    expect(screen.queryByText(W.deck.title)).toBeNull()
     expect(shown).toHaveBeenCalledOnce()
   })
 })

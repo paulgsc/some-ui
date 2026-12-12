@@ -17,7 +17,13 @@
  * Timesheet does: the face's next is read from it.
  */
 import type { JSX } from "react"
-import { useLayoutEffect, useState, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { useTheme } from "@/providers/theme"
 import { cn } from "@some-ui/core-utils"
 import {
@@ -86,7 +92,7 @@ export const NowView = ({
   known,
   policy,
   homeNow,
-  deckDue,
+  deckIsDue,
   onDeckShown,
   onTimesheet,
   onLearned,
@@ -97,7 +103,7 @@ export const NowView = ({
   /** Home is sensed now. */
   homeNow: boolean
   /** This phone's moment for the gap deck has come. */
-  deckDue: boolean
+  deckIsDue: boolean
   /** The deck was put away or finished: it waits for its next moment. */
   onDeckShown: () => void
 }): JSX.Element => {
@@ -106,9 +112,19 @@ export const NowView = ({
   const today = dayOf(now)
   const view = dayView(today, known, now, policy)
   const face = nowFace(view, homeNow)
-  const cards = deckOf(
-    deckDays(view.world).map((day) => dayView(day, known, now, policy))
-  )
+  const cards = deckIsDue
+    ? deckOf(
+        deckDays(view.world).map((day) => dayView(day, known, now, policy))
+      )
+    : []
+  // A moment that comes with nothing to ask is spent: the deck waits for the
+  // next one, rather than coming up the instant a gap closes (when the dial
+  // or Say your day is put away).
+  const spend = useEffectEvent((): void => onDeckShown())
+  const nothing = deckIsDue && cards.length === 0
+  useEffect(() => {
+    if (nothing) spend()
+  }, [nothing])
   const [dial, setDial] = useState(false)
   // Each opening starts the dial at the places again.
   const [opened, setOpened] = useState(0)
@@ -175,7 +191,7 @@ export const NowView = ({
       />
       <DeckSheet
         night={night}
-        open={deckDue && cards.length > 0 && !dial && !saying}
+        open={deckIsDue && cards.length > 0 && !dial && !saying}
         cards={cards}
         now={now}
         known={known}
@@ -224,7 +240,7 @@ export const ClockNow = (leave: Leave): JSX.Element => {
       known={known}
       policy={policy}
       homeNow={homeAt(sensing, now)}
-      deckDue={deckDue(next, now)}
+      deckIsDue={deckDue(next, now)}
       onDeckShown={() => deckShown(now, policy)}
       {...leave}
     />

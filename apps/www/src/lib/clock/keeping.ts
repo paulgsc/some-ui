@@ -17,6 +17,7 @@ import {
   skipRecords,
   undoRecords,
 } from "@/lib/clock/correct"
+import type { Saying } from "@/lib/clock/day"
 import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import type { DeckAnswer } from "@/lib/clock/deck"
 import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
@@ -139,20 +140,38 @@ export function keepHeard(ready: Ready): Kept {
  * Clock counts as forgotten and never asks about again.
  */
 export function keepDeckAnswer(answer: DeckAnswer): Kept {
-  const span = { from: answer.from, until: answer.until }
-  return keepClockRecord(
-    answer.case === "task"
-      ? modeRecord(answer.task, span, clockRecords(), stampNow())
-      : checkInRecord(
-          {
-            kind: "unknown",
-            since: answer.from,
-            until: answer.until,
-            note: "",
-            via: "tap",
-          },
+  const span = {
+    since: answer.from,
+    until: answer.until,
+    note: "",
+    via: "tap",
+  } as const
+  switch (answer.case) {
+    case "task": {
+      return keepClockRecord(
+        modeRecord(
+          answer.task,
+          { from: answer.from, until: answer.until },
           clockRecords(),
           stampNow()
         )
-  )
+      )
+    }
+    case "really": {
+      const { kind, practice } = answer.checkIn
+      const saying: Saying =
+        kind === "practice" && practice !== undefined
+          ? { kind, practice, ...span }
+          : { kind: kind === "practice" ? "other" : kind, ...span }
+      return keepClockRecord(checkInRecord(saying, clockRecords(), stampNow()))
+    }
+    case "unrecalled": {
+      return keepClockRecord(
+        checkInRecord({ kind: "unknown", ...span }, clockRecords(), stampNow())
+      )
+    }
+    default: {
+      return assertNever(answer)
+    }
+  }
 }

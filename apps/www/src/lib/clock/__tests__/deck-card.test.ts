@@ -112,6 +112,28 @@ describe("CLD7: a stuck card asks when it really ended, then what came after", (
     })
   })
 
+  it("says a check-in said before the dial really ran that long, as its own kind", () => {
+    const sleep = said({ from: at(D, 23), kind: "sleep" })
+    const old: Card = {
+      kind: "stuck",
+      from: sleep.from,
+      until: sleep.from + 480,
+      checkIn: sleep,
+      task: null,
+      endGuess: sleep.from + 60,
+    }
+    const { answer } = run(old, [
+      { type: "drag", minutes: 900 },
+      { type: "hub" },
+    ])
+    expect(answer).toEqual({
+      case: "really",
+      checkIn: sleep,
+      from: old.from,
+      until: old.until,
+    })
+  })
+
   it("keeps Don't remember from where the hand is to the cap's end", () => {
     expect(run(stuck, [{ type: "forgot" }]).answer).toEqual({
       case: "unrecalled",

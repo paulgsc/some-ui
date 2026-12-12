@@ -55,6 +55,13 @@ export type DeckAnswer =
       readonly from: Minute
       readonly until: Minute
     }
+  /** A check-in said before the dial really ran to its cap: its own kind, said over the whole stretch. */
+  | {
+      readonly case: "really"
+      readonly checkIn: CheckIn
+      readonly from: Minute
+      readonly until: Minute
+    }
   | {
       readonly case: "unrecalled"
       readonly from: Minute
@@ -124,7 +131,10 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
     if (tail?.src !== "said" || tail.checkIn !== c) continue
     const task = taskOfCheckIn(c)
     const usual = task === null ? null : usualOf(task, world, c.from, factAt)
-    const endGuess = Math.min(cap - STEP, c.from + (usual ?? END_GUESS_DEFAULT))
+    const endGuess = Math.min(
+      cap - STEP,
+      Math.max(c.from + STEP, c.from + (usual ?? END_GUESS_DEFAULT))
+    )
     out.push({
       kind: "stuck",
       from: c.from,

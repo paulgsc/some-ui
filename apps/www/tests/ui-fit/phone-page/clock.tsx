@@ -102,7 +102,7 @@ const Now = (): JSX.Element => (
     known={CLEANING}
     policy={CLOCK_POLICY}
     homeNow
-    deckDue={false}
+    deckIsDue={false}
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
@@ -116,7 +116,7 @@ const Deck = (): JSX.Element => (
     known={STUCK}
     policy={CLOCK_POLICY}
     homeNow
-    deckDue
+    deckIsDue
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}

@@ -8,7 +8,7 @@
     "some-ui:apps/www/src/components/clock/now.tsx",
     "some-ui:apps/www/src/lib/clock/policy.ts"
   ],
-  "chose": "The gap deck comes up over the Now face, never over the dial or Say your day, when this phone's moment has come and something of today or yesterday is open. A phone that never showed it shows it at once. Put away (Later, or the sheet closed) or finished, it comes back at a random moment from 2 to 4 hours later (policy.deck apartMinutes 120, spreadMinutes 120, on the plan's five minutes). The moment is kept per phone, as an instant, a convenience rather than the owner's record.",
+  "chose": "The gap deck comes up over the Now face, never over the dial or Say your day, when this phone's moment has come and something of today or yesterday is open. A phone that never showed it shows it at once. Put away (Later, or the sheet closed) or finished, it comes back at a random moment from 2 to 4 hours later (policy.deck apartMinutes 120, spreadMinutes 120, on the plan's five minutes). The moment is kept per phone, as an instant, a convenience rather than the owner's record. A moment that comes with nothing to ask is spent as if shown, so the deck never comes up the instant a gap closes (when the dial or Say your day is put away).",
   "options": [
     "a random moment 2 to 4 hours after it was put away, kept per phone",
     "a fixed time of day",

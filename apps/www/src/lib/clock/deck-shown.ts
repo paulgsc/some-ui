@@ -24,29 +24,28 @@ const read = readJson((v) =>
   typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null
 )
 const listeners = createListeners()
-/** The next moment as kept, and as a minute on this phone's clock. */
-let kept: { instant: string | null; minute: Minute | null } | null = null
+/** The next moment as kept: an instant, read once and then kept in memory. */
+let kept: { instant: string | null } | null = null
 
-const keptNext = (): { instant: string | null; minute: Minute | null } => {
-  if (kept === null) {
-    const instant = openKept<string | null>(
+const keptNext = (): { instant: string | null } => {
+  kept ??= {
+    instant: openKept<string | null>(
       localStorageOrNull(),
       CLOCK_DECK_KEY,
       read,
       null
-    ).value
-    kept = {
-      instant,
-      minute: instant === null ? null : minuteOf(new Date(instant)),
-    }
+    ).value,
   }
   return kept
 }
 
 export const subscribeDeckNext = listeners.add
 
-/** When the deck may come next, or null when this phone never showed it. */
-export const deckNext = (): Minute | null => keptNext().minute
+/** When the deck may come next on this phone's clock as it reads now, or null when this phone never showed it. */
+export const deckNext = (): Minute | null => {
+  const { instant } = keptNext()
+  return instant === null ? null : minuteOf(new Date(instant))
+}
 
 /**
  * The deck was shown and put away at `now`: it comes back at a random moment
@@ -61,6 +60,6 @@ export function deckShown(
   const minute = nextDeck(now, draw, policy)
   const instant = instantOf(minute).toISOString()
   writeKept(localStorageOrNull(), CLOCK_DECK_KEY, instant, read)
-  kept = { instant, minute }
+  kept = { instant }
   listeners.notify()
 }
