@@ -72,10 +72,7 @@ const NextLine = ({
   next: Next | null
   now: Minute
 }): JSX.Element => (
-  <p
-    aria-hidden
-    className="text-muted-foreground h-5 truncate text-center text-sm"
-  >
+  <p className="text-muted-foreground h-5 truncate text-center text-sm">
     {next === null ? "" : W.nextLine(next.label, nextAt(next, now))}
   </p>
 )
@@ -151,16 +148,10 @@ export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
     next === null ? null : Math.min(next.until, next.at + 60, end)
   const showNext = next !== null && nextUntil !== null && next.at < end
   return (
-    <div className="flex flex-col gap-1">
-      <div
-        role="img"
-        aria-label={
-          next === null
-            ? W.face
-            : `${W.face}. ${W.nextLine(next.label, nextAt(next, now))}`
-        }
-        className="relative mx-auto aspect-square w-full max-w-[22rem]"
-      >
+    // A region, not an image: the drawing is hidden from a screen reader,
+    // and the hub and the line under the ring are read as the words they are.
+    <section aria-label={W.face} className="flex flex-col gap-1">
+      <div className="relative mx-auto aspect-square w-full max-w-[22rem]">
         <svg
           viewBox={`${String(-PAD)} ${String(-PAD)} ${String(BOX)} ${String(BOX)}`}
           className="size-full overflow-visible"
@@ -275,6 +266,6 @@ export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
         </div>
       </div>
       <NextLine next={next} now={now} />
-    </div>
+    </section>
   )
 }

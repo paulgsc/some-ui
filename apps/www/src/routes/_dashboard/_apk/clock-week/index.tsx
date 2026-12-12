@@ -15,7 +15,10 @@ const PhoneClockWeek = (): JSX.Element => {
         void navigate({ search: { week: next }, replace: true })
       }
       onDay={(day) =>
-        void navigate({ to: "/clock", search: { day, sheet: true } })
+        void navigate({
+          to: "/clock",
+          search: { day, sheet: true, fromNow: false },
+        })
       }
     />
   )

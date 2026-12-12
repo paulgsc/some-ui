@@ -6,7 +6,14 @@
  * Clock learned. Opening it keeps today's plan, as the Timesheet does.
  */
 import { ThemeProvider } from "@/providers/theme"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { clockRecords } from "@/lib/clock/records"
@@ -36,10 +43,14 @@ const mount = async (): Promise<{
 describe("CLL4: Today is the Now face, and the place opens the dial", () => {
   it("draws the face, with no timeline", async () => {
     await mount()
-    expect(
-      screen.getByRole("img", { name: new RegExp(W.now.face) })
-    ).toBeTruthy()
+    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
     expect(screen.queryByLabelText(W.timeline.label)).toBeNull()
+    // The hub is read as words, not hidden inside an image's label.
+    expect(
+      within(screen.getByRole("region", { name: W.now.face })).getByText(
+        W.now.nothing
+      )
+    ).toBeTruthy()
   })
 
   it("opens the dial at the places from the header", async () => {
