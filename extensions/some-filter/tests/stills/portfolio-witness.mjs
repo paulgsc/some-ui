@@ -1,16 +1,16 @@
-// A public guest session. This run never signs in and does not bypass a gate.
+// Signed-out, read-only evidence for Paul’s public Page Filter investigation.
 import { chromium } from "@playwright/test"
-import { execFileSync } from "node:child_process"
-import { mkdir, writeFile, mkdtemp, rm } from "node:fs/promises"
-import { resolve, join } from "node:path"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 
-const out = process.argv.at(2)
+const out = process.argv[2]
 if (!out) throw Error("Missing witness directory")
 await mkdir(out, { recursive: true })
-const profile = await mkdtemp(join(tmpdir(), "filter-witness-"))
+const profile = await mkdtemp(join(tmpdir(), "filter-github-witness-"))
 const dist = resolve("dist")
-const report = { mode: "legacy invert", target: "https://www.youtube.com/", status: "not reproduced" }
+const target = "https://github.com/paulgsc"
+const report = { target, status: "no verified failure", modes: {} }
 let browser
 try {
   browser = await chromium.launchPersistentContext(profile, {
@@ -20,38 +20,41 @@ try {
   })
   const extension = browser.serviceWorkers().at(0) ?? await browser.waitForEvent("serviceworker", { timeout: 15_000 })
   const page = browser.pages().at(0) ?? await browser.newPage()
-  await page.goto(report.target, { timeout: 30_000, waitUntil: "domcontentloaded" })
-  await page.bringToFront()
-  report.actualURL = page.url()
-  report.title = await page.title()
-  if (new URL(page.url()).hostname !== "www.youtube.com") throw Error("Guest page redirected; no login or consent bypass attempted")
-  const settings = page.getByRole("button", { name: "Settings", exact: true }).first()
-  await settings.waitFor({state:"visible", timeout:12_000})
-  await extension.evaluate(async url => {
-    const item = (await chrome.tabs.query({})).find(t=>t.url===url)
-    if (typeof item?.id !== "number") throw Error("No matching test tab")
-    const config = { invert:1, hueRotate:180, sepia:.12, brightness:.5, contrast:.92 }
-    await chrome.storage.local.set({filterConfig:config,legacyStyle:"invert",filteredTabIds:[item.id],tabStates:{[item.id]:"legacy"}})
-    await chrome.tabs.sendMessage(item.id,{type:"TOGGLE_FILTER",enabled:true,config})
-  },page.url())
-  await page.waitForFunction(()=>getComputedStyle(document.documentElement).filter.includes("invert(1)"), {timeout:5_000})
-  report.documentFilter = await page.locator("html").evaluate(el=>getComputedStyle(el).filter)
-  await settings.click()
-  const panel=page.locator("ytd-multi-page-menu-renderer:visible, tp-yt-iron-dropdown:visible").last()
-  await panel.waitFor({state:"visible",timeout:7_000})
-  const box=await panel.boundingBox()
-  if (!box||box.width<100||box.height<100) throw Error("No reliable settings menu bounds")
-  const full=join(out,"guest-menu.png")
-  await page.screenshot({path:full,animations:"disabled"})
-  const p=(x,y)=>{
-    const bytes=execFileSync("ffmpeg",["-hide_banner","-v","error","-i",full,"-vf",`crop=8:8:${Math.floor(x)}:${Math.floor(y)}`,"-frames:v","1","-f","rawvideo","-pix_fmt","rgb24","pipe:1"])
-    return bytes.length ? [...bytes].reduce((a,b)=>a+b,0)/bytes.length : null
+  for (const mode of ["off", "legacy", "auto"]) {
+    const entry = report.modes[mode] = {}
+    try {
+      const response = await page.goto(target, { timeout: 25_000, waitUntil: "domcontentloaded" })
+      if (response?.status() !== 200 || page.url() !== target) throw Error("Public profile did not load directly")
+      await page.bringToFront()
+      await extension.evaluate(async ({ url, mode }) => {
+        const tab = (await chrome.tabs.query({})).find(t => t.url === url)
+        if (!Number.isInteger(tab?.id)) throw Error("No matching public test tab")
+        const config = { invert:1, hueRotate:180, sepia:.12, brightness:.5, contrast:.92 }
+        await chrome.storage.local.set({filterConfig:config,legacyStyle:"invert",filteredTabIds:mode==="legacy"?[tab.id]:[],tabStates:{[tab.id]:mode}})
+        if (mode === "legacy") await chrome.tabs.sendMessage(tab.id,{type:"TOGGLE_FILTER",enabled:true,config})
+      },{url:page.url(),mode})
+      await page.reload({timeout:25_000,waitUntil:"domcontentloaded"})
+      await page.waitForTimeout(700)
+      entry.filter = await page.locator("html").evaluate(el=>getComputedStyle(el).filter)
+      if ((mode==="legacy") !== entry.filter.includes("invert(1)")) throw Error("Extension mode could not be verified")
+      const hover = page.locator('img[data-hovercard-type="achievement"][alt="Achievement: Pull Shark"]:visible').first()
+      await hover.waitFor({ state:"visible", timeout:6000 })
+      await hover.hover()
+      const surface = page.locator('.Popover-message:visible, [data-target="hovercard.card"]:visible, [role="tooltip"]:visible').filter({hasText:/Pull Shark/i}).last()
+      await surface.waitFor({ state:"visible", timeout:5000 })
+      for (const i of [0, 1, 2]) {
+        await page.screenshot({path:join(out,`github-${mode}-hover-${i}.png`), timeout:5000})
+        if (i !== 2) await page.waitForTimeout(100)
+      }
+      entry.surface = await surface.evaluate(el=>({rect:{x:el.getBoundingClientRect().x,y:el.getBoundingClientRect().y,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}, background:getComputedStyle(el).backgroundColor, color:getComputedStyle(el).color}))
+      entry.observation = "Public hover card sampled after it became visible; not a first-paint trace"
+    } catch (error) { entry.unavailable = String(error) }
   }
-  report.samples={menu:p(box.x+18,box.y+14),page:p(450,21)}
-  if (report.samples.menu>195 && report.samples.page<90) report.status="bright guest menu candidate; inspect the screenshot before using it"
-}catch(error){
-  report.unavailable=String(error)
-}finally{
+  if (Object.values(report.modes).some(entry=>entry.surface))
+    report.status = "public profile captures available for visual review; no failure inferred automatically"
+} catch (error) {
+  report.unavailable = String(error)
+} finally {
   await writeFile(join(out,"report.json"),JSON.stringify(report,null,2)+"\n")
   await browser?.close()
   await rm(profile,{recursive:true,force:true})
