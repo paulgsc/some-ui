@@ -190,6 +190,26 @@ export const NowView = ({
       <DialSheet
         key={opened}
         initialTask={ticking}
+        run={
+          face.routine === null
+            ? undefined
+            : {
+                routine: face.routine.routine,
+                start: face.routine.start,
+                undone: face.routine.steps
+                  .filter((st) => st.state === "ahead")
+                  .map((st) => st.task),
+                markable: face.routine.steps
+                  .filter(
+                    (st) =>
+                      st.state === "ahead" ||
+                      st.state === "ticked" ||
+                      st.state === "skipped"
+                  )
+                  .map((st) => st.task),
+                since: face.live?.from ?? now,
+              }
+        }
         night={night}
         open={dial}
         now={now}
