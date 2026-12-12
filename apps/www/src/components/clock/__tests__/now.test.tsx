@@ -20,6 +20,7 @@ import { modeRecord } from "@/lib/clock/day"
 import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords } from "@/lib/clock/records"
 import { minuteOf } from "@/lib/clock/time"
 import { DAY } from "@/lib/clock/types"
@@ -189,5 +190,48 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
     )
     expect(screen.queryByText(W.deck.title)).toBeNull()
     expect(shown).toHaveBeenCalledOnce()
+  })
+})
+
+describe("CLL7: a routine's step is ticked on the dial's time face, from its mark", () => {
+  it("opens the dial on that step, ready to say when", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const records = [
+      {
+        task: "home/sleep/prepare/teeth" as const,
+        from: now - 17,
+        until: now - 11,
+      },
+      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
+    ].reduce<Array<ClockRecord>>(
+      (out, w, i) => [
+        ...out,
+        modeRecord(w.task, w, out, {
+          id: `b${String(i)}`,
+          at: "2026-12-11T20:56:00.000Z",
+          now: w.from,
+        }),
+      ],
+      []
+    )
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold(records)}
+          policy={CLOCK_POLICY}
+          homeNow
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    const clothes = W.dial.mode("home/sleep/prepare/clothes")
+    fireEvent.click(screen.getByRole("button", { name: W.now.tick(clothes) }))
+    expect(screen.getByText(W.dial.title)).toBeTruthy()
+    expect(screen.getByRole("button", { name: W.dial.hubUp })).toBeTruthy()
+    expect(screen.getAllByText(clothes).length).toBeGreaterThan(0)
   })
 })

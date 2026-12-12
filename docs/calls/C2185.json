@@ -1,0 +1,22 @@
+{
+  "id": "C2185",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/policy.ts",
+    "some-ui:apps/www/src/lib/clock/modes.ts",
+    "some-ui:apps/www/src/components/clock/glyphs.tsx"
+  ],
+  "chose": "A routine is a node of the tree marked routine, its ring its steps in the order they are done. Each step has a target in policy, the owner's to move (owner's ruling: routines are targets, the rest learns): awake in bed 30 minutes, washing up 15, getting dressed 10, teeth 5, bathing 20, clothes 5, the bed 5, as the v8.5 prototype the owner agreed. A step said within an hour of the last one's end is the same run (routineGapMinutes). Each step has a glyph and a hue, neighbours differing.",
+  "options": [
+    "the prototype's targets, an hour's gap, in policy",
+    "targets learned like the rest",
+    "targets set by the owner on a screen first"
+  ],
+  "gray": "The numbers are a preference about the owner's own mornings and evenings; the owner agreed the prototype that showed them, not each number.",
+  "undo": "Change CLOCK_POLICY.targets and routineGapMinutes.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

@@ -23,12 +23,15 @@ import type { Mode, Task } from "@/lib/clock/modes"
 import {
   around,
   hueOf,
+  isRoutine,
   isTask,
   KIND_OF,
   parentOf,
   placeOf,
   RING_MAX,
   ringOf,
+  routineOf,
+  taskOfPath,
 } from "@/lib/clock/modes"
 import type { ClockRecord, ModeBody } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
@@ -167,7 +170,8 @@ describe("MD3: the fold reads a task dialled as a check-in", () => {
         via: "dial",
         recordedAt: 600,
         seq: 1,
-        mode: "home/sleep",
+        // A record kept before sleep grew its steps reads as the step it meant (C2184).
+        mode: "home/sleep/asleep",
       },
       { from: 700, kind: "other", via: "dial", recordedAt: 700, seq: 2 },
     ])
@@ -236,7 +240,7 @@ describe("MD4: the dial's chain, and the window's three cases (C2137)", () => {
     expect(
       step(AT_PLACES, {
         type: "task",
-        task: "home/sleep",
+        task: "home/sleep/asleep",
         defaultStart: NOW,
         homeNow: true,
       }).at
@@ -265,7 +269,7 @@ describe("MD4: the dial's chain, and the window's three cases (C2137)", () => {
 
   const face: Dial = {
     at: "time",
-    task: "home/sleep",
+    task: "home/sleep/asleep",
     window: { case: "open", hand: at(1, 20) },
   }
   const moves: ReadonlyArray<DialEvent> = [
@@ -404,5 +408,27 @@ describe("MD6: the ribbon (C2136)", () => {
       "out/errand",
       "car",
     ])
+  })
+})
+
+describe("MD7: routines are steps in order, and paths the tree grew under still read (C2184)", () => {
+  it("holds getting up and getting ready for bed as routines of their steps", () => {
+    expect(isRoutine("home/wake")).toBe(true)
+    expect(ringOf("home/wake")).toEqual([
+      "home/wake/in-bed",
+      "home/wake/wash",
+      "home/wake/dress",
+    ])
+    expect(routineOf("home/sleep/prepare/teeth")).toBe("home/sleep/prepare")
+    expect(routineOf("home/sleep/asleep")).toBeNull()
+    expect(isRoutine("home/sleep")).toBe(false)
+  })
+
+  it("reads a record kept as getting up or sleep as the step it meant, and nothing else", () => {
+    expect(taskOfPath("home/wake")).toBe("home/wake/in-bed")
+    expect(taskOfPath("home/sleep")).toBe("home/sleep/asleep")
+    expect(taskOfPath("home/study/topik")).toBe("home/study/topik")
+    expect(taskOfPath("home/study")).toBeNull()
+    expect(taskOfPath("home/nap")).toBeNull()
   })
 })

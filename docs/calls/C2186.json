@@ -1,0 +1,23 @@
+{
+  "id": "C2186",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/now-face.ts",
+    "some-ui:apps/www/src/components/clock/now-face.tsx",
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/components/clock/dial-sheet.tsx"
+  ],
+  "chose": "When the task under way is a step of a routine, the Now face measures it against its target ('target 20 min', 'N left of the target', calm past it), draws the run on the ring (steps done in their hue with a tick, the one under way, the rest dashed ahead from where it is meant to end) and predicts the routine's next step as what comes next. Each step's mark is a button: tapping it opens the shipped dial at that step's time face, so a tick is a timed one, kept as the dial keeps any task (a mode record); untimed ticks and skips wait for the step record (PR3b).",
+  "options": [
+    "marks open the dial's time face for a timed tick",
+    "a one-tap tick at now",
+    "a separate checklist under the face"
+  ],
+  "gray": "How a step is ticked is the most-used part of a routine; the owner asked for ticks on the dial, and whether one tap or the time face is the honest default is theirs to feel.",
+  "undo": "Change onStep in components/clock/now.tsx; the run's drawing is independent of how a tick is kept.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

@@ -153,7 +153,10 @@ export const DialSheet = ({
   policy,
   onClose,
   onKept,
+  initialTask,
 }: {
+  /** A task to open on, at its time face: a routine step ticked on the Now face. */
+  initialTask?: Task
   /** The session theme the dial is drawn in: the person's theme's night. */
   night: SessionThemeId
   open: boolean
@@ -164,10 +167,6 @@ export const DialSheet = ({
   /** What the Now bar says once a task is kept. */
   onKept: (said: string) => void
 }): JSX.Element => {
-  const [dial, dispatch] = useReducer(step, AT_PLACES)
-  const [card, setCard] = useState<Kept | null>(null)
-  const [bubble, setBubble] = useState(false)
-  const [keeping, setKeeping] = useState<Keeping | null>(null)
   const kept = useMemo(
     () =>
       keptSince(
@@ -179,6 +178,15 @@ export const DialSheet = ({
   const start = defaultStart(lastEnd(kept), now)
   const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
   const homeNow = homeAt(sensing, now)
+  // The sheet is keyed by each opening, so `initialTask` is read once, at its open.
+  const [dial, dispatch] = useReducer(step, initialTask, (task) =>
+    task === undefined
+      ? AT_PLACES
+      : step(AT_PLACES, { type: "task", task, defaultStart: start, homeNow })
+  )
+  const [card, setCard] = useState<Kept | null>(null)
+  const [bubble, setBubble] = useState(false)
+  const [keeping, setKeeping] = useState<Keeping | null>(null)
   const sensed = sensedSpans(known.happened.sensedHome, sensing)
   const ribbon = useMemo(
     () => ribbonOrder(known.happened.checkIns, now),

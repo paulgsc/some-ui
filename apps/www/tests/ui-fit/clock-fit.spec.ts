@@ -96,27 +96,30 @@ test.describe("Clock's dial fits the phone", () => {
 test.describe("Clock's Now face fits the phone", () => {
   const PAGE = servePhonePage()
   PAGE.skipUnbuilt()
-  const NOW: ClockId = "clock-now"
-  for (const phone of PHONE_VIEWPORTS) {
-    test(`at ${phone.name} (${phone.width}x${phone.height})`, async ({
-      page,
-    }) => {
-      PAGE.expectBuilt()
-      await page.setViewportSize({ width: phone.width, height: phone.height })
-      const errors: Array<string> = []
-      page.on("pageerror", (error) => errors.push(error.message))
-      await page.goto(PAGE.url(NOW), { waitUntil: "load" })
-      await expect(
-        page.getByRole("button", { name: CLOCK_WORDS.now.change })
-      ).toBeVisible()
-      expect(errors, errors.join("\n")).toEqual([])
-      const { mounted, violations } = await findViolations(page)
-      expect(mounted).toBe(true)
-      expect(
-        violations.map((violation) => describeViolation(NOW, violation))
-      ).toEqual([])
-    })
-  }
+  for (const NOW of [
+    "clock-now",
+    "clock-routine",
+  ] as const satisfies ReadonlyArray<ClockId>)
+    for (const phone of PHONE_VIEWPORTS) {
+      test(`${NOW} at ${phone.name} (${phone.width}x${phone.height})`, async ({
+        page,
+      }) => {
+        PAGE.expectBuilt()
+        await page.setViewportSize({ width: phone.width, height: phone.height })
+        const errors: Array<string> = []
+        page.on("pageerror", (error) => errors.push(error.message))
+        await page.goto(PAGE.url(NOW), { waitUntil: "load" })
+        await expect(
+          page.getByRole("button", { name: CLOCK_WORDS.now.change })
+        ).toBeVisible()
+        expect(errors, errors.join("\n")).toEqual([])
+        const { mounted, violations } = await findViolations(page)
+        expect(mounted).toBe(true)
+        expect(
+          violations.map((violation) => describeViolation(NOW, violation))
+        ).toEqual([])
+      })
+    }
 })
 
 test.describe("Clock's gap deck fits the phone", () => {

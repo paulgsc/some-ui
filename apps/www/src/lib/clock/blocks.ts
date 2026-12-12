@@ -72,7 +72,9 @@ export function taskOfCell(cell: Cell): Task | null {
     case "guess": {
       switch (cell.predictor) {
         case "sleep": {
-          return cell.kind === "sleep" ? "home/sleep" : "home/wake"
+          return cell.kind === "sleep"
+            ? "home/sleep/asleep"
+            : "home/wake/in-bed"
         }
         case "windDown": {
           return "home/wind-down"
