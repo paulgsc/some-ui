@@ -23,7 +23,8 @@ const baseConfig: Preset = [
       "logical-assignment-operators": "error",
       "no-else-return": "error",
       "no-console": "error",
-      // Unicorn's reading, which spares a `#!` script and an exit handler (C2198).
+      // Unicorn's reading, which spares a `#!` script, an exit handler and a
+      // worker_threads file (C2198).
       "unicorn/no-process-exit": "error",
       "no-fallthrough": [
         "error",

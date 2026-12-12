@@ -5,7 +5,7 @@
   "paths": [
     "some-ui:packages/eslint/src/configs/base.config.ts"
   ],
-  "chose": "ESLint's core no-process-exit becomes unicorn/no-process-exit, the one Oxlint carries (it has no node/no-process-exit). Unicorn's is narrower: it allows process.exit in a file that starts with a #! line, a command-line script, and inside a process.on or process.once handler. Those are the two places exiting is the point, so the narrower reading stands rather than a restricted/syntax selector restating the old one.",
+  "chose": "ESLint's core no-process-exit becomes unicorn/no-process-exit, the one Oxlint carries (it has no node/no-process-exit). Unicorn's is narrower: it allows process.exit in a file that starts with a #! line, a command-line script, inside a process.on or process.once handler, and in a file that imports worker_threads. Those are the places exiting is the point, so the narrower reading stands rather than a restricted/syntax selector restating the old one.",
   "options": [
     "unicorn/no-process-exit, narrower",
     "a restricted/syntax selector on process.exit, as wide as the core rule (every block that sets restricted/syntax would have to restate it)"

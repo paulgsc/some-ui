@@ -45,7 +45,6 @@ type SidebarContext = {
   toggleSidebar: () => void
 }
 
-// oxlint-disable-next-line no-redeclare
 const SidebarContext = createContext<SidebarContext | null>(null)
 
 function useSidebar(): SidebarContext {
