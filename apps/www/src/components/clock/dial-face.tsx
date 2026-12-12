@@ -14,7 +14,7 @@ import { usePager } from "@some-ui/shared"
 import { Clock } from "lucide-react"
 
 import type { Window } from "@/lib/clock/dial"
-import { handOf } from "@/lib/clock/dial"
+import { awayFromHome, handOf } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { around, hueOf, isTask, ringOf } from "@/lib/clock/modes"
@@ -42,11 +42,14 @@ const HUB =
 export const RingFace = ({
   under,
   marked,
+  homeNow,
   onTurn,
   onHub,
 }: {
   under: Mode | null
   marked: Mode
+  /** Home is sensed now: modes away from home are dimmed, and the hub refuses them. */
+  homeNow: boolean
   onTurn: (mode: Mode) => void
   onHub: () => void
 }): JSX.Element => {
@@ -83,7 +86,8 @@ export const RingFace = ({
               onClick={() => onTurn(mode)}
               className={cn(
                 "absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform",
-                mode === marked && "bg-accent scale-110"
+                mode === marked && "bg-accent scale-110",
+                awayFromHome(mode, homeNow) && "opacity-30"
               )}
               style={{ left: x, top: y }}
             >

@@ -53,6 +53,8 @@ export type HomeLinkPorts = {
    * phone's record is read, and as a pairing is made.
    */
   noteScope?: (id: string, scope: string | null) => void
+  /** Told each time home answers, at `now()` (C2133, `./answered`). */
+  onAnswer?: (at: number) => void
 }
 
 export type HomeLink = {

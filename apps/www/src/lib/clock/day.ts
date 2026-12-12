@@ -26,6 +26,7 @@ import type {
   Minute,
   PlanVersion,
   PracticeId,
+  Span,
   Via,
 } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
@@ -150,6 +151,28 @@ export function modeRecord(
       from: span.from,
       ...(span.until === undefined ? {} : { until: span.until }),
       via: "dial",
+      recordedAt: stamp.now,
+      seq: nextSeq(records),
+    },
+  }
+}
+
+/** A stretch home was sensed in (C2133), as kept: the newest record of its `from` holds. */
+export function sensedRecord(
+  span: Span,
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  return {
+    id: stamp.id,
+    kind: "mode",
+    day: dayOf(span.from),
+    recordedAt: stamp.at,
+    body: {
+      path: "home",
+      from: span.from,
+      until: span.until,
+      via: "link",
       recordedAt: stamp.now,
       seq: nextSeq(records),
     },

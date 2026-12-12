@@ -298,6 +298,8 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/records.ts",
         "apps/www/src/lib/clock/season.ts",
         "apps/www/src/lib/clock/season-home.ts",
+        "apps/www/src/lib/clock/sensed.ts",
+        "apps/www/src/lib/clock/sensed-home.ts",
         "apps/www/src/lib/clock/sittings-asks.ts",
         "apps/www/src/lib/clock/sittings-held.ts",
         "apps/www/src/lib/clock/sittings-home.ts",
@@ -312,7 +314,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/study-nudge/plan-next.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), a day said aloud and what home heard in it (CLK9), and the dial a task is kept on and its turn (#3845). Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
+      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), a day said aloud and what home heard in it (CLK9), the dial a task is kept on and its turn, and home sensed from its answers (#3845, C2133). Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [

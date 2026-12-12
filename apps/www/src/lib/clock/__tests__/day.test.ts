@@ -88,6 +88,7 @@ describe("CLT2: what holds is the newest record of each thing; nothing is droppe
   it("keeps every check-in (a task dialled is one), skip and dropped guess, and today's plan", () => {
     const known = fold(ONE_OF_EACH)
     expect(known.happened.checkIns).toHaveLength(2)
+    expect(known.happened.sensedHome).toHaveLength(1)
     expect(known.happened.skips).toHaveLength(1)
     expect(known.happened.dropped).toHaveLength(1)
     expect(known.planOn(0)?.v).toBe(1)

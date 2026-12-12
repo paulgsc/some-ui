@@ -413,6 +413,10 @@ export const CLOCK_WORDS = {
     ended: "Ended",
     agree: "Keep it",
     invalid: "It has to start since yesterday and end after it starts, by now.",
+    homeHere: "Your phone is on home's network",
+    homeThen: (from: string, until: string): string =>
+      `Your phone was on home's network ${from}–${until}`,
+    anyway: "Keep it anyway",
     cancel: "Not yet",
     meets: "It covers",
     take: "This one takes the overlap (the other stays on record)",

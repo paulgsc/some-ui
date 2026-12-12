@@ -18,6 +18,7 @@ import { reportFailure } from "@some-ui/intent-kit"
 import { after } from "@/lib/clock"
 import { homeRequest } from "@/lib/device-backend/native-http"
 
+import { noteAnswer } from "./answered"
 import type { HomeLink, HomeLinkPorts } from "./contract"
 import { nativeCredential } from "./credential"
 import type { HomeLinkState, Pairing } from "./model"
@@ -58,6 +59,7 @@ export function homeLink(): HomeLink {
       paceMemory: storedPace(localStorageOrNull()),
       noteScope: (id, scope) =>
         notePairingScope(localStorageOrNull(), id, scope),
+      onAnswer: noteAnswer,
       onNetwork: (listener) => {
         window.addEventListener("online", listener)
         return (): void => {

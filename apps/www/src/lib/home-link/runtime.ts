@@ -293,6 +293,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     summary = "Away from home: home didn't answer."
   ): void => {
     if (answered) {
+      ports.onAnswer?.(ports.now())
       // Any answer ends a stretch away and what blocked a request (NA1).
       if (state.away === null && state.blocked === null) return
       cancelLapse?.()

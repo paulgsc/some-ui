@@ -1,0 +1,21 @@
+{
+  "id": "C2140",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/sensed.ts",
+    "apps/www/src/lib/clock/sensed-home.ts",
+    "apps/www/src/components/clock/keep-sheet.tsx",
+    "apps/www/src/lib/clock/dial.ts"
+  ],
+  "chose": "How Clock reads home's answers (C2133). A stretch at home is answers no more than 20 minutes apart (SENSED_GAP), from the first to the last. Home now is an answer heard on this page in the last 2 minutes (HOME_NOW): only then does the dial refuse car, work and out. A stretch is kept as a link record when it ends, and on putting the page away, first at once and then once its end moved 20 minutes (KEEP_EVERY), so a day at home is at most about three records an hour within Clock's cap (C1752); a page put away and reclaimed loses under 20 minutes of a stretch's end, and one that crashes in front, or hears answers while hidden and is then reclaimed, loses everything since its last keep. Over a past window away from home that overlaps a sensed stretch, Keep this? warns and offers Keep it anyway rather than refusing, because the link hears answers only when it asks, so a short trip out can fall inside a stretch: a stretch is evidence, not proof.",
+  "options": [
+    "warn over a past stretch and refuse only home now (2 minutes)",
+    "refuse over any sensed stretch",
+    "a smaller gap, so stretches are closer to proof but fragment into many records",
+    "keep a stretch on every page hide"
+  ],
+  "gray": "How sure the phone is that the owner was at home, and how much the dial blocks on that, is what the owner meets on every keep; the gap trades record count and fragmentation against how much of a silence is read as home, and no check settles it.",
+  "undo": "Move SENSED_GAP, HOME_NOW or KEEP_EVERY in lib/clock/sensed.ts, or make Keep this? refuse instead of warn, in a call that moves this one.",
+  "refs": ["#3845", "#3703", "#3852"]
+}

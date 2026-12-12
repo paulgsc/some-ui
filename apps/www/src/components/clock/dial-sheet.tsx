@@ -12,7 +12,7 @@
  * `step`; the one record it writes is the task kept.
  */
 import type { JSX } from "react"
-import { useMemo, useReducer, useState } from "react"
+import { useMemo, useReducer, useState, useSyncExternalStore } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
 import {
   Button,
@@ -30,6 +30,7 @@ import { modeRecord } from "@/lib/clock/day"
 import type { Window } from "@/lib/clock/dial"
 import {
   AT_PLACES,
+  awayFromHome,
   defaultStart,
   earliest,
   keptSpan,
@@ -44,6 +45,8 @@ import { around } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { ribbonOrder } from "@/lib/clock/ribbon"
+import { homeAt, sensedSpans } from "@/lib/clock/sensed"
+import { sensedHome, subscribeSensedHome } from "@/lib/clock/sensed-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { hm } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
@@ -174,6 +177,9 @@ export const DialSheet = ({
     [known, policy, now]
   )
   const start = defaultStart(lastEnd(kept), now)
+  const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
+  const homeNow = homeAt(sensing, now)
+  const sensed = sensedSpans(known.happened.sensedHome, sensing)
   const ribbon = useMemo(
     () => ribbonOrder(known.happened.checkIns, now),
     [known, now]
@@ -184,7 +190,7 @@ export const DialSheet = ({
     canNext: true,
     onPage: (to) => {
       const task = around(ribbon, current, to === "next" ? 1 : -1)
-      dispatch({ type: "task", task, defaultStart: start })
+      dispatch({ type: "task", task, defaultStart: start, homeNow })
     },
   })
 
@@ -205,9 +211,10 @@ export const DialSheet = ({
   }
 
   const pickTask = (task: Task): void => {
+    if (awayFromHome(task, homeNow)) return
     setCard(null)
     setBubble(false)
-    dispatch({ type: "task", task, defaultStart: start })
+    dispatch({ type: "task", task, defaultStart: start, homeNow })
   }
 
   const span = dial.at === "time" ? keptSpan(dial.window) : null
@@ -246,8 +253,11 @@ export const DialSheet = ({
               <RingFace
                 under={dial.under}
                 marked={dial.marked}
+                homeNow={homeNow}
                 onTurn={(mode) => dispatch({ type: "turn", mode })}
-                onHub={() => dispatch({ type: "hub", defaultStart: start })}
+                onHub={() =>
+                  dispatch({ type: "hub", defaultStart: start, homeNow })
+                }
               />
             ) : (
               <TimeFace
@@ -311,7 +321,9 @@ export const DialSheet = ({
             </span>
             <span className="text-muted-foreground text-xs">
               {dial.at === "ring"
-                ? W.above(dial.marked) || W.places
+                ? awayFromHome(dial.marked, homeNow)
+                  ? W.homeHere
+                  : W.above(dial.marked) || W.places
                 : windowLine(dial.window)}
             </span>
           </div>
@@ -327,9 +339,11 @@ export const DialSheet = ({
                   key={d}
                   type="button"
                   onClick={() => pickTask(task)}
+                  aria-disabled={awayFromHome(task, homeNow)}
                   className={cn(
                     "flex size-12 shrink-0 items-center justify-center rounded-full",
-                    d === 0 && dial.at === "time" && "bg-accent"
+                    d === 0 && dial.at === "time" && "bg-accent",
+                    awayFromHome(task, homeNow) && "opacity-30"
                   )}
                 >
                   <ModeGlyph mode={task} className="size-7" />
@@ -341,6 +355,7 @@ export const DialSheet = ({
       </Sheet>
       <KeepSheet
         night={night}
+        sensed={sensed}
         initial={keeping}
         kept={kept}
         now={now}

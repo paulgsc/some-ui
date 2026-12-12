@@ -24,8 +24,9 @@ import { inBounds } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import { mayTake, meets, startAfter } from "@/lib/clock/dial-kept"
 import type { Task } from "@/lib/clock/modes"
+import { placeOf } from "@/lib/clock/modes"
 import { hm } from "@/lib/clock/time"
-import type { Minute } from "@/lib/clock/types"
+import type { Minute, Span } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -43,6 +44,7 @@ export type Keeping = {
 
 export const KeepSheet = ({
   night,
+  sensed,
   initial,
   kept,
   now,
@@ -51,6 +53,8 @@ export const KeepSheet = ({
 }: {
   /** The session theme it is drawn in, as the dial is. */
   night: SessionThemeId
+  /** The stretches home was sensed in (C2133). */
+  sensed: ReadonlyArray<Span>
   /** The window as the dial left it; read once, then edited here. Null: closed. */
   initial: Keeping | null
   kept: ReadonlyArray<Kept>
@@ -85,6 +89,7 @@ export const KeepSheet = ({
           <Draft
             key={`${initial.task} ${String(initial.from)} ${String(initial.until)}`}
             initialKeeping={initial}
+            sensed={sensed}
             kept={kept}
             now={now}
             onCancel={onCancel}
@@ -96,8 +101,15 @@ export const KeepSheet = ({
   )
 }
 
+/** A time as the warning says it: with "yesterday" when it isn't today. */
+const whenOf = (m: Minute, today: number): string =>
+  dayOf(m) < today
+    ? `${CLOCK_WORDS.day.yesterday.toLowerCase()} ${hm(m)}`
+    : hm(m)
+
 const Draft = ({
   initialKeeping,
+  sensed,
   kept,
   now,
   onCancel,
@@ -105,6 +117,7 @@ const Draft = ({
 }: {
   /** The window to edit, read once: the sheet is keyed by it. */
   initialKeeping: Keeping
+  sensed: ReadonlyArray<Span>
   kept: ReadonlyArray<Kept>
   now: Minute
   onCancel: () => void
@@ -112,16 +125,28 @@ const Draft = ({
 }): JSX.Element => {
   const [draft, setDraft] = useState<Keeping>(initialKeeping)
   const [refused, setRefused] = useState<string | null>(null)
+  /** The stretch the owner said to keep over anyway: a different one warns again. */
+  const [anyway, setAnyway] = useState<Span | null>(null)
   const end = draft.until ?? now
   const covered = meets(kept, draft.from, end)
   const takes = covered.filter(mayTake)
   const stays = covered.filter((k) => !mayTake(k))
   const after = takes.length === 0 ? null : startAfter(kept, draft.from, end)
   const today = dayOf(now)
-  const valid =
+  // A window away from home over a stretch home was sensed in: the phone
+  // says when it was on home's network, and the owner may keep it anyway,
+  // since a short trip out between two answers falls inside a stretch (C2133).
+  const atHome =
+    placeOf(draft.task) === "home"
+      ? undefined
+      : sensed.find((s) => s.from < end && s.until > draft.from)
+  // A stretch is known by its start: its end grows as home answers.
+  const warned = atHome !== undefined && atHome.from !== anyway?.from
+  const inside =
     inBounds(draft.from, now) &&
     (draft.until === undefined ||
       (draft.until > draft.from && inBounds(draft.until, now)))
+  const valid = inside && !warned
   return (
     <div className="space-y-4">
       {refused !== null && (
@@ -214,9 +239,27 @@ const Draft = ({
           )}
         </section>
       )}
-      <p className="text-muted-foreground min-h-10 text-sm">
-        {valid ? null : W.invalid}
-      </p>
+      <div className="text-muted-foreground flex min-h-10 items-center justify-between gap-2 text-sm">
+        <span className="min-w-0">
+          {!inside
+            ? W.invalid
+            : !warned
+              ? null
+              : W.homeThen(
+                  whenOf(atHome.from, today),
+                  whenOf(atHome.until, today)
+                )}
+        </span>
+        {inside && warned && (
+          <Button
+            variant="ghost"
+            className="h-10 shrink-0"
+            onClick={() => setAnyway(atHome)}
+          >
+            {W.anyway}
+          </Button>
+        )}
+      </div>
       <div className="flex gap-2">
         <Button
           variant="outline"
