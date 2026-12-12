@@ -5,6 +5,7 @@
  */
 import type { Surface } from "@some-ui/engagement"
 
+import type { Task } from "@/lib/clock/modes"
 import type { PracticeId } from "@/lib/clock/types"
 
 /** An affordance of the registry (`@some-ui/engagement`), as its events name it. */
@@ -80,6 +81,14 @@ export type ClockPolicy = {
    */
   readonly usual: { readonly days: number; readonly least: number }
   /**
+   * A routine's steps (#3845): how long each is meant to take, the owner's
+   * target rather than a length Clock learns (owner's ruling: "routines are
+   * targets, the rest learns"). A step with none has no target yet.
+   */
+  readonly targets: Readonly<Partial<Record<Task, number>>>
+  /** A step said within this many minutes after the one before it is the same run of its routine. */
+  readonly routineGapMinutes: number
+  /**
    * The gap deck (#3845): what it asks, from the last `days` days only (what a
    * person can still recall), gaps of at least `leastMinutes` in pieces of at
    * most `longestMinutes` (C2182), at most `most` cards; and when it comes back once shown, `apartMinutes` later and up to
@@ -123,7 +132,8 @@ export const CLOCK_POLICY: ClockPolicy = {
   // weeks proposes a move the owner accepts or declines (CLK11, `tune`).
   // 4: the Now face says how long each task usually runs (`usual`, #3845).
   // 5: the gap deck asks what happened in the stretches not said (`deck`).
-  version: 5,
+  // 6: routines' steps carry targets (`targets`, `routineGapMinutes`).
+  version: 6,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -178,6 +188,20 @@ export const CLOCK_POLICY: ClockPolicy = {
   // hold both kinds of week, short enough to follow a moved habit. Three
   // times: one is a time, two may be the same odd week.
   usual: { days: 28, least: 3 },
+  // Suggested, as the v8.5 prototype the owner agreed: half an hour awake in
+  // bed, a quarter washing up, ten minutes to dress; five each for teeth,
+  // clothes and the bed, twenty to bathe. The owner's to move.
+  targets: {
+    "home/wake/in-bed": 30,
+    "home/wake/wash": 15,
+    "home/wake/dress": 10,
+    "home/sleep/prepare/teeth": 5,
+    "home/sleep/prepare/bathe": 20,
+    "home/sleep/prepare/clothes": 5,
+    "home/sleep/prepare/bed": 5,
+  },
+  // An hour: a step done an hour after the last is a new start, not the same run.
+  routineGapMinutes: 60,
   // Today and yesterday: past that, a stretch not said is past what anyone
   // remembers well, and stays not said. Fifteen minutes, as Today's own
   // gaps (`gaps`), and six cards, a sitting's worth. Three hours a card: a

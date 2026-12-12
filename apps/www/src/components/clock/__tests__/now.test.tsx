@@ -20,11 +20,13 @@ import { modeRecord } from "@/lib/clock/day"
 import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords } from "@/lib/clock/records"
 import { minuteOf } from "@/lib/clock/time"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { ClockNow, NowView } from "@/components/clock/now"
+import { spreadMarks } from "@/components/clock/now-face"
 
 const W = CLOCK_WORDS
 
@@ -189,5 +191,180 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
     )
     expect(screen.queryByText(W.deck.title)).toBeNull()
     expect(shown).toHaveBeenCalledOnce()
+  })
+})
+
+describe("CLL7: a routine's step is ticked on the dial's time face, from its mark", () => {
+  it("opens the dial on that step, ready to say when", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const records = [
+      {
+        task: "home/sleep/prepare/teeth" as const,
+        from: now - 17,
+        until: now - 11,
+      },
+      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
+    ].reduce<Array<ClockRecord>>(
+      (out, w, i) => [
+        ...out,
+        modeRecord(w.task, w, out, {
+          id: `b${String(i)}`,
+          at: "2026-12-11T20:56:00.000Z",
+          now: w.from,
+        }),
+      ],
+      []
+    )
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold(records)}
+          policy={CLOCK_POLICY}
+          homeNow
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    const clothes = W.dial.mode("home/sleep/prepare/clothes")
+    fireEvent.click(screen.getByRole("button", { name: W.now.tick(clothes) }))
+    expect(screen.getByText(W.dial.title)).toBeTruthy()
+    expect(screen.getByRole("button", { name: W.dial.hubUp })).toBeTruthy()
+    expect(screen.getAllByText(clothes).length).toBeGreaterThan(0)
+  })
+})
+
+describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
+  it("moves a mark too close to the one before it on, and leaves the rest where they are", () => {
+    expect(spreadMarks([0, 0.1, 1, 1.05, 3], 0.4)).toEqual([0, 0.4, 1, 1.4, 3])
+    expect(spreadMarks([2, 0, 0], 0.5)).toEqual([2, 0, 0.5])
+  })
+
+  it("never passes the top onto the first marks: what overflows is pulled back", () => {
+    const top = 2 * Math.PI
+    const out = spreadMarks([0, 5.6, 5.62, 5.64, 5.66], 0.42)
+    for (const a of out) expect(a).toBeLessThanOrEqual(top - 0.42 + 1e-9)
+    const sorted = [...out].sort((a, b) => a - b)
+    for (let i = 1; i < sorted.length; i++)
+      expect((sorted[i] ?? 0) - (sorted[i - 1] ?? 0)).toBeGreaterThanOrEqual(
+        0.42 - 1e-9
+      )
+  })
+
+  it("ticks only a step still to do: the one under way and those done are not buttons", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const records = [
+      {
+        task: "home/sleep/prepare/teeth" as const,
+        from: now - 17,
+        until: now - 11,
+      },
+      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
+    ].reduce<Array<ClockRecord>>(
+      (out, w, i) => [
+        ...out,
+        modeRecord(w.task, w, out, {
+          id: `m${String(i)}`,
+          at: "2026-12-11T20:56:00.000Z",
+          now: w.from,
+        }),
+      ],
+      []
+    )
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold(records)}
+          policy={CLOCK_POLICY}
+          homeNow
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    const name = (t: Parameters<typeof W.dial.mode>[0]): string =>
+      W.dial.mode(t)
+    expect(
+      screen.queryByRole("button", {
+        name: W.now.tick(name("home/sleep/prepare/bathe")),
+      })
+    ).toBeNull()
+    expect(
+      screen.queryByRole("button", {
+        name: W.now.tick(name("home/sleep/prepare/teeth")),
+      })
+    ).toBeNull()
+    expect(
+      screen.getByRole("img", {
+        name: W.now.ticked(name("home/sleep/prepare/teeth")),
+      })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("button", {
+        name: W.now.tick(name("home/sleep/prepare/bed")),
+      })
+    ).toBeTruthy()
+  })
+})
+
+describe("CLL10: leaving a routine through the dial finishes it, what is left undone skipped (C2188)", () => {
+  it("keeps the task left for, and marks each step still to do as skipped", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const records = [
+      {
+        task: "home/sleep/prepare/teeth" as const,
+        from: now - 17,
+        until: now - 11,
+      },
+      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
+    ].reduce<Array<ClockRecord>>(
+      (out, w, i) => [
+        ...out,
+        modeRecord(w.task, w, out, {
+          id: `l${String(i)}`,
+          at: "2026-12-11T20:56:00.000Z",
+          now: w.from,
+        }),
+      ],
+      []
+    )
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold(records)}
+          policy={CLOCK_POLICY}
+          homeNow={false}
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.now.change }))
+    fireEvent.click(screen.getByRole("img", { name: W.dial.mode("car") }))
+    fireEvent.click(screen.getByRole("button", { name: W.dial.hubIn("car") }))
+    fireEvent.click(screen.getByRole("button", { name: `${W.dial.slide} ›` }))
+    fireEvent.click(screen.getByRole("button", { name: W.dial.agree }))
+    const steps = clockRecords().filter((r) => r.kind === "step")
+    expect(steps.map((r) => r.body)).toEqual([
+      expect.objectContaining({
+        path: "home/sleep/prepare/clothes",
+        mark: "skipped",
+        routine: now - 17,
+      }),
+      expect.objectContaining({
+        path: "home/sleep/prepare/bed",
+        mark: "skipped",
+        routine: now - 17,
+      }),
+    ])
   })
 })

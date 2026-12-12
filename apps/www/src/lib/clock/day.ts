@@ -27,6 +27,7 @@ import type {
   PlanVersion,
   PracticeId,
   Span,
+  StepMark,
   Via,
 } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
@@ -126,7 +127,9 @@ const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
   Math.max(
     -1,
     ...records.map((r) =>
-      r.kind === "check-in" || r.kind === "mode" ? r.body.seq : -1
+      r.kind === "check-in" || r.kind === "mode" || r.kind === "step"
+        ? r.body.seq
+        : -1
     )
   ) + 1
 
@@ -151,6 +154,29 @@ export function modeRecord(
       from: span.from,
       ...(span.until === undefined ? {} : { until: span.until }),
       via: "dial",
+      recordedAt: stamp.now,
+      seq: nextSeq(records),
+    },
+  }
+}
+
+/** A routine step marked with no time of its own (C2187): done or skipped, in the run started at `routine`. */
+export function stepRecord(
+  task: Task,
+  routine: Minute,
+  mark: StepMark["mark"],
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  return {
+    id: stamp.id,
+    kind: "step",
+    day: dayOf(routine),
+    recordedAt: stamp.at,
+    body: {
+      path: task,
+      routine,
+      mark,
       recordedAt: stamp.now,
       seq: nextSeq(records),
     },

@@ -107,4 +107,17 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
       seq: 1,
     },
   },
+  {
+    id: "st1",
+    kind: "step",
+    day: 0,
+    recordedAt: AT,
+    body: {
+      path: "home/sleep/prepare/teeth",
+      routine: at(0, 22),
+      mark: "skipped",
+      recordedAt: at(0, 22, 30),
+      seq: 2,
+    },
+  },
 ]

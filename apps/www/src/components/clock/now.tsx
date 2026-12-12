@@ -42,6 +42,7 @@ import { deckDays, deckOf } from "@/lib/clock/deck"
 import { deckNext, deckShown, subscribeDeckNext } from "@/lib/clock/deck-shown"
 import { deckDue } from "@/lib/clock/deck-timing"
 import type { Known } from "@/lib/clock/fold"
+import type { Task } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { homeAt } from "@/lib/clock/sensed"
@@ -126,6 +127,8 @@ export const NowView = ({
     if (nothing) spend()
   }, [nothing])
   const [dial, setDial] = useState(false)
+  /** The routine step the dial opens on, when a step's mark was tapped. */
+  const [ticking, setTicking] = useState<Task | undefined>(undefined)
   // Each opening starts the dial at the places again.
   const [opened, setOpened] = useState(0)
   const [saying, setSaying] = useState(false)
@@ -147,6 +150,7 @@ export const NowView = ({
             type="button"
             aria-label={W.change}
             onClick={() => {
+              setTicking(undefined)
               setOpened(opened + 1)
               setDial(true)
             }}
@@ -174,10 +178,38 @@ export const NowView = ({
             <Sparkles aria-hidden className="size-5" />
           </Icon>
         </header>
-        <NowDial face={face} />
+        <NowDial
+          face={face}
+          onStep={(task) => {
+            setTicking(task)
+            setOpened(opened + 1)
+            setDial(true)
+          }}
+        />
       </div>
       <DialSheet
         key={opened}
+        initialTask={ticking}
+        run={
+          face.routine === null
+            ? undefined
+            : {
+                routine: face.routine.routine,
+                start: face.routine.start,
+                undone: face.routine.steps
+                  .filter((st) => st.state === "ahead")
+                  .map((st) => st.task),
+                markable: face.routine.steps
+                  .filter(
+                    (st) =>
+                      st.state === "ahead" ||
+                      st.state === "ticked" ||
+                      st.state === "skipped"
+                  )
+                  .map((st) => st.task),
+                since: face.live?.from ?? now,
+              }
+        }
         night={night}
         open={dial}
         now={now}

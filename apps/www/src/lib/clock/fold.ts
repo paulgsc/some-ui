@@ -10,7 +10,7 @@
  * and the newest tune of each, either answer, is what Clock asks again by
  * (CLK11, `propose.ts`). Pure.
  */
-import { isTask, KIND_OF, practiceOf } from "@/lib/clock/modes"
+import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
 import type {
@@ -45,13 +45,14 @@ export type Known = {
 
 /**
  * A task dialled, as the check-in `observed` reads (#3845): open or closed as
- * it was kept, its `kind` the task's. A path the tree no longer has reads as
- * `other`, so no kept record goes unread.
+ * it was kept, its `kind` the task's. A path the tree has since grown under
+ * reads as the step it meant (`taskOfPath`); one it no longer has at all
+ * reads as `other`, so no kept record goes unread.
  */
 function dialled(r: Of<"mode">): ReadonlyArray<CheckIn> {
   const b = r.body
   if (b.via !== "dial") return []
-  const task = isTask(b.path) ? b.path : null
+  const task = taskOfPath(b.path)
   const practice = task === null ? null : practiceOf(task)
   return [
     {
@@ -160,6 +161,21 @@ export function fold(
       dropped: records
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
+      marks: records.filter(ofKind("step")).flatMap(({ body }) => {
+        const task = taskOfPath(body.path)
+        return task === null
+          ? []
+          : [
+              {
+                task,
+                routine: body.routine,
+                mark: body.mark,
+                ...(body.why === undefined ? {} : { why: body.why }),
+                recordedAt: body.recordedAt,
+                seq: body.seq,
+              },
+            ]
+      }),
       sensedHome: [
         ...newestBy(
           records.filter(ofKind("mode")).filter((r) => r.body.via === "link"),

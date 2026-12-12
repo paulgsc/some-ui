@@ -12,8 +12,9 @@
  */
 import type { JSX } from "react"
 import { cn } from "@some-ui/core-utils"
-import { CircleDashed } from "lucide-react"
+import { Check, CircleDashed, X } from "lucide-react"
 
+import type { Task } from "@/lib/clock/modes"
 import { hueOf } from "@/lib/clock/modes"
 import type { Next, NowFace } from "@/lib/clock/now-face"
 import { timeOf } from "@/lib/clock/time"
@@ -46,6 +47,40 @@ function arc(a: number, b: number, r: number): string {
   const sweep = Math.min(b - a, 2 * Math.PI - 0.001)
   const large = sweep > Math.PI ? 1 : 0
   return `M ${pair(point(a, r))} A ${String(r)} ${String(r)} 0 ${String(large)} 1 ${pair(point(a + sweep, r))}`
+}
+
+/** The least angle between two step marks: a mark's width at the ring's radius, and a little more. */
+const MARK_GAP = 0.42
+
+/**
+ * Angles moved apart so no two are closer than `gap`, each kept where it was
+ * when it can be: in order round the ring, a mark too close to the one before
+ * moves on to `gap` past it, and those that would pass the top are pulled
+ * back before it. Pure, for the step marks.
+ */
+export function spreadMarks(
+  angles: ReadonlyArray<number>,
+  gap: number
+): ReadonlyArray<number> {
+  const order = angles.map((a, i) => ({ a, i })).sort((x, y) => x.a - y.a)
+  const out = [...angles]
+  let last = -Infinity
+  for (const { a, i } of order) {
+    const at = Math.max(a, last + gap)
+    out[i] = at
+    last = at
+  }
+  // Never round past the top onto the first marks: what overflows is pulled
+  // back, each a gap before the one after it.
+  let limit = 2 * Math.PI - gap
+  for (const { i } of [...order].reverse()) {
+    const was = out[i] ?? 0
+    // Only what truly overflows moves: a mark already spaced stays put.
+    const at = was > limit + 1e-9 ? limit : was
+    out[i] = at
+    limit = Math.min(limit, at) - gap
+  }
+  return out
 }
 
 /** Where a point of the drawing sits over it, as percentages, for what is laid over the svg. */
@@ -90,14 +125,16 @@ const Hub = ({ face }: { face: NowFace }): JSX.Element => {
   const against =
     live.until !== null
       ? W.until(timeOf(live.until))
-      : live.usual === null
-        ? W.noUsual
-        : W.usually(live.usual)
+      : live.target !== null
+        ? W.target(live.target)
+        : live.usual === null
+          ? W.noUsual
+          : W.usually(live.usual)
   const pill =
     live.pill.case === "left"
-      ? W.left(live.pill.minutes)
+      ? W.left(live.pill.minutes, live.pill.of)
       : live.pill.case === "calm"
-        ? W.calm
+        ? W.calm(live.pill.of)
         : null
   return (
     <>
@@ -135,8 +172,15 @@ const Hub = ({ face }: { face: NowFace }): JSX.Element => {
   )
 }
 
-export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
-  const { live, next, now } = face
+export const NowDial = ({
+  face,
+  onStep,
+}: {
+  face: NowFace
+  /** A routine step's mark was tapped: tick it, on the dial's time face. */
+  onStep: (task: Task) => void
+}): JSX.Element => {
+  const { live, next, now, routine } = face
   const end = face.face.from + face.face.minutes
   const angle = (m: Minute): number =>
     ((Math.min(end, Math.max(face.face.from, m)) - face.face.from) /
@@ -144,12 +188,28 @@ export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
     2 *
     Math.PI
   const liveHue = live === null ? "text-muted-foreground" : hueClass(live.task)
-  const usualEnd = live?.usual == null ? null : live.from + live.usual
+  const measure = live?.target ?? live?.usual ?? null
+  const usualEnd =
+    live === null || measure === null ? null : live.from + measure
   const doneUntil = usualEnd === null ? now : Math.min(now, usualEnd)
   const ahead = live?.until ?? usualEnd
   const nextUntil =
     next === null ? null : Math.min(next.until, next.at + 60, end)
-  const showNext = next !== null && nextUntil !== null && next.at < end
+  // In a routine, its steps are drawn instead: what comes next is the next of them.
+  const showNext =
+    routine === null && next !== null && nextUntil !== null && next.at < end
+  const others =
+    routine?.steps.filter(
+      (st) => st.state === "done" || st.state === "ahead"
+    ) ?? []
+  // Each mark near its step's start, so the one under way stays clear of
+  // the hand, and never closer to the next than a mark's width.
+  const markAngles = spreadMarks(
+    (routine?.steps ?? []).map((st) =>
+      angle(st.from + Math.min((st.until - st.from) / 2, 4))
+    ),
+    MARK_GAP
+  )
   return (
     // A region, not an image: the drawing is hidden from a screen reader,
     // and the hub and the line under the ring are read as the words they are.
@@ -203,6 +263,20 @@ export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
               className={cn("stroke-current opacity-70", hueClass(next.task))}
             />
           )}
+          {others.map((st) => (
+            <path
+              key={st.task}
+              d={arc(angle(st.from), angle(st.until), R)}
+              fill="none"
+              strokeWidth={st.state === "done" ? WIDTH : WIDTH - 6}
+              strokeDasharray={st.state === "done" ? undefined : "2 3"}
+              className={cn(
+                "stroke-current",
+                st.state === "done" ? "opacity-80" : "opacity-60",
+                HUE_TEXT[hueOf(st.task)]
+              )}
+            />
+          ))}
           {live !== null && (
             <g className={liveHue}>
               <path
@@ -264,6 +338,63 @@ export const NowDial = ({ face }: { face: NowFace }): JSX.Element => {
             )}
           </span>
         )}
+        {routine?.steps.map((st, i) => {
+          const mark = cn(
+            "bg-background absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border",
+            st.state === "ahead" && "border-dashed",
+            st.state === "live" && "border-2"
+          )
+          const style = over(markAngles[i] ?? 0, R)
+          const glyph = (
+            <span aria-hidden>
+              <ModeGlyph mode={st.task} className="size-5" />
+            </span>
+          )
+          // Only a step still to do is ticked here; the one under way and
+          // those done are said by the hub and their marks.
+          return st.state === "ahead" ? (
+            <button
+              key={st.task}
+              type="button"
+              aria-label={W.tick(CLOCK_WORDS.dial.mode(st.task))}
+              onClick={() => onStep(st.task)}
+              className={mark}
+              style={style}
+            >
+              {glyph}
+            </button>
+          ) : (
+            <span
+              key={st.task}
+              // The one under way is named by the hub; a done one says so.
+              {...(st.state === "live"
+                ? { "aria-hidden": true }
+                : {
+                    role: "img",
+                    "aria-label":
+                      st.state === "skipped"
+                        ? W.skippedStep(CLOCK_WORDS.dial.mode(st.task))
+                        : W.ticked(CLOCK_WORDS.dial.mode(st.task)),
+                  })}
+              className={mark}
+              style={style}
+            >
+              {glyph}
+              {st.state === "skipped" && (
+                <X
+                  aria-hidden
+                  className="bg-mode-red text-background absolute top-0 right-0 size-4 rounded-full p-0.5"
+                />
+              )}
+              {(st.state === "done" || st.state === "ticked") && (
+                <Check
+                  aria-hidden
+                  className="bg-mode-green text-background absolute top-0 right-0 size-4 rounded-full p-0.5"
+                />
+              )}
+            </span>
+          )
+        })}
         <div className="absolute top-1/2 left-1/2 flex w-[50%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 text-center">
           <Hub face={face} />
         </div>

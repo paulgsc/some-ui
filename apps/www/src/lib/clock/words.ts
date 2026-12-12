@@ -284,6 +284,9 @@ function length(minutes: number): string {
 const MODE_NAMES: Readonly<Record<Mode, string>> = {
   home: "Home",
   "home/wake": "Getting up",
+  "home/wake/in-bed": "Awake in bed",
+  "home/wake/wash": "Washing up",
+  "home/wake/dress": "Getting dressed",
   "home/eat": "Eating",
   "home/study": "Studying",
   "home/study/topik": "TOPIK",
@@ -293,6 +296,12 @@ const MODE_NAMES: Readonly<Record<Mode, string>> = {
   "home/clean": "Cleaning",
   "home/wind-down": "Winding down",
   "home/sleep": "Sleep",
+  "home/sleep/prepare": "Getting ready for bed",
+  "home/sleep/prepare/teeth": "Brushing teeth",
+  "home/sleep/prepare/bathe": "Bathing",
+  "home/sleep/prepare/clothes": "Setting out clothes",
+  "home/sleep/prepare/bed": "Making the bed",
+  "home/sleep/asleep": "Asleep",
   car: "Driving",
   work: "Work",
   "work/working": "Working",
@@ -354,8 +363,24 @@ export const CLOCK_WORDS = {
     until: (at: string): string => `until ${at}`,
     usually: (minutes: number): string => `usually about ${length(minutes)}`,
     noUsual: "no usual length yet",
-    left: (minutes: number): string => `${length(minutes)} left of the usual`,
-    calm: "Longer than usual · nothing waits on it",
+    target: (minutes: number): string => `target ${length(minutes)}`,
+    left: (minutes: number, of: "target" | "usual"): string =>
+      `${length(minutes)} left of the ${of}`,
+    calm: (of: "target" | "usual"): string =>
+      of === "target"
+        ? "Past the target · nothing waits on it"
+        : "Longer than usual · nothing waits on it",
+    tick: (step: string): string => `Tick ${step}: when was it?`,
+    ticked: (step: string): string => `${step}, done`,
+    skippedStep: (step: string): string => `${step}, skipped`,
+    doneNoTime: "Done, no time",
+    skipStep: "Skipped",
+    marked: (step: string, mark: "done" | "skipped"): string =>
+      `${step}: ${mark === "done" ? "done" : "skipped"}`,
+    finished: (routine: string, skipped: number): string =>
+      skipped === 0
+        ? `${routine}: finished`
+        : `${routine}: finished, ${String(skipped)} left undone`,
     nextLine: (what: string, at: string | null): string =>
       at === null ? `Next: ${what}, now` : `Next: ${what}, about ${at}`,
     say: "Say your day",

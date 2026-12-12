@@ -61,6 +61,21 @@ export type ModeBody =
       readonly seq: number
     }
 
+/**
+ * A routine step marked with no time of its own (#3845, C2187): done, or
+ * skipped, in the run that started at `routine`. `path` is read as a word,
+ * as a mode record's is; `why` is read only as a word when set. Home holds
+ * the same shape (paulgsc/server#1466, `Kind::Step`).
+ */
+type StepBody = {
+  readonly path: string
+  readonly routine: Minute
+  readonly mark: "done" | "skipped"
+  readonly why?: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -89,6 +104,7 @@ type Bodies = {
    * newest of a `param` holds (`fold`), and only an accepted one moves it.
    */
   readonly tune: Tune
+  readonly step: StepBody
 }
 
 type RecordKind = keyof Bodies
@@ -208,6 +224,15 @@ const BODY: {
     int(v.recordedAt) &&
     int(v.seq),
   skip: (v) => int(v.hour) && isPractice(v.practice) && str(v.why),
+  step: (v) =>
+    str(v.path) &&
+    v.path.length > 0 &&
+    v.path.length <= 64 &&
+    int(v.routine) &&
+    (v.mark === "done" || v.mark === "skipped") &&
+    (v.why === undefined || str(v.why)) &&
+    int(v.recordedAt) &&
+    int(v.seq),
   shift: (v) =>
     (v.off === true && Object.keys(v).length === 1) ||
     (span(v) && (v.source === "timesheet" || v.source === "corrected")),
