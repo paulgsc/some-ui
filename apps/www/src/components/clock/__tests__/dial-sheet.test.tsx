@@ -1,0 +1,115 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The dial (#3845): from place to task to a window kept, and Keep this?.
+ * CLT6: when the phone refuses to keep a window, the window stays as it was
+ * and a Notice says why.
+ */
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { fold } from "@/lib/clock/fold"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { ClockRecord } from "@/lib/clock/record"
+import type * as Records from "@/lib/clock/records"
+import { DAY } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+import { DialSheet } from "@/components/clock/dial-sheet"
+
+const W = CLOCK_WORDS.dial
+
+const kept: { next: string; records: Array<ClockRecord> } = vi.hoisted(() => ({
+  next: "kept",
+  records: [],
+}))
+
+vi.mock("@/lib/clock/records", async (importOriginal) => ({
+  ...(await importOriginal<typeof Records>()),
+  clockRecords: (): ReadonlyArray<ClockRecord> => kept.records,
+  keepClockRecord: (r: ClockRecord): string => {
+    if (kept.next === "kept") kept.records.push(r)
+    return kept.next
+  },
+}))
+
+beforeEach(() => {
+  kept.next = "kept"
+  kept.records = []
+})
+afterEach(cleanup)
+
+const NOW = 3 * DAY + 21 * 60 + 7
+
+function open(): ReturnType<typeof vi.fn> {
+  const onKept = vi.fn()
+  render(
+    <DialSheet
+      night="mochi-night"
+      open
+      now={NOW}
+      known={fold([])}
+      policy={CLOCK_POLICY}
+      onClose={vi.fn()}
+      onKept={onKept}
+    />
+  )
+  return onKept
+}
+
+const tap = (name: string): void => {
+  fireEvent.click(screen.getByRole("button", { name }))
+}
+
+describe("the dial", () => {
+  it("drills from the places to a task, and keeps it open from an hour back", () => {
+    const onKept = open()
+    expect(screen.getByText(W.places)).toBeTruthy()
+    tap(W.hubIn("home"))
+    fireEvent.click(screen.getByRole("img", { name: W.mode("home/study") }))
+    tap(W.hubIn("home/study"))
+    tap(W.hubIn("home/study/topik"))
+    expect(
+      screen.getByText(`${W.startAt("20:00")} · ${W.stillGoing}`)
+    ).toBeTruthy()
+    tap(`${W.slide} ›`)
+    tap(W.agree)
+    expect(kept.records).toHaveLength(1)
+    expect(kept.records[0]).toMatchObject({
+      kind: "mode",
+      body: { path: "home/study/topik", from: NOW - 67, via: "dial" },
+    })
+    expect(kept.records[0]?.body).not.toHaveProperty("until")
+    expect(onKept).toHaveBeenCalledWith(W.kept("TOPIK", "20:00", null))
+  })
+
+  it("takes a task straight from the ribbon, practice first", () => {
+    open()
+    fireEvent.click(
+      screen.getAllByRole("img", { name: W.mode("home/study/topik") })[0]
+    )
+    expect(screen.getByRole("button", { name: W.hubUp })).toBeTruthy()
+  })
+
+  it("hides the slide while a pinned start waits for its end", () => {
+    open()
+    fireEvent.click(
+      screen.getAllByRole("img", { name: W.mode("home/study/rust-rounds") })[0]
+    )
+    tap(W.bubble)
+    tap(W.pinStart)
+    expect(screen.queryByText(`${W.slide} ›`)).toBeNull()
+  })
+
+  it("CLT6: a refusal keeps the window as it was, and says why", () => {
+    kept.next = "too-long"
+    const onKept = open()
+    fireEvent.click(
+      screen.getAllByRole("img", { name: W.mode("home/study/interview") })[0]
+    )
+    tap(`${W.slide} ›`)
+    tap(W.agree)
+    expect(onKept).not.toHaveBeenCalled()
+    expect(screen.getByText(CLOCK_WORDS.notKept("too-long"))).toBeTruthy()
+    expect(screen.getByRole("button", { name: W.agree })).toBeTruthy()
+  })
+})

@@ -1,0 +1,20 @@
+{
+  "id": "C2133",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": [
+    "apps/www/src/lib/clock/types.ts",
+    "apps/www/src/lib/clock/fold.ts"
+  ],
+  "chose": "Home is sensed from home's own answers on the phone's home link (AW1: home's name answers only on the home network), never from /presence, which is being retired, and never from location or the Wi-Fi name, which need the location permission (C1763's reason). An answer means home; silence only ends the inference, since AW1 can't tell off the network from home being down. A sensed stretch is kept as a mode record with via link and path home, its until the last answer, the newest record of a stretch's start holding. It is evidence for refusing car, work and out while home, never shown as something said.",
+  "options": [
+    "home's answers on the link",
+    "/presence",
+    "the Wi-Fi name (location permission)",
+    "geofencing"
+  ],
+  "gray": "What the phone reads to know where the owner is touches the mandates (what is personal, which permissions the APK asks for).",
+  "undo": "Stop writing link records; the dial then offers every place without dimming.",
+  "refs": ["#3845", "#3703"]
+}

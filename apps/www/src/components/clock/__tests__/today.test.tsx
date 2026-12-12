@@ -7,6 +7,7 @@
  * no plan was made.
  */
 import { StrictMode } from "react"
+import { ThemeProvider } from "@/providers/theme"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -36,7 +37,9 @@ afterEach(cleanup)
 const mount = async (): Promise<void> => {
   render(
     <StrictMode>
-      <ClockToday offset={0} onOffset={vi.fn()} />
+      <ThemeProvider>
+        <ClockToday offset={0} onOffset={vi.fn()} />
+      </ThemeProvider>
     </StrictMode>
   )
   await act(() => Promise.resolve())

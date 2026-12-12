@@ -11,6 +11,7 @@
  */
 import { fold } from "@/lib/clock/fold"
 import type { Known } from "@/lib/clock/fold"
+import type { Task } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
 import { freeze } from "@/lib/clock/plan-version"
@@ -18,7 +19,6 @@ import type { ClockPolicy } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { runsOf } from "@/lib/clock/record"
 import type {
-  CheckIn,
   Day,
   DayPlan,
   Game,
@@ -26,6 +26,7 @@ import type {
   Minute,
   PlanVersion,
   PracticeId,
+  Via,
 } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
@@ -116,7 +117,43 @@ export type Saying = (
   readonly since: Minute
   readonly until?: Minute
   readonly note: string
-  readonly via: CheckIn["via"]
+  readonly via: Via
+}
+
+/** After every check-in and task dialled kept so far: a tie of start goes to the later saved. */
+const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
+  Math.max(
+    -1,
+    ...records.map((r) =>
+      r.kind === "check-in" || r.kind === "mode" ? r.body.seq : -1
+    )
+  ) + 1
+
+/**
+ * A task dialled (#3845, C2132): open, still going, without `until`; a
+ * closed window with it. Ordered after everything said before it, as a
+ * check-in is.
+ */
+export function modeRecord(
+  task: Task,
+  span: { readonly from: Minute; readonly until?: Minute },
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  return {
+    id: stamp.id,
+    kind: "mode",
+    day: dayOf(span.from),
+    recordedAt: stamp.at,
+    body: {
+      path: task,
+      from: span.from,
+      ...(span.until === undefined ? {} : { until: span.until }),
+      via: "dial",
+      recordedAt: stamp.now,
+      seq: nextSeq(records),
+    },
+  }
 }
 
 /**
@@ -130,11 +167,7 @@ export function checkInRecord(
   records: ReadonlyArray<ClockRecord>,
   stamp: Stamp
 ): ClockRecord {
-  const seq =
-    Math.max(
-      -1,
-      ...records.map((r) => (r.kind === "check-in" ? r.body.seq : -1))
-    ) + 1
+  const seq = nextSeq(records)
   const note = saying.note.trim()
   return {
     id: stamp.id,

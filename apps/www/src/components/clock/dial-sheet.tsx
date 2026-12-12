@@ -1,0 +1,352 @@
+/**
+ * What are you doing? (#3845): the dial. Dial
+ * the place, drill (the hub) and dial down to the task, or take it straight
+ * from the ribbon; then turn the time face back to when it started, and slide
+ * to keep. The usual window is open, still going until the next one kept; a
+ * window already past is pinned at both ends (the bubble). Keep this? names
+ * what it covers before anything is kept. The layout holds still (HS1): the
+ * slide's row, the face, the legend and the ribbon keep their heights at
+ * every step, and what was kept is said in a Notice.
+ *
+ * It reads a snapshot (the records, now) and dispatches to the dial's pure
+ * `step`; the one record it writes is the task kept.
+ */
+import type { JSX } from "react"
+import { useMemo, useReducer, useState } from "react"
+import { assertNever, cn } from "@some-ui/core-utils"
+import {
+  Button,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  usePager,
+} from "@some-ui/shared"
+import type { SessionThemeId } from "@some-ui/styles/theme"
+import { sessionThemeProps } from "@some-ui/styles/theme"
+import { MapPinned } from "lucide-react"
+
+import { modeRecord } from "@/lib/clock/day"
+import type { Window } from "@/lib/clock/dial"
+import {
+  AT_PLACES,
+  defaultStart,
+  earliest,
+  keptSpan,
+  offers,
+  step,
+} from "@/lib/clock/dial"
+import type { Kept } from "@/lib/clock/dial-kept"
+import { keptSince, lastEnd } from "@/lib/clock/dial-kept"
+import type { Known } from "@/lib/clock/fold"
+import type { Task } from "@/lib/clock/modes"
+import { around } from "@/lib/clock/modes"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import { clockRecords, keepClockRecord } from "@/lib/clock/records"
+import { ribbonOrder } from "@/lib/clock/ribbon"
+import { stampNow } from "@/lib/clock/stamp"
+import { hm } from "@/lib/clock/time"
+import type { Minute } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+import { dialledAs, RingFace, TimeFace, whatOf } from "./dial-face"
+import { ModeGlyph } from "./glyphs"
+import type { Keeping } from "./keep-sheet"
+import { KeepSheet } from "./keep-sheet"
+
+const W = CLOCK_WORDS.dial
+
+/** What the legend's subtitle says of a window. */
+function windowLine(w: Window): string {
+  switch (w.case) {
+    case "open": {
+      return `${W.startAt(hm(w.hand))} · ${W.stillGoing}`
+    }
+    case "pinned": {
+      return `${W.startAt(hm(w.start))} · ${W.endAt(hm(w.hand))}`
+    }
+    case "closed": {
+      return `${W.startAt(hm(w.start))} · ${W.endAt(hm(w.end))}`
+    }
+    default: {
+      return assertNever(w)
+    }
+  }
+}
+
+/** Slide to keep: a deck of two, "not kept yet" and "kept", turned by the pager (C2135). */
+const SlideToKeep = ({ onSlid }: { onSlid: () => void }): JSX.Element => {
+  const { attach, offset } = usePager({
+    canPrev: true,
+    canNext: false,
+    onPage: (to) => {
+      if (to === "prev") onSlid()
+    },
+  })
+  return (
+    <div
+      ref={attach}
+      className="bg-muted relative flex h-12 items-center overflow-hidden rounded-full"
+    >
+      <span
+        aria-hidden
+        className="bg-primary absolute left-1 size-10 rounded-full"
+        style={{ transform: `translateX(${String(Math.max(0, offset))}px)` }}
+      />
+      <button
+        type="button"
+        onClick={onSlid}
+        className="text-muted-foreground w-full text-center text-sm"
+      >
+        {W.slide} ›
+      </button>
+    </div>
+  )
+}
+
+/** The card a tap on a kept stretch opens: what it was, when, and whose record it is. */
+const KeptCard = ({
+  kept,
+  onClose,
+}: {
+  kept: Kept
+  onClose: () => void
+}): JSX.Element => {
+  const as = dialledAs(kept)
+  const what = whatOf(kept)
+  const open = kept.held.src === "said" && kept.held.checkIn.until === undefined
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      className="bg-popover absolute inset-x-4 bottom-0 flex items-center gap-3 rounded-2xl border p-3 text-left shadow-md"
+    >
+      {as !== null && <ModeGlyph mode={as} placed className="size-8" />}
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium">
+          {what} ·{" "}
+          {open
+            ? `${W.stillGoing}, ${hm(kept.from)}`
+            : `${hm(kept.from)}–${hm(kept.until)}`}
+        </span>
+        <span className="text-muted-foreground text-xs">
+          {as !== null && `${W.above(as)} · `}
+          {kept.held.src === "practice"
+            ? W.card.app
+            : as === null
+              ? W.card.said
+              : W.card.dialled}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+export const DialSheet = ({
+  night,
+  open,
+  now,
+  known,
+  policy,
+  onClose,
+  onKept,
+}: {
+  /** The session theme the dial is drawn in: the person's theme's night. */
+  night: SessionThemeId
+  open: boolean
+  now: Minute
+  known: Known
+  policy: ClockPolicy
+  onClose: () => void
+  /** What the Now bar says once a task is kept. */
+  onKept: (said: string) => void
+}): JSX.Element => {
+  const [dial, dispatch] = useReducer(step, AT_PLACES)
+  const [card, setCard] = useState<Kept | null>(null)
+  const [bubble, setBubble] = useState(false)
+  const [keeping, setKeeping] = useState<Keeping | null>(null)
+  const kept = useMemo(
+    () =>
+      keptSince(
+        { facts: known.facts, happened: known.happened, policy, now },
+        earliest(now)
+      ),
+    [known, policy, now]
+  )
+  const start = defaultStart(lastEnd(kept), now)
+  const ribbon = useMemo(
+    () => ribbonOrder(known.happened.checkIns, now),
+    [known, now]
+  )
+  const current = dial.at === "time" ? dial.task : ribbon[0]
+  const { attach: ribbonAttach } = usePager({
+    canPrev: true,
+    canNext: true,
+    onPage: (to) => {
+      const task = around(ribbon, current, to === "next" ? 1 : -1)
+      dispatch({ type: "task", task, defaultStart: start })
+    },
+  })
+
+  const keep = (k: Keeping): string | null => {
+    const result = keepClockRecord(
+      modeRecord(k.task, k, clockRecords(), stampNow())
+    )
+    if (result !== "kept") return CLOCK_WORDS.notKept(result)
+    setKeeping(null)
+    onKept(
+      W.kept(
+        W.mode(k.task),
+        hm(k.from),
+        k.until === undefined ? null : hm(k.until)
+      )
+    )
+    return null
+  }
+
+  const pickTask = (task: Task): void => {
+    setCard(null)
+    setBubble(false)
+    dispatch({ type: "task", task, defaultStart: start })
+  }
+
+  const span = dial.at === "time" ? keptSpan(dial.window) : null
+  const themed = sessionThemeProps(night)
+  return (
+    <>
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) onClose()
+        }}
+      >
+        <SheetContent
+          side="bottom"
+          data-scroll-intent
+          data-theme={themed["data-theme"]}
+          style={themed.style}
+          className={cn(
+            themed.className,
+            // scroll-intent: the dial read top to bottom; held sideways, its face passes the sheet's height
+            "max-h-[96dvh] space-y-3 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
+          )}
+        >
+          <SheetHeader className="px-0 text-left">
+            <SheetTitle className="text-xl">{W.title}</SheetTitle>
+          </SheetHeader>
+          <div className="h-12">
+            {dial.at === "time" && span !== null && (
+              <SlideToKeep
+                onSlid={() => setKeeping({ task: dial.task, ...span })}
+              />
+            )}
+          </div>
+          <div className="relative">
+            {dial.at === "ring" ? (
+              <RingFace
+                under={dial.under}
+                marked={dial.marked}
+                onTurn={(mode) => dispatch({ type: "turn", mode })}
+                onHub={() => dispatch({ type: "hub", defaultStart: start })}
+              />
+            ) : (
+              <TimeFace
+                task={dial.task}
+                window={dial.window}
+                kept={kept}
+                now={now}
+                onTurn={(minutes) => {
+                  setCard(null)
+                  dispatch({ type: "drag", minutes, now })
+                }}
+                onSettle={() => dispatch({ type: "settle", now })}
+                onTapAt={(m) =>
+                  setCard(kept.find((k) => m >= k.from && m < k.until) ?? null)
+                }
+                onHub={() => {
+                  setCard(null)
+                  dispatch({ type: "hub", defaultStart: start })
+                }}
+              />
+            )}
+            {dial.at === "time" && (
+              <div className="absolute right-0 bottom-0 flex flex-col items-end gap-2">
+                {bubble &&
+                  offers(dial.window).map((o) => (
+                    <Button
+                      key={o}
+                      variant="secondary"
+                      className="h-11 shadow-md"
+                      onClick={() => {
+                        setBubble(false)
+                        dispatch(
+                          o === "clear"
+                            ? { type: "clear", defaultStart: start }
+                            : { type: o }
+                        )
+                      }}
+                    >
+                      {W[o]}
+                    </Button>
+                  ))}
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={W.bubble}
+                  aria-expanded={bubble}
+                  className="size-12 rounded-full shadow-md"
+                  onClick={() => setBubble(!bubble)}
+                >
+                  <MapPinned aria-hidden className="size-5" />
+                </Button>
+              </div>
+            )}
+            {card !== null && (
+              <KeptCard kept={card} onClose={() => setCard(null)} />
+            )}
+          </div>
+          <div className="flex h-12 flex-col items-center justify-center text-center">
+            <span className="font-medium">
+              {W.mode(dial.at === "ring" ? dial.marked : dial.task)}
+            </span>
+            <span className="text-muted-foreground text-xs">
+              {dial.at === "ring"
+                ? W.above(dial.marked) || W.places
+                : windowLine(dial.window)}
+            </span>
+          </div>
+          <div
+            ref={ribbonAttach}
+            aria-label={W.ribbon}
+            className="flex h-16 items-center justify-center gap-2 overflow-hidden"
+          >
+            {[-2, -1, 0, 1, 2].map((d) => {
+              const task = around(ribbon, current, d)
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => pickTask(task)}
+                  className={cn(
+                    "flex size-12 shrink-0 items-center justify-center rounded-full",
+                    d === 0 && dial.at === "time" && "bg-accent"
+                  )}
+                >
+                  <ModeGlyph mode={task} className="size-7" />
+                </button>
+              )
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
+      <KeepSheet
+        night={night}
+        initial={keeping}
+        kept={kept}
+        now={now}
+        onCancel={() => setKeeping(null)}
+        onKeep={keep}
+      />
+    </>
+  )
+}

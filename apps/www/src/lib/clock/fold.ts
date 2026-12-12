@@ -4,15 +4,17 @@
  * newest shift record for it (a correction or a day off over the timesheet's);
  * an event is the newest record of its id, unless that removes it (C1757); a day's plan is its newest
  * version; a planned hour's skip is the newest skip record of that hour and
- * practice, unless it takes the skip back (`undone`, C1756). Check-ins and
- * dropped guesses are all kept, and `observed` reads which of them holds at
+ * practice, unless it takes the skip back (`undone`, C1756). Check-ins (a
+ * task dialled is one, #3845) and dropped guesses are all kept, and `observed` reads which of them holds at
  * a minute. A guess's number holds the newest tune the owner accepted for it,
  * and the newest tune of each, either answer, is what Clock asks again by
  * (CLK11, `propose.ts`). Pure.
  */
+import { isTask, KIND_OF, practiceOf } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
 import type {
+  CheckIn,
   ClockEvent,
   Day,
   Facts,
@@ -38,6 +40,27 @@ export type Known = {
     readonly newest: ReadonlyMap<string, KeptTune>
     /** The newest accepted of each: the number Clock guesses with now (`policyOf`). */
     readonly accepted: ReadonlyMap<string, KeptTune>
+  }
+}
+
+/**
+ * A task dialled, as the check-in `observed` reads (#3845): open or closed as
+ * it was kept, its `kind` the task's. A path the tree no longer has reads as
+ * `other`, so no kept record goes unread.
+ */
+function dialled(r: Of<"mode">): CheckIn {
+  const b = r.body
+  const task = isTask(b.path) ? b.path : null
+  const practice = task === null ? null : practiceOf(task)
+  return {
+    from: b.from,
+    ...(b.until === undefined ? {} : { until: b.until }),
+    kind: task === null ? "other" : KIND_OF[task],
+    ...(practice === null ? {} : { practice }),
+    via: "dial",
+    recordedAt: b.recordedAt,
+    seq: b.seq,
+    ...(task === null ? {} : { mode: task }),
   }
 }
 
@@ -126,7 +149,10 @@ export function fold(
     },
     happened: {
       recorded,
-      checkIns: records.filter(ofKind("check-in")).map((r) => r.body),
+      checkIns: [
+        ...records.filter(ofKind("check-in")).map((r) => r.body),
+        ...records.filter(ofKind("mode")).map(dialled),
+      ],
       skips: [...skips.values()]
         .filter((r) => r.body.undone !== true)
         .map(({ body: { hour, practice, why } }) => ({ hour, practice, why })),

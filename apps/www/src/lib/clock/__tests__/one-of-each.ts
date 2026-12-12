@@ -80,4 +80,17 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
       decision: "accepted",
     },
   },
+  {
+    id: "m1",
+    kind: "mode",
+    day: 0,
+    recordedAt: AT,
+    body: {
+      path: "home/study/topik",
+      from: at(0, 20),
+      via: "dial",
+      recordedAt: at(0, 20),
+      seq: 0,
+    },
+  },
 ]

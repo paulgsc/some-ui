@@ -56,6 +56,7 @@ import { APH_FIXTURES } from "./aph"
 import { ATTENTION_FIXTURES } from "./attention"
 import { BRIEF_FIXTURES } from "./brief"
 import { CAST_FIXTURES } from "./cast"
+import { CLOCK_FIXTURES } from "./clock"
 import { EPISODES_FIXTURES } from "./episodes"
 import { INTERVIEW_FIXTURES } from "./interview"
 import { JOURNAL_FIXTURES } from "./journal"
@@ -415,6 +416,8 @@ export const PHONE_FIXTURES = {
   ...JOURNAL_FIXTURES,
   /** The foyer's wings and Practice Home (`./wings`, `../wings-fit.spec.ts`). */
   ...WINGS_FIXTURES,
+  /** Clock's dial (`./clock`, `../clock-fit.spec.ts`). */
+  ...CLOCK_FIXTURES,
   /** The Cast wing's grid and a look (`./cast`, `../cast-fit.spec.ts`). */
   ...CAST_FIXTURES,
   /** Studio's Previews, unpicked and picked (`./previews`, `../previews-fit.spec.ts`). */

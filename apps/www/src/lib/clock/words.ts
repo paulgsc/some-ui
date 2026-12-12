@@ -8,6 +8,8 @@ import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
 import type { Effect } from "@/lib/clock/facts"
+import type { Mode } from "@/lib/clock/modes"
+import { parentOf } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Proposal } from "@/lib/clock/propose"
 import type { TunedParam } from "@/lib/clock/tune"
@@ -278,6 +280,39 @@ function length(minutes: number): string {
   return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m)} min`
 }
 
+/** Each mode's name (#3845): what the legend says, and a glyph's label for a screen reader. */
+const MODE_NAMES: Readonly<Record<Mode, string>> = {
+  home: "Home",
+  "home/wake": "Getting up",
+  "home/eat": "Eating",
+  "home/study": "Studying",
+  "home/study/topik": "TOPIK",
+  "home/study/rust-rounds": "Rust Rounds",
+  "home/study/interview": "Interview prep",
+  "home/leisure": "Leisure",
+  "home/clean": "Cleaning",
+  "home/wind-down": "Winding down",
+  "home/sleep": "Sleep",
+  car: "Driving",
+  work: "Work",
+  "work/working": "Working",
+  "work/break": "A break",
+  out: "Out",
+  "out/appointment": "An appointment",
+  "out/errand": "An errand",
+  "out/leisure": "Out for fun",
+}
+
+const modeName = (mode: Mode): string => MODE_NAMES[mode]
+
+/** A mode's path above it, as the legend's subtitle: "Home › Studying". */
+function pathAbove(mode: Mode): string {
+  const parts: Array<string> = []
+  for (let up = parentOf(mode); up !== null; up = parentOf(up))
+    parts.unshift(MODE_NAMES[up])
+  return parts.join(" › ")
+}
+
 export const CLOCK_WORDS = {
   /** The wing's name and what you come in for. */
   wing: {
@@ -286,17 +321,6 @@ export const CLOCK_WORDS = {
   },
   kind: (kind: Kind): string => KINDS[kind],
   practice: (practice: PracticeId): string => PRACTICES[practice],
-  /** The kinds the Now sheet offers, in its order. */
-  kinds: [
-    "rest",
-    "leisure",
-    "practice",
-    "work",
-    "drive",
-    "appointment",
-    "sleep",
-    "other",
-  ] as const satisfies ReadonlyArray<Kind>,
   practices: [
     "topik",
     "rust-rounds",
@@ -316,7 +340,7 @@ export const CLOCK_WORDS = {
     since: (what: string, at: string): string => `${what}, since ${at}`,
     recording: (practice: string): string => `${practice}, recording`,
     fact: (what: string, from: string): string => `${what} · ${from}`,
-    hint: "Tap to say what you're doing, and since when",
+    hint: "Tap to dial what you're doing, and since when",
   },
   notSaid: (minutes: number, spans: ReadonlyArray<string>, more: boolean) =>
     `${length(minutes)} not said · ${spans.join(", ")}${more ? "…" : ""}`,
@@ -365,26 +389,47 @@ export const CLOCK_WORDS = {
     practice: (done: number, planned: number): string =>
       `Practice: ${String(done)} of ${String(planned)} planned hours done`,
   },
-  sheet: {
-    title: "What are you doing now?",
-    since: "Since",
-    ago: [
-      { label: "just now", minutes: 0 },
-      { label: "15 min ago", minutes: 15 },
-      { label: "30 min ago", minutes: 30 },
-      { label: "1 h ago", minutes: 60 },
-      { label: "2 h ago", minutes: 120 },
-    ],
-    which: "Which practice",
-    note: "Note",
-    notePlaceholder: "couch, laundry, a walk…",
-    left: (n: number): string => `${counted(n, "character")} left`,
-    save: "Save",
-    cancel: "Cancel",
-    pickFirst: "Pick what you're doing first.",
-    saved: (what: string, at: string): string => `Now: ${what}, since ${at}`,
+  /** The dial (#3845): place, mode, task, then its window. */
+  dial: {
+    title: "What are you doing?",
+    mode: modeName,
+    above: pathAbove,
+    places: "Where you are",
+    hubIn: (mode: Mode): string => `Into ${modeName(mode)}`,
+    hubUp: "Back up",
+    ring: "Turn to choose",
+    ribbon: "Everything you can pick",
+    startAt: (at: string): string => `start ${at}`,
+    endAt: (at: string): string => `end ${at}`,
+    stillGoing: "still going",
+    face: "Turn back to when it started",
+    bubble: "Pins",
+    pinStart: "Pin the start here",
+    pinEnd: "Pin the end here",
+    clear: "Clear",
+    slide: "Slide to keep",
+    keepTitle: "Keep this?",
+    started: "Started",
+    ended: "Ended",
+    agree: "Keep it",
+    invalid: "It has to start since yesterday and end after it starts, by now.",
+    cancel: "Not yet",
+    meets: "It covers",
+    take: "This one takes the overlap (the other stays on record)",
+    after: "Start this one after it",
+    appStays: (what: string, from: string, until: string): string =>
+      `The app's own record of ${what} ${from}–${until} stays`,
+    kept: (what: string, from: string, until: string | null): string =>
+      until === null
+        ? `Now: ${what}, since ${from}`
+        : `Kept: ${what}, ${from}–${until}`,
+    card: {
+      dialled: "Kept on the dial",
+      said: "Said before the dial",
+      app: "The app's own record",
+    },
   },
-  /** The kinds a correction offers: the Now sheet's, and Don't remember (C1762). */
+  /** The kinds a correction offers, Don't remember among them (C1762). */
   answers: [
     "rest",
     "leisure",

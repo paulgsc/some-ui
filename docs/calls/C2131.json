@@ -1,0 +1,16 @@
+{
+  "id": "C2131",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": ["apps/www/src/lib/clock/modes.ts"],
+  "chose": "Clock's modes are one tree known at compile time: places (home, car, work, out) at the root, what is done there below, each node with a glyph and a hue, each level's children an ordered ring whose order is the cycle the owner lives through (clockwise is the usual next), at most twelve to a ring. A path is a type the tree derives, so a mode under the wrong parent can't be written; a task is a leaf, and KIND_OF reads each as the Kind the plan, the guesses and Held up already speak. The fourth root, out, holds appointments and errands, which had no place under car, home or work.",
+  "options": [
+    "a typed tree refining Kind",
+    "a flat list of kinds, as the Now sheet had",
+    "a runtime-defined tree of modes the owner edits"
+  ],
+  "gray": "The owner named car, home and work and home's sub-modes; which roots, which order and whether the tree is code or data are choices the owner would see on the dial.",
+  "undo": "Edit MODES; a task removed later still reads (its records read as other), so nothing kept is lost.",
+  "refs": ["#3845", "#3703"]
+}

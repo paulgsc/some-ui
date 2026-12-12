@@ -17,8 +17,10 @@
  */
 import type { JSX } from "react"
 import { useLayoutEffect, useState, useSyncExternalStore } from "react"
+import { useTheme } from "@/providers/theme"
 import { assertNever } from "@some-ui/core-utils"
 import { Button, Notice, PageControls, usePager } from "@some-ui/shared"
+import { nightOf } from "@some-ui/styles/theme"
 
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
@@ -45,8 +47,8 @@ import { CLOCK_WORDS } from "@/lib/clock/words"
 import type { Asking } from "./correct-sheet"
 import { CorrectSheet } from "./correct-sheet"
 import { DaySaid } from "./day-said"
+import { DialSheet } from "./dial-sheet"
 import { FillSheet } from "./fill-sheet"
-import { NowSheet } from "./now-sheet"
 import { useClockKnown } from "./use-known"
 
 const W = CLOCK_WORDS
@@ -302,9 +304,14 @@ export const ClockToday = ({
   onOffset: (next: number) => void
 }): JSX.Element => {
   const { now, known, policy } = useClockKnown()
+  // The dial's fine detail washes out on a light ground: it is drawn in the
+  // person's theme's night (#3845).
+  const night = nightOf(useTheme().resolved)
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, policy)
   const [sheet, setSheet] = useState(false)
+  // Each opening starts the dial at the places again.
+  const [opened, setOpened] = useState(0)
   const [asking, setAsking] = useState<Asking | null>(null)
   const [filling, setFilling] = useState<ReadonlyArray<FillLine> | null>(null)
   const [said, setSaid] = useState<string | null>(null)
@@ -341,7 +348,10 @@ export const ClockToday = ({
           view={view}
           offset={offset}
           refused={refused}
-          onNow={() => setSheet(true)}
+          onNow={() => {
+            setOpened(opened + 1)
+            setSheet(true)
+          }}
           onReplan={onReplan}
           onAsk={setAsking}
           onFill={() => setFilling(fillLines(view))}
@@ -373,11 +383,15 @@ export const ClockToday = ({
           setSaid(line)
         }}
       />
-      <NowSheet
+      <DialSheet
+        key={opened}
+        night={night}
         open={sheet}
         now={now}
+        known={known}
+        policy={policy}
         onClose={() => setSheet(false)}
-        onSaved={(line) => {
+        onKept={(line) => {
           setSheet(false)
           setSaid(line)
         }}

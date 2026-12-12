@@ -337,6 +337,27 @@ export const BOUNDARY_OVERRIDE_CLASSES: ReadonlyArray<string> = Array.from(
 export type SessionThemeId = (typeof SESSION_THEMES)[number]["id"]
 
 /**
+ * Each session theme's dark partner: a light theme's night, a dark theme
+ * itself. A surface whose fine detail washes out on a light ground (Clock's
+ * dial, #3845) draws itself in its theme's night (`sessionThemeProps`), so
+ * it stays in the person's theme family: mochi's dial is mochi night.
+ */
+const NIGHT_OF: Readonly<Record<SessionThemeId, SessionThemeId>> = {
+  light: "dark",
+  dark: "dark",
+  mochi: "mochi-night",
+  "mochi-night": "mochi-night",
+  "rose-night": "rose-night",
+  "harvest-sky": "harvest-sky",
+}
+
+/** `theme`'s night; a theme this registry doesn't hold draws in the plain dark. */
+export function nightOf(theme: SessionTheme): SessionThemeId {
+  const known = SESSION_THEMES.find((t) => t.id === theme.id)?.id
+  return known === undefined ? "dark" : NIGHT_OF[known]
+}
+
+/**
  * Where the app keeps the reader's theme preference (`controller.ts` reads
  * and writes it; a walk opens the app in a theme by setting it).
  */

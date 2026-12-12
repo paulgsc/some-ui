@@ -5,6 +5,8 @@
  * the time saved, or a quick pick ("1 h ago") lands on no option at all.
  */
 
+import type { Task } from "@/lib/clock/modes"
+
 export const DAY = 1440
 /** The plan's resolution. */
 export const STEP = 5
@@ -99,10 +101,16 @@ export type CheckIn = {
   /** Set when `kind` is `practice`: which one. */
   readonly practice?: PracticeId
   readonly note?: string
-  readonly via: "tap" | "text" | "voice"
+  /** How it was said: tapped, typed or spoken on a sheet, or dialled (#3845). */
+  readonly via: Via | "dial"
   readonly recordedAt: Minute
   readonly seq: number
+  /** The task dialled, when it was (`via: "dial"`): `kind` is its `KIND_OF`. */
+  readonly mode?: Task
 }
+
+/** How a check-in record was said on a sheet. */
+export type Via = "tap" | "text" | "voice"
 
 /** Planned practice the owner skipped, and why, in their words or a chosen reason. */
 export type Skip = {

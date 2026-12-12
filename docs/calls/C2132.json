@@ -1,0 +1,19 @@
+{
+  "id": "C2132",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": [
+    "apps/www/src/lib/clock/record.ts",
+    "apps/www/src/lib/clock/fold.ts"
+  ],
+  "chose": "A task dialled is a new kind of Clock record, mode: {path, from, until?, via: dial, recordedAt, seq}, open (still going until the next one kept) or a closed window. The fold reads it as a check-in with the task's kind, so observed.ts's rules hold unchanged: the newest said wins over an overlap only, and an open one runs until the next. Its path is read as a word, never checked against today's tree, so a task renamed later never turns a kept record away. Old check-in records stay as they are; one is placed on the tree only where its kind names a place (work, drive, appointment).",
+  "options": [
+    "a new record kind, mode",
+    "a mode field on the check-in record",
+    "rewriting old check-ins onto the tree"
+  ],
+  "gray": "A new field on an old kind and a new kind both reach home; which one keeps every past record readable is a choice about the record, not settled by a check.",
+  "undo": "Stop writing mode records; those kept stay and still read through the fold.",
+  "refs": ["#3845", "#3703"]
+}

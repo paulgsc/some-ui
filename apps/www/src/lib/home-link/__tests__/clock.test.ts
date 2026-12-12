@@ -106,7 +106,7 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
     const day0 = ONE_OF_EACH.filter((r) => r.day === 0)
     // Home's order: by time, then id; c1 was said last.
     expect(await dayOn(at, 0)).toEqual({
-      records: ["d1", "e1", "p1", "s1", "t1", "w1", "c1"].map((id) =>
+      records: ["d1", "e1", "m1", "p1", "s1", "t1", "w1", "c1"].map((id) =>
         day0.find((r) => r.id === id)
       ),
     })

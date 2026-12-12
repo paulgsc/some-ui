@@ -180,6 +180,17 @@
 .dark {
   --background: oklch(14.5% 0 0deg);
 
+  /* Clock's mode hues (#3845, C2138): a rainbow of seven, drawn only on
+     the dial, which is always in its theme's night (C2139), so only the
+     dark palette sets them. */
+  --mode-red: oklch(72% 0.16 25deg);
+  --mode-orange: oklch(76% 0.14 55deg);
+  --mode-yellow: oklch(84% 0.14 90deg);
+  --mode-green: oklch(76% 0.15 145deg);
+  --mode-teal: oklch(76% 0.11 195deg);
+  --mode-blue: oklch(72% 0.13 255deg);
+  --mode-violet: oklch(72% 0.15 300deg);
+
   /* Vanilla on purpose. `.dark` and `:root` are the plain themes a person
      finds everywhere else, so they track stock shadcn neutral, near-white
      text included. The opinionated "never the sun" palettes, with dimmed

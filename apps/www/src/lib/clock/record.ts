@@ -14,6 +14,7 @@ import type {
   Day,
   DayPlan,
   Kind,
+  Minute,
   PracticeId,
   PredictorId,
   Shift,
@@ -34,9 +35,26 @@ type KeptPlan = {
   readonly cells: ReadonlyArray<Run>
 }
 
+/**
+ * A task dialled (#3845, C2132): open (no `until`: still going, until the
+ * next kept one) or a closed window. `path` is read as a word, never checked
+ * against today's tree here, so a task renamed or retired later never turns a
+ * kept record away (`isClockRecord`).
+ */
+export type ModeBody = {
+  readonly path: string
+  readonly from: Minute
+  readonly until?: Minute
+  readonly via: "dial"
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
+  /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
   readonly "check-in": CheckIn
+  readonly mode: ModeBody
   /**
    * A planned hour skipped, or with `undone` the skip taken back (C1756):
    * the newest skip record of an hour and practice holds. `undone` is read
@@ -163,6 +181,15 @@ const BODY: {
       : v.practice === undefined) &&
     (v.note === undefined || str(v.note)) &&
     isVia(v.via) &&
+    int(v.recordedAt) &&
+    int(v.seq),
+  mode: (v) =>
+    str(v.path) &&
+    v.path.length > 0 &&
+    v.path.length <= 64 &&
+    int(v.from) &&
+    v.via === "dial" &&
+    (v.until === undefined || (int(v.until) && v.until > v.from)) &&
     int(v.recordedAt) &&
     int(v.seq),
   skip: (v) => int(v.hour) && isPractice(v.practice) && str(v.why),
