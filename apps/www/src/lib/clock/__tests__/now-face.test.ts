@@ -546,3 +546,58 @@ describe("CLL11: leaving a routine ends its run, so a return begins a new one (C
     expect(f.next?.task).toBe("home/sleep/prepare/clothes")
   })
 })
+
+describe("CLL12: only what left the routine on the dial ends its run", () => {
+  it("keeps the run through a window said afterwards between two steps", () => {
+    const f = nowFace(
+      today(
+        world(at(WED, 21, 25), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 21)),
+            said({
+              from: at(WED, 21, 5),
+              until: at(WED, 21, 10),
+              kind: "other",
+              via: "dial",
+              mode: "home/clean",
+            }),
+            step("home/sleep/prepare/bathe", at(WED, 21, 20)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 21))
+  })
+
+  it("keeps the run through a task kept after the next step began, backdated before it", () => {
+    const bathe = said({
+      from: at(WED, 21, 7),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/bathe",
+      recordedAt: at(WED, 21, 7),
+    })
+    const late = said({
+      from: at(WED, 21, 5),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+      recordedAt: at(WED, 21, 9),
+    })
+    const f = nowFace(
+      today(
+        world(at(WED, 21, 12), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 21)),
+            bathe,
+            late,
+          ],
+        })
+      ),
+      true
+    )
+    expect(f.live?.task).toBe("home/sleep/prepare/bathe")
+    expect(f.routine?.start).toBe(at(WED, 21))
+  })
+})

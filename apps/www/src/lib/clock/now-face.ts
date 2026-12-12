@@ -315,6 +315,13 @@ function runOf(
   // and nothing outside the routine was said between them: leaving it ended
   // that run (C2188), so a return starts a new one.
   let start = live.from
+  // When the step after each link was said: a task kept before then, while
+  // the link was under way, is what left the routine (as the dial reads it).
+  let nextSaid =
+    world.happened.checkIns.find(
+      (c) =>
+        c.mode === live.task && c.from === live.from && c.until === undefined
+    )?.recordedAt ?? world.now
   for (const c of ofRing
     .filter((c) => c.from < live.from)
     .sort((a, b) => b.from - a.from)) {
@@ -323,13 +330,18 @@ function runOf(
     if (!holds(c, end)) continue
     const until = Math.min(end, start)
     if (start - until > world.policy.routineGapMinutes) break
+    // The same rule the dial finishes a routine by (C2188): a task outside
+    // it, kept still going, from when this step began, before the next was said.
     const left = world.happened.checkIns.some(
       (o) =>
         (o.mode === undefined || !ring.includes(o.mode)) &&
-        o.from > c.from &&
-        o.from < start
+        o.until === undefined &&
+        o.from >= c.from &&
+        o.from < start &&
+        o.recordedAt < nextSaid
     )
     if (left) break
+    nextSaid = c.recordedAt
     if (c.mode !== undefined && c.mode !== live.task && !done.has(c.mode))
       done.set(c.mode, { from: c.from, until })
     start = c.from
