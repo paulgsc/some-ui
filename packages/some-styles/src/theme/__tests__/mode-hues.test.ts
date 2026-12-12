@@ -1,43 +1,34 @@
-/** Clock's mode hues (C2138), each a mark on its palette's background. */
-import { readFileSync } from "node:fs"
-import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+/**
+ * Clock's dial is drawn in its theme's night (`nightOf`, #3845), so each of
+ * its mode hues (C2138) is a mark on every night's ground: whatever theme the
+ * person picked, the dial's fine detail stays legible.
+ */
 import { describe, expect, it } from "vitest"
 
-import type { Oklch } from "../feeling"
-import { CONTRAST_FLOOR, contrastRatio } from "../feeling"
-import { parseOklch } from "../session-roles"
-
-const BASE = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "../../../tokens/base.css"),
-  "utf8"
-)
+import { CONTRAST_FLOOR } from "../feeling"
+import { getSessionTheme, nightOf, SESSION_THEME_IDS } from "../registry"
+import { sessionColours } from "../sources"
+import { contrast } from "../video-palette"
 
 const HUES = ["red", "orange", "yellow", "green", "teal", "blue", "violet"]
 
-/** The block opened by `header`, as its `--name: oklch(...)` values. */
-function block(header: string): ReadonlyMap<string, Oklch> {
-  const start = BASE.indexOf(`${header} {`)
-  expect(start, header).toBeGreaterThanOrEqual(0)
-  const body = BASE.slice(start, BASE.indexOf("\n}", start))
-  const out = new Map<string, Oklch>()
-  for (const m of body.matchAll(/(--[a-z-]+):\s*(oklch\([^)]*\))/g))
-    out.set(m[1]!, parseOklch(m[2]!))
-  return out
-}
+describe.each(SESSION_THEME_IDS)("the dial in %s", (id) => {
+  const night = nightOf(id)
 
-describe.each([
-  ["light", ":root,\n.session-theme"],
-  ["dark", ".dark"],
-])("the %s palette's mode hues", (_, header) => {
-  it.each(HUES)("%s is a mark on its background", (hue) => {
-    const palette = block(header)
-    const ground = palette.get("--background")
-    const color = palette.get(`--mode-${hue}`)
-    expect(ground).toBeDefined()
-    expect(color, hue).toBeDefined()
-    expect(contrastRatio(color!, ground!)).toBeGreaterThanOrEqual(
-      CONTRAST_FLOOR.mark
-    )
+  it("is drawn in a dark theme", () => {
+    expect(getSessionTheme(night)?.mode).toBe("dark")
   })
+
+  it.each(HUES)("%s is a mark on its ground", (hue) => {
+    const colours = sessionColours(night, ["--background", `--mode-${hue}`])
+    const ground = colours["--background"]
+    const mark = colours[`--mode-${hue}`]
+    expect(ground).toBeDefined()
+    expect(mark, hue).toBeDefined()
+    expect(contrast(mark!, ground!)).toBeGreaterThanOrEqual(CONTRAST_FLOOR.mark)
+  })
+})
+
+it("draws a theme the registry doesn't hold in the plain night", () => {
+  expect(nightOf("sepia")).toBe("dark")
 })

@@ -5,6 +5,8 @@
  * draw and Keep this? has a stretch to name.
  */
 import type { JSX } from "react"
+import { useTheme } from "@/providers/theme"
+import { nightOf } from "@some-ui/styles/theme"
 
 import { modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
@@ -39,8 +41,10 @@ function kept(): ReadonlyArray<ClockRecord> {
 const KNOWN = fold(kept())
 const noop = (): void => undefined
 
+/** The dial in the page's theme's night, as Today draws it. */
 const Dial = (): JSX.Element => (
   <DialSheet
+    night={nightOf(useTheme().resolved.id)}
     open
     now={NOW}
     known={KNOWN}

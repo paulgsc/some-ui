@@ -17,8 +17,10 @@
  */
 import type { JSX } from "react"
 import { useLayoutEffect, useState, useSyncExternalStore } from "react"
+import { useTheme } from "@/providers/theme"
 import { assertNever } from "@some-ui/core-utils"
 import { Button, Notice, PageControls, usePager } from "@some-ui/shared"
+import { nightOf } from "@some-ui/styles/theme"
 
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
@@ -302,6 +304,9 @@ export const ClockToday = ({
   onOffset: (next: number) => void
 }): JSX.Element => {
   const { now, known, policy } = useClockKnown()
+  // The dial's fine detail washes out on a light ground: it is drawn in the
+  // person's theme's night (#3845).
+  const night = nightOf(useTheme().resolved.id)
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, policy)
   const [sheet, setSheet] = useState(false)
@@ -380,6 +385,7 @@ export const ClockToday = ({
       />
       <DialSheet
         key={opened}
+        night={night}
         open={sheet}
         now={now}
         known={known}

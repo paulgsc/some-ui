@@ -22,6 +22,8 @@ import {
   SheetTitle,
   usePager,
 } from "@some-ui/shared"
+import type { SessionThemeId } from "@some-ui/styles/theme"
+import { sessionThemeProps } from "@some-ui/styles/theme"
 import { MapPinned } from "lucide-react"
 
 import { modeRecord } from "@/lib/clock/day"
@@ -141,6 +143,7 @@ const KeptCard = ({
 }
 
 export const DialSheet = ({
+  night,
   open,
   now,
   known,
@@ -148,6 +151,8 @@ export const DialSheet = ({
   onClose,
   onKept,
 }: {
+  /** The session theme the dial is drawn in: the person's theme's night. */
+  night: SessionThemeId
   open: boolean
   now: Minute
   known: Known
@@ -206,6 +211,7 @@ export const DialSheet = ({
   }
 
   const span = dial.at === "time" ? keptSpan(dial.window) : null
+  const themed = sessionThemeProps(night)
   return (
     <>
       <Sheet
@@ -217,10 +223,13 @@ export const DialSheet = ({
         <SheetContent
           side="bottom"
           data-scroll-intent
-          className={
+          data-theme={themed["data-theme"]}
+          style={themed.style}
+          className={cn(
+            themed.className,
             // scroll-intent: the dial read top to bottom; held sideways, its face passes the sheet's height
             "max-h-[96dvh] space-y-3 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
-          }
+          )}
         >
           <SheetHeader className="px-0 text-left">
             <SheetTitle className="text-xl">{W.title}</SheetTitle>
@@ -331,6 +340,7 @@ export const DialSheet = ({
         </SheetContent>
       </Sheet>
       <KeepSheet
+        night={night}
         initial={keeping}
         kept={kept}
         now={now}

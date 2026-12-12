@@ -44,6 +44,7 @@ function open(): ReturnType<typeof vi.fn> {
   const onKept = vi.fn()
   render(
     <DialSheet
+      night="mochi-night"
       open
       now={NOW}
       known={fold([])}

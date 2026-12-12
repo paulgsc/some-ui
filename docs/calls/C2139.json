@@ -1,0 +1,19 @@
+{
+  "id": "C2139",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "packages/some-styles/src/theme/registry.ts",
+    "apps/www/src/components/clock/dial-sheet.tsx",
+    "apps/www/src/components/clock/keep-sheet.tsx"
+  ],
+  "chose": "Clock's dial and its Keep this? sheet are drawn in the person's theme's night, whatever the app's mode: mochi's dial is mochi night, light's is dark, and a dark theme's dial is that theme. The night is one compile-time map in the theme registry (nightOf), drawn through the existing nested session-theme boundary (sessionThemeProps), so no tokens are added; the mode hues are held to 3:1 on every night's ground. The owner asked for it after seeing the dial under mochi: its fine detail washed out on the light ground.",
+  "options": [
+    "the theme's night through sessionThemeProps and a nightOf map",
+    "dark tokens of the dial's own",
+    "the app's theme as it is, with stronger strokes"
+  ],
+  "gray": "Which theme a surface is drawn in is what the owner sees first, and the owner asked for mochi dark within the clock; how to get there (a registry map, new tokens, or a skin) is a choice no check settles.",
+  "undo": "Drop the sessionThemeProps spread from the dial and keep sheets; nightOf can stay for the next surface that wants it.",
+  "refs": ["#3845", "#3703"]
+}

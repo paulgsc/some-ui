@@ -10,6 +10,7 @@ export {
   getFeatureAppearance,
   getSessionTheme,
   getTheme,
+  nightOf,
   SESSION_THEME_CLASSES,
   SESSION_THEME_IDS,
   SESSION_THEMES,

@@ -7,6 +7,7 @@
  */
 import type { JSX } from "react"
 import { useState } from "react"
+import { cn } from "@some-ui/core-utils"
 import {
   Button,
   Label,
@@ -16,6 +17,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@some-ui/shared"
+import type { SessionThemeId } from "@some-ui/styles/theme"
+import { sessionThemeProps } from "@some-ui/styles/theme"
 
 import { inBounds } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
@@ -39,12 +42,15 @@ export type Keeping = {
 }
 
 export const KeepSheet = ({
+  night,
   initial,
   kept,
   now,
   onCancel,
   onKeep,
 }: {
+  /** The session theme it is drawn in, as the dial is. */
+  night: SessionThemeId
   /** The window as the dial left it; read once, then edited here. Null: closed. */
   initial: Keeping | null
   kept: ReadonlyArray<Kept>
@@ -52,37 +58,43 @@ export const KeepSheet = ({
   onCancel: () => void
   /** Keeps it; says why not, or null once kept. */
   onKeep: (keeping: Keeping) => string | null
-}): JSX.Element => (
-  <Sheet
-    open={initial !== null}
-    onOpenChange={(open) => {
-      if (!open) onCancel()
-    }}
-  >
-    <SheetContent
-      side="bottom"
-      data-scroll-intent
-      className={
-        // scroll-intent: one ask read top to bottom; a long list of what it covers passes the sheet's height
-        "max-h-[92dvh] space-y-4 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
-      }
+}): JSX.Element => {
+  const themed = sessionThemeProps(night)
+  return (
+    <Sheet
+      open={initial !== null}
+      onOpenChange={(open) => {
+        if (!open) onCancel()
+      }}
     >
-      <SheetHeader className="px-0 text-left">
-        <SheetTitle className="text-xl">{W.keepTitle}</SheetTitle>
-      </SheetHeader>
-      {initial !== null && (
-        <Draft
-          key={`${initial.task} ${String(initial.from)} ${String(initial.until)}`}
-          initialKeeping={initial}
-          kept={kept}
-          now={now}
-          onCancel={onCancel}
-          onKeep={onKeep}
-        />
-      )}
-    </SheetContent>
-  </Sheet>
-)
+      <SheetContent
+        side="bottom"
+        data-scroll-intent
+        data-theme={themed["data-theme"]}
+        style={themed.style}
+        className={cn(
+          themed.className,
+          // scroll-intent: one ask read top to bottom; a long list of what it covers passes the sheet's height
+          "max-h-[92dvh] space-y-4 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
+        )}
+      >
+        <SheetHeader className="px-0 text-left">
+          <SheetTitle className="text-xl">{W.keepTitle}</SheetTitle>
+        </SheetHeader>
+        {initial !== null && (
+          <Draft
+            key={`${initial.task} ${String(initial.from)} ${String(initial.until)}`}
+            initialKeeping={initial}
+            kept={kept}
+            now={now}
+            onCancel={onCancel}
+            onKeep={onKeep}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
 
 const Draft = ({
   initialKeeping,

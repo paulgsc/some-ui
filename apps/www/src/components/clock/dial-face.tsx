@@ -242,7 +242,7 @@ export const TimeFace = ({
                 strokeWidth={8}
                 strokeLinecap="butt"
                 className={cn(
-                  "stroke-current opacity-40",
+                  "stroke-current opacity-75",
                   as === null ? "text-muted-foreground" : HUE_TEXT[hueOf(as)]
                 )}
               />
