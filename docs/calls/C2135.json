@@ -1,0 +1,16 @@
+{
+  "id": "C2135",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": ["apps/www/src/components/clock/dial-sheet.tsx"],
+  "chose": "Slide to keep is the pager over a deck of two, not kept yet and kept: a slide right past the pager's threshold turns it, and the knob follows the pager's offset. It opens Keep this?, the dialog the owner agrees to, every time.",
+  "options": [
+    "the pager as a two-card deck",
+    "a slider of its own (a fifth gesture runtime)",
+    "a button"
+  ],
+  "gray": "A slide is a drag; building one of its own would be another gesture, and whether the dialog shows every time or only on an overlap is the owner's friction call.",
+  "undo": "Replace the slide with a button, or show Keep this? only when a window overlaps.",
+  "refs": ["#3845", "#3703"]
+}

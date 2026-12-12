@@ -1,0 +1,20 @@
+{
+  "id": "C2138",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": [
+    "packages/some-styles/tokens/base.css",
+    "apps/www/src/lib/clock/modes.ts",
+    "apps/www/src/components/clock/glyphs.tsx"
+  ],
+  "chose": "Each mode carries one of seven rainbow hues, theme tokens --mode-red to --mode-violet set in the light and dark base palettes and held to a 3:1 contrast against the background; neighbours on a ring differ, the ring wrapping. Named themes set none of their own yet and inherit the base ones. Hue never carries meaning alone: the glyph and the legend say it.",
+  "options": [
+    "seven tokens in the base palettes",
+    "the five chart tokens",
+    "a colour per mode"
+  ],
+  "gray": "Colour is what the owner sees first; which hues and where they are set is a design choice no check settles beyond contrast.",
+  "undo": "Edit the --mode-* tokens, or a mode's hue in MODES.",
+  "refs": ["#3845", "#3703"]
+}

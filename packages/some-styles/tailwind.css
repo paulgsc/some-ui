@@ -87,6 +87,13 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-mode-red: var(--mode-red);
+  --color-mode-orange: var(--mode-orange);
+  --color-mode-yellow: var(--mode-yellow);
+  --color-mode-green: var(--mode-green);
+  --color-mode-teal: var(--mode-teal);
+  --color-mode-blue: var(--mode-blue);
+  --color-mode-violet: var(--mode-violet);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

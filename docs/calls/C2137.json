@@ -1,0 +1,20 @@
+{
+  "id": "C2137",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": [
+    "apps/www/src/lib/clock/dial.ts",
+    "apps/www/src/lib/clock/dial-kept.ts",
+    "apps/www/src/components/clock/keep-sheet.tsx"
+  ],
+  "chose": "The time face's window is one of three cases: open (the usual: the hand is the start, defaulting to where the last kept window ended, and the window runs on, still going), pinned (a start pinned for a window already past, the hand previewing the end) and closed (both pinned); Clear goes back to open. Keep this? lets Started be edited and turns still going into a closed window when Ended is tapped. Each stretch the window covers is named: what was said is overlapped (the newest said wins over the overlap only, the older record kept as it was) unless the start is moved after it (startAfter), and an app's own record always stays and is only named.",
+  "options": [
+    "three window cases with pins for the past",
+    "always a closed window",
+    "pins every time"
+  ],
+  "gray": "How a window is set and what happens to what it covers is what the owner sees and agrees to on every keep.",
+  "undo": "Change the Window cases in dial.ts and the choices in keep-sheet.tsx.",
+  "refs": ["#3845", "#3703"]
+}

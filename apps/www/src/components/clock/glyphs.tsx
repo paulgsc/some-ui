@@ -1,0 +1,102 @@
+/**
+ * Each mode's glyph in its hue (#3845, C2131, C2138): one drawing per glyph
+ * id, the same for the same id. Where a mode shows away from its ring (a kept
+ * window's card), `placed` adds its place's glyph as a corner mark, so
+ * studying at home and a break at work read apart: glyphs compose, nothing is
+ * drawn per pair. A glyph is never the only word: every one carries its
+ * mode's name for a screen reader, and the legend says it.
+ */
+import type { JSX } from "react"
+import { cn } from "@some-ui/core-utils"
+import type { LucideIcon } from "lucide-react"
+import {
+  BedDouble,
+  BookOpen,
+  Briefcase,
+  Brush,
+  CalendarClock,
+  Car,
+  Code,
+  Coffee,
+  House,
+  Languages,
+  MapPin,
+  MessagesSquare,
+  ShoppingBag,
+  Sunrise,
+  Sunset,
+  Ticket,
+  Tv,
+  Utensils,
+  Wrench,
+} from "lucide-react"
+
+import type { Glyph, Hue, Mode } from "@/lib/clock/modes"
+import { glyphOf, hueOf, parentOf, placeOf } from "@/lib/clock/modes"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+const DRAWN: Readonly<Record<Glyph, LucideIcon>> = {
+  house: House,
+  car: Car,
+  briefcase: Briefcase,
+  pin: MapPin,
+  sunrise: Sunrise,
+  meal: Utensils,
+  book: BookOpen,
+  hangul: Languages,
+  code: Code,
+  talk: MessagesSquare,
+  screen: Tv,
+  broom: Brush,
+  sunset: Sunset,
+  bed: BedDouble,
+  tools: Wrench,
+  cup: Coffee,
+  calendar: CalendarClock,
+  bag: ShoppingBag,
+  ticket: Ticket,
+}
+
+/** Each hue as its theme token's colour (a whole class each, so the build sees it). */
+export const HUE_TEXT: Readonly<Record<Hue, string>> = {
+  red: "text-mode-red",
+  orange: "text-mode-orange",
+  yellow: "text-mode-yellow",
+  green: "text-mode-green",
+  teal: "text-mode-teal",
+  blue: "text-mode-blue",
+  violet: "text-mode-violet",
+}
+
+export const ModeGlyph = ({
+  mode,
+  placed = false,
+  className,
+}: {
+  mode: Mode
+  /** With its place's glyph as a corner mark. */
+  placed?: boolean
+  className?: string
+}): JSX.Element => {
+  const Drawn = DRAWN[glyphOf(mode)]
+  const place = placeOf(mode)
+  const Mark = DRAWN[glyphOf(place)]
+  return (
+    <span
+      role="img"
+      aria-label={CLOCK_WORDS.dial.mode(mode)}
+      className={cn("relative inline-flex", HUE_TEXT[hueOf(mode)], className)}
+    >
+      <Drawn aria-hidden className="size-full" />
+      {placed && parentOf(mode) !== null && (
+        <Mark
+          aria-hidden
+          className={cn(
+            "bg-background absolute -right-1 -bottom-1 size-1/2 rounded-full p-px",
+            HUE_TEXT[hueOf(place)]
+          )}
+        />
+      )}
+    </span>
+  )
+}

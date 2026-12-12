@@ -45,8 +45,8 @@ import { CLOCK_WORDS } from "@/lib/clock/words"
 import type { Asking } from "./correct-sheet"
 import { CorrectSheet } from "./correct-sheet"
 import { DaySaid } from "./day-said"
+import { DialSheet } from "./dial-sheet"
 import { FillSheet } from "./fill-sheet"
-import { NowSheet } from "./now-sheet"
 import { useClockKnown } from "./use-known"
 
 const W = CLOCK_WORDS
@@ -305,6 +305,8 @@ export const ClockToday = ({
   const today = dayOf(now)
   const view = dayView(today + offset, known, now, policy)
   const [sheet, setSheet] = useState(false)
+  // Each opening starts the dial at the places again.
+  const [opened, setOpened] = useState(0)
   const [asking, setAsking] = useState<Asking | null>(null)
   const [filling, setFilling] = useState<ReadonlyArray<FillLine> | null>(null)
   const [said, setSaid] = useState<string | null>(null)
@@ -341,7 +343,10 @@ export const ClockToday = ({
           view={view}
           offset={offset}
           refused={refused}
-          onNow={() => setSheet(true)}
+          onNow={() => {
+            setOpened(opened + 1)
+            setSheet(true)
+          }}
           onReplan={onReplan}
           onAsk={setAsking}
           onFill={() => setFilling(fillLines(view))}
@@ -373,11 +378,14 @@ export const ClockToday = ({
           setSaid(line)
         }}
       />
-      <NowSheet
+      <DialSheet
+        key={opened}
         open={sheet}
         now={now}
+        known={known}
+        policy={policy}
         onClose={() => setSheet(false)}
-        onSaved={(line) => {
+        onKept={(line) => {
           setSheet(false)
           setSaid(line)
         }}

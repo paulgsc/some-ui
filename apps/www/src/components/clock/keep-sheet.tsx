@@ -1,0 +1,235 @@
+/**
+ * Keep this? (#3845, C2137): what the slide is about to keep, to agree to.
+ * Started is editable; Ended is grey "still going" until tapped, which makes
+ * the window a closed one. Each kept stretch the window covers is named:
+ * what was said can be overlapped (the newest said wins over the overlap
+ * only, and the older record stays as it was) or the start moved after it;
+ * an app's own record always stays and is only named. Nothing is kept until
+ * Keep it, and a refusal keeps the window as it was, with a Notice saying why.
+ */
+import type { JSX } from "react"
+import { useState } from "react"
+import {
+  Button,
+  Label,
+  Notice,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@some-ui/shared"
+
+import { earliest } from "@/lib/clock/dial"
+import type { Kept } from "@/lib/clock/dial-kept"
+import { mayTake, meets, startAfter } from "@/lib/clock/dial-kept"
+import type { Task } from "@/lib/clock/modes"
+import { hm } from "@/lib/clock/time"
+import type { Minute } from "@/lib/clock/types"
+import { DAY, dayOf } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+import { dialledAs } from "./dial-face"
+import { ModeGlyph } from "./glyphs"
+import { TimeSelect } from "./time-select"
+
+const W = CLOCK_WORDS.dial
+
+export type Keeping = {
+  readonly task: Task
+  readonly from: Minute
+  readonly until?: Minute
+}
+
+/** What a kept stretch was, in words. */
+function whatOf(k: Kept): string {
+  if (k.held.src === "practice")
+    return CLOCK_WORDS.practice(k.held.recorded.practice)
+  const as = dialledAs(k)
+  return as === null ? CLOCK_WORDS.kind(k.held.checkIn.kind) : W.mode(as)
+}
+
+export const KeepSheet = ({
+  initial,
+  kept,
+  now,
+  onCancel,
+  onKeep,
+}: {
+  /** The window as the dial left it; read once, then edited here. Null: closed. */
+  initial: Keeping | null
+  kept: ReadonlyArray<Kept>
+  now: Minute
+  onCancel: () => void
+  /** Keeps it; says why not, or null once kept. */
+  onKeep: (keeping: Keeping) => string | null
+}): JSX.Element => (
+  <Sheet
+    open={initial !== null}
+    onOpenChange={(open) => {
+      if (!open) onCancel()
+    }}
+  >
+    <SheetContent
+      side="bottom"
+      data-scroll-intent
+      className={
+        // scroll-intent: one ask read top to bottom; a long list of what it covers passes the sheet's height
+        "max-h-[92dvh] space-y-4 overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
+      }
+    >
+      <SheetHeader className="px-0 text-left">
+        <SheetTitle className="text-xl">{W.keepTitle}</SheetTitle>
+      </SheetHeader>
+      {initial !== null && (
+        <Draft
+          key={`${initial.task} ${String(initial.from)} ${String(initial.until)}`}
+          initialKeeping={initial}
+          kept={kept}
+          now={now}
+          onCancel={onCancel}
+          onKeep={onKeep}
+        />
+      )}
+    </SheetContent>
+  </Sheet>
+)
+
+const Draft = ({
+  initialKeeping,
+  kept,
+  now,
+  onCancel,
+  onKeep,
+}: {
+  /** The window to edit, read once: the sheet is keyed by it. */
+  initialKeeping: Keeping
+  kept: ReadonlyArray<Kept>
+  now: Minute
+  onCancel: () => void
+  onKeep: (keeping: Keeping) => string | null
+}): JSX.Element => {
+  const [draft, setDraft] = useState<Keeping>(initialKeeping)
+  const [refused, setRefused] = useState<string | null>(null)
+  const end = draft.until ?? now
+  const covered = meets(kept, draft.from, end)
+  const takes = covered.filter(mayTake)
+  const stays = covered.filter((k) => !mayTake(k))
+  const after = takes.length === 0 ? null : startAfter(kept, draft.from, end)
+  const today = dayOf(now)
+  const valid =
+    draft.from >= earliest(now) &&
+    draft.from <= now &&
+    (draft.until === undefined ||
+      (draft.until > draft.from && draft.until <= now))
+  return (
+    <div className="space-y-4">
+      {refused !== null && (
+        <Notice tone="danger" onDismiss={() => setRefused(null)}>
+          {refused}
+        </Notice>
+      )}
+      <div className="flex items-center gap-3">
+        <ModeGlyph mode={draft.task} placed className="size-10" />
+        <div className="flex min-w-0 flex-col">
+          <span className="font-medium">{W.mode(draft.task)}</span>
+          <span className="text-muted-foreground text-xs">
+            {W.above(draft.task)}
+          </span>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="dial-from">{W.started}</Label>
+          <TimeSelect
+            id="dial-from"
+            value={draft.from}
+            day={today}
+            upTo={now}
+            back={DAY}
+            onPick={(from) => setDraft({ ...draft, from })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="dial-until">{W.ended}</Label>
+          {draft.until === undefined ? (
+            <Button
+              id="dial-until"
+              variant="outline"
+              className="text-muted-foreground h-11 w-full justify-start"
+              onClick={() => setDraft({ ...draft, until: now })}
+            >
+              {W.stillGoing}
+            </Button>
+          ) : (
+            <>
+              <TimeSelect
+                id="dial-until"
+                value={draft.until}
+                day={today}
+                upTo={now}
+                back={DAY}
+                onPick={(until) => setDraft({ ...draft, until })}
+              />
+              <Button
+                variant="ghost"
+                className="h-11 w-full"
+                onClick={() => setDraft({ task: draft.task, from: draft.from })}
+              >
+                {W.stillGoing}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      {covered.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-medium">{W.meets}</h3>
+          <ul className="space-y-1 text-sm">
+            {takes.map((k) => (
+              <li key={k.from}>
+                {whatOf(k)} · {hm(k.from)}–{hm(k.until)}
+              </li>
+            ))}
+            {stays.map((k) => (
+              <li key={k.from} className="text-muted-foreground">
+                {W.appStays(whatOf(k), hm(k.from), hm(k.until))}
+              </li>
+            ))}
+          </ul>
+          {takes.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-muted-foreground text-xs">{W.take}</p>
+              <Button
+                variant="outline"
+                className="h-auto min-h-11 whitespace-normal"
+                disabled={after === null || after === draft.from}
+                onClick={() => {
+                  if (after !== null) setDraft({ ...draft, from: after })
+                }}
+              >
+                {W.after}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+      {!valid && <p className="text-muted-foreground text-sm">{W.invalid}</p>}
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          className="h-11 min-w-0 flex-1"
+          onClick={onCancel}
+        >
+          {W.cancel}
+        </Button>
+        <Button
+          className="h-11 min-w-0 flex-1"
+          disabled={!valid}
+          onClick={() => setRefused(onKeep(draft))}
+        >
+          {W.agree}
+        </Button>
+      </div>
+    </div>
+  )
+}

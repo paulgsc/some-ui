@@ -1,0 +1,20 @@
+{
+  "id": "C2134",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": [
+    "apps/www/src/lib/dial-turn/runtime.ts",
+    "packages/eslint/src/gestures.ts",
+    "apps/www/src/lib/clock/dial.ts"
+  ],
+  "chose": "Turning the dial's time face is the phone's fourth gesture runtime (GES5), beside the pager, the pull and the pinch: a finger turns the face continuously, a full turn being twelve hours, the hand settling on a quarter hour (or on now) when let go, never before yesterday's midnight nor after now. A touch that never moved is a tap at its angle. The face claims the pointer; the mode rings, the ribbon and the slide stay on the pager.",
+  "options": [
+    "a fourth gesture runtime for the time face",
+    "one swipe a step through the pager, as the rings do",
+    "typed times only"
+  ],
+  "gray": "The owner chose a smooth turn for the time face over steps; whether a new gesture runtime is worth it is a judgment about the phone's gestures as a whole.",
+  "undo": "Drop the runtime from GESTURE_MODULES and turn the time face by the pager, a quarter hour a swipe.",
+  "refs": ["#3845", "#3703"]
+}

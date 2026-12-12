@@ -35,6 +35,8 @@ const DESK =
 
 /** Bounds no Settings page shows, each with why. */
 const NOT_SHOWN: Readonly<Record<string, string>> = {
+  "apps/www/src/lib/clock/modes.ts#RING_MAX":
+    "How many modes a ring of Clock's dial holds: the shape of the tree in code, not a bound on what is kept.",
   "apps/www/src/lib/takes-desk/index.ts#max": DESK,
   "apps/www/src/lib/takes-desk/index.ts#maxBytes(options.limits)": DESK,
   "apps/www/src/lib/take-conveyor/model.ts#LABELS_MAX": ONE_ITEM,

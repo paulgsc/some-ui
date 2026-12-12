@@ -1,0 +1,19 @@
+{
+  "id": "C2130",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": [
+    "apps/www/src/lib/clock/modes.ts",
+    "apps/www/src/components/clock/dial-sheet.tsx"
+  ],
+  "chose": "Reach for #3845: build only the gap (rung 3) over Clock's own record. Inward, Clock's Kind and CheckIn are the family the mode tree refines, home-link's away state (AW1) is the sensor, observed.ts's fold and the clock lane carry the records, and the pager carries the rings. Outward, Timewarrior, ActivityWatch, Toggl, Clockify, Timeular, Kimai, Traggo, Super Productivity, aTimeLogger, Tasker and Home Assistant were weighed: none offers typed nested modes, home inferred from the connection and impossible claims refused while self-hosted. Home Assistant came closest (one flat input_select per level, hand-written automations for the constraints, an SSID sensor that needs the location permission, and a recorder that purges after 10 days by default) and would be a second record outside Clock's plan and guesses.",
+  "options": [
+    "use Home Assistant's presence, input_select helpers and recorder (rung 2)",
+    "use a tag tracker such as Traggo or Kimai on home (rung 2)",
+    "build the typed tree, the dial and the mode record over Clock (rung 3)"
+  ],
+  "gray": "Which tool holds the owner's time is a reach no check settles: the record, the plan and the guesses live in Clock, and every tool weighed kept a second record without them.",
+  "undo": "Record a call that moves this one, and fold the modes into the tool it names.",
+  "refs": ["#3845", "#3703"]
+}

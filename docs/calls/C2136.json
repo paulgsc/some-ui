@@ -1,0 +1,16 @@
+{
+  "id": "C2136",
+  "made": "2026-12-11",
+  "by": "claude",
+  "agreed": "2026-12-11",
+  "paths": ["apps/www/src/lib/clock/ribbon.ts"],
+  "chose": "The ribbon lists every task, wrapping, turned by the pager: practice first in Clock's own order (TOPIK, Rust Rounds, interview prep), then the rest by how often each was dialled in the last four weeks, a tie and a task never dialled in the tree's order.",
+  "options": [
+    "practice, then by how often",
+    "three shortcuts derived from the plan, the cycle and the hour",
+    "pinned favourites"
+  ],
+  "gray": "Which tasks are a tap away shapes every use of the dial, and no check says which order is right.",
+  "undo": "Change ribbonOrder.",
+  "refs": ["#3845", "#3703"]
+}

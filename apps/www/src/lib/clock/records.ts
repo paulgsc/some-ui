@@ -60,6 +60,7 @@ function freeText(record: ClockRecord): ReadonlyArray<string> {
     case "event": {
       return [record.body.note]
     }
+    case "mode":
     case "shift":
     case "dropped":
     case "plan":
