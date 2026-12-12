@@ -1,0 +1,16 @@
+{
+  "id": "C2200",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": ["some-ui:packages/video-render/src/conversation.ts", "some-ui:docs/conversation-essays.md"],
+  "chose": "A conversation's length bound moves from 20 to 30 minutes (mostMs), on the owner's words for the Clock essay (2026-12-12): \"As far as length, it's fine if it gets over even 20 minutes. But let's try to make it less than 30, but that should just be the bound.\" turnsMost and pointsMost move from 40 to 80: the \"Everything is introduced before it is used\" rule (#3857) puts a host gloss between the owner's turns, so the Clock essay's second version runs 54 turns inside 30 minutes, and forty turns at thirty seconds each no longer describes a conversation's shape. pointsMost moves with turns so that it never becomes the tighter bound.",
+  "options": [
+    "mostMs 30 minutes, turnsMost and pointsMost 80 (chosen)",
+    "mostMs 30 minutes, turns and points left at 40",
+    "no length bound"
+  ],
+  "gray": "How long a conversation essay may run, and how many turns it may hold, is a preference about content. The owner set the length; the turn and point counts follow from it and from the explicitness rule, and no earlier decision settled them.",
+  "undo": "Set mostMs, turnsMost and pointsMost back in CONVERSATION_POLICY. A version green-lit under the looser bounds still replays only if they are not tightened below it.",
+  "refs": ["#3857", "#3845"],
+  "moves": "C1563"
+}
