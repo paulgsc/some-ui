@@ -70,17 +70,27 @@ export function deckOpened(
 }
 
 /**
- * Settles the deck whenever the app comes back into view (C2204), as it does
- * when Clock opens: a moment that passed while the app was away waits for
- * the face too. Its returned function stops it; Clock's face calls it once
- * mounted and stops it on leaving.
+ * Settles the deck when the app comes back into view (C2204), as it does
+ * when Clock opens: a moment that came while the app was away waits for the
+ * face too. One that came before it went away is left as it is, so a deck
+ * already up when the owner left is still up, where they left it. Its
+ * returned function stops it; Clock's face calls it once mounted and stops
+ * it on leaving.
  */
 export function watchDeckReturns(): () => void {
-  const onReturn = (): void => {
-    if (document.visibilityState === "visible") deckOpened()
+  let hiddenAt: Minute | null = null
+  const onChange = (): void => {
+    const now = minuteOf(new Date())
+    if (document.visibilityState === "hidden") {
+      hiddenAt = now
+      return
+    }
+    const next = deckNext()
+    if (hiddenAt !== null && next !== null && next > hiddenAt) deckOpened(now)
+    hiddenAt = null
   }
-  document.addEventListener("visibilitychange", onReturn)
-  return () => document.removeEventListener("visibilitychange", onReturn)
+  document.addEventListener("visibilitychange", onChange)
+  return () => document.removeEventListener("visibilitychange", onChange)
 }
 
 /**
