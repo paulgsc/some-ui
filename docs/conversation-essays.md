@@ -62,12 +62,25 @@ kept 4.4). The agent picks spans, not whole takes.
 
 ## Structure
 
+- **Nothing is left implicit** (the owner, 2026-12-12, on the Clock essay's first cut, close
+  paraphrase): "At no point do we allow room for implicit understanding. Everything must be
+  explicit. Never assume the audience knows the context, is ramped up, understands the
+  salience, the why, the who, the what. Never assume the audience is me, and even if it is,
+  don't assume it's fresh in my memory. Motivate everything explicitly; the dialogue form
+  exists to do that." The owner named this as that cut's key weakness. So every thing the
+  essay names (a screen, a tool, a person, an earlier version, a term) is introduced before
+  it is used: what it is, who it is for, and why it matters here.
+- **The order follows from that** (the owner, the same day): what exists now, why it exists,
+  the problem before it and why that problem mattered, and only then the journey. The
+  owner's question still opens the journey's first chapter; the moderator's opening frame
+  carries what exists now and why, so the question lands on a viewer who already knows
+  what it is about.
 - **Each of the owner's asks becomes a chapter,** titled in the owner's terms ("The database:
   the part Mochi wasn't aware of"). The asks the owner stressed most get the most time.
 - **A chapter's rhythm:** the owner's span, a short moderator bridge, the agent's answer, and
   the owner again where they had more to say. No chapter opens with the agent.
-- **The essay opens on the owner's question** (after a one-turn moderator frame saying what
-  this is), and **closes on a verdict:** the moderator asks for it, the agent gives it with
+- **The essay opens on the owner's question** (after the moderator's opening frame, above:
+  what exists now and why, the problem before and why it mattered), and **closes on a verdict:** the moderator asks for it, the agent gives it with
   what to do, and the moderator closes in one line.
 - **Fit the policy:** at most 40 turns and 20 minutes (`turnsMost`, `mostMs`). Trimming means
   fewer owner spans, not shorter answers.
@@ -106,6 +119,8 @@ kept 4.4). The agent picks spans, not whole takes.
 The owner reviews the podcast version as audio and green-lights it (C1536). Check before
 sending it:
 
+- a reader with no context (a fresh agent given only the transcript and frames) lists every
+  thing it had to assume, and each item is either introduced earlier or cut;
 - every owner span ends on a complete thought;
 - no moderator line answers anything;
 - every agent claim names what it measured;
