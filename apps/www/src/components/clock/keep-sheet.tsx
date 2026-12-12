@@ -213,7 +213,9 @@ const Draft = ({
           )}
         </section>
       )}
-      {!valid && <p className="text-muted-foreground text-sm">{W.invalid}</p>}
+      <p className="text-muted-foreground min-h-10 text-sm">
+        {valid ? null : W.invalid}
+      </p>
       <div className="flex gap-2">
         <Button
           variant="outline"

@@ -43,14 +43,18 @@ export function keptSince(world: World, from: Minute): ReadonlyArray<Kept> {
 
 /**
  * Where the last kept window ends, or null with nothing kept: where a new one
- * starts by default. A window said with an end ends there, not at the
- * five-minute step the stretch was read in.
+ * starts by default. A window said with an end, or a session an app
+ * recorded, ends where it really ended, not at the five-minute step the
+ * stretch was read in.
  */
 export function lastEnd(kept: ReadonlyArray<Kept>): Minute | null {
   const last = kept.at(-1)
   if (last === undefined) return null
-  const said = last.held.src === "said" ? last.held.checkIn.until : undefined
-  return said !== undefined && said <= last.until ? said : last.until
+  const real =
+    last.held.src === "said"
+      ? last.held.checkIn.until
+      : last.held.recorded.from + last.held.recorded.minutes
+  return real !== undefined && real <= last.until ? real : last.until
 }
 
 /** The kept stretches a window from `from` to `until` would meet. */
