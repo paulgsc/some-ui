@@ -40,8 +40,9 @@ import {
 import type { Kept } from "@/lib/clock/dial-kept"
 import { keptSince, lastEnd } from "@/lib/clock/dial-kept"
 import type { Known } from "@/lib/clock/fold"
-import type { Task } from "@/lib/clock/modes"
-import { around } from "@/lib/clock/modes"
+import { keepStepMarks } from "@/lib/clock/keeping"
+import type { Mode, Task } from "@/lib/clock/modes"
+import { around, routineOf } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { ribbonOrder } from "@/lib/clock/ribbon"
@@ -154,7 +155,18 @@ export const DialSheet = ({
   onClose,
   onKept,
   initialTask,
+  run,
 }: {
+  /**
+   * The routine run under way, if one is (C2187, C2188): a step of it opened
+   * here may be marked done with no time, or skipped; and keeping a task
+   * outside the routine finishes it, its steps left undone marked skipped.
+   */
+  run?: {
+    readonly routine: Mode
+    readonly start: Minute
+    readonly undone: ReadonlyArray<Task>
+  }
   /** A task to open on, at its time face: a routine step ticked on the Now face. */
   initialTask?: Task
   /** The session theme the dial is drawn in: the person's theme's night. */
@@ -208,14 +220,37 @@ export const DialSheet = ({
     )
     if (result !== "kept") return CLOCK_WORDS.notKept(result)
     setKeeping(null)
-    onKept(
-      W.kept(
-        W.mode(k.task),
-        timeOf(k.from),
-        k.until === undefined ? null : timeOf(k.until)
-      )
+    const kept = W.kept(
+      W.mode(k.task),
+      timeOf(k.from),
+      k.until === undefined ? null : timeOf(k.until)
     )
+    // Leaving the routine finishes it (C2188): what is left undone is skipped.
+    if (run !== undefined && routineOf(k.task) !== run.routine) {
+      const finished = keepStepMarks(
+        run.undone.map((task) => ({ task, mark: "skipped" as const })),
+        run.start
+      )
+      onKept(
+        finished === "kept"
+          ? `${kept} · ${CLOCK_WORDS.now.finished(W.mode(run.routine), run.undone.length)}`
+          : `${kept} · ${CLOCK_WORDS.notKept(finished)}`
+      )
+      return null
+    }
+    onKept(kept)
     return null
+  }
+
+  /** Marks the step opened here with no time of its own (C2187). */
+  const markStep = (mark: "done" | "skipped"): void => {
+    if (run === undefined || dial.at !== "time") return
+    const result = keepStepMarks([{ task: dial.task, mark }], run.start)
+    onKept(
+      result === "kept"
+        ? CLOCK_WORDS.now.marked(W.mode(dial.task), mark)
+        : CLOCK_WORDS.notKept(result)
+    )
   }
 
   const pickTask = (task: Task): void => {
@@ -289,6 +324,21 @@ export const DialSheet = ({
             )}
             {dial.at === "time" && (
               <div className="absolute right-0 bottom-0 flex flex-col items-end gap-2">
+                {bubble &&
+                  run !== undefined &&
+                  routineOf(dial.task) === run.routine &&
+                  (["done", "skipped"] as const).map((mark) => (
+                    <Button
+                      key={mark}
+                      variant="secondary"
+                      className="h-11 shadow-md"
+                      onClick={() => markStep(mark)}
+                    >
+                      {mark === "done"
+                        ? CLOCK_WORDS.now.doneNoTime
+                        : CLOCK_WORDS.now.skipStep}
+                    </Button>
+                  ))}
                 {bubble &&
                   offers(dial.window).map((o) => (
                     <Button

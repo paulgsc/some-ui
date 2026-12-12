@@ -372,6 +372,15 @@ export const CLOCK_WORDS = {
         : "Longer than usual · nothing waits on it",
     tick: (step: string): string => `Tick ${step}: when was it?`,
     ticked: (step: string): string => `${step}, done`,
+    skippedStep: (step: string): string => `${step}, skipped`,
+    doneNoTime: "Done, no time",
+    skipStep: "Skipped",
+    marked: (step: string, mark: "done" | "skipped"): string =>
+      `${step}: ${mark === "done" ? "done" : "skipped"}`,
+    finished: (routine: string, skipped: number): string =>
+      skipped === 0
+        ? `${routine}: finished`
+        : `${routine}: finished, ${String(skipped)} left undone`,
     nextLine: (what: string, at: string | null): string =>
       at === null ? `Next: ${what}, now` : `Next: ${what}, about ${at}`,
     say: "Say your day",

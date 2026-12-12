@@ -1,0 +1,25 @@
+{
+  "id": "C2187",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/record.ts",
+    "some-ui:apps/www/src/lib/clock/types.ts",
+    "some-ui:apps/www/src/lib/clock/fold.ts",
+    "some-ui:apps/www/src/lib/clock/now-face.ts",
+    "some-ui:apps/www/src/components/clock/dial-sheet.tsx",
+    "some-ui:packages/contract-harness/contracts/clock.contract.ts"
+  ],
+  "chose": "A routine step can be marked with no time of its own, done or skipped, as a new `step` record {path, routine, mark, why?} tied to its run by the run's start minute; home holds the same shape (paulgsc/server#1466, Kind::Step), shape agreed with the coordinator. A timed tick stays a mode record. The step mark does not absorb the practice skip: a planned practice hour's skip keeps its own record (its hour, practice, reason and undo), and the two share only the word 'skipped' on screen, since a hour of the plan and a step of a run are different things to take back. The newest mark of a step in a run holds; a step done with a time outranks a mark. Marks are made from the dial opened on a step: its bubble offers 'Done, no time' and 'Skipped' beside the pins. The contract harness's record kinds gain 'step', and 'mode', which it lacked.",
+  "options": [
+    "a step record beside the practice skip",
+    "one record for both, replacing skip",
+    "a mode record with an invented minute for untimed ticks"
+  ],
+  "gray": "The plan asked for StepMark to replace Skip as one family, decided with a call; folding the practice skip in would rewrite how a planned hour's skip and its undo read, which the owner's history depends on, while a step's mark has neither.",
+  "undo": "Fold step and skip records into one reader; both records stay as kept.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

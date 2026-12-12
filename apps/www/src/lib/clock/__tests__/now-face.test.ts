@@ -6,7 +6,13 @@ import { taskOfPractice } from "@/lib/clock/modes"
 import { nowFace, usualOf } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
-import type { CheckIn, Day, Happened, Minute } from "@/lib/clock/types"
+import type {
+  CheckIn,
+  Day,
+  Happened,
+  Minute,
+  StepMark,
+} from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
 import { at, said, world } from "./world"
@@ -427,5 +433,68 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       expect(st.from).toBeGreaterThanOrEqual(f.face.from)
       expect(st.until).toBeLessThanOrEqual(end)
     }
+  })
+})
+
+const marked = (
+  task: Task,
+  routine: Minute,
+  mark: "done" | "skipped",
+  recordedAt = routine + 30,
+  seq = 900
+): StepMark => ({ task, routine, mark, recordedAt, seq })
+
+describe("CLL9: a step marked with no time is done or skipped in its run, never ahead (C2187)", () => {
+  const checkIns = [
+    step("home/sleep/prepare/teeth", at(WED, 22), at(WED, 22, 6)),
+    step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+  ]
+
+  it("draws a step marked done or skipped as such, and predicts past it", () => {
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 15), {
+          checkIns,
+          marks: [marked("home/sleep/prepare/clothes", at(WED, 22), "skipped")],
+        })
+      ),
+      true
+    )
+    expect(f.routine?.start).toBe(at(WED, 22))
+    expect(
+      f.routine?.steps.find((st) => st.task === "home/sleep/prepare/clothes")
+        ?.state
+    ).toBe("skipped")
+    expect(f.next?.task).toBe("home/sleep/prepare/bed")
+  })
+
+  it("holds the newest mark of a step, and ignores one from an earlier run", () => {
+    const f = nowFace(
+      today(
+        world(at(WED, 22, 15), {
+          checkIns,
+          marks: [
+            marked(
+              "home/sleep/prepare/bed",
+              at(WED, 22),
+              "skipped",
+              at(WED, 22, 10)
+            ),
+            marked(
+              "home/sleep/prepare/bed",
+              at(WED, 22),
+              "done",
+              at(WED, 22, 12)
+            ),
+            marked("home/sleep/prepare/clothes", at(WED - 1, 22), "done"),
+          ],
+        })
+      ),
+      true
+    )
+    const state = (t: Task): string | undefined =>
+      f.routine?.steps.find((st) => st.task === t)?.state
+    expect(state("home/sleep/prepare/bed")).toBe("ticked")
+    expect(state("home/sleep/prepare/clothes")).toBe("ahead")
   })
 })

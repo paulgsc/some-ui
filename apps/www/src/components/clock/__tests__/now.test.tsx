@@ -312,3 +312,59 @@ describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
     ).toBeTruthy()
   })
 })
+
+describe("CLL10: leaving a routine through the dial finishes it, what is left undone skipped (C2188)", () => {
+  it("keeps the task left for, and marks each step still to do as skipped", () => {
+    const now = 1045 * DAY + 21 * 60 + 7
+    const records = [
+      {
+        task: "home/sleep/prepare/teeth" as const,
+        from: now - 17,
+        until: now - 11,
+      },
+      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
+    ].reduce<Array<ClockRecord>>(
+      (out, w, i) => [
+        ...out,
+        modeRecord(w.task, w, out, {
+          id: `l${String(i)}`,
+          at: "2026-12-11T20:56:00.000Z",
+          now: w.from,
+        }),
+      ],
+      []
+    )
+    render(
+      <ThemeProvider>
+        <NowView
+          now={now}
+          known={fold(records)}
+          policy={CLOCK_POLICY}
+          homeNow={false}
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.now.change }))
+    fireEvent.click(screen.getByRole("img", { name: W.dial.mode("car") }))
+    fireEvent.click(screen.getByRole("button", { name: W.dial.hubIn("car") }))
+    fireEvent.click(screen.getByRole("button", { name: `${W.dial.slide} ›` }))
+    fireEvent.click(screen.getByRole("button", { name: W.dial.agree }))
+    const steps = clockRecords().filter((r) => r.kind === "step")
+    expect(steps.map((r) => r.body)).toEqual([
+      expect.objectContaining({
+        path: "home/sleep/prepare/clothes",
+        mark: "skipped",
+        routine: now - 17,
+      }),
+      expect.objectContaining({
+        path: "home/sleep/prepare/bed",
+        mark: "skipped",
+        routine: now - 17,
+      }),
+    ])
+  })
+})

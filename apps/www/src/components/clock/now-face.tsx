@@ -12,7 +12,7 @@
  */
 import type { JSX } from "react"
 import { cn } from "@some-ui/core-utils"
-import { Check, CircleDashed } from "lucide-react"
+import { Check, CircleDashed, X } from "lucide-react"
 
 import type { Task } from "@/lib/clock/modes"
 import { hueOf } from "@/lib/clock/modes"
@@ -198,7 +198,10 @@ export const NowDial = ({
   // In a routine, its steps are drawn instead: what comes next is the next of them.
   const showNext =
     routine === null && next !== null && nextUntil !== null && next.at < end
-  const others = routine?.steps.filter((st) => st.state !== "live") ?? []
+  const others =
+    routine?.steps.filter(
+      (st) => st.state === "done" || st.state === "ahead"
+    ) ?? []
   // Each mark near its step's start, so the one under way stays clear of
   // the hand, and never closer to the next than a mark's width.
   const markAngles = spreadMarks(
@@ -364,17 +367,26 @@ export const NowDial = ({
             <span
               key={st.task}
               // The one under way is named by the hub; a done one says so.
-              {...(st.state === "done"
-                ? {
+              {...(st.state === "live"
+                ? { "aria-hidden": true }
+                : {
                     role: "img",
-                    "aria-label": W.ticked(CLOCK_WORDS.dial.mode(st.task)),
-                  }
-                : { "aria-hidden": true })}
+                    "aria-label":
+                      st.state === "skipped"
+                        ? W.skippedStep(CLOCK_WORDS.dial.mode(st.task))
+                        : W.ticked(CLOCK_WORDS.dial.mode(st.task)),
+                  })}
               className={mark}
               style={style}
             >
               {glyph}
-              {st.state === "done" && (
+              {st.state === "skipped" && (
+                <X
+                  aria-hidden
+                  className="bg-mode-red text-background absolute top-0 right-0 size-4 rounded-full p-0.5"
+                />
+              )}
+              {(st.state === "done" || st.state === "ticked") && (
                 <Check
                   aria-hidden
                   className="bg-mode-green text-background absolute top-0 right-0 size-4 rounded-full p-0.5"
