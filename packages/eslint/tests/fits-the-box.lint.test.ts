@@ -10,7 +10,7 @@
  * Syntactic, so a plain @typescript-eslint/parser with JSX suffices.
  */
 
-/* eslint-disable fits-the-box/no-greedy-overflow --
+/* oxlint-disable fits-the-box/no-greedy-overflow --
    This file's whole job is feeding the rule the class strings it exists to
    catch. Every match below is a fixture, not a surface. */
 

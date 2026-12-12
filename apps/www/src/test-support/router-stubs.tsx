@@ -11,13 +11,13 @@ export function withPlainLink(
 ): typeof ReactRouterModule {
   return {
     ...actual,
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- LinkComponent's real signature is generic over the whole route tree; a plain <a> stand-in has no narrower match.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- LinkComponent's real signature is generic over the whole route tree; a plain <a> stand-in has no narrower match.
     Link: (({ children, ...props }: { children?: ReactNode }) => (
       <a {...props}>{children}</a>
     )) as typeof ReactRouterModule.Link,
     // A link made with `createLink` (`CardRoute`) draws its component the
     // same way: the props as given, `to` included, and no router.
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- as for Link: createLink's real return is generic over the whole route tree.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- as for Link: createLink's real return is generic over the whole route tree.
     createLink: ((Comp: (props: object) => ReactNode) => {
       const PlainLink = ({
         children,
@@ -34,6 +34,6 @@ export function withPlainLink(
 export function routeComponent(route: {
   options: { component?: unknown }
 }): () => JSX.Element {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- createFileRoute's Route.options.component is typed broader than the concrete component a route registered; there is no narrower accessor.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- createFileRoute's Route.options.component is typed broader than the concrete component a route registered; there is no narrower accessor.
   return route.options.component as () => JSX.Element
 }

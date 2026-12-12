@@ -47,7 +47,7 @@ async function enableEnforcementSheet(sw: Worker): Promise<void> {
   await sw.evaluate(async () => {
     // Raw chrome.* — this runs inside the real service worker via CDP, not
     // through this repo's module graph.
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     await chrome.storage.local.set({ enforcementSheetEnabled: true })
   })
 }

@@ -149,12 +149,12 @@ async function backgroundWorker(context: BrowserContext): Promise<Worker> {
  */
 async function enableEnforcement(sw: Worker): Promise<void> {
   await sw.evaluate(async () => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     await chrome.storage.local.set({ enforcementSheetEnabled: true })
   })
   for (let attempt = 0; attempt < 100; attempt++) {
     const registered = await sw.evaluate(async () => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       const scripts = await chrome.scripting.getRegisteredContentScripts({
         ids: ["sf-enforcement-frames"],
       })
@@ -176,11 +176,11 @@ async function awaitEnforced(page: Page): Promise<void> {
 
 async function cycle(sw: Worker, urlSubstring: string): Promise<void> {
   await sw.evaluate(async (target: string) => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     const tabs = await chrome.tabs.query({})
     const tab = tabs.find((t) => t.url?.includes(target))
     if (tab?.id === undefined) throw new Error(`no tab matching ${target}`)
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     await chrome.tabs.sendMessage(tab.id, { type: "CYCLE_TAB_STATE" })
   }, urlSubstring)
 }
@@ -401,12 +401,12 @@ test.describe("SF-CUT3 veil handshake (flag on)", () => {
     await awaitEnforced(page)
 
     await sw.evaluate(async (target: string) => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       const tabs = await chrome.tabs.query({})
       const tab = tabs.find((t) => t.url?.includes(target))
       if (tab?.id === undefined) throw new Error(`no tab matching ${target}`)
       for (let i = 0; i < 3; i++) {
-        // eslint-disable-next-line no-restricted-globals
+        // oxlint-disable-next-line no-restricted-globals
         void chrome.tabs.sendMessage(tab.id, { type: "CYCLE_TAB_STATE" })
       }
     }, "light-page.html")
@@ -487,7 +487,7 @@ test.describe("SF-CUT3 veil handshake (flag on)", () => {
     let timeouts = 0
     for (let attempt = 0; attempt < 50 && timeouts === 0; attempt++) {
       timeouts = await sw.evaluate(async (k: string) => {
-        // eslint-disable-next-line no-restricted-globals
+        // oxlint-disable-next-line no-restricted-globals
         const store: Record<string, unknown> = await chrome.storage.local.get(k)
         const bundle = store[k]
         if (bundle === null || typeof bundle !== "object") return 0

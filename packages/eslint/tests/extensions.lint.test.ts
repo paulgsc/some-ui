@@ -511,16 +511,16 @@ describe("lint: extension-charter — require-lifetime-comment (L3)", () => {
 
   it("fires on an exemption with no Lifetime: line directly above it", async () => {
     for (const code of [
-      `// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
-      `// polls the page\n// eslint-disable-next-line ${NAMED} -- see above\nsetInterval(f, 1000)`,
+      `// oxlint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
+      `// polls the page\n// oxlint-disable-next-line ${NAMED} -- see above\nsetInterval(f, 1000)`,
       // A code line breaks the block.
-      `// Lifetime: cleared by stop()\nconst x = 1\n// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
+      `// Lifetime: cleared by stop()\nconst x = 1\n// oxlint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
       // A blank line breaks it too.
-      `// Lifetime: cleared by stop()\n\n// eslint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
+      `// Lifetime: cleared by stop()\n\n// oxlint-disable-next-line ${NAMED}\nsetInterval(f, 1000)`,
       // The word must open the line.
-      `// No Lifetime: here\n// eslint-disable-next-line ${SCOPED}\ndocument.addEventListener("x", f)`,
-      `document.addEventListener("x", f) // eslint-disable-line ${SCOPED}`,
-      `/* eslint-disable ${NAMED}, no-console */\nsetInterval(f, 1000)`,
+      `// No Lifetime: here\n// oxlint-disable-next-line ${SCOPED}\ndocument.addEventListener("x", f)`,
+      `document.addEventListener("x", f) // oxlint-disable-line ${SCOPED}`,
+      `/* oxlint-disable ${NAMED}, no-console */\nsetInterval(f, 1000)`,
     ]) {
       const msgs = await lintSnippet(extensionsCharterConfig, code, TS_FILE)
       expectMessageForRule(msgs, RULE, code)
@@ -529,12 +529,12 @@ describe("lint: extension-charter — require-lifetime-comment (L3)", () => {
 
   it("does NOT fire when the block above names the lifetime", async () => {
     for (const code of [
-      `// Lifetime: cleared by stop().\n// eslint-disable-next-line ${NAMED} -- lifetime stated above\nsetInterval(f, 1000)`,
+      `// Lifetime: cleared by stop().\n// oxlint-disable-next-line ${NAMED} -- lifetime stated above\nsetInterval(f, 1000)`,
       // Anywhere in the unbroken block, empty comment lines included.
-      `function f() {\n  // Lifetime: the page's; it only records a time.\n  //\n  // More on why.\n  // eslint-disable-next-line ${SCOPED}\n  document.addEventListener("x", g)\n}`,
-      `// Lifetime: the page's.\ndocument.addEventListener("x", f) // eslint-disable-line ${SCOPED}`,
+      `function f() {\n  // Lifetime: the page's; it only records a time.\n  //\n  // More on why.\n  // oxlint-disable-next-line ${SCOPED}\n  document.addEventListener("x", g)\n}`,
+      `// Lifetime: the page's.\ndocument.addEventListener("x", f) // oxlint-disable-line ${SCOPED}`,
       // Directives for other rules are not its business.
-      `// eslint-disable-next-line no-console\nconsole.log(1)`,
+      `// oxlint-disable-next-line no-console\nconsole.log(1)`,
     ]) {
       const msgs = await lintSnippet(extensionsCharterConfig, code, TS_FILE)
       expectQuiet(msgs, code)

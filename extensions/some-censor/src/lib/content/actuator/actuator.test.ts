@@ -32,7 +32,7 @@ const ABSENT: RenderModel = project(
 )
 
 function sessionOf(n: number): Parameters<typeof project>[0]["session"] {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   return n as unknown as Parameters<typeof project>[0]["session"]
 }
 

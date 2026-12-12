@@ -12,9 +12,9 @@
 // unknown, never as a pass.
 
 // Relative imports on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import type { BranchRules } from "../packages/assurance/src/branch-rules.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   readBranchRules,
   REQUIRED_CHECKS,

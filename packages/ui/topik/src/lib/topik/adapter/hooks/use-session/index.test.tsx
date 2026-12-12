@@ -53,7 +53,7 @@ function createStrictWrapper(
  * empty placeholder that satisfies the type is enough here.
  */
 function fakeAudioTTS(): Speaker {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see comment above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see comment above
   return {} as Speaker
 }
 

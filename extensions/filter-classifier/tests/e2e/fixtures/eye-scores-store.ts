@@ -20,6 +20,6 @@ const EYE_SCORES_PATH = path.resolve(__dirname, "./eye-scores.json")
 
 export function loadEyeScores(): EyeScoreMap {
   const raw = readFileSync(EYE_SCORES_PATH, "utf8")
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   return JSON.parse(raw) as EyeScoreMap
 }

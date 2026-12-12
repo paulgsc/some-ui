@@ -70,7 +70,7 @@ test("a redundant TOGGLE_FILTER with an unchanged config writes nothing to the l
   })
 
   const target = await sw.evaluate(async () => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     const tabs = await chrome.tabs.query({})
     const t = tabs.find((tab) => tab.url?.includes("transparent-page.html"))
     if (t?.id === undefined) throw new Error("no matching tab")
@@ -79,7 +79,7 @@ test("a redundant TOGGLE_FILTER with an unchanged config writes nothing to the l
 
   await sw.evaluate(
     async ({ tabId, config }) => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       await chrome.tabs.sendMessage(tabId, {
         type: "TOGGLE_FILTER",
         enabled: true,

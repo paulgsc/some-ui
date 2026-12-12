@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { TypingSession } from "."
 
 /** What `__wbg_init` resolves to; the loader awaits it but never reads it. */
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a stand-in for the wasm exports table, which the loader awaits but never reads
+// oxlint-disable-next-line typescript/consistent-type-assertions -- a stand-in for the wasm exports table, which the loader awaits but never reads
 const INIT_OUTPUT = {} as Awaited<ReturnType<typeof wasmInit>>
 
 // Pins **each completed step is handled exactly once**: banked, fed into the

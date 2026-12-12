@@ -32,9 +32,9 @@
 export const ext: typeof browser =
   typeof browser !== "undefined"
     ? browser
-    : // eslint-disable-next-line no-restricted-globals
+    : // oxlint-disable-next-line no-restricted-globals
       typeof chrome !== "undefined"
-      ? // eslint-disable-next-line no-restricted-globals, @typescript-eslint/consistent-type-assertions
+      ? // oxlint-disable-next-line no-restricted-globals, typescript/consistent-type-assertions
         (chrome as unknown as typeof browser)
       : // Final fallback: the vitest setup injects global.browser as a vi.fn() mock.
         // If neither is present we throw at module load so tests fail loudly.

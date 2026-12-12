@@ -30,7 +30,7 @@ let facts: Array<CoreFact>
 let now: number
 let sessions: number
 
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+// oxlint-disable-next-line typescript/consistent-type-assertions
 const session = (n: number): SessionId => n as unknown as SessionId
 
 /** Old enough to plate under the default boundary. */

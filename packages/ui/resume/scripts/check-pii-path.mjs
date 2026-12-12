@@ -232,7 +232,7 @@ async function render({ bin, shimDir, serviceTmp }) {
         .join(", ")}`
     )
 
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(
     `[resume] RP1 check passed: ${calls.length} typst and pdftotext calls, ` +
       "no PII in an argument, the environment or a file"

@@ -481,7 +481,7 @@ describe("checkUnrescuableExplanationsResolve", () => {
 
   it("flags a dangling explanationPropositionId — not in the register at all", () => {
     // Not "CW-Pn"-shaped, so check-proposition-citations.ts ignores it.
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- deliberately injecting a value PropositionId's own type rules out, to prove checkUnrescuableExplanationsResolve's runtime dangling-id check fires even though RoundDiffOption's compile-time type would normally prevent this.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- deliberately injecting a value PropositionId's own type rules out, to prove checkUnrescuableExplanationsResolve's runtime dangling-id check fires even though RoundDiffOption's compile-time type would normally prevent this.
     const badId = "not-a-real-proposition-id" as PropositionId
     const options = [
       diffOptionOf({

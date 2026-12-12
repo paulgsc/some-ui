@@ -6,7 +6,7 @@ import { renderRegistryComponent } from "./renderer"
 
 const Panel = (): null => null
 
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a one-entry registry for the test; the real one is built by lazyWithPreload
+// oxlint-disable-next-line typescript/consistent-type-assertions -- a one-entry registry for the test; the real one is built by lazyWithPreload
 const registry = {
   known: { Component: Panel },
 } as unknown as ComponentRegistry<"known" | "removed">

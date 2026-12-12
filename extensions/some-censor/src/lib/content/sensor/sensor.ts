@@ -518,13 +518,13 @@ export function createSensor(ports: SensorPorts): Sensor {
     // Lifetime: stopped by maybeStopRetryLoop() once nothing is queued, and
     // by stop(). Not tied to visibility: every entry is under a wall-clock
     // budget, so the loop ends on its own in a hidden tab too.
-    // eslint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
+    // oxlint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
     retryTimer = setInterval(() => {
       try {
         retry()
         scan()
       } catch (err) {
-        // eslint-disable-next-line no-console
+        // oxlint-disable-next-line no-console
         console.error("[BOYO] sensor retry threw", err)
       }
     }, RETRY_INTERVAL_MS)

@@ -80,7 +80,7 @@ const microphoneOwner = {
  * screen's own "Kept 5 s." line. `tests/one-owner-microphone.lint.test.ts` reads the
  * kit's table and fails when the two part.
  */
-/* eslint-disable one-owner/no-local-take-words -- the rule's own list of the kit's lines, not a screen's copy */
+/* oxlint-disable one-owner/no-local-take-words -- the rule's own list of the kit's lines, not a screen's copy */
 export const takeEndingLeads = [
   "Too short to keep",
   "There's no room for another voice note",
@@ -93,7 +93,7 @@ export const takeEndingLeads = [
   "This phone's web view can't record audio",
   "The microphone didn't start",
 ]
-/* eslint-enable one-owner/no-local-take-words */
+/* oxlint-enable one-owner/no-local-take-words */
 
 const SOURCES = "**/*.{js,mjs,cjs,jsx,ts,tsx,cts,mts}"
 const TESTS = ["**/*.test.*", "**/__tests__/**"]

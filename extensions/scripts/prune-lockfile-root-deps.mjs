@@ -16,11 +16,11 @@ import { readFileSync, writeFileSync } from "node:fs"
 
 const [, , lockfilePath, pruneNamesJson] = process.argv
 if (!lockfilePath || !pruneNamesJson) {
-  // eslint-disable-next-line no-console -- CLI script; this is the usage message.
+  // oxlint-disable-next-line no-console -- CLI script; this is the usage message.
   console.error(
     "usage: prune-lockfile-root-deps.mjs <lockfile-path> '[\"dep-a\"]'"
   )
-  // eslint-disable-next-line no-process-exit -- CLI script; non-zero exit signals bad args to the caller.
+  // oxlint-disable-next-line unicorn/no-process-exit -- CLI script; non-zero exit signals bad args to the caller.
   process.exit(2)
 }
 const pruneNames = new Set(JSON.parse(pruneNamesJson))

@@ -13,7 +13,7 @@ import { cn } from "@some-ui/core-utils"
 import { CardLink, MarkLegend } from "@some-ui/shared"
 // Only the status route imports this module, and route splitting makes that
 // route its own lazy chunk, so this static edge costs no host anything eagerly.
-// eslint-disable-next-line lazy-registry/no-eager-registry-import
+// oxlint-disable-next-line lazy-registry/no-eager-registry-import
 import {
   RoutineLegend,
   RoutineMarks,

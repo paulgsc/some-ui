@@ -552,7 +552,7 @@ export function createShadowScopeTheming(
           onContrastAudited
         )
       } catch (error) {
-        // eslint-disable-next-line no-console
+        // oxlint-disable-next-line no-console
         console.error(
           `[some-filter] re-contrast of ${otherId} after ${cause} failed:`,
           error
@@ -877,7 +877,7 @@ export function createShadowScopeTheming(
       // mode change only: NOT on pagehide (content.ts's pagehide handler
       // does not reach this poll), and NOT when the tab goes hidden. See
       // that file's exemption for why this says so plainly.
-      // eslint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
+      // oxlint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
       pollHandle = setInterval(
         reconcileCommittedSheets,
         SHEET_INTEGRITY_POLL_MS

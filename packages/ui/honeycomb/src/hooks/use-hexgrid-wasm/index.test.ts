@@ -30,7 +30,7 @@ const validCells = [
 /** `WasmHexGrid` is a wasm-bindgen class; a partial mock needs this one cast. */
 function createMockHexGrid(cells: unknown): WasmHexGrid {
   const mock = { get_all_cells_render_data: (): unknown => cells }
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see comment above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see comment above
   return mock as WasmHexGrid
 }
 
@@ -42,7 +42,7 @@ beforeEach(() => {
 
   // A `function`, not an arrow: it is called with `new`, and an arrow has no
   // [[Construct]].
-  // eslint-disable-next-line prefer-arrow-callback -- see comment above
+  // oxlint-disable-next-line prefer-arrow-callback -- see comment above
   vi.mocked(WasmHexGrid).mockImplementation(function () {
     return createMockHexGrid(validCells)
   })
@@ -72,7 +72,7 @@ describe("buildHexgrid", () => {
   })
 
   it("rejects invalid wasm output mapping to schema", async () => {
-    // eslint-disable-next-line prefer-arrow-callback -- must be `new`-able, see beforeEach above
+    // oxlint-disable-next-line prefer-arrow-callback -- must be `new`-able, see beforeEach above
     vi.mocked(WasmHexGrid).mockImplementation(function () {
       return createMockHexGrid([{ foo: "bar" }])
     })
@@ -143,7 +143,7 @@ describe("useHexgridWasm", () => {
   })
 
   it("surfaces invalid wasm output structures gracefully", async () => {
-    // eslint-disable-next-line prefer-arrow-callback -- must be `new`-able, see beforeEach above
+    // oxlint-disable-next-line prefer-arrow-callback -- must be `new`-able, see beforeEach above
     vi.mocked(WasmHexGrid).mockImplementation(function () {
       return createMockHexGrid([{ foo: "bar" }])
     })
@@ -186,7 +186,7 @@ describe("useHexgridWasm", () => {
           })
       )
       .mockResolvedValue(undefined)
-    // eslint-disable-next-line prefer-arrow-callback -- must be `new`-able, see beforeEach above
+    // oxlint-disable-next-line prefer-arrow-callback -- must be `new`-able, see beforeEach above
     vi.mocked(WasmHexGrid).mockImplementation(function (_radius, size) {
       return createMockHexGrid([{ id: `hex_${size}`, points: [] }])
     })

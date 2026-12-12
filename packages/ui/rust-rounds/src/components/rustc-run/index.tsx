@@ -103,11 +103,11 @@ const Printout = ({
     >
       {printedLines(text).map((runs, line) => (
         // The printout is fixed text: a line's place is its identity.
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <span key={line}>
           {line > 0 && "\n"}
           {runs.map((run, at) => (
-            // eslint-disable-next-line react/no-array-index-key
+            // oxlint-disable-next-line react/no-array-index-key
             <span key={at} className={PRINTED_TONE[run.tone]}>
               {run.text}
             </span>
@@ -123,7 +123,7 @@ const Said = ({ text }: { text: string }): JSX.Element => (
   <>
     {tickedRuns(text).map((run, at) =>
       run.ticked ? (
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <span key={at} className="text-accent">
           {run.text}
         </span>
@@ -164,7 +164,7 @@ const Marks = ({ marks }: { marks: ReadonlyArray<Mark> }): JSX.Element => (
     {marks.map((mark, at) => {
       const tone = PRINTED_TONE[mark.primary ? "primary" : "secondary"]
       return (
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <div key={at} data-rustc-mark="" className="flex min-w-0 flex-col">
           {mark.at.kind === "elsewhere" && (
             <Location location={mark.at.location} />
@@ -207,7 +207,7 @@ const Child = ({
     <Marks marks={child.marks} />
     {child.fixes.map((fix, at) => (
       <CodeCard
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         key={at}
         code={fix.code}
         firstLine={fix.firstLine}
@@ -219,7 +219,7 @@ const Child = ({
       />
     ))}
     {child.loose.map((loose, at) => (
-      // eslint-disable-next-line react/no-array-index-key
+      // oxlint-disable-next-line react/no-array-index-key
       <div key={at} className="flex min-w-0 flex-col">
         <Location location={loose.location} />
         <Line className={PRINTED_TONE.suggestion}>
@@ -253,7 +253,7 @@ const OneDiagnostic = ({
       {view.location !== null && <Location location={view.location} />}
       <Marks marks={view.marks} />
       {view.children.map((child, at) => (
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <Child key={at} child={child} appearance={appearance} />
       ))}
     </section>
@@ -281,7 +281,7 @@ const Diagnostics = ({
   >
     {diagnosticView(diagnostics, program).map((view, at) => (
       <div
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         key={at}
         data-region={regionName(region, `diagnostic:${String(at + 1)}`)}
         className="min-w-0"

@@ -82,7 +82,7 @@ function warnMissingContentAssets(): Plugin {
         (name) => !fs.existsSync(resolve(import.meta.dirname, "public", name))
       )
       if (missing.length === 0) return
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.warn(
         `\n[www] public/${missing.join(", public/")} not found - honeycomb sound` +
           ` won't load. The browser will show a confusing` +
@@ -423,7 +423,7 @@ export default defineConfig(({ command, mode }): UserConfig => ({
         configure: (proxy): void => {
           proxy.on("error", (error: Error & { code?: string }): void => {
             if (error.code !== "ECONNREFUSED") return
-            // eslint-disable-next-line no-console
+            // oxlint-disable-next-line no-console
             console.warn(
               `\n[www] nothing is listening on ${describeTarget(fileHost)} - file_host is down.\n` +
                 `  Sessions and study reminders will fail; everything else works.\n` +

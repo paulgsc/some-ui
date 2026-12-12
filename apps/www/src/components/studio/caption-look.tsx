@@ -218,9 +218,9 @@ export const CaptionLook = ({
   look: CaptionTheme
   frame: Frame
 }): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- an edit buffer over the look it edits; the page keys it by template */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- an edit buffer over the look it edits; the page keys it by template */
   const [edit, setEdit] = useState<LookEdit>(() => editOf(look))
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   const set = (change: (now: LookEdit) => Partial<LookEdit>): void =>
     setEdit((now) => ({ ...now, ...change(now) }))
   const plate = (change: Partial<NonNullable<LookEdit["plate"]>>): void =>

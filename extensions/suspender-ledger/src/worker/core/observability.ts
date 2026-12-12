@@ -333,7 +333,7 @@ export const obs = new Recorder<
     if (!prefs.log) {
       return
     }
-    // eslint-disable-next-line no-console -- gated on the user's own log preference
+    // oxlint-disable-next-line no-console -- gated on the user's own log preference
     console.debug(
       `[SL#${event.seq}] ${event.kind}`,
       event.subject ?? "",

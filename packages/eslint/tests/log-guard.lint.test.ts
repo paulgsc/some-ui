@@ -120,9 +120,9 @@ describe("lint: log-guard as FT1 (failureLogConfig)", () => {
 
   it("fires on console in src/, whatever no-console disable sits above it", async () => {
     for (const code of [
-      `// eslint-disable-next-line no-console\nconsole.error("failed", error)`,
-      `// eslint-disable-next-line no-console -- dev only\nconsole.warn("x")`,
-      `/* eslint-disable no-console */\nconsole.info("x")`,
+      `// oxlint-disable-next-line no-console\nconsole.error("failed", error)`,
+      `// oxlint-disable-next-line no-console -- dev only\nconsole.warn("x")`,
+      `/* oxlint-disable no-console */\nconsole.info("x")`,
       `globalThis.console.error("failed")`,
       `function report(error: unknown) { console.error("x") }`,
     ]) {
@@ -148,7 +148,7 @@ describe("lint: log-guard as FT1 (failureLogConfig)", () => {
   })
 
   it("is on in every preset's src/ but an extension's", async () => {
-    const code = `// eslint-disable-next-line no-console\nconsole.error("x")`
+    const code = `// oxlint-disable-next-line no-console\nconsole.error("x")`
     for (const preset of [
       maishatuRecommended,
       uiRecommended,

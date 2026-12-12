@@ -180,7 +180,7 @@ export const defaultOrchestratorState: OrchestratorState = {
 }
 
 // Registry Entry
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export type RegistryEntry<P = any> = {
   Component: ComponentType<P>
   preload: () => Promise<{ default: ComponentType<P> }>

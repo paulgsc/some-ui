@@ -90,7 +90,7 @@ const Ticked = ({ text }: { text: string }): JSX.Element => (
   <>
     {tickedRuns(text).map((run, at) =>
       run.ticked ? (
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <code key={at} className="font-mono text-[0.9em]">
           {run.text.slice(1, -1)}
         </code>

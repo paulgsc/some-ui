@@ -541,7 +541,7 @@ export function isEntry(name: string): boolean {
     name.length > 0 &&
     [...name].length <= 40 &&
     !name.includes("/") &&
-    // eslint-disable-next-line no-control-regex -- a control character is what home refuses
+    // oxlint-disable-next-line no-control-regex -- a control character is what home refuses
     !/[\u0000-\u001f\u007f]/.test(name)
   )
 }

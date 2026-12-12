@@ -15,7 +15,7 @@
  *
  *   pnpm -s dump:conversation-refusals > conversation_refusals.snapshot.json
  */
-// eslint-disable-next-line no-restricted-imports -- see comment above
+// oxlint-disable-next-line no-restricted-imports -- see comment above
 import { conversationCorpus } from "../packages/video-render/src/conversation-corpus.ts"
 
 process.stdout.write(`${JSON.stringify(conversationCorpus())}\n`)

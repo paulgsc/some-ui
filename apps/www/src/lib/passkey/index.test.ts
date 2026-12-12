@@ -58,13 +58,13 @@ function container(answer: () => Promise<Credential | null>): Fake {
       return answer()
     },
   }
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a two-method fake of a browser interface
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- a two-method fake of a browser interface
   const asContainer = fake as unknown as CredentialsContainer
   return { container: asContainer, created, requested }
 }
 
 function credential(response: Record<string, unknown>): Credential {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the fields the module reads, no more
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the fields the module reads, no more
   return {
     id: "Y3JlZA",
     rawId: bytes(99, 114, 101, 100),

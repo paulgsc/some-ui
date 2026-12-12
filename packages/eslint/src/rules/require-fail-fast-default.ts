@@ -1,7 +1,7 @@
 import type { Rule } from "eslint"
 
 // ESTree shapes aren't narrowed cleanly by @types/eslint's Node union.
-/* eslint-disable @typescript-eslint/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */
+/* oxlint-disable typescript/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */
 
 const DEFAULT_HELPER_NAMES: ReadonlyArray<string> = [
   "assertNever",

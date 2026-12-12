@@ -127,7 +127,7 @@ describe("requestJSON: bounded wait", () => {
 
   it("rejects with FileHostUnreachableError once the deadline fires, when headers arrive promptly but the body never resolves", async () => {
     vi.stubEnv("VITE_FILE_HOST_TIMEOUT_MS", "30")
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a hand-built stand-in for the one method requestJSON actually calls on a successful Response; the real Response has no minimal constructor for a stalled body.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- a hand-built stand-in for the one method requestJSON actually calls on a successful Response; the real Response has no minimal constructor for a stalled body.
     const stalledBodyResponse = {
       ok: true,
       status: 200,

@@ -45,7 +45,7 @@ type SidebarContext = {
   toggleSidebar: () => void
 }
 
-// eslint-disable-next-line @typescript-eslint/no-redeclare
+// oxlint-disable-next-line no-redeclare
 const SidebarContext = createContext<SidebarContext | null>(null)
 
 function useSidebar(): SidebarContext {
@@ -671,7 +671,7 @@ const SidebarMenuSkeleton = forwardRef<
   // render is harmless.
 
   const width = useMemo(() => {
-    // eslint-disable-next-line react-hooks/purity
+    // oxlint-disable-next-line react/purity
     return `${Math.floor(Math.random() * 40) + 50}%`
   }, [])
   const skeletonStyle: CSSVarProperties = { "--skeleton-width": width }

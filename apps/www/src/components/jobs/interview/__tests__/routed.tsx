@@ -24,7 +24,7 @@ import { HowPage, QuestionsPage } from "@/components/jobs/interview/way-in"
 import { InterviewPage } from "@/components/jobs/interview/week"
 
 // The tree's type is the router's to infer: written out, it is every route's.
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+// oxlint-disable-next-line typescript/explicit-function-return-type
 function interviewTree(ports: InterviewWeekPorts, past: PastWeeksProps) {
   const root = createRootRoute()
   const layout = createRoute({
@@ -36,14 +36,14 @@ function interviewTree(ports: InterviewWeekPorts, past: PastWeeksProps) {
       </InterviewWeekRuntime>
     ),
   })
-  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- as the tree's
+  // oxlint-disable-next-line typescript/explicit-function-return-type -- as the tree's
   const page = (path: string, component: () => JSX.Element) =>
     createRoute({ getParentRoute: () => layout, path, component })
   const question = createRoute({
     getParentRoute: () => layout,
     path: "/q/$question",
   })
-  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- as the tree's
+  // oxlint-disable-next-line typescript/explicit-function-return-type -- as the tree's
   const step = (path: string, component: () => JSX.Element) =>
     createRoute({ getParentRoute: () => question, path, component })
   const say = createRoute({

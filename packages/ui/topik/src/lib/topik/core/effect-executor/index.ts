@@ -165,7 +165,7 @@ export class EffectExecutor {
           break
         }
 
-        // eslint-disable-next-line switch-lint/require-fail-fast-default -- an unknown effect is logged, not thrown, so a stray effect never crashes a live study session
+        // oxlint-disable-next-line switch-lint/require-fail-fast-default -- an unknown effect is logged, not thrown, so a stray effect never crashes a live study session
         default: {
           // Exhaustiveness check
           const _exhaustive: never = effect

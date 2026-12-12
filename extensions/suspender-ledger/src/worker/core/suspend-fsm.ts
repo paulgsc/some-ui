@@ -160,7 +160,7 @@ const s = (kind: SuspendStateKind): SuspendState => ({ kind })
  *     unreachable — kept in the type as the named state the contract forbids.
  */
 
-/* eslint-disable switch-lint/require-fail-fast-default */
+/* oxlint-disable switch-lint/require-fail-fast-default */
 export function reduce(state: SuspendState, event: SuspendEvent): SuspendState {
   switch (state.kind) {
     case "ACTIVE": {

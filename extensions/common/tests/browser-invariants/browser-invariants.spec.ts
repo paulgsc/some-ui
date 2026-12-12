@@ -30,7 +30,7 @@
 import { expect, test } from "@playwright/test"
 
 /* oxlint-disable typescript/no-unnecessary-condition */
-/* eslint-disable extension-charter/no-raw-storage */
+/* oxlint-disable extension-charter/no-raw-storage */
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DOM Core
@@ -515,7 +515,7 @@ test.describe("JSON", () => {
   }) => {
     const result = await page.evaluate(() => {
       const obj = { enabled: true, channels: ["ucA", "ucB"], count: 42 }
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+      // oxlint-disable-next-line typescript/consistent-type-assertions
       const back = JSON.parse(JSON.stringify(obj)) as typeof obj
       return {
         enabled: back.enabled,
@@ -602,7 +602,7 @@ test.describe("CustomEvent", () => {
           document.addEventListener(
             "__invariant_custom_event__",
             (e: Event) => {
-              // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+              // oxlint-disable-next-line typescript/consistent-type-assertions
               resolve({ payload: (e as CustomEvent).detail })
             },
             { once: true }
@@ -633,7 +633,7 @@ test.describe("CustomEvent", () => {
       document.addEventListener(
         "__invariant_json_detail__",
         (e: Event) => {
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+          // oxlint-disable-next-line typescript/consistent-type-assertions
           parsed = JSON.parse((e as CustomEvent<string>).detail)
         },
         { once: true }

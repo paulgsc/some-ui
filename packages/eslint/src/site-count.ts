@@ -336,7 +336,7 @@ export type CountedCheck = {
   readonly counted: string
 }
 
-// eslint-disable-next-line one-owner/no-local-primitive -- build tooling sits below core-utils in the build graph (#2112)
+// oxlint-disable-next-line one-owner/no-local-primitive -- build tooling sits below core-utils in the build graph (#2112)
 export function assertNever(value: never): never {
   throw new Error(`unhandled violation: ${JSON.stringify(value)}`)
 }

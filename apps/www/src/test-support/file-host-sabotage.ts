@@ -11,9 +11,9 @@ import { assertNever } from "@some-ui/core-utils"
 // This module is test-only support code (never imported by production
 // source) but doesn't itself match the repo's *.test.*/tests/** glob that
 // exempts this rule; see packages/eslint/src/configs/overrides-deps.config.ts.
-// eslint-disable-next-line import/no-extraneous-dependencies
+// oxlint-disable-next-line deps/no-extraneous-dependencies
 import { waitFor, within } from "@testing-library/react"
-// eslint-disable-next-line import/no-extraneous-dependencies
+// oxlint-disable-next-line deps/no-extraneous-dependencies
 import { expect, vi } from "vitest"
 
 export type SabotageMode =

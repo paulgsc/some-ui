@@ -26,7 +26,7 @@ import type { Rule } from "eslint"
 
 // rawNode: any — JSX shapes are not modeled by @types/eslint's ESTree Node
 // union; same convention as theme-protocol.ts and the other rules here.
-/* eslint-disable @typescript-eslint/no-explicit-any -- see comment above */
+/* oxlint-disable typescript/no-explicit-any -- see comment above */
 
 /** The axis a parent's `flex-*` classes lay children out along. */
 type Axis = "row" | "column"

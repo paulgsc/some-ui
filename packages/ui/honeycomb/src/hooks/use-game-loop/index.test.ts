@@ -93,7 +93,7 @@ function createBaseProps(
  * this is the one cast that lets a mock stand in.
  */
 function asGameLoopProps(props: MockGameLoopProps): UseGameLoopProps {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see comment above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see comment above
   return props as UseGameLoopProps
 }
 

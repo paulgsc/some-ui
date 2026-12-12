@@ -65,7 +65,7 @@ export async function download(url) {
         })
       }
       const wait = BACKOFF_MS * 2 ** (attempt - 1)
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.warn(
         `[resume] ${reason}; retrying in ${wait / 1000}s (attempt ${attempt + 1} of ${ATTEMPTS})`
       )

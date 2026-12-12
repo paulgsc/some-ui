@@ -44,11 +44,11 @@ type ContentTypestate =
 
 export const log = {
   info: (...args: Array<unknown>): void => {
-    // eslint-disable-next-line no-console -- sanctioned console sink for the logger module
+    // oxlint-disable-next-line no-console -- sanctioned console sink for the logger module
     console.info("[Drama Overlay / content]", ...args)
   },
   error: (...args: Array<unknown>): void => {
-    // eslint-disable-next-line no-console -- sanctioned console sink for the logger module
+    // oxlint-disable-next-line no-console -- sanctioned console sink for the logger module
     console.error("[Drama Overlay / content]", ...args)
   },
 }

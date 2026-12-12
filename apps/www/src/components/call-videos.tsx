@@ -110,7 +110,7 @@ const Watching = ({
       other === null ? undefined : fetches[fileKey(episode, other)]
     return (
       <div className="flex flex-col gap-2">
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption -- the words are drawn on screen (the call's in every scene, Playoff Delta's where its shape draws captions), and home makes no caption file */}
+        {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- the words are drawn on screen (the call's in every scene, Playoff Delta's where its shape draws captions), and home makes no caption file */}
         <video
           key={cut ?? "video"}
           ref={video}

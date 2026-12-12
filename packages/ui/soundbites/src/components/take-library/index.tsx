@@ -1006,14 +1006,14 @@ export const TakeLibrary = ({
   gaps,
   uses,
 }: TakeLibraryProps): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are; the first read asks for what the page opens on */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are; the first read asks for what the page opens on */
   const [library] = useState(() =>
     createTakeLibrary(
       ports,
       queryOf(compartment, { ...NO_CHIPS, ...initialChips }, "newest")
     )
   )
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => library.attach(), [library])
   const state = useSyncExternalStore(library.subscribe, library.getSnapshot)
   const [chips, setChips] = useState<Chips>(() => ({

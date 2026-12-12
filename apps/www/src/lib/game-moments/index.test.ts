@@ -38,7 +38,7 @@ const LOG = {
  */
 const reader: MomentsReader = (value) =>
   isRecord(value) && typeof value.gameId === "string"
-    ? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a stand-in reader: the shape is game-week's to check
+    ? // oxlint-disable-next-line typescript/consistent-type-assertions -- a stand-in reader: the shape is game-week's to check
       (value as GameMoments)
     : null
 

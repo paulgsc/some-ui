@@ -56,7 +56,7 @@ function resolveSafePath(filePath: string): string {
  * runtime.
  */
 export const flat = (preset: Config): Array<Linter.Config> =>
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see above
   preset as unknown as Array<Linter.Config>
 
 export type EffectiveRules = Record<string, Linter.RuleEntry>

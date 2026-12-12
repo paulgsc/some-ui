@@ -18,12 +18,12 @@ export type CardKey = string & { readonly __brand: "CardKey" }
 export function cardKey(videoId: VideoId): CardKey {
   // The branded string is the id itself; the brand is what keeps a bare
   // string, or anything derived from a node, out of Core's maps.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   return videoId as unknown as CardKey
 }
 
 /** The artifact a key names — the inverse of {@link cardKey}. */
 export function keyVideoId(key: CardKey): VideoId {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   return key as unknown as VideoId
 }

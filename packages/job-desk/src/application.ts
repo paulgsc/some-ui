@@ -60,7 +60,7 @@ export function lineOf(max: number): z.ZodString {
     .string()
     .max(max)
     .regex(
-      // eslint-disable-next-line no-control-regex -- the point is to refuse control characters, as the Worker's `isLine` does
+      // oxlint-disable-next-line no-control-regex -- the point is to refuse control characters, as the Worker's `isLine` does
       /^(?!\p{White_Space})(?![\s\S]*\p{White_Space}$)[^\u0000-\u001f\u007f-\u009f]+$/u
     )
 }

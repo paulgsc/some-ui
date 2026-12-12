@@ -31,7 +31,7 @@ vi.mock(
     return {
       ...actual,
       useNavigate: () => navigateSpy,
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- LinkComponent's real signature is generic over the whole route tree; a plain <a> stand-in has no narrower match.
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- LinkComponent's real signature is generic over the whole route tree; a plain <a> stand-in has no narrower match.
       Link: ((props: { children?: ReactNode }) => (
         <a href="/sessions">{props.children}</a>
       )) as typeof ReactRouterModule.Link,

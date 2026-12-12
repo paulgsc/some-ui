@@ -146,7 +146,7 @@ const flushAsync = (): Promise<SpeechOutcome> =>
  * empty placeholder that satisfies the type is enough.
  */
 function makeFakeRepository(): ITopikRepository {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see comment above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see comment above
   return {} as ITopikRepository
 }
 

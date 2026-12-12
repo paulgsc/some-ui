@@ -30,7 +30,7 @@ function isIgnored(fragment: string, ignore: Array<string>): boolean {
 // rawNode/parts: any — ESTree shapes not modeled precisely by @types/eslint's
 // Node union; same "rawNode: any" convention documented in the other rules
 // in this directory (no-unsafe-* is off repo-wide for this reason).
-/* eslint-disable @typescript-eslint/no-explicit-any -- see comment above */
+/* oxlint-disable typescript/no-explicit-any -- see comment above */
 
 function flattenPlusChain(node: any): Array<any> {
   if (node.type === "BinaryExpression" && node.operator === "+") {

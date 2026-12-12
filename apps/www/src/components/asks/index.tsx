@@ -163,7 +163,7 @@ const Step = ({
       <ol className="list-decimal space-y-1 pl-5 text-sm">
         {step.do.map((line, at) => (
           // A step's lines are fixed while it shows, and may repeat.
-          // eslint-disable-next-line react/no-array-index-key
+          // oxlint-disable-next-line react/no-array-index-key
           <li key={at}>{line}</li>
         ))}
       </ol>

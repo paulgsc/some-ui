@@ -72,7 +72,7 @@ function createBaseProps(
 function asKeyboardInputProps(
   props: MockKeyboardInputProps
 ): UseKeyboardInputProps {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see comment above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see comment above
   return props as unknown as UseKeyboardInputProps
 }
 

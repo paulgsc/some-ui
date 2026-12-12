@@ -58,7 +58,7 @@ export const DeviceReflectionVoice = ({
   sessionId,
   atMs,
 }: VoiceProps): JSX.Element => {
-  // eslint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount, keyed by `sessionId` where it is rendered
+  // oxlint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount, keyed by `sessionId` where it is rendered
   const [voice] = useState(() => phoneVoiceNote(sessionId))
   return <ReflectionTakeList voice={voice} sessionId={sessionId} atMs={atMs} />
 }

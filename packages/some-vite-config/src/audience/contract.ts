@@ -4,9 +4,9 @@ import type { Node, ObjectExpression, PropertyKey } from "oxc-parser"
 
 // A relative import on purpose: scripts/check-ui-manifests.ts runs this from
 // source under tsx, which resolves no `@/` alias.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { reachedFrom } from "../vitest/source-graph.js"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { parseSource, stringText } from "../vitest/syntax.js"
 
 // A2 (AUDIENCES.md): a contract entry carries no implementation.

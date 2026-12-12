@@ -29,7 +29,7 @@ let sensor: Sensor
 let now: number
 let sessions: number
 
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+// oxlint-disable-next-line typescript/consistent-type-assertions
 const session = (n: number): SessionId => n as unknown as SessionId
 
 const K = (id: string): ReturnType<typeof cardKey> => cardKey(asVideoId(id))
@@ -697,7 +697,7 @@ describe("autoplay (#1805)", () => {
     const root = document.createElement("ytd-watch-flexy")
     document.body.append(root)
     root.dispatchEvent(
-      // eslint-disable-next-line extension-charter/no-unprefixed-namespace -- YouTube's own event, as the page dispatches it
+      // oxlint-disable-next-line extension-charter/no-unprefixed-namespace -- YouTube's own event, as the page dispatches it
       new CustomEvent("yt-navigate", { detail, bubbles: true, composed: true })
     )
     app.abort()

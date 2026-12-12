@@ -34,7 +34,7 @@ export function createViteConfig(
     const parsed: Record<string, unknown> = JSON.parse(packageJsonContent)
     pkg = parsed
   } catch {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.warn(
       "Could not read package.json, external dependencies will not be automatically detected"
     )

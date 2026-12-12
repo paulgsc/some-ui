@@ -116,7 +116,7 @@ async function main() {
     const data = JSON.parse(json)
     assertShape(variant, data)
     exported[variant] = data
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(
       `[resume] exported ${variant}: ${data.projects.length} projects, ` +
         `${data.highlights.length} highlights`
@@ -137,7 +137,7 @@ import type { ResumeData, ResumeVariant } from "@resume/types"
     `${banner}export const resumeData: Record<ResumeVariant, ResumeData> = ` +
       `${JSON.stringify(exported, null, 2)}\n`
   )
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(`[resume] wrote ${target}`)
 }
 
@@ -145,7 +145,7 @@ main().catch((err) => {
   // Same reason as scripts/compile.mjs: a `fetch()` failure says nothing
   // useful until `err.cause` is printed with it.
   const cause = err.cause?.message ?? err.cause
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(`[resume] ${err.message}${cause ? `: ${cause}` : ""}`)
   process.exitCode = 1
 })

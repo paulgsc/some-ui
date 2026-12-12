@@ -91,7 +91,7 @@ export const AuthorshipRecord = ({ code }: { code?: string }): JSX.Element => {
               <ol className="text-muted-foreground flex flex-col gap-1 text-sm">
                 {record.scenes.map((scene, i) => (
                   // The record is fixed by the link: its order is its identity.
-                  // eslint-disable-next-line react/no-array-index-key
+                  // oxlint-disable-next-line react/no-array-index-key
                   <li key={i}>{sceneLine(i + 1, scene)}</li>
                 ))}
               </ol>

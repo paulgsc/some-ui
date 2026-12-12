@@ -20,7 +20,7 @@ type Env = {
 /** The message only: never the request, its headers or a body (MB3). */
 function report(error: unknown): void {
   // The Worker has no logger but console; `wrangler tail` shows this line.
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(
     "mailbox failed:",
     error instanceof Error ? error.message : "unknown"

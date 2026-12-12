@@ -43,11 +43,11 @@ test("D1: page is reachable and main world is writable", async ({
    * If this fails, evaluate() isolation or context wiring is broken.
    */
   await page.evaluate(() => {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
     ;(window as any).__DIAG__ = "hello"
   })
 
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
   const diag = await page.evaluate((): unknown => (window as any).__DIAG__)
 
   expect(diag).toBe("hello")
@@ -149,7 +149,7 @@ test("D2: content script is injecting and running", async ({ fixture }) => {
    * Useful when diagnosing whether the content script executed at all.
    */
   const loaded = await page.evaluate(
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
     (): unknown => (window as any).__BOYO_LOADED__
   )
 

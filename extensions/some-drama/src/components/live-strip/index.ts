@@ -13,7 +13,7 @@ import { curvePath, decayMs, episodeCurve } from "@drama/logic/beats"
 import { MOODS } from "@drama/logic/content/constants"
 import type { BeatRecord } from "@drama/types"
 
-const SVG_NS = "http://www.w3.org/2000/svg" // eslint-disable-line no-restricted-syntax -- XML namespace identifier, not a fetched URL
+const SVG_NS = "http://www.w3.org/2000/svg" // oxlint-disable-line restricted/syntax -- XML namespace identifier, not a fetched URL
 const CURVE_W = 132
 const CURVE_H = 40
 

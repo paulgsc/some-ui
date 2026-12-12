@@ -52,7 +52,7 @@ beforeEach(() => {
   // Invoke the real injected closures against jsdom's real `document` instead
   // of stubbing executeScript out entirely — a passing test here proves the
   // shipped mark/unmark functions are idempotent, not a reimplementation.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   vi.mocked(chrome.scripting.executeScript).mockImplementation(((
     opts: ExecuteScriptCall
   ) => {
@@ -65,7 +65,7 @@ beforeEach(() => {
   // the *caller's* snapshot: the property below is about a caller whose cached
   // tab object stays stale across attempts, which is a different thing from
   // the browser lying about what it did.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   vi.mocked(chrome.tabs.get).mockImplementation(((
     id: number,
     cb: (t?: chrome.tabs.Tab) => void

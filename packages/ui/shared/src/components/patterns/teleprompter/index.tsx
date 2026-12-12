@@ -118,7 +118,7 @@ export const Teleprompter = ({
         {lines.map((line, i) => (
           <p
             // A script can say a phrase twice; its place is its key.
-            // eslint-disable-next-line react/no-array-index-key
+            // oxlint-disable-next-line react/no-array-index-key
             key={i}
             data-line={i}
             aria-current={i === band.line ? "true" : undefined}

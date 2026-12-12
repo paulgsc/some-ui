@@ -4,7 +4,7 @@ import type { Rule } from "eslint"
 
 // ESTree JSX nodes aren't in @types/eslint's Node union; narrowed by `.type`.
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- ESTree JSX shapes not modeled by @types/eslint's Node union, see comment above */
+/* oxlint-disable typescript/no-explicit-any -- ESTree JSX shapes not modeled by @types/eslint's Node union, see comment above */
 
 /**
  * A workspace that builds with the shared `@some-ui/vite-config` has react and

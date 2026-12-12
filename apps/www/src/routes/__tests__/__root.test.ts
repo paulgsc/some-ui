@@ -27,7 +27,7 @@ type BeforeLoadUnderTest = (args: {
 }) => unknown
 
 function callBeforeLoad(pathname: string): unknown {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see BeforeLoadUnderTest
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see BeforeLoadUnderTest
   const beforeLoad = Route.options.beforeLoad as BeforeLoadUnderTest
   return beforeLoad({ location: { pathname, href: pathname } })
 }

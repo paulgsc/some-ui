@@ -326,7 +326,7 @@ async function main(): Promise<void> {
   // (logic/source.ts), so each video's start time is recorded.
   // Lifetime: the page's. It is the content script's own entry point, which
   // lives exactly as long as the document, and it only records a timestamp.
-  // eslint-disable-next-line extension-charter/require-scoped-lifetime -- page-lifetime by design; see above
+  // oxlint-disable-next-line extension-charter/require-scoped-lifetime -- page-lifetime by design; see above
   document.addEventListener("play", (e) => notePlay(e.target, Date.now()), {
     capture: true,
   })

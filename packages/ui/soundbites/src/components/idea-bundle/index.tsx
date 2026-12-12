@@ -403,12 +403,12 @@ export const IdeaBundle = ({
   back,
   pair,
 }: IdeaBundleProps): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime, and the takes it runs on, are taken once per mount, as the idea capture's are */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime, and the takes it runs on, are taken once per mount, as the idea capture's are */
   const [{ runtime, desk }] = useState(() => ({
     runtime: createIdeaBundle({ ...phoneBundlePorts(), ...ports, takes }),
     desk: takes,
   }))
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const snapshot = useTakePattern(desk.pattern)

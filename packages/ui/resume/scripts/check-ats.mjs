@@ -245,7 +245,7 @@ export function assertAtsText(
 
 // The caller logs: a word count from a PDF with PII derives from it (RP2).
 function logPassed(variant, template, { words }) {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(
     `[resume] ATS text check passed: ${variant} / ${template} (${words} words)`
   )
