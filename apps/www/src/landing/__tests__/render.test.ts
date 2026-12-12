@@ -484,8 +484,18 @@ describe("renderLanding", () => {
       card.startsWith('<article class="feature')
     )
     expect(features.length).toBe(LANDING_WORDS.features.length)
-    for (const card of cards.filter((c) => !features.includes(c)))
-      expect(card).not.toMatch(/<a\b|<button|controls/)
+    for (const card of cards.filter((c) => !features.includes(c))) {
+      if (!card.includes('data-portfolio-item="investigations"')) {
+        expect(card).not.toMatch(/<a\b|<button|controls/)
+        continue
+      }
+      const main = card.replace(
+        /<section[^>]*data-investigation-pane="Evidence">[\s\S]*?<\/section>/,
+        ""
+      )
+      expect(main).not.toMatch(/<a\b|<button|controls/)
+      expect(card).not.toMatch(/<button|controls/)
+    }
     // A feature's only links are its proof and its demo.
     const proofs = LANDING_WORDS.features.flatMap((f) =>
       f.actions.flatMap((a) => (a.kind === "proof" ? [a.href] : []))
@@ -745,14 +755,15 @@ describe("renderLanding", () => {
     }
   })
 
-  it("keeps investigation briefs and expandable technical notes inline", () => {
-    expect(page.match(/<details class="investigation-notes">/g)).toHaveLength(2)
-    expect(page).toContain("Read the technical investigation")
-    expect(page).toContain(
-      "the original account or notifications report remains unverified"
-    )
-    expect(page).toContain("What ordinary late DOM insertion does not explain")
-    expect(page).not.toContain("drawing--filter")
+  it("renders separate investigation destinations with a complete reading-order fallback", () => {
+    for (const label of ["Overview", "Evidence", "Technical notes"]) {
+      expect(page.split(`data-investigation-pane="${label}"`)).toHaveLength(3)
+    }
+    expect(page).toContain("Can dark mode keep up with GitHub?")
+    expect(page).toContain("The page does not have a final inventory")
+    expect(page).toContain("A slow or killed tab is not proof")
+    expect(page).not.toContain("investigation-notes")
+    expect(page).not.toContain("page-filter-guest-control")
   })
 
   it("lists every role the résumé holds, with its dates", () => {

@@ -649,51 +649,53 @@ const feature = (
         </article>`
 }
 
-/** Abstract and evidence stay put; the technical note opens in this card. */
+/** On desktop each investigation pane is a sidebar destination. The
+ * unenhanced and mobile page keeps the same sections in reading order. */
 const gapCard = (g: GapWords, media: LandingMedia): string => {
   const t = themed(media, g.visual)
   const size = t === undefined ? undefined : leadOf(t).asset
-  const isControl = g.id === "page-filter"
+  const id = `investigation-${g.id}`
   return `
         <article class="card investigation-card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}" data-portfolio-item="investigations">
           <header class="investigation-abstract">
             <p class="kicker">Open investigation</p>
             <h3>${e(g.title)}</h3>
-            <p>${e(g.line)}</p>
           </header>
-          <figure class="investigation-evidence">
+          <section id="${id}-overview" class="investigation-pane" data-investigation-pane="Overview">
+            <h4>Overview</h4>
+            <p>${e(g.line)}</p>
+          </section>
+          <section id="${id}-evidence" class="investigation-pane" data-investigation-pane="Evidence">
+            <h4>Evidence</h4>
+            <p>${e(g.evidence)}</p>
             ${
-              t === undefined || isControl
-                ? `<p class="investigation-report">${e(g.evidence)}</p>`
-                : `
-            <div class="pic">${mediaTag(t, "still")}</div>
-            <figcaption>${e(g.visualNote)}</figcaption>`
+              g.evidenceLinks === undefined
+                ? ""
+                : `<ul>${g.evidenceLinks.map(({ label, href }) => `<li>${link(label, href)}</li>`).join("")}</ul>`
             }
-          </figure>
-          <details class="investigation-notes">
-            <summary>Read the technical investigation</summary>
-            <div class="investigation-writeup" tabindex="0" role="region" aria-label="Technical investigation">
-              ${g.details
-                .map(
-                  (part, index) => `
-                <section>
-                  <h4>${e(part.title)}</h4>
-                  ${part.paragraphs.map((line) => `<p>${e(line)}</p>`).join("")}
-                  ${part.code === undefined ? "" : `<pre><code>${e(part.code)}</code></pre>`}
-                  ${
-                    index === 0 && isControl && t !== undefined
-                      ? `
-                  <figure class="investigation-control">
-                    ${mediaTag(t, "still")}
-                    <figcaption>${e(g.visualNote)}</figcaption>
-                  </figure>`
-                      : ""
-                  }
-                </section>`
-                )
-                .join("")}
-            </div>
-          </details>
+            ${
+              t === undefined
+                ? ""
+                : `
+            <figure class="investigation-evidence">
+              <div class="pic">${mediaTag(t, "still")}</div>
+              <figcaption>${e(g.visualNote)}</figcaption>
+            </figure>`
+            }
+          </section>
+          <section id="${id}-technical" class="investigation-pane investigation-writeup" data-investigation-pane="Technical notes" tabindex="0">
+            <h4>Technical notes</h4>
+            ${g.details
+              .map(
+                (part) => `
+            <section>
+              <h5>${e(part.title)}</h5>
+              ${part.paragraphs.map((line) => `<p>${e(line)}</p>`).join("")}
+              ${part.code === undefined ? "" : `<pre><code>${e(part.code)}</code></pre>`}
+            </section>`
+              )
+              .join("")}
+          </section>
         </article>`
 }
 

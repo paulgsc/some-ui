@@ -64,6 +64,10 @@ export type GapWords = {
   readonly visual: `stills/${string}.png`
   readonly visualNote: string
   readonly evidence: string
+  readonly evidenceLinks?: ReadonlyArray<{
+    readonly label: string
+    readonly href: string
+  }>
   readonly details: ReadonlyArray<{
     readonly title: string
     readonly paragraphs: ReadonlyArray<string>
@@ -226,33 +230,51 @@ export const LANDING_WORDS: LandingWords = {
   gaps: [
     {
       id: "page-filter",
-      title: "Why does a menu stay bright in dark mode?",
-      line: "I built a browser extension to dim bright pages. On YouTube, a menu was reported staying white while the rest of the page went dark. I want to stop that without breaking the site.",
-      visual: "stills/page-filter-guest-control.png",
-      visualNote:
-        "Control capture: the signed-out YouTube Settings menu also turns dark. This is not the reported failure.",
+      title: "Can dark mode keep up with GitHub?",
+      line: "I built Page Filter to make bright websites easier on my eyes. On GitHub, a hover card or sidebar can flash white even after the page is dark. A long Actions log can make the tab stop responding. The extension needs to handle changes without making the page harder to use.",
+      visual: "stills/page-filter-github.png",
+      visualNote: "GitHub capture under Page Filter.",
       evidence:
-        "Open report #1191: a bright YouTube menu. The signed-out Settings menu worked in a fresh check; the original account or notifications report remains unverified.",
+        "Reported on GitHub: bright hover cards, flicker when a sidebar opens or a page changes, and a tab that becomes unresponsive on a long Actions log. These are separate symptoms. A verified failure frame and a performance trace are not yet attached.",
+      evidenceLinks: [
+        {
+          label: "GitHub profile for the hover and navigation checks",
+          href: "https://github.com/paulgsc",
+        },
+        {
+          label: "Example Actions log to test (not a captured failure)",
+          href: "https://github.com/paulgsc/some-ui/actions/runs/49031585338/job/150816622395",
+        },
+      ],
       details: [
         {
-          title: "Observation and evidence",
+          title: "The page does not have a final inventory",
           paragraphs: [
-            "The original report describes an account or notifications-style menu staying in its native light styling while the surrounding YouTube page was inverted. Its screenshot is not attached to the public report.",
-            "On December 12, a fresh signed-out Chromium run used Page Filter 1.1.0 built from this source (Actions run 49032774180). The YouTube Settings menu and the surrounding page were both dark with Legacy invert on. This is a real negative control, not a recreation of the signed-in report. The older closed-shadow-root fixture tests a different boundary.",
+            "The vendor owns the DOM and its styles. Hover cards, dialogs, sidebars and replacement routes can appear, change or disappear after any scan. A node can also change color without being replaced. There is no time at which a scan can enumerate every element that will matter later.",
+            "The goal is continuity while the vendor UI changes, not a successful sweep of the initial document.",
           ],
         },
         {
-          title: "What ordinary late DOM insertion does not explain",
+          title:
+            "Visual coverage: distinguish insertion, restyling and compositing",
           paragraphs: [
-            "Legacy mode applies a live CSS filter to the document root. A normal descendant appended after activation is still filtered. Timing by itself therefore does not explain a menu that stays white.",
+            "Record a light GitHub profile with the same viewport and interaction, with and without the extension active. Keep first frames for the hover card, drawer and route changes. Record the browser and exact filter mode.",
+            "Legacy root inversion normally applies to a newly inserted ordinary descendant without a rescan. A white frame in that mode is not, by itself, evidence of a missed DOM node. Check the applied style, the filter mode, and where the surface is painted before deciding which path missed it.",
           ],
-          code: "document.documentElement → filter: invert(1)\nordinary descendant inserted later → still filtered",
+          code: "Compare the same interaction: extension off / extension on.\nObserve the first painted frame, not just the settled screenshot.",
         },
         {
-          title: "What I still need to distinguish",
+          title: "Main-thread work: measure the Actions-log failure separately",
           paragraphs: [
-            "If the menu is promoted to the browser's top layer, how the root filter composites can vary by browser and rendering setup. The issue records conflicting observations from a real browser and headless Chromium. That is a hypothesis about the menu, not its diagnosed cause.",
-            "Reproduce on a named browser, extension build, and mode; compare the menu with an ordinary in-page control; then inspect whether the menu is in the top layer, a shadow tree, or another frame. The pass condition is a legible menu without a bright frame or a blocked page.",
+            "On a dense Actions log, I have seen the tab stop responding. Capture a Performance trace with the extension off and on, on the same log. Attribute long tasks to the page or the extension; record callback counts, repeated walks and memory or exception data if present.",
+            "Repeated observer work, deep traversal, or feedback from the extension's own writes are hypotheses. A slow or killed tab is not proof of JavaScript stack overflow, heap exhaustion or a browser node limit. Keep those failure modes distinct in the trace.",
+          ],
+        },
+        {
+          title: "What a fix must guarantee",
+          paragraphs: [
+            "Coalesce repeated work for the same region, set a bound on work per turn, and stop work for nodes that are detached or superseded by navigation. The extension's own writes should not keep scheduling another pass.",
+            "Check both outputs: no bright frame on the selected GitHub interaction, and continued scroll and input while a large log expands. A visually correct page that becomes unresponsive still fails.",
           ],
         },
       ],

@@ -1760,66 +1760,72 @@
         min-width: 0;
       }
       .investigation-abstract,
-      .investigation-notes {
+      .investigation-pane {
         padding: 0.75rem 1rem;
       }
-      .investigation-abstract h3 {
-        margin: 0.3rem 0 0.45rem;
+      .investigation-abstract h3,
+      .investigation-pane h4 {
+        margin: 0.3rem 0 0.55rem;
       }
-      .investigation-abstract p {
-        margin: 0.2rem 0;
+      .investigation-pane p {
+        max-width: 70ch;
+      }
+      .investigation-pane[hidden],
+      .portfolio-investigation-links[hidden] {
+        display: none;
+      }
+      .portfolio-investigation-links {
+        margin: 0.15rem 0 0.55rem 0.8rem;
+        padding: 0 0 0 0.55rem;
+        border-inline-start: 1px solid var(--line);
+        list-style: none;
+      }
+      .portfolio-investigation-links button {
+        width: 100%;
+        min-height: 38px;
+        padding: 0.35rem 0.65rem;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--fg);
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+      .portfolio-investigation-links button[aria-current="true"] {
+        border-color: var(--line);
+        background: var(--card);
+        color: var(--accent);
+        font-weight: 650;
       }
       .investigation-evidence {
-        margin: 0 1rem;
-        min-height: 0;
+        margin: 0;
       }
       .investigation-evidence .pic,
       .portfolio-stage .investigation-evidence .pic {
         width: 100%;
-        height: 100%;
-        max-height: 18rem;
+        min-height: 0;
+        max-height: 27rem;
         aspect-ratio: auto;
       }
-      .investigation-evidence figcaption,
-      .investigation-report {
+      .investigation-evidence .pic img {
+        object-fit: contain;
+      }
+      .investigation-evidence figcaption {
         color: var(--muted);
         font-size: 0.9rem;
       }
-      .investigation-report {
-        margin: 0;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 0.75rem;
-      }
-      .investigation-notes summary {
-        cursor: pointer;
-        font-weight: 650;
-        color: var(--accent);
-      }
       .investigation-writeup {
-        line-height: 1.55;
+        line-height: 1.6;
         min-height: 0;
-        padding: 0 0.65rem;
-        max-width: 70ch;
+        max-width: 74ch;
       }
-      .investigation-writeup h4 {
-        margin: 1rem 0 0.4rem;
+      .investigation-writeup h5 {
+        font-size: 1.1rem;
+        margin: 1.15rem 0 0.4rem;
       }
       .investigation-writeup p {
         margin: 0 0 0.65rem;
-      }
-      .investigation-control {
-        margin: 0.8rem 0;
-      }
-      .investigation-control img {
-        display: block;
-        width: 100%;
-        height: auto;
-        border-radius: 6px;
-      }
-      .investigation-control figcaption {
-        font-size: 0.9rem;
-        color: var(--muted);
       }
       .investigation-writeup pre {
         white-space: pre-wrap;
@@ -1832,42 +1838,9 @@
         display: grid;
         height: 100%;
         min-height: 0;
-        grid-template-rows: auto minmax(0, 1fr) auto;
-        align-items: start;
-      }
-      .portfolio-stage > .investigation-card:has(details[open]) {
-        grid-template-rows: auto minmax(4rem, 0.62fr) minmax(0, 1fr);
-      }
-      .portfolio-stage .investigation-evidence {
-        height: 100%;
-        display: grid;
-        grid-template-rows: minmax(0, 1fr) auto;
-        align-content: start;
-      }
-      .portfolio-stage > .investigation-card:has(.investigation-report) {
-        grid-template-rows: auto auto auto;
-        align-content: start;
-        gap: 0.5rem;
-      }
-      .portfolio-stage
-        > .investigation-card:has(.investigation-report):has(details[open]) {
-        grid-template-rows: auto auto minmax(0, 1fr);
-      }
-      .portfolio-stage .investigation-evidence:has(.investigation-report) {
-        height: auto;
-      }
-      .portfolio-stage .investigation-notes[open] {
-        height: 100%;
-        display: grid;
         grid-template-rows: auto minmax(0, 1fr);
       }
-      .portfolio-stage .investigation-notes[open]::details-content {
-        min-height: 0;
-        overflow: hidden;
-      }
-      .portfolio-stage .investigation-writeup {
-        height: 100%;
-        max-height: max(7rem, calc(100dvh - 27rem));
+      .portfolio-stage .investigation-pane {
         overflow: auto;
         overscroll-behavior: contain;
       }
