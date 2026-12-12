@@ -135,10 +135,10 @@ describe("desktop portfolio workspace", () => {
 
   it("opens exactly one nested investigation pane without navigation", () => {
     const { click, desktop, selected } = mount({ reduced: true })
-    const visible = () =>
+    const visible = (): string | undefined =>
       document.querySelector(`${PANEL} [data-investigation-pane]:not([hidden])`)
         ?.id
-    const expanded = () =>
+    const expanded = (): number =>
       document.querySelectorAll(".portfolio-investigation-links:not([hidden])")
         .length
     const url = location.href

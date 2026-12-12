@@ -239,6 +239,7 @@ export const ALLOWLISTED_PROFILES: ReadonlyArray<Deployable> = ["pages"]
 const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/authorship.tsx",
   "apps/www/src/landing/deck.ts",
+  "apps/www/src/landing/deck-runtime.ts",
   "apps/www/src/landing/draw.ts",
   "apps/www/src/landing/enhance.ts",
   "apps/www/src/landing/pool-dom.ts",
@@ -246,6 +247,7 @@ const PAGES_MODULES: ReadonlyArray<string> = [
   "apps/www/src/landing/variants.ts",
   "apps/www/src/landing/words.ts",
   "apps/www/src/landing/portfolio.ts",
+  "apps/www/src/landing/story-cubes.ts",
   "apps/www/src/lib/build-profile/index.ts",
   "apps/www/src/lib/web-surface/burn-ins/authorship.tsx",
   "apps/www/src/lib/web-surface/index.ts",

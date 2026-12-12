@@ -1,24 +1,12 @@
-import { createPager, offsetOf } from "@some-ui/shared"
-import type { Deck, PagerState, Turn } from "@some-ui/shared"
-
-import type { DeckEvent } from "./deck.ts"
-import { restAt, step, viewOf } from "./deck.ts"
-
-import { PORTFOLIO_DESKTOP, PORTFOLIO_REDUCED_MOTION } from "./portfolio.ts"
-
-const ROUND: Deck = {
-  orientation: "horizontal",
-  canPrev: true,
-  canNext: true,
-  held: false,
-}
+import { mountDeckController } from "./deck-runtime.ts"
+import type { DeckView } from "./deck.ts"
+import { PORTFOLIO_DESKTOP } from "./portfolio.ts"
 
 /** One independently paged cube per story; each turn uses two adjacent faces. */
 export function storyCubes(page: Document = document): void {
   const view = page.defaultView
   if (view === null) return
   const desktop = view.matchMedia(PORTFOLIO_DESKTOP)
-  const reduced = view.matchMedia(PORTFOLIO_REDUCED_MOTION)
   let detach: Array<() => void> = []
   const sync = (): void => {
     for (const dispose of detach) dispose()
@@ -61,8 +49,6 @@ export function storyCubes(page: Document = document): void {
       status.setAttribute("role", "status")
       pagination.append(...dots, status)
       cube.after(pagination)
-      let state = restAt(0)
-      let frame = 0
       let playing: HTMLVideoElement | null = null
       const stopVideo = (): void => {
         if (playing === null) return
@@ -70,8 +56,7 @@ export function storyCubes(page: Document = document): void {
         if (playing.readyState > 0) playing.currentTime = 0
         playing = null
       }
-      const draw = (now: number): void => {
-        const rendered = viewOf(state, faces.length, now)
+      const draw = (rendered: DeckView): void => {
         for (const [index, face] of faces.entries()) {
           face.dataset["cubeFace"] =
             index === rendered.at
@@ -112,53 +97,15 @@ export function storyCubes(page: Document = document): void {
         video.muted = true
         playing = video
         void video.play().catch(() => {
-          // The poster and story captions remain usable.
+          // Ignored: the poster and story captions remain usable.
         })
       }
-      const run = (event: DeckEvent): void => {
-        const [next, effects] = step(
-          state,
-          event,
-          faces.length,
-          !reduced.matches
-        )
-        state = next
-        draw(event.type === "frame" ? event.now : view.performance.now())
-        for (const effect of effects) landed(effect.at)
-        if (state.kind === "settle" && frame === 0)
-          frame = view.requestAnimationFrame((now) => {
-            frame = 0
-            run({ type: "frame", now })
-          })
-      }
-      const turn = (to: Turn): void =>
-        run({ type: "turn", to, now: view.performance.now() })
-      const pager = createPager({ deck: () => ROUND, page: turn })
-      let was: PagerState["kind"] = "idle"
-      const unsubscribe = pager.subscribe(() => {
-        const current = pager.getState()
-        const now = view.performance.now()
-        if (current.kind === "tracking" && was !== "tracking")
-          run({ type: "touch" })
-        if (current.kind === "dragging")
-          run({
-            type: "drag",
-            progress: offsetOf(current, ROUND) / (cube.clientWidth || 1),
-          })
-        if (current.kind === "idle" || current.kind === "passed")
-          run({ type: "release", now })
-        was = current.kind
+      const controller = mountDeckController(cube, {
+        count: faces.length,
+        keyTargets: [pagination],
+        draw,
+        landed,
       })
-      const onMotion = (): void => {
-        if (!reduced.matches) return
-        run({ type: "touch" })
-        if (state.kind === "drag") {
-          state = restAt(state.at)
-          draw(view.performance.now())
-        }
-      }
-      reduced.addEventListener("change", onMotion)
-      const release = pager.attach(cube, "horizontal")
       const background = (): void => {
         if (page.hidden) stopVideo()
       }
@@ -171,26 +118,13 @@ export function storyCubes(page: Document = document): void {
             })
       observer?.observe(cube)
       for (const [index, dot] of dots.entries())
-        dot.addEventListener("click", () => run({ type: "goto", at: index }))
-      const arrow = (event: KeyboardEvent): void => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-          return
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
-        event.preventDefault()
-        turn(event.key === "ArrowRight" ? "next" : "prev")
-      }
-      cube.addEventListener("keydown", arrow)
-      pagination.addEventListener("keydown", arrow)
-      draw(view.performance.now())
+        dot.addEventListener("click", () => controller.goTo(index))
       caption(0)
       detach.push(() => {
-        unsubscribe()
-        release()
-        reduced.removeEventListener("change", onMotion)
+        controller.dispose()
         observer?.disconnect()
         page.removeEventListener("visibilitychange", background)
         stopVideo()
-        view.cancelAnimationFrame(frame)
         for (const face of faces) {
           delete face.dataset["cubeFace"]
           face.inert = false

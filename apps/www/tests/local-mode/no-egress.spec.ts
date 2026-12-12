@@ -502,13 +502,29 @@ test.describe("the Pages build", () => {
     await expect(
       page.locator(".stage .face[data-asset] .title-card")
     ).toHaveCount(faces)
-    await expect(
-      page.locator('article[data-slot="still"] .investigation-report')
-    ).toHaveCount(2)
-    // Nothing on a card is a link or a control (C1064, C1065).
-    await expect(
-      page.locator("article[data-slot] a, article[data-slot] button")
-    ).toHaveCount(0)
+    const investigations = page.locator("article.investigation-card")
+    await expect(investigations).toHaveCount(2)
+    for (const name of ["Overview", "Evidence", "Technical notes"]) {
+      await expect(
+        investigations.locator(`[data-investigation-pane="${name}"]`)
+      ).toHaveCount(2)
+    }
+    // Public source links are only in Evidence; they do not fetch until chosen.
+    const slots = page.locator("article[data-slot]")
+    await expect(slots.locator("button")).toHaveCount(0)
+    await expect(slots.locator("a")).toHaveCount(2)
+    const links = investigations.locator(
+      '[data-investigation-pane="Evidence"] a'
+    )
+    await expect(links).toHaveCount(2)
+    await expect(links.first()).toHaveAttribute(
+      "href",
+      "https://github.com/paulgsc"
+    )
+    await expect(links.last()).toHaveAttribute(
+      "href",
+      "https://github.com/paulgsc/some-ui/actions/runs/49031585338/job/150816622395"
+    )
     // A clip is never a player (C1064), and is hidden from a reader who
     // prefers less motion.
     await expect(
