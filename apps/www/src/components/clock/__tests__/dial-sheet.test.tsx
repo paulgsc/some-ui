@@ -3,7 +3,8 @@
  *
  * The dial (#3845): from place to task to a window kept, and Keep this?.
  * CLT6: when the phone refuses to keep a window, the window stays as it was
- * and a Notice says why.
+ * and a Notice says why. CLP1: a task's glyph tapped on a ring keeps it from
+ * now (C2208); a glyph that holds tasks only turns.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -81,6 +82,38 @@ describe("the dial", () => {
     })
     expect(kept.records[0]?.body).not.toHaveProperty("until")
     expect(onKept).toHaveBeenCalledWith(W.kept("TOPIK", "8:00 PM", null))
+  })
+
+  it("CLP1: a task's glyph on a ring keeps it from now, at one tap (C2208)", () => {
+    const onKept = open()
+    tap(W.hubIn("home"))
+    fireEvent.click(screen.getByRole("img", { name: W.mode("home/leisure") }))
+    expect(kept.records).toHaveLength(1)
+    expect(kept.records[0]).toMatchObject({
+      kind: "mode",
+      body: { path: "home/leisure", from: NOW, via: "dial" },
+    })
+    expect(kept.records[0]?.body).not.toHaveProperty("until")
+    expect(onKept).toHaveBeenCalledWith(W.kept("Leisure", "9:07 PM", null))
+  })
+
+  it("CLP1: a glyph that holds tasks only turns the ring, and keeps nothing", () => {
+    open()
+    tap(W.hubIn("home"))
+    fireEvent.click(screen.getByRole("img", { name: W.mode("home/study") }))
+    expect(kept.records).toHaveLength(0)
+    expect(
+      screen.getByRole("button", { name: W.hubIn("home/study") })
+    ).toBeTruthy()
+  })
+
+  it("CLP1: a refused tap keeps nothing, and says why", () => {
+    kept.next = "too-long"
+    const onKept = open()
+    tap(W.hubIn("home"))
+    fireEvent.click(screen.getByRole("img", { name: W.mode("home/leisure") }))
+    expect(kept.records).toHaveLength(0)
+    expect(onKept).toHaveBeenCalledWith(CLOCK_WORDS.notKept("too-long"))
   })
 
   it("takes a task straight from the ribbon, practice first", () => {

@@ -42,7 +42,7 @@ import { keptSince, lastEnd } from "@/lib/clock/dial-kept"
 import type { Known } from "@/lib/clock/fold"
 import { keepStepMarks } from "@/lib/clock/keeping"
 import type { Mode, Task } from "@/lib/clock/modes"
-import { around, routineOf } from "@/lib/clock/modes"
+import { around, isTask, routineOf } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { ribbonOrder } from "@/lib/clock/ribbon"
@@ -269,6 +269,21 @@ export const DialSheet = ({
     dispatch({ type: "task", task, defaultStart: start, homeNow })
   }
 
+  /**
+   * A task's glyph tapped on a ring (C2208): it is what is happening now,
+   * kept from this minute. An earlier start is said on its time face, through
+   * the hub or the ribbon. A task away from home while home is sensed is only
+   * marked, as the hub refuses it; a refusal is said as a kept line is.
+   */
+  const pick = (mode: Mode): void => {
+    if (!isTask(mode) || awayFromHome(mode, homeNow)) {
+      dispatch({ type: "turn", mode })
+      return
+    }
+    const refused = keep({ task: mode, from: now })
+    if (refused !== null) onKept(refused)
+  }
+
   const span = dial.at === "time" ? keptSpan(dial.window) : null
   const themed = sessionThemeProps(night)
   return (
@@ -307,6 +322,7 @@ export const DialSheet = ({
                 marked={dial.marked}
                 homeNow={homeNow}
                 onTurn={(mode) => dispatch({ type: "turn", mode })}
+                onPick={pick}
                 onHub={() =>
                   dispatch({ type: "hub", defaultStart: start, homeNow })
                 }

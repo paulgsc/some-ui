@@ -352,10 +352,8 @@ describe("CLL10: leaving a routine through the dial finishes it, what is left un
       </ThemeProvider>
     )
     fireEvent.click(screen.getByRole("button", { name: W.now.change }))
+    // A tap on the car's glyph keeps it, from now (C2208).
     fireEvent.click(screen.getByRole("img", { name: W.dial.mode("car") }))
-    fireEvent.click(screen.getByRole("button", { name: W.dial.hubIn("car") }))
-    fireEvent.click(screen.getByRole("button", { name: `${W.dial.slide} ›` }))
-    fireEvent.click(screen.getByRole("button", { name: W.dial.agree }))
     const steps = clockRecords().filter((r) => r.kind === "step")
     expect(steps.map((r) => r.body)).toEqual([
       expect.objectContaining({
