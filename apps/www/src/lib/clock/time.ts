@@ -49,5 +49,5 @@ export function instantOf(m: Minute): Date {
  * a record keeps the `Minute`, never this string.
  */
 export function timeOf(m: Minute): string {
-  return timeOfDay(m - dayOf(m) * DAY)
+  return timeOfDay(m)
 }

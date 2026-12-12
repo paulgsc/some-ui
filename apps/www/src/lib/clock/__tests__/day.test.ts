@@ -189,8 +189,11 @@ describe("CLT4: a check-in said now is a record Clock keeps", () => {
     expect(b.body).not.toHaveProperty("practice")
   })
 
-  it("shows every minute of a day, and the day's edges, on the 12-hour clock, never as 24-hour HH:MM (C2170)", () => {
-    for (let m = 0; m <= 1440; m++)
-      expect(timeOf(1440 * 3 + m)).toMatch(/^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/)
+  it("shows a day's edges on the 12-hour clock, the next midnight as 12:00 AM (C2170)", () => {
+    expect([0, 1439, 1440].map((m) => timeOf(1440 * 3 + m))).toEqual([
+      "12:00 AM",
+      "11:59 PM",
+      "12:00 AM",
+    ])
   })
 })

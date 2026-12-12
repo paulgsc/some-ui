@@ -140,8 +140,8 @@ export const pacificWeekday = (at: string | Date): string =>
 
 /**
  * A time of day, `minutes` after midnight, as the phone shows one: the
- * 12-hour clock with AM or PM, `8:30 PM`, `12:05 AM` (C2170). Every time of
- * day a screen shows goes through here; `HH:MM` is only ever data.
+ * 12-hour clock with AM or PM, `8:30 PM`, `12:05 AM` (C2170): Clock's times
+ * and the owner's clock (`pacificClock`).
  */
 export function timeOfDay(minutes: number): string {
   const within = ((Math.floor(minutes) % 1440) + 1440) % 1440

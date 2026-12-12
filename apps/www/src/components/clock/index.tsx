@@ -93,7 +93,7 @@ function nowLine(world: World): string {
 
 const BlockLines = ({ block }: { block: Block }): JSX.Element => (
   <>
-    <time className="text-muted-foreground w-24 shrink-0 text-xs tabular-nums">
+    <time className="text-muted-foreground w-32 shrink-0 text-xs tabular-nums">
       {timeOf(block.from)}–{timeOf(block.until)}
     </time>
     <span className="flex min-w-0 flex-col">
