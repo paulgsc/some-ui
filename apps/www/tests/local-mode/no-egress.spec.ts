@@ -548,7 +548,9 @@ test.describe("the Pages build", () => {
     await expect(openRow).toHaveText(nextTitle)
     await expect(stage.locator(":scope > :not([hidden])")).toHaveCount(1)
     for (const scene of drawnScenes(PINNED_SEED)) {
-      await sidebar.getByRole("button", { name: scene.title, exact: true }).click()
+      await sidebar
+        .getByRole("button", { name: scene.title, exact: true })
+        .click()
       await expect(
         stage.getByRole("heading", { name: scene.title, level: 4 })
       ).toBeVisible()
