@@ -253,7 +253,7 @@ export const CORPUS_ALPHABET: Readonly<Record<string, ConversationEvent>> = {
     by: "home",
     at: AT,
     version: 1,
-    ms: 30 * 60_000,
+    ms: 31 * 60_000,
   },
   heardByOwner: { event: "heard", by: "owner", at: AT, version: 1, ms: 60_000 },
   green1: { event: "green-light", by: "owner", at: AT, version: 1 },
