@@ -32,6 +32,7 @@ import type { DeckEvent, DeckState } from "./deck.ts"
 import { DECK_QUERY, restAt, step, viewOf } from "./deck.ts"
 import { drawPools } from "./pool-dom.ts"
 import { portfolio } from "./portfolio.ts"
+import { storyCubes } from "./story-cubes.ts"
 import { faceOn } from "./timeline.ts"
 import type { MediaVariant } from "./variants.ts"
 import { DEVICE_QUERY, variantNamed } from "./variants.ts"
@@ -511,4 +512,5 @@ for (const radio of document.querySelectorAll<HTMLInputElement>(
 clips()
 demos()
 portfolio(playDemo)
+storyCubes()
 deck()

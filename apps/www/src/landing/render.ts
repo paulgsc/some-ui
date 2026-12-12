@@ -898,13 +898,13 @@ export function renderLanding(
     <main>
       <p class="lede">${e(words.lede)}</p>
       ${storyPanels(media, words.portfolio.stories)}
-      <h2 class="section-title">${e(words.projectsTitle)}</h2>
-      <div class="features">${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
+      <h2 class="section-title" data-legacy-work>${e(words.projectsTitle)}</h2>
+      <div class="features" data-legacy-work>${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
       </div>${
         episodes.length === 0
           ? ""
           : `
-      <h2 class="section-title">${e(words.showTitle)}</h2>`
+      <h2 class="section-title" data-legacy-work>${e(words.showTitle)}</h2>`
       }
 ${show(episodes, media, words.rowSample)}
       <div class="two" data-portfolio-item="experience">

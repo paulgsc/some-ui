@@ -6,8 +6,8 @@
  */
 import { LANDING_WORDS } from "./words.ts"
 
-const DESKTOP = "(min-width: 64rem) and (min-height: 38rem)"
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
+export const PORTFOLIO_DESKTOP = "(min-width: 64rem) and (min-height: 38rem)"
+export const PORTFOLIO_REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 const READ_MS = 10_000
 const READY_MS = 4_000
 const MAX_DWELL_MS = 35_000
@@ -54,8 +54,8 @@ export function portfolio(
   )
   if (!view || !bar || !workspace || !list || !stage || !rotate) return
 
-  const wide = view.matchMedia(DESKTOP)
-  const reduced = view.matchMedia(REDUCED_MOTION)
+  const wide = view.matchMedia(PORTFOLIO_DESKTOP)
+  const reduced = view.matchMedia(PORTFOLIO_REDUCED_MOTION)
   const nav = Array.from(
     bar.querySelectorAll<HTMLButtonElement>("[data-portfolio-section]")
   )
@@ -148,6 +148,7 @@ export function portfolio(
   let mediaListeners: AbortController | undefined
   let stageVideo: HTMLVideoElement | undefined
   let resumeDemo: HTMLVideoElement | undefined
+  let manualRecording: HTMLVideoElement | undefined
   let beatTimer: number | undefined
   let elapsed = 0
   let started: number | undefined
@@ -204,19 +205,29 @@ export function portfolio(
     return index < 0 ? item.beats.length - 1 : index
   }
 
+  const loadRecording = (video: HTMLVideoElement): void => {
+    const src = video.dataset["source"]
+    if (!video.hasAttribute("src") && src !== undefined) video.src = src
+    video.muted = true
+  }
+
   const syncRecording = (item: Item): void => {
     for (const video of item.panel.querySelectorAll<HTMLVideoElement>(
       "video[data-story-recording]"
     )) {
       const beat = video.closest<HTMLElement>("[data-story-beat]")
-      if (beat === null || beat.hidden || !mayAdvance() || reduced.matches) {
+      if (beat === null || beat.hidden || page.hidden) {
+        if (manualRecording === video) manualRecording = undefined
         if (!video.paused) video.pause()
         continue
       }
-      const src = video.dataset["source"]
-      if (!video.hasAttribute("src") && src !== undefined) video.src = src
+      if (manualRecording === video) continue
+      if (!mayAdvance() || reduced.matches) {
+        if (!video.paused) video.pause()
+        continue
+      }
       if (!video.paused || video.ended) continue
-      video.muted = true
+      loadRecording(video)
       void video.play().catch(() => {
         // Ignored: the poster and written outcome still carry the last beat.
       })
@@ -244,7 +255,13 @@ export function portfolio(
     else set()
     if (item.beatNav !== null) item.beatNav.hidden = item.beats.length < 2
     if (item.previous !== null) item.previous.disabled = index === 0
-    if (item.next !== null) item.next.disabled = index === item.beats.length - 1
+    if (item.next !== null) {
+      item.next.disabled = index === item.beats.length - 1
+      item.next.textContent =
+        item.beats.at(index + 1)?.querySelector("[data-story-recording]") != null
+          ? "Watch recording"
+          : LANDING_WORDS.portfolio.nextBeat
+    }
   }
   const showTime = (item: Item): void => {
     const index = indexOfBeat(item, storyElapsed())
@@ -334,6 +351,7 @@ export function portfolio(
       if (!video.paused) video.pause()
     stageVideo = undefined
     resumeDemo = undefined
+    manualRecording = undefined
     ready = false
   }
 
@@ -492,6 +510,18 @@ export function portfolio(
       elapsed = index === 0 ? 0 : (item.beatEnds.at(index - 1) ?? 0)
       paint(() => {
         showBeat(item, index)
+        const recording = item.beats.at(index)?.querySelector<HTMLVideoElement>(
+          "video[data-story-recording]"
+        )
+        if (step > 0 && recording != null && !page.hidden) {
+          // The Next control explicitly says Watch recording on this beat.
+          // It does not resume rotation, including with reduced motion.
+          manualRecording = recording
+          loadRecording(recording)
+          void recording.play().catch(() => {
+            // Ignored: a blocked playback still has its poster and summary.
+          })
+        }
         schedule()
       })
     }
@@ -505,6 +535,7 @@ export function portfolio(
     })
   rotate.addEventListener("click", () => {
     rotating = !rotating
+    manualRecording = undefined
     // Keep keyboard focus visible on the control; only the toggle itself
     // is safe to leave focused while content changes.
     schedule()

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { portfolio } from "@/landing/portfolio"
 
 const PANEL = "[data-portfolio-stage] > :not([hidden])"
-function mount({ wide = true, reduced = false, stories = false } = {}): {
+function mount({ wide = true, reduced = false, stories = false, recording = false } = {}): {
   desktop: EventTarget & { matches: boolean }
   play: Mock<() => null>
   selected: () => string | null | undefined
@@ -30,6 +30,7 @@ function mount({ wide = true, reduced = false, stories = false } = {}): {
           <section data-story-beat>Queue</section>
           <section data-story-beat>Failed run</section>
           <section data-story-beat>Recovery</section>
+          ${recording ? '<section data-story-beat><video data-story-recording data-source="/recording.mp4" muted></video></section>' : ""}
         </article>
         <article data-portfolio-item="work" data-portfolio-story>
           <h3>Server story</h3>
@@ -70,6 +71,24 @@ afterEach(() => {
 })
 
 describe("desktop portfolio workspace", () => {
+  it("uses the existing Next button to play a recording on explicit request without resuming rotation", () => {
+    const playClip = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue()
+    const { click, selected } = mount({ stories: true, reduced: true, recording: true })
+    const next = `${PANEL} [data-story-move=next]`
+    const media = document.querySelector<HTMLVideoElement>("video[data-story-recording]")
+    click(next)
+    click(next)
+    expect(document.querySelector(next)?.textContent).toBe("Watch recording")
+    expect(media?.hasAttribute("src")).toBe(false)
+    expect(playClip).not.toHaveBeenCalled()
+    click(next)
+    expect(playClip).toHaveBeenCalledOnce()
+    expect(media?.getAttribute("src")).toBe("/recording.mp4")
+    expect(media?.hasAttribute("controls")).toBe(false)
+    expect(selected()).toBe("Essay story")
+    expect(document.querySelector("[data-portfolio-rotate]")?.textContent).toMatch(/resume/i)
+  })
+
   it("opens one article, advances it on time, and stops cycling after a manual pick", () => {
     vi.useFakeTimers()
     const { click, play, selected } = mount()
