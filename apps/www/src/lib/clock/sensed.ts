@@ -24,13 +24,13 @@
  */
 import type { Minute, Span } from "@/lib/clock/types"
 
-/** Answers further apart than this start a new stretch. Policy (C2133). */
+/** Answers further apart than this start a new stretch. Policy (C2140). */
 export const SENSED_GAP = 20
 
-/** How recent an answer says the phone is at home now. Policy. */
+/** How recent an answer says the phone is at home now. Policy (C2140). */
 export const HOME_NOW = 2
 
-/** How far a stretch's end moves before putting the page away keeps it again: the most a reclaimed page loses. Policy. */
+/** How far a stretch's end moves before putting the page away keeps it again: the most a reclaimed page loses. Policy (C2140). */
 const KEEP_EVERY = SENSED_GAP
 
 export type Sensing = {
