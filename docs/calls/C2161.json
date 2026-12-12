@@ -9,7 +9,7 @@
     "some-ui:.github/workflows/_detect-changes.yml",
     "some-ui:lint-staged.config.js"
   ],
-  "chose": "Type-aware lint runs per workspace as a lint:typed turbo task with dependsOn ^build, in the 48 workspaces that have lint:js, each with oxlint --type-aware -c pointing at the root config; each workspace's lint calls it, so extension CI's pnpm lint runs it, and pr.yml's node-lint runs it beside lint:js on the affected packages. .oxlintrc.json is a turbo globalDependency, so a change to it alone selects every package. lint-staged runs one oxlint --type-aware from the root over the staged TypeScript files.",
+  "chose": "Type-aware lint runs per workspace as a lint:typed turbo task with dependsOn ^build, in the 48 workspaces that have lint:js, each with oxlint --type-aware -c pointing at the root config; each workspace's lint calls it, so extension CI's pnpm lint runs it, and pr.yml's node-lint runs it beside lint:js on the affected packages, and trunk runs it over every package, which is the only CI that reaches the three extension workspaces without a manifest. .oxlintrc.json is a turbo globalDependency, so a change to it alone selects every package, and it triggers Extension CI for every extension. lint-staged runs one oxlint --type-aware from the root over the staged TypeScript files.",
   "options": [
     "a per-workspace turbo task after ^build",
     "one oxlint run over the whole repo at the root"

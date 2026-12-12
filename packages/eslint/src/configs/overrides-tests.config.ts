@@ -10,8 +10,6 @@ export default defineConfig([
     ],
     rules: {
       "no-console": "off",
-      // no-deprecated and no-floating-promises are off here too, in
-      // .oxlintrc.json, where they run.
       // Tests routinely `await import("<wasm-crate>")` to grab the vi.mock()'d
       // module for assertions (vi.mocked(mod.default)...) - a fixture-access
       // pattern, not the production singleton the guard exists to catch.

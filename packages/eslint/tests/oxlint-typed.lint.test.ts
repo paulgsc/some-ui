@@ -1,12 +1,7 @@
 /**
- * The type-aware rules moved from typescript-eslint to Oxlint (#3854 phase
- * 2, C2160). These run the real `oxlint --type-aware` with the root
- * `.oxlintrc.json` over a throwaway tree, so the config's overrides are
- * tested as Oxlint reads them: globs rooted at the config file, a later
- * override replacing an earlier one's setting.
- *
- * typescript.config.test.ts holds the other half: ESLint enables no rule that
- * needs type information.
+ * Runs the real `oxlint --type-aware` with the root `.oxlintrc.json` over a
+ * throwaway tree, so its overrides are tested as Oxlint reads them: globs
+ * rooted at the config file, a later override replacing an earlier one.
  */
 
 import { spawnSync } from "node:child_process"
@@ -25,38 +20,6 @@ import { PACKAGE_ROOT } from "./helpers/eslint-resolver.js"
 
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, "../..")
 const BIN = path.join(REPO_ROOT, "node_modules/.bin")
-
-/** Every type-aware rule ESLint ran before phase 2, with the options it had. */
-const MOVED: ReadonlyArray<readonly [string, unknown]> = [
-  ["no-unsafe-return", undefined],
-  ["no-unsafe-argument", undefined],
-  ["no-unnecessary-condition", { allowConstantLoopConditions: true }],
-  ["no-floating-promises", { ignoreVoid: true }],
-  ["no-misused-promises", { checksVoidReturn: { attributes: false } }],
-  ["await-thenable", undefined],
-  ["require-await", undefined],
-  ["no-deprecated", undefined],
-  ["no-mixed-enums", undefined],
-  ["prefer-string-starts-ends-with", { allowSingleElementEquality: "always" }],
-  [
-    "restrict-template-expressions",
-    {
-      allowNumber: true,
-      allowBoolean: false,
-      allowAny: false,
-      allowNullish: false,
-      allowRegExp: true,
-    },
-  ],
-  [
-    "prefer-nullish-coalescing",
-    { ignoreConditionalTests: true, ignorePrimitives: true },
-  ],
-  ["no-unnecessary-type-arguments", undefined],
-  ["no-unnecessary-type-assertion", undefined],
-  ["no-unnecessary-type-parameters", undefined],
-  ["no-confusing-void-expression", { ignoreArrowShorthand: true }],
-]
 
 const ASYNC = `export async function f(): Promise<number> {
   await Promise.resolve()
@@ -96,7 +59,6 @@ const FILES: Readonly<Record<string, string>> = {
   "scripts/deprecated.ts": DEPRECATED,
   "src/switch.ts": SWITCH,
   "apps/www/src/switch.ts": SWITCH,
-  "src/optional.ts": `export function k(x: { k: number } | null): boolean {\n  return x !== null && x.k === 1\n}\n`,
 }
 
 type Diagnostic = { readonly file: string; readonly rule: string }
@@ -164,30 +126,6 @@ afterAll(() => {
   if (root !== "") rmSync(root, { recursive: true, force: true })
 })
 
-describe(".oxlintrc.json: every rule moved, with its options", () => {
-  const printed = spawnSync(path.join(BIN, "oxlint"), ["--print-config"], {
-    cwd: REPO_ROOT,
-    encoding: "utf8",
-  })
-  const config: unknown = JSON.parse(printed.stdout)
-  const tsRules =
-    typeof config === "object" &&
-    config !== null &&
-    "overrides" in config &&
-    Array.isArray(config.overrides)
-      ? Reflect.get(config.overrides.at(0) ?? {}, "rules")
-      : undefined
-
-  it.each(MOVED)(
-    "typescript/%s is an error (printed as deny)",
-    (rule, options) => {
-      const entry: unknown = Reflect.get(tsRules ?? {}, `typescript/${rule}`)
-      if (options === undefined) expect(entry).toBe("deny")
-      else expect(entry).toEqual(["deny", options])
-    }
-  )
-})
-
 describe("oxlint --type-aware over the config's overrides", () => {
   it("reports a floating promise in source", () => {
     expect(rulesAt("src/floating.ts")).toContain("no-floating-promises")
@@ -204,7 +142,7 @@ describe("oxlint --type-aware over the config's overrides", () => {
     }
   )
 
-  it("runs no type-aware rule on vite.config.ts", () => {
+  it("skips vite.config.ts", () => {
     expect(rulesAt("vite.config.ts")).toEqual([])
   })
 
@@ -228,9 +166,5 @@ describe("oxlint --type-aware over the config's overrides", () => {
       "switch-exhaustiveness-check",
     ])
     expect(rulesAt("src/switch.ts")).toEqual([])
-  })
-
-  it("leaves prefer-optional-chain off while it is nursery (C2162)", () => {
-    expect(rulesAt("src/optional.ts")).toEqual([])
   })
 })

@@ -107,6 +107,7 @@ jobs:
               - 'extensions/**'
               - 'crates/**'
               - 'pnpm-lock.yaml'
+              - '.oxlintrc.json'
               - '.github/workflows/extension.yml'
               - '.github/workflows/_extension-*.yml'
             wasm:

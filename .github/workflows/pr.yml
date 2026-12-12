@@ -183,10 +183,6 @@ jobs:
       # Nix, the install and the affected build, shared by all four jobs.
       - uses: ./.github/actions/node-ci-setup
 
-      # lint:js is ESLint; lint:typed is Oxlint's type-aware rules (C2160),
-      # which read the `.d.ts` node-ci-setup's affected build wrote. A change
-      # to .oxlintrc.json selects every package (turbo.json's
-      # globalDependencies, C2161).
       - name: Lint (affected packages)
         run: |
           nix develop .#ci --command pnpm turbo run lint:js lint:typed \

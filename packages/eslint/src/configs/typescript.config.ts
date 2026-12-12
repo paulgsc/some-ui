@@ -43,10 +43,7 @@ export default defineConfig(
     plugins: {
       "@typescript-eslint": tseslint.plugin,
     },
-    // No `projectService`: ESLint builds no TypeScript program. The rules
-    // that need types run under Oxlint's type-aware mode, from the root
-    // `.oxlintrc.json` (C2160), so nothing here ties lint to a TypeScript
-    // version.
+    // No `projectService`: the rules that need types are in .oxlintrc.json.
     languageOptions: {
       parser: typescriptParser,
     },
@@ -85,8 +82,6 @@ export default defineConfig(
 
       // ── any / unknown safety ─────────────────────────────────────────────
       "@typescript-eslint/no-explicit-any": "error",
-      // The type-aware any/unknown rules (no-unsafe-return,
-      // no-unsafe-argument) run under Oxlint (.oxlintrc.json).
 
       // ── Enum / literal safety ────────────────────────────────────────────
       "@typescript-eslint/prefer-literal-enum-member": [
@@ -124,8 +119,7 @@ export default defineConfig(
   // ── Tool config files ─────────────────────────────────────────────────────
   // Most packages' tsconfig covers only src/, so no compiler checks
   // vite.config.ts and its kin: the compiler-owned core rules that
-  // understand TypeScript come back. (.oxlintrc.json keeps its type-aware
-  // rules off them too.)
+  // understand TypeScript come back.
   {
     files: [
       "**/vitest.config.{ts,js}",

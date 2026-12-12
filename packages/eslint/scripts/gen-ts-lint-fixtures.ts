@@ -4,21 +4,10 @@
  * packages/eslint/tests/lint-fixtures/generated/
  *
  * WHY THIS EXISTS:
- *   (Historical since #3854 phase 2: typescript.config.ts no longer sets
- *   `projectService`, so lintText() would now do. Phase 4 changes the
- *   runner these fixtures feed.)
- *   typescript.config.ts used `projectService: true`, which spins up the
- *   TypeScript language service. The language service resolves files through
- *   tsconfig.json — it cannot type-check virtual in-memory snippets that
- *   ESLint's lintText() passes as a fake filePath.  Depending on ESLint
- *   version and TS-ESLint version the failure mode is either a thrown
- *   exception ("file not found in project") or silently degraded type info
- *   (all type-aware rules become no-ops).
- *
- *   The fix: every snippet that typescript.lint.test.ts needs to lint lives
- *   as a real file on disk, covered by a tsconfig.json that projectService
- *   can discover.  Tests call lintFiles() on these real paths instead of
- *   lintText() with a virtual path.
+ *   typescript.lint.test.ts lints these with lintFiles(). They became files
+ *   while typescript.config.ts set `projectService`, whose language service
+ *   cannot type-check lintText()'s virtual snippets. The config no longer
+ *   sets it, so lintText() would serve as well.
  *
  * HOW TO RUN:
  *   pnpm --filter @some-ui/eslint-kit gen:fixtures

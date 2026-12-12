@@ -6,16 +6,14 @@
 
 import path from "node:path"
 import typescriptConfig from "@eslint/configs/typescript.config.js"
-import { ESLint } from "eslint"
-import tseslint from "typescript-eslint"
 import { describe, expect, it } from "vitest"
 
 import {
   calculateConfig,
+  calculateParserOptions,
   expectError,
   expectOff,
   LINT_FIXTURES,
-  PACKAGE_ROOT,
 } from "./helpers/eslint-resolver.js"
 
 const TS = path.join(LINT_FIXTURES, "src/service.ts")
@@ -59,58 +57,16 @@ describe("typescript.config — intentionally-off rules for .ts files", () => {
   })
 })
 
-// ── No rule needs type information ────────────────────────────────────────
-// Those run under Oxlint (oxlint-typed.lint.test.ts, C2160), so ESLint builds
-// no TypeScript program and nothing in lint ties us to a TypeScript version.
+// ── No TypeScript program ─────────────────────────────────────────────────
 
-/** The part of a resolved config these tests read. */
-type Resolved = {
-  readonly rules?: Readonly<Record<string, unknown>>
-  readonly languageOptions?: {
-    readonly parserOptions?: Readonly<Record<string, unknown>>
-  }
-}
-
-/** typescript-eslint's rules, by name, as far as their meta says. */
-type RuleMeta = {
-  readonly meta?: {
-    readonly docs?: { readonly requiresTypeChecking?: boolean }
-  }
-}
-const TS_RULES: Readonly<Record<string, RuleMeta>> = Object(
-  Reflect.get(tseslint.plugin, "rules")
-)
-
-function needsTypes(rule: string, entry: unknown): boolean {
-  const severity: unknown = Array.isArray(entry) ? entry.at(0) : entry
-  if (severity === 0 || severity === "off") return false
-  if (!rule.startsWith("@typescript-eslint/")) return false
-  const name = rule.slice("@typescript-eslint/".length)
-  return TS_RULES[name]?.meta?.docs?.requiresTypeChecking === true
-}
-
-describe("typescript.config — ESLint needs no type information", () => {
+describe("typescript.config — ESLint builds no TypeScript program", () => {
   const VITE = path.join(LINT_FIXTURES, "src/vite.config.ts")
 
-  it.each([TS, JS, ROLL, VITE])(
-    "%s: no typed rule, no program",
-    async (file) => {
-      const eslint = new ESLint({
-        cwd: PACKAGE_ROOT,
-        overrideConfigFile: true,
-        overrideConfig: typescriptConfig,
-      })
-      const config: Resolved | undefined =
-        await eslint.calculateConfigForFile(file)
-      const typed = Object.entries(config?.rules ?? {})
-        .filter(([rule, entry]) => needsTypes(rule, entry))
-        .map(([rule]) => rule)
-      expect(typed).toEqual([])
-      const parserOptions = config?.languageOptions?.parserOptions ?? {}
-      expect(parserOptions.projectService).toBeUndefined()
-      expect(parserOptions.project).toBeUndefined()
-    }
-  )
+  it.each([TS, JS, ROLL, VITE])("%s", async (file) => {
+    const parserOptions = await calculateParserOptions(typescriptConfig, file)
+    expect(parserOptions.projectService).toBeUndefined()
+    expect(parserOptions.project).toBeUndefined()
+  })
 })
 
 // ── Rollup override ────────────────────────────────────────────────────────

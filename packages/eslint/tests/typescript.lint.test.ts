@@ -1,9 +1,6 @@
 /**
  * Lint-time integration tests for typescript.config.ts, run with lintFiles()
- * on real fixture files. The files were needed while the config set
- * `projectService: true`; since #3854 phase 2 ESLint builds no program (the
- * typed rules run under Oxlint, oxlint-typed.lint.test.ts), so lintText()
- * would do, and phase 4 changes the runner these use.
+ * on real fixture files (gen-ts-lint-fixtures.ts says why they are files).
  *
  * Fixtures live in tests/lint-fixtures/generated/ and are committed;
  * regenerate after changing a snippet with

@@ -1,13 +1,11 @@
 // Oxlint's type-aware mode (tsgolint) runs the lint rules that need type
 // information; ESLint runs everything else, without building a TypeScript
-// program (C2160, #3854 phase 2). Each workspace runs it as `lint:typed`,
-// after its dependencies have built their `.d.ts` (turbo `^build`, C2161).
-// Globs here are rooted at this file, wherever oxlint is run from.
+// program (C2160). Globs here are rooted at this file, wherever oxlint is
+// run from.
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript"],
-  // Only the rules below: Oxlint's own defaults stay with ESLint until
-  // phase 4 moves the rest.
+  // Only the rules below.
   "categories": {
     "correctness": "off",
     "suspicious": "off",
@@ -18,7 +16,10 @@
     "nursery": "off"
   },
   // What @some-ui/eslint-kit's base config ignores, where it holds a
-  // TypeScript file, plus the kit's own lint-test input.
+  // TypeScript file, plus the kit's own lint-test input. Vite and Vitest
+  // configs sit outside most packages' tsconfig and pull in peer versions
+  // their package doesn't type-check against; ESLint left them out of its
+  // typed rules (an `ignores`, which Oxlint overrides lack).
   "ignorePatterns": [
     "**/node_modules/**",
     "**/dist/**",
@@ -29,7 +30,11 @@
     "**/build/**",
     "**/out/**",
     "**/vite-env.d.ts",
-    "packages/eslint/tests/lint-fixtures/**"
+    "packages/eslint/tests/lint-fixtures/**",
+    "**/vitest.config.{ts,js}",
+    "**/vitest.config.*.{ts,js}",
+    "**/vite.config.{ts,js}",
+    "**/vite.config.*.{ts,js}"
   ],
   "overrides": [
     {
@@ -116,37 +121,6 @@
       "rules": {
         "typescript/no-deprecated": "off",
         "typescript/no-floating-promises": "off"
-      }
-    },
-    // Vite and Vitest configs sit outside most packages' tsconfig and pull
-    // in peer versions their own package doesn't type-check against, so no
-    // type-aware rule runs on them. Oxlint overrides have no `ignores`, so
-    // this restates ESLint's exclusion as every rule off, and comes last.
-    {
-      "files": [
-        "**/vitest.config.{ts,js}",
-        "**/vitest.config.*.{ts,js}",
-        "**/vite.config.{ts,js}",
-        "**/vite.config.*.{ts,js}"
-      ],
-      "rules": {
-        "typescript/await-thenable": "off",
-        "typescript/no-confusing-void-expression": "off",
-        "typescript/no-deprecated": "off",
-        "typescript/no-floating-promises": "off",
-        "typescript/no-misused-promises": "off",
-        "typescript/no-mixed-enums": "off",
-        "typescript/no-unnecessary-condition": "off",
-        "typescript/no-unnecessary-type-arguments": "off",
-        "typescript/no-unnecessary-type-assertion": "off",
-        "typescript/no-unnecessary-type-parameters": "off",
-        "typescript/no-unsafe-argument": "off",
-        "typescript/no-unsafe-return": "off",
-        "typescript/prefer-nullish-coalescing": "off",
-        "typescript/prefer-string-starts-ends-with": "off",
-        "typescript/require-await": "off",
-        "typescript/restrict-template-expressions": "off",
-        "typescript/switch-exhaustiveness-check": "off"
       }
     }
   ]
