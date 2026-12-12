@@ -212,7 +212,7 @@ describe("renderLanding", () => {
     for (const g of LANDING_WORDS.gaps) {
       expect(page.indexOf(escapeHtml(g.title))).toBeGreaterThan(gaps)
       expect(page).toContain(`data-asset="${g.visual}"`)
-      expect(page).toContain(escapeHtml(g.visualNote))
+      expect(page).toContain(escapeHtml(g.evidence))
     }
   })
 
@@ -319,9 +319,8 @@ describe("renderLanding", () => {
     )
     expect(withMedia).toContain(`<img src="${SITE_BASE}media/${PHOTO}"`)
     expect(withMedia).not.toContain(`d="${MOCHI_BODY}"`)
-    expect(withMedia).not.toContain(
-      escapeHtml(LANDING_WORDS.gaps[0].visualNote)
-    )
+    expect(withMedia).toContain(escapeHtml(LANDING_WORDS.gaps[0].visualNote))
+    expect(withMedia).toContain(escapeHtml(LANDING_WORDS.gaps[0].evidence))
     expect(page).not.toMatch(/<video|<img/)
   })
 
@@ -467,7 +466,7 @@ describe("renderLanding", () => {
     const styles = new Map(
       [
         ...withMedia.matchAll(
-          /class="card" data-slot="[a-z]+" data-asset="([^"]+)" style="([^"]+)"/g
+          /class="card(?: investigation-card)?" data-slot="[a-z]+" data-asset="([^"]+)" style="([^"]+)"/g
         ),
       ].map((m) => [m[1], m[2]])
     )
@@ -736,6 +735,16 @@ describe("renderLanding", () => {
       expect(story).toContain("muted playsinline preload=")
       expect(story).not.toMatch(/\bcontrols\b|<audio|<button/)
     }
+  })
+
+  it("keeps investigation briefs and expandable technical notes inline", () => {
+    expect(page.match(/<details class="investigation-notes">/g)).toHaveLength(2)
+    expect(page).toContain("Read the technical investigation")
+    expect(page).toContain(
+      "the original account or notifications report remains unverified"
+    )
+    expect(page).toContain("What ordinary late DOM insertion does not explain")
+    expect(page).not.toContain("drawing--filter")
   })
 
   it("lists every role the résumé holds, with its dates", () => {

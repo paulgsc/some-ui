@@ -62,8 +62,13 @@ export type GapWords = {
   readonly line: string
   /** A still, always: a gap shows a picture, not a clip. */
   readonly visual: `stills/${string}.png`
-  /** What the drawn visual is, said on it. */
   readonly visualNote: string
+  readonly evidence: string
+  readonly details: ReadonlyArray<{
+    readonly title: string
+    readonly paragraphs: ReadonlyArray<string>
+    readonly code?: string
+  }>
 }
 
 /** Everything the landing says that is not a fact from the résumé. */
@@ -221,18 +226,67 @@ export const LANDING_WORDS: LandingWords = {
   gaps: [
     {
       id: "page-filter",
-      title: "How can Page Filter be sure it has darkened a whole page?",
-      line: "Pages draw some parts inside their own components and keep changing after they load. I'm working out how the filter can reach those parts and know it has.",
-      visual: "stills/page-filter.png",
-      visualNote: "Drawing: the page goes dark, one part stays white",
+      title: "Why does a menu stay bright in dark mode?",
+      line: "I built a browser extension to dim bright pages. On YouTube, a menu was reported staying white while the rest of the page went dark. I want to stop that without breaking the site.",
+      visual: "stills/page-filter-guest-control.png",
+      visualNote:
+        "Control capture: the signed-out YouTube Settings menu also turns dark. This is not the reported failure.",
+      evidence:
+        "Open report #1191: a bright YouTube menu. The signed-out Settings menu worked in a fresh check; the original account or notifications report remains unverified.",
+      details: [
+        {
+          title: "Observation and evidence",
+          paragraphs: [
+            "The original report describes an account or notifications-style menu staying in its native light styling while the surrounding YouTube page was inverted. Its screenshot is not attached to the public report.",
+            "On December 12, a fresh signed-out Chromium run used Page Filter 1.1.0 built from this source (Actions run 49032774180). The YouTube Settings menu and the surrounding page were both dark with Legacy invert on. This is a real negative control, not a recreation of the signed-in report. The older closed-shadow-root fixture tests a different boundary.",
+          ],
+        },
+        {
+          title: "What ordinary late DOM insertion does not explain",
+          paragraphs: [
+            "Legacy mode applies a live CSS filter to the document root. A normal descendant appended after activation is still filtered. Timing by itself therefore does not explain a menu that stays white.",
+          ],
+          code: "document.documentElement → filter: invert(1)\nordinary descendant inserted later → still filtered",
+        },
+        {
+          title: "What I still need to distinguish",
+          paragraphs: [
+            "If the menu is promoted to the browser's top layer, how the root filter composites can vary by browser and rendering setup. The issue records conflicting observations from a real browser and headless Chromium. That is a hypothesis about the menu, not its diagnosed cause.",
+            "Reproduce on a named browser, extension build, and mode; compare the menu with an ordinary in-page control; then inspect whether the menu is in the top layer, a shadow tree, or another frame. The pass condition is a legible menu without a bright frame or a blocked page.",
+          ],
+        },
+      ],
     },
     {
       id: "cores",
-      title: "What stalls when my render job takes all four cores?",
-      line: "When work slows down, I'm measuring whether it's my code or the machine. This is my server's own CPU panel, from the dashboards I keep as code, drawn in CI on a made-up week in which a nightly render job takes every core and work queues for them.",
+      title: "Can I keep using my apps while a video renders?",
+      line: "My home server has four CPU cores. A video render can compete with the apps I'm using, so I'm investigating which work actually waits when the machine gets busy.",
       visual: "stills/cores.png",
       visualNote:
-        "Drawing of my server's CPU panel on sample data: busy and waiting, of 4 cores",
+        "Grafana panel from the server's own dashboard, using sample telemetry, not a live incident.",
+      evidence:
+        "Sample-data preview: busy cores and work waiting for CPU on a four-core machine.",
+      details: [
+        {
+          title: "Question and test case",
+          paragraphs: [
+            "A rise in utilization does not show who waited or prove the renderer caused it. In this sample, the render job shares four CPUs with interactive work. The dashboard separates time spent running from work that wanted a core and could not get one.",
+          ],
+        },
+        {
+          title: "What I would compare",
+          paragraphs: [
+            "Line up the render's start, runnable work waiting on CPU, and the interactive service's request latency in the same interval. Check per-container CPU throttling too: a capped container can wait even when the machine still has headroom.",
+          ],
+          code: "render start → runnable wait / throttling → interactive request latency",
+        },
+        {
+          title: "What is still open",
+          paragraphs: [
+            "This figure is generated from a fixture. It proves what the dashboard can distinguish, not how often this happens on the live box. The next measurement is a render with a representative interactive workload, compared against the same workload with no render running.",
+          ],
+        },
+      ],
     },
   ],
 }

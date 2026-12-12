@@ -503,7 +503,7 @@ test.describe("the Pages build", () => {
       page.locator(".stage .face[data-asset] .title-card")
     ).toHaveCount(faces)
     await expect(
-      page.locator('article[data-slot="still"] .drawing')
+      page.locator('article[data-slot="still"] .investigation-report')
     ).toHaveCount(2)
     // Nothing on a card is a link or a control (C1064, C1065).
     await expect(

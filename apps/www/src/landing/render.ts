@@ -649,33 +649,51 @@ const feature = (
         </article>`
 }
 
-/** The gap's drawn visual, by gap: what the still will show, drawn. */
-const GAP_DRAWING: Readonly<Record<GapWords["id"], string>> = {
-  "page-filter": `<div class="drawing drawing--filter" aria-hidden="true"><div class="page light"><span class="part"></span></div><div class="page dark"><span class="part white"></span></div></div>`,
-  cores: `<div class="drawing drawing--cores" aria-hidden="true"><svg viewBox="0 0 400 150" preserveAspectRatio="none"><path d="M0 22 H400" class="cores-line"/><path d="M0 110 C40 90 70 50 110 46 S180 30 220 60 S300 28 340 38 S380 30 400 34 V150 H0Z" class="busy"/><path d="M0 146 C50 142 90 128 120 130 S200 112 240 126 S320 108 360 118 S390 112 400 114 V150 H0Z" class="waiting"/></svg></div>`,
-}
-
-/**
- * A gap's card: its picture (the still, or its drawing until the build
- * carries one) in its own shape, and its words below it.
- */
+/** Abstract and evidence stay put; the technical note opens in this card. */
 const gapCard = (g: GapWords, media: LandingMedia): string => {
   const t = themed(media, g.visual)
   const size = t === undefined ? undefined : leadOf(t).asset
+  const isControl = g.id === "page-filter"
   return `
-        <article class="card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}" data-portfolio-item="investigations">
-          <div class="pic">
-            ${
-              t !== undefined
-                ? mediaTag(t, "still")
-                : `${GAP_DRAWING[g.id]}
-            <p class="note">${e(g.visualNote)}</p>`
-            }
-          </div>
-          <div class="caption">
+        <article class="card investigation-card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}" data-portfolio-item="investigations">
+          <header class="investigation-abstract">
+            <p class="kicker">Open investigation</p>
             <h3>${e(g.title)}</h3>
             <p>${e(g.line)}</p>
-          </div>
+          </header>
+          <figure class="investigation-evidence">
+            ${
+              t === undefined || isControl
+                ? `<p class="investigation-report">${e(g.evidence)}</p>`
+                : `
+            <div class="pic">${mediaTag(t, "still")}</div>
+            <figcaption>${e(g.visualNote)}</figcaption>`
+            }
+          </figure>
+          <details class="investigation-notes">
+            <summary>Read the technical investigation</summary>
+            <div class="investigation-writeup" tabindex="0" role="region" aria-label="Technical investigation">
+              ${g.details
+                .map(
+                  (part, index) => `
+                <section>
+                  <h4>${e(part.title)}</h4>
+                  ${part.paragraphs.map((line) => `<p>${e(line)}</p>`).join("")}
+                  ${part.code === undefined ? "" : `<pre><code>${e(part.code)}</code></pre>`}
+                  ${
+                    index === 0 && isControl && t !== undefined
+                      ? `
+                  <figure class="investigation-control">
+                    ${mediaTag(t, "still")}
+                    <figcaption>${e(g.visualNote)}</figcaption>
+                  </figure>`
+                      : ""
+                  }
+                </section>`
+                )
+                .join("")}
+            </div>
+          </details>
         </article>`
 }
 
