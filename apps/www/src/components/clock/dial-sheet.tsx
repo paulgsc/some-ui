@@ -48,7 +48,7 @@ import { ribbonOrder } from "@/lib/clock/ribbon"
 import { homeAt, sensedSpans } from "@/lib/clock/sensed"
 import { sensedHome, subscribeSensedHome } from "@/lib/clock/sensed-home"
 import { stampNow } from "@/lib/clock/stamp"
-import { hm } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -63,13 +63,13 @@ const W = CLOCK_WORDS.dial
 function windowLine(w: Window): string {
   switch (w.case) {
     case "open": {
-      return `${W.startAt(hm(w.hand))} · ${W.stillGoing}`
+      return `${W.startAt(timeOf(w.hand))} · ${W.stillGoing}`
     }
     case "pinned": {
-      return `${W.startAt(hm(w.start))} · ${W.endAt(hm(w.hand))}`
+      return `${W.startAt(timeOf(w.start))} · ${W.endAt(timeOf(w.hand))}`
     }
     case "closed": {
-      return `${W.startAt(hm(w.start))} · ${W.endAt(hm(w.end))}`
+      return `${W.startAt(timeOf(w.start))} · ${W.endAt(timeOf(w.end))}`
     }
     default: {
       return assertNever(w)
@@ -129,8 +129,8 @@ const KeptCard = ({
         <span className="text-sm font-medium">
           {what} ·{" "}
           {open
-            ? `${W.stillGoing}, ${hm(kept.from)}`
-            : `${hm(kept.from)}–${hm(kept.until)}`}
+            ? `${W.stillGoing}, ${timeOf(kept.from)}`
+            : `${timeOf(kept.from)}–${timeOf(kept.until)}`}
         </span>
         <span className="text-muted-foreground text-xs">
           {as !== null && `${W.above(as)} · `}
@@ -203,8 +203,8 @@ export const DialSheet = ({
     onKept(
       W.kept(
         W.mode(k.task),
-        hm(k.from),
-        k.until === undefined ? null : hm(k.until)
+        timeOf(k.from),
+        k.until === undefined ? null : timeOf(k.until)
       )
     )
     return null

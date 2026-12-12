@@ -123,7 +123,7 @@ describe("the work tracker on screen", () => {
     )
     expect(screen.getByText(TRACKER_WORDS.week.total(0, 0))).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: TRACKER_WORDS.start }))
-    expect(screen.getByText(/Working since 09:40 · 0:00/)).toBeTruthy()
+    expect(screen.getByText(/Working since 9:40 AM · 0:00/)).toBeTruthy()
 
     advance(100 * MIN)
     act(() => {

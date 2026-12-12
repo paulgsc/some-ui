@@ -45,7 +45,7 @@ import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Proposal } from "@/lib/clock/propose"
 import { learned } from "@/lib/clock/propose"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
-import { dateOf, hm } from "@/lib/clock/time"
+import { dateOf, timeOf } from "@/lib/clock/time"
 import { TUNED } from "@/lib/clock/tune"
 import type {
   ClockEvent,
@@ -92,8 +92,8 @@ const sayKept = (kept: Kept, line: string, undo?: ClockEvent): Said =>
 /** A shift's times, each saying so when it falls the day before or after. */
 const shiftTimes = (shift: Shift, day: Day): string =>
   W.facts.shift(
-    W.time(hm(shift.from), shift.from < day * DAY),
-    W.time(hm(shift.until), false, shift.until >= (day + 1) * DAY)
+    W.time(timeOf(shift.from), shift.from < day * DAY),
+    W.time(timeOf(shift.until), false, shift.until >= (day + 1) * DAY)
   )
 
 const nameOf = (e: ClockEvent): string =>
@@ -180,7 +180,7 @@ const ShiftBody = ({
       </div>
       {span.until <= span.from && (
         <p className="text-muted-foreground text-sm">
-          {W.eventSheet.effect({ k: "empty" }, hm)}
+          {W.eventSheet.effect({ k: "empty" }, timeOf)}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -328,7 +328,7 @@ const EventBody = ({
         aria-live="polite"
       >
         {effects.map((e) => (
-          <li key={e.k}>{W.eventSheet.effect(e, hm)}</li>
+          <li key={e.k}>{W.eventSheet.effect(e, timeOf)}</li>
         ))}
       </ul>
       <div className="flex gap-2">
@@ -352,7 +352,7 @@ const Asked = ({
   onAnswer: (decision: Tune["decision"]) => void
 }): JSX.Element => (
   <div className="bg-muted space-y-2 rounded-xl p-3">
-    <p className="text-sm">{W.facts.proposal(proposal, hm)}</p>
+    <p className="text-sm">{W.facts.proposal(proposal, timeOf)}</p>
     <div className="flex gap-2">
       <Button
         className="h-11 min-w-0 flex-1"
@@ -402,8 +402,8 @@ export const ClockFacts = (): JSX.Element => {
       sayKept(
         keepTune(p, decision),
         decision === "accepted"
-          ? W.facts.accepted(p, hm)
-          : W.facts.declined(p, hm)
+          ? W.facts.accepted(p, timeOf)
+          : W.facts.declined(p, timeOf)
       )
     )
 
@@ -472,7 +472,7 @@ export const ClockFacts = (): JSX.Element => {
               {W.facts.game(
                 g.label,
                 whenOf(dayOf(g.kickoff), today),
-                hm(g.kickoff)
+                timeOf(g.kickoff)
               )}
             </li>
           ))}
@@ -496,8 +496,8 @@ export const ClockFacts = (): JSX.Element => {
                   {W.facts.event(
                     W.eventSheet[e.kind],
                     whenOf(dayOf(e.from), today),
-                    hm(e.from),
-                    hm(e.until)
+                    timeOf(e.from),
+                    timeOf(e.until)
                   )}
                 </span>
               </span>
@@ -522,7 +522,7 @@ export const ClockFacts = (): JSX.Element => {
       <Section title={W.facts.guesses}>
         <p className="text-muted-foreground text-sm">{W.facts.guessesAbout}</p>
         <ul className="space-y-2">
-          {W.facts.guess(policy, hm).map((g) => {
+          {W.facts.guess(policy, timeOf).map((g) => {
             const why = W.facts.unlearned[g.predictor]
             return (
               <li key={g.name} className="space-y-1 text-sm">

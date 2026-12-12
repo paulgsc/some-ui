@@ -138,9 +138,25 @@ const PACIFIC_WEEKDAY = new Intl.DateTimeFormat("en-US", {
 export const pacificWeekday = (at: string | Date): string =>
   PACIFIC_WEEKDAY.format(new Date(at))
 
-/** The time of day of `at` on the owner's clock: `23:59`. */
+/**
+ * A time of day, `minutes` after midnight, as the phone shows one: the
+ * 12-hour clock with AM or PM, `8:30 PM`, `12:05 AM` (C2170). Every time of
+ * day a screen shows goes through here; `HH:MM` is only ever data.
+ */
+export function timeOfDay(minutes: number): string {
+  const within = ((Math.floor(minutes) % 1440) + 1440) % 1440
+  const h = Math.floor(within / 60)
+  return `${String(h % 12 === 0 ? 12 : h % 12)}:${String(within % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+}
+
+/** A whole hour of the day, as an hour's mark reads on the 12-hour clock: `3 PM`, `12 AM`. */
+export function hourOfDay(hour: number): string {
+  return timeOfDay(hour * 60).replace(":00", "")
+}
+
+/** The time of day of `at` on the owner's clock: `11:59 PM`. */
 export const pacificClock = (at: string | Date): string =>
-  PACIFIC_CLOCK.format(new Date(at))
+  timeOfDay(pacificMinutes(new Date(at)))
 
 /** A week's number from its id (`weekAround`'s): `2026-w47` is 47. */
 export const weekNumber = (id: string): number =>

@@ -9,7 +9,7 @@
  */
 import type { JSX } from "react"
 
-import { hm } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import type { Day, Minute } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -53,9 +53,7 @@ export const TimeSelect = ({
     >
       {times.map((m) => (
         <option key={m} value={m}>
-          {m === (day + 1) * DAY
-            ? "24:00"
-            : CLOCK_WORDS.time(hm(m), m < day * DAY, m > (day + 1) * DAY)}
+          {CLOCK_WORDS.time(timeOf(m), m < day * DAY, m >= (day + 1) * DAY)}
         </option>
       ))}
     </select>

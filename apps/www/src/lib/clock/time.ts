@@ -7,6 +7,8 @@
  * the hour repeated when they go back is the same minutes twice. Pure: the
  * caller passes the moment.
  */
+import { timeOfDay } from "@some-ui/core-utils"
+
 import type { Day, Minute } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 
@@ -42,9 +44,10 @@ export function instantOf(m: Minute): Date {
   return at
 }
 
-/** `m` as the wall clock shows it, `HH:MM`. */
-export function hm(m: Minute): string {
-  const within = ((m % DAY) + DAY) % DAY
-  const h = Math.floor(within / 60)
-  return `${String(h).padStart(2, "0")}:${String(within % 60).padStart(2, "0")}`
+/**
+ * `m` as the phone shows a time of day: `8:30 PM` (C2170). Display only;
+ * a record keeps the `Minute`, never this string.
+ */
+export function timeOf(m: Minute): string {
+  return timeOfDay(m - dayOf(m) * DAY)
 }

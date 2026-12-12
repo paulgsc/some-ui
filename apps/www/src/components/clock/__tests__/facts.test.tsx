@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Proposal } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
 import type * as Records from "@/lib/clock/records"
-import { hm, minuteOf } from "@/lib/clock/time"
+import { timeOf, minuteOf } from "@/lib/clock/time"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -69,7 +69,7 @@ describe("CLF5: Facts gives a day's shift or marks it off", () => {
     expect(M.clockRecords().map((r) => [r.kind, r.body])).toEqual([
       ["shift", expect.objectContaining({ source: "corrected" })],
     ])
-    expect(today.textContent).toContain("09:00–17:00")
+    expect(today.textContent).toContain("9:00 AM–5:00 PM")
     fireEvent.click(today)
     fireEvent.click(button(W.shiftSheet.off))
     expect(M.clockRecords().at(-1)?.body).toEqual({ off: true })
@@ -90,8 +90,8 @@ describe("CLF5: Facts gives a day's shift or marks it off", () => {
       target: { value: String(midnight + 4 * 60) },
     })
     fireEvent.click(button(W.shiftSheet.save))
-    expect(today.textContent).toContain(W.time("16:00", true))
-    expect(today.textContent).toContain("04:00")
+    expect(today.textContent).toContain(W.time("4:00 PM", true))
+    expect(today.textContent).toContain("4:00 AM")
   })
 
   it("a shift ending at midnight says it ends the next day", async () => {
@@ -108,7 +108,7 @@ describe("CLF5: Facts gives a day's shift or marks it off", () => {
       target: { value: String(midnight + DAY) },
     })
     fireEvent.click(button(W.shiftSheet.save))
-    expect(today.textContent).toContain(W.time("00:00", false, true))
+    expect(today.textContent).toContain(W.time("12:00 AM", false, true))
   })
 
   it("an end before the start can't be saved, and says why", async () => {
@@ -222,18 +222,24 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     expect(
       within(guesses).getByText(W.facts.lately("sleep.offMinutes", 150, 30))
     ).toBeTruthy()
-    expect(within(guesses).getByText(W.facts.proposal(longer, hm))).toBeTruthy()
-    expect(within(guesses).getByText(W.facts.proposal(later, hm))).toBeTruthy()
+    expect(
+      within(guesses).getByText(W.facts.proposal(longer, timeOf))
+    ).toBeTruthy()
+    expect(
+      within(guesses).getByText(W.facts.proposal(later, timeOf))
+    ).toBeTruthy()
     const [accept] = within(guesses).getAllByRole("button", {
       name: W.facts.accept,
     })
     fireEvent.click(accept)
-    expect(screen.getByText(W.facts.accepted(longer, hm))).toBeTruthy()
+    expect(screen.getByText(W.facts.accepted(longer, timeOf))).toBeTruthy()
     expect(M.clockRecords().at(-1)).toMatchObject({
       kind: "tune",
       body: { ...longer, decision: "accepted", policy: 3 },
     })
-    expect(within(guesses).queryByText(W.facts.proposal(longer, hm))).toBeNull()
+    expect(
+      within(guesses).queryByText(W.facts.proposal(longer, timeOf))
+    ).toBeNull()
     expect(
       within(guesses).getByText(/9 h 30 min before a day off/)
     ).toBeTruthy()
@@ -249,12 +255,14 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     const last = notNow.at(-1)
     if (last === undefined) throw new Error("no proposal")
     fireEvent.click(last)
-    expect(screen.getByText(W.facts.declined(later, hm))).toBeTruthy()
+    expect(screen.getByText(W.facts.declined(later, timeOf))).toBeTruthy()
     expect(M.clockRecords().at(-1)).toMatchObject({
       kind: "tune",
       body: { ...later, decision: "declined" },
     })
-    expect(within(guesses).queryByText(W.facts.proposal(later, hm))).toBeNull()
+    expect(
+      within(guesses).queryByText(W.facts.proposal(later, timeOf))
+    ).toBeNull()
     expect(within(guesses).getByText(/7 h before a day off/)).toBeTruthy()
   })
 })
