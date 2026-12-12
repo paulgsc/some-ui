@@ -13,8 +13,9 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 
-import { nextDeck } from "@/lib/clock/deck-timing"
+import { nextDeck, settledOnOpen } from "@/lib/clock/deck-timing"
 import type { ClockPolicy } from "@/lib/clock/policy"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { instantOf, minuteOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 
@@ -47,6 +48,27 @@ export const deckNext = (): Minute | null => {
   return instant === null ? null : minuteOf(new Date(instant))
 }
 
+/** Keeps `minute` as the deck's next moment, and tells its readers. */
+function keepNext(minute: Minute): void {
+  const instant = instantOf(minute).toISOString()
+  writeKept(localStorageOrNull(), CLOCK_DECK_KEY, instant, read)
+  kept = { instant }
+  listeners.notify()
+}
+
+/**
+ * Clock opened at `now`: a deck due by then waits the policy's settle, so it
+ * never comes up on arrival (C2204). Called before the face paints.
+ */
+export function deckOpened(
+  now: Minute = minuteOf(new Date()),
+  policy: ClockPolicy = CLOCK_POLICY
+): void {
+  const next = deckNext()
+  const settled = settledOnOpen(next, now, policy)
+  if (settled !== null && settled !== next) keepNext(settled)
+}
+
 /**
  * The deck was shown and put away at `now`: it comes back at a random moment
  * after the policy's apart. Kept in memory even when the phone won't store
@@ -57,9 +79,5 @@ export function deckShown(
   policy: ClockPolicy,
   draw: number = Math.random()
 ): void {
-  const minute = nextDeck(now, draw, policy)
-  const instant = instantOf(minute).toISOString()
-  writeKept(localStorageOrNull(), CLOCK_DECK_KEY, instant, read)
-  kept = { instant }
-  listeners.notify()
+  keepNext(nextDeck(now, draw, policy))
 }

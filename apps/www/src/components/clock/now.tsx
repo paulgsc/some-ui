@@ -9,8 +9,9 @@
  *
  * When this phone's deck moment has come (`lib/clock/deck-shown`) and
  * something of today or yesterday is open, the gap deck comes up over the
- * face (`./deck-sheet`), never over the dial or Say your day; put away or
- * finished, it comes back at a random moment later.
+ * face (`./deck-sheet`), never over the dial or Say your day, and never as
+ * Clock opens: a moment come by then waits for the face to settle (C2204);
+ * put away or finished, it comes back at a random moment later.
  *
  * It reads a snapshot and draws it. The one thing it writes on its own is
  * today's plan, kept the first time Clock opens the day (C1755), as the
@@ -39,7 +40,12 @@ import { ChevronDown, MapPin, Mic, Sheet as Rows, Sparkles } from "lucide-react"
 
 import { dayView } from "@/lib/clock/day"
 import { deckDays, deckOf } from "@/lib/clock/deck"
-import { deckNext, deckShown, subscribeDeckNext } from "@/lib/clock/deck-shown"
+import {
+  deckNext,
+  deckOpened,
+  deckShown,
+  subscribeDeckNext,
+} from "@/lib/clock/deck-shown"
 import { deckDue } from "@/lib/clock/deck-timing"
 import type { Known } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
@@ -266,6 +272,9 @@ export const ClockNow = (leave: Leave): JSX.Element => {
   const { now, known, policy } = useClockKnown()
   // Today's plan is kept the first time Clock opens the day (C1755), before paint.
   useLayoutEffect(keepTodaysPlan, [dayOf(now)])
+  // Before the face paints: a deck due as Clock opens waits for it to settle
+  // (C2204), so what the owner opened Clock to see, and a drag down, land.
+  useLayoutEffect(() => deckOpened(), [])
   const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
   const next = useSyncExternalStore(subscribeDeckNext, deckNext)
   return (

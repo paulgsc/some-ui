@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { slotsOf } from "@/lib/clock/cost"
 import type { Stamp } from "@/lib/clock/day"
 import { modeRecord, planRecord } from "@/lib/clock/day"
-import { deckShown } from "@/lib/clock/deck-shown"
+import { deckNext, deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -421,5 +421,20 @@ describe("CLL16: an overrun says what it costs on the face, and offers nothing (
     // It says why; it is no planner (C2202).
     expect(screen.queryByRole("button", { name: /^(Move|Split) / })).toBeNull()
     expect(clockRecords()).toHaveLength(before)
+  })
+})
+
+describe("LT2: opening Clock shows the face, never the deck, though its moment has come (C2204)", () => {
+  it("leaves the face uncovered, and the deck due once the face has settled", async () => {
+    // The deck's moment came an hour ago; every stretch of today is unsaid.
+    const now = minuteOf(new Date())
+    deckShown(now - 60 - CLOCK_POLICY.deck.apartMinutes, CLOCK_POLICY, 0)
+    expect(deckNext()).toBe(now - 60)
+    await mount()
+    expect(screen.queryByText(W.deck.title)).toBeNull()
+    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
+    const next = deckNext() ?? 0
+    expect(next - now).toBeGreaterThanOrEqual(CLOCK_POLICY.deck.settleMinutes)
+    expect(next - now).toBeLessThanOrEqual(CLOCK_POLICY.deck.settleMinutes + 1)
   })
 })

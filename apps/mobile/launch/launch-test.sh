@@ -44,6 +44,17 @@
 # on each compat dispatch, fails when the emulator goes away and names the
 # step it was on (`gone`). Tolerance: none.
 #
+# LT2 (promise, #3845): at the foyer and at each wing's root, entered by its
+# icon, a drag down from near the top of the page checks again: nothing the
+# app brings up unbidden covers the page as it opens. Family: every wing the
+# installed package lists, entered cold on a fresh install or from another
+# wing; Clock's Now face with its gap deck due as it opens (never shown on a
+# fresh install, or its moment passed while the app was away). Proof: the
+# drag at each root here, on every push to main; and for Clock's deck, before
+# a PR merges, `settledOnOpen` in deck.test.ts and ClockNow in now.test.tsx
+# (LT2): a deck due as Clock opens waits `policy.deck.settleMinutes` (C2204).
+# Tolerance: none.
+#
 # What it cannot see is a WebView that starts and stays blank: that does not
 # crash. Only the screenshot shows the page rendered. Two signals that looked
 # like they would were tried on the first run (2026-09-30) and read nothing:
