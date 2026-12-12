@@ -1,10 +1,10 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 // SwitchCase.consequent/.test shapes aren't narrowed cleanly through
 // @types/eslint's Node union across this visitor, so this rule reads them as
 // `any` and narrows by `.type`. `any` here plays the same role as the
 // "rawNode: any" convention documented in the other rules in this directory.
-/* eslint-disable @typescript-eslint/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */
+/* oxlint-disable typescript/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */
 
 export const requireCaseBraces: Rule.RuleModule = {
   meta: {

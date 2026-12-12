@@ -105,7 +105,7 @@ type FilterFixtures = {
 // ── Test fixture ──────────────────────────────────────────────────────────────
 
 export const test = base.extend<FilterFixtures & { page: Page }>({
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern
   context: async ({}, use) => {
     const executablePath = process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"]
     if (!executablePath) {

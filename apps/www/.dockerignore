@@ -59,7 +59,6 @@ test-report/
 Thumbs.db
 
 # ESLint
-.eslintcache
 
 # Formatter
 .oxfmtrc.jsonc

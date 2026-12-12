@@ -42,7 +42,7 @@ const BEFORE_FIX = { overlay: 50, content: 40 } as const
 type ZPair = { overlay: number; content: number }
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- TS global augmentation requires `interface`, not `type`
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- TS global augmentation requires `interface`, not `type`
   interface Window {
     __optionClicks?: number
   }

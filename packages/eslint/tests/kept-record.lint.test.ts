@@ -5,27 +5,24 @@
  */
 
 import keptRecordConfig from "@eslint/configs/kept-record.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const RULE = "kept-record/no-raw-storage"
 
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.{ts,tsx}"],
-      languageOptions: { parser: typescriptParser },
     },
     ...keptRecordConfig,
-  ])
+  ]
 }
 
 describe("lint: kept-record/no-raw-storage", () => {

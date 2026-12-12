@@ -68,7 +68,7 @@ function initSourceRole(): void {
         typeof msg === "object" &&
         msg !== null &&
         "type" in msg &&
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        // oxlint-disable-next-line typescript/consistent-type-assertions
         (msg as { type: string }).type === "ytmo:extract-meta"
       ) {
         const data = extractMetadata()
@@ -155,7 +155,7 @@ function handleSongData(payload: SongPayload): void {
   const params = paramsFromSongMeta(songData)
 
   overlayCard.update({
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     ...(songData as Parameters<OverlayCard["update"]>[0]),
     ...params,
   })
@@ -170,12 +170,12 @@ function initDisplayRole(): void {
     if (typeof msg !== "object" || msg === null) return
     if (!("type" in msg)) return
 
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     const m = msg as { type: string; payload?: unknown }
 
     if (m.type === "ytmo:song-data") {
       if (m.payload && typeof m.payload === "object") {
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        // oxlint-disable-next-line typescript/consistent-type-assertions
         handleSongData(m.payload as SongPayload)
       }
       return

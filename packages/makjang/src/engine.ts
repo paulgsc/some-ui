@@ -19,7 +19,7 @@
  *
  * Invariants (full text in docs/makjang/README.md, "Invariants"):
  * - MK1: this module imports only makjang's own schema: no media, no topik
- *   (`no-restricted-imports` in this workspace's eslint.config.js).
+ *   (`no-restricted-imports` in this workspace's oxlint.config.ts).
  * - MK3: `first[c]` is the option first chosen at choice `c`, kept across
  *   restarts and rewinds, and a choice never presented has no entry (the property test in
  *   `__tests__/engine.test.ts`).

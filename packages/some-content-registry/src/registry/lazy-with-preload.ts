@@ -50,7 +50,7 @@ export function lazyWithPreload<K extends string, P = unknown>(
       )
     }
 
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the boundary described above
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- the boundary described above
     return { default: exported as ComponentType<P> }
   }
 

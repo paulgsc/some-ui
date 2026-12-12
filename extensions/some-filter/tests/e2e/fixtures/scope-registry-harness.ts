@@ -62,7 +62,7 @@ function custodyPrimitiveScript(): Promise<string> {
 }
 
 export const test = base.extend<ScopeRegistryFixtures>({
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern
   videoDir: async ({}, use) => {
     const dir = fs.mkdtempSync(
       path.join(os.tmpdir(), "sw-scope-registry-video-")

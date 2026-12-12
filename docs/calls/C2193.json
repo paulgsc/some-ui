@@ -1,0 +1,22 @@
+{
+  "id": "C2193",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/oxlint.config.ts",
+    "some-ui:packages/eslint/src/configs/base.config.ts",
+    "some-ui:packages/eslint/src/configs/theme-protocol.config.ts",
+    "some-ui:extensions/transport/oxlint.config.ts"
+  ],
+  "chose": "Where Oxlint reads a rule differently, the config keeps what ESLint enforced and the code stays as it is. A no-restricted-imports group is a glob in Oxlint, where ESLint matched it as gitignore does (everything under a match included), so each group names its depth: ../** for the parent-relative ban, and pkg plus pkg/** for the router, theme-provider, fetch-kit and transport stage bans. LA16's two lookahead regexes and makjang's MK1 regex become groups with negated entries, since Oxlint's regex has none. Oxlint's no-restricted-imports also reads import(), so www's limits page, which counts the kept reflections through import() and sends nothing, joins LA16's REFLECTION_IMPORTERS. Oxlint's ports report a few shapes ESLint's plugins did not (react/purity on new Date() at render, react/globals on a module-level ??= cache, react/immutability on a module counter, import/no-duplicates on a namespace import beside named ones): each of those 11 sites keeps its code and takes an oxlint-disable naming this call.",
+  "options": [
+    "keep the code, restate each pattern's depth, and disable the new reports with a reason",
+    "rewrite the reported sites (a clock hook for render-time dates, a ref for the module cache and counter)",
+    "turn the four React rules down to warn"
+  ],
+  "gray": "The reported sites passed review under ESLint; whether to rewrite them for Oxlint's reading is a code-shape choice the owner would see in the diff.",
+  "undo": "Rewrite a site and drop its disable; narrow a group back if a pattern should not reach below its match.",
+  "refs": [
+    "#3854"
+  ]
+}

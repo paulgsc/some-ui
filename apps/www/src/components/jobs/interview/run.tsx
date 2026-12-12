@@ -115,13 +115,13 @@ export const InterviewWeekRuntime = ({
   ports,
   children,
 }: InterviewWeekProps): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime, and the week and takes it runs on, are made once per mount, as Rust Rounds' week's are */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime, and the week and takes it runs on, are made once per mount, as Rust Rounds' week's are */
   const [{ run, takes, week }] = useState(() => ({
     run: createInterviewWeek(ports),
     takes: ports.takes,
     week: ports.week.week,
   }))
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => run.attach(), [run])
   const state = useSyncExternalStore(
     run.bundle.subscribe,

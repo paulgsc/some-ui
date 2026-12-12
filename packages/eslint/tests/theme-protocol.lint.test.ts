@@ -1,25 +1,22 @@
 /**
  * Lint-time integration tests for the theme-protocol rules. They are
- * syntactic, so a plain @typescript-eslint/parser with JSX parses the
- * snippets (the filePath must end in .tsx).
+ * syntactic, so Oxlint lints the snippets with no type information (the
+ * filePath must end in .tsx).
  */
 
 import themeProtocolConfig, {
   paletteRatchet,
-  themeProtocolPlugin,
 } from "@eslint/configs/theme-protocol.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
-import type { SnippetCase } from "./helpers/eslint-resolver.js"
+import type { SnippetCase } from "./helpers/oxlint.js"
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   expectSnippet,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TSX_FILE = "src/example.tsx"
 
@@ -27,22 +24,17 @@ const BOUNDARY = "theme-protocol/no-theme-boundary"
 const COLOR = "theme-protocol/no-structural-palette-color"
 const STATUS = "theme-protocol/no-fixed-status-color"
 
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.tsx"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-      },
-      plugins: { "theme-protocol": themeProtocolPlugin },
       rules: {
         [BOUNDARY]: "error",
         [COLOR]: "error",
         [STATUS]: "error",
       },
     },
-  ])
+  ]
 }
 
 // The drift check pinning the rule's inlined class list to the registry lives
@@ -302,10 +294,10 @@ describe("paletteRatchet", () => {
   const code = `const C = () => <div className="text-red-500 bg-slate-900" />`
 
   it("turns off only the rules it names, for only its globs", async () => {
-    const config = defineConfig([
-      makeConfig(),
-      paletteRatchet(["src/example.tsx"], ["status"]),
-    ])
+    const config = [
+      ...makeConfig(),
+      ...paletteRatchet(["src/example.tsx"], ["status"]),
+    ]
     const ratcheted = await lintSnippet(config, code, TSX_FILE)
     expect(ratcheted.some((m) => m.ruleId === STATUS)).toBe(false)
     expect(ratcheted.some((m) => m.ruleId === COLOR)).toBe(true)

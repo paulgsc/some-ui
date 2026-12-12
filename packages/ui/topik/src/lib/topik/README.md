@@ -125,7 +125,7 @@ if (event.type === "HYDRATION_SUCCESS") {
 
 `index.ts` is the barrel the package's components import. Modules inside
 `src/lib/topik` import the leaf module that declares a name instead;
-`eslint.config.js` bans the barrel there and says why.
+`oxlint.config.ts` bans the barrel there and says why.
 
 ### Core Modules (Framework-Agnostic)
 

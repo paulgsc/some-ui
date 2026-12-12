@@ -112,14 +112,14 @@ export function updatePackageJson(
       `${JSON.stringify(updatedPackageJson, null, 2)}\n`
     )
 
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(
       `📦 Updated package.json with build configuration for ${options.packageName}`
     )
     return updatedPackageJson
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.error(`Failed to update package.json: ${message}`)
     throw error
   }

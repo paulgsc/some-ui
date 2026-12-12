@@ -15,7 +15,7 @@
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
-// eslint-disable-next-line no-restricted-imports -- a root script has no path alias into a workspace's source
+// oxlint-disable-next-line no-restricted-imports -- a root script has no path alias into a workspace's source
 import {
   checkContract,
   readAudienceWorkspaces,

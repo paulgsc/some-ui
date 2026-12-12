@@ -1,5 +1,5 @@
-import type { Rule } from "eslint"
 import type * as ESTree from "estree"
+import type { Rule } from "./rule-api.js"
 
 /**
  * MIC7 (#2377): every way a take ends is said once, in the kit's table

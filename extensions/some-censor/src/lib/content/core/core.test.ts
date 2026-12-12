@@ -35,7 +35,7 @@ import { STANDARD_RULES } from "./state"
 
 // SessionId is a branded number minted by the shell; the reducer only ever
 // carries one, so a literal is enough here.
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+// oxlint-disable-next-line typescript/consistent-type-assertions
 const session = (n: number): SessionId => n as unknown as SessionId
 
 function observation(

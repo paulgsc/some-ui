@@ -7,7 +7,7 @@ import { notFound } from "@tanstack/react-router"
 //
 //   A3  public UI links to a gated route only behind `hasAudience(...)`
 //       (packages/some-vite-config/AUDIENCES.md)
-// eslint-disable-next-line import/no-unresolved -- vite virtual module, see above
+// vite virtual module, see above
 import { hasAudience, profile } from "virtual:build-profile"
 
 /**

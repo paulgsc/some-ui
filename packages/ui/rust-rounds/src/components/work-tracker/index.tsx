@@ -302,7 +302,7 @@ export const WeekTimeChart = ({
     const known = ports.spansOf(week.id)
     return weekTime(week, known.phone, known.home, known.refused)
     // `revision` changes whenever what `spansOf` answers may have.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [ports, week, revision])
   const [table, setTable] = useState(false)
   const longest = Math.max(1, ...time.tickets.map((each) => each.seconds))

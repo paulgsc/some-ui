@@ -174,7 +174,7 @@ const StepActSchema = z.discriminatedUnion("via", [
       .string()
       .min(1)
       .max(MAX_REPLY_BODY)
-      // eslint-disable-next-line no-control-regex -- tabs and line breaks (LF or CRLF) only, as a mail body holds them
+      // oxlint-disable-next-line no-control-regex -- tabs and line breaks (LF or CRLF) only, as a mail body holds them
       .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+$/u),
   }),
 ])

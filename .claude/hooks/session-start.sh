@@ -11,8 +11,8 @@ pnpm install
 
 # Build every workspace package's dist/ output so lint/typecheck can resolve
 # `@some-ui/shared`, `@some-ui/react-hooks`, etc. via their
-# package.json main/exports instead of hitting import/no-unresolved or
-# TS2307 on a cold checkout.
+# package.json main/exports instead of hitting TS2307 (or, in the
+# type-aware lint, unresolved types) on a cold checkout.
 #
 # - `build:unsafe` instead of `build`: the latter wraps turbo in
 #   scripts/with-limits.sh, which shells out to `systemd-run --user --scope`

@@ -111,7 +111,7 @@ async function downloadBinary() {
   const asset = `typst-${triple}.tar.xz`
   const url = `https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/${asset}`
 
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(`[resume] fetching typst ${TYPST_VERSION} (${triple})...`)
   const archiveBytes = await download(url)
 

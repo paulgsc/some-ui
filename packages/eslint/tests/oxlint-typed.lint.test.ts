@@ -1,22 +1,21 @@
 /**
- * Runs the real `oxlint --type-aware` with the root `.oxlintrc.json` over a
+ * Runs the real `oxlint --type-aware` with the kit's typed blocks over a
  * throwaway tree, so its overrides are tested as Oxlint reads them: globs
- * rooted at the config file, a later override replacing an earlier one.
+ * rooted at the config file, a later override replacing an earlier one, and
+ * apps/www's own config (its exhaustive switch) found for the files under it.
  */
 
 import { spawnSync } from "node:child_process"
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import typedConfig, {
+  exhaustiveSwitchConfig,
+} from "@eslint/configs/typed.config.js"
+import { defineConfig } from "@eslint/define-config.js"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import { PACKAGE_ROOT } from "./helpers/eslint-resolver.js"
+import { PACKAGE_ROOT } from "./helpers/oxlint.js"
 
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, "../..")
 const BIN = path.join(REPO_ROOT, "node_modules/.bin")
@@ -72,9 +71,14 @@ function rulesAt(file: string): ReadonlyArray<string> {
 
 beforeAll(() => {
   root = mkdtempSync(path.join(os.tmpdir(), "oxlint-typed-"))
-  copyFileSync(
-    path.join(REPO_ROOT, ".oxlintrc.json"),
-    path.join(root, ".oxlintrc.json")
+  writeFileSync(
+    path.join(root, ".oxlintrc.json"),
+    JSON.stringify(defineConfig(typedConfig))
+  )
+  mkdirSync(path.join(root, "apps/www"), { recursive: true })
+  writeFileSync(
+    path.join(root, "apps/www/.oxlintrc.json"),
+    JSON.stringify(defineConfig(typedConfig, exhaustiveSwitchConfig))
   )
   writeFileSync(
     path.join(root, "tsconfig.json"),

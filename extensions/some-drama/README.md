@@ -74,14 +74,14 @@ its cross-file dependencies carry their `Counted by` lines).
   `timeupdate` / `progress` listener the rule below cannot see (a timer
   reached through a parameter or a helper, an event name built at run time).
   A timer moved into the scope from elsewhere counts: it appears as an added
-  line. So does a hunk to `eslint.config.js` that turns `no-playback-polling`
+  line. So does a hunk to `oxlint.config.ts` that turns `no-playback-polling`
   off, narrows its `files` or widens its `ignores`.
 - _Scope:_ `extensions/some-drama/src/`, except `src/components/` (the card's
   own timers, held by L1 in `extensions/common/GOOD_CITIZEN.md` and the tests
   above) and `__tests__/`.
 - _Why not enforced:_ the names are a lint rule.
   `extension-charter/no-playback-polling`, on in this workspace's
-  `eslint.config.js` for exactly this scope, fails the global `setInterval`
+  `oxlint.config.ts` for exactly this scope, fails the global `setInterval`
   (called or taken as a value, through `globalThis` or destructured), a call
   to `.interval(` or `.loop(`, `alarms` on the global `browser` or `chrome`,
   and the `timeupdate` / `progress` event names (as values, or as `on…`
@@ -117,13 +117,13 @@ its cross-file dependencies carry their `Counted by` lines).
   - deletes, renames or bypasses the `livePublisher(` call in
     `publishLivePlayback`'s definition (a direct `broadcast` of a fresh
     `requestSourceReport()`, say);
-  - or, in `eslint.config.js`, turns `message-sent-only-through` off,
+  - or, in `oxlint.config.ts`, turns `message-sent-only-through` off,
     narrows its `files`, or changes its `type` or `through` option.
 - _Scope:_ `extensions/some-drama/src/`, except `__tests__/`.
 - _Why not enforced:_ the decision itself — send only when the last report
   sent no longer predicts the new one — is tested (table above). The literal
   is a lint rule: `extension-charter/message-sent-only-through`, configured
-  in this workspace's `eslint.config.js` with `LIVE_PLAYBACK` and
+  in this workspace's `oxlint.config.ts` with `LIVE_PLAYBACK` and
   `livePublisher`, fails the string as a value anywhere in `src/` but inside
   the arguments of a `livePublisher(` call, any call of that name (a type
   position, a comparison, a `case` label and an object key pass). What stays
@@ -297,7 +297,7 @@ fails when the sheet would contain a utility no class string uses.
 
 ```bash
 pnpm --filter @some-extension/drama build   # → dist/
-pnpm --filter @some-extension/drama lint    # eslint + tsc
+pnpm --filter @some-extension/drama lint    # oxlint + tsc
 pnpm --filter @some-extension/drama test    # vitest
 ```
 

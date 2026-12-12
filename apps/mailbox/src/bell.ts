@@ -4,7 +4,7 @@
  * hibernation API.
  */
 
-// eslint-disable-next-line import/no-unresolved -- workerd's built-in module: wrangler's bundle keeps it, and @cloudflare/workers-types declares it
+// workerd's built-in module: wrangler's bundle keeps it, and @cloudflare/workers-types declares it
 import { DurableObject } from "cloudflare:workers"
 
 import { admit, ringAll } from "./listeners"

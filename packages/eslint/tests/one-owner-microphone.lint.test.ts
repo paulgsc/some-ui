@@ -10,10 +10,8 @@ import path from "node:path"
 import oneOwnerConfig, {
   takeEndingLeads,
 } from "@eslint/configs/one-owner.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
-import globals from "globals"
+import type { Preset } from "@eslint/define-config.js"
+import { parseSync } from "oxc-parser"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -21,7 +19,8 @@ import {
   expectNoMessageForRule,
   lintSnippet,
   PACKAGE_ROOT,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
+import type { LintMessage } from "./helpers/oxlint.js"
 
 const MIC = "one-owner/no-local-microphone"
 const FAKE = "one-owner/no-hand-written-microphone"
@@ -36,24 +35,19 @@ const KIT_FILE = "fixtures/packages/voice-capture/src/lib/take-kit.ts"
  * browser globals the base config declares, so `MediaRecorder` resolves to
  * a declared global as it does in a workspace.
  */
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.{ts,tsx}"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-        globals: globals.browser,
-      },
     },
     ...oneOwnerConfig,
-  ])
+  ]
 }
 
 async function lint(
   code: string,
   file = "src/lib/screen.ts"
-): Promise<Array<Linter.LintMessage>> {
+): Promise<Array<LintMessage>> {
   return lintSnippet(makeConfig(), code, file)
 }
 
@@ -568,7 +562,7 @@ describe("lint: one-owner/no-local-take-words", () => {
 
 /** The string values of the object literal `name` is bound to in `file`. */
 function tableStrings(file: string, name: string): Array<string> {
-  const program = typescriptParser.parse(readFileSync(file, "utf8"))
+  const { program } = parseSync(file, readFileSync(file, "utf8"))
   const found: Array<string> = []
   const visit = (node: unknown, inTable: boolean): void => {
     if (typeof node !== "object" || node === null) return

@@ -96,7 +96,7 @@ export type KeptBite = {
 
 /** `text` as one line home keeps: control characters gone, at most 500. */
 export function line(text: string): string {
-  // eslint-disable-next-line no-control-regex -- control characters are exactly what home refuses in a line
+  // oxlint-disable-next-line no-control-regex -- control characters are exactly what home refuses in a line
   return [...text.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")]
     .slice(0, MAX_LINE_CHARS)
     .join("")

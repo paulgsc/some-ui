@@ -45,5 +45,5 @@ if (Array.isArray(manifest.host_permissions)) {
 
 writeFileSync(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`)
 
-/* eslint-disable-next-line no-console */
+/* oxlint-disable-next-line no-console */
 console.log("[BOYO] dist/manifest.json patched for E2E testing (file:// added)")

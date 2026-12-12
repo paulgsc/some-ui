@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 export const noZindexEscalation: Rule.RuleModule = {
   meta: {

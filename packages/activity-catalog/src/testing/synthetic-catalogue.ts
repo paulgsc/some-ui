@@ -111,7 +111,7 @@ function pick<T>(source: ReadonlyArray<T>, index: number, fallback: T): T {
  */
 function syntheticId(index: number): ActivityId {
   const id = `synthetic-${index}`
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see above
   return id as ActivityId
 }
 

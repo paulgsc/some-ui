@@ -1,0 +1,20 @@
+{
+  "id": "C2197",
+  "made": "2026-12-12",
+  "by": "claude",
+  "moves": "C2166",
+  "paths": [
+    "some-ui:pnpm-workspace.yaml",
+    "some-ui:scripts/check-catalog-drift.mjs"
+  ],
+  "chose": "With typescript-eslint gone, the typescript6 named catalog goes, and check-catalog-drift again accepts only `catalog:`. The one ESLint plugin the kit still runs, as an Oxlint JS plugin, has its eslint peer marked optional (packageExtensions), so nothing installs ESLint for it; the eslint left in the lockfile is web-ext's, inside addons-linter, Mozilla's validator.",
+  "options": [
+    "drop the catalog and mark the plugin's peer optional",
+    "keep the named-catalog allowance for a later use"
+  ],
+  "gray": "C2166 said this would go with ESLint; the open part is whether the allowance stays for the future.",
+  "undo": "Add a named catalog and restore check-catalog-drift's catalog:<name> allowance.",
+  "refs": [
+    "#3854"
+  ]
+}

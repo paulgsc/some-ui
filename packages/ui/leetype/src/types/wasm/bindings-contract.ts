@@ -26,7 +26,7 @@ import type { TypingGameWasm, WasmModule } from "@leetype/types/leetype"
  * tsconfig maps the bare specifier to the stub next door; `typeof import`
  * because two assertions reflect over the whole export set.
  */
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- reflecting over the module's export set requires the whole module type; a named import cannot express "everything the crate exports"
+// oxlint-disable-next-line typescript/consistent-type-imports -- reflecting over the module's export set requires the whole module type; a named import cannot express "everything the crate exports"
 type Generated = typeof import("@some-ui/leetype-wasm/dist/leetype_wasm")
 
 /** The generated `TypingGame` as an instance, which is what we wrap. */

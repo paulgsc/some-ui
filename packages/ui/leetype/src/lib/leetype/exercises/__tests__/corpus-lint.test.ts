@@ -533,7 +533,7 @@ describe("lintRoundCorpus — the round-shaped corpus lint (R5)", () => {
   describe("citation resolution (Rem. 7.1)", () => {
     it("fails when a diff-set member's propositionId does not resolve against the register", () => {
       // Not "CW-Pn"-shaped, so check-proposition-citations.ts ignores it.
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- deliberately injecting a value PropositionId's own type rules out, to prove checkCitations' runtime dangling-citation check fires even though DiffSetMember's compile-time type would normally prevent this.
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- deliberately injecting a value PropositionId's own type rules out, to prove checkCitations' runtime dangling-citation check fires even though DiffSetMember's compile-time type would normally prevent this.
       const badId = "not-a-real-proposition-id" as PropositionId
       const diffSet: DiffSet = [
         member("a", { propositionId: badId, admissible: true }),

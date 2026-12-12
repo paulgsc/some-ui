@@ -47,7 +47,7 @@ async function readBundle(
   sessionId: string
 ): Promise<MinimalBundle | undefined> {
   const raw: unknown = await sw.evaluate((key) => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     return chrome.storage.local
       .get(key)
       .then((store: Record<string, unknown>) => store[key])
@@ -62,7 +62,7 @@ function indexStorageKey(sessionId: string): string {
 
 async function isIndexed(sw: Worker, sessionId: string): Promise<boolean> {
   const raw: unknown = await sw.evaluate((key) => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     return chrome.storage.local
       .get(key)
       .then((store: Record<string, unknown>) => store[key])
@@ -305,14 +305,14 @@ test.describe("debug.html — contrast health for a session that never entered a
 /** tab-state.ts's STATE_CYCLE, driven through the real message path — mirrors issue-1341-sfrc2-foreground-repair.spec.ts's own "auto -> off" usage. */
 async function cycleTabState(sw: Worker, tabId: number): Promise<void> {
   await sw.evaluate(async (id) => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     await chrome.tabs.sendMessage(id, { type: "CYCLE_TAB_STATE" })
   }, tabId)
 }
 
 async function findTabId(sw: Worker, urlSubstring: string): Promise<number> {
   return sw.evaluate(async (needle) => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     const tabs = await chrome.tabs.query({})
     const t = tabs.find((tab) => tab.url?.includes(needle))
     if (t?.id === undefined) throw new Error(`no tab matching "${needle}"`)

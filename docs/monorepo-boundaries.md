@@ -305,7 +305,7 @@ owner. Outside it, `one-owner/no-local-microphone`,
 (MIC7, #2377) flag the other ways in that ordinary code takes: opening the
 browser's microphone, running a take of its own, a microphone written by hand
 in a test, and a copy of how a take ended. Each exemption is an
-`eslint-disable` that says why; code written to get past them (`Reflect.get`,
+`oxlint-disable` that says why; code written to get past them (`Reflect.get`,
 an alias of a namespace or of `vi`) is out of their scope.
 
 ## A port translates: the foreign boundary
@@ -469,8 +469,8 @@ one that does nothing says why that is right:
 >   `catch-guard/require-ignored-reason` off, narrows it, or disables it on a
 >   line, in `packages/eslint/src/rules/require-ignored-reason.ts`,
 >   `packages/eslint/src/configs/catch-guard.config.ts`, the presets in
->   `packages/eslint/src/index.ts`, or a workspace's `eslint.config.js`.
-> - _Scope:_ every workspace whose `eslint.config.js` spreads an eslint-kit
+>   `packages/eslint/src/index.ts`, or a workspace's `oxlint.config.ts`.
+> - _Scope:_ every workspace whose `oxlint.config.ts` spreads an eslint-kit
 >   preset, outside tests (`*.test.*`, `*.spec.*`, `__tests__/`, `tests/`,
 >   `e2e/`) and the paths a preset ignores (`public/`, `dist/`).
 > - _Why not enforced:_ that the line exists is a lint rule

@@ -1,8 +1,7 @@
 /**
- * Config wiring tests for react.config.ts, via calculateConfigForFile: every
- * rule resolves to the right severity in the merged flat config. Catches a
- * plugin registered under the wrong key (import-x as "import", or every
- * import/* rule is silently absent), a dropped `extends`, the
+ * Config wiring tests for react.config.ts, via calculateConfig: every rule
+ * resolves to the right severity for a file, as Oxlint folds its overrides.
+ * Catches a rule under the wrong plugin name, a dropped recommended set, the
  * exhaustive-deps escalation to error reverting, and the jsx-a11y "off"
  * overrides not applying.
  */
@@ -17,7 +16,7 @@ import {
   expectOff,
   expectWarn,
   LINT_FIXTURES,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TSX = path.join(LINT_FIXTURES, "src/Component.tsx")
 const TS = path.join(LINT_FIXTURES, "src/service.ts")
@@ -29,14 +28,15 @@ describe("react.config — rule severities for .tsx files", () => {
   const rulesPromise = calculateConfig(reactConfig, TSX)
 
   it.each<readonly [string, keyof typeof EXPECT]>([
-    ["import/no-unresolved", "error"],
+    // Not carried (C2192): tsc reports an unresolved import in TypeScript.
+    ["import/no-unresolved", "off"],
     ["import/no-cycle", "error"],
     // tsc reports both in TypeScript; .js keeps them (glob targeting, below).
     ["import/named", "off"],
     ["import/export", "off"],
     ["import/no-anonymous-default-export", "error"],
     ["import/no-duplicates", "error"],
-    ["import/no-extraneous-dependencies", "error"],
+    ["deps/no-extraneous-dependencies", "error"],
     ["react/function-component-definition", "error"],
     ["react/no-unstable-nested-components", "error"],
     ["react/self-closing-comp", "error"],
@@ -49,8 +49,8 @@ describe("react.config — rule severities for .tsx files", () => {
     ["react/prop-types", "off"],
     ["react/jsx-no-target-blank", "off"],
     // Escalated from the plugin's default warn.
-    ["react-hooks/exhaustive-deps", "error"],
-    ["react-hooks/rules-of-hooks", "error"],
+    ["react/exhaustive-deps", "error"],
+    ["react/rules-of-hooks", "error"],
     ["effect-guard/no-latest-ref-effect", "error"],
     ["react-you-might-not-need-an-effect/no-derived-state", "error"],
     ["react-you-might-not-need-an-effect/no-chain-state-updates", "error"],
@@ -66,7 +66,7 @@ describe("react.config — rule severities for .tsx files", () => {
     ["jsx-a11y/heading-has-content", "off"],
     ["jsx-a11y/anchor-has-content", "off"],
     // The React import selectors are this config's own.
-    ["no-restricted-syntax", "error"],
+    ["restricted/syntax", "error"],
   ])('"%s" is %s', async (rule, severity) => {
     EXPECT[severity](await rulesPromise, rule, ".tsx file")
   })
@@ -92,13 +92,13 @@ describe("react.config — rule severities for .tsx files", () => {
 describe("react.config — glob targeting", () => {
   it("react rules apply to .ts files (glob includes ts)", async () => {
     const rules = await calculateConfig(reactConfig, TS)
-    expectError(rules, "react-hooks/exhaustive-deps", ".ts file")
+    expectError(rules, "react/exhaustive-deps", ".ts file")
     expectError(rules, "react/function-component-definition", ".ts file")
   })
 
   it("react rules apply to .js files (glob includes js)", async () => {
     const rules = await calculateConfig(reactConfig, JS)
-    expectError(rules, "react-hooks/exhaustive-deps", ".js file")
+    expectError(rules, "react/exhaustive-deps", ".js file")
     expectError(rules, "import/no-duplicates", ".js file")
     expectError(rules, "import/named", ".js file")
     expectError(rules, "import/export", ".js file")

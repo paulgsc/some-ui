@@ -3,11 +3,11 @@
 import "./popup.css"
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+// oxlint-disable-next-line typescript/consistent-type-assertions
 const toggleEl = document.getElementById("toggle-enabled") as HTMLInputElement
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+// oxlint-disable-next-line typescript/consistent-type-assertions
 const statusDot = document.getElementById("status-dot") as HTMLDivElement
-// eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+// oxlint-disable-next-line typescript/consistent-type-assertions
 const statusText = document.getElementById("status-text") as HTMLSpanElement
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -18,7 +18,7 @@ function setStatus(active: boolean, label?: string): void {
     label ?? (active ? "Overlay active" : "Overlay hidden")
 }
 
-/* eslint-disable no-restricted-globals */
+/* oxlint-disable no-restricted-globals */
 function sendToContentScript(msg: object): Promise<unknown> {
   return new Promise((resolve) => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -37,11 +37,11 @@ function sendToContentScript(msg: object): Promise<unknown> {
     })
   })
 }
-/* eslint-enable no-restricted-globals */
+/* oxlint-enable no-restricted-globals */
 
 // ── Init: query current state from content script ─────────────────────────────
 async function init(): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
   const res = (await sendToContentScript({ type: "ytmo:get-state" })) as any
 
   if (res?.error) {
@@ -62,12 +62,12 @@ async function init(): Promise<void> {
 toggleEl.addEventListener("change", async () => {
   const enabled = toggleEl.checked
   setStatus(false, "Updating…")
-  /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any */
+  /* oxlint-disable typescript/consistent-type-assertions, typescript/no-explicit-any */
   const res = (await sendToContentScript({
     type: "ytmo:set-enabled",
     payload: enabled,
   })) as any
-  /* eslint-enable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any */
+  /* oxlint-enable typescript/consistent-type-assertions, typescript/no-explicit-any */
 
   if (res?.error) {
     setStatus(false, "Error — reload tab")

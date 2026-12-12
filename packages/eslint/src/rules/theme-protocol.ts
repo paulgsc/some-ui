@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 /**
  * The two rules in this file enforce the theme protocol described in
@@ -20,7 +20,7 @@ import type { Rule } from "eslint"
  */
 
 // ESTree shapes aren't modeled precisely by @types/eslint's Node union.
-/* eslint-disable @typescript-eslint/no-explicit-any -- see comment above */
+/* oxlint-disable typescript/no-explicit-any -- see comment above */
 
 const DEFAULT_ATTRIBUTE_NAMES = ["className", "class"]
 const DEFAULT_CALLEE_NAMES = [
@@ -354,7 +354,7 @@ export const noStructuralPaletteColor: Rule.RuleModule = classTokenRule(
     schema: [SHARED_SCHEMA],
     messages: {
       structural:
-        '"{{token}}" is a fixed palette color in a structural role, so it cannot follow the active theme. Use a semantic token ({{suggestion}}). If this color is genuinely content-semantic rather than substrate — a chart series, a syntax category, a brand identity — keep it and add an eslint-disable-next-line with the reason.',
+        '"{{token}}" is a fixed palette color in a structural role, so it cannot follow the active theme. Use a semantic token ({{suggestion}}). If this color is genuinely content-semantic rather than substrate — a chart series, a syntax category, a brand identity — keep it and add an oxlint-disable-next-line with the reason.',
     },
   },
   (token) => {
@@ -430,7 +430,7 @@ export const noFixedStatusColor: Rule.RuleModule = classTokenRule(
     schema: [SHARED_SCHEMA],
     messages: {
       status:
-        '"{{token}}" paints a state with a fixed hue, so it cannot follow the active theme. Use the {{role}} token (text-{{role}}, bg-{{role}}/10, …), or diff-add / diff-remove for the lines of a diff. If the hue is content rather than state, such as a category or a chart series, keep it and add an eslint-disable-next-line with the reason.',
+        '"{{token}}" paints a state with a fixed hue, so it cannot follow the active theme. Use the {{role}} token (text-{{role}}, bg-{{role}}/10, …), or diff-add / diff-remove for the lines of a diff. If the hue is content rather than state, such as a category or a chart series, keep it and add an oxlint-disable-next-line with the reason.',
     },
   },
   (token) => {

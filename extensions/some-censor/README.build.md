@@ -12,7 +12,7 @@ from this source archive on a clean machine using only public package registries
 │   ├── docs/            # AMO reviewer gateway and compliance notes
 │   └── some-censor/          # this extension (source + README.build.md)
 ├── packages/
-│   ├── eslint/          # shared ESLint config (workspace devDep)
+│   ├── eslint/          # shared Oxlint config kit (workspace devDep)
 │   └── tsconfig/        # shared TypeScript config (workspace devDep)
 ├── package.json         # root workspace manifest
 ├── pnpm-workspace.yaml  # monorepo workspace layout

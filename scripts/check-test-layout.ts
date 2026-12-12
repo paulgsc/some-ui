@@ -25,15 +25,15 @@ const violations = findTestLayoutViolations(worktreeFiles(repoRoot()))
 
 if (violations.length > 0) {
   for (const violation of violations) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.error(`[test-layout] ${describeTestLayoutViolation(violation)}`)
   }
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(
     `[test-layout] ${violations.length} violation(s). See CLAUDE.md "Test layout".`
   )
   process.exitCode = 1
 } else {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log("[test-layout] ok")
 }

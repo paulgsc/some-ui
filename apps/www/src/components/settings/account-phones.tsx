@@ -165,9 +165,9 @@ export const AccountPhones = ({
   /** Makes the runtime; called once per mount. */
   make: () => Phones
 }): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount */
   const [phones] = useState(make)
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => {
     phones.read()
   }, [phones])

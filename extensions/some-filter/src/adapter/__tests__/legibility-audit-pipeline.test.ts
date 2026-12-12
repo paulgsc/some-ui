@@ -4,6 +4,7 @@ import {
   type FireOutcome,
 } from "@filter/adapter/document-scope"
 import { REPAIR_ATTR } from "@filter/adapter/foreground-repair"
+// oxlint-disable-next-line import/no-duplicates -- a namespace import cannot merge with the named one below; Oxlint's port reports the pair, import-x did not (C2193)
 import * as legibilityAudit from "@filter/adapter/legibility-audit"
 import {
   LEGIBILITY_ATTR,

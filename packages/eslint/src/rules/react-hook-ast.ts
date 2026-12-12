@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union */
+/* oxlint-disable typescript/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union */
 
 type Node = any
 

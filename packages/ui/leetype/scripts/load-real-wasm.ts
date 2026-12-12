@@ -33,7 +33,7 @@ export function loadRealWasm(): Promise<WasmModule> {
     const bytes = readFileSync(wasmPath)
     // The subpath (see the module doc comment). Its static type is the
     // stub's, not the real target's, so only `as` can carry it.
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- see above
     const mod = (await import("@some-ui/leetype-wasm/dist/leetype_wasm")) as {
       default: WasmInit
     } & WasmModule

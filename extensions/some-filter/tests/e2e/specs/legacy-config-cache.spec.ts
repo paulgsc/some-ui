@@ -30,13 +30,13 @@ test("a tab left in auto still picks up the user's chosen legacy style on keyboa
     // could race this one. Wait for the default write, then overwrite it.
     const deadline = Date.now() + 3_000
     while (Date.now() < deadline) {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       const { legacyStyle } = await chrome.storage.local.get(["legacyStyle"])
       if (legacyStyle !== undefined) break
       await new Promise((resolve) => setTimeout(resolve, 20))
     }
 
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     await chrome.storage.local.set({
       legacyStyle: "dim",
       filterConfig: {
@@ -66,7 +66,7 @@ test("a tab left in auto still picks up the user's chosen legacy style on keyboa
   // Keyboard cycle: auto -> off -> legacy via CYCLE_TAB_STATE, which carries
   // no config.
   const target = await sw.evaluate(async () => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     const tabs = await chrome.tabs.query({})
     const t = tabs.find((tab) => tab.url?.includes("transparent-page.html"))
     if (t?.id === undefined) throw new Error("no matching tab")
@@ -75,7 +75,7 @@ test("a tab left in auto still picks up the user's chosen legacy style on keyboa
 
   for (let i = 0; i < 2; i++) {
     await sw.evaluate(async (tabId) => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       await chrome.tabs.sendMessage(tabId, { type: "CYCLE_TAB_STATE" })
     }, target)
     await page.waitForTimeout(150)

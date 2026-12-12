@@ -5,33 +5,25 @@
  *
  */
 
-import { ownerGuardPlugin } from "@eslint/configs/owner-guard.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TSX_FILE = "src/example.tsx"
 const RULE = "owner-guard/no-mount-snapshot"
 
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.tsx"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-      },
-      plugins: { "owner-guard": ownerGuardPlugin },
       rules: { [RULE]: "error" },
     },
-  ])
+  ]
 }
 
 describe("lint: owner-guard/no-mount-snapshot", () => {

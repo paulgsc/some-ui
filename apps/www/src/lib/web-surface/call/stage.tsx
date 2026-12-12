@@ -148,7 +148,7 @@ const Refs = ({ refs }: { refs: ReadonlyArray<CallRef> }): JSX.Element => (
   <p className="flex flex-wrap gap-x-[1em] text-[0.8em]">
     {refs.map((r, i) => (
       // A ref may repeat; its place is its key.
-      // eslint-disable-next-line react/no-array-index-key
+      // oxlint-disable-next-line react/no-array-index-key
       <Ref key={i} of={r} />
     ))}
   </p>
@@ -323,7 +323,7 @@ const Screen = ({
               <ul className="list-disc pl-[1.2em]">
                 {view.item.next.slice(from, to).map((step, i) => (
                   // A step may repeat; its place is its key.
-                  // eslint-disable-next-line react/no-array-index-key
+                  // oxlint-disable-next-line react/no-array-index-key
                   <li key={from + i}>{step}</li>
                 ))}
               </ul>
@@ -506,7 +506,7 @@ export const CallStagePage = ({
               {shown.problems.length > 0 && (
                 <ul className="font-mono text-xs">
                   {shown.problems.map((problem, i) => (
-                    // eslint-disable-next-line react/no-array-index-key
+                    // oxlint-disable-next-line react/no-array-index-key
                     <li key={i}>{problem}</li>
                   ))}
                 </ul>

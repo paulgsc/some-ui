@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 // A relative import on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   ASSETS_RULE_FILE,
   debtKeysIn,
@@ -23,7 +23,7 @@ import {
   findAssetViolations,
   findStaleExemptions,
 } from "../packages/eslint/src/assets.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   gitOrNull,
   readBlobs,

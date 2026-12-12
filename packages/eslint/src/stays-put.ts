@@ -18,13 +18,8 @@ import type { JSXAttributeItem, JSXOpeningElement, Node } from "oxc-parser"
 
 import { phoneSources } from "./phone-sources.ts"
 import type { CountedCheck, CountViolation } from "./site-count.ts"
-import {
-  findCountViolations,
-  forEachChild,
-  parseSource,
-  stringText,
-  unwrap,
-} from "./site-count.ts"
+import { findCountViolations } from "./site-count.ts"
+import { forEachChild, parseSource, stringText, unwrap } from "./syntax.ts"
 
 const ALLOWLIST_FILE = "scripts/notices.allowlist"
 

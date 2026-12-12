@@ -20,7 +20,7 @@ export function useSessionStop(sessionId: string): {
   const [{ stops, hold }] = useState(() => {
     const held = holdable(orchestratorPlayback)
     return {
-      // eslint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount; LivePlayer is keyed by session id
+      // oxlint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount; LivePlayer is keyed by session id
       stops: createStopRuntime(sessionId, held.playback),
       hold: held.hold,
     }

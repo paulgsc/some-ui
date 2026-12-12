@@ -48,7 +48,7 @@ function makeSetting<K extends SettingKey>(key: K): HomeSwitches<K> {
 function useSetting<K extends SettingKey>(
   key: K
 ): readonly [HomeSwitches<K>, SwitchesState<K>] {
-  // eslint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount, keyed by setting
+  // oxlint-disable-next-line owner-guard/no-mount-snapshot -- a runtime made once per mount, keyed by setting
   const [runtime] = useState(() => makeSetting(key))
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   useEffect(() => {

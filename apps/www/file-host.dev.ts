@@ -80,7 +80,7 @@ const nodeProbe: Probe = {
   },
 }
 
-// eslint-disable-next-line one-owner/no-local-primitive -- lets arrays through, and the open U3 branch (#2111) edits this file (#2112)
+// oxlint-disable-next-line one-owner/no-local-primitive -- lets arrays through, and the open U3 branch (#2111) edits this file (#2112)
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null
 
@@ -140,7 +140,7 @@ export function fileHostDevPlugin(current: FileHostTarget): Plugin {
     name: "file-host-dev-target",
     apply: "serve",
     configureServer(server): void {
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.info(`[www] file_host: ${describeTarget(current)}`)
       if (process.env.FILE_HOST_PROXY_TARGET) return
       const dir = dirname(devPortFile())
@@ -155,7 +155,7 @@ export function fileHostDevPlugin(current: FileHostTarget): Plugin {
         timer = setTimeout(() => {
           const next = resolveFileHostTarget()
           if (next.target === current.target) return
-          // eslint-disable-next-line no-console
+          // oxlint-disable-next-line no-console
           console.info(`[www] file_host moved: ${describeTarget(next)}`)
           void server.restart()
         }, 300)

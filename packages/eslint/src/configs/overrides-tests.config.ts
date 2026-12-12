@@ -1,6 +1,6 @@
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 
-export default defineConfig([
+const overridesTestsConfig: Preset = [
   {
     files: [
       "**/tests/**/*.{ts,tsx,cts,mts}",
@@ -21,7 +21,9 @@ export default defineConfig([
     // takes for React's `use` hook. Nothing under e2e is React.
     files: ["**/tests/e2e/**/*.{ts,tsx,cts,mts}"],
     rules: {
-      "react-hooks/rules-of-hooks": "off",
+      "react/rules-of-hooks": "off",
     },
   },
-])
+]
+
+export default overridesTestsConfig

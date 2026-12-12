@@ -110,8 +110,8 @@ is a regression, not debt. Each falsifier covers deletions and moves as well as 
   it fails on any such call the probe URL reaches, audience changes included (checked by
   mutation); but it takes one path per route; a call behind a branch on a search
   param or a param value it does not set goes through. A lint rule would need the imported
-  package's audience, which lives in another file's manifest, and `eslint --cache` re-uses a
-  file's verdict until that file changes. Types cannot see it: stubs are invisible to `tsc`
+  package's audience, which lives in another file's manifest, and a lint rule reads one
+  file at a time. Types cannot see it: stubs are invisible to `tsc`
   by design.
 
 **A2: A contract entry carries no implementation.**
@@ -172,7 +172,7 @@ inside such a file.
   every public page in a `pages` build to see its links would be an open-ended state space
   for the cost of one link to not-found. `tsc` accepts the link on purpose (the route tree is
   the same in every profile), and a lint rule would need the route tree, another file (the
-  `eslint --cache` problem again).
+  one-file-at-a-time problem again).
 
 **A4: A door hands out a gated workspace only behind its guard.**
 
@@ -196,7 +196,7 @@ inside such a file.
   `web`; or a hunk to `apps/www/vite.config.ts` that drops `import.meta.env.VITE_PAGES_SITE` from
   the `define`, or that changes what sets it to `"true"` (`isPagesSiteBuild`, or what it reads:
   `isPagesBuild`, `isFitHarnessBuild`, `isStageBuild`) so that a build other than the public
-  site's gets it, or the public site's does not; or a hunk to `apps/www/eslint.config.js` that
+  site's gets it, or the public site's does not; or a hunk to `apps/www/oxlint.config.ts` that
   edits `DOOR_PATTERN`, drops it from a block, adds a block setting `no-restricted-imports` for `src/` files without it, turns that
   rule off for some, or changes a block's `files` or `ignores` so a `src/` file is in no block
   that carries it; or one that adds a door to `doors` without a pattern of its own.
@@ -217,7 +217,7 @@ inside such a file.
   rule) reach the `mobile` output. Neither sees a new export the test does not name until
   something in the APK binds it. Which branch an `import()` sits in is control flow, beyond a
   lint rule's reach for the same reasons as A3. The deep-import half is a lint rule: `www`'s
-  `eslint.config.js` restricts `@/lib/web-surface/*` (`DOOR_PATTERN`) in every block that sets
+  `oxlint.config.ts` restricts `@/lib/web-surface/*` (`DOOR_PATTERN`) in every block that sets
   `no-restricted-imports` for `src/`, tests included. Outside that rule, and so the falsifier's:
   a dynamic `import()` below the index, a relative path into the door, and files outside `src/`
   (the ui-fit pages under `tests/`).

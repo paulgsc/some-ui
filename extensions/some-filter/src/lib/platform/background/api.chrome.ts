@@ -16,5 +16,5 @@
  */
 export const ext: typeof browser =
   // SAFETY: `chrome` implements the API surface we use in Chromium MV3 contexts.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   globalThis.chrome as unknown as typeof browser

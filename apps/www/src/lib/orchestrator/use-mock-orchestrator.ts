@@ -76,6 +76,6 @@ export function useMockOrchestrator({
       stopTicking()
       _setConnectionStatus(false, false)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- store setters are stable; re-running per stream_id/tickIntervalMs is intentional
+    // oxlint-disable-next-line react/exhaustive-deps -- store setters are stable; re-running per stream_id/tickIntervalMs is intentional
   }, [stream_id, tickIntervalMs])
 }

@@ -5,23 +5,17 @@
 
 import catchGuardConfig from "@eslint/configs/catch-guard.config.js"
 import { extensionsRecommended, maishatuRecommended } from "@eslint/index.js"
-import typescriptParser from "@typescript-eslint/parser"
-import { defineConfig } from "eslint/config"
 import { describe, expect, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
-  flat,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const RULE = "catch-guard/require-ignored-reason"
 const TS_FILE = "src/index.ts"
-const config = defineConfig([
-  { files: ["**/*.ts"], languageOptions: { parser: typescriptParser } },
-  ...catchGuardConfig,
-])
+const config = [...catchGuardConfig]
 
 const lint = async (
   code: string,
@@ -102,11 +96,11 @@ describe("lint: catch-guard/require-ignored-reason (FT2)", () => {
     for (const preset of [maishatuRecommended, extensionsRecommended]) {
       // A .mjs outside src/ needs no tsconfig to parse.
       for (const file of ["src/index.ts", "scripts/tool.mjs"]) {
-        const msgs = await lintSnippet(flat(preset), code, file)
+        const msgs = await lintSnippet(preset, code, file)
         expectMessageForRule(msgs, RULE, `${file}: ${code}`)
       }
       for (const file of ["src/__tests__/a.test.mjs", "tests/a.mjs"]) {
-        const msgs = await lintSnippet(flat(preset), code, file)
+        const msgs = await lintSnippet(preset, code, file)
         expect(
           msgs.filter((m) => m.fatal === true),
           file

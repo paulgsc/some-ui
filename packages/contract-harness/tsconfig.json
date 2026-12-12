@@ -12,7 +12,7 @@
     "src",
     "contracts",
     "tests",
-    "eslint.config.js",
+    "oxlint.config.ts",
     "vitest.config.ts"
   ],
   "exclude": ["node_modules", "dist"]

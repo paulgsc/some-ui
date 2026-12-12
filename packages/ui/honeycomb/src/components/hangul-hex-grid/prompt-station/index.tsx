@@ -81,7 +81,7 @@ export const PromptStation = ({
                 const isRevealed = index < progress.cursor
                 return (
                   <span
-                    // eslint-disable-next-line react/no-array-index-key -- token position within one challenge's fixed-length answer is a stable identity here
+                    // oxlint-disable-next-line react/no-array-index-key -- token position within one challenge's fixed-length answer is a stable identity here
                     key={index}
                     className={isRevealed ? "text-white" : "text-white/25"}
                   >

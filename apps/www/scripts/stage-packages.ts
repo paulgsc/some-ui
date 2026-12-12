@@ -21,10 +21,10 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, extname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-// eslint-disable-next-line import/no-extraneous-dependencies -- a devDependency, like vite to vite.config.ts
+// oxlint-disable-next-line deps/no-extraneous-dependencies -- a devDependency, like vite to vite.config.ts
 import { parseTsconfig } from "get-tsconfig"
 import type { Node } from "oxc-parser"
-// eslint-disable-next-line import/no-extraneous-dependencies -- a devDependency, like get-tsconfig above
+// oxlint-disable-next-line deps/no-extraneous-dependencies -- a devDependency, like get-tsconfig above
 import { parseSync, Visitor } from "oxc-parser"
 
 const APP_DIR = dirname(dirname(fileURLToPath(import.meta.url)))

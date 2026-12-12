@@ -9,12 +9,12 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 // A relative import on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   describeGestureViolation,
   findGestureViolations,
 } from "../packages/eslint/src/gestures.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { repoRoot, worktreeFiles } from "../packages/eslint/src/git-tree.ts"
 
 const root = repoRoot()

@@ -2,37 +2,29 @@
  * Lint-time integration tests for fits-the-box/no-unshrinkable-flex-child.
  * The fixtures are #899's chains, before and after: an `h-full flex
  * flex-col` card around a `flex-1` body with no `min-h-0`. The rule reads the
- * parent/child relationship, not a single class. Syntactic, so a plain
- * @typescript-eslint/parser with JSX suffices.
+ * parent/child relationship, not a single class. Syntactic, so
+ * Oxlint's parser, with no type information, suffices.
  *
  */
 
-import { fitsTheBoxPlugin } from "@eslint/configs/fits-the-box.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const RULE = "fits-the-box/no-unshrinkable-flex-child"
 const PANEL = "src/components/topik/quiz-states/quiz-summary/index.tsx"
 
-const config: Array<Linter.Config> = defineConfig([
+const config: Preset = [
   {
     files: ["**/*.tsx"],
-    languageOptions: {
-      parser: typescriptParser,
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    },
-    plugins: { "fits-the-box": fitsTheBoxPlugin },
     rules: { [RULE]: "error" },
   },
-])
+]
 
 describe("lint: fits-the-box/no-unshrinkable-flex-child", () => {
   it("fires on #899's chain: a flex-1 body in a bounded column, no min-h-0", async () => {

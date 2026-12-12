@@ -9,26 +9,20 @@
  * scoping lives only in which preset carries the config.
  */
 
-import { lazyRegistryPlugin } from "@eslint/configs/lazy-registry.config.js"
+import type { Preset } from "@eslint/define-config.js"
 import { appsRecommended, maishatuRecommended } from "@eslint/index.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
-import type { Config } from "typescript-eslint"
 import { describe, expect, it } from "vitest"
 
-import type { SnippetCase } from "./helpers/eslint-resolver.js"
-import { expectSnippet } from "./helpers/eslint-resolver.js"
+import type { SnippetCase } from "./helpers/oxlint.js"
+import { expectSnippet } from "./helpers/oxlint.js"
 
 const HOST_FILE = "src/route.tsx"
 const RULE = "lazy-registry/no-eager-registry-import"
 
-function makeConfig(): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(): Preset {
+  return [
     {
       files: ["**/*.{ts,tsx}"],
-      languageOptions: { parser: typescriptParser },
-      plugins: { "lazy-registry": lazyRegistryPlugin },
       rules: {
         [RULE]: [
           "error",
@@ -39,7 +33,7 @@ function makeConfig(): Array<Linter.Config> {
         ],
       },
     },
-  ])
+  ]
 }
 
 describe("lint: lazy-registry/no-eager-registry-import", () => {
@@ -101,7 +95,7 @@ describe("lint: lazy-registry/no-eager-registry-import", () => {
 
 /** Asserted on the preset arrays: the question is which preset carries the config. */
 
-function carriesRule(preset: Config, ruleId: string): boolean {
+function carriesRule(preset: Preset, ruleId: string): boolean {
   const walk = (value: unknown): boolean => {
     if (Array.isArray(value)) return value.some(walk)
     if (typeof value !== "object" || value === null) return false

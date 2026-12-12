@@ -173,7 +173,7 @@ export const createFetchClient = (
     }
 
     // No schema: the caller trusts the `T` it asked for, as with bare fetch().
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     return data as T
   }
 
@@ -215,14 +215,14 @@ export const createFetchClient = (
     try {
       // `body` is already serialized by `fetchWithSchema`; serializing again
       // would double-encode JSON and mangle multipart bodies.
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+      // oxlint-disable-next-line typescript/consistent-type-assertions
       const body = restOptions.body as BodyInit | undefined
       // `headers` is always built internally as a plain string record, though
       // typed as the broader HeadersInit.
       const headers: Record<string, string> = {
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        // oxlint-disable-next-line typescript/consistent-type-assertions
         ...(options.headers as Record<string, string>),
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        // oxlint-disable-next-line typescript/consistent-type-assertions
         ...(restOptions.headers as Record<string, string>),
       }
 

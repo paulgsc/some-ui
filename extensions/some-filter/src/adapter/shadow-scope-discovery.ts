@@ -681,7 +681,7 @@ export function createShadowScopeDiscovery<Rho, Pi>(
       // visibility-gate.ts defers startup for a tab never yet shown and
       // deliberately does not implement suspend-on-hide; its header records
       // why, and #1460 tracks the re-arm work that half needs.
-      // eslint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
+      // oxlint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
       pollHandle = setInterval(() => {
         retireDetached()
         walk(document.documentElement, DOCUMENT_SCOPE_ID, "reactive")

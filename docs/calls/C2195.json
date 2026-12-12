@@ -1,0 +1,18 @@
+{
+  "id": "C2195",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/eslint/package.json"
+  ],
+  "chose": "The kit keeps its name, @some-ui/eslint-kit, and its directory, packages/eslint. Its rules are still written against ESLint's plugin API, and the path is cited across the policy docs, invariants and check scripts; a rename would touch every manifest and those citations for a label.",
+  "options": [
+    "keep @some-ui/eslint-kit in packages/eslint",
+    "rename to @some-ui/lint-kit and move the directory to packages/lint"
+  ],
+  "gray": "A name is the owner's to notice; neither option changes what runs.",
+  "undo": "Rename the package and directory together in one sweep, with the docs' citations.",
+  "refs": [
+    "#3854"
+  ]
+}

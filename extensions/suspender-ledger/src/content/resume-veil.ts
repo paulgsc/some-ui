@@ -25,9 +25,9 @@ const VEIL_ID = "__sl_resume_veil"
 
 function consumeResumeFlag(): boolean {
   try {
-    // eslint-disable-next-line extension-charter/no-raw-storage -- one-shot cross-reload signal; chrome.storage is async and can't be read before first paint.
+    // oxlint-disable-next-line extension-charter/no-raw-storage -- one-shot cross-reload signal; chrome.storage is async and can't be read before first paint.
     if (sessionStorage.getItem(RESUME_FLAG_KEY) !== "1") return false
-    // eslint-disable-next-line extension-charter/no-raw-storage
+    // oxlint-disable-next-line extension-charter/no-raw-storage
     sessionStorage.removeItem(RESUME_FLAG_KEY)
     return true
   } catch {
@@ -59,7 +59,7 @@ const resumeFlagged = consumeResumeFlag()
 // while focus is still on B, the resume flag really did survive into a fresh
 // document — i.e. a genuine navigation/reload happened, which is the browser
 // confirming the tab materialized. Delete alongside worker/core/trace.ts.
-// eslint-disable-next-line no-console -- temporary diagnostic instrumentation
+// oxlint-disable-next-line no-console -- temporary diagnostic instrumentation
 console.log(
   `[SL:veil] init t=${performance.now().toFixed(1)}ms flag=${String(resumeFlagged)} readyState=${document.readyState} url=${location.href} title=${JSON.stringify(document.title)}`
 )

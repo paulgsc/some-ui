@@ -73,7 +73,7 @@ export const LivePlayer = ({
         stops.begin()
       }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs exactly once per mount; caller remounts this component per session id via key
+    // oxlint-disable-next-line react/exhaustive-deps -- runs exactly once per mount; caller remounts this component per session id via key
   }, [])
 
   const writeBack = useEffectEvent((): void => {

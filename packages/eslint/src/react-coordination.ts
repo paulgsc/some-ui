@@ -50,13 +50,11 @@ import type { CountedCheck, CountViolation } from "./site-count.ts"
 import {
   describeCountViolation,
   findCountViolations,
-  forEachChild,
   isInScope,
   parseCountAllowlist,
-  parseSource,
   PROMISE_CHAIN,
-  some,
 } from "./site-count.ts"
+import { forEachChild, parseSource, some } from "./syntax.ts"
 
 export { isInScope }
 

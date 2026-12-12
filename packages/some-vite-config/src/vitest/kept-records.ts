@@ -26,7 +26,7 @@
  *   session deleted, "let it go". A copy aside is kept; only the game bites
  *   say on screen that they hold one (GB2).
  */
-// eslint-disable-next-line import/no-extraneous-dependencies -- a test helper, run only under a workspace's own vitest
+// oxlint-disable-next-line deps/no-extraneous-dependencies -- a test helper, run only under a workspace's own vitest
 import { describe, expect, it } from "vitest"
 
 import type { MemoryStorage } from "./memory-storage.js"

@@ -16,14 +16,14 @@ import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 
 // Relative imports on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   callsAtCommit,
   callsInTree,
 } from "../packages/eslint/src/calls-record.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { callPath } from "../packages/eslint/src/calls.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   callIdsOf,
   checkCommitTrailers,
@@ -31,7 +31,7 @@ import {
   describeTrailerFinding,
   isBotIdentity,
 } from "../packages/eslint/src/commit-trailers.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { repoRoot } from "../packages/eslint/src/git-tree.ts"
 
 // `hash` is null for the message being written, whose record is the tree's.
@@ -110,18 +110,18 @@ for (const commit of commits) {
   if (lines.length === 0) continue
   failed += 1
   for (const line of lines) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.error(`[commit-trailers] ${commit.label}: ${line}`)
   }
 }
 
 if (failed > 0) {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(
     `[commit-trailers] ${failed} commit(s) to fix. See CLAUDE.md "Two kinds of pull request".`
   )
   process.exitCode = 1
 } else {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(`[commit-trailers] ok (${commits.length} checked)`)
 }

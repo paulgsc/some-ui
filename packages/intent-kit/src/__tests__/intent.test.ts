@@ -104,7 +104,7 @@ describe("matchIntent", () => {
   })
 
   it("throws rather than silently returning for an unrecognised status (defensive, not reachable through the constructors)", () => {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- deliberately constructing a status this module's own constructors cannot produce, to exercise the assertNever fallback.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- deliberately constructing a status this module's own constructors cannot produce, to exercise the assertNever fallback.
     const bogus = { status: "bogus" } as unknown as Intent<number>
     expect(() =>
       matchIntent(bogus, {

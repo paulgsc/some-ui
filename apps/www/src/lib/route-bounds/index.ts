@@ -26,7 +26,7 @@ export type RouteFit = "page" | "fills" | "bounded"
 declare module "@tanstack/react-router" {
   // An interface, not a type: declaration merging - how a router's static
   // data is typed - only merges into interfaces.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+  // oxlint-disable-next-line typescript/consistent-type-definitions
   interface StaticDataRouteOption {
     /** See `lib/route-bounds`; `page` when unsaid. */
     fit?: Exclude<RouteFit, "page">

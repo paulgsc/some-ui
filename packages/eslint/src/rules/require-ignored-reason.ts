@@ -1,5 +1,5 @@
-import type { Rule } from "eslint"
 import type * as ESTree from "estree"
+import type { Rule } from "./rule-api.js"
 
 import { commentBlockAbove } from "./comment-block.js"
 

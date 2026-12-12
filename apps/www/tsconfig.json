@@ -37,7 +37,7 @@
     }
   },
   "include": [
-    "eslint.config.js",
+    "oxlint.config.ts",
     "**/*.ts",
     "**/*.tsx",
     "../../packages/some-content-registry/src/**/*"

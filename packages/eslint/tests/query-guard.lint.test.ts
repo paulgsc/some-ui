@@ -5,36 +5,28 @@
  * skeleton-forever family.
  */
 
-import { queryGuardPlugin } from "@eslint/configs/query-guard.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, it } from "vitest"
 
-import type { SnippetCase } from "./helpers/eslint-resolver.js"
+import type { SnippetCase } from "./helpers/oxlint.js"
 import {
   expectMessageForRule,
   expectSnippet,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TSX_FILE = "src/example.tsx"
 const RULE = "query-guard/no-loading-elided-default"
 
-function makeConfig(options?: Record<string, unknown>): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(options?: Record<string, unknown>): Preset {
+  return [
     {
       files: ["**/*.tsx"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-      },
-      plugins: { "query-guard": queryGuardPlugin },
       rules: {
         [RULE]: options ? ["error", options] : "error",
       },
     },
-  ])
+  ]
 }
 
 describe("lint: query-guard/no-loading-elided-default", () => {

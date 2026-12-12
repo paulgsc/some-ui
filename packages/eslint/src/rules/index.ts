@@ -32,3 +32,5 @@ export {
   noThemeBoundary,
 } from "./theme-protocol.js"
 export { noLatestRefEffect } from "./no-latest-ref-effect.js"
+export { restrictedSyntax } from "./restricted-syntax.js"
+export { noExtraneousDependencies } from "./no-extraneous-dependencies.js"

@@ -305,7 +305,7 @@ export const TakeReconcile = ({
   source,
   only,
 }: TakeReconcileProps): JSX.Element => {
-  /* eslint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are */
+  /* oxlint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are */
   const [runtime] = useState(() => createReconcile(ports))
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
@@ -446,7 +446,7 @@ export const AttentionWayIn = ({
   ports,
   wayIn,
 }: AttentionWayInProps): JSX.Element | null => {
-  /* eslint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are */
+  /* oxlint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are */
   const [runtime] = useState(() => createReconcile(ports))
   useEffect(() => runtime.attach(), [runtime])
   const { read } = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)

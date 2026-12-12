@@ -77,7 +77,7 @@ const STATE_CACHE_KEY = "__sw_tab_state"
 
 function readCachedState(): TabState | null {
   try {
-    // eslint-disable-next-line extension-charter/no-raw-storage
+    // oxlint-disable-next-line extension-charter/no-raw-storage
     const val = sessionStorage.getItem(STATE_CACHE_KEY)
     if (val === "auto" || val === "legacy" || val === "off") return val
   } catch {
@@ -89,7 +89,7 @@ function readCachedState(): TabState | null {
 
 function writeCachedState(state: TabState): void {
   try {
-    // eslint-disable-next-line extension-charter/no-raw-storage
+    // oxlint-disable-next-line extension-charter/no-raw-storage
     sessionStorage.setItem(STATE_CACHE_KEY, state)
   } catch {
     // Ignored: an unwritten cache is a miss next time, and the background
@@ -519,7 +519,7 @@ function runAutoTheme(): void {
         runClassifier()
       }
     } catch (error) {
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.error("[some-filter] auto mode failed to start:", error)
     }
   })
@@ -890,7 +890,7 @@ function bootInit(): void {
   } catch (error) {
     // A throw here would otherwise leave the veil up forever with the failure
     // visible nowhere.
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.error("[some-filter] content init() threw:", error)
   }
 }

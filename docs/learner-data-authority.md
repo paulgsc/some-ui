@@ -276,9 +276,9 @@ declared (checked by reading every call site and by the tests named).
   (#3691; the phone's in-process backend is not `file_host`); one
   that passes `"ceremony"` for such a request; one that makes
   `createFileHostTransport`'s `purpose` optional, or deletes its authority check
-  or the per-send `isCurrent` check; one that adds an `eslint-disable` for
-  `no-restricted-globals` or `no-restricted-properties` under `apps/www/src`, or
-  a file to the exemption list in `apps/www/eslint.config.js`; or one that adds
+  or the per-send `isCurrent` check; one that adds an `oxlint-disable` (or the
+  `eslint-disable` Oxlint also honours) for `no-restricted-globals` or `no-restricted-properties` under `apps/www/src`, or
+  a file to the exemption list in `apps/www/oxlint.config.ts`; or one that adds
   to `isCorpusRead` in `tests/local-mode/no-egress.spec.ts` a route that carries
   a learner's state.
 - _Scope:_ `apps/www/src`. Not covered: a package under `packages/` that makes
@@ -289,7 +289,7 @@ declared (checked by reading every call site and by the tests named).
   `ask` issues of both repositories from GitHub's public list through
   `fetch-kit`, without credentials, and sends nothing of the owner's.
 - _Why not enforced:_ the globals are, by lint
-  (`apps/www/eslint.config.js`), and the lint's exemption list and the absence of
+  (`apps/www/oxlint.config.ts`), and the lint's exemption list and the absence of
   a disable are pinned by `lib/serving-privacy/__tests__/egress-choke-points.test.ts`.
   What no rule can check is that a request through the transport states its
   purpose truthfully: the type system enforces that a purpose is stated, not that
@@ -1757,16 +1757,16 @@ What no test can say is where a reflection goes once an allowed module holds it:
   called only from `drainHome`'s `letGoHeld` port, in the `finally` after
   that part, with the
   ids `heldWritten` reads from what home answered (`sent.reflections`). Two
-  allowlists in `apps/www/eslint.config.js` bound where one can travel: the
+  allowlists in `apps/www/oxlint.config.ts` bound where one can travel: the
   modules that hold or show reflections (`REFLECTION_MODULES`) import from
   `@/` only what `REFLECTION_MAY_IMPORT` names and nothing from `fetch-kit`;
   and no module imports a reflection module but those,
   `REFLECTION_IMPORTERS` and tests (`reflection-voice/budget`, a size, aside).
 - _Falsified by:_ a hunk that removes or narrows either LA16 block in
-  `apps/www/eslint.config.js` (a glob, a pattern, the restated base
+  `apps/www/oxlint.config.ts` (a glob, a pattern, the restated base
   patterns), moves a module that holds reflections out of
-  `REFLECTION_MODULES`, or adds an `eslint-disable` of `no-restricted-imports`
-  in a file either block covers; a hunk that adds a name to
+  `REFLECTION_MODULES`, or adds an `oxlint-disable` (or the `eslint-disable`
+  Oxlint also honours) of `no-restricted-imports` in a file either block covers; a hunk that adds a name to
   `REFLECTION_MAY_IMPORT`, `REFLECTION_IMPORTERS` or `allowImportNames` (read
   the module it names against the claim); a hunk, in a module either list
   names, that passes a reflection or a value built from one to a call that

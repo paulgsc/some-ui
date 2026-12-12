@@ -45,7 +45,7 @@ const Watching = ({
   }, [runtime, bytes])
   if (fetch?.kind === "ready") {
     return (
-      // eslint-disable-next-line jsx-a11y/media-has-caption -- a cards essay is silent: nothing is said to caption
+      // oxlint-disable-next-line jsx-a11y/media-has-caption -- a cards essay is silent: nothing is said to caption
       <video
         src={fetch.src}
         controls

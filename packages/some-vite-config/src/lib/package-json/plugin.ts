@@ -35,7 +35,7 @@ export function createPackageJsonPlugin(
       } catch (error) {
         // Matches the previous non-fatal behaviour: a manifest that could not
         // be rewritten is reported, but does not fail an otherwise good build.
-        // eslint-disable-next-line no-console
+        // oxlint-disable-next-line no-console
         console.warn("Failed to update package.json:", error)
       }
     },

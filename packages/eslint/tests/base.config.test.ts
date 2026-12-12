@@ -11,12 +11,12 @@ import { fileURLToPath } from "node:url"
 import baseConfig from "@eslint/configs/base.config.js"
 import { describe, it } from "vitest"
 
-import type { SnippetCase } from "./helpers/eslint-resolver.js"
+import type { SnippetCase } from "./helpers/oxlint.js"
 import {
   calculateConfig,
   expectError,
   expectSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const HERE = fileURLToPath(import.meta.url)
 const FIXTURES = path.resolve(HERE, "../lint-fixtures")

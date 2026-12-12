@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 const BANNED_GLOBALS = new Set(["document", "browser", "chrome"])
 
@@ -7,7 +7,7 @@ export const noLogicLayerSideEffects: Rule.RuleModule = {
     type: "problem",
     docs: {
       description:
-        "Forbid DOM/browser API globals (document, browser, chrome) inside logic-layer files. Apply via the `files` glob in each workspace's eslint.config.js (Good-Citizen Charter §2)",
+        "Forbid DOM/browser API globals (document, browser, chrome) inside logic-layer files. Apply via the `files` glob in each workspace's oxlint.config.ts (Good-Citizen Charter §2)",
     },
     schema: [],
     messages: {

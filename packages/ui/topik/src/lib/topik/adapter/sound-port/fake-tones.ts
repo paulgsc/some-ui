@@ -79,7 +79,7 @@ export function fakeTones(options: { fail?: Error; resume?: "never" } = {}): {
     factory: (): ToneContext => {
       made += 1
       if (options.fail) throw options.fail
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a fake: it implements the slice of AudioContext a tone touches, and nothing else
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- a fake: it implements the slice of AudioContext a tone touches, and nothing else
       return context as unknown as ToneContext
     },
     made: (): number => made,

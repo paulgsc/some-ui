@@ -121,7 +121,10 @@ around them:
   `packages/SHARED_WORKSPACE_DOCTRINE.md` §2 keeps it here. If a second
   workspace needs a checkbox, the defense test applies then, and what moves is
   a Radix-backed primitive rather than this.
-- **`Map`, `.at()`, and sibling traversal.** This repo's ESLint config bans all
-  computed member access, which takes `errors[name]` and `refs[i].focus()` off
-  the table. Hence the `Map` of field errors, and a `CodeInput` that walks
-  `nextElementSibling` rather than indexing a ref array.
+- **`Map`, `.at()`, and sibling traversal.** Written as if lint banned all
+  computed member access. The kit's typescript config lists that ban, but
+  react.config's `restricted/syntax`, which covers the same files and comes
+  later, replaces it in every preset, so no lint holds it; what does is
+  `noUncheckedIndexedAccess`, which types `errors[name]` and `refs[i]` as
+  possibly undefined. Hence the `Map` of field errors, and a `CodeInput` that
+  walks `nextElementSibling` rather than indexing a ref array.

@@ -1,28 +1,20 @@
-import { defineConfig } from "eslint/config"
-import globals from "globals"
+import type { Preset } from "@eslint/define-config.js"
 
 import { parentRelativeDynamicImportSelectors } from "./react.config.js"
 
 /**
  * AMO/extension security rules (#322).
  *
- * Uses only built-in ESLint rules — no TypeScript parser required.
+ * Built-in rules, plus the kit's `restricted/syntax` for the selectors.
  *
- * Its `no-restricted-syntax` replaces any earlier one (flat config overrides
+ * Its `restricted/syntax` replaces any earlier one (a later block overrides
  * rather than merges), so `extensionsRecommended` spreads it after
  * `maishatuRecommended` and `parentRelativeDynamicImportSelectors` is
  * restated here.
  */
-const extensionsSecurityConfig = defineConfig([
+const extensionsSecurityConfig: Preset = [
   {
     files: ["**/*.{js,mjs,cjs,ts,tsx,cts,mts}"],
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-        browser: "readonly",
-        chrome: "readonly",
-      },
-    },
     rules: {
       // ── Remote code execution — immediate AMO block ──────────────────────
       "no-eval": "error",
@@ -53,8 +45,8 @@ const extensionsSecurityConfig = defineConfig([
       ],
 
       // ── Hardcoded plaintext URLs + remote dynamic imports ────────────────
-      // esquery regex attribute selectors are supported by ESLint's AST engine.
-      "no-restricted-syntax": [
+      // Oxlint's JS plugins take ESLint's selectors, regex attributes included.
+      "restricted/syntax": [
         "error",
         {
           selector: "Literal[value=/^http:\\/\\//]",
@@ -81,6 +73,6 @@ const extensionsSecurityConfig = defineConfig([
       ],
     },
   },
-])
+]
 
 export default extensionsSecurityConfig

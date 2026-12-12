@@ -1,0 +1,22 @@
+{
+  "id": "C2196",
+  "made": "2026-12-12",
+  "by": "claude",
+  "moves": "C2167",
+  "paths": [
+    "some-ui:packages/eslint/src/syntax.ts",
+    "some-ui:packages/some-vite-config/package.json",
+    "some-ui:apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts"
+  ],
+  "chose": "The repo's parse walk has one home, packages/eslint/src/syntax.ts (parseSource, forEachChild, some, unwrap, stringText, lineOf), exported as @some-ui/eslint-kit/syntax. The counted checks read it from source, as the root's scripts load them; some-vite-config's source graph and audience contract and www's egress test read the export, so some-vite-config depends on the kit. The kit cannot be the one that depends: the root scripts load it from source, where a built some-vite-config may not exist. The kit's own dependencies are oxc-parser, picomatch and one plugin, so the edge makes no cycle.",
+  "options": [
+    "the walk in the kit, some-vite-config depending on it",
+    "the walk in some-vite-config, the kit depending on its build (the root's check scripts would then need it built)",
+    "a third package holding only the walk"
+  ],
+  "gray": "Each removes the copy; they differ in which build waits on which, and in whether the check scripts still run from a fresh checkout.",
+  "undo": "Copy syntax.ts back into some-vite-config/src/vitest and drop its dependency on the kit.",
+  "refs": [
+    "#3854"
+  ]
+}

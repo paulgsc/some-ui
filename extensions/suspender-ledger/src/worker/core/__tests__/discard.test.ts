@@ -57,7 +57,7 @@ beforeEach(() => {
     Promise.resolve(settleDiscard(id))
   )
 
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  // oxlint-disable-next-line typescript/consistent-type-assertions
   vi.mocked(chrome.tabs.get).mockImplementation(((
     id: number,
     cb: (t?: chrome.tabs.Tab) => void
@@ -166,7 +166,7 @@ describe("discard", () => {
       new Error("Tabs cannot be discarded.")
     )
     // ground truth: the tab really is discarded despite the reported error
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     vi.mocked(chrome.tabs.get).mockImplementation(((
       id: number,
       cb: (t?: chrome.tabs.Tab) => void
@@ -359,7 +359,7 @@ describe("reconcileActivatedTab", () => {
   type GetCb = (tab?: chrome.tabs.Tab) => void
 
   const mockGet = (result?: chrome.tabs.Tab): void => {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line typescript/consistent-type-assertions
     vi.mocked(chrome.tabs.get).mockImplementation(((_id: number, cb: GetCb) =>
       cb(result)) as never)
   }

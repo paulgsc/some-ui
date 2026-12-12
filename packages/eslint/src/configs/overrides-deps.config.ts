@@ -1,19 +1,23 @@
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 
-export default defineConfig({
-  files: [
-    "**/*.config.*",
-    "**/eslint.config.*",
-    "**/vitest.setup.*",
+const overridesDepsConfig: Preset = [
+  {
+    files: [
+      "**/*.config.*",
+      "**/oxlint.config.*",
+      "**/vitest.setup.*",
 
-    "**/*.test.*",
-    "**/*.spec.*",
+      "**/*.test.*",
+      "**/*.spec.*",
 
-    "**/__tests__/**",
-    "**/tests/**",
-  ],
+      "**/__tests__/**",
+      "**/tests/**",
+    ],
 
-  rules: {
-    "import/no-extraneous-dependencies": "off",
+    rules: {
+      "deps/no-extraneous-dependencies": "off",
+    },
   },
-})
+]
+
+export default overridesDepsConfig
