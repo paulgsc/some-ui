@@ -1,0 +1,20 @@
+{
+  "id": "C2189",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/propose.ts"
+  ],
+  "chose": "The skip recommendation (a `remind` proposal) moves from PR3 to PR4 of the CLOCK-LIVE build, beside the `split` proposal: the two need the same thing, one Proposal union (move | split | remind) with one record for the owner's answer to any of them, designed once; and a reminder that fires goes through study-nudge's notifications, which PR4 names as its own job (one job per process). PR3 keeps to the step records and their marks on the dial. The coordinator agreed on 2026-12-12.",
+  "options": [
+    "remind in PR4 with split, one answer record",
+    "remind in PR3b with a record of its own",
+    "no reminder until the owner asks again"
+  ],
+  "gray": "The build plan put the skip recommendation in PR3; when it lands, and whether its answer shares a record with split, is a sequencing and shape choice the owner would notice only as when the reminder appears.",
+  "undo": "Build remind in its own PR; the answer record is PR4's either way.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}
