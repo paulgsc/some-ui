@@ -244,15 +244,13 @@ export function recordsOf(
         records,
         stamp
       )
-      const drops = (outcome.beside?.drop ?? []).map(
-        (d, i): ClockRecord => ({
-          id: idOf(stamp, i + 1),
-          kind: "dropped",
-          day: dayOf(d.from),
-          recordedAt: stamp.at,
-          body: { from: d.from, until: d.until, predictor: d.predictor },
-        })
-      )
+      const drops = (outcome.beside?.drop ?? []).map((d, i): ClockRecord => ({
+        id: idOf(stamp, i + 1),
+        kind: "dropped",
+        day: dayOf(d.from),
+        recordedAt: stamp.at,
+        body: { from: d.from, until: d.until, predictor: d.predictor },
+      }))
       return [said, ...drops]
     }
     default: {

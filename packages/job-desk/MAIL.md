@@ -178,7 +178,7 @@ summary or any PR, but for a ready reply's address, subject and body
    all hold: the same
    company by its full name (case, punctuation and Inc, LLC, Ltd and the
    like aside: `Acme Robotics, Inc.` and `Acme Robotics` are one, `Acme
-Health` and `Acme Robotics` are two); the same title (case and
+   Health` and `Acme Robotics` are two); the same title (case and
    punctuation aside, `Sr.` and `Senior` alike); the same place, spelled
    either way (`Remote` and `Remote, US`, `New York` and `New York, NY`)
    or not stated on one of them; and days at most 30 apart (a record's day
@@ -266,7 +266,7 @@ Health` and `Acme Robotics` are two); the same title (case and
    A `"` or `\` in a name is escaped as JSON escapes it (`\"`, `\\`).
    `sent` and `on` are as step 6 makes them. For the fingerprint, write
    `x|x|x` first: the check below then says the one the three make (`The
-fingerprint must be "…"`); write that in, and check again.
+   fingerprint must be "…"`); write that in, and check again.
 
    ```text
    {"schema":"some-ui.job-application/1","id":"mail-<message id>","fingerprint":"<as the check says>","company":"<company>","title":"<title>","location":"<place>","board":"<board>","on":"<the sent day in America/Los_Angeles>","sent":"<the sent instant, UTC, to the second>","note":"Applied, by email"}
@@ -351,7 +351,7 @@ fingerprint must be "…"`); write that in, and check again.
      it names one) matches exactly one application at that company in
      step 2's list, and no other record of the last 120 days. When it could
      be read as more than one (`Software Engineer` and `Senior Software
-Engineer`, or one title in two places it doesn't tell apart), matches
+     Engineer`, or one title in two places it doesn't tell apart), matches
      such a record the list leaves out, or matches only one at another company,
      leave it;
    - it was sent on or after that application's day (its `internalDate`'s

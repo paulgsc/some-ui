@@ -1264,19 +1264,17 @@ describe("conditionTake (HOST12, HISS1)", () => {
     ]
     const pieces: ReadonlyArray<Piece> = [
       { kind: "rustle", fromMs: 0, toMs: 150 },
-      ...said.flatMap(
-        (w, seed): ReadonlyArray<Piece> => [
-          { kind: "speech", ...w, seed },
-          {
-            kind: "speech",
-            fromMs: w.toMs,
-            toMs: w.toMs + 200,
-            seed,
-            decayMs: 60,
-            level: 0.03,
-          },
-        ]
-      ),
+      ...said.flatMap((w, seed): ReadonlyArray<Piece> => [
+        { kind: "speech", ...w, seed },
+        {
+          kind: "speech",
+          fromMs: w.toMs,
+          toMs: w.toMs + 200,
+          seed,
+          decayMs: 60,
+          level: 0.03,
+        },
+      ]),
       { kind: "speech", fromMs: 5_200, toMs: 5_500, seed: 3, decayMs: 80 },
       { kind: "rustle", fromMs: 5_850, toMs: 6_000 },
     ]

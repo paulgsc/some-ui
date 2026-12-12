@@ -94,7 +94,7 @@ about it (owner, 2026-10-23):
    its bytes in one transaction. A file goes only once it has been live for 30 days
    (`ARCHIVE_MIN_AGE_DAYS`); home's own policy waits longer.
 3. Reading an archived file answers `410` with when it was archived, and `GET
-/v1/:folder/archived` lists them. When the routine wants one again it asks
+   /v1/:folder/archived` lists them. When the routine wants one again it asks
    (`PUT /v1/:folder/wanted/:name`). On its next pass (within 15 minutes) home puts the same
    bytes back under a new `seq`, and the ask closes. Only the archived bytes can go back.
    A file put back counts its 30 days again from its return.
@@ -322,12 +322,12 @@ role, and it is the owner's call, so it is not built.
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
   `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
-scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
+  scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
-"answers":"drama-<stamp>","tree":<the drama, as the phone's scene check takes it>}`. **A run**
+  "answers":"drama-<stamp>","tree":<the drama, as the phone's scene check takes it>}`. **A run**
   is `{"schema":"some-ui.routine-run/1","routine","startedAt","finishedAt",
-"outcome":"done"|"partly"|"stopped","found":{…},"added":[{"folder","name","title"}],
-"problems":["<a plain sentence>"]}`: what that run found, the files it put, and what it could
+  "outcome":"done"|"partly"|"stopped","found":{…},"added":[{"folder","name","title"}],
+  "problems":["<a plain sentence>"]}`: what that run found, the files it put, and what it could
   not do. `routine` names the routine, as the file's name does, and decides what `found` counts:
   the reflections routine's (`{"reflections","prompts"}`, read by Topik's
   `adapter/routine-runs`) or the jobs routine's (`{"postings","scouts","decisions"}`, its
@@ -336,15 +336,15 @@ scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exact
   voice notes in what it found (topik's `ROUTINE.md`, step 12). Each reader
   leaves out the other routine's runs. **An opened
   filing** is `{"schema":"some-ui.routine-opened/1","opened":["scene/<name>","drama/<name>"],
-"at"}`: every listed lesson the phone had opened when it filed, as home builds it
+  "at"}`: every listed lesson the phone had opened when it filed, as home builds it
   (paulgsc/server `PUT /routine/opened`). **A LeetType session** is
   `{"schema":"some-ui.leetype-session/1","file":<the session file, as the phone's session-file
-check takes it>}`: the file itself has no `schema` key, so it travels wrapped. **A LeetType
+  check takes it>}`: the file itself has no `schema` key, so it travels wrapped. **A LeetType
   log** is `{"schema":"some-ui.leetype-log/1","session","file","events":[<every event of the
-session, as home holds it>]}`: the events in their home form (paulgsc/server
+  session, as home holds it>]}`: the events in their home form (paulgsc/server
   `docs/identity.md` invariant 18), so no spoken answer's ticks, nothing said or typed, and no
   audio. **A transcript** is `{"schema":"some-ui.voice-transcript/1","note","of","ref","at",
-"text","language","model","heardAt","words","verdict"}`: the note's phone id (the id in its exported file name,
+  "text","language","model","heardAt","words","verdict"}`: the note's phone id (the id in its exported file name,
   `<base>_voice-<at>-<id>`, in a Jobs voice entry, and in a drama prompt's `notes` line), what
   it belongs to (`of` is `reflection` with `ref` its session, `jobs` with the pick or scout, `scene` with the drama prompt's
   stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
@@ -503,7 +503,7 @@ session, as home holds it>]}`: the events in their home form (paulgsc/server
   spoken note is that take's `transcript`, never this file. The Worker holds this shape
   itself, as it holds a reflection's: every key is required, and any other key is `422`. One
   that names audio is refused with `a note carries no audio: a spoken one goes as its take's
-transcript`, and one that names Drive with `a note names no Drive file`. A name that does not
+  transcript`, and one that names Drive with `a note names no Drive file`. A name that does not
   carry the body's `note` is `422`, and so is a body whose text as sent carries a `data:` URI, a
   Drive link or a run of 256 or more base64 characters, by the transcript's tests.
 - **A take ready for pickup** is
@@ -523,7 +523,7 @@ transcript`, and one that names Drive with `a note names no Drive file`. A name 
   itself: every key is required, any other key (a `comment` included) is `422`, a name that does
   not carry the body's `note` and `seq` is `422`, and audio or a Drive file is refused by the
   transcript's tests, with `a take carries no audio: home keeps the audio` or `a take names no
-Drive file: home keeps the audio`.
+  Drive file: home keeps the audio`.
 - **An answer to a pickup** is
   `{"schema":"some-ui.take-picked/1","note","seq","issue"}`: the take and the move it answers,
   as the pickup's name carries them, and the issue the routine filed the take as,
@@ -560,7 +560,7 @@ Drive file: home keeps the audio`.
   asked (1 to 64 letters, digits or `_.:-`). Every key is required and no other is taken, so an
   image, a digest or a command is `422` (`<key> is not part of a deploy ask`), and so is a body
   that carries a `data:` URI or a long base64 run (`a deploy ask names a release by its serial
-and commit, nothing else`). Home acts on it only as "The deploy relay" says.
+  and commit, nothing else`). Home acts on it only as "The deploy relay" says.
 - **A deploy record** is
   `{"schema":"some-ui.deploy-applied/1","serial","commit","at","outcome","reason"}`: the
   release the deploy tried (`main`'s current one, which for `refused` may not be the one an ask
@@ -616,8 +616,8 @@ and commit, nothing else`). Home acts on it only as "The deploy relay" says.
   name or scene (owner, route a on paulgsc/some-ui#2401: "go with route a"). Home gets no
   Drive credential. An empty `takes` says Drive holds none. The Worker holds this shape itself,
   as it holds a reflection's: every key is required, any other key is `422` (`a list of takes
-carries no audio: Drive and home keep it` when it names audio or bytes, `a list of takes
-names no Drive file or link` when it names Drive or a file id), a take with any key but
+  carries no audio: Drive and home keep it` when it names audio or bytes, `a list of takes
+  names no Drive file or link` when it names Drive or a file id), a take with any key but
   `sha256` is `422`, and so is a body whose text as sent carries a `data:` URI, a Drive link or
   a run of 256 or more base64 characters, by the transcript's tests, or that gives any key twice
   (`each key is given once`: `JSON.parse` keeps a repeated key's last value, so a first one, a
@@ -679,7 +679,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   the only statement that deletes one is the archive's, which names only items whose row
   `archived` already holds with the SHA-256 the request named in `If-Match`; and an archived
   name never takes other bytes. The adapter writes `item` with an `INSERT … ON CONFLICT
-(folder, name) DO NOTHING` (a put adds nothing under an archived name, in the same
+  (folder, name) DO NOTHING` (a put adds nothing under an archived name, in the same
   statement) and that `DELETE`. `item` carries three triggers: `BEFORE UPDATE` aborts;
   `item_leaves_only_into_archived` aborts a `DELETE` unless `archived` holds a row with the
   item's `seq`, folder, name and SHA-256; `item_keeps_an_archived_name` aborts an `INSERT`
@@ -725,7 +725,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   2026-10-23):_ after every migration `item` has the same three triggers; the rebuild test
   keeps every row and seq and carries the sequence past archived seqs, with items live, with
   none live, and on a table never used; and workerd's D1 (`wrangler d1 migrations apply
---local`) applied it with the same result. Remote D1 was not tried: if it refuses the
+  --local`) applied it with the same result. Remote D1 was not tried: if it refuses the
   `sqlite_sequence` update, the migration rolls back whole and nothing changes.
 - _Retired:_ 2026-10-31, when the owner decided home's index is a view, not a record
   ([paulgsc/server#509](https://github.com/paulgsc/server/issues/509#issuecomment-6547096403)):
@@ -742,7 +742,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   (`DROP_OLDER_OF_KIND_SQL`, in the same batch as the put, for a folder in `VIEWS` only: today
   `index` alone, whose kind is its routine); and an archived name never takes
   other bytes. The adapter writes `item` with an `INSERT … ON CONFLICT
-(folder, name) DO NOTHING` (a put adds nothing under an archived name, in the same
+  (folder, name) DO NOTHING` (a put adds nothing under an archived name, in the same
   statement) and those `DELETE`s. `item` carries three triggers: `BEFORE UPDATE` aborts;
   `item_leaves_only_into_archived` aborts a `DELETE` unless `archived` holds a row with the
   item's `seq`, folder, name and SHA-256, or the item is in `index` and a greater-named

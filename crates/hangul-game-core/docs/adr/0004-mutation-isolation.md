@@ -23,7 +23,7 @@ isolated exception reserved for genuine state transitions.
 Two concrete pieces of evidence forced this ADR rather than a general tidiness preference:
 
 - `GameEngine::process_input` (`internal/engine.rs`) builds a local `let mut batch =
-EventBatch::new()` and threads `&mut batch` — a second, independently mutable reference alongside
+  EventBatch::new()` and threads `&mut batch` — a second, independently mutable reference alongside
   the `&mut self` call chain — through `advance_or_complete`, into `handle_match`/`handle_miss`, into
   `adjust_difficulty_faster`/`adjust_difficulty_slower`. A single keypress fans out four levels of
   `&mut self` and three levels of `&mut EventBatch`.

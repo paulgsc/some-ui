@@ -36,9 +36,8 @@ function memoryNotes(
     read: () => [...listed],
     add: (note, supersedes): boolean =>
       write([
-        ...listed.map(
-          (other): KeptSceneNote =>
-            other.id === supersedes ? { ...other, standing: "earlier" } : other
+        ...listed.map((other): KeptSceneNote =>
+          other.id === supersedes ? { ...other, standing: "earlier" } : other
         ),
         note,
       ]),
@@ -53,11 +52,10 @@ function memoryNotes(
     setAside: (ids, at): boolean =>
       asides() &&
       write(
-        listed.map(
-          (note): KeptSceneNote =>
-            ids.includes(note.id) && note.standing !== "set-aside"
-              ? { ...note, standing: "set-aside", setAsideAt: at }
-              : note
+        listed.map((note): KeptSceneNote =>
+          ids.includes(note.id) && note.standing !== "set-aside"
+            ? { ...note, standing: "set-aside", setAsideAt: at }
+            : note
         )
       ),
   }

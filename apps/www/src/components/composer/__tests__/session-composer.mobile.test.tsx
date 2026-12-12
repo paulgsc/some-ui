@@ -31,9 +31,8 @@ vi.mock(
   }
 )
 
-const { SessionComposer } = await import(
-  "@/components/composer/session-composer"
-)
+const { SessionComposer } =
+  await import("@/components/composer/session-composer")
 
 const mount = (initialActivity?: "honeycomb"): ReturnType<typeof render> =>
   render(withQueryClient(<SessionComposer initialActivity={initialActivity} />))

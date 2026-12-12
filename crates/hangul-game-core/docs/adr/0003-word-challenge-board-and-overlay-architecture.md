@@ -134,7 +134,7 @@ and renders them.
   speech stimuli render here, not on individual hex cells.
 - **Feedback/confirmation overlay** (`#426`). A masked-word display — blanks that reveal
   per-jamo as `AnswerProgress` events (canon Def. 8.1: `cell_ids, composed_so_far, remaining,
-cursor, total`) arrive — plus the `Celebrate` ceremony (checkmark, full word reveal) on
+  cursor, total`) arrive — plus the `Celebrate` ceremony (checkmark, full word reveal) on
   completion. Structurally analogous to the existing `KeyBufferDisplay` card
   (`packages/ui/honeycomb/src/components/hangul-hex-grid/key-buffer-display/index.tsx`): a
   centered, `pointer-events-none`, glass-effect card, just driven by word-level progress instead of

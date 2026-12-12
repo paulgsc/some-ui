@@ -384,209 +384,202 @@ function buildCommit(): string {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig(
-  ({ command, mode }): UserConfig => ({
-    // GitHub Pages serves this app under /<repo>/ instead of domain root;
-    // Docker/nginx and local dev serve it at "/". Unset -> "/" for both.
-    base: process.env.VITE_BASE_PATH || "/",
-    // The recording stage loads nothing from public/ (favicons, the résumé
-    // PDFs, the app's service worker), so its output carries none of it.
-    ...(isStageBuild ? { publicDir: false as const } : {}),
-    server: {
-      // Loopback, plain HTTP: Caddy serves it to other devices as
-      // dev.home.maishatu.com, HMR websocket included (docs/study-nudge.md,
-      // "Secure context"); Android's dev loop uses `adb reverse`.
-      host: "127.0.0.1",
-      allowedHosts: ["dev.home.maishatu.com"],
-      port: 5173,
-      strictPort: true,
-      // `vite preview` inherits this (its own `preview.proxy` defaults to
-      // `server.proxy`), so both dev servers speak.
-      proxy: {
-        [RESUME_PROXY_PATH]: {
-          target: resumeProxyTarget,
-          changeOrigin: true,
-          rewrite: (path): string =>
-            path.replace(new RegExp(`^${RESUME_PROXY_PATH}`), ""),
-        },
-        [FILE_HOST_PROXY_PATH]: {
-          target: fileHostProxyTarget,
-          changeOrigin: true,
-          // `false` answers 404 (and refuses a WebSocket upgrade the same
-          // way). See `isBlockedProxyPath`.
-          bypass: (req): false | undefined =>
-            isBlockedProxyPath(req.url) ? false : undefined,
-          rewrite: (path): string =>
-            path.replace(new RegExp(`^${FILE_HOST_PROXY_PATH}`), ""),
-          // Name the backend. Vite's bare "http proxy error: ECONNREFUSED" is the
-          // exact message that gets read as a CORS problem and sends
-          // someone to reconfigure a server that was already correct.
-          configure: (proxy): void => {
-            proxy.on("error", (error: Error & { code?: string }): void => {
-              if (error.code !== "ECONNREFUSED") return
-              // eslint-disable-next-line no-console
-              console.warn(
-                `\n[www] nothing is listening on ${describeTarget(fileHost)} - file_host is down.\n` +
-                  `  Sessions and study reminders will fail; everything else works.\n` +
-                  `  Start it from paulgsc/server (it finds a free port beside the container):\n` +
-                  `    make dev\n` +
-                  `  (set FILE_HOST_PROXY_TARGET if it runs on another host.)\n`
-              )
-            })
-          },
+export default defineConfig(({ command, mode }): UserConfig => ({
+  // GitHub Pages serves this app under /<repo>/ instead of domain root;
+  // Docker/nginx and local dev serve it at "/". Unset -> "/" for both.
+  base: process.env.VITE_BASE_PATH || "/",
+  // The recording stage loads nothing from public/ (favicons, the résumé
+  // PDFs, the app's service worker), so its output carries none of it.
+  ...(isStageBuild ? { publicDir: false as const } : {}),
+  server: {
+    // Loopback, plain HTTP: Caddy serves it to other devices as
+    // dev.home.maishatu.com, HMR websocket included (docs/study-nudge.md,
+    // "Secure context"); Android's dev loop uses `adb reverse`.
+    host: "127.0.0.1",
+    allowedHosts: ["dev.home.maishatu.com"],
+    port: 5173,
+    strictPort: true,
+    // `vite preview` inherits this (its own `preview.proxy` defaults to
+    // `server.proxy`), so both dev servers speak.
+    proxy: {
+      [RESUME_PROXY_PATH]: {
+        target: resumeProxyTarget,
+        changeOrigin: true,
+        rewrite: (path): string =>
+          path.replace(new RegExp(`^${RESUME_PROXY_PATH}`), ""),
+      },
+      [FILE_HOST_PROXY_PATH]: {
+        target: fileHostProxyTarget,
+        changeOrigin: true,
+        // `false` answers 404 (and refuses a WebSocket upgrade the same
+        // way). See `isBlockedProxyPath`.
+        bypass: (req): false | undefined =>
+          isBlockedProxyPath(req.url) ? false : undefined,
+        rewrite: (path): string =>
+          path.replace(new RegExp(`^${FILE_HOST_PROXY_PATH}`), ""),
+        // Name the backend. Vite's bare "http proxy error: ECONNREFUSED" is the
+        // exact message that gets read as a CORS problem and sends
+        // someone to reconfigure a server that was already correct.
+        configure: (proxy): void => {
+          proxy.on("error", (error: Error & { code?: string }): void => {
+            if (error.code !== "ECONNREFUSED") return
+            // eslint-disable-next-line no-console
+            console.warn(
+              `\n[www] nothing is listening on ${describeTarget(fileHost)} - file_host is down.\n` +
+                `  Sessions and study reminders will fail; everything else works.\n` +
+                `  Start it from paulgsc/server (it finds a free port beside the container):\n` +
+                `    make dev\n` +
+                `  (set FILE_HOST_PROXY_TARGET if it runs on another host.)\n`
+            )
+          })
         },
       },
     },
-    plugins: [
-      // Which workspaces this build carries (build.profiles.ts). First, so it
-      // redirects imports of the ones its profile leaves out to stubs before
-      // the router plugin or vite's own resolver sees them.
-      buildAudiencePlugin(),
-      // Single Tailwind pass over www's declared graph (style.context.ts):
-      // utilities + the shared design layer are generated exactly once, from an
-      // explicit @source set, instead of once per package. See #636.
-      ...createStylePlugins(
-        styleContext,
-        isPagesSiteBuild ? "pages" : "default"
-      ),
-      tanstackRouter({
-        autoCodeSplitting: true,
-        // src/routes/ is the routing tree: every filename in it is a route
-        // path. Tests live in a `__tests__/` directory per #1471, and this
-        // ignores that directory - nothing else.
-        //
-        // It deliberately does NOT ignore `*.test.tsx` by name any more. That
-        // is what it used to do, and it made the routes tree a comfortable
-        // place to drop tests: `_dashboard.shell.test.tsx` parses as the route
-        // /_dashboard/shell, and the pattern quietly swallowed it. Narrowing
-        // this to the directory means a test file dropped back beside a route
-        // shows up as a phantom route instead of disappearing - loud, which is
-        // the point.
-        routeFileIgnorePattern: String.raw`(^|/)__tests__(/|$)`,
-      }),
-      viteReact(),
-      ...(command === "serve"
-        ? [warnMissingContentAssets(), fileHostDevPlugin(fileHost)]
-        : []),
-      omitOffPathPublicFiles(offPathPublicFiles(process.env.SOME_UI_PROFILE)),
-      pagesConnectPolicy(),
-      ...(isMobileBuild ? [oldWebViewPageAsset()] : []),
-      ...(isStageBuild ? [stagePageAtRoot()] : []),
-      ...(isPagesSiteBuild ? [publicSite()] : []),
+  },
+  plugins: [
+    // Which workspaces this build carries (build.profiles.ts). First, so it
+    // redirects imports of the ones its profile leaves out to stubs before
+    // the router plugin or vite's own resolver sees them.
+    buildAudiencePlugin(),
+    // Single Tailwind pass over www's declared graph (style.context.ts):
+    // utilities + the shared design layer are generated exactly once, from an
+    // explicit @source set, instead of once per package. See #636.
+    ...createStylePlugins(styleContext, isPagesSiteBuild ? "pages" : "default"),
+    tanstackRouter({
+      autoCodeSplitting: true,
+      // src/routes/ is the routing tree: every filename in it is a route
+      // path. Tests live in a `__tests__/` directory per #1471, and this
+      // ignores that directory - nothing else.
+      //
+      // It deliberately does NOT ignore `*.test.tsx` by name any more. That
+      // is what it used to do, and it made the routes tree a comfortable
+      // place to drop tests: `_dashboard.shell.test.tsx` parses as the route
+      // /_dashboard/shell, and the pattern quietly swallowed it. Narrowing
+      // this to the directory means a test file dropped back beside a route
+      // shows up as a phantom route instead of disappearing - loud, which is
+      // the point.
+      routeFileIgnorePattern: String.raw`(^|/)__tests__(/|$)`,
+    }),
+    viteReact(),
+    ...(command === "serve"
+      ? [warnMissingContentAssets(), fileHostDevPlugin(fileHost)]
+      : []),
+    omitOffPathPublicFiles(offPathPublicFiles(process.env.SOME_UI_PROFILE)),
+    pagesConnectPolicy(),
+    ...(isMobileBuild ? [oldWebViewPageAsset()] : []),
+    ...(isStageBuild ? [stagePageAtRoot()] : []),
+    ...(isPagesSiteBuild ? [publicSite()] : []),
+  ],
+  // An http:// page skips the proxy and asks :3000 directly
+  // (src/lib/file-host-config) - the container. While the proxy points
+  // anywhere else (`make dev`, or FILE_HOST_PROXY_TARGET), send it through
+  // the proxy too, so every page reaches the server the proxy names.
+  // An explicit VITE_FILE_HOST_ENDPOINT still wins, from the shell or an
+  // env file: Vite reads env files only after this config, so they are
+  // loaded here to see one.
+  define: {
+    "import.meta.env.VITE_BUILD_COMMIT": JSON.stringify(buildCommit()),
+    // The public site's build (C1055, #3401): read inline by the web door
+    // (src/lib/web-surface), as it reads VITE_DEVICE_BACKEND, so the Pages
+    // bundle carries the authorship record and nothing else behind it.
+    "import.meta.env.VITE_PAGES_SITE": JSON.stringify(
+      isPagesSiteBuild ? "true" : ""
+    ),
+    ...(command === "serve" &&
+    fileHost.source !== "container" &&
+    !loadEnv(mode, import.meta.dirname, "VITE_").VITE_FILE_HOST_ENDPOINT
+      ? {
+          "import.meta.env.VITE_FILE_HOST_ENDPOINT": JSON.stringify(
+            `${FILE_HOST_PROXY_PATH}/api/v1`
+          ),
+        }
+      : {}),
+  },
+  resolve: {
+    alias: [{ find: "@", replacement: resolve(import.meta.dirname, "./src") }],
+    tsconfigPaths: true,
+  },
+  // The grammars `@some-ui/shared`'s code-tokens loads. Each is a plain
+  // script that exports nothing, so the dev server's pre-bundle gives it no
+  // default export while still importing it as CommonJS, and no page loads.
+  // Served as they are, each runs against the global Prism its `./core` set.
+  optimizeDeps: {
+    exclude: [
+      "prismjs/components/prism-c",
+      "prismjs/components/prism-cpp",
+      "prismjs/components/prism-rust",
+      "prismjs/components/prism-typescript",
     ],
-    // An http:// page skips the proxy and asks :3000 directly
-    // (src/lib/file-host-config) - the container. While the proxy points
-    // anywhere else (`make dev`, or FILE_HOST_PROXY_TARGET), send it through
-    // the proxy too, so every page reaches the server the proxy names.
-    // An explicit VITE_FILE_HOST_ENDPOINT still wins, from the shell or an
-    // env file: Vite reads env files only after this config, so they are
-    // loaded here to see one.
-    define: {
-      "import.meta.env.VITE_BUILD_COMMIT": JSON.stringify(buildCommit()),
-      // The public site's build (C1055, #3401): read inline by the web door
-      // (src/lib/web-surface), as it reads VITE_DEVICE_BACKEND, so the Pages
-      // bundle carries the authorship record and nothing else behind it.
-      "import.meta.env.VITE_PAGES_SITE": JSON.stringify(
-        isPagesSiteBuild ? "true" : ""
-      ),
-      ...(command === "serve" &&
-      fileHost.source !== "container" &&
-      !loadEnv(mode, import.meta.dirname, "VITE_").VITE_FILE_HOST_ENDPOINT
-        ? {
-            "import.meta.env.VITE_FILE_HOST_ENDPOINT": JSON.stringify(
-              `${FILE_HOST_PROXY_PATH}/api/v1`
-            ),
-          }
-        : {}),
-    },
-    resolve: {
-      alias: [
-        { find: "@", replacement: resolve(import.meta.dirname, "./src") },
-      ],
-      tsconfigPaths: true,
-    },
-    // The grammars `@some-ui/shared`'s code-tokens loads. Each is a plain
-    // script that exports nothing, so the dev server's pre-bundle gives it no
-    // default export while still importing it as CommonJS, and no page loads.
-    // Served as they are, each runs against the global Prism its `./core` set.
-    optimizeDeps: {
-      exclude: [
-        "prismjs/components/prism-c",
-        "prismjs/components/prism-cpp",
-        "prismjs/components/prism-rust",
-        "prismjs/components/prism-typescript",
-      ],
-    },
-    build: {
-      // Enable rollup bundle analysis
-      rolldownOptions: {
-        // The fit and stage builds aside (above), one HTML entry, the app's.
-        // The Pages build's entries are the public site's templates alone
-        // (publicSite, above), and carry no app.
-        input: isFitHarnessBuild
-          ? fitPageEntry()
-          : isStageBuild
-            ? stageEntry()
-            : isPagesSiteBuild
-              ? Object.fromEntries(
-                  Object.entries(SITE_TEMPLATES).map(([kind, source]) => [
-                    kind,
-                    resolve(import.meta.dirname, source),
-                  ])
-                )
-              : { main: resolve(import.meta.dirname, "index.html") },
-        // No `output.manualChunks`. The hand-rolled version here matched with
-        // `id.includes(pkg)` — a substring test against the full module path —
-        // which under pnpm matches far more than the package named. pnpm
-        // encodes peer deps in the virtual-store directory name
-        // (`framer-motion@11.15.0_react-dom@19.0.0_react@19.0.0__react@19.0.0`),
-        // so `includes("react")` swept up *every* package declaring react as a
-        // peer: lucide-react, framer-motion/motion-dom, all of @tanstack,
-        // cmdk, sonner, zustand. Those landed in one `react-vendor` chunk that
-        // index.html then `modulepreload`ed, so the landing page eagerly
-        // fetched ~190 KB gzip of which Lighthouse measured 56% unused —
-        // undoing the route splitting `autoCodeSplitting: true` had just done.
-        // Letting Rolldown chunk from the real import graph cut critical-path
-        // JS from ~340 KB to ~161 KB gzip and moved FCP 3.3s -> 2.3s. Reach
-        // for `output.codeSplitting` (Rolldown's grouping API) if this ever
-        // needs manual grouping again — and match on package *boundaries*,
-        // not substrings of the resolved path.
-        // Production builds strip console calls (build.minify.ts).
-        output: { minify: RELEASE_MINIFY },
-        // Tree shaking options
-        treeshake: {
-          // Every module but those build.treeshake.ts lists is treated as
-          // side-effect free, so an import that binds nothing
-          // (`import "@some-ui/x/register"`) is dropped from the bundle along
-          // with whatever that module does at load time, unless it is listed
-          // there (VS1, #3121: the viewer's storage was dropped this way).
-          // This overrides the `sideEffects` field of every workspace
-          // package's manifest for JS.
-          //
-          // It does NOT drop stylesheets (#1458, measured on Vite 8 /
-          // Rolldown): with `import "@some-ui/auth/style.css"` added to a
-          // route and a marker rule appended to that file, the marker shipped
-          // in www's CSS both with this setting and without it — Vite's CSS
-          // pipeline keeps CSS modules regardless. So the 22 packages/ui
-          // manifests that declare `sideEffects: ["*.css"]` are not being
-          // overridden here; www imports no package CSS today anyway
-          // (src/index.css runs one Tailwind pass over style.context.ts).
-          moduleSideEffects,
-          // Custom tree shaking for your authored packages
-          propertyReadSideEffects: false,
-          // Enable pure annotation checking
-          annotations: true,
-        },
+  },
+  build: {
+    // Enable rollup bundle analysis
+    rolldownOptions: {
+      // The fit and stage builds aside (above), one HTML entry, the app's.
+      // The Pages build's entries are the public site's templates alone
+      // (publicSite, above), and carry no app.
+      input: isFitHarnessBuild
+        ? fitPageEntry()
+        : isStageBuild
+          ? stageEntry()
+          : isPagesSiteBuild
+            ? Object.fromEntries(
+                Object.entries(SITE_TEMPLATES).map(([kind, source]) => [
+                  kind,
+                  resolve(import.meta.dirname, source),
+                ])
+              )
+            : { main: resolve(import.meta.dirname, "index.html") },
+      // No `output.manualChunks`. The hand-rolled version here matched with
+      // `id.includes(pkg)` — a substring test against the full module path —
+      // which under pnpm matches far more than the package named. pnpm
+      // encodes peer deps in the virtual-store directory name
+      // (`framer-motion@11.15.0_react-dom@19.0.0_react@19.0.0__react@19.0.0`),
+      // so `includes("react")` swept up *every* package declaring react as a
+      // peer: lucide-react, framer-motion/motion-dom, all of @tanstack,
+      // cmdk, sonner, zustand. Those landed in one `react-vendor` chunk that
+      // index.html then `modulepreload`ed, so the landing page eagerly
+      // fetched ~190 KB gzip of which Lighthouse measured 56% unused —
+      // undoing the route splitting `autoCodeSplitting: true` had just done.
+      // Letting Rolldown chunk from the real import graph cut critical-path
+      // JS from ~340 KB to ~161 KB gzip and moved FCP 3.3s -> 2.3s. Reach
+      // for `output.codeSplitting` (Rolldown's grouping API) if this ever
+      // needs manual grouping again — and match on package *boundaries*,
+      // not substrings of the resolved path.
+      // Production builds strip console calls (build.minify.ts).
+      output: { minify: RELEASE_MINIFY },
+      // Tree shaking options
+      treeshake: {
+        // Every module but those build.treeshake.ts lists is treated as
+        // side-effect free, so an import that binds nothing
+        // (`import "@some-ui/x/register"`) is dropped from the bundle along
+        // with whatever that module does at load time, unless it is listed
+        // there (VS1, #3121: the viewer's storage was dropped this way).
+        // This overrides the `sideEffects` field of every workspace
+        // package's manifest for JS.
+        //
+        // It does NOT drop stylesheets (#1458, measured on Vite 8 /
+        // Rolldown): with `import "@some-ui/auth/style.css"` added to a
+        // route and a marker rule appended to that file, the marker shipped
+        // in www's CSS both with this setting and without it — Vite's CSS
+        // pipeline keeps CSS modules regardless. So the 22 packages/ui
+        // manifests that declare `sideEffects: ["*.css"]` are not being
+        // overridden here; www imports no package CSS today anyway
+        // (src/index.css runs one Tailwind pass over style.context.ts).
+        moduleSideEffects,
+        // Custom tree shaking for your authored packages
+        propertyReadSideEffects: false,
+        // Enable pure annotation checking
+        annotations: true,
       },
-      // reportCompressedSize gzips every chunk only to print a column (#1449).
-      reportCompressedSize: false,
-      // Vite 8's default minifier (oxc), not terser: terser's renderChunk was
-      // most of the plugin time in every build (#1449). `drop_console` moves
-      // with it as oxc's `dropConsole` — set through `rolldownOptions.output`
-      // above, which Vite spreads over its own `minify: true`.
-      minify: "oxc",
-      // Chunk size warnings
-      chunkSizeWarningLimit: 1000,
     },
-  })
-)
+    // reportCompressedSize gzips every chunk only to print a column (#1449).
+    reportCompressedSize: false,
+    // Vite 8's default minifier (oxc), not terser: terser's renderChunk was
+    // most of the plugin time in every build (#1449). `drop_console` moves
+    // with it as oxc's `dropConsole` — set through `rolldownOptions.output`
+    // above, which Vite spreads over its own `minify: true`.
+    minify: "oxc",
+    // Chunk size warnings
+    chunkSizeWarningLimit: 1000,
+  },
+}))

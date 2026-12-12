@@ -47,9 +47,8 @@ vi.mock("@/lib/authority", () => ({
 }))
 
 async function renderReadHooks(): Promise<{ rerender: () => void }> {
-  const { useProfile, useSettings, useSessions } = await import(
-    "@/lib/tenant/hooks"
-  )
+  const { useProfile, useSettings, useSessions } =
+    await import("@/lib/tenant/hooks")
   return renderHook(
     () => {
       useProfile()

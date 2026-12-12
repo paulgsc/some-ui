@@ -244,7 +244,7 @@ function withoutFences(text: string): string {
 
 function lineAt(text: string, index: number): number {
   let line = 1
-  for (let at = text.indexOf("\n"); at !== -1 && at < index; ) {
+  for (let at = text.indexOf("\n"); at !== -1 && at < index;) {
     line += 1
     at = text.indexOf("\n", at + 1)
   }

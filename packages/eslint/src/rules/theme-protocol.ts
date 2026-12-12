@@ -164,11 +164,11 @@ function isClassMergeArgument(
   const call = objectNode?.parent
   const isArgument: boolean = Boolean(
     objectNode?.type === "ObjectExpression" &&
-      call?.type === "CallExpression" &&
-      call.callee?.type === "Identifier" &&
-      calleeNames.includes(String(call.callee.name)) &&
-      Array.isArray(call.arguments) &&
-      call.arguments.includes(objectNode)
+    call?.type === "CallExpression" &&
+    call.callee?.type === "Identifier" &&
+    calleeNames.includes(String(call.callee.name)) &&
+    Array.isArray(call.arguments) &&
+    call.arguments.includes(objectNode)
   )
   return isArgument
 }

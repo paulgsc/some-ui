@@ -46,7 +46,9 @@ export const accountRoutes: ReadonlyArray<DeviceRoute> = [
     path: "/auth/sign-out-everywhere",
     handler: (): Promise<Response> => Promise.resolve(json(200, {})),
   },
-  ...CEREMONIES.map(
-    (path): DeviceRoute => ({ method: "POST", path, handler: notConfigured })
-  ),
+  ...CEREMONIES.map((path): DeviceRoute => ({
+    method: "POST",
+    path,
+    handler: notConfigured,
+  })),
 ]

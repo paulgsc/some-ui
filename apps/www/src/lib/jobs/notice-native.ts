@@ -54,9 +54,8 @@ export const nativeNotice: NoticePort = {
       port: PORT,
       deadlineMs: REGISTER_DEADLINE_MS,
       start: async () => {
-        const { PushNotifications } = await import(
-          "@capacitor/push-notifications"
-        )
+        const { PushNotifications } =
+          await import("@capacitor/push-notifications")
         const { receive } = await PushNotifications.requestPermissions()
         // A person's no is an answer, not a failure: nothing is reported.
         if (receive !== "granted") return { kind: "not-allowed" }

@@ -32,13 +32,11 @@ const ALT_SHIFT = { ctrl: false, alt: true, shift: true, meta: false } as const
  */
 export const KEY_BINDINGS: ReadonlyArray<KeyBinding<DramaCommandId>> = [
   { code: "KeyD", modifiers: ALT_SHIFT, command: "toggle-visibility" },
-  ...MOODS.map(
-    (m, i): KeyBinding<DramaCommandId> => ({
-      code: `Digit${i + 1}`,
-      modifiers: ALT_SHIFT,
-      command: `beat:${m.type}`,
-    })
-  ),
+  ...MOODS.map((m, i): KeyBinding<DramaCommandId> => ({
+    code: `Digit${i + 1}`,
+    modifiers: ALT_SHIFT,
+    command: `beat:${m.type}`,
+  })),
   { code: "Equal", modifiers: ALT_SHIFT, command: "rating:up" },
   { code: "Minus", modifiers: ALT_SHIFT, command: "rating:down" },
   { code: "BracketRight", modifiers: ALT_SHIFT, command: "finish:up" },

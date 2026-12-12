@@ -342,7 +342,7 @@ pictures. The trip is the pages' one, keyed by the run.
    It checks each scene's app is in the bundle and its steps within the
    walk, and hands, beside `<key>.json`, `<key>.walks/` holding
    `walks.json` (`some-ui.walks-given/1`: `{schema, runs: [{run, commit,
-walks}]}`, only the walks the essay names) and each picture at
+   walks}]}`, only the walks the essay names) and each picture at
    `<run>/<app>/snips/<NN>.png`. It drops those copies once the video is
    made. `record:cards --walks <dir>` checks every picture by its sum, and
    `resolveScreens` plays the steps in the screen-zoom composition: the

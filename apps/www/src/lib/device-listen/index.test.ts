@@ -7,12 +7,11 @@ const plugin = vi.hoisted(() => {
   const asked: Array<() => void> = []
   const readied: Array<() => void> = []
   return {
-    available: vi.fn(
-      (): Promise<{ available: boolean }> =>
-        Promise.resolve({ available: true })
+    available: vi.fn((): Promise<{ available: boolean }> =>
+      Promise.resolve({ available: true })
     ),
-    start: vi.fn(
-      (): Promise<{ words: string }> => Promise.resolve({ words: "" })
+    start: vi.fn((): Promise<{ words: string }> =>
+      Promise.resolve({ words: "" })
     ),
     stop: vi.fn((): Promise<void> => Promise.resolve()),
     cancel: vi.fn((): Promise<void> => Promise.resolve()),
@@ -50,9 +49,8 @@ vi.mock("@some-ui/intent-kit", async (actual) => ({
   reportFailure: vi.fn(),
 }))
 
-const { createDeviceListener, deviceListener } = await import(
-  "@/lib/device-listen"
-)
+const { createDeviceListener, deviceListener } =
+  await import("@/lib/device-listen")
 const { reportFailure } = await import("@some-ui/intent-kit")
 
 afterEach(() => {

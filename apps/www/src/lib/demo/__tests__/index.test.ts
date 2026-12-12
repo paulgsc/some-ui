@@ -24,9 +24,8 @@ const browserStorage = window.localStorage
 const { demoSessions, seedDemo } = await import("@/lib/demo")
 const { OFFERED_ACTIVITIES } = await import("@/lib/playable")
 const { STORAGE_KEY } = await import("@/lib/tenant/sessions-repository")
-const { SAMPLE_SESSION_NAME, viewerSessionFiles } = await import(
-  "@/lib/demo/leetype-sample"
-)
+const { SAMPLE_SESSION_NAME, viewerSessionFiles } =
+  await import("@/lib/demo/leetype-sample")
 const { intakeSessionFile } = await import("@some-ui/leetype")
 const { BORROWING_01, BORROWING_01_RUNS, SAMPLE_NOTES, viewerRustRoundsPorts } =
   await import("@/lib/demo/rust-rounds-sample")

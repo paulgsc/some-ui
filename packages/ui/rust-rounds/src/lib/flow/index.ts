@@ -63,10 +63,10 @@ export function flowSteps(
   openings = 0
 ): ReadonlyArray<FlowStep> {
   return [
-    ...Array.from(
-      { length: openings },
-      (_, i): FlowStep => ({ ticket: openingItem(i + 1), step: "opening" })
-    ),
+    ...Array.from({ length: openings }, (_, i): FlowStep => ({
+      ticket: openingItem(i + 1),
+      step: "opening",
+    })),
     ...week.tickets.flatMap((ticket) =>
       stepsOf(ticket).map((step) => ({ ticket: ticket.id, step }))
     ),

@@ -35,9 +35,8 @@ vi.mock("@/lib/home-link", () => ({
   }),
 }))
 
-const { askAudio, audioPath, readAudio } = await import(
-  "@/lib/home-link/voice-audio"
-)
+const { askAudio, audioPath, readAudio } =
+  await import("@/lib/home-link/voice-audio")
 
 const BYTES = new TextEncoder().encode("opus frames")
 const SHA256 = await sha256Hex(BYTES.buffer)

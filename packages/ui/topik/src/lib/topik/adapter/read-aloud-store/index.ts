@@ -423,27 +423,21 @@ export function readAloudForHome(
   const feedback = storedFeedback(store.feedback())
   const record = store.record()
   return [
-    ...store.sets().map(
-      (set): KoreanEntry => ({
-        kind: "set",
-        key: plainKey(set.deck.id),
-        body: homeSet(set),
-      })
-    ),
-    ...Object.entries(store.paces()).map(
-      ([wordId, pace]): KoreanEntry => ({
-        kind: "pace",
-        key: plainKey(wordId),
-        body: { wordId, ...pace },
-      })
-    ),
-    ...Object.entries(store.tally()).map(
-      ([sentence, row]): KoreanEntry => ({
-        kind: "tally",
-        key: plainKey(sentence),
-        body: { sentence, ...row },
-      })
-    ),
+    ...store.sets().map((set): KoreanEntry => ({
+      kind: "set",
+      key: plainKey(set.deck.id),
+      body: homeSet(set),
+    })),
+    ...Object.entries(store.paces()).map(([wordId, pace]): KoreanEntry => ({
+      kind: "pace",
+      key: plainKey(wordId),
+      body: { wordId, ...pace },
+    })),
+    ...Object.entries(store.tally()).map(([sentence, row]): KoreanEntry => ({
+      kind: "tally",
+      key: plainKey(sentence),
+      body: { sentence, ...row },
+    })),
     ...(record.days.length > 0
       ? [{ kind: "record", key: SINGLE_DOCUMENT, body: record } as const]
       : []),

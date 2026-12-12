@@ -39,9 +39,8 @@ vi.mock(
   }
 )
 
-const { CompletionSummary } = await import(
-  "@/components/player/completion-summary"
-)
+const { CompletionSummary } =
+  await import("@/components/player/completion-summary")
 
 /** Renders a finished session's summary and presses Play again. */
 async function playAgain(): Promise<void> {

@@ -339,11 +339,10 @@ function withKit(
   options: TakePatternOptions
 ): Next {
   const next = stepTakeKit(state.kit, event, options.limits)
-  const effects = next.effects.map(
-    (effect): TakePatternEffect =>
-      effect.type === "keep"
-        ? { ...effect, supersedes: state.supersedes }
-        : effect
+  const effects = next.effects.map((effect): TakePatternEffect =>
+    effect.type === "keep"
+      ? { ...effect, supersedes: state.supersedes }
+      : effect
   )
   // A take that ended, kept or not, supersedes nothing further, and a tap
   // that started nothing supersedes nothing at all.

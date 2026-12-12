@@ -363,7 +363,7 @@ export function tokenized(raw: ReadonlyArray<string>): Array<Token> {
   )
   const words = pieces.map((piece) => piece.word)
   const out: Array<Token> = []
-  for (let at = 0; at < pieces.length; ) {
+  for (let at = 0; at < pieces.length;) {
     const number = spokenNumber(words, at)
     const length = number?.length ?? 1
     const first = pieces[at]

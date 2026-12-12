@@ -360,7 +360,7 @@ the explicit PDF download remains available on every viewport.
 `scripts/compile.mjs` resolves a `typst` binary in order:
 
 1. Already on `PATH` (respects a dev's own install, e.g. via `cargo install
-typst-cli` or a system package manager).
+   typst-cli` or a system package manager).
 2. Already cached at `node_modules/.cache/typst-bin/<version>/typst` from a
    previous run.
 3. Otherwise, downloads the pinned version's release binary straight from

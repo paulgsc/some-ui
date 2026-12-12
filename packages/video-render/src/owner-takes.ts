@@ -360,7 +360,7 @@ export function screenEdges(
     readonly to: number
   }): boolean =>
     voiced.slice(Math.max(0, r.from - near - 1), r.to + near + 1).some(Boolean)
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false
     for (const r of candidates)
       if (voiced[r.from] !== true && touches(r)) {

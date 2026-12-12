@@ -33,9 +33,8 @@ vi.mock("@/lib/home-link/episode-notes-read", () => ({
     }),
 }))
 
-const { notesAnswered, readHomeNotes } = await import(
-  "@/lib/episode-feedback/home-read"
-)
+const { notesAnswered, readHomeNotes } =
+  await import("@/lib/episode-feedback/home-read")
 
 describe("what home holds of each note (PO1)", () => {
   it("is not known while the pairing record is read", () => {

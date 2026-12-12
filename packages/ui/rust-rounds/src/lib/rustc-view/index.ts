@@ -106,20 +106,16 @@ function marksOf(
     .sort((a, b) => a.lineStart - b.lineStart || a.columnStart - b.columnStart)
   const elsewhere = shown.filter((span) => span.file !== PROGRAM_FILE)
   return [
-    ...inProgram.map(
-      (span): Mark => ({
-        at: { kind: "line", line: span.lineStart },
-        primary: span.isPrimary,
-        label: span.label,
-      })
-    ),
-    ...elsewhere.map(
-      (span): Mark => ({
-        at: { kind: "elsewhere", location: locationOf(span) },
-        primary: span.isPrimary,
-        label: span.label,
-      })
-    ),
+    ...inProgram.map((span): Mark => ({
+      at: { kind: "line", line: span.lineStart },
+      primary: span.isPrimary,
+      label: span.label,
+    })),
+    ...elsewhere.map((span): Mark => ({
+      at: { kind: "elsewhere", location: locationOf(span) },
+      primary: span.isPrimary,
+      label: span.label,
+    })),
   ]
 }
 

@@ -150,9 +150,7 @@ const SessionPlayerRoute = (): JSX.Element => {
 export const Route = createFileRoute("/_dashboard/sessions/$sessionId")({
   // `?open=next` or `?open=menu`: Practice Home's "Next lesson" or "Pick a
   // portion" made this session, so it plays at once and opens there.
-  validateSearch: (
-    search: Record<string, unknown>
-  ): { open?: LessonOpening } =>
+  validateSearch: (search: Record<string, unknown>): { open?: LessonOpening } =>
     search.open === "next" || search.open === "menu"
       ? { open: search.open }
       : {},

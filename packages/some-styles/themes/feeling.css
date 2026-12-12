@@ -67,7 +67,8 @@
     --feeling-accent: oklch(52% 0.102 260deg);
     --feeling-animation: feeling-tension 748ms cubic-bezier(0.2, 0.8, 0.3, 1)
       both;
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         90deg,
         oklch(52% 0.102 260deg / 13.6%) 0 1px,
         transparent 1px 8px
@@ -87,7 +88,8 @@
 
   .dark .feeling-tension {
     --feeling-accent: oklch(80% 0.102 260deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         90deg,
         oklch(80% 0.102 260deg / 13.6%) 0 1px,
         transparent 1px 8px
@@ -104,7 +106,8 @@
 
   .mochi .feeling-tension {
     --feeling-accent: oklch(52% 0.102 260deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         90deg,
         oklch(52% 0.102 260deg / 13.6%) 0 1px,
         transparent 1px 8px
@@ -121,7 +124,8 @@
 
   .dark.rose-night .feeling-tension {
     --feeling-accent: oklch(80% 0.102 260deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         90deg,
         oklch(80% 0.102 260deg / 13.6%) 0 1px,
         transparent 1px 8px
@@ -138,7 +142,8 @@
 
   .dark.harvest-sky .feeling-tension {
     --feeling-accent: oklch(80% 0.102 260deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         90deg,
         oklch(80% 0.102 260deg / 13.6%) 0 1px,
         transparent 1px 8px
@@ -155,7 +160,8 @@
 
   .dark.mochi-night .feeling-tension {
     --feeling-accent: oklch(80% 0.102 260deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         90deg,
         oklch(80% 0.102 260deg / 13.6%) 0 1px,
         transparent 1px 8px
@@ -195,7 +201,8 @@
     --feeling-accent: oklch(52% 0.114 300deg);
     --feeling-animation: feeling-rivalry 635ms cubic-bezier(0.2, 0.8, 0.3, 1)
       both;
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         135deg,
         oklch(52% 0.114 300deg / 15.6%) 0 2px,
         transparent 2px 11px
@@ -215,7 +222,8 @@
 
   .dark .feeling-rivalry {
     --feeling-accent: oklch(80% 0.114 300deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         135deg,
         oklch(80% 0.114 300deg / 15.6%) 0 2px,
         transparent 2px 11px
@@ -232,7 +240,8 @@
 
   .mochi .feeling-rivalry {
     --feeling-accent: oklch(52% 0.114 300deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         135deg,
         oklch(52% 0.114 300deg / 15.6%) 0 2px,
         transparent 2px 11px
@@ -249,7 +258,8 @@
 
   .dark.rose-night .feeling-rivalry {
     --feeling-accent: oklch(80% 0.114 300deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         135deg,
         oklch(80% 0.114 300deg / 15.6%) 0 2px,
         transparent 2px 11px
@@ -266,7 +276,8 @@
 
   .dark.harvest-sky .feeling-rivalry {
     --feeling-accent: oklch(80% 0.114 300deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         135deg,
         oklch(80% 0.114 300deg / 15.6%) 0 2px,
         transparent 2px 11px
@@ -283,7 +294,8 @@
 
   .dark.mochi-night .feeling-rivalry {
     --feeling-accent: oklch(80% 0.114 300deg);
-    --feeling-background: repeating-linear-gradient(
+    --feeling-background:
+      repeating-linear-gradient(
         135deg,
         oklch(80% 0.114 300deg / 15.6%) 0 2px,
         transparent 2px 11px
@@ -317,11 +329,9 @@
   .feeling-chill {
     --feeling-accent: oklch(52% 0.132 235deg);
     --feeling-animation: feeling-chill 950ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
-    --feeling-background: radial-gradient(
-          oklch(52% 0.132 235deg / 10%) 1px,
-          transparent 1.6px
-        )
-        0 0 / 16px 16px,
+    --feeling-background:
+      radial-gradient(oklch(52% 0.132 235deg / 10%) 1px, transparent 1.6px) 0
+        0 / 16px 16px,
       oklch(96.3% 0.0296 235deg);
     --feeling-caption-fill: oklch(87% 0.14 235deg);
     --feeling-caption-halo: oklch(100% 0 0deg);
@@ -337,11 +347,9 @@
 
   .dark .feeling-chill {
     --feeling-accent: oklch(80% 0.132 235deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.132 235deg / 10%) 1px,
-          transparent 1.6px
-        )
-        0 0 / 16px 16px,
+    --feeling-background:
+      radial-gradient(oklch(80% 0.132 235deg / 10%) 1px, transparent 1.6px) 0
+        0 / 16px 16px,
       oklch(23.41% 0.0363 235deg);
     --feeling-caption-fill: oklch(87% 0.14 235deg);
     --feeling-caption-halo: oklch(14.5% 0 0deg);
@@ -354,11 +362,9 @@
 
   .mochi .feeling-chill {
     --feeling-accent: oklch(52% 0.132 235deg);
-    --feeling-background: radial-gradient(
-          oklch(52% 0.132 235deg / 10%) 1px,
-          transparent 1.6px
-        )
-        0 0 / 16px 16px,
+    --feeling-background:
+      radial-gradient(oklch(52% 0.132 235deg / 10%) 1px, transparent 1.6px) 0
+        0 / 16px 16px,
       oklch(94.46% 0.0154 213.9deg);
     --feeling-caption-fill: oklch(87% 0.14 235deg);
     --feeling-caption-halo: oklch(97.5% 0.022 75deg);
@@ -371,11 +377,9 @@
 
   .dark.rose-night .feeling-chill {
     --feeling-accent: oklch(80% 0.132 235deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.132 235deg / 10%) 1px,
-          transparent 1.6px
-        )
-        0 0 / 16px 16px,
+    --feeling-background:
+      radial-gradient(oklch(80% 0.132 235deg / 10%) 1px, transparent 1.6px) 0
+        0 / 16px 16px,
       oklch(26.79% 0.0384 259.9deg);
     --feeling-caption-fill: oklch(87% 0.14 235deg);
     --feeling-caption-halo: oklch(19.5% 0.024 330deg);
@@ -388,11 +392,9 @@
 
   .dark.harvest-sky .feeling-chill {
     --feeling-accent: oklch(80% 0.132 235deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.132 235deg / 10%) 1px,
-          transparent 1.6px
-        )
-        0 0 / 16px 16px,
+    --feeling-background:
+      radial-gradient(oklch(80% 0.132 235deg / 10%) 1px, transparent 1.6px) 0
+        0 / 16px 16px,
       oklch(26.79% 0.0575 256.1deg);
     --feeling-caption-fill: oklch(87% 0.14 235deg);
     --feeling-caption-halo: oklch(19.5% 0.04 285deg);
@@ -405,11 +407,9 @@
 
   .dark.mochi-night .feeling-chill {
     --feeling-accent: oklch(80% 0.132 235deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.132 235deg / 10%) 1px,
-          transparent 1.6px
-        )
-        0 0 / 16px 16px,
+    --feeling-background:
+      radial-gradient(oklch(80% 0.132 235deg / 10%) 1px, transparent 1.6px) 0
+        0 / 16px 16px,
       oklch(29.01% 0.0224 234.1deg);
     --feeling-caption-fill: oklch(87% 0.14 235deg);
     --feeling-caption-halo: oklch(22.78% 0.0206 56.5deg);
@@ -451,10 +451,8 @@
     --feeling-accent: oklch(52% 0.096 350deg);
     --feeling-animation: feeling-cringe 815ms cubic-bezier(0.2, 0.8, 0.3, 1)
       both;
-    --feeling-background: radial-gradient(
-          oklch(52% 0.096 350deg / 12.4%) 1.3px,
-          transparent 1.8px
-        )
+    --feeling-background:
+      radial-gradient(oklch(52% 0.096 350deg / 12.4%) 1.3px, transparent 1.8px)
         0 0 / 9px 9px,
       oklch(96.36% 0.0169 350deg);
     --feeling-caption-fill: oklch(87% 0.14 350deg);
@@ -471,10 +469,8 @@
 
   .dark .feeling-cringe {
     --feeling-accent: oklch(80% 0.096 350deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.096 350deg / 12.4%) 1.3px,
-          transparent 1.8px
-        )
+    --feeling-background:
+      radial-gradient(oklch(80% 0.096 350deg / 12.4%) 1.3px, transparent 1.8px)
         0 0 / 9px 9px,
       oklch(22.25% 0.0214 350deg);
     --feeling-caption-fill: oklch(87% 0.14 350deg);
@@ -488,10 +484,8 @@
 
   .mochi .feeling-cringe {
     --feeling-accent: oklch(52% 0.096 350deg);
-    --feeling-background: radial-gradient(
-          oklch(52% 0.096 350deg / 12.4%) 1.3px,
-          transparent 1.8px
-        )
+    --feeling-background:
+      radial-gradient(oklch(52% 0.096 350deg / 12.4%) 1.3px, transparent 1.8px)
         0 0 / 9px 9px,
       oklch(94.41% 0.0251 32.9deg);
     --feeling-caption-fill: oklch(87% 0.14 350deg);
@@ -505,10 +499,8 @@
 
   .dark.rose-night .feeling-cringe {
     --feeling-accent: oklch(80% 0.096 350deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.096 350deg / 12.4%) 1.3px,
-          transparent 1.8px
-        )
+    --feeling-background:
+      radial-gradient(oklch(80% 0.096 350deg / 12.4%) 1.3px, transparent 1.8px)
         0 0 / 9px 9px,
       oklch(25.84% 0.0381 341.1deg);
     --feeling-caption-fill: oklch(87% 0.14 350deg);
@@ -522,10 +514,8 @@
 
   .dark.harvest-sky .feeling-cringe {
     --feeling-accent: oklch(80% 0.096 350deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.096 350deg / 12.4%) 1.3px,
-          transparent 1.8px
-        )
+    --feeling-background:
+      radial-gradient(oklch(80% 0.096 350deg / 12.4%) 1.3px, transparent 1.8px)
         0 0 / 9px 9px,
       oklch(25.84% 0.0425 312.2deg);
     --feeling-caption-fill: oklch(87% 0.14 350deg);
@@ -539,10 +529,8 @@
 
   .dark.mochi-night .feeling-cringe {
     --feeling-accent: oklch(80% 0.096 350deg);
-    --feeling-background: radial-gradient(
-          oklch(80% 0.096 350deg / 12.4%) 1.3px,
-          transparent 1.8px
-        )
+    --feeling-background:
+      radial-gradient(oklch(80% 0.096 350deg / 12.4%) 1.3px, transparent 1.8px)
         0 0 / 9px 9px,
       oklch(28.2% 0.0305 16.4deg);
     --feeling-caption-fill: oklch(87% 0.14 350deg);
@@ -585,7 +573,8 @@
   .feeling-fury {
     --feeling-accent: oklch(52% 0.162 28deg);
     --feeling-animation: feeling-fury 523ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(52% 0.162 28deg / 17.6%) 0deg 2deg,
         transparent 2deg 9deg
@@ -669,7 +658,8 @@
 
   .dark .feeling-fury {
     --feeling-accent: oklch(80% 0.162 28deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(80% 0.162 28deg / 17.6%) 0deg 2deg,
         transparent 2deg 9deg
@@ -689,7 +679,8 @@
 
   .mochi .feeling-fury {
     --feeling-accent: oklch(52% 0.162 28deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(52% 0.162 28deg / 17.6%) 0deg 2deg,
         transparent 2deg 9deg
@@ -709,7 +700,8 @@
 
   .dark.rose-night .feeling-fury {
     --feeling-accent: oklch(80% 0.162 28deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(80% 0.162 28deg / 17.6%) 0deg 2deg,
         transparent 2deg 9deg
@@ -729,7 +721,8 @@
 
   .dark.harvest-sky .feeling-fury {
     --feeling-accent: oklch(80% 0.162 28deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(80% 0.162 28deg / 17.6%) 0deg 2deg,
         transparent 2deg 9deg
@@ -749,7 +742,8 @@
 
   .dark.mochi-night .feeling-fury {
     --feeling-accent: oklch(80% 0.162 28deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(80% 0.162 28deg / 17.6%) 0deg 2deg,
         transparent 2deg 9deg
@@ -786,7 +780,8 @@
   .feeling-twist {
     --feeling-accent: oklch(80% 0.06 95deg);
     --feeling-animation: feeling-twist 545ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(80% 0.06 95deg / 17.2%) 0deg 2deg,
         transparent 2deg 10deg
@@ -806,7 +801,8 @@
 
   .dark .feeling-twist {
     --feeling-accent: oklch(52% 0.06 95deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(52% 0.06 95deg / 17.2%) 0deg 2deg,
         transparent 2deg 10deg
@@ -823,7 +819,8 @@
 
   .mochi .feeling-twist {
     --feeling-accent: oklch(80% 0.06 95deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(80% 0.06 95deg / 17.2%) 0deg 2deg,
         transparent 2deg 10deg
@@ -840,7 +837,8 @@
 
   .dark.rose-night .feeling-twist {
     --feeling-accent: oklch(42% 0.06 95deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(42% 0.06 95deg / 17.2%) 0deg 2deg,
         transparent 2deg 10deg
@@ -857,7 +855,8 @@
 
   .dark.harvest-sky .feeling-twist {
     --feeling-accent: oklch(44% 0.06 95deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(44% 0.06 95deg / 17.2%) 0deg 2deg,
         transparent 2deg 10deg
@@ -874,7 +873,8 @@
 
   .dark.mochi-night .feeling-twist {
     --feeling-accent: oklch(52% 0.06 95deg);
-    --feeling-background: repeating-conic-gradient(
+    --feeling-background:
+      repeating-conic-gradient(
         from 0deg at 50% 50%,
         oklch(52% 0.06 95deg / 17.2%) 0deg 2deg,
         transparent 2deg 10deg
@@ -909,7 +909,8 @@
     --feeling-accent: oklch(52% 0.144 345deg);
     --feeling-animation: feeling-flutter 703ms cubic-bezier(0.2, 0.8, 0.3, 1)
       both;
-    --feeling-background: radial-gradient(
+    --feeling-background:
+      radial-gradient(
           circle,
           oklch(52% 0.144 345deg / 14.4%) 0 3px,
           transparent 3.5px
@@ -936,7 +937,8 @@
 
   .dark .feeling-flutter {
     --feeling-accent: oklch(80% 0.144 345deg);
-    --feeling-background: radial-gradient(
+    --feeling-background:
+      radial-gradient(
           circle,
           oklch(80% 0.144 345deg / 14.4%) 0 3px,
           transparent 3.5px
@@ -960,7 +962,8 @@
 
   .mochi .feeling-flutter {
     --feeling-accent: oklch(52% 0.144 345deg);
-    --feeling-background: radial-gradient(
+    --feeling-background:
+      radial-gradient(
           circle,
           oklch(52% 0.144 345deg / 14.4%) 0 3px,
           transparent 3.5px
@@ -984,7 +987,8 @@
 
   .dark.rose-night .feeling-flutter {
     --feeling-accent: oklch(80% 0.144 345deg);
-    --feeling-background: radial-gradient(
+    --feeling-background:
+      radial-gradient(
           circle,
           oklch(80% 0.144 345deg / 14.4%) 0 3px,
           transparent 3.5px
@@ -1008,7 +1012,8 @@
 
   .dark.harvest-sky .feeling-flutter {
     --feeling-accent: oklch(80% 0.144 345deg);
-    --feeling-background: radial-gradient(
+    --feeling-background:
+      radial-gradient(
           circle,
           oklch(80% 0.144 345deg / 14.4%) 0 3px,
           transparent 3.5px
@@ -1032,7 +1037,8 @@
 
   .dark.mochi-night .feeling-flutter {
     --feeling-accent: oklch(80% 0.144 345deg);
-    --feeling-background: radial-gradient(
+    --feeling-background:
+      radial-gradient(
           circle,
           oklch(80% 0.144 345deg / 14.4%) 0 3px,
           transparent 3.5px

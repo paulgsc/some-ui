@@ -19,7 +19,7 @@ export function pcmOf(wav: Uint8Array): Pcm | null {
     String.fromCharCode(...wav.subarray(at, at + 4))
   if (wav.byteLength < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return null
   let format: Uint8Array | null = null
-  for (let at = 12; at + 8 <= wav.byteLength; ) {
+  for (let at = 12; at + 8 <= wav.byteLength;) {
     const size = view.getUint32(at + 4, true)
     const body = wav.subarray(at + 8, Math.min(at + 8 + size, wav.byteLength))
     if (tag(at) === "fmt ") format = body

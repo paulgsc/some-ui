@@ -35,12 +35,13 @@
   --dc-shadow-glow: hsl(340deg 80% 55% / 35%);
 
   /* ── Text Shadows — For text to pop on any background ─────────────────── */
-  --dc-text-glow-warm: 0 0 12px hsl(18deg 90% 60% / 50%),
-    0 0 4px hsl(0deg 0% 0% / 80%), 0 1px 2px hsl(0deg 0% 0% / 60%);
-  --dc-text-glow-gold: 0 0 10px hsl(42deg 100% 55% / 60%),
-    0 0 4px hsl(0deg 0% 0% / 80%);
-  --dc-text-glow-subtle: 0 1px 3px hsl(0deg 0% 0% / 70%),
-    0 0 8px hsl(340deg 60% 50% / 30%);
+  --dc-text-glow-warm:
+    0 0 12px hsl(18deg 90% 60% / 50%), 0 0 4px hsl(0deg 0% 0% / 80%),
+    0 1px 2px hsl(0deg 0% 0% / 60%);
+  --dc-text-glow-gold:
+    0 0 10px hsl(42deg 100% 55% / 60%), 0 0 4px hsl(0deg 0% 0% / 80%);
+  --dc-text-glow-subtle:
+    0 1px 3px hsl(0deg 0% 0% / 70%), 0 0 8px hsl(340deg 60% 50% / 30%);
 
   /* ── Radii ────────────────────────────────────────────────────────────── */
   --dc-r-card: 20px;

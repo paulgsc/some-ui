@@ -343,17 +343,15 @@ export function wordSetsList(
   now: Date
 ): WordSetsList {
   const { sets } = resolveSets(added)
-  const rows = added.map(
-    (set): WordSetRow => ({
-      id: set.deck.id,
-      title: set.deck.title,
-      addedAt: set.addedAt,
-      openedAt: set.openedAt,
-      archivedAt: set.archivedAt,
-      lines: sets.get(set.deck.id)?.lines.length ?? 0,
-      openedLongAgo: notOpenedInAWhile(set, now),
-    })
-  )
+  const rows = added.map((set): WordSetRow => ({
+    id: set.deck.id,
+    title: set.deck.title,
+    addedAt: set.addedAt,
+    openedAt: set.openedAt,
+    archivedAt: set.archivedAt,
+    lines: sets.get(set.deck.id)?.lines.length ?? 0,
+    openedLongAgo: notOpenedInAWhile(set, now),
+  }))
   return {
     inUse: rows
       .filter((row) => row.archivedAt === null)

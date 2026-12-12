@@ -28,9 +28,8 @@ let cached: Promise<WasmModule> | undefined
  */
 export function loadRealWasm(): Promise<WasmModule> {
   cached ??= (async (): Promise<WasmModule> => {
-    const wasmPath = require.resolve(
-      "@some-ui/leetype-wasm/dist/leetype_wasm_bg.wasm"
-    )
+    const wasmPath =
+      require.resolve("@some-ui/leetype-wasm/dist/leetype_wasm_bg.wasm")
     const bytes = readFileSync(wasmPath)
     // The subpath (see the module doc comment). Its static type is the
     // stub's, not the real target's, so only `as` can carry it.

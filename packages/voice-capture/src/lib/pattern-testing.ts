@@ -178,9 +178,8 @@ export function memoryTakes(options: {
         audio.set(id, take.blob)
         if (options.held === true) waiting.add(id)
         write([
-          ...takes.map(
-            (kept): PatternTake =>
-              kept.id === supersedes ? { ...kept, standing: "earlier" } : kept
+          ...takes.map((kept): PatternTake =>
+            kept.id === supersedes ? { ...kept, standing: "earlier" } : kept
           ),
           {
             id,
@@ -199,9 +198,8 @@ export function memoryTakes(options: {
       },
       setAside: (id: string, done: (stored: boolean) => void): void => {
         write(
-          takes.map(
-            (kept): PatternTake =>
-              kept.id === id ? { ...kept, standing: "set-aside" } : kept
+          takes.map((kept): PatternTake =>
+            kept.id === id ? { ...kept, standing: "set-aside" } : kept
           )
         )
         done(true)

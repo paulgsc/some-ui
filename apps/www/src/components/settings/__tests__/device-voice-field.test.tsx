@@ -45,9 +45,8 @@ vi.mock("@some-ui/speech", async (importOriginal) => ({
   }),
 }))
 
-const { DeviceVoiceField } = await import(
-  "@/components/settings/device-voice-field"
-)
+const { DeviceVoiceField } =
+  await import("@/components/settings/device-voice-field")
 
 const KOB_INSTALLED: DeviceVoices = {
   installed: true,

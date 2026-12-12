@@ -57,7 +57,8 @@
   /* Unified light field - atmosphere, not decoration */
   .headline::before {
     animation: light-drift 90s ease-in-out infinite;
-    background: radial-gradient(
+    background:
+      radial-gradient(
         60% 40% at 20% 30%,
         oklch(var(--light-a) / "45%"),
         transparent 60%

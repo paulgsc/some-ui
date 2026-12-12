@@ -242,13 +242,13 @@ describe("the take pattern's step", () => {
 })
 
 const events = fc.oneof(
-  fc.option(fc.constantFrom("t1", "t2"), { nil: null }).map(
-    (supersedes): TakePatternEvent => ({
+  fc
+    .option(fc.constantFrom("t1", "t2"), { nil: null })
+    .map((supersedes): TakePatternEvent => ({
       type: "tap",
       answers: "card-1",
       supersedes,
-    })
-  ),
+    })),
   fc
     .constantFrom("t1", "t2")
     .map((id): TakePatternEvent => ({ type: "play", id })),

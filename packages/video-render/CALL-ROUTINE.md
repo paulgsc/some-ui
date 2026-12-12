@@ -34,7 +34,7 @@ up to 14 days.
    every item whose `status` isn't `done`.
 4. **Write the week** as `call/<from>.json` in `paulgsc/testing`, schema
    `some-ui.call-week/1`, `template` set to `{"id": "conference-call",
-"version": <CALL_VERSION>}` (the newest, `src/call.ts`; `call-check`
+   "version": <CALL_VERSION>}` (the newest, `src/call.ts`; `call-check`
    refuses an older one on the newest week), and `read` set to both
    repositories' `main` commits. The intro, the chapters and the brand
    slides are the template's, filled by code: write none of them.

@@ -771,10 +771,7 @@ export function bundleMachine<K extends BundleKind>(
   }
 
   /** `draft` with `beside`, absent when it names no take. */
-  const withBeside = (
-    draft: D,
-    beside: BundleDraft["beside"] | undefined
-  ): D =>
+  const withBeside = (draft: D, beside: BundleDraft["beside"] | undefined): D =>
     beside === undefined || Object.keys(beside).length === 0
       ? draft
       : { ...draft, beside }

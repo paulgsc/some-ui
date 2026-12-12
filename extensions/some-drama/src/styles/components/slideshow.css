@@ -537,11 +537,8 @@
 
 .dc-atmo-layer {
   animation: dc-atmo-drift 14s ease-in-out infinite;
-  background: radial-gradient(
-      circle at 35% 30%,
-      var(--dc-tension) 0%,
-      transparent 60%
-    ),
+  background:
+    radial-gradient(circle at 35% 30%, var(--dc-tension) 0%, transparent 60%),
     color-mix(
       in oklab,
       var(--dc-warm) calc(var(--dc-atmo-warm) * 100%),

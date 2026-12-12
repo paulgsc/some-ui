@@ -106,9 +106,8 @@ describe("Spoken's runtime", () => {
   })
 
   it("asks home what it heard in each take, until it heard it", async () => {
-    const heard = vi.fn(
-      (): Promise<HeardAnswer> =>
-        Promise.resolve({ kind: "heard", text: "It is" })
+    const heard = vi.fn((): Promise<HeardAnswer> =>
+      Promise.resolve({ kind: "heard", text: "It is" })
     )
     const { runtime } = spokenPhone({ heard })
     runtime.askHeard(["t1", "t2"])

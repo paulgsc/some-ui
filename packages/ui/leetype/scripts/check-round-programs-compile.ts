@@ -41,20 +41,18 @@ function programsOf(): ReadonlyArray<Program> {
       })),
     ]
     const harness = round.harness?.source
-    return variants.flatMap(
-      (variant): Array<Program> => [
-        { ...variant, crateType: "lib" },
-        ...(harness === undefined
-          ? []
-          : [
-              {
-                label: `${variant.label} with its harness`,
-                source: `${variant.source}\n${harness}`,
-                crateType: "bin" as const,
-              },
-            ]),
-      ]
-    )
+    return variants.flatMap((variant): Array<Program> => [
+      { ...variant, crateType: "lib" },
+      ...(harness === undefined
+        ? []
+        : [
+            {
+              label: `${variant.label} with its harness`,
+              source: `${variant.source}\n${harness}`,
+              crateType: "bin" as const,
+            },
+          ]),
+    ])
   })
 }
 

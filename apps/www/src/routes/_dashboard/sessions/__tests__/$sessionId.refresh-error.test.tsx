@@ -52,9 +52,8 @@ vi.mock(
   }
 )
 
-const { SessionPlayer } = await import(
-  "@/routes/_dashboard/sessions/$sessionId"
-)
+const { SessionPlayer } =
+  await import("@/routes/_dashboard/sessions/$sessionId")
 
 afterEach(() => {
   cleanup()

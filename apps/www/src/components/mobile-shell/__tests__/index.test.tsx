@@ -31,9 +31,8 @@ vi.mock(
   }
 )
 
-const { MobileNav, MobileSettingsLink, MobileWayOut } = await import(
-  "@/components/mobile-shell"
-)
+const { MobileNav, MobileSettingsLink, MobileWayOut } =
+  await import("@/components/mobile-shell")
 
 afterEach(() => {
   cleanup()

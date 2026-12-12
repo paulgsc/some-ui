@@ -191,9 +191,8 @@ describe("what signing in and out do to where the data lives", () => {
 
   it("keeps the account as the person's choice when a request meets a 401", async () => {
     const { authority } = await import("@/lib/authority")
-    const { createFileHostTransport, requestJSON } = await import(
-      "@/lib/file-host-config/client"
-    )
+    const { createFileHostTransport, requestJSON } =
+      await import("@/lib/file-host-config/client")
     await auth.signIn()
     server.answer = unauthorized
     const transport = createFileHostTransport("ceremony")
@@ -255,9 +254,8 @@ describe("onAccountChange", () => {
 
 describe("a 401 from any file_host request", () => {
   it("ends the client's belief in its session", async () => {
-    const { createFileHostTransport, requestJSON } = await import(
-      "@/lib/file-host-config/client"
-    )
+    const { createFileHostTransport, requestJSON } =
+      await import("@/lib/file-host-config/client")
     auth.markSignedIn()
     server.answer = unauthorized
     const transport = createFileHostTransport("ceremony")

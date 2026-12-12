@@ -77,7 +77,7 @@ Each scene says something, in a `spoken` field:
    commits may have moved things. Give it a card to show while it is said:
    the overview card works.
 2. **A scene per card**, `{"role": "scene", "chapter": "…", "narration":
-"…"}`.
+   "…"}`.
    - The **chapter line** orients: "Chapter two. By hand, for when you can't
      wait for the night." It says where we are in the workflow and why this
      step matters. The host says it, and it becomes a chapter in the
@@ -89,7 +89,7 @@ Each scene says something, in a `spoken` field:
      it worked. A command is said with when to run it and what you should
      see. The narrator says it.
 3. **The close**, optionally the last scene, `{"role": "close", "said":
-"…"}`. It says the one command or screen to start from next time, and
+   "…"}`. It says the one command or screen to start from next time, and
    where to look when it fails. Show the card that has that command.
 
 ## An essay is an authority
@@ -100,7 +100,7 @@ every line is written from the code at the stamp's commits, and names it:
 
 - **Cite each scene's narration.** Give its `spoken` a `sources` list: each
   `{"repo": "<owner>/<repo>", "path": "<file>", "lines": [<first>, <last>],
-"quote": "<a phrase from it>"}`, with `lines`, `quote` or both. The repository
+  "quote": "<a phrase from it>"}`, with `lines`, `quote` or both. The repository
   is one the stamp pins, and the file is read at the stamp's commit. Cite
   what the sentence rests on: the line that says the unit runs as root, not
   the whole module. An intro or a close that says what a command does cites
@@ -117,7 +117,7 @@ every line is written from the code at the stamp's commits, and names it:
   scene whose narration cites nothing, and an essay from before this rule
   keeps its notes, since an essay already served is never rewritten.
 - **Finding a stale essay:** `pnpm --filter @some-ui/video-render render
-cards-stale <essay file> --repo <owner/repo>=<clone> …` follows each
+  cards-stale <essay file> --repo <owner/repo>=<clone> …` follows each
   source to its clone's `HEAD` (or to `--at <owner/repo>=<commit>`, one per
   repository) and lists every line whose file is gone or no longer says
   what it cited, even where the passage only moved. It exits 1 when it
@@ -190,7 +190,7 @@ Since you, months later, are the listener:
      its own stage and shows no screen.
    - Or it plays a walk through the app in motion, each step's screen and
      each tap, `{"kind": "screen", "of": {"from": "walks", "run": "<run>",
-"app": "<app>", "steps": [<first>, <last>]}}`: a walk Snips Capture made
+     "app": "<app>", "steps": [<first>, <last>]}}`: a walk Snips Capture made
      (`docs/snips.md`, "How walks reach home"), named by its run, which home
      fetches as it fetches pages. Use one where the essay says what a person
      does in the app, rather than describing it.
@@ -211,7 +211,7 @@ Since you, months later, are the listener:
    - **Sources:** each scene's narration cites the code it describes
      (above, "An essay is an authority").
    - **Stamp:** `{"sources": ["<owner>/<repo>@<short sha>", …], "date":
-"<YYYY-MM-DD>"}`, the commits you read and the day you checked them.
+     "<YYYY-MM-DD>"}`, the commits you read and the day you checked them.
      Say no "now": the stamp dates what is said too.
 4. **Name it** `<slug>-<date>.json`, the slug a few plain lowercase words
    joined by `-` and the date the stamp's. The same subject checked again on

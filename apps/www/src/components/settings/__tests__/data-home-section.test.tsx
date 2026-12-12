@@ -58,9 +58,8 @@ vi.mock(
   })
 )
 
-const { DataHomeSection } = await import(
-  "@/components/settings/data-home-section"
-)
+const { DataHomeSection } =
+  await import("@/components/settings/data-home-section")
 
 function renderSection(): void {
   render(<DataHomeSection />)

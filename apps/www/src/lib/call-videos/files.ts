@@ -110,9 +110,8 @@ export function videoFiles(owner: VideoOwner): VideoFiles {
         port: PORT,
         deadlineMs: DEADLINE_MS,
         start: async (): Promise<number | null> => {
-          const { Directory, Filesystem } = await import(
-            "@capacitor/filesystem"
-          )
+          const { Directory, Filesystem } =
+            await import("@capacitor/filesystem")
           try {
             const { size } = await Filesystem.stat({
               path: pathOf(key),
@@ -133,9 +132,8 @@ export function videoFiles(owner: VideoOwner): VideoFiles {
         port: PORT,
         deadlineMs: DEADLINE_MS,
         start: async (): Promise<boolean> => {
-          const { Directory, Filesystem } = await import(
-            "@capacitor/filesystem"
-          )
+          const { Directory, Filesystem } =
+            await import("@capacitor/filesystem")
           const options = {
             path: pathOf(key),
             directory: Directory.Cache,
@@ -157,9 +155,8 @@ export function videoFiles(owner: VideoOwner): VideoFiles {
         port: PORT,
         deadlineMs: DEADLINE_MS,
         start: async (): Promise<{ uri: string; src: string }> => {
-          const { Directory, Filesystem } = await import(
-            "@capacitor/filesystem"
-          )
+          const { Directory, Filesystem } =
+            await import("@capacitor/filesystem")
           const { uri } = await Filesystem.getUri({
             path: pathOf(key),
             directory: Directory.Cache,
@@ -175,9 +172,8 @@ export function videoFiles(owner: VideoOwner): VideoFiles {
         port: PORT,
         deadlineMs: DEADLINE_MS,
         start: async (): Promise<boolean> => {
-          const { Directory, Filesystem } = await import(
-            "@capacitor/filesystem"
-          )
+          const { Directory, Filesystem } =
+            await import("@capacitor/filesystem")
           const file = { path: pathOf(key), directory: Directory.Cache }
           try {
             await Filesystem.stat(file)

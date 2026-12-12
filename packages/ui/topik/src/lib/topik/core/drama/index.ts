@@ -491,14 +491,12 @@ export function panelsOf(
     panels.push({ kind: "choice", id: `${scene.id}:choice`, scene })
   } else if (at.kind === "end") {
     panels.push({ kind: "ending", id: `${scene.id}:end`, scene, feeling })
-    const notes = crossed.map(
-      ({ asking, chosen: line, answered }): Note => ({
-        ...line,
-        place: asking.place,
-        trigger: lastLineOf(asking),
-        reaction: answered.beats[0],
-      })
-    )
+    const notes = crossed.map(({ asking, chosen: line, answered }): Note => ({
+      ...line,
+      place: asking.place,
+      trigger: lastLineOf(asking),
+      reaction: answered.beats[0],
+    }))
     if (notes.length > 0) {
       panels.push({ kind: "notes", id: `${scene.id}:notes`, notes })
     }

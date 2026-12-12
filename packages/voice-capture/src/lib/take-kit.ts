@@ -197,11 +197,10 @@ export function stepTakeKit(
     }
   }
   const next = stepVoiceNote(state.note, noteEvent, limits)
-  const effects = next.effects.map(
-    (effect): TakeKitEffect =>
-      effect.type === "save"
-        ? { type: "keep", take: effect.take, answers }
-        : effect
+  const effects = next.effects.map((effect): TakeKitEffect =>
+    effect.type === "save"
+      ? { type: "keep", take: effect.take, answers }
+      : effect
   )
   const ending = busy && !underway(next.state) ? takeEnding(next.state) : null
   const ended: TakeEnded | null =

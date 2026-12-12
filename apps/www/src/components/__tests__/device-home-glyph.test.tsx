@@ -184,9 +184,8 @@ async function mount(
   wing: "practice" | "jobs" = "practice",
   drain = true
 ): Promise<void> {
-  const { DeviceHomeGlyph, HomeLanes } = await import(
-    "@/components/device-home-glyph"
-  )
+  const { DeviceHomeGlyph, HomeLanes } =
+    await import("@/components/device-home-glyph")
   render(
     <>
       {drain ? <HomeLanes /> : null}
@@ -481,9 +480,8 @@ async function mountAph(
     read,
   }
   const { DeviceAphLane } = await import("@/components/aph/device-aph-lane")
-  const { DeviceHomeGlyph, HomeLanes } = await import(
-    "@/components/device-home-glyph"
-  )
+  const { DeviceHomeGlyph, HomeLanes } =
+    await import("@/components/device-home-glyph")
   render(
     <>
       <HomeLanes />

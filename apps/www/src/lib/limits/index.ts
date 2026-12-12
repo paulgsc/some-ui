@@ -116,9 +116,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/clock/records.ts#CLOCK_RECORDS_MAX`],
     read: async (): Promise<LimitCount> => {
-      const { clockRecords, CLOCK_RECORDS_MAX } = await import(
-        "@/lib/clock/records"
-      )
+      const { clockRecords, CLOCK_RECORDS_MAX } =
+        await import("@/lib/clock/records")
       return { kept: clockRecords().length, limit: CLOCK_RECORDS_MAX }
     },
   },
@@ -167,9 +166,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/session-reflection/index.ts#SHARED_LIMIT`],
     read: async (): Promise<LimitCount> => {
-      const { reflections, SHARED_LIMIT } = await import(
-        "@/lib/session-reflection"
-      )
+      const { reflections, SHARED_LIMIT } =
+        await import("@/lib/session-reflection")
       return {
         kept: reflections.getSnapshot().shared.length,
         limit: SHARED_LIMIT,
@@ -253,9 +251,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/leetype-takes/index.ts#LEETYPE_TAKES_MAX`],
     read: async (): Promise<LimitCount> => {
-      const { leetypeTakesDesk, LEETYPE_TAKES_MAX } = await import(
-        "@/lib/leetype-takes"
-      )
+      const { leetypeTakesDesk, LEETYPE_TAKES_MAX } =
+        await import("@/lib/leetype-takes")
       return deskCount(leetypeTakesDesk, LEETYPE_TAKES_MAX)
     },
   },
@@ -266,9 +263,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/leetype-takes/index.ts#LEETYPE_TAKES_MAX`],
     read: async (): Promise<LimitCount> => {
-      const { leetypeNotes, LEETYPE_TAKES_MAX } = await import(
-        "@/lib/leetype-takes"
-      )
+      const { leetypeNotes, LEETYPE_TAKES_MAX } =
+        await import("@/lib/leetype-takes")
       return { kept: leetypeNotes().length, limit: LEETYPE_TAKES_MAX }
     },
   },
@@ -290,9 +286,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/idea-takes/index.ts#IDEA_TAKES_MAX`],
     read: async (): Promise<LimitCount> => {
-      const { ideaBundleDesk, IDEA_TAKES_MAX } = await import(
-        "@/lib/idea-takes"
-      )
+      const { ideaBundleDesk, IDEA_TAKES_MAX } =
+        await import("@/lib/idea-takes")
       return deskCount(ideaBundleDesk, IDEA_TAKES_MAX)
     },
   },
@@ -314,9 +309,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/library-takes/index.ts#LIBRARY_TAKES_MAX`],
     read: async (): Promise<LimitCount> => {
-      const { libraryTakesDesk, LIBRARY_TAKES_MAX } = await import(
-        "@/lib/library-takes"
-      )
+      const { libraryTakesDesk, LIBRARY_TAKES_MAX } =
+        await import("@/lib/library-takes")
       return deskCount(libraryTakesDesk, LIBRARY_TAKES_MAX)
     },
   },
@@ -327,9 +321,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/episode-feedback/video-notes/store.ts#VIDEO_NOTES_MAX`],
     read: async (): Promise<LimitCount> => {
-      const { readWorking, VIDEO_NOTES_MAX } = await import(
-        "@/lib/episode-feedback/video-notes/store"
-      )
+      const { readWorking, VIDEO_NOTES_MAX } =
+        await import("@/lib/episode-feedback/video-notes/store")
       const working = readWorking()
       return {
         kept: working.kind === "working" ? working.notes.length : 0,
@@ -346,9 +339,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
       `${WWW}/episode-feedback/video-notes/takes.ts#VIDEO_NOTE_TAKES_MAX`,
     ],
     read: async (): Promise<LimitCount> => {
-      const { videoNoteTakesDesk, VIDEO_NOTE_TAKES_MAX } = await import(
-        "@/lib/episode-feedback/video-notes/takes"
-      )
+      const { videoNoteTakesDesk, VIDEO_NOTE_TAKES_MAX } =
+        await import("@/lib/episode-feedback/video-notes/takes")
       return deskCount(videoNoteTakesDesk, VIDEO_NOTE_TAKES_MAX)
     },
   },
@@ -464,9 +456,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "bytes",
     sources: [`${WWW}/voice-home/index.ts#VOICE_HOME_MAX_BYTES`],
     read: async (): Promise<LimitCount> => {
-      const { voiceHomeAudio, VOICE_HOME_MAX_BYTES } = await import(
-        "@/lib/voice-home"
-      )
+      const { voiceHomeAudio, VOICE_HOME_MAX_BYTES } =
+        await import("@/lib/voice-home")
       return {
         kept: await shelfBytes(voiceHomeAudio()),
         limit: VOICE_HOME_MAX_BYTES,
@@ -480,9 +471,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/failure-log/index.ts#FAILURE_LOG_CAP`],
     read: async (): Promise<LimitCount> => {
-      const { failureLogSnapshot, FAILURE_LOG_CAP } = await import(
-        "@/lib/failure-log"
-      )
+      const { failureLogSnapshot, FAILURE_LOG_CAP } =
+        await import("@/lib/failure-log")
       return { kept: failureLogSnapshot().length, limit: FAILURE_LOG_CAP }
     },
   },
@@ -493,9 +483,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${WWW}/app-events/index.ts#APP_EVENTS_WAITING`],
     read: async (): Promise<LimitCount> => {
-      const { appEventsWaiting, APP_EVENTS_WAITING } = await import(
-        "@/lib/app-events"
-      )
+      const { appEventsWaiting, APP_EVENTS_WAITING } =
+        await import("@/lib/app-events")
       return { kept: appEventsWaiting().length, limit: APP_EVENTS_WAITING }
     },
   },
