@@ -7,8 +7,9 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts", "fixtures"],
     exclude: ["tests/lint-fixtures/**"],
-    // Type-aware rules spin up a TS language service per-suite.
-    // A generous timeout prevents false failures on slow CI machines.
+    // oxlint-typed.lint.test.ts runs Oxlint's type-aware mode, which
+    // spawns tsgolint. A generous timeout prevents false failures on slow
+    // CI machines.
     testTimeout: 30_000,
     // Each test file gets its own worker to avoid ESLint instance pollution
     // between suites and to prevent language service state from leaking.

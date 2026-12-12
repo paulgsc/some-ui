@@ -163,7 +163,7 @@ const ownedSheetsByRoot = new WeakMap<ShadowRoot, ReadonlySet<CSSStyleSheet>>()
 export function shadowRealizationIntact(root: ShadowRoot): boolean {
   const owned = ownedSheetsByRoot.get(root)
   if (owned === undefined || owned.size === 0) return true
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see this file's own header: jsdom has no adoptedStyleSheets getter on ShadowRoot.prototype at all (jsdom/jsdom#2916).
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- see this file's own header: jsdom has no adoptedStyleSheets getter on ShadowRoot.prototype at all (jsdom/jsdom#2916).
   const current = root.adoptedStyleSheets ?? []
   for (const sheet of owned) {
     if (!current.includes(sheet)) return false
@@ -315,7 +315,7 @@ export function realizeShadowColors(
   // ShadowRoot.prototype at all (jsdom/jsdom#2916) and so reads back
   // `undefined` here until this module's own first write. See this file's
   // own header.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  // oxlint-disable-next-line typescript/no-unnecessary-condition
   const current = root.adoptedStyleSheets ?? []
   const kept = current.filter(
     (sheet) => !owned.has(sheet) || desired.has(sheet)

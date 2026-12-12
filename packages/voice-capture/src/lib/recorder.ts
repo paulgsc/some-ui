@@ -171,7 +171,7 @@ function refused(reason: RecordingFailure, cause?: unknown): RecordingError {
 async function startMicRecording(bitsPerSecond: number): Promise<Recording> {
   if (
     !window.isSecureContext ||
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- feature detection: lib.dom assumes both exist, an old WebView may have neither
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- feature detection: lib.dom assumes both exist, an old WebView may have neither
     !navigator.mediaDevices?.getUserMedia ||
     typeof MediaRecorder === "undefined"
   ) {

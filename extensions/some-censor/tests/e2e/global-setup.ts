@@ -35,7 +35,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const DIST = resolve(__dirname, "../../dist")
 const MANIFEST_PATH = resolve(DIST, "manifest.json")
 
-// eslint-disable-next-line @typescript-eslint/require-await
+// oxlint-disable-next-line typescript/require-await
 export default async function globalSetup(): Promise<void> {
   if (!existsSync(MANIFEST_PATH)) {
     throw new Error(

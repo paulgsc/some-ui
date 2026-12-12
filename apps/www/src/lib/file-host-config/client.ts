@@ -281,7 +281,7 @@ export async function requestJSON<T>(
 
     // No schema here: the caller's `T` is its claim about the route, and
     // narrowing happens where the shape is known.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+    // oxlint-disable-next-line typescript/no-unsafe-return
     return response.json()
   }
 

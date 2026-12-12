@@ -58,8 +58,10 @@ const stageRoutes = [
 const routeTree = rootRoute.addChildren(
   stageRoutes.map(([route, path]) =>
     route.update(
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any -- as src/routeTree.gen.ts mounts the same routes
+      /* oxlint-disable typescript/no-unsafe-argument -- as below */
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any -- as src/routeTree.gen.ts mounts the same routes
       { id: path, path, getParentRoute: () => rootRoute } as any
+      /* oxlint-enable typescript/no-unsafe-argument */
     )
   )
 )

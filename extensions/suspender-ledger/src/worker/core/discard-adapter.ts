@@ -151,7 +151,7 @@ export function getTab(
   chrome.tabs.get(tabId, (tab) => {
     // the typings mark `tab` non-optional, but it is undefined at runtime
     // when the id is stale (tab closed between activation and this callback)
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (chrome.runtime.lastError || !tab) {
       trace("adapter.getTab:miss", tabId, chrome.runtime.lastError?.message)
       callback(undefined)

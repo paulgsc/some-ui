@@ -161,15 +161,15 @@ export const test = base.extend<BoyoFixtures & { page: Page }>({
     })
 
     await context.addInitScript(
-      /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unsafe-argument */
+      /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
       () => {
         document.addEventListener("boyo:debug-update", (e: any) => {
           window.__BOYO_DEBUG__ = JSON.parse(
-            e.detail
+            String(e.detail)
           ) as typeof window.__BOYO_DEBUG__
         })
       }
-      /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unsafe-argument */
+      /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
     )
 
     // The profile outlives a test, and so would a setting one test changed.
@@ -210,11 +210,12 @@ export const test = base.extend<BoyoFixtures & { page: Page }>({
         method: string,
         ...args: Array<unknown>
       ): Promise<T> {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unsafe-return
-        return page.evaluate(([m, a]) => (window as any).__FIXTURE__[m](...a), [
-          method,
-          args,
-        ] as const) as Promise<T>
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        return page.evaluate(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions
+          ([m, a]): unknown => (window as any).__FIXTURE__[m](...a),
+          [method, args] as const
+        ) as Promise<T>
       },
       async settings(overrides) {
         const write = settingsWrite(

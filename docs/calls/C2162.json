@@ -1,0 +1,20 @@
+{
+  "id": "C2162",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:.oxlintrc.json",
+    "some-ui:apps/www/src/components/player/utils.ts"
+  ],
+  "chose": "no-unnecessary-condition stays on in Oxlint. Its one extra report repo-wide, an optional chain after a dot read of a Record under noUncheckedIndexedAccess, is answered by typing the panel the code reads, which is also more exact. prefer-optional-chain is off until Oxlint's port leaves nursery: of its 14 extra reports, three are typeof guards (typeof window !== \"undefined\" && window.x) whose suggested window?.x throws where the global is undeclared, and the rest end in a comparison (x !== null && x.k === v), where x?.k === v means the same only while v can't be undefined. typescript-eslint reports neither shape.",
+  "options": [
+    "no-unnecessary-condition on with the one site fixed; prefer-optional-chain off",
+    "both on, rewriting the comparisons and disabling the typeof guards",
+    "both off until they leave nursery"
+  ],
+  "gray": "prefer-optional-chain only shortens code, and following its typeof-guard advice would break code that runs in Node and the extension workers; turning it off loses typescript-eslint's safe a && a.b reports until Oxlint's port settles. no-unnecessary-condition guards real dead code, and its one false positive had a type-level fix.",
+  "undo": "Set typescript/prefer-optional-chain to error in .oxlintrc.json and rewrite or disable its reports; to drop no-unnecessary-condition, set it to off there.",
+  "refs": [
+    "#3854"
+  ]
+}

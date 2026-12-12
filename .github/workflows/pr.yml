@@ -185,7 +185,7 @@ jobs:
 
       - name: Lint (affected packages)
         run: |
-          nix develop .#ci --command pnpm turbo run lint:js \
+          nix develop .#ci --command pnpm turbo run lint:js lint:typed \
             --filter=...[HEAD^1] \
             --filter='!./extensions/**' \
             --filter='!./crates/*' \

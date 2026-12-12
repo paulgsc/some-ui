@@ -53,12 +53,12 @@ async function init(): Promise<void> {
   }
 
   toggleEl.checked = res?.enabled ?? true
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  // oxlint-disable-next-line typescript/no-unsafe-argument
   setStatus(res?.enabled ?? true)
 }
 
 // ── Toggle handler ────────────────────────────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-misused-promises
+// oxlint-disable-next-line typescript/no-misused-promises
 toggleEl.addEventListener("change", async () => {
   const enabled = toggleEl.checked
   setStatus(false, "Updating…")

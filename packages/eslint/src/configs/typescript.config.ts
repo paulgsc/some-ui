@@ -43,11 +43,9 @@ export default defineConfig(
     plugins: {
       "@typescript-eslint": tseslint.plugin,
     },
+    // No `projectService`: the rules that need types are in .oxlintrc.json.
     languageOptions: {
       parser: typescriptParser,
-      parserOptions: {
-        projectService: true,
-      },
     },
     extends: [tseslint.configs.eslintRecommended],
     rules: {
@@ -84,68 +82,12 @@ export default defineConfig(
 
       // ── any / unknown safety ─────────────────────────────────────────────
       "@typescript-eslint/no-explicit-any": "error",
-      // These three are off because they produce too much noise on codebases
-      // that haven't fully annotated external boundaries. Re-enable per-project.
-      "@typescript-eslint/no-unsafe-assignment": "off",
-      "@typescript-eslint/no-unsafe-call": "off",
-      "@typescript-eslint/no-unsafe-member-access": "off",
-      // These two are worth keeping on — they're more targeted
-      "@typescript-eslint/no-unsafe-return": "error",
-      "@typescript-eslint/no-unsafe-argument": "error",
-
-      // ── Conditions / control flow ────────────────────────────────────────
-      "@typescript-eslint/no-unnecessary-condition": [
-        "error",
-        { allowConstantLoopConditions: true },
-      ],
-
-      // ── Async / promises (type-aware, replaces manual footguns) ──────────
-      "@typescript-eslint/no-floating-promises": [
-        "error",
-        { ignoreVoid: true },
-      ],
-      "@typescript-eslint/no-misused-promises": [
-        "error",
-        { checksVoidReturn: { attributes: false } },
-      ],
-      "@typescript-eslint/await-thenable": "error",
-      "@typescript-eslint/require-await": "error",
-
-      // ── Deprecation (replaces eslint-plugin-deprecation) ─────────────────
-      "@typescript-eslint/no-deprecated": "error",
 
       // ── Enum / literal safety ────────────────────────────────────────────
       "@typescript-eslint/prefer-literal-enum-member": [
         "error",
         { allowBitwiseExpressions: true },
       ],
-      "@typescript-eslint/no-mixed-enums": "error",
-
-      // ── String / template safety ─────────────────────────────────────────
-      "@typescript-eslint/prefer-string-starts-ends-with": [
-        "error",
-        { allowSingleElementEquality: "always" },
-      ],
-      "@typescript-eslint/restrict-template-expressions": [
-        "error",
-        {
-          allowNumber: true,
-          allowBoolean: false,
-          allowAny: false,
-          allowNullish: false,
-          allowRegExp: true,
-        },
-      ],
-
-      // ── Nullish / optional chaining ──────────────────────────────────────
-      "@typescript-eslint/prefer-nullish-coalescing": [
-        "error",
-        {
-          ignoreConditionalTests: true,
-          ignorePrimitives: true,
-        },
-      ],
-      "@typescript-eslint/prefer-optional-chain": "error",
 
       // ── Indexed access safety ────────────────────────────────────────────
       "no-restricted-syntax": [
@@ -159,39 +101,25 @@ export default defineConfig(
 
       // ── Type parameters / generics ───────────────────────────────────────
       "@typescript-eslint/array-type": ["error", { default: "generic" }],
-      "@typescript-eslint/no-unnecessary-type-arguments": "error",
-      "@typescript-eslint/no-unnecessary-type-assertion": "error",
       "@typescript-eslint/no-unnecessary-type-constraint": "error",
-      "@typescript-eslint/no-unnecessary-type-parameters": "error",
-
-      // ── Return type safety ───────────────────────────────────────────────
-      "@typescript-eslint/no-confusing-void-expression": [
-        "error",
-        { ignoreArrowShorthand: true },
-      ],
 
       // ── Class / constructor ──────────────────────────────────────────────
       "@typescript-eslint/no-useless-constructor": "error",
     },
   },
 
-  // ── Rollup configs: relax type-aware rules ────────────────────────────────
+  // ── Rollup configs ────────────────────────────────────────────────────────
   {
     files: ["**/*rollup*.ts"],
     rules: {
       "@typescript-eslint/explicit-function-return-type": "off",
-      "@typescript-eslint/no-deprecated": "off",
     },
   },
 
-  // ── Tool config files: disable type-aware parsing ─────────────────────────
-  // vitest.config.ts and similar tool configs often have peer-dep version
-  // mismatches that make them impossible to type-check with the project's
-  // tsconfig. Disabling type-aware parsing avoids "not found by project
-  // service" errors without requiring these files to be in tsconfig.json.
-  // Most packages' tsconfig covers only src/, so no compiler checks these
-  // either: the compiler-owned core rules that understand TypeScript come
-  // back.
+  // ── Tool config files ─────────────────────────────────────────────────────
+  // Most packages' tsconfig covers only src/, so no compiler checks
+  // vite.config.ts and its kin: the compiler-owned core rules that
+  // understand TypeScript come back.
   {
     files: [
       "**/vitest.config.{ts,js}",
@@ -199,7 +127,6 @@ export default defineConfig(
       "**/vite.config.{ts,js}",
       "**/vite.config.*.{ts,js}",
     ],
-    extends: [tseslint.configs.disableTypeChecked],
     rules: compilerOwnedCoreRules,
   },
   // The TS-aware stand-in for core no-dupe-class-members, on the TS configs

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   calculateConfig,
+  calculateParserOptions,
   expectError,
   expectOff,
   LINT_FIXTURES,
@@ -32,27 +33,10 @@ describe("typescript.config — error rules wired for .ts files", () => {
     "@typescript-eslint/consistent-type-assertions",
     "@typescript-eslint/explicit-function-return-type",
     "@typescript-eslint/no-explicit-any",
-    "@typescript-eslint/no-unsafe-return",
-    "@typescript-eslint/no-unsafe-argument",
-    "@typescript-eslint/no-unnecessary-condition",
-    "@typescript-eslint/no-floating-promises",
-    "@typescript-eslint/no-misused-promises",
-    "@typescript-eslint/await-thenable",
-    "@typescript-eslint/require-await",
-    "@typescript-eslint/no-deprecated",
     "@typescript-eslint/prefer-literal-enum-member",
-    "@typescript-eslint/no-mixed-enums",
-    "@typescript-eslint/prefer-string-starts-ends-with",
-    "@typescript-eslint/restrict-template-expressions",
-    "@typescript-eslint/prefer-nullish-coalescing",
-    "@typescript-eslint/prefer-optional-chain",
     "no-restricted-syntax",
     "@typescript-eslint/array-type",
-    "@typescript-eslint/no-unnecessary-type-arguments",
-    "@typescript-eslint/no-unnecessary-type-assertion",
     "@typescript-eslint/no-unnecessary-type-constraint",
-    "@typescript-eslint/no-unnecessary-type-parameters",
-    "@typescript-eslint/no-confusing-void-expression",
     "@typescript-eslint/no-useless-constructor",
   ] as const
 
@@ -66,39 +50,22 @@ describe("typescript.config — error rules wired for .ts files", () => {
 describe("typescript.config — intentionally-off rules for .ts files", () => {
   const rulesPromise = calculateConfig(typescriptConfig, TS)
 
-  const INTENTIONALLY_OFF = [
-    "no-unused-vars",
-    "@typescript-eslint/no-unsafe-assignment",
-    "@typescript-eslint/no-unsafe-call",
-    "@typescript-eslint/no-unsafe-member-access",
-  ] as const
+  const INTENTIONALLY_OFF = ["no-unused-vars"] as const
 
   it.each(INTENTIONALLY_OFF)('"%s" is intentionally off', async (rule) => {
     expectOff(await rulesPromise, rule, ".ts file (intentionally disabled)")
   })
 })
 
-// ── JS file: type-aware rules suppressed ──────────────────────────────────
+// ── No TypeScript program ─────────────────────────────────────────────────
 
-describe("typescript.config — type-aware rules suppressed for .js files", () => {
-  const rulesPromise = calculateConfig(typescriptConfig, JS)
+describe("typescript.config — ESLint builds no TypeScript program", () => {
+  const VITE = path.join(LINT_FIXTURES, "src/vite.config.ts")
 
-  const TYPE_AWARE = [
-    "@typescript-eslint/explicit-function-return-type",
-    "@typescript-eslint/no-deprecated",
-    "@typescript-eslint/no-floating-promises",
-    "@typescript-eslint/no-misused-promises",
-    "@typescript-eslint/await-thenable",
-    "@typescript-eslint/require-await",
-    "@typescript-eslint/no-unnecessary-condition",
-    "@typescript-eslint/no-unsafe-return",
-    "@typescript-eslint/no-unsafe-argument",
-    "@typescript-eslint/restrict-template-expressions",
-    "@typescript-eslint/prefer-nullish-coalescing",
-  ] as const
-
-  it.each(TYPE_AWARE)('"%s" is off for .js', async (rule) => {
-    expectOff(await rulesPromise, rule, ".js file")
+  it.each([TS, JS, ROLL, VITE])("%s", async (file) => {
+    const parserOptions = await calculateParserOptions(typescriptConfig, file)
+    expect(parserOptions.projectService).toBeUndefined()
+    expect(parserOptions.project).toBeUndefined()
   })
 })
 
@@ -115,22 +82,12 @@ describe("typescript.config — rollup override", () => {
     )
   })
 
-  it("no-deprecated is off for rollup configs", async () => {
-    expectOff(
-      await rulesPromise,
-      "@typescript-eslint/no-deprecated",
-      "rollup.config.ts"
-    )
-  })
-
-  it("other type-aware rules still apply to rollup configs", async () => {
-    const rules = await rulesPromise
+  it("other rules still apply to rollup configs", async () => {
     expectError(
-      rules,
-      "@typescript-eslint/no-floating-promises",
+      await rulesPromise,
+      "@typescript-eslint/no-explicit-any",
       "rollup.config.ts"
     )
-    expectError(rules, "@typescript-eslint/no-explicit-any", "rollup.config.ts")
   })
 })
 
@@ -150,21 +107,13 @@ describe("typescript.config — critical rule options preserved", () => {
   const rulesPromise = calculateConfig(typescriptConfig, TS)
 
   it.each<readonly [string, Record<string, unknown>]>([
-    ["no-floating-promises", { ignoreVoid: true }],
     ["no-unused-vars", { varsIgnorePattern: "^_", argsIgnorePattern: "^_" }],
-    ["no-unnecessary-condition", { allowConstantLoopConditions: true }],
-    // Numbers allowed, booleans not.
-    [
-      "restrict-template-expressions",
-      { allowNumber: true, allowBoolean: false },
-    ],
     [
       "consistent-type-imports",
       { prefer: "type-imports", disallowTypeAnnotations: true },
     ],
     // Every type assertion is forbidden.
     ["consistent-type-assertions", { assertionStyle: "never" }],
-    ["no-misused-promises", { checksVoidReturn: { attributes: false } }],
   ])("%s keeps its options", async (rule, options) => {
     const entry = (await rulesPromise)[`@typescript-eslint/${rule}`]
     const opts = Array.isArray(entry) ? entry[1] : undefined

@@ -69,10 +69,10 @@ afterEach(() => {
 describe("composeSequentialIntents (the Save & Play chain)", () => {
   it("create-succeeded-then-activate-failed does not revert or re-run create, and retry only re-runs activate", async () => {
     const wrapper = queryClientWrapper()
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const createFn = vi.fn(async (name: string) => `session:${name}`)
     let rejectActivate = true
-    // eslint-disable-next-line @typescript-eslint/require-await -- see createFn above
+    // oxlint-disable-next-line typescript/require-await -- see createFn above
     const activateFn = vi.fn(async (sessionId: string) => {
       if (rejectActivate) throw new Error("activate failed")
       return `active:${sessionId}`

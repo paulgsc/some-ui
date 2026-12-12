@@ -18,7 +18,7 @@ describe("useIntentEffect", () => {
   it("fires once when the intent transitions to succeeded, and navigate-on-success works", async () => {
     const wrapper = queryClientWrapper()
     const onSucceeded = vi.fn()
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const mutationFn = vi.fn(async (input: string) => `created:${input}`)
 
     const { result, rerender } = renderHook(
@@ -84,7 +84,7 @@ describe("useIntentEffect", () => {
   it("fires again for a genuinely new success after a prior one", async () => {
     const wrapper = queryClientWrapper()
     const onSucceeded = vi.fn()
-    // eslint-disable-next-line @typescript-eslint/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
+    // oxlint-disable-next-line typescript/require-await -- mutationFn's contract is Promise<T>; async is the plainest way to satisfy it for a stub with nothing to actually await.
     const mutationFn = vi.fn(async (input: string) => `created:${input}`)
 
     const { result } = renderHook(

@@ -301,7 +301,7 @@ const HOST_TOKEN_RULE_SIGNATURE = "--sw-bg-0"
 
 /** Whether `root`'s `adoptedStyleSheets` carry the scope's `:host` token rule — see `HOST_TOKEN_RULE_SIGNATURE`. */
 function shadowRealizationPresent(root: ShadowRoot): boolean {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- mirrors shadow-actuator.ts's own realizeShadowColors(): jsdom, this package's own unit-test environment, has no adoptedStyleSheets accessor on a fresh ShadowRoot, unlike the DOM spec's own always-initialized-array guarantee the lib types assume.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- mirrors shadow-actuator.ts's own realizeShadowColors(): jsdom, this package's own unit-test environment, has no adoptedStyleSheets accessor on a fresh ShadowRoot, unlike the DOM spec's own always-initialized-array guarantee the lib types assume.
   for (const sheet of root.adoptedStyleSheets ?? []) {
     for (const rule of Array.from(sheet.cssRules)) {
       if (
