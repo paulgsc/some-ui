@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
+import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
 import { nowFace, usualOf } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
@@ -151,7 +152,7 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
       task: "home/clean",
       from: at(WED, 19, 15),
       usual: 45,
-      pill: { case: "left", minutes: 20 },
+      pill: { case: "left", minutes: 20, of: "usual" },
     })
     expect(f.place).toBe("home")
   })
@@ -161,7 +162,7 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
       at1940({ checkIns: [...before, cleaningSince(at(WED, 18, 40))] }),
       true
     )
-    expect(f.live?.pill).toEqual({ case: "calm" })
+    expect(f.live?.pill).toEqual({ case: "calm", of: "usual" })
   })
 
   it("says no usual length for a task not yet said often enough", () => {
@@ -223,6 +224,208 @@ describe("CLL3: what comes next is the plan's first block ahead that is somethin
       expect(end).toBeGreaterThan(f.now)
       if (f.next !== null && f.next.at - f.now < 120)
         expect(end).toBeGreaterThan(f.next.at)
+    }
+  })
+})
+
+const step = (task: Task, from: Minute, until?: Minute): CheckIn =>
+  said({
+    from,
+    ...(until === undefined ? {} : { until }),
+    kind: "other",
+    via: "dial",
+    mode: task,
+  })
+
+describe("CLL6: a routine's steps are on the ring, measured against their targets", () => {
+  // Getting ready for bed: teeth at 10:00 PM, then bathing since 10:06 PM.
+  const v = today(
+    world(at(WED, 22, 15), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+      ],
+    })
+  )
+  const f = nowFace(v, true)
+
+  it("measures a step against its target, not a learned usual", () => {
+    expect(f.live).toMatchObject({
+      task: "home/sleep/prepare/bathe",
+      target: 20,
+      pill: { case: "left", minutes: 11, of: "target" },
+    })
+  })
+
+  it("holds the run: the step done, the one under way, the rest ahead in order", () => {
+    expect(f.routine?.routine).toBe("home/sleep/prepare")
+    expect(f.routine?.steps.map((st) => [st.task, st.state])).toEqual([
+      ["home/sleep/prepare/teeth", "done"],
+      ["home/sleep/prepare/bathe", "live"],
+      ["home/sleep/prepare/clothes", "ahead"],
+      ["home/sleep/prepare/bed", "ahead"],
+    ])
+    expect(f.routine?.steps[0]).toMatchObject({
+      from: at(WED, 22),
+      until: at(WED, 22, 6),
+    })
+  })
+
+  it("predicts the routine's next step, after the target of the one under way", () => {
+    expect(f.next).toMatchObject({
+      task: "home/sleep/prepare/clothes",
+      at: at(WED, 22, 26),
+      source: "routine",
+    })
+  })
+
+  it("counts a step ticked as a window while another is under way as done", () => {
+    const g = nowFace(
+      today(
+        world(at(WED, 22, 20), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 22)),
+            step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+            step(
+              "home/sleep/prepare/clothes",
+              at(WED, 22, 10),
+              at(WED, 22, 15)
+            ),
+          ],
+        })
+      ),
+      true
+    )
+    expect(
+      g.routine?.steps.find((st) => st.task === "home/sleep/prepare/clothes")
+    ).toMatchObject({
+      state: "done",
+      from: at(WED, 22, 10),
+      until: at(WED, 22, 15),
+    })
+    expect(g.next?.task).toBe("home/sleep/prepare/bed")
+  })
+
+  it("keeps an earlier saying of the step under way as a link back to the steps before", () => {
+    const g = nowFace(
+      today(
+        world(at(WED, 20, 40), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 19), at(WED, 19, 5)),
+            step("home/sleep/prepare/bathe", at(WED, 19, 5)),
+            step("home/sleep/prepare/bathe", at(WED, 20, 30)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(g.live?.from).toBe(at(WED, 20, 30))
+    expect(g.routine?.steps[0]).toMatchObject({
+      task: "home/sleep/prepare/teeth",
+      state: "done",
+    })
+  })
+
+  it("lays a step left undone before the one under way after the rest, and predicts in that order", () => {
+    // Bathing first, teeth not yet: clothes and the bed come next, then teeth.
+    const g = nowFace(
+      today(
+        world(at(WED, 22, 10), {
+          checkIns: [step("home/sleep/prepare/bathe", at(WED, 22))],
+        })
+      ),
+      true
+    )
+    const ahead = (g.routine?.steps ?? [])
+      .filter((st) => st.state === "ahead")
+      .sort((a, b) => a.from - b.from)
+      .map((st) => st.task)
+    expect(ahead).toEqual([
+      "home/sleep/prepare/clothes",
+      "home/sleep/prepare/bed",
+      "home/sleep/prepare/teeth",
+    ])
+    expect(g.next).toMatchObject({
+      task: "home/sleep/prepare/clothes",
+      at: at(WED, 22, 20),
+    })
+  })
+
+  it("ticks nothing for a step window a later one took over in full", () => {
+    // Teeth 10:00–10:05 PM, then bathing said over 10:00–10:06 PM, taking it.
+    const teeth = said({
+      from: at(WED, 22),
+      until: at(WED, 22, 5),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/teeth",
+      recordedAt: at(WED, 22, 5),
+    })
+    const bathe = said({
+      from: at(WED, 22),
+      until: at(WED, 22, 6),
+      kind: "other",
+      via: "dial",
+      mode: "home/sleep/prepare/bathe",
+      recordedAt: at(WED, 22, 7),
+    })
+    const g = nowFace(
+      today(
+        world(at(WED, 22, 10), {
+          checkIns: [
+            teeth,
+            bathe,
+            step("home/sleep/prepare/clothes", at(WED, 22, 6)),
+          ],
+        })
+      ),
+      true
+    )
+    const state = (t: Task): string | undefined =>
+      g.routine?.steps.find((st) => st.task === t)?.state
+    expect(state("home/sleep/prepare/bathe")).toBe("done")
+    expect(state("home/sleep/prepare/teeth")).toBe("ahead")
+  })
+
+  it("ticks a step said for a few minutes off the plan's grid", () => {
+    // Teeth from 10:03 PM, bathing from 10:04 PM: teeth held a minute.
+    const g = nowFace(
+      today(
+        world(at(WED, 22, 10), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 22, 3)),
+            step("home/sleep/prepare/bathe", at(WED, 22, 4)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(g.routine?.steps[0]).toMatchObject({
+      task: "home/sleep/prepare/teeth",
+      state: "done",
+    })
+  })
+
+  it("leaves a step said long before out of the run", () => {
+    const g = nowFace(
+      today(
+        world(at(WED, 22, 15), {
+          checkIns: [
+            step("home/sleep/prepare/teeth", at(WED, 19), at(WED, 19, 5)),
+            step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+          ],
+        })
+      ),
+      true
+    )
+    expect(g.routine?.steps[0]?.state).toBe("ahead")
+  })
+
+  it("holds every step of the run on the ring", () => {
+    const end = f.face.from + f.face.minutes
+    for (const st of f.routine?.steps ?? []) {
+      expect(st.from).toBeGreaterThanOrEqual(f.face.from)
+      expect(st.until).toBeLessThanOrEqual(end)
     }
   })
 })

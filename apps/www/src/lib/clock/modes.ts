@@ -32,6 +32,13 @@ export type Glyph =
   | "calendar"
   | "bag"
   | "ticket"
+  | "alarm"
+  | "drops"
+  | "shirt"
+  | "moon"
+  | "smile"
+  | "bath"
+  | "bed-made"
 
 /** A mode's colour: one of a rainbow of seven, a theme token each (`--mode-<hue>`, C2138). */
 export type Hue =
@@ -48,6 +55,12 @@ type Node = {
   readonly glyph: Glyph
   readonly hue: Hue
   readonly cycle?: readonly [Node, ...Array<Node>]
+  /**
+   * A routine (#3845): its ring is its steps in the order they are done,
+   * each a task with a target the owner sets (`policy.targets`), ticked on
+   * the Now face as they are done.
+   */
+  readonly routine?: true
 }
 
 /** The tree. Every ring at most `RING_MAX` long; neighbours differ in hue, the ring wrapping. */
@@ -57,7 +70,17 @@ const MODES = [
     glyph: "house",
     hue: "orange",
     cycle: [
-      { id: "wake", glyph: "sunrise", hue: "yellow" },
+      {
+        id: "wake",
+        glyph: "sunrise",
+        hue: "yellow",
+        routine: true,
+        cycle: [
+          { id: "in-bed", glyph: "alarm", hue: "violet" },
+          { id: "wash", glyph: "drops", hue: "teal" },
+          { id: "dress", glyph: "shirt", hue: "orange" },
+        ],
+      },
       { id: "eat", glyph: "meal", hue: "orange" },
       {
         id: "study",
@@ -72,7 +95,26 @@ const MODES = [
       { id: "leisure", glyph: "screen", hue: "violet" },
       { id: "clean", glyph: "broom", hue: "teal" },
       { id: "wind-down", glyph: "sunset", hue: "green" },
-      { id: "sleep", glyph: "bed", hue: "red" },
+      {
+        id: "sleep",
+        glyph: "bed",
+        hue: "red",
+        cycle: [
+          {
+            id: "prepare",
+            glyph: "moon",
+            hue: "blue",
+            routine: true,
+            cycle: [
+              { id: "teeth", glyph: "smile", hue: "teal" },
+              { id: "bathe", glyph: "bath", hue: "blue" },
+              { id: "clothes", glyph: "shirt", hue: "orange" },
+              { id: "bed", glyph: "bed-made", hue: "violet" },
+            ],
+          },
+          { id: "asleep", glyph: "bed", hue: "red" },
+        ],
+      },
     ],
   },
   { id: "car", glyph: "car", hue: "red" },
@@ -156,6 +198,29 @@ function nodeOf(mode: Mode): Node {
 }
 
 export const glyphOf = (mode: Mode): Glyph => nodeOf(mode).glyph
+
+/** Whether `mode` is a routine: its children are steps done in order. */
+export const isRoutine = (mode: Mode): boolean => nodeOf(mode).routine === true
+
+/** The routine a task is a step of, or null. */
+export function routineOf(task: Task): Mode | null {
+  const up = parentOf(task)
+  return up !== null && isRoutine(up) ? up : null
+}
+
+/**
+ * Paths a kept record may hold that the tree has since turned into a parent
+ * (owner's ruling 6, #3845, 2026-12-12: the mapping only adds; C2184): each
+ * reads as the step it meant, and the record itself is never rewritten.
+ */
+const WAS: Readonly<Record<string, Task>> = {
+  "home/wake": "home/wake/in-bed",
+  "home/sleep": "home/sleep/asleep",
+}
+
+/** The task a kept record's path is read as: itself, what it was before the tree grew, or null. */
+export const taskOfPath = (path: string): Task | null =>
+  isTask(path) ? path : (WAS[path] ?? null)
 export const hueOf = (mode: Mode): Hue => nodeOf(mode).hue
 
 /** The place a mode is under. */
@@ -218,7 +283,9 @@ export const practiceOf = (task: Task): PracticeId | null =>
 
 /** Each task as the `Kind` the plan, the guesses and Held up read. */
 export const KIND_OF: Readonly<Record<Task, Kind>> = {
-  "home/wake": "other",
+  "home/wake/in-bed": "other",
+  "home/wake/wash": "other",
+  "home/wake/dress": "other",
   "home/eat": "other",
   "home/study/topik": "practice",
   "home/study/rust-rounds": "practice",
@@ -226,7 +293,11 @@ export const KIND_OF: Readonly<Record<Task, Kind>> = {
   "home/leisure": "leisure",
   "home/clean": "other",
   "home/wind-down": "leisure",
-  "home/sleep": "sleep",
+  "home/sleep/prepare/teeth": "other",
+  "home/sleep/prepare/bathe": "other",
+  "home/sleep/prepare/clothes": "other",
+  "home/sleep/prepare/bed": "other",
+  "home/sleep/asleep": "sleep",
   car: "drive",
   "work/working": "work",
   "work/break": "rest",

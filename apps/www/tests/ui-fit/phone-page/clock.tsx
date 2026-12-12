@@ -17,6 +17,7 @@ import { nightOf } from "@some-ui/styles/theme"
 
 import { modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import type { Task } from "@/lib/clock/modes"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { DAY } from "@/lib/clock/types"
@@ -109,6 +110,40 @@ const Now = (): JSX.Element => (
   />
 )
 
+/** Getting ready for bed: teeth from 8:50 PM, bathing since 8:56 PM. */
+const BEDTIME = fold(
+  (
+    [
+      { task: "home/sleep/prepare/teeth", from: at(20, 50), until: at(20, 56) },
+      { task: "home/sleep/prepare/bathe", from: at(20, 56) },
+    ] satisfies ReadonlyArray<{ task: Task; from: number; until?: number }>
+  ).reduce<Array<ClockRecord>>(
+    (out, w, i) => [
+      ...out,
+      modeRecord(w.task, w, out, {
+        id: `fit-bed-${String(i)}`,
+        at: "2026-12-11T20:56:00.000Z",
+        now: w.from,
+      }),
+    ],
+    []
+  )
+)
+
+/** A routine on the Now face: its steps on the ring, the one under way against its target. */
+const Routine = (): JSX.Element => (
+  <NowView
+    now={NOW}
+    known={BEDTIME}
+    policy={CLOCK_POLICY}
+    homeNow
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
 /** The gap deck over the face, its moment come: the evening's gap before the cleaning, and the day's before it. */
 const Deck = (): JSX.Element => (
   <NowView
@@ -127,6 +162,7 @@ export const CLOCK_FIXTURES = {
   "clock-dial": Dial,
   "clock-now": Now,
   "clock-deck": Deck,
+  "clock-routine": Routine,
 }
 
 export type ClockId = keyof typeof CLOCK_FIXTURES
