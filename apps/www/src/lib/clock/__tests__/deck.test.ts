@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { DayView } from "@/lib/clock/day"
 import type { Card } from "@/lib/clock/deck"
 import { deckDays, deckOf, piecesOf } from "@/lib/clock/deck"
-import { deckDue, nextDeck } from "@/lib/clock/deck-timing"
+import { deckDue, nextDeck, settledOnOpen } from "@/lib/clock/deck-timing"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -177,5 +177,23 @@ describe("CLD4: the deck comes back at a random moment, never sooner than the po
     expect(deckDue(null, at(WED, 12))).toBe(true)
     expect(deckDue(at(WED, 14), at(WED, 13, 55))).toBe(false)
     expect(deckDue(at(WED, 14), at(WED, 14))).toBe(true)
+  })
+})
+
+describe("LT2: the deck never comes up as Clock opens, so a drag down lands on the page (C2204)", () => {
+  const { settleMinutes } = CLOCK_POLICY.deck
+  const opened = at(WED, 12)
+
+  it("moves a moment come by the open, a first one included, to the settle after it", () => {
+    for (const next of [null, at(WED, 9), opened]) {
+      const settled = settledOnOpen(next, opened, CLOCK_POLICY)
+      expect(settled).toBe(opened + settleMinutes)
+      expect(deckDue(settled, opened)).toBe(false)
+      expect(deckDue(settled, opened + settleMinutes)).toBe(true)
+    }
+  })
+
+  it("keeps a moment still ahead", () => {
+    expect(settledOnOpen(at(WED, 14), opened, CLOCK_POLICY)).toBe(at(WED, 14))
   })
 })

@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { slotsOf } from "@/lib/clock/cost"
 import type { Stamp } from "@/lib/clock/day"
 import { modeRecord, planRecord } from "@/lib/clock/day"
-import { deckShown } from "@/lib/clock/deck-shown"
+import { deckNext, deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -421,5 +421,66 @@ describe("CLL16: an overrun says what it costs on the face, and offers nothing (
     // It says why; it is no planner (C2202).
     expect(screen.queryByRole("button", { name: /^(Move|Split) / })).toBeNull()
     expect(clockRecords()).toHaveLength(before)
+  })
+})
+
+describe("LT2: opening Clock shows the face, never the deck, though its moment has come (C2204)", () => {
+  it("leaves the face uncovered, and the deck due once the face has settled", async () => {
+    // The deck's moment came an hour ago; every stretch of today is unsaid.
+    const now = minuteOf(new Date())
+    deckShown(now - 60 - CLOCK_POLICY.deck.apartMinutes, CLOCK_POLICY, 0)
+    expect(deckNext()).toBe(now - 60)
+    await mount()
+    expect(screen.queryByText(W.deck.title)).toBeNull()
+    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
+    const next = deckNext() ?? 0
+    expect(next - now).toBeGreaterThanOrEqual(CLOCK_POLICY.deck.settleMinutes)
+    expect(next - now).toBeLessThanOrEqual(CLOCK_POLICY.deck.settleMinutes + 1)
+  })
+
+  it("waits again when the app comes back after a moment that came while it was away", async () => {
+    const now = minuteOf(new Date())
+    await mount()
+    const visibility = vi.spyOn(document, "visibilityState", "get")
+    visibility.mockReturnValue("hidden")
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    // The moment came while the app was away: back five minutes later.
+    act(() =>
+      deckShown(now + 1 - CLOCK_POLICY.deck.apartMinutes, CLOCK_POLICY, 0)
+    )
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(Date.now() + 5 * 60_000)
+    visibility.mockReturnValue("visible")
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(screen.queryByText(W.deck.title)).toBeNull()
+    expect((deckNext() ?? 0) - (now + 5)).toBeGreaterThanOrEqual(
+      CLOCK_POLICY.deck.settleMinutes
+    )
+    vi.useRealTimers()
+    visibility.mockRestore()
+  })
+
+  it("leaves a deck up when the owner left it up", async () => {
+    const now = minuteOf(new Date())
+    await mount()
+    // Its moment came, and it came up, before the app went away.
+    act(() =>
+      deckShown(now - 60 - CLOCK_POLICY.deck.apartMinutes, CLOCK_POLICY, 0)
+    )
+    const visibility = vi.spyOn(document, "visibilityState", "get")
+    visibility.mockReturnValue("hidden")
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    visibility.mockReturnValue("visible")
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(deckNext()).toBe(now - 60)
+    visibility.mockRestore()
   })
 })
