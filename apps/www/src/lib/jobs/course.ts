@@ -7,6 +7,7 @@
  */
 import { addDays } from "@some-ui/core-utils"
 import type { Board, Pick } from "@some-ui/job-desk"
+import { noticeBoardOf } from "@some-ui/job-desk"
 
 import { digestOf } from "./digests"
 import type { DebriefResult, JobEvent, JobsState, Outcome } from "./model"
@@ -79,6 +80,30 @@ export function waitingReplies(
     (e): e is JobEvent & { type: "mail-waiting" } =>
       e.type === "mail-waiting" && !taken.has(e.id)
   )
+}
+
+/**
+ * The job board whose message notice the reply `id` is, or null: a reply
+ * home read from mail as a board's notice that a company wrote to me there,
+ * its words behind the board's login, says which board by its note
+ * (`BOARD_NOTICE_NOTES`, MAIL.md step 5, C2235), so every place it shows can
+ * badge it with the board.
+ */
+export function noticeBoard(
+  log: ReadonlyArray<JobEvent>,
+  id: string | null
+): Board | null {
+  if (id === null) return null
+  for (const e of log) {
+    if (e.id !== id) continue
+    if (
+      (e.type === "outcome" && e.source === "mail") ||
+      e.type === "mail-waiting"
+    ) {
+      return noticeBoardOf(e.note) ?? null
+    }
+  }
+  return null
 }
 
 type Standing = ReadonlyArray<JobEvent & { type: "outcome" }>

@@ -144,11 +144,13 @@ and only while that file's switch reads `on`.
   mailbox's `outcome` folder (`MailEventSchema`,
   `packages/job-desk/src/mail.ts`): for a reply about an application, the
   application's fingerprint, the outcome, the day and instant it was sent,
-  and a fixed note per outcome; for a board's confirmation of an
+  and a fixed note per outcome, which for a job board's notice that a
+  company wrote there names the board (C2235); for a board's confirmation of an
   application, the posting's company, title and place as it names them,
   their fingerprint, the board, when it was sent and a fixed note; for a
   reply that waits on the owner but answers no application the pass can name, the
-  company, what it asks, when it was sent and a fixed note. The company,
+  company, what it asks, when it was sent and a fixed note, naming the
+  board for a board's notice. The company,
   title and place are the posting's facts, as a digest already carries
   them to the mailbox. It goes through the Jobs mailbox on
   Cloudflare to home, which adds it to the application's record. No

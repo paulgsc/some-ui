@@ -530,6 +530,34 @@ describe("Today, while an application waits on me (JOBMAIL-FIRST)", () => {
     expect(screen.queryByText("1 job now waits on you.")).toBeNull()
   })
 
+  it("badges a reply that waits from a board's message notice with the board (C2235)", async () => {
+    vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    phoneJobs().keeping.merged(
+      [
+        {
+          id: "mail-w2",
+          at: "2026-10-20T18:00:00Z",
+          type: "mail-waiting",
+          company: "Bland",
+          event: "reply",
+          on: "2026-10-20",
+          note: "A message on LinkedIn that waits on you",
+          source: "mail",
+        },
+      ],
+      false
+    )
+    await reopenToday()
+    expect(screen.getByText("LinkedIn")).toBeTruthy()
+    expect(
+      screen.getByText(
+        "A message on LinkedIn. Open it there: what it says isn’t known here."
+      )
+    ).toBeTruthy()
+  })
+
   it("lists a reply in my inbox that matched no job, until I did my part", async () => {
     vi.setSystemTime(new Date("2026-10-22T14:00:00Z"))
     mockJobs()

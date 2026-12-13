@@ -21,7 +21,7 @@ import { X } from "lucide-react"
 import { hasAudience } from "@/lib/build-profile"
 import { phoneJobs } from "@/lib/jobs"
 import { stepKindOf } from "@/lib/jobs/briefs"
-import { waitsOnYou } from "@/lib/jobs/course"
+import { noticeBoard, waitsOnYou } from "@/lib/jobs/course"
 import type {
   Outlook,
   Pivot,
@@ -74,6 +74,7 @@ import {
 import { Chips } from "@/components/chips"
 import { sectionHeading } from "@/components/job-reading"
 
+import { BoardNotice, BoardOf } from "./board-notice"
 import { BriefLinks } from "./brief-links"
 import { useJobs } from "./parts"
 
@@ -403,6 +404,7 @@ export const ApplicationCard = ({
       <span className="text-muted-foreground text-xs">
         {applicationLine(a)}
       </span>
+      <BoardNotice board={noticeBoard(state.log, owed?.id ?? null)} />
       {recorded.length > 0 && (
         <div
           role="group"
@@ -429,6 +431,7 @@ export const ApplicationCard = ({
               }
             >
               {outcomeOn(o.event, o.on)}
+              <BoardOf board={noticeBoard(state.log, o.id)} />
               <X aria-hidden className="size-3 opacity-60" />
             </Button>
           ))}
