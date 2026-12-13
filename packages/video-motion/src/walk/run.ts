@@ -37,6 +37,7 @@ type Action =
   | { readonly kind: "tap"; readonly target: string; readonly reopen?: true }
   /** Type into a field, which is tapped first, as a person would. */
   | { readonly kind: "type"; readonly target: string; readonly text: string }
+  | { readonly kind: "fill"; readonly target: string; readonly text: string }
   /** Hold on the screen for a while of real time (a take recording), shown once it has passed. */
   | { readonly kind: "dwell"; readonly ms: number }
   /** Go to another page of the stage's own origin, a path and query (a dashboard's next panel). */
@@ -98,6 +99,7 @@ export type Stage = {
   readonly shoot: (path: string, moving: boolean) => Promise<void>
   /** Why the screen is not the app's, if it is not (a script error, a request refused). */
   readonly problems: () => ReadonlyArray<string>
+  readonly record?: (path: string) => Promise<() => Promise<void>>
   readonly close: () => Promise<void>
 }
 
@@ -220,6 +222,11 @@ async function act(
       await field.pressSequentially(action.text)
       return at
     }
+    case "fill": {
+      const at = await centreOf(stage, label, action.target)
+      await page.locator(action.target).first().fill(action.text)
+      return at
+    }
     case "dwell": {
       await page.waitForTimeout(action.ms)
       return null
@@ -300,6 +307,7 @@ export async function runWalk(
       throw e
     }
   )
+  let stopRecording: (() => Promise<void>) | undefined
   try {
     // The first step's page: a failure opening it is that step's too.
     const first = walk.steps[0]?.label ?? walk.app
@@ -317,10 +325,20 @@ export async function runWalk(
       throw new Error(`${first}: ${said}`, { cause: e })
     }
 
+    if (
+      process.env["PORTFOLIO_RECORD_WALKS"] === "1" &&
+      stage.record !== undefined
+    ) {
+      stopRecording = await stage.record(out)
+    }
+    const recordingStarted = performance.now()
+    const recorded: Array<{ label: string; startMs: number; endMs: number }> =
+      []
     const snips: Array<WalkFile["snips"][number]> = []
     const taps: Array<WalkFile["taps"][number]> = []
     let atMs = 0
     for (const [i, step] of walk.steps.entries()) {
+      const startMs = performance.now() - recordingStarted
       try {
         const tapped = await act(stage, step.label, step.action)
         if (tapped) {
@@ -342,6 +360,12 @@ export async function runWalk(
         const file = `snips/${String(i + 1).padStart(2, "0")}.png`
         await stage.shoot(join(out, file), step.moving === true)
         snips.push({ file, label: step.label, atMs })
+        if (stopRecording !== undefined)
+          recorded.push({
+            label: step.label,
+            startMs,
+            endMs: performance.now() - recordingStarted,
+          })
         atMs += step.holdMs
       } catch (e) {
         await leftAt(stage, out, step.label)
@@ -365,7 +389,34 @@ export async function runWalk(
       join(out, "walk.json"),
       `${JSON.stringify(made, null, 1)}\n`
     )
+    if (stopRecording !== undefined) {
+      const stop = stopRecording
+      stopRecording = undefined
+      await new Promise((resolve) => setTimeout(resolve, 1_200))
+      await stop()
+      await writeFile(
+        join(out, "screen-timing.json"),
+        `${JSON.stringify(recorded, null, 2)}\n`
+      )
+    }
     return made
+  } catch (e) {
+    // A walk that fails with its recording running stops it, and its own
+    // failure stays the one said: a recording that won't stop rides along.
+    const stop = stopRecording
+    stopRecording = undefined
+    if (stop !== undefined) {
+      try {
+        await stop()
+      } catch (stopped) {
+        throw new AggregateError(
+          [e, stopped],
+          e instanceof Error ? e.message : String(e),
+          { cause: stopped }
+        )
+      }
+    }
+    throw e
   } finally {
     await stage.close()
   }

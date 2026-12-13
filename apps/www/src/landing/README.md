@@ -188,3 +188,22 @@ deploy with no media would. If a fetch finds nothing, the media from your last p
 stay. The first build takes a few minutes. A later one rebuilds only what changed. One
 difference from Pages: a path the site doesn't have shows the landing here, where Pages
 shows its 404 page.
+
+### Scenario accordion
+
+When the Pages build has the recorded frames for a scenario, Work opens that
+scenario as one row. The right-hand stage shows its beats in order. The border
+measures the entire row, the portfolio pause preserves the current beat, and
+Previous/Next lets a reader step through without rotation. At narrow widths or
+without script all beats read in order as a regular article. The evidence for
+these five scenarios is a set of stills, not a self-contained video player.
+
+`stories.ts` names the editorial beats and their exact walk labels.
+The APK and dashboard stops are from their own sample fixtures; the failed
+essay is not an explanation of the Grafana trace. Snips Capture exports the
+matching real frames as `site-assets-stories-<sha>`; the existing Pages asset
+fetch picks up the newest successful capture from main. Raw captures are not
+checked in. A missing frame withholds that whole story, and with no complete
+stories Work falls back to its existing artifacts. To locally stage a verified
+capture, run `tsx scripts/portfolio-story-assets.ts <walks> <site-media>` from
+`apps/www` before building Pages.

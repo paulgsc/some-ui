@@ -62,8 +62,20 @@ export type GapWords = {
   readonly line: string
   /** A still, always: a gap shows a picture, not a clip. */
   readonly visual: `stills/${string}.png`
-  /** What the drawn visual is, said on it. */
+  /** What the still is, under it once the build carries it. */
   readonly visualNote: string
+  /** What the drawn visual is, said on it until then. */
+  readonly drawingNote: string
+  readonly evidence: string
+  readonly evidenceLinks?: ReadonlyArray<{
+    readonly label: string
+    readonly href: string
+  }>
+  readonly details: ReadonlyArray<{
+    readonly title: string
+    readonly paragraphs: ReadonlyArray<string>
+    readonly code?: string
+  }>
 }
 
 /** Everything the landing says that is not a fact from the résumé. */
@@ -86,6 +98,18 @@ export type LandingWords = {
     readonly artifacts: string
     readonly pause: string
     readonly resume: string
+    readonly stories: string
+    readonly storyIntro: string
+    readonly previousBeat: string
+    readonly nextBeat: string
+    /** The next control, when the next step is the story's recording. */
+    readonly watchRecording: string
+    /** A story's steps turned as a cube, where the stage is not shown. */
+    readonly cubeSteps: string
+    readonly chooseStep: string
+    readonly step: (at: number, of: number) => string
+    /** The dot of the step being shown, when that step is the recording. */
+    readonly replayStep: (step: string) => string
   }
   /** The projects the landing leads with, each a claim beside its picture (#3792). */
   readonly features: ReadonlyArray<FeatureWords>
@@ -134,6 +158,17 @@ export const LANDING_WORDS: LandingWords = {
     artifacts: "Artifacts",
     pause: "Pause rotation",
     resume: "Resume rotation",
+    stories: "Apps I built for everyday life",
+    storyIntro:
+      "I use them to practice job interviews, study Korean, and make videos. Pick a story to see one in action.",
+    previousBeat: "Previous step",
+    nextBeat: "Next step",
+    watchRecording: "Watch recording",
+    cubeSteps:
+      "Story steps. Swipe, use the arrow keys, or select a step below.",
+    chooseStep: "Choose a story step",
+    step: (at, of) => `Step ${String(at)} of ${String(of)}`,
+    replayStep: (step) => `${step}: replay recording`,
   },
   features: [
     {
@@ -212,18 +247,88 @@ export const LANDING_WORDS: LandingWords = {
   gaps: [
     {
       id: "page-filter",
-      title: "How can Page Filter be sure it has darkened a whole page?",
-      line: "Pages draw some parts inside their own components and keep changing after they load. I'm working out how the filter can reach those parts and know it has.",
-      visual: "stills/page-filter.png",
-      visualNote: "Drawing: the page goes dark, one part stays white",
+      title: "Can dark mode keep up with GitHub?",
+      line: "I built Page Filter to make bright websites easier on my eyes. On GitHub, a hover card or sidebar can flash white even after the page is dark. A long Actions log can make the tab stop responding. The extension needs to handle changes without making the page harder to use.",
+      visual: "stills/page-filter-github.png",
+      visualNote: "GitHub capture under Page Filter.",
+      drawingNote: "Drawing: the page goes dark, one part stays white",
+      evidence:
+        "Reported on GitHub: bright hover cards, flicker when a sidebar opens or a page changes, and a tab that becomes unresponsive on a long Actions log. These are separate symptoms. A verified failure frame and a performance trace are not yet attached.",
+      evidenceLinks: [
+        {
+          label: "GitHub profile for the hover and navigation checks",
+          href: "https://github.com/paulgsc",
+        },
+        {
+          label: "Page Filter's source, at a fixed commit",
+          href: "https://github.com/paulgsc/some-ui/tree/2c6f38585ba9cbb546ea9e5b81c520c92966d21c/extensions/some-filter",
+        },
+      ],
+      details: [
+        {
+          title: "The page does not have a final inventory",
+          paragraphs: [
+            "The vendor owns the DOM and its styles. Hover cards, dialogs, sidebars and replacement routes can appear, change or disappear after any scan. A node can also change color without being replaced. There is no time at which a scan can enumerate every element that will matter later.",
+            "The goal is continuity while the vendor UI changes, not a successful sweep of the initial document.",
+          ],
+        },
+        {
+          title:
+            "Visual coverage: distinguish insertion, restyling and compositing",
+          paragraphs: [
+            "Record a light GitHub profile with the same viewport and interaction, with and without the extension active. Keep first frames for the hover card, drawer and route changes. Record the browser and exact filter mode.",
+            "Legacy root inversion normally applies to a newly inserted ordinary descendant without a rescan. A white frame in that mode is not, by itself, evidence of a missed DOM node. Check the applied style, the filter mode, and where the surface is painted before deciding which path missed it.",
+          ],
+          code: "Compare the same interaction: extension off / extension on.\nObserve the first painted frame as well as the settled screenshot.",
+        },
+        {
+          title: "Main-thread work: measure the Actions-log failure separately",
+          paragraphs: [
+            "On a dense Actions log, I have seen the tab stop responding. Capture a Performance trace with the extension off and on, on the same log. Attribute long tasks to the page or the extension; record callback counts, repeated walks and memory or exception data if present.",
+            "Repeated observer work, deep traversal, or feedback from the extension's own writes are hypotheses. A slow or killed tab is not proof of JavaScript stack overflow, heap exhaustion or a browser node limit. Keep those failure modes distinct in the trace.",
+          ],
+        },
+        {
+          title: "What a fix must guarantee",
+          paragraphs: [
+            "Coalesce repeated work for the same region, set a bound on work per turn, and stop work for nodes that are detached or superseded by navigation. The extension's own writes should not keep scheduling another pass.",
+            "Check both outputs: no bright frame on the selected GitHub interaction, and continued scroll and input while a large log expands. A visually correct page that becomes unresponsive still fails.",
+          ],
+        },
+      ],
     },
     {
       id: "cores",
-      title: "What stalls when my render job takes all four cores?",
-      line: "When work slows down, I'm measuring whether it's my code or the machine. This is my server's own CPU panel, from the dashboards I keep as code, drawn in CI on a made-up week in which a nightly render job takes every core and work queues for them.",
+      title: "Can I keep using my apps while a video renders?",
+      line: "My home server has four CPU cores. A video render can compete with the apps I'm using, so I'm investigating which work actually waits when the machine gets busy.",
       visual: "stills/cores.png",
       visualNote:
+        "Grafana panel from the server's own dashboard, using sample telemetry, not a live incident.",
+      drawingNote:
         "Drawing of my server's CPU panel on sample data: busy and waiting, of 4 cores",
+      evidence:
+        "Sample-data preview: busy cores and work waiting for CPU on a four-core machine.",
+      details: [
+        {
+          title: "Question and test case",
+          paragraphs: [
+            "A rise in utilization does not show who waited or prove the renderer caused it. In this sample, the render job shares four CPUs with interactive work. The dashboard separates time spent running from work that wanted a core and could not get one.",
+          ],
+        },
+        {
+          title: "What I would compare",
+          paragraphs: [
+            "Line up the render's start, runnable work waiting on CPU, and the interactive service's request latency in the same interval. Check per-container CPU throttling too: a capped container can wait even when the machine still has headroom.",
+          ],
+          code: "render start → runnable wait / throttling → interactive request latency",
+        },
+        {
+          title: "What is still open",
+          paragraphs: [
+            "This figure is generated from a fixture. It proves what the dashboard can distinguish, not how often this happens on the live box. The next measurement is a render with a representative interactive workload, compared against the same workload with no render running.",
+          ],
+        },
+      ],
     },
   ],
 }
