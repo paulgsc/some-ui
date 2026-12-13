@@ -210,12 +210,33 @@ const Costly = (): JSX.Element => (
   />
 )
 
+/** Nothing said, ten minutes into the day's first planned practice: the face shows Clock's guess to confirm (C2206). */
+const Guess = (): JSX.Element => (
+  <NowView
+    now={FIRST + 10}
+    known={fold([
+      planRecord(PLAN, CLOCK_POLICY, {
+        id: "fit-plan",
+        at: "2026-12-11T06:00:00.000Z",
+        now: at(6),
+      }),
+    ])}
+    policy={CLOCK_POLICY}
+    homeNow
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
 export const CLOCK_FIXTURES = {
   "clock-dial": Dial,
   "clock-now": Now,
   "clock-deck": Deck,
   "clock-routine": Routine,
   "clock-costly": Costly,
+  "clock-guess": Guess,
 }
 
 export type ClockId = keyof typeof CLOCK_FIXTURES
