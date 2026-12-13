@@ -1,0 +1,199 @@
+name: Publish Frozen Capture
+
+# Publishes an investigation's frozen capture as its GitHub release (owner,
+# 2026-12-13: "The workflow gives easy provenance"). A frozen capture is the
+# exact figures a write-up on the public site cites, kept once and never
+# regenerated; its manifest, apps/www/src/landing/investigations/
+# <investigation>-capture.json, names every byte. fetch-site-media.sh
+# downloads the release for the Pages build. apps/www/src/landing/README.md,
+# "Frozen captures", says how to run this.
+#
+# Dispatch only, from main: the manifest read is main's, and the release
+# notes link it at the commit checked out. Nothing is published unless the
+# archive at source_url matches the manifest in size, SHA-256, entry set and
+# every entry's size and SHA-256. A release already holding the same archive
+# is success with nothing changed; anything else under the tag fails for a
+# person to look at, and is never overwritten.
+#
+# No artifacts: the archive goes to the release, nowhere else.
+on:
+  workflow_dispatch:
+    inputs:
+      capture_id:
+        description: "The capture's id, as its manifest gives it (e.g. 2026-12-13-8c70737)"
+        required: true
+        type: string
+      investigation:
+        description: "The investigation, only when two manifests hold the same id (e.g. page-filter)"
+        required: false
+        type: string
+        default: ""
+      source_url:
+        description: "An https link that downloads the archive without signing in"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-capture-${{ inputs.capture_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Check and publish the capture
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/www/scripts/frozen-capture.ts
+            apps/www/scripts/verify-capture.sh
+            apps/www/src/landing/frozen-capture.ts
+            apps/www/src/landing/investigations
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      # setup-node rather than the nix shell: one script on Node's type
+      # stripping needs nothing else, and the nix cache would write entries.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # Inputs are free text, so they reach the shell only as environment
+      # variables, never expanded into a script (#2116).
+      - name: Find the manifest
+        id: manifest
+        env:
+          CAPTURE_ID: ${{ inputs.capture_id }}
+          INVESTIGATION: ${{ inputs.investigation }}
+        run: |
+          cli=apps/www/scripts/frozen-capture.ts
+          path=$(node "$cli" find "$CAPTURE_ID" "$INVESTIGATION")
+          pin_repo=$(node "$cli" field "$path" pinRepo)
+          if [ "$pin_repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::the capture is pinned to $pin_repo, not $GITHUB_REPOSITORY"
+            exit 1
+          fi
+          {
+            echo "path=$path"
+            echo "tag=$(node "$cli" field "$path" releaseTag)"
+            echo "name=$(node "$cli" field "$path" archiveName)"
+            echo "bytes=$(node "$cli" field "$path" archiveBytes)"
+            echo "commit=$(node "$cli" field "$path" pinCommit)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Capped at the expected size plus one byte, so a wrong link fails
+      # instead of filling the disk: curl stops at the cap (exit 63) when the
+      # server sends a length, and head cuts it (curl exit 23) when not.
+      - name: Download the archive
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+          NAME: ${{ steps.manifest.outputs.name }}
+          BYTES: ${{ steps.manifest.outputs.bytes }}
+        run: |
+          case "$SOURCE_URL" in
+            https://*) ;;
+            *) echo "::error::source_url must be an https:// link"; exit 1 ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/capture"
+          curl --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' \
+            --max-filesize "$((BYTES + 1))" --url "$SOURCE_URL" |
+            head -c "$((BYTES + 1))" > "$RUNNER_TEMP/capture/$NAME"
+
+      - name: Check the archive against the manifest
+        env:
+          MANIFEST: ${{ steps.manifest.outputs.path }}
+          NAME: ${{ steps.manifest.outputs.name }}
+        run: |
+          bash apps/www/scripts/verify-capture.sh "$MANIFEST" \
+            "$RUNNER_TEMP/capture/$NAME" "$RUNNER_TEMP/capture/figures"
+
+      - name: Check what the tag already holds
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ steps.manifest.outputs.path }}
+          TAG: ${{ steps.manifest.outputs.tag }}
+        run: |
+          release="$RUNNER_TEMP/release.json"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$release" 2> "$RUNNER_TEMP/release.err"; then
+            :
+          elif grep -q 'HTTP 404' "$RUNNER_TEMP/release.err"; then
+            release=-
+          else
+            cat "$RUNNER_TEMP/release.err" >&2
+            exit 1
+          fi
+          # An annotated tag names a tag object; follow it to its commit.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha' > "$RUNNER_TEMP/tag" 2> "$RUNNER_TEMP/tag.err"; then
+            read -r tag_type tag_commit < "$RUNNER_TEMP/tag"
+            if [ "$tag_type" = tag ]; then
+              tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag_commit" --jq .object.sha)
+            fi
+          elif grep -q 'HTTP 404' "$RUNNER_TEMP/tag.err"; then
+            tag_commit=-
+          else
+            cat "$RUNNER_TEMP/tag.err" >&2
+            exit 1
+          fi
+          if ! decision=$(node apps/www/scripts/frozen-capture.ts decide "$MANIFEST" "$release" "$tag_commit" 2> "$RUNNER_TEMP/decide.err"); then
+            cat "$RUNNER_TEMP/decide.err" >&2
+            {
+              echo "Release $TAG already holds something else; nothing was changed:"
+              sed 's/^\[frozen-capture\] /- /' "$RUNNER_TEMP/decide.err"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          echo "Release $TAG: $decision" >> "$GITHUB_STEP_SUMMARY"
+
+      # A draft first, so the tag appears only once the archive is on it; a
+      # failure before publishing deletes the draft, which made no tag.
+      - name: Publish the release
+        if: steps.decide.outputs.decision == 'create'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ steps.manifest.outputs.path }}
+          TAG: ${{ steps.manifest.outputs.tag }}
+          NAME: ${{ steps.manifest.outputs.name }}
+          COMMIT: ${{ steps.manifest.outputs.commit }}
+          CAPTURE_ID: ${{ inputs.capture_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cli=apps/www/scripts/frozen-capture.ts
+          node "$cli" notes "$MANIFEST" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$RUN_URL" > "$RUNNER_TEMP/notes.md"
+          id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$TAG" -f target_commitish="$COMMIT" \
+            -f name="Frozen evidence $CAPTURE_ID" -F body=@"$RUNNER_TEMP/notes.md" \
+            -F draft=true -F prerelease=false -f make_latest=false --jq .id)
+          published=false
+          # Deletes the draft unless it was published. Single-quoted so the
+          # values are read when the trap fires.
+          trap '[ "$published" = true ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true' EXIT
+          gh api --method POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$NAME" \
+            -H 'Content-Type: application/zip' --input "$RUNNER_TEMP/capture/$NAME" > /dev/null
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" \
+            -F draft=false -f make_latest=false > /dev/null
+          published=true
+          echo "Published $TAG with $NAME" >> "$GITHUB_STEP_SUMMARY"
+          # What was published, checked as a rerun would check it. GitHub can
+          # take a moment to report the tag and the asset's digest, so a few
+          # tries; if it still differs, the release stays and a rerun says
+          # whether it holds the archive.
+          for try in 1 2 3 4 5; do
+            sleep $((try * 3))
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/published.json" || continue
+            tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha) || continue
+            if [ "$(node "$cli" decide "$MANIFEST" "$RUNNER_TEMP/published.json" "$tag_commit")" = unchanged ]; then
+              exit 0
+            fi
+          done
+          echo "::error::$TAG was published, but GitHub does not yet report it as holding the archive; rerun to check"
+          exit 1
