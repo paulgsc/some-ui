@@ -6,11 +6,12 @@
  */
 import { LANDING_WORDS } from "./words.ts"
 
-const DESKTOP = "(min-width: 64rem) and (min-height: 38rem)"
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
+export const PORTFOLIO_DESKTOP = "(min-width: 64rem) and (min-height: 38rem)"
+const PORTFOLIO_REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 const READ_MS = 10_000
 const READY_MS = 4_000
 const MAX_DWELL_MS = 35_000
+const BEAT_MS = 8_000
 const SVG = "http://www.w3.org/2000/svg"
 
 function perimeter(page: Document): {
@@ -44,13 +45,17 @@ export function portfolio(
   )
   const list = page.querySelector<HTMLElement>("[data-portfolio-items]")
   const stage = page.querySelector<HTMLElement>("[data-portfolio-stage]")
+  const sidebarHeading = page.querySelector<HTMLElement>(
+    "[data-portfolio-heading]"
+  )
+  const intro = page.querySelector<HTMLElement>("[data-portfolio-story-intro]")
   const rotate = page.querySelector<HTMLButtonElement>(
     "[data-portfolio-rotate]"
   )
   if (!view || !bar || !workspace || !list || !stage || !rotate) return
 
-  const wide = view.matchMedia(DESKTOP)
-  const reduced = view.matchMedia(REDUCED_MOTION)
+  const wide = view.matchMedia(PORTFOLIO_DESKTOP)
+  const reduced = view.matchMedia(PORTFOLIO_REDUCED_MOTION)
   const nav = Array.from(
     bar.querySelectorAll<HTMLButtonElement>("[data-portfolio-section]")
   )
@@ -69,6 +74,57 @@ export function portfolio(
     button.className = "portfolio-item"
     const { svg, line } = perimeter(page)
     button.append(title.textContent, svg)
+    const beats = Array.from(
+      panel.querySelectorAll<HTMLElement>("[data-story-beat]")
+    )
+    const beatEnds = beats
+      .map((beat) => {
+        const ms = Number(beat.dataset["storyMs"])
+        return Number.isFinite(ms) && ms > 0
+          ? Math.min(ms, MAX_DWELL_MS)
+          : BEAT_MS
+      })
+      .reduce<Array<number>>((ends, ms) => {
+        ends.push((ends.at(-1) ?? 0) + ms)
+        return ends
+      }, [])
+    const beatNav = beats.length > 1 ? page.createElement("div") : null
+    const beatButton = (
+      direction: "previous" | "next",
+      text: string
+    ): HTMLButtonElement => {
+      const control = page.createElement("button")
+      control.type = "button"
+      control.dataset["storyMove"] = direction
+      control.textContent = text
+      return control
+    }
+    const previous =
+      beatNav && beatButton("previous", LANDING_WORDS.portfolio.previousBeat)
+    const next = beatNav && beatButton("next", LANDING_WORDS.portfolio.nextBeat)
+    if (beatNav !== null && previous !== null && next !== null) {
+      beatNav.className = "portfolio-story-nav"
+      beatNav.hidden = true
+      beatNav.append(previous, next)
+      panel.append(beatNav)
+    }
+    const paneNav = page.createElement("ul")
+    paneNav.className = "portfolio-investigation-links"
+    paneNav.hidden = true
+    const panes = Array.from(
+      panel.querySelectorAll<HTMLElement>("[data-investigation-pane]")
+    ).map((pane) => {
+      const row = page.createElement("li")
+      const control = page.createElement("button")
+      control.type = "button"
+      control.textContent = pane.dataset["investigationPane"] ?? ""
+      control.setAttribute("aria-controls", pane.id)
+      row.append(control)
+      paneNav.append(row)
+      return { pane, control }
+    })
+    const sidebar = panes.length === 0 ? heading : page.createElement("div")
+    if (panes.length > 0) sidebar.append(heading, paneNav)
     const originalId = panel.id
     const originalLabel = panel.getAttribute("aria-labelledby")
     const originalTitleId = title.id
@@ -80,9 +136,16 @@ export function portfolio(
         title,
         section,
         home,
-        heading,
+        sidebar,
+        paneNav,
+        panes,
         button,
         line,
+        beats,
+        beatEnds,
+        beatNav,
+        previous,
+        next,
         id,
         originalId,
         originalLabel,
@@ -104,11 +167,137 @@ export function portfolio(
   let mediaListeners: AbortController | undefined
   let stageVideo: HTMLVideoElement | undefined
   let resumeDemo: HTMLVideoElement | undefined
+  let manualRecording: HTMLVideoElement | undefined
+  let beatTimer: number | undefined
+  let elapsed = 0
+  let started: number | undefined
 
+  const storyWork = items.filter(
+    (item) => item.section === "work" && item.beats.length > 0
+  )
   const group = (): Array<Item> =>
-    items.filter((item) => item.section === section)
+    section === "work" && storyWork.length > 0
+      ? storyWork
+      : items.filter((item) => item.section === section)
+
+  // Take a snapshot of the stage only. Its frame and the surrounding
+  // navigation stay still. Do not interpolate layout or animate on entry.
+  let transition: ViewTransition | undefined
+  let changeId = 0
+  let applying = false
+  const paint = (change: () => void): void => {
+    if (applying) {
+      change()
+      return
+    }
+    const id = ++changeId
+    transition?.skipTransition()
+    transition = undefined
+    if (
+      !active ||
+      reduced.matches ||
+      page.hidden ||
+      typeof page.startViewTransition !== "function"
+    ) {
+      change()
+      return
+    }
+    transition = page.startViewTransition(() => {
+      if (id === changeId && active) {
+        applying = true
+        try {
+          change()
+        } finally {
+          applying = false
+        }
+      }
+    })
+    void transition.ready.catch(() => {
+      // Ignored: a newer choice can skip a transition; selection still applies.
+    })
+  }
+
+  const storyElapsed = (): number =>
+    elapsed + (started === undefined ? 0 : view.performance.now() - started)
+  const indexOfBeat = (item: Item, time: number): number => {
+    const index = item.beatEnds.findIndex((end) => time < end)
+    return index < 0 ? item.beats.length - 1 : index
+  }
+
+  const loadRecording = (video: HTMLVideoElement): void => {
+    const src = video.dataset["source"]
+    if (!video.hasAttribute("src") && src !== undefined) video.src = src
+    video.muted = true
+  }
+
+  const syncRecording = (item: Item): void => {
+    for (const video of item.panel.querySelectorAll<HTMLVideoElement>(
+      "video[data-story-recording]"
+    )) {
+      const beat = video.closest<HTMLElement>("[data-story-beat]")
+      const selectedBeat = beat !== null && !beat.hidden
+      if (!selectedBeat && manualRecording === video)
+        manualRecording = undefined
+      if (
+        !selectedBeat ||
+        page.hidden ||
+        (manualRecording !== video && (!mayAdvance() || reduced.matches))
+      ) {
+        if (!video.paused) video.pause()
+        continue
+      }
+      if (!video.paused || video.ended) continue
+      loadRecording(video)
+      void video.play().catch(() => {
+        // Ignored: the poster and written outcome still carry the last beat.
+      })
+    }
+  }
+
+  const showBeat = (item: Item, index: number, animate = false): void => {
+    const incoming = item.beats.at(index)
+    const next = item.beats.at(index + 1)?.querySelector("img")
+    if (next !== null && next !== undefined) next.loading = "eager"
+    const set = (): void => {
+      item.beats.forEach((beat, at) => {
+        beat.hidden = at !== index
+        if (beat.hidden) {
+          const video = beat.querySelector("video[data-story-recording]")
+          if (video instanceof HTMLVideoElement) {
+            video.pause()
+            if (video.readyState > 0) video.currentTime = 0
+          }
+        }
+      })
+      syncRecording(item)
+    }
+    if (animate && incoming?.hidden === true) paint(set)
+    else set()
+    if (item.beatNav !== null) item.beatNav.hidden = item.beats.length < 2
+    if (item.previous !== null) item.previous.disabled = index === 0
+    if (item.next !== null) {
+      item.next.disabled = index === item.beats.length - 1
+      item.next.textContent =
+        item.beats.at(index + 1)?.querySelector("[data-story-recording]") !=
+        null
+          ? LANDING_WORDS.portfolio.watchRecording
+          : LANDING_WORDS.portfolio.nextBeat
+    }
+  }
+  const showTime = (item: Item): void => {
+    const index = indexOfBeat(item, storyElapsed())
+    showBeat(item, index, true)
+    if (index < item.beats.length - 1) {
+      const wait = (item.beatEnds.at(index) ?? 0) - storyElapsed()
+      beatTimer = view.setTimeout(() => showTime(item), Math.max(1, wait))
+    }
+  }
+
   const clearRotation = (): void => {
+    elapsed = storyElapsed()
+    started = undefined
     view.clearTimeout(timer)
+    view.clearTimeout(beatTimer)
     if (countdown !== undefined) {
       countdown.onfinish = null
       countdown.cancel()
@@ -131,6 +320,8 @@ export function portfolio(
     rotate.textContent = rotating
       ? LANDING_WORDS.portfolio.pause
       : LANDING_WORDS.portfolio.resume
+    if (selected !== undefined && selected.beats.length > 0)
+      syncRecording(selected)
     if (!ready || !mayAdvance() || selected === undefined) return
     const duration = stageVideo?.duration
     const movieMs =
@@ -140,14 +331,24 @@ export function portfolio(
       !stageVideo.paused
         ? (duration - stageVideo.currentTime) * 1000 + 1500
         : 0
-    const delay = Math.min(MAX_DWELL_MS, Math.max(READ_MS, movieMs))
+    const storyLength = selected.beatEnds.at(-1) ?? 0
+    const startStroke =
+      storyLength > 0 ? Math.max(0, 100 * (1 - elapsed / storyLength)) : 100
+    const delay =
+      storyLength > 0
+        ? Math.max(1, storyLength - elapsed)
+        : Math.min(MAX_DWELL_MS, Math.max(READ_MS, movieMs))
+    if (storyLength > 0) {
+      started = view.performance.now()
+      showTime(selected)
+    }
     const advance = (): void => {
       const choices = group()
       if (selected !== undefined && mayAdvance()) {
         const next = choices.at(
           (choices.indexOf(selected) + 1) % choices.length
         )
-        if (next !== undefined) select(next)
+        if (next !== undefined) paint(() => select(next))
       }
     }
     // The animation is the clock. Its finish event advances the row, so
@@ -155,7 +356,7 @@ export function portfolio(
     if (!reduced.matches && typeof selected.line.animate === "function") {
       selected.button.setAttribute("data-counting", "")
       countdown = selected.line.animate(
-        [{ strokeDashoffset: "100" }, { strokeDashoffset: "0" }],
+        [{ strokeDashoffset: String(startStroke) }, { strokeDashoffset: "0" }],
         { duration: delay, fill: "forwards" }
       )
       countdown.onfinish = advance
@@ -171,6 +372,7 @@ export function portfolio(
       if (!video.paused) video.pause()
     stageVideo = undefined
     resumeDemo = undefined
+    manualRecording = undefined
     ready = false
   }
 
@@ -228,35 +430,64 @@ export function portfolio(
     }
   }
 
-  const select = (item: Item): void => {
+  const showInvestigationPane = (item: Item, index: number): void => {
+    for (const [i, { pane, control }] of item.panes.entries()) {
+      pane.hidden = index !== i
+      if (i === index) control.setAttribute("aria-current", "true")
+      else control.removeAttribute("aria-current")
+    }
+    stage.scrollTop = 0
+  }
+
+  const select = (item: Item, paneIndex?: number): void => {
     if (selected === item && active) {
+      if (paneIndex !== undefined) showInvestigationPane(item, paneIndex)
       schedule()
       return
     }
     clearRotation()
     releaseMedia()
     selected = item
+    elapsed = 0
     for (const other of items) {
       const open = other === item
       other.panel.hidden = !open
+      other.paneNav.hidden = !open
       other.button.setAttribute("aria-expanded", String(open))
     }
     stage.scrollTop = 0
-    watchMedia(item)
+    if (item.panes.length > 0) showInvestigationPane(item, paneIndex ?? 0)
+    if (item.beats.length > 0) {
+      showBeat(item, 0)
+      ready = true
+      schedule()
+    } else {
+      watchMedia(item)
+    }
   }
 
   const choose = (next: string, manual: boolean): void => {
-    const first = items.find((item) => item.section === next)
-    if (!first) return
+    if (!items.some((item) => item.section === next)) return
     if (manual) rotating = false
     section = next
+    const choices = group()
+    const stories = section === "work" && storyWork.length > 0
+    if (sidebarHeading !== null)
+      sidebarHeading.textContent = stories
+        ? LANDING_WORDS.portfolio.stories
+        : LANDING_WORDS.portfolio.artifacts
+    if (intro !== null) intro.hidden = !stories
+    const first = choices.at(0)
+    if (first === undefined) return
     nav.forEach((button) => {
       if (button.dataset["portfolioSection"] === section)
         button.setAttribute("aria-current", "true")
       else button.removeAttribute("aria-current")
     })
-    list.replaceChildren(...group().map((item) => item.heading))
-    select(selected?.section === next ? selected : first)
+    list.replaceChildren(...choices.map((item) => item.sidebar))
+    select(
+      selected !== undefined && choices.includes(selected) ? selected : first
+    )
   }
 
   const syncSize = (): void => {
@@ -275,6 +506,9 @@ export function portfolio(
       selected = undefined
       choose(section, false)
     } else {
+      ++changeId
+      transition?.skipTransition()
+      transition = undefined
       clearRotation()
       releaseMedia()
       for (const item of items) {
@@ -285,24 +519,57 @@ export function portfolio(
           item.panel.removeAttribute("aria-labelledby")
         else item.panel.setAttribute("aria-labelledby", item.originalLabel)
         item.panel.hidden = false
+        for (const { pane } of item.panes) pane.hidden = false
+        for (const beat of item.beats) beat.hidden = false
+        if (item.beatNav !== null) item.beatNav.hidden = true
       }
       list.replaceChildren()
       selected = undefined
     }
   }
 
-  for (const item of items)
+  for (const item of items) {
     item.button.addEventListener("click", () => {
       rotating = false
-      select(item)
+      paint(() => select(item, item.panes.length > 0 ? 0 : undefined))
     })
+    for (const [index, { control }] of item.panes.entries()) {
+      control.addEventListener("click", () => {
+        rotating = false
+        paint(() => select(item, index))
+      })
+    }
+    const move = (step: number): void => {
+      if (selected !== item || item.beats.length === 0) return
+      rotating = false
+      clearRotation()
+      const index = Math.max(
+        0,
+        Math.min(item.beats.length - 1, indexOfBeat(item, elapsed) + step)
+      )
+      elapsed = index === 0 ? 0 : (item.beatEnds.at(index - 1) ?? 0)
+      paint(() => {
+        const recording = item.beats
+          .at(index)
+          ?.querySelector<HTMLVideoElement>("video[data-story-recording]")
+        // The Next control explicitly says Watch recording on this beat.
+        // It does not resume rotation, including with reduced motion.
+        if (step > 0 && recording != null) manualRecording = recording
+        showBeat(item, index)
+        schedule()
+      })
+    }
+    item.previous?.addEventListener("click", () => move(-1))
+    item.next?.addEventListener("click", () => move(1))
+  }
   for (const button of nav)
     button.addEventListener("click", () => {
       const next = button.dataset["portfolioSection"]
-      if (next !== undefined) choose(next, true)
+      if (next !== undefined) paint(() => choose(next, true))
     })
   rotate.addEventListener("click", () => {
     rotating = !rotating
+    manualRecording = undefined
     // Keep keyboard focus visible on the control; only the toggle itself
     // is safe to leave focused while content changes.
     schedule()
@@ -322,7 +589,12 @@ export function portfolio(
         // Ignored: the visible native Play control remains usable.
       })
       resumeDemo = undefined
-    } else if (demo == null && selected !== undefined && !reduced.matches) {
+    } else if (
+      demo == null &&
+      selected !== undefined &&
+      selected.beats.length === 0 &&
+      !reduced.matches
+    ) {
       releaseMedia()
       watchMedia(selected)
     }
@@ -330,6 +602,7 @@ export function portfolio(
   })
   reduced.addEventListener("change", () => {
     if (reduced.matches) {
+      transition?.skipTransition()
       rotating = false
       const demo = selected?.panel.querySelector<HTMLVideoElement>("video.demo")
       if (demo != null && !demo.paused) demo.pause()

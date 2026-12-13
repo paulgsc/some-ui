@@ -1,8 +1,8 @@
 /**
- * The dial's two faces (#3845): a ring of modes, turned one step a swipe by
- * the pager (GES5) or straight to a glyph by a tap; and a task's time face,
- * turned by the finger (`lib/dial-turn`, C2134), the twelve hours its hand is
- * in, with what is kept there drawn in each task's hue. The hub and the
+ * The dial's two faces (#3845): a ring of modes, turned by the finger a
+ * place each nth of a turn (`lib/dial-turn`, C2207), a tap on a glyph turning
+ * to it or, in the dial, keeping a task from now (C2208); and a task's time face, turned by the finger (`lib/dial-turn`,
+ * C2134), the twelve hours its hand is in, with what is kept there drawn in each task's hue. The hub and the
  * bubble sit beside the face, not in it, so a tap on them is never a tap on
  * the face. Both read the dial's state and say what happened; neither keeps
  * a time of its own.
@@ -10,7 +10,6 @@
 import type { JSX } from "react"
 import { useEffect, useEffectEvent, useRef } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
-import { usePager } from "@some-ui/shared"
 import { Clock } from "lucide-react"
 
 import type { Window } from "@/lib/clock/dial"
@@ -26,6 +25,7 @@ import {
   bandStart,
   FACE_MINUTES,
   minuteAt,
+  ringSteps,
 } from "@/lib/dial-turn"
 
 import { HUE_TEXT, ModeGlyph } from "./glyphs"
@@ -43,6 +43,9 @@ const SIZE = {
 } as const
 
 type Size = keyof typeof SIZE
+
+/** How long after a turn ends a click is the turn's own, not a pick. */
+const TURN_CLICK_MS = 300
 
 const HUB =
   "bg-card absolute top-1/2 left-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm"
@@ -70,19 +73,48 @@ export const RingFace = ({
   const ring = ringOf(under)
   const at = Math.max(0, ring.indexOf(marked))
   const n = ring.length
-  const { attach } = usePager({
-    canPrev: n > 1,
-    canNext: n > 1,
-    onPage: (to) => {
-      onTurn(around(ring, marked, to === "next" ? 1 : -1))
-    },
+  // A finger turns the ring (C2207): each nth of a turn moves the marked
+  // mode one place, clockwise bringing the one before it to the top.
+  const face = useRef<HTMLDivElement>(null)
+  const left = useRef(0)
+  /** When a turn last ended: a click that lands with it picks nothing. */
+  const turnedAt = useRef(-Infinity)
+  /** The mode this turn last sent: React may not have drawn it yet when the next place comes. */
+  const sent = useRef<Mode | null>(null)
+  const turned = useEffectEvent((m: number): void => {
+    const { steps, rest } = ringSteps(left.current + m, n)
+    left.current = rest
+    if (steps === 0) return
+    sent.current = around(ring, sent.current ?? marked, -steps)
+    onTurn(sent.current)
   })
+  const settled = useEffectEvent((): void => {
+    left.current = 0
+    sent.current = null
+    turnedAt.current = performance.now()
+  })
+  useEffect(() => {
+    const node = face.current
+    if (node === null) return undefined
+    return attachDialTurn(node, {
+      onTurn: turned,
+      onSettle: settled,
+      // A tap lands on a mode's own button.
+      onTap: () => undefined,
+    })
+  }, [])
+  const picked = (mode: Mode): void => {
+    if (performance.now() - turnedAt.current < TURN_CLICK_MS) return
+    const choose = onPick ?? onTurn
+    choose(mode)
+  }
   return (
     <div className={cn("relative mx-auto", box)}>
       <div
-        ref={attach}
+        ref={face}
+        data-claims-pointer="both"
         aria-label={W.ring}
-        className="border-border absolute inset-0 rounded-full border"
+        className="border-border absolute inset-0 touch-none rounded-full border select-none"
       >
         <span
           aria-hidden
@@ -97,7 +129,7 @@ export const RingFace = ({
               key={mode}
               type="button"
               aria-pressed={mode === marked}
-              onClick={() => (onPick ?? onTurn)(mode)}
+              onClick={() => picked(mode)}
               className={cn(
                 "absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform",
                 mode === marked && "bg-accent scale-110",
