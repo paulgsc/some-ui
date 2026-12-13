@@ -26,6 +26,7 @@ function known(happened: Partial<Happened> = {}): Known {
     planOn: (day) =>
       day <= WED ? freeze(day, facts(), CLOCK_POLICY, at(day, 6)) : null,
     tunes: fold([]).tunes,
+    answers: [],
   }
 }
 

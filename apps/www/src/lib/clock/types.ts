@@ -5,6 +5,7 @@
  * the time saved, or a quick pick ("1 h ago") lands on no option at all.
  */
 
+import type { Context } from "@/lib/clock/day-kind"
 import type { Task } from "@/lib/clock/modes"
 
 export const DAY = 1440
@@ -143,6 +144,49 @@ export type StepMark = {
   readonly routine: Minute
   readonly mark: "done" | "skipped"
   readonly why?: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
+/**
+ * A context made its own case for a task, as Clock proposes it (#3845,
+ * C2203): in `context`, `task` runs about `usual` minutes against `otherwise`
+ * on other days, long on `seen` of the last `ofDays` such days. `as` says
+ * what the case sets: a routine step's target, or a learned task's
+ * expectation; `minutes` is the number, the owner's to name.
+ */
+export type SplitProposal = {
+  readonly of: "split"
+  readonly task: Task
+  readonly context: Context
+  readonly as: "target" | "expectation"
+  readonly minutes: number
+  readonly usual: number
+  readonly otherwise: number
+  readonly seen: number
+  readonly ofDays: number
+}
+
+/**
+ * A routine step left undone on `missed` of the last `ofRuns` runs of its
+ * routine, to be pointed out on the dial as each run starts (#3845).
+ */
+export type RemindProposal = {
+  readonly of: "remind"
+  readonly task: Task
+  readonly missed: number
+  readonly ofRuns: number
+}
+
+/**
+ * The owner's answer to a split or a reminder (C2203): accepted, it is acted
+ * on; declined, it keeps the same proposal from being asked again a while.
+ * `policy` is `CLOCK_POLICY.version` when it was said; `seq` orders it after
+ * everything said before it.
+ */
+export type PlanAnswer = (SplitProposal | RemindProposal) & {
+  readonly decision: "accepted" | "declined"
+  readonly policy: number
   readonly recordedAt: Minute
   readonly seq: number
 }
