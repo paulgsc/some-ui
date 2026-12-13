@@ -32,7 +32,13 @@ import {
   taskOfPractice,
 } from "@/lib/clock/modes"
 import type { Observed, World } from "@/lib/clock/observed"
-import { checkInEnd, liveFacts, liveNow, observed } from "@/lib/clock/observed"
+import {
+  checkInEnd,
+  factRun,
+  liveFacts,
+  liveNow,
+  observed,
+} from "@/lib/clock/observed"
 import { sessionsOn } from "@/lib/clock/reckon"
 import type { Cell, CheckIn, Minute, StepMark } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
@@ -134,24 +140,6 @@ const NEXT_SHOWN = 60
 /** With nothing under way, the ring starts this long before now. */
 const NOTHING_BACK = 60
 
-/** A fact's run around now: where the same fact began, back to a day, and where it ends. */
-function factRun(
-  label: string,
-  now: Minute,
-  factAt: (m: Minute) => Observed
-): { readonly from: Minute; readonly until: Minute } {
-  const same = (m: Minute): boolean => {
-    const o = factAt(m)
-    return o.src === "fact" && o.cell.label === label
-  }
-  const grid = Math.floor(now / STEP) * STEP
-  let from = grid
-  while (from > now - DAY && same(from - STEP)) from -= STEP
-  let until = grid + STEP
-  while (until < now + DAY && same(until)) until += STEP
-  return { from, until }
-}
-
 function pillOf(
   target: number | null,
   usual: number | null,
@@ -209,7 +197,11 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
     }
     case "fact": {
       const { cell } = o
-      const run = factRun(cell.label, world.now, factAt)
+      // Now shows a fact, so a run of it is at now.
+      const run = factRun(world.now, factAt) ?? {
+        from: world.now,
+        until: world.now,
+      }
       return {
         task: taskOfCell(cell),
         label: cell.label,
@@ -300,7 +292,7 @@ function runOf(
   for (const c of ofRing
     .filter((c) => c.from < live.from)
     .sort((a, b) => b.from - a.from)) {
-    const end = checkInEnd(c, world, factAt)
+    const end = checkInEnd(c, world)
     // Taken over in full: not part of the run at all.
     if (!holds(c, end)) continue
     const until = Math.min(end, start)
@@ -571,7 +563,7 @@ function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
   // the walk: the guess starts after the last one to end before now.
   const ended = [
     // A check-in said live ends where the timeline ends it (its cap, say).
-    ...world.happened.checkIns.map((c) => checkInEnd(c, world, factAt)),
+    ...world.happened.checkIns.map((c) => checkInEnd(c, world)),
     ...world.happened.recorded.map((r) => r.from + r.minutes),
   ].filter((m) => m <= world.now)
   const from = Math.max(start + first * STEP, ...ended)

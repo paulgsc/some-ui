@@ -126,7 +126,7 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
   for (const c of world.happened.checkIns) {
     if (c.until !== undefined || c.from < since) continue
     const cap = capEnd(c, world)
-    if (cap > world.now || checkInEnd(c, world, factAt) !== cap) continue
+    if (cap > world.now || checkInEnd(c, world) !== cap) continue
     const tail = observed(cap - STEP, world, factAt)
     if (tail?.src !== "said" || tail.checkIn !== c) continue
     const task = taskOfCheckIn(c)

@@ -566,6 +566,169 @@ describe("CLB1: winding down is measured by when the owner said something else",
     ])
   })
 
+  it("leisure that runs on over an errand is not measured: a fact cut into it (C1769)", () => {
+    const wind = said({ from: at(TUE, 17, 35), kind: "leisure" })
+    const bed = said({ from: at(TUE, 23), kind: "sleep" })
+    const k = {
+      ...known([wind, bed]),
+      facts: facts({
+        events: [
+          {
+            id: "e1",
+            kind: "errand" as const,
+            note: "",
+            from: at(TUE, 19),
+            until: at(TUE, 20),
+          },
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([])
+  })
+
+  it.each([
+    ["in the shift", "other" as const, at(TUE, 16, 30)],
+    ["on the drive home", "drive" as const, at(TUE, 17)],
+  ])(
+    "something said live %s, before getting home, is no answer about the evening",
+    (_, kind, from) => {
+      const before = said({ from, kind })
+      const wind = said({ from: at(TUE, 17, 35), kind: "leisure" })
+      const next = said({
+        from: at(TUE, 19),
+        kind: "practice",
+        practice: "topik",
+      })
+      expect(on(known([before, wind, next]), TUE, "windDownMinutes")).toEqual([
+        expect.objectContaining({ bias: 30, said: "live" }),
+      ])
+    }
+  )
+
+  it("leisure said afterwards over an errand is the owner's account of it, and measured", () => {
+    const wind = said({
+      from: at(TUE, 17, 30),
+      until: at(TUE, 20),
+      kind: "leisure",
+    })
+    const next = said({ from: at(TUE, 20), kind: "other" })
+    const k = {
+      ...known([wind, next]),
+      facts: facts({
+        events: [
+          {
+            id: "e1",
+            kind: "errand" as const,
+            note: "",
+            from: at(TUE, 19),
+            until: at(TUE, 19, 30),
+          },
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([
+      expect.objectContaining({ bias: 90 }),
+    ])
+  })
+
+  it("leisure said live during an errand, ended within it, is the owner's account of it", () => {
+    const before = said({
+      from: at(TUE, 17, 30),
+      until: at(TUE, 19, 10),
+      kind: "leisure",
+    })
+    const during = said({ from: at(TUE, 19, 10), kind: "leisure" })
+    const next = said({ from: at(TUE, 20), kind: "other" })
+    const k = {
+      ...known([before, during, next]),
+      facts: facts({
+        events: [
+          {
+            id: "e1",
+            kind: "errand" as const,
+            note: "",
+            from: at(TUE, 19),
+            until: at(TUE, 20),
+          },
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([
+      expect.objectContaining({ bias: 90 }),
+    ])
+  })
+
+  it("a second errand of the same name is another fact: leisure said in the first runs into it", () => {
+    const before = said({
+      from: at(TUE, 17, 30),
+      until: at(TUE, 19, 30),
+      kind: "leisure",
+    })
+    const during = said({ from: at(TUE, 19), kind: "leisure" })
+    const next = said({ from: at(TUE, 20, 45), kind: "other" })
+    const errand = (id: string, from: number, until: number) =>
+      ({ id, kind: "errand", note: "", from, until }) as const
+    const k = {
+      ...known([before, during, next]),
+      facts: facts({
+        events: [
+          errand("e1", at(TUE, 19), at(TUE, 19, 30)),
+          errand("e2", at(TUE, 20), at(TUE, 20, 30)),
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([])
+  })
+
+  it("leisure said during an errand runs on past it, as said (C1769, C2132), and is measured to the next thing said", () => {
+    const before = said({
+      from: at(TUE, 17, 30),
+      until: at(TUE, 19, 5),
+      kind: "leisure",
+    })
+    const during = said({ from: at(TUE, 19, 5), kind: "leisure" })
+    const next = said({ from: at(TUE, 20, 5), kind: "other" })
+    const k = {
+      ...known([before, during, next]),
+      facts: facts({
+        events: [
+          {
+            id: "e1",
+            kind: "errand" as const,
+            note: "",
+            from: at(TUE, 19),
+            until: at(TUE, 20),
+          },
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([
+      expect.objectContaining({ bias: 95 }),
+    ])
+  })
+
+  it("something else said as an errand begins still ends the wind-down", () => {
+    const wind = said({ from: at(TUE, 17, 35), kind: "leisure" })
+    const next = said({ from: at(TUE, 19), kind: "other" })
+    const k = {
+      ...known([wind, next]),
+      facts: facts({
+        events: [
+          {
+            id: "e1",
+            kind: "errand" as const,
+            note: "",
+            from: at(TUE, 19),
+            until: at(TUE, 20),
+          },
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([
+      expect.objectContaining({ bias: 30, said: "live" }),
+    ])
+  })
+
   it.each([
     ["nothing said", []],
     [

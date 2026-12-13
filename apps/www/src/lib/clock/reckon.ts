@@ -176,7 +176,7 @@ export function sessionsOn(
   // Practice the owner said counts only where the app recorded no session of
   // the same practice inside it.
   const recordedIn = (c: CheckIn): boolean => {
-    const until = c.until ?? saidUntil(c, world, factAt)
+    const until = c.until ?? saidUntil(c, world)
     return recorded.some(
       (r) =>
         r.practice === c.practice &&
@@ -186,7 +186,7 @@ export function sessionsOn(
   }
   // A check-in counts while some of it is still in force: a later save over all of it supersedes it.
   const inForce = (c: CheckIn): boolean => {
-    const until = Math.min(c.until ?? saidUntil(c, world, factAt), world.now)
+    const until = Math.min(c.until ?? saidUntil(c, world), world.now)
     for (let m = c.from; m < until; m += STEP) {
       const o = observed(m, world, factAt)
       if (o?.src === "said" && o.checkIn === c) return true

@@ -41,12 +41,7 @@ type Ran = { readonly from: Minute; readonly minutes: number }
  * runs as the timeline reads it (`checkInEnd`); a practice dialled and then
  * recorded by its app counts once, as the app recorded it.
  */
-function ranOf(
-  task: Task,
-  world: World,
-  before: Minute,
-  factAt: (m: Minute) => Observed = liveFacts(world)
-): ReadonlyArray<Ran> {
+function ranOf(task: Task, world: World, before: Minute): ReadonlyArray<Ran> {
   const since = before - world.policy.usual.days * DAY
   const within = (m: Minute): boolean => m >= since && m < before
   const practice = practiceOf(task)
@@ -64,9 +59,9 @@ function ranOf(
     if (c.mode !== task || !within(c.from)) continue
     // The app's own record of the same sitting is the one counted: one
     // that starts inside the check-in's own span, before what else ends it.
-    const own = c.until ?? saidUntil(c, world, factAt)
+    const own = c.until ?? saidUntil(c, world)
     if (sittings.some((r) => r.from >= c.from && r.from < own)) continue
-    ran.push({ from: c.from, minutes: checkInEnd(c, world, factAt) - c.from })
+    ran.push({ from: c.from, minutes: checkInEnd(c, world) - c.from })
   }
   return ran.filter((r) => r.minutes > 0)
 }
@@ -105,7 +100,7 @@ export function usualOf(
   const cased = world.policy.cases.filter(
     (c) => c.task === task && c.as === "expectation"
   )
-  const counted = ranOf(task, world, before, factAt)
+  const counted = ranOf(task, world, before)
     .filter((r) => {
       const kind = dayKindOf(dayOf(r.from), world, factAt)
       return !cased.some((c) => isIn(kind, c.context))
@@ -170,7 +165,7 @@ export function splitOf(
   // runs over before today count, so a sample never grows under the question.
   const today = dayOf(world.now) * DAY
   const byDay = new Map<number, Array<number>>()
-  for (const r of ranOf(task, world, today, factAt)) {
+  for (const r of ranOf(task, world, today)) {
     if (r.from + r.minutes > today) continue
     const day = dayOf(r.from)
     byDay.set(day, [...(byDay.get(day) ?? []), r.minutes])

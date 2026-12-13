@@ -64,7 +64,7 @@ function holds(
     const now = liveNow(world)
     return now.src === "said" && now.checkIn === c
   }
-  const end = Math.min(until, checkInEnd(c, world, factAt), world.now)
+  const end = Math.min(until, checkInEnd(c, world), world.now)
   const inside = (m: Minute): boolean => m > c.from && m < end
   const breaks = [
     c.from,
