@@ -130,7 +130,7 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
     const tail = observed(cap - STEP, world, factAt)
     if (tail?.src !== "said" || tail.checkIn !== c) continue
     const task = taskOfCheckIn(c)
-    const usual = task === null ? null : usualOf(task, world, c.from)
+    const usual = task === null ? null : usualOf(task, world, c.from, factAt)
     const endGuess = Math.min(
       cap - STEP,
       Math.max(c.from + STEP, c.from + (usual ?? END_GUESS_DEFAULT))

@@ -183,7 +183,7 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
     case "practice": {
       const { practice, from } = o.recorded
       const task = taskOfPractice(practice)
-      const usual = usualOf(task, world, from)
+      const usual = usualOf(task, world, from, factAt)
       return {
         task,
         label: W.practice(practice),
