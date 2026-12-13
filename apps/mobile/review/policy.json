@@ -56,34 +56,39 @@
   },
 
   "dataSafetyForm": {
-    "$comment": "What Play's Data safety form records for the whole app (https://support.google.com/googleplay/android-developer/answer/10787469), by data type, since a paired phone copies everything it keeps to the person's own home server (LA15) whatever permission, if any, produced it. Declared as collected because Play does not say whether a server the person runs counts (C2252). Collection is optional throughout: nothing leaves the phone until it is paired with home. Nothing is shared with a third party. In transit: the paired host is https only (www lib/home-link pairingAddress, lib/device-backend/native-http). The owner fills the form in from this (ask #3910).",
+    "$comment": "What Play's Data safety form records for the whole app (https://support.google.com/googleplay/android-developer/answer/10787469), by data type. A paired phone copies home everything it keeps (LA15), whatever permission, if any, produced it; the full list, kind by kind, is docs/learner-data-authority.md, 'What leaves the device', and each 'what' below names examples, not every kind. Declared as collected because Play does not say whether a server the person runs counts (C2252). Collection is optional throughout: nothing leaves the phone until it is paired with home. In transit: the paired host is https only (www lib/home-link pairingAddress, lib/device-backend/native-http). Shared: see 'passedOn'. The owner fills the form in from this (ask #3910).",
     "collected": [
       {
         "type": "Audio > Voice or sound recordings",
-        "what": "soundbites, Studio's takes and idea answers, Game day bites, voice reflections",
+        "what": "every voice note and take the app records, for example soundbites, Studio's takes and idea answers, Game day bites, voice reflections, Jobs and scene notes, LeetType and grammar-lens takes; Studio's spoken new ideas keep only their words",
         "deletion": "Studio's recordings, and takes home couldn't hear, can be deleted from My data (LA19); the rest cannot yet"
       },
       {
         "type": "App activity > App interactions",
-        "what": "study sessions, typing rounds, Clock's records, the app's own events",
+        "what": "what the person does in the app, for example study and Practice sessions, typing rounds, Clock's records, Read aloud's word sets and paces, Studio's time log, the app's own events",
         "deletion": "no in-app delete"
       },
       {
         "type": "App activity > Other user-generated content",
-        "what": "written reflections, ideas and their notes, drama prompts and scene notes",
+        "what": "what the person writes, for example reflections, ideas and their notes, asks for the next scene",
         "deletion": "no in-app delete"
       },
       {
         "type": "Personal info > Other info",
-        "what": "the Jobs record: the roles applied to and their decisions",
+        "what": "the Jobs record: the roles applied to and the decisions on them",
         "deletion": "no in-app delete"
       },
       {
         "type": "Device or other IDs",
-        "what": "Firebase Messaging's installation ID and token, once Jobs notices are turned on; sent to Google and to home (Firebase's list: https://firebase.google.com/docs/android/play-data-disclosure)",
+        "what": "Firebase Messaging's installation ID and token, once Jobs notices are turned on, sent to Google and to home (Firebase's list: https://firebase.google.com/docs/android/play-data-disclosure)",
         "deletion": "turning Jobs notices off stops it"
       }
-    ]
+    ],
+    "passedOn": {
+      "$comment": "Whether these count as 'shared' on Play's form is the owner's call (ask #3910): Play does not count a transfer to a service provider acting on the developer's behalf as sharing, and CLAUDE.md counts the Jobs mailbox and a routine's model as third parties.",
+      "jobsMailbox": "home passes written reflections' text, asks for the next scene, the Jobs decisions and scouts files, and finished LeetType sessions to the Jobs mailbox on Cloudflare, where the owner's routine reads them (docs/learner-data-authority.md)",
+      "google": "Firebase Messaging's installation ID and token go to Google to deliver Jobs notices"
+    }
   },
 
   "restrictedPermissions": {

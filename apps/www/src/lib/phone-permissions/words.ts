@@ -18,7 +18,7 @@ export type RowWords = {
 export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   microphone: {
     name: "Microphone",
-    for: "Recording your voice: soundbites, Studio's takes and ideas, Game day, and voice reflections. What you record is kept on this phone, and copied home while the phone is paired with it.",
+    for: "Recording your voice wherever the app records: soundbites, Studio's takes, Jobs and scene notes, reflections, Game day and more. What you record is kept on this phone, and copied home while the phone is paired with it. Studio's spoken ideas keep only their words.",
   },
   notifications: {
     name: "Notifications",
@@ -67,7 +67,10 @@ export function noteWords(note: Note): string {
   const { name } = ROW_WORDS[note.id satisfies SwitchableId]
   switch (note.kind) {
     case "opened-screen": {
-      return `Android turns ${name.toLowerCase()} on in its own settings for this app now, so they are open. Turn it on there, then come back.`
+      return `Android's settings for this app are open: turn ${name.toLowerCase()} on there, then come back.`
+    }
+    case "offer-screen": {
+      return `Android may not ask about ${name.toLowerCase()} again. You can turn it on in Android's settings for this app.`
     }
     case "declined": {
       return `${name} stays off. Tap Turn on again whenever you want it.`
@@ -97,4 +100,5 @@ export const PERMISSIONS_WORDS = {
   unavailable:
     "This version of the app can't check its permissions. Android's settings for this app still show them.",
   ok: "OK",
+  openSettings: "Open Android's settings",
 } as const

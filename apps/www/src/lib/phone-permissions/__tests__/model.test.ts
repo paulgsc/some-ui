@@ -73,22 +73,54 @@ describe("Settings › Permissions' model", () => {
     expect(no.state.note).toEqual({ kind: "declined", id: "microphone" })
   })
 
-  it("opens the row's own screen when Android shows no question", () => {
+  it("opens the row's own screen where there is no question", () => {
     const busy = step(read(), { type: "turn-on", id: "notifications" }).state
-    const blocked = step(busy, {
+    const none = step(busy, {
       type: "asked",
       id: "notifications",
-      answer: "blocked",
+      answer: "settings-only",
     })
-    expect(blocked.effects).toEqual([
+    expect(none.effects).toEqual([
       { kind: "open", id: "notifications", screen: "app-notifications" },
     ])
-    const opened = step(blocked.state, { type: "opened", id: "notifications" })
+    const opened = step(none.state, { type: "opened", id: "notifications" })
     expect(opened.state.busy).toBeNull()
     expect(opened.state.note).toEqual({
       kind: "opened-screen",
       id: "notifications",
     })
+  })
+
+  it("offers Android's screen, never opens it, when Android may not ask again", () => {
+    const busy = step(read(), { type: "turn-on", id: "microphone" }).state
+    const blocked = step(busy, {
+      type: "asked",
+      id: "microphone",
+      answer: "blocked",
+    })
+    expect(blocked.effects).toEqual([])
+    expect(blocked.state.busy).toBeNull()
+    expect(blocked.state.note).toEqual({
+      kind: "offer-screen",
+      id: "microphone",
+    })
+    const taken = step(blocked.state, { type: "open-screen", id: "microphone" })
+    expect(taken.effects).toEqual([
+      { kind: "open", id: "microphone", screen: "app-details" },
+    ])
+    expect(taken.state.note).toBeNull()
+  })
+
+  it("lets a note go once its row reads on", () => {
+    const busy = step(read(), { type: "turn-on", id: "microphone" }).state
+    const failed = step(busy, { type: "turn-on-failed", id: "microphone" })
+    const on = step(failed.state, {
+      type: "read-done",
+      generation: failed.state.generation,
+      phone: "Galaxy S21",
+      readings: { microphone: "on", notifications: "off" },
+    })
+    expect(on.state.note).toBeNull()
   })
 
   it("notes a failure and lets the row be tried again", () => {

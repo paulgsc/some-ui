@@ -13,11 +13,11 @@
 /** A table row as the check reads it. */
 export type TableRow = {
   readonly id: string
-  readonly android: string | null
+  readonly android: string
   /** The plugin alias a prompt row asks with; null for an install row. */
   readonly ask: string | null
   /** "app", or the dependency whose manifest brings it. */
-  readonly declaredBy: "app" | "dependency" | null
+  readonly declaredBy: "app" | "dependency"
 }
 
 /** policy.json's "permissions": entries, and a `$comment` string. */
@@ -41,21 +41,38 @@ export function manifestPermissions(
   })
 }
 
-/** The aliases `@Permission(alias = PermissionsPlugin.X, …)` declares. */
+/**
+ * The aliases PermissionsPlugin.java can ask with: each declared by
+ * `@Permission(alias = …)` and mapped to its manifest permission in
+ * `MANIFEST_NAMES`, which `ask` reads. Comments are skipped.
+ */
 export function pluginAliases(java: string): ReadonlySet<string> {
+  const code = java.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")
   const constants = new Map<string, string>()
-  for (const match of java.matchAll(
-    /static final String (\w+) = "([^"]+)";/g
+  for (const match of code.matchAll(
+    /(?:static\s+final|final\s+static)\s+String\s+(\w+)\s*=\s*"([^"]+)"\s*;/g
   )) {
     const [, name, value] = match
     if (name !== undefined && value !== undefined) constants.set(name, value)
   }
-  const aliases = new Set<string>()
-  for (const match of java.matchAll(/alias = PermissionsPlugin\.(\w+)/g)) {
-    const value = match[1] === undefined ? undefined : constants.get(match[1])
-    if (value !== undefined) aliases.add(value)
+  const valueOf = (token: string | undefined): string | undefined => {
+    if (token === undefined) return undefined
+    const quoted = /^"([^"]+)"$/.exec(token)
+    if (quoted !== null) return quoted[1]
+    return constants.get(token.replace(/^PermissionsPlugin\./, ""))
   }
-  return aliases
+  const read = (pattern: RegExp): ReadonlySet<string> =>
+    new Set(
+      [...code.matchAll(pattern)].flatMap((match) => {
+        const value = valueOf(match[1])
+        return value === undefined ? [] : [value]
+      })
+    )
+  const declared = read(/alias\s*=\s*((?:PermissionsPlugin\.)?\w+|"[^"]+")/g)
+  const mapped = read(
+    /MANIFEST_NAMES\.put\(\s*((?:PermissionsPlugin\.)?\w+|"[^"]+")/g
+  )
+  return new Set([...declared].filter((alias) => mapped.has(alias)))
 }
 
 /** policy.json's `dataSafetyForm` has answers, each with a type and what. */
@@ -95,9 +112,7 @@ export function findPhonePermissionDrift(input: {
   readonly aliases: ReadonlySet<string>
 }): ReadonlyArray<string> {
   const problems: Array<string> = [...formProblems(input.form)]
-  const declared = input.table.filter(
-    (row): row is TableRow & { android: string } => row.android !== null
-  )
+  const declared = input.table
   const inTable = new Map(declared.map((row) => [row.android, row]))
   // `$comment` keys are notes; `${applicationId}.…` is a permission.
   const inPolicy = Object.keys(input.policy).filter(

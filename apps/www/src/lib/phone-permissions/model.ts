@@ -5,9 +5,10 @@
  *
  * - A reading carries the generation it was asked in, so a late answer never
  *   lands over a newer one (the app came back to the front twice).
- * - Turning one on asks Android, and opens Android's screen for it when
- *   Android shows no question. One at a time: a second tap while one is
- *   under way does nothing.
+ * - Turning one on asks Android. Where there is no question, it opens
+ *   Android's screen for it; where Android may not ask again, it offers that
+ *   screen, since no app can tell a no for good from a dismissed question.
+ *   One at a time: a second tap while one is under way does nothing.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -32,12 +33,19 @@ export type SwitchableId = {
 /** What the native port reads, by what it reads it with. */
 export type ReadKey = { readonly by: "ask"; readonly ask: PhoneAsk }
 
-/** Android's answer to an ask; `blocked`: Android showed no question. */
-export type AskAnswer = "granted" | "denied" | "blocked"
+/**
+ * Android's answer to an ask: `denied` when it would ask again; `blocked`
+ * when it gives no sign it would (said no for good, anywhere in the app, or
+ * the question dismissed, which Android tells apart to no app); and
+ * `settings-only` where there is no question (notifications before 13).
+ */
+export type AskAnswer = "granted" | "denied" | "blocked" | "settings-only"
 
 export type Note =
-  /** Android showed no question, so its own screen was opened. */
+  /** Android's own screen for the app was opened. */
   | { readonly kind: "opened-screen"; readonly id: SwitchableId }
+  /** Android may not ask again: its screen is offered, never opened unasked. */
+  | { readonly kind: "offer-screen"; readonly id: SwitchableId }
   /** The person said no to Android's question. */
   | { readonly kind: "declined"; readonly id: SwitchableId }
   /** Asking, or opening the screen, didn't work. */
@@ -67,6 +75,8 @@ export type PermissionsEvent =
   | { readonly type: "read-failed"; readonly generation: number }
   | { readonly type: "unavailable" }
   | { readonly type: "turn-on"; readonly id: SwitchableId }
+  /** The person took the offer of Android's screen. */
+  | { readonly type: "open-screen"; readonly id: SwitchableId }
   | {
       readonly type: "asked"
       readonly id: SwitchableId
@@ -143,12 +153,18 @@ export function step(
     }
     case "read-done": {
       if (event.generation !== state.generation) return same(state)
+      // A note about a row that is now on has nothing left to say.
+      const settled =
+        state.note !== null && event.readings[state.note.id] === "on"
+          ? null
+          : state.note
       return {
         state: {
           ...state,
           phase: "ready",
           phone: event.phone,
           readings: event.readings,
+          note: settled,
         },
         effects: [],
       }
@@ -180,12 +196,20 @@ export function step(
     }
     case "asked": {
       if (state.busy !== event.id) return same(state)
-      if (event.answer === "blocked") {
-        const row = rowOf(event.id)
+      if (event.answer === "settings-only") {
         return {
           state,
-          effects: [{ kind: "open", id: event.id, screen: row.screen }],
+          effects: [
+            { kind: "open", id: event.id, screen: rowOf(event.id).screen },
+          ],
         }
+      }
+      if (event.answer === "blocked") {
+        return same({
+          ...state,
+          busy: null,
+          note: { kind: "offer-screen", id: event.id },
+        })
       }
       const settled: PermissionsState = {
         ...state,
@@ -194,6 +218,17 @@ export function step(
           event.answer === "denied" ? { kind: "declined", id: event.id } : null,
       }
       return startRead(settled)
+    }
+    case "open-screen": {
+      if (state.busy !== null || state.phase === "unavailable") {
+        return same(state)
+      }
+      return {
+        state: { ...state, busy: event.id, note: null },
+        effects: [
+          { kind: "open", id: event.id, screen: rowOf(event.id).screen },
+        ],
+      }
     }
     case "opened": {
       if (state.busy !== event.id) return same(state)

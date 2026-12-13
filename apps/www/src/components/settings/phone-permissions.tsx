@@ -10,10 +10,12 @@ import { Button, Notice } from "@some-ui/shared"
 
 import { phonePermissions } from "@/lib/phone-permissions"
 import type {
+  Note,
   PermissionsState,
   SwitchableId,
 } from "@/lib/phone-permissions/model"
 import { SWITCHABLE } from "@/lib/phone-permissions/model"
+import type { PermissionsRuntime } from "@/lib/phone-permissions/runtime"
 import type { PhonePermissionId } from "@/lib/phone-permissions/table"
 import {
   PHONE_PERMISSION_IDS,
@@ -76,6 +78,21 @@ const Asks = ({
   )
 }
 
+/** A note's one button: Android's settings when offered, else OK. */
+const noticeAction = (
+  note: Note,
+  dispatch: PermissionsRuntime["dispatch"]
+): { label: string; onClick: () => void } =>
+  note.kind === "offer-screen"
+    ? {
+        label: PERMISSIONS_WORDS.openSettings,
+        onClick: () => dispatch({ type: "open-screen", id: note.id }),
+      }
+    : {
+        label: PERMISSIONS_WORDS.ok,
+        onClick: () => dispatch({ type: "dismiss" }),
+      }
+
 export const PhonePermissions = (): JSX.Element => {
   const runtime = phonePermissions()
   const state = useSyncExternalStore(runtime.subscribe, runtime.snapshot)
@@ -124,10 +141,7 @@ export const PhonePermissions = (): JSX.Element => {
       {state.note === null ? null : (
         <Notice
           tone={state.note.kind === "failed" ? "warning" : "neutral"}
-          action={{
-            label: PERMISSIONS_WORDS.ok,
-            onClick: () => runtime.dispatch({ type: "dismiss" }),
-          }}
+          action={noticeAction(state.note, runtime.dispatch)}
         >
           {noteWords(state.note)}
         </Notice>

@@ -1,10 +1,8 @@
 package dev.paulgsc.someui;
 
 import android.Manifest;
-import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -20,6 +18,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.HashMap;
+import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -39,12 +39,12 @@ import org.json.JSONObject;
  *   order, and the phone's name (the one the person sees in Android's About
  *   phone, else its model), since what is on differs from phone to phone. A
  *   key is {by: "ask", ask}.
- * - ask({ask}) answers {answer}: "granted", "denied" (the person said no
- *   to the question), or "blocked" when Android showed no question: it was
- *   refused for good earlier, or, for notifications before Android 13, there
- *   is no question to show. Android gives no direct sign of either, so a no
- *   counts as blocked only when the app has asked before and Android offered
- *   no reason to ask, before the question or after it.
+ * - ask({ask}) answers {answer}: "granted"; "denied", when Android would
+ *   ask again; "blocked", when it gives no sign it would (the person said
+ *   no for good, here or anywhere else in the app, or dismissed the
+ *   question: Android tells these apart to no app), so the page offers its
+ *   settings screen rather than guessing; or "settings-only", for
+ *   notifications before Android 13, which have no question at all.
  * - open({screen}) starts the screen and resolves once it is started.
  */
 @CapacitorPlugin(
@@ -58,6 +58,14 @@ public class PermissionsPlugin extends Plugin {
 
     static final String MICROPHONE = "microphone";
     static final String NOTIFICATIONS = "notifications";
+
+    /** Each alias's manifest permission: what www's PhoneAsk may name. */
+    private static final Map<String, String> MANIFEST_NAMES = new HashMap<>();
+
+    static {
+        MANIFEST_NAMES.put(MICROPHONE, Manifest.permission.RECORD_AUDIO);
+        MANIFEST_NAMES.put(NOTIFICATIONS, Manifest.permission.POST_NOTIFICATIONS);
+    }
 
     @PluginMethod
     public void read(PluginCall call) {
@@ -93,7 +101,7 @@ public class PermissionsPlugin extends Plugin {
     @PluginMethod
     public void ask(PluginCall call) {
         String alias = call.getString("ask");
-        if (!MICROPHONE.equals(alias) && !NOTIFICATIONS.equals(alias)) {
+        if (!MANIFEST_NAMES.containsKey(alias)) {
             call.reject("Unknown ask " + alias, "BAD_ASK");
             return;
         }
@@ -103,13 +111,9 @@ public class PermissionsPlugin extends Plugin {
         }
         // Before Android 13 notifications are not asked for: only their screen turns them on.
         if (NOTIFICATIONS.equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            answer(call, "blocked");
+            answer(call, "settings-only");
             return;
         }
-        Activity activity = getActivity();
-        call.getData().put("rationaleBefore", ActivityCompat.shouldShowRequestPermissionRationale(activity, manifestName(alias)));
-        call.getData().put("askedBefore", asked().getBoolean(alias, false));
-        asked().edit().putBoolean(alias, true).apply();
         requestPermissionForAlias(alias, call, "answered");
     }
 
@@ -120,9 +124,8 @@ public class PermissionsPlugin extends Plugin {
             answer(call, "granted");
             return;
         }
-        boolean rationaleAfter = ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), manifestName(alias));
-        boolean showedNone = call.getBoolean("askedBefore", false) && !call.getBoolean("rationaleBefore", false) && !rationaleAfter;
-        answer(call, showedNone ? "blocked" : "denied");
+        boolean asksAgain = ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), MANIFEST_NAMES.get(alias));
+        answer(call, asksAgain ? "denied" : "blocked");
     }
 
     @PluginMethod
@@ -166,15 +169,6 @@ public class PermissionsPlugin extends Plugin {
             ? Settings.Global.getString(getContext().getContentResolver(), Settings.Global.DEVICE_NAME)
             : null;
         return named != null && !named.trim().isEmpty() ? named.trim() : Build.MODEL;
-    }
-
-    private static String manifestName(String alias) {
-        return MICROPHONE.equals(alias) ? Manifest.permission.RECORD_AUDIO : Manifest.permission.POST_NOTIFICATIONS;
-    }
-
-    /** Which questions the app has asked, so a no can be told from no question. */
-    private SharedPreferences asked() {
-        return getContext().getSharedPreferences("some-ui.permissions-asked", Context.MODE_PRIVATE);
     }
 
     private static void answer(PluginCall call, String answer) {

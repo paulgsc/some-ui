@@ -60,13 +60,19 @@ describe("manifestPermissions", () => {
 })
 
 describe("pluginAliases", () => {
-  it("reads the aliases the plugin's annotation declares", () => {
+  it("reads the aliases both declared and mapped, skipping comments", () => {
     const java = [
       'static final String MICROPHONE = "microphone";',
-      'static final String UNUSED = "unused";',
+      'final static String NEARBY = "nearby";',
+      'static final String UNMAPPED = "unmapped";',
+      "// @Permission(alias = PermissionsPlugin.GONE, strings = {})",
       "@Permission(alias = PermissionsPlugin.MICROPHONE, strings = {})",
+      "@Permission(alias = NEARBY, strings = {})",
+      "@Permission(alias = UNMAPPED, strings = {})",
+      "MANIFEST_NAMES.put(MICROPHONE, Manifest.permission.RECORD_AUDIO);",
+      "MANIFEST_NAMES.put(NEARBY, Manifest.permission.BLUETOOTH_CONNECT);",
     ].join("\n")
-    expect([...pluginAliases(java)]).toEqual(["microphone"])
+    expect([...pluginAliases(java)].sort()).toEqual(["microphone", "nearby"])
   })
 })
 

@@ -548,8 +548,10 @@ Android Lint (gated once `policy.json` sets `lint.gate`).
 
 The phone's Settings › Permissions page shows every permission the app can
 hold, what each is for, whether it is on, and one tap to turn it on: Android's
-question, or Android's own screen for this app once Android won't ask again
-(#3908). Its rows are `apps/www/src/lib/phone-permissions/table.ts`, and
+question, or Android's own screen for this app where there is no question.
+Where Android may not ask again, the page offers that screen rather than
+opening it, since Android tells a no for good from a dismissed question to no
+app (#3908). Its rows are `apps/www/src/lib/phone-permissions/table.ts`, and
 `pnpm check:phone-permissions` (in CI's guards) fails when that table,
 `policy.json`'s `permissions` and `android/app/src/main/AndroidManifest.xml`
 disagree, or an entry has no `dataSafety`. So a new permission is three

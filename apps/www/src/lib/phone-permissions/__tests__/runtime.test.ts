@@ -51,7 +51,7 @@ describe("Settings › Permissions' runtime", () => {
     expect(port.read).toHaveBeenCalledTimes(2)
   })
 
-  it("opens the screen when Android won't ask, then re-reads on return", async () => {
+  it("opens the screen where Android has no question", async () => {
     const port: PermissionsPort = {
       read: vi.fn(() =>
         Promise.resolve({
@@ -60,7 +60,7 @@ describe("Settings › Permissions' runtime", () => {
         } as const)
       ),
       ask: vi.fn(() =>
-        Promise.resolve({ kind: "ok", value: "blocked" } as const)
+        Promise.resolve({ kind: "ok", value: "settings-only" } as const)
       ),
       open: vi.fn(() => Promise.resolve({ kind: "ok", value: null } as const)),
     }
@@ -68,13 +68,13 @@ describe("Settings › Permissions' runtime", () => {
     const runtime = createPermissionsRuntime(port, doc)
     runtime.start()
     await settle()
-    runtime.dispatch({ type: "turn-on", id: "microphone" })
+    runtime.dispatch({ type: "turn-on", id: "notifications" })
     await settle()
-    expect(port.ask).toHaveBeenCalledWith("microphone")
-    expect(port.open).toHaveBeenCalledWith("app-details")
+    expect(port.ask).toHaveBeenCalledWith("notifications")
+    expect(port.open).toHaveBeenCalledWith("app-notifications")
     expect(runtime.snapshot().note).toEqual({
       kind: "opened-screen",
-      id: "microphone",
+      id: "notifications",
     })
   })
 

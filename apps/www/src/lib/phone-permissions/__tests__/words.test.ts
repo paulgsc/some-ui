@@ -23,8 +23,8 @@ describe("Settings › Permissions' words", () => {
     ...strings(PERMISSIONS_WORDS),
     phoneWords("Galaxy S21"),
     ...SWITCHABLE.flatMap((id) =>
-      (["opened-screen", "declined", "failed"] as const).map((kind) =>
-        noteWords({ kind, id })
+      (["opened-screen", "offer-screen", "declined", "failed"] as const).map(
+        (kind) => noteWords({ kind, id })
       )
     ),
   ]
