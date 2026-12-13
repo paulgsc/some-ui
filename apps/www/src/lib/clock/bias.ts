@@ -479,6 +479,28 @@ const windOf = (o: Observed | null): Wind => {
 }
 
 /**
+ * Whether the minute `m` is a fact the wind-down ran into: with nothing
+ * said there, or with a live check-in said before that fact began.
+ */
+function ranInto(
+  m: Minute,
+  by: CheckIn | null,
+  factAt: (m: Minute) => Observed
+): boolean {
+  const fact = factAt(m)
+  if (fact.src !== "fact") return false
+  if (by === null) return true
+  if (by.until !== undefined) return false
+  const said = factAt(by.from)
+  return !(
+    said.src === "fact" &&
+    said.cell.kind === fact.cell.kind &&
+    said.cell.label === fact.cell.label &&
+    said.cell.source === fact.cell.source
+  )
+}
+
+/**
  * When the wind-down after getting home at `home` ended, as said, and what
  * gave it; null when not measured. It ends at the next thing said or practice
  * recorded, however long after, up to `bedtime` (the night's guessed start):
@@ -533,8 +555,9 @@ function windDownEnd(
     if (s.wind === "else") return { end: s.m, by }
     // A wind-down said live that runs into a fact (an event, a game) is not
     // its own length: it runs on over the fact (C1769), but is not measured.
-    // A span said afterwards over the fact is the owner's own account of it.
-    if (s.by?.until === undefined && factAt(s.m).src === "fact") return null
+    // One said during that fact, or a span said afterwards over it, is the
+    // owner's own account of it.
+    if (ranInto(s.m, s.by, factAt)) return null
     if (s.wind === "wind") continue
     return null
   }
