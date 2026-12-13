@@ -16,6 +16,7 @@ import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
 import { freeze } from "@/lib/clock/plan-version"
 import type { ClockPolicy } from "@/lib/clock/policy"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { runsOf } from "@/lib/clock/record"
 import type {
@@ -24,9 +25,12 @@ import type {
   Game,
   Kind,
   Minute,
+  PlanAnswer,
   PlanVersion,
   PracticeId,
+  RemindProposal,
   Span,
+  SplitProposal,
   StepMark,
   Via,
 } from "@/lib/clock/types"
@@ -127,7 +131,10 @@ const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
   Math.max(
     -1,
     ...records.map((r) =>
-      r.kind === "check-in" || r.kind === "mode" || r.kind === "step"
+      r.kind === "check-in" ||
+      r.kind === "mode" ||
+      r.kind === "step" ||
+      r.kind === "answer"
         ? r.body.seq
         : -1
     )
@@ -180,6 +187,32 @@ export function stepRecord(
       recordedAt: stamp.now,
       seq: nextSeq(records),
     },
+  }
+}
+
+/**
+ * The owner's answer to a split or a reminder (C2203), about the day it was
+ * said on. The task goes as its path, as a step record's does.
+ */
+export function answerRecord(
+  proposal: SplitProposal | RemindProposal,
+  decision: PlanAnswer["decision"],
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  const common = {
+    decision,
+    policy: CLOCK_POLICY.version,
+    recordedAt: stamp.now,
+    seq: nextSeq(records),
+  }
+  const { task, ...rest } = proposal
+  return {
+    id: stamp.id,
+    kind: "answer",
+    day: dayOf(stamp.now),
+    recordedAt: stamp.at,
+    body: { ...rest, path: task, ...common },
   }
 }
 

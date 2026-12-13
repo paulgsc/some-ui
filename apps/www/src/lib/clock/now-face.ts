@@ -38,11 +38,11 @@ import {
   liveFacts,
   liveNow,
   observed,
-  saidUntil,
 } from "@/lib/clock/observed"
 import { sessionsOn } from "@/lib/clock/reckon"
 import type { Cell, CheckIn, Minute, StepMark } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
+import { targetOf, usualOf } from "@/lib/clock/usual"
 import type { Source } from "@/lib/clock/words"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -140,48 +140,6 @@ const NEXT_SHOWN = 60
 /** With nothing under way, the ring starts this long before now. */
 const NOTHING_BACK = 60
 
-/** The middle of `xs`, the lower of the two on an even count. */
-function median(xs: ReadonlyArray<number>): number {
-  const sorted = [...xs].sort((a, b) => a - b)
-  return sorted[Math.floor((sorted.length - 1) / 2)] ?? 0
-}
-
-/**
- * How long `task` usually runs, from what was said or recorded of it before
- * `before` over the policy's days, rounded to the plan's step; null until it
- * ran `policy.usual.least` times. A check-in runs as the timeline reads it
- * (`checkInEnd`); a practice dialled and then recorded by its app counts
- * once, as the app recorded it.
- */
-export function usualOf(
-  task: Task,
-  world: World,
-  before: Minute
-): number | null {
-  const { days, least } = world.policy.usual
-  const since = before - days * DAY
-  const within = (m: Minute): boolean => m >= since && m < before
-  const practice = practiceOf(task)
-  const sittings =
-    practice === null
-      ? []
-      : world.happened.recorded.filter(
-          (r) => r.practice === practice && r.running !== true && within(r.from)
-        )
-  const lengths: Array<number> = sittings.map((r) => r.minutes)
-  for (const c of world.happened.checkIns) {
-    if (c.mode !== task || !within(c.from)) continue
-    // The app's own record of the same sitting is the one counted: one
-    // that starts inside the check-in's own span, before what else ends it.
-    const own = c.until ?? saidUntil(c, world)
-    if (sittings.some((r) => r.from >= c.from && r.from < own)) continue
-    lengths.push(checkInEnd(c, world) - c.from)
-  }
-  const counted = lengths.filter((n) => n > 0)
-  if (counted.length < least) return null
-  return Math.max(STEP, Math.round(median(counted) / STEP) * STEP)
-}
-
 function pillOf(
   target: number | null,
   usual: number | null,
@@ -209,8 +167,8 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
             ? W.kind(kind)
             : W.practice(practice)
           : W.dial.mode(task)
-      const usual = task === null ? null : usualOf(task, world, from)
-      const target = task === null ? null : targetOf(task, world)
+      const usual = task === null ? null : usualOf(task, world, from, factAt)
+      const target = task === null ? null : targetOf(task, world, from)
       return {
         task,
         label: note === undefined ? what : `${what} · ${note}`,
@@ -263,10 +221,6 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
     }
   }
 }
-
-/** A routine step's target, or null for a task that isn't one or has none. */
-const targetOf = (task: Task, world: World): number | null =>
-  routineOf(task) === null ? null : (world.policy.targets[task] ?? null)
 
 /** When something was said: the minute, and the order within it. */
 type Said = { readonly recordedAt: Minute; readonly seq: number }
@@ -376,11 +330,18 @@ function runOf(
   let cursor = Math.max(world.now, live.from + (live.target ?? STEP_SHOWN))
   for (const m of ahead) {
     const from = cursor
-    cursor += targetOf(m, world) ?? STEP_SHOWN
+    cursor += targetOf(m, world, from) ?? STEP_SHOWN
     placed.set(m, { from, until: cursor })
   }
   const steps = tasks.map((m): Step => {
-    const target = targetOf(m, world)
+    // Each step's target is its own day's, from where it starts on the ring.
+    const target = targetOf(
+      m,
+      world,
+      placed.get(m)?.from ??
+        done.get(m)?.from ??
+        (marked.has(m) ? start : live.from)
+    )
     if (m === live.task)
       return {
         task: m,
