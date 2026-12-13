@@ -6457,7 +6457,8 @@
           "owner": "ours",
           "on": "phone",
           "paths": [
-            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkPlugin.java"
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkPlugin.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLook.java"
           ]
         },
         {

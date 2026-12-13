@@ -48,7 +48,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   audio device, its audio and call profiles are asked whether it is
  *   connected now: both saying not (past a grace for them to come up) ends
  *   what is open unknown, and within the grace answers `lookAgainMs`, when
- *   the app should read again; one saying connected opens one now.
+ *   the app should read again; one saying connected opens one now, or, in
+ *   the minute after a disconnect, answers `lookAgainMs` for then.
  * - drained: drops the stretches ended at or before `through`, once the
  *   app kept them.
  * - "edge": sent while the app runs, whenever the receiver changes one.
@@ -73,13 +74,6 @@ public class CarLinkPlugin extends Plugin {
     static final Object LOCK = new Object();
     /** How long the audio and call profiles get to answer whether the device is connected. */
     private static final long PROFILE_WAIT_MS = 2_000;
-    /**
-     * How long after a connect the profiles may still say it isn't: they come
-     * up a few seconds after the connection itself.
-     */
-    private static final long PROFILE_GRACE_MS = 2 * 60_000;
-    /** How long after a disconnect the profiles' "connected" opens nothing. */
-    private static final long AFTER_OFF_MS = 60_000;
 
     private static volatile WeakReference<CarLinkPlugin> running = new WeakReference<>(null);
 
@@ -259,19 +253,9 @@ public class CarLinkPlugin extends Plugin {
                 // A stretch changed meanwhile says more than this look; the app
                 // hears of it and reads again.
                 if (prefs.getInt(KEY_VERSION, 0) == version) {
-                    long now = System.currentTimeMillis();
-                    boolean afterOff = now - prefs.getLong(KEY_LAST_OFF, 0) < AFTER_OFF_MS;
-                    if (said == Said.CONNECTED && read.open < 0 && !afterOff) {
-                        looked = new CarEdges.Held(now, read.ended);
-                    } else if (said == Said.NOT_CONNECTED && read.open >= 0) {
-                        if (now - read.open > PROFILE_GRACE_MS) {
-                            looked = CarEdges.unheard(read, now);
-                        } else {
-                            // Within the grace the profiles may not be up yet: ask
-                            // the app to look again once it has passed.
-                            again = read.open + PROFILE_GRACE_MS - now + 1_000;
-                        }
-                    }
+                    CarLook.Looked result = CarLook.look(said, read, System.currentTimeMillis(), prefs.getLong(KEY_LAST_OFF, 0));
+                    looked = result.held;
+                    again = result.againMs;
                     if (looked != read) hold(prefs, looked, bootCount(getContext()));
                 }
             }
@@ -320,11 +304,8 @@ public class CarLinkPlugin extends Plugin {
         call.resolve();
     }
 
-    /** What the profiles said: connected, not connected, or nothing in time (unknown). */
-    private enum Said { CONNECTED, NOT_CONNECTED, UNKNOWN }
-
     private interface Answer {
-        void said(Said said);
+        void said(CarLook.Said said);
     }
 
     /**
@@ -335,14 +316,14 @@ public class CarLinkPlugin extends Plugin {
     private void connectedNow(String id, Answer answer) {
         BluetoothAdapter adapter = adapter();
         if (adapter == null || !mayConnect()) {
-            answer.said(Said.UNKNOWN);
+            answer.said(CarLook.Said.UNKNOWN);
             return;
         }
         final BluetoothDevice device;
         try {
             device = adapter.getRemoteDevice(id);
         } catch (IllegalArgumentException e) {
-            answer.said(Said.UNKNOWN);
+            answer.said(CarLook.Said.UNKNOWN);
             return;
         }
         int[] profiles = { BluetoothProfile.A2DP, BluetoothProfile.HEADSET };
@@ -353,7 +334,7 @@ public class CarLinkPlugin extends Plugin {
         Runnable done = () -> {
             if (heard[2] != 0) return;
             heard[2] = 1;
-            answer.said(heard[0] > 0 ? Said.CONNECTED : heard[1] == profiles.length ? Said.NOT_CONNECTED : Said.UNKNOWN);
+            answer.said(heard[0] > 0 ? CarLook.Said.CONNECTED : heard[1] == profiles.length ? CarLook.Said.NOT_CONNECTED : CarLook.Said.UNKNOWN);
         };
         main.postDelayed(done, PROFILE_WAIT_MS);
         for (int profile : profiles) {
