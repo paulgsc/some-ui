@@ -1,0 +1,25 @@
+{
+  "id": "C2201",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/types.ts",
+    "some-ui:apps/www/src/lib/clock/record.ts",
+    "some-ui:apps/www/src/lib/clock/propose.ts",
+    "some-ui:apps/www/src/lib/clock/keeping.ts",
+    "server:crates/db/clock/src/lib.rs"
+  ],
+  "chose": "Everything Clock proposes and the owner answers is one family, `Proposal = TuneProposal | SplitProposal | RemindProposal`, answered through one path, `keepAnswerTo`. A tune keeps its own kept kind (`tune`) as it is, so no kept record is reshaped. A split or a reminder is kept as one new home kind, `answer`: a union keyed by `of`, carrying the decision, the policy version, `recordedAt` and `seq`, plus the evidence it was asked on. A split keeps `usual`, `otherwise`, `seen` and `ofDays`; a reminder keeps `missed` and `ofRuns`. The anchors of PR5 join as a new `of` member, never a reshape. The coordinator confirmed the kind, its fields and the evidence on 2026-12-12.",
+  "options": [
+    "one `answer` kind for split and remind, tune left as its own kind",
+    "widen `tune`'s body on home to carry every proposal",
+    "a kind per proposal (`split`, `remind`)",
+    "fold tune's records into `answer` as well"
+  ],
+  "gray": "How a proposal's answer is kept decides what home holds and whether tune's kept records stay as they were. Widening `tune` would make its fixed body a union after the fact. A kind per proposal is the per-case copy the family rule warns against. Folding tune in would reshape kept data.",
+  "undo": "Stop writing `answer`. What is kept stays kept and is read as now, since the record only grows.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

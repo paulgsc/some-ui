@@ -5,6 +5,7 @@
  */
 import type { Surface } from "@some-ui/engagement"
 
+import type { Context } from "@/lib/clock/day-kind"
 import type { Task } from "@/lib/clock/modes"
 import type { PracticeId } from "@/lib/clock/types"
 
@@ -13,6 +14,14 @@ type Source = {
   readonly pipeline: string
   readonly affordance: string
   readonly surface: Surface
+}
+
+/** A context made its own case (C2203): in `context`, `task`'s target or expectation is `minutes`. */
+export type Case = {
+  readonly task: Task
+  readonly context: Context
+  readonly as: "target" | "expectation"
+  readonly minutes: number
 }
 
 export type ClockPolicy = {
@@ -86,6 +95,21 @@ export type ClockPolicy = {
    * targets, the rest learns"). A step with none has no target yet.
    */
   readonly targets: Readonly<Partial<Record<Task, number>>>
+  /**
+   * Contexts made their own case (#3845, C2203). None in code: each is a
+   * split the owner accepted, with the number they named (`policyOf`).
+   */
+  readonly cases: ReadonlyArray<Case>
+  /**
+   * When Clock proposes a split: a context with `least` days of a task and
+   * other days with as many, whose usual lengths differ by `leastMinutes`
+   * or more and by `ratio` or more, the longer against the shorter.
+   */
+  readonly split: {
+    readonly least: number
+    readonly leastMinutes: number
+    readonly ratio: number
+  }
   /** A step said within this many minutes after the one before it is the same run of its routine. */
   readonly routineGapMinutes: number
   /**
@@ -142,7 +166,8 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 6: routines' steps carry targets (`targets`, `routineGapMinutes`).
   // 7: an overrun says what it costs (`cost`).
   // 8: the gap deck waits for the face to settle before it comes (`deck.settleMinutes`).
-  version: 8,
+  // 9: a context can be its own case (`cases`, `split`).
+  version: 9,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -211,6 +236,11 @@ export const CLOCK_POLICY: ClockPolicy = {
   },
   // An hour: a step done an hour after the last is a new start, not the same run.
   routineGapMinutes: 60,
+  cases: [],
+  // Three days each way: one or two long mornings are mornings, not a case.
+  // Half an hour and half as long again: less is within how a length is said
+  // ("about an hour"), and a step's few minutes never make a case of noise.
+  split: { least: 3, leastMinutes: 30, ratio: 1.5 },
   // Today and yesterday: past that, a stretch not said is past what anyone
   // remembers well, and stays not said. Fifteen minutes, as Today's own
   // gaps (`gaps`), and six cards, a sitting's worth. Three hours a card: a

@@ -30,6 +30,7 @@ const RecordSchema = z.object({
     "plan",
     "tune",
     "step",
+    "answer",
   ]),
   day: z.number().int(),
   recordedAt: z.iso.datetime(),
