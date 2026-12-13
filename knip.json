@@ -47,6 +47,7 @@
         "scripts/snips-wrapped.ts",
         "scripts/show-faces.ts",
         "scripts/check-landing-media.ts",
+        "scripts/portfolio-story-assets.ts",
         "src/landing/authorship.tsx",
         "src/landing/enhance.ts",
         "src/landing/page.css"

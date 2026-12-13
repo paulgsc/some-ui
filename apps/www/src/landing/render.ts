@@ -1,3 +1,4 @@
+import type { ResumeData } from "@some-ui/resume"
 /**
  * The public site's front page (PAGES, #3401; C1055): a CV a recruiter reads
  * in one screen, drawn at build time from the résumé's own data and the
@@ -19,7 +20,7 @@
  * cast's own drawing (`landingMochi`), until the owner's photo is bundled; a
  * reader can send it a hug (C1187).
  */
-import type { ResumeData } from "@some-ui/resume"
+import { PORTFOLIO_STORIES, storyRecording, storyStill } from "./stories.ts"
 
 import { SHOW_BREAK_PX } from "./deck.ts"
 import type { MediaSize } from "./media.ts"
@@ -654,27 +655,48 @@ const GAP_DRAWING: Readonly<Record<GapWords["id"], string>> = {
   cores: `<div class="drawing drawing--cores" aria-hidden="true"><svg viewBox="0 0 400 150" preserveAspectRatio="none"><path d="M0 22 H400" class="cores-line"/><path d="M0 110 C40 90 70 50 110 46 S180 30 220 60 S300 28 340 38 S380 30 400 34 V150 H0Z" class="busy"/><path d="M0 146 C50 142 90 128 120 130 S200 112 240 126 S320 108 360 118 S390 112 400 114 V150 H0Z" class="waiting"/></svg></div>`,
 }
 
-/**
- * A gap's card: its picture (the still, or its drawing until the build
- * carries one) in its own shape, and its words below it.
- */
+/** On desktop each investigation pane is a sidebar destination. The
+ * unenhanced and mobile page keeps the same sections in reading order. */
 const gapCard = (g: GapWords, media: LandingMedia): string => {
   const t = themed(media, g.visual)
   const size = t === undefined ? undefined : leadOf(t).asset
+  const id = `investigation-${g.id}`
   return `
-        <article class="card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}" data-portfolio-item="investigations">
-          <div class="pic">
-            ${
-              t !== undefined
-                ? mediaTag(t, "still")
-                : `${GAP_DRAWING[g.id]}
-            <p class="note">${e(g.visualNote)}</p>`
-            }
-          </div>
-          <div class="caption">
+        <article class="card investigation-card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}" data-portfolio-item="investigations">
+          <header class="investigation-abstract">
+            <p class="kicker">Open investigation</p>
             <h3>${e(g.title)}</h3>
+          </header>
+          <section id="${id}-overview" class="investigation-pane" data-investigation-pane="Overview">
+            <h4>Overview</h4>
             <p>${e(g.line)}</p>
-          </div>
+          </section>
+          <section id="${id}-evidence" class="investigation-pane" data-investigation-pane="Evidence">
+            <h4>Evidence</h4>
+            <p>${e(g.evidence)}</p>
+            ${
+              g.evidenceLinks === undefined
+                ? ""
+                : `<ul>${g.evidenceLinks.map(({ label, href }) => `<li>${link(label, href)}</li>`).join("")}</ul>`
+            }
+            <figure class="investigation-evidence">
+              <div class="pic">${t === undefined ? GAP_DRAWING[g.id] : mediaTag(t, "still")}</div>
+              <figcaption>${e(t === undefined ? g.drawingNote : g.visualNote)}</figcaption>
+            </figure>
+          </section>
+          <section id="${id}-technical" class="investigation-pane investigation-writeup" data-investigation-pane="Technical notes" tabindex="0">
+            <h4>Technical notes</h4>
+            ${g.details
+              .map(
+                (part) => `
+            <section>
+              <h5>${e(part.title)}</h5>
+              ${part.paragraphs.map((line) => `<p>${e(line)}</p>`).join("")}
+              ${part.code === undefined ? "" : `<pre><code>${e(part.code)}</code></pre>`}
+            </section>`
+              )
+              .join("")}
+          </section>
         </article>`
 }
 
@@ -703,9 +725,88 @@ export function landingSlotKeys(
         ...f.actions.flatMap((a) => (a.kind === "demo" ? [a.clip] : [])),
       ]),
       ...showMediaKeys(episodes),
+      ...PORTFOLIO_STORIES.flatMap((story) => [
+        ...story.beats.map((_, index) => storyStill(story, index)),
+        storyRecording(story),
+      ]),
       ...words.gaps.map((g) => g.visual),
     ]),
   ]
+}
+
+/** Whole scenarios only. If a capture expired, keep the existing portfolio. */
+function storyPanels(
+  media: LandingMedia,
+  words: LandingWords["portfolio"]
+): string {
+  const heading = words.stories
+  const stories = PORTFOLIO_STORIES.filter((story) =>
+    story.beats.every((_, index) => media.get(storyStill(story, index)) != null)
+  )
+  if (stories.length === 0) return ""
+  return `
+      <section class="portfolio-stories" aria-label="${e(heading)}">
+        <h2 class="section-title">${e(heading)}</h2>
+        ${stories
+          .map((story) => {
+            const clipKey = storyRecording(story)
+            const clip = media.get(clipKey)
+            const seconds = clip?.seconds
+            const hasClip =
+              seconds !== undefined && Number.isFinite(seconds) && seconds > 0
+            // Step N of M counts what the reader sees: without the script the
+            // recording is not shown (.portfolio-story-replay), so a story
+            // with one says both counts and the page's style shows the one
+            // that holds (steps-shown, index.html).
+            const kicker = (at: number): string => {
+              const plain = words.step(at, story.beats.length)
+              if (!hasClip) return e(plain)
+              const all = words.step(at, story.beats.length + 1)
+              return `<span class="steps-shown" data-with-recording="false">${e(plain)}</span><span class="steps-shown" data-with-recording="true">${e(all)}</span>`
+            }
+            return `
+        <article class="portfolio-story" data-portfolio-item="work" data-portfolio-story>
+          <header class="portfolio-story-header">
+            <p class="kicker">${e(story.unit)} <span aria-hidden="true">·</span> Sample data</p>
+            <h3>${e(story.title)}</h3>
+            <p class="portfolio-story-purpose">${e(story.purpose)}</p>
+          </header>
+          ${story.beats
+            .map(([frame, title, caption], index) => {
+              const key = storyStill(story, index)
+              const still = shown(media, key)
+              return `
+          <section class="portfolio-story-beat" data-story-beat>
+            <div class="portfolio-story-copy">
+              <p class="kicker">${kicker(index + 1)}</p>
+              <h4>${e(title)}</h4>
+              <p>${e(caption)}</p>
+            </div>
+            <figure class="portfolio-story-shot" data-asset="${e(key)}">
+              <img src="${mediaSrc(key)}" width="${String(still?.width ?? 1)}" height="${String(still?.height ?? 1)}" loading="lazy" decoding="async" alt="${e(frame)}" />
+            </figure>
+          </section>`
+            })
+            .join("")}
+          ${
+            hasClip
+              ? `
+          <section class="portfolio-story-beat portfolio-story-replay" data-story-beat data-story-ms="${String(Math.ceil(seconds * 1000) + 1500)}">
+            <div class="portfolio-story-copy">
+              <p class="kicker">${e(words.step(story.beats.length + 1, story.beats.length + 1))}</p>
+              <h4>Watch the steps in context</h4>
+              <p>A silent recording of the same scenario on sample data.</p>
+            </div>
+            <figure class="portfolio-story-shot" data-asset="${e(clipKey)}">
+              <video data-story-recording data-source="${mediaSrc(clipKey)}" muted playsinline preload="none" poster="${mediaSrc(storyStill(story, story.beats.length - 1))}" aria-label="Silent screen recording"></video>
+            </figure>
+          </section>`
+              : ""
+          }
+        </article>`
+          })
+          .join("")}
+      </section>`
 }
 
 const role = (title: string, when: string, body: string): string => `
@@ -812,13 +913,14 @@ export function renderLanding(
     </div>
     <main>
       <p class="lede">${e(words.lede)}</p>
-      <h2 class="section-title">${e(words.projectsTitle)}</h2>
-      <div class="features">${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
+      ${storyPanels(media, words.portfolio)}
+      <h2 class="section-title" data-legacy-work>${e(words.projectsTitle)}</h2>
+      <div class="features" data-legacy-work>${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
       </div>${
         episodes.length === 0
           ? ""
           : `
-      <h2 class="section-title">${e(words.showTitle)}</h2>`
+      <h2 class="section-title" data-legacy-work>${e(words.showTitle)}</h2>`
       }
 ${show(episodes, media, words.rowSample)}
       <div class="two" data-portfolio-item="experience">
@@ -837,8 +939,9 @@ ${show(episodes, media, words.rowSample)}
       </div>
       <footer>${e(words.footerKeeps)}</footer>
       <div class="portfolio-workspace" data-portfolio-workspace hidden>
-        <aside class="portfolio-sidebar" aria-label="${e(words.portfolio.artifacts)}">
-          <p class="portfolio-heading">${e(words.portfolio.artifacts)}</p>
+        <aside class="portfolio-sidebar" aria-labelledby="portfolio-sidebar-heading">
+          <p class="portfolio-heading" id="portfolio-sidebar-heading" data-portfolio-heading>${e(words.portfolio.artifacts)}</p>
+          <p class="portfolio-story-intro" data-portfolio-story-intro hidden>${e(words.portfolio.storyIntro)}</p>
           <div data-portfolio-items></div>
         </aside>
         <div class="portfolio-stage" data-portfolio-stage></div>

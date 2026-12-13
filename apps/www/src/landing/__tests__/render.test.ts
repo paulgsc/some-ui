@@ -86,7 +86,13 @@ const full = renderLanding(
   new Map(
     landingSlotKeys(LANDING_WORDS, EPISODES).map((key) => [
       key,
-      key === PHOTO ? null : { width: 1080, height: 1920 },
+      key === PHOTO
+        ? null
+        : {
+            width: 1080,
+            height: 1920,
+            ...(key.startsWith("clips/stories/") ? { seconds: 12 } : {}),
+          },
     ])
   ),
   EPISODES
@@ -206,7 +212,7 @@ describe("renderLanding", () => {
     for (const g of LANDING_WORDS.gaps) {
       expect(page.indexOf(escapeHtml(g.title))).toBeGreaterThan(gaps)
       expect(page).toContain(`data-asset="${g.visual}"`)
-      expect(page).toContain(escapeHtml(g.visualNote))
+      expect(page).toContain(escapeHtml(g.evidence))
     }
   })
 
@@ -313,9 +319,8 @@ describe("renderLanding", () => {
     )
     expect(withMedia).toContain(`<img src="${SITE_BASE}media/${PHOTO}"`)
     expect(withMedia).not.toContain(`d="${MOCHI_BODY}"`)
-    expect(withMedia).not.toContain(
-      escapeHtml(LANDING_WORDS.gaps[0].visualNote)
-    )
+    expect(withMedia).toContain(escapeHtml(LANDING_WORDS.gaps[0].visualNote))
+    expect(withMedia).toContain(escapeHtml(LANDING_WORDS.gaps[0].evidence))
     expect(page).not.toMatch(/<video|<img/)
   })
 
@@ -461,7 +466,7 @@ describe("renderLanding", () => {
     const styles = new Map(
       [
         ...withMedia.matchAll(
-          /class="card" data-slot="[a-z]+" data-asset="([^"]+)" style="([^"]+)"/g
+          /class="card(?: investigation-card)?" data-slot="[a-z]+" data-asset="([^"]+)" style="([^"]+)"/g
         ),
       ].map((m) => [m[1], m[2]])
     )
@@ -479,8 +484,18 @@ describe("renderLanding", () => {
       card.startsWith('<article class="feature')
     )
     expect(features.length).toBe(LANDING_WORDS.features.length)
-    for (const card of cards.filter((c) => !features.includes(c)))
-      expect(card).not.toMatch(/<a\b|<button|controls/)
+    for (const card of cards.filter((c) => !features.includes(c))) {
+      if (!card.includes('data-portfolio-item="investigations"')) {
+        expect(card).not.toMatch(/<a\b|<button|controls/)
+        continue
+      }
+      const main = card.replace(
+        /<section[^>]*data-investigation-pane="Evidence">[\s\S]*?<\/section>/,
+        ""
+      )
+      expect(main).not.toMatch(/<a\b|<button|controls/)
+      expect(card).not.toMatch(/<button|controls/)
+    }
     // A feature's only links are its proof and its demo.
     const proofs = LANDING_WORDS.features.flatMap((f) =>
       f.actions.flatMap((a) => (a.kind === "proof" ? [a.href] : []))
@@ -695,10 +710,27 @@ describe("renderLanding", () => {
     const motion = blockAt("(prefers-reduced-motion: no-preference)")
     expect(deck).toMatch(/\.show\[data-deck\] [^{]*\{[^}]*transform:/)
     expect(motion).toMatch(/\.preview::after \{\s*animation: pass [^;]* 2;/)
+    const cubeMotion =
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.story-cube > \[data-cube-face="active"\][\s\S]*?\n {6}\}/.exec(
+        outside
+      )?.[0] ?? ""
+    expect(cubeMotion).toContain('.story-cube > [data-cube-face="incoming"]')
+    // For a reader who prefers less motion, a view transition already under
+    // way stops with the style: that block only ever sets motion to none.
+    const stopTransitions =
+      /@media \(prefers-reduced-motion: reduce\) \{\s*::view-transition-group\(\*\)[\s\S]*?\n {6}\}/.exec(
+        outside
+      )?.[0] ?? ""
+    const stops = [...stopTransitions.matchAll(/\{([^{}]*)\}/g)].map((m) =>
+      m[1].trim()
+    )
+    expect(stops).toEqual(["animation: none;"])
     const keyframes = /@keyframes [a-z-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g
     const rules = outside
       .replace(deck, "")
       .replace(motion, "")
+      .replace(cubeMotion, "")
+      .replace(stopTransitions, "")
       .replace(keyframes, "")
     expect(outside.match(keyframes)?.length).toBeGreaterThan(0)
     expect(rules).not.toMatch(/\banimation(-name)?:/)
@@ -711,8 +743,63 @@ describe("renderLanding", () => {
 
   it("names every slot's asset among the keys the build looks for", () => {
     const slots = landingSlotKeys(LANDING_WORDS, EPISODES)
-    for (const key of slots) expect(page).toContain(`data-asset="${key}"`)
+    for (const key of slots) {
+      const markup = key.includes("/stories/") ? full : page
+      expect(markup).toContain(`data-asset="${key}"`)
+    }
     expect(slots).toContain(PHOTO)
+  })
+
+  it("shows full scenario articles with real frames, or keeps the original fallback", () => {
+    expect(page).not.toContain('class="portfolio-story"')
+    const stories = [
+      ...full.matchAll(/<article class="portfolio-story"[\s\S]*?<\/article>/g),
+    ]
+    expect(stories).toHaveLength(6)
+    for (const [story] of stories) {
+      expect(story).toContain("Step 1 of")
+      expect(story).toContain("Step 3 of")
+      expect(story).toContain("muted playsinline preload=")
+      expect(story).not.toMatch(/\bcontrols\b|<audio|<button/)
+      // Each step says both counts, and the style shows the one that holds:
+      // without the script the recording is not shown, so it is not counted.
+      const beats = story.split("data-story-beat>").length - 1
+      expect(story).toContain(
+        `<span class="steps-shown" data-with-recording="false">Step 1 of ${String(beats)}</span>`
+      )
+      expect(story).toContain(
+        `<span class="steps-shown" data-with-recording="true">Step 1 of ${String(beats + 1)}</span>`
+      )
+    }
+  })
+
+  it("renders separate investigation destinations with a complete reading-order fallback", () => {
+    for (const label of ["Overview", "Evidence", "Technical notes"]) {
+      expect(page.split(`data-investigation-pane="${label}"`)).toHaveLength(3)
+    }
+    expect(page).toContain("Can dark mode keep up with GitHub?")
+    expect(page).toContain("The page does not have a final inventory")
+    expect(page).toContain("A slow or killed tab is not proof")
+    expect(page).not.toContain("investigation-notes")
+    expect(page).not.toContain("page-filter-guest-control")
+    // Until the build carries a gap's still, its drawing stands in, said as
+    // a drawing; with the still, the still's own note.
+    for (const g of LANDING_WORDS.gaps) {
+      expect(page).toContain(
+        `drawing--${g.id === "page-filter" ? "filter" : g.id}`
+      )
+      expect(page).toContain(
+        `<figcaption>${escapeHtml(g.drawingNote)}</figcaption>`
+      )
+      expect(full).toContain(
+        `<figcaption>${escapeHtml(g.visualNote)}</figcaption>`
+      )
+    }
+    expect(full).not.toContain('class="drawing')
+    // Nothing the public page links to expires: no Actions run or job log.
+    for (const g of LANDING_WORDS.gaps)
+      for (const { href } of g.evidenceLinks ?? [])
+        expect(href).not.toMatch(/\/actions\/runs\//)
   })
 
   it("lists every role the résumé holds, with its dates", () => {
