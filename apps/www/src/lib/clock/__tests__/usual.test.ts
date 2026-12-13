@@ -97,6 +97,33 @@ describe("CLX1: a day's kind is a base kind from the shifts around it, and marks
     )
   })
 
+  it("still marks a late night when the sleep holds only for its last minutes before six", () => {
+    const sleep = said({
+      from: at(MON, 0, 42),
+      until: at(MON, 7),
+      kind: "sleep",
+    })
+    // Up until 05:58: asleep from then, past six.
+    const up = said({
+      from: at(MON, 0, 30),
+      until: at(MON, 5, 58),
+      kind: "other",
+      recordedAt: at(MON, 9),
+    })
+    expect(dayKindOf(MON, world(NOW, { checkIns: [sleep, up] })).marks).toEqual(
+      ["late-night"]
+    )
+  })
+
+  it("marks no late night for a sleep said now when something said after it is what Now shows", () => {
+    const now = at(MON, 0, 40)
+    const sleep = said({ from: now, kind: "sleep" })
+    const other = said({ from: now, kind: "other" })
+    expect(
+      dayKindOf(MON, world(now, { checkIns: [sleep, other] })).marks
+    ).toEqual([])
+  })
+
   it("marks a late night from the minute a sleep is said", () => {
     const now = at(MON, 0, 40)
     const sleep = said({ from: now, kind: "sleep" })

@@ -13,9 +13,9 @@
  *   nothing.
  */
 import type { Observed, World } from "@/lib/clock/observed"
-import { checkInEnd, liveFacts, observed } from "@/lib/clock/observed"
+import { checkInEnd, liveFacts, liveNow, observed } from "@/lib/clock/observed"
 import type { CheckIn, Day, Minute } from "@/lib/clock/types"
-import { DAY, STEP } from "@/lib/clock/types"
+import { DAY } from "@/lib/clock/types"
 
 /** A day's base kind, by the shifts around it. */
 type DayBase = "workday" | "first-off" | "off"
@@ -49,8 +49,10 @@ const LATE_UNTIL = 6 * 60
 /**
  * Whether `c` holds anywhere from its start to `until` (the day's late
  * hours): a sleep shortened by a later record still began after midnight,
- * one corrected away over all of them did not. A sleep said at or after
- * now has had nothing correct it, so it holds as said.
+ * one corrected away over all of them did not. What holds at a minute
+ * changes only where a span said afterwards or a recorded session ends, so
+ * those are the minutes read, with its start. A sleep said at now holds
+ * if it is what Now shows.
  */
 function holds(
   c: CheckIn,
@@ -58,13 +60,25 @@ function holds(
   world: World,
   factAt: (m: Minute) => Observed
 ): boolean {
-  if (c.from >= world.now) return true
-  const end = Math.min(until, checkInEnd(c, world, factAt), world.now)
-  for (let m = c.from; m < end; m += STEP) {
-    const at = observed(m, world, factAt)
-    if (at?.src === "said" && at.checkIn === c) return true
+  if (c.from >= world.now) {
+    const now = liveNow(world)
+    return now.src === "said" && now.checkIn === c
   }
-  return false
+  const end = Math.min(until, checkInEnd(c, world, factAt), world.now)
+  const inside = (m: Minute): boolean => m > c.from && m < end
+  const breaks = [
+    c.from,
+    ...world.happened.checkIns.flatMap((o) =>
+      o.until !== undefined && inside(o.until) ? [o.until] : []
+    ),
+    ...world.happened.recorded
+      .map((r) => r.from + r.minutes)
+      .filter((m) => inside(m)),
+  ]
+  return breaks.some((m) => {
+    const at = observed(m, world, factAt)
+    return at?.src === "said" && at.checkIn === c
+  })
 }
 
 /** `day`'s kind, as Clock knows it in `world`. */
