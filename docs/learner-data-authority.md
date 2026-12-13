@@ -144,11 +144,13 @@ and only while that file's switch reads `on`.
   mailbox's `outcome` folder (`MailEventSchema`,
   `packages/job-desk/src/mail.ts`): for a reply about an application, the
   application's fingerprint, the outcome, the day and instant it was sent,
-  and a fixed note per outcome; for a board's confirmation of an
+  and a fixed note per outcome, which for a job board's notice that a
+  company wrote there names the board (C2235); for a board's confirmation of an
   application, the posting's company, title and place as it names them,
   their fingerprint, the board, when it was sent and a fixed note; for a
   reply that waits on the owner but answers no application the pass can name, the
-  company, what it asks, when it was sent and a fixed note. The company,
+  company, what it asks, when it was sent and a fixed note, naming the
+  board for a board's notice. The company,
   title and place are the posting's facts, as a digest already carries
   them to the mailbox. It goes through the Jobs mailbox on
   Cloudflare to home, which adds it to the application's record. No
@@ -167,7 +169,9 @@ the message it already read, the mailbox's `outcome`, `decisions` and `brief`
 folders and the résumé, as the jobs run already does. Its web searches carry
 only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
-link from the message: the employer's page where the step is done. What the
+link: the employer's page where the step is done, from the message, or, for
+a job board's notice that a company wrote there, the board's own messages
+page at its plain address (C2232). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
 decisions file.

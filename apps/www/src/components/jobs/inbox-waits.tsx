@@ -11,6 +11,7 @@ import { Button, useConfirmSheet } from "@some-ui/shared"
 
 import { phoneJobs } from "@/lib/jobs"
 import { stepKindOf } from "@/lib/jobs/briefs"
+import { noticeBoard } from "@/lib/jobs/course"
 import type { JobEvent } from "@/lib/jobs/model"
 import {
   didMyPart,
@@ -20,6 +21,7 @@ import {
   inboxWaitsWhy,
 } from "@/lib/jobs/words"
 
+import { BoardNotice } from "./board-notice"
 import { BriefLinks } from "./brief-links"
 import { useJobs } from "./parts"
 
@@ -40,6 +42,7 @@ export const InboxWait = ({
           stepKindOf(state, reply.id)
         )}
       </span>
+      <BoardNotice board={noticeBoard(state.log, reply.id)} />
       <span className="text-muted-foreground text-xs">{inboxWaitsWhy}</span>
       <BriefLinks outcomes={[reply.id]} owed={reply.id} />
       <Button

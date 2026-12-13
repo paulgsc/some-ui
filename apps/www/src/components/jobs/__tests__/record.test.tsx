@@ -68,6 +68,42 @@ const showEvery = (): void => {
 }
 
 describe("Record's application cards", () => {
+  it("badges a reply from a board's message notice with the board, and keeps it once answered (C2235)", async () => {
+    await showRecord([])
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const { BOARD_NOTICE_NOTES } = await import("@some-ui/job-desk")
+    const [pick] = digest("2026-10-27").picks
+    act(() => {
+      phoneJobs().keeping.merged(
+        [
+          {
+            id: "mail-n1",
+            at: "2026-10-30T15:00:00Z",
+            type: "outcome",
+            fingerprint: pick.fingerprint,
+            event: "reply",
+            on: "2026-10-30",
+            note: BOARD_NOTICE_NOTES.indeed ?? "",
+            source: "mail",
+          },
+        ],
+        false
+      )
+    })
+    expect(screen.getAllByText("Indeed")).toHaveLength(2)
+    expect(
+      screen.getByText(
+        "A message on Indeed. Open it there: what it says isn’t known here."
+      )
+    ).toBeTruthy()
+    act(() => {
+      phoneJobs().answerOutcome("mail-n1")
+    })
+    // Answered, the reply no longer waits, and its chip still says the board.
+    expect(screen.getAllByText("Indeed")).toHaveLength(1)
+  })
+
   it("while waiting, offers only the outcomes still ahead", async () => {
     await showRecord(["screen"])
     // No deck yet: one kind can't be told, so none is named (JOBMAIL-ACT).

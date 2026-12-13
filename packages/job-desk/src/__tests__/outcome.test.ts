@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs"
 import type { JobOutcome } from "@job-desk/outcome"
 import {
+  BOARD_NOTICE_NOTES,
   MAX_OUTCOME_NOTE,
+  noticeBoardOf,
   OUTCOME_NOTES,
   outcomeFileName,
   outcomeFindings,
@@ -102,5 +104,58 @@ describe("some-ui.job-outcome/1", () => {
       `The note must be ${JSON.stringify(OUTCOME_NOTES["no-reply-30d"])}.`,
       "on must be 2026-12-07, the day it was sent in Pacific time.",
     ])
+  })
+})
+
+describe("a board's message notice (JM1, C2235)", () => {
+  const reply: JobOutcome = {
+    ...OUTCOME,
+    outcome: "reply",
+    note: OUTCOME_NOTES.reply,
+  }
+  const name = outcomeFileName(OUTCOME.id)
+
+  it("takes a reply with its own note or a board's notice note", () => {
+    expect(outcomeFindings(reply, name)).toEqual([])
+    for (const note of Object.values(BOARD_NOTICE_NOTES)) {
+      expect(outcomeFindings({ ...reply, note }, name)).toEqual([])
+    }
+  })
+
+  it("takes a board's notice note for a reply alone", () => {
+    const indeed = BOARD_NOTICE_NOTES.indeed ?? ""
+    expect(
+      outcomeFindings({ ...OUTCOME, outcome: "interview", note: indeed }, name)
+    ).toEqual([`The note must be ${JSON.stringify(OUTCOME_NOTES.interview)}.`])
+    expect(
+      outcomeFindings(
+        { ...reply, note: "A message on Dice that waits on you" },
+        name
+      )
+    ).toHaveLength(1)
+  })
+
+  it("names the board by its note, exactly", () => {
+    expect(noticeBoardOf("A message on Indeed that waits on you")).toBe(
+      "indeed"
+    )
+    expect(noticeBoardOf("A message on LinkedIn that waits on you")).toBe(
+      "linkedin"
+    )
+    expect(noticeBoardOf(OUTCOME_NOTES.reply)).toBeUndefined()
+    expect(
+      noticeBoardOf("a message on indeed that waits on you")
+    ).toBeUndefined()
+    expect(noticeBoardOf("")).toBeUndefined()
+  })
+})
+
+// noticeBoardOf picks the first board whose line matches: each board's line
+// must be its own, or one board's replies would wear another's badge (C2235).
+describe("BOARD_NOTICE_NOTES", () => {
+  it("gives every board a line of its own, and finds each by its line", () => {
+    const lines = Object.entries(BOARD_NOTICE_NOTES)
+    expect(new Set(lines.map(([, line]) => line)).size).toBe(lines.length)
+    for (const [board, line] of lines) expect(noticeBoardOf(line)).toBe(board)
   })
 })

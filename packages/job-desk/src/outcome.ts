@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import type { Board } from "./application"
+import { BOARDS } from "./application"
 import { OUTCOMES } from "./decisions"
 import {
   EventIdSchema,
@@ -23,7 +25,8 @@ import {
  * jobs crate. `sample.outcome.json` is one to copy; the mailbox's tests put it.
  *
  * It carries no words of the email and no person's name: `note` is a short
- * neutral line the run writes itself (`OUTCOME_NOTES`).
+ * neutral line the run writes itself (`OUTCOME_NOTES`, or for a board's
+ * message notice the board's line in `BOARD_NOTICE_NOTES`).
  */
 
 /** The longest note the run may write of a reply. */
@@ -74,8 +77,49 @@ export const OUTCOME_NOTES: Readonly<
 }
 
 /**
+ * The note a `reply` carries in place of `OUTCOME_NOTES`' when it is a job
+ * board's notice that a company wrote to me there, its words behind the
+ * board's login (MAIL.md step 5, JM1): which board, so the phone can badge
+ * the reply with it (C2235). A closed table, matched exactly, that the pass
+ * writes from and the phone reads by (`noticeBoardOf`); a board missing
+ * here writes the usual note.
+ */
+export const BOARD_NOTICE_NOTES: Readonly<Partial<Record<Board, string>>> = {
+  indeed: "A message on Indeed that waits on you",
+  linkedin: "A message on LinkedIn that waits on you",
+}
+
+/** The board whose message notice `note` is, or none. */
+export function noticeBoardOf(note: string): Board | undefined {
+  return BOARDS.find((board) => BOARD_NOTICE_NOTES[board] === note)
+}
+
+/**
+ * Whether `note` is one the run may write for `outcome`: its own, or, for a
+ * `reply`, a board's message notice's. Else the finding that says so.
+ */
+export function noteFindings(
+  outcome: (typeof OUTCOMES)[number],
+  note: string
+): ReadonlyArray<string> {
+  const own = OUTCOME_NOTES[outcome]
+  if (note === own) return []
+  if (outcome !== "reply") {
+    return [`The note must be ${JSON.stringify(own)}.`]
+  }
+  if (noticeBoardOf(note) !== undefined) return []
+  const boards = Object.values(BOARD_NOTICE_NOTES).map((said) =>
+    JSON.stringify(said)
+  )
+  return [
+    `The note must be ${JSON.stringify(own)}, or for a board's message notice its board's: ${boards.join(" or ")}.`,
+  ]
+}
+
+/**
  * What is wrong with an outcome the run is about to put as `name`, beyond
- * its schema: a name that isn't its id's, a note that isn't its outcome's,
+ * its schema: a name that isn't its id's, a note that isn't its outcome's
+ * (`noteFindings`),
  * a day that isn't the sent instant's in America/Los_Angeles, or an outcome
  * mail can't say. Empty when it is ready.
  */
@@ -90,10 +134,9 @@ export function outcomeFindings(
   if (outcome.outcome === "no-reply-30d") {
     findings.push("An email can't say no reply came: leave it to the phone.")
   }
-  if (outcome.note !== OUTCOME_NOTES[outcome.outcome]) {
-    findings.push(
-      `The note must be ${JSON.stringify(OUTCOME_NOTES[outcome.outcome])}.`
-    )
-  }
-  return [...findings, ...sentDayFindings(outcome)]
+  return [
+    ...findings,
+    ...noteFindings(outcome.outcome, outcome.note),
+    ...sentDayFindings(outcome),
+  ]
 }

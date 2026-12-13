@@ -84,14 +84,16 @@ email; one it wrongly trashes could cost me a job.
 
 **What leaves the mail.** Only the files below, in the mailbox's `outcome`
 folder: an outcome (the application's fingerprint, one of `OUTCOMES`, when
-the reply was sent, and the fixed note `OUTCOME_NOTES` gives that outcome);
+the reply was sent, and the fixed note `OUTCOME_NOTES` gives that outcome,
+or for a board's message notice the board's fixed line in
+`BOARD_NOTICE_NOTES`);
 an application (the posting's company, title and place as its confirmation
 names them, their fingerprint, the board, when it was sent, and
 `APPLIED_NOTE`); and a reply that waits (the company, what it asks, when it
 was sent, and the outcome's note). Step 8's deck, in the `brief` folder,
 adds a next step's facts (its kind from a closed list, the day it is due or
 set for, how long it takes, and the link to the employer's page where I do
-it), the job and the company as the web describes them, and my fit; from
+it, or a board's own messages page, `BOARD_MESSAGES`), the job and the company as the web describes them, and my fit; from
 /3 on, instead of the link, how I do the step from the app: that page, or
 a reply ready for my mail app (the address the reply came from, its
 subject with `Re: `, and a body the pass writes, C2042). A step's
@@ -458,9 +460,21 @@ summary or any PR, but for a ready reply's address, subject and body
    the app "is not letting me know about this. That's a gap"). It is no
    uncertain reading (C1895): what it says is certain, and only the
    message's words are out of reach, which no outcome records anyway. Its
-   deck's step (step 8) is the kind `reply`, and has no link and no ready
-   reply (`portal` or `act` null): the board's page is no employer's, and
-   the board's address is no person's. A board sends a notice for each
+   deck's step (step 8) is the kind `reply`, done on the board: its
+   link is the messages page of the board that sent the notice (by its
+   sender's domain or a subdomain of it, or the board's relay for
+   employers' messages: indeed.com or indeedemail.com is `indeed`,
+   linkedin.com `linkedin`), as
+   `BOARD_MESSAGES` (`src/application.ts`) gives it (as
+   `portal`, or with the step act on as `{"via":"link","url":"…"}`), never
+   the notice's own link, whose tracking the mailbox refuses, and never a
+   ready reply, as the board's address is no person's; a board it doesn't
+   list has no link (C2232). Any board notice kept as `reply`, matched as
+   an outcome or kept by step 4 as a reply that waits (step 6), carries as
+   its note that board's line in `BOARD_NOTICE_NOTES`
+   (`src/outcome.ts`), the board again by the notice's sender's domain, so
+   the phone badges the reply with the board's name (C2235); a board the
+   table doesn't list writes the usual note. A board sends a notice for each
    message and reminds me of an unread one, so read an application's
    notices oldest first, and leave a notice sent more than 14 days ago
    (by then I have seen it on the board), or one sent within 7 days after
@@ -504,7 +518,10 @@ summary or any PR, but for a ready reply's address, subject and body
    ```
 
    The note is the one `OUTCOME_NOTES` gives that outcome, word for word, so
-   the same message read on two days is the same bytes. Check it as `ROUTINE.md` §8
+   the same message read on two days is the same bytes. A board's message
+   notice (step 5) is the one exception: its `reply` writes, word for word,
+   its board's line in `BOARD_NOTICE_NOTES`, the board that sent it by its
+   sender's domain, and the usual note for a board the table doesn't list. Check it as `ROUTINE.md` §8
    checks the digest:
 
    ```sh
@@ -625,7 +642,8 @@ summary or any PR, but for a ready reply's address, subject and body
       click tracking: it is how I get there, and it goes only to the Jobs
       mailbox and home (C1988). Never a link that unsubscribes, changes my
       email settings or only shows the message in a browser; with no link
-      to the step, `portal` is null. Nothing else of the message is written.
+      to the step, `portal` is null. For a board's message notice (step 5),
+      the step's page is the board's messages page (C2232). Nothing else of the message is written.
 
       With the step act on, `/3`'s step has `act` instead of `portal`, how
       "Do it" on the phone does the step (C2042):
@@ -816,9 +834,12 @@ record, not the pass's.
   waiting file so a matched notice's could go unwritten or unput. Also a
   hunk of
   `src/outcome.ts` that removes `reply` from what an outcome may be or its
-  note, or of `src/decisions.ts` that removes it from `OUTCOMES`.
+  note, or narrows `noteFindings` or `BOARD_NOTICE_NOTES` so a line step 6
+  writes for a matched notice fails the check, or of `src/decisions.ts` that
+  removes it from `OUTCOMES`.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
-  note in `src/outcome.ts` and `src/decisions.ts`.
+  notes (`noteFindings`, `BOARD_NOTICE_NOTES`) in `src/outcome.ts`,
+  `src/waiting.ts` and `src/decisions.ts`.
 - _Why not enforced:_ the pass is a session following these words while
   it reads mail. No code classifies a message, so no lint, type or test
   can see the choice; a test could only re-read the schema, which already

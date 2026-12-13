@@ -4,6 +4,7 @@ export {
   APPLIED_NOTE,
   applicationFileName,
   applicationFindings,
+  BOARD_MESSAGES,
   BOARDS,
   JobApplicationSchema,
   MAX_APPLIED_PART,
@@ -109,8 +110,10 @@ export {
 } from "./next-step"
 export type { JobOutcome } from "./outcome"
 export {
+  BOARD_NOTICE_NOTES,
   JobOutcomeSchema,
   MAX_OUTCOME_NOTE,
+  noticeBoardOf,
   OUTCOME_NOTES,
   outcomeFileName,
   outcomeFindings,

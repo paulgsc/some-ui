@@ -78,6 +78,10 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
     words.noticeSaid(OFF, { asking: false, why: "not-allowed" }),
     words.noticeSaid(OFF, { asking: false, why: "failed" }),
   ],
+  boardNoticeBadge: (["indeed", "linkedin"] as const).map(
+    words.boardNoticeBadge
+  ),
+  boardNoticeSays: (["indeed", "linkedin"] as const).map(words.boardNoticeSays),
   notToday: [words.notToday(DAY)],
   newerHeld: [words.newerHeld(DAY)],
   openFromDrive: [words.openFromDrive],

@@ -17,7 +17,7 @@
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever, mailtoOf } from "@some-ui/core-utils"
-import type { JobBrief, Step, StepState } from "@some-ui/job-desk"
+import type { Board, JobBrief, Step, StepState } from "@some-ui/job-desk"
 import {
   contentCards,
   MAX_ANSWER_NOTE,
@@ -41,6 +41,7 @@ import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 import { briefView } from "@/lib/jobs/briefs"
 import type { Answer } from "@/lib/jobs/model"
 
+import { BoardNotice } from "./board-notice"
 import { useJobs } from "./parts"
 
 type Point = JobBrief["cards"][1]["points"][number]
@@ -156,9 +157,11 @@ const DoIt = ({ act }: { act: Step["act"] }): JSX.Element => {
 const StepFacts = ({
   step,
   said,
+  board,
 }: {
   step: Step
   said: string | null
+  board: Board | null
 }): JSX.Element => {
   const words = W.step[step.kind]
   const facts = [
@@ -168,6 +171,7 @@ const StepFacts = ({
   return (
     <>
       <p className="text-base font-semibold">{words.name}</p>
+      <BoardNotice board={board} />
       <p className="text-base leading-snug">{words.asks}</p>
       {facts.length > 0 && (
         <p className="text-muted-foreground text-sm">{facts.join(" · ")}</p>
@@ -309,6 +313,7 @@ const Decide = ({
 const DeckCards = ({
   brief,
   outcomeId,
+  board,
   said,
   saying,
   onSaying,
@@ -316,6 +321,7 @@ const DeckCards = ({
 }: {
   brief: JobBrief
   outcomeId: string
+  board: Board | null
   said: string | null
   saying: Saying
   onSaying: (saying: Saying) => void
@@ -323,7 +329,7 @@ const DeckCards = ({
 }): ReadonlyArray<JSX.Element> => {
   return [
     <Card key="step" title={W.card.step}>
-      <StepFacts step={stepOf(brief)} said={said} />
+      <StepFacts step={stepOf(brief)} said={said} board={board} />
     </Card>,
     ...contentCards(brief).map((card) => (
       <Card key={card.card} title={W.card[card.card]}>
@@ -377,6 +383,7 @@ export const BriefScreen = ({
       : DeckCards({
           brief: view.brief,
           outcomeId,
+          board: view.board,
           said: saidOf(view.step, view.answer?.answer === "go"),
           saying,
           onSaying: setSaying,

@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { AppliedPartSchema } from "./application"
-import { MAX_OUTCOME_NOTE, OUTCOME_NOTES } from "./outcome"
+import { MAX_OUTCOME_NOTE, noteFindings } from "./outcome"
 import {
   EventIdSchema,
   parseWith,
@@ -61,7 +61,7 @@ export function waitingFileName(id: string): string {
 /**
  * What is wrong with a reply that waits, about to be put as `name`, beyond
  * its schema: a name that isn't its id's, a note that isn't its outcome's
- * (`OUTCOME_NOTES`, the same words a matched reply carries), or a day that
+ * (`noteFindings`, the same words a matched reply carries), or a day that
  * isn't the sent instant's in America/Los_Angeles. Empty when it is ready.
  */
 export function waitingFindings(
@@ -72,10 +72,9 @@ export function waitingFindings(
   if (name !== waitingFileName(waiting.id)) {
     findings.push(`The file must be named ${waitingFileName(waiting.id)}.`)
   }
-  if (waiting.note !== OUTCOME_NOTES[waiting.outcome]) {
-    findings.push(
-      `The note must be ${JSON.stringify(OUTCOME_NOTES[waiting.outcome])}.`
-    )
-  }
-  return [...findings, ...sentDayFindings(waiting)]
+  return [
+    ...findings,
+    ...noteFindings(waiting.outcome, waiting.note),
+    ...sentDayFindings(waiting),
+  ]
 }
