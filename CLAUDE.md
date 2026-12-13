@@ -305,7 +305,7 @@ shows one card of several (a question, a scene, a page of a list) turns it by a 
 beside the visible control that does the same, and nothing else carries touch or pointer code:
 the pull down from a page's top (`apps/www/src/lib/pull-refresh`) is the other gesture, and it
 reads the pager's one direction lock. A pinch to zoom (`apps/www/src/lib/pinch-zoom`, C1673) is
-the third, and turning Clock's time face (`apps/www/src/lib/dial-turn`, C2134) the fourth, each on a
+the third, and turning Clock's dial, its time face and its rings of modes (`apps/www/src/lib/dial-turn`, C2134, C2207), the fourth, each on a
 surface that claims the pointer. A surface that claims the pointer for itself (a
 drag-and-drop list, a zoomable video) carries `data-claims-pointer`. `pnpm check:gestures`
 (`scripts/check-gestures.ts`, rule in `packages/eslint/src/gestures.ts`; also in root `pnpm lint`)

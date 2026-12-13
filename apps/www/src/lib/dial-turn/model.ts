@@ -48,3 +48,19 @@ export function minuteAt(angle: number, start: number): number {
   const at = (((target - start) % FACE_MINUTES) + FACE_MINUTES) % FACE_MINUTES
   return start + at
 }
+
+/**
+ * A ring of `n` turned by `turned` minutes of the face (C2207): how many whole
+ * places it moved, clockwise positive, and what is left over toward the next.
+ * A place is a twelfth of a turn on a ring of twelve, a quarter on a ring of
+ * four: each `n`th of a turn.
+ */
+export function ringSteps(
+  turned: number,
+  n: number
+): { readonly steps: number; readonly rest: number } {
+  if (n < 1) return { steps: 0, rest: 0 }
+  const place = FACE_MINUTES / n
+  const steps = Math.trunc(turned / place)
+  return { steps, rest: turned - steps * place }
+}

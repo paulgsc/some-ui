@@ -1,6 +1,6 @@
 /**
- * Turning the dial's time face (#3845): the pure turn (`./model`) and the
- * gesture's runtime (`./runtime`).
+ * Turning the dial (#3845): its time face, and its rings of modes (C2207).
+ * The pure turn (`./model`) and the gesture's runtime (`./runtime`).
  */
 export * from "./model"
 export { attachDialTurn } from "./runtime"
