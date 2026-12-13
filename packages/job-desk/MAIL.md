@@ -91,7 +91,7 @@ names them, their fingerprint, the board, when it was sent, and
 was sent, and the outcome's note). Step 8's deck, in the `brief` folder,
 adds a next step's facts (its kind from a closed list, the day it is due or
 set for, how long it takes, and the link to the employer's page where I do
-it), the job and the company as the web describes them, and my fit; from
+it, or a board's own messages page, `BOARD_MESSAGES`), the job and the company as the web describes them, and my fit; from
 /3 on, instead of the link, how I do the step from the app: that page, or
 a reply ready for my mail app (the address the reply came from, its
 subject with `Re: `, and a body the pass writes, C2042). A step's
@@ -458,9 +458,14 @@ summary or any PR, but for a ready reply's address, subject and body
    the app "is not letting me know about this. That's a gap"). It is no
    uncertain reading (C1895): what it says is certain, and only the
    message's words are out of reach, which no outcome records anyway. Its
-   deck's step (step 8) is the kind `reply`, and has no link and no ready
-   reply (`portal` or `act` null): the board's page is no employer's, and
-   the board's address is no person's. A board sends a notice for each
+   deck's step (step 8) is the kind `reply`, done on the board: its
+   link is the messages page of the board that sent the notice (by its
+   sender's domain: indeed.com is `indeed`, linkedin.com `linkedin`), as
+   `BOARD_MESSAGES` (`src/application.ts`) gives it (as
+   `portal`, or with the step act on as `{"via":"link","url":"…"}`), never
+   the notice's own link, whose tracking the mailbox refuses, and never a
+   ready reply, as the board's address is no person's; a board it doesn't
+   list has no link (C2232). A board sends a notice for each
    message and reminds me of an unread one, so read an application's
    notices oldest first, and leave a notice sent more than 14 days ago
    (by then I have seen it on the board), or one sent within 7 days after
@@ -625,7 +630,8 @@ summary or any PR, but for a ready reply's address, subject and body
       click tracking: it is how I get there, and it goes only to the Jobs
       mailbox and home (C1988). Never a link that unsubscribes, changes my
       email settings or only shows the message in a browser; with no link
-      to the step, `portal` is null. Nothing else of the message is written.
+      to the step, `portal` is null. For a board's message notice (step 5),
+      the step's page is the board's messages page (C2232). Nothing else of the message is written.
 
       With the step act on, `/3`'s step has `act` instead of `portal`, how
       "Do it" on the phone does the step (C2042):

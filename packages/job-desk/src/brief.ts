@@ -157,7 +157,8 @@ const pointsOf = z.array(PointSchema).min(1).max(MAX_POINTS)
  * confirms a time).
  *
  * - `link`: open the employer's page (a booking page, the assessment, their
- *   portal), as the message gives it (C1988).
+ *   portal), as the message gives it (C1988), or a job board's own messages
+ *   page (`BOARD_MESSAGES`, C2232).
  * - `reply`: open my mail app with a reply already addressed and written,
  *   for me to check and send (the owner chose "App opens a ready reply"). The
  *   pass never sends or drafts it. `to` is the address the reply came from,
