@@ -17,7 +17,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CLOCK_POLICY } from "@/lib/clock/policy"
-import type { Proposal } from "@/lib/clock/propose"
+import type { TuneProposal } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
 import type * as Records from "@/lib/clock/records"
 import { timeOf, minuteOf } from "@/lib/clock/time"
@@ -188,7 +188,11 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     }
   }
 
-  const longer: Proposal = {
+  /** What a tune record keeps of a proposal: all of it but which member of the family it is. */
+  const tuneOf = ({ of: _, ...rest }: TuneProposal): Omit<TuneProposal, "of"> =>
+    rest
+  const longer: TuneProposal = {
+    of: "tune",
     predictor: "sleep",
     param: "sleep.offMinutes",
     from: 420,
@@ -196,7 +200,8 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     weeks: 4,
     bias: 150,
   }
-  const later: Proposal = {
+  const later: TuneProposal = {
+    of: "tune",
     predictor: "sleep",
     param: "sleep.offWake",
     from: 8 * 60,
@@ -237,7 +242,7 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     expect(M.clockRecords().at(-1)).toMatchObject({
       kind: "tune",
       body: {
-        ...longer,
+        ...tuneOf(longer),
         decision: "accepted",
         policy: CLOCK_POLICY.version,
       },
@@ -263,11 +268,112 @@ describe("CLB2: Facts says how far off a guess ran, and the owner moves it or sa
     expect(screen.getByText(W.facts.declined(later, timeOf))).toBeTruthy()
     expect(M.clockRecords().at(-1)).toMatchObject({
       kind: "tune",
-      body: { ...later, decision: "declined" },
+      body: { ...tuneOf(later), decision: "declined" },
     })
     expect(
       within(guesses).queryByText(W.facts.proposal(later, timeOf))
     ).toBeNull()
     expect(within(guesses).getByText(/7 h before a day off/)).toBeTruthy()
+  })
+})
+
+describe("CLX4: Facts asks whether a kind of day is its own case, the owner naming the number (C2203)", () => {
+  /**
+   * Three weeks of mornings: on every third, asleep only from 00:30 (a late
+   * night), two hours awake in bed; on the rest, twenty-five minutes.
+   */
+  const seed = (): void => {
+    const today = dayOf(minuteOf(new Date()))
+    for (let i = 21; i >= 1; i--) {
+      const day = today - i
+      const late = i % 3 === 0
+      const sleep: ClockRecord = {
+        id: `s${String(day)}`,
+        kind: "check-in",
+        day,
+        recordedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString(),
+        body: {
+          from: late ? day * DAY + 30 : day * DAY - 60,
+          until: day * DAY + 7 * 60,
+          kind: "sleep",
+          via: "tap",
+          recordedAt: day * DAY + 7 * 60,
+          seq: 2 * i,
+        },
+      }
+      const inBed: ClockRecord = {
+        id: `b${String(day)}`,
+        kind: "mode",
+        day,
+        recordedAt: new Date(Date.UTC(2026, 0, 1, 0, 1, i)).toISOString(),
+        body: {
+          path: "home/wake/in-bed",
+          from: day * DAY + 7 * 60,
+          until: day * DAY + 7 * 60 + (late ? 120 : 25),
+          via: "dial",
+          recordedAt: day * DAY + 10 * 60,
+          seq: 2 * i + 1,
+        },
+      }
+      expect(M.keepClockRecord(sleep)).toBe("kept")
+      expect(M.keepClockRecord(inBed)).toBe("kept")
+    }
+  }
+
+  const cases = (): HTMLElement =>
+    screen.getByRole("region", { name: W.facts.cases })
+
+  it("with nothing to tell, says no kind of day runs differently", async () => {
+    await mount()
+    expect(within(cases()).getByText(W.facts.noCases)).toBeTruthy()
+  })
+
+  it("asks with the usual prefilled; the owner moves it, and accepting makes the case", async () => {
+    seed()
+    await mount()
+    const asked = within(cases()).getByText(/Make that its own case/)
+    expect(asked.textContent).toContain(W.length(120))
+    fireEvent.click(within(cases()).getByRole("button", { name: W.facts.more }))
+    expect(asked.textContent).toContain(W.length(125))
+    fireEvent.click(
+      within(cases()).getByRole("button", { name: W.facts.makeCase })
+    )
+    expect(M.clockRecords().at(-1)).toMatchObject({
+      kind: "answer",
+      body: {
+        of: "split",
+        path: "home/wake/in-bed",
+        context: "late-night",
+        as: "target",
+        minutes: 125,
+        usual: 120,
+        otherwise: 25,
+        decision: "accepted",
+      },
+    })
+    expect(
+      within(cases()).getByText(
+        W.facts.case({
+          task: "home/wake/in-bed",
+          context: "late-night",
+          as: "target",
+          minutes: 125,
+        })
+      )
+    ).toBeTruthy()
+    expect(within(cases()).queryByText(/Make that its own case/)).toBeNull()
+  })
+
+  it("not now keeps the decline and asks no more", async () => {
+    seed()
+    await mount()
+    fireEvent.click(
+      within(cases()).getByRole("button", { name: W.facts.notNow })
+    )
+    expect(M.clockRecords().at(-1)).toMatchObject({
+      kind: "answer",
+      body: { of: "split", decision: "declined", minutes: 120 },
+    })
+    expect(within(cases()).queryByText(/Make that its own case/)).toBeNull()
   })
 })

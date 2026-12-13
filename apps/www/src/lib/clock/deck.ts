@@ -18,11 +18,11 @@ import { fillLines } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
-import { usualOf } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
 import { capEnd, checkInEnd, liveFacts, observed } from "@/lib/clock/observed"
 import type { CheckIn, Day, Minute, Span } from "@/lib/clock/types"
 import { DAY, dayOf, STEP } from "@/lib/clock/types"
+import { usualOf } from "@/lib/clock/usual"
 
 export type Card =
   | {

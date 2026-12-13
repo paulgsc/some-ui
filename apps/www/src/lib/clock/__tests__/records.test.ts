@@ -3,6 +3,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -75,6 +76,84 @@ describe("CLR2: every record Clock keeps reads back as a record, and nothing els
     ],
   ] as const)("refuses a body with %s", (_, i, body) => {
     expect(isClockRecord({ ...ONE_OF_EACH[i], body })).toBe(false)
+  })
+})
+
+describe("CLR4: an answer to a split or a reminder reads back only in home's shape (C2203)", () => {
+  const split = ONE_OF_EACH.find((r) => r.kind === "answer")
+  if (split?.kind !== "answer") throw new Error("one of each has an answer")
+  const body = split.body
+  if (body.of !== "split") throw new Error("one of each's answer is a split")
+  const common = {
+    decision: "declined",
+    policy: 8,
+    recordedAt: at(0, 14),
+    seq: 4,
+  } as const
+  const remind = {
+    of: "remind",
+    path: "home/sleep/prepare/teeth",
+    missed: 3,
+    ofRuns: 6,
+  } as const
+  const read = (body: object): boolean =>
+    isClockRecord({ ...split, body: { ...common, ...body } })
+
+  it("reads a split and a reminder", () => {
+    expect(read(body)).toBe(true)
+    expect(read(remind)).toBe(true)
+  })
+
+  it.each([
+    ["an unknown way", { ...body, of: "anchor" }],
+    ["no task", { ...body, path: "" }],
+    ["no context", { ...body, context: "" }],
+    ["neither a target nor an expectation", { ...body, as: "guess" }],
+    ["no minutes", { ...body, minutes: 0 }],
+    ["more than a day", { ...body, minutes: 1441 }],
+    ["seen more often than there were days", { ...body, seen: 7 }],
+    ["seen never", { ...body, seen: 0 }],
+    ["missed more often than it ran", { ...remind, missed: 7 }],
+    ["no decision", { ...body, decision: "maybe" }],
+    ["a policy before the first", { ...body, policy: 0 }],
+  ])("refuses %s", (_, body) => {
+    expect(read(body)).toBe(false)
+  })
+
+  it("is folded in the order said, leaving one this phone can't read as kept", () => {
+    const answer = (
+      id: string,
+      b: Extract<ClockRecord, { kind: "answer" }>["body"]
+    ): ClockRecord => ({ ...split, id, body: b })
+    const known = fold([
+      answer("a2", { ...common, ...remind, recordedAt: at(0, 23), seq: 6 }),
+      answer("a3", { ...body, context: "full-moon", seq: 5 }),
+      answer("a4", { ...body, ...common, seq: 5 }),
+    ])
+    expect(known.answers).toEqual([
+      {
+        ...common,
+        of: "split",
+        task: "home/wake/in-bed",
+        context: "first-off",
+        as: "target",
+        minutes: 120,
+        usual: 120,
+        otherwise: 25,
+        seen: 6,
+        ofDays: 6,
+        seq: 5,
+      },
+      {
+        ...common,
+        of: "remind",
+        task: "home/sleep/prepare/teeth",
+        missed: 3,
+        ofRuns: 6,
+        recordedAt: at(0, 23),
+        seq: 6,
+      },
+    ])
   })
 })
 

@@ -107,6 +107,7 @@ describe("CLR4: a day recorded on the phone reads back the same on home", () => 
     // Home's order: by time, then id; c1 was said last.
     expect(await dayOn(at, 0)).toEqual({
       records: [
+        "a1",
         "d1",
         "e1",
         "m1",
