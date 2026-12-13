@@ -715,11 +715,22 @@ describe("renderLanding", () => {
         outside
       )?.[0] ?? ""
     expect(cubeMotion).toContain('.story-cube > [data-cube-face="incoming"]')
+    // For a reader who prefers less motion, a view transition already under
+    // way stops with the style: that block only ever sets motion to none.
+    const stopTransitions =
+      /@media \(prefers-reduced-motion: reduce\) \{\s*::view-transition-group\(\*\)[\s\S]*?\n {6}\}/.exec(
+        outside
+      )?.[0] ?? ""
+    const stops = [...stopTransitions.matchAll(/\{([^{}]*)\}/g)].map((m) =>
+      m[1].trim()
+    )
+    expect(stops).toEqual(["animation: none;"])
     const keyframes = /@keyframes [a-z-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g
     const rules = outside
       .replace(deck, "")
       .replace(motion, "")
       .replace(cubeMotion, "")
+      .replace(stopTransitions, "")
       .replace(keyframes, "")
     expect(outside.match(keyframes)?.length).toBeGreaterThan(0)
     expect(rules).not.toMatch(/\banimation(-name)?:/)

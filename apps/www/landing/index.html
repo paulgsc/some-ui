@@ -1559,6 +1559,15 @@
           animation-timing-function: ease-out;
         }
       }
+      /* A transition already under way when the reader asks for less motion
+         stops with the style, before the script's own skip can run. */
+      @media (prefers-reduced-motion: reduce) {
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+          animation: none;
+        }
+      }
       .portfolio-stage > :not([hidden]) {
         margin: 0;
       }
