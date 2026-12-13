@@ -2,14 +2,22 @@
  * @vitest-environment jsdom
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Mode } from "@/lib/clock/modes"
 import { ringOf } from "@/lib/clock/modes"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { RingFace } from "@/components/clock/dial-face"
 
-afterEach(cleanup)
+// The click a turn ends with is told by the time since the turn ended: held
+// still here, so a slow runner never lets that click through as a pick.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["performance"] })
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 /** A pointer event as the phone sends one: jsdom's own carry no position or id. */
 function pointer(
