@@ -7,7 +7,7 @@
  *    (by `recordedAt`, then `seq`);
  * 3. a live check-in still running: started at or before the minute, and not
  *    yet ended by a later live check-in, a recorded session starting at or
- *    after it, a fact boundary or its cap;
+ *    after it, or its cap; a fact it runs into never ends it;
  * 4. a fact (a shift, the drive, a game, an event), which needs no check-in
  *    (C1769);
  * 5. nothing: not said.
@@ -26,7 +26,7 @@ import type {
   Minute,
   Recorded,
 } from "@/lib/clock/types"
-import { covers, dayOf, STEP } from "@/lib/clock/types"
+import { covers, dayOf } from "@/lib/clock/types"
 
 export type World = {
   readonly facts: Facts
@@ -58,9 +58,6 @@ export function liveFacts(world: World): (m: Minute) => Observed {
   }
 }
 
-const factKey = (o: Observed): string | null =>
-  o.src === "fact" ? o.cell.label : null
-
 /** Where a live check-in's cap ends it: sleep before a work day or a day off, or anything else. */
 export function capEnd(c: CheckIn, world: World): Minute {
   const { checkInCap: cap } = world.policy
@@ -71,19 +68,13 @@ export function capEnd(c: CheckIn, world: World): Minute {
   return c.from + (c.kind === "sleep" ? sleepCap : cap.other)
 }
 
-/** Where a live check-in stops on its own: its cap, or the first change of fact after it starts. */
-export function spanEnd(
-  c: CheckIn,
-  world: World,
-  factAt: (m: Minute) => Observed = liveFacts(world)
-): Minute {
-  if (c.until !== undefined) return c.until
-  const end = capEnd(c, world)
-  const start = factKey(factAt(c.from))
-  // Facts change on the plan's grid: scan its boundaries, not the check-in's minute offset.
-  for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < end; m += STEP)
-    if (factKey(factAt(m)) !== start) return m
-  return end
+/**
+ * Where a live check-in stops on its own: its cap. A fact it runs into
+ * never ends it, as a check-in during a fact overrides it (C1769) and a
+ * task kept runs until the next one kept (C2132).
+ */
+export function spanEnd(c: CheckIn, world: World): Minute {
+  return c.until ?? capEnd(c, world)
 }
 
 const later = (a: CheckIn, b: CheckIn): boolean =>
@@ -104,12 +95,8 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
   })
 
 /** Where a live check-in ends without a recorded session: its own end, or the next live check-in. */
-export function saidUntil(
-  c: CheckIn,
-  world: World,
-  factAt: (m: Minute) => Observed = liveFacts(world)
-): Minute {
-  let end = spanEnd(c, world, factAt)
+export function saidUntil(c: CheckIn, world: World): Minute {
+  let end = spanEnd(c, world)
   for (const o of world.happened.checkIns)
     if (o !== c && o.until === undefined && o.from > c.from)
       end = Math.min(end, o.from)
@@ -121,24 +108,16 @@ export function saidUntil(
  * afterwards; live, where `saidUntil` ends it or a session recorded at or
  * after its start cuts it.
  */
-export function checkInEnd(
-  c: CheckIn,
-  world: World,
-  factAt: (m: Minute) => Observed = liveFacts(world)
-): Minute {
+export function checkInEnd(c: CheckIn, world: World): Minute {
   if (c.until !== undefined) return c.until
-  let cut = saidUntil(c, world, factAt)
+  let cut = saidUntil(c, world)
   for (const r of world.happened.recorded)
     if (r.from >= c.from) cut = Math.min(cut, r.from)
   return cut
 }
 
 /** The live check-in running at `m`, if one is: never a span said afterwards. */
-function liveRunning(
-  m: Minute,
-  world: World,
-  factAt: (m: Minute) => Observed
-): CheckIn | null {
+function liveRunning(m: Minute, world: World): CheckIn | null {
   const { checkIns } = world.happened
   let last: CheckIn | null = null
   for (const c of checkIns) {
@@ -151,7 +130,7 @@ function liveRunning(
       last = c
   }
   if (last === null) return null
-  return m < checkInEnd(last, world, factAt) ? last : null
+  return m < checkInEnd(last, world) ? last : null
 }
 
 /** Steps 1, 3 and 4: what happened at `m` without spans said afterwards. */
@@ -162,7 +141,7 @@ function recordedOrLive(
 ): Observed {
   const r = sessionAt(world, m)
   if (r !== undefined) return { src: "practice", recorded: r }
-  const live = liveRunning(m, world, factAt)
+  const live = liveRunning(m, world)
   if (live !== null) return { src: "said", checkIn: live }
   return factAt(m)
 }

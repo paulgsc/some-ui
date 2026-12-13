@@ -819,3 +819,24 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
     expect(nowFace(today(said), true).guess).toBeNull()
   })
 })
+
+describe("CLO3: a task kept just before the drive stays on the face through it (C1769, C2132)", () => {
+  it("shows the drive kept at 7:40 at 8:50, from 7:40, never the drive fact", () => {
+    const MON = 28
+    const drive = said({
+      from: at(MON, 7, 40),
+      kind: "drive",
+      via: "dial",
+      mode: "car",
+    })
+    const f = nowFace(
+      today(world(at(MON, 8, 50), { checkIns: [drive] })),
+      false
+    )
+    expect(f.live).toMatchObject({
+      task: "car",
+      from: at(MON, 7, 40),
+      source: "said",
+    })
+  })
+})

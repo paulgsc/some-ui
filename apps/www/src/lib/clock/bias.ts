@@ -34,8 +34,8 @@
  * minutes, with one change: a night said live ends where the owner next said
  * anything (a live check-in) or an app recorded practice, however long
  * after, up to `tune.longestNight`. Clock's cap on a live check-in
- * (`checkInCap`) is a guess of when it ended, so a night that only the cap,
- * or the drive to a shift, ended has no end said and is not measured: the
+ * (`checkInCap`) is a guess of when it ended, so a night that only the cap
+ * ended has no end said and is not measured: the
  * before-work cap is the guess itself, and measuring by it would always find
  * the guess right. A guess clipped by a fact (a shift, an event, a game) is
  * not measured either, as it was not the guess's own length.
@@ -209,8 +209,7 @@ type SleepStep =
  */
 function sleepSteps(
   window: Span,
-  world: World,
-  factAt: (m: Minute) => Observed
+  world: World
 ): ReadonlyArray<{ readonly m: Minute; readonly step: SleepStep }> {
   const { recorded, checkIns } = world.happened
   const longest = world.policy.tune.longestNight
@@ -223,7 +222,7 @@ function sleepSteps(
   )
   const live = near.filter((c) => c.until === undefined)
   const recalled = near.filter((c) => c.until !== undefined)
-  // A night may run to `longestNight`: the caps are lifted to it, so only a fact ends one first.
+  // A night may run to `longestNight`: the caps are lifted to it, so only what is said next ends one first.
   const long: World = {
     ...world,
     policy: {
@@ -244,7 +243,7 @@ function sleepSteps(
       if (o !== c && o.from > c.from) next = Math.min(next ?? o.from, o.from)
     for (const r of recorded)
       if (r.from >= c.from) next = Math.min(next ?? r.from, r.from)
-    const bound = spanEnd(c, long, factAt)
+    const bound = spanEnd(c, long)
     ends.set(
       c,
       next !== null && next <= bound
@@ -358,18 +357,14 @@ function nightsIn(
  * asleep at the window's end is looked on to its end, up to `longestNight`
  * from where it began; one still asleep there has no end seen.
  */
-function nightOf(
-  guess: Span,
-  world: World,
-  factAt: (m: Minute) => Observed
-): SaidNight | null {
+function nightOf(guess: Span, world: World): SaidNight | null {
   const { longestNight, nightWake } = world.policy.tune
   const from = alignDown(guess.from - REACH)
   let until = guess.until + REACH
   for (;;) {
     const window = { from, until }
     if (window.until > world.now) return null
-    const all = sleepSteps(window, world, factAt)
+    const all = sleepSteps(window, world)
     // A sleep said whose end nobody said, during the guess: the night may be it, or run on into it.
     if (all.some((s) => s.step.k === "unsure" && covers(guess, s.m)))
       return null
@@ -498,7 +493,7 @@ function windDownEnd(
   const window = { from: home, until: bedtime }
   if (window.until > world.now) return null
   const { checkInCap } = world.policy
-  // Leisure may run to bedtime: the cap is lifted to it, so only what is said or a fact ends it first.
+  // Leisure may run to bedtime: the cap is lifted to it, so only what is said ends it first.
   const long: World = {
     ...world,
     policy: {
@@ -526,6 +521,9 @@ function windDownEnd(
   }
   if (at.wind !== "wind") return null
   for (const s of all.slice(first)) {
+    // A wind-down a fact cuts into (an event, a game) is not its own length:
+    // what was said runs on over the fact (C1769), but is not measured.
+    if (factAt(s.m).src === "fact") return null
     give(s.by)
     if (s.wind === "wind") continue
     return s.wind === "else" ? { end: s.m, by } : null
@@ -594,7 +592,7 @@ export function measure(
   for (let day = from; day < until; day++) {
     const { shift, night: guess } = guessOf(day, known, policy)
     const asleep = guess.until - guess.from
-    const night = clipped(guess, factAt) ? null : nightOf(guess, world, factAt)
+    const night = clipped(guess, factAt) ? null : nightOf(guess, world)
     if (night !== null) {
       const said = saidOf(night.by, policy)
       if (shift === null) {

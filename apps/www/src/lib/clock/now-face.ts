@@ -155,8 +155,7 @@ function median(xs: ReadonlyArray<number>): number {
 export function usualOf(
   task: Task,
   world: World,
-  before: Minute,
-  factAt: (m: Minute) => Observed = liveFacts(world)
+  before: Minute
 ): number | null {
   const { days, least } = world.policy.usual
   const since = before - days * DAY
@@ -173,9 +172,9 @@ export function usualOf(
     if (c.mode !== task || !within(c.from)) continue
     // The app's own record of the same sitting is the one counted: one
     // that starts inside the check-in's own span, before what else ends it.
-    const own = c.until ?? saidUntil(c, world, factAt)
+    const own = c.until ?? saidUntil(c, world)
     if (sittings.some((r) => r.from >= c.from && r.from < own)) continue
-    lengths.push(checkInEnd(c, world, factAt) - c.from)
+    lengths.push(checkInEnd(c, world) - c.from)
   }
   const counted = lengths.filter((n) => n > 0)
   if (counted.length < least) return null
@@ -227,7 +226,7 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
             ? W.kind(kind)
             : W.practice(practice)
           : W.dial.mode(task)
-      const usual = task === null ? null : usualOf(task, world, from, factAt)
+      const usual = task === null ? null : usualOf(task, world, from)
       const target = task === null ? null : targetOf(task, world)
       return {
         task,
@@ -243,7 +242,7 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
     case "practice": {
       const { practice, from } = o.recorded
       const task = taskOfPractice(practice)
-      const usual = usualOf(task, world, from, factAt)
+      const usual = usualOf(task, world, from)
       return {
         task,
         label: W.practice(practice),
@@ -352,7 +351,7 @@ function runOf(
   for (const c of ofRing
     .filter((c) => c.from < live.from)
     .sort((a, b) => b.from - a.from)) {
-    const end = checkInEnd(c, world, factAt)
+    const end = checkInEnd(c, world)
     // Taken over in full: not part of the run at all.
     if (!holds(c, end)) continue
     const until = Math.min(end, start)
@@ -616,7 +615,7 @@ function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
   // the walk: the guess starts after the last one to end before now.
   const ended = [
     // A check-in said live ends where the timeline ends it (its cap, say).
-    ...world.happened.checkIns.map((c) => checkInEnd(c, world, factAt)),
+    ...world.happened.checkIns.map((c) => checkInEnd(c, world)),
     ...world.happened.recorded.map((r) => r.from + r.minutes),
   ].filter((m) => m <= world.now)
   const from = Math.max(start + first * STEP, ...ended)

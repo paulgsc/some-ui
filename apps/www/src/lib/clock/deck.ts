@@ -126,11 +126,11 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
   for (const c of world.happened.checkIns) {
     if (c.until !== undefined || c.from < since) continue
     const cap = capEnd(c, world)
-    if (cap > world.now || checkInEnd(c, world, factAt) !== cap) continue
+    if (cap > world.now || checkInEnd(c, world) !== cap) continue
     const tail = observed(cap - STEP, world, factAt)
     if (tail?.src !== "said" || tail.checkIn !== c) continue
     const task = taskOfCheckIn(c)
-    const usual = task === null ? null : usualOf(task, world, c.from, factAt)
+    const usual = task === null ? null : usualOf(task, world, c.from)
     const endGuess = Math.min(
       cap - STEP,
       Math.max(c.from + STEP, c.from + (usual ?? END_GUESS_DEFAULT))

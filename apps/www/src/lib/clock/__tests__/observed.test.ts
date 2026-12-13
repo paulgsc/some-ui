@@ -100,7 +100,7 @@ describe("CLO2: two entries made at the same instant: the one saved last wins", 
   })
 })
 
-describe("CLO3: a live check-in ends at the first of: a later check-in, a recorded session, a change of fact, its cap", () => {
+describe("CLO3: a live check-in ends at the first of: a later check-in, a recorded session, its cap; never at a change of fact", () => {
   const rest = said({ from: at(MON, 18), kind: "rest" })
   it("its cap, four hours", () => {
     expect(spanEnd(rest, world(at(MON, 23, 59)))).toBe(at(MON, 22))
@@ -116,13 +116,23 @@ describe("CLO3: a live check-in ends at the first of: a later check-in, a record
     expect(observed(at(MON, 19), w)).toEqual({ src: "said", checkIn: rest })
     expect(observed(at(MON, 19, 40), w)).toEqual({ src: "none" })
   })
-  it("a change of fact ends a check-in that started between five-minute steps on time", () => {
-    const rest = said({ from: at(MON, 8, 28), kind: "rest" })
-    expect(spanEnd(rest, world(at(MON, 12)))).toBe(at(MON, 8, 30))
-  })
-  it("a change of fact: rest said before the drive stops where the drive starts", () => {
+  it("a fact it runs into never ends it: what was said holds over the drive (C1769, C2132)", () => {
     const early = said({ from: at(MON, 7), kind: "rest" })
-    expect(spanEnd(early, world(at(MON, 12)))).toBe(at(MON, 8, 30))
+    const w = world(at(MON, 12), { checkIns: [early] })
+    expect(spanEnd(early, w)).toBe(at(MON, 11))
+    expect(observed(at(MON, 8, 30), w)).toEqual({ src: "said", checkIn: early })
+    expect(observed(at(MON, 9), w)).toEqual({ src: "said", checkIn: early })
+  })
+  it("a task dialled just before the drive holds over it, between five-minute steps too", () => {
+    const drive = said({
+      from: at(MON, 8, 28),
+      kind: "drive",
+      via: "dial",
+      mode: "car",
+    })
+    const w = world(at(MON, 8, 50), { checkIns: [drive] })
+    expect(observed(at(MON, 8, 40), w)).toEqual({ src: "said", checkIn: drive })
+    expect(liveNow(w)).toEqual({ src: "said", checkIn: drive })
   })
   it("sleep runs the sleep cap: shorter before a work day than before a day off", () => {
     const beforeWork = said({ from: at(SUNDAY, 23), kind: "sleep" })

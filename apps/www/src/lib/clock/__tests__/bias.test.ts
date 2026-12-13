@@ -566,6 +566,26 @@ describe("CLB1: winding down is measured by when the owner said something else",
     ])
   })
 
+  it("leisure that runs on over an errand is not measured: a fact cut into it (C1769)", () => {
+    const wind = said({ from: at(TUE, 17, 35), kind: "leisure" })
+    const bed = said({ from: at(TUE, 23), kind: "sleep" })
+    const k = {
+      ...known([wind, bed]),
+      facts: facts({
+        events: [
+          {
+            id: "e1",
+            kind: "errand" as const,
+            note: "",
+            from: at(TUE, 19),
+            until: at(TUE, 20),
+          },
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([])
+  })
+
   it.each([
     ["nothing said", []],
     [
