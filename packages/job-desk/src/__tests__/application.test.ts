@@ -5,6 +5,7 @@ import {
   applicationFindings,
   APPLIED_NOTE,
   MAX_APPLIED_PART,
+  NOT_STATED,
   parseJobApplication,
 } from "@job-desk/application"
 import type { Parsed } from "@job-desk/shared"
@@ -29,6 +30,23 @@ const parse = (value: unknown): Parsed<JobApplication> =>
 describe("some-ui.job-application/1", () => {
   it("takes an application read from a confirmation", () => {
     expect(parse(APPLICATION)).toEqual({ ok: true, value: APPLICATION })
+  })
+
+  // A hiring system's "Thank you for applying to Acme" names no role: the
+  // application is kept with the role and the place not stated (MAIL.md step
+  // 3), and its fingerprint is the company's with both parts not stated.
+  it("fingerprints a role-less application by its company alone", () => {
+    const roleless: JobApplication = {
+      ...APPLICATION,
+      fingerprint: "acme|not stated|not stated",
+      title: NOT_STATED,
+      location: NOT_STATED,
+      board: "greenhouse",
+    }
+    expect(parse(roleless)).toEqual({ ok: true, value: roleless })
+    expect(
+      applicationFindings(roleless, applicationFileName(roleless.id))
+    ).toEqual([])
   })
 
   it.each([

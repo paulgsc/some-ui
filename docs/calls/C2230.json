@@ -1,0 +1,20 @@
+{
+  "id": "C2230",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/application.ts"
+  ],
+  "chose": "A confirmation that names the company and no role (a hiring system's \"Thank you for applying to Acme\", such as Greenhouse's for Topstep on 2026-12-12) is recorded as `some-ui.job-application/1` with the title `Not stated` (`NOT_STATED`), the words MAIL.md already writes for a place a confirmation doesn't name. Two guards come with it. A `Not stated` title joins no other record, so each role-less confirmation is an application of its own. And it is recorded only when no record at that company falls within 30 days of it either way, and no role-less item at that company exists at any age, with confirmations that name a role read first in a run: beside one it most likely confirms that application, and the phone lists one application per fingerprint, so a second role-less one would hide the first. No reply is matched to it, so a later reply about it is a reply that waits (C1942).",
+  "options": [
+    "record it with the title `Not stated`, in the schema as it is (chosen)",
+    "a versioned `some-ui.job-application/2` whose title may be null, held by the Worker, home (paulgsc/server) and the phone's decode",
+    "leave it untouched, as before"
+  ],
+  "gray": "The phone shows the role as \"Not stated\". A typed null would say the same thing more strictly, but it needs a new schema version in three places, and all it changes is a display string. A sentinel string where a type could say \"absent\" is the smell CLAUDE.md names. The defence: the schema is shared across three repos, and the same sentinel already stands for a place. The 30-day guard can leave a real second application at the same company unrecorded. Its costs: a pick taken on the phone or a titled confirmation that reaches the pass after the role-less record can't join it, so one application can show twice. A second application at the same company that is also role-less is never recorded. And no reply is matched to it, so its rejection stays unread in the inbox (C1896) and the phone never shows that it ended.",
+  "undo": "Drop the role-less case from MAIL.md step 3. Applications already recorded stay in the append-only record.",
+  "refs": [
+    "#3789"
+  ]
+}
