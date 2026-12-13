@@ -173,12 +173,9 @@ jobs:
             -f name="Frozen evidence $CAPTURE_ID" -F body=@"$RUNNER_TEMP/notes.md" \
             -F draft=true -F prerelease=false -f make_latest=false --jq .id)
           published=false
-          cleanup() {
-            if [ "$published" = false ]; then
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
-            fi
-          }
-          trap cleanup EXIT
+          # Deletes the draft unless it was published. Single-quoted so the
+          # values are read when the trap fires.
+          trap '[ "$published" = true ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true' EXIT
           gh api --method POST \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$NAME" \
             -H 'Content-Type: application/zip' --input "$RUNNER_TEMP/capture/$NAME" > /dev/null
