@@ -1,0 +1,22 @@
+{
+  "id": "C2210",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/observed.ts",
+    "apps/www/src/lib/clock/deck.ts"
+  ],
+  "chose": "A check-in said live in a fact of its own kind (work said in a shift or on the drive to it, the drive on the drive, an appointment at an event, an errand included as the plan draws it, leisure during a game) runs to the later of that fact's end and its cap: the fact vouches for it, and never cuts it short. The fact is read from the facts themselves (the shift, the drive, the event, the game), so another fact inside it, or a different one right after it, never stands in for it. Everything a fact doesn't vouch for keeps its cap, and a check-in whose fact ran to its cap or past it is no stuck card.",
+  "options": [
+    "a check-in the fact under way agrees with runs to the fact's end",
+    "a cap per task, with work at least a shift",
+    "keep the cap, and have the face ask whether it still runs"
+  ],
+  "gray": "Working said at 8:34 became Work, From your timesheet at 12:35 when the four-hour cap ran out, which read to a viewer as the tap not counting. How long a check-in runs with nothing else said is the owner's friction call; C2182 made the cap its only end until per-context expectations exist.",
+  "undo": "Drop vouchedUntil from spanEnd in lib/clock/observed.ts and from stuckOf in lib/clock/deck.ts, so every live check-in runs to its cap again.",
+  "moves": "C2182",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}
