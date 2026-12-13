@@ -257,6 +257,15 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
   exclusive: [
     ...gatedRoutes,
     {
+      modules: [
+        "apps/www/scripts/render-investigations.tsx",
+        "node_modules/@mdx-js/mdx/**",
+        "node_modules/remark-gfm/**",
+      ],
+      profiles: [],
+      why: "the MDX adapter and its compiler run only in the Node Pages render step, not in any browser bundle",
+    },
+    {
       modules: ["packages/job-desk/dist/@some-ui/job-desk.es.js"],
       profiles: [MOBILE_PROFILE],
       why: "job-desk's main entry: the Jobs wing's Drive files, which only the Android app's Jobs wing reads and writes (src/lib/jobs). The web builds take only its id rule (the résumé builder) and its sample entry (/job-run)",

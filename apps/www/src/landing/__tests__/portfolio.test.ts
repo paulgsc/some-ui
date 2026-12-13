@@ -49,15 +49,10 @@ function mount({
       </section>
       <section data-portfolio-item="experience"><h2 data-portfolio-title>Experience</h2></section>
       <section data-portfolio-item="investigations">
-        <h2>Dark mode</h2>
-        <section id="dark-overview" data-investigation-pane="Overview">Plain summary</section>
-        <section id="dark-evidence" data-investigation-pane="Evidence">Screenshots</section>
-        <section id="dark-technical" data-investigation-pane="Technical notes">Callback timing</section>
+        <h2>Dark mode</h2><ol class="investigation-comic"><li>First panel</li></ol>
       </section>
       <section data-portfolio-item="investigations">
         <h2>CPU</h2>
-        <section id="cpu-overview" data-investigation-pane="Overview">Server summary</section>
-        <section id="cpu-evidence" data-investigation-pane="Evidence">Grafana</section>
       </section>
       <div data-portfolio-workspace hidden>
         <div data-portfolio-items></div>
@@ -156,34 +151,21 @@ describe("desktop portfolio workspace", () => {
     expect(selected()).toBe("Android")
   })
 
-  it("opens exactly one nested investigation pane without navigation", () => {
+  it("moves the same investigation article into the desktop stage and back", () => {
     const { click, desktop, selected } = mount({ reduced: true })
-    const visible = (): string | undefined =>
-      document.querySelector(`${PANEL} [data-investigation-pane]:not([hidden])`)
-        ?.id
-    const expanded = (): number =>
-      document.querySelectorAll(".portfolio-investigation-links:not([hidden])")
-        .length
-    const url = location.href
+    const comic = document.querySelector(".investigation-comic")
     click('[data-portfolio-section="investigations"]')
     expect(selected()).toBe("Dark mode")
-    expect(visible()).toBe("dark-overview")
-    expect(expanded()).toBe(1)
-    click('[aria-controls="dark-evidence"]')
-    expect(visible()).toBe("dark-evidence")
+    expect(document.querySelector(`${PANEL} .investigation-comic`)).toBe(comic)
     expect(
-      document
-        .querySelector('[aria-controls="dark-evidence"]')
-        ?.getAttribute("aria-current")
-    ).toBe("true")
-    click('[aria-controls="dark-technical"]')
-    expect(visible()).toBe("dark-technical")
-    expect(location.href).toBe(url)
+      document.querySelectorAll(".portfolio-investigation-links")
+    ).toHaveLength(0)
     desktop.matches = false
     desktop.dispatchEvent(new Event("change"))
     expect(
-      document.querySelectorAll("[data-investigation-pane][hidden]")
-    ).toHaveLength(0)
+      document.querySelector("[data-portfolio-workspace] .investigation-comic")
+    ).toBeNull()
+    expect(document.querySelector(".investigation-comic")).toBe(comic)
   })
 
   it("switches section without moving focus and returns the same articles to the document on resize", () => {

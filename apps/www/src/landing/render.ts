@@ -23,6 +23,7 @@ import type { ResumeData } from "@some-ui/resume"
 import { PORTFOLIO_STORIES, storyRecording, storyStill } from "./stories.ts"
 
 import { SHOW_BREAK_PX } from "./deck.ts"
+import { COMIC_INSETS, drawComicPanel } from "./investigation-comic.ts"
 import type { MediaSize } from "./media.ts"
 import type { LandingMochi } from "./mochi.ts"
 import { MEDIA_PATH, SITE_BASE, SITE_URL } from "./output.ts"
@@ -649,55 +650,15 @@ const feature = (
         </article>`
 }
 
-/** The gap's drawn visual, by gap: what the still will show, drawn. */
-const GAP_DRAWING: Readonly<Record<GapWords["id"], string>> = {
-  "page-filter": `<div class="drawing drawing--filter" aria-hidden="true"><div class="page light"><span class="part"></span></div><div class="page dark"><span class="part white"></span></div></div>`,
-  cores: `<div class="drawing drawing--cores" aria-hidden="true"><svg viewBox="0 0 400 150" preserveAspectRatio="none"><path d="M0 22 H400" class="cores-line"/><path d="M0 110 C40 90 70 50 110 46 S180 30 220 60 S300 28 340 38 S380 30 400 34 V150 H0Z" class="busy"/><path d="M0 146 C50 142 90 128 120 130 S200 112 240 126 S320 108 360 118 S390 112 400 114 V150 H0Z" class="waiting"/></svg></div>`,
-}
-
-/** On desktop each investigation pane is a sidebar destination. The
- * unenhanced and mobile page keeps the same sections in reading order. */
 const gapCard = (g: GapWords, media: LandingMedia): string => {
-  const t = themed(media, g.visual)
-  const size = t === undefined ? undefined : leadOf(t).asset
-  const id = `investigation-${g.id}`
-  return `
-        <article class="card investigation-card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}" data-portfolio-item="investigations">
-          <header class="investigation-abstract">
-            <p class="kicker">Open investigation</p>
-            <h3>${e(g.title)}</h3>
-          </header>
-          <section id="${id}-overview" class="investigation-pane" data-investigation-pane="Overview">
-            <h4>Overview</h4>
-            <p>${e(g.line)}</p>
-          </section>
-          <section id="${id}-evidence" class="investigation-pane" data-investigation-pane="Evidence">
-            <h4>Evidence</h4>
-            <p>${e(g.evidence)}</p>
-            ${
-              g.evidenceLinks === undefined
-                ? ""
-                : `<ul>${g.evidenceLinks.map(({ label, href }) => `<li>${link(label, href)}</li>`).join("")}</ul>`
-            }
-            <figure class="investigation-evidence">
-              <div class="pic">${t === undefined ? GAP_DRAWING[g.id] : mediaTag(t, "still")}</div>
-              <figcaption>${e(t === undefined ? g.drawingNote : g.visualNote)}</figcaption>
-            </figure>
-          </section>
-          <section id="${id}-technical" class="investigation-pane investigation-writeup" data-investigation-pane="Technical notes" tabindex="0">
-            <h4>Technical notes</h4>
-            ${g.details
-              .map(
-                (part) => `
-            <section>
-              <h5>${e(part.title)}</h5>
-              ${part.paragraphs.map((line) => `<p>${e(line)}</p>`).join("")}
-              ${part.code === undefined ? "" : `<pre><code>${e(part.code)}</code></pre>`}
-            </section>`
-              )
-              .join("")}
-          </section>
-        </article>`
+  const summaryId = `investigation-${g.id}-summary`
+  const has = (key: string): boolean => media.get(key) != null
+  return `<article class="card investigation-card" data-portfolio-item="investigations">
+    <header><p class="kicker">Open investigation</p><h3>${e(g.title)}</h3><p class="investigation-status">${e(g.status)}</p></header>
+    <p id="${summaryId}" class="investigation-summary">${e(g.summary)}</p>
+    <ol class="investigation-comic" aria-describedby="${summaryId}">${g.panels.map((panel) => drawComicPanel(g.id, panel, has)).join("")}</ol>
+    <p><a class="investigation-button" href="${e(SITE_BASE + g.writeup)}">Read the technical write-up →</a></p>
+  </article>`
 }
 
 /** The photo slot's asset: the owner's portrait, once one is bundled. */
@@ -729,7 +690,7 @@ export function landingSlotKeys(
         ...story.beats.map((_, index) => storyStill(story, index)),
         storyRecording(story),
       ]),
-      ...words.gaps.map((g) => g.visual),
+      ...Object.values(COMIC_INSETS),
     ]),
   ]
 }
@@ -934,7 +895,7 @@ ${show(episodes, media, words.rowSample)}
           ${education}
         </section>
       </div>
-      <h2 class="section-title">${e(words.gapsTitle)}</h2>
+      <h2 id="investigations" class="section-title">${e(words.gapsTitle)}</h2>
       <div class="grid gaps">${words.gaps.map((g) => gapCard(g, media)).join("")}
       </div>
       <footer>${e(words.footerKeeps)}</footer>

@@ -1,0 +1,475 @@
+export const meta = {
+  id: "page-filter",
+  title: "Can dark mode keep up with GitHub?",
+  status: "Open investigation",
+  pinned: ["paulgsc/some-ui@8c70737cbdabc6d8b177e6d3d46fe6cd16f11030"],
+  captured: "2026-12-13",
+}
+
+# Can dark mode keep up with GitHub?
+
+Page Filter is a browser extension I wrote and use every day. It makes bright
+pages dark. This write-up is about the two ways it still fails on GitHub, what
+I measured, why the problem is hard, and what a fix has to guarantee.
+
+**The short version.** Under the default mode, Page Filter works by _looking at
+the page and reacting_: it watches the DOM, waits briefly for changes to settle,
+walks the document, reads computed colours and writes its own styles. That
+design has two failure modes, and they come from the same place:
+
+1. **A late arrival paints white first.** Anything GitHub inserts after a round
+   (the next issue after an in-page navigation, a hover card) is drawn in
+   GitHub's light colours until the next round reaches it. I measured 334–400 ms
+   of white on a real github.com navigation, in 5 of 5 runs.
+2. **A big, growing page stops responding.** Each round walks the whole
+   document, and a page that keeps growing keeps triggering rounds. On a
+   30,000-line job log (a fixture built from a real CI log), the main thread
+   was busy for the whole 117 s I traced. A click took 8.6 s, against 0.5 s with
+   the extension off.
+
+---
+
+## 1. The setup
+
+|                              |                                                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Extension                    | `extensions/some-filter`, built with `pnpm build:chromium` at `8c70737`                                                      |
+| Mode                         | `auto`, the default for every tab (`src/lib/tab-state.ts`: `DEFAULT_TAB_STATE = "auto"`)                                     |
+| Enforcement sheet (ADR 0002) | off. It sits behind `enforcementSheetEnabled` in `storage.local`, default absent                                             |
+| Browser                      | Chromium 158.0.8127.88 (Chrome for Testing), `--headless=new`, persistent profile with only this extension                   |
+| Viewport                     | 1280×800, `prefers-color-scheme: light`                                                                                      |
+| Frames                       | `Page.startScreencast` (DevTools protocol), every frame, JPEG q80. The screencast sends a frame each time the screen changes |
+| Traces                       | `Tracing.start` with `devtools.timeline`, `disabled-by-default-devtools.timeline`, `v8.execute`, `toplevel`                  |
+| Pages                        | real github.com, signed out, public repository `paulgsc/some-ui` only. The job log is a fixture (§4)                         |
+
+"Bright" in a frame means a pixel whose luma is above 0.85 on a 0–1 scale. A
+GitHub light page is about 86% bright pixels. A dark-themed page under Page
+Filter is 0–1%.
+
+---
+
+## 2. Symptom: a late arrival paints white first
+
+### 2.1 In-page navigation between two issues (real github.com)
+
+From issue [#1486](https://github.com/paulgsc/some-ui/issues/1486) I click the
+link to [#1479](https://github.com/paulgsc/some-ui/issues/1479) in its body.
+GitHub swaps the page in place rather than loading a new document, so Page
+Filter's content script, its veil and its theme sheets all stay. What changes is
+the DOM under them.
+
+<Figure
+  src="investigations/page-filter/pf-01-navigation-flash.png"
+  alt="Three frames of the same GitHub navigation. With the extension off, the issue page is light. With it on, the first frame of the new issue shows a dark page with a white body box; 400 ms later the box is dark."
+  caption="The same click, extension off and on. Real github.com, 2026-12-13."
+/>
+
+<Measured>
+  - **Reproduced 5 of 5 runs** with the extension on, **0 of 3** with it off
+  (where the page is simply light throughout, as GitHub draws it). - The first
+  frame of the new issue arrives 2.4–3.4 s after the click (GitHub's own fetch
+  and render). In that frame, 36.1% of the screen is near white: the issue
+  body's box, the label chips and the progress pill. - That white stays on
+  screen until the next frame, **334–400 ms later** (per run: 350, 400, 400,
+  334, 350 ms), which is dark.
+</Measured>
+
+<Figure
+  src="investigations/page-filter/pf-03-filmstrip.png"
+  alt="Seven consecutive screencast frames: the old issue, five frames of the new issue with a white body box, then a dark one."
+  caption="Every frame the screen showed around the flash (run 3)."
+/>
+
+What ran in between, from one trace of the same click with the extension on
+(single run; the frames above are separate runs):
+
+|                                                 |       off |           on |
+| ----------------------------------------------- | --------: | -----------: |
+| click → Playwright's click resolved             |     97 ms |       153 ms |
+| long tasks (≥ 50 ms) in the 6 s after the click | 1 (70 ms) | 9 (3,177 ms) |
+| longest task                                    |     70 ms |     1,351 ms |
+| Page Filter JavaScript on the main thread       |         0 |     1,645 ms |
+| style recalculation (`UpdateLayoutTree`)        |     57 ms |       903 ms |
+| layout                                          |     36 ms |     1,099 ms |
+
+Five of the nine long tasks are Page Filter's alone, each **205–295 ms** of
+extension script. Mapped through a source-mapped build of the same commit, the
+hot frame is the reconcile coalescer's timer callback, which runs
+`cycle(document.body)` (§5.2).
+
+### 2.2 A hover card inserted after theming (real page, injected card)
+
+GitHub shows hover cards only to signed-in readers, so this case inserts one.
+The card uses GitHub's own Popover markup (`.Popover`, `.Popover-message`,
+`.Box`) and is styled by GitHub's own stylesheets, which are already on the page.
+It is appended to `<body>` 4 s after load, as GitHub's hover-card script does.
+
+<Figure
+  src="investigations/page-filter/pf-02-hovercard-flash.png"
+  alt="A GitHub hover card, three ways: light with the extension off; white on a dark page in its first frame with the extension on; dark when settled."
+  caption="A late hover card. The page is real github.com; the card is inserted by the test."
+/>
+
+<Measured>
+  - **3 of 3 runs**: the card's first frames are white on the dark page. The
+  next frame, 350–530 ms after insertion, is dark.
+</Measured>
+
+### 2.3 A closed shadow root never gets themed
+
+A widget drawn inside a **closed** shadow root is out of reach of any content
+script: `element.shadowRoot` is `null`, and no stylesheet the extension injects
+can cross that boundary. The CI still the landing shows today records it.
+
+<Figure
+  src="stills/page-filter.png"
+  alt="A light page and the same page darkened by Page Filter; the newsletter widget stays white in both."
+  caption="Made by CI (Site Assets), from a fixture page of ours."
+/>
+
+This one is not a timing bug: the widget stays white for good. It is listed so
+the page does not imply the timing fixes below would close it.
+
+### 2.4 What did _not_ reproduce here
+
+So nobody reads more into the evidence than it holds:
+
+- **Full page load** (`goto` a GitHub issue): no bright frame. The `document_start`
+  veil held until the theme was in.
+- **PR Conversation → Files changed** (one run): no bright frame.
+- **The repository's Code menu**: no bright frame. It did cost a slower click
+  (§4.3).
+- **Scroll-driven flash in auto mode**: not tried here. The owner found it does
+  not occur in auto mode ([#374](https://github.com/paulgsc/some-ui/issues/374)).
+
+---
+
+## 3. Why this is hard: the page never has a final inventory
+
+GitHub owns its DOM and its styles. Hover cards, dialogs, drawers and whole
+routes appear, change or disappear at any moment, and a node can change colour
+without being replaced. So no point in time exists at which a scan has seen
+every element that will matter. A design whose correctness depends on _having
+scanned_ a node is behind by at least one round for every node that arrives
+later.
+
+The classifier also has to read the _vendor's_ colours, not its own, so each
+round briefly disables Page Filter's own colour sheets while it reads
+(`withVendorColorsVisible`, §5.4). That rules out the obvious hiding place: the
+theme cannot already be applied to the content being measured.
+
+Every flash-free mechanism this extension has had is **declarative and
+unconditional**: the veil at `document_start`, legacy mode's root
+`filter: invert()`, and ADR 0002's user-origin enforcement sheet. Every hang it
+has had is **imperative and scales with the page**. Epic
+[#1486](https://github.com/paulgsc/some-ui/issues/1486) states the trilemma
+this creates for a classifier that must finish before the veil lifts:
+
+| make the round…                                   | you get                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| synchronous (today)                               | flash-free under the veil, **hangs** on a big page                                                                        |
+| chunked, holding the veil until it finishes       | no hang, but a **blackout** as long as the page is big, and a bounded hold must eventually fail open, to a **white** page |
+| chunked, releasing the veil after the first chunk | no hang, but every surface the walk has not reached yet paints **white**                                                  |
+
+---
+
+## 4. Symptom: a big, growing page stops responding
+
+### 4.1 The fixture
+
+GitHub's own job-log pages refuse this sandbox, so the log is a **fixture**:
+
+- the real public log of `paulgsc/some-ui`'s _Node CI (full workspace)_ job
+  [150962067315](https://github.com/paulgsc/some-ui/actions/runs/49076638329/job/150962067315)
+  (commit `8c70737`, 264 steps), fetched through the Actions API;
+- its largest step (`www:test`, 94,095 lines) cut to its first 30,000 lines,
+  39,455 lines in all;
+- drawn in a GitHub-like log DOM: a `<details>` per step, and per line a `<div>`
+  with its line-number link and ANSI colour `<span>`s;
+- opening a step appends its lines **500 per animation frame**, as a streaming
+  log viewer does. The page opens the largest step 300 ms after load.
+
+The uncut 94,095-line step was too slow _with the extension off_ (37 s to
+stream, 16 s of layout) to be a fair baseline, which is why it is cut.
+
+### 4.2 Main thread, off and on
+
+<Figure
+  src="investigations/page-filter/pf-04-actions-log-main-thread.png"
+  alt="Two rows of long tasks over 120 seconds. With the extension off, a short burst of blue tasks ends at 4.9 s. With it on, orange tasks of 4 to 8 seconds fill the whole timeline to 117 s."
+  caption="Long tasks while the 30,000-line step streams in. Fixture; trace of 2026-12-13."
+/>
+
+<Measured>
+
+|                                                                 |            off |                 on |
+| --------------------------------------------------------------- | -------------: | -----------------: |
+| until all 30,004 lines are in the page                          |          4.9 s |             90.0 s |
+| main thread busy, over the traced window                        | 5.4 s of 8.5 s | 116.7 s of 116.7 s |
+| long tasks                                                      |     55 (4.8 s) |       74 (114.5 s) |
+| longest task                                                    |         183 ms |           8,298 ms |
+| Page Filter JavaScript on the main thread                       |              0 |            103.7 s |
+| … of which inside long tasks                                    |                |            102.3 s |
+| style recalculation                                             |          0.3 s |             11.5 s |
+| page round trip (`page.evaluate`) while streaming, median / max |    55 / 117 ms |   4,157 / 8,246 ms |
+| a scroll, then a round trip, after streaming                    |          20 ms |           8,847 ms |
+| a click on another step, start to finish                        |         513 ms |           8,564 ms |
+
+</Measured>
+
+The twelve longest tasks with the extension on are 4.8–8.3 s each, and every one
+is entirely Page Filter's script. They **grow as the page grows**: about 4.8 s at
+26 s in, 7.3 s at 64 s, 8.3 s at 107 s.
+
+Attribution: a long task is a `RunTask` of 50 ms or more on the renderer's main
+thread (`CrRendererMain`). The extension's share is the summed duration of
+`FunctionCall`/`EvaluateScript` events inside it whose script URL starts with
+`chrome-extension://`. The hottest function, by that measure (93.5 s), is
+the same reconcile timer callback as in §2.1. The interaction pass `ne` (§5.3)
+took 7.7 s in all.
+
+### 4.3 Smaller, on ordinary GitHub pages (real github.com, one run each)
+
+|                                                                 |    off |                                          on |
+| --------------------------------------------------------------- | -----: | ------------------------------------------: |
+| an issue page, **no interaction**, 6 s window: main-thread busy |   1 ms |     627 ms (one 319 ms task, all extension) |
+| the repository's **Code** menu: click to resolved               | 108 ms |                                      696 ms |
+| … long tasks in the next 6 s                                    |      0 | 4 (1,249 ms; longest 448 ms, all extension) |
+
+Note on frame counts: over the Code-menu interaction the screencast delivered 515
+frames with the extension on and 15 with it off. I have not attributed that
+difference, so I make no claim about it.
+
+---
+
+## 5. The code, at `8c70737`
+
+### 5.1 Every vendor mutation schedules a round
+
+`extensions/some-filter/src/adapter/pipeline.ts`, lines 1299–1318:
+
+```ts
+observer = new MutationObserver((mutations) => {
+  for (const mutation of mutations) {
+    // Axiom 3.5: our own actuation is not evidence. …
+    if (isSelfAuthored(mutation)) continue
+    coalescer.trigger()
+    return
+  }
+})
+observer.observe(document.documentElement, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ["class", "style"],
+  attributeOldValue: true,
+})
+```
+
+### 5.2 A round is debounced 50 ms, then covers the whole body
+
+`pipeline.ts` line 84 and lines 1110–1112:
+
+```ts
+export const RECONCILE_POLICY: ReconcilePolicy = { debounceMs: 50 }
+
+const coalescer: Coalescer = createCoalescer(RECONCILE_POLICY, () => {
+  cycle(document.body)
+})
+```
+
+`extensions/transport/src/scheduler/reconcile.ts`, lines 43–52, is the
+coalescer: a trailing debounce. Each trigger restarts the 50 ms timer, and the
+round runs once, after the last trigger.
+
+```ts
+trigger(): void {
+  if (pending !== undefined) {
+    primitives.clearTimer(pending)
+  }
+  pending = primitives.setTimer(() => {
+    pending = undefined
+    onFire()
+  }, policy.debounceMs)
+},
+```
+
+### 5.3 Pointer and focus pauses run a contrast audit too
+
+`pipeline.ts`, `INTERACTION_SETTLE_MS = 120` (line 100) and `onInteraction`
+(lines 1255–1267): each pointer or focus event restarts a 120 ms timer, and
+when it fires, `runInteractionContrast()` audits the document. An audit that
+takes over `INTERACTION_AUDIT_BUDGET_MS = 12` throttles itself to one per
+`INTERACTION_AUDIT_COOLDOWN_MS = 30_000` (lines 147, 188). That bound was added
+after [#1459](https://github.com/paulgsc/some-ui/issues/1459) measured
+13,108 ms blocked over twelve pointer pauses.
+
+### 5.4 Sensing reads every element, with the theme switched off
+
+`pipeline.ts`, `scan()` (lines 765–800), walks every element under the root:
+
+```ts
+const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT)
+let node: Node | null = walker.nextNode()
+while (node !== null) {
+  if (isHTMLElementNode(node) && !shouldSkip(node)) {
+    const attr = readAttr(node)   // computed colours of this element
+    …
+  }
+  node = walker.nextNode()
+}
+```
+
+and it runs inside `withVendorColorsVisible` (lines 583–600), which disables
+the extension's own colour sheets for the duration so it reads GitHub's colours:
+
+```ts
+export function withVendorColorsVisible<T>(fn: () => T): T {
+  const suppressed: Array<CSSStyleSheet> = []
+  for (const id of OWN_COLOR_SHEET_IDS) {
+    const el = document.getElementById(id)
+    const sheet = el instanceof HTMLStyleElement ? el.sheet : null
+    if (sheet !== null && !sheet.disabled) {
+      sheet.disabled = true
+      suppressed.push(sheet)
+    }
+  }
+  try {
+    return fn()
+  } finally {
+    for (const sheet of suppressed) sheet.disabled = false
+  }
+}
+```
+
+[#1479](https://github.com/paulgsc/some-ui/issues/1479) measured this round,
+quoted here, not re-measured: 1.36 style reads per element in `scan()`, 11.43
+in `auditLegibility()`, two full-tree walks per round, and **3,022 ms in one task
+at 36k elements** in real Chromium.
+
+### 5.5 Shadow-root discovery also walks the document, every 100 ms
+
+`src/adapter/shadow-scope-discovery.ts`, `DISCOVERY_POLL_MS = 100` (line 316)
+and `observe()` (lines 646–690): besides its own `MutationObserver`, it starts a
+`setInterval` that walks `document.documentElement` and every known shadow root
+every 100 ms, for the life of the document. Its own comment says that it is
+not stopped on `pagehide` or when the tab is hidden
+([#1460](https://github.com/paulgsc/some-ui/issues/1460)).
+
+### 5.6 The veil lifts on a timer, not on a painted frame
+
+`src/lib/content/prepaint.ts`, `COMMIT_FALLBACK_MS = 100` (line 228): the veil's
+release waits two `requestAnimationFrame`s or 100 ms, whichever comes first.
+Neither reads anything back from the page.
+[#1293](https://github.com/paulgsc/some-ui/issues/1293) records why that is not
+a paint-completion signal. Page _load_ did not flash in this session (§2.4);
+the timer matters for heavy pages and is listed for completeness.
+
+---
+
+## 6. Hypotheses (not measured)
+
+<Hypothesis>
+  **H1. The white is the gap between insertion and the next round.** Inserted
+  content is styled by GitHub's light sheets the moment it is painted. The
+  observer schedules a round 50 ms later (§5.2), and on an issue page a round
+  costs about 205–295 ms of script (§2.1). 50 ms of debounce plus one such round
+  is roughly the 334–400 ms of white I measured. That is consistent, not proven:
+  the trace and the frames come from different runs, and I have not marked the
+  round's start and end in the frame timeline.
+</Hypothesis>
+
+<Hypothesis>
+  **H2. A growing page makes the total work grow with the square of its size.**
+  Each round is O(n) in the document's elements (§5.4). A page that mutates on
+  every frame re-arms the debounce (§5.1) as fast as rounds finish, so rounds
+  run back to back, each over a larger n. The trace fits that: consecutive long
+  tasks of 4.8 s, then 7.3 s, then 8.3 s as the line count grows (§4.2). The
+  squared growth itself is inferred, not measured across sizes.
+</Hypothesis>
+
+<Hypothesis>
+  **H3. The 100 ms discovery poll (§5.5) adds steady cost on every page.** The
+  idle issue page shows a 319 ms extension task with no interaction (§4.3). I
+  have not separated the poll's share from the reconcile round's.
+</Hypothesis>
+
+What the evidence does **not** show: a JavaScript stack overflow, heap
+exhaustion or a browser node limit. A slow tab is not proof of any of them, and
+none was observed. The traces show main-thread script time, nothing about memory.
+
+---
+
+## 7. What a fix must guarantee
+
+Taken from epic [#1486](https://github.com/paulgsc/some-ui/issues/1486)'s
+invariant:
+
+> At every frame the user can see, the visible page is either the veil or a
+> page whose theming is already in the cascade. Nothing in a content script's
+> steady state does work proportional to the page.
+
+As checks a fix has to pass:
+
+1. **No bright frame** on the §2.1 navigation and the §2.2 hover card: no
+   screencast frame after the click with more than 10% near-white pixels on a
+   page that started dark.
+2. **Bounded work per turn:** no extension long task over 50 ms while the §4
+   fixture streams, and a click round trip within 2× the extension-off figure.
+3. **The two together:** a page that is visually right and unresponsive still
+   fails, and so does a responsive page that flashes.
+4. **No budget raised to pass.** The SF-BUD rule carried over from
+   [#1478](https://github.com/paulgsc/some-ui/issues/1478) and
+   [#1479](https://github.com/paulgsc/some-ui/issues/1479): no budget number
+   raised, no ledger entry relabelled, no failing case deleted to reach green.
+
+The direction in flight is ADR 0002's **user-origin enforcement sheet**: a
+declarative layer in the cascade before the veil lifts, so a node is themed on
+its first frame with no catch-up window. Under it the classifier has nothing left
+to sense, because the sheet can't be switched off from a content script. That is
+why the choice is binary: the sheet or the classifier, never both in one tab.
+
+---
+
+## 8. What is still open
+
+| Issue                                                                                                                                                                    | What                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| [#1486](https://github.com/paulgsc/some-ui/issues/1486)                                                                                                                  | Epic SF-CUT: no flashbang and no unresponsive page; cut auto mode over to the enforcement sheet                                      |
+| [#1488](https://github.com/paulgsc/some-ui/issues/1488)                                                                                                                  | SF-CUT2: three over-budget selectors in the sheet (60, 60, 40 against a budget of 30)                                                |
+| [#1490](https://github.com/paulgsc/some-ui/issues/1490)                                                                                                                  | SF-CUT4: a flash oracle and a declarative-cost canary for the sheet                                                                  |
+| [#1491](https://github.com/paulgsc/some-ui/issues/1491)                                                                                                                  | SF-CUT5: run those canaries in Extension CI                                                                                          |
+| [#1492](https://github.com/paulgsc/some-ui/issues/1492)                                                                                                                  | SF-CUT6: eye-strain validation on real sites, the owner's go/no-go                                                                   |
+| [#1493](https://github.com/paulgsc/some-ui/issues/1493)                                                                                                                  | SF-CUT7: delete the classifier once the answer is go                                                                                 |
+| [#1495](https://github.com/paulgsc/some-ui/issues/1495)                                                                                                                  | SF-CUT-B: the fallback if the answer is no-go (a dark substrate, then a budgeted round)                                              |
+| [#1519](https://github.com/paulgsc/some-ui/issues/1519)                                                                                                                  | SF-CUT-S: can the classifier sense vendor colours under the sheet?                                                                   |
+| [#1494](https://github.com/paulgsc/some-ui/issues/1494)                                                                                                                  | SF-CUT8: Firefox parity                                                                                                              |
+| [#1479](https://github.com/paulgsc/some-ui/issues/1479), [#1480](https://github.com/paulgsc/some-ui/issues/1480)–[#1485](https://github.com/paulgsc/some-ui/issues/1485) | SF-BUD: a budgeted, resumable round (superseded if CUT7 lands)                                                                       |
+| [#304](https://github.com/paulgsc/some-ui/issues/304)–[#309](https://github.com/paulgsc/some-ui/issues/309), [#231](https://github.com/paulgsc/some-ui/issues/231)       | the steady-state flash on dynamic re-renders, as first filed                                                                         |
+| [#1293](https://github.com/paulgsc/some-ui/issues/1293)                                                                                                                  | the veil's release is a timer, not a painted frame                                                                                   |
+| [#1191](https://github.com/paulgsc/some-ui/issues/1191)                                                                                                                  | legacy mode: top-layer content (popover, dialog, fullscreen) may escape the root filter. A hypothesis, unconfirmed in a real browser |
+| [#1460](https://github.com/paulgsc/some-ui/issues/1460)                                                                                                                  | nothing re-arms a content session after a back/forward-cache restore                                                                 |
+| [#1370](https://github.com/paulgsc/some-ui/issues/1370)                                                                                                                  | the legibility audit never runs for shadow-scoped content                                                                            |
+| [#3164](https://github.com/paulgsc/some-ui/issues/3164)                                                                                                                  | an "off" tab is themed again after a new origin; tab state outlives a restart                                                        |
+
+Not yet measured: the enforcement sheet (`enforcementSheetEnabled: true`) on the
+same three cases; legacy mode on them; a real, non-headless browser on real
+hardware ([#1191](https://github.com/paulgsc/some-ui/issues/1191) records one
+case where this sandbox's headless Chromium and a real browser disagreed about
+compositing); and GitHub's own job-log page, signed in.
+
+---
+
+## Reproduce it
+
+From a clone at `8c70737`:
+
+```sh
+npx turbo run build --filter="@some-extension/filter^..." --continue
+pnpm --filter @some-extension/filter build:chromium
+# capture-kit/ beside this write-up holds the scripts used here:
+#   rec.mjs   <scenario> <off|on> <outdir>   frames by CDP screencast
+#   trace.mjs <scenario> <off|on> <out.json> Chrome trace + long-task attribution
+#   lum.py    <outdir>…                       near-white share per frame
+#   fixture/  the job-log page (log.js is generated from the job's public log)
+```

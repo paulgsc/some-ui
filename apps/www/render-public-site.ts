@@ -25,6 +25,10 @@ import { sessionColours } from "@some-ui/styles/theme/sources"
 import { renderToStaticMarkup } from "react-dom/server"
 
 import {
+  investigationFigureKeys,
+  renderInvestigations,
+} from "./scripts/render-investigations.tsx"
+import {
   mp4HasSound,
   mp4Seconds,
   mp4Size,
@@ -151,34 +155,36 @@ function previewFor(key: string): number | undefined {
 // (C1925), else its own, read in that order so a file the page won't show
 // spends nothing of the preview budget.
 const media: LandingMedia = new Map(
-  landingSlotKeys(undefined, episodes).flatMap(
-    (slot): ReadonlyArray<readonly [string, LandingAsset | null]> => {
-      const variants = MEDIA_VARIANTS.map((v) => variantKey(slot, v))
-      const found = new Map(
-        (slot === PHOTO ? [slot] : [...variants, slot]).map(
-          (key) => [key, mediaFor(key)] as const
-        )
+  [
+    ...new Set([
+      ...landingSlotKeys(undefined, episodes),
+      ...investigationFigureKeys,
+    ]),
+  ].flatMap((slot): ReadonlyArray<readonly [string, LandingAsset | null]> => {
+    const variants = MEDIA_VARIANTS.map((v) => variantKey(slot, v))
+    const found = new Map(
+      (slot === PHOTO ? [slot] : [...variants, slot]).map(
+        (key) => [key, mediaFor(key)] as const
       )
-      const t = themedOf(found, slot)
-      const shown =
-        t === undefined ? [] : t.kind === "pair" ? variants : [t.key]
-      return shown.flatMap(
-        (key): ReadonlyArray<readonly [string, LandingAsset | null]> => {
-          const asset = found.get(key)
-          if (asset === undefined) return []
-          if (asset === null) return [[key, null] as const]
-          return [
-            [
-              key,
-              previewFor(key) === undefined
-                ? asset
-                : { ...asset, preview: previewKey(key) },
-            ] as const,
-          ]
-        }
-      )
-    }
-  )
+    )
+    const t = themedOf(found, slot)
+    const shown = t === undefined ? [] : t.kind === "pair" ? variants : [t.key]
+    return shown.flatMap(
+      (key): ReadonlyArray<readonly [string, LandingAsset | null]> => {
+        const asset = found.get(key)
+        if (asset === undefined) return []
+        if (asset === null) return [[key, null] as const]
+        return [
+          [
+            key,
+            previewFor(key) === undefined
+              ? asset
+              : { ...asset, preview: previewKey(key) },
+          ] as const,
+        ]
+      }
+    )
+  })
 )
 // Each preview the page shows ships beside its asset.
 const previews = [...media.values()].flatMap((asset) =>
@@ -200,6 +206,7 @@ const pages: ReadonlyArray<SitePage> = [
     ),
   },
   ...renderResumePages(versions),
+  ...(await renderInvestigations((key) => media.get(key) != null, themes)),
   { file: "authorship/index.html", template: "authorship", head: "", body: "" },
   renderNotFound(dirOf(DEFAULT_RESUME_COMPOSITION)),
 ]

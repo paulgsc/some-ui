@@ -1145,10 +1145,6 @@
           background-position: 0% 0;
         }
       }
-      .drawing {
-        position: absolute;
-        inset: 0;
-      }
       .note {
         position: absolute;
         right: 8px;
@@ -1161,61 +1157,6 @@
         color: var(--bg);
         padding: 2px 8px;
         border-radius: 999px;
-      }
-      /* Page Filter's drawing depicts a web page, white as it comes and
-         dark once filtered, and the part no extension reaches staying
-         white: the subject's own colours, not a theme's (C1184). */
-      .drawing--filter {
-        --page-white: oklch(98.5% 0 0deg);
-        --page-edge: oklch(88% 0 0deg);
-        --page-dark: oklch(23% 0.01 260deg);
-        --page-mark: oklch(78% 0.15 70deg);
-        display: grid;
-        grid-template-rows: 1fr 1fr;
-      }
-      .drawing--filter .page {
-        position: relative;
-      }
-      .drawing--filter .light {
-        background: var(--page-white);
-      }
-      .drawing--filter .dark {
-        background: var(--page-dark);
-      }
-      .drawing--filter .part {
-        position: absolute;
-        left: 45%;
-        top: 22%;
-        width: 40%;
-        height: 56%;
-        border-radius: 6px;
-        background: var(--page-white);
-        border: 1px solid var(--page-edge);
-      }
-      .drawing--filter .part.white {
-        border: 3px solid var(--page-mark);
-      }
-      .drawing--cores {
-        background: var(--screen);
-        padding: 18px 16px 36px;
-      }
-      .drawing--cores svg {
-        width: 100%;
-        height: 100%;
-        display: block;
-      }
-      .cores-line {
-        stroke: color-mix(in oklab, var(--screen-fg) 55%, var(--screen));
-        stroke-dasharray: 5 5;
-        fill: none;
-      }
-      .busy {
-        fill: color-mix(in oklab, var(--chart-b) 40%, transparent);
-        stroke: var(--chart-b);
-        stroke-width: 2;
-      }
-      .waiting {
-        fill: color-mix(in oklab, var(--chart-a) 60%, transparent);
       }
       /* The theme picker (C1184): a disclosure in the header's corner, its
          radios applied by the head's :has() rules, so no script. */
@@ -1796,92 +1737,127 @@
       }
       .investigation-card {
         min-width: 0;
+        padding: 1rem;
       }
-      .investigation-abstract,
-      .investigation-pane {
-        padding: 0.75rem 1rem;
+      .investigation-status {
+        display: inline-block;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.2rem 0.6rem;
+        font-size: 0.84rem;
       }
-      .investigation-abstract h3,
-      .investigation-pane h4 {
-        margin: 0.3rem 0 0.55rem;
+      .investigation-summary {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
-      .investigation-pane p {
-        max-width: 70ch;
-      }
-      .investigation-pane[hidden],
-      .portfolio-investigation-links[hidden] {
-        display: none;
-      }
-      .portfolio-investigation-links {
-        margin: 0.15rem 0 0.55rem 0.8rem;
-        padding: 0 0 0 0.55rem;
-        border-inline-start: 1px solid var(--line);
+      .investigation-comic {
+        display: grid;
+        gap: 12px;
+        margin: 0.8rem 0;
+        padding: 0;
         list-style: none;
       }
-      .portfolio-investigation-links button {
+      .comic-panel {
+        display: block;
         width: 100%;
-        min-height: 38px;
-        padding: 0.35rem 0.65rem;
-        border: 1px solid transparent;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--fg);
-        font: inherit;
-        text-align: start;
+        height: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: var(--comic-ink);
+      }
+      .comic-ground {
+        stroke: currentColor;
+        stroke-width: 4;
+        fill: var(--comic-paper);
+      }
+      .comic-inset rect,
+      .comic-bubble rect {
+        stroke: currentColor;
+        stroke-width: 3;
+        fill: var(--comic-stage);
+      }
+      .comic-panel text {
+        fill: currentColor;
+        font:
+          25px system-ui,
+          sans-serif;
+      }
+      .comic-panel .comic-caption {
+        font-size: 17px;
+      }
+      .comic-caption-html {
+        margin: 0.3rem 0;
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+      .comic-reveal summary {
         cursor: pointer;
       }
-      .portfolio-investigation-links button[aria-current="true"] {
-        border-color: var(--line);
-        background: var(--card);
-        color: var(--accent);
-        font-weight: 650;
+      .comic-frames {
+        display: grid;
       }
-      .investigation-evidence {
-        margin: 0;
+      .comic-frames img {
+        grid-area: 1 / 1;
       }
-      .investigation-evidence .pic,
-      .portfolio-stage .investigation-evidence .pic {
-        width: 100%;
-        min-height: 0;
-        max-height: 27rem;
-        aspect-ratio: auto;
+      @media (prefers-reduced-motion: no-preference) {
+        .comic-character {
+          animation: comic-breathe 3.2s ease-in-out infinite;
+        }
+        .comic-character + .comic-character {
+          animation-delay: -1.6s;
+        }
+        .comic-bubble {
+          animation: comic-show 0.4s ease-out both;
+          animation-delay: var(--comic-delay);
+        }
+        .comic-reveal[open] .comic-flash-frame {
+          animation: comic-flash 0.72s step-end 1;
+        }
       }
-      .investigation-evidence .pic img {
-        object-fit: contain;
+      @keyframes comic-breathe {
+        50% {
+          transform: translateY(-3px);
+        }
       }
-      .investigation-evidence figcaption {
-        color: var(--muted);
-        font-size: 0.9rem;
+      @keyframes comic-show {
+        from {
+          opacity: 0;
+        }
       }
-      .investigation-writeup {
-        line-height: 1.6;
-        min-height: 0;
+      @keyframes comic-flash {
+        0% {
+          opacity: 0;
+        }
+        50%,
+        100% {
+          opacity: 1;
+        }
       }
-      .investigation-writeup h5 {
-        font-size: 1.1rem;
-        margin: 1.15rem 0 0.4rem;
+      .investigation-button {
+        display: inline-block;
+        padding: 0.45rem 0.75rem;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        text-decoration: none;
       }
-      .investigation-writeup p {
-        margin: 0 0 0.65rem;
-      }
-      .investigation-writeup pre {
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        background: var(--stage);
-        border-radius: 6px;
-        padding: 0.65rem;
+      .investigation-card :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
       }
       .portfolio-stage > .investigation-card:not([hidden]) {
-        display: grid;
+        display: block;
         width: 100%;
         max-width: none;
-        height: 100%;
-        min-height: 0;
-        grid-template-rows: auto minmax(0, 1fr);
       }
-      .portfolio-stage .investigation-pane {
-        overflow: auto;
-        overscroll-behavior: contain;
+      @media (min-width: 64rem) and (min-height: 38rem) {
+        .portfolio-stage .investigation-comic {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
       }
       .portfolio-stage > .card {
         max-width: 65rem;

@@ -13,3 +13,180 @@
 
 /* Tailwind otherwise reads every file under apps/www for class names. */
 @source not "../..";
+
+.investigation-doc {
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.62;
+  min-height: 100vh;
+
+  --doc-line: color-mix(in oklab, var(--fg) 22%, var(--bg));
+}
+
+.investigation-doc :is(header, footer) {
+  padding: 1rem max(1rem, calc((100vw - 76rem) / 2));
+}
+
+.investigation-doc header {
+  background: var(--card);
+  border-bottom: 1px solid var(--doc-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.investigation-doc a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.investigation-doc :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.investigation-doc main {
+  margin-inline: auto;
+  max-width: 76rem;
+  padding: 2rem 1rem;
+}
+
+.investigation-doc article {
+  max-width: 74ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.investigation-doc h1 {
+  font-size: clamp(2rem, 5vw, 2.7rem);
+  font-weight: bold;
+  line-height: 1.18;
+}
+
+.investigation-doc h2 {
+  font-size: 1.5rem;
+  font-weight: bold;
+  margin-block: 1.5rem 0.55rem;
+}
+
+.investigation-doc h3 {
+  font-size: 1.17rem;
+  font-weight: bold;
+  margin-block: 1rem 0.5rem;
+}
+
+.investigation-doc article :is(p, ul, ol) {
+  margin-block: 0.65rem;
+}
+
+.investigation-doc ul {
+  list-style: disc;
+  padding-inline-start: 1.3rem;
+}
+
+.investigation-doc ol {
+  list-style: decimal;
+  padding-inline-start: 1.3rem;
+}
+
+.investigation-doc :is(pre, code) {
+  background: var(--stage);
+}
+
+.investigation-doc pre {
+  overflow-x: auto;
+  padding: 0.7rem;
+}
+
+.investigation-doc figure {
+  background: var(--card);
+  border: 1px solid var(--doc-line);
+  border-radius: 10px;
+  margin-block: 1rem;
+  overflow: hidden;
+}
+
+.investigation-doc figure img {
+  height: auto;
+  width: 100%;
+}
+
+.investigation-doc :is(figcaption, figure p) {
+  color: var(--muted);
+  padding: 0.65rem;
+}
+
+.investigation-doc .callout {
+  margin-block: 1rem;
+  padding: 0.65rem;
+}
+
+.investigation-doc .measured {
+  background: var(--card);
+  border-inline-start: 4px solid var(--accent);
+}
+
+.investigation-doc .hypothesis {
+  border-inline-start: 4px dashed var(--muted);
+}
+
+.investigation-doc .hypothesis strong,
+.investigation-pin {
+  color: var(--muted);
+}
+
+.investigation-table {
+  overflow-x: auto;
+}
+
+.investigation-table :is(td, th) {
+  border: 1px solid var(--doc-line);
+  padding: 0.35rem 0.55rem;
+  text-align: start;
+}
+
+.investigation-toc {
+  display: none;
+}
+
+.investigation-mobile-toc {
+  background: var(--card);
+  padding: 0.6rem;
+}
+
+.investigation-mobile-toc summary {
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .investigation-doc main {
+    display: grid;
+    gap: 2rem;
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  }
+
+  .investigation-toc {
+    align-self: start;
+    display: block;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    position: sticky;
+    top: 1rem;
+  }
+
+  .investigation-mobile-toc {
+    display: none;
+  }
+}
+
+@media print {
+  .investigation-doc main {
+    display: block;
+  }
+
+  .investigation-toc,
+  .investigation-mobile-toc {
+    display: none;
+  }
+}

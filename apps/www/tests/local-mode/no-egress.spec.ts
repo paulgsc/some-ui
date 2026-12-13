@@ -489,6 +489,48 @@ test.describe("the Pages build", () => {
     }
   })
 
+  test("the comics and both write-ups read without JavaScript or egress", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      reducedMotion: "reduce",
+      viewport: { width: 390, height: 844 },
+    })
+    try {
+      const seen = watch(context)
+      const page = await context.newPage()
+      await page.goto(`${app().origin}${BASE}#investigations`)
+      await expect(
+        page.locator(".investigation-comic .comic-panel")
+      ).toHaveCount(11)
+      await expect(page.locator(".comic-character").first()).toHaveCSS(
+        "animation-name",
+        "none"
+      )
+      for (const id of ["page-filter", "cores"]) {
+        await page.goto(`${app().origin}${BASE}investigations/${id}/`)
+        await expect(page.locator("h1")).toBeVisible()
+        await expect(page.locator("script")).toHaveCount(0)
+        await expect(page.locator(".callout.measured").first()).toBeVisible()
+        await expect(page.locator(".callout.hypothesis").first()).toBeVisible()
+        await expect(
+          page.getByText("This figure was not built for this deploy.").first()
+        ).toBeVisible()
+        await page.locator(".investigation-mobile-toc summary").click()
+        await expect(
+          page.locator(".investigation-mobile-toc a").first()
+        ).toBeVisible()
+        await expect(
+          page.getByRole("link", { name: "← All investigations" })
+        ).toHaveAttribute("href", `${BASE}#investigations`)
+      }
+      expect(seen.filter((line) => !line.includes(app().origin))).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
   test("reaches no other origin, and its policy is enforced", async ({
     browser,
     context,
@@ -529,33 +571,20 @@ test.describe("the Pages build", () => {
     ).toHaveCount(faces)
     const investigations = page.locator("article.investigation-card")
     await expect(investigations).toHaveCount(2)
-    for (const name of ["Overview", "Evidence", "Technical notes"]) {
-      await expect(
-        investigations.locator(`[data-investigation-pane="${name}"]`)
-      ).toHaveCount(2)
-    }
-    // Until the build carries a gap's still, its Evidence shows the drawing.
-    await expect(
-      investigations.locator(
-        '[data-investigation-pane="Evidence"] figure .drawing'
-      )
-    ).toHaveCount(2)
-    // Public source links are only in Evidence; they do not fetch until chosen.
+    await expect(investigations.locator(".comic-panel")).toHaveCount(11)
+    const writeups = investigations.locator(".investigation-button")
+    await expect(writeups).toHaveCount(2)
+    await expect(writeups.first()).toHaveAttribute(
+      "href",
+      `${BASE}investigations/page-filter/`
+    )
+    await expect(writeups.last()).toHaveAttribute(
+      "href",
+      `${BASE}investigations/cores/`
+    )
     const slots = page.locator("article[data-slot]")
     await expect(slots.locator("button")).toHaveCount(0)
     await expect(slots.locator("a")).toHaveCount(2)
-    const links = investigations.locator(
-      '[data-investigation-pane="Evidence"] a'
-    )
-    await expect(links).toHaveCount(2)
-    await expect(links.first()).toHaveAttribute(
-      "href",
-      "https://github.com/paulgsc"
-    )
-    await expect(links.last()).toHaveAttribute(
-      "href",
-      "https://github.com/paulgsc/some-ui/tree/2c6f38585ba9cbb546ea9e5b81c520c92966d21c/extensions/some-filter"
-    )
     // A clip is never a player (C1064), and is hidden from a reader who
     // prefers less motion.
     await expect(
