@@ -95,6 +95,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HomeCredentialPlugin.class);
         registerPlugin(ListenPlugin.class);
         registerPlugin(HomeRoutePlugin.class);
+        registerPlugin(CarLinkPlugin.class);
         registerPlugin(PermissionsPlugin.class);
         // Before the bridge is built, so no page can finish loading unseen.
         bridgeBuilder.addWebViewListener(new WebViewListener() {

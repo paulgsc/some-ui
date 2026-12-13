@@ -41,3 +41,11 @@
 # dynamically imported module's shape before React gets it. No component state
 # is sequenced here; preload() is the same loader, for callers that warm it.
 1 packages/some-content-registry/src/registry/lazy-with-preload.ts
+
+# Coordination: build-time rendering of the public site's static pages, run once
+# by Node at build and never shipped to a browser. These modules use React only
+# to render markup to strings (renderToStaticMarkup); the awaits read the
+# investigations' MDX sources from disk and compile them before rendering. No
+# component holds state, and nothing outlives the one build step.
+1 apps/www/render-public-site.ts
+2 apps/www/scripts/render-investigations.tsx

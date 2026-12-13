@@ -101,7 +101,7 @@ const Dial = (): JSX.Element => (
     now={NOW}
     known={KNOWN}
     policy={CLOCK_POLICY}
-    homeNow
+    placeNow="home"
     deckIsDue={false}
     onDeckShown={noop}
     onTimesheet={noop}
@@ -115,7 +115,7 @@ const Now = (): JSX.Element => (
     now={NOW}
     known={CLEANING}
     policy={CLOCK_POLICY}
-    homeNow
+    placeNow="home"
     deckIsDue={false}
     onDeckShown={noop}
     onTimesheet={noop}
@@ -149,7 +149,7 @@ const Routine = (): JSX.Element => (
     now={NOW}
     known={BEDTIME}
     policy={{ ...CLOCK_POLICY, reminders: ["home/sleep/prepare/clothes"] }}
-    homeNow
+    placeNow="home"
     deckIsDue={false}
     onDeckShown={noop}
     onTimesheet={noop}
@@ -163,7 +163,7 @@ const Deck = (): JSX.Element => (
     now={NOW}
     known={STUCK}
     policy={CLOCK_POLICY}
-    homeNow
+    placeNow="home"
     deckIsDue
     onDeckShown={noop}
     onTimesheet={noop}
@@ -209,7 +209,7 @@ const Costly = (): JSX.Element => (
     now={COSTLY_NOW}
     known={COSTLY}
     policy={CLOCK_POLICY}
-    homeNow
+    placeNow="home"
     deckIsDue={false}
     onDeckShown={noop}
     onTimesheet={noop}
@@ -229,7 +229,7 @@ const Guess = (): JSX.Element => (
       }),
     ])}
     policy={CLOCK_POLICY}
-    homeNow
+    placeNow="home"
     deckIsDue={false}
     onDeckShown={noop}
     onTimesheet={noop}

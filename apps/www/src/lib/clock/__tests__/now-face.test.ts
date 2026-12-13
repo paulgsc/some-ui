@@ -153,7 +153,7 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
   it("says how much of the usual is left", () => {
     const f = nowFace(
       at1940({ checkIns: [...before, cleaningSince(at(WED, 19, 15))] }),
-      true
+      "home"
     )
     expect(f.live).toMatchObject({
       task: "home/clean",
@@ -172,7 +172,7 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
           checkIns: [...before, cleaningSince(at(WED, 17, 30))],
         })
       ),
-      true
+      "home"
     )
     expect(f.live?.pill).toEqual({ case: "calm", of: "usual" })
   })
@@ -180,13 +180,13 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
   it("says no usual length for a task not yet said often enough", () => {
     const f = nowFace(
       at1940({ checkIns: [cleaningSince(at(WED, 19, 15))] }),
-      true
+      "home"
     )
     expect(f.live).toMatchObject({ usual: null, pill: { case: "none" } })
   })
 
   it("shows a fact with its own end, and where the owner is from it", () => {
-    const f = nowFace(today(world(at(WED, 12))), false)
+    const f = nowFace(today(world(at(WED, 12))), null)
     expect(f.live).toMatchObject({
       task: "work/working",
       source: "timesheet",
@@ -199,14 +199,17 @@ describe("CLL2: the face shows what is under way against its usual length, calm 
 
   it("with nothing under way, says where only while home is sensed", () => {
     const w = world(at(WED, 21, 30))
-    expect(nowFace(today(w), true)).toMatchObject({ live: null, place: "home" })
-    expect(nowFace(today(w), false).place).toBeNull()
+    expect(nowFace(today(w), "home")).toMatchObject({
+      live: null,
+      place: "home",
+    })
+    expect(nowFace(today(w), null).place).toBeNull()
   })
 })
 
 describe("CLL3: what comes next is the plan's first block ahead that is something else", () => {
   it("skips the plan's run of what is under way: the shift's next is the drive home", () => {
-    const f = nowFace(today(world(at(WED, 12))), false)
+    const f = nowFace(today(world(at(WED, 12))), null)
     expect(f.next).toMatchObject({
       task: "car",
       at: at(WED, 17),
@@ -217,7 +220,7 @@ describe("CLL3: what comes next is the plan's first block ahead that is somethin
   it("takes planned practice under way in the plan from now, as its own task", () => {
     const f = nowFace(
       at1940({ checkIns: [cleaningSince(at(WED, 19, 15))] }),
-      true
+      "home"
     )
     expect(f.next?.source).toBe("planned")
     expect(f.next?.at).toBe(at(WED, 19, 40))
@@ -230,7 +233,7 @@ describe("CLL3: what comes next is the plan's first block ahead that is somethin
       at1940({ checkIns: [cleaningSince(at(WED, 19, 15))] }),
       today(world(at(WED, 21, 30))),
     ]) {
-      const f = nowFace(v, true)
+      const f = nowFace(v, "home")
       const end = f.face.from + f.face.minutes
       expect(f.face.from).toBeLessThanOrEqual(f.now)
       expect(end).toBeGreaterThan(f.now)
@@ -259,7 +262,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       ],
     })
   )
-  const f = nowFace(v, true)
+  const f = nowFace(v, "home")
 
   it("measures a step against its target, not a learned usual", () => {
     expect(f.live).toMatchObject({
@@ -306,7 +309,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
           ],
         })
       ),
-      true
+      "home"
     )
     expect(
       g.routine?.steps.find((st) => st.task === "home/sleep/prepare/clothes")
@@ -329,7 +332,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
           ],
         })
       ),
-      true
+      "home"
     )
     expect(g.live?.from).toBe(at(WED, 20, 30))
     expect(g.routine?.steps[0]).toMatchObject({
@@ -346,7 +349,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
           checkIns: [step("home/sleep/prepare/bathe", at(WED, 22))],
         })
       ),
-      true
+      "home"
     )
     const ahead = (g.routine?.steps ?? [])
       .filter((st) => st.state === "ahead")
@@ -391,7 +394,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
           ],
         })
       ),
-      true
+      "home"
     )
     const state = (t: Task): string | undefined =>
       g.routine?.steps.find((st) => st.task === t)?.state
@@ -410,7 +413,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
           ],
         })
       ),
-      true
+      "home"
     )
     expect(g.routine?.steps[0]).toMatchObject({
       task: "home/sleep/prepare/teeth",
@@ -428,7 +431,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
           ],
         })
       ),
-      true
+      "home"
     )
     expect(g.routine?.steps[0]?.state).toBe("ahead")
   })
@@ -464,7 +467,7 @@ describe("CLL9: a step marked with no time is done or skipped in its run, never 
           marks: [marked("home/sleep/prepare/clothes", at(WED, 22), "skipped")],
         })
       ),
-      true
+      "home"
     )
     expect(f.routine?.start).toBe(at(WED, 22))
     expect(
@@ -496,7 +499,7 @@ describe("CLL9: a step marked with no time is done or skipped in its run, never 
           ],
         })
       ),
-      true
+      "home"
     )
     const state = (t: Task): string | undefined =>
       f.routine?.steps.find((st) => st.task === t)?.state
@@ -532,7 +535,7 @@ describe("CLL11: leaving a routine ends its run, so a return begins a new one (C
         marks: leftThen,
       })
     ),
-    true
+    "home"
   )
 
   it("starts the run again at the return, the earlier step not part of it", () => {
@@ -571,7 +574,7 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
           ],
         })
       ),
-      true
+      "home"
     )
     expect(f.routine?.start).toBe(at(WED, 21))
   })
@@ -601,7 +604,7 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
           ],
         })
       ),
-      true
+      "home"
     )
     expect(f.live?.task).toBe("home/sleep/prepare/bathe")
     expect(f.routine?.start).toBe(at(WED, 21))
@@ -634,7 +637,7 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
           ],
         })
       ),
-      true
+      "home"
     )
     expect(f.routine?.start).toBe(at(WED, 22, 15))
   })
@@ -665,7 +668,7 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
           ],
         })
       ),
-      true
+      "home"
     )
     expect(f.routine?.start).toBe(at(WED, 22))
   })
@@ -698,7 +701,7 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
           ],
         })
       ),
-      true
+      "home"
     )
     expect(f.routine?.start).toBe(at(WED, 22))
   })
@@ -706,7 +709,7 @@ describe("CLL12: only what left the routine on the dial ends its run", () => {
 
 describe("CLG1: with nothing said, the face shows Clock's guess for now from the plan (C2206)", () => {
   it("guesses the practice planned now, from where its hour starts", () => {
-    const f = nowFace(today(world(at(WED, 19, 30))), true)
+    const f = nowFace(today(world(at(WED, 19, 30))), "home")
     expect(f.live).toBeNull()
     expect(f.guess).toEqual({
       task: "home/study/topik",
@@ -718,7 +721,7 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
   })
 
   it("says what comes after the guess's own run as next, whatever its task", () => {
-    const f = nowFace(today(world(at(WED, 18, 15))), true)
+    const f = nowFace(today(world(at(WED, 18, 15))), "home")
     // Winding down runs to 18:30; Korean at 19:00 comes after it.
     expect(f.guess?.until).toBe(at(WED, 18, 30))
     expect(f.next).toMatchObject({ task: "home/study/topik", at: at(WED, 19) })
@@ -734,7 +737,7 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
       },
     ]
     expect(
-      nowFace(today(world(at(WED, 19, 30), { recorded })), true).guess
+      nowFace(today(world(at(WED, 19, 30), { recorded })), "home").guess
     ).toBeNull()
   })
 
@@ -749,7 +752,7 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
     })
     const f = nowFace(
       today(world(at(WED, 18, 15), { checkIns: [cooked] })),
-      true
+      "home"
     )
     expect(f.guess?.from).toBe(at(WED, 18))
   })
@@ -765,7 +768,7 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
     })
     const f = nowFace(
       today(world(at(WED, 18, 15), { checkIns: [cooked] })),
-      true
+      "home"
     )
     expect(f.guess?.from).toBe(at(WED, 18, 3))
   })
@@ -780,7 +783,7 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
     })
     const f = nowFace(
       today(world(at(WED, 21, 34), { checkIns: [eating] })),
-      true
+      "home"
     )
     expect(f.live).toBeNull()
     expect(f.guess?.from).toBe(at(WED, 21, 33))
@@ -795,12 +798,12 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
         minutes: 3,
       },
     ]
-    const f = nowFace(today(world(at(WED, 18, 15), { recorded })), true)
+    const f = nowFace(today(world(at(WED, 18, 15), { recorded })), "home")
     expect(f.guess?.from).toBe(at(WED, 18, 9))
   })
 
   it("guesses Clock's own guess for now, by its label", () => {
-    const f = nowFace(today(world(at(WED, 18, 15))), true)
+    const f = nowFace(today(world(at(WED, 18, 15))), "home")
     expect(f.guess).toMatchObject({
       label: "Winding down",
       source: "guess",
@@ -811,13 +814,13 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
   it("guesses nothing for an hour skipped, for free time, or once something is said", () => {
     const skips = [{ hour: at(WED, 19), practice: "topik" as const, why: "" }]
     expect(
-      nowFace(today(world(at(WED, 19, 30), { skips })), true).guess
+      nowFace(today(world(at(WED, 19, 30), { skips })), "home").guess
     ).toBeNull()
-    expect(nowFace(today(world(at(WED, 23, 30))), true).guess).toBeNull()
+    expect(nowFace(today(world(at(WED, 23, 30))), "home").guess).toBeNull()
     const said = world(at(WED, 19, 30), {
       checkIns: [cleaningSince(at(WED, 19, 20))],
     })
-    expect(nowFace(today(said), true).guess).toBeNull()
+    expect(nowFace(today(said), "home").guess).toBeNull()
   })
 })
 
@@ -830,10 +833,7 @@ describe("CLO3: a task kept just before the drive stays on the face through it (
       via: "dial",
       mode: "car",
     })
-    const f = nowFace(
-      today(world(at(MON, 8, 50), { checkIns: [drive] })),
-      false
-    )
+    const f = nowFace(today(world(at(MON, 8, 50), { checkIns: [drive] })), null)
     expect(f.live).toMatchObject({
       task: "car",
       from: at(MON, 7, 40),
@@ -850,7 +850,7 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
   it("asks of the drive run into the shift, since the shift began", () => {
     const f = nowFace(
       today(world(at(MON, 9, 20), { checkIns: [drive(at(MON, 8, 35))] })),
-      false
+      null
     )
     expect(f.live).toMatchObject({ task: "car", from: at(MON, 8, 35) })
     expect(f.doubt).toEqual({ since: at(MON, 9), fact: "Work" })
@@ -863,7 +863,7 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
       via: "dial",
       mode: "work/working",
     })
-    const f = nowFace(today(world(at(MON, 8, 40), { checkIns: [work] })), false)
+    const f = nowFace(today(world(at(MON, 8, 40), { checkIns: [work] })), null)
     expect(f.doubt).toBeNull()
   })
 
@@ -885,7 +885,7 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
     ]
     const f = nowFace(
       today(world(at(MON, 10, 30), { checkIns: [work] }, { events })),
-      false
+      null
     )
     expect(f.doubt).toEqual({ since: at(MON, 10), fact: "Dentist" })
   })
@@ -896,7 +896,7 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
       today(
         world(at(MON, 9, 40), { checkIns: [drive(at(MON, 8, 35)), again] })
       ),
-      false
+      null
     )
     expect(f.live).toMatchObject({ task: "car", from: at(MON, 9, 20) })
     expect(f.doubt).toBeNull()
@@ -911,7 +911,7 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
     ]
     const other = said({ from: at(MON, 19, 10), kind: "other" })
     const face = (now: number): ReturnType<typeof nowFace> =>
-      nowFace(today(world(now, { checkIns: [other] }, { events })), false)
+      nowFace(today(world(now, { checkIns: [other] }, { events })), null)
     expect(face(at(MON, 19, 20)).doubt).toBeNull()
     expect(face(at(MON, 20, 10)).doubt).toEqual({
       since: at(MON, 20),
@@ -923,7 +923,7 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
   it("asks nothing of a saying kept during the fact, nor of one the fact agrees with", () => {
     const kept = nowFace(
       today(world(at(MON, 9, 20), { checkIns: [drive(at(MON, 9, 10))] })),
-      false
+      null
     )
     expect(kept.doubt).toBeNull()
     const work = said({
@@ -933,7 +933,7 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
       mode: "work/working",
     })
     expect(
-      nowFace(today(world(at(MON, 12), { checkIns: [work] })), false).doubt
+      nowFace(today(world(at(MON, 12), { checkIns: [work] })), null).doubt
     ).toBeNull()
   })
 })
@@ -954,7 +954,7 @@ describe("CLR7: a step the owner asked to have pointed out is, while it is still
           reminders: ["home/sleep/prepare/clothes", "home/sleep/prepare/teeth"],
         },
       }),
-      true
+      "home"
     )
     const pointed = f.routine?.steps
       .filter((st) => st.pointed === true)

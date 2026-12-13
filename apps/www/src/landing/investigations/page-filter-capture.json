@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-13-8c70737",
+  "date": "2026-12-13",
+  "pin": "paulgsc/some-ui@8c70737cbdabc6d8b177e6d3d46fe6cd16f11030",
+  "releaseTag": "page-filter-evidence-2026-12-13-8c70737",
+  "files": {
+    "pf-01-navigation-flash.png": {
+      "sha256": "8902c2612dbf25ac17f725290abfc96426d71b3bc7b24ed3dd1dcdf26fc24cf9",
+      "bytes": 312343
+    },
+    "pf-02-hovercard-flash.png": {
+      "sha256": "96dcdf91ac810673ebf0e8f14cff1ee9ec3595aedea4441b69f751714967a24e",
+      "bytes": 347250
+    },
+    "pf-03-filmstrip.png": {
+      "sha256": "69a76c6a946c09dd1d6ddcf82db91b2a4d8253fa9ea00edae0411fd72f4cac40",
+      "bytes": 152832
+    },
+    "pf-04-actions-log-main-thread.png": {
+      "sha256": "ea6a5946418210939b597ceca5f4091a36f97986de006bc9d2bc056dd31175ec",
+      "bytes": 248212
+    },
+    "pf-comic-settled.png": {
+      "sha256": "891aa90b4ac91d45eb96fa413644ea4685f283977a3fe6b062502d4445d4e721",
+      "bytes": 297444
+    },
+    "pf-comic-flash.png": {
+      "sha256": "52d2826769960779e96bdad296c8165594bef4e4f04990b9e071a4550f388188",
+      "bytes": 277611
+    },
+    "pf-comic-click.png": {
+      "sha256": "339a1d61da80c4d031fcc5753427401f019c919e7b4aa0f205e09b29b42f1c6b",
+      "bytes": 114139
+    }
+  },
+  "archive": {
+    "sha256": "bf7e0179c68fbe6ecb8e700bfeee6a69fd11ce0490d53b3ad3831d40bb49da44",
+    "bytes": 1750703
+  }
+}

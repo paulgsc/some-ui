@@ -257,6 +257,15 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
   exclusive: [
     ...gatedRoutes,
     {
+      modules: [
+        "apps/www/scripts/render-investigations.tsx",
+        "node_modules/@mdx-js/mdx/**",
+        "node_modules/remark-gfm/**",
+      ],
+      profiles: [],
+      why: "the MDX adapter and its compiler run only in the Node Pages render step, not in any browser bundle",
+    },
+    {
       modules: ["packages/job-desk/dist/@some-ui/job-desk.es.js"],
       profiles: [MOBILE_PROFILE],
       why: "job-desk's main entry: the Jobs wing's Drive files, which only the Android app's Jobs wing reads and writes (src/lib/jobs). The web builds take only its id rule (the résumé builder) and its sample entry (/job-run)",
@@ -265,6 +274,14 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       modules: ["apps/www/src/lib/phone-permissions/native.ts"],
       profiles: [MOBILE_PROFILE],
       why: "Settings › Permissions' native port (#3908): PermissionsPlugin reads, asks for and opens Android's screens for the app's permissions, which only the Android app holds. The other builds' page answers that it can't check (lib/phone-permissions/index.ts reads VITE_DEVICE_BACKEND at each call)",
+    },
+    {
+      modules: [
+        "apps/www/src/lib/car-link/**",
+        "apps/www/src/components/settings/car-bluetooth.tsx",
+      ],
+      profiles: [MOBILE_PROFILE],
+      why: "Clock's car (#3907): the CarLink plugin's port, the choice of the car's Bluetooth in Settings › This phone, and its words. Only the Android app holds the plugin and the phone's Bluetooth",
     },
     {
       modules: ["apps/www/src/lib/home-web/index.ts"],
@@ -315,7 +332,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/season.ts",
         "apps/www/src/lib/clock/season-home.ts",
         "apps/www/src/lib/clock/sensed.ts",
+        "apps/www/src/lib/clock/sensed-car.ts",
         "apps/www/src/lib/clock/sensed-home.ts",
+        "apps/www/src/lib/clock/sensed-places.ts",
+        "apps/www/src/lib/clock/sensed-stretches.ts",
+        "apps/www/src/lib/clock/sensors.ts",
         "apps/www/src/lib/clock/sittings-asks.ts",
         "apps/www/src/lib/clock/sittings-held.ts",
         "apps/www/src/lib/clock/sittings-home.ts",

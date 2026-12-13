@@ -16,6 +16,7 @@ import { isContext } from "@/lib/clock/day-kind"
 import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
+import type { SensedStretch, Sensor } from "@/lib/clock/sensors"
 import type {
   CheckIn,
   PlanAnswer,
@@ -148,6 +149,32 @@ const ofKind =
     r.kind === kind
 
 /**
+ * The stretches `sensor` sensed its place in: the newest record of each
+ * `from` holds. One whose newest record has no end ended unheard (C2243):
+ * it holds to the latest end any record of it gave, the last known.
+ */
+function sensedOf(
+  records: ReadonlyArray<ClockRecord>,
+  sensor: Sensor
+): ReadonlyArray<SensedStretch> {
+  const of = records.filter(ofKind("mode")).filter((r) => r.body.via === sensor)
+  const known = new Map<number, number>()
+  for (const { body } of of)
+    if (body.until !== undefined)
+      known.set(
+        body.from,
+        Math.max(known.get(body.from) ?? body.from, body.until)
+      )
+  return [...newestBy(of, (r) => r.body.from).values()]
+    .map(({ body: { from, until } }): SensedStretch =>
+      until === undefined
+        ? { from, until: known.get(from) ?? from, unended: true }
+        : { from, until }
+    )
+    .sort((a, b) => a.from - b.from)
+}
+
+/**
  * What `records` hold, with `games`, the season as home last gave it
  * (`season-home`), and `recorded`, the practice the apps recorded
  * (`recordedOf`, CLK15).
@@ -230,14 +257,10 @@ export function fold(
               },
             ]
       }),
-      sensedHome: [
-        ...newestBy(
-          records.filter(ofKind("mode")).filter((r) => r.body.via === "link"),
-          (r) => r.body.from
-        ).values(),
-      ]
-        .map(({ body: { from, until } }) => ({ from, until: until ?? from }))
-        .sort((a, b) => a.from - b.from),
+      sensed: {
+        car: sensedOf(records, "bluetooth"),
+        home: sensedOf(records, "link"),
+      },
     },
     planOn: (day) => plans.get(day)?.plan ?? null,
     tunes: {

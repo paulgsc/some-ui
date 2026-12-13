@@ -175,6 +175,12 @@ export default defineConfig(
       },
     },
 
+    {
+      // MDX is a Node build step and never part of a browser bundle.
+      files: ["scripts/render-investigations.tsx"],
+      rules: { "deps/no-extraneous-dependencies": "off" },
+    },
+
     // LA16 (docs/learner-data-authority.md): what may send a reflection home. Both
     // blocks are allowlists, and restate base.config.ts's patterns, which a
     // block setting this rule would otherwise replace.

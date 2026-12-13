@@ -97,6 +97,7 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@mdx-js/mdx": "3.1.0",
     "@playwright/test": "1.65.1",
     "@some-ui/contract-harness": "workspace:*",
     "@some-ui/eslint-kit": "workspace:*",
@@ -104,6 +105,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "get-tsconfig": "catalog:",
     "oxc-parser": "catalog:",
+    "remark-gfm": "4.0.1",
     "typescript": "catalog:",
     "vite": "^8.4.1"
   }

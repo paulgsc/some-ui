@@ -13,10 +13,12 @@ import { assertNever, cn } from "@some-ui/core-utils"
 import { Clock } from "lucide-react"
 
 import type { Window } from "@/lib/clock/dial"
-import { awayFromHome, handOf } from "@/lib/clock/dial"
+import { handOf } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { around, hueOf, isTask, ringOf } from "@/lib/clock/modes"
+import type { SensedPlace } from "@/lib/clock/sensors"
+import { elsewhere } from "@/lib/clock/sensors"
 import type { Minute } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import {
@@ -53,7 +55,7 @@ const HUB =
 export const RingFace = ({
   under,
   marked,
-  homeNow,
+  placeNow,
   onTurn,
   onPick,
   onHub,
@@ -62,8 +64,8 @@ export const RingFace = ({
   size?: Size
   under: Mode | null
   marked: Mode
-  /** Home is sensed now: modes away from home are dimmed, and the hub refuses them. */
-  homeNow: boolean
+  /** The place sensed now: modes at another are dimmed, and the hub refuses them. */
+  placeNow: SensedPlace | null
   onTurn: (mode: Mode) => void
   /** A tap on a glyph (C2208); without it, a tap turns the ring to it. */
   onPick?: (mode: Mode) => void
@@ -133,7 +135,7 @@ export const RingFace = ({
               className={cn(
                 "absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform",
                 mode === marked && "bg-accent scale-110",
-                awayFromHome(mode, homeNow) && "opacity-30"
+                elsewhere(mode, placeNow) && "opacity-30"
               )}
               style={{ left: `${String(x)}%`, top: `${String(y)}%` }}
             >

@@ -8,7 +8,7 @@ const read = (state: PermissionsState = INITIAL): PermissionsState =>
 
 describe("Settings › Permissions' model", () => {
   it("lists exactly the rows the person can turn on", () => {
-    expect(SWITCHABLE).toEqual(["microphone", "notifications"])
+    expect(SWITCHABLE).toEqual(["microphone", "notifications", "nearby"])
   })
 
   it("reads, and drops an answer to an older read", () => {
@@ -44,6 +44,7 @@ describe("Settings › Permissions' model", () => {
     expect(failed.readings).toEqual({
       microphone: "unknown",
       notifications: "unknown",
+      nearby: "unknown",
     })
   })
 

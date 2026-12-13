@@ -117,6 +117,26 @@ function declarations(theme: LandingTheme): string {
   ].join(" ")
 }
 
+/** Only the standalone write-ups use these names; the shared page theme
+ * has its own meanings for card and muted. */
+export function investigationThemeCss(
+  themes: ReadonlyArray<LandingTheme>
+): string {
+  return (["light", "dark"] as const)
+    .map((mode) => {
+      const colours = themes.find(
+        (theme) => theme.id === DEVICE_THEMES[mode]
+      )?.colours
+      if (colours === undefined)
+        throw new Error(`the write-up needs a ${mode} theme`)
+      const rule = `.investigation-doc { color-scheme: ${mode}; --doc-bg: ${colours["--background"]}; --doc-fg: ${colours["--foreground"]}; --doc-surface: ${colours["--card"]}; --doc-code: ${colours["--muted"]}; --doc-accent: ${colours["--primary"]}; }`
+      return mode === "light"
+        ? rule
+        : `@media (prefers-color-scheme: dark) { ${rule} }`
+    })
+    .join("\n")
+}
+
 /** The radio that picks `id`, by its element id. */
 const pickId = (id: SessionThemeId | "device"): string => `theme-${id}`
 
@@ -134,6 +154,7 @@ export function themeCss(themes: ReadonlyArray<LandingTheme>): string {
   }
   return [
     `:root { ${declarations(of(DEVICE_THEMES.light))} }`,
+    `.comic-sheet { --comic-paper: ${of(DEVICE_THEMES.light).colours["--card"]}; --comic-ink: ${of(DEVICE_THEMES.light).colours["--foreground"]}; --comic-stage: ${of(DEVICE_THEMES.light).colours["--background"]}; }`,
     `@media (prefers-color-scheme: dark) { :root { ${declarations(of(DEVICE_THEMES.dark))} } }`,
     ...themes.map(
       (t) => `:root:has(#${pickId(t.id)}:checked) { ${declarations(t)} }`

@@ -6435,6 +6435,61 @@
       ]
     },
     {
+      "id": "car-sensing",
+      "name": "The phone senses the car",
+      "why": "While the paired Bluetooth device the owner chose (their car's radio adapter) is connected, Clock senses they are in the car (#3907, C2240, C2242): the phone turns its connects and disconnects into stretches, even with the app closed, and holds each until the app has kept it as a Clock record.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "receiver",
+          "name": "The manifest receiver Android wakes for the chosen device's connect and disconnect, and the stretches it holds (CarEdges). Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkReceiver.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarEdges.java"
+          ]
+        },
+        {
+          "id": "plugin",
+          "name": "The CarLink plugin: the paired devices, the choice, and each read with its look at the audio profiles. Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkPlugin.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLook.java"
+          ]
+        },
+        {
+          "id": "keeping",
+          "name": "The page reads what the phone holds, keeps each stretch as a Clock record, and lets the phone go of it only once kept. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/car-link",
+            "some-ui:apps/www/src/lib/clock/sensed-car.ts",
+            "some-ui:apps/www/src/lib/clock/sensed-stretches.ts"
+          ]
+        },
+        {
+          "id": "android-bluetooth",
+          "name": "Android's Bluetooth stack: the connection broadcasts, which it withholds from a force-stopped app, and the audio and call profiles. Android's.",
+          "owner": "foreign",
+          "on": "phone",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "A read, a choice or a let-go of the phone's stretches that fails or never answers is written to the phone's failure log, which How it's running shows; one that works leaves nothing.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/lib/failure-log"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "device-speech",
       "name": "The phone speaks",
       "why": "In the Android app every line read aloud comes from the phone's own text-to-speech engine, since the WebView has no working speechSynthesis (#1625).",
