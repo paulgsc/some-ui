@@ -1,7 +1,7 @@
 /**
  * Clock's dial (#3845), as the phone draws it, for `../clock-fit.spec.ts`:
- * open on the places, at 21:07 on a fixed day, with two windows kept since
- * the evening began (eating, then leisure) so the time face has arcs to
+ * Today's face, whose place opens the dial in place on the places (C2209),
+ * at 21:07 on a fixed day, with two windows kept since the evening began (eating, then leisure) so the time face has arcs to
  * draw and Keep this? has a stretch to name.
  *
  * And Today's Now face (`clock-now`), at the same minute, home sensed:
@@ -15,9 +15,8 @@
  * half an hour, twenty minutes before the day's first planned practice, so
  * the pill says which practice it pushes back.
  */
-import type { JSX } from "react"
-import { useTheme } from "@/providers/theme"
-import { nightOf } from "@some-ui/styles/theme"
+import type { ComponentProps, JSX } from "react"
+import { useState } from "react"
 
 import { slotsOf } from "@/lib/clock/cost"
 import { modeRecord, planRecord } from "@/lib/clock/day"
@@ -27,7 +26,6 @@ import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { DAY } from "@/lib/clock/types"
-import { DialSheet } from "@/components/clock/dial-sheet"
 import { NowView } from "@/components/clock/now"
 
 /** 21:07 on a Thursday. */
@@ -89,22 +87,31 @@ const STUCK = fold([
 ])
 const noop = (): void => undefined
 
-/** The dial in the page's theme's night, as Today draws it. */
+/** Today with the dial held here, as the route holds it in its history (C2209). */
+const Here = (
+  props: Omit<ComponentProps<typeof NowView>, "dialing" | "onDialing">
+): JSX.Element => {
+  const [dialing, setDialing] = useState(false)
+  return <NowView {...props} dialing={dialing} onDialing={setDialing} />
+}
+
+/** Today over the dial's evening: its spec opens the dial in place, from the header's place (C2209). */
 const Dial = (): JSX.Element => (
-  <DialSheet
-    night={nightOf(useTheme().resolved)}
-    open
+  <Here
     now={NOW}
     known={KNOWN}
     policy={CLOCK_POLICY}
-    onClose={noop}
-    onKept={noop}
+    homeNow
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
   />
 )
 
 /** Today's Now face. */
 const Now = (): JSX.Element => (
-  <NowView
+  <Here
     now={NOW}
     known={CLEANING}
     policy={CLOCK_POLICY}
@@ -138,7 +145,7 @@ const BEDTIME = fold(
 
 /** A routine on the Now face: its steps on the ring, the one under way against its target. */
 const Routine = (): JSX.Element => (
-  <NowView
+  <Here
     now={NOW}
     known={BEDTIME}
     policy={CLOCK_POLICY}
@@ -152,7 +159,7 @@ const Routine = (): JSX.Element => (
 
 /** The gap deck over the face, its moment come: the evening's gap before the cleaning, and the day's before it. */
 const Deck = (): JSX.Element => (
-  <NowView
+  <Here
     now={NOW}
     known={STUCK}
     policy={CLOCK_POLICY}
@@ -198,7 +205,7 @@ const COSTLY = fold(
 
 /** An overrun before planned practice: the pill says which practice it pushes back. */
 const Costly = (): JSX.Element => (
-  <NowView
+  <Here
     now={COSTLY_NOW}
     known={COSTLY}
     policy={CLOCK_POLICY}
@@ -212,7 +219,7 @@ const Costly = (): JSX.Element => (
 
 /** Nothing said, ten minutes into the day's first planned practice: the face shows Clock's guess to confirm (C2206). */
 const Guess = (): JSX.Element => (
-  <NowView
+  <Here
     now={FIRST + 10}
     known={fold([
       planRecord(PLAN, CLOCK_POLICY, {
