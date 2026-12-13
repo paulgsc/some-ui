@@ -95,11 +95,8 @@ export function portfolio(
         "aria-label",
         `${link.textContent}: ${title.textContent}`
       )
-      button.setAttribute(
-        "aria-label",
-        `Comic & abstract: ${title.textContent}`
-      )
-      button.textContent = "Comic & abstract"
+      button.setAttribute("aria-label", `Comic: ${title.textContent}`)
+      button.textContent = "Comic"
       heading.textContent = title.textContent
       comic.append(button)
       technical.append(link)

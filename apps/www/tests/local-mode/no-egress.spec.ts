@@ -510,7 +510,9 @@ test.describe("the Pages build", () => {
         "animation-name",
         "none"
       )
-      await expect(page.locator(".investigation-summary").first()).toBeVisible()
+      await expect(
+        page.locator(".investigation-subtitle").first()
+      ).toBeVisible()
       await expect(
         page.getByRole("navigation", { name: "Browse investigations" })
       ).toBeVisible()
@@ -558,7 +560,7 @@ test.describe("the Pages build", () => {
         `${app().origin}${BASE}investigations/page-filter/`
       )
       await expect(
-        page.locator(".portfolio-stage .investigation-summary:visible")
+        page.locator(".portfolio-stage .investigation-subtitle:visible")
       ).toHaveCount(1)
       const target = page
         .locator(".portfolio-stage .comic-target:visible")

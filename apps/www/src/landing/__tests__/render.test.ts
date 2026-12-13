@@ -787,7 +787,7 @@ describe("renderLanding", () => {
     expect(page.match(/class="comic-panel"/g)).toHaveLength(11)
     expect(page).not.toContain("Read the technical write-up")
     expect(page).toContain('aria-label="Browse investigations"')
-    expect(page).toContain("Comic &amp; abstract")
+    expect(page).toContain(">Comic</a>")
     expect(page).toContain(
       '<details class="comic-lens-toggle"><summary aria-label='
     )

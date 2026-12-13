@@ -655,7 +655,7 @@ const gapCard = (g: GapWords, media: LandingMedia): string => {
   const has = (key: string): boolean => media.get(key) != null
   return `<article id="investigation-${g.id}" class="card investigation-card" data-portfolio-item="investigations" data-investigation="${g.id}">
     <header><p class="kicker">Open investigation</p><h3>${e(g.title)}</h3><p class="investigation-status">${e(g.status)}</p></header>
-    <p id="${summaryId}" class="investigation-summary">${e(g.summary)}</p>
+    <p id="${summaryId}" class="investigation-subtitle">${e(g.summary)}</p>
     <ol class="investigation-comic" aria-describedby="${summaryId}">${g.panels.map((panel) => drawComicPanel(g.id, panel, has)).join("")}</ol>
   </article>`
 }
@@ -902,7 +902,7 @@ ${show(episodes, media, words.rowSample)}
           <li data-investigation-nav="${g.id}">
             <p>${e(g.title)}</p>
             <ul>
-              <li><a href="#investigation-${g.id}">Comic &amp; abstract</a></li>
+              <li><a href="#investigation-${g.id}">Comic</a></li>
               <li><a data-investigation-writeup href="${e(SITE_BASE + g.writeup)}">Technical write-up</a></li>
             </ul>
           </li>`

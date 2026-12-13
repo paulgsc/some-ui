@@ -312,7 +312,7 @@ export const LANDING_WORDS: LandingWords = {
         },
       ],
       summary:
-        "White backgrounds strain my eyes. Built-in dark themes help with that, but when I read a lot, bright white text on a dark background can still strain my eyes. I wrote Page Filter to soften both: a dark background with softer gray text. On GitHub it still slips in two ways. When GitHub swaps in new content, like the next issue or a pop-up card, that content flashes bright white for about a third of a second before it turns dark. And on a very long build log, the extension does so much work that the tab stops responding for seconds at a time. I've measured both, and the fix I'm working toward is a dark theme applied before anything is drawn, instead of one that reacts after.",
+        "I soften bright text as well as backgrounds. On GitHub, Page Filter can still flash white or stall on long logs.",
       status: "Open. Measured on GitHub; the fix is in progress.",
       writeup: "investigations/page-filter/",
     },
@@ -384,7 +384,7 @@ export const LANDING_WORDS: LandingWords = {
         },
       ],
       summary:
-        "My home server is one small computer with four processor cores. It runs the apps I use every day, and it also renders the videos I publish, which can take hours. I've set it up so my apps come first and the video waits, and I'm measuring whether that holds: who actually waits when the machine is busy, and whether the box is too slow or my code is. So far the answer is mostly the code, and I'm fixing that before I buy any hardware.",
+        "I put my apps ahead of video rendering. Now I’m measuring whether they stay responsive on four cores.",
       status:
         "Open. Policy in place; the measurement on the real machine is next.",
       writeup: "investigations/cores/",
