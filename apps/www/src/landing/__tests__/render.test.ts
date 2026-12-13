@@ -729,12 +729,21 @@ describe("renderLanding", () => {
       )?.[0] ?? ""
     expect(comicMotion).toContain(".comic-reveal[open] .comic-flash-frame")
     expect(comicMotion).toContain("comic-flash 0.72s step-end 1")
+    const investigationMotion =
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.portfolio-stage \.investigation-disclosure::details-content[\s\S]*?\n {8}\}/.exec(
+        outside
+      )?.[0] ?? ""
+    expect(investigationMotion).toContain("transform: translateY(4px)")
+    expect(investigationMotion).toContain(
+      "content-visibility 220ms allow-discrete"
+    )
     const keyframes = /@keyframes [a-z-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g
     const rules = outside
       .replace(deck, "")
       .replace(motion, "")
       .replace(cubeMotion, "")
       .replace(comicMotion, "")
+      .replace(investigationMotion, "")
       .replace(stopTransitions, "")
       .replace(keyframes, "")
     expect(outside.match(keyframes)?.length).toBeGreaterThan(0)
