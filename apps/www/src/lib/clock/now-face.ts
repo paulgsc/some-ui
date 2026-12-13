@@ -31,14 +31,16 @@ import {
   routineOf,
   taskOfPractice,
 } from "@/lib/clock/modes"
-import type { Observed, World } from "@/lib/clock/observed"
+import type { Observed, Said, World } from "@/lib/clock/observed"
 import {
   agrees,
   checkInEnd,
   factRun,
+  holdsIn,
   liveFacts,
   liveNow,
   observed,
+  saidBefore,
 } from "@/lib/clock/observed"
 import { sessionsOn } from "@/lib/clock/reckon"
 import type { Cell, CheckIn, Minute, StepMark } from "@/lib/clock/types"
@@ -95,6 +97,8 @@ type Step = {
   readonly from: Minute
   readonly until: Minute
   readonly target: number | null
+  /** Still to do, and one the owner asked to have pointed out (C2205). */
+  readonly pointed?: true
 }
 
 /** The run of a routine under way: its steps in their order, each done, under way or ahead. */
@@ -237,13 +241,6 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
   }
 }
 
-/** When something was said: the minute, and the order within it. */
-type Said = { readonly recordedAt: Minute; readonly seq: number }
-
-/** Whether `a` was said before `b`: by minute, then by order within it, as `observed` orders them. */
-const saidBefore = (a: Said, b: Said): boolean =>
-  a.recordedAt !== b.recordedAt ? a.recordedAt < b.recordedAt : a.seq < b.seq
-
 /** A step's length on the ring when it has no target. */
 const STEP_SHOWN = 10
 
@@ -274,17 +271,8 @@ function runOf(
   // Ticked while this step is under way: a window said with its end (C2186).
   // A saying a later one took over in full (the dial's "takes the
   // overlap") is no longer what happened there, so it ticks nothing.
-  const holds = (c: CheckIn, until: Minute): boolean => {
-    // Its first minute, then the plan's grid after it: a window off the
-    // grid, or shorter than a step, is still read where it begins.
-    const minutes = [c.from]
-    for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < until; m += STEP)
-      minutes.push(m)
-    return minutes.some((m) => {
-      const o = observed(m, world, factAt)
-      return o?.src === "said" && o.checkIn === c
-    })
-  }
+  const holds = (c: CheckIn, until: Minute): boolean =>
+    holdsIn(c, until, world, factAt)
   for (const c of ofRing)
     if (
       c.mode !== live.task &&
@@ -378,7 +366,13 @@ function runOf(
         target,
       }
     const slot = placed.get(m) ?? { from: cursor, until: cursor }
-    return { task: m, state: "ahead", ...slot, target }
+    return {
+      task: m,
+      state: "ahead",
+      ...slot,
+      target,
+      ...(world.policy.reminders.includes(m) ? { pointed: true as const } : {}),
+    }
   })
   return { routine, start, steps }
 }

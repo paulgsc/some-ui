@@ -42,11 +42,13 @@ import {
   keepRestore,
   keepShift,
 } from "@/lib/clock/keeping"
+import type { Task } from "@/lib/clock/modes"
 import { TASKS } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { TuneProposal } from "@/lib/clock/propose"
 import { learned } from "@/lib/clock/propose"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
+import { leftUndone, remindOf } from "@/lib/clock/remind"
 import { dateOf, timeOf } from "@/lib/clock/time"
 import { TUNED } from "@/lib/clock/tune"
 import type {
@@ -55,6 +57,7 @@ import type {
   Facts,
   Minute,
   PlanAnswer,
+  RemindProposal,
   Shift,
   SplitProposal,
   Tune,
@@ -437,6 +440,34 @@ const SplitAsked = ({
   )
 }
 
+/** A step Clock proposes to point out (C2205), with Point it out and Not now. */
+const RemindAsked = ({
+  proposal,
+  onAnswer,
+}: {
+  proposal: RemindProposal
+  onAnswer: (decision: PlanAnswer["decision"]) => void
+}): JSX.Element => (
+  <div className="bg-muted space-y-2 rounded-xl p-3">
+    <p className="text-sm">{W.facts.remind(proposal)}</p>
+    <div className="flex gap-2">
+      <Button
+        className="h-11 min-w-0 flex-1"
+        onClick={() => onAnswer("accepted")}
+      >
+        {W.facts.pointOut}
+      </Button>
+      <Button
+        variant="outline"
+        className="h-11"
+        onClick={() => onAnswer("declined")}
+      >
+        {W.facts.notNow}
+      </Button>
+    </div>
+  </div>
+)
+
 /** One of Facts' sheets, or none. */
 type Open =
   | { readonly k: "shift"; readonly giving: Giving }
@@ -465,6 +496,43 @@ export const ClockFacts = (): JSX.Element => {
       return split === null ? [] : [split]
     })
   }, [known, policy, now])
+  // Read from the runs before today, as splits are: a reminder holds all day.
+  const reminds = useMemo(() => {
+    const world = {
+      facts: known.facts,
+      happened: known.happened,
+      policy,
+      now,
+    }
+    return TASKS.flatMap((task) => {
+      const remind = remindOf(task, world, known.answers)
+      return remind === null ? [] : [remind]
+    })
+  }, [known, policy, now])
+  /** Stops pointing out a step: the owner's later answer, declined, with what Clock counts now. */
+  const stopRemind = (task: Task): void => {
+    const counted = leftUndone(task, {
+      facts: known.facts,
+      happened: known.happened,
+      policy,
+      now,
+    }) ?? { of: "remind" as const, task, missed: 0, ofRuns: 0 }
+    setSaid(
+      sayKept(keepAnswerTo(counted, "declined"), W.facts.remindStopped(task))
+    )
+  }
+  const answerRemind = (
+    p: RemindProposal,
+    decision: PlanAnswer["decision"]
+  ): void =>
+    setSaid(
+      sayKept(
+        keepAnswerTo(p, decision),
+        decision === "accepted"
+          ? W.facts.remindAccepted(p)
+          : W.facts.remindDeclined(p, policy.usual.days / 7)
+      )
+    )
   const answerSplit = (
     p: SplitProposal,
     minutes: number,
@@ -672,6 +740,39 @@ export const ClockFacts = (): JSX.Element => {
             proposal={p}
             initialMinutes={p.minutes}
             onAnswer={(minutes, decision) => answerSplit(p, minutes, decision)}
+          />
+        ))}
+      </Section>
+      <Section title={W.facts.reminders}>
+        <p className="text-muted-foreground text-sm">
+          {W.facts.remindersAbout}
+        </p>
+        {policy.reminders.length === 0 && reminds.length === 0 && (
+          <p className="text-sm">{W.facts.noReminders}</p>
+        )}
+        {policy.reminders.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {policy.reminders.map((task) => (
+              <li key={task} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1">{W.facts.reminder(task)}</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-11 shrink-0"
+                  aria-label={W.facts.stopPointing(task)}
+                  onClick={() => stopRemind(task)}
+                >
+                  {W.facts.stop}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {reminds.map((p) => (
+          <RemindAsked
+            key={p.task}
+            proposal={p}
+            onAnswer={(decision) => answerRemind(p, decision)}
           />
         ))}
       </Section>

@@ -377,3 +377,87 @@ describe("CLX4: Facts asks whether a kind of day is its own case, the owner nami
     expect(within(cases()).queryByText(/Make that its own case/)).toBeNull()
   })
 })
+
+describe("CLR8: Facts asks to point out a step often left undone, and keeps the answer (C2205)", () => {
+  /** Six nights getting ready for bed: a bath each night, teeth on every other. */
+  const seed = (): void => {
+    const today = dayOf(minuteOf(new Date()))
+    let seq = 0
+    for (let i = 6; i >= 1; i--) {
+      const day = today - i
+      const steps =
+        i % 2 === 0
+          ? (["home/sleep/prepare/teeth", "home/sleep/prepare/bathe"] as const)
+          : (["home/sleep/prepare/bathe"] as const)
+      steps.forEach((path, k) => {
+        const from = day * DAY + 22 * 60 + 6 * k
+        seq++
+        const record: ClockRecord = {
+          id: `r${String(day)}-${String(k)}`,
+          kind: "mode",
+          day,
+          recordedAt: new Date(Date.UTC(2026, 0, 1, 0, 2, seq)).toISOString(),
+          body: {
+            path,
+            from,
+            until: from + 5,
+            via: "dial",
+            recordedAt: from + 5,
+            seq,
+          },
+        }
+        expect(M.keepClockRecord(record)).toBe("kept")
+      })
+    }
+  }
+
+  const reminders = (): HTMLElement =>
+    screen.getByRole("region", { name: W.facts.reminders })
+
+  it("with nothing to tell, says no step is often left undone", async () => {
+    await mount()
+    expect(within(reminders()).getByText(W.facts.noReminders)).toBeTruthy()
+  })
+
+  it("asks, and pointing it out keeps the answer and lists the step, until it is stopped", async () => {
+    seed()
+    await mount()
+    const p = {
+      of: "remind",
+      task: "home/sleep/prepare/teeth",
+      missed: 3,
+      ofRuns: 6,
+    } as const
+    // Teeth on half the nights; the clothes and the bed on none, asked too.
+    const asked = within(reminders()).getByText(W.facts.remind(p))
+    const card = asked.parentElement
+    if (card === null) throw new Error("the proposal has its card")
+    fireEvent.click(
+      within(card).getByRole("button", { name: W.facts.pointOut })
+    )
+    expect(M.clockRecords().at(-1)).toMatchObject({
+      kind: "answer",
+      body: {
+        of: "remind",
+        path: "home/sleep/prepare/teeth",
+        missed: 3,
+        ofRuns: 6,
+        decision: "accepted",
+      },
+    })
+    expect(screen.getByText(W.facts.remindAccepted(p))).toBeTruthy()
+    expect(within(reminders()).getByText(W.facts.reminder(p.task))).toBeTruthy()
+    // And stopped again: the owner's later answer, declined.
+    fireEvent.click(
+      within(reminders()).getByRole("button", {
+        name: W.facts.stopPointing(p.task),
+      })
+    )
+    expect(M.clockRecords().at(-1)).toMatchObject({
+      kind: "answer",
+      body: { of: "remind", path: p.task, decision: "declined" },
+    })
+    expect(screen.getByText(W.facts.remindStopped(p.task))).toBeTruthy()
+    expect(within(reminders()).queryByText(W.facts.reminder(p.task))).toBeNull()
+  })
+})

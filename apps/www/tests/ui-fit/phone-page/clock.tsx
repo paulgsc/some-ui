@@ -143,12 +143,12 @@ const BEDTIME = fold(
   )
 )
 
-/** A routine on the Now face: its steps on the ring, the one under way against its target. */
+/** A routine on the Now face: its steps on the ring, the one under way against its target, one pointed out (C2205). */
 const Routine = (): JSX.Element => (
   <Here
     now={NOW}
     known={BEDTIME}
-    policy={CLOCK_POLICY}
+    policy={{ ...CLOCK_POLICY, reminders: ["home/sleep/prepare/clothes"] }}
     homeNow
     deckIsDue={false}
     onDeckShown={noop}

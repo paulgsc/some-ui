@@ -13,7 +13,7 @@
 import type { JSX } from "react"
 import { cn } from "@some-ui/core-utils"
 import { Button } from "@some-ui/shared"
-import { Check, CircleDashed, X } from "lucide-react"
+import { BellRing, Check, CircleDashed, X } from "lucide-react"
 
 import type { Task } from "@/lib/clock/modes"
 import { hueOf } from "@/lib/clock/modes"
@@ -416,7 +416,9 @@ export const NowDial = ({
           const mark = cn(
             "bg-background absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border",
             st.state === "ahead" && "border-dashed",
-            st.state === "live" && "border-2"
+            st.state === "live" && "border-2",
+            // Pointed out (C2205): a solid, heavier ring in the routine's own yellow.
+            st.pointed === true && "border-mode-yellow border-2 border-solid"
           )
           const style = over(markAngles[i] ?? 0, R)
           const glyph = (
@@ -430,12 +432,20 @@ export const NowDial = ({
             <button
               key={st.task}
               type="button"
-              aria-label={W.tick(CLOCK_WORDS.dial.mode(st.task))}
+              aria-label={(st.pointed === true ? W.tickPointed : W.tick)(
+                CLOCK_WORDS.dial.mode(st.task)
+              )}
               onClick={() => onStep(st.task)}
               className={mark}
               style={style}
             >
               {glyph}
+              {st.pointed === true && (
+                <BellRing
+                  aria-hidden
+                  className="bg-mode-yellow text-background absolute top-0 right-0 size-4 rounded-full p-0.5"
+                />
+              )}
             </button>
           ) : (
             <span

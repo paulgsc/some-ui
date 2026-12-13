@@ -211,8 +211,14 @@ export function spanEnd(c: CheckIn, world: World): Minute {
   return vouched === null ? cap : Math.max(cap, vouched)
 }
 
-const later = (a: CheckIn, b: CheckIn): boolean =>
-  a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.seq > b.seq
+/** When something was said: the minute, and the order within it. */
+export type Said = { readonly recordedAt: Minute; readonly seq: number }
+
+/** Whether `a` was said before `b`: by minute, then by order within it. */
+export const saidBefore = (a: Said, b: Said): boolean =>
+  a.recordedAt !== b.recordedAt ? a.recordedAt < b.recordedAt : a.seq < b.seq
+
+const later = (a: CheckIn, b: CheckIn): boolean => saidBefore(b, a)
 
 // The recorded session at `m`. Before now, any that covers it: a sitting
 // covers the minute it was last left. At now, only one reported while still
@@ -295,6 +301,27 @@ export function observed(
     if (recalled !== null) return { src: "said", checkIn: recalled }
   }
   return recordedOrLive(m, world, factAt)
+}
+
+/**
+ * Whether `c` is what happened anywhere from its start to `until`: a saying
+ * a later one took over in full (the dial's "takes the overlap") is no
+ * longer what happened there. Read at its first minute, then on the plan's
+ * grid, so a window off the grid or shorter than a step is still read.
+ */
+export function holdsIn(
+  c: CheckIn,
+  until: Minute,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): boolean {
+  const minutes = [c.from]
+  for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < until; m += STEP)
+    minutes.push(m)
+  return minutes.some((m) => {
+    const o = observed(m, world, factAt)
+    return o?.src === "said" && o.checkIn === c
+  })
 }
 
 /**

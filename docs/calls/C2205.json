@@ -1,0 +1,24 @@
+{
+  "id": "C2205",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/remind.ts",
+    "some-ui:apps/www/src/lib/clock/now-face.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts",
+    "some-ui:apps/www/src/components/clock/now-face.tsx",
+    "some-ui:apps/www/src/components/clock/facts.tsx"
+  ],
+  "chose": "A routine step left undone on 3 or more of its routine's last 6 runs is proposed on Facts, in the prototype's words: \"Brush teeth was left undone on 3 of the last 6 times you started getting ready for bed. Point it out on the dial each time?\" A run, read back, is the routine's steps dialled within the policy's gap of where the one before ended (as the Now face reads one), read whole across midnight; a step is done in it when dialled or marked done there. Only runs started before today are read.\n\nAccepted, the step is a reminder in the policy (`policyOf`). While it is still to do in a run, the Now face draws its mark with a solid yellow ring and a bell, and names it \"often left undone\". Nothing is sent: no notification and no new process. Declined, it isn't asked again for the 4 weeks Clock reads. A step never used at all (left undone every run) is asked about too, and a decline quiets it. Policy version 10.",
+  "options": [
+    "point it out on the dial as the run starts, from Facts (the prototype)",
+    "a notification at a set time through study-nudge, one per acceptance",
+    "point it out without asking"
+  ],
+  "gray": "How often a step must be left undone before Clock asks, and how a step is pointed out, are things the owner sees. The coordinator chose the dial over a notification on 2026-12-12, from the v8.5 prototype the owner agreed. The thresholds and the mark's look are the session's.",
+  "undo": "Stop proposing reminders (`remindOf`) and drop `pointed` from the face. Kept answers stay kept.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}
