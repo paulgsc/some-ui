@@ -13,8 +13,8 @@ import { registerPlugin } from "@capacitor/core"
 /** A paired device: its Bluetooth address, and the name the phone shows. */
 export type NativeDevice = { id: string; name: string }
 
-/** A stretch the chosen device was connected, in epoch ms. */
-export type NativeStretch = { from: number; until: number }
+/** A stretch the chosen device was connected, in epoch ms; `unknown` when its end went unheard (`until` then when the phone found it so). */
+export type NativeStretch = { from: number; until: number; unknown: boolean }
 
 type CarLinkPlugin = {
   /** Asks for Bluetooth's "nearby devices" permission first, when it isn't granted. */

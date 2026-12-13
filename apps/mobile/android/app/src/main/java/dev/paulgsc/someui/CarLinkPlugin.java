@@ -43,10 +43,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   it knew, so nothing is heard or stored. The app reads the queue first.
  *   Choosing the same device again changes nothing.
  * - read: the stretches ended since the last drain, and since when the
- *   one under way is open, or null. One opened before the phone restarted
- *   is dropped. For an audio device, its audio and call profiles are asked
- *   whether it is connected now: not connected (past a grace for them to
- *   come up) ends what is open unheard, connected opens one now.
+ *   one under way is open, or null. One opened before the phone restarted,
+ *   or with "Nearby devices" taken back, ends with its end unknown. For an
+ *   audio device, its audio and call profiles are asked whether it is
+ *   connected now: both saying not (past a grace for them to come up) ends
+ *   what is open unknown; one saying connected opens one now.
  * - drained: drops the stretches ended at or before `through`, once the
  *   app kept them.
  * - "edge": sent while the app runs, whenever the receiver changes one.
@@ -239,7 +240,7 @@ public class CarLinkPlugin extends Plugin {
             // back (Android then sends no disconnect): it may have ended unheard.
             boolean unheard = !mayConnect() || prefs.getInt(KEY_OPEN_BOOT, -2) != bootCount(getContext());
             if (held.open >= 0 && unheard) {
-                held = new CarEdges.Held(-1, held.ended);
+                held = CarEdges.unheard(held, System.currentTimeMillis());
                 hold(prefs, held, -1);
             }
             read = held;
@@ -265,7 +266,7 @@ public class CarLinkPlugin extends Plugin {
                     if (said == Said.CONNECTED && read.open < 0 && !afterOff) {
                         looked = new CarEdges.Held(now, read.ended);
                     } else if (said == Said.NOT_CONNECTED && read.open >= 0 && now - read.open > PROFILE_GRACE_MS) {
-                        looked = new CarEdges.Held(-1, read.ended);
+                        looked = CarEdges.unheard(read, now);
                     }
                     if (looked != read) hold(prefs, looked, bootCount(getContext()));
                 }
@@ -277,7 +278,7 @@ public class CarLinkPlugin extends Plugin {
     private static JSObject answer(CarEdges.Held held) {
         JSArray ended = new JSArray();
         for (CarEdges.Stretch s : CarEdges.parse(held.ended)) {
-            ended.put(new JSObject().put("from", s.from).put("until", s.until));
+            ended.put(new JSObject().put("from", s.from).put("until", s.until).put("unknown", s.unknown));
         }
         return new JSObject().put("ended", ended).put("open", held.open < 0 ? JSObject.NULL : held.open);
     }

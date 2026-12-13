@@ -31,7 +31,9 @@ function current(): Sensing {
 function dispatch(event: SensingEvent): void {
   const { sensing: next, keep } = stepSensed(current(), event)
   if (keep !== null)
-    keepClockRecord(sensedRecord("link", keep, clockRecords(), stampNow()))
+    keepClockRecord(
+      sensedRecord({ sensor: "link", span: keep }, clockRecords(), stampNow())
+    )
   if (next !== sensing) {
     sensing = next
     listeners.notify()

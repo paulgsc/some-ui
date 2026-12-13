@@ -17,7 +17,11 @@ import type { CarRead } from "@/lib/car-link"
 import { drainCar, readCar, watchCar } from "@/lib/car-link"
 import { sensedRecord } from "@/lib/clock/day"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
-import type { StretchRead, StretchSensing } from "@/lib/clock/sensed-stretches"
+import type {
+  Owed,
+  StretchRead,
+  StretchSensing,
+} from "@/lib/clock/sensed-stretches"
 import {
   drainThrough,
   keptTo,
@@ -27,7 +31,7 @@ import {
 } from "@/lib/clock/sensed-stretches"
 import { stampNow } from "@/lib/clock/stamp"
 import { minuteOf } from "@/lib/clock/time"
-import type { Minute, Span } from "@/lib/clock/types"
+import type { Minute } from "@/lib/clock/types"
 
 const listeners = createListeners()
 let sensing: StretchSensing = STRETCHES_START
@@ -40,17 +44,17 @@ function become(next: StretchSensing): void {
   listeners.notify()
 }
 
-/** Keeps `span` as the car's; whether it was kept. */
-const keep = (span: Span): boolean =>
+/** Keeps `span` as the car's, with no end when it ended unheard; whether it was kept. */
+const keep = (span: Owed): boolean =>
   keepClockRecord(
-    sensedRecord("bluetooth", span, clockRecords(), stampNow())
+    sensedRecord({ sensor: "bluetooth", span }, clockRecords(), stampNow())
   ) === "kept"
 
 /** The phone's read in minutes. */
 export const minutesOf = (read: CarRead): StretchRead => ({
   ended: read.ended.map((e) => ({
     from: minute(e.from),
-    until: minute(e.until),
+    until: e.unknown ? null : minute(e.until),
   })),
   open: read.open === null ? null : minute(read.open),
 })

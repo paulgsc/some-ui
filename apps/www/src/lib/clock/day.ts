@@ -19,7 +19,6 @@ import type { ClockPolicy } from "@/lib/clock/policy"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { runsOf } from "@/lib/clock/record"
-import type { Sensor } from "@/lib/clock/sensors"
 import { SENSORS } from "@/lib/clock/sensors"
 import type {
   Day,
@@ -218,28 +217,45 @@ export function answerRecord(
   }
 }
 
-/** A stretch `sensor` sensed its place in (C2133, C2240), as kept: the newest record of its `from` holds. */
+/** A stretch a sensor sensed its place in, as kept: one that can end unheard may leave its end out (C2243). */
+type SensedKept =
+  | { readonly sensor: "link"; readonly span: Span }
+  | {
+      readonly sensor: "bluetooth"
+      readonly span: { readonly from: Minute; readonly until?: Minute }
+    }
+
+/** A stretch a sensor sensed its place in (C2133, C2240), as kept: the newest record of its `from` holds. With no `until`, it ended unheard (C2243). */
 export function sensedRecord(
-  sensor: Sensor,
-  span: Span,
+  sensed: SensedKept,
   records: ReadonlyArray<ClockRecord>,
   stamp: Stamp
 ): ClockRecord {
-  const common = {
-    from: span.from,
-    until: span.until,
-    recordedAt: stamp.now,
-    seq: nextSeq(records),
-  }
+  const meta = { recordedAt: stamp.now, seq: nextSeq(records) }
+  const { span } = sensed
   return {
     id: stamp.id,
     kind: "mode",
     day: dayOf(span.from),
     recordedAt: stamp.at,
     body:
-      sensor === "link"
-        ? { ...common, path: SENSORS.link, via: sensor }
-        : { ...common, path: SENSORS.bluetooth, via: sensor },
+      sensed.sensor === "link"
+        ? {
+            path: SENSORS.link,
+            via: "link",
+            from: span.from,
+            until: sensed.span.until,
+            ...meta,
+          }
+        : {
+            path: SENSORS.bluetooth,
+            via: "bluetooth",
+            from: span.from,
+            ...(sensed.span.until === undefined
+              ? {}
+              : { until: sensed.span.until }),
+            ...meta,
+          },
   }
 }
 

@@ -49,7 +49,7 @@ public class CarLinkReceiver extends BroadcastReceiver {
             // Opened before the phone restarted: it ended unheard, so this
             // disconnect is not its end.
             if (held.open >= 0 && prefs.getInt(CarLinkPlugin.KEY_OPEN_BOOT, -2) != boot) {
-                held = new CarEdges.Held(-1, held.ended);
+                held = CarEdges.unheard(held, at);
             }
             CarEdges.Held next = on ? CarEdges.connect(held, at) : CarEdges.disconnect(held, at);
             CarLinkPlugin.hold(prefs, next, on ? boot : -1);

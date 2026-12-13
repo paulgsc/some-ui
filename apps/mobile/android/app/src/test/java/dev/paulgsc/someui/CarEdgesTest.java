@@ -38,13 +38,39 @@ public class CarEdgesTest {
     }
 
     @Test
-    public void aMissedDisconnectDropsTheOpenStretchRatherThanBridgeTheGap() {
+    public void aMissedDisconnectEndsTheOpenStretchUnknownRatherThanBridgeTheGap() {
         CarEdges.Held held = CarEdges.connect(CarEdges.connect(NONE, 1000L), 9000L);
         assertEquals(9000L, held.open);
         held = CarEdges.disconnect(held, 9500L);
         List<CarEdges.Stretch> ended = CarEdges.parse(held.ended);
+        assertEquals(2, ended.size());
+        assertEquals(1000L, ended.get(0).from);
+        assertTrue(ended.get(0).unknown);
+        assertEquals(9000L, ended.get(1).from);
+        assertEquals(9500L, ended.get(1).until);
+        assertFalse(ended.get(1).unknown);
+    }
+
+    @Test
+    public void aStretchThePhoneCantVouchForEndsUnknownAndIsNeverDropped() {
+        CarEdges.Held held = CarEdges.unheard(CarEdges.connect(NONE, 1000L), 7000L);
+        assertEquals(-1L, held.open);
+        List<CarEdges.Stretch> ended = CarEdges.parse(held.ended);
         assertEquals(1, ended.size());
-        assertEquals(9000L, ended.get(0).from);
+        assertEquals(1000L, ended.get(0).from);
+        assertEquals(7000L, ended.get(0).until);
+        assertTrue(ended.get(0).unknown);
+        // Nothing open: nothing to end.
+        assertEquals("", CarEdges.unheard(NONE, 7000L).ended);
+    }
+
+    @Test
+    public void anUnknownEndSurvivesADrainOfWhatCameBefore() {
+        CarEdges.Held held = CarEdges.disconnect(CarEdges.connect(NONE, 1000L), 2000L);
+        held = CarEdges.unheard(CarEdges.connect(held, 3000L), 8000L);
+        List<CarEdges.Stretch> left = CarEdges.parse(CarEdges.dropThrough(held.ended, 2000L));
+        assertEquals(1, left.size());
+        assertTrue(left.get(0).unknown);
     }
 
     @Test
@@ -64,7 +90,7 @@ public class CarEdgesTest {
 
     @Test
     public void skipsALineThatIsNoStretch() {
-        assertEquals(1, CarEdges.parse("garbage\n1 5000\n9 7\n1 x").size());
+        assertEquals(2, CarEdges.parse("garbage\n1 5000\n9 7\n1 x\n3 9 ?\n3 9 !").size());
         assertEquals(0, CarEdges.parse(null).size());
     }
 }

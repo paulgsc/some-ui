@@ -34,8 +34,12 @@ function native(): Promise<typeof NativeModule> {
 /** A paired device as the owner sees it. */
 export type CarDevice = { readonly id: string; readonly name: string }
 
-/** A stretch the chosen device was connected, in epoch ms. */
-type CarStretch = { readonly from: number; readonly until: number }
+/** A stretch the chosen device was connected, in epoch ms; `unknown` when its end went unheard (`until` then when the phone found it so). */
+type CarStretch = {
+  readonly from: number
+  readonly until: number
+  readonly unknown: boolean
+}
 
 /** What the phone holds: the stretches ended since the last drain, and since when one is open (null: none). */
 export type CarRead = {

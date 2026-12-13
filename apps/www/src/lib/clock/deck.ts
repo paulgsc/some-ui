@@ -7,6 +7,10 @@
  * - `stuck`: a check-in said live that nothing ended, so it ran to its cap
  *   ("Driving since 3:30 PM, 4 h. Really?"). The cap is the only trigger
  *   until there are per-context expectations (owner's ruling, 2026-12-12).
+ * - `unended`: a place sensed whose end went unheard (the car's Bluetooth
+ *   lost track of the disconnect): when did they leave? Asked on the stuck
+ *   card's time face, from the last minute it was known to hold (the
+ *   owner's ruling, C2243).
  *
  * A reader, not a record: a card leaves the deck once what is kept answers
  * it, a span said afterwards or a "Don't remember", which is the existing
@@ -17,7 +21,7 @@ import { taskOfCell } from "@/lib/clock/blocks"
 import { fillLines } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
-import { taskOfPractice } from "@/lib/clock/modes"
+import { isTask, taskOfPractice } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import {
   capEnd,
@@ -27,6 +31,8 @@ import {
   observed,
   vouchedUntil,
 } from "@/lib/clock/observed"
+import type { SensedPlace } from "@/lib/clock/sensors"
+import { SENSED_PLACES } from "@/lib/clock/sensors"
 import type { CheckIn, Day, Minute, Span } from "@/lib/clock/types"
 import { DAY, dayOf, STEP } from "@/lib/clock/types"
 import { usualOf } from "@/lib/clock/usual"
@@ -48,6 +54,19 @@ export type Card =
       /** What it was said as, as a task, or null for a kind said before the dial. */
       readonly task: Task | null
       /** Where the time face's hand starts for its real end: where it ran into a fact of another kind, else its usual length in, inside the stretch. */
+      readonly endGuess: Minute
+    }
+  | {
+      readonly kind: "unended"
+      readonly place: SensedPlace
+      /** The place as a task, which an answer says. */
+      readonly task: Task
+      readonly from: Minute
+      /** The last minute it was known to hold. */
+      readonly known: Minute
+      /** The latest it can have ended: the place's next stretch, now, or the cap. */
+      readonly until: Minute
+      /** Where the hand starts: just past the last known. */
       readonly endGuess: Minute
     }
 
@@ -161,6 +180,43 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
 }
 
 /**
+ * Unended cards since `since`: each sensed stretch whose end went unheard
+ * (C2243), at a place that is a task, with room past its last known minute,
+ * and that nothing said answers yet (a span said that runs past it).
+ */
+function unendedOf(world: World, since: Minute): ReadonlyArray<Card> {
+  const out: Array<Card> = []
+  for (const place of SENSED_PLACES) {
+    if (!isTask(place)) continue
+    const spans = world.happened.sensed[place]
+    spans.forEach((s, i) => {
+      if (s.unended !== true || s.from < since) return
+      const next = spans[i + 1]?.from ?? Number.POSITIVE_INFINITY
+      const until = Math.min(
+        world.now,
+        next,
+        s.from + world.policy.checkInCap.other
+      )
+      if (until <= s.until + STEP) return
+      const said = world.happened.checkIns.some(
+        (c) => c.until !== undefined && c.from <= s.until && c.until > s.until
+      )
+      if (said) return
+      out.push({
+        kind: "unended",
+        place,
+        task: place,
+        from: s.from,
+        known: s.until,
+        until,
+        endGuess: Math.min(until, s.until + STEP),
+      })
+    })
+  }
+  return out
+}
+
+/**
  * The deck: the cards of `views` (the days it asks about, each with its
  * plan), check-ins run to their cap first, then the newest first, at most
  * the policy's many.
@@ -169,9 +225,13 @@ export function deckOf(views: ReadonlyArray<DayView>): ReadonlyArray<Card> {
   const world = views.at(0)?.world
   if (world === undefined) return []
   const first = Math.min(...views.map((v) => v.day))
-  const cards = [...views.flatMap(unsaidOf), ...stuckOf(world, first * DAY)]
-  // A check-in run to its cap first: it is still counting until answered.
-  const rank = (c: Card): number => (c.kind === "stuck" ? 0 : 1)
+  const cards = [
+    ...views.flatMap(unsaidOf),
+    ...stuckOf(world, first * DAY),
+    ...unendedOf(world, first * DAY),
+  ]
+  // A check-in run to its cap, or a place left unheard, first: still open until answered.
+  const rank = (c: Card): number => (c.kind === "unsaid" ? 1 : 0)
   return cards
     .sort((a, b) => rank(a) - rank(b) || b.from - a.from)
     .slice(0, world.policy.deck.most)

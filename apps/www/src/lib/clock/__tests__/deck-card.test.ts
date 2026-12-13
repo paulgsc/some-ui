@@ -142,3 +142,50 @@ describe("CLD7: a stuck card asks when it really ended, then what came after", (
     })
   })
 })
+
+describe("CLD10: an unended card asks when they left, from the last known minute (C2243)", () => {
+  const unended: Card = {
+    kind: "unended",
+    place: "car",
+    task: "car",
+    from: at(D, 17, 40),
+    known: at(D, 18, 10),
+    until: at(D, 21, 40),
+    endGuess: at(D, 18, 15),
+  }
+
+  it("opens on the time face just past the last known, and says the car from its start to the hand", () => {
+    expect(cardStart(unended)).toEqual({ at: "end", hand: unended.endGuess })
+    expect(
+      run(unended, [
+        { type: "drag", minutes: 45 },
+        { type: "settle" },
+        { type: "hub" },
+      ]).answer
+    ).toEqual({
+      case: "task",
+      task: "car",
+      from: unended.from,
+      until: at(D, 19),
+    })
+  })
+
+  it("never turns the hand to before the last known minute, nor past its end", () => {
+    expect(run(unended, [{ type: "drag", minutes: -600 }]).state).toEqual({
+      at: "end",
+      hand: unended.known + 5,
+    })
+    expect(run(unended, [{ type: "drag", minutes: 6000 }]).state).toEqual({
+      at: "end",
+      hand: unended.until,
+    })
+  })
+
+  it("Don't remember keeps only what follows the last known as forgotten", () => {
+    expect(run(unended, [{ type: "forgot" }]).answer).toEqual({
+      case: "unrecalled",
+      from: unended.known,
+      until: unended.until,
+    })
+  })
+})

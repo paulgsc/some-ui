@@ -13,8 +13,11 @@
  *   now, from when. It is drawn to now, and kept, as home's is, when the
  *   page is put away and its end has moved `KEEP_EVERY` since last kept;
  *   the end moves on only once that keep succeeds (`keptTo`). When it ends,
- *   its ended stretch (the same start) is the newest record and holds. One
- *   the phone dropped (a disconnect it missed) keeps the end last kept.
+ *   its ended stretch (the same start) is the newest record and holds.
+ * - **A stretch that ended unheard** (a disconnect the phone missed, or one
+ *   it can no longer vouch for) is kept with no end: it holds to the end
+ *   last kept, and the gap deck asks the owner when they left (the owner's
+ *   ruling, C2243). It is never dropped.
  *
  * Pure; `./sensed-car` feeds it.
  */
@@ -32,20 +35,40 @@ export type StretchSensing = {
 
 export const STRETCHES_START: StretchSensing = { open: null, keptUntil: null }
 
+/** An ended stretch read: its end, or null when it ended unheard (C2243). */
+type EndedStretch = {
+  readonly from: Minute
+  readonly until: Minute | null
+}
+
+/** A stretch to keep: with no `until`, its end is unknown. */
+export type Owed = { readonly from: Minute; readonly until?: Minute }
+
 /** A read of what the phone holds, in minutes. */
 export type StretchRead = {
-  readonly ended: ReadonlyArray<Span>
+  readonly ended: ReadonlyArray<EndedStretch>
   readonly open: Minute | null
 }
 
-/** The sensing after a read, and the ended stretches it owes. */
+/**
+ * The sensing after a read, and the ended stretches it owes: each with its
+ * end, but one under a minute; and each that ended unheard, with none, so
+ * the owner is asked for it (the owner's ruling, C2243).
+ */
 export function readStretches(
   s: StretchSensing,
   read: StretchRead
-): { readonly sensing: StretchSensing; readonly keep: ReadonlyArray<Span> } {
+): { readonly sensing: StretchSensing; readonly keep: ReadonlyArray<Owed> } {
   const sensing =
     read.open === s.open ? s : { open: read.open, keptUntil: null }
-  return { sensing, keep: read.ended.filter((e) => e.until > e.from) }
+  const keep = read.ended.flatMap((e): ReadonlyArray<Owed> =>
+    e.until === null
+      ? [{ from: e.from }]
+      : e.until > e.from
+        ? [{ from: e.from, until: e.until }]
+        : []
+  )
+  return { sensing, keep }
 }
 
 /** The stretch under way to keep on putting the page away at `now`, if it owes one. */

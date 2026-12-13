@@ -348,6 +348,18 @@ const OWED = { practice: "practice" } as const satisfies Readonly<
 /** The routine a step is of, or the step itself. */
 const parentOrSelf = (mode: Mode): Mode => parentOf(mode) ?? mode
 
+/** Being at each place the phone senses, for a card's question. */
+const SENSED_IN: Readonly<Record<SensedPlace, string>> = {
+  home: "At home",
+  car: "In your car",
+}
+
+/** Each place the phone senses, as one leaves it. */
+const SENSED_LEFT: Readonly<Record<SensedPlace, string>> = {
+  home: "home",
+  car: "your car",
+}
+
 /** Where the phone was, for each place it senses. */
 const SENSED_WHERE: Readonly<Record<SensedPlace, string>> = {
   home: "on home's network",
@@ -546,6 +558,12 @@ export const CLOCK_WORDS = {
     ring: "Turn to it, then tap the middle to go in or choose.",
     endAt: (at: string): string => `It ended at ${at}?`,
     endHint: "Turn to when it really ended, then tap the middle.",
+    /** A place sensed whose end went unheard (C2243). */
+    unended: (place: SensedPlace, from: string, known: string): string =>
+      `${SENSED_IN[place]} since ${from}. Your phone last saw it at ${known}. When did you leave?`,
+    leftAt: (place: SensedPlace, at: string): string =>
+      `You left ${SENSED_LEFT[place]} at ${at}?`,
+    leftHint: "Turn to when you left, then tap the middle.",
     after: (at: string): string => `Then, from ${at}?`,
     up: (name: string): string => `‹ ${name}`,
     forgot: "Don't remember",

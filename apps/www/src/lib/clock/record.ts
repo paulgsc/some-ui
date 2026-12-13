@@ -8,7 +8,7 @@
 import { canonicalJson, isRecord } from "@some-ui/core-utils"
 
 import type { Sensor } from "@/lib/clock/sensors"
-import { isSensor, SENSORS } from "@/lib/clock/sensors"
+import { ENDS_UNHEARD, isSensor, SENSORS } from "@/lib/clock/sensors"
 import type {
   Cell,
   CheckIn,
@@ -42,7 +42,8 @@ type KeptPlan = {
  * next kept one) or a closed window. Or, `via` a sensor (`./sensors`), a
  * stretch the phone sensed the owner at that sensor's place: home answering
  * (`link`, C2133) or the car's Bluetooth connected (`bluetooth`, C2240). The
- * newest record of a place's stretch's `from` holds. `path` is read as a word, never
+ * newest record of a place's stretch's `from` holds; one with no `until` ended
+ * unheard, its end unknown (C2243). `path` is read as a word, never
  * checked against today's tree here, so a task renamed or retired later never
  * turns a kept record away (`isClockRecord`).
  */
@@ -62,11 +63,15 @@ type SensedBody = {
   readonly [S in Sensor]: {
     readonly path: (typeof SENSORS)[S]
     readonly from: Minute
-    readonly until: Minute
     readonly via: S
     readonly recordedAt: Minute
     readonly seq: number
-  }
+  } & ((typeof ENDS_UNHEARD)[S] extends true
+    ? {
+        /** Absent: the stretch ended unheard, its end unknown (the owner's ruling, C2243). */
+        readonly until?: Minute
+      }
+    : { readonly until: Minute })
 }[Sensor]
 
 /**
@@ -259,8 +264,9 @@ const BODY: {
       ? v.until === undefined || (int(v.until) && v.until > v.from)
       : isSensor(v.via) &&
         v.path === SENSORS[v.via] &&
-        int(v.until) &&
-        v.until > v.from) &&
+        (v.until === undefined
+          ? ENDS_UNHEARD[v.via]
+          : int(v.until) && v.until > v.from)) &&
     int(v.recordedAt) &&
     int(v.seq),
   skip: (v) => int(v.hour) && isPractice(v.practice) && str(v.why),

@@ -13,23 +13,28 @@ import java.util.Locale;
  * them, so the app keeps nothing it can't read again.
  *
  * - With none chosen, nothing is stored (`ours`).
- * - A connect while one is open means the disconnect was missed: the open
- *   one is dropped, never stretched across the gap (the app's own record of
- *   it, kept while it was seen connected, stands as the last known).
+ * - A stretch whose end went unheard (a connect while one is open, so its
+ *   disconnect was missed; or one the phone can no longer vouch for) is
+ *   never dropped and never stretched across the gap: it ends with its end
+ *   unknown ("<from ms> <until ms> ?", `until` being when the phone found it
+ *   unheard), and the app keeps it so, for the owner to say when it ended
+ *   (the owner's ruling, C2243).
  * - A disconnect with none open (its connect was missed) ends nothing.
  */
 final class CarEdges {
 
     private CarEdges() {}
 
-    /** One ended stretch, in epoch ms. */
+    /** One ended stretch, in epoch ms; `unknown` when its end went unheard, `until` then being when the phone found it so. */
     static final class Stretch {
         final long from;
         final long until;
+        final boolean unknown;
 
-        Stretch(long from, long until) {
+        Stretch(long from, long until, boolean unknown) {
             this.from = from;
             this.until = until;
+            this.unknown = unknown;
         }
     }
 
@@ -50,16 +55,26 @@ final class CarEdges {
         return chosen.toUpperCase(Locale.ROOT).equals(address.toUpperCase(Locale.ROOT));
     }
 
-    /** The device connected at `at`. */
+    private static String append(String ended, String line) {
+        return ended.isEmpty() ? line : ended + "\n" + line;
+    }
+
+    /** The open stretch, if any, ends unheard, found so at `at`. */
+    static Held unheard(Held held, long at) {
+        if (held.open < 0) return held;
+        return new Held(-1, append(held.ended, held.open + " " + Math.max(held.open, at) + " ?"));
+    }
+
+    /** The device connected at `at`: one still open ended unheard. */
     static Held connect(Held held, long at) {
-        return new Held(at, held.ended);
+        return new Held(at, unheard(held, at).ended);
     }
 
     /** The device disconnected at `at`: the open stretch ends there, if there is one. */
     static Held disconnect(Held held, long at) {
-        if (held.open < 0 || at < held.open) return new Held(-1, held.ended);
-        String line = held.open + " " + at;
-        return new Held(-1, held.ended.isEmpty() ? line : held.ended + "\n" + line);
+        if (held.open < 0) return held;
+        if (at < held.open) return unheard(held, held.open);
+        return new Held(-1, append(held.ended, held.open + " " + at));
     }
 
     /** The ended stretches; a line that doesn't read as one is skipped. */
@@ -68,11 +83,12 @@ final class CarEdges {
         if (ended == null || ended.isEmpty()) return out;
         for (String line : ended.split("\n")) {
             String[] parts = line.trim().split(" ");
-            if (parts.length != 2) continue;
+            boolean unknown = parts.length == 3 && parts[2].equals("?");
+            if (parts.length != 2 && !unknown) continue;
             try {
                 long from = Long.parseLong(parts[0]);
                 long until = Long.parseLong(parts[1]);
-                if (until >= from) out.add(new Stretch(from, until));
+                if (until >= from) out.add(new Stretch(from, until, unknown));
             } catch (NumberFormatException e) {
                 // Not a stretch: skipped.
             }
@@ -87,6 +103,7 @@ final class CarEdges {
             if (s.until <= through) continue;
             if (out.length() > 0) out.append('\n');
             out.append(s.from).append(' ').append(s.until);
+            if (s.unknown) out.append(" ?");
         }
         return out.toString();
     }
