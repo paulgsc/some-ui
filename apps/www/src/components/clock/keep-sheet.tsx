@@ -138,10 +138,12 @@ const Draft = ({
   // says where it sensed the owner then, and the owner may keep it anyway,
   // since a short trip out between two of home's answers falls inside a
   // stretch (C2133), and a sensor can be wrong (C2240).
-  const there = sensed.find(
-    (s) =>
-      s.place !== placeOf(draft.task) && s.from < end && s.until > draft.from
-  )
+  const over = sensed.filter((s) => s.from < end && s.until > draft.from)
+  // Sensed at the window's own place too (the car on the driveway, home's
+  // network still answering): nothing to warn of.
+  const there = over.some((s) => s.place === placeOf(draft.task))
+    ? undefined
+    : over.at(0)
   // A stretch is known by its place and start: its end grows as it is sensed.
   const warned =
     there !== undefined &&

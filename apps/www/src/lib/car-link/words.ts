@@ -23,6 +23,7 @@ export const CAR_LINK_WORDS = {
   denied:
     "Android isn’t letting the app see your Bluetooth devices. Allow “Nearby devices” for it in Android’s app settings, then choose again.",
   noBluetooth: "This phone has no Bluetooth.",
+  bluetoothOff: "Bluetooth is off. Turn it on, then choose again.",
   late: "The phone didn’t answer. Try again.",
   failed: "That didn’t work. Try again.",
   unnamed: "A device with no name",

@@ -1,21 +1,29 @@
 /**
  * The car sensed from its Bluetooth's connections (#3907, C2240): stretches
  * from each connect to its disconnect, over every ordering of connect,
- * disconnect, the app opening and the app being put away, and the read that
- * turns what the phone queued into events.
+ * disconnect, the app opening and the app being put away or killed, then a
+ * page opened afresh; the phone's queue drained only through what was kept;
+ * and the family's reading of where the owner is now.
  */
 import { describe, expect, it } from "vitest"
 
 import type { CarRead } from "@/lib/car-link"
+import { sensedRecord } from "@/lib/clock/day"
+import { fold } from "@/lib/clock/fold"
+import { isClockRecord } from "@/lib/clock/record"
+import { sensingFrom } from "@/lib/clock/sensed"
 import { eventsOf } from "@/lib/clock/sensed-car"
 import type { EdgeEvent, EdgeSensing } from "@/lib/clock/sensed-edges"
 import {
   connectedNow,
+  drainThrough,
+  EDGES_START,
   edgeSpans,
-  edgesFrom,
   KEEP_EVERY,
   stepEdges,
 } from "@/lib/clock/sensed-edges"
+import { placeAt, sensedNow } from "@/lib/clock/sensed-places"
+import { allSensed, elsewhere } from "@/lib/clock/sensors"
 import { minuteOf } from "@/lib/clock/time"
 import type { Span } from "@/lib/clock/types"
 
@@ -23,7 +31,7 @@ import { orderings } from "./world"
 
 function run(
   events: ReadonlyArray<EdgeEvent>,
-  from: EdgeSensing = edgesFrom(null)
+  from: EdgeSensing = EDGES_START
 ): { s: EdgeSensing; kept: Array<Span> } {
   const kept: Array<Span> = []
   let s = from
@@ -50,65 +58,91 @@ const seen = (at: number, since: number | null): EdgeEvent => ({
 })
 const settle = (at: number): EdgeEvent => ({ type: "settle", at })
 
-describe("SC1: a stretch in the car runs from a connect to its disconnect", () => {
-  /**
-   * The phone as it is: the car connects and disconnects when it does, and
-   * queues each edge; the app, when open, hears each edge as it comes, and
-   * reads the queue and whether it is connected when it opens. Put away, it
-   * settles. Opened once more at the end, it reads what was left.
-   */
-  type Happening = "connect" | "disconnect" | "open" | "close"
-  const ALL: ReadonlyArray<Happening> = [
-    "connect",
-    "disconnect",
-    "open",
-    "close",
-  ]
-  const valid = (order: ReadonlyArray<Happening>): boolean =>
-    order.indexOf("connect") < order.indexOf("disconnect") &&
-    order.indexOf("open") < order.indexOf("close")
+/**
+ * The phone as it is: the car connects and disconnects when it does, and
+ * the receiver queues each edge (unless it missed it). A page, while open,
+ * hears each edge as it comes; it reads the queue and whether the device is
+ * connected when it opens, and drains through what it kept. Put away, it
+ * settles; killed, it is gone with whatever it hadn't kept. A fresh page
+ * opens at the end and reads what is left.
+ */
+type Happening = "connect" | "disconnect" | "open" | "close"
+type Phone = {
+  queue: Array<{ on: boolean; at: number }>
+  connectedSince: number | null
+}
 
-  function live(order: ReadonlyArray<Happening>): Array<Span> {
-    const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
-    let queue: Array<EdgeEvent> = []
-    let since: number | null = null
-    let open = false
-    const events: Array<EdgeEvent> = []
-    const read = (now: number): void => {
-      events.push(...queue, seen(now, since))
-      queue = []
-    }
-    for (const h of order) {
-      const t = at(h)
-      if (h === "connect" || h === "disconnect") {
-        since = h === "connect" ? t : null
-        queue.push(h === "connect" ? on(t) : off(t))
-        if (open) read(t)
-      } else if (h === "open") {
-        open = true
-        read(t)
-      } else {
-        open = false
-        events.push(settle(t))
-      }
-    }
-    read(700)
-    return held(run(events).kept)
+function live(
+  order: ReadonlyArray<Happening>,
+  how: { readonly close: "settle" | "kill"; readonly missOff?: boolean }
+): { kept: Array<Span>; last: EdgeSensing } {
+  const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
+  const phone: Phone = { queue: [], connectedSince: null }
+  let page: EdgeSensing | null = null
+  const kept: Array<Span> = []
+  const step = (e: EdgeEvent): void => {
+    if (page === null) return
+    const out = stepEdges(page, e)
+    page = out.sensing
+    kept.push(...out.keep)
   }
+  const read = (now: number): void => {
+    const edges = [...phone.queue]
+    for (const e of edges) step(e.on ? on(e.at) : off(e.at))
+    step(seen(now, phone.connectedSince))
+    const through = drainThrough(edges)
+    if (through !== null)
+      phone.queue = phone.queue.filter((e) => e.at > through)
+  }
+  for (const h of order) {
+    const t = at(h)
+    if (h === "connect") {
+      phone.connectedSince = t
+      phone.queue.push({ on: true, at: t })
+      if (page !== null) read(t)
+    } else if (h === "disconnect") {
+      phone.connectedSince = null
+      if (how.missOff !== true) phone.queue.push({ on: false, at: t })
+      if (page !== null) read(t)
+    } else if (h === "open") {
+      page = EDGES_START
+      read(t)
+    } else {
+      if (how.close === "settle") step(settle(t))
+      page = null
+    }
+  }
+  page = EDGES_START
+  read(700)
+  return { kept, last: page }
+}
 
-  const valids = orderings(ALL).filter(valid)
+const ALL: ReadonlyArray<Happening> = ["connect", "disconnect", "open", "close"]
+const VALID = orderings(ALL).filter(
+  (o) =>
+    o.indexOf("connect") < o.indexOf("disconnect") &&
+    o.indexOf("open") < o.indexOf("close")
+)
 
+describe("SC1: a stretch in the car runs from a connect to its disconnect", () => {
   it("covers each of the six orderings", () => {
-    expect(valids).toHaveLength(6)
+    expect(VALID).toHaveLength(6)
   })
 
-  for (const order of valids)
-    it(`keeps exactly the drive: ${order.join(", ")}`, () => {
-      const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
-      expect(live(order)).toEqual([
-        { from: at("connect"), until: at("disconnect") },
-      ])
-    })
+  for (const close of ["settle", "kill"] as const)
+    for (const order of VALID)
+      it(`keeps exactly the drive, the page ${close === "kill" ? "killed" : "put away"}: ${order.join(", ")}`, () => {
+        const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
+        const { kept, last } = live(order, { close })
+        expect(held(kept)).toEqual([
+          { from: at("connect"), until: at("disconnect") },
+        ])
+        // Never kept twice to the same end: no record repeats.
+        expect(new Set(kept.map((k) => `${k.from}-${k.until}`)).size).toBe(
+          kept.length
+        )
+        expect(connectedNow(last)).toBe(false)
+      })
 
   it("a connect under a minute long is no stretch", () => {
     expect(run([on(600), off(600), seen(601, null)]).kept).toEqual([])
@@ -130,7 +164,7 @@ describe("SC1: a stretch in the car runs from a connect to its disconnect", () =
 })
 
 describe("SC2: an edge read twice, missed, or never queued", () => {
-  it("an edge read again after a failed drain changes nothing", () => {
+  it("edges read again after a failed drain keep nothing more", () => {
     const once = run([on(600), off(640), seen(650, null)])
     const twice = run([
       on(600),
@@ -140,20 +174,26 @@ describe("SC2: an edge read twice, missed, or never queued", () => {
       off(640),
       seen(660, null),
     ])
-    expect(held(twice.kept)).toEqual(held(once.kept))
+    expect(twice.kept).toEqual(once.kept)
     expect(twice.s.open).toBeNull()
   })
+
+  for (const order of VALID)
+    it(`a disconnect the phone missed ends the stretch where it was last known: ${order.join(", ")}`, () => {
+      const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
+      const { kept, last } = live(order, { close: "settle", missOff: true })
+      // Never past the disconnect, and never a stretch from before the connect.
+      for (const k of held(kept)) {
+        expect(k.from).toBe(at("connect"))
+        expect(k.until).toBeLessThanOrEqual(at("disconnect"))
+      }
+      expect(connectedNow(last)).toBe(false)
+    })
 
   it("a connect after a missed disconnect ends the stretch where it was last known", () => {
     const { kept, s } = run([on(600), seen(620, 600), on(700), seen(710, 700)])
     expect(held(kept)).toEqual([{ from: 600, until: 620 }])
     expect(s.open).toEqual({ from: 700, until: 710 })
-  })
-
-  it("not connected on opening ends the stretch where it was last known", () => {
-    const { kept, s } = run([on(600), seen(630, 600), seen(900, null)])
-    expect(held(kept)).toEqual([{ from: 600, until: 630 }])
-    expect(connectedNow(s)).toBe(false)
   })
 
   it("connected with no edge queued (chosen in the car) starts where the phone says", () => {
@@ -166,36 +206,24 @@ describe("SC2: an edge read twice, missed, or never queued", () => {
     const { s } = run([on(600), seen(650, 600), seen(660, 620)])
     expect(s.open?.from).toBe(650)
   })
+
+  it("a disconnect read after a put-away carried the stretch past it ends it at the disconnect", () => {
+    const { kept } = run([on(600), seen(610, 600), settle(650), off(640)])
+    expect(held(kept)).toEqual([{ from: 600, until: 640 }])
+  })
 })
 
-describe("SC3: kept across page loads", () => {
-  it("goes on from the stretch kept last while still connected", () => {
-    const first = run([on(600), seen(610, 600), settle(640)])
-    expect(first.kept).toEqual([{ from: 600, until: 640 }])
-    const next = run(
-      [seen(700, 600), off(730)],
-      edgesFrom({ from: 600, until: 640 })
-    )
-    expect(held([...first.kept, ...next.kept])).toEqual([
-      { from: 600, until: 730 },
-    ])
-  })
-
-  it("a stretch kept closed is not kept again, nor carried on, when the phone is not connected", () => {
-    const { kept, s } = run(
-      [seen(900, null)],
-      edgesFrom({ from: 600, until: 640 })
-    )
-    expect(kept).toEqual([])
-    expect(s.open).toBeNull()
-  })
-
-  it("a new drive after one kept closed starts its own stretch", () => {
-    const { kept } = run(
-      [on(700), off(740), seen(750, null)],
-      edgesFrom({ from: 600, until: 640 })
-    )
-    expect(held(kept)).toEqual([{ from: 700, until: 740 }])
+describe("SC3: what the queue keeps, and what a put-away keeps", () => {
+  it("drains through the last disconnect, never past a connect still open", () => {
+    expect(drainThrough([])).toBeNull()
+    expect(drainThrough([{ on: true, at: 5 }])).toBeNull()
+    expect(
+      drainThrough([
+        { on: true, at: 1 },
+        { on: false, at: 3 },
+        { on: true, at: 7 },
+      ])
+    ).toBe(3)
   })
 
   it("putting the page away keeps it again only once its end moved the policy's minutes", () => {
@@ -212,13 +240,64 @@ describe("SC3: kept across page loads", () => {
     ])
   })
 
-  it("draws the open stretch to now while connected, and only what was known once not", () => {
+  it("draws the stretch under way to now, and nothing more once it ended", () => {
     const connected = run([on(600), seen(610, 600)]).s
     expect(edgeSpans([], connected, 650)).toEqual([{ from: 600, until: 650 }])
-    const last = edgesFrom({ from: 600, until: 640 })
-    expect(edgeSpans([{ from: 600, until: 640 }], last, 900)).toEqual([
+    const ended = run([on(600), off(640)]).s
+    expect(edgeSpans([{ from: 600, until: 640 }], ended, 900)).toEqual([
       { from: 600, until: 640 },
     ])
+  })
+})
+
+describe("the sensed places together", () => {
+  const inCar = run([on(600), seen(610, 600)]).s
+  const homeAnswered = { ...sensingFrom(null), heard: 615 }
+
+  it("the car wins over home when both are sensed (C2241)", () => {
+    expect(placeAt({ home: homeAnswered, car: inCar }, 615)).toBe("car")
+    expect(placeAt({ home: homeAnswered, car: EDGES_START }, 615)).toBe("home")
+    expect(
+      placeAt({ home: sensingFrom(null), car: EDGES_START }, 615)
+    ).toBeNull()
+  })
+
+  it("a task at another place than the one sensed is elsewhere", () => {
+    expect(elsewhere("home/leisure", "car")).toBe(true)
+    expect(elsewhere("car", "car")).toBe(false)
+    expect(elsewhere("car", "home")).toBe(true)
+    expect(elsewhere("car", null)).toBe(false)
+  })
+
+  it("each place's stretches, tagged and in order", () => {
+    const spans = sensedNow(
+      { car: [{ from: 500, until: 540 }], home: [{ from: 400, until: 480 }] },
+      { home: sensingFrom(null), car: inCar },
+      620
+    )
+    expect(allSensed(spans)).toEqual([
+      { place: "home", from: 400, until: 480 },
+      { place: "car", from: 500, until: 540 },
+      { place: "car", from: 600, until: 620 },
+    ])
+  })
+
+  it("a car stretch is kept as a mode record and read back as the car's", () => {
+    const stamp = { id: "r1", at: "2026-12-13T10:00:00.000Z", now: 700 }
+    const record = sensedRecord(
+      "bluetooth",
+      { from: 600, until: 640 },
+      [],
+      stamp
+    )
+    expect(record.body).toMatchObject({ path: "car", via: "bluetooth" })
+    expect(isClockRecord(record)).toBe(true)
+    expect(
+      isClockRecord({ ...record, body: { ...record.body, path: "home" } })
+    ).toBe(false)
+    const { sensed } = fold([record]).happened
+    expect(sensed.car).toEqual([{ from: 600, until: 640 }])
+    expect(sensed.home).toEqual([])
   })
 })
 

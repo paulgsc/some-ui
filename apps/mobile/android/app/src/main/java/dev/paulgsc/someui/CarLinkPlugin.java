@@ -35,15 +35,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  * - paired: the paired devices, by name. On Android 12 and later it first
  *   asks for "nearby devices" (BLUETOOTH_CONNECT), the only permission this
  *   asks for, and only here, when the owner taps to choose. Rejects
- *   "DENIED" when refused, "NO_BLUETOOTH" on a phone without it.
+ *   "DENIED" when refused, "NO_BLUETOOTH" on a phone without it,
+ *   "BLUETOOTH_OFF" while it is off.
  * - chosen / choose: the device kept, or none. Choosing enables
  *   CarLinkReceiver; choosing none disables it and drops the queue and what
- *   it knew, so nothing is heard or stored.
+ *   it knew, so nothing is heard or stored. The app reads the queue first.
+ *   Choosing the same device again changes nothing.
  * - read: the edges queued since the last drain, and since when the chosen
- *   device is connected now, or null. A connection noted by the receiver
- *   counts within the boot it was noted in; otherwise the phone's audio and
- *   call profiles are asked whether the device is connected, which covers a
- *   device chosen while already connected.
+ *   device is connected now, or null. Whether it is connected is asked of
+ *   the phone's audio and call profiles each time; since when is the
+ *   connect the receiver noted in this boot, or now for a device chosen
+ *   while already connected.
  * - drained: drops the edges at or before `through`, once the app kept them.
  * - "edge": sent while the app runs, whenever the receiver queues one.
  */
@@ -120,6 +122,11 @@ public class CarLinkPlugin extends Plugin {
             call.reject("This phone has no Bluetooth", "NO_BLUETOOTH");
             return;
         }
+        // Off, the phone lists no paired devices at all.
+        if (!adapter.isEnabled()) {
+            call.reject("Bluetooth is off", "BLUETOOTH_OFF");
+            return;
+        }
         JSArray devices = new JSArray();
         try {
             Set<BluetoothDevice> bonded = adapter.getBondedDevices();
@@ -162,7 +169,13 @@ public class CarLinkPlugin extends Plugin {
             return;
         }
         synchronized (LOCK) {
-            SharedPreferences.Editor edit = prefs(getContext()).edit().clear();
+            SharedPreferences prefs = prefs(getContext());
+            // The same device again: what was heard of it stays.
+            if (choosing && id.equals(prefs.getString(KEY_CHOSEN, null))) {
+                call.resolve();
+                return;
+            }
+            SharedPreferences.Editor edit = prefs.edit().clear();
             if (choosing) {
                 String name = device.getString("name");
                 edit.putString(KEY_CHOSEN, id).putString(KEY_NAME, name == null ? "" : name);
@@ -186,26 +199,36 @@ public class CarLinkPlugin extends Plugin {
             return;
         }
         JSArray edges = new JSArray();
-        long noted;
+        String queue;
         synchronized (LOCK) {
-            for (CarEdges.Edge edge : CarEdges.parse(prefs.getString(KEY_QUEUE, ""))) {
+            queue = prefs.getString(KEY_QUEUE, "");
+            for (CarEdges.Edge edge : CarEdges.parse(queue)) {
                 edges.put(new JSObject().put("on", edge.on).put("at", edge.at));
             }
-            boolean sameBoot = prefs.getInt(KEY_SINCE_BOOT, -2) == bootCount(getContext());
-            noted = sameBoot ? prefs.getLong(KEY_SINCE, -1) : -1;
         }
-        if (noted >= 0) {
-            call.resolve(new JSObject().put("edges", edges).put("since", noted));
-            return;
-        }
+        // Whether it is connected is always asked of the phone: a disconnect
+        // the receiver missed (the app force-stopped, the permission taken
+        // back) must not leave the car sensed. What the receiver noted is
+        // only when it connected.
         connectedNow(id, connected -> {
             Object since = JSObject.NULL;
-            if (connected) {
-                long now = System.currentTimeMillis();
-                synchronized (LOCK) {
-                    prefs.edit().putLong(KEY_SINCE, now).putInt(KEY_SINCE_BOOT, bootCount(getContext())).apply();
+            synchronized (LOCK) {
+                // An edge queued meanwhile says more than this look: the app
+                // hears of it and reads again, so this look changes nothing.
+                boolean unchanged = queue.equals(prefs.getString(KEY_QUEUE, ""));
+                boolean sameBoot = prefs.getInt(KEY_SINCE_BOOT, -2) == bootCount(getContext());
+                long noted = sameBoot ? prefs.getLong(KEY_SINCE, -1) : -1;
+                if (connected) {
+                    if (noted >= 0) {
+                        since = noted;
+                    } else if (unchanged) {
+                        long now = System.currentTimeMillis();
+                        prefs.edit().putLong(KEY_SINCE, now).putInt(KEY_SINCE_BOOT, bootCount(getContext())).apply();
+                        since = now;
+                    }
+                } else if (unchanged) {
+                    prefs.edit().remove(KEY_SINCE).remove(KEY_SINCE_BOOT).apply();
                 }
-                since = now;
             }
             call.resolve(new JSObject().put("edges", edges).put("since", since));
         });

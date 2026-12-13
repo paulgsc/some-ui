@@ -57,6 +57,8 @@ function classify(error: unknown): ForeignVerdict {
     return { kind: "unavailable", retryable: false, summary: W.denied }
   if (code === "NO_BLUETOOTH")
     return { kind: "unavailable", retryable: false, summary: W.noBluetooth }
+  if (code === "BLUETOOTH_OFF")
+    return { kind: "unavailable", retryable: true, summary: W.bluetoothOff }
   return { kind: "unknown", retryable: true, summary: W.failed }
 }
 

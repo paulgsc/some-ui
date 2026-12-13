@@ -13,6 +13,7 @@ import type { Choice, ChoiceEvent } from "./choice"
 import { CHOICE_START, stepChoice } from "./choice"
 import type { CarDevice } from "./index"
 import { chooseDevice, chosenDevice, pairedDevices } from "./index"
+import { CAR_LINK_WORDS as W } from "./words"
 
 const listeners = createListeners()
 let choice: Choice = CHOICE_START
@@ -62,7 +63,11 @@ export function chooseCar(device: CarDevice | null): void {
 
 /** Keeps what the phone heard of the device chosen before, then the choice, then reads anew. */
 async function save(device: CarDevice | null): Promise<void> {
-  await rereadCar()
+  // A choice drops what the phone queued: never before it was read and kept.
+  if (!(await rereadCar())) {
+    dispatch({ type: "failed", problem: W.failed })
+    return
+  }
   await answer(chooseDevice(device), () => ({ type: "saved" }))
   await rereadCar()
 }

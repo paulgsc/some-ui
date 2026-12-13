@@ -380,8 +380,8 @@ export const Dial = ({
           </span>
           <span className="text-muted-foreground text-xs">
             {dial.at === "ring"
-              ? elsewhere(dial.marked, placeNow)
-                ? W.homeHere
+              ? placeNow !== null && elsewhere(dial.marked, placeNow)
+                ? W.sensedHere(placeNow)
                 : W.above(dial.marked) || W.places
               : windowLine(dial.window)}
           </span>

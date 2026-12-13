@@ -511,7 +511,8 @@ export const CLOCK_WORDS = {
     ended: "Ended",
     agree: "Keep it",
     invalid: "It has to start since yesterday and end after it starts, by now.",
-    homeHere: "Your phone is on home's network",
+    sensedHere: (place: SensedPlace): string =>
+      `Your phone is ${SENSED_WHERE[place]}`,
     sensedThen: (place: SensedPlace, from: string, until: string): string =>
       `Your phone was ${SENSED_WHERE[place]} ${from}–${until}`,
     anyway: "Keep it anyway",
