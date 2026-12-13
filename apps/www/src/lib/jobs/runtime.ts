@@ -332,15 +332,18 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       }
       case "not-allowed":
       case "failed": {
-        // One permission and one token serve every kind: each kind on that
-        // home holds no token for is turned off with the one asked for, and
-        // says why, since no other ask is left to serve it.
+        // One permission and one token serve every kind. Android's no turns
+        // off each kind on that home holds no token for; a failure, each
+        // kind on only while this phone holds no token either, since no
+        // other ask is left to get one. Each says why.
         if (kind !== null) {
+          const { token, kinds: of } = state.home.notice
           const kinds = NOTICE_KINDS.filter(
             (each) =>
               each === kind ||
-              (state.home.notice.kinds[each].wanted &&
-                state.home.notice.kinds[each].filed === null)
+              (of[each].wanted &&
+                of[each].filed === null &&
+                (asked.kind === "not-allowed" || token === null))
           )
           notice = { ...notice, why: { kinds, reason: asked.kind } }
           for (const each of kinds) {

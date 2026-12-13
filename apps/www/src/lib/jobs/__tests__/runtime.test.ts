@@ -644,6 +644,57 @@ describe("the arrival notice", () => {
     })
   })
 
+  it("keeps a kind on whose token the phone holds, home not yet told, when a later ask fails", async () => {
+    let answer: NoticeAsked = { kind: "token", token: "t1" }
+    const runtime = createJobsRuntime(
+      ports({ notice: { register: () => Promise.resolve(answer) } })
+    )
+    runtime.wantNotice("run", true)
+    await settle()
+    answer = { kind: "failed" }
+    runtime.wantNotice("reply", true)
+    await settle()
+    expect(runtime.getSnapshot().notice.why).toEqual({
+      kinds: ["reply"],
+      reason: "failed",
+    })
+    expect(runtime.getSnapshot().state.home.notice).toEqual({
+      token: "t1",
+      kinds: {
+        run: { wanted: true, filed: null, unoffered: false },
+        reply: { wanted: false, filed: null, unoffered: false },
+      },
+    })
+  })
+
+  it("turned on, off and on again, says a failure of the last ask under its switch", async () => {
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("reply", true)
+    runtime.wantNotice("reply", false)
+    runtime.wantNotice("reply", true)
+    expect(answers).toHaveLength(2)
+    // The first ask was let go: its answer is not kept.
+    answers[0]?.({ kind: "token", token: "early" })
+    answers[1]?.({ kind: "failed" })
+    await settle()
+    expect(runtime.getSnapshot().notice).toEqual({
+      offered: true,
+      asking: null,
+      why: { kinds: ["reply"], reason: "failed" },
+    })
+    expect(runtime.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
+  })
+
   it("asks again on start while it is on, for a token that changed", async () => {
     const p = ports()
     const first = asking({ kind: "token", token: "t1" })
