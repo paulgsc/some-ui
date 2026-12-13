@@ -88,10 +88,22 @@ afterEach(() => {
 })
 
 describe("desktop portfolio workspace", () => {
-  it("uses the existing Next button to play a recording on explicit request without resuming rotation", () => {
+  it("resumes a manually requested recording after tab visibility changes without resuming rotation", () => {
+    let paused = true
+    vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockImplementation(
+      () => paused
+    )
     const playClip = vi
       .spyOn(HTMLMediaElement.prototype, "play")
-      .mockResolvedValue()
+      .mockImplementation(() => {
+        paused = false
+        return Promise.resolve()
+      })
+    const pauseClip = vi
+      .spyOn(HTMLMediaElement.prototype, "pause")
+      .mockImplementation(() => {
+        paused = true
+      })
     const { click, selected } = mount({
       stories: true,
       reduced: true,
@@ -110,6 +122,17 @@ describe("desktop portfolio workspace", () => {
     expect(playClip).toHaveBeenCalledOnce()
     expect(media?.getAttribute("src")).toBe("/recording.mp4")
     expect(media?.hasAttribute("controls")).toBe(false)
+
+    pauseClip.mockClear()
+    const hidden = vi.spyOn(document, "hidden", "get")
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event("visibilitychange"))
+    expect(pauseClip).toHaveBeenCalledOnce()
+    expect(playClip).toHaveBeenCalledOnce()
+
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event("visibilitychange"))
+    expect(playClip).toHaveBeenCalledTimes(2)
     expect(selected()).toBe("Essay story")
     expect(
       document.querySelector("[data-portfolio-rotate]")?.textContent

@@ -235,13 +235,14 @@ export function portfolio(
       "video[data-story-recording]"
     )) {
       const beat = video.closest<HTMLElement>("[data-story-beat]")
-      if (beat === null || beat.hidden || page.hidden) {
-        if (manualRecording === video) manualRecording = undefined
-        if (!video.paused) video.pause()
-        continue
-      }
-      if (manualRecording === video) continue
-      if (!mayAdvance() || reduced.matches) {
+      const selectedBeat = beat !== null && !beat.hidden
+      if (!selectedBeat && manualRecording === video)
+        manualRecording = undefined
+      if (
+        !selectedBeat ||
+        page.hidden ||
+        (manualRecording !== video && (!mayAdvance() || reduced.matches))
+      ) {
         if (!video.paused) video.pause()
         continue
       }
@@ -548,19 +549,13 @@ export function portfolio(
       )
       elapsed = index === 0 ? 0 : (item.beatEnds.at(index - 1) ?? 0)
       paint(() => {
-        showBeat(item, index)
         const recording = item.beats
           .at(index)
           ?.querySelector<HTMLVideoElement>("video[data-story-recording]")
-        if (step > 0 && recording != null && !page.hidden) {
-          // The Next control explicitly says Watch recording on this beat.
-          // It does not resume rotation, including with reduced motion.
-          manualRecording = recording
-          loadRecording(recording)
-          void recording.play().catch(() => {
-            // Ignored: a blocked playback still has its poster and summary.
-          })
-        }
+        // The Next control explicitly says Watch recording on this beat.
+        // It does not resume rotation, including with reduced motion.
+        if (step > 0 && recording != null) manualRecording = recording
+        showBeat(item, index)
         schedule()
       })
     }
