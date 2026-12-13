@@ -32,10 +32,14 @@ import { HUE_TEXT, ModeGlyph } from "./glyphs"
 
 const W = CLOCK_WORDS.dial
 
-/** The face's side, and where its glyphs sit from the centre, in pixels: full in the dial, small on a gap deck card. */
+/**
+ * The face's box, and where its glyphs sit from the centre as a share of its
+ * side. Full is the Now face's own ring, as wide as the column allows (C2209);
+ * small sits on a gap deck card.
+ */
 const SIZE = {
-  full: { side: 288, ring: 108 },
-  small: { side: 224, ring: 82 },
+  full: { box: "aspect-square w-full max-w-[22rem]", ring: 0.375 },
+  small: { box: "size-56", ring: 0.366 },
 } as const
 
 type Size = keyof typeof SIZE
@@ -48,6 +52,7 @@ export const RingFace = ({
   marked,
   homeNow,
   onTurn,
+  onPick,
   onHub,
   size = "full",
 }: {
@@ -57,9 +62,11 @@ export const RingFace = ({
   /** Home is sensed now: modes away from home are dimmed, and the hub refuses them. */
   homeNow: boolean
   onTurn: (mode: Mode) => void
+  /** A tap on a glyph (C2208); without it, a tap turns the ring to it. */
+  onPick?: (mode: Mode) => void
   onHub: () => void
 }): JSX.Element => {
-  const { side: SIDE, ring: RING_R } = SIZE[size]
+  const { box, ring: RING_R } = SIZE[size]
   const ring = ringOf(under)
   const at = Math.max(0, ring.indexOf(marked))
   const n = ring.length
@@ -71,7 +78,7 @@ export const RingFace = ({
     },
   })
   return (
-    <div className="relative mx-auto" style={{ width: SIDE, height: SIDE }}>
+    <div className={cn("relative mx-auto", box)}>
       <div
         ref={attach}
         aria-label={W.ring}
@@ -83,20 +90,20 @@ export const RingFace = ({
         />
         {ring.map((mode, i) => {
           const a = (((i - at + n) % n) / n) * 2 * Math.PI
-          const x = SIDE / 2 + RING_R * Math.sin(a)
-          const y = SIDE / 2 - RING_R * Math.cos(a)
+          const x = 50 + 100 * RING_R * Math.sin(a)
+          const y = 50 - 100 * RING_R * Math.cos(a)
           return (
             <button
               key={mode}
               type="button"
               aria-pressed={mode === marked}
-              onClick={() => onTurn(mode)}
+              onClick={() => (onPick ?? onTurn)(mode)}
               className={cn(
                 "absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform",
                 mode === marked && "bg-accent scale-110",
                 awayFromHome(mode, homeNow) && "opacity-30"
               )}
-              style={{ left: x, top: y }}
+              style={{ left: `${String(x)}%`, top: `${String(y)}%` }}
             >
               <ModeGlyph mode={mode} className="size-7" />
             </button>
@@ -196,7 +203,7 @@ export const TimeFace = ({
   onTapAt: (m: Minute) => void
   onHub: () => void
 }): JSX.Element => {
-  const { side: SIDE } = SIZE[size]
+  const { box } = SIZE[size]
   const face = useRef<HTMLDivElement>(null)
   const start = bandStart(handOf(w), now)
   const end = start + FACE_MINUTES
@@ -222,7 +229,7 @@ export const TimeFace = ({
   }
   const windowArc = shown(wFrom, wUntil)
   return (
-    <div className="relative mx-auto" style={{ width: SIDE, height: SIDE }}>
+    <div className={cn("relative mx-auto", box)}>
       <div
         ref={face}
         data-claims-pointer="both"

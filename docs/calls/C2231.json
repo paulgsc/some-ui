@@ -1,0 +1,20 @@
+{
+  "id": "C2231",
+  "made": "2026-12-13",
+  "by": "claude",
+  "moves": "C1943",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "Once the mailbox has kept a confirmation's application (201 or 200), step 3 trashes that one message, never its thread and never a starred one (step 7 trashes that once it is unstarred), as step 6 trashes a rejection. A confirmation of an application step 2 already holds is trashed as well: its application is in the record. Step 7 finishes every kept `applied-…` item whose message is still in the inbox and not starred, so confirmations recorded before this change go on the next run. A confirmation written as a reply that waits is never trashed, and a booking, scheduling or calendar confirmation is never read as an application's, because steps 4 and 9 need it. This moves C1943, Claude's call, after the owner said (2026-12-12): \"the APK should just receive that metadata and record it and then trash the email\".",
+  "options": [
+    "trash it once its application is kept (chosen)",
+    "leave it in the inbox (C1943)",
+    "archive it once kept (a new Gmail action for the pass)"
+  ],
+  "gray": "The email is the only copy of the board's own words. The record keeps the company, the role, the place, the board and the day, and Gmail's Trash keeps the message for 30 days. The application is kept on the mailbox before the message goes, the same standard a rejection's trash already meets. An application can't be taken back on the phone, so a message misread as a confirmation is recoverable only from Gmail's Trash within those 30 days. A role-less confirmation that step 3 leaves beside an application of that company (C2230) is never trashed, because a `Not stated` title joins nothing, so it can't be counted as known. Step 7 asks Gmail about every kept confirmation on each run, work that grows with the record, as it already does for rejections.",
+  "undo": "Restore C1943's sentence in MAIL.md step 3 and drop `applied-…` from step 7. Messages trashed in the last 30 days can be brought back from Gmail's Trash.",
+  "refs": [
+    "#3789"
+  ]
+}

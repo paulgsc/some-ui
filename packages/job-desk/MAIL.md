@@ -5,8 +5,8 @@ A scheduled task runs this once a day, after the morning jobs run
 applied to: it records each application a board's confirmation email
 tells of, each reply it is sure of as that job's outcome, and each reply
 that waits on me but names no job it can match, on home, through the
-mailbox's `outcome` folder, and trashes promotions, the rejections it
-matched to an application, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
+mailbox's `outcome` folder, and trashes promotions, the confirmations it recorded, the rejections
+it matched to an application, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
 fail, so it runs on its own (C1897, CLAUDE.md "One job per file, one job
 per process").
 
@@ -73,7 +73,7 @@ pnpm --filter @some-ui/job-desk build
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox;
-trash a message as steps 1, 6, 7 and 9 say; and, for step 8 only, search the
+trash a message as steps 1, 3, 6, 7 and 9 say; and, for step 8 only, search the
 web and read public pages over HTTPS, and read this repo's résumé evidence
 (`ROUTINE.md` §1). It never replies, sends, forwards,
 drafts, labels, archives, marks as spam or read, deletes for good, or
@@ -179,7 +179,9 @@ summary or any PR, but for a ready reply's address, subject and body
    company by its full name (case, punctuation and Inc, LLC, Ltd and the
    like aside: `Acme Robotics, Inc.` and `Acme Robotics` are one, `Acme
    Health` and `Acme Robotics` are two); the same title (case and
-   punctuation aside, `Sr.` and `Senior` alike); the same place, spelled
+   punctuation aside, `Sr.` and `Senior` alike; a title `Not stated` is the
+   same as none, so a role-less record is always an application of its
+   own); the same place, spelled
    either way (`Remote` and `Remote, US`, `New York` and `New York, NY`)
    or not stated on one of them; and days at most 30 apart (a record's day
    is a pick's digest day or an item's `on`), so applying again to a role
@@ -226,17 +228,31 @@ summary or any PR, but for a ready reply's address, subject and body
    - it confirms that an application of mine was sent: "your application
      was sent to", "thank you for applying", "we received your
      application". Not a job alert, a recommendation, a reminder to finish
-     an application, a message about a reply, or anything about a job I
+     an application, a booking, scheduling or calendar confirmation (steps
+     4 and 9 read those), a message about a reply, or anything about a job I
      didn't apply to;
    - it asks nothing of me (one that does is below);
-   - it names exactly one role and the company it is at, and the message
+   - it names the company, and one role there or none, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
-     or a role with no company, is left;
+     or a role with no company, is left. One naming the company and no
+     role (a hiring system's "Thank you for applying to Acme") is kept with
+     the title `Not stated` (`NOT_STATED`), but only when no record at that
+     company, of any title, is within 30 days of it either way (in step 2's
+     records, a pick or an `applied-…` item, debriefed or not, or one step
+     3 kept today), and no `applied-…` item at that company of any age, nor
+     one step 3 kept today, has the title `Not stated`: beside one, it most likely confirms that
+     application, and the phone shows one application per fingerprint, so a
+     second role-less one would hide the first. Read the confirmations that
+     name a role before those that don't, so one that does is kept first
+     (C2230);
    - it is not one application (as step 2 reads it) with an application
      in step 2's list, nor with one step 3 kept today: that application is
-     known already. One that is one application only with a record step 2's
-     list leaves out (a pick not debriefed yet) is recorded, and the two
-     become one application on the list;
+     known already. When it meets every other condition here and is not
+     starred, its message is trashed, as a kept one's is below (C2231);
+     one starred, or whose trash fails, is read again on a later run within
+     the 60 days. One that is one application only with a record
+     step 2's list leaves out (a pick not debriefed yet) is recorded, and
+     the two become one application on the list;
    - its company, title and place carry no line break or other control
      character (one that does can't pass the check, so it is left).
 
@@ -254,7 +270,8 @@ summary or any PR, but for a ready reply's address, subject and body
 
    For each kept message, note the company, the title and the place as
    the confirmation names them, word for word with no space at either end
-   (a place it doesn't name is `Not stated`), and the board it came
+   (a place it doesn't name is `Not stated`, and so is a role it doesn't
+   name), and the board it came
    through, one of `BOARDS`: the board that sent it (Indeed's confirmation
    is `indeed`), or the hiring system's (`greenhouse`, `lever`, `ashby`,
    `workday`), `linkedin` for LinkedIn's, and `other` for any other.
@@ -277,8 +294,15 @@ summary or any PR, but for a ready reply's address, subject and body
    it must print `[]`, and `201` or `200` mean it is kept, `409` that an
    earlier pass read the message otherwise (the first reading stands).
    A kept one joins step 2's list as a record, as step 2 joins records.
-   Its message stays in the inbox, untouched (C1943): a confirmation is no
-   rejection, and the pass never archives.
+   Only then, for `201` or `200`, trash that one message, unless it is
+   starred, in which case step 7 trashes it once I unstar it (C2231, which
+   moves C1943): the owner, 2026-12-12, "the APK
+   should just receive that metadata and record it and then trash the
+   email". The application is kept before the message goes, so what the
+   board confirmed is in the record. `409`, anything else or no answer:
+   trash nothing. A trash that fails is neither retried nor counted here:
+   step 7 finishes it on a later day. A confirmation step 3 wrote as a
+   reply that waits is never trashed.
 
 4. **Find replies.** For each application on step 2's list, search the
    inbox for mail since its day that names its company, by the same
@@ -362,7 +386,9 @@ summary or any PR, but for a ready reply's address, subject and body
      the application itself ("we received your application"), which step
      3 handles.
 
-   A message that names the company but no title is not matched, even
+   An application whose title is `Not stated` is matched by no reply: a
+   reply about it is a reply that waits (below). A message that names the
+   company but no title is not matched, even
    when only one application there is in the list: I may have applied there
    on my own. Two applications it could answer, a message that only might
    be about the application, and one in a language the pass can't read
@@ -481,13 +507,16 @@ summary or any PR, but for a ready reply's address, subject and body
    inbox: I see its status on the phone, and the message is there when I
    go to answer it. A reply that waits is never trashed.
 
-7. **Finish.** A rejection whose outcome is kept but whose message an
+7. **Finish.** A rejection whose outcome is kept, or a confirmation whose
+   application is kept, but whose message an
    earlier pass couldn't trash (its trash failed, or it stopped in
    between) is finished here, whatever the application's standing now and
    however old it is. Step 2 read every decisions file, so every
    withdrawal is known: for each `outcome-…` item whose outcome is
-   `rejected` that step 2 listed in the `outcome` folder (not one put today: today's failures wait for
-   tomorrow) that no file's `withdrawals` names, ask Gmail for that one
+   `rejected` that no file's `withdrawals` names, and each `applied-…`
+   item (a confirmation step 3 recorded, C2231; an application can't be
+   taken back on the phone), that step 2 listed in the `outcome` folder
+   (not one put today: today's failures wait for tomorrow), ask Gmail for that one
    message's labels by the id its name carries, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
    gone, there is nothing to do. Nothing else is read or put, and nothing

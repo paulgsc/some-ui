@@ -8,11 +8,11 @@
  * sheets do?
  *
  * Does Clock's dial (#3845) fit the phone, at each of its sizes, held
- * sideways included: the places, a task's time face with the windows kept
- * that evening, and Keep this?. Each is a sheet, on the overlay plane the
- * sweep's layout scan leaves out (`findViolations` skips what is fixed, not
- * what is inside it), so it is measured as an overlay: inside the screen,
- * never wider than it, and scrolling down only when held sideways.
+ * sideways included: the places and a task's time face with the windows
+ * kept that evening, in place on the Now face (C2209), measured as the face
+ * is; and Keep this?, a sheet on the overlay plane the sweep's layout scan
+ * leaves out (`findViolations` skips what is fixed, not what is inside it),
+ * so it is measured as an overlay: inside the screen, never wider than it.
  *
  *   pnpm --filter www build:fit-phone
  *   pnpm --filter www test:e2e tests/ui-fit/clock-fit.spec.ts
@@ -61,6 +61,15 @@ async function sheetFits(page: Page, where: string): Promise<void> {
   expect(box.across, `${where}: scrolls across`).toBeLessThanOrEqual(1)
 }
 
+/** The page fits as the panel sweep measures one: nothing leaks past the column. */
+async function fits(page: Page, where: string): Promise<void> {
+  const { mounted, violations } = await findViolations(page)
+  expect(mounted).toBe(true)
+  expect(
+    violations.map((violation) => describeViolation(where, violation))
+  ).toEqual([])
+}
+
 test.describe("Clock's dial fits the phone", () => {
   const PAGE = servePhonePage()
   PAGE.skipUnbuilt()
@@ -74,15 +83,17 @@ test.describe("Clock's dial fits the phone", () => {
       page.on("pageerror", (error) => errors.push(error.message))
       await page.goto(PAGE.url(FIXTURE), { waitUntil: "load" })
 
-      await expect(page.getByText(W.title)).toBeVisible()
-      await sheetFits(page, "the places")
+      await page.getByRole("button", { name: CLOCK_WORDS.now.change }).click()
+      await expect(page.getByRole("region", { name: W.title })).toBeVisible()
+      await expect(page.getByRole("dialog")).toHaveCount(0)
+      await fits(page, "the places")
 
       await page
         .getByRole("img", { name: W.mode("home/study/topik") })
         .first()
         .click()
       await expect(page.getByRole("button", { name: W.hubUp })).toBeVisible()
-      await sheetFits(page, "TOPIK's time face")
+      await fits(page, "TOPIK's time face")
 
       await page.getByRole("button", { name: `${W.slide} ›` }).click()
       await expect(page.getByText(W.keepTitle)).toBeVisible()
