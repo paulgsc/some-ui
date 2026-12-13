@@ -22,7 +22,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
 import java.lang.ref.WeakReference;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -33,11 +32,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * they are in their car. No location, no scan: only the devices the phone is
  * already paired with, and the connection of the one chosen.
  *
- * - paired: the paired devices, by name. On Android 12 and later it first
- *   asks for "nearby devices" (BLUETOOTH_CONNECT), the only permission this
- *   asks for, and only here, when the owner taps to choose. Rejects
- *   "DENIED" when refused, "NO_BLUETOOTH" on a phone without it,
- *   "BLUETOOTH_OFF" while it is off.
+ * - paired: the paired devices, by name. On Android 12 and later it needs
+ *   "Nearby devices" (BLUETOOTH_CONNECT), which the app asks for through
+ *   the Permissions plugin (Settings › Permissions' one table) when the
+ *   owner taps to choose, and never here. Rejects "DENIED" without it,
+ *   "NO_BLUETOOTH" on a phone without Bluetooth, "BLUETOOTH_OFF" while it
+ *   is off.
  * - chosen / choose: the device kept, or none. Choosing enables
  *   CarLinkReceiver; choosing none disables it and drops the queue and what
  *   it knew, so nothing is heard or stored. The app reads the queue first.
@@ -137,17 +137,13 @@ public class CarLinkPlugin extends Plugin {
             call.reject("This phone has no Bluetooth", "NO_BLUETOOTH");
             return;
         }
+        // The app asks for Nearby devices through the Permissions plugin
+        // first (www's lib/phone-permissions); here it is only read.
         if (!mayConnect()) {
-            requestPermissionForAlias(NEARBY, call, "nearbyAnswered");
+            call.reject("Nearby devices is off", "DENIED");
             return;
         }
         listPaired(call);
-    }
-
-    @PermissionCallback
-    private void nearbyAnswered(PluginCall call) {
-        if (mayConnect()) listPaired(call);
-        else call.reject("Nearby devices was refused", "DENIED");
     }
 
     private void listPaired(PluginCall call) {

@@ -4,10 +4,11 @@
  * car's sensing to read again once a choice is kept. One per page load; the
  * section reads its snapshot.
  */
-import { createListeners } from "@some-ui/core-utils"
+import { assertNever, createListeners } from "@some-ui/core-utils"
 import type { ForeignOutcome } from "@some-ui/intent-kit"
 
 import { keepCarSoFar, rereadCar } from "@/lib/clock/sensed-car"
+import { askPhone } from "@/lib/phone-permissions"
 
 import type { Choice, ChoiceEvent } from "./choice"
 import { CHOICE_START, stepChoice } from "./choice"
@@ -46,11 +47,37 @@ export function readCarChoice(): void {
   void answer(chosenDevice(), (chosen) => ({ type: "read", chosen }))
 }
 
-/** Lists the paired devices to pick from. */
+/** Asks for "Nearby devices" through the phone's one permissions path, then lists the paired devices to pick from. */
 export function pickCar(): void {
   if (choice.at !== "shown") return
   dispatch({ type: "pick" })
-  void answer(pairedDevices(), (devices) => ({ type: "listed", devices }))
+  void listAfterAsking()
+}
+
+async function listAfterAsking(): Promise<void> {
+  const asked = await askPhone("nearby")
+  if (asked.kind !== "ok") {
+    dispatch({ type: "failed", problem: W.failed })
+    return
+  }
+  switch (asked.value) {
+    case "granted": {
+      await answer(pairedDevices(), (devices) => ({ type: "listed", devices }))
+      return
+    }
+    case "denied": {
+      dispatch({ type: "failed", problem: W.denied })
+      return
+    }
+    case "blocked":
+    case "settings-only": {
+      dispatch({ type: "failed", problem: W.blocked })
+      return
+    }
+    default: {
+      assertNever(asked.value)
+    }
+  }
 }
 
 /** Keeps `device` as the car's, or with null, stops sensing the car. */
