@@ -1,6 +1,9 @@
 import { mountDeckController } from "./deck-runtime.ts"
 import type { DeckView } from "./deck.ts"
 import { PORTFOLIO_DESKTOP } from "./portfolio.ts"
+import { LANDING_WORDS } from "./words.ts"
+
+const WORDS = LANDING_WORDS.portfolio
 
 /** One independently paged cube per story; each turn uses two adjacent faces. */
 export function storyCubes(page: Document = document): void {
@@ -23,25 +26,19 @@ export function storyCubes(page: Document = document): void {
       const cube = page.createElement("div")
       cube.className = "story-cube"
       cube.setAttribute("role", "group")
-      cube.setAttribute(
-        "aria-label",
-        "Story steps. Swipe, use the arrow keys, or select a step below."
-      )
+      cube.setAttribute("aria-label", WORDS.cubeSteps)
       cube.tabIndex = 0
       first.before(cube)
       cube.append(...faces)
       const pagination = page.createElement("div")
       pagination.className = "story-cube-pagination"
       pagination.setAttribute("role", "group")
-      pagination.setAttribute("aria-label", "Choose a story step")
+      pagination.setAttribute("aria-label", WORDS.chooseStep)
       const dots = faces.map((_, index) => {
         const dot = page.createElement("button")
         dot.type = "button"
         dot.className = "story-cube-dot"
-        dot.setAttribute(
-          "aria-label",
-          `Step ${String(index + 1)} of ${String(faces.length)}`
-        )
+        dot.setAttribute("aria-label", WORDS.step(index + 1, faces.length))
         return dot
       })
       const status = page.createElement("span")
@@ -103,15 +100,13 @@ export function storyCubes(page: Document = document): void {
         for (const [index, dot] of dots.entries()) {
           if (index === at) dot.setAttribute("aria-current", "step")
           else dot.removeAttribute("aria-current")
-          const label = `Step ${String(index + 1)} of ${String(faces.length)}`
+          const label = WORDS.step(index + 1, faces.length)
           dot.setAttribute(
             "aria-label",
-            index === at && recording !== null
-              ? `${label}: replay recording`
-              : label
+            index === at && recording !== null ? WORDS.replayStep(label) : label
           )
         }
-        status.textContent = `Step ${String(at + 1)} of ${String(faces.length)}`
+        status.textContent = WORDS.step(at + 1, faces.length)
       }
       const landed = (at: number): void => {
         forgetVideo()

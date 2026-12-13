@@ -443,6 +443,31 @@ test.describe("the Pages build", () => {
     }
   })
 
+  test("a wide but short window has no stage, and reads whole with or without its script (C1422)", async ({
+    browser,
+  }) => {
+    for (const javaScriptEnabled of [true, false]) {
+      const context = await browser.newContext({
+        javaScriptEnabled,
+        viewport: { width: 1280, height: 600 },
+      })
+      try {
+        const page = await context.newPage()
+        await page.goto(`${app().origin}${BASE}`)
+        await expect(page.locator("[data-portfolio-workspace]")).toBeHidden()
+        await expect(page.locator("#h-exp")).toBeVisible()
+        await expect(
+          page.locator('.top .contact a[href="resume/"]')
+        ).toBeVisible()
+        await expect(
+          page.locator('.top .contact a[href="resume.pdf"]')
+        ).toBeVisible()
+      } finally {
+        await context.close()
+      }
+    }
+  })
+
   test("hover holds the timed fallback in mid-width and short windows", async ({
     page,
   }) => {
@@ -509,6 +534,12 @@ test.describe("the Pages build", () => {
         investigations.locator(`[data-investigation-pane="${name}"]`)
       ).toHaveCount(2)
     }
+    // Until the build carries a gap's still, its Evidence shows the drawing.
+    await expect(
+      investigations.locator(
+        '[data-investigation-pane="Evidence"] figure .drawing'
+      )
+    ).toHaveCount(2)
     // Public source links are only in Evidence; they do not fetch until chosen.
     const slots = page.locator("article[data-slot]")
     await expect(slots.locator("button")).toHaveCount(0)
@@ -523,7 +554,7 @@ test.describe("the Pages build", () => {
     )
     await expect(links.last()).toHaveAttribute(
       "href",
-      "https://github.com/paulgsc/some-ui/actions/runs/49031585338/job/150816622395"
+      "https://github.com/paulgsc/some-ui/tree/2c6f38585ba9cbb546ea9e5b81c520c92966d21c/extensions/some-filter"
     )
     // A clip is never a player (C1064), and is hidden from a reader who
     // prefers less motion.

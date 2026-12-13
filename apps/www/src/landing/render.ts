@@ -649,6 +649,12 @@ const feature = (
         </article>`
 }
 
+/** The gap's drawn visual, by gap: what the still will show, drawn. */
+const GAP_DRAWING: Readonly<Record<GapWords["id"], string>> = {
+  "page-filter": `<div class="drawing drawing--filter" aria-hidden="true"><div class="page light"><span class="part"></span></div><div class="page dark"><span class="part white"></span></div></div>`,
+  cores: `<div class="drawing drawing--cores" aria-hidden="true"><svg viewBox="0 0 400 150" preserveAspectRatio="none"><path d="M0 22 H400" class="cores-line"/><path d="M0 110 C40 90 70 50 110 46 S180 30 220 60 S300 28 340 38 S380 30 400 34 V150 H0Z" class="busy"/><path d="M0 146 C50 142 90 128 120 130 S200 112 240 126 S320 108 360 118 S390 112 400 114 V150 H0Z" class="waiting"/></svg></div>`,
+}
+
 /** On desktop each investigation pane is a sidebar destination. The
  * unenhanced and mobile page keeps the same sections in reading order. */
 const gapCard = (g: GapWords, media: LandingMedia): string => {
@@ -673,15 +679,10 @@ const gapCard = (g: GapWords, media: LandingMedia): string => {
                 ? ""
                 : `<ul>${g.evidenceLinks.map(({ label, href }) => `<li>${link(label, href)}</li>`).join("")}</ul>`
             }
-            ${
-              t === undefined
-                ? ""
-                : `
             <figure class="investigation-evidence">
-              <div class="pic">${mediaTag(t, "still")}</div>
-              <figcaption>${e(g.visualNote)}</figcaption>
-            </figure>`
-            }
+              <div class="pic">${t === undefined ? GAP_DRAWING[g.id] : mediaTag(t, "still")}</div>
+              <figcaption>${e(t === undefined ? g.drawingNote : g.visualNote)}</figcaption>
+            </figure>
           </section>
           <section id="${id}-technical" class="investigation-pane investigation-writeup" data-investigation-pane="Technical notes" tabindex="0">
             <h4>Technical notes</h4>
@@ -734,7 +735,11 @@ export function landingSlotKeys(
 }
 
 /** Whole scenarios only. If a capture expired, keep the existing portfolio. */
-function storyPanels(media: LandingMedia, heading: string): string {
+function storyPanels(
+  media: LandingMedia,
+  words: LandingWords["portfolio"]
+): string {
+  const heading = words.stories
   const stories = PORTFOLIO_STORIES.filter((story) =>
     story.beats.every((_, index) => media.get(storyStill(story, index)) != null)
   )
@@ -749,7 +754,16 @@ function storyPanels(media: LandingMedia, heading: string): string {
             const seconds = clip?.seconds
             const hasClip =
               seconds !== undefined && Number.isFinite(seconds) && seconds > 0
-            const count = String(story.beats.length + Number(hasClip))
+            // Step N of M counts what the reader sees: without the script the
+            // recording is not shown (.portfolio-story-replay), so a story
+            // with one says both counts and the page's style shows the one
+            // that holds (steps-shown, index.html).
+            const kicker = (at: number): string => {
+              const plain = words.step(at, story.beats.length)
+              if (!hasClip) return e(plain)
+              const all = words.step(at, story.beats.length + 1)
+              return `<span class="steps-shown" data-with-recording="false">${e(plain)}</span><span class="steps-shown" data-with-recording="true">${e(all)}</span>`
+            }
             return `
         <article class="portfolio-story" data-portfolio-item="work" data-portfolio-story>
           <header class="portfolio-story-header">
@@ -764,7 +778,7 @@ function storyPanels(media: LandingMedia, heading: string): string {
               return `
           <section class="portfolio-story-beat" data-story-beat>
             <div class="portfolio-story-copy">
-              <p class="kicker">Step ${String(index + 1)} of ${count}</p>
+              <p class="kicker">${kicker(index + 1)}</p>
               <h4>${e(title)}</h4>
               <p>${e(caption)}</p>
             </div>
@@ -779,7 +793,7 @@ function storyPanels(media: LandingMedia, heading: string): string {
               ? `
           <section class="portfolio-story-beat portfolio-story-replay" data-story-beat data-story-ms="${String(Math.ceil(seconds * 1000) + 1500)}">
             <div class="portfolio-story-copy">
-              <p class="kicker">Step ${count} of ${count}</p>
+              <p class="kicker">${e(words.step(story.beats.length + 1, story.beats.length + 1))}</p>
               <h4>Watch the steps in context</h4>
               <p>A silent recording of the same scenario on sample data.</p>
             </div>
@@ -899,7 +913,7 @@ export function renderLanding(
     </div>
     <main>
       <p class="lede">${e(words.lede)}</p>
-      ${storyPanels(media, words.portfolio.stories)}
+      ${storyPanels(media, words.portfolio)}
       <h2 class="section-title" data-legacy-work>${e(words.projectsTitle)}</h2>
       <div class="features" data-legacy-work>${words.features.map((f) => feature(f, media, words.rowSample)).join("")}
       </div>${

@@ -62,7 +62,10 @@ export type GapWords = {
   readonly line: string
   /** A still, always: a gap shows a picture, not a clip. */
   readonly visual: `stills/${string}.png`
+  /** What the still is, under it once the build carries it. */
   readonly visualNote: string
+  /** What the drawn visual is, said on it until then. */
+  readonly drawingNote: string
   readonly evidence: string
   readonly evidenceLinks?: ReadonlyArray<{
     readonly label: string
@@ -99,6 +102,14 @@ export type LandingWords = {
     readonly storyIntro: string
     readonly previousBeat: string
     readonly nextBeat: string
+    /** The next control, when the next step is the story's recording. */
+    readonly watchRecording: string
+    /** A story's steps turned as a cube, where the stage is not shown. */
+    readonly cubeSteps: string
+    readonly chooseStep: string
+    readonly step: (at: number, of: number) => string
+    /** The dot of the step being shown, when that step is the recording. */
+    readonly replayStep: (step: string) => string
   }
   /** The projects the landing leads with, each a claim beside its picture (#3792). */
   readonly features: ReadonlyArray<FeatureWords>
@@ -152,6 +163,12 @@ export const LANDING_WORDS: LandingWords = {
       "I use them to practice job interviews, study Korean, and make videos. Pick a story to see one in action.",
     previousBeat: "Previous step",
     nextBeat: "Next step",
+    watchRecording: "Watch recording",
+    cubeSteps:
+      "Story steps. Swipe, use the arrow keys, or select a step below.",
+    chooseStep: "Choose a story step",
+    step: (at, of) => `Step ${String(at)} of ${String(of)}`,
+    replayStep: (step) => `${step}: replay recording`,
   },
   features: [
     {
@@ -234,6 +251,7 @@ export const LANDING_WORDS: LandingWords = {
       line: "I built Page Filter to make bright websites easier on my eyes. On GitHub, a hover card or sidebar can flash white even after the page is dark. A long Actions log can make the tab stop responding. The extension needs to handle changes without making the page harder to use.",
       visual: "stills/page-filter-github.png",
       visualNote: "GitHub capture under Page Filter.",
+      drawingNote: "Drawing: the page goes dark, one part stays white",
       evidence:
         "Reported on GitHub: bright hover cards, flicker when a sidebar opens or a page changes, and a tab that becomes unresponsive on a long Actions log. These are separate symptoms. A verified failure frame and a performance trace are not yet attached.",
       evidenceLinks: [
@@ -242,8 +260,8 @@ export const LANDING_WORDS: LandingWords = {
           href: "https://github.com/paulgsc",
         },
         {
-          label: "Example Actions log to test (not a captured failure)",
-          href: "https://github.com/paulgsc/some-ui/actions/runs/49031585338/job/150816622395",
+          label: "Page Filter's source, at a fixed commit",
+          href: "https://github.com/paulgsc/some-ui/tree/2c6f38585ba9cbb546ea9e5b81c520c92966d21c/extensions/some-filter",
         },
       ],
       details: [
@@ -286,6 +304,8 @@ export const LANDING_WORDS: LandingWords = {
       visual: "stills/cores.png",
       visualNote:
         "Grafana panel from the server's own dashboard, using sample telemetry, not a live incident.",
+      drawingNote:
+        "Drawing of my server's CPU panel on sample data: busy and waiting, of 4 cores",
       evidence:
         "Sample-data preview: busy cores and work waiting for CPU on a four-core machine.",
       details: [

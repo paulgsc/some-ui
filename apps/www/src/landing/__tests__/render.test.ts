@@ -761,6 +761,15 @@ describe("renderLanding", () => {
       expect(story).toContain("Step 3 of")
       expect(story).toContain("muted playsinline preload=")
       expect(story).not.toMatch(/\bcontrols\b|<audio|<button/)
+      // Each step says both counts, and the style shows the one that holds:
+      // without the script the recording is not shown, so it is not counted.
+      const beats = story.split("data-story-beat>").length - 1
+      expect(story).toContain(
+        `<span class="steps-shown" data-with-recording="false">Step 1 of ${String(beats)}</span>`
+      )
+      expect(story).toContain(
+        `<span class="steps-shown" data-with-recording="true">Step 1 of ${String(beats + 1)}</span>`
+      )
     }
   })
 
@@ -773,6 +782,24 @@ describe("renderLanding", () => {
     expect(page).toContain("A slow or killed tab is not proof")
     expect(page).not.toContain("investigation-notes")
     expect(page).not.toContain("page-filter-guest-control")
+    // Until the build carries a gap's still, its drawing stands in, said as
+    // a drawing; with the still, the still's own note.
+    for (const g of LANDING_WORDS.gaps) {
+      expect(page).toContain(
+        `drawing--${g.id === "page-filter" ? "filter" : g.id}`
+      )
+      expect(page).toContain(
+        `<figcaption>${escapeHtml(g.drawingNote)}</figcaption>`
+      )
+      expect(full).toContain(
+        `<figcaption>${escapeHtml(g.visualNote)}</figcaption>`
+      )
+    }
+    expect(full).not.toContain('class="drawing')
+    // Nothing the public page links to expires: no Actions run or job log.
+    for (const g of LANDING_WORDS.gaps)
+      for (const { href } of g.evidenceLinks ?? [])
+        expect(href).not.toMatch(/\/actions\/runs\//)
   })
 
   it("lists every role the résumé holds, with its dates", () => {

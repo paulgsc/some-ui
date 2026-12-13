@@ -1609,11 +1609,27 @@
       html:not(.portfolio-desktop) .portfolio-story-replay {
         display: none;
       }
-      @media (width < 64rem), (height < 38rem) {
+      /* A step's count says the recording only where it is shown: on the
+         desktop stage and in a story's cube. */
+      .steps-shown[data-with-recording="true"],
+      :is(.portfolio-desktop, .story-cube)
+        .steps-shown[data-with-recording="false"] {
+        display: none;
+      }
+      :is(.portfolio-desktop, .story-cube)
+        .steps-shown[data-with-recording="true"] {
+        display: inline;
+      }
+      /* The phone keeps the original header (the résumé PDF) and its story
+         cubes. A wide but short window has no stage either, and reads whole:
+         its Experience and résumé page stay. */
+      @media (width < 64rem) {
         main > [data-portfolio-item="experience"],
         .top .contact a[href="resume/"] {
           display: none;
         }
+      }
+      @media (width < 64rem), (height < 38rem) {
         main:has(.portfolio-stories) > :is([data-legacy-work], .show) {
           display: none;
         }

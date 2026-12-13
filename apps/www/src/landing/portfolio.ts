@@ -280,7 +280,7 @@ export function portfolio(
       item.next.textContent =
         item.beats.at(index + 1)?.querySelector("[data-story-recording]") !=
         null
-          ? "Watch recording"
+          ? LANDING_WORDS.portfolio.watchRecording
           : LANDING_WORDS.portfolio.nextBeat
     }
   }
