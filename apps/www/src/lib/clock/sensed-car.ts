@@ -76,7 +76,24 @@ async function readOnce(): Promise<boolean> {
   const through = drainThrough(outcome.value.ended)
   // Let go only once all are kept: otherwise the phone keeps them for the next read.
   if (kept && through !== null) drainCar(through)
+  const again = outcome.value.lookAgainMs
+  if (again !== undefined && again !== null) lookAgain(again)
   return kept
+}
+
+/** The one read waiting on the phone's grace, while the page senses. */
+let later: ReturnType<typeof setTimeout> | null = null
+let sensingPage = false
+
+/** Reads again in `ms`: the phone couldn't yet vouch for what is open, and no edge will come to say. */
+function lookAgain(ms: number): void {
+  if (!sensingPage) return
+  // Lifetime: cleared by the next lookAgain and by startSensingCar's stop.
+  if (later !== null) clearTimeout(later)
+  later = setTimeout(() => {
+    later = null
+    void refresh()
+  }, ms)
 }
 
 /** One read at a time: a read asked for during one runs once it ends, and every asker waits for it. */
@@ -131,6 +148,7 @@ export async function rereadCar(): Promise<boolean> {
 /** Starts reading the car's Bluetooth and the page's visibility; returns what stops it. */
 export function startSensingCar(): () => void {
   if (!MOBILE_APP) return (): void => undefined
+  sensingPage = true
   const onVisibility = (): void => {
     if (document.visibilityState === "hidden") settle()
     else void refresh()
@@ -142,6 +160,9 @@ export function startSensingCar(): () => void {
   document.addEventListener("visibilitychange", onVisibility)
   return (): void => {
     stopWatch()
+    sensingPage = false
+    if (later !== null) clearTimeout(later)
+    later = null
     document.removeEventListener("visibilitychange", onVisibility)
     settle()
   }

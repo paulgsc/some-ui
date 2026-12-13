@@ -9,6 +9,7 @@ import { assertNever, counted } from "@some-ui/core-utils"
 import type { Change } from "@/lib/clock/correct"
 import type { Cost, Owed } from "@/lib/clock/cost"
 import type { Context } from "@/lib/clock/day-kind"
+import type { Card } from "@/lib/clock/deck"
 import type { Effect } from "@/lib/clock/facts"
 import type { Mode, Place } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
@@ -353,7 +354,7 @@ const CHIP = {
   unsaid: "not said",
   stuck: "still running?",
   unended: "when did you leave?",
-} as const
+} as const satisfies Readonly<Record<Card["kind"], string>>
 
 /** Being at each place the phone senses, for a card's question. */
 const SENSED_IN: Readonly<Record<SensedPlace, string>> = {
@@ -554,7 +555,7 @@ export const CLOCK_WORDS = {
   /** The gap deck (#3845): what Clock asks about stretches not said, today and yesterday. */
   deck: {
     title: "Fill the gaps",
-    chip: (yesterday: boolean, asks: "unsaid" | "stuck" | "unended"): string =>
+    chip: (yesterday: boolean, asks: Card["kind"]): string =>
       `${yesterday ? "Yesterday" : "Today"} · ${CHIP[asks]}`,
     unsaid: (from: string, until: string): string =>
       `Nothing said, ${from} to ${until}`,

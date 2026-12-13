@@ -45,6 +45,8 @@ type CarStretch = {
 export type CarRead = {
   readonly ended: ReadonlyArray<CarStretch>
   readonly open: number | null
+  /** In how many ms to read again: the phone couldn't yet vouch for what is open. */
+  readonly lookAgainMs?: number | null
 }
 
 /** Listing the paired devices may put up Android's permission prompt: a person answers it. */

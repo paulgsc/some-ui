@@ -23,7 +23,12 @@ type CarLinkPlugin = {
   /** Chooses `device`, or with none, stops: the queue and what it knew go. */
   choose: (options: { device?: NativeDevice }) => Promise<void>
   /** The stretches ended since the last drain, and since when the one under way is open. */
-  read: () => Promise<{ ended: Array<NativeStretch>; open: number | null }>
+  read: () => Promise<{
+    ended: Array<NativeStretch>
+    open: number | null
+    /** When to read again: the phone couldn't vouch for what is open yet. */
+    lookAgainMs?: number | null
+  }>
   /** Drops the ended stretches ending at or before `through`. */
   drained: (options: { through: number }) => Promise<void>
   addListener: (
@@ -49,6 +54,7 @@ export function choose(device: NativeDevice | null): Promise<void> {
 export function read(): Promise<{
   ended: Array<NativeStretch>
   open: number | null
+  lookAgainMs?: number | null
 }> {
   return CarLink.read()
 }

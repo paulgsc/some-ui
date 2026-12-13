@@ -182,21 +182,23 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
 /**
  * Unended cards since `since`: each sensed stretch whose end went unheard
  * (C2243), at a place that is a task, with room past its last known minute,
- * and that nothing said answers yet (a span said that runs past it).
+ * and with nothing said or recorded running on past that minute yet.
  */
 function unendedOf(world: World, since: Minute): ReadonlyArray<Card> {
   const out: Array<Card> = []
   for (const place of SENSED_PLACES) {
     if (!isTask(place)) continue
     const spans = world.happened.sensed[place]
-    spans.forEach((s, i) => {
+    spans.forEach((s) => {
       if (s.unended !== true || s.from < since) return
       const known = s.until
-      // Ended by the latest: the place's next stretch, the first thing said
-      // or recorded after the last known minute (never to be said over),
-      // now, or the cap from the last known.
+      // Ended by the latest: the first stretch sensed, thing said or session
+      // recorded after the last known minute (never to be said over), now,
+      // or the cap from the last known.
       const after = [
-        ...spans.slice(i + 1, i + 2).map((n) => n.from),
+        ...SENSED_PLACES.flatMap((p) =>
+          world.happened.sensed[p].map((n) => n.from)
+        ),
         ...world.happened.checkIns.map((c) => c.from),
         ...world.happened.recorded.map((r) => r.from),
       ].filter((m) => m > known)
@@ -206,10 +208,16 @@ function unendedOf(world: World, since: Minute): ReadonlyArray<Card> {
         ...after
       )
       if (until <= known + STEP) return
-      const said = world.happened.checkIns.some(
-        (c) => c.until !== undefined && c.from <= known && c.until > known
-      )
-      if (said) return
+      // Something said or recorded runs on past the last known minute (a
+      // live check-in, a span, a session): what followed is accounted for.
+      const accounted =
+        world.happened.checkIns.some(
+          (c) => c.from <= known && checkInEnd(c, world) > known
+        ) ||
+        world.happened.recorded.some(
+          (r) => r.from <= known && r.from + r.minutes > known
+        )
+      if (accounted) return
       out.push({
         kind: "unended",
         place,

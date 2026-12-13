@@ -47,7 +47,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   or with "Nearby devices" taken back, ends with its end unknown. For an
  *   audio device, its audio and call profiles are asked whether it is
  *   connected now: both saying not (past a grace for them to come up) ends
- *   what is open unknown; one saying connected opens one now.
+ *   what is open unknown, and within the grace answers `lookAgainMs`, when
+ *   the app should read again; one saying connected opens one now.
  * - drained: drops the stretches ended at or before `through`, once the
  *   app kept them.
  * - "edge": sent while the app runs, whenever the receiver changes one.
@@ -257,6 +258,7 @@ public class CarLinkPlugin extends Plugin {
         // connected before the phone was unlocked) opens one now.
         connectedNow(id, said -> {
             CarEdges.Held looked = read;
+            long again = -1;
             synchronized (LOCK) {
                 // A stretch changed meanwhile says more than this look; the app
                 // hears of it and reads again.
@@ -265,13 +267,21 @@ public class CarLinkPlugin extends Plugin {
                     boolean afterOff = now - prefs.getLong(KEY_LAST_OFF, 0) < AFTER_OFF_MS;
                     if (said == Said.CONNECTED && read.open < 0 && !afterOff) {
                         looked = new CarEdges.Held(now, read.ended);
-                    } else if (said == Said.NOT_CONNECTED && read.open >= 0 && now - read.open > PROFILE_GRACE_MS) {
-                        looked = CarEdges.unheard(read, now);
+                    } else if (said == Said.NOT_CONNECTED && read.open >= 0) {
+                        if (now - read.open > PROFILE_GRACE_MS) {
+                            looked = CarEdges.unheard(read, now);
+                        } else {
+                            // Within the grace the profiles may not be up yet: ask
+                            // the app to look again once it has passed.
+                            again = read.open + PROFILE_GRACE_MS - now + 1_000;
+                        }
                     }
                     if (looked != read) hold(prefs, looked, bootCount(getContext()));
                 }
             }
-            call.resolve(answer(looked));
+            JSObject out = answer(looked);
+            out.put("lookAgainMs", again < 0 ? JSObject.NULL : again);
+            call.resolve(out);
         });
     }
 
