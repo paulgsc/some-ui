@@ -261,7 +261,7 @@ export const LANDING_WORDS: LandingWords = {
             "Record a light GitHub profile with the same viewport and interaction, with and without the extension active. Keep first frames for the hover card, drawer and route changes. Record the browser and exact filter mode.",
             "Legacy root inversion normally applies to a newly inserted ordinary descendant without a rescan. A white frame in that mode is not, by itself, evidence of a missed DOM node. Check the applied style, the filter mode, and where the surface is painted before deciding which path missed it.",
           ],
-          code: "Compare the same interaction: extension off / extension on.\nObserve the first painted frame, not just the settled screenshot.",
+          code: "Compare the same interaction: extension off / extension on.\nObserve the first painted frame as well as the settled screenshot.",
         },
         {
           title: "Main-thread work: measure the Actions-log failure separately",

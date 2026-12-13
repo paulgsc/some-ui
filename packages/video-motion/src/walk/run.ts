@@ -400,11 +400,24 @@ export async function runWalk(
       )
     }
     return made
-  } finally {
-    try {
-      await stopRecording?.()
-    } finally {
-      await stage.close()
+  } catch (e) {
+    // A walk that fails with its recording running stops it, and its own
+    // failure stays the one said: a recording that won't stop rides along.
+    const stop = stopRecording
+    stopRecording = undefined
+    if (stop !== undefined) {
+      try {
+        await stop()
+      } catch (stopped) {
+        throw new AggregateError(
+          [e, stopped],
+          e instanceof Error ? e.message : String(e),
+          { cause: stopped }
+        )
+      }
     }
+    throw e
+  } finally {
+    await stage.close()
   }
 }

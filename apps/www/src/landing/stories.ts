@@ -67,7 +67,7 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
     title: "I work through a Rust decision",
     unit: "RUST ROUNDS",
     purpose:
-      "I want to be able to explain my fix, not just get the code to compile.",
+      "I want to be able to explain my fix, as well as get the code to compile.",
     walk: "rust-rounds",
     beats: [
       [
@@ -127,7 +127,7 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
     beats: [
       [
         "This morning's picks",
-        "Four openings, not another endless search",
+        "Four openings to read first",
         "The app reviewed 37 postings and put four on my shortlist. I start by reading one closely.",
       ],
       [
@@ -147,7 +147,7 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
     title: "I practice Korean before work",
     unit: "LEARNING KOREAN",
     purpose:
-      "I want to practice choosing what to say to someone, not just memorizing a translation.",
+      "I want to practice choosing what to say to someone, in the moment.",
     walk: "hangul-topik",
     beats: [
       [
