@@ -560,12 +560,28 @@ test.describe("the Pages build", () => {
       const accordion = page.locator(
         ".portfolio-stage article:not([hidden]) .investigation-disclosure"
       )
+      const fixedFrame = page.locator(
+        ".portfolio-stage article:not([hidden]) .investigation-switch"
+      )
+      const before = await fixedFrame.boundingBox()
+      const openSummary = accordion.last().locator(":scope > summary")
+      const comicHeaderBefore = await openSummary.boundingBox()
       await expect(accordion.first()).not.toHaveAttribute("open")
       await expect(accordion.last()).toHaveAttribute("open", "")
-      await accordion.first().locator("summary").click()
+      await accordion.first().locator(":scope > summary").click()
       await expect(accordion.first()).toHaveAttribute("open", "")
       await expect(accordion.last()).not.toHaveAttribute("open")
-      await accordion.last().locator("summary").click()
+      expect(await fixedFrame.boundingBox()).toEqual(before)
+      expect(await openSummary.boundingBox()).toEqual(comicHeaderBefore)
+      expect(
+        await accordion
+          .first()
+          .evaluate(
+            (details) =>
+              getComputedStyle(details, "::details-content").transitionDuration
+          )
+      ).toBe("0s")
+      await accordion.last().locator(":scope > summary").click()
       await expect(
         sections.first().getByRole("link", { name: /Technical write-up/i })
       ).toHaveAttribute(
@@ -646,9 +662,7 @@ test.describe("the Pages build", () => {
       "href",
       `${BASE}investigations/cores/`
     )
-    const slots = page.locator("article[data-slot]")
-    await expect(slots.locator("button")).toHaveCount(0)
-    await expect(slots.locator("a")).toHaveCount(2)
+    await expect(investigations.locator("a")).toHaveCount(0)
     // A clip is never a player (C1064), and is hidden from a reader who
     // prefers less motion.
     await expect(

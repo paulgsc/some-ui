@@ -49,7 +49,7 @@ function wrap(text: string): ReadonlyArray<string> {
   let row = ""
   for (const word of text.split(" ")) {
     const joined = row === "" ? word : `${row} ${word}`
-    if (row !== "" && joined.length > 28) {
+    if (row !== "" && joined.length > 23) {
       rows.push(row)
       row = word
     } else row = joined

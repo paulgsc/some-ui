@@ -15,12 +15,13 @@
 @source not "../..";
 
 .investigation-doc {
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--doc-bg);
+  color: var(--doc-fg);
   line-height: 1.62;
   min-height: 100vh;
 
-  --doc-line: color-mix(in oklab, var(--fg) 22%, var(--bg));
+  --doc-line: color-mix(in oklab, var(--doc-fg) 22%, var(--doc-bg));
+  --doc-secondary: color-mix(in oklab, var(--doc-fg) 82%, var(--doc-bg));
 }
 
 .investigation-doc :is(header, footer) {
@@ -28,7 +29,7 @@
 }
 
 .investigation-doc header {
-  background: var(--card);
+  background: var(--doc-surface);
   border-bottom: 1px solid var(--doc-line);
   display: flex;
   flex-wrap: wrap;
@@ -42,7 +43,7 @@
 }
 
 .investigation-doc :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--doc-accent);
   outline-offset: 3px;
 }
 
@@ -91,7 +92,7 @@
 }
 
 .investigation-doc :is(pre, code) {
-  background: var(--stage);
+  background: var(--doc-code);
 }
 
 .investigation-doc pre {
@@ -100,7 +101,7 @@
 }
 
 .investigation-doc figure {
-  background: var(--card);
+  background: var(--doc-surface);
   border: 1px solid var(--doc-line);
   border-radius: 10px;
   margin-block: 1rem;
@@ -113,7 +114,7 @@
 }
 
 .investigation-doc :is(figcaption, figure p) {
-  color: var(--muted);
+  color: var(--doc-secondary);
   padding: 0.65rem;
 }
 
@@ -123,17 +124,17 @@
 }
 
 .investigation-doc .measured {
-  background: var(--card);
-  border-inline-start: 4px solid var(--accent);
+  background: var(--doc-surface);
+  border-inline-start: 4px solid var(--doc-accent);
 }
 
 .investigation-doc .hypothesis {
-  border-inline-start: 4px dashed var(--muted);
+  border-inline-start: 4px dashed var(--doc-secondary);
 }
 
 .investigation-doc .hypothesis strong,
 .investigation-pin {
-  color: var(--muted);
+  color: var(--doc-secondary);
 }
 
 .investigation-table {
@@ -151,7 +152,7 @@
 }
 
 .investigation-mobile-toc {
-  background: var(--card);
+  background: var(--doc-surface);
   padding: 0.6rem;
 }
 

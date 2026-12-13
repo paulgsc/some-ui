@@ -1857,9 +1857,127 @@
         border-block-start: 1px solid var(--line);
       }
       .investigation-disclosure > summary {
+        align-items: center;
         cursor: pointer;
-        padding-block: 0.55rem;
+        display: flex;
         font-weight: 600;
+        gap: 0.6rem;
+        list-style: none;
+        padding-block: 0.55rem;
+      }
+      .investigation-disclosure > summary::-webkit-details-marker {
+        display: none;
+      }
+      .investigation-disclosure > summary::after {
+        border-block-end: 2px solid currentColor;
+        border-inline-end: 2px solid currentColor;
+        block-size: 0.4rem;
+        content: "";
+        inline-size: 0.4rem;
+        rotate: 45deg;
+        translate: 0 -0.1rem;
+      }
+      .investigation-disclosure[open] > summary::after {
+        rotate: 225deg;
+        translate: 0 0.1rem;
+      }
+      .investigation-compact-status {
+        display: none;
+      }
+      .portfolio-stage > .investigation-card:not([hidden]) {
+        display: block;
+        width: 100%;
+        max-width: none;
+      }
+      @supports selector(details::details-content) {
+        @media (prefers-reduced-motion: no-preference) {
+          .investigation-disclosure::details-content {
+            interpolate-size: allow-keywords;
+            block-size: 0;
+            overflow: clip;
+            opacity: 0;
+            transition:
+              block-size 240ms cubic-bezier(0.2, 0.7, 0.3, 1),
+              opacity 170ms ease,
+              content-visibility 240ms allow-discrete;
+          }
+          .investigation-disclosure[open]::details-content {
+            block-size: auto;
+            opacity: 1;
+          }
+        }
+        .portfolio-stage > .investigation-card:not([hidden]) {
+          display: grid;
+          grid-template-rows: minmax(0, 1fr);
+          block-size: 100%;
+          padding: 0.6rem;
+        }
+        .portfolio-stage .investigation-card > header {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        .portfolio-stage .investigation-compact-status {
+          display: block;
+        }
+        .portfolio-stage .investigation-subtitle {
+          margin-block: 0.35rem 0;
+          max-width: none;
+        }
+        .portfolio-stage .investigation-comic {
+          margin-block-start: 0.45rem;
+        }
+        .portfolio-stage .investigation-switch {
+          --investigation-row: 2.25rem;
+          align-content: start;
+          display: grid;
+          grid-template-columns: max-content max-content;
+          column-gap: 0.4rem;
+          position: relative;
+          min-block-size: 0;
+        }
+        .portfolio-stage .investigation-disclosure {
+          border: 0;
+        }
+        .portfolio-stage .investigation-disclosure > summary {
+          box-sizing: border-box;
+          block-size: var(--investigation-row);
+          border: 1px solid var(--line);
+          border-radius: 8px;
+          font-size: 0.9rem;
+          padding: 0 0.65rem;
+        }
+        .portfolio-stage .investigation-disclosure[open] > summary {
+          border-color: var(--accent);
+          box-shadow: inset 0 -2px var(--accent);
+        }
+        .portfolio-stage .investigation-disclosure::details-content {
+          position: absolute;
+          inset: calc(var(--investigation-row) + 0.35rem) 0 0;
+          block-size: auto;
+          overflow: auto;
+          scrollbar-gutter: stable;
+          padding-inline: 0.25rem;
+          pointer-events: none;
+        }
+        .portfolio-stage .investigation-disclosure[open]::details-content {
+          z-index: 1;
+          pointer-events: auto;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          .portfolio-stage .investigation-disclosure::details-content {
+            transform: translateY(4px);
+            transition:
+              transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
+              opacity 180ms ease,
+              content-visibility 220ms allow-discrete;
+          }
+          .portfolio-stage .investigation-disclosure[open]::details-content {
+            transform: none;
+          }
+        }
       }
       .investigation-comic {
         display: grid;
@@ -1947,11 +2065,6 @@
       .investigation-card :focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 3px;
-      }
-      .portfolio-stage > .investigation-card:not([hidden]) {
-        display: block;
-        width: 100%;
-        max-width: none;
       }
       @media (min-width: 64rem) and (min-height: 38rem) {
         .portfolio-stage .investigation-comic {

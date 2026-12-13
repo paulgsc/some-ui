@@ -117,6 +117,26 @@ function declarations(theme: LandingTheme): string {
   ].join(" ")
 }
 
+/** Only the standalone write-ups use these names; the shared page theme
+ * has its own meanings for card and muted. */
+export function investigationThemeCss(
+  themes: ReadonlyArray<LandingTheme>
+): string {
+  return (["light", "dark"] as const)
+    .map((mode) => {
+      const colours = themes.find(
+        (theme) => theme.id === DEVICE_THEMES[mode]
+      )?.colours
+      if (colours === undefined)
+        throw new Error(`the write-up needs a ${mode} theme`)
+      const rule = `.investigation-doc { color-scheme: ${mode}; --doc-bg: ${colours["--background"]}; --doc-fg: ${colours["--foreground"]}; --doc-surface: ${colours["--card"]}; --doc-code: ${colours["--muted"]}; --doc-accent: ${colours["--primary"]}; }`
+      return mode === "light"
+        ? rule
+        : `@media (prefers-color-scheme: dark) { ${rule} }`
+    })
+    .join("\n")
+}
+
 /** The radio that picks `id`, by its element id. */
 const pickId = (id: SessionThemeId | "device"): string => `theme-${id}`
 

@@ -7,7 +7,7 @@ import type { InvestigationId } from "@/landing/investigation-comic"
 import { SITE_BASE, SITE_URL } from "@/landing/output"
 import type { SitePage } from "@/landing/output"
 import { escapeHtml as e } from "@/landing/render"
-import { themeCss } from "@/landing/themes"
+import { investigationThemeCss } from "@/landing/themes"
 import type { LandingTheme } from "@/landing/themes"
 import { LANDING_WORDS } from "@/landing/words"
 import { evaluate } from "@mdx-js/mdx"
@@ -199,7 +199,7 @@ export async function renderInvestigations(
       return {
         file: `${gap.writeup}index.html`,
         template: "page",
-        head: `<title>${title}</title><meta name="description" content="${e(gap.summary)}"><link rel="canonical" href="${SITE_URL}${gap.writeup}"><style>${themeCss(themes)}</style>`,
+        head: `<title>${title}</title><meta name="description" content="${e(gap.summary)}"><link rel="canonical" href="${SITE_URL}${gap.writeup}"><style>${investigationThemeCss(themes)}</style>`,
         body: `<div class="investigation-doc">
         <header><a href="${SITE_BASE}#investigations">← All investigations</a><p>Paul Gathondu · ${e(LANDING_WORDS.role)}</p></header>
         <main><nav class="investigation-toc" aria-label="On this page"><strong>On this page</strong>${links}</nav>
