@@ -72,9 +72,12 @@ export type NoticeView = {
   readonly offered: boolean
   /** The kind turned on that waits on Android's prompt, or the push service. */
   readonly asking: NoticeKind | null
-  /** Why the last ask, for `kind`, came to nothing, in the person's terms. */
+  /**
+   * Why the last ask came to nothing, in the person's terms, said under
+   * each kind it turned off.
+   */
   readonly why: {
-    readonly kind: NoticeKind
+    readonly kinds: ReadonlyArray<NoticeKind>
     readonly reason: "not-allowed" | "failed"
   } | null
 }
@@ -327,23 +330,22 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         }
         break
       }
-      case "not-allowed": {
-        // Android's one permission serves every kind: each kind home holds
-        // no token for is turned off with the one asked for.
-        if (kind !== null) {
-          notice = { ...notice, why: { kind, reason: asked.kind } }
-          for (const each of NOTICE_KINDS) {
-            if (each === kind || state.home.notice.kinds[each].filed === null) {
-              commit({ type: "notice-wanted", kind: each, wanted: false }, true)
-            }
-          }
-        }
-        break
-      }
+      case "not-allowed":
       case "failed": {
+        // One permission and one token serve every kind: each kind on that
+        // home holds no token for is turned off with the one asked for, and
+        // says why, since no other ask is left to serve it.
         if (kind !== null) {
-          notice = { ...notice, why: { kind, reason: asked.kind } }
-          commit({ type: "notice-wanted", kind, wanted: false }, true)
+          const kinds = NOTICE_KINDS.filter(
+            (each) =>
+              each === kind ||
+              (state.home.notice.kinds[each].wanted &&
+                state.home.notice.kinds[each].filed === null)
+          )
+          notice = { ...notice, why: { kinds, reason: asked.kind } }
+          for (const each of kinds) {
+            commit({ type: "notice-wanted", kind: each, wanted: false }, true)
+          }
         }
         break
       }
@@ -486,7 +488,6 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         notice = {
           ...notice,
           asking: asking ? null : notice.asking,
-          why: notice.why?.kind === kind ? null : notice.why,
         }
         publish()
         // A kind still on that waits on a token is asked for in its own

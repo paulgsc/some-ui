@@ -595,13 +595,53 @@ describe("the arrival notice", () => {
     refused.wantNotice("reply", true)
     await settle()
     expect(refused.getSnapshot().notice.why).toEqual({
-      kind: "reply",
+      kinds: ["run", "reply"],
       reason: "not-allowed",
     })
     expect(refused.getSnapshot().state.home.notice.kinds.reply.wanted).toBe(
       false
     )
     expect(refused.getSnapshot().state.home.notice.kinds.run.wanted).toBe(false)
+  })
+
+  it("turned on both before the push service answers, and it fails, turns both off and says so under each", async () => {
+    const failing = createJobsRuntime(
+      ports({ notice: asking({ kind: "failed" }).port })
+    )
+    failing.wantNotice("run", true)
+    failing.wantNotice("reply", true)
+    await settle()
+    expect(failing.getSnapshot().notice.why).toEqual({
+      kinds: ["run", "reply"],
+      reason: "failed",
+    })
+    expect(failing.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
+
+    // A kind home already holds a token for stays on.
+    const p = ports()
+    const held = createJobsRuntime({
+      ...p,
+      notice: asking({ kind: "token", token: "t1" }).port,
+    })
+    held.wantNotice("run", true)
+    await settle()
+    held.keeping.noticed({ type: "notice-filed", kind: "run", token: "t1" })
+    const later = createJobsRuntime({
+      ...p,
+      notice: asking({ kind: "failed" }).port,
+    })
+    await settle()
+    later.wantNotice("reply", true)
+    await settle()
+    expect(later.getSnapshot().notice.why).toEqual({
+      kinds: ["reply"],
+      reason: "failed",
+    })
+    expect(later.getSnapshot().state.home.notice.kinds.run).toEqual({
+      wanted: true,
+      filed: "t1",
+      unoffered: false,
+    })
   })
 
   it("asks again on start while it is on, for a token that changed", async () => {
@@ -674,7 +714,7 @@ describe("the arrival notice", () => {
     answers[2]?.({ kind: "not-allowed" })
     await settle()
     expect(runtime.getSnapshot().notice.why).toEqual({
-      kind: "run",
+      kinds: ["run"],
       reason: "not-allowed",
     })
     expect(runtime.getSnapshot().state.home.notice.kinds.run.wanted).toBe(false)

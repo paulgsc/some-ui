@@ -181,7 +181,7 @@ const STANDING = { asking: null, why: null } as const
  */
 const JobsNotice = ({ kind }: { kind: NoticeKind }): JSX.Element => {
   const { state, notice } = useJobs()
-  const failed = notice.why?.kind === kind
+  const failed = notice.why?.kinds.includes(kind) === true
   const asked =
     notice.asking === kind || failed
       ? noticeSaid(kind, state.home.notice, notice)

@@ -99,11 +99,11 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
     words.noticeSaid(kind, OFF, { asking: kind, why: null }),
     words.noticeSaid(kind, OFF, {
       asking: null,
-      why: { kind, reason: "not-allowed" },
+      why: { kinds: [kind], reason: "not-allowed" },
     }),
     words.noticeSaid(kind, OFF, {
       asking: null,
-      why: { kind, reason: "failed" },
+      why: { kinds: [kind], reason: "failed" },
     }),
   ]),
   boardNoticeBadge: (["indeed", "linkedin"] as const).map(

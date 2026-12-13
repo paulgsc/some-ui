@@ -652,7 +652,7 @@ export function noticeSaid(
   view: Pick<NoticeView, "asking" | "why">
 ): string {
   if (view.asking === kind) return NOTICE_ASKED.asking
-  if (view.why?.kind === kind) {
+  if (view.why?.kinds.includes(kind) === true) {
     return view.why.reason === "not-allowed"
       ? NOTICE_ASKED.notAllowed
       : NOTICE_ASKED.failed
