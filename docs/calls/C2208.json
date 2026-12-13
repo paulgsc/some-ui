@@ -1,0 +1,19 @@
+{
+  "id": "C2208",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/clock/dial-sheet.tsx",
+    "apps/www/src/components/clock/dial-face.tsx"
+  ],
+  "chose": "A tap on a task's glyph on a ring keeps that task from this minute, still going, with no slide and no Keep this?. A glyph that holds tasks (a place or a routine) still turns the ring to it, and a task away from home while home is sensed is only marked. An earlier start, or an end, is still said on the time face through the hub or the ribbon, behind the slide and Keep this?.",
+  "options": [
+    "a tap on a task glyph keeps it from now",
+    "a tap marks it, and the hub, the slide and Keep this? keep it (C2135 as it was)",
+    "a tap opens the time face for that task"
+  ],
+  "gray": "The owner picked Leisure and the face still said not said: picking a task only marked it, and keeping it took the hub, the slide and Keep this?. How many steps stand between a pick and the record is the owner's friction call, and the dialog C2135 showed every time now shows only for a window with a time of its own.",
+  "undo": "Drop onPick from the dial's ring, so a tap turns the ring again and keeping goes through the hub.",
+  "moves": "C2135",
+  "refs": ["#3845", "#3703"]
+}
