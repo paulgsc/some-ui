@@ -148,7 +148,7 @@ describe("SH2: the runtime keeps each stretch as a Clock record", () => {
       value: "visible",
       configurable: true,
     })
-    const sensed = fold(clockRecords()).happened.sensedHome
+    const sensed = fold(clockRecords()).happened.sensed.home
     expect(sensed).toHaveLength(1)
     expect((sensed[0]?.until ?? 0) - (sensed[0]?.from ?? 0)).toBe(10)
     expect(fold(clockRecords()).happened.checkIns).toEqual([])

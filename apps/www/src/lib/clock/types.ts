@@ -7,6 +7,7 @@
 
 import type { Context } from "@/lib/clock/day-kind"
 import type { Task } from "@/lib/clock/modes"
+import type { SensedSpans } from "@/lib/clock/sensors"
 
 export const DAY = 1440
 /** The plan's resolution. */
@@ -128,8 +129,8 @@ export type Happened = {
   readonly skips: ReadonlyArray<Skip>
   /** Guesses a correction contradicted (`around`), no longer shown as Clock's guess. */
   readonly dropped: ReadonlyArray<Span>
-  /** Stretches the phone found home answering (C2133): where the owner was, never what they said. */
-  readonly sensedHome: ReadonlyArray<Span>
+  /** Stretches the phone sensed each place in (C2133, C2240): where the owner was, never what they said. */
+  readonly sensed: SensedSpans
   /** A routine's steps marked with no time of their own: done, or skipped (#3845, C2187). */
   readonly marks: ReadonlyArray<StepMark>
 }

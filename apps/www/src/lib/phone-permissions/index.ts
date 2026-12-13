@@ -5,8 +5,10 @@
  * words (`./words`). The native plugin is imported only when first called,
  * and only in the device build.
  */
-import type { PermissionsPort, PermissionsRuntime } from "./runtime"
+import type { AskAnswer } from "./model"
+import type { PermissionsPort, PermissionsRuntime, PortResult } from "./runtime"
 import { createPermissionsRuntime } from "./runtime"
+import type { PhoneAsk } from "./table"
 
 const UNAVAILABLE = { kind: "unavailable" } as const
 
@@ -27,6 +29,14 @@ const lazyNative: PermissionsPort = {
       ? (await import("./native")).nativePermissions.open(screen)
       : UNAVAILABLE,
 }
+
+/**
+ * Asks for one permission where a feature needs it (the car's Bluetooth,
+ * #3907), through the same native path the page uses: one table, one way to
+ * ask.
+ */
+export const askPhone = (ask: PhoneAsk): Promise<PortResult<AskAnswer>> =>
+  lazyNative.ask(ask)
 
 let shared: PermissionsRuntime | null = null
 

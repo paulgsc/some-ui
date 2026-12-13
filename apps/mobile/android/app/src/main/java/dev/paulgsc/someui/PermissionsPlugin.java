@@ -51,13 +51,16 @@ import org.json.JSONObject;
     name = "Permissions",
     permissions = {
         @Permission(alias = PermissionsPlugin.MICROPHONE, strings = { Manifest.permission.RECORD_AUDIO }),
-        @Permission(alias = PermissionsPlugin.NOTIFICATIONS, strings = { Manifest.permission.POST_NOTIFICATIONS })
+        @Permission(alias = PermissionsPlugin.NOTIFICATIONS, strings = { Manifest.permission.POST_NOTIFICATIONS }),
+        @Permission(alias = PermissionsPlugin.NEARBY, strings = { Manifest.permission.BLUETOOTH_CONNECT })
     }
 )
 public class PermissionsPlugin extends Plugin {
 
     static final String MICROPHONE = "microphone";
     static final String NOTIFICATIONS = "notifications";
+    /** The car's Bluetooth (#3907): its paired devices and their connections. */
+    static final String NEARBY = "nearby";
 
     /** Each alias's manifest permission: what www's PhoneAsk may name. */
     private static final Map<String, String> MANIFEST_NAMES = new HashMap<>();
@@ -65,6 +68,7 @@ public class PermissionsPlugin extends Plugin {
     static {
         MANIFEST_NAMES.put(MICROPHONE, Manifest.permission.RECORD_AUDIO);
         MANIFEST_NAMES.put(NOTIFICATIONS, Manifest.permission.POST_NOTIFICATIONS);
+        MANIFEST_NAMES.put(NEARBY, Manifest.permission.BLUETOOTH_CONNECT);
     }
 
     @PluginMethod
@@ -162,6 +166,11 @@ public class PermissionsPlugin extends Plugin {
     private boolean isOn(String alias) {
         if (NOTIFICATIONS.equals(alias)) {
             return NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        }
+        // Before Android 12 there is no question: the install-time BLUETOOTH
+        // (maxSdkVersion 30) does the same.
+        if (NEARBY.equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return true;
         }
         return getPermissionState(alias) == PermissionState.GRANTED;
     }

@@ -37,6 +37,16 @@
         </intent>
     </queries>
 
+    <!-- CarLinkPlugin and CarLinkReceiver (#3907, www lib/car-link): the
+         car's Bluetooth. BLUETOOTH_CONNECT (Android 12+, "Nearby devices")
+         lists the paired devices and hears the chosen one connect; it is
+         asked only when the owner taps to choose one in Settings. Before
+         Android 12 the install-time BLUETOOTH does the same. No location
+         permission and no scan: neverForLocation is not needed because
+         nothing asks for BLUETOOTH_SCAN. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <!-- androidx.biometric (a dependency of @capacitor-community/sqlite)
          declares these two, but the plugin reaches its biometric code only
          when capacitor.config sets both plugins.CapacitorSQLite
@@ -190,6 +200,23 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- The car's Bluetooth connecting and disconnecting (#3907, C2242):
+             Android still delivers these two to a closed app (its implicit
+             broadcast exceptions). Disabled until the owner chooses a device
+             (CarLinkPlugin.choose), and disabled again when they choose none,
+             so with none chosen it is never woken. Exported so the system's
+             Bluetooth can reach it; both actions are protected broadcasts,
+             which only the system may send. -->
+        <receiver
+            android:name=".CarLinkReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <!-- No FCM token until the Jobs notice is turned on (README "The
              Jobs arrival notice"); the push plugin's register() turns this

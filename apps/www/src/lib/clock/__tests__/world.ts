@@ -42,7 +42,7 @@ const NOTHING: Happened = {
   checkIns: [],
   skips: [],
   dropped: [],
-  sensedHome: [],
+  sensed: { car: [], home: [] },
   marks: [],
 }
 

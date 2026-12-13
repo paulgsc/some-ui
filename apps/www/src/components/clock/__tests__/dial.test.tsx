@@ -15,7 +15,9 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import type * as Records from "@/lib/clock/records"
 import type { Sensing } from "@/lib/clock/sensed"
+import type * as SensedCar from "@/lib/clock/sensed-car"
 import type * as SensedHome from "@/lib/clock/sensed-home"
+import type { StretchSensing } from "@/lib/clock/sensed-stretches"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { Dial } from "@/components/clock/dial"
@@ -48,10 +50,20 @@ vi.mock("@/lib/clock/sensed-home", async (importOriginal) => ({
   sensedHome: (): Sensing => sensing,
 }))
 
+const car: { sensing: StretchSensing } = vi.hoisted(() => ({
+  sensing: { open: null, keptUntil: null },
+}))
+
+vi.mock("@/lib/clock/sensed-car", async (importOriginal) => ({
+  ...(await importOriginal<typeof SensedCar>()),
+  sensedCar: (): StretchSensing => car.sensing,
+}))
+
 beforeEach(() => {
   kept.next = "kept"
   kept.records = []
   Object.assign(sensing, { stretch: null, keptUntil: null, heard: null })
+  car.sensing = { open: null, keptUntil: null }
 })
 afterEach(cleanup)
 
@@ -153,7 +165,18 @@ describe("the dial", () => {
     fireEvent.click(screen.getByRole("img", { name: W.mode("car") }))
     expect(kept.records).toHaveLength(0)
     expect(onKept).not.toHaveBeenCalled()
-    expect(screen.getByText(W.homeHere)).toBeTruthy()
+    expect(screen.getByText(W.sensedHere("home"))).toBeTruthy()
+  })
+
+  it("in the car while its Bluetooth is connected, a home task only marks, and the car wins over home (C2241)", () => {
+    Object.assign(sensing, { heard: NOW })
+    car.sensing = { open: NOW - 30, keptUntil: null }
+    const onKept = open()
+    tap(W.hubIn("home"))
+    fireEvent.click(screen.getByRole("img", { name: W.mode("home/leisure") }))
+    expect(kept.records).toHaveLength(0)
+    expect(onKept).not.toHaveBeenCalled()
+    expect(screen.getByText(W.sensedHere("car"))).toBeTruthy()
   })
 
   it("takes a task straight from the ribbon, practice first", () => {
@@ -178,7 +201,7 @@ describe("the dial", () => {
     render(
       <KeepSheet
         night="mochi-night"
-        sensed={[{ from: NOW - 120, until: NOW - 30 }]}
+        sensed={[{ place: "home", from: NOW - 120, until: NOW - 30 }]}
         initial={{ task: "car", from: NOW - 90, until: NOW - 60 }}
         kept={[]}
         now={NOW}
@@ -186,7 +209,9 @@ describe("the dial", () => {
         onKeep={vi.fn()}
       />
     )
-    expect(screen.getByText(W.homeThen("7:07 PM", "8:37 PM"))).toBeTruthy()
+    expect(
+      screen.getByText(W.sensedThen("home", "7:07 PM", "8:37 PM"))
+    ).toBeTruthy()
     expect(
       screen.getByRole("button", { name: W.agree }).hasAttribute("disabled")
     ).toBe(true)

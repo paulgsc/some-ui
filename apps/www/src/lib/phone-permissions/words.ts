@@ -24,6 +24,14 @@ export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
     name: "Notifications",
     for: "Study reminders, and the Jobs notices home sends when a morning run is in or a reply waits.",
   },
+  nearby: {
+    name: "Nearby devices",
+    for: "Clock's car: seeing the Bluetooth devices this phone is paired with, and when the one you chose as your car's connects. When you were in your car is kept on this phone and on home. Asked for when you choose it in Settings › This phone.",
+  },
+  bluetooth: {
+    name: "Bluetooth",
+    for: "The same as Nearby devices, on older Android versions, where it comes with the app.",
+  },
   internet: {
     name: "Internet",
     for: "Reaching home: pairing, getting lessons from home, and copying home what this phone keeps while paired.",

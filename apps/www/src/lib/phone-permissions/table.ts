@@ -33,7 +33,7 @@ export type PhoneScreen =
   | "app-notifications"
 
 /** What `PermissionsPlugin.java` can ask for, each its own alias there. */
-export type PhoneAsk = "microphone" | "notifications"
+export type PhoneAsk = "microphone" | "notifications" | "nearby"
 
 /** Who puts the permission in the manifest. */
 type DeclaredBy =
@@ -71,6 +71,18 @@ export const PHONE_PERMISSIONS = {
     declaredBy: { dependency: "@capacitor/local-notifications" },
     ask: "notifications",
     screen: "app-notifications",
+  },
+  nearby: {
+    kind: "prompt",
+    android: "android.permission.BLUETOOTH_CONNECT",
+    declaredBy: "app",
+    ask: "nearby",
+    screen: "app-details",
+  },
+  bluetooth: {
+    kind: "install",
+    android: "android.permission.BLUETOOTH",
+    declaredBy: "app",
   },
   internet: {
     kind: "install",

@@ -7,7 +7,7 @@ import { deckDue, nextDeck, settledOnOpen } from "@/lib/clock/deck-timing"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
-import type { CheckIn, Happened } from "@/lib/clock/types"
+import type { CheckIn, Happened, Recorded } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
 import { at, said, world } from "./world"
@@ -241,5 +241,142 @@ describe("LT2: the deck never comes up as Clock opens, so a drag down lands on t
 
   it("keeps a moment still ahead", () => {
     expect(settledOnOpen(at(WED, 14), opened, CLOCK_POLICY)).toBe(at(WED, 14))
+  })
+})
+
+describe("CLD9: a place sensed whose end went unheard is asked when they left (C2243)", () => {
+  const now = at(WED, 20)
+  const left = {
+    from: at(WED, 17, 40),
+    until: at(WED, 18, 10),
+    unended: true as const,
+  }
+  const sensed = { car: [left], home: [] }
+
+  it("asks it first, from the last minute it was known, up to the cap or now", () => {
+    const first = deckAt(now, { sensed }).at(0)
+    expect(first).toMatchObject({
+      kind: "unended",
+      place: "car",
+      task: "car",
+      from: left.from,
+      known: left.until,
+      until: Math.min(now, left.until + CLOCK_POLICY.checkInCap.other),
+    })
+  })
+
+  it("never reaches over what was said or recorded after its last known minute", () => {
+    const cooking = said({
+      from: at(WED, 18, 30),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+    })
+    const card = deckAt(now, { sensed, checkIns: [cooking] }).find(
+      (c) => c.kind === "unended"
+    )
+    expect(card?.until).toBe(at(WED, 18, 30))
+  })
+
+  it("is not asked while something said runs on past its last known minute", () => {
+    const cooking = said({
+      from: at(WED, 18, 5),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+    })
+    expect(
+      deckAt(now, { sensed, checkIns: [cooking] }).some(
+        (c) => c.kind === "unended"
+      )
+    ).toBe(false)
+  })
+
+  it("is not asked over a session recorded across it, and stops at one recorded after", () => {
+    const session = (from: number, minutes: number): Recorded => ({
+      from,
+      minutes,
+      practice: "topik" as const,
+      reached: "finished" as const,
+    })
+    expect(
+      deckAt(now, { sensed, recorded: [session(at(WED, 18), 40)] }).some(
+        (c) => c.kind === "unended"
+      )
+    ).toBe(false)
+    const card = deckAt(now, {
+      sensed,
+      recorded: [session(at(WED, 18, 45), 30)],
+    }).find((c) => c.kind === "unended")
+    expect(card?.until).toBe(at(WED, 18, 45))
+  })
+
+  it("stops where another place was sensed", () => {
+    const home = { from: at(WED, 18, 50), until: at(WED, 19, 30) }
+    const card = deckAt(now, { sensed: { car: [left], home: [home] } }).find(
+      (c) => c.kind === "unended"
+    )
+    expect(card?.until).toBe(home.from)
+  })
+
+  it("is still asked over a check-in said before the car, which the drive overtook", () => {
+    const before = said({
+      from: at(WED, 15),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+    })
+    expect(
+      deckAt(now, { sensed, checkIns: [before] }).some(
+        (c) => c.kind === "unended"
+      )
+    ).toBe(true)
+  })
+
+  it("asks of a long drive too, the cap counted from the last known minute", () => {
+    const trip = {
+      from: at(TUE, 17, 40),
+      until: at(TUE, 21, 50),
+      unended: true as const,
+    }
+    const card = deckAt(now, { sensed: { car: [trip], home: [] } }).find(
+      (c) => c.kind === "unended"
+    )
+    expect(card).toMatchObject({
+      known: trip.until,
+      until: trip.until + CLOCK_POLICY.checkInCap.other,
+    })
+  })
+
+  it("stops at the place's next stretch", () => {
+    const next = { from: at(WED, 19), until: at(WED, 19, 30) }
+    const card = deckAt(now, { sensed: { car: [left, next], home: [] } }).find(
+      (c) => c.kind === "unended"
+    )
+    expect(card?.until).toBe(next.from)
+  })
+
+  it("leaves once something said runs past its last known minute", () => {
+    const answered = said({
+      from: left.from,
+      until: at(WED, 18, 30),
+      kind: "drive",
+      via: "dial",
+      mode: "car",
+    })
+    expect(
+      deckAt(now, { sensed, checkIns: [answered] }).some(
+        (c) => c.kind === "unended"
+      )
+    ).toBe(false)
+  })
+
+  it("is never asked of a stretch that ended where it was heard", () => {
+    const heard = { from: left.from, until: left.until }
+    expect(
+      deckAt(now, { sensed: { car: [heard], home: [] } }).some(
+        (c) => c.kind === "unended"
+      )
+    ).toBe(false)
   })
 })
