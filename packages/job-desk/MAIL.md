@@ -407,11 +407,13 @@ summary or any PR, but for a ready reply's address, subject and body
    ```
 
    Leave alone a message with a file in the folder, one step 3 kept, one
-   that confirmed a booked step (step 4), one step 4 matched to an application that step 5 read as exactly one
+   that confirmed a booked step (step 4), a board's message notice step 5
+   matched (JM1), one step 4 matched to an application that step 5 read as exactly one
    outcome, and one this pass tried to put today, even if the put went
    unanswered (it may be kept). Read each other result, together with
    every message step 4 left unmatched, or matched but step 5 couldn't
-   read as one outcome, that was sent in that window, and keep it as a
+   read as one outcome (never a board's notice step 5 left), that was
+   sent in that window, and keep it as a
    reply that waits only when all hold:
 
    - it is from a company, or a hiring system writing for it, about an
@@ -443,6 +445,33 @@ summary or any PR, but for a ready reply's address, subject and body
      a form, a request for availability or documents) that is none of the
      above;
    - `viewed`: they say my application was viewed, and nothing more.
+
+   **A board's message notice** (JM1, below) is `reply`. A job board that
+   carries messages between employers and me (Indeed, LinkedIn,
+   ZipRecruiter) often sends only a notice that a company wrote to me there
+   ("New Message from Acme - Data Analyst", "Log in to view and respond"),
+   with the company's words behind its login. When step 4 matched it to an
+   application on step 2's list, by the company and the title the notice
+   names, it says a person there wrote about that application and the
+   answer is mine to give on the board: it is `reply`, that application's
+   outcome, and is never left "too vague to read" (the owner, 2026-12-12:
+   the app "is not letting me know about this. That's a gap"). It is no
+   uncertain reading (C1895): what it says is certain, and only the
+   message's words are out of reach, which no outcome records anyway. Its
+   deck's step (step 8) is the kind `reply`, and has no link and no ready
+   reply (`portal` or `act` null): the board's page is no employer's, and
+   the board's address is no person's. A board sends a notice for each
+   message and reminds me of an unread one, so read an application's
+   notices oldest first, and leave a notice sent more than 14 days ago
+   (by then I have seen it on the board), or one sent within 7 days after
+   a `reply` of that application kept by an earlier pass or read as
+   `reply` earlier in this one, whatever its put then answers: what waits is on the phone already. A left notice
+   is not read again as a reply that waits, today or on a later day. A
+   notice that names no role, or a role no application on the list
+   matches, is read as before, since a board sends the same notice for an
+   employer's first approach. A hiring system's own
+   portal (Greenhouse, Workday) is the employer's, as step 8 says: its
+   notice is read as any reply is.
 
    A message that fits none, or more than one, isn't recorded against the
    application: step 4's search for replies that wait reads it again. Keep its
@@ -756,3 +785,49 @@ steps it settled, by how (scheduled, done, lapsed), how many it left due
 for being unsure, how many couldn't be put, and how many wait for `later`.
 Never a count of replies I let pass that it trashed: that is the phone's
 record, not the pass's.
+
+## Promises
+
+**JM1: A board's message notice about a known application is recorded.**
+
+- _Claim:_ MAIL.md has the pass record, as that application's `reply`
+  outcome, a board's notice that a company wrote to me there with its words
+  behind the board's login, when step 4 matched the notice to an
+  application on step 2's list by the company and title it names, unless it
+  was sent more than 14 days ago or within 7 days after a `reply` of that
+  application kept before or read earlier in the same run.
+- _Family:_ each job board that carries messages (Indeed, LinkedIn,
+  ZipRecruiter) × the notice's shape (a subject naming the company
+  and the role, a body that is only a link, or the role named only in the
+  body) × the application's record (a pick, or an `applied-…` item,
+  including one step 3 recorded the same run) × its notices' order (the
+  first, a reminder within 7 days of a kept reply, one after that, several
+  in one run).
+- _Falsified by_ a hunk of this file that removes, narrows or rewords step
+  5's "A board's message notice" paragraph or its `reply` bullet so a
+  matched notice the Claim covers (sent in the last 14 days, and not within
+  7 days after a kept `reply` of its application) could fit no outcome or
+  one other than `reply`, or that shortens the 14 days or lengthens the 7; that drops from step 2's list, or from step 4's
+  company search, any application step 2 lists or step 3 adds that day
+  (an `applied-…` item included); that makes step 1 trash a message naming
+  the company of a record; or that adds a condition in steps 2 to 6 under
+  which a matched notice is left or not put; or that removes, narrows or
+  rewrites step 6's writing, checking or putting of an outcome or a
+  waiting file so a matched notice's could go unwritten or unput. Also a
+  hunk of
+  `src/outcome.ts` that removes `reply` from what an outcome may be or its
+  note, or of `src/decisions.ts` that removes it from `OUTCOMES`.
+- _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
+  note in `src/outcome.ts` and `src/decisions.ts`.
+- _Why not enforced:_ the pass is a session following these words while
+  it reads mail. No code classifies a message, so no lint, type or test
+  can see the choice; a test could only re-read the schema, which already
+  holds `reply`. A person checks the hunk.
+- _Tolerance:_ a notice for an application the pass doesn't know (applied
+  elsewhere, or more than 120 days before) or naming no role is left, as
+  an employer's first approach looks the same. A second message from the
+  employer within 7 days after a kept reply is left with the reminders, and a
+  hiring system's own portal's notice is read as any reply is. A
+  rejection sent through the board's messages is recorded as a `reply` that
+  waits on me (C2233): the notice can't tell them apart, and only opening
+  the message on the board does.
