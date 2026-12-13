@@ -1,10 +1,11 @@
 /**
  * What are you doing? (#3845): the dial. Dial
- * the place, drill (the hub) and dial down to the task, or take it straight
- * from the ribbon; then turn the time face back to when it started, and slide
- * to keep. The usual window is open, still going until the next one kept; a
+ * the place and drill (the hub) down to the task, and a tap on its glyph
+ * keeps it from now (C2208). Or take it through the hub or straight from the
+ * ribbon to its time face, turn it back to when it started, and slide to
+ * keep. The usual window is open, still going until the next one kept; a
  * window already past is pinned at both ends (the bubble). Keep this? names
- * what it covers before anything is kept. The layout holds still (HS1): the
+ * what a window from the time face covers before it is kept. The layout holds still (HS1): the
  * slide's row, the face, the legend and the ribbon keep their heights at
  * every step, and what was kept is said in a Notice.
  *
@@ -42,7 +43,7 @@ import { keptSince, lastEnd } from "@/lib/clock/dial-kept"
 import type { Known } from "@/lib/clock/fold"
 import { keepStepMarks } from "@/lib/clock/keeping"
 import type { Mode, Task } from "@/lib/clock/modes"
-import { around, routineOf } from "@/lib/clock/modes"
+import { around, isTask, routineOf } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { ribbonOrder } from "@/lib/clock/ribbon"
@@ -269,6 +270,27 @@ export const DialSheet = ({
     dispatch({ type: "task", task, defaultStart: start, homeNow })
   }
 
+  /**
+   * A task's glyph tapped on a ring (C2208): it is what is happening now,
+   * kept from this minute. An earlier start is said on its time face, through
+   * the hub or the ribbon. A task away from home while home is sensed is only
+   * marked, as the hub refuses it, and so is the task already under way, which
+   * a tap must not start again; a refusal is said as a kept line is.
+   */
+  const pick = (mode: Mode): void => {
+    const last = kept.at(-1)
+    const running =
+      last?.held.src === "said" &&
+      last.held.checkIn.until === undefined &&
+      last.held.checkIn.mode === mode
+    if (!isTask(mode) || awayFromHome(mode, homeNow) || running) {
+      dispatch({ type: "turn", mode })
+      return
+    }
+    const refused = keep({ task: mode, from: now })
+    if (refused !== null) onKept(refused)
+  }
+
   const span = dial.at === "time" ? keptSpan(dial.window) : null
   const themed = sessionThemeProps(night)
   return (
@@ -307,6 +329,7 @@ export const DialSheet = ({
                 marked={dial.marked}
                 homeNow={homeNow}
                 onTurn={(mode) => dispatch({ type: "turn", mode })}
+                onPick={pick}
                 onHub={() =>
                   dispatch({ type: "hub", defaultStart: start, homeNow })
                 }

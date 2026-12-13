@@ -49,6 +49,7 @@ import {
 } from "@/lib/clock/deck-shown"
 import { deckDue, settledOnOpen } from "@/lib/clock/deck-timing"
 import type { Known } from "@/lib/clock/fold"
+import { keepGuess } from "@/lib/clock/keeping"
 import type { Task } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { ClockPolicy } from "@/lib/clock/policy"
@@ -192,6 +193,22 @@ export const NowView = ({
             setTicking(task)
             setOpened(opened + 1)
             setDial(true)
+          }}
+          onGuess={(yes) => {
+            const { guess } = face
+            if (guess === null) return
+            if (!yes) {
+              setTicking(undefined)
+              setOpened(opened + 1)
+              setDial(true)
+              return
+            }
+            const kept = keepGuess(guess.task)
+            setSaid(
+              kept === "kept"
+                ? W.guessKept(guess.label)
+                : CLOCK_WORDS.notKept(kept)
+            )
           }}
         />
       </div>
