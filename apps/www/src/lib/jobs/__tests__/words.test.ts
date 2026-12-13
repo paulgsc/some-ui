@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import type { Course } from "@/lib/jobs/course"
 import { waitsOnYou } from "@/lib/jobs/course"
-import { NO_NOTICE } from "@/lib/jobs/notice"
+import type { NoticeState } from "@/lib/jobs/notice"
+import { NO_NOTICE, NOTICE_KINDS } from "@/lib/jobs/notice"
 import { PIVOTS } from "@/lib/jobs/record-view"
 import type { Standing } from "@/lib/jobs/standing"
 import * as words from "@/lib/jobs/words"
@@ -18,8 +19,14 @@ import * as words from "@/lib/jobs/words"
 const DAY = "2026-10-18"
 
 const OFF = NO_NOTICE
-const ON = { wanted: true, token: "t", filed: "t" }
-const IDLE = { asking: false, why: null }
+const on = (filed: string | null, unoffered = false): NoticeState => ({
+  token: "t",
+  kinds: {
+    run: { wanted: true, filed, unoffered },
+    reply: { wanted: true, filed, unoffered },
+  },
+})
+const IDLE = { asking: null, why: null }
 
 const COURSES: ReadonlyArray<Course> = [
   { kind: "applying" },
@@ -69,15 +76,25 @@ const COURSES: ReadonlyArray<Course> = [
 ]
 
 const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
-  NOTICE_WORDS: Object.values(words.NOTICE_WORDS),
-  noticeSaid: [
-    words.noticeSaid(OFF, IDLE),
-    words.noticeSaid(ON, IDLE),
-    words.noticeSaid({ ...ON, filed: null }, IDLE),
-    words.noticeSaid(OFF, { asking: true, why: null }),
-    words.noticeSaid(OFF, { asking: false, why: "not-allowed" }),
-    words.noticeSaid(OFF, { asking: false, why: "failed" }),
-  ],
+  NOTICE_WORDS: Object.values(words.NOTICE_WORDS).flatMap((kind) =>
+    Object.values(kind)
+  ),
+  NOTICE_ASKED: Object.values(words.NOTICE_ASKED),
+  noticeSaid: NOTICE_KINDS.flatMap((kind) => [
+    words.noticeSaid(kind, OFF, IDLE),
+    words.noticeSaid(kind, on("t"), IDLE),
+    words.noticeSaid(kind, on(null), IDLE),
+    words.noticeSaid(kind, on(null, true), IDLE),
+    words.noticeSaid(kind, OFF, { asking: kind, why: null }),
+    words.noticeSaid(kind, OFF, {
+      asking: null,
+      why: { kind, reason: "not-allowed" },
+    }),
+    words.noticeSaid(kind, OFF, {
+      asking: null,
+      why: { kind, reason: "failed" },
+    }),
+  ]),
   boardNoticeBadge: (["indeed", "linkedin"] as const).map(
     words.boardNoticeBadge
   ),

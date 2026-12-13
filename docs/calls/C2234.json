@@ -1,0 +1,20 @@
+{
+  "id": "C2234",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/notice.ts",
+    "some-ui:apps/www/src/lib/jobs/home.ts",
+    "some-ui:apps/www/src/lib/jobs/words.ts",
+    "some-ui:apps/www/src/components/settings/device-kept-on-home.tsx"
+  ],
+  "chose": "Jobs' notices are one closed family of kinds (the morning run is in, a reply waits on me) under one Android permission ask and one push token, with a switch per kind in Settings; a home that answers a filing naming the reply's kind as one it won't take is read as a home that doesn't offer that notice yet, said calmly under the switch and asked again each time Jobs reaches home, while the run's notice is filed without a kind exactly as before.",
+  "options": [
+    "a switch per kind, the reply's on its own, and an old home's refusal of the kind read as not offered yet",
+    "one switch that turns both notices on and off together",
+    "a switch per kind, with an old home's refusal of the kind said as a failure, as a refused token is"
+  ],
+  "gray": "The owner sees it in Settings: two switches where one stood, and what the reply's switch says while home's server is older than the phone. One switch would be fewer controls but would force the run's notice on anyone who wants only replies; saying the refusal as a failure would be truer to the answer's letter but tells the owner something broke when home only lacks the feature.",
+  "undo": "Fold NOTICE_KINDS back to the run alone in lib/jobs/notice.ts (the record's notice back to wanted, token, filed), drop the reply's words and switch, and treat every 422 from /jobs/notice as a refused token in lib/jobs/home.ts.",
+  "refs": ["#3789"]
+}

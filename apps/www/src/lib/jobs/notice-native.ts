@@ -1,9 +1,9 @@
 /**
- * The Jobs arrival notice on the Android app (RUN5, #2068): Capacitor's push
+ * The Jobs notices on the Android app (RUN5, #2068; #3789): Capacitor's push
  * notifications plugin asks Firebase Cloud Messaging for this install's
- * token, which home files to tell this phone when a morning run is in
- * (`./notice`, paulgsc/server `jobs_notice`), and a tap on the notice opens
- * Jobs. Every wait goes through `callForeign` (F1); a build without Firebase
+ * token, which home files to tell this phone when a morning run is in or a
+ * reply waits on me (`./notice`, paulgsc/server `jobs_notice`), and a tap on
+ * either notice opens Jobs. Every wait goes through `callForeign` (F1); a build without Firebase
  * answers `UNAVAILABLE` (`patches/@capacitor__push-notifications@8.1.3.patch`).
  */
 import type { ForeignPort, ForeignVerdict } from "@some-ui/intent-kit"
@@ -26,19 +26,19 @@ function classify(error: unknown): ForeignVerdict {
     return {
       kind: "unreachable",
       retryable: true,
-      summary: "Asking to be told of the morning run didn’t finish.",
+      summary: "Asking to be told of Jobs’ notices didn’t finish.",
     }
   }
   return isMissingPlugin(error)
     ? {
         kind: "unavailable",
         retryable: false,
-        summary: "This build of the app can’t be told of the morning run.",
+        summary: "This build of the app can’t be told of Jobs’ notices.",
       }
     : {
         kind: "unknown",
         retryable: true,
-        summary: "Asking to be told of the morning run didn’t work.",
+        summary: "Asking to be told of Jobs’ notices didn’t work.",
       }
 }
 
@@ -93,7 +93,7 @@ export const nativeNotice: NoticePort = {
   },
 }
 
-/** Where a tapped notice goes: the one route home's notice names. */
+/** Where a tapped notice goes: the one route every kind of home's notice names. */
 const NOTICE_OPENS = "/jobs"
 
 /**

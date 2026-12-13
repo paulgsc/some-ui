@@ -18,7 +18,8 @@ import type {
   ShareKind,
 } from "@/lib/jobs/model"
 import { DIGESTS_PER_RUN, EMPTY, step } from "@/lib/jobs/model"
-import { NO_NOTICE } from "@/lib/jobs/notice"
+import type { NoticeFiling, NoticeKind, NoticeOfKind } from "@/lib/jobs/notice"
+import { NO_NOTICE, noticeTaken } from "@/lib/jobs/notice"
 import { deliveredThrough, heldSent, homeOutbox } from "@/lib/jobs/sent"
 import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 
@@ -104,8 +105,11 @@ function keeping(
     fileRefused: (name: string): void => {
       k.current = step(k.current, { type: "file-refused", name })
     },
-    noticeFiled: (token: string | null): void => {
-      k.current = step(k.current, { type: "notice-filed", token })
+    noticeTaken: (filing: NonNullable<NoticeFiling>): void => {
+      k.current = step(k.current, noticeTaken(filing))
+    },
+    noticeUnoffered: (kind: NoticeKind): void => {
+      k.current = step(k.current, { type: "notice-unoffered", kind })
     },
     noticeRefused: (): void => {
       k.current = step(k.current, { type: "notice-token", token: null })
@@ -946,20 +950,34 @@ describe("exchangeJobs, the runs' records home holds", () => {
 })
 
 describe("exchangeJobs, the notice home is owed", () => {
-  const wanting = (token: string | null, filed: string | null): JobsState => ({
-    ...withLog,
-    home: { ...withLog.home, notice: { wanted: true, token, filed } },
+  const ON = (filed: string | null): NoticeOfKind => ({
+    wanted: true,
+    filed,
+    unoffered: false,
   })
+  const noticing = (
+    token: string | null,
+    kinds: Partial<Record<NoticeKind, NoticeOfKind>>
+  ): JobsState => ({
+    ...withLog,
+    home: {
+      ...withLog.home,
+      notice: { token, kinds: { ...NO_NOTICE.kinds, ...kinds } },
+    },
+  })
+  const wanting = (token: string | null, filed: string | null): JobsState =>
+    noticing(token, { run: ON(filed) })
   const notices = (calls: ReadonlyArray<Call>): Array<string> =>
     calls
       .filter((c) => c.path === "/jobs/notice")
       .map((c) => `${c.method} ${String(c.body)}`)
   const answering =
-    (status: number, change = "added") =>
-    (call: Call): { status: number; body: unknown } =>
-      call.path === "/jobs/notice"
-        ? { status, body: status === 200 ? { change } : {} }
-        : holding()(call)
+    (status: number, change = "added", reply = status) =>
+    (call: Call): { status: number; body: unknown } => {
+      if (call.path !== "/jobs/notice") return holding()(call)
+      const said = String(call.body).includes('"kind"') ? reply : status
+      return { status: said, body: said === 200 ? { change } : {} }
+    }
 
   afterEach(() => {
     vi.restoreAllMocks()
@@ -976,44 +994,93 @@ describe("exchangeJobs, the notice home is owed", () => {
       "GET /jobs/runs",
     ])
     expect(notices(h.calls)).toEqual(['PUT {"token":"t1"}'])
-    expect(k.current.home.notice.filed).toBe("t1")
+    expect(k.current.home.notice.kinds.run.filed).toBe("t1")
 
     const again = home(answering(200))
     await exchangeJobs(k, again.send)
     expect(notices(again.calls)).toEqual([])
   })
 
-  it("takes the old token back and files the new one when the phone's changes", async () => {
-    const k = keeping(wanting("t2", "t1"))
+  it("files the reply's notice by its kind, and takes it back by its kind while the run's stays", async () => {
+    const k = keeping(noticing("t1", { run: ON("t1"), reply: ON(null) }))
+    const h = home(answering(200))
+    await exchangeJobs(k, h.send)
+    expect(notices(h.calls)).toEqual(['PUT {"token":"t1","kind":"reply"}'])
+    expect(k.current.home.notice.kinds.reply.filed).toBe("t1")
+
+    k.current = step(k.current, {
+      type: "notice-wanted",
+      kind: "reply",
+      wanted: false,
+    })
+    const off = home(answering(200, "removed"))
+    await exchangeJobs(k, off.send)
+    expect(notices(off.calls)).toEqual(['DELETE {"token":"t1","kind":"reply"}'])
+    expect(k.current.home.notice.kinds.reply.filed).toBeNull()
+    expect(k.current.home.notice.kinds.run.filed).toBe("t1")
+  })
+
+  it("takes the old token back for every kind, without naming one, and files the new one when the phone's changes", async () => {
+    const k = keeping(noticing("t2", { run: ON("t1"), reply: ON("t1") }))
     const h = home(answering(200, "removed"))
     await exchangeJobs(k, h.send)
     expect(notices(h.calls)).toEqual([
       'DELETE {"token":"t1"}',
       'PUT {"token":"t2"}',
+      'PUT {"token":"t2","kind":"reply"}',
     ])
-    expect(k.current.home.notice.filed).toBe("t2")
+    expect(k.current.home.notice.kinds.run.filed).toBe("t2")
+    expect(k.current.home.notice.kinds.reply.filed).toBe("t2")
   })
 
   it("takes the token back once it is turned off", async () => {
-    const k = keeping({
-      ...withLog,
-      home: {
-        ...withLog.home,
-        notice: { wanted: false, token: "t1", filed: "t1" },
-      },
-    })
+    const k = keeping(
+      noticing("t1", { run: { wanted: false, filed: "t1", unoffered: false } })
+    )
     const h = home(answering(200, "removed"))
     await exchangeJobs(k, h.send)
     expect(notices(h.calls)).toEqual(['DELETE {"token":"t1"}'])
-    expect(k.current.home.notice.filed).toBeNull()
+    expect(k.current.home.notice.kinds.run.filed).toBeNull()
   })
 
   it("asks a home from before the notice again next time, and still reads its runs", async () => {
     const k = keeping(wanting("t1", null))
     const h = home(answering(404))
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
-    expect(k.current.home.notice.filed).toBeNull()
+    expect(k.current.home.notice.kinds.run.filed).toBeNull()
     expect(h.calls.some((c) => c.path === "/jobs/runs")).toBe(true)
+  })
+
+  it("keeps a home from before the reply's notice telling of the run, says it isn't offered yet, and reports nothing", async () => {
+    const failures: Array<ForeignFailure> = []
+    const stop = addFailureSink((f) => failures.push(f))
+    try {
+      const k = keeping(noticing("t1", { run: ON(null), reply: ON(null) }))
+      const h = home(answering(200, "added", 422))
+      expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+      expect(notices(h.calls)).toEqual([
+        'PUT {"token":"t1"}',
+        'PUT {"token":"t1","kind":"reply"}',
+      ])
+      expect(k.current.home.notice).toEqual({
+        token: "t1",
+        kinds: {
+          run: ON("t1"),
+          reply: { wanted: true, filed: null, unoffered: true },
+        },
+      })
+      expect(failures).toEqual([])
+
+      // Asked once an exchange, until home offers it.
+      const later = home(answering(200))
+      await exchangeJobs(k, later.send)
+      expect(notices(later.calls)).toEqual([
+        'PUT {"token":"t1","kind":"reply"}',
+      ])
+      expect(k.current.home.notice.kinds.reply).toEqual(ON("t1"))
+    } finally {
+      stop()
+    }
   })
 
   it("drops a token home won't take, and reports it without the token", async () => {
@@ -1025,9 +1092,8 @@ describe("exchangeJobs, the notice home is owed", () => {
       const h = home(answering(422))
       expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
       expect(k.current.home.notice).toEqual({
-        wanted: true,
         token: null,
-        filed: null,
+        kinds: { ...NO_NOTICE.kinds, run: ON(null) },
       })
       expect(failures).toHaveLength(1)
       expect(JSON.stringify(failures)).not.toContain("secret-token")
