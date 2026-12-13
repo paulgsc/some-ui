@@ -173,9 +173,7 @@ export function noticeFiling(
  * The kind a filing names to home, or none. The run's notice goes without
  * one, home's default, so a home from before the kinds still takes it.
  */
-export function namedKind(
-  filing: NonNullable<NoticeFiling>
-): NoticeKind | null {
+function namedKind(filing: NonNullable<NoticeFiling>): NoticeKind | null {
   return filing.method === "PUT" && filing.kind === "run" ? null : filing.kind
 }
 
