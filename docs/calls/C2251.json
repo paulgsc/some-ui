@@ -1,0 +1,22 @@
+{
+  "id": "C2251",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/phone-permissions/table.ts",
+    "some-ui:packages/eslint/src/phone-permissions.ts",
+    "some-ui:scripts/check-phone-permissions.ts",
+    "some-ui:apps/mobile/review/policy.json"
+  ],
+  "chose": "The family is one compile-time table in www, a union on kind (install, prompt, special, signal), and it agrees with the rest by a chain rather than by being their source: pnpm check:phone-permissions (in CI's guards) holds the table to policy.json's permissions and to the source AndroidManifest.xml, and the Play review keeps holding policy.json to the built APK's merged manifest. policy.json keeps the Play record (reason, dataSafety); the table keeps what the phone shows and how to turn it on.",
+  "options": [
+    "the table as the one source, read by the Play review too (the review runs on the runner's Node in a sparse checkout of apps/mobile/review, so it would need the www file and type stripping there)",
+    "a JSON table both read, typed in www by a cast (no compile-time kinds)",
+    "a typed table in www held to policy.json and the manifest by a check (chosen)"
+  ],
+  "gray": "Two records name the same permissions. Defended: each has its own job (what Play is told; what the person sees and taps), the check fails any drift on every PR, and the review's workflow stays as it is.",
+  "undo": "Fold the table's rows into policy.json and have the page read it, then drop the check and its pr.yml step.",
+  "refs": [
+    "#3908"
+  ]
+}

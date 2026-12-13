@@ -1,0 +1,20 @@
+{
+  "id": "C2252",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/review/policy.json",
+    "some-ui:apps/mobile/review/checks.mjs",
+    "some-ui:apps/mobile/README.md"
+  ],
+  "chose": "Every permission in policy.json records its Data safety answer, and the review fails one missing. Recordings sent to the owner's own home server are declared as collected (Audio > Voice or sound recordings, optional, not shared, encrypted in transit, deletable), and Firebase's install ID and token as Device or other IDs. None of today's permissions needs Play's Permissions Declaration Form (Play's list, checked 2026-12-13).",
+  "options": [
+    "declare recordings sent home as collected (chosen)",
+    "declare nothing for them, reading home as the person's own storage under Play's 'their own cloud storage account' wording"
+  ],
+  "gray": "Play's Data safety help does not settle whether a server the person runs counts as collection (answer 10787469). Declaring more than needed is harmless; declaring less is a policy breach.",
+  "undo": "Change RECORD_AUDIO's dataSafety in policy.json to 'None' with the reason, and the README's Play Console list.",
+  "refs": [
+    "#3908"
+  ]
+}
