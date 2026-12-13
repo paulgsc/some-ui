@@ -612,13 +612,22 @@ function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
     if (observed(m, world, factAt)?.src !== "none") break
     first--
   }
+  // A span said or recorded between two of the plan's steps is missed by
+  // the walk: the guess starts after the last one to end before now.
+  const ended = [
+    ...world.happened.checkIns.flatMap((c) =>
+      c.until === undefined ? [] : [c.until]
+    ),
+    ...world.happened.recorded.map((r) => r.from + r.minutes),
+  ].filter((m) => m <= world.now)
+  const from = Math.max(start + first * STEP, ...ended)
   let last = i + 1
   while (last < cells.length && sameCell(cells[last] ?? null, cell)) last++
   return {
     task,
     label:
       cell.k === "guess" ? cell.label : CLOCK_WORDS.practice(cell.practice),
-    from: start + first * STEP,
+    from,
     until: start + last * STEP,
     source: cell.k,
   }

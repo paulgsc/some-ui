@@ -753,6 +753,35 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
     expect(f.guess?.from).toBe(at(WED, 18))
   })
 
+  it("starts the guess after a span said between two of the plan's steps", () => {
+    // Cooking from 18:01 to 18:03: no five-minute step falls inside it.
+    const cooked = said({
+      from: at(WED, 18, 1),
+      until: at(WED, 18, 3),
+      kind: "other",
+      via: "dial",
+      mode: "home/eat",
+    })
+    const f = nowFace(
+      today(world(at(WED, 18, 15), { checkIns: [cooked] })),
+      true
+    )
+    expect(f.guess?.from).toBe(at(WED, 18, 3))
+  })
+
+  it("starts the guess after a session recorded between two of the plan's steps", () => {
+    const recorded = [
+      {
+        practice: "rust-rounds" as const,
+        reached: "finished" as const,
+        from: at(WED, 18, 6),
+        minutes: 3,
+      },
+    ]
+    const f = nowFace(today(world(at(WED, 18, 15), { recorded })), true)
+    expect(f.guess?.from).toBe(at(WED, 18, 9))
+  })
+
   it("guesses Clock's own guess for now, by its label", () => {
     const f = nowFace(today(world(at(WED, 18, 15))), true)
     expect(f.guess).toMatchObject({
