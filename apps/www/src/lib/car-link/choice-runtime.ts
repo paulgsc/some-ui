@@ -7,7 +7,7 @@
 import { createListeners } from "@some-ui/core-utils"
 import type { ForeignOutcome } from "@some-ui/intent-kit"
 
-import { rereadCar } from "@/lib/clock/sensed-car"
+import { keepCarSoFar, rereadCar } from "@/lib/clock/sensed-car"
 
 import type { Choice, ChoiceEvent } from "./choice"
 import { CHOICE_START, stepChoice } from "./choice"
@@ -63,8 +63,9 @@ export function chooseCar(device: CarDevice | null): void {
 
 /** Keeps what the phone heard of the device chosen before, then the choice, then reads anew. */
 async function save(device: CarDevice | null): Promise<void> {
-  // A choice drops what the phone queued: never before it was read and kept.
-  if (!(await rereadCar())) {
+  // A choice lets go of what the phone holds: never before it was read and
+  // kept, the stretch under way to now included.
+  if (!(await rereadCar()) || !keepCarSoFar()) {
     dispatch({ type: "failed", problem: W.failed })
     return
   }

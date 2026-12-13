@@ -65,6 +65,8 @@ public class CarLinkPlugin extends Plugin {
     static final String KEY_ENDED = "ended";
     /** Bumped by every write of the stretches, so a look can tell one landed meanwhile. */
     static final String KEY_VERSION = "version";
+    /** When the receiver last heard a disconnect: the profiles may still say connected for a moment after. */
+    static final String KEY_LAST_OFF = "lastOff";
     /** Every write of the queue holds this: the receiver's and the drain's. */
     static final Object LOCK = new Object();
     /** How long the audio and call profiles get to answer whether the device is connected. */
@@ -74,6 +76,8 @@ public class CarLinkPlugin extends Plugin {
      * up a few seconds after the connection itself.
      */
     private static final long PROFILE_GRACE_MS = 2 * 60_000;
+    /** How long after a disconnect the profiles' "connected" opens nothing. */
+    private static final long AFTER_OFF_MS = 60_000;
 
     private static volatile WeakReference<CarLinkPlugin> running = new WeakReference<>(null);
 
@@ -203,7 +207,8 @@ public class CarLinkPlugin extends Plugin {
                 call.resolve();
                 return;
             }
-            SharedPreferences.Editor edit = prefs.edit().clear();
+            // Cleared, with the version moved on, so a look in flight writes nothing.
+            SharedPreferences.Editor edit = prefs.edit().clear().putInt(KEY_VERSION, prefs.getInt(KEY_VERSION, 0) + 1);
             if (choosing) {
                 String name = device.getString("name");
                 edit.putString(KEY_CHOSEN, id).putString(KEY_NAME, name == null ? "" : name);
@@ -239,6 +244,7 @@ public class CarLinkPlugin extends Plugin {
             version = prefs.getInt(KEY_VERSION, 0);
         }
         if (!audio(id)) {
+            // Any other device is sensed by its connects and disconnects alone.
             call.resolve(answer(read));
             return;
         }
@@ -246,16 +252,17 @@ public class CarLinkPlugin extends Plugin {
         // disconnect the receiver missed (the app force-stopped) ends the
         // open stretch, and a connection it never heard (chosen in the car,
         // connected before the phone was unlocked) opens one now.
-        connectedNow(id, connected -> {
+        connectedNow(id, said -> {
             CarEdges.Held looked = read;
             synchronized (LOCK) {
                 // A stretch changed meanwhile says more than this look; the app
                 // hears of it and reads again.
                 if (prefs.getInt(KEY_VERSION, 0) == version) {
                     long now = System.currentTimeMillis();
-                    if (connected && read.open < 0) {
+                    boolean afterOff = now - prefs.getLong(KEY_LAST_OFF, 0) < AFTER_OFF_MS;
+                    if (said == Said.CONNECTED && read.open < 0 && !afterOff) {
                         looked = new CarEdges.Held(now, read.ended);
-                    } else if (!connected && read.open >= 0 && now - read.open > PROFILE_GRACE_MS) {
+                    } else if (said == Said.NOT_CONNECTED && read.open >= 0 && now - read.open > PROFILE_GRACE_MS) {
                         looked = new CarEdges.Held(-1, read.ended);
                     }
                     if (looked != read) hold(prefs, looked, bootCount(getContext()));
@@ -304,36 +311,40 @@ public class CarLinkPlugin extends Plugin {
         call.resolve();
     }
 
+    /** What the profiles said: connected, not connected, or nothing in time (unknown). */
+    private enum Said { CONNECTED, NOT_CONNECTED, UNKNOWN }
+
     private interface Answer {
-        void connected(boolean connected);
+        void said(Said said);
     }
 
     /**
      * Whether the device is connected now, by the phone's audio (A2DP) and
-     * call (headset) profiles; false when neither says so in time.
+     * call (headset) profiles. Not connected only when both answered so in
+     * time; a profile that didn't answer leaves it unknown.
      */
     private void connectedNow(String id, Answer answer) {
         BluetoothAdapter adapter = adapter();
         if (adapter == null || !mayConnect()) {
-            answer.connected(false);
+            answer.said(Said.UNKNOWN);
             return;
         }
         final BluetoothDevice device;
         try {
             device = adapter.getRemoteDevice(id);
         } catch (IllegalArgumentException e) {
-            answer.connected(false);
+            answer.said(Said.UNKNOWN);
             return;
         }
         int[] profiles = { BluetoothProfile.A2DP, BluetoothProfile.HEADSET };
         AtomicInteger left = new AtomicInteger(profiles.length);
-        boolean[] said = { false, false };
+        // [0]: one said connected; [1]: how many said not connected; [2]: answered already.
+        int[] heard = { 0, 0, 0 };
         Handler main = new Handler(Looper.getMainLooper());
         Runnable done = () -> {
-            if (!said[1]) {
-                said[1] = true;
-                answer.connected(said[0]);
-            }
+            if (heard[2] != 0) return;
+            heard[2] = 1;
+            answer.said(heard[0] > 0 ? Said.CONNECTED : heard[1] == profiles.length ? Said.NOT_CONNECTED : Said.UNKNOWN);
         };
         main.postDelayed(done, PROFILE_WAIT_MS);
         for (int profile : profiles) {
@@ -341,9 +352,10 @@ public class CarLinkPlugin extends Plugin {
                 @Override
                 public void onServiceConnected(int which, BluetoothProfile proxy) {
                     try {
-                        if (proxy.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED) said[0] = true;
+                        if (proxy.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED) heard[0] += 1;
+                        else heard[1] += 1;
                     } catch (SecurityException e) {
-                        // Not allowed to ask: not known to be connected.
+                        // Not allowed to ask: this profile says nothing.
                     } finally {
                         adapter.closeProfileProxy(which, proxy);
                     }

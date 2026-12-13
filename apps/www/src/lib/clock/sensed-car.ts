@@ -97,6 +97,20 @@ function settle(): void {
   if (owed !== null && keep(owed)) become(keptTo(sensing, owed.until))
 }
 
+/**
+ * Keeps the stretch under way up to now, whatever was kept before: when a
+ * choice is about to let the phone's stretches go. False when it couldn't
+ * be kept.
+ */
+export function keepCarSoFar(): boolean {
+  const now = stampNow().now
+  const open = sensing.open
+  if (open === null || now <= open) return true
+  if (!keep({ from: open, until: now })) return false
+  become(keptTo(sensing, now))
+  return true
+}
+
 /** The sensing as it stands. */
 export const sensedCar = (): StretchSensing => sensing
 

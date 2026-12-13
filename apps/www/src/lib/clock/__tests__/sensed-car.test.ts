@@ -158,7 +158,14 @@ describe("SC1: a stretch in the car runs from a connect to its disconnect", () =
   for (const order of VALID)
     it(`with edges missed while force-stopped, never claims the car outside the drive: ${order.join(", ")}`, () => {
       const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
-      for (const k of held(live(order, { close: "kill", stopped: true }))) {
+      const kept = held(live(order, { close: "kill", stopped: true }))
+      // With a page alive across the whole drive nothing is missed.
+      if (
+        order.indexOf("open") < order.indexOf("connect") &&
+        order.indexOf("disconnect") < order.indexOf("close")
+      )
+        expect(kept).toEqual([{ from: at("connect"), until: at("disconnect") }])
+      for (const k of kept) {
         expect(k.from).toBeGreaterThanOrEqual(at("connect"))
         expect(k.until).toBeLessThanOrEqual(at("disconnect"))
         expect(k.until).toBeGreaterThan(k.from)

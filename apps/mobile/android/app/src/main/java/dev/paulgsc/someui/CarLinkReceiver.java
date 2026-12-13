@@ -38,12 +38,22 @@ public class CarLinkReceiver extends BroadcastReceiver {
             return;
         }
         if (!CarEdges.ours(chosen, address)) return;
+        // A car with both classic and low-energy links connects on each: the
+        // classic link is the radio's, and the low-energy one would end it early.
+        if (intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO) == BluetoothDevice.TRANSPORT_LE) return;
         long at = System.currentTimeMillis();
+        int boot = CarLinkPlugin.bootCount(context);
         // The plugin reads and drains on its own thread.
         synchronized (CarLinkPlugin.LOCK) {
             CarEdges.Held held = CarLinkPlugin.held(prefs);
+            // Opened before the phone restarted: it ended unheard, so this
+            // disconnect is not its end.
+            if (held.open >= 0 && prefs.getInt(CarLinkPlugin.KEY_OPEN_BOOT, -2) != boot) {
+                held = new CarEdges.Held(-1, held.ended);
+            }
             CarEdges.Held next = on ? CarEdges.connect(held, at) : CarEdges.disconnect(held, at);
-            CarLinkPlugin.hold(prefs, next, on ? CarLinkPlugin.bootCount(context) : -1);
+            CarLinkPlugin.hold(prefs, next, on ? boot : -1);
+            if (!on) prefs.edit().putLong(CarLinkPlugin.KEY_LAST_OFF, at).apply();
         }
         CarLinkPlugin.heard();
     }
