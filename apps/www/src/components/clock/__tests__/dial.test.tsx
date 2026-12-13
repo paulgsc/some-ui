@@ -18,7 +18,7 @@ import type { Sensing } from "@/lib/clock/sensed"
 import type * as SensedHome from "@/lib/clock/sensed-home"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
-import { DialSheet } from "@/components/clock/dial-sheet"
+import { Dial } from "@/components/clock/dial"
 import { KeepSheet } from "@/components/clock/keep-sheet"
 
 const W = CLOCK_WORDS.dial
@@ -62,13 +62,11 @@ function open(
 ): ReturnType<typeof vi.fn> {
   const onKept = vi.fn()
   render(
-    <DialSheet
+    <Dial
       night="mochi-night"
-      open
       now={NOW}
       known={fold(records)}
       policy={CLOCK_POLICY}
-      onClose={vi.fn()}
       onKept={onKept}
     />
   )

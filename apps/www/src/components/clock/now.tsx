@@ -1,10 +1,10 @@
 /**
  * Clock's Today (#3845, CLOCK-LIVE): the Now face alone. The task under way
  * on its ring, how long so far against its usual length, and what Clock
- * predicts comes next (`lib/clock/now-face`). The place in the header opens
- * the dial at its root ring (`./dial-sheet`, its shortcut ribbon below); a
- * task kept there is what the face shows next, and what was kept is said in
- * a Notice (HS1). The header's other three: Say your day, the Timesheet (the
+ * predicts comes next (`lib/clock/now-face`). The place in the header turns
+ * the face itself into the dial at its root ring (`./dial`, its shortcut
+ * ribbon below), in place, never in a sheet (C2209); a task kept there is
+ * what the face shows again, and what was kept is said in a Notice (HS1). The header's other three: Say your day, the Timesheet (the
  * days line by line, today first), and what Clock learned (Facts).
  *
  * When this phone's deck moment has come (`lib/clock/deck-shown`) and
@@ -63,7 +63,7 @@ import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import { DaySaid } from "./day-said"
 import { DeckSheet } from "./deck-sheet"
-import { DialSheet } from "./dial-sheet"
+import { Dial } from "./dial"
 import { ModeGlyph } from "./glyphs"
 import { NowDial } from "./now-face"
 import { useClockKnown } from "./use-known"
@@ -94,6 +94,13 @@ const Icon = ({
 type Leave = {
   onTimesheet: () => void
   onLearned: () => void
+  /**
+   * Whether the face is the dial now. The dial is an entry in the page's
+   * history (C2209), so the phone's back leaves it for the face, as `‹ Now`
+   * does.
+   */
+  dialing: boolean
+  onDialing: (open: boolean) => void
 }
 
 /** The Now face over what Clock knows at `now`: what the screen draws, and what the ui-fit fixture mounts. */
@@ -106,6 +113,8 @@ export const NowView = ({
   onDeckShown,
   onTimesheet,
   onLearned,
+  dialing: dial,
+  onDialing: setDial,
 }: Leave & {
   now: Minute
   known: Known
@@ -135,7 +144,6 @@ export const NowView = ({
   useEffect(() => {
     if (nothing) spend()
   }, [nothing])
-  const [dial, setDial] = useState(false)
   /** The routine step the dial opens on, when a step's mark was tapped. */
   const [ticking, setTicking] = useState<Task | undefined>(undefined)
   // Each opening starts the dial at the places again.
@@ -155,27 +163,37 @@ export const NowView = ({
         )}
       >
         <header className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={W.change}
-            onClick={() => {
-              setTicking(undefined)
-              setOpened(opened + 1)
-              setDial(true)
-            }}
-            className="flex min-h-11 min-w-0 items-center gap-2 text-lg font-semibold"
-          >
-            {face.place === null ? (
-              <MapPin aria-hidden className="text-muted-foreground size-6" />
-            ) : (
-              <ModeGlyph mode={face.place} className="size-6" />
-            )}
-            <span className="truncate">{W.at(face.place)}</span>
-            <ChevronDown
-              aria-hidden
-              className="text-muted-foreground size-5 shrink-0"
-            />
-          </button>
+          {dial ? (
+            <Button
+              variant="outline"
+              className="h-11 shrink-0 rounded-full"
+              onClick={() => setDial(false)}
+            >
+              ‹ {W.back}
+            </Button>
+          ) : (
+            <button
+              type="button"
+              aria-label={W.change}
+              onClick={() => {
+                setTicking(undefined)
+                setOpened(opened + 1)
+                setDial(true)
+              }}
+              className="flex min-h-11 min-w-0 items-center gap-2 text-lg font-semibold"
+            >
+              {face.place === null ? (
+                <MapPin aria-hidden className="text-muted-foreground size-6" />
+              ) : (
+                <ModeGlyph mode={face.place} className="size-6" />
+              )}
+              <span className="truncate">{W.at(face.place)}</span>
+              <ChevronDown
+                aria-hidden
+                className="text-muted-foreground size-5 shrink-0"
+              />
+            </button>
+          )}
           <span className="min-w-0 flex-1" />
           <Icon label={W.say} onClick={() => setSaying(true)}>
             <Mic aria-hidden className="size-5" />
@@ -187,65 +205,66 @@ export const NowView = ({
             <Sparkles aria-hidden className="size-5" />
           </Icon>
         </header>
-        <NowDial
-          face={face}
-          onStep={(task) => {
-            setTicking(task)
-            setOpened(opened + 1)
-            setDial(true)
-          }}
-          onGuess={(yes) => {
-            const { guess } = face
-            if (guess === null) return
-            if (!yes) {
-              setTicking(undefined)
+        {dial ? (
+          <Dial
+            key={opened}
+            initialTask={ticking}
+            run={
+              face.routine === null
+                ? undefined
+                : {
+                    routine: face.routine.routine,
+                    start: face.routine.start,
+                    undone: face.routine.steps
+                      .filter((st) => st.state === "ahead")
+                      .map((st) => st.task),
+                    markable: face.routine.steps
+                      .filter(
+                        (st) =>
+                          st.state === "ahead" ||
+                          st.state === "ticked" ||
+                          st.state === "skipped"
+                      )
+                      .map((st) => st.task),
+                    since: face.live?.from ?? now,
+                  }
+            }
+            night={night}
+            now={now}
+            known={known}
+            policy={policy}
+            onKept={(line) => {
+              setDial(false)
+              setSaid(line)
+            }}
+          />
+        ) : (
+          <NowDial
+            face={face}
+            onStep={(task) => {
+              setTicking(task)
               setOpened(opened + 1)
               setDial(true)
-              return
-            }
-            const kept = keepGuess(guess.task)
-            setSaid(
-              kept === "kept"
-                ? W.guessKept(guess.label)
-                : CLOCK_WORDS.notKept(kept)
-            )
-          }}
-        />
-      </div>
-      <DialSheet
-        key={opened}
-        initialTask={ticking}
-        run={
-          face.routine === null
-            ? undefined
-            : {
-                routine: face.routine.routine,
-                start: face.routine.start,
-                undone: face.routine.steps
-                  .filter((st) => st.state === "ahead")
-                  .map((st) => st.task),
-                markable: face.routine.steps
-                  .filter(
-                    (st) =>
-                      st.state === "ahead" ||
-                      st.state === "ticked" ||
-                      st.state === "skipped"
-                  )
-                  .map((st) => st.task),
-                since: face.live?.from ?? now,
+            }}
+            onGuess={(yes) => {
+              const { guess } = face
+              if (guess === null) return
+              if (!yes) {
+                setTicking(undefined)
+                setOpened(opened + 1)
+                setDial(true)
+                return
               }
-        }
-        night={night}
-        open={dial}
-        now={now}
-        known={known}
-        policy={policy}
-        onClose={() => setDial(false)}
-        onKept={(line) => {
-          setDial(false)
-          setSaid(line)
-        }}
-      />
+              const kept = keepGuess(guess.task)
+              setSaid(
+                kept === "kept"
+                  ? W.guessKept(guess.label)
+                  : CLOCK_WORDS.notKept(kept)
+              )
+            }}
+          />
+        )}
+      </div>
       <DeckSheet
         // Each sitting mounts afresh: its answers are counted from none.
         key={String(deckIsDue)}

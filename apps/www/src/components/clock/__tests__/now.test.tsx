@@ -1,10 +1,12 @@
 /**
  * @vitest-environment jsdom
  *
- * Today opens on the Now face alone: the place in the header opens the dial
- * at its places, and the header's icons go to the Timesheet and to what
+ * Today opens on the Now face alone: the place in the header turns the face
+ * into the dial at its places, in place (C2209), and the header's icons go to the Timesheet and to what
  * Clock learned. Opening it keeps today's plan, as the Timesheet does.
  */
+import type { ComponentProps, JSX } from "react"
+import { useState } from "react"
 import { ThemeProvider } from "@/providers/theme"
 import {
   act,
@@ -33,6 +35,22 @@ import { spreadMarks } from "@/components/clock/now-face"
 
 const W = CLOCK_WORDS
 
+/** Today with the dial held here, as the route holds it in its history (C2209). */
+const Here = (
+  props: Omit<ComponentProps<typeof NowView>, "dialing" | "onDialing">
+): JSX.Element => {
+  const [dialing, setDialing] = useState(false)
+  return <NowView {...props} dialing={dialing} onDialing={setDialing} />
+}
+
+/** ClockNow, its dial held here as the route holds it. */
+const ClockHere = (
+  props: Omit<ComponentProps<typeof ClockNow>, "dialing" | "onDialing">
+): JSX.Element => {
+  const [dialing, setDialing] = useState(false)
+  return <ClockNow {...props} dialing={dialing} onDialing={setDialing} />
+}
+
 /** Whether a screen reader reaches `el`: not inside an image's label, not hidden. */
 const readable = (el: HTMLElement): boolean =>
   el.closest('[role="img"], [aria-hidden="true"]') === null
@@ -55,7 +73,7 @@ const mount = async (): Promise<{
   const learned = vi.fn()
   render(
     <ThemeProvider>
-      <ClockNow onTimesheet={timesheet} onLearned={learned} />
+      <ClockHere onTimesheet={timesheet} onLearned={learned} />
     </ThemeProvider>
   )
   await act(() => Promise.resolve())
@@ -76,11 +94,16 @@ describe("CLL4: Today is the Now face, and the place opens the dial", () => {
     expect(readable(hub.getByText(W.now.nothing))).toBe(true)
   })
 
-  it("opens the dial at the places from the header", async () => {
+  it("turns the face itself into the dial at the places, with no sheet, and back (C2209)", async () => {
     await mount()
     fireEvent.click(screen.getByRole("button", { name: W.now.change }))
-    expect(screen.getByText(W.dial.title)).toBeTruthy()
+    expect(screen.getByRole("region", { name: W.dial.title })).toBeTruthy()
     expect(screen.getByText(W.dial.places)).toBeTruthy()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("region", { name: W.now.face })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: `‹ ${W.now.back}` }))
+    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
+    expect(screen.queryByRole("region", { name: W.dial.title })).toBeNull()
   })
 
   it("goes to the Timesheet and to what Clock learned", async () => {
@@ -109,7 +132,7 @@ describe("CLL5: a screen reader hears what is under way, its name once", () => {
     ])
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={now}
           known={known}
           policy={CLOCK_POLICY}
@@ -137,7 +160,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
     const shown = vi.fn()
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={now}
           known={fold([])}
           policy={CLOCK_POLICY}
@@ -159,7 +182,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
     const shown = vi.fn()
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={1045 * DAY + 21 * 60 + 7}
           known={fold([])}
           policy={{
@@ -184,7 +207,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
     const shown = vi.fn()
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={1045 * DAY + 21 * 60 + 7}
           known={fold([])}
           policy={{
@@ -227,7 +250,7 @@ describe("CLL7: a routine's step is ticked on the dial's time face, from its mar
     )
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={now}
           known={fold(records)}
           policy={CLOCK_POLICY}
@@ -241,7 +264,7 @@ describe("CLL7: a routine's step is ticked on the dial's time face, from its mar
     )
     const clothes = W.dial.mode("home/sleep/prepare/clothes")
     fireEvent.click(screen.getByRole("button", { name: W.now.tick(clothes) }))
-    expect(screen.getByText(W.dial.title)).toBeTruthy()
+    expect(screen.getByRole("region", { name: W.dial.title })).toBeTruthy()
     expect(screen.getByRole("button", { name: W.dial.hubUp })).toBeTruthy()
     expect(screen.getAllByText(clothes).length).toBeGreaterThan(0)
   })
@@ -286,7 +309,7 @@ describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
     )
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={now}
           known={fold(records)}
           policy={CLOCK_POLICY}
@@ -346,7 +369,7 @@ describe("CLL10: leaving a routine through the dial finishes it, what is left un
     )
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={now}
           known={fold(records)}
           policy={CLOCK_POLICY}
@@ -414,7 +437,7 @@ describe("CLL16: an overrun says what it costs on the face, and offers nothing (
     const before = clockRecords().length
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={now}
           known={known}
           policy={CLOCK_POLICY}
@@ -506,7 +529,7 @@ describe("CLG2: Clock's guess for now is confirmed with one tap, kept from now (
     if (slot === undefined) throw new Error("the plan has practice")
     render(
       <ThemeProvider>
-        <NowView
+        <Here
           now={slot.from + 10}
           known={fold([
             planRecord(kept, CLOCK_POLICY, {
