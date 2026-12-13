@@ -28,12 +28,28 @@ export type ManifestPermission = {
   readonly removed: boolean
 }
 
+/** The manifest's text outside `<!-- … -->` comments, read in one pass. */
+function outsideComments(xml: string): string {
+  let kept = ""
+  let at = 0
+  for (;;) {
+    const open = xml.indexOf("<!--", at)
+    if (open === -1) return kept + xml.slice(at)
+    kept += xml.slice(at, open)
+    const close = xml.indexOf("-->", open + 4)
+    // An unclosed comment runs to the end: nothing after it is read.
+    if (close === -1) return kept
+    at = close + 3
+  }
+}
+
 /** The `<uses-permission>` lines of a manifest, in order. */
 export function manifestPermissions(
   xml: string
 ): ReadonlyArray<ManifestPermission> {
-  const withoutComments = xml.replace(/<!--[\s\S]*?-->/g, "")
-  const tags = withoutComments.match(/<uses-permission(?:-sdk-23)?\b[^>]*>/g)
+  const tags = outsideComments(xml).match(
+    /<uses-permission(?:-sdk-23)?\b[^>]*>/g
+  )
   return (tags ?? []).flatMap((tag) => {
     const name = /android:name\s*=\s*"([^"]+)"/.exec(tag)?.[1]
     if (name === undefined) return []

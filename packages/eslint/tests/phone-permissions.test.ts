@@ -51,6 +51,17 @@ const drift = (
   })
 
 describe("manifestPermissions", () => {
+  it("skips nested-looking and unclosed comments", () => {
+    const xml = [
+      '<!-- <!-- <uses-permission android:name="a.NESTED" /> -->',
+      '<uses-permission android:name="a.KEPT" />',
+      '<!-- <uses-permission android:name="a.UNCLOSED" />',
+    ].join("\n")
+    expect(manifestPermissions(xml)).toEqual([
+      { name: "a.KEPT", removed: false },
+    ])
+  })
+
   it("reads each line, which are removed, and skips comments", () => {
     expect(manifestPermissions(MANIFEST)).toEqual([
       { name: "android.permission.RECORD_AUDIO", removed: false },
