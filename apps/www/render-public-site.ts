@@ -16,6 +16,7 @@
 // check-bundle-paths.ts, so it reaches the site's modules by a
 // same-directory path, as they do.
 
+import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { createElement } from "react"
@@ -24,6 +25,14 @@ import { SESSION_THEMES } from "@some-ui/styles/theme/registry"
 import { sessionColours } from "@some-ui/styles/theme/sources"
 import { renderToStaticMarkup } from "react-dom/server"
 
+import {
+  investigationFigureKeys,
+  renderInvestigations,
+} from "./scripts/render-investigations.tsx"
+import {
+  frozenFigureMatches,
+  PAGE_FILTER_ROOT,
+} from "./src/landing/frozen-evidence.ts"
 import {
   mp4HasSound,
   mp4Seconds,
@@ -78,10 +87,21 @@ const versions: ReadonlyArray<ResumeVersion> = RESUME_VERSIONS.map((id) => ({
  */
 function mediaFor(key: string): LandingAsset | null | undefined {
   const file = resolve(import.meta.dirname, join(SITE_MEDIA_DIR, key))
-  if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true)
-    return undefined
+  const stat = lstatSync(file, { throwIfNoEntry: false })
+  if (stat?.isFile() !== true) return undefined
+  const historical = key.startsWith(PAGE_FILTER_ROOT)
+  if (historical && stat.size > 512 * 1024) return undefined
   if (key === PHOTO) return null
   const bytes = readFileSync(file)
+  if (
+    historical &&
+    !frozenFigureMatches(
+      key,
+      bytes.length,
+      createHash("sha256").update(bytes).digest("hex")
+    )
+  )
+    return undefined
   const size = key.endsWith(".mp4") ? mp4Size(bytes) : pngSize(bytes)
   const why =
     size === null
@@ -151,34 +171,36 @@ function previewFor(key: string): number | undefined {
 // (C1925), else its own, read in that order so a file the page won't show
 // spends nothing of the preview budget.
 const media: LandingMedia = new Map(
-  landingSlotKeys(undefined, episodes).flatMap(
-    (slot): ReadonlyArray<readonly [string, LandingAsset | null]> => {
-      const variants = MEDIA_VARIANTS.map((v) => variantKey(slot, v))
-      const found = new Map(
-        (slot === PHOTO ? [slot] : [...variants, slot]).map(
-          (key) => [key, mediaFor(key)] as const
-        )
+  [
+    ...new Set([
+      ...landingSlotKeys(undefined, episodes),
+      ...investigationFigureKeys,
+    ]),
+  ].flatMap((slot): ReadonlyArray<readonly [string, LandingAsset | null]> => {
+    const variants = MEDIA_VARIANTS.map((v) => variantKey(slot, v))
+    const found = new Map(
+      (slot === PHOTO ? [slot] : [...variants, slot]).map(
+        (key) => [key, mediaFor(key)] as const
       )
-      const t = themedOf(found, slot)
-      const shown =
-        t === undefined ? [] : t.kind === "pair" ? variants : [t.key]
-      return shown.flatMap(
-        (key): ReadonlyArray<readonly [string, LandingAsset | null]> => {
-          const asset = found.get(key)
-          if (asset === undefined) return []
-          if (asset === null) return [[key, null] as const]
-          return [
-            [
-              key,
-              previewFor(key) === undefined
-                ? asset
-                : { ...asset, preview: previewKey(key) },
-            ] as const,
-          ]
-        }
-      )
-    }
-  )
+    )
+    const t = themedOf(found, slot)
+    const shown = t === undefined ? [] : t.kind === "pair" ? variants : [t.key]
+    return shown.flatMap(
+      (key): ReadonlyArray<readonly [string, LandingAsset | null]> => {
+        const asset = found.get(key)
+        if (asset === undefined) return []
+        if (asset === null) return [[key, null] as const]
+        return [
+          [
+            key,
+            previewFor(key) === undefined
+              ? asset
+              : { ...asset, preview: previewKey(key) },
+          ] as const,
+        ]
+      }
+    )
+  })
 )
 // Each preview the page shows ships beside its asset.
 const previews = [...media.values()].flatMap((asset) =>
@@ -200,6 +222,7 @@ const pages: ReadonlyArray<SitePage> = [
     ),
   },
   ...renderResumePages(versions),
+  ...(await renderInvestigations((key) => media.get(key) != null, themes)),
   { file: "authorship/index.html", template: "authorship", head: "", body: "" },
   renderNotFound(dirOf(DEFAULT_RESUME_COMPOSITION)),
 ]

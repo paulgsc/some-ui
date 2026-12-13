@@ -59,6 +59,11 @@ export function portfolio(
   const nav = Array.from(
     bar.querySelectorAll<HTMLButtonElement>("[data-portfolio-section]")
   )
+  const investigationNav = new Map(
+    [...page.querySelectorAll<HTMLElement>("[data-investigation-nav]")].map(
+      (row) => [row.dataset["investigationNav"], row]
+    )
+  )
   const items = Array.from(
     page.querySelectorAll<HTMLElement>("[data-portfolio-item]")
   ).flatMap((panel, index) => {
@@ -73,7 +78,11 @@ export function portfolio(
     button.type = "button"
     button.className = "portfolio-item"
     const { svg, line } = perimeter(page)
-    button.append(title.textContent, svg)
+    const investigation = panel.dataset["investigation"]
+    if (investigation) {
+      button.setAttribute("aria-label", `Comic: ${title.textContent}`)
+      button.textContent = "Comic"
+    } else button.append(title.textContent, svg)
     const beats = Array.from(
       panel.querySelectorAll<HTMLElement>("[data-story-beat]")
     )
@@ -108,23 +117,6 @@ export function portfolio(
       beatNav.append(previous, next)
       panel.append(beatNav)
     }
-    const paneNav = page.createElement("ul")
-    paneNav.className = "portfolio-investigation-links"
-    paneNav.hidden = true
-    const panes = Array.from(
-      panel.querySelectorAll<HTMLElement>("[data-investigation-pane]")
-    ).map((pane) => {
-      const row = page.createElement("li")
-      const control = page.createElement("button")
-      control.type = "button"
-      control.textContent = pane.dataset["investigationPane"] ?? ""
-      control.setAttribute("aria-controls", pane.id)
-      row.append(control)
-      paneNav.append(row)
-      return { pane, control }
-    })
-    const sidebar = panes.length === 0 ? heading : page.createElement("div")
-    if (panes.length > 0) sidebar.append(heading, paneNav)
     const originalId = panel.id
     const originalLabel = panel.getAttribute("aria-labelledby")
     const originalTitleId = title.id
@@ -136,9 +128,8 @@ export function portfolio(
         title,
         section,
         home,
-        sidebar,
-        paneNav,
-        panes,
+        sidebar: heading,
+        investigation,
         button,
         line,
         beats,
@@ -156,10 +147,11 @@ export function portfolio(
   if (items.length === 0) return
 
   type Item = (typeof items)[number]
-  let section = "work"
+  let section =
+    view.location.hash === "#investigations" ? "investigations" : "work"
   let selected: Item | undefined
   let active = false
-  let rotating = !reduced.matches
+  let rotating = section === "work" && !reduced.matches
   let ready = false
   let timer: number | undefined
   let countdown: Animation | undefined
@@ -430,18 +422,8 @@ export function portfolio(
     }
   }
 
-  const showInvestigationPane = (item: Item, index: number): void => {
-    for (const [i, { pane, control }] of item.panes.entries()) {
-      pane.hidden = index !== i
-      if (i === index) control.setAttribute("aria-current", "true")
-      else control.removeAttribute("aria-current")
-    }
-    stage.scrollTop = 0
-  }
-
-  const select = (item: Item, paneIndex?: number): void => {
+  const select = (item: Item): void => {
     if (selected === item && active) {
-      if (paneIndex !== undefined) showInvestigationPane(item, paneIndex)
       schedule()
       return
     }
@@ -452,11 +434,9 @@ export function portfolio(
     for (const other of items) {
       const open = other === item
       other.panel.hidden = !open
-      other.paneNav.hidden = !open
       other.button.setAttribute("aria-expanded", String(open))
     }
     stage.scrollTop = 0
-    if (item.panes.length > 0) showInvestigationPane(item, paneIndex ?? 0)
     if (item.beats.length > 0) {
       showBeat(item, 0)
       ready = true
@@ -464,6 +444,39 @@ export function portfolio(
     } else {
       watchMedia(item)
     }
+  }
+
+  function sidebarRows(choices: Array<Item>): Array<HTMLElement> {
+    return choices.map((item) => {
+      const key = item.investigation
+      if (!key) return item.sidebar
+      const group = page.createElement("section")
+      group.className = "portfolio-investigation"
+      const heading = page.createElement("h3")
+      heading.className = "portfolio-item-heading"
+      heading.textContent = item.title.textContent
+      const rows = page.createElement("ul")
+      const comic = page.createElement("li")
+      comic.append(item.button)
+      rows.append(comic)
+      const writeup = investigationNav
+        .get(key)
+        ?.querySelector<HTMLAnchorElement>("[data-investigation-writeup]")
+      if (writeup) {
+        const entry = page.createElement("li")
+        const link = page.createElement("a")
+        link.href = writeup.href
+        link.textContent = writeup.textContent
+        link.setAttribute(
+          "aria-label",
+          `${link.textContent}: ${item.title.textContent}`
+        )
+        entry.append(link)
+        rows.append(entry)
+      }
+      group.append(heading, rows)
+      return group
+    })
   }
 
   const choose = (next: string, manual: boolean): void => {
@@ -475,7 +488,9 @@ export function portfolio(
     if (sidebarHeading !== null)
       sidebarHeading.textContent = stories
         ? LANDING_WORDS.portfolio.stories
-        : LANDING_WORDS.portfolio.artifacts
+        : section === "investigations"
+          ? LANDING_WORDS.portfolio.investigations
+          : LANDING_WORDS.portfolio.artifacts
     if (intro !== null) intro.hidden = !stories
     const first = choices.at(0)
     if (first === undefined) return
@@ -484,7 +499,7 @@ export function portfolio(
         button.setAttribute("aria-current", "true")
       else button.removeAttribute("aria-current")
     })
-    list.replaceChildren(...choices.map((item) => item.sidebar))
+    list.replaceChildren(...sidebarRows(choices))
     select(
       selected !== undefined && choices.includes(selected) ? selected : first
     )
@@ -519,7 +534,6 @@ export function portfolio(
           item.panel.removeAttribute("aria-labelledby")
         else item.panel.setAttribute("aria-labelledby", item.originalLabel)
         item.panel.hidden = false
-        for (const { pane } of item.panes) pane.hidden = false
         for (const beat of item.beats) beat.hidden = false
         if (item.beatNav !== null) item.beatNav.hidden = true
       }
@@ -531,14 +545,8 @@ export function portfolio(
   for (const item of items) {
     item.button.addEventListener("click", () => {
       rotating = false
-      paint(() => select(item, item.panes.length > 0 ? 0 : undefined))
+      paint(() => select(item))
     })
-    for (const [index, { control }] of item.panes.entries()) {
-      control.addEventListener("click", () => {
-        rotating = false
-        paint(() => select(item, index))
-      })
-    }
     const move = (step: number): void => {
       if (selected !== item || item.beats.length === 0) return
       rotating = false

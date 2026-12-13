@@ -6,6 +6,8 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { DECK_QUERY } from "@/landing/deck"
+import { pageFilterFigureKey } from "@/landing/frozen-evidence"
+import { COMIC_INSETS } from "@/landing/investigation-comic"
 import { landingMochi, mochiSvg } from "@/landing/mochi"
 import { SITE_BASE } from "@/landing/output"
 import type { LandingAsset, LandingMedia } from "@/landing/render"
@@ -75,7 +77,7 @@ const plateRules = (
 const MEDIA: LandingMedia = new Map([
   [firstFaces[0].key, { width: 1080, height: 1920 }],
   [firstFaces[1].key, { width: 800, height: 600 }],
-  [LANDING_WORDS.gaps[0].visual, { width: 800, height: 600 }],
+  [pageFilterFigureKey("pf-comic-settled.png"), { width: 800, height: 600 }],
   [PHOTO, null],
 ])
 /** A build that carries every asset the page names, so every link is drawn. */
@@ -211,8 +213,7 @@ describe("renderLanding", () => {
     }
     for (const g of LANDING_WORDS.gaps) {
       expect(page.indexOf(escapeHtml(g.title))).toBeGreaterThan(gaps)
-      expect(page).toContain(`data-asset="${g.visual}"`)
-      expect(page).toContain(escapeHtml(g.evidence))
+      expect(page).toContain(escapeHtml(g.summary))
     }
   })
 
@@ -318,9 +319,8 @@ describe("renderLanding", () => {
       `<img class="media" src="${SITE_BASE}media/${still.key}"`
     )
     expect(withMedia).toContain(`<img src="${SITE_BASE}media/${PHOTO}"`)
-    expect(withMedia).not.toContain(`d="${MOCHI_BODY}"`)
-    expect(withMedia).toContain(escapeHtml(LANDING_WORDS.gaps[0].visualNote))
-    expect(withMedia).toContain(escapeHtml(LANDING_WORDS.gaps[0].evidence))
+    expect(withMedia).not.toContain('class="hug"')
+    expect(withMedia).toContain("GitHub, with Page Filter on")
     expect(page).not.toMatch(/<video|<img/)
   })
 
@@ -473,7 +473,6 @@ describe("renderLanding", () => {
     const style = (key: string): string => styles.get(key) ?? ""
     expect(style(firstFaces[0].key)).toBe("--ar: 1080 / 1920; --r: 0.5625")
     expect(style(firstFaces[1].key)).toBe("--ar: 800 / 600; --r: 1.3333")
-    expect(style(LANDING_WORDS.gaps[1].visual)).toBe("--ar: 4 / 3; --r: 1.3333")
   })
 
   it("puts no link or control on a card but a feature's proof or demo (C1065, moved by C1919)", () => {
@@ -489,11 +488,8 @@ describe("renderLanding", () => {
         expect(card).not.toMatch(/<a\b|<button|controls/)
         continue
       }
-      const main = card.replace(
-        /<section[^>]*data-investigation-pane="Evidence">[\s\S]*?<\/section>/,
-        ""
-      )
-      expect(main).not.toMatch(/<a\b|<button|controls/)
+      const links = [...card.matchAll(/<a\b[^>]*>/g)]
+      expect(links).toHaveLength(0)
       expect(card).not.toMatch(/<button|controls/)
     }
     // A feature's only links are its proof and its demo.
@@ -725,11 +721,27 @@ describe("renderLanding", () => {
       m[1].trim()
     )
     expect(stops).toEqual(["animation: none;"])
+    const comicMotion =
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.comic-character[\s\S]*?\n {6}\}/.exec(
+        outside
+      )?.[0] ?? ""
+    expect(comicMotion).toContain(".comic-reveal[open] .comic-flash-frame")
+    expect(comicMotion).toContain("comic-flash 0.72s step-end 1")
+    const investigationMotion =
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.portfolio-stage \.investigation-disclosure::details-content[\s\S]*?\n {8}\}/.exec(
+        outside
+      )?.[0] ?? ""
+    expect(investigationMotion).toContain("transform: translateY(4px)")
+    expect(investigationMotion).toContain(
+      "content-visibility 220ms allow-discrete"
+    )
     const keyframes = /@keyframes [a-z-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g
     const rules = outside
       .replace(deck, "")
       .replace(motion, "")
       .replace(cubeMotion, "")
+      .replace(comicMotion, "")
+      .replace(investigationMotion, "")
       .replace(stopTransitions, "")
       .replace(keyframes, "")
     expect(outside.match(keyframes)?.length).toBeGreaterThan(0)
@@ -744,6 +756,10 @@ describe("renderLanding", () => {
   it("names every slot's asset among the keys the build looks for", () => {
     const slots = landingSlotKeys(LANDING_WORDS, EPISODES)
     for (const key of slots) {
+      if (Object.values(COMIC_INSETS).some((inset) => key === inset)) {
+        expect(full).toContain(`${SITE_BASE}media/${key}`)
+        continue
+      }
       const markup = key.includes("/stories/") ? full : page
       expect(markup).toContain(`data-asset="${key}"`)
     }
@@ -773,33 +789,33 @@ describe("renderLanding", () => {
     }
   })
 
-  it("renders separate investigation destinations with a complete reading-order fallback", () => {
-    for (const label of ["Overview", "Evidence", "Technical notes"]) {
-      expect(page.split(`data-investigation-pane="${label}"`)).toHaveLength(3)
-    }
-    expect(page).toContain("Can dark mode keep up with GitHub?")
-    expect(page).toContain("The page does not have a final inventory")
-    expect(page).toContain("A slow or killed tab is not proof")
-    expect(page).not.toContain("investigation-notes")
-    expect(page).not.toContain("page-filter-guest-control")
-    // Until the build carries a gap's still, its drawing stands in, said as
-    // a drawing; with the still, the still's own note.
-    for (const g of LANDING_WORDS.gaps) {
+  it("renders the complete static comics and routes technical readers to the write-ups", () => {
+    expect(page).not.toContain("data-investigation-pane")
+    expect(page.match(/class="comic-panel"/g)).toHaveLength(11)
+    expect(page).not.toContain("Read the technical write-up")
+    expect(page).toContain('aria-label="Browse investigations"')
+    expect(page).toContain(">Comic</a>")
+    expect(page).not.toContain(">TL;DR</a>")
+    for (const gap of LANDING_WORDS.gaps) {
+      const disclosure = `<details class="investigation-disclosure" name="investigation-${gap.id}-view"`
+      expect(page).toContain(`${disclosure}>\n      <summary>TL;DR</summary>`)
       expect(page).toContain(
-        `drawing--${g.id === "page-filter" ? "filter" : g.id}`
-      )
-      expect(page).toContain(
-        `<figcaption>${escapeHtml(g.drawingNote)}</figcaption>`
-      )
-      expect(full).toContain(
-        `<figcaption>${escapeHtml(g.visualNote)}</figcaption>`
+        `${disclosure} open>\n      <summary>Comic</summary>`
       )
     }
-    expect(full).not.toContain('class="drawing')
-    // Nothing the public page links to expires: no Actions run or job log.
-    for (const g of LANDING_WORDS.gaps)
-      for (const { href } of g.evidenceLinks ?? [])
-        expect(href).not.toMatch(/\/actions\/runs\//)
+    expect(page).toContain(
+      '<details class="comic-lens-toggle"><summary aria-label='
+    )
+    expect(page).toContain('class="comic-lens" aria-hidden="true"')
+    expect(page).toContain("Picture not built for this deploy")
+    expect(page).toContain("334–400 ms in the measured runs.")
+    for (const gap of LANDING_WORDS.gaps) {
+      expect(page).toContain(`href="${SITE_BASE}${gap.writeup}"`)
+      expect(page).toContain(escapeHtml(gap.status))
+    }
+    expect(withMedia).toContain(
+      `href="${SITE_BASE}media/${pageFilterFigureKey("pf-comic-settled.png")}"`
+    )
   })
 
   it("lists every role the résumé holds, with its dates", () => {
@@ -815,7 +831,7 @@ describe("renderLanding", () => {
     }
   })
 
-  it("renders no script of its own (the template's one enhancement aside, C1422) and links nowhere but GitHub, mail and its own résumé", () => {
+  it("renders no script of its own (the template's one enhancement aside, C1422) and only links to allowed destinations", () => {
     // Built with every asset it names, so the demo's link is drawn too.
     expect(full).toContain(" data-demo ")
     const html = page + full + renderLandingHead()
@@ -831,7 +847,7 @@ describe("renderLanding", () => {
     expect(hrefs.length).toBeGreaterThan(0)
     for (const href of hrefs) {
       expect(href).toMatch(
-        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$|resume\/$|%site:base%media\/clips\/)/
+        /^(https:\/\/github\.com\/paulgsc|https:\/\/paulgsc\.github\.io\/some-ui\/$|mailto:|resume\.pdf$|resume\/$|%site:base%(?:media\/(?:clips|investigations|stills)\/|investigations\/(?:page-filter|cores)\/$)|#[a-z0-9_-]+$)/i
       )
     }
   })

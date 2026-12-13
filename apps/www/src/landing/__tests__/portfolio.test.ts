@@ -48,16 +48,14 @@ function mount({
         <article data-portfolio-item="work"><h3 data-portfolio-title>Android</h3><a data-demo href="/demo.mp4">Play</a></article>
       </section>
       <section data-portfolio-item="experience"><h2 data-portfolio-title>Experience</h2></section>
-      <section data-portfolio-item="investigations">
-        <h2>Dark mode</h2>
-        <section id="dark-overview" data-investigation-pane="Overview">Plain summary</section>
-        <section id="dark-evidence" data-investigation-pane="Evidence">Screenshots</section>
-        <section id="dark-technical" data-investigation-pane="Technical notes">Callback timing</section>
+      <div data-investigation-nav="page-filter">
+        <a data-investigation-writeup href="/investigations/page-filter/">Technical write-up</a>
+      </div>
+      <section data-portfolio-item="investigations" data-investigation="page-filter" data-investigation-view="comic">
+        <h2>Dark mode</h2><details><summary>TL;DR</summary><p>Short read</p></details><details open><summary>Comic</summary><ol class="investigation-comic"><li>First panel</li></ol></details>
       </section>
       <section data-portfolio-item="investigations">
         <h2>CPU</h2>
-        <section id="cpu-overview" data-investigation-pane="Overview">Server summary</section>
-        <section id="cpu-evidence" data-investigation-pane="Evidence">Grafana</section>
       </section>
       <div data-portfolio-workspace hidden>
         <div data-portfolio-items></div>
@@ -156,34 +154,27 @@ describe("desktop portfolio workspace", () => {
     expect(selected()).toBe("Android")
   })
 
-  it("opens exactly one nested investigation pane without navigation", () => {
+  it("moves the same investigation article into the desktop stage and back", () => {
     const { click, desktop, selected } = mount({ reduced: true })
-    const visible = (): string | undefined =>
-      document.querySelector(`${PANEL} [data-investigation-pane]:not([hidden])`)
-        ?.id
-    const expanded = (): number =>
-      document.querySelectorAll(".portfolio-investigation-links:not([hidden])")
-        .length
-    const url = location.href
+    const comic = document.querySelector(".investigation-comic")
     click('[data-portfolio-section="investigations"]')
     expect(selected()).toBe("Dark mode")
-    expect(visible()).toBe("dark-overview")
-    expect(expanded()).toBe(1)
-    click('[aria-controls="dark-evidence"]')
-    expect(visible()).toBe("dark-evidence")
     expect(
       document
-        .querySelector('[aria-controls="dark-evidence"]')
-        ?.getAttribute("aria-current")
-    ).toBe("true")
-    click('[aria-controls="dark-technical"]')
-    expect(visible()).toBe("dark-technical")
-    expect(location.href).toBe(url)
+        .querySelector(`${PANEL} details:first-of-type`)
+        ?.hasAttribute("open")
+    ).toBe(false)
+    const rows = [
+      ...document.querySelectorAll(".portfolio-investigation li"),
+    ].map((row) => row.textContent)
+    expect(rows).toEqual(["Comic", "Technical write-up"])
+    expect(document.querySelector(`${PANEL} .investigation-comic`)).toBe(comic)
     desktop.matches = false
     desktop.dispatchEvent(new Event("change"))
     expect(
-      document.querySelectorAll("[data-investigation-pane][hidden]")
-    ).toHaveLength(0)
+      document.querySelector("[data-portfolio-workspace] .investigation-comic")
+    ).toBeNull()
+    expect(document.querySelector(".investigation-comic")).toBe(comic)
   })
 
   it("switches section without moving focus and returns the same articles to the document on resize", () => {

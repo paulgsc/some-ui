@@ -1,3 +1,5 @@
+import type { ComicPanel, InvestigationId } from "./investigation-comic.ts"
+
 /**
  * The landing's words (PAGES, #3401): the public site's front page, a CV for
  * whoever is sent the link. One table, so a review reads every sentence the
@@ -52,30 +54,14 @@ export type FeatureWords = {
   readonly actions: ReadonlyArray<FeatureAction>
 }
 
-/**
- * One gap card: one visual and one line on why. A gap is a question I am
- * investigating, so its title asks it (#3792, C1923).
- */
 export type GapWords = {
-  readonly id: "page-filter" | "cores"
+  readonly id: InvestigationId
   readonly title: string
-  readonly line: string
-  /** A still, always: a gap shows a picture, not a clip. */
-  readonly visual: `stills/${string}.png`
-  /** What the still is, under it once the build carries it. */
-  readonly visualNote: string
-  /** What the drawn visual is, said on it until then. */
-  readonly drawingNote: string
-  readonly evidence: string
-  readonly evidenceLinks?: ReadonlyArray<{
-    readonly label: string
-    readonly href: string
-  }>
-  readonly details: ReadonlyArray<{
-    readonly title: string
-    readonly paragraphs: ReadonlyArray<string>
-    readonly code?: string
-  }>
+  readonly status: string
+  readonly summary: string
+  readonly brief: string
+  readonly panels: ReadonlyArray<ComicPanel>
+  readonly writeup: `investigations/${InvestigationId}/`
 }
 
 /** Everything the landing says that is not a fact from the résumé. */
@@ -248,87 +234,165 @@ export const LANDING_WORDS: LandingWords = {
     {
       id: "page-filter",
       title: "Can dark mode keep up with GitHub?",
-      line: "I built Page Filter to make bright websites easier on my eyes. On GitHub, a hover card or sidebar can flash white even after the page is dark. A long Actions log can make the tab stop responding. The extension needs to handle changes without making the page harder to use.",
-      visual: "stills/page-filter-github.png",
-      visualNote: "GitHub capture under Page Filter.",
-      drawingNote: "Drawing: the page goes dark, one part stays white",
-      evidence:
-        "Reported on GitHub: bright hover cards, flicker when a sidebar opens or a page changes, and a tab that becomes unresponsive on a long Actions log. These are separate symptoms. A verified failure frame and a performance trace are not yet attached.",
-      evidenceLinks: [
+      panels: [
         {
-          label: "GitHub profile for the hover and navigation checks",
-          href: "https://github.com/paulgsc",
+          id: "01",
+          mochi: "happy",
+          tin: "curious",
+          says: [
+            [
+              "mochi",
+              "White pages strain my eyes. I built Page Filter to change that.",
+            ],
+            ["tin", "Why not use the site's own dark mode?"],
+          ],
         },
         {
-          label: "Page Filter's source, at a fixed commit",
-          href: "https://github.com/paulgsc/some-ui/tree/2c6f38585ba9cbb546ea9e5b81c520c92966d21c/extensions/some-filter",
+          id: "02",
+          inset: "settled",
+          insetNote: "GitHub, with Page Filter on",
+          mochi: "neutral",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "Bright white text still strains my eyes. I use softer gray on dark.",
+            ],
+            ["tin", "Oh, you soften the words, too."],
+          ],
+        },
+        {
+          id: "03",
+          inset: "flash",
+          insetNote: "The next issue, its first frame. Real capture.",
+          mochi: "frustrated",
+          tin: "perplexed",
+          says: [
+            ["mochi", "But watch what happens when I click to the next issue…"],
+            ["tin", "Whoa! What was that white box?"],
+          ],
+        },
+        {
+          id: "04",
+          mochi: "issue",
+          tin: "anxious",
+          says: [
+            [
+              "mochi",
+              "GitHub draws the new part before my extension can darken it. A third of a second of white.",
+            ],
+            ["tin", "Every time?"],
+            ["mochi", "Five times out of five."],
+          ],
+        },
+        {
+          id: "05",
+          inset: "log",
+          insetNote: "A 30,000-line build log: the extension's work in orange",
+          mochi: "angry",
+          tin: "perplexed",
+          says: [
+            [
+              "mochi",
+              "And on a huge build log, it checks so much that the page freezes. A click took 8.6 seconds.",
+            ],
+            ["tin", "So it reacts too late, and works too hard?"],
+          ],
+        },
+        {
+          id: "06",
+          mochi: "intuition",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "Yes. The fix: put the dark theme in place before anything is drawn, so there's nothing to catch up on.",
+            ],
+            ["tin", "Show me the details!"],
+          ],
         },
       ],
-      details: [
-        {
-          title: "The page does not have a final inventory",
-          paragraphs: [
-            "The vendor owns the DOM and its styles. Hover cards, dialogs, sidebars and replacement routes can appear, change or disappear after any scan. A node can also change color without being replaced. There is no time at which a scan can enumerate every element that will matter later.",
-            "The goal is continuity while the vendor UI changes, not a successful sweep of the initial document.",
-          ],
-        },
-        {
-          title:
-            "Visual coverage: distinguish insertion, restyling and compositing",
-          paragraphs: [
-            "Record a light GitHub profile with the same viewport and interaction, with and without the extension active. Keep first frames for the hover card, drawer and route changes. Record the browser and exact filter mode.",
-            "Legacy root inversion normally applies to a newly inserted ordinary descendant without a rescan. A white frame in that mode is not, by itself, evidence of a missed DOM node. Check the applied style, the filter mode, and where the surface is painted before deciding which path missed it.",
-          ],
-          code: "Compare the same interaction: extension off / extension on.\nObserve the first painted frame as well as the settled screenshot.",
-        },
-        {
-          title: "Main-thread work: measure the Actions-log failure separately",
-          paragraphs: [
-            "On a dense Actions log, I have seen the tab stop responding. Capture a Performance trace with the extension off and on, on the same log. Attribute long tasks to the page or the extension; record callback counts, repeated walks and memory or exception data if present.",
-            "Repeated observer work, deep traversal, or feedback from the extension's own writes are hypotheses. A slow or killed tab is not proof of JavaScript stack overflow, heap exhaustion or a browser node limit. Keep those failure modes distinct in the trace.",
-          ],
-        },
-        {
-          title: "What a fix must guarantee",
-          paragraphs: [
-            "Coalesce repeated work for the same region, set a bound on work per turn, and stop work for nodes that are detached or superseded by navigation. The extension's own writes should not keep scheduling another pass.",
-            "Check both outputs: no bright frame on the selected GitHub interaction, and continued scroll and input while a large log expands. A visually correct page that becomes unresponsive still fails.",
-          ],
-        },
-      ],
+      summary:
+        "I soften bright text as well as backgrounds. On GitHub, Page Filter can still flash white or stall on long logs.",
+      brief:
+        "White backgrounds strain my eyes, and bright white text on a dark page can too. Page Filter gives me softer gray text on a dark background. My GitHub tests found white flashes lasting about a third of a second and an 8.6-second click on a long build log. I’m working on applying the palette before new content is drawn.",
+      status: "Open. Measured on GitHub; the fix is in progress.",
+      writeup: "investigations/page-filter/",
     },
     {
       id: "cores",
       title: "Can I keep using my apps while a video renders?",
-      line: "My home server has four CPU cores. A video render can compete with the apps I'm using, so I'm investigating which work actually waits when the machine gets busy.",
-      visual: "stills/cores.png",
-      visualNote:
-        "Grafana panel from the server's own dashboard, using sample telemetry, not a live incident.",
-      drawingNote:
-        "Drawing of my server's CPU panel on sample data: busy and waiting, of 4 cores",
-      evidence:
-        "Sample-data preview: busy cores and work waiting for CPU on a four-core machine.",
-      details: [
+      panels: [
         {
-          title: "Question and test case",
-          paragraphs: [
-            "A rise in utilization does not show who waited or prove the renderer caused it. In this sample, the render job shares four CPUs with interactive work. The dashboard separates time spent running from work that wanted a core and could not get one.",
+          id: "01",
+          mochi: "happy",
+          tin: "curious",
+          says: [
+            [
+              "mochi",
+              "My home server is one small computer with four cores. It runs my apps and renders my videos.",
+            ],
+            ["tin", "Both at once?"],
           ],
         },
         {
-          title: "What I would compare",
-          paragraphs: [
-            "Line up the render's start, runnable work waiting on CPU, and the interactive service's request latency in the same interval. Check per-container CPU throttling too: a capped container can wait even when the machine still has headroom.",
+          id: "02",
+          inset: "cores",
+          insetNote: "My server's CPU chart, on a made-up week. Sample data.",
+          mochi: "hesitation",
+          tin: "curious",
+          says: [
+            [
+              "mochi",
+              "A render can take hours. Green is how busy the cores are; yellow is work waiting for a core.",
+            ],
+            ["tin", "So who waits?"],
           ],
-          code: "render start → runnable wait / throttling → interactive request latency",
         },
         {
-          title: "What is still open",
-          paragraphs: [
-            "This figure is generated from a fixture. It proves what the dashboard can distinguish, not how often this happens on the live box. The next measurement is a render with a representative interactive workload, compared against the same workload with no render running.",
+          id: "03",
+          mochi: "intuition",
+          tin: "perplexed",
+          says: [
+            [
+              "mochi",
+              "I set the rule: my apps go first. The video pauses and waits its turn.",
+            ],
+            ["tin", "Does it really work that way?"],
+          ],
+        },
+        {
+          id: "04",
+          mochi: "question",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "That's what I'm measuring. So far the box sits idle most of the time, and my own code slows it more than the hardware.",
+            ],
+            ["tin", "So you fix the code first?"],
+          ],
+        },
+        {
+          id: "05",
+          mochi: "ceremonious",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "Exactly. New hardware comes last, once I can predict what it would buy.",
+            ],
+            ["tin", "Show me the details!"],
           ],
         },
       ],
+      summary:
+        "I put my apps ahead of video rendering. Now I’m measuring whether they stay responsive on four cores.",
+      brief:
+        "My four-core server runs my apps and renders my videos. The apps come first; video should wait when they need the cores. I’m measuring whether that holds on my own machine, and whether the bottleneck is my code or the hardware.",
+      status:
+        "Open. Policy in place; the measurement on the real machine is next.",
+      writeup: "investigations/cores/",
     },
   ],
 }
