@@ -10,7 +10,7 @@
  */
 import type { Mode, Place } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
-import type { Span } from "@/lib/clock/types"
+import type { Minute, Span } from "@/lib/clock/types"
 
 export const SENSORS = {
   /** Home answered the phone on its own network. */
@@ -54,3 +54,35 @@ export const allSensed = (spans: SensedSpans): ReadonlyArray<SensedSpan> =>
   SENSED_PLACES.flatMap((place) =>
     spans[place].map((s) => ({ ...s, place }))
   ).sort((a, b) => a.from - b.from)
+
+/**
+ * The first stretch sensed at another place than `mode`'s that a window
+ * from `from` to `until` overlaps where no stretch at its place was sensed
+ * too: what the keep sheet warns of. Sensed at both (the car on the
+ * driveway, home's network still answering) is no warning; only the part
+ * of the window no stretch at its place covers counts.
+ */
+export function sensedElsewhere(
+  sensed: ReadonlyArray<SensedSpan>,
+  mode: Mode,
+  from: Minute,
+  until: Minute
+): SensedSpan | undefined {
+  const at = placeOf(mode)
+  const own = sensed.filter((s) => s.place === at)
+  return sensed.find((s) => {
+    if (s.place === at) return false
+    // The part of the window this stretch covers, less every own-place stretch.
+    let left: Array<Span> = [
+      { from: Math.max(s.from, from), until: Math.min(s.until, until) },
+    ]
+    for (const o of own)
+      left = left.flatMap((l) =>
+        [
+          { from: l.from, until: Math.min(l.until, o.from) },
+          { from: Math.max(l.from, o.until), until: l.until },
+        ].filter((r) => r.until > r.from)
+      )
+    return left.some((l) => l.until > l.from)
+  })
+}

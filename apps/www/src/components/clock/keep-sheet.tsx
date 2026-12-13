@@ -24,8 +24,8 @@ import { inBounds } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import { mayTake, meets, startAfter } from "@/lib/clock/dial-kept"
 import type { Task } from "@/lib/clock/modes"
-import { placeOf } from "@/lib/clock/modes"
 import type { SensedSpan } from "@/lib/clock/sensors"
+import { sensedElsewhere } from "@/lib/clock/sensors"
 import { timeOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
@@ -138,15 +138,7 @@ const Draft = ({
   // says where it sensed the owner then, and the owner may keep it anyway,
   // since a short trip out between two of home's answers falls inside a
   // stretch (C2133), and a sensor can be wrong (C2240).
-  const over = sensed.filter((s) => s.from < end && s.until > draft.from)
-  const own = over.filter((s) => s.place === placeOf(draft.task))
-  // A stretch elsewhere that a stretch at the window's own place overlaps
-  // (the car on the driveway, home's network still answering) is no warning.
-  const there = over.find(
-    (s) =>
-      s.place !== placeOf(draft.task) &&
-      !own.some((o) => o.from < s.until && o.until > s.from)
-  )
+  const there = sensedElsewhere(sensed, draft.task, draft.from, end)
   // A stretch is known by its place and start: its end grows as it is sensed.
   const warned =
     there !== undefined &&

@@ -33,7 +33,7 @@ import {
   STRETCHES_START,
   stretchSpans,
 } from "@/lib/clock/sensed-stretches"
-import { allSensed, elsewhere } from "@/lib/clock/sensors"
+import { allSensed, elsewhere, sensedElsewhere } from "@/lib/clock/sensors"
 import type { Span } from "@/lib/clock/types"
 
 import { orderings } from "./world"
@@ -258,6 +258,19 @@ describe("the sensed places together", () => {
     expect(elsewhere("car", "car")).toBe(false)
     expect(elsewhere("car", "home")).toBe(true)
     expect(elsewhere("car", null)).toBe(false)
+  })
+
+  it("warns of a stretch elsewhere only over the part of the window its own place doesn't cover", () => {
+    const home = { place: "home" as const, from: 540, until: 600 }
+    const car = { place: "car" as const, from: 595, until: 630 }
+    // A car window 09:30–10:30 over home 09:00–10:00 and the car 09:55–10:30:
+    // 09:30–09:55 was home alone.
+    expect(sensedElsewhere([home, car], "car", 570, 630)).toEqual(home)
+    // Only the five minutes both were sensed: no warning.
+    expect(sensedElsewhere([home, car], "car", 595, 630)).toBeUndefined()
+    expect(sensedElsewhere([home, car], "home", 540, 600)).toBeUndefined()
+    expect(sensedElsewhere([home, car], "home/leisure", 540, 630)).toEqual(car)
+    expect(sensedElsewhere([], "car", 0, 10)).toBeUndefined()
   })
 
   it("each place's stretches, tagged and in order", () => {

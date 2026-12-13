@@ -235,8 +235,10 @@ public class CarLinkPlugin extends Plugin {
         final int version;
         synchronized (LOCK) {
             CarEdges.Held held = held(prefs);
-            // Opened before the phone restarted: it may have ended unheard.
-            if (held.open >= 0 && prefs.getInt(KEY_OPEN_BOOT, -2) != bootCount(getContext())) {
+            // Opened before the phone restarted, or with "Nearby devices" taken
+            // back (Android then sends no disconnect): it may have ended unheard.
+            boolean unheard = !mayConnect() || prefs.getInt(KEY_OPEN_BOOT, -2) != bootCount(getContext());
+            if (held.open >= 0 && unheard) {
                 held = new CarEdges.Held(-1, held.ended);
                 hold(prefs, held, -1);
             }
