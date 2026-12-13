@@ -8,9 +8,13 @@ export const meta = {
 
 # Can dark mode keep up with GitHub?
 
-Page Filter is a browser extension I wrote and use every day. It makes bright
-pages dark. This write-up is about the two ways it still fails on GitHub, what
-I measured, why the problem is hard, and what a fix has to guarantee.
+Page Filter is a browser extension I wrote and use every day. White backgrounds
+strain my eyes, but so can bright white text on a site's dark theme when I read
+for a long time. I care about apparent luminance: how bright the surface I'm
+looking at feels, whether that's the page behind the words or the words
+themselves. Page Filter keeps the background dark and softens bright text to
+gray. The screenshots and traces below measure the two GitHub failures, not
+visual comfort.
 
 **The short version.** Under the default mode, Page Filter works by _looking at
 the page and reacting_: it watches the DOM, waits briefly for changes to settle,

@@ -264,7 +264,7 @@ export const SHOW: Show = {
           copy: {
             title: "Page Filter",
             narration: [
-              "Page Filter is the extension I use most: it darkens the pages I read at night.",
+              "Page Filter is the extension I use most: a dark background and softer gray text are easier on my eyes when I read.",
             ],
             draft: true,
           },

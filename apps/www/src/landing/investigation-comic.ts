@@ -76,6 +76,7 @@ export function drawComicPanel(
   const inset = panel.inset !== undefined
   const y = inset ? 288 : 32
   const next = { mochi: y, tin: y }
+  const lenses: Array<string> = []
   const bubbles = panel.says
     .map(([speaker, line], i) => {
       const left = speaker === "mochi"
@@ -84,6 +85,11 @@ export function drawComicPanel(
       const rows = wrap(line)
       const height = rows.length * 30 + 30
       next[speaker] += height + 20
+      const label = `${left ? "Mochi" : "Tin Bird"}: ${line}`
+      lenses.push(`<div class="comic-target" style="--bubble-x:${String((x / 800) * 100)}%;--bubble-y:${String((top / 640) * 100)}%;--bubble-h:${String((height / 640) * 100)}%;--lens-y:${String((top < 200 ? top + height : Math.max(0, top - 150)) / 6.4)}%">
+        <details class="comic-lens-toggle"><summary aria-label="${e(label)}"></summary></details>
+        <div class="comic-lens" aria-hidden="true"><strong>${left ? "Mochi" : "Tin Bird"}</strong><p>${e(line)}</p></div>
+      </div>`)
       const text = rows
         .map(
           (row, index) =>
@@ -123,15 +129,16 @@ export function drawComicPanel(
     castY,
     size
   )
-  const speech = panel.says.map(
-    ([speaker, line]) =>
-      `${speaker === "mochi" ? "Mochi" : "Tin Bird"}: ${line}`
-  )
-  if (panel.inset !== undefined) {
-    speech.push(panel.insetNote)
-    if (!has(COMIC_INSETS[panel.inset]))
-      speech.push("Picture not built for this deploy.")
-  }
+  const artwork =
+    panel.inset === undefined
+      ? "Mochi and Tin Bird"
+      : `${panel.insetNote}${has(COMIC_INSETS[panel.inset]) ? "" : " Picture not built for this deploy."}`
+  const transcript = panel.says
+    .map(
+      ([speaker, line]) =>
+        `${speaker === "mochi" ? "Mochi" : "Tin Bird"}: ${line}`
+    )
+    .join(" ")
   const flash =
     panel.inset === "flash" &&
     has(COMIC_INSETS.settled) &&
@@ -140,7 +147,7 @@ export function drawComicPanel(
         <div class="comic-frames"><img src="${e(investigationMediaUrl(COMIC_INSETS.settled))}" loading="lazy" alt="The settled dark issue">
         <img class="comic-flash-frame" src="${e(investigationMediaUrl(COMIC_INSETS.flash))}" loading="lazy" alt="The bright issue body before it settled"></div></details>`
       : ""
-  return `<li><svg xmlns="http://www.w3.org/2000/svg" class="comic-panel" width="800" height="640" viewBox="0 0 800 640" role="img" aria-label="${e(speech.join(" "))}">
-    <rect class="comic-ground" x="3" y="3" width="794" height="634" rx="18"/>${drawInset(panel, has)}${mochi}${tin}${bubbles}</svg>
+  return `<li><div class="comic-sheet"><svg xmlns="http://www.w3.org/2000/svg" class="comic-panel" width="800" height="640" viewBox="0 0 800 640" role="img" aria-label="${e(artwork)}">
+    <rect class="comic-ground" x="3" y="3" width="794" height="634" rx="18"/>${drawInset(panel, has)}${mochi}${tin}${bubbles}</svg>${lenses.join("")}<p class="comic-transcript">${e(transcript)}</p></div>
     ${panel.inset === "flash" ? '<p class="comic-caption-html">334–400 ms in the measured runs.</p>' : ""}${flash}</li>`
 }

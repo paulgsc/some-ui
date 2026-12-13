@@ -491,8 +491,7 @@ describe("renderLanding", () => {
         continue
       }
       const links = [...card.matchAll(/<a\b[^>]*>/g)]
-      expect(links).toHaveLength(1)
-      expect(links[0]?.[0]).toContain(`${SITE_BASE}investigations/`)
+      expect(links).toHaveLength(0)
       expect(card).not.toMatch(/<button|controls/)
     }
     // A feature's only links are its proof and its demo.
@@ -786,6 +785,13 @@ describe("renderLanding", () => {
   it("renders the complete static comics and routes technical readers to the write-ups", () => {
     expect(page).not.toContain("data-investigation-pane")
     expect(page.match(/class="comic-panel"/g)).toHaveLength(11)
+    expect(page).not.toContain("Read the technical write-up")
+    expect(page).toContain('aria-label="Browse investigations"')
+    expect(page).toContain("Comic &amp; abstract")
+    expect(page).toContain(
+      '<details class="comic-lens-toggle"><summary aria-label='
+    )
+    expect(page).toContain('class="comic-lens" aria-hidden="true"')
     expect(page).toContain("Picture not built for this deploy")
     expect(page).toContain("334–400 ms in the measured runs.")
     for (const gap of LANDING_WORDS.gaps) {

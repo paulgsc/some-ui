@@ -134,7 +134,7 @@ export function themeCss(themes: ReadonlyArray<LandingTheme>): string {
   }
   return [
     `:root { ${declarations(of(DEVICE_THEMES.light))} }`,
-    `.comic-panel { --comic-paper: ${of(DEVICE_THEMES.light).colours["--card"]}; --comic-ink: ${of(DEVICE_THEMES.light).colours["--foreground"]}; --comic-stage: ${of(DEVICE_THEMES.light).colours["--background"]}; }`,
+    `.comic-sheet { --comic-paper: ${of(DEVICE_THEMES.light).colours["--card"]}; --comic-ink: ${of(DEVICE_THEMES.light).colours["--foreground"]}; --comic-stage: ${of(DEVICE_THEMES.light).colours["--background"]}; }`,
     `@media (prefers-color-scheme: dark) { :root { ${declarations(of(DEVICE_THEMES.dark))} } }`,
     ...themes.map(
       (t) => `:root:has(#${pickId(t.id)}:checked) { ${declarations(t)} }`

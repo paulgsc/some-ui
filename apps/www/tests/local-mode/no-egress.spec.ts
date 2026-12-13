@@ -495,6 +495,8 @@ test.describe("the Pages build", () => {
     const context = await browser.newContext({
       javaScriptEnabled: false,
       reducedMotion: "reduce",
+      hasTouch: true,
+      isMobile: true,
       viewport: { width: 390, height: 844 },
     })
     try {
@@ -508,6 +510,11 @@ test.describe("the Pages build", () => {
         "animation-name",
         "none"
       )
+      await expect(page.locator(".investigation-summary").first()).toBeVisible()
+      await expect(
+        page.getByRole("navigation", { name: "Browse investigations" })
+      ).toBeVisible()
+      await expect(page.locator(".comic-target").first()).toBeHidden()
       for (const id of ["page-filter", "cores"]) {
         await page.goto(`${app().origin}${BASE}investigations/${id}/`)
         await expect(page.locator("h1")).toBeVisible()
@@ -526,6 +533,46 @@ test.describe("the Pages build", () => {
         ).toHaveAttribute("href", `${BASE}#investigations`)
       }
       expect(seen.filter((line) => !line.includes(app().origin))).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
+  test("puts the technical write-ups in the desktop sidebar and enlarges comic dialogue", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      reducedMotion: "reduce",
+      viewport: { width: 1440, height: 900 },
+    })
+    try {
+      const page = await context.newPage()
+      await page.goto(`${app().origin}${BASE}#investigations`)
+      const sidebar = page.locator(".portfolio-sidebar")
+      const sections = sidebar.locator(".portfolio-investigation")
+      await expect(sections).toHaveCount(2)
+      await expect(
+        sections.first().getByRole("link", { name: /Technical write-up/i })
+      ).toHaveAttribute(
+        "href",
+        `${app().origin}${BASE}investigations/page-filter/`
+      )
+      await expect(
+        page.locator(".portfolio-stage .investigation-summary:visible")
+      ).toHaveCount(1)
+      const target = page
+        .locator(".portfolio-stage .comic-target:visible")
+        .first()
+      const bubble = target.locator("summary")
+      const lens = target.locator(".comic-lens")
+      await expect(lens).toBeHidden()
+      await bubble.hover()
+      await expect(lens).toBeVisible()
+      await page.keyboard.press("Escape")
+      await expect(lens).toBeHidden()
+      await page.mouse.move(0, 0)
+      await bubble.focus()
+      await expect(lens).toBeVisible()
     } finally {
       await context.close()
     }
@@ -572,7 +619,7 @@ test.describe("the Pages build", () => {
     const investigations = page.locator("article.investigation-card")
     await expect(investigations).toHaveCount(2)
     await expect(investigations.locator(".comic-panel")).toHaveCount(11)
-    const writeups = investigations.locator(".investigation-button")
+    const writeups = page.locator("[data-investigation-writeup]")
     await expect(writeups).toHaveCount(2)
     await expect(writeups.first()).toHaveAttribute(
       "href",

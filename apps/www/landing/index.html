@@ -1747,12 +1747,110 @@
         font-size: 0.84rem;
       }
       .investigation-summary {
+        color: var(--muted);
+        max-width: 70ch;
+      }
+      :is(.investigation-index, .portfolio-investigation) ul {
+        list-style: none;
+        margin: 0;
+        padding-inline-start: 0.75rem;
+      }
+      .investigation-index > ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 2rem;
+        padding: 0;
+      }
+      .investigation-index p {
+        margin: 0 0 0.25rem;
+        font-weight: 600;
+      }
+      .portfolio-investigation {
+        margin-block-end: 0.9rem;
+      }
+      .portfolio-investigation a {
+        display: inline-block;
+        padding: 0.4rem 0.5rem;
+      }
+      .comic-sheet {
+        position: relative;
+        isolation: isolate;
+      }
+      .comic-transcript {
         position: absolute;
         width: 1px;
         height: 1px;
         overflow: hidden;
         clip-path: inset(50%);
-        white-space: nowrap;
+      }
+      .comic-target {
+        display: none;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .comic-target:has(details[open], summary:focus-visible) {
+        z-index: 2;
+      }
+      .comic-lens-toggle > summary {
+        list-style: none;
+        position: absolute;
+        inset-inline-start: var(--bubble-x);
+        inset-block-start: var(--bubble-y);
+        width: 46%;
+        height: var(--bubble-h);
+        min-height: 24px;
+        cursor: zoom-in;
+        pointer-events: auto;
+        border-radius: 0.55rem;
+      }
+      .comic-lens-toggle > summary::-webkit-details-marker {
+        display: none;
+      }
+      .comic-lens-toggle[open] > summary {
+        cursor: zoom-out;
+      }
+      .comic-lens {
+        display: none;
+        position: absolute;
+        pointer-events: auto;
+        inset-inline: 4%;
+        inset-block-start: var(--lens-y);
+        padding: 0.7rem 0.9rem;
+        color: var(--comic-ink);
+        background: var(--comic-paper);
+        border: 2px solid var(--comic-ink);
+        border-radius: 0.65rem;
+        box-shadow: 0 5px 16px var(--line);
+        font-size: max(1rem, 17px);
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .comic-lens p {
+        margin: 0.25rem 0 0;
+      }
+      .comic-target:not([data-lens-dismissed]):has(
+          details[open],
+          summary:focus-visible
+        )
+        .comic-lens {
+        display: block;
+      }
+      @media (min-width: 64rem) and (min-height: 38rem) {
+        .comic-transcript {
+          display: none;
+        }
+        .comic-target {
+          display: block;
+        }
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .comic-target:not([data-lens-dismissed]):hover {
+          z-index: 3;
+        }
+        .comic-target:not([data-lens-dismissed]):hover .comic-lens {
+          display: block;
+        }
       }
       .investigation-comic {
         display: grid;
@@ -1836,14 +1934,6 @@
         100% {
           opacity: 1;
         }
-      }
-      .investigation-button {
-        display: inline-block;
-        padding: 0.45rem 0.75rem;
-        border-radius: 8px;
-        background: var(--accent);
-        color: var(--accent-fg);
-        text-decoration: none;
       }
       .investigation-card :focus-visible {
         outline: 2px solid var(--accent);

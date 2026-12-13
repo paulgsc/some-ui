@@ -241,9 +241,9 @@ export const LANDING_WORDS: LandingWords = {
           says: [
             [
               "mochi",
-              "I made Page Filter. It turns bright websites dark, so they're easy on my eyes at night.",
+              "White pages strain my eyes. I built Page Filter to change that.",
             ],
-            ["tin", "Like night mode, for every site?"],
+            ["tin", "Why not use the site's own dark mode?"],
           ],
         },
         {
@@ -253,8 +253,11 @@ export const LANDING_WORDS: LandingWords = {
           mochi: "neutral",
           tin: "happy",
           says: [
-            ["mochi", "Right. Here's GitHub with it on."],
-            ["tin", "Nice and dark."],
+            [
+              "mochi",
+              "Bright white text still strains my eyes. I use softer gray on dark.",
+            ],
+            ["tin", "Oh, you soften the words, too."],
           ],
         },
         {
@@ -309,7 +312,7 @@ export const LANDING_WORDS: LandingWords = {
         },
       ],
       summary:
-        "I wrote Page Filter, a browser extension that makes bright websites dark, and I use it every day. On GitHub it still slips in two ways. When GitHub swaps in new content, like the next issue or a pop-up card, that content flashes bright white for about a third of a second before it turns dark. And on a very long build log, the extension does so much work that the tab stops responding for seconds at a time. I've measured both, and the fix I'm working toward is a dark theme applied before anything is drawn, instead of one that reacts after.",
+        "White backgrounds strain my eyes. Built-in dark themes help with that, but when I read a lot, bright white text on a dark background can still strain my eyes. I wrote Page Filter to soften both: a dark background with softer gray text. On GitHub it still slips in two ways. When GitHub swaps in new content, like the next issue or a pop-up card, that content flashes bright white for about a third of a second before it turns dark. And on a very long build log, the extension does so much work that the tab stops responding for seconds at a time. I've measured both, and the fix I'm working toward is a dark theme applied before anything is drawn, instead of one that reacts after.",
       status: "Open. Measured on GitHub; the fix is in progress.",
       writeup: "investigations/page-filter/",
     },

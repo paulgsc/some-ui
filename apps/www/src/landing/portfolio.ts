@@ -59,6 +59,11 @@ export function portfolio(
   const nav = Array.from(
     bar.querySelectorAll<HTMLButtonElement>("[data-portfolio-section]")
   )
+  const investigationNav = new Map(
+    [...page.querySelectorAll<HTMLElement>("[data-investigation-nav]")].map(
+      (row) => [row.dataset["investigationNav"], row]
+    )
+  )
   const items = Array.from(
     page.querySelectorAll<HTMLElement>("[data-portfolio-item]")
   ).flatMap((panel, index) => {
@@ -73,7 +78,34 @@ export function portfolio(
     button.type = "button"
     button.className = "portfolio-item"
     const { svg, line } = perimeter(page)
-    button.append(title.textContent, svg)
+    const writeup = investigationNav
+      .get(panel.dataset["investigation"])
+      ?.querySelector<HTMLAnchorElement>("[data-investigation-writeup]")
+    let sidebar: HTMLElement = heading
+    if (writeup) {
+      sidebar = page.createElement("section")
+      sidebar.className = "portfolio-investigation"
+      const children = page.createElement("ul")
+      const comic = page.createElement("li")
+      const technical = page.createElement("li")
+      const link = page.createElement("a")
+      link.href = writeup.href
+      link.textContent = writeup.textContent
+      link.setAttribute(
+        "aria-label",
+        `${link.textContent}: ${title.textContent}`
+      )
+      button.setAttribute(
+        "aria-label",
+        `Comic & abstract: ${title.textContent}`
+      )
+      button.textContent = "Comic & abstract"
+      heading.textContent = title.textContent
+      comic.append(button)
+      technical.append(link)
+      children.append(comic, technical)
+      sidebar.append(heading, children)
+    } else button.append(title.textContent, svg)
     const beats = Array.from(
       panel.querySelectorAll<HTMLElement>("[data-story-beat]")
     )
@@ -119,7 +151,7 @@ export function portfolio(
         title,
         section,
         home,
-        sidebar: heading,
+        sidebar,
         button,
         line,
         beats,
@@ -445,7 +477,9 @@ export function portfolio(
     if (sidebarHeading !== null)
       sidebarHeading.textContent = stories
         ? LANDING_WORDS.portfolio.stories
-        : LANDING_WORDS.portfolio.artifacts
+        : section === "investigations"
+          ? LANDING_WORDS.portfolio.investigations
+          : LANDING_WORDS.portfolio.artifacts
     if (intro !== null) intro.hidden = !stories
     const first = choices.at(0)
     if (first === undefined) return

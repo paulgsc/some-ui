@@ -413,6 +413,31 @@ function demos(): void {
   }
 }
 
+function comicLenses(): void {
+  const targets = Array.from(
+    document.querySelectorAll<HTMLElement>(".comic-target")
+  )
+  if (targets.length === 0) return
+  for (const target of targets) {
+    const reset = (): void => {
+      delete target.dataset["lensDismissed"]
+    }
+    target.addEventListener("pointerleave", reset)
+    target.addEventListener("focusout", reset)
+    target.addEventListener("click", reset)
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return
+    for (const target of targets) {
+      if (!target.matches(":hover, :focus-within, :has(details[open])"))
+        continue
+      target.dataset["lensDismissed"] = ""
+      const disclosure = target.querySelector("details")
+      if (disclosure !== null) disclosure.open = false
+    }
+  })
+}
+
 document.documentElement.classList.add("enhanced")
 // A fresh seed each visit.
 drawPools((Math.random() * 2 ** 32) >>> 0)
@@ -452,5 +477,6 @@ for (const radio of document.querySelectorAll<HTMLInputElement>(
 clips()
 demos()
 portfolio(playDemo)
+comicLenses()
 storyCubes()
 deck()
