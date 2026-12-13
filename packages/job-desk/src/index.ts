@@ -4,6 +4,7 @@ export {
   APPLIED_NOTE,
   applicationFileName,
   applicationFindings,
+  BOARD_MESSAGES,
   BOARDS,
   JobApplicationSchema,
   MAX_APPLIED_PART,

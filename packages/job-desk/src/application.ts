@@ -54,6 +54,19 @@ export type Board = (typeof BOARDS)[number]
  */
 export const NOT_STATED = "Not stated"
 
+/**
+ * Each job board's own page of my messages there, at its plain address,
+ * with no token and no tracking (C2232). A board's notice that a company
+ * wrote to me links the message through its click tracking, a run of
+ * encoded bytes the mailbox refuses, so a deck's "Do it" for that notice
+ * opens this page instead (MAIL.md step 5). A board missing here has no
+ * page the pass may link, and the step has none.
+ */
+export const BOARD_MESSAGES: Readonly<Partial<Record<Board, string>>> = {
+  indeed: "https://messages.indeed.com/",
+  linkedin: "https://www.linkedin.com/messaging/",
+}
+
 /** The one note an application read from mail carries, so a re-read is the same bytes. */
 export const APPLIED_NOTE = "Applied, by email"
 

@@ -4,6 +4,7 @@ import {
   applicationFileName,
   applicationFindings,
   APPLIED_NOTE,
+  BOARD_MESSAGES,
   MAX_APPLIED_PART,
   NOT_STATED,
   parseJobApplication,
@@ -132,4 +133,18 @@ describe("some-ui.job-application/1", () => {
       "on must be 2026-12-07, the day it was sent in Pacific time.",
     ])
   })
+})
+
+// A deck links a board's messages page as it is written here (C2232): it
+// must be a plain https address, with nothing a token or tracking could hide in.
+describe("BOARD_MESSAGES", () => {
+  it.each(Object.entries(BOARD_MESSAGES))(
+    "%s is a plain https page",
+    (_, url) => {
+      const parsed = new URL(url)
+      expect(parsed.protocol).toBe("https:")
+      expect(parsed.search + parsed.hash).toBe("")
+      expect(url.length).toBeLessThan(64)
+    }
+  )
 })
