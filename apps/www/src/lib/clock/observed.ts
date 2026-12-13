@@ -14,6 +14,8 @@
  *
  * Pure. `World` carries the time "now"; nothing reads a clock.
  */
+import { assertNever } from "@some-ui/core-utils"
+
 import { cellOf, plan } from "@/lib/clock/plan"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type {
@@ -99,12 +101,72 @@ export function capEnd(c: CheckIn, world: World): Minute {
 }
 
 /**
- * Where a live check-in stops on its own: its cap. A fact it runs into
- * never ends it, as a check-in during a fact overrides it (C1769) and a
- * task kept runs until the next one kept (C2132).
+ * The end of the fact of `c`'s own kind it was said in (C2210), which
+ * vouches for it to there: work said in a shift or on the drive to it, the
+ * drive said on the drive, an appointment at an event (the plan draws an
+ * errand as one too), leisure during a game.
+ * Read from the facts themselves, so another fact inside the one it was said
+ * in, or a different one right after it, never stands in for it. Null when
+ * it was said in none.
+ */
+export function vouchedUntil(c: CheckIn, world: World): Minute | null {
+  const { facts, policy } = world
+  const at = c.from
+  const day = dayOf(at)
+  const shifts = [day - 1, day, day + 1].flatMap((d) => {
+    const s = facts.shiftOn(d)
+    return s === null ? [] : [s]
+  })
+  const drive = policy.driveMinutes
+  switch (c.kind) {
+    case "work": {
+      return (
+        shifts.find((s) => s.from - drive <= at && at < s.until)?.until ?? null
+      )
+    }
+    case "drive": {
+      for (const s of shifts) {
+        if (s.from - drive <= at && at < s.from) return s.from
+        if (s.until <= at && at < s.until + drive) return s.until + drive
+      }
+      return null
+    }
+    case "appointment": {
+      return (
+        facts.events.find((e) => e.from <= at && at < e.until)?.until ?? null
+      )
+    }
+    case "leisure": {
+      const game = facts.games.find(
+        (g) => g.kickoff <= at && at < g.kickoff + g.minutes
+      )
+      return game === undefined ? null : game.kickoff + game.minutes
+    }
+    // No fact is of these kinds: nothing vouches for them.
+    case "sleep":
+    case "rest":
+    case "practice":
+    case "other":
+    case "unknown": {
+      return null
+    }
+    default: {
+      return assertNever(c.kind)
+    }
+  }
+}
+
+/**
+ * Where a live check-in stops on its own: its cap, or, when a fact of its
+ * own kind it was said in runs longer, that fact's end (C2210). A fact it
+ * runs into never ends it, as a check-in during a fact overrides it (C1769)
+ * and a task kept runs until the next one kept (C2132).
  */
 export function spanEnd(c: CheckIn, world: World): Minute {
-  return c.until ?? capEnd(c, world)
+  if (c.until !== undefined) return c.until
+  const cap = capEnd(c, world)
+  const vouched = vouchedUntil(c, world)
+  return vouched === null ? cap : Math.max(cap, vouched)
 }
 
 const later = (a: CheckIn, b: CheckIn): boolean =>

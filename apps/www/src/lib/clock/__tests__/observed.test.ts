@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { liveNow, observed, spanEnd } from "@/lib/clock/observed"
+import { liveNow, observed, spanEnd, vouchedUntil } from "@/lib/clock/observed"
 import type { CheckIn, Recorded } from "@/lib/clock/types"
 
 import { at, orderings, said, SUNDAY, world } from "./world"
@@ -141,6 +141,83 @@ describe("CLO3: a live check-in ends at the first of: a later check-in, a record
       spanEnd(beforeWork, world(at(SUNDAY + 1, 12))) - beforeWork.from
     ).toBe(360)
     expect(spanEnd(beforeOff, world(at(5, 12))) - beforeOff.from).toBe(480)
+  })
+})
+
+describe("CLF2: said in a fact of its own kind, a live check-in runs to the later of the fact's end and its cap (C2210)", () => {
+  const event = (
+    id: string,
+    kind: "appointment" | "errand",
+    from: number,
+    until: number
+  ) => ({ id, kind, note: "", from, until }) as const
+
+  it("work said in the shift runs to the shift's end", () => {
+    const work = said({
+      from: at(MON, 9, 4),
+      kind: "work",
+      via: "dial",
+      mode: "work/working",
+    })
+    const w = world(at(MON, 18), { checkIns: [work] })
+    expect(spanEnd(work, w)).toBe(at(MON, 17))
+    expect(observed(at(MON, 14), w)).toEqual({ src: "said", checkIn: work })
+  })
+  it("work said on the drive to the shift runs to the shift's end too", () => {
+    const work = said({ from: at(MON, 8, 34), kind: "work" })
+    expect(spanEnd(work, world(at(MON, 18)))).toBe(at(MON, 17))
+  })
+  it("another fact inside the shift never cuts work short", () => {
+    const work = said({ from: at(MON, 9, 4), kind: "work" })
+    const w = world(
+      at(MON, 18),
+      { checkIns: [work] },
+      {
+        events: [event("e1", "appointment", at(MON, 10), at(MON, 11))],
+      }
+    )
+    expect(spanEnd(work, w)).toBe(at(MON, 17))
+    expect(observed(at(MON, 14), w)).toEqual({ src: "said", checkIn: work })
+  })
+  it("the drive said on the drive, which ends before its cap, still runs to its cap (C2132)", () => {
+    const drive = said({
+      from: at(MON, 8, 35),
+      kind: "drive",
+      via: "dial",
+      mode: "car",
+    })
+    const w = world(at(MON, 12), { checkIns: [drive] })
+    expect(vouchedUntil(drive, w)).toBe(at(MON, 9))
+    expect(spanEnd(drive, w)).toBe(at(MON, 12, 35))
+  })
+  it("an appointment is vouched to its own end, never the next one's", () => {
+    const SAT = MON + 5
+    const w = world(
+      at(SAT, 18),
+      {},
+      {
+        events: [
+          event("a", "appointment", at(SAT, 10), at(SAT, 13)),
+          event("b", "errand", at(SAT, 13), at(SAT, 16)),
+        ],
+      }
+    )
+    const visit = said({ from: at(SAT, 10, 30), kind: "appointment" })
+    expect(vouchedUntil(visit, w)).toBe(at(SAT, 13))
+    expect(spanEnd(visit, w)).toBe(at(SAT, 14, 30))
+    // An errand is drawn as an appointment, and vouches the same way.
+    const errand = said({ from: at(SAT, 13, 30), kind: "appointment" })
+    expect(vouchedUntil(errand, w)).toBe(at(SAT, 16))
+  })
+  it("leisure during a game is vouched to the game's end", () => {
+    const watching = said({ from: at(SUNDAY, 13, 30), kind: "leisure" })
+    expect(vouchedUntil(watching, world(at(SUNDAY, 20)))).toBe(
+      at(SUNDAY, 13, 25) + 210
+    )
+  })
+  it("what no fact vouches for keeps its cap", () => {
+    const rest = said({ from: at(MON, 9, 10), kind: "leisure" })
+    expect(spanEnd(rest, world(at(MON, 18)))).toBe(at(MON, 13, 10))
   })
 })
 

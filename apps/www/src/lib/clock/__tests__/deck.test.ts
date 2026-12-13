@@ -125,6 +125,18 @@ describe("CLD3: a check-in nothing ended, run to its cap, is asked about once it
     })
   })
 
+  it("is not asked when the fact of its kind it was said in ran to its cap (C2210)", () => {
+    // Work said at 13:00 in the 9–17 shift: its cap and the shift's end meet at 17:00.
+    const work = said({
+      from: at(TUE, 13),
+      kind: "work",
+      via: "dial",
+      mode: "work/working",
+    })
+    const cards = deckAt(at(WED, 8), { checkIns: [work] })
+    expect(cards.some((c) => c.kind === "stuck")).toBe(false)
+  })
+
   it("is not asked while still running inside its cap", () => {
     const cards = deckAt(at(TUE, 19), { checkIns: [drove(at(TUE, 17, 30))] })
     expect(cards.some((c) => c.kind === "stuck")).toBe(false)

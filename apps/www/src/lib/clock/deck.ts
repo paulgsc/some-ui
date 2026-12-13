@@ -19,7 +19,13 @@ import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
-import { capEnd, checkInEnd, liveFacts, observed } from "@/lib/clock/observed"
+import {
+  capEnd,
+  checkInEnd,
+  liveFacts,
+  observed,
+  vouchedUntil,
+} from "@/lib/clock/observed"
 import type { CheckIn, Day, Minute, Span } from "@/lib/clock/types"
 import { DAY, dayOf, STEP } from "@/lib/clock/types"
 import { usualOf } from "@/lib/clock/usual"
@@ -127,6 +133,9 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
     if (c.until !== undefined || c.from < since) continue
     const cap = capEnd(c, world)
     if (cap > world.now || checkInEnd(c, world) !== cap) continue
+    // A fact of its kind vouched for it to its cap: it ended with the fact.
+    const vouched = vouchedUntil(c, world)
+    if (vouched !== null && vouched >= cap) continue
     const tail = observed(cap - STEP, world, factAt)
     if (tail?.src !== "said" || tail.checkIn !== c) continue
     const task = taskOfCheckIn(c)
