@@ -76,9 +76,10 @@ function caseOn(
   task: Task,
   at: Minute,
   world: World,
-  as: Case["as"]
+  as: Case["as"],
+  factAt: (m: Minute) => Observed = liveFacts(world)
 ): Case | null {
-  const kind = dayKindOf(dayOf(at), world)
+  const kind = dayKindOf(dayOf(at), world, factAt)
   return (
     [...world.policy.cases]
       .reverse()
@@ -99,14 +100,14 @@ export function usualOf(
   before: Minute,
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): number | null {
-  const own = caseOn(task, before, world, "expectation")
+  const own = caseOn(task, before, world, "expectation", factAt)
   if (own !== null) return own.minutes
   const cased = world.policy.cases.filter(
     (c) => c.task === task && c.as === "expectation"
   )
   const counted = ranOf(task, world, before, factAt)
     .filter((r) => {
-      const kind = dayKindOf(dayOf(r.from), world)
+      const kind = dayKindOf(dayOf(r.from), world, factAt)
       return !cased.some((c) => isIn(kind, c.context))
     })
     .map((r) => r.minutes)
@@ -177,7 +178,7 @@ export function splitOf(
   const days = [...byDay]
     .map(([day, runs]) => ({
       minutes: median(runs),
-      kind: dayKindOf(day, world),
+      kind: dayKindOf(day, world, factAt),
     }))
     .filter((d) => !cased.some((c) => isIn(d.kind, c.context)))
   let best: SplitProposal | null = null

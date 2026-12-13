@@ -68,6 +68,19 @@ describe("CLX1: a day's kind is a base kind from the shifts around it, and marks
     expect(dayKindOf(MON, late).marks).toEqual(["late-night"])
     expect(dayKindOf(MON, w).marks).toEqual([])
   })
+
+  it("marks no late night for a sleep corrected to something else", () => {
+    const sleep = said({ from: at(MON, 0, 40), kind: "sleep" })
+    // Recalled afterwards: up until 3:00, the sleep said at 00:40 was not one.
+    const up = said({
+      from: at(MON, 0, 30),
+      until: at(MON, 3),
+      kind: "other",
+      recordedAt: at(MON, 9),
+    })
+    const corrected = world(NOW, { checkIns: [sleep, up] })
+    expect(dayKindOf(MON, corrected).marks).toEqual([])
+  })
 })
 
 describe("CLX2: a context whose days ran clearly unlike the rest is proposed as its own case (C2203)", () => {
