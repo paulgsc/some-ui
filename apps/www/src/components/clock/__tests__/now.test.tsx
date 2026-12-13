@@ -450,6 +450,9 @@ describe("LT2: opening Clock shows the face, never the deck, though its moment h
   })
 
   it("waits again when the app comes back after a moment that came while it was away", async () => {
+    // The clock held still: a minute turning over before the app goes away
+    // would bring the moment before it, not while it was away.
+    vi.useFakeTimers({ toFake: ["Date"] })
     const now = minuteOf(new Date())
     await mount()
     const visibility = vi.spyOn(document, "visibilityState", "get")
@@ -461,7 +464,6 @@ describe("LT2: opening Clock shows the face, never the deck, though its moment h
     act(() =>
       deckShown(now + 1 - CLOCK_POLICY.deck.apartMinutes, CLOCK_POLICY, 0)
     )
-    vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(Date.now() + 5 * 60_000)
     visibility.mockReturnValue("visible")
     act(() => {
