@@ -319,6 +319,20 @@ describe("CLD9: a place sensed whose end went unheard is asked when they left (C
     expect(card?.until).toBe(home.from)
   })
 
+  it("is still asked over a check-in said before the car, which the drive overtook", () => {
+    const before = said({
+      from: at(WED, 15),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+    })
+    expect(
+      deckAt(now, { sensed, checkIns: [before] }).some(
+        (c) => c.kind === "unended"
+      )
+    ).toBe(true)
+  })
+
   it("asks of a long drive too, the cap counted from the last known minute", () => {
     const trip = {
       from: at(TUE, 17, 40),

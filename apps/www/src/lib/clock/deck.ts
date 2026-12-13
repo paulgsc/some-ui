@@ -208,11 +208,14 @@ function unendedOf(world: World, since: Minute): ReadonlyArray<Card> {
         ...after
       )
       if (until <= known + STEP) return
-      // Something said or recorded runs on past the last known minute (a
-      // live check-in, a span, a session): what followed is accounted for.
+      // Something said since the stretch began, or recorded, runs on past
+      // the last known minute (a live check-in, a span, a session): what
+      // followed is accounted for. One said before the car, which the drive
+      // overtook, accounts for nothing.
       const accounted =
         world.happened.checkIns.some(
-          (c) => c.from <= known && checkInEnd(c, world) > known
+          (c) =>
+            c.from >= s.from && c.from <= known && checkInEnd(c, world) > known
         ) ||
         world.happened.recorded.some(
           (r) => r.from <= known && r.from + r.minutes > known

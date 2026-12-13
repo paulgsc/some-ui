@@ -97,7 +97,7 @@ describe("the car's runtime", () => {
     stop()
   })
 
-  it("reads again once the phone's grace has passed, and not after it stops", async () => {
+  it("reads again once the phone's grace has passed", async () => {
     phone.reads = [{ ended: [], open: T, lookAgainMs: 90_000 }]
     const { startSensingCar } = await import("@/lib/clock/sensed-car")
     const stop = startSensingCar()
@@ -106,14 +106,21 @@ describe("the car's runtime", () => {
     await vi.advanceTimersByTimeAsync(90_000)
     await flush()
     expect(phone.calls).toBe(2)
+    stop()
+  })
 
-    phone.reads = [{ ended: [], open: T, lookAgainMs: 90_000 }]
-    await vi.advanceTimersByTimeAsync(90_000)
+  it("reads nothing more once sensing stops, though a read was waiting", async () => {
+    phone.reads = [
+      { ended: [], open: T, lookAgainMs: 90_000 },
+      { ended: [], open: T, lookAgainMs: 90_000 },
+    ]
+    const { startSensingCar } = await import("@/lib/clock/sensed-car")
+    const stop = startSensingCar()
     await flush()
-    const calls = phone.calls
+    expect(phone.calls).toBe(1)
     stop()
     await vi.advanceTimersByTimeAsync(180_000)
     await flush()
-    expect(phone.calls).toBe(calls)
+    expect(phone.calls).toBe(1)
   })
 })
