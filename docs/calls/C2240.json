@@ -1,0 +1,28 @@
+{
+  "id": "C2240",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/sensors.ts",
+    "some-ui:apps/www/src/lib/clock/sensed-edges.ts",
+    "some-ui:apps/www/src/lib/clock/sensed-car.ts",
+    "some-ui:apps/www/src/lib/clock/record.ts",
+    "some-ui:apps/www/src/lib/car-link",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkPlugin.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkReceiver.java"
+  ],
+  "chose": "Reach for sensing the car: rung 3, a small in-repo Capacitor plugin (CarLinkPlugin with a manifest receiver), built as the second member of the sensed-places family. The family is a compile-time table, SENSORS {link: home, bluetooth: car}. A car stretch is kept as a mode record {path: car, via: bluetooth}, which home (paulgsc/server clock_record) already accepts, since it reads a mode's via and path as words. The owner chooses one paired device in Settings; the only permission is BLUETOOTH_CONNECT, asked then. Inward reach: sensed home (C2133) is the family, and it stays one, with each sensor keeping its own pure step because the evidence differs: home answers in bursts, while a connection has edges.",
+  "options": [
+    "an existing plugin: @capacitor-community/bluetooth-le or @capgo/capacitor-bluetooth-low-energy (BLE only; the adapter is classic)",
+    "an existing plugin: capacitor-bluetooth-classic or @e-is/capacitor-bluetooth-serial (RFCOMM sockets; no connection broadcasts, nothing heard while closed)",
+    "GPS or Android's activity recognition (ruled out by the owner: no location, no Play Services, no extra permissions)",
+    "an in-repo plugin over the paired-device list and the ACL connect broadcasts, as a member of the sensed-places family (chosen)",
+    "a parallel car module with its own record kind"
+  ],
+  "gray": "Reach before you build: a new kind of sensing, an Android plugin and a permission. No maintained plugin hears a classic device's connection while the app is closed, so building is the gap. The owner sees the choice in Settings and the car on Clock's dial and Now face.",
+  "undo": "Delete lib/car-link, sensed-edges.ts, sensed-car.ts, CarLinkPlugin, CarLinkReceiver and CarEdges, the manifest's receiver and Bluetooth permissions and their policy.json rows, and the bluetooth row of SENSORS. Car records already kept stay on the record and read as nothing once the row is gone.",
+  "refs": [
+    "#3907",
+    "#3703"
+  ]
+}

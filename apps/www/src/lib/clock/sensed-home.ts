@@ -23,7 +23,7 @@ let sensing: Sensing | null = null
 
 function current(): Sensing {
   sensing ??= sensingFrom(
-    fold(clockRecords()).happened.sensedHome.at(-1) ?? null
+    fold(clockRecords()).happened.sensed.home.at(-1) ?? null
   )
   return sensing
 }
@@ -31,7 +31,7 @@ function current(): Sensing {
 function dispatch(event: SensingEvent): void {
   const { sensing: next, keep } = stepSensed(current(), event)
   if (keep !== null)
-    keepClockRecord(sensedRecord(keep, clockRecords(), stampNow()))
+    keepClockRecord(sensedRecord("link", keep, clockRecords(), stampNow()))
   if (next !== sensing) {
     sensing = next
     listeners.notify()

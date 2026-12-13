@@ -1,0 +1,22 @@
+{
+  "id": "C2242",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkReceiver.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarEdges.java",
+    "some-ui:apps/mobile/android/app/src/main/AndroidManifest.xml",
+    "some-ui:apps/www/src/lib/clock/sensed-car.ts"
+  ],
+  "chose": "The car's connects and disconnects are heard by a manifest receiver that Android still wakes for ACL_CONNECTED and ACL_DISCONNECTED while the app is closed (they are on its implicit-broadcast exceptions). It queues only the chosen device's edges, on the phone. The app reads and drains the queue when it opens, comes to the front, or hears an edge while it runs. There is no foreground service and nothing left running. The receiver is disabled until a device is chosen, and disabled again when none is.",
+  "options": [
+    "a manifest receiver queuing edges for the app to read on open (chosen)",
+    "only reading whether the device is connected each time the app opens (loses drives made with the app closed)",
+    "a foreground service that listens while connected (needs the owner's ask; Play declarations)"
+  ],
+  "gray": "Whether something runs in the background on the owner's phone is the owner's to see. A receiver woken for a second per connection was judged within the brief, and a service was not. Force-stopping the app silences the receiver until it is opened again, so a drive made then is read from the next look only.",
+  "undo": "Drop CarLinkReceiver and its manifest entry; read() then answers only from the connection profiles on open, and stretches start at the first open in the car.",
+  "refs": [
+    "#3907"
+  ]
+}

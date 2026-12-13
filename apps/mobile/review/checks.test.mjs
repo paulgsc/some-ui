@@ -69,6 +69,11 @@ const manifest = ({
         android:permission="android.permission.DUMP" android:enabled="true" android:exported="true" />
     <receiver android:name="com.google.firebase.iid.FirebaseInstanceIdReceiver"
         android:permission="com.google.android.c2dm.permission.SEND" android:exported="true" />
+    <receiver android:name="dev.paulgsc.someui.CarLinkReceiver" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+      </intent-filter>
+    </receiver>
     ${extraApp}
   </application>
 </manifest>`

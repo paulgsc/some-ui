@@ -14,6 +14,7 @@ import type { Mode, Place } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
 import type { Case, ClockPolicy } from "@/lib/clock/policy"
 import type { TuneProposal } from "@/lib/clock/propose"
+import type { SensedPlace } from "@/lib/clock/sensors"
 import type { TunedParam } from "@/lib/clock/tune"
 import type {
   Kind,
@@ -347,6 +348,12 @@ const OWED = { practice: "practice" } as const satisfies Readonly<
 /** The routine a step is of, or the step itself. */
 const parentOrSelf = (mode: Mode): Mode => parentOf(mode) ?? mode
 
+/** Where the phone was, for each place it senses. */
+const SENSED_WHERE: Readonly<Record<SensedPlace, string>> = {
+  home: "on home's network",
+  car: "connected to your car's Bluetooth",
+}
+
 /** Each kind of day, as a phrase that follows a task (C2203). */
 const CONTEXT_NAMES = {
   workday: "on workdays",
@@ -505,8 +512,8 @@ export const CLOCK_WORDS = {
     agree: "Keep it",
     invalid: "It has to start since yesterday and end after it starts, by now.",
     homeHere: "Your phone is on home's network",
-    homeThen: (from: string, until: string): string =>
-      `Your phone was on home's network ${from}–${until}`,
+    sensedThen: (place: SensedPlace, from: string, until: string): string =>
+      `Your phone was ${SENSED_WHERE[place]} ${from}–${until}`,
     anyway: "Keep it anyway",
     cancel: "Not yet",
     meets: "It covers",

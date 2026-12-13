@@ -60,7 +60,7 @@ describe("CLL13: an overrun costs the planned slot it pushes back, else the week
   it("names the slot starting within the reach of now", () => {
     const v = view(at(WED, 18, 40), cleaning(at(WED, 18)))
     expect(costOf(v, null)).toEqual({ k: "slot", slot: KOREAN })
-    const face = nowFace(v, false)
+    const face = nowFace(v, null)
     expect(face.live?.pill).toEqual({
       case: "costly",
       of: "usual",
@@ -87,7 +87,7 @@ describe("CLL13: an overrun costs the planned slot it pushes back, else the week
         }),
       ],
     })
-    expect(nowFace(v, false).live?.pill).toEqual({ case: "calm", of: "target" })
+    expect(nowFace(v, null).live?.pill).toEqual({ case: "calm", of: "target" })
   })
 
   it("reads today's plan as shown when none was kept", () => {
@@ -105,7 +105,7 @@ describe("CLL13: an overrun costs the planned slot it pushes back, else the week
   it("stays calm with the next slot past the reach and the week whole", () => {
     const v = view(at(WED, 18, 20), cleaning(at(WED, 17, 40)))
     expect(costOf(v, null)).toBeNull()
-    expect(nowFace(v, false).live?.pill).toEqual({ case: "calm", of: "usual" })
+    expect(nowFace(v, null).live?.pill).toEqual({ case: "calm", of: "usual" })
   })
 
   it("is no cost to the practice under way: its own slot is it", () => {
@@ -126,7 +126,7 @@ describe("CLL13: an overrun costs the planned slot it pushes back, else the week
     const v = view(at(WED, 21, 30), cleaning(at(WED, 20, 30)))
     expect(weekShort(v)).toBe(2)
     expect(costOf(v, null)).toBeNull()
-    expect(nowFace(v, false).live?.pill).toEqual({ case: "calm", of: "usual" })
+    expect(nowFace(v, null).live?.pill).toEqual({ case: "calm", of: "usual" })
   })
 
   it("squeezes the week when going on takes the last free hour a re-plan had", () => {

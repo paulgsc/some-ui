@@ -195,7 +195,7 @@ describe("MD3: the fold reads a task dialled as a check-in", () => {
       link("x", 700, "2026-12-07T09:00:00.000Z"),
       link("y", 760, "2026-12-07T10:00:00.000Z"),
     ])
-    expect(happened.sensedHome).toEqual([{ from: 600, until: 760 }])
+    expect(happened.sensed.home).toEqual([{ from: 600, until: 760 }])
     expect(happened.checkIns).toEqual([])
   })
 })
@@ -230,19 +230,19 @@ describe("MD4: the dial's chain, and the window's three cases (C2137)", () => {
         type: "task",
         task: "car",
         defaultStart: NOW,
-        homeNow: true,
+        placeNow: "home",
       })
     ).toBe(AT_PLACES)
     const onCar: Dial = { at: "ring", under: null, marked: "car" }
-    expect(step(onCar, { type: "hub", defaultStart: NOW, homeNow: true })).toBe(
-      onCar
-    )
+    expect(
+      step(onCar, { type: "hub", defaultStart: NOW, placeNow: "home" })
+    ).toBe(onCar)
     expect(
       step(AT_PLACES, {
         type: "task",
         task: "home/sleep/asleep",
         defaultStart: NOW,
-        homeNow: true,
+        placeNow: "home",
       }).at
     ).toBe("time")
     expect(step(onCar, { type: "hub", defaultStart: NOW }).at).toBe("time")

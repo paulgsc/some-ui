@@ -16,7 +16,9 @@ import { isContext } from "@/lib/clock/day-kind"
 import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
+import type { Sensor } from "@/lib/clock/sensors"
 import type {
+  Span,
   CheckIn,
   PlanAnswer,
   ClockEvent,
@@ -147,6 +149,21 @@ const ofKind =
   (r: ClockRecord): r is Of<K> =>
     r.kind === kind
 
+/** The stretches `sensor` sensed its place in: the newest record of each `from` holds. */
+function sensedOf(
+  records: ReadonlyArray<ClockRecord>,
+  sensor: Sensor
+): ReadonlyArray<Span> {
+  return [
+    ...newestBy(
+      records.filter(ofKind("mode")).filter((r) => r.body.via === sensor),
+      (r) => r.body.from
+    ).values(),
+  ]
+    .map(({ body: { from, until } }) => ({ from, until: until ?? from }))
+    .sort((a, b) => a.from - b.from)
+}
+
 /**
  * What `records` hold, with `games`, the season as home last gave it
  * (`season-home`), and `recorded`, the practice the apps recorded
@@ -230,14 +247,10 @@ export function fold(
               },
             ]
       }),
-      sensedHome: [
-        ...newestBy(
-          records.filter(ofKind("mode")).filter((r) => r.body.via === "link"),
-          (r) => r.body.from
-        ).values(),
-      ]
-        .map(({ body: { from, until } }) => ({ from, until: until ?? from }))
-        .sort((a, b) => a.from - b.from),
+      sensed: {
+        car: sensedOf(records, "bluetooth"),
+        home: sensedOf(records, "link"),
+      },
     },
     planOn: (day) => plans.get(day)?.plan ?? null,
     tunes: {

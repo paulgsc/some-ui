@@ -40,6 +40,12 @@
     "com.google.android.c2dm.permission.RECEIVE": {
       "reason": "Firebase Messaging: lets Google Play services deliver the Jobs arrival notice, which home sends only after the person turns it on. Install-time, no prompt."
     },
+    "android.permission.BLUETOOTH_CONNECT": {
+      "reason": "Clock's car (Settings -> This phone -> My car's Bluetooth; www lib/car-link): the person chooses which of the phone's paired Bluetooth devices is their car's, and while it is connected Clock knows they are in their car (CarLinkPlugin, CarLinkReceiver). Asked for only when they tap to choose; nothing is asked and nothing heard with none chosen. No scan and no location."
+    },
+    "android.permission.BLUETOOTH": {
+      "reason": "The same as BLUETOOTH_CONNECT on Android 11 and older (maxSdkVersion 30), where listing paired devices and hearing a connection need it. Install-time, no prompt."
+    },
     "${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": {
       "reason": "androidx.core (1.9+) declares and holds this signature permission to keep its runtime-registered receivers private on Android < 13. Not user-visible."
     }
@@ -67,6 +73,9 @@
   },
 
   "exportedComponents": {
+    "${applicationId}.CarLinkReceiver": {
+      "reason": "Hears the person's chosen car Bluetooth connect and disconnect (#3907, www lib/car-link), even while the app is closed: the system's Bluetooth delivers ACL_CONNECTED and ACL_DISCONNECTED to it, so it must be exported. Both are protected broadcasts that only the system may send, and it acts only on the device the person chose. Disabled in the manifest until a device is chosen, and again once none is."
+    },
     "${applicationId}.MainActivity": {
       "reason": "The launcher activity behind the plain app icon, which opens the foyer (/foyer) on a cold start and resumes the app where it was on a warm one: the home screen starts it, so it must be exported."
     },

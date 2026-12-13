@@ -1,0 +1,21 @@
+{
+  "id": "C2241",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/sensors.ts",
+    "some-ui:apps/www/src/lib/clock/sensed-places.ts",
+    "some-ui:apps/www/src/lib/clock/dial.ts"
+  ],
+  "chose": "When the car and home are both sensed at once (in the car on the driveway, home's network still answers), the car wins (SENSED_PLACES orders car first). The dial then refuses a task at another place than the car, as it refused a task away from home while home was sensed (now `elsewhere`), and the Now face shows the car when nothing said is under way.",
+  "options": [
+    "the car first (chosen)",
+    "home first",
+    "neither: refuse nothing while two places are sensed"
+  ],
+  "gray": "Both are sensed facts. A connection to the car's own radio is direct evidence the owner is in it, while home's answers reach a little past the door. The owner sees the dial dim home's tasks on the driveway.",
+  "undo": "Reorder SENSED_PLACES to put home first.",
+  "refs": [
+    "#3907"
+  ]
+}

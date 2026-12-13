@@ -7,6 +7,8 @@
  */
 import { canonicalJson, isRecord } from "@some-ui/core-utils"
 
+import type { Sensor } from "@/lib/clock/sensors"
+import { isSensor, SENSORS } from "@/lib/clock/sensors"
 import type {
   Cell,
   CheckIn,
@@ -37,9 +39,10 @@ type KeptPlan = {
 
 /**
  * A task dialled (#3845, C2132): open (no `until`: still going, until the
- * next kept one) or a closed window. Or, `via: "link"`, a stretch the phone
- * found home answering (C2133), from its first answer to its last: the
- * newest record of a stretch's `from` holds. `path` is read as a word, never
+ * next kept one) or a closed window. Or, `via` a sensor (`./sensors`), a
+ * stretch the phone sensed the owner at that sensor's place: home answering
+ * (`link`, C2133) or the car's Bluetooth connected (`bluetooth`, C2240). The
+ * newest record of a place's stretch's `from` holds. `path` is read as a word, never
  * checked against today's tree here, so a task renamed or retired later never
  * turns a kept record away (`isClockRecord`).
  */
@@ -52,14 +55,19 @@ export type ModeBody =
       readonly recordedAt: Minute
       readonly seq: number
     }
-  | {
-      readonly path: "home"
-      readonly from: Minute
-      readonly until: Minute
-      readonly via: "link"
-      readonly recordedAt: Minute
-      readonly seq: number
-    }
+  | SensedBody
+
+/** A stretch sensed: each sensor's record names that sensor's place. */
+type SensedBody = {
+  readonly [S in Sensor]: {
+    readonly path: (typeof SENSORS)[S]
+    readonly from: Minute
+    readonly until: Minute
+    readonly via: S
+    readonly recordedAt: Minute
+    readonly seq: number
+  }
+}[Sensor]
 
 /**
  * A routine step marked with no time of its own (#3845, C2187): done, or
@@ -249,8 +257,8 @@ const BODY: {
     int(v.from) &&
     (v.via === "dial"
       ? v.until === undefined || (int(v.until) && v.until > v.from)
-      : v.via === "link" &&
-        v.path === "home" &&
+      : isSensor(v.via) &&
+        v.path === SENSORS[v.via] &&
         int(v.until) &&
         v.until > v.from) &&
     int(v.recordedAt) &&

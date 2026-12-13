@@ -178,7 +178,7 @@ describe("the dial", () => {
     render(
       <KeepSheet
         night="mochi-night"
-        sensed={[{ from: NOW - 120, until: NOW - 30 }]}
+        sensed={[{ place: "home", from: NOW - 120, until: NOW - 30 }]}
         initial={{ task: "car", from: NOW - 90, until: NOW - 60 }}
         kept={[]}
         now={NOW}
@@ -186,7 +186,9 @@ describe("the dial", () => {
         onKeep={vi.fn()}
       />
     )
-    expect(screen.getByText(W.homeThen("7:07 PM", "8:37 PM"))).toBeTruthy()
+    expect(
+      screen.getByText(W.sensedThen("home", "7:07 PM", "8:37 PM"))
+    ).toBeTruthy()
     expect(
       screen.getByRole("button", { name: W.agree }).hasAttribute("disabled")
     ).toBe(true)

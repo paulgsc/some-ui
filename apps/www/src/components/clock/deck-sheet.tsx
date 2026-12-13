@@ -130,7 +130,7 @@ const DeckCard = ({
           size="small"
           under={state.under}
           marked={state.marked}
-          homeNow={false}
+          placeNow={null}
           onTurn={(mode) => dispatch({ type: "turn", mode })}
           onHub={() => dispatch({ type: "hub" })}
         />

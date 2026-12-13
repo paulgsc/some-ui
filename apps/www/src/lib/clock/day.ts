@@ -19,6 +19,8 @@ import type { ClockPolicy } from "@/lib/clock/policy"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { runsOf } from "@/lib/clock/record"
+import type { Sensor } from "@/lib/clock/sensors"
+import { SENSORS } from "@/lib/clock/sensors"
 import type {
   Day,
   DayPlan,
@@ -216,25 +218,28 @@ export function answerRecord(
   }
 }
 
-/** A stretch home was sensed in (C2133), as kept: the newest record of its `from` holds. */
+/** A stretch `sensor` sensed its place in (C2133, C2240), as kept: the newest record of its `from` holds. */
 export function sensedRecord(
+  sensor: Sensor,
   span: Span,
   records: ReadonlyArray<ClockRecord>,
   stamp: Stamp
 ): ClockRecord {
+  const common = {
+    from: span.from,
+    until: span.until,
+    recordedAt: stamp.now,
+    seq: nextSeq(records),
+  }
   return {
     id: stamp.id,
     kind: "mode",
     day: dayOf(span.from),
     recordedAt: stamp.at,
-    body: {
-      path: "home",
-      from: span.from,
-      until: span.until,
-      via: "link",
-      recordedAt: stamp.now,
-      seq: nextSeq(records),
-    },
+    body:
+      sensor === "link"
+        ? { ...common, path: SENSORS.link, via: sensor }
+        : { ...common, path: SENSORS.bluetooth, via: sensor },
   }
 }
 
