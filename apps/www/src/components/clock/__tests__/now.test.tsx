@@ -60,7 +60,10 @@ beforeEach(() => {
   // The deck has just been put away: the face is what these tests read.
   deckShown(minuteOf(new Date()), CLOCK_POLICY, 0)
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 const mount = async (): Promise<{
   timesheet: ReturnType<typeof vi.fn>
@@ -79,6 +82,10 @@ const mount = async (): Promise<{
 
 describe("CLL4: Today is the Now face, and the place opens the dial", () => {
   it("draws the face, with no timeline", async () => {
+    // At an hour the plan leaves free, so the hub says nothing is said
+    // rather than Clock's guess (C2206), whenever the test runs.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 30))
     await mount()
     expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
     expect(screen.queryByLabelText(W.timeline.label)).toBeNull()
