@@ -1,8 +1,8 @@
 /**
  * Choosing the car's Bluetooth in Settings (#3907), as one closed state and a
- * pure `step`: what was chosen is read, the owner asks to choose, the paired
- * devices are listed (which may put up Android's permission prompt), and
- * the one picked, or none, is kept. A failure is said in the owner's words
+ * pure `step`: what was chosen is read, the owner asks to choose, "Nearby
+ * devices" is asked for through Settings › Permissions' one path, the paired
+ * devices are listed, and the one picked, or none, is kept. A failure is said in the owner's words
  * (`./words`), and what was chosen stays as it was.
  */
 import { assertNever } from "@some-ui/core-utils"
