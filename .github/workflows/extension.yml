@@ -6,10 +6,9 @@ name: Extension CI
 #     └── build-workspace      (shared packages, paid once)
 #           └── verify[matrix] (per-extension: typecheck/lint/test/build)
 #
-# Signing is intentionally NOT wired here. AMO compliance footguns are being
-# resolved under epic https://github.com/paulgsc/some-ui/issues/310 —
-# auto-signing on main is suspended until all A+B issues are closed.
-# Use extension-sign-manual.yml (workflow_dispatch) to sign when ready.
+# Signing is NOT wired here. extension-release.yml signs suspender-ledger
+# from its release PR; extension-sign-manual.yml (workflow_dispatch) remains
+# the manual path for the other extensions.
 #
 # Workspace packages are built once and shared via the
 # workspace-packages-dist artifact.

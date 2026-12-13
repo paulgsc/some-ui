@@ -50,9 +50,9 @@ name: Extension Release
 # minor or major, with a stated rationale), and the changelog section is the
 # AMO version notes, so a changeset would be a third copy of both.
 #
-# Extensions still gated by epic #310 are unaffected: this workflow only
-# ever acts on EXTENSION_NAME below, and extension-sign-manual.yml remains
-# the manual escape hatch for them. For this extension it signs only a
+# Other extensions are unaffected: this workflow only ever acts on
+# EXTENSION_NAME below, and extension-sign-manual.yml remains the manual
+# path for them. For this extension it signs only a
 # release commit, since the sign step requires a matching release record.
 on:
   push:

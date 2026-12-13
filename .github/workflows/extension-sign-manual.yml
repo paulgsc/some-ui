@@ -1,6 +1,6 @@
 name: Sign Firefox Extension (Manual)
-# Manual-only AMO signing gate. Auto-sign on main is suspended while AMO
-# compliance footguns are resolved: https://github.com/paulgsc/some-ui/issues/310
+# Manual-only AMO signing gate, for the extensions extension-release.yml does
+# not sign (it signs suspender-ledger from its release PR).
 #
 # Usage:
 #   Actions → "Sign Firefox Extension (Manual)" → Run workflow
@@ -8,7 +8,7 @@ name: Sign Firefox Extension (Manual)
 #
 # The compliance_confirmed checkbox is a hard gate — the workflow fails
 # immediately if it is not checked. This prevents accidental signs before
-# all A+B issues in epic #310 are closed.
+# the extension's pre-sign checklist is done.
 permissions:
   contents: read
   actions: read
@@ -21,10 +21,9 @@ on:
         type: string
       compliance_confirmed:
         description: >
-          I confirm that all A+B issues in
-          https://github.com/paulgsc/some-ui/issues/310 are resolved for
-          this extension and the pre-sign checklist in
-          extensions/docs/amo-compliance.md §11 has been completed.
+          I confirm that the pre-sign checklist in
+          extensions/docs/amo-compliance.md §11 has been completed for
+          this extension.
         required: true
         type: boolean
         default: false
@@ -38,8 +37,7 @@ jobs:
         if: ${{ inputs.compliance_confirmed != true }}
         run: |
           echo "::error::compliance_confirmed must be checked before signing."
-          echo "::error::Resolve all A+B issues in https://github.com/paulgsc/some-ui/issues/310 first."
-          echo "::error::Then complete the pre-sign checklist in extensions/docs/amo-compliance.md §11."
+          echo "::error::Complete the pre-sign checklist in extensions/docs/amo-compliance.md §11 first."
           exit 1
 
       # `inputs.extension` is free text, so it reaches the shell only as

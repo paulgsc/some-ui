@@ -8,12 +8,6 @@ on:
       node:
         description: "True if Node/TS/CSS sources changed"
         value: ${{ jobs.detect.outputs.node }}
-      extensions:
-        description: "True if extension sources changed"
-        value: ${{ jobs.detect.outputs.extensions }}
-      wasm:
-        description: "True if wasm crate sources changed"
-        value: ${{ jobs.detect.outputs.wasm }}
       ci:
         description: "True if CI config itself changed (force re-run all)"
         value: ${{ jobs.detect.outputs.ci }}
@@ -36,8 +30,6 @@ jobs:
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
       node: ${{ steps.filter.outputs.node }}
-      extensions: ${{ steps.filter.outputs.extensions }}
-      wasm: ${{ steps.filter.outputs.wasm }}
       ci: ${{ steps.filter.outputs.ci }}
       render: ${{ steps.filter.outputs.render }}
       lockfile: ${{ steps.filter.outputs.lockfile }}
@@ -102,15 +94,6 @@ jobs:
               # The image the weekly call's frame is measured in (CF1): a
               # re-pinned base can change the face it draws.
               - 'infra/render/Dockerfile'
-            extensions:
-              - 'extensions/**'
-              - 'crates/**'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/extension.yml'
-              - '.github/workflows/_extension-*.yml'
-            wasm:
-              - 'crates/**'
-              - 'Cargo.lock'
             # What render-docker-release.yml publishes the image on (its
             # `on.push.paths`: keep the two in step), so a pull request builds
             # the image's stage whenever merging it would rebuild the image.
