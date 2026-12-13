@@ -91,6 +91,9 @@ export function noteWords(note: Note): string {
   }
 }
 
+/** Which phone the page is reading: what is on differs from phone to phone. */
+export const phoneWords = (phone: string): string => `On this phone: ${phone}`
+
 export const PERMISSIONS_WORDS = {
   asks: "Asks you",
   asksLead:

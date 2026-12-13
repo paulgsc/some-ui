@@ -22,7 +22,10 @@ describe("Settings › Permissions' runtime", () => {
   it("reads on start and again on every return to the front", async () => {
     const port: PermissionsPort = {
       read: vi.fn(() =>
-        Promise.resolve({ kind: "ok", value: ["off", "on"] } as const)
+        Promise.resolve({
+          kind: "ok",
+          value: { readings: ["off", "on"], phone: "Galaxy S21" },
+        } as const)
       ),
       ask: vi.fn(),
       open: vi.fn(),
@@ -35,6 +38,7 @@ describe("Settings › Permissions' runtime", () => {
       microphone: "off",
       notifications: "on",
     })
+    expect(runtime.snapshot().phone).toBe("Galaxy S21")
     show()
     await settle()
     expect(port.read).toHaveBeenCalledTimes(2)
@@ -46,7 +50,10 @@ describe("Settings › Permissions' runtime", () => {
   it("opens the screen when Android won't ask, then re-reads on return", async () => {
     const port: PermissionsPort = {
       read: vi.fn(() =>
-        Promise.resolve({ kind: "ok", value: ["off", "off"] } as const)
+        Promise.resolve({
+          kind: "ok",
+          value: { readings: ["off", "off"], phone: "Galaxy S21" },
+        } as const)
       ),
       ask: vi.fn(() =>
         Promise.resolve({ kind: "ok", value: "blocked" } as const)

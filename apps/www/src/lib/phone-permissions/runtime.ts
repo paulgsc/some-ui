@@ -23,11 +23,17 @@ export type PortResult<T> =
   | { readonly kind: "unavailable" }
   | { readonly kind: "failed" }
 
+/** One read: each key's reading, in order, and the phone's name. */
+export type PhoneReading = {
+  readonly readings: ReadonlyArray<Reading>
+  readonly phone: string
+}
+
 /** The native side, each call already through `callForeign`. Never throws. */
 export type PermissionsPort = {
   readonly read: (
     keys: ReadonlyArray<ReadKey>
-  ) => Promise<PortResult<ReadonlyArray<Reading>>>
+  ) => Promise<PortResult<PhoneReading>>
   readonly ask: (ask: PhoneAsk) => Promise<PortResult<AskAnswer>>
   readonly open: (screen: PhoneScreen) => Promise<PortResult<null>>
 }
@@ -69,16 +75,17 @@ export function createPermissionsRuntime(
           dispatch({ type: "unavailable" })
         } else if (
           result.kind === "failed" ||
-          result.value.length !== SWITCHABLE.length
+          result.value.readings.length !== SWITCHABLE.length
         ) {
           dispatch({ type: "read-failed", generation: effect.generation })
         } else {
-          const { value } = result
+          const { readings, phone } = result.value
           dispatch({
             type: "read-done",
             generation: effect.generation,
+            phone,
             readings: Object.fromEntries(
-              SWITCHABLE.map((id, index) => [id, value[index] ?? "unknown"])
+              SWITCHABLE.map((id, index) => [id, readings[index] ?? "unknown"])
             ),
           })
         }

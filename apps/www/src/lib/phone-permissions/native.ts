@@ -17,14 +17,14 @@ import {
 
 import { isMissingPlugin } from "@/lib/intent/foreign"
 
-import type { AskAnswer, ReadKey, Reading } from "./model"
-import type { PortResult, PermissionsPort } from "./runtime"
+import type { AskAnswer, ReadKey } from "./model"
+import type { PermissionsPort, PhoneReading, PortResult } from "./runtime"
 import type { PhoneAsk, PhoneScreen } from "./table"
 
 type PermissionsPlugin = {
   read: (options: {
     keys: ReadonlyArray<ReadKey>
-  }) => Promise<{ readings: ReadonlyArray<"on" | "off"> }>
+  }) => Promise<{ readings: ReadonlyArray<"on" | "off">; phone: string }>
   ask: (options: { ask: PhoneAsk }) => Promise<{ answer: AskAnswer }>
   open: (options: { screen: PhoneScreen }) => Promise<void>
 }
@@ -85,7 +85,7 @@ export const nativePermissions: PermissionsPort = {
     through(
       QUICK_MS,
       () => Permissions.read({ keys }),
-      ({ readings }): ReadonlyArray<Reading> => readings
+      ({ readings, phone }): PhoneReading => ({ readings, phone })
     ),
   ask: (ask) =>
     through(

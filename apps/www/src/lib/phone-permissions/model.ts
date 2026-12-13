@@ -52,6 +52,8 @@ export type PermissionsState = {
   /** `unavailable`: this build of the app can't read them (no plugin). */
   readonly phase: "reading" | "ready" | "unavailable"
   readonly generation: number
+  /** The phone these readings are from; null until the first read. */
+  readonly phone: string | null
   readonly readings: Readonly<Partial<Record<SwitchableId, Reading>>>
   /** The row being turned on, if any. */
   readonly busy: SwitchableId | null
@@ -64,6 +66,7 @@ export type PermissionsEvent =
   | {
       readonly type: "read-done"
       readonly generation: number
+      readonly phone: string
       readonly readings: Readonly<Partial<Record<SwitchableId, Reading>>>
     }
   | { readonly type: "read-failed"; readonly generation: number }
@@ -95,6 +98,7 @@ export type Stepped = {
 export const INITIAL: PermissionsState = {
   phase: "reading",
   generation: 0,
+  phone: null,
   readings: {},
   busy: null,
   note: null,
@@ -155,7 +159,12 @@ export function step(
     case "read-done": {
       if (event.generation !== state.generation) return same(state)
       return {
-        state: { ...state, phase: "ready", readings: event.readings },
+        state: {
+          ...state,
+          phase: "ready",
+          phone: event.phone,
+          readings: event.readings,
+        },
         effects: [],
       }
     }

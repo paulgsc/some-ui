@@ -32,8 +32,10 @@ import org.json.JSONObject;
  * (lib/phone-permissions/table.ts); a row added there that needs a new one
  * adds it here.
  *
- * - read({keys}) answers {readings}: "on" or "off" per key, in order. A key
- *   is {by: "ask", ask} or {by: "special", check}.
+ * - read({keys}) answers {readings, phone}: "on" or "off" per key, in
+ *   order, and the phone's name (the one the person sees in Android's About
+ *   phone, else its model), since what is on differs from phone to phone. A
+ *   key is {by: "ask", ask} or {by: "special", check}.
  * - ask({ask}) answers {answer}: "granted", "denied", or "blocked" when
  *   Android will not show its question (the person said no for good, or,
  *   for notifications before Android 13, there is no question to show).
@@ -80,6 +82,7 @@ public class PermissionsPlugin extends Plugin {
         }
         JSObject result = new JSObject();
         result.put("readings", readings);
+        result.put("phone", phoneName());
         call.resolve(result);
     }
 
@@ -160,6 +163,14 @@ public class PermissionsPlugin extends Plugin {
             return NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
         }
         return getPermissionState(alias) == PermissionState.GRANTED;
+    }
+
+    /** The name the person gave the phone (About phone), else its model. */
+    private String phoneName() {
+        String named = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1
+            ? Settings.Global.getString(getContext().getContentResolver(), Settings.Global.DEVICE_NAME)
+            : null;
+        return named != null && !named.trim().isEmpty() ? named.trim() : Build.MODEL;
     }
 
     private boolean hasUsageAccess() {

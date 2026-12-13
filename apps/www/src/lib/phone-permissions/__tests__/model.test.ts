@@ -20,15 +20,18 @@ describe("Settings › Permissions' model", () => {
     const late = step(second, {
       type: "read-done",
       generation: first.generation,
+      phone: "Galaxy S21",
       readings: { microphone: "on" },
     })
     expect(late.state).toBe(second)
     const fresh = step(second, {
       type: "read-done",
       generation: second.generation,
+      phone: "Galaxy S26",
       readings: { microphone: "off", notifications: "on" },
     }).state
     expect(fresh.phase).toBe("ready")
+    expect(fresh.phone).toBe("Galaxy S26")
     expect(fresh.readings).toEqual({ microphone: "off", notifications: "on" })
   })
 

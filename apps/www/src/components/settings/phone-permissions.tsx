@@ -22,6 +22,7 @@ import {
 import {
   noteWords,
   PERMISSIONS_WORDS,
+  phoneWords,
   readingWords,
   ROW_WORDS,
   screenWords,
@@ -91,6 +92,11 @@ export const PhonePermissions = (): JSX.Element => {
   return (
     <>
       <SettingsBlock title={PERMISSIONS_WORDS.asks}>
+        {state.phone === null ? null : (
+          <p className="text-sm font-medium" data-phone="">
+            {phoneWords(state.phone)}
+          </p>
+        )}
         <p className="text-muted-foreground text-sm">
           {state.phase === "unavailable"
             ? PERMISSIONS_WORDS.unavailable

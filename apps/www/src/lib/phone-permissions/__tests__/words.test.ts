@@ -9,6 +9,7 @@ import {
 import {
   noteWords,
   PERMISSIONS_WORDS,
+  phoneWords,
   ROW_WORDS,
   screenWords,
 } from "@/lib/phone-permissions/words"
@@ -21,6 +22,7 @@ describe("Settings › Permissions' words", () => {
   const said = [
     ...strings(ROW_WORDS),
     ...strings(PERMISSIONS_WORDS),
+    phoneWords("Galaxy S21"),
     ...(["app-details", "app-notifications", "usage-access"] as const).map(
       screenWords
     ),
