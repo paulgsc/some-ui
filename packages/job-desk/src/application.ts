@@ -45,6 +45,15 @@ export const BOARDS = [
 
 export type Board = (typeof BOARDS)[number]
 
+/**
+ * What an application read from mail carries for a part its confirmation
+ * doesn't name: a place, or, from a hiring system's "Thank you for applying
+ * to Acme", the role (MAIL.md step 3). The same words for both, so the phone
+ * and home show it as written, and step 2 joins no other record to a
+ * role-less one by its title.
+ */
+export const NOT_STATED = "Not stated"
+
 /** The one note an application read from mail carries, so a re-read is the same bytes. */
 export const APPLIED_NOTE = "Applied, by email"
 
