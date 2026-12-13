@@ -78,9 +78,9 @@ const manifest = ({
   </application>
 </manifest>`
 
-const allowedPermissions = Object.keys(policy.permissions).map((p) =>
-  p.replaceAll("${applicationId}", "dev.paulgsc.someui")
-)
+const allowedPermissions = Object.keys(policy.permissions)
+  .filter((p) => p !== "$comment")
+  .map((p) => p.replaceAll("${applicationId}", "dev.paulgsc.someui"))
 
 const facts = (opts) =>
   manifestFacts(
@@ -142,6 +142,20 @@ test("reviewManifest fails an unlisted permission, a stale one, and a restricted
   assert.ok(
     reviewManifest(missing, policy, "debug").some((f) =>
       /no longer has/.test(f.message)
+    )
+  )
+})
+
+test("reviewManifest fails a permission with no Data safety answer", () => {
+  const { dataSafety: _, ...bare } =
+    policy.permissions["android.permission.INTERNET"]
+  const withoutAnswer = {
+    ...policy,
+    permissions: { ...policy.permissions, "android.permission.INTERNET": bare },
+  }
+  assert.ok(
+    reviewManifest(facts(), withoutAnswer, "debug").some((f) =>
+      /INTERNET has no "dataSafety"/.test(f.message)
     )
   )
 })

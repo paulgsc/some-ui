@@ -18,6 +18,7 @@ import { VIEWER_BUILD } from "@/lib/data-mode"
 export type ConcernId =
   | "status"
   | "phone"
+  | "permissions"
   | "home"
   | "data"
   | "appearance"
@@ -51,6 +52,12 @@ const CONCERNS: Readonly<Record<ConcernId, Concern>> = {
     title: "This phone",
     tab: "Phone",
     lead: "What this phone keeps, how much room it has left, and copying finished sessions off it.",
+  },
+  permissions: {
+    id: "permissions",
+    title: "Permissions",
+    tab: "Permissions",
+    lead: "What the app can ask Android for, what you've turned on, and one tap to turn each on.",
   },
   home: {
     id: "home",
@@ -96,6 +103,7 @@ export function concernsHere(
       CONCERNS.phone,
       CONCERNS.home,
       CONCERNS.data,
+      CONCERNS.permissions,
       CONCERNS.appearance,
     ]
   }

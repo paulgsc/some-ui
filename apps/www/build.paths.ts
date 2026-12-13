@@ -262,6 +262,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "job-desk's main entry: the Jobs wing's Drive files, which only the Android app's Jobs wing reads and writes (src/lib/jobs). The web builds take only its id rule (the résumé builder) and its sample entry (/job-run)",
     },
     {
+      modules: ["apps/www/src/lib/phone-permissions/native.ts"],
+      profiles: [MOBILE_PROFILE],
+      why: "Settings › Permissions' native port (#3908): PermissionsPlugin reads, asks for and opens Android's screens for the app's permissions, which only the Android app holds. The other builds' page answers that it can't check (lib/phone-permissions/index.ts reads VITE_DEVICE_BACKEND at each call)",
+    },
+    {
       modules: ["apps/www/src/lib/home-web/index.ts"],
       profiles: [MOBILE_PROFILE],
       why: "the home network's web pages the phone opens in its browser rather than carrying (the résumé builder, the teams home follows live): only the Android app links out to them; the web builds are those pages",

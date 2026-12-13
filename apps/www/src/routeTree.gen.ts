@@ -71,6 +71,7 @@ import { Route as DashboardApkJournalPreviewsRouteImport } from './routes/_dashb
 import { Route as DashboardApkJournalVideoNotesRouteImport } from './routes/_dashboard/_apk/journal/video-notes'
 import { Route as DashboardApkPracticeIndexRouteImport } from './routes/_dashboard/_apk/practice/index'
 import { Route as DashboardApkSettingsHomeRouteImport } from './routes/_dashboard/_apk/settings/home'
+import { Route as DashboardApkSettingsPermissionsRouteImport } from './routes/_dashboard/_apk/settings/permissions'
 import { Route as DashboardApkSettingsPhoneRouteImport } from './routes/_dashboard/_apk/settings/phone'
 import { Route as DashboardApkSettingsStatusRouteImport } from './routes/_dashboard/_apk/settings/status'
 import { Route as DashboardLanAsksIndexRouteImport } from './routes/_dashboard/_lan/asks/index'
@@ -440,6 +441,12 @@ const DashboardApkSettingsHomeRoute =
     path: '/settings/home',
     getParentRoute: () => DashboardApkRoute,
   } as any)
+const DashboardApkSettingsPermissionsRoute =
+  DashboardApkSettingsPermissionsRouteImport.update({
+    id: '/settings/permissions',
+    path: '/settings/permissions',
+    getParentRoute: () => DashboardApkRoute,
+  } as any)
 const DashboardApkSettingsPhoneRoute =
   DashboardApkSettingsPhoneRouteImport.update({
     id: '/settings/phone',
@@ -748,6 +755,7 @@ export interface FileRoutesByFullPath {
   '/journal/previews': typeof DashboardApkJournalPreviewsRoute
   '/journal/video-notes': typeof DashboardApkJournalVideoNotesRoute
   '/settings/home': typeof DashboardApkSettingsHomeRoute
+  '/settings/permissions': typeof DashboardApkSettingsPermissionsRoute
   '/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/settings/status': typeof DashboardApkSettingsStatusRoute
   '/asks/$view': typeof DashboardLanAsksViewRoute
@@ -847,6 +855,7 @@ export interface FileRoutesByTo {
   '/journal/previews': typeof DashboardApkJournalPreviewsRoute
   '/journal/video-notes': typeof DashboardApkJournalVideoNotesRoute
   '/settings/home': typeof DashboardApkSettingsHomeRoute
+  '/settings/permissions': typeof DashboardApkSettingsPermissionsRoute
   '/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/settings/status': typeof DashboardApkSettingsStatusRoute
   '/asks/$view': typeof DashboardLanAsksViewRoute
@@ -955,6 +964,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal/previews': typeof DashboardApkJournalPreviewsRoute
   '/_dashboard/_apk/journal/video-notes': typeof DashboardApkJournalVideoNotesRoute
   '/_dashboard/_apk/settings/home': typeof DashboardApkSettingsHomeRoute
+  '/_dashboard/_apk/settings/permissions': typeof DashboardApkSettingsPermissionsRoute
   '/_dashboard/_apk/settings/phone': typeof DashboardApkSettingsPhoneRoute
   '/_dashboard/_apk/settings/status': typeof DashboardApkSettingsStatusRoute
   '/_dashboard/_lan/asks/$view': typeof DashboardLanAsksViewRoute
@@ -1061,6 +1071,7 @@ export interface FileRouteTypes {
     | '/journal/previews'
     | '/journal/video-notes'
     | '/settings/home'
+    | '/settings/permissions'
     | '/settings/phone'
     | '/settings/status'
     | '/asks/$view'
@@ -1160,6 +1171,7 @@ export interface FileRouteTypes {
     | '/journal/previews'
     | '/journal/video-notes'
     | '/settings/home'
+    | '/settings/permissions'
     | '/settings/phone'
     | '/settings/status'
     | '/asks/$view'
@@ -1267,6 +1279,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/journal/previews'
     | '/_dashboard/_apk/journal/video-notes'
     | '/_dashboard/_apk/settings/home'
+    | '/_dashboard/_apk/settings/permissions'
     | '/_dashboard/_apk/settings/phone'
     | '/_dashboard/_apk/settings/status'
     | '/_dashboard/_lan/asks/$view'
@@ -1773,6 +1786,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardApkSettingsHomeRouteImport
       parentRoute: typeof DashboardApkRoute
     }
+    '/_dashboard/_apk/settings/permissions': {
+      id: '/_dashboard/_apk/settings/permissions'
+      path: '/settings/permissions'
+      fullPath: '/settings/permissions'
+      preLoaderRoute: typeof DashboardApkSettingsPermissionsRouteImport
+      parentRoute: typeof DashboardApkRoute
+    }
     '/_dashboard/_apk/settings/phone': {
       id: '/_dashboard/_apk/settings/phone'
       path: '/settings/phone'
@@ -2241,6 +2261,7 @@ interface DashboardApkRouteChildren {
   DashboardApkSoundbitesRoute: typeof DashboardApkSoundbitesRoute
   DashboardApkCastLookRoute: typeof DashboardApkCastLookRoute
   DashboardApkSettingsHomeRoute: typeof DashboardApkSettingsHomeRoute
+  DashboardApkSettingsPermissionsRoute: typeof DashboardApkSettingsPermissionsRoute
   DashboardApkSettingsPhoneRoute: typeof DashboardApkSettingsPhoneRoute
   DashboardApkSettingsStatusRoute: typeof DashboardApkSettingsStatusRoute
   DashboardApkCastIndexRoute: typeof DashboardApkCastIndexRoute
@@ -2266,6 +2287,7 @@ const DashboardApkRouteChildren: DashboardApkRouteChildren = {
   DashboardApkSoundbitesRoute: DashboardApkSoundbitesRoute,
   DashboardApkCastLookRoute: DashboardApkCastLookRoute,
   DashboardApkSettingsHomeRoute: DashboardApkSettingsHomeRoute,
+  DashboardApkSettingsPermissionsRoute: DashboardApkSettingsPermissionsRoute,
   DashboardApkSettingsPhoneRoute: DashboardApkSettingsPhoneRoute,
   DashboardApkSettingsStatusRoute: DashboardApkSettingsStatusRoute,
   DashboardApkCastIndexRoute: DashboardApkCastIndexRoute,
