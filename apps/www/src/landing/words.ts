@@ -59,6 +59,7 @@ export type GapWords = {
   readonly title: string
   readonly status: string
   readonly summary: string
+  readonly brief: string
   readonly panels: ReadonlyArray<ComicPanel>
   readonly writeup: `investigations/${InvestigationId}/`
 }
@@ -313,6 +314,8 @@ export const LANDING_WORDS: LandingWords = {
       ],
       summary:
         "I soften bright text as well as backgrounds. On GitHub, Page Filter can still flash white or stall on long logs.",
+      brief:
+        "White backgrounds strain my eyes, and bright white text on a dark page can too. Page Filter gives me softer gray text on a dark background. My GitHub tests found white flashes lasting about a third of a second and an 8.6-second click on a long build log. I’m working on applying the palette before new content is drawn.",
       status: "Open. Measured on GitHub; the fix is in progress.",
       writeup: "investigations/page-filter/",
     },
@@ -385,6 +388,8 @@ export const LANDING_WORDS: LandingWords = {
       ],
       summary:
         "I put my apps ahead of video rendering. Now I’m measuring whether they stay responsive on four cores.",
+      brief:
+        "My four-core server runs my apps and renders my videos. The apps come first; video should wait when they need the cores. I’m measuring whether that holds on my own machine, and whether the bottleneck is my code or the hardware.",
       status:
         "Open. Policy in place; the measurement on the real machine is next.",
       writeup: "investigations/cores/",

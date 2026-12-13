@@ -48,7 +48,13 @@ function mount({
         <article data-portfolio-item="work"><h3 data-portfolio-title>Android</h3><a data-demo href="/demo.mp4">Play</a></article>
       </section>
       <section data-portfolio-item="experience"><h2 data-portfolio-title>Experience</h2></section>
-      <section data-portfolio-item="investigations">
+      <div data-investigation-nav="page-filter">
+        <a data-investigation-writeup href="/investigations/page-filter/">Technical write-up</a>
+      </div>
+      <section data-portfolio-item="investigations" data-investigation="page-filter" data-investigation-view="tldr">
+        <h2>Dark mode</h2><p class="investigation-brief">Short read</p>
+      </section>
+      <section data-portfolio-item="investigations" data-investigation="page-filter" data-investigation-view="comic">
         <h2>Dark mode</h2><ol class="investigation-comic"><li>First panel</li></ol>
       </section>
       <section data-portfolio-item="investigations">
@@ -156,10 +162,15 @@ describe("desktop portfolio workspace", () => {
     const comic = document.querySelector(".investigation-comic")
     click('[data-portfolio-section="investigations"]')
     expect(selected()).toBe("Dark mode")
-    expect(document.querySelector(`${PANEL} .investigation-comic`)).toBe(comic)
     expect(
-      document.querySelectorAll(".portfolio-investigation-links")
-    ).toHaveLength(0)
+      document.querySelector(`${PANEL} .investigation-brief`)?.textContent
+    ).toBe("Short read")
+    const rows = [
+      ...document.querySelectorAll(".portfolio-investigation li"),
+    ].map((row) => row.textContent)
+    expect(rows).toEqual(["TL;DR", "Comic", "Technical write-up"])
+    click('.portfolio-investigation button[aria-label^="Comic:"]')
+    expect(document.querySelector(`${PANEL} .investigation-comic`)).toBe(comic)
     desktop.matches = false
     desktop.dispatchEvent(new Event("change"))
     expect(

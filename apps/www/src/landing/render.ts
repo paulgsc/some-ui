@@ -653,7 +653,7 @@ const feature = (
 const gapCard = (g: GapWords, media: LandingMedia): string => {
   const summaryId = `investigation-${g.id}-summary`
   const has = (key: string): boolean => media.get(key) != null
-  return `<article id="investigation-${g.id}" class="card investigation-card" data-portfolio-item="investigations" data-investigation="${g.id}">
+  return `<article id="investigation-${g.id}" class="card investigation-card" data-portfolio-item="investigations" data-investigation="${g.id}" data-investigation-view="comic">
     <header><p class="kicker">Open investigation</p><h3>${e(g.title)}</h3><p class="investigation-status">${e(g.status)}</p></header>
     <p id="${summaryId}" class="investigation-subtitle">${e(g.summary)}</p>
     <ol class="investigation-comic" aria-describedby="${summaryId}">${g.panels.map((panel) => drawComicPanel(g.id, panel, has)).join("")}</ol>
@@ -671,6 +671,12 @@ export const PHOTO = "photo/portrait.webp"
  */
 const hug = (mochi: LandingMochi, words: LandingWords): string =>
   `<button type="button" class="hug" aria-label="${e(words.hug)}"><span class="hug-body">${mochi.svg}</span><span class="hug-heart" aria-hidden="true">${mochi.heart}</span></button>`
+
+const gapBrief = (g: GapWords): string =>
+  `<article id="investigation-${g.id}-tldr" class="card investigation-card" data-portfolio-item="investigations" data-investigation="${g.id}" data-investigation-view="tldr">
+    <header><p class="kicker">TL;DR</p><h3>${e(g.title)}</h3></header>
+    <p class="investigation-brief">${e(g.brief)}</p>
+  </article>`
 
 /** Every asset key the landing's slots name: the photo, each feature's still and demo, each face, each still. */
 export function landingSlotKeys(
@@ -902,6 +908,7 @@ ${show(episodes, media, words.rowSample)}
           <li data-investigation-nav="${g.id}">
             <p>${e(g.title)}</p>
             <ul>
+              <li><a href="#investigation-${g.id}-tldr">TL;DR</a></li>
               <li><a href="#investigation-${g.id}">Comic</a></li>
               <li><a data-investigation-writeup href="${e(SITE_BASE + g.writeup)}">Technical write-up</a></li>
             </ul>
@@ -910,7 +917,7 @@ ${show(episodes, media, words.rowSample)}
           .join("")}
         </ul>
       </nav>
-      <div class="grid gaps">${words.gaps.map((g) => gapCard(g, media)).join("")}
+      <div class="grid gaps">${words.gaps.map((g) => gapBrief(g) + gapCard(g, media)).join("")}
       </div>
       <footer>${e(words.footerKeeps)}</footer>
       <div class="portfolio-workspace" data-portfolio-workspace hidden>

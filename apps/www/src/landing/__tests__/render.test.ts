@@ -788,6 +788,7 @@ describe("renderLanding", () => {
     expect(page).not.toContain("Read the technical write-up")
     expect(page).toContain('aria-label="Browse investigations"')
     expect(page).toContain(">Comic</a>")
+    expect(page).toContain(">TL;DR</a>")
     expect(page).toContain(
       '<details class="comic-lens-toggle"><summary aria-label='
     )

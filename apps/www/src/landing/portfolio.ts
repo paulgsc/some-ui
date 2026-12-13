@@ -78,30 +78,12 @@ export function portfolio(
     button.type = "button"
     button.className = "portfolio-item"
     const { svg, line } = perimeter(page)
-    const writeup = investigationNav
-      .get(panel.dataset["investigation"])
-      ?.querySelector<HTMLAnchorElement>("[data-investigation-writeup]")
-    let sidebar: HTMLElement = heading
-    if (writeup) {
-      sidebar = page.createElement("section")
-      sidebar.className = "portfolio-investigation"
-      const children = page.createElement("ul")
-      const comic = page.createElement("li")
-      const technical = page.createElement("li")
-      const link = page.createElement("a")
-      link.href = writeup.href
-      link.textContent = writeup.textContent
-      link.setAttribute(
-        "aria-label",
-        `${link.textContent}: ${title.textContent}`
-      )
-      button.setAttribute("aria-label", `Comic: ${title.textContent}`)
-      button.textContent = "Comic"
-      heading.textContent = title.textContent
-      comic.append(button)
-      technical.append(link)
-      children.append(comic, technical)
-      sidebar.append(heading, children)
+    const investigation = panel.dataset["investigation"]
+    const investigationView = panel.dataset["investigationView"]
+    if (investigation && investigationView) {
+      const label = investigationView === "tldr" ? "TL;DR" : "Comic"
+      button.setAttribute("aria-label", `${label}: ${title.textContent}`)
+      button.textContent = label
     } else button.append(title.textContent, svg)
     const beats = Array.from(
       panel.querySelectorAll<HTMLElement>("[data-story-beat]")
@@ -148,7 +130,8 @@ export function portfolio(
         title,
         section,
         home,
-        sidebar,
+        sidebar: heading,
+        investigation,
         button,
         line,
         beats,
@@ -465,6 +448,46 @@ export function portfolio(
     }
   }
 
+  function sidebarRows(choices: Array<Item>): Array<HTMLElement> {
+    const groups = new Set<string>()
+    return choices.flatMap((item) => {
+      const key = item.investigation
+      if (!key) return [item.sidebar]
+      if (groups.has(key)) return []
+      groups.add(key)
+      const group = page.createElement("section")
+      group.className = "portfolio-investigation"
+      const heading = page.createElement("h3")
+      heading.className = "portfolio-item-heading"
+      heading.textContent = item.title.textContent
+      const rows = page.createElement("ul")
+      for (const member of choices.filter(
+        (other) => other.investigation === key
+      )) {
+        const entry = page.createElement("li")
+        entry.append(member.button)
+        rows.append(entry)
+      }
+      const writeup = investigationNav
+        .get(key)
+        ?.querySelector<HTMLAnchorElement>("[data-investigation-writeup]")
+      if (writeup) {
+        const entry = page.createElement("li")
+        const link = page.createElement("a")
+        link.href = writeup.href
+        link.textContent = writeup.textContent
+        link.setAttribute(
+          "aria-label",
+          `${link.textContent}: ${item.title.textContent}`
+        )
+        entry.append(link)
+        rows.append(entry)
+      }
+      group.append(heading, rows)
+      return [group]
+    })
+  }
+
   const choose = (next: string, manual: boolean): void => {
     if (!items.some((item) => item.section === next)) return
     if (manual) rotating = false
@@ -485,7 +508,7 @@ export function portfolio(
         button.setAttribute("aria-current", "true")
       else button.removeAttribute("aria-current")
     })
-    list.replaceChildren(...choices.map((item) => item.sidebar))
+    list.replaceChildren(...sidebarRows(choices))
     select(
       selected !== undefined && choices.includes(selected) ? selected : first
     )

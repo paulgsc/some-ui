@@ -553,6 +553,18 @@ test.describe("the Pages build", () => {
       const sidebar = page.locator(".portfolio-sidebar")
       const sections = sidebar.locator(".portfolio-investigation")
       await expect(sections).toHaveCount(2)
+      await expect(sections.first().locator("li")).toHaveText([
+        "TL;DR",
+        "Comic",
+        "Technical write-up",
+      ])
+      await expect(
+        page.locator(".portfolio-stage .investigation-brief:visible")
+      ).toHaveCount(1)
+      await sections
+        .first()
+        .getByRole("button", { name: /^Comic:/i })
+        .click()
       await expect(
         sections.first().getByRole("link", { name: /Technical write-up/i })
       ).toHaveAttribute(
@@ -618,7 +630,9 @@ test.describe("the Pages build", () => {
     await expect(
       page.locator(".stage .face[data-asset] .title-card")
     ).toHaveCount(faces)
-    const investigations = page.locator("article.investigation-card")
+    const investigations = page.locator(
+      'article[data-investigation-view="comic"]'
+    )
     await expect(investigations).toHaveCount(2)
     await expect(investigations.locator(".comic-panel")).toHaveCount(11)
     const writeups = page.locator("[data-investigation-writeup]")
