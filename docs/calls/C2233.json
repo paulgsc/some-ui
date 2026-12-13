@@ -1,0 +1,19 @@
+{
+  "id": "C2233",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "A job board's notice that a company wrote to the owner there (\"New Message from Acme - Data Analyst\"), matched to an application on the mail pass's list, is recorded as that application's `reply`, which waits on the owner. That holds even though the message behind the board's login may be a rejection: the notice reads the same either way, and only opening it on the board tells which (JM1's Tolerance). This moves C1896, the owner's call that a rejection is never put before them, for this one case. Claude's reading of two of the owner's messages is that they agree to the trade-off. The first is their report (2026-12-12): \"My job APK is not letting me know about this. That's a gap.\" The second is their answer when the trade-off was put to them (2026-12-13, through the coordinator): \"since Indeed is silos, yeah, the content, there's nothing we can do. It's very sad.\"",
+  "options": [
+    "record every matched notice as a reply that waits (chosen)",
+    "leave every notice in the inbox, as before (the owner on 2026-12-12: the app \"is not letting me know about this. That's a gap\")"
+  ],
+  "gray": "C1896 keeps a rejection from being put before the owner. Here a rejection sent through a board's messages reaches them as \"a reply waits on you\", with a deck that sends them to read it. Leaving notices instead loses every employer message that does wait on them, as the one on 2026-12-12 did. The owner didn't word this rule, so it is recorded as Claude's reading of their words, and they may overrule it.",
+  "undo": "Make step 5's \"A board's message notice\" paragraph leave the notice, and narrow JM1 to match.",
+  "refs": [
+    "#3789"
+  ],
+  "moves": "C1896"
+}

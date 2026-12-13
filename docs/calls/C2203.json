@@ -1,0 +1,25 @@
+{
+  "id": "C2203",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/day-kind.ts",
+    "some-ui:apps/www/src/lib/clock/usual.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts",
+    "some-ui:apps/www/src/lib/clock/tune.ts",
+    "some-ui:apps/www/src/components/clock/facts.tsx"
+  ],
+  "chose": "A day has one base kind and any number of marks, a closed set. The base is read from the shifts around the day: a workday has a shift, the first day off after a work block has none while the day before did, and any other day is off. The marks are a game day (a game on the schedule) and a late night (sleep that began at or after midnight, as said).\n\nClock proposes a split when, for a task, the days of one context ran clearly unlike the rest. Each side needs 3 days or more (`policy.split.least`), and the two usual lengths must differ by half an hour or more and by half as long again (`leastMinutes`, `ratio`). Each day is one sample: that day's middle run, as a case is applied to each run, counting only runs over before today. Days a case of the task already holds are left out of both sides. It names the context whose difference is widest, and says what it saw: \"runs about 2 h on the first day off after a work block (3 of the last 3), and about 25 min on other days\".\n\nThe owner names the number on Facts, prefilled with the usual and moved 5 minutes at a time. Accepted, the split is a case in the policy (`policyOf`, as accepted tunes are). On its days a routine step's target (read for the day the step starts), or a learned task's usual, is that number, and the rest of the days learn without them. Declined, it isn't asked again for the 4 weeks Clock reads. Policy version 8.",
+  "options": [
+    "base kind plus marks; propose the widest context past 3 days, 30 minutes and 1.5 times; the owner names the number",
+    "learn every context's usual silently, with no proposal",
+    "a fixed set of day types with no marks",
+    "accept a split at the usual, with no number to name"
+  ],
+  "gray": "Which kinds of day there are, how different the days must run before Clock asks, and where the owner answers are choices the owner sees. The owner's ruling (routines are targets, the rest learns) and fork 10 (the owner names the number, the usual prefilled) set the shape. They don't set the thresholds or the set of marks.",
+  "undo": "Stop proposing splits (`splitOf`). Cases already made stay in the policy until the owner's answers say otherwise; the kept answers stay kept.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

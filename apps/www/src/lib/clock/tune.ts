@@ -5,6 +5,9 @@
  * moved, so a new member is a case the compiler checks, never a branch on a
  * string. Pure.
  *
+ * The policy also carries the cases the owner made, from each split they
+ * accepted (C2203).
+ *
  * Only an accepted tune moves a number (never a silent move): `policyOf`
  * applies the newest accepted tune of each member, and nothing else. A tune
  * of a path this phone doesn't know (one a newer phone kept) is left as kept
@@ -12,9 +15,9 @@
  * applied either: no record moves a guess past a day.
  */
 import type { Known } from "@/lib/clock/fold"
-import type { ClockPolicy } from "@/lib/clock/policy"
+import type { Case, ClockPolicy } from "@/lib/clock/policy"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
-import type { PredictorId } from "@/lib/clock/types"
+import type { PlanAnswer, PredictorId } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
 
 /** A number a guess is made with, by its path in the policy. */
@@ -82,12 +85,28 @@ export function fits(param: TunedParam, value: number): boolean {
 
 /** The policy Clock guesses with now: `base`, with each accepted tune applied. */
 export function policyOf(
-  known: Pick<Known, "tunes">,
+  known: Pick<Known, "tunes" | "answers">,
   base: ClockPolicy = CLOCK_POLICY
 ): ClockPolicy {
   let policy = base
   for (const [param, tune] of known.tunes.accepted)
     if (isTunedParam(param) && fits(param, tune.to))
       policy = TUNED[param].write(policy, tune.to)
-  return policy
+  const cases = casesOf(known.answers)
+  return cases.length === 0
+    ? policy
+    : { ...policy, cases: [...policy.cases, ...cases] }
+}
+
+/**
+ * The cases the owner made (C2203): the newest answer to each task's split
+ * in a context, when it was accepted, with the number they named.
+ */
+function casesOf(answers: ReadonlyArray<PlanAnswer>): ReadonlyArray<Case> {
+  const newest = new Map<string, PlanAnswer & { of: "split" }>()
+  for (const a of answers)
+    if (a.of === "split") newest.set(`${a.task} ${a.context}`, a)
+  return [...newest.values()]
+    .filter((a) => a.decision === "accepted")
+    .map(({ task, context, as, minutes }) => ({ task, context, as, minutes }))
 }

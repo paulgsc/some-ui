@@ -76,6 +76,37 @@ type StepBody = {
   readonly seq: number
 }
 
+/**
+ * The owner's answer to a split or a reminder (#3845, C2203), as the wire
+ * carries it: the task's path, and a split's context, as words read by
+ * `fold` against the phone's own sets; the evidence it was asked on kept
+ * with it. Home holds the same shape (paulgsc/server `Kind::Answer`).
+ */
+type AnswerBody = {
+  readonly decision: "accepted" | "declined"
+  readonly policy: number
+  readonly recordedAt: Minute
+  readonly seq: number
+} & (
+  | {
+      readonly of: "split"
+      readonly path: string
+      readonly context: string
+      readonly as: "target" | "expectation"
+      readonly minutes: number
+      readonly usual: number
+      readonly otherwise: number
+      readonly seen: number
+      readonly ofDays: number
+    }
+  | {
+      readonly of: "remind"
+      readonly path: string
+      readonly missed: number
+      readonly ofRuns: number
+    }
+)
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -105,6 +136,7 @@ type Bodies = {
    */
   readonly tune: Tune
   readonly step: StepBody
+  readonly answer: AnswerBody
 }
 
 type RecordKind = keyof Bodies
@@ -266,7 +298,38 @@ const BODY: {
     v.weeks <= 520 &&
     int(v.bias) &&
     isDecision(v.decision),
+  answer: (v) =>
+    isDecision(v.decision) &&
+    int(v.policy) &&
+    v.policy >= 1 &&
+    int(v.recordedAt) &&
+    int(v.seq) &&
+    isAnswered(v),
 }
+
+/** A word: as a mode's path is, 1 to 64 UTF-16 units. */
+const word = (v: unknown): v is string =>
+  str(v) && v.length > 0 && v.length <= 64
+
+/** A whole number from `lo` to `hi`. */
+const within = (v: unknown, lo: number, hi: number): v is number =>
+  int(v) && v >= lo && v <= hi
+
+/** A count of `n` out of `of`, as an answer's evidence keeps one: 1 ≤ n ≤ of ≤ 520. */
+const counted = (n: unknown, of: unknown): boolean =>
+  within(of, 1, 520) && within(n, 1, of)
+
+/** What an answer is to: its member's own fields; any other `of` is no answer. */
+const isAnswered = (v: Record<string, unknown>): boolean =>
+  v.of === "split"
+    ? word(v.path) &&
+      word(v.context) &&
+      (v.as === "target" || v.as === "expectation") &&
+      within(v.minutes, 1, 1440) &&
+      within(v.usual, 0, 1440) &&
+      within(v.otherwise, 0, 1440) &&
+      counted(v.seen, v.ofDays)
+    : v.of === "remind" && word(v.path) && counted(v.missed, v.ofRuns)
 
 /** An ISO 8601 instant as `Date.prototype.toISOString` writes one. */
 const isInstant = (v: unknown): v is string =>
