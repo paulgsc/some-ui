@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { DECK_QUERY } from "@/landing/deck"
+import { pageFilterFigureKey } from "@/landing/frozen-evidence"
 import { COMIC_INSETS } from "@/landing/investigation-comic"
 import { landingMochi, mochiSvg } from "@/landing/mochi"
 import { SITE_BASE } from "@/landing/output"
@@ -76,10 +77,7 @@ const plateRules = (
 const MEDIA: LandingMedia = new Map([
   [firstFaces[0].key, { width: 1080, height: 1920 }],
   [firstFaces[1].key, { width: 800, height: 600 }],
-  [
-    "investigations/page-filter/pf-comic-settled.png",
-    { width: 800, height: 600 },
-  ],
+  [pageFilterFigureKey("pf-comic-settled.png"), { width: 800, height: 600 }],
   [PHOTO, null],
 ])
 /** A build that carries every asset the page names, so every link is drawn. */
@@ -816,7 +814,7 @@ describe("renderLanding", () => {
       expect(page).toContain(escapeHtml(gap.status))
     }
     expect(withMedia).toContain(
-      `href="${SITE_BASE}media/investigations/page-filter/pf-comic-settled.png"`
+      `href="${SITE_BASE}media/${pageFilterFigureKey("pf-comic-settled.png")}"`
     )
   })
 

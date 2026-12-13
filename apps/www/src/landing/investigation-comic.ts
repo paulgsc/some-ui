@@ -2,12 +2,13 @@ import { escapeText as e } from "@some-ui/styles/brand/cast"
 import { hostSvg } from "@some-ui/styles/brand/host"
 import type { Beat, EmotionOf } from "@some-ui/styles/brand/host"
 
+import { pageFilterFigureKey } from "./frozen-evidence.ts"
 import { MEDIA_PATH, SITE_BASE } from "./output.ts"
 
 export const COMIC_INSETS = {
-  settled: "investigations/page-filter/pf-comic-settled.png",
-  flash: "investigations/page-filter/pf-comic-flash.png",
-  log: "investigations/page-filter/pf-comic-click.png",
+  settled: pageFilterFigureKey("pf-comic-settled.png"),
+  flash: pageFilterFigureKey("pf-comic-flash.png"),
+  log: pageFilterFigureKey("pf-comic-click.png"),
   cores: "stills/cores.png",
 } as const
 

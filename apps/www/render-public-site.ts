@@ -16,6 +16,7 @@
 // check-bundle-paths.ts, so it reaches the site's modules by a
 // same-directory path, as they do.
 
+import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { createElement } from "react"
@@ -28,6 +29,10 @@ import {
   investigationFigureKeys,
   renderInvestigations,
 } from "./scripts/render-investigations.tsx"
+import {
+  frozenFigureMatches,
+  PAGE_FILTER_ROOT,
+} from "./src/landing/frozen-evidence.ts"
 import {
   mp4HasSound,
   mp4Seconds,
@@ -82,10 +87,21 @@ const versions: ReadonlyArray<ResumeVersion> = RESUME_VERSIONS.map((id) => ({
  */
 function mediaFor(key: string): LandingAsset | null | undefined {
   const file = resolve(import.meta.dirname, join(SITE_MEDIA_DIR, key))
-  if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true)
-    return undefined
+  const stat = lstatSync(file, { throwIfNoEntry: false })
+  if (stat?.isFile() !== true) return undefined
+  const historical = key.startsWith(PAGE_FILTER_ROOT)
+  if (historical && stat.size > 512 * 1024) return undefined
   if (key === PHOTO) return null
   const bytes = readFileSync(file)
+  if (
+    historical &&
+    !frozenFigureMatches(
+      key,
+      bytes.length,
+      createHash("sha256").update(bytes).digest("hex")
+    )
+  )
+    return undefined
   const size = key.endsWith(".mp4") ? mp4Size(bytes) : pngSize(bytes)
   const why =
     size === null

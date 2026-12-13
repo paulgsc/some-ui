@@ -4,6 +4,7 @@ export const meta = {
   status: "Open investigation",
   pinned: ["paulgsc/some-ui@8c70737cbdabc6d8b177e6d3d46fe6cd16f11030"],
   captured: "2026-12-13",
+  captureId: "2026-12-13-8c70737",
 }
 
 # Can dark mode keep up with GitHub?
@@ -63,7 +64,7 @@ Filter's content script, its veil and its theme sheets all stay. What changes is
 the DOM under them.
 
 <Figure
-  src="investigations/page-filter/pf-01-navigation-flash.png"
+  src="investigations/page-filter/2026-12-13-8c70737/pf-01-navigation-flash.png"
   alt="Three frames of the same GitHub navigation. With the extension off, the issue page is light. With it on, the first frame of the new issue shows a dark page with a white body box; 400 ms later the box is dark."
   caption="The same click, extension off and on. Real github.com, 2026-12-13."
 />
@@ -79,9 +80,9 @@ the DOM under them.
 </Measured>
 
 <Figure
-  src="investigations/page-filter/pf-03-filmstrip.png"
+  src="investigations/page-filter/2026-12-13-8c70737/pf-03-filmstrip.png"
   alt="Seven consecutive screencast frames: the old issue, five frames of the new issue with a white body box, then a dark one."
-  caption="Every frame the screen showed around the flash (run 3)."
+  caption="Seven consecutive screencast frames (65–71), run 3, December 13, 2026."
 />
 
 What ran in between, from one trace of the same click with the extension on
@@ -109,7 +110,7 @@ The card uses GitHub's own Popover markup (`.Popover`, `.Popover-message`,
 It is appended to `<body>` 4 s after load, as GitHub's hover-card script does.
 
 <Figure
-  src="investigations/page-filter/pf-02-hovercard-flash.png"
+  src="investigations/page-filter/2026-12-13-8c70737/pf-02-hovercard-flash.png"
   alt="A GitHub hover card, three ways: light with the extension off; white on a dark page in its first frame with the extension on; dark when settled."
   caption="A late hover card. The page is real github.com; the card is inserted by the test."
 />
@@ -131,7 +132,7 @@ can cross that boundary. The CI still the landing shows today records it.
   caption="Made by CI (Site Assets), from a fixture page of ours."
 />
 
-This one is not a timing bug: the widget stays white for good. It is listed so
+The fixture still is separate from the frozen December 13 captures. This one is not a timing bug: the widget stays white for good. It is listed so
 the page does not imply the timing fixes below would close it.
 
 ### 2.4 What did _not_ reproduce here
@@ -199,7 +200,7 @@ stream, 16 s of layout) to be a fair baseline, which is why it is cut.
 ### 4.2 Main thread, off and on
 
 <Figure
-  src="investigations/page-filter/pf-04-actions-log-main-thread.png"
+  src="investigations/page-filter/2026-12-13-8c70737/pf-04-actions-log-main-thread.png"
   alt="Two rows of long tasks over 120 seconds. With the extension off, a short burst of blue tasks ends at 4.9 s. With it on, orange tasks of 4 to 8 seconds fill the whole timeline to 117 s."
   caption="Long tasks while the 30,000-line step streams in. Fixture; trace of 2026-12-13."
 />

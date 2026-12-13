@@ -2,6 +2,11 @@ import { readFile } from "node:fs/promises"
 import { createElement, isValidElement } from "react"
 import type { ReactElement, ReactNode } from "react"
 import * as jsx from "react/jsx-runtime"
+import {
+  PAGE_FILTER_CAPTURE,
+  PAGE_FILTER_CAPTURE_DIR,
+  pageFilterFigureKey,
+} from "@/landing/frozen-evidence"
 import { investigationMediaUrl } from "@/landing/investigation-comic"
 import type { InvestigationId } from "@/landing/investigation-comic"
 import { SITE_BASE, SITE_URL } from "@/landing/output"
@@ -16,10 +21,10 @@ import remarkGfm from "remark-gfm"
 
 const FIGURES: Readonly<Record<InvestigationId, ReadonlyArray<string>>> = {
   "page-filter": [
-    "investigations/page-filter/pf-01-navigation-flash.png",
-    "investigations/page-filter/pf-02-hovercard-flash.png",
-    "investigations/page-filter/pf-03-filmstrip.png",
-    "investigations/page-filter/pf-04-actions-log-main-thread.png",
+    pageFilterFigureKey("pf-01-navigation-flash.png"),
+    pageFilterFigureKey("pf-02-hovercard-flash.png"),
+    pageFilterFigureKey("pf-03-filmstrip.png"),
+    pageFilterFigureKey("pf-04-actions-log-main-thread.png"),
     "stills/page-filter.png",
   ],
   cores: ["stills/cores.png"],
@@ -106,6 +111,11 @@ export async function renderInvestigations(
       ].map((match) => match[1])
       if (!captured || pins.length === 0)
         throw new Error("Missing investigation capture date or source pins")
+      const id = /captureId: "([a-z0-9-]+)"/u.exec(meta[1])?.[1]
+      const frozen =
+        id === PAGE_FILTER_CAPTURE.id &&
+        captured === PAGE_FILTER_CAPTURE.date &&
+        pins.includes(PAGE_FILTER_CAPTURE.pin)
       const headings: Array<readonly [string, string]> = []
       const Figure = ({
         src,
@@ -121,7 +131,8 @@ export async function renderInvestigations(
         const url = investigationMediaUrl(src)
         return (
           <figure>
-            {available(src) ? (
+            {available(src) &&
+            (!src.startsWith(PAGE_FILTER_CAPTURE_DIR) || frozen) ? (
               <a href={url}>
                 <img src={url} alt={alt} loading="lazy" />
               </a>

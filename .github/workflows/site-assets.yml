@@ -77,24 +77,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Capture optional public Page Filter evidence
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          nix develop .#ci-playwright --command bash \
-            extensions/some-filter/tests/stills/investigation/capture.sh \
-            "$RUNNER_TEMP/investigation-media/investigations/page-filter"
-      # Retention: give an owner-approved Pages release 30 days to reuse
-      # the most recent evidence; missing figures show a labeled fallback.
-      - name: Upload optional investigation evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: site-assets-investigation-page-filter-${{ github.sha }}
-          path: ${{ runner.temp }}/investigation-media
-          if-no-files-found: ignore
-          retention-days: 30
-
   # In the landing's light and dark variants (C1925): the same promo drawn
   # in Mochi's palette and in Mochi Night's, each leg its own artifact, so
   # the wall time stays one render's.
