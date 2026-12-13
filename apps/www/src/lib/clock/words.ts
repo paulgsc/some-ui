@@ -385,7 +385,11 @@ export const CLOCK_WORDS = {
     guessed: (since: string): string => `Clock's guess, from ${since}`,
     yesThat: "Yes, that",
     changeGuess: "Change",
-    guessKept: (what: string): string => `${what}, from now`,
+    fromNow: (what: string): string => `${what}, from now`,
+    /** What was said ran into a fact of another kind (#3900): is it still so? */
+    still: (what: string): string => `Still ${what}?`,
+    ranInto: (fact: string, at: string): string => `${fact} since ${at}`,
+    yes: "Yes",
     since: (at: string): string => `since ${at}`,
     until: (at: string): string => `until ${at}`,
     usually: (minutes: number): string => `usually about ${length(minutes)}`,

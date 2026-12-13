@@ -137,6 +137,40 @@ describe("CLD3: a check-in nothing ended, run to its cap, is asked about once it
     expect(cards.some((c) => c.kind === "stuck")).toBe(false)
   })
 
+  it("opens its hand where it ran into a fact of another kind: the drive into the shift (#3900)", () => {
+    const now = at(TUE, 18)
+    const stuck = deckAt(now, { checkIns: [drove(at(TUE, 8, 35))] }).find(
+      (c) => c.kind === "stuck"
+    )
+    expect(stuck).toMatchObject({ from: at(TUE, 8, 35), endGuess: at(TUE, 9) })
+  })
+
+  it("opens where work ran into the drive home, never at the drive in: that agrees with it", () => {
+    const work = said({
+      from: at(TUE, 8, 25),
+      kind: "work",
+      via: "dial",
+      mode: "work/working",
+    })
+    const stuck = deckAt(at(WED, 8), { checkIns: [work] }).find(
+      (c) => c.kind === "stuck"
+    )
+    expect(stuck).toMatchObject({
+      from: at(TUE, 8, 25),
+      endGuess: at(TUE, 9, 25),
+    })
+    const late = said({
+      from: at(TUE, 13, 5),
+      kind: "work",
+      via: "dial",
+      mode: "work/working",
+    })
+    const past = deckAt(at(WED, 8), { checkIns: [late] }).find(
+      (c) => c.kind === "stuck"
+    )
+    expect(past).toMatchObject({ from: at(TUE, 13, 5), endGuess: at(TUE, 17) })
+  })
+
   it("is not asked while still running inside its cap", () => {
     const cards = deckAt(at(TUE, 19), { checkIns: [drove(at(TUE, 17, 30))] })
     expect(cards.some((c) => c.kind === "stuck")).toBe(false)

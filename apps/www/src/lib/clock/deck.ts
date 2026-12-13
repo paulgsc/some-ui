@@ -22,6 +22,7 @@ import type { World } from "@/lib/clock/observed"
 import {
   capEnd,
   checkInEnd,
+  disagreedAt,
   liveFacts,
   observed,
   vouchedUntil,
@@ -46,7 +47,7 @@ export type Card =
       readonly checkIn: CheckIn
       /** What it was said as, as a task, or null for a kind said before the dial. */
       readonly task: Task | null
-      /** Where the time face's hand starts for its real end: its usual length in, inside the stretch. */
+      /** Where the time face's hand starts for its real end: where it ran into a fact of another kind, else its usual length in, inside the stretch. */
       readonly endGuess: Minute
     }
 
@@ -140,9 +141,12 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
     if (tail?.src !== "said" || tail.checkIn !== c) continue
     const task = taskOfCheckIn(c)
     const usual = task === null ? null : usualOf(task, world, c.from, factAt)
+    // Run into a fact of another kind (the drive into the shift): it most
+    // likely ended where that fact began (#3900); else its usual length in.
+    const into = disagreedAt(c, cap - STEP, world, factAt)
     const endGuess = Math.min(
       cap - STEP,
-      Math.max(c.from + STEP, c.from + (usual ?? END_GUESS_DEFAULT))
+      Math.max(c.from + STEP, into ?? c.from + (usual ?? END_GUESS_DEFAULT))
     )
     out.push({
       kind: "stuck",

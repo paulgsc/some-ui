@@ -841,3 +841,99 @@ describe("CLO3: a task kept just before the drive stays on the face through it (
     })
   })
 })
+
+describe("CLF3: what was said and runs into a fact of another kind is the owner's to confirm (#3900)", () => {
+  const MON = 28
+  const drive = (from: number): ReturnType<typeof said> =>
+    said({ from, kind: "drive", via: "dial", mode: "car" })
+
+  it("asks of the drive run into the shift, since the shift began", () => {
+    const f = nowFace(
+      today(world(at(MON, 9, 20), { checkIns: [drive(at(MON, 8, 35))] })),
+      false
+    )
+    expect(f.live).toMatchObject({ task: "car", from: at(MON, 8, 35) })
+    expect(f.doubt).toEqual({ since: at(MON, 9), fact: "Work" })
+  })
+
+  it("asks nothing of work said on the drive to the shift: the shift vouches for it (C2210)", () => {
+    const work = said({
+      from: at(MON, 8, 25),
+      kind: "work",
+      via: "dial",
+      mode: "work/working",
+    })
+    const f = nowFace(today(world(at(MON, 8, 40), { checkIns: [work] })), false)
+    expect(f.doubt).toBeNull()
+  })
+
+  it("asks of an appointment inside the shift work runs into: another fact", () => {
+    const work = said({
+      from: at(MON, 7, 30),
+      kind: "work",
+      via: "dial",
+      mode: "work/working",
+    })
+    const events = [
+      {
+        id: "e1",
+        kind: "appointment" as const,
+        note: "Dentist",
+        from: at(MON, 10),
+        until: at(MON, 11),
+      },
+    ]
+    const f = nowFace(
+      today(world(at(MON, 10, 30), { checkIns: [work] }, { events })),
+      false
+    )
+    expect(f.doubt).toEqual({ since: at(MON, 10), fact: "Dentist" })
+  })
+
+  it("asks nothing once the owner said Yes: the drive kept again from then", () => {
+    const again = drive(at(MON, 9, 20))
+    const f = nowFace(
+      today(
+        world(at(MON, 9, 40), { checkIns: [drive(at(MON, 8, 35)), again] })
+      ),
+      false
+    )
+    expect(f.live).toMatchObject({ task: "car", from: at(MON, 9, 20) })
+    expect(f.doubt).toBeNull()
+  })
+
+  it("asks of a second errand of the same name, not of the first it was said in, nor once it ended", () => {
+    const errand = (id: string, from: number, until: number) =>
+      ({ id, kind: "errand", note: "", from, until }) as const
+    const events = [
+      errand("e1", at(MON, 19), at(MON, 19, 30)),
+      errand("e2", at(MON, 20), at(MON, 20, 30)),
+    ]
+    const other = said({ from: at(MON, 19, 10), kind: "other" })
+    const face = (now: number): ReturnType<typeof nowFace> =>
+      nowFace(today(world(now, { checkIns: [other] }, { events })), false)
+    expect(face(at(MON, 19, 20)).doubt).toBeNull()
+    expect(face(at(MON, 20, 10)).doubt).toEqual({
+      since: at(MON, 20),
+      fact: "Appointment",
+    })
+    expect(face(at(MON, 21)).doubt).toBeNull()
+  })
+
+  it("asks nothing of a saying kept during the fact, nor of one the fact agrees with", () => {
+    const kept = nowFace(
+      today(world(at(MON, 9, 20), { checkIns: [drive(at(MON, 9, 10))] })),
+      false
+    )
+    expect(kept.doubt).toBeNull()
+    const work = said({
+      from: at(MON, 9, 5),
+      kind: "work",
+      via: "dial",
+      mode: "work/working",
+    })
+    expect(
+      nowFace(today(world(at(MON, 12), { checkIns: [work] })), false).doubt
+    ).toBeNull()
+  })
+})

@@ -224,11 +224,12 @@ export function keepStepMarks(
 }
 
 /**
- * Keeps Clock's guess for now as what the owner is doing (C2206): the task,
- * dialled from this minute on. The stretch before stays as it was, for the
- * gap deck to ask about.
+ * Keeps a task the owner confirmed on the Now face as what they are doing,
+ * dialled from this minute on: Clock's guess for now (C2206), or a saying
+ * still running though it ran into a fact of another kind (#3900). The
+ * stretch before stays as it was, for the gap deck to ask about.
  */
-export const keepGuess = (task: Task): Kept => {
+export const keepFromNow = (task: Task): Kept => {
   const stamp = stampNow()
   return keepClockRecord(
     modeRecord(task, { from: stamp.now }, clockRecords(), stamp)
