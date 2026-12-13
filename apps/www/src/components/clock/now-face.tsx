@@ -12,6 +12,7 @@
  */
 import type { JSX } from "react"
 import { cn } from "@some-ui/core-utils"
+import { Button } from "@some-ui/shared"
 import { Check, CircleDashed, X } from "lucide-react"
 
 import type { Task } from "@/lib/clock/modes"
@@ -113,8 +114,43 @@ const NextLine = ({
 )
 
 /** The hub: what is under way, how long so far, and against what. */
-const Hub = ({ face }: { face: NowFace }): JSX.Element => {
-  const { live, now } = face
+const Hub = ({
+  face,
+  onGuess,
+}: {
+  face: NowFace
+  onGuess: (yes: boolean) => void
+}): JSX.Element => {
+  const { live, now, guess } = face
+  if (live === null && guess !== null)
+    return (
+      <>
+        {/* No glyph: the buttons need its room inside the ring. */}
+        <span className="line-clamp-1 text-lg leading-tight font-semibold">
+          {guess.label}
+        </span>
+        <span className="text-muted-foreground text-xs">
+          {W.guessed(timeOf(guess.from))}
+        </span>
+        <span className="mt-1 flex flex-wrap justify-center gap-1.5">
+          <Button
+            size="sm"
+            className="h-11 rounded-full px-3"
+            onClick={() => onGuess(true)}
+          >
+            {W.yesThat}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-11 rounded-full px-3"
+            onClick={() => onGuess(false)}
+          >
+            {W.changeGuess}
+          </Button>
+        </span>
+      </>
+    )
   if (live === null)
     return (
       <>
@@ -177,10 +213,13 @@ const Hub = ({ face }: { face: NowFace }): JSX.Element => {
 export const NowDial = ({
   face,
   onStep,
+  onGuess,
 }: {
   face: NowFace
   /** A routine step's mark was tapped: tick it, on the dial's time face. */
   onStep: (task: Task) => void
+  /** Clock's guess for now was answered (C2206): yes, that; or something else. */
+  onGuess: (yes: boolean) => void
 }): JSX.Element => {
   const { live, next, now, routine } = face
   const end = face.face.from + face.face.minutes
@@ -398,7 +437,7 @@ export const NowDial = ({
           )
         })}
         <div className="absolute top-1/2 left-1/2 flex w-[50%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 text-center">
-          <Hub face={face} />
+          <Hub face={face} onGuess={onGuess} />
         </div>
       </div>
       <NextLine next={next} now={now} />
