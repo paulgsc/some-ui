@@ -52,25 +52,32 @@ const out = process.argv.at(3)
 if (walks === undefined || out === undefined)
   throw new Error("Usage: portfolio-story-assets.ts <walks> <asset-output>")
 
-// Resolve every beat before copying any. A drifted label must not silently
-// replace a different frame or upload a partial artifact as the new complete one.
+// Match each still by label, never position. Allow gaps without shifting
+// asset names: Pages can keep the written steps and show the missing slots.
 const available = PORTFOLIO_STORIES.filter((story) =>
   existsSync(resolve(walks, story.walk, "walk.json"))
 )
-if (available.length === 0)
-  throw new Error("No complete portfolio walks captured")
+if (available.length === 0) throw new Error("No portfolio walks captured")
 const copies = available.flatMap((story) => {
   const walk = readWalk(walks, story.walk)
-  return story.beats.map(([label], index) => {
+  return story.beats.flatMap(([label], index) => {
     const matches = walk.snips.filter((step) => step.label === label)
     const match = matches.at(0)
-    if (matches.length !== 1 || match === undefined)
-      throw new Error(`Expected one captured frame for ${story.id}: ${label}`)
+    if (matches.length !== 1 || match === undefined) {
+      process.stderr.write(
+        `Skipping ${story.id} / ${label}: expected one frame, found ${String(matches.length)}.\n`
+      )
+      return []
+    }
     const source = resolve(walks, story.walk, match.file)
-    const stat = statSync(source)
-    if (!stat.isFile() || stat.size === 0)
-      throw new Error(`Empty frame: ${source}`)
-    return { source, dest: resolve(out, storyStill(story, index)) }
+    const stat = statSync(source, { throwIfNoEntry: false })
+    if (stat === undefined || !stat.isFile() || stat.size === 0) {
+      process.stderr.write(
+        `Skipping ${story.id} / ${label}: missing or empty frame ${match.file}.\n`
+      )
+      return []
+    }
+    return [{ source, dest: resolve(out, storyStill(story, index)) }]
   })
 })
 for (const { source, dest } of copies) {
@@ -110,8 +117,12 @@ for (const story of available) {
   const last = story.beats.at(-1)?.[0]
   const a = raw.find((step) => step.label === first)
   const b = raw.find((step) => step.label === last)
-  if (a === undefined || b === undefined || b.endMs <= a.startMs)
-    throw new Error(`Screen recording does not cover ${story.id}`)
+  if (a === undefined || b === undefined || b.endMs <= a.startMs) {
+    process.stderr.write(
+      `Skipping recording for ${story.id}: its timing does not cover the story.\n`
+    )
+    continue
+  }
   const start = Math.max(0, a.startMs / 1000 - 0.4)
   const length = b.endMs / 1000 - start + 1.1
   const speed = Math.min(1, 18 / length)

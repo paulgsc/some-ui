@@ -24,6 +24,7 @@ import { join } from "node:path"
 import { drawSnacks } from "@/landing/draw"
 import type { ResolvedEpisode } from "@/landing/show"
 import { SHOW, showFor } from "@/landing/show"
+import { PORTFOLIO_STORIES } from "@/landing/stories"
 import { expect, test } from "@playwright/test"
 import type { BrowserContext, Page } from "@playwright/test"
 
@@ -594,13 +595,22 @@ test.describe("the Pages build", () => {
     })
     await expect(openRow).toHaveText(nextTitle)
     await expect(stage.locator(":scope > :not([hidden])")).toHaveCount(1)
-    for (const scene of drawnScenes(PINNED_SEED)) {
+    await expect(page.locator("[data-portfolio-story-intro]")).toContainText(
+      "I built an Android app"
+    )
+    for (const story of PORTFOLIO_STORIES) {
       await sidebar
-        .getByRole("button", { name: scene.title, exact: true })
+        .getByRole("button", { name: story.title, exact: true })
         .click()
       await expect(
-        stage.getByRole("heading", { name: scene.title, level: 4 })
+        stage.getByRole("heading", { name: story.title, exact: true })
       ).toBeVisible()
+      await expect(
+        stage.getByText(story.purpose, { exact: true })
+      ).toBeVisible()
+      await expect(
+        stage.locator(".portfolio-story-shot figcaption").first()
+      ).toHaveText("Screenshot not available.")
     }
     await expect(sidebar.locator("[data-counting]")).toHaveCount(0)
     // For a reader who prefers less motion nothing turns, types or breathes.

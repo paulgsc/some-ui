@@ -13,27 +13,27 @@ export type PortfolioStory = {
 /** Each visible beat uses exactly one capture from its own scenario. */
 export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
   {
-    id: "essay-did-not-render",
-    title: "My video essay didn't render",
-    unit: "MAKING A VIDEO",
+    id: "practice-an-interview",
+    title: "I rehearse one interview answer",
+    unit: "INTERVIEW PRACTICE",
     purpose:
-      "I don’t want to remake a whole video because my server missed one recording.",
-    walk: "renders",
+      "An answer can read well on paper and still ramble when I say it out loud.",
+    walk: "jobs",
     beats: [
       [
-        "Waiting for an oven",
-        "Waiting and failing look different",
-        "I open the queue before touching anything. One video is just waiting for room on the server, so there's no reason to restart it.",
+        "Today's question",
+        "I start with one interview question",
+        "Today's prompt is “Walk me through your background.” I get a specific question to practice instead of a blank page.",
       ],
       [
-        "One that couldn't finish",
-        "I find the essay that actually stopped",
-        "The failed essay is listed separately from the jobs still waiting. One of its spoken cards depends on a recording Home couldn't make out.",
+        "Recording",
+        "I answer as if I were on the call",
+        "The app records a short take instead of turning it into a writing exercise.",
       ],
       [
-        "Run it again",
-        "One recording stopped the render",
-        "I can ask my server to listen again, then send the same essay back in line. I don't have to remake it.",
+        "Played back",
+        "I hear what I’d change next time",
+        "I play the saved take back to hear what I'd change next time.",
       ],
     ],
   },
@@ -93,27 +93,52 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
     ],
   },
   {
-    id: "practice-an-interview",
-    title: "I rehearse one interview answer",
-    unit: "INTERVIEW PRACTICE",
+    id: "practice-korean",
+    title: "I practice Korean before work",
+    unit: "LEARNING KOREAN",
     purpose:
-      "An answer can read well on paper and still ramble when I say it out loud.",
-    walk: "jobs",
+      "I want to practice choosing what to say to someone, in the moment.",
+    walk: "hangul-topik",
     beats: [
       [
-        "Today's question",
-        "I start with one interview question",
-        "Today's prompt is “Walk me through your background.” I get a specific question to practice instead of a blank page.",
+        "A Korean story opens",
+        "I read a short scene in Hangul",
+        "The sample drama gives me a situation to read in Hangul.",
       ],
       [
-        "Recording",
-        "I answer as if I were on the call",
-        "The app records a short take instead of turning it into a writing exercise.",
+        "Choosing a polite Korean reply",
+        "I choose how politely to answer",
+        "I choose a reply based on who I'm speaking to.",
       ],
       [
-        "Played back",
-        "I hear what I’d change next time",
-        "I play the saved take back to hear what I'd change next time.",
+        "Seeing the consequence",
+        "My reply changes what happens next",
+        "The exercise shows how my wording steers the next scene.",
+      ],
+    ],
+  },
+  {
+    id: "essay-did-not-render",
+    title: "My video essay didn't render",
+    unit: "MAKING A VIDEO",
+    purpose:
+      "I don’t want to remake a whole video because my server missed one recording.",
+    walk: "renders",
+    beats: [
+      [
+        "Waiting for an oven",
+        "Waiting and failing look different",
+        "I open the queue before touching anything. One video is just waiting for room on the server, so there's no reason to restart it.",
+      ],
+      [
+        "One that couldn't finish",
+        "I find the essay that actually stopped",
+        "The failed essay is listed separately from the jobs still waiting. One of its spoken cards depends on a recording Home couldn't make out.",
+      ],
+      [
+        "Run it again",
+        "One recording stopped the render",
+        "I can ask my server to listen again, then send the same essay back in line. I don't have to remake it.",
       ],
     ],
   },
@@ -139,31 +164,6 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
         "The résumé, built",
         "I leave with an application I can finish",
         "The app prepares a tailored résumé and the details I need for the form. I still decide whether to send it.",
-      ],
-    ],
-  },
-  {
-    id: "practice-korean",
-    title: "I practice Korean before work",
-    unit: "LEARNING KOREAN",
-    purpose:
-      "I want to practice choosing what to say to someone, in the moment.",
-    walk: "hangul-topik",
-    beats: [
-      [
-        "A Korean story opens",
-        "I read a short scene in Hangul",
-        "The sample drama gives me a situation to read in Hangul.",
-      ],
-      [
-        "Choosing a polite Korean reply",
-        "I choose how politely to answer",
-        "I choose a reply based on who I'm speaking to.",
-      ],
-      [
-        "Seeing the consequence",
-        "My reply changes what happens next",
-        "The exercise shows how my wording steers the next scene.",
       ],
     ],
   },

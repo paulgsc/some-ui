@@ -600,6 +600,9 @@ const featureAction = (
   return `<a class="btn btn--demo" href="${mediaSrc(key)}" data-demo${dark} data-label="${e(action.clipLabel)}">${e(action.label(asset.seconds === undefined ? null : Math.round(asset.seconds)))}</a>`
 }
 
+const missingPicture = (label: string): string =>
+  `<div class="title-card"><span>${e(label)}</span></div>`
+
 /**
  * A project the landing leads with (#3792): one sharp still in its own
  * shape, said to be sample data, and beside it the claim in lines that stay
@@ -621,7 +624,7 @@ const feature = (
             <div class="pic${t === undefined ? " pic--missing" : ""}" style="${shape(size ?? PLACEHOLDER)}">${
               t === undefined
                 ? `
-              <div class="title-card"><span>${e(f.picture.note)}</span></div>`
+              ${missingPicture(f.picture.note)}`
                 : `
               ${pictureOf(
                 t,
@@ -734,47 +737,47 @@ export function landingSlotKeys(
   ]
 }
 
-/** Whole scenarios only. If a capture expired, keep the existing portfolio. */
+/** Each scenario reads in full, even when its captures are not bundled. */
 function storyPanels(
   media: LandingMedia,
   words: LandingWords["portfolio"]
 ): string {
   const heading = words.stories
-  const stories = PORTFOLIO_STORIES.filter((story) =>
+  const hasCompleteWalk = PORTFOLIO_STORIES.some((story) =>
     story.beats.every((_, index) => media.get(storyStill(story, index)) != null)
   )
-  if (stories.length === 0) return ""
   return `
-      <section class="portfolio-stories" aria-label="${e(heading)}">
+      <section class="portfolio-stories" aria-label="${e(heading)}"${hasCompleteWalk ? " data-complete-walk" : ""}>
         <h2 class="section-title">${e(heading)}</h2>
-        ${stories
-          .map((story) => {
-            const clipKey = storyRecording(story)
-            const clip = media.get(clipKey)
-            const seconds = clip?.seconds
-            const hasClip =
-              seconds !== undefined && Number.isFinite(seconds) && seconds > 0
-            // Step N of M counts what the reader sees: without the script the
-            // recording is not shown (.portfolio-story-replay), so a story
-            // with one says both counts and the page's style shows the one
-            // that holds (steps-shown, index.html).
-            const kicker = (at: number): string => {
-              const plain = words.step(at, story.beats.length)
-              if (!hasClip) return e(plain)
-              const all = words.step(at, story.beats.length + 1)
-              return `<span class="steps-shown" data-with-recording="false">${e(plain)}</span><span class="steps-shown" data-with-recording="true">${e(all)}</span>`
-            }
-            return `
+        <p class="portfolio-story-intro">${e(words.storyIntro)}</p>
+        ${PORTFOLIO_STORIES.map((story) => {
+          const clipKey = storyRecording(story)
+          const clip = media.get(clipKey)
+          const posterKey = storyStill(story, story.beats.length - 1)
+          const seconds = clip?.seconds
+          const hasClip =
+            seconds !== undefined && Number.isFinite(seconds) && seconds > 0
+          // Step N of M counts what the reader sees: without the script the
+          // recording is not shown (.portfolio-story-replay), so a story
+          // with one says both counts and the page's style shows the one
+          // that holds (steps-shown, index.html).
+          const kicker = (at: number): string => {
+            const plain = words.step(at, story.beats.length)
+            if (!hasClip) return e(plain)
+            const all = words.step(at, story.beats.length + 1)
+            return `<span class="steps-shown" data-with-recording="false">${e(plain)}</span><span class="steps-shown" data-with-recording="true">${e(all)}</span>`
+          }
+          return `
         <article class="portfolio-story" data-portfolio-item="work" data-portfolio-story>
           <header class="portfolio-story-header">
             <p class="kicker">${e(story.unit)} <span aria-hidden="true">·</span> Sample data</p>
             <h3>${e(story.title)}</h3>
-            <p class="portfolio-story-purpose">${e(story.purpose)}</p>
+            <p class="portfolio-story-purpose">${e(story.purpose)}</p>${hasClip ? "" : "\n            <p>A screen recording is not available.</p>"}
           </header>
           ${story.beats
             .map(([frame, title, caption], index) => {
               const key = storyStill(story, index)
-              const still = shown(media, key)
+              const still = media.get(key)
               return `
           <section class="portfolio-story-beat" data-story-beat>
             <div class="portfolio-story-copy">
@@ -783,7 +786,11 @@ function storyPanels(
               <p>${e(caption)}</p>
             </div>
             <figure class="portfolio-story-shot" data-asset="${e(key)}">
-              <img src="${mediaSrc(key)}" width="${String(still?.width ?? 1)}" height="${String(still?.height ?? 1)}" loading="lazy" decoding="async" alt="${e(frame)}" />
+              ${
+                still == null
+                  ? `<div class="pic--missing">${missingPicture(frame)}</div><figcaption>Screenshot not available.</figcaption>`
+                  : `<img src="${mediaSrc(key)}" width="${String(still.width)}" height="${String(still.height)}" loading="lazy" decoding="async" alt="${e(frame)}" />`
+              }
             </figure>
           </section>`
             })
@@ -798,14 +805,17 @@ function storyPanels(
               <p>A silent recording of the same scenario on sample data.</p>
             </div>
             <figure class="portfolio-story-shot" data-asset="${e(clipKey)}">
-              <video data-story-recording data-source="${mediaSrc(clipKey)}" muted playsinline preload="none" poster="${mediaSrc(storyStill(story, story.beats.length - 1))}" aria-label="Silent screen recording"></video>
+              <video data-story-recording data-source="${mediaSrc(clipKey)}" muted playsinline preload="none" ${
+                media.get(posterKey) == null
+                  ? ""
+                  : `poster="${mediaSrc(posterKey)}" `
+              }aria-label="Silent screen recording"></video>
             </figure>
           </section>`
               : ""
           }
         </article>`
-          })
-          .join("")}
+        }).join("")}
       </section>`
 }
 

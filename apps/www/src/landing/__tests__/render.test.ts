@@ -22,6 +22,11 @@ import {
 } from "@/landing/render"
 import type { ResolvedEpisode } from "@/landing/show"
 import { SHOW, showFor } from "@/landing/show"
+import {
+  PORTFOLIO_STORIES,
+  storyRecording,
+  storyStill,
+} from "@/landing/stories"
 import { variantKey } from "@/landing/variants"
 import { LANDING_WORDS } from "@/landing/words"
 import { resumeData } from "@some-ui/resume"
@@ -750,16 +755,74 @@ describe("renderLanding", () => {
     expect(slots).toContain(PHOTO)
   })
 
-  it("shows full scenario articles with real frames, or keeps the original fallback", () => {
-    expect(page).not.toContain('class="portfolio-story"')
-    const stories = [
-      ...full.matchAll(/<article class="portfolio-story"[\s\S]*?<\/article>/g),
-    ]
-    expect(stories).toHaveLength(6)
-    for (const [story] of stories) {
+  const scenarioArticles = (markup: string): Array<string> =>
+    [
+      ...markup.matchAll(
+        /<article class="portfolio-story"[\s\S]*?<\/article>/g
+      ),
+    ].map(([story]) => story)
+
+  it("keeps the primer and every readable scenario without any media", () => {
+    expect(page).toContain(
+      `<p class="portfolio-story-intro">${escapeHtml(LANDING_WORDS.portfolio.storyIntro)}</p>`
+    )
+    expect(page).not.toContain("data-complete-walk")
+    const stories = scenarioArticles(page)
+    expect(stories).toHaveLength(PORTFOLIO_STORIES.length)
+    stories.forEach((markup, index) => {
+      const story = PORTFOLIO_STORIES[index]
+      expect(markup).toContain(escapeHtml(story.title))
+      expect(markup).toContain(escapeHtml(story.purpose))
+      expect(markup.match(/Screenshot not available\./g)).toHaveLength(
+        story.beats.length
+      )
+      expect(markup).toContain("A screen recording is not available.")
+      expect(markup).not.toMatch(/<img|<video/)
+      story.beats.forEach(([frame, title, caption]) => {
+        expect(markup).toContain(
+          `<div class="pic--missing"><div class="title-card"><span>${escapeHtml(frame)}</span></div></div>`
+        )
+        expect(markup).toContain(escapeHtml(title))
+        expect(markup).toContain(escapeHtml(caption))
+      })
+    })
+  })
+
+  it("keeps available captures without requesting missing stills or the replay poster", () => {
+    const story = PORTFOLIO_STORIES[0]
+    const first = storyStill(story, 0)
+    const missing = storyStill(story, 1)
+    const clip = storyRecording(story)
+    const [markup] = scenarioArticles(
+      renderLanding(
+        resume,
+        landingMochi(),
+        LANDING_WORDS,
+        new Map([
+          [first, { width: 1080, height: 1920 }],
+          [missing, null],
+          [clip, { width: 1080, height: 1920, seconds: 12 }],
+        ]),
+        EPISODES
+      )
+    )
+    expect(markup).toContain(`src="${SITE_BASE}media/${first}"`)
+    expect(markup).toContain(`data-source="${SITE_BASE}media/${clip}"`)
+    expect(markup).not.toContain(`src="${SITE_BASE}media/${missing}"`)
+    expect(markup).not.toContain("poster=")
+    expect(markup).toContain("Screenshot not available.")
+    expect(markup).not.toContain("A screen recording is not available.")
+  })
+
+  it("shows the scenario captures and uses the last still as the replay poster when bundled", () => {
+    expect(full).toContain("data-complete-walk")
+    const stories = scenarioArticles(full)
+    expect(stories).toHaveLength(PORTFOLIO_STORIES.length)
+    for (const story of stories) {
       expect(story).toContain("Step 1 of")
       expect(story).toContain("Step 3 of")
       expect(story).toContain("muted playsinline preload=")
+      expect(story).toContain(`poster="${SITE_BASE}media/stills/stories/`)
       expect(story).not.toMatch(/\bcontrols\b|<audio|<button/)
       // Each step says both counts, and the style shows the one that holds:
       // without the script the recording is not shown, so it is not counted.
