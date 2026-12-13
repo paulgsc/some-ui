@@ -612,12 +612,11 @@ function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
     if (observed(m, world, factAt)?.src !== "none") break
     first--
   }
-  // A span said or recorded between two of the plan's steps is missed by
+  // A span said or recorded that ends between two of the plan's steps is missed by
   // the walk: the guess starts after the last one to end before now.
   const ended = [
-    ...world.happened.checkIns.flatMap((c) =>
-      c.until === undefined ? [] : [c.until]
-    ),
+    // A check-in said live ends where the timeline ends it (its cap, say).
+    ...world.happened.checkIns.map((c) => checkInEnd(c, world, factAt)),
     ...world.happened.recorded.map((r) => r.from + r.minutes),
   ].filter((m) => m <= world.now)
   const from = Math.max(start + first * STEP, ...ended)

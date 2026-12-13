@@ -769,6 +769,22 @@ describe("CLG1: with nothing said, the face shows Clock's guess for now from the
     expect(f.guess?.from).toBe(at(WED, 18, 3))
   })
 
+  it("starts the guess where a check-in said live ran out, between two steps", () => {
+    // Eating said live at 17:33 with no end: its cap ends it at 21:33.
+    const eating = said({
+      from: at(WED, 17, 33),
+      kind: "other",
+      via: "dial",
+      mode: "home/eat",
+    })
+    const f = nowFace(
+      today(world(at(WED, 21, 34), { checkIns: [eating] })),
+      true
+    )
+    expect(f.live).toBeNull()
+    expect(f.guess?.from).toBe(at(WED, 21, 33))
+  })
+
   it("starts the guess after a session recorded between two of the plan's steps", () => {
     const recorded = [
       {
