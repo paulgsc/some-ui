@@ -137,7 +137,11 @@ export async function renderInvestigations(
                 <img src={url} alt={alt} loading="lazy" />
               </a>
             ) : (
-              <p>This figure was not built for this deploy.</p>
+              <p>
+                {src.startsWith(PAGE_FILTER_CAPTURE_DIR)
+                  ? "The original December 13 capture is not available in this deploy."
+                  : "This figure was not built for this deploy."}
+              </p>
             )}
             <figcaption>{caption}</figcaption>
           </figure>

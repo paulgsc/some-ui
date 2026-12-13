@@ -1,4 +1,4 @@
-import capture from "./investigations/page-filter-capture.json"
+import capture from "./investigations/page-filter-capture.json" with { type: "json" }
 
 export const PAGE_FILTER_CAPTURE = capture
 export const PAGE_FILTER_ROOT = "investigations/page-filter/"

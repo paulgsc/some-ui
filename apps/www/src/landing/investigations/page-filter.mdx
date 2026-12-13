@@ -70,13 +70,15 @@ the DOM under them.
 />
 
 <Measured>
-  - **Reproduced 5 of 5 runs** with the extension on, **0 of 3** with it off
-  (where the page is simply light throughout, as GitHub draws it). - The first
-  frame of the new issue arrives 2.4–3.4 s after the click (GitHub's own fetch
-  and render). In that frame, 36.1% of the screen is near white: the issue
-  body's box, the label chips and the progress pill. - That white stays on
-  screen until the next frame, **334–400 ms later** (per run: 350, 400, 400,
-  334, 350 ms), which is dark.
+
+- **Reproduced 5 of 5 runs** with the extension on, **0 of 3** with it off,
+  where the page is simply light throughout, as GitHub draws it.
+- The first frame of the new issue arrives 2.4–3.4 s after the click (GitHub's
+  own fetch and render). In that frame, 36.1% of the screen is near white: the
+  issue body's box, the label chips and the progress pill.
+- That white stays on screen until the next frame, **334–400 ms later** (per
+  run: 350, 400, 400, 334, 350 ms), which is dark.
+
 </Measured>
 
 <Figure
