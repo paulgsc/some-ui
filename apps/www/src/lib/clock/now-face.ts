@@ -33,6 +33,7 @@ import {
 } from "@/lib/clock/modes"
 import type { Observed, World } from "@/lib/clock/observed"
 import {
+  agrees,
   checkInEnd,
   factRun,
   liveFacts,
@@ -116,6 +117,20 @@ export type NowFace = {
   readonly face: { readonly from: Minute; readonly minutes: number }
   /** With nothing under way: what today's plan guesses for now, the owner's to confirm (C2206). */
   readonly guess: Guess | null
+  /**
+   * What was said, still running though it ran into a fact of another kind
+   * that began after it (the drive into the shift): the owner's to confirm
+   * or change, never ended for them (#3900).
+   */
+  readonly doubt: Doubt | null
+}
+
+/** A saying run into a fact of another kind: since when, and which fact. */
+type Doubt = {
+  /** Where the fact it ran into began. */
+  readonly since: Minute
+  /** That fact's name. */
+  readonly fact: string
 }
 
 /** What the plan guesses for now (C2206): a guess or a planned practice, and since when it is planned. */
@@ -579,12 +594,30 @@ function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
   }
 }
 
+/** Whether what was said and still runs has run into a fact of another kind since (#3900). */
+function doubtOf(world: World, factAt: (m: Minute) => Observed): Doubt | null {
+  const o = liveNow(world)
+  if (o.src !== "said") return null
+  // Asked while the fact it ran into is under way: a fact begun since it
+  // was said, of another kind.
+  const fact = factAt(world.now)
+  const run = factRun(world.now, factAt)
+  if (fact.src !== "fact" || run === null) return null
+  if (
+    run.from <= o.checkIn.from ||
+    agrees(o.checkIn, world.now, fact.cell, world)
+  )
+    return null
+  return { since: run.from, fact: fact.cell.label }
+}
+
 export function nowFace(view: DayView, homeNow: boolean): NowFace {
   const { world } = view
   const factAt = liveFacts(world)
   const live = costed(liveOf(world, factAt), view)
   const routine = live === null ? null : runOf(live, world, factAt)
   const guess = live === null ? guessOf(view, factAt) : null
+  const doubt = doubtOf(world, factAt)
   // With a guess for now, what comes next is what comes after its run.
   const blocks = blocksOf(view)
   const next =
@@ -606,5 +639,6 @@ export function nowFace(view: DayView, homeNow: boolean): NowFace {
     routine,
     face: faceOf(live, next, routine, world.now),
     guess,
+    doubt,
   }
 }

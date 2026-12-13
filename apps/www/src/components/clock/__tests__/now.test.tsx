@@ -18,6 +18,7 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { facts } from "@/lib/clock/__tests__/world"
 import { slotsOf } from "@/lib/clock/cost"
 import type { Stamp } from "@/lib/clock/day"
 import { modeRecord, planRecord } from "@/lib/clock/day"
@@ -549,11 +550,48 @@ describe("CLG2: Clock's guess for now is confirmed with one tap, kept from now (
     )
     const label = W.practice(slot.practice)
     fireEvent.click(screen.getByRole("button", { name: W.now.yesThat }))
-    expect(screen.getByText(W.now.guessKept(label))).toBeTruthy()
+    expect(screen.getByText(W.now.fromNow(label))).toBeTruthy()
     const last = clockRecords().at(-1)
     expect(last).toMatchObject({
       kind: "mode",
       body: { via: "dial", path: `home/study/${slot.practice}` },
+    })
+    expect(last?.body).not.toHaveProperty("until")
+  })
+})
+
+describe("CLF3: a saying run into a fact of another kind is asked about on the face, kept from now on Yes (#3900)", () => {
+  it("asks Still Drive? once the shift began, and keeps the drive again from now", () => {
+    const MON = 28
+    const at = (h: number, m = 0): number => MON * DAY + h * 60 + m
+    const drive = modeRecord("car", { from: at(8, 35) }, [], {
+      id: "d1",
+      at: "2026-12-11T08:35:00.000Z",
+      now: at(8, 35),
+    })
+    render(
+      <ThemeProvider>
+        <Here
+          now={at(9, 20)}
+          known={{ ...fold([drive]), facts: facts() }}
+          policy={CLOCK_POLICY}
+          homeNow={false}
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    const label = W.dial.mode("car")
+    expect(screen.getByText(W.now.still(label))).toBeTruthy()
+    expect(screen.getByText(W.now.ranInto("Work", "9:00 AM"))).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: W.now.yes }))
+    expect(screen.getByText(W.now.fromNow(label))).toBeTruthy()
+    const last = clockRecords().at(-1)
+    expect(last).toMatchObject({
+      kind: "mode",
+      body: { via: "dial", path: "car" },
     })
     expect(last?.body).not.toHaveProperty("until")
   })

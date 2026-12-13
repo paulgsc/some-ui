@@ -113,43 +113,76 @@ const NextLine = ({
   </p>
 )
 
+/**
+ * A question the hub puts to the owner, and its two answers: Clock's guess
+ * for now (C2206), or a saying run into a fact of another kind (#3900).
+ * Yes is left out where there is no task to keep.
+ */
+const Ask = ({
+  title,
+  line,
+  yes,
+  onAnswer,
+}: {
+  title: string
+  line: string
+  yes: string | null
+  onAnswer: (yes: boolean) => void
+}): JSX.Element => (
+  <>
+    {/* No glyph: the buttons need its room inside the ring. */}
+    <span className="line-clamp-1 text-lg leading-tight font-semibold">
+      {title}
+    </span>
+    <span className="text-muted-foreground text-xs">{line}</span>
+    <span className="mt-1 flex flex-wrap justify-center gap-1.5">
+      {yes !== null && (
+        <Button
+          size="sm"
+          className="h-11 rounded-full px-3"
+          onClick={() => onAnswer(true)}
+        >
+          {yes}
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-11 rounded-full px-3"
+        onClick={() => onAnswer(false)}
+      >
+        {W.changeGuess}
+      </Button>
+    </span>
+  </>
+)
+
 /** The hub: what is under way, how long so far, and against what. */
 const Hub = ({
   face,
-  onGuess,
+  onAnswer,
 }: {
   face: NowFace
-  onGuess: (yes: boolean) => void
+  onAnswer: (yes: boolean) => void
 }): JSX.Element => {
-  const { live, now, guess } = face
+  const { live, now, guess, doubt } = face
   if (live === null && guess !== null)
     return (
-      <>
-        {/* No glyph: the buttons need its room inside the ring. */}
-        <span className="line-clamp-1 text-lg leading-tight font-semibold">
-          {guess.label}
-        </span>
-        <span className="text-muted-foreground text-xs">
-          {W.guessed(timeOf(guess.from))}
-        </span>
-        <span className="mt-1 flex flex-wrap justify-center gap-1.5">
-          <Button
-            size="sm"
-            className="h-11 rounded-full px-3"
-            onClick={() => onGuess(true)}
-          >
-            {W.yesThat}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-11 rounded-full px-3"
-            onClick={() => onGuess(false)}
-          >
-            {W.changeGuess}
-          </Button>
-        </span>
-      </>
+      <Ask
+        title={guess.label}
+        line={W.guessed(timeOf(guess.from))}
+        yes={W.yesThat}
+        onAnswer={onAnswer}
+      />
+    )
+  if (live !== null && doubt !== null)
+    return (
+      <Ask
+        title={W.still(live.label)}
+        line={W.ranInto(doubt.fact, timeOf(doubt.since))}
+        yes={live.task === null ? null : W.yes}
+        onAnswer={onAnswer}
+      />
     )
   if (live === null)
     return (
@@ -213,13 +246,13 @@ const Hub = ({
 export const NowDial = ({
   face,
   onStep,
-  onGuess,
+  onAnswer,
 }: {
   face: NowFace
   /** A routine step's mark was tapped: tick it, on the dial's time face. */
   onStep: (task: Task) => void
-  /** Clock's guess for now was answered (C2206): yes, that; or something else. */
-  onGuess: (yes: boolean) => void
+  /** The hub's question was answered: Clock's guess (C2206), or a saying run into a fact (#3900); yes, or change. */
+  onAnswer: (yes: boolean) => void
 }): JSX.Element => {
   const { live, next, now, routine } = face
   const end = face.face.from + face.face.minutes
@@ -437,7 +470,7 @@ export const NowDial = ({
           )
         })}
         <div className="absolute top-1/2 left-1/2 flex w-[50%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 text-center">
-          <Hub face={face} onGuess={onGuess} />
+          <Hub face={face} onAnswer={onAnswer} />
         </div>
       </div>
       <NextLine next={next} now={now} />

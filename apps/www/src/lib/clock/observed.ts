@@ -157,6 +157,48 @@ export function vouchedUntil(c: CheckIn, world: World): Minute | null {
 }
 
 /**
+ * Whether the fact `cell` at `m` agrees with what `c` says: it is of its
+ * kind, or it is the drive to the shift, which vouches for work said on it
+ * (C2210). Any other fact, even one inside the shift, is another fact.
+ */
+export function agrees(
+  c: CheckIn,
+  m: Minute,
+  cell: Extract<Observed, { src: "fact" }>["cell"],
+  world: World
+): boolean {
+  if (cell.kind === c.kind) return true
+  return (
+    c.kind === "work" &&
+    cell.kind === "drive" &&
+    vouchedUntil({ ...c, from: m }, world) !== null
+  )
+}
+
+/**
+ * Where `c` first ran into a fact of another kind that began after it was
+ * said (the drive running into the shift), up to `until`; null when it ran
+ * into none. A fact is its run on the plan's grid (`factRun`), so the one
+ * under way when it was said, the owner's to see, never counts, while a
+ * later one of the same name does; nor does one that agrees with it
+ * (`agrees`) (#3900).
+ */
+export function disagreedAt(
+  c: CheckIn,
+  until: Minute,
+  world: World,
+  factAt: (m: Minute) => Observed
+): Minute | null {
+  for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m <= until; m += STEP) {
+    const o = factAt(m)
+    if (o.src !== "fact" || agrees(c, m, o.cell, world)) continue
+    const run = factRun(m, factAt)
+    if (run !== null && run.from > c.from) return run.from
+  }
+  return null
+}
+
+/**
  * Where a live check-in stops on its own: its cap, or, when a fact of its
  * own kind it was said in runs longer, that fact's end (C2210). A fact it
  * runs into never ends it, as a check-in during a fact overrides it (C1769)

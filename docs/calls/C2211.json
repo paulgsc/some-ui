@@ -1,0 +1,26 @@
+{
+  "id": "C2211",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/now-face.ts",
+    "apps/www/src/components/clock/now-face.tsx",
+    "apps/www/src/components/clock/now.tsx",
+    "apps/www/src/lib/clock/deck.ts",
+    "apps/www/src/lib/clock/observed.ts"
+  ],
+  "chose": "What was said and still runs, once it has run into a fact of another kind that began after it (the drive into the shift), is the owner's to confirm on the Now face: the hub asks Still Drive?, Yes keeping it again from now and Change opening the dial, the same question the guess on Now asks (C2206). Once it is behind now, a stuck card for it opens its hand where that fact began, the likeliest real end. A fact already under way when it was said never asks, nor one that agrees with it: of its own kind, or the drive to the shift for work said on it (C2210). A fact of another kind inside the shift, an appointment say, is another fact, and asked about. A fact is its run on the plan's grid, so a later fact of the same name is another one. Nothing said is ended for the owner.",
+  "options": [
+    "ask on the Now face while it runs, and open the deck's hand at the fact's start once it is past",
+    "a stuck card from the fact's start, while it still runs",
+    "leave it running to its cap, unasked"
+  ],
+  "gray": "Since what was said runs on over facts (C1769, C2132), a drive the owner forgot to end shows over the shift until its cap: nothing is overridden, but nothing asks. Where and when Clock asks is the owner's friction call, and the deck's rule keeps a stretch open at now on the Now face.",
+  "undo": "Drop doubtOf from nowFace and the doubt branch of the hub, and disagreedAt from stuckOf's end guess.",
+  "moves": "C2182",
+  "refs": [
+    "#3900",
+    "#3845",
+    "#3703"
+  ]
+}

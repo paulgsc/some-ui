@@ -49,7 +49,7 @@ import {
 } from "@/lib/clock/deck-shown"
 import { deckDue, settledOnOpen } from "@/lib/clock/deck-timing"
 import type { Known } from "@/lib/clock/fold"
-import { keepGuess } from "@/lib/clock/keeping"
+import { keepFromNow } from "@/lib/clock/keeping"
 import type { Task } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { ClockPolicy } from "@/lib/clock/policy"
@@ -246,19 +246,24 @@ export const NowView = ({
               setOpened(opened + 1)
               setDial(true)
             }}
-            onGuess={(yes) => {
-              const { guess } = face
-              if (guess === null) return
-              if (!yes) {
+            onAnswer={(yes) => {
+              // What the hub asks about: a saying run into a fact, or the guess.
+              const asked =
+                face.live !== null && face.doubt !== null
+                  ? face.live.task === null
+                    ? null
+                    : { task: face.live.task, label: face.live.label }
+                  : face.guess
+              if (!yes || asked === null) {
                 setTicking(undefined)
                 setOpened(opened + 1)
                 setDial(true)
                 return
               }
-              const kept = keepGuess(guess.task)
+              const kept = keepFromNow(asked.task)
               setSaid(
                 kept === "kept"
-                  ? W.guessKept(guess.label)
+                  ? W.fromNow(asked.label)
                   : CLOCK_WORDS.notKept(kept)
               )
             }}
