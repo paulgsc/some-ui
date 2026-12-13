@@ -48,6 +48,7 @@ export const RingFace = ({
   marked,
   homeNow,
   onTurn,
+  onPick,
   onHub,
   size = "full",
 }: {
@@ -57,6 +58,8 @@ export const RingFace = ({
   /** Home is sensed now: modes away from home are dimmed, and the hub refuses them. */
   homeNow: boolean
   onTurn: (mode: Mode) => void
+  /** A tap on a glyph (C2208); without it, a tap turns the ring to it. */
+  onPick?: (mode: Mode) => void
   onHub: () => void
 }): JSX.Element => {
   const { side: SIDE, ring: RING_R } = SIZE[size]
@@ -90,7 +93,7 @@ export const RingFace = ({
               key={mode}
               type="button"
               aria-pressed={mode === marked}
-              onClick={() => onTurn(mode)}
+              onClick={() => (onPick ?? onTurn)(mode)}
               className={cn(
                 "absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform",
                 mode === marked && "bg-accent scale-110",

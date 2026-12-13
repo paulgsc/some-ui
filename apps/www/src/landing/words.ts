@@ -79,6 +79,14 @@ export type LandingWords = {
   /** The mochi's button, which sends it a hug (C1187). */
   readonly hug: string
   readonly projectsTitle: string
+  readonly portfolio: {
+    readonly nav: string
+    readonly work: string
+    readonly investigations: string
+    readonly artifacts: string
+    readonly pause: string
+    readonly resume: string
+  }
   /** The projects the landing leads with, each a claim beside its picture (#3792). */
   readonly features: ReadonlyArray<FeatureWords>
   /** The show's heading, under the features: every project, a scene at a time. */
@@ -119,6 +127,14 @@ export const LANDING_WORDS: LandingWords = {
   photoAlt: "Paul Gathondu",
   hug: "Send Mochi a hug",
   projectsTitle: "What I built and use every day",
+  portfolio: {
+    nav: "Portfolio sections",
+    work: "Work",
+    investigations: "Investigations",
+    artifacts: "Artifacts",
+    pause: "Pause rotation",
+    resume: "Resume rotation",
+  },
   features: [
     {
       id: "server",

@@ -381,6 +381,11 @@ export const CLOCK_WORDS = {
     face: "What's happening now",
     nothing: "Not said",
     nothingHint: "Tap the place at the top to say what you're doing",
+    /** Clock's guess for now, with nothing said (C2206). */
+    guessed: (since: string): string => `Clock's guess, from ${since}`,
+    yesThat: "Yes, that",
+    changeGuess: "Change",
+    guessKept: (what: string): string => `${what}, from now`,
     since: (at: string): string => `since ${at}`,
     until: (at: string): string => `until ${at}`,
     usually: (minutes: number): string => `usually about ${length(minutes)}`,

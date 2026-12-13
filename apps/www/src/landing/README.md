@@ -2,8 +2,8 @@
 
 GitHub Pages serves a static CV at https://paulgsc.github.io/some-ui/ (PAGES, #3401;
 C1055). It is a landing, the résumé's pages, `/authorship` and a 404 page, with no app.
-The landing reads whole with no script. Its one script, `enhance.ts` (C1422), only
-enhances the show (below, "The show on a phone" and "Media").
+The landing reads whole with no script. Its one script, `enhance.ts` (C1422), adds
+the desktop workspace, the phone's deck, and in-place media.
 `render.ts` draws the landing at build time from the résumé's data and `words.ts`, and
 `apps/www/render-public-site.ts` writes the pages for `vite.config.ts`'s `publicSite` to
 fill.
@@ -30,6 +30,26 @@ a dashboard row), so they need no producer of their own.
 
 The show follows as the extra, under "Every project, a scene at a time". Experience
 follows the show, and "What I'm investigating" (the gaps, each a question) comes last.
+
+## The desktop workspace
+
+At 64rem wide and 38rem high, `portfolio.ts` enhances the same static articles into
+one viewport. Work, Experience and Investigations switch the stage; one accordion
+item is open at a time. The Rust service is first. The same work, walkthrough and
+investigation nodes go back in document order when the viewport no longer fits.
+Phones and no-script readers still have the existing document. The desktop stage
+does not run the show’s shared typewriter or cube clock.
+
+The readable copy is present immediately. The selection timer waits for media or
+a bounded fallback and allows a playing demo to finish within the dwell budget.
+Selecting an item or section stops rotation until Resume; keyboard focus inside
+the evidence and hidden tabs do not advance it. Reduced motion starts without
+rotation or autoplay. The visible Android demo uses the same controlled player as
+its Watch link, starts muted, and retains the still as its poster.
+
+A normal Pages publish checks the built lead stills and demo before replacing the
+public site. PR previews and the local build can still exercise the compact fallback.
+Optional walkthrough and investigation media are not publish blockers.
 
 ## The show
 

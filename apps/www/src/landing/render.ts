@@ -490,7 +490,7 @@ function flat(
           }${episode.scenes
             .map(
               (scene) => `
-          <div class="scene-flat" data-scene="${String(at++)}">
+          <div class="scene-flat" data-scene="${String(at++)}" data-portfolio-item="work">
             <div class="scene-copy">
               <p class="scene-of"><span class="kicker">${e(episode.kicker)}</span> ${e(episode.title)}</p>
               <h4>${e(scene.title)}</h4>${scene.narration
@@ -615,9 +615,9 @@ const feature = (
   const wide = (size ?? PLACEHOLDER).width > (size ?? PLACEHOLDER).height
   const actions = f.actions.map((a) => featureAction(a, media)).join("")
   return `
-        <article class="feature feature--${wide ? "wide" : "tall"}" data-feature="${f.id}">
+        <article class="feature feature--${wide ? "wide" : "tall"}" data-feature="${f.id}" data-portfolio-item="work">
           <figure class="feature-pic">
-            <div class="pic" style="${shape(size ?? PLACEHOLDER)}">${
+            <div class="pic${t === undefined ? " pic--missing" : ""}" style="${shape(size ?? PLACEHOLDER)}">${
               t === undefined
                 ? `
               <div class="title-card"><span>${e(f.picture.note)}</span></div>`
@@ -662,7 +662,7 @@ const gapCard = (g: GapWords, media: LandingMedia): string => {
   const t = themed(media, g.visual)
   const size = t === undefined ? undefined : leadOf(t).asset
   return `
-        <article class="card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}">
+        <article class="card" data-slot="still" data-asset="${e(g.visual)}" style="${shape(size ?? PLACEHOLDER)}" data-portfolio-item="investigations">
           <div class="pic">
             ${
               t !== undefined
@@ -802,6 +802,14 @@ export function renderLanding(
         </div>${picker === null ? "" : `\n        ${themePicker(picker, words, e)}`}
       </div>
     </header>
+    <div class="portfolio-bar" data-portfolio-bar hidden>
+      <nav aria-label="${e(words.portfolio.nav)}">
+        <button type="button" data-portfolio-section="work">${e(words.portfolio.work)}</button>
+        <button type="button" data-portfolio-section="experience">${e(words.experienceTitle)}</button>
+        <button type="button" data-portfolio-section="investigations">${e(words.portfolio.investigations)}</button>
+      </nav>
+      <button type="button" data-portfolio-rotate>${e(words.portfolio.pause)}</button>
+    </div>
     <main>
       <p class="lede">${e(words.lede)}</p>
       <h2 class="section-title">${e(words.projectsTitle)}</h2>
@@ -813,7 +821,7 @@ export function renderLanding(
       <h2 class="section-title">${e(words.showTitle)}</h2>`
       }
 ${show(episodes, media, words.rowSample)}
-      <div class="two">
+      <div class="two" data-portfolio-item="experience">
         <section aria-labelledby="h-exp">
           <h2 id="h-exp">${e(words.experienceTitle)}</h2>${jobs}
         </section>
@@ -828,5 +836,12 @@ ${show(episodes, media, words.rowSample)}
       <div class="grid gaps">${words.gaps.map((g) => gapCard(g, media)).join("")}
       </div>
       <footer>${e(words.footerKeeps)}</footer>
+      <div class="portfolio-workspace" data-portfolio-workspace hidden>
+        <aside class="portfolio-sidebar" aria-label="${e(words.portfolio.artifacts)}">
+          <p class="portfolio-heading">${e(words.portfolio.artifacts)}</p>
+          <div data-portfolio-items></div>
+        </aside>
+        <div class="portfolio-stage" data-portfolio-stage></div>
+      </div>
     </main>`
 }

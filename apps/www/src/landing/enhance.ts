@@ -31,6 +31,7 @@ import { createPager, offsetOf } from "@some-ui/shared"
 import type { DeckEvent, DeckState } from "./deck.ts"
 import { DECK_QUERY, restAt, step, viewOf } from "./deck.ts"
 import { drawPools } from "./pool-dom.ts"
+import { portfolio } from "./portfolio.ts"
 import { faceOn } from "./timeline.ts"
 import type { MediaVariant } from "./variants.ts"
 import { DEVICE_QUERY, variantNamed } from "./variants.ts"
@@ -418,44 +419,55 @@ function clips(): void {
 }
 
 /**
- * Each feature's demo, played in place of its still with explicit controls
- * (#3792, C1921): the link's own clip, the still as its poster. The clip is
- * not `.media`, so the show's clips() never pauses it.
+ * A feature shares one player between its explicit Play link and the
+ * desktop stage. Creating it in place preserves the still as its poster.
+ * The show's ambient clips never own this controlled player.
  */
+function playDemo(
+  button: HTMLAnchorElement,
+  mode: "manual" | "auto"
+): HTMLVideoElement | null {
+  const pic = button.closest(".feature")?.querySelector<HTMLElement>(".pic")
+  if (pic == null) return null
+  let video = pic.querySelector<HTMLVideoElement>("video.demo")
+  if (video === null) {
+    video = document.createElement("video")
+    video.className = "demo"
+    video.controls = true
+    video.muted = true
+    video.playsInline = true
+    video.preload = "metadata"
+    video.src = button.href
+    const label = button.dataset["label"]
+    if (label !== undefined) video.setAttribute("aria-label", label)
+    const dark = button.dataset["dark"]
+    if (dark !== undefined) {
+      video.dataset["light"] = button.href
+      video.dataset["dark"] = dark
+      if (shownVariant() === "dark") video.src = dark
+    }
+    const still = pic.querySelector<HTMLImageElement>("img.still")
+    if (still !== null) video.poster = still.currentSrc || still.src
+    pic.replaceChildren(video)
+  }
+  if (mode === "manual") {
+    video.currentTime = 0
+    video.focus({ preventScroll: true })
+  }
+  void video.play().catch(() => {
+    // Ignored: a blocked autoplay keeps the poster, native controls, and Play link.
+  })
+  return video
+}
+
 function demos(): void {
   for (const button of document.querySelectorAll<HTMLAnchorElement>(
     "a[data-demo]"
   )) {
-    const pic = button.closest(".feature")?.querySelector<HTMLElement>(".pic")
-    if (pic == null) continue
     button.addEventListener("click", (event) => {
-      event.preventDefault()
-      let video = pic.querySelector<HTMLVideoElement>("video.demo")
-      if (video === null) {
-        video = document.createElement("video")
-        video.className = "demo"
-        video.controls = true
-        video.playsInline = true
-        video.preload = "auto"
-        video.src = button.href
-        const label = button.dataset["label"]
-        if (label !== undefined) video.setAttribute("aria-label", label)
-        const dark = button.dataset["dark"]
-        if (dark !== undefined) {
-          video.dataset["light"] = button.href
-          video.dataset["dark"] = dark
-          if (shownVariant() === "dark") video.src = dark
-        }
-        const still = pic.querySelector<HTMLImageElement>("img.still")
-        if (still !== null) video.poster = still.currentSrc || still.src
-        pic.replaceChildren(video)
-      }
-      video.currentTime = 0
-      video.focus({ preventScroll: true })
-      video.play().catch(() => {
-        // Ignored: a clip the browser won't start still shows its
-        // controls, where the reader presses play themselves.
-      })
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return
+      if (playDemo(button, "manual") !== null) event.preventDefault()
     })
   }
 }
@@ -498,4 +510,5 @@ for (const radio of document.querySelectorAll<HTMLInputElement>(
   radio.addEventListener("change", followTheme)
 clips()
 demos()
+portfolio(playDemo)
 deck()
