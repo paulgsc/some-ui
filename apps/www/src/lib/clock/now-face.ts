@@ -6,6 +6,10 @@
  * (`blocksOf`) that is something else, and the usual length is learned from
  * what was said and recorded (`policy.usual`).
  *
+ * With nothing under way, the face shows what today's kept plan guesses for
+ * now, Clock's guess or a planned practice, for the owner to confirm with one
+ * tap, kept from now (C2206).
+ *
  * An overrun says what it costs (`costOf`, C2202): the planned slot today
  * it pushes back, or the week it squeezes; with no cost, it stays calm
  * (C2176). It says why and offers nothing. Pure: the day's view and whether
@@ -35,8 +39,9 @@ import {
   observed,
   saidUntil,
 } from "@/lib/clock/observed"
-import type { CheckIn, Minute, StepMark } from "@/lib/clock/types"
-import { DAY, STEP } from "@/lib/clock/types"
+import { sessionsOn } from "@/lib/clock/reckon"
+import type { Cell, CheckIn, Minute, StepMark } from "@/lib/clock/types"
+import { covers, DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -108,6 +113,18 @@ export type NowFace = {
   readonly routine: Run | null
   /** The stretch the ring shows, clockwise from the top. */
   readonly face: { readonly from: Minute; readonly minutes: number }
+  /** With nothing under way: what today's plan guesses for now, the owner's to confirm (C2206). */
+  readonly guess: Guess | null
+}
+
+/** What the plan guesses for now (C2206): a guess or a planned practice, and since when it is planned. */
+type Guess = {
+  readonly task: Task
+  readonly label: string
+  readonly from: Minute
+  /** Where its run of the plan ends: what comes next is what comes after. */
+  readonly until: Minute
+  readonly source: "guess" | "planned"
 }
 
 /** How far past what the ring must hold it reaches, so the hand never sits on its end. */
@@ -546,14 +563,92 @@ function costed(live: Live | null, view: DayView): Live | null {
 }
 
 /** Today's Now face. `view` is today's; `homeNow`, whether home is sensed now. */
+/** Whether two cells of a plan are the same guess or the same practice planned. */
+const sameCell = (a: Cell, b: Cell): boolean =>
+  a !== null &&
+  b !== null &&
+  a.k === b.k &&
+  (a.k === "planned"
+    ? b.k === "planned" && a.practice === b.practice
+    : a.k === "guess" && b.k === "guess" && a.label === b.label)
+
+/**
+ * What today's plan has for now, when nothing is under way (C2206): a guess
+ * of Clock's or a planned practice, with the task it is, from where its run
+ * of the plan starts. A skipped hour, a cell with no task, and free time are
+ * no guess.
+ */
+function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
+  const { world } = view
+  const cells = view.shown ?? []
+  const start = view.day * DAY
+  const i = Math.floor((world.now - start) / STEP)
+  const cell = cells[i] ?? null
+  if (cell === null || (cell.k !== "guess" && cell.k !== "planned")) return null
+  const task = taskOfCell(cell)
+  if (task === null) return null
+  const skipped = (m: Minute): boolean =>
+    cell.k === "planned" &&
+    world.happened.skips.some(
+      (k) =>
+        k.practice === cell.practice &&
+        covers({ from: k.hour, until: k.hour + 60 }, m)
+    )
+  if (skipped(world.now)) return null
+  // A practice done today is not asked about again.
+  if (
+    cell.k === "planned" &&
+    sessionsOn(view.day, world, factAt).some(
+      (x) => x.practice === cell.practice
+    )
+  )
+    return null
+  // Back to where its run starts, stopping at what was said, recorded or
+  // skipped: the guess is only for the time nothing answers.
+  let first = i
+  while (first > 0) {
+    const m = start + (first - 1) * STEP
+    if (!sameCell(cells[first - 1] ?? null, cell) || skipped(m)) break
+    if (observed(m, world, factAt)?.src !== "none") break
+    first--
+  }
+  // A span said or recorded that ends between two of the plan's steps is missed by
+  // the walk: the guess starts after the last one to end before now.
+  const ended = [
+    // A check-in said live ends where the timeline ends it (its cap, say).
+    ...world.happened.checkIns.map((c) => checkInEnd(c, world, factAt)),
+    ...world.happened.recorded.map((r) => r.from + r.minutes),
+  ].filter((m) => m <= world.now)
+  const from = Math.max(start + first * STEP, ...ended)
+  let last = i + 1
+  while (last < cells.length && sameCell(cells[last] ?? null, cell)) last++
+  return {
+    task,
+    label:
+      cell.k === "guess" ? cell.label : CLOCK_WORDS.practice(cell.practice),
+    from,
+    until: start + last * STEP,
+    source: cell.k,
+  }
+}
+
 export function nowFace(view: DayView, homeNow: boolean): NowFace {
   const { world } = view
   const factAt = liveFacts(world)
   const live = costed(liveOf(world, factAt), view)
   const routine = live === null ? null : runOf(live, world, factAt)
+  const guess = live === null ? guessOf(view, factAt) : null
+  // With a guess for now, what comes next is what comes after its run.
+  const blocks = blocksOf(view)
   const next =
     (routine === null ? null : nextInRun(routine)) ??
-    nextOf(blocksOf(view), live, world.now)
+    (guess === null
+      ? nextOf(blocks, live, world.now)
+      : nextOf(
+          blocks.filter((b) => b.from >= guess.until),
+          null,
+          world.now
+        ))
   const place =
     live?.task != null ? placeOf(live.task) : homeNow ? "home" : null
   return {
@@ -563,5 +658,6 @@ export function nowFace(view: DayView, homeNow: boolean): NowFace {
     next,
     routine,
     face: faceOf(live, next, routine, world.now),
+    guess,
   }
 }

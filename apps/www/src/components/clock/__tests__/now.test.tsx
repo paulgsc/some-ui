@@ -488,3 +488,41 @@ describe("LT2: opening Clock shows the face, never the deck, though its moment h
     visibility.mockRestore()
   })
 })
+
+describe("CLG2: Clock's guess for now is confirmed with one tap, kept from now (C2206)", () => {
+  it("keeps the guessed task as dialled from this minute, and says so", () => {
+    const day = 1045
+    const kept = freeze(day, fold([]).facts, CLOCK_POLICY, day * DAY + 6 * 60)
+    const slot = slotsOf(kept.cells, day).at(0)
+    if (slot === undefined) throw new Error("the plan has practice")
+    render(
+      <ThemeProvider>
+        <NowView
+          now={slot.from + 10}
+          known={fold([
+            planRecord(kept, CLOCK_POLICY, {
+              id: "p1",
+              at: "2026-12-11T06:00:00.000Z",
+              now: day * DAY + 6 * 60,
+            }),
+          ])}
+          policy={CLOCK_POLICY}
+          homeNow
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    const label = W.practice(slot.practice)
+    fireEvent.click(screen.getByRole("button", { name: W.now.yesThat }))
+    expect(screen.getByText(W.now.guessKept(label))).toBeTruthy()
+    const last = clockRecords().at(-1)
+    expect(last).toMatchObject({
+      kind: "mode",
+      body: { via: "dial", path: `home/study/${slot.practice}` },
+    })
+    expect(last?.body).not.toHaveProperty("until")
+  })
+})
