@@ -586,9 +586,12 @@ describe("the arrival notice", () => {
     expect(gone.getSnapshot().notice.offered).toBe(false)
     expect(gone.getSnapshot().state.home.notice.kinds.reply.wanted).toBe(false)
 
+    // Android's one permission serves both: a no turns off each kind home
+    // holds no token for, not only the one asked for.
     const refused = createJobsRuntime(
       ports({ notice: asking({ kind: "not-allowed" }).port })
     )
+    refused.wantNotice("run", true)
     refused.wantNotice("reply", true)
     await settle()
     expect(refused.getSnapshot().notice.why).toEqual({
@@ -598,6 +601,7 @@ describe("the arrival notice", () => {
     expect(refused.getSnapshot().state.home.notice.kinds.reply.wanted).toBe(
       false
     )
+    expect(refused.getSnapshot().state.home.notice.kinds.run.wanted).toBe(false)
   })
 
   it("asks again on start while it is on, for a token that changed", async () => {
@@ -649,5 +653,36 @@ describe("the arrival notice", () => {
     answer({ kind: "token", token: "late" })
     await settle()
     expect(runtime.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
+  })
+
+  it("turned off while its ask waits, lets the ask go and asks quietly for a kind still on", async () => {
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("run", true)
+    runtime.wantNotice("reply", true)
+    runtime.wantNotice("reply", false)
+    expect(runtime.getSnapshot().notice.asking).toBeNull()
+    expect(answers).toHaveLength(3)
+    // The reply's ask fails late: nothing is said under its switch.
+    answers[1]?.({ kind: "failed" })
+    answers[2]?.({ kind: "token", token: "t1" })
+    await settle()
+    expect(runtime.getSnapshot().notice.why).toBeNull()
+    expect(runtime.getSnapshot().state.home.notice).toEqual({
+      token: "t1",
+      kinds: {
+        run: { wanted: true, filed: null, unoffered: false },
+        reply: { wanted: false, filed: null, unoffered: false },
+      },
+    })
   })
 })

@@ -43,7 +43,7 @@ import type {
 } from "./model"
 import { EMPTY, step } from "./model"
 import type { NoticeKind } from "./notice"
-import { NOTICE_KINDS, noticeTaken } from "./notice"
+import { NOTICE_KINDS } from "./notice"
 import { readOn } from "./standing"
 import { openStored, THIS_BUILD, writeStored } from "./stored"
 
@@ -327,7 +327,19 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         }
         break
       }
-      case "not-allowed":
+      case "not-allowed": {
+        // Android's one permission serves every kind: each kind home holds
+        // no token for is turned off with the one asked for.
+        if (kind !== null) {
+          notice = { ...notice, why: { kind, reason: asked.kind } }
+          for (const each of NOTICE_KINDS) {
+            if (each === kind || state.home.notice.kinds[each].filed === null) {
+              commit({ type: "notice-wanted", kind: each, wanted: false }, true)
+            }
+          }
+        }
+        break
+      }
       case "failed": {
         if (kind !== null) {
           notice = { ...notice, why: { kind, reason: asked.kind } }
@@ -460,27 +472,32 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       fileRefused(name): void {
         commit({ type: "file-refused", name })
       },
-      noticeTaken(filing): void {
-        commit(noticeTaken(filing), true)
-      },
-      noticeUnoffered(kind): void {
-        commit({ type: "notice-unoffered", kind }, true)
-      },
-      noticeRefused(): void {
-        commit({ type: "notice-token", token: null }, true)
+      noticed(action): void {
+        commit(action, true)
       },
     },
     wantNotice(kind, on): void {
       if (!commit({ type: "notice-wanted", kind, wanted: on }) && !on) return
       if (!on) {
-        // With no kind left on, a token still on its way is not kept.
-        if (!anyWanted()) asks += 1
+        // An ask for this kind, or any with no kind left on, is let go: its
+        // answer, a token or a failure, is not kept or said.
+        const asking = notice.asking === kind
+        if (asking || !anyWanted()) asks += 1
         notice = {
           ...notice,
-          asking: notice.asking === kind ? null : notice.asking,
+          asking: asking ? null : notice.asking,
           why: notice.why?.kind === kind ? null : notice.why,
         }
         publish()
+        // A kind still on that waits on a token is asked for quietly.
+        if (
+          asking &&
+          anyWanted() &&
+          state.home.notice.token === null &&
+          ports.notice !== undefined
+        ) {
+          void askForToken(ports.notice, null)
+        }
         return
       }
       if (ports.notice !== undefined) void askForToken(ports.notice, kind)

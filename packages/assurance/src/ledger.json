@@ -5758,7 +5758,7 @@
     {
       "store": "server:jobs_notice_sent",
       "class": "telemetry",
-      "growth": "Per run record or owed mail reply home noticed, closed or lost: one tiny row (kind run|reply, name, said including reply, device count); append-only.",
+      "growth": "Per run record home noticed, and per owed mail reply home noticed, closed or lost (several replies in one pass are several rows behind the phone's one notice): one tiny row each (kind run|reply, name, said including reply, device count); append-only.",
       "family": "morning-run"
     },
     {
@@ -7607,7 +7607,7 @@
     {
       "id": "jobs-notice",
       "name": "Home tells the phone the morning run is in, or a reply waits",
-      "why": "After each mailbox pass home looks at the Jobs run records it holds from the last 12 hours that it has not told of, and tells each phone that asked, through Firebase Cloud Messaging, once per record, in fixed words (RUN4, server#470). A re-run after the picks are in is recorded and told to nobody. The same pass tells each phone that asked for it, once per pass whatever the number and in fixed words, that a mail reply home took into the record waits on the owner (#3789); turning it on sends no backlog.",
+      "why": "After each mailbox pass home looks at the Jobs run records it holds from the last 12 hours that it has not told of, and tells each phone that asked, through Firebase Cloud Messaging, once per record, in fixed words (RUN4, server#470). A re-run after the picks are in is recorded and told to nobody. The same pass tells each phone that asked for it that a mail reply home took into the record waits on the owner (#3789): one notice per phone per pass, in fixed words, however many replies the pass noticed, while jobs_notice_sent keeps a row for each reply; turning it on sends no backlog.",
       "serves": ["morning-run"],
       "witnesses": ["RR3"],
       "segments": [

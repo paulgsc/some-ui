@@ -5,19 +5,31 @@
  */
 import { describe, expect, it } from "vitest"
 
-import type { NoticeKind, NoticeState } from "@/lib/jobs/notice"
+import type {
+  NoticeAnswered,
+  NoticeFiling,
+  NoticeKind,
+  NoticeState,
+} from "@/lib/jobs/notice"
 import {
   NO_NOTICE,
   NOTICE_KINDS,
+  noticeAfter,
   noticeBody,
   noticeFiling,
-  noticeTaken,
   stepNotice,
 } from "@/lib/jobs/notice"
 
 const tokens = [null, "a", "b"] as const
 const kindStates = [false, true].flatMap((wanted) =>
-  tokens.map((filed) => ({ wanted, filed, unoffered: false }))
+  tokens.flatMap((filed) =>
+    // Home said it doesn't offer a kind only of one it holds none of.
+    (filed === null ? [false, true] : [false]).map((unoffered) => ({
+      wanted,
+      filed,
+      unoffered,
+    }))
+  )
 )
 const every: Array<NoticeState> = tokens.flatMap((token) =>
   kindStates.flatMap((run) =>
@@ -29,11 +41,14 @@ const every: Array<NoticeState> = tokens.flatMap((token) =>
 const settled = (n: NoticeState, kind: NoticeKind): string | null =>
   n.kinds[kind].wanted ? n.token : null
 
-/** Home's answer to `filing`, as the record takes it. */
+/** Home having done what `filing` asked, as the record takes it. */
 const answered = (
   n: NoticeState,
-  filing: NonNullable<ReturnType<typeof noticeFiling>>
-): NoticeState => stepNotice(n, noticeTaken(filing))
+  filing: NonNullable<NoticeFiling>
+): NoticeState => {
+  const after = noticeAfter(filing, "done")
+  return after.kind === "took" ? stepNotice(n, after.action) : n
+}
 
 describe("what home is owed", () => {
   it.each(every)("for %o, one step toward what is wanted", (n) => {
@@ -140,6 +155,28 @@ describe("what home is owed", () => {
     })
   })
 
+  it("asks afresh of a kind home didn't offer once it is turned off and on again", () => {
+    const lacking: NoticeState = {
+      token: "a",
+      kinds: {
+        ...NO_NOTICE.kinds,
+        reply: { wanted: true, filed: null, unoffered: true },
+      },
+    }
+    const off = stepNotice(lacking, {
+      type: "notice-wanted",
+      kind: "reply",
+      wanted: false,
+    })
+    expect(off.kinds.reply).toEqual({
+      wanted: false,
+      filed: null,
+      unoffered: false,
+    })
+    // Nothing is owed home for it: home never held it.
+    expect(noticeFiling(off)).toBeNull()
+  })
+
   it("changes nothing that is already so", () => {
     for (const kind of NOTICE_KINDS) {
       expect(
@@ -190,5 +227,67 @@ describe("what a filing tells home", () => {
       token: "a",
       kind: null,
     })
+  })
+})
+
+describe("what home's answer comes to", () => {
+  const filings: ReadonlyArray<NonNullable<NoticeFiling>> = [
+    { method: "PUT", token: "a", kind: "run" },
+    { method: "PUT", token: "a", kind: "reply" },
+    { method: "DELETE", token: "a", kind: "run" },
+    { method: "DELETE", token: "a", kind: "reply" },
+    { method: "DELETE", token: "a", kind: null },
+  ]
+  const answers: ReadonlyArray<NoticeAnswered> = ["done", "refused", "absent"]
+
+  it.each(
+    filings.flatMap((filing) =>
+      answers.map((answer) => [filing, answer] as const)
+    )
+  )("%o answered %s", (filing, answer) => {
+    const after = noticeAfter(filing, answer)
+    if (answer === "absent") {
+      expect(after).toEqual({ kind: "absent" })
+      return
+    }
+    if (answer === "done") {
+      expect(after).toMatchObject({
+        kind: "took",
+        passed: null,
+        refused: false,
+      })
+      return
+    }
+    const body: unknown = JSON.parse(noticeBody(filing))
+    const named = typeof body === "object" && body !== null && "kind" in body
+    if (named && filing.method === "DELETE") {
+      // A home from before the kinds holds at most the run's notice under
+      // the token: taking back every kind stops it, never a record of one.
+      expect(after).toEqual({
+        kind: "again",
+        filing: { method: "DELETE", token: "a", kind: null },
+      })
+    } else if (named) {
+      expect(after).toEqual({
+        kind: "took",
+        action: { type: "notice-unoffered", kind: filing.kind },
+        passed: filing.kind,
+        refused: false,
+      })
+    } else if (filing.method === "PUT") {
+      expect(after).toEqual({
+        kind: "took",
+        action: { type: "notice-token", token: null },
+        passed: null,
+        refused: true,
+      })
+    } else {
+      expect(after).toEqual({
+        kind: "took",
+        action: { type: "notice-withdrawn", token: "a" },
+        passed: null,
+        refused: false,
+      })
+    }
   })
 })

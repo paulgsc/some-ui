@@ -85,6 +85,17 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
     words.noticeSaid(kind, on("t"), IDLE),
     words.noticeSaid(kind, on(null), IDLE),
     words.noticeSaid(kind, on(null, true), IDLE),
+    words.noticeSaid(
+      kind,
+      {
+        token: "t",
+        kinds: {
+          ...NO_NOTICE.kinds,
+          [kind]: { wanted: false, filed: null, unoffered: true },
+        },
+      },
+      IDLE
+    ),
     words.noticeSaid(kind, OFF, { asking: kind, why: null }),
     words.noticeSaid(kind, OFF, {
       asking: null,

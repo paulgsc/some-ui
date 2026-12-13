@@ -14,7 +14,9 @@
     "one switch that turns both notices on and off together",
     "a switch per kind, with an old home's refusal of the kind said as a failure, as a refused token is"
   ],
-  "gray": "The owner sees it in Settings: two switches where one stood, and what the reply's switch says while home's server is older than the phone. One switch would be fewer controls but would force the run's notice on anyone who wants only replies; saying the refusal as a failure would be truer to the answer's letter but tells the owner something broke when home only lacks the feature.",
-  "undo": "Fold NOTICE_KINDS back to the run alone in lib/jobs/notice.ts (the record's notice back to wanted, token, filed), drop the reply's words and switch, and treat every 422 from /jobs/notice as a refused token in lib/jobs/home.ts.",
-  "refs": ["#3789"]
+  "gray": "The owner sees it in Settings: two switches where one stood, and what the reply's switch says while home's server is older than the phone. One switch would be fewer controls but would force the run's notice on anyone who wants only replies; saying the refusal as a failure would be truer to the answer's letter but tells the owner something broke when home only lacks the feature. A home cannot always tell the phone which of two things a refused reply notice means: a home from before the kinds refuses the unknown field as a token it won't take (its answer names the token), and so would a newer home refusing the token itself; only a newer home that doesn't know the kind names the kind. So when the reply's notice alone is on, a token home won't take reads as 'not offered yet', asked again each time, never reported; accepted, since the push service's tokens are the printable text home checks for and the run's notice, filed without a kind, still reports a refused token.",
+  "undo": "Fold NOTICE_KINDS back to the run alone in lib/jobs/notice.ts (the record's notice back to wanted, token, filed), drop the reply's words and switch, and treat every 422 from /jobs/notice as a refused token in lib/jobs/home.ts. A refused taking back that names its kind is then also recorded as taken, not sent again as every kind.",
+  "refs": [
+    "#3789"
+  ]
 }

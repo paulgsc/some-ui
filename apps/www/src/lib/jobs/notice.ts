@@ -72,7 +72,12 @@ function withKind(
 export function stepNotice(n: NoticeState, a: NoticeAction): NoticeState {
   switch (a.type) {
     case "notice-wanted": {
-      return withKind(n, a.kind, { ...n.kinds[a.kind], wanted: a.wanted })
+      // Turned off or on again, what home said of the kind before is asked
+      // afresh.
+      const was = n.kinds[a.kind]
+      return was.wanted === a.wanted
+        ? n
+        : withKind(n, a.kind, { ...was, wanted: a.wanted, unoffered: false })
     }
     case "notice-token": {
       return n.token === a.token ? n : { ...n, token: a.token }
@@ -164,18 +169,6 @@ export function noticeFiling(
   return null
 }
 
-/** What the record takes from home having done what `filing` asked. */
-export function noticeTaken(filing: NonNullable<NoticeFiling>): NoticeAction {
-  if (filing.kind === null) {
-    return { type: "notice-withdrawn", token: filing.token }
-  }
-  return {
-    type: "notice-filed",
-    kind: filing.kind,
-    token: filing.method === "PUT" ? filing.token : null,
-  }
-}
-
 /**
  * The kind a filing names to home, or none. The run's notice goes without
  * one, home's default, so a home from before the kinds still takes it.
@@ -192,4 +185,67 @@ export function noticeBody(filing: NonNullable<NoticeFiling>): string {
   return JSON.stringify(
     kind === null ? { token: filing.token } : { token: filing.token, kind }
   )
+}
+
+/** What home answered a filing: it did it, `422`, or `404`. */
+export type NoticeAnswered = "done" | "refused" | "absent"
+
+/** What a filing's answer comes to, for the exchange and the record. */
+export type NoticeAfter =
+  /** A home from before the notice: nothing more this exchange. */
+  | { readonly kind: "absent" }
+  /** Send `filing` in its place, before anything else owed. */
+  | { readonly kind: "again"; readonly filing: NonNullable<NoticeFiling> }
+  | {
+      readonly kind: "took"
+      /** What the record takes. */
+      readonly action: NoticeAction
+      /** A kind home doesn't offer yet, not asked again this exchange. */
+      readonly passed: NoticeKind | null
+      /** Home won't take the token itself: worth reporting. */
+      readonly refused: boolean
+    }
+
+const took = (
+  action: NoticeAction,
+  passed: NoticeKind | null = null,
+  refused = false
+): NoticeAfter => ({ kind: "took", action, passed, refused })
+
+/**
+ * What home's answer to `filing` comes to. A `422` to a filing that names
+ * its kind is a home from before the kinds (which reads the kind as a field
+ * it doesn't know, and says the token is not one), or a kind a newer home
+ * doesn't know: a `PUT` is not offered yet; a `DELETE` is sent again as
+ * every kind, since such a home holds at most the run's notice under the
+ * token, so it does stop. A `422` to one that names none is a token home
+ * won't take.
+ */
+export function noticeAfter(
+  filing: NonNullable<NoticeFiling>,
+  answered: NoticeAnswered
+): NoticeAfter {
+  if (answered === "absent") return { kind: "absent" }
+  if (answered === "refused") {
+    const named = namedKind(filing)
+    if (named !== null) {
+      return filing.method === "PUT"
+        ? took({ type: "notice-unoffered", kind: named }, named)
+        : {
+            kind: "again",
+            filing: { method: "DELETE", token: filing.token, kind: null },
+          }
+    }
+    if (filing.method === "PUT") {
+      return took({ type: "notice-token", token: null }, null, true)
+    }
+  }
+  if (filing.kind === null) {
+    return took({ type: "notice-withdrawn", token: filing.token })
+  }
+  return took({
+    type: "notice-filed",
+    kind: filing.kind,
+    token: filing.method === "PUT" ? filing.token : null,
+  })
 }
