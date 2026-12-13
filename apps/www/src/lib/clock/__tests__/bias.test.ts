@@ -605,6 +605,32 @@ describe("CLB1: winding down is measured by when the owner said something else",
     }
   )
 
+  it("leisure said afterwards over an errand is the owner's account of it, and measured", () => {
+    const wind = said({
+      from: at(TUE, 17, 30),
+      until: at(TUE, 20),
+      kind: "leisure",
+    })
+    const next = said({ from: at(TUE, 20), kind: "other" })
+    const k = {
+      ...known([wind, next]),
+      facts: facts({
+        events: [
+          {
+            id: "e1",
+            kind: "errand" as const,
+            note: "",
+            from: at(TUE, 19),
+            until: at(TUE, 19, 30),
+          },
+        ],
+      }),
+    }
+    expect(on(k, TUE, "windDownMinutes")).toEqual([
+      expect.objectContaining({ bias: 90 }),
+    ])
+  })
+
   it("something else said as an errand begins still ends the wind-down", () => {
     const wind = said({ from: at(TUE, 17, 35), kind: "leisure" })
     const next = said({ from: at(TUE, 19), kind: "other" })

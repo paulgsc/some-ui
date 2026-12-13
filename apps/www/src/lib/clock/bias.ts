@@ -531,9 +531,10 @@ function windDownEnd(
   for (const s of all.slice(first)) {
     give(s.by)
     if (s.wind === "else") return { end: s.m, by }
-    // A wind-down a fact cuts into (an event, a game) is not its own length:
-    // what was said runs on over the fact (C1769), but is not measured.
-    if (factAt(s.m).src === "fact") return null
+    // A wind-down said live that runs into a fact (an event, a game) is not
+    // its own length: it runs on over the fact (C1769), but is not measured.
+    // A span said afterwards over the fact is the owner's own account of it.
+    if (s.by?.until === undefined && factAt(s.m).src === "fact") return null
     if (s.wind === "wind") continue
     return null
   }
