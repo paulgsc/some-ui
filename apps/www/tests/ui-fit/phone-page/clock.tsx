@@ -15,7 +15,8 @@
  * half an hour, twenty minutes before the day's first planned practice, so
  * the pill says which practice it pushes back.
  */
-import type { JSX } from "react"
+import type { ComponentProps, JSX } from "react"
+import { useState } from "react"
 
 import { slotsOf } from "@/lib/clock/cost"
 import { modeRecord, planRecord } from "@/lib/clock/day"
@@ -86,9 +87,17 @@ const STUCK = fold([
 ])
 const noop = (): void => undefined
 
+/** Today with the dial held here, as the route holds it in its history (C2209). */
+const Here = (
+  props: Omit<ComponentProps<typeof NowView>, "dialing" | "onDialing">
+): JSX.Element => {
+  const [dialing, setDialing] = useState(false)
+  return <NowView {...props} dialing={dialing} onDialing={setDialing} />
+}
+
 /** Today over the dial's evening: its spec opens the dial in place, from the header's place (C2209). */
 const Dial = (): JSX.Element => (
-  <NowView
+  <Here
     now={NOW}
     known={KNOWN}
     policy={CLOCK_POLICY}
@@ -102,7 +111,7 @@ const Dial = (): JSX.Element => (
 
 /** Today's Now face. */
 const Now = (): JSX.Element => (
-  <NowView
+  <Here
     now={NOW}
     known={CLEANING}
     policy={CLOCK_POLICY}
@@ -136,7 +145,7 @@ const BEDTIME = fold(
 
 /** A routine on the Now face: its steps on the ring, the one under way against its target. */
 const Routine = (): JSX.Element => (
-  <NowView
+  <Here
     now={NOW}
     known={BEDTIME}
     policy={CLOCK_POLICY}
@@ -150,7 +159,7 @@ const Routine = (): JSX.Element => (
 
 /** The gap deck over the face, its moment come: the evening's gap before the cleaning, and the day's before it. */
 const Deck = (): JSX.Element => (
-  <NowView
+  <Here
     now={NOW}
     known={STUCK}
     policy={CLOCK_POLICY}
@@ -196,7 +205,7 @@ const COSTLY = fold(
 
 /** An overrun before planned practice: the pill says which practice it pushes back. */
 const Costly = (): JSX.Element => (
-  <NowView
+  <Here
     now={COSTLY_NOW}
     known={COSTLY}
     policy={CLOCK_POLICY}
@@ -210,7 +219,7 @@ const Costly = (): JSX.Element => (
 
 /** Nothing said, ten minutes into the day's first planned practice: the face shows Clock's guess to confirm (C2206). */
 const Guess = (): JSX.Element => (
-  <NowView
+  <Here
     now={FIRST + 10}
     known={fold([
       planRecord(PLAN, CLOCK_POLICY, {

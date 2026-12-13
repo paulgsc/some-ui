@@ -94,6 +94,13 @@ const Icon = ({
 type Leave = {
   onTimesheet: () => void
   onLearned: () => void
+  /**
+   * Whether the face is the dial now. The dial is an entry in the page's
+   * history (C2209), so the phone's back leaves it for the face, as `‹ Now`
+   * does.
+   */
+  dialing: boolean
+  onDialing: (open: boolean) => void
 }
 
 /** The Now face over what Clock knows at `now`: what the screen draws, and what the ui-fit fixture mounts. */
@@ -106,6 +113,8 @@ export const NowView = ({
   onDeckShown,
   onTimesheet,
   onLearned,
+  dialing: dial,
+  onDialing: setDial,
 }: Leave & {
   now: Minute
   known: Known
@@ -135,7 +144,6 @@ export const NowView = ({
   useEffect(() => {
     if (nothing) spend()
   }, [nothing])
-  const [dial, setDial] = useState(false)
   /** The routine step the dial opens on, when a step's mark was tapped. */
   const [ticking, setTicking] = useState<Task | undefined>(undefined)
   // Each opening starts the dial at the places again.
@@ -156,17 +164,13 @@ export const NowView = ({
       >
         <header className="flex items-center gap-2">
           {dial ? (
-            <>
-              <Button
-                variant="outline"
-                className="h-11 shrink-0 rounded-full"
-                onClick={() => setDial(false)}
-              >
-                ‹ {W.back}
-              </Button>
-              {/* The dial names itself in its region; the header holds the way back. */}
-              <h2 className="sr-only">{CLOCK_WORDS.dial.title}</h2>
-            </>
+            <Button
+              variant="outline"
+              className="h-11 shrink-0 rounded-full"
+              onClick={() => setDial(false)}
+            >
+              ‹ {W.back}
+            </Button>
           ) : (
             <button
               type="button"
