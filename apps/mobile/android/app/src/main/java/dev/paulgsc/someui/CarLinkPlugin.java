@@ -2,6 +2,7 @@ package dev.paulgsc.someui;
 
 import android.Manifest;
 import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
@@ -41,13 +42,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   CarLinkReceiver; choosing none disables it and drops the queue and what
  *   it knew, so nothing is heard or stored. The app reads the queue first.
  *   Choosing the same device again changes nothing.
- * - read: the edges queued since the last drain, and since when the chosen
- *   device is connected now, or null. Whether it is connected is asked of
- *   the phone's audio and call profiles each time; since when is the
- *   connect the receiver noted in this boot, or now for a device chosen
- *   while already connected.
- * - drained: drops the edges at or before `through`, once the app kept them.
- * - "edge": sent while the app runs, whenever the receiver queues one.
+ * - read: the stretches ended since the last drain, and since when the
+ *   one under way is open, or null. One opened before the phone restarted
+ *   is dropped. For an audio device, its audio and call profiles are asked
+ *   whether it is connected now: not connected (past a grace for them to
+ *   come up) ends what is open unheard, connected opens one now.
+ * - drained: drops the stretches ended at or before `through`, once the
+ *   app kept them.
+ * - "edge": sent while the app runs, whenever the receiver changes one.
  */
 @CapacitorPlugin(
     name = "CarLink",
@@ -58,13 +60,20 @@ public class CarLinkPlugin extends Plugin {
     static final String NEARBY = "nearby";
     static final String KEY_CHOSEN = "chosen";
     static final String KEY_NAME = "name";
-    static final String KEY_QUEUE = "queue";
-    static final String KEY_SINCE = "since";
-    static final String KEY_SINCE_BOOT = "sinceBoot";
+    static final String KEY_OPEN = "open";
+    static final String KEY_OPEN_BOOT = "openBoot";
+    static final String KEY_ENDED = "ended";
+    /** Bumped by every write of the stretches, so a look can tell one landed meanwhile. */
+    static final String KEY_VERSION = "version";
     /** Every write of the queue holds this: the receiver's and the drain's. */
     static final Object LOCK = new Object();
     /** How long the audio and call profiles get to answer whether the device is connected. */
     private static final long PROFILE_WAIT_MS = 2_000;
+    /**
+     * How long after a connect the profiles may still say it isn't: they come
+     * up a few seconds after the connection itself.
+     */
+    private static final long PROFILE_GRACE_MS = 2 * 60_000;
 
     private static volatile WeakReference<CarLinkPlugin> running = new WeakReference<>(null);
 
@@ -77,7 +86,26 @@ public class CarLinkPlugin extends Plugin {
         return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
     }
 
-    /** The receiver queued an edge: tell the app, if it runs. */
+    /** What the phone holds now. Hold LOCK. */
+    static CarEdges.Held held(SharedPreferences prefs) {
+        return new CarEdges.Held(prefs.getLong(KEY_OPEN, -1), prefs.getString(KEY_ENDED, ""));
+    }
+
+    /** Writes what the phone holds, `boot` the boot an opened stretch began in. Hold LOCK. */
+    static void hold(SharedPreferences prefs, CarEdges.Held held, int boot) {
+        SharedPreferences.Editor edit = prefs.edit()
+            .putString(KEY_ENDED, held.ended)
+            .putInt(KEY_VERSION, prefs.getInt(KEY_VERSION, 0) + 1);
+        if (held.open < 0) {
+            edit.remove(KEY_OPEN).remove(KEY_OPEN_BOOT);
+        } else {
+            edit.putLong(KEY_OPEN, held.open);
+            if (held.open != prefs.getLong(KEY_OPEN, -1)) edit.putInt(KEY_OPEN_BOOT, boot);
+        }
+        edit.apply();
+    }
+
+    /** The receiver changed the stretches: tell the app, if it runs. */
     static void heard() {
         CarLinkPlugin plugin = running.get();
         if (plugin != null) plugin.notifyListeners("edge", new JSObject());
@@ -195,43 +223,70 @@ public class CarLinkPlugin extends Plugin {
         SharedPreferences prefs = prefs(getContext());
         String id = prefs.getString(KEY_CHOSEN, null);
         if (id == null) {
-            call.resolve(new JSObject().put("edges", new JSArray()).put("since", JSObject.NULL));
+            call.resolve(answer(new CarEdges.Held(-1, "")));
             return;
         }
-        JSArray edges = new JSArray();
-        String queue;
+        final CarEdges.Held read;
+        final int version;
         synchronized (LOCK) {
-            queue = prefs.getString(KEY_QUEUE, "");
-            for (CarEdges.Edge edge : CarEdges.parse(queue)) {
-                edges.put(new JSObject().put("on", edge.on).put("at", edge.at));
+            CarEdges.Held held = held(prefs);
+            // Opened before the phone restarted: it may have ended unheard.
+            if (held.open >= 0 && prefs.getInt(KEY_OPEN_BOOT, -2) != bootCount(getContext())) {
+                held = new CarEdges.Held(-1, held.ended);
+                hold(prefs, held, -1);
             }
+            read = held;
+            version = prefs.getInt(KEY_VERSION, 0);
         }
-        // Whether it is connected is always asked of the phone: a disconnect
-        // the receiver missed (the app force-stopped, the permission taken
-        // back) must not leave the car sensed. What the receiver noted is
-        // only when it connected.
+        if (!audio(id)) {
+            call.resolve(answer(read));
+            return;
+        }
+        // An audio device's profiles say whether it is connected now: a
+        // disconnect the receiver missed (the app force-stopped) ends the
+        // open stretch, and a connection it never heard (chosen in the car,
+        // connected before the phone was unlocked) opens one now.
         connectedNow(id, connected -> {
-            Object since = JSObject.NULL;
+            CarEdges.Held looked = read;
             synchronized (LOCK) {
-                // An edge queued meanwhile says more than this look: the app
-                // hears of it and reads again, so this look changes nothing.
-                boolean unchanged = queue.equals(prefs.getString(KEY_QUEUE, ""));
-                boolean sameBoot = prefs.getInt(KEY_SINCE_BOOT, -2) == bootCount(getContext());
-                long noted = sameBoot ? prefs.getLong(KEY_SINCE, -1) : -1;
-                if (connected) {
-                    if (noted >= 0) {
-                        since = noted;
-                    } else if (unchanged) {
-                        long now = System.currentTimeMillis();
-                        prefs.edit().putLong(KEY_SINCE, now).putInt(KEY_SINCE_BOOT, bootCount(getContext())).apply();
-                        since = now;
+                // A stretch changed meanwhile says more than this look; the app
+                // hears of it and reads again.
+                if (prefs.getInt(KEY_VERSION, 0) == version) {
+                    long now = System.currentTimeMillis();
+                    if (connected && read.open < 0) {
+                        looked = new CarEdges.Held(now, read.ended);
+                    } else if (!connected && read.open >= 0 && now - read.open > PROFILE_GRACE_MS) {
+                        looked = new CarEdges.Held(-1, read.ended);
                     }
-                } else if (unchanged) {
-                    prefs.edit().remove(KEY_SINCE).remove(KEY_SINCE_BOOT).apply();
+                    if (looked != read) hold(prefs, looked, bootCount(getContext()));
                 }
             }
-            call.resolve(new JSObject().put("edges", edges).put("since", since));
+            call.resolve(answer(looked));
         });
+    }
+
+    private static JSObject answer(CarEdges.Held held) {
+        JSArray ended = new JSArray();
+        for (CarEdges.Stretch s : CarEdges.parse(held.ended)) {
+            ended.put(new JSObject().put("from", s.from).put("until", s.until));
+        }
+        return new JSObject().put("ended", ended).put("open", held.open < 0 ? JSObject.NULL : held.open);
+    }
+
+    /**
+     * Whether the device is an audio one (a car's radio adapter, a
+     * headset), whose audio and call profiles can say it is connected. Any
+     * other is sensed by its connects and disconnects alone.
+     */
+    private boolean audio(String id) {
+        BluetoothAdapter adapter = adapter();
+        if (adapter == null || !mayConnect()) return false;
+        try {
+            BluetoothClass type = adapter.getRemoteDevice(id).getBluetoothClass();
+            return type != null && type.getMajorDeviceClass() == BluetoothClass.Device.Major.AUDIO_VIDEO;
+        } catch (IllegalArgumentException | SecurityException e) {
+            return false;
+        }
     }
 
     @PluginMethod
@@ -243,7 +298,8 @@ public class CarLinkPlugin extends Plugin {
         }
         synchronized (LOCK) {
             SharedPreferences prefs = prefs(getContext());
-            prefs.edit().putString(KEY_QUEUE, CarEdges.dropThrough(prefs.getString(KEY_QUEUE, ""), through)).commit();
+            CarEdges.Held held = held(prefs);
+            hold(prefs, new CarEdges.Held(held.open, CarEdges.dropThrough(held.ended, through)), prefs.getInt(KEY_OPEN_BOOT, -1));
         }
         call.resolve();
     }

@@ -7,10 +7,11 @@ import static org.junit.Assert.assertTrue;
 import java.util.List;
 import org.junit.Test;
 
-/** The car's Bluetooth edges as the phone keeps them (#3907): only the chosen device's, and never with none chosen. */
+/** The car's Bluetooth stretches as the phone keeps them (#3907): only the chosen device's, never with none chosen, never across a missed edge. */
 public class CarEdgesTest {
 
     private static final String RADIO = "00:11:22:33:44:55";
+    private static final CarEdges.Held NONE = new CarEdges.Held(-1, "");
 
     @Test
     public void noneChosenStoresNothing() {
@@ -27,28 +28,43 @@ public class CarEdgesTest {
     }
 
     @Test
-    public void queuesInOrderAndReadsBack() {
-        String q = CarEdges.append(CarEdges.append("", true, 1000L), false, 2000L);
-        List<CarEdges.Edge> edges = CarEdges.parse(q);
-        assertEquals(2, edges.size());
-        assertTrue(edges.get(0).on);
-        assertEquals(1000L, edges.get(0).at);
-        assertFalse(edges.get(1).on);
-        assertEquals(2000L, edges.get(1).at);
+    public void aConnectThenItsDisconnectIsOneStretch() {
+        CarEdges.Held held = CarEdges.disconnect(CarEdges.connect(NONE, 1000L), 5000L);
+        assertEquals(-1L, held.open);
+        List<CarEdges.Stretch> ended = CarEdges.parse(held.ended);
+        assertEquals(1, ended.size());
+        assertEquals(1000L, ended.get(0).from);
+        assertEquals(5000L, ended.get(0).until);
     }
 
     @Test
-    public void drainKeepsOnlyWhatCameAfter() {
-        String q = CarEdges.append(CarEdges.append(CarEdges.append("", true, 1000L), false, 2000L), true, 3000L);
-        List<CarEdges.Edge> left = CarEdges.parse(CarEdges.dropThrough(q, 2000L));
+    public void aMissedDisconnectDropsTheOpenStretchRatherThanBridgeTheGap() {
+        CarEdges.Held held = CarEdges.connect(CarEdges.connect(NONE, 1000L), 9000L);
+        assertEquals(9000L, held.open);
+        held = CarEdges.disconnect(held, 9500L);
+        List<CarEdges.Stretch> ended = CarEdges.parse(held.ended);
+        assertEquals(1, ended.size());
+        assertEquals(9000L, ended.get(0).from);
+    }
+
+    @Test
+    public void aDisconnectWithNoneOpenEndsNothing() {
+        assertEquals("", CarEdges.disconnect(NONE, 5000L).ended);
+    }
+
+    @Test
+    public void drainKeepsOnlyWhatEndedAfter() {
+        CarEdges.Held held = CarEdges.disconnect(CarEdges.connect(NONE, 1000L), 2000L);
+        held = CarEdges.disconnect(CarEdges.connect(held, 3000L), 4000L);
+        List<CarEdges.Stretch> left = CarEdges.parse(CarEdges.dropThrough(held.ended, 2000L));
         assertEquals(1, left.size());
-        assertEquals(3000L, left.get(0).at);
-        assertEquals("", CarEdges.dropThrough(q, 3000L));
+        assertEquals(3000L, left.get(0).from);
+        assertEquals("", CarEdges.dropThrough(held.ended, 4000L));
     }
 
     @Test
-    public void skipsALineThatIsNoEdge() {
-        assertEquals(1, CarEdges.parse("garbage\n1 5000\n2 7\n1 x").size());
+    public void skipsALineThatIsNoStretch() {
+        assertEquals(1, CarEdges.parse("garbage\n1 5000\n9 7\n1 x").size());
         assertEquals(0, CarEdges.parse(null).size());
     }
 }

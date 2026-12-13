@@ -13,8 +13,8 @@ import { registerPlugin } from "@capacitor/core"
 /** A paired device: its Bluetooth address, and the name the phone shows. */
 export type NativeDevice = { id: string; name: string }
 
-/** A connection edge of the chosen device: connected or not, at epoch ms. */
-export type NativeEdge = { on: boolean; at: number }
+/** A stretch the chosen device was connected, in epoch ms. */
+export type NativeStretch = { from: number; until: number }
 
 type CarLinkPlugin = {
   /** Asks for Bluetooth's "nearby devices" permission first, when it isn't granted. */
@@ -22,9 +22,9 @@ type CarLinkPlugin = {
   chosen: () => Promise<{ device: NativeDevice | null }>
   /** Chooses `device`, or with none, stops: the queue and what it knew go. */
   choose: (options: { device?: NativeDevice }) => Promise<void>
-  /** The edges queued since the last drain, and since when it is connected now. */
-  read: () => Promise<{ edges: Array<NativeEdge>; since: number | null }>
-  /** Drops the queued edges at or before `through`. */
+  /** The stretches ended since the last drain, and since when the one under way is open. */
+  read: () => Promise<{ ended: Array<NativeStretch>; open: number | null }>
+  /** Drops the ended stretches ending at or before `through`. */
   drained: (options: { through: number }) => Promise<void>
   addListener: (
     event: "edge",
@@ -47,8 +47,8 @@ export function choose(device: NativeDevice | null): Promise<void> {
 }
 
 export function read(): Promise<{
-  edges: Array<NativeEdge>
-  since: number | null
+  ended: Array<NativeStretch>
+  open: number | null
 }> {
   return CarLink.read()
 }
@@ -57,7 +57,7 @@ export function drained(through: number): Promise<void> {
   return CarLink.drained({ through })
 }
 
-/** An edge was queued while the app is running. */
+/** A stretch opened or ended while the app is running. */
 export function onEdge(listener: () => void): Promise<PluginListenerHandle> {
   return CarLink.addListener("edge", listener)
 }

@@ -1,15 +1,14 @@
 /**
  * The runtime that keeps the car sensed (#3907, C2240): it reads what the
- * phone heard of the owner's car Bluetooth (`lib/car-link`) when the page
- * starts, comes to the front, or hears an edge while it runs; steps
- * `./sensed-edges`; keeps each stretch owed as a `mode` record with
- * `via: "bluetooth"`; and, once all it owed is kept, tells the phone to
- * drain the queue through the last disconnect read (`drainThrough`), so a
- * stretch still open is read again by the next page. It settles when the
- * page is put away. One per page
- * load, started by the Android app's shell; its snapshot is what the dial
- * and the Now face read. With no device chosen the phone hears nothing, and
- * nothing is kept.
+ * phone holds of the owner's car Bluetooth (`lib/car-link`) when the page
+ * starts, comes to the front, or hears a stretch open or end while it runs;
+ * keeps each ended stretch as a `mode` record with `via: "bluetooth"`; and,
+ * only once every one read was kept, tells the phone to let them go. A
+ * stretch not kept stays on the phone and is kept by the next read. When
+ * the page is put away it keeps the stretch under way so far
+ * (`./sensed-stretches`). One per page load, started by the Android app's
+ * shell; its snapshot is what the dial and the Now face read. With no
+ * device chosen the phone holds nothing, and nothing is kept.
  */
 import { createListeners } from "@some-ui/core-utils"
 
@@ -18,54 +17,62 @@ import type { CarRead } from "@/lib/car-link"
 import { drainCar, readCar, watchCar } from "@/lib/car-link"
 import { sensedRecord } from "@/lib/clock/day"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
-import type { EdgeEvent, EdgeSensing } from "@/lib/clock/sensed-edges"
-import { drainThrough, EDGES_START, stepEdges } from "@/lib/clock/sensed-edges"
+import type { StretchRead, StretchSensing } from "@/lib/clock/sensed-stretches"
+import {
+  drainThrough,
+  keptTo,
+  readStretches,
+  settleStretch,
+  STRETCHES_START,
+} from "@/lib/clock/sensed-stretches"
 import { stampNow } from "@/lib/clock/stamp"
 import { minuteOf } from "@/lib/clock/time"
-import type { Minute } from "@/lib/clock/types"
+import type { Minute, Span } from "@/lib/clock/types"
 
 const listeners = createListeners()
-let sensing: EdgeSensing = EDGES_START
+let sensing: StretchSensing = STRETCHES_START
 
 const minute = (ms: number): Minute => minuteOf(new Date(ms))
 
-/** Steps by `event` and keeps what it owes; false when a stretch owed wasn't kept. */
-function dispatch(event: EdgeEvent): boolean {
-  const { sensing: next, keep } = stepEdges(sensing, event)
-  let all = true
-  for (const span of keep) {
-    const kept = keepClockRecord(
-      sensedRecord("bluetooth", span, clockRecords(), stampNow())
-    )
-    if (kept !== "kept") all = false
-  }
-  if (next !== sensing) {
-    sensing = next
-    listeners.notify()
-  }
-  return all
+function become(next: StretchSensing): void {
+  if (next === sensing) return
+  sensing = next
+  listeners.notify()
 }
 
-/** The events a read of the phone makes, in order: each edge, then the look. */
-export function eventsOf(read: CarRead, at: Minute): ReadonlyArray<EdgeEvent> {
-  const edges = [...read.edges]
-    .sort((a, b) => a.at - b.at)
-    .map((e): EdgeEvent => ({ type: e.on ? "on" : "off", at: minute(e.at) }))
-  const since = read.since === null ? null : minute(read.since)
-  return [...edges, { type: "seen", at, since }]
-}
+/** Keeps `span` as the car's; whether it was kept. */
+const keep = (span: Span): boolean =>
+  keepClockRecord(
+    sensedRecord("bluetooth", span, clockRecords(), stampNow())
+  ) === "kept"
 
-/** Reads the phone once and steps by what it heard; false when the read failed. */
+/** The phone's read in minutes. */
+export const minutesOf = (read: CarRead): StretchRead => ({
+  ended: read.ended.map((e) => ({
+    from: minute(e.from),
+    until: minute(e.until),
+  })),
+  open: read.open === null ? null : minute(read.open),
+})
+
+/**
+ * Reads the phone once and keeps what it owes. Resolves whether it all
+ * holds: read, kept and let go; false leaves the phone holding what it had.
+ */
 async function readOnce(): Promise<boolean> {
   const outcome = await readCar()
   if (outcome.status !== "succeeded") return false
-  let all = true
-  for (const event of eventsOf(outcome.value, stampNow().now))
-    if (!dispatch(event)) all = false
-  const through = drainThrough(outcome.value.edges)
-  // Drained only once all it owed is kept: otherwise the next read keeps it.
-  if (all && through !== null) drainCar(through)
-  return true
+  const { sensing: next, keep: owed } = readStretches(
+    sensing,
+    minutesOf(outcome.value)
+  )
+  become(next)
+  // Every one, even after one fails: what is kept twice holds the same.
+  const kept = owed.map(keep).every(Boolean)
+  const through = drainThrough(outcome.value.ended)
+  // Let go only once all are kept: otherwise the phone keeps them for the next read.
+  if (kept && through !== null) drainCar(through)
+  return kept
 }
 
 /** One read at a time: a read asked for during one runs once it ends, and every asker waits for it. */
@@ -73,8 +80,8 @@ let reading: Promise<boolean> = Promise.resolve(true)
 let next: Promise<boolean> | null = null
 function refresh(): Promise<boolean> {
   next ??= reading
-    // Ignored: a read that threw kept nothing and drained nothing, so the
-    // phone still holds its edges for this next read.
+    // Ignored: a read that threw kept nothing and let nothing go, so the
+    // phone still holds its stretches for this next read.
     .catch(() => false)
     .then(() => {
       next = null
@@ -84,12 +91,21 @@ function refresh(): Promise<boolean> {
   return next
 }
 
+/** Keeps the stretch under way so far, when the page is put away. */
+function settle(): void {
+  const owed = settleStretch(sensing, stampNow().now)
+  if (owed !== null && keep(owed)) become(keptTo(sensing, owed.until))
+}
+
 /** The sensing as it stands. */
-export const sensedCar = (): EdgeSensing => sensing
+export const sensedCar = (): StretchSensing => sensing
 
 export const subscribeSensedCar = listeners.add
 
-/** Reads the phone now, keeping what it heard: before a choice drops its queue, and after. False when the read failed. */
+/**
+ * Reads the phone now and keeps all it holds: before a choice lets the
+ * phone's stretches go, and after. False when it couldn't all be kept.
+ */
 export async function rereadCar(): Promise<boolean> {
   return MOBILE_APP ? refresh() : true
 }
@@ -98,8 +114,7 @@ export async function rereadCar(): Promise<boolean> {
 export function startSensingCar(): () => void {
   if (!MOBILE_APP) return (): void => undefined
   const onVisibility = (): void => {
-    if (document.visibilityState === "hidden")
-      dispatch({ type: "settle", at: stampNow().now })
+    if (document.visibilityState === "hidden") settle()
     else void refresh()
   }
   void refresh()
@@ -110,6 +125,6 @@ export function startSensingCar(): () => void {
   return (): void => {
     stopWatch()
     document.removeEventListener("visibilitychange", onVisibility)
-    dispatch({ type: "settle", at: stampNow().now })
+    settle()
   }
 }

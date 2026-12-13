@@ -1,9 +1,17 @@
 /**
  * The car sensed from its Bluetooth's connections (#3907, C2240): stretches
  * from each connect to its disconnect, over every ordering of connect,
- * disconnect, the app opening and the app being put away or killed, then a
- * page opened afresh; the phone's queue drained only through what was kept;
- * and the family's reading of where the owner is now.
+ * disconnect, the app opening and the app being put away (and coming back)
+ * or killed, with a keep that fails and an edge the phone missed; and the
+ * family's reading of where the owner is now.
+ *
+ * The phone here follows `CarEdges` and `CarLinkPlugin.read` (held by
+ * `CarEdgesTest`): it holds every ended stretch until the app lets it go; a
+ * connect while one is open drops the open one; a disconnect with none open
+ * ends nothing; and a read asks the audio profiles whether it is connected,
+ * which come up `LAG` after a connect, dropping an open stretch they deny
+ * past `GRACE` and opening one they confirm the phone didn't hear. An edge is
+ * missed only while the app is force-stopped, so never with a page alive.
  */
 import { describe, expect, it } from "vitest"
 
@@ -12,109 +20,111 @@ import { sensedRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import { isClockRecord } from "@/lib/clock/record"
 import { sensingFrom } from "@/lib/clock/sensed"
-import { eventsOf } from "@/lib/clock/sensed-car"
-import type { EdgeEvent, EdgeSensing } from "@/lib/clock/sensed-edges"
+import { minutesOf } from "@/lib/clock/sensed-car"
+import { placeAt, sensedNow } from "@/lib/clock/sensed-places"
+import type { StretchSensing } from "@/lib/clock/sensed-stretches"
 import {
   connectedNow,
   drainThrough,
-  EDGES_START,
-  edgeSpans,
   KEEP_EVERY,
-  stepEdges,
-} from "@/lib/clock/sensed-edges"
-import { placeAt, sensedNow } from "@/lib/clock/sensed-places"
+  keptTo,
+  readStretches,
+  settleStretch,
+  STRETCHES_START,
+  stretchSpans,
+} from "@/lib/clock/sensed-stretches"
 import { allSensed, elsewhere } from "@/lib/clock/sensors"
-import { minuteOf } from "@/lib/clock/time"
 import type { Span } from "@/lib/clock/types"
 
 import { orderings } from "./world"
 
-function run(
-  events: ReadonlyArray<EdgeEvent>,
-  from: EdgeSensing = EDGES_START
-): { s: EdgeSensing; kept: Array<Span> } {
-  const kept: Array<Span> = []
-  let s = from
-  for (const e of events) {
-    const out = stepEdges(s, e)
-    s = out.sensing
-    kept.push(...out.keep)
-  }
-  return { s, kept }
-}
-
-/** What Clock reads of the kept records: the newest of each `from` holds. */
+/** The newest record of each `from` holds. */
 const held = (kept: ReadonlyArray<Span>): Array<Span> =>
   [...new Map(kept.map((k) => [k.from, k])).values()].sort(
     (a, b) => a.from - b.from
   )
 
-const on = (at: number): EdgeEvent => ({ type: "on", at })
-const off = (at: number): EdgeEvent => ({ type: "off", at })
-const seen = (at: number, since: number | null): EdgeEvent => ({
-  type: "seen",
-  at,
-  since,
-})
-const settle = (at: number): EdgeEvent => ({ type: "settle", at })
+const LAG = 1
+const GRACE = 2
 
-/**
- * The phone as it is: the car connects and disconnects when it does, and
- * the receiver queues each edge (unless it missed it). A page, while open,
- * hears each edge as it comes; it reads the queue and whether the device is
- * connected when it opens, and drains through what it kept. Put away, it
- * settles; killed, it is gone with whatever it hadn't kept. A fresh page
- * opens at the end and reads what is left.
- */
-type Happening = "connect" | "disconnect" | "open" | "close"
 type Phone = {
-  queue: Array<{ on: boolean; at: number }>
-  connectedSince: number | null
+  open: number | null
+  ended: Array<Span>
+  /** Whether the device is connected, and since when: what its profiles answer `LAG` on. */
+  connected: number | null
 }
 
-function live(
-  order: ReadonlyArray<Happening>,
-  how: { readonly close: "settle" | "kill"; readonly missOff?: boolean }
-): { kept: Array<Span>; last: EdgeSensing } {
+/** `CarLinkPlugin.read`, in minutes: what it holds after its look at `now`. */
+function look(phone: Phone, now: number): StretchRead {
+  const up = phone.connected !== null && now - phone.connected >= LAG
+  if (up && phone.open === null) phone.open = now
+  if (!up && phone.open !== null && now - phone.open > GRACE) phone.open = null
+  return { ended: [...phone.ended], open: phone.open }
+}
+type StretchRead = { ended: Array<Span>; open: number | null }
+
+type Happening = "connect" | "disconnect" | "open" | "close"
+type How = {
+  readonly close: "away" | "kill" | "back"
+  /** The first keep fails (the record full, or unwritable). */
+  readonly failFirst?: boolean
+  /** The app was force-stopped: edges with no page alive are missed. */
+  readonly stopped?: boolean
+}
+
+function live(order: ReadonlyArray<Happening>, how: How): Array<Span> {
   const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
-  const phone: Phone = { queue: [], connectedSince: null }
-  let page: EdgeSensing | null = null
-  const kept: Array<Span> = []
-  const step = (e: EdgeEvent): void => {
-    if (page === null) return
-    const out = stepEdges(page, e)
-    page = out.sensing
-    kept.push(...out.keep)
+  const phone: Phone = { open: null, ended: [], connected: null }
+  const records: Array<Span> = []
+  let fails = how.failFirst === true ? 1 : 0
+  const keep = (span: Span): boolean => {
+    if (fails > 0) {
+      fails -= 1
+      return false
+    }
+    records.push(span)
+    return true
   }
+  let page: StretchSensing | null = null
   const read = (now: number): void => {
-    const edges = [...phone.queue]
-    for (const e of edges) step(e.on ? on(e.at) : off(e.at))
-    step(seen(now, phone.connectedSince))
-    const through = drainThrough(edges)
-    if (through !== null)
-      phone.queue = phone.queue.filter((e) => e.at > through)
+    if (page === null) return
+    const got = look(phone, now)
+    const out = readStretches(page, got)
+    page = out.sensing
+    const kept = out.keep.map(keep).every(Boolean)
+    const through = drainThrough(got.ended)
+    if (kept && through !== null)
+      phone.ended = phone.ended.filter((e) => e.until > through)
   }
   for (const h of order) {
     const t = at(h)
+    const missed = how.stopped === true && page === null
     if (h === "connect") {
-      phone.connectedSince = t
-      phone.queue.push({ on: true, at: t })
-      if (page !== null) read(t)
+      phone.connected = t
+      if (!missed) phone.open = t
+      read(t)
     } else if (h === "disconnect") {
-      phone.connectedSince = null
-      if (how.missOff !== true) phone.queue.push({ on: false, at: t })
-      if (page !== null) read(t)
+      phone.connected = null
+      if (!missed && phone.open !== null) {
+        phone.ended.push({ from: phone.open, until: t })
+        phone.open = null
+      } else if (!missed) phone.open = null
+      read(t)
     } else if (h === "open") {
-      page = EDGES_START
+      page = STRETCHES_START
       read(t)
     } else {
-      if (how.close === "settle") step(settle(t))
-      page = null
+      if (how.close !== "kill" && page !== null) {
+        const owed = settleStretch(page, t)
+        if (owed !== null && keep(owed)) page = keptTo(page, owed.until)
+      }
+      if (how.close !== "back") page = null
     }
   }
-  page = EDGES_START
+  page ??= STRETCHES_START
   read(700)
-  return { kept, last: page }
+  read(705)
+  return records
 }
 
 const ALL: ReadonlyArray<Happening> = ["connect", "disconnect", "open", "close"]
@@ -123,142 +133,116 @@ const VALID = orderings(ALL).filter(
     o.indexOf("connect") < o.indexOf("disconnect") &&
     o.indexOf("open") < o.indexOf("close")
 )
+const CLOSES = ["away", "kill", "back"] as const
 
 describe("SC1: a stretch in the car runs from a connect to its disconnect", () => {
   it("covers each of the six orderings", () => {
     expect(VALID).toHaveLength(6)
   })
 
-  for (const close of ["settle", "kill"] as const)
-    for (const order of VALID)
-      it(`keeps exactly the drive, the page ${close === "kill" ? "killed" : "put away"}: ${order.join(", ")}`, () => {
-        const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
-        const { kept, last } = live(order, { close })
-        expect(held(kept)).toEqual([
-          { from: at("connect"), until: at("disconnect") },
-        ])
-        // Never kept twice to the same end: no record repeats.
-        expect(new Set(kept.map((k) => `${k.from}-${k.until}`)).size).toBe(
-          kept.length
-        )
-        expect(connectedNow(last)).toBe(false)
-      })
-
-  it("a connect under a minute long is no stretch", () => {
-    expect(run([on(600), off(600), seen(601, null)]).kept).toEqual([])
-  })
-
-  it("two drives are two stretches", () => {
-    const { kept } = run([
-      on(600),
-      off(630),
-      on(700),
-      off(745),
-      seen(750, null),
-    ])
-    expect(held(kept)).toEqual([
-      { from: 600, until: 630 },
-      { from: 700, until: 745 },
-    ])
-  })
-})
-
-describe("SC2: an edge read twice, missed, or never queued", () => {
-  it("edges read again after a failed drain keep nothing more", () => {
-    const once = run([on(600), off(640), seen(650, null)])
-    const twice = run([
-      on(600),
-      off(640),
-      seen(650, null),
-      on(600),
-      off(640),
-      seen(660, null),
-    ])
-    expect(twice.kept).toEqual(once.kept)
-    expect(twice.s.open).toBeNull()
-  })
+  for (const close of CLOSES)
+    for (const failFirst of [false, true])
+      for (const order of VALID)
+        it(`keeps exactly the drive (${close}${failFirst ? ", first keep fails" : ""}): ${order.join(", ")}`, () => {
+          const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
+          const records = live(order, { close, failFirst })
+          expect(held(records)).toEqual([
+            { from: at("connect"), until: at("disconnect") },
+          ])
+          // Never kept twice to the same end.
+          expect(new Set(records.map((k) => `${k.from}-${k.until}`)).size).toBe(
+            records.length
+          )
+        })
 
   for (const order of VALID)
-    it(`a disconnect the phone missed ends the stretch where it was last known: ${order.join(", ")}`, () => {
+    it(`with edges missed while force-stopped, never claims the car outside the drive: ${order.join(", ")}`, () => {
       const at = (h: Happening): number => 600 + 20 * order.indexOf(h)
-      const { kept, last } = live(order, { close: "settle", missOff: true })
-      // Never past the disconnect, and never a stretch from before the connect.
-      for (const k of held(kept)) {
-        expect(k.from).toBe(at("connect"))
+      for (const k of held(live(order, { close: "kill", stopped: true }))) {
+        expect(k.from).toBeGreaterThanOrEqual(at("connect"))
         expect(k.until).toBeLessThanOrEqual(at("disconnect"))
+        expect(k.until).toBeGreaterThan(k.from)
       }
-      expect(connectedNow(last)).toBe(false)
     })
-
-  it("a connect after a missed disconnect ends the stretch where it was last known", () => {
-    const { kept, s } = run([on(600), seen(620, 600), on(700), seen(710, 700)])
-    expect(held(kept)).toEqual([{ from: 600, until: 620 }])
-    expect(s.open).toEqual({ from: 700, until: 710 })
-  })
-
-  it("connected with no edge queued (chosen in the car) starts where the phone says", () => {
-    const { s } = run([seen(640, 610)])
-    expect(s.open).toEqual({ from: 610, until: 640 })
-    expect(connectedNow(s)).toBe(true)
-  })
-
-  it("never starts a stretch before the one it replaces was last known", () => {
-    const { s } = run([on(600), seen(650, 600), seen(660, 620)])
-    expect(s.open?.from).toBe(650)
-  })
-
-  it("a disconnect read after a put-away carried the stretch past it ends it at the disconnect", () => {
-    const { kept } = run([on(600), seen(610, 600), settle(650), off(640)])
-    expect(held(kept)).toEqual([{ from: 600, until: 640 }])
-  })
 })
 
-describe("SC3: what the queue keeps, and what a put-away keeps", () => {
-  it("drains through the last disconnect, never past a connect still open", () => {
+describe("SC2: what the phone holds, read", () => {
+  it("keeps each ended stretch, and none under a minute", () => {
+    const out = readStretches(STRETCHES_START, {
+      ended: [
+        { from: 600, until: 600 },
+        { from: 610, until: 650 },
+      ],
+      open: null,
+    })
+    expect(out.keep).toEqual([{ from: 610, until: 650 }])
+  })
+
+  it("lets the phone go of what was read only through the last one's end", () => {
     expect(drainThrough([])).toBeNull()
-    expect(drainThrough([{ on: true, at: 5 }])).toBeNull()
-    expect(
-      drainThrough([
-        { on: true, at: 1 },
-        { on: false, at: 3 },
-        { on: true, at: 7 },
-      ])
-    ).toBe(3)
+    expect(drainThrough([{ until: 5 }, { until: 9 }, { until: 7 }])).toBe(9)
+  })
+
+  it("a new stretch under way starts its keeping afresh", () => {
+    const first = keptTo({ open: 600, keptUntil: null }, 640)
+    expect(readStretches(first, { ended: [], open: 600 }).sensing).toBe(first)
+    expect(readStretches(first, { ended: [], open: 700 }).sensing).toEqual({
+      open: 700,
+      keptUntil: null,
+    })
   })
 
   it("putting the page away keeps it again only once its end moved the policy's minutes", () => {
-    const { kept } = run([
-      on(600),
-      seen(610, 600),
-      settle(620),
-      settle(620 + KEEP_EVERY - 1),
-      settle(620 + KEEP_EVERY),
-    ])
-    expect(kept).toEqual([
-      { from: 600, until: 620 },
-      { from: 600, until: 620 + KEEP_EVERY },
-    ])
+    const s = keptTo({ open: 600, keptUntil: null }, 620)
+    expect(settleStretch({ open: 600, keptUntil: null }, 620)).toEqual({
+      from: 600,
+      until: 620,
+    })
+    expect(settleStretch(s, 620 + KEEP_EVERY - 1)).toBeNull()
+    expect(settleStretch(s, 620 + KEEP_EVERY)).toEqual({
+      from: 600,
+      until: 620 + KEEP_EVERY,
+    })
+    expect(settleStretch({ open: 600, keptUntil: null }, 600)).toBeNull()
+    expect(settleStretch(STRETCHES_START, 600)).toBeNull()
   })
 
   it("draws the stretch under way to now, and nothing more once it ended", () => {
-    const connected = run([on(600), seen(610, 600)]).s
-    expect(edgeSpans([], connected, 650)).toEqual([{ from: 600, until: 650 }])
-    const ended = run([on(600), off(640)]).s
-    expect(edgeSpans([{ from: 600, until: 640 }], ended, 900)).toEqual([
-      { from: 600, until: 640 },
+    expect(stretchSpans([], { open: 600, keptUntil: null }, 650)).toEqual([
+      { from: 600, until: 650 },
     ])
+    expect(
+      stretchSpans([{ from: 600, until: 640 }], STRETCHES_START, 900)
+    ).toEqual([{ from: 600, until: 640 }])
+    expect(connectedNow({ open: 600, keptUntil: null })).toBe(true)
+    expect(connectedNow(STRETCHES_START)).toBe(false)
+  })
+
+  it("reads the phone's epoch times as minutes", () => {
+    const t = (h: number, m: number): number =>
+      new Date(2026, 11, 13, h, m).getTime()
+    const read: CarRead = {
+      ended: [{ from: t(9, 0), until: t(9, 30) }],
+      open: t(10, 0),
+    }
+    const { ended, open } = minutesOf(read)
+    const [first] = ended
+    expect(first.until - first.from).toBe(30)
+    expect(open === null ? null : open - first.from).toBe(60)
   })
 })
 
 describe("the sensed places together", () => {
-  const inCar = run([on(600), seen(610, 600)]).s
+  const inCar = { open: 600, keptUntil: null }
   const homeAnswered = { ...sensingFrom(null), heard: 615 }
 
   it("the car wins over home when both are sensed (C2241)", () => {
     expect(placeAt({ home: homeAnswered, car: inCar }, 615)).toBe("car")
-    expect(placeAt({ home: homeAnswered, car: EDGES_START }, 615)).toBe("home")
+    expect(placeAt({ home: homeAnswered, car: STRETCHES_START }, 615)).toBe(
+      "home"
+    )
     expect(
-      placeAt({ home: sensingFrom(null), car: EDGES_START }, 615)
+      placeAt({ home: sensingFrom(null), car: STRETCHES_START }, 615)
     ).toBeNull()
   })
 
@@ -298,25 +282,5 @@ describe("the sensed places together", () => {
     const { sensed } = fold([record]).happened
     expect(sensed.car).toEqual([{ from: 600, until: 640 }])
     expect(sensed.home).toEqual([])
-  })
-})
-
-describe("the phone's read as events", () => {
-  it("edges in time order, then the look", () => {
-    const t = (h: number, m: number): number =>
-      new Date(2026, 11, 13, h, m).getTime()
-    const read: CarRead = {
-      edges: [
-        { on: false, at: t(9, 30) },
-        { on: true, at: t(9, 0) },
-      ],
-      since: null,
-    }
-    const minute = (ms: number): number => minuteOf(new Date(ms))
-    expect(eventsOf(read, minute(t(10, 0)))).toEqual([
-      on(minute(t(9, 0))),
-      off(minute(t(9, 30))),
-      seen(minute(t(10, 0)), null),
-    ])
   })
 })

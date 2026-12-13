@@ -5,26 +5,42 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The car's Bluetooth edges as the phone keeps them (#3907, C2242), with no
- * Android in it so a JVM test can hold it: whether an edge is the chosen
- * device's, and the queue of edges the app has not read yet, one per line
- * ("1 <epoch ms>" a connect, "0 <epoch ms>" a disconnect), oldest first.
+ * The car's Bluetooth stretches as the phone keeps them (#3907, C2242), with
+ * no Android in it so a JVM test can hold it. The receiver turns each edge of
+ * the chosen device into stretches: a connect opens one, its disconnect ends
+ * it and adds it to the ended list ("<from ms> <until ms>" per line, oldest
+ * first), which the app drains only once it has kept them. The phone holds
+ * them, so the app keeps nothing it can't read again.
  *
- * An edge is queued only when a device is chosen and the edge is that
- * device's. With none chosen, nothing is stored.
+ * - With none chosen, nothing is stored (`ours`).
+ * - A connect while one is open means the disconnect was missed: the open
+ *   one is dropped, never stretched across the gap (the app's own record of
+ *   it, kept while it was seen connected, stands as the last known).
+ * - A disconnect with none open (its connect was missed) ends nothing.
  */
 final class CarEdges {
 
     private CarEdges() {}
 
-    /** One edge: connected or not, at epoch ms. */
-    static final class Edge {
-        final boolean on;
-        final long at;
+    /** One ended stretch, in epoch ms. */
+    static final class Stretch {
+        final long from;
+        final long until;
 
-        Edge(boolean on, long at) {
-            this.on = on;
-            this.at = at;
+        Stretch(long from, long until) {
+            this.from = from;
+            this.until = until;
+        }
+    }
+
+    /** What the phone holds: the stretch open since (ms, -1 for none), and the ended list. */
+    static final class Held {
+        final long open;
+        final String ended;
+
+        Held(long open, String ended) {
+            this.open = open;
+            this.ended = ended == null ? "" : ended;
         }
     }
 
@@ -34,34 +50,43 @@ final class CarEdges {
         return chosen.toUpperCase(Locale.ROOT).equals(address.toUpperCase(Locale.ROOT));
     }
 
-    static String append(String queue, boolean on, long at) {
-        String line = (on ? "1 " : "0 ") + at;
-        return queue == null || queue.isEmpty() ? line : queue + "\n" + line;
+    /** The device connected at `at`. */
+    static Held connect(Held held, long at) {
+        return new Held(at, held.ended);
     }
 
-    /** The queue's edges; a line that doesn't read as one is skipped. */
-    static List<Edge> parse(String queue) {
-        List<Edge> out = new ArrayList<>();
-        if (queue == null || queue.isEmpty()) return out;
-        for (String line : queue.split("\n")) {
+    /** The device disconnected at `at`: the open stretch ends there, if there is one. */
+    static Held disconnect(Held held, long at) {
+        if (held.open < 0 || at < held.open) return new Held(-1, held.ended);
+        String line = held.open + " " + at;
+        return new Held(-1, held.ended.isEmpty() ? line : held.ended + "\n" + line);
+    }
+
+    /** The ended stretches; a line that doesn't read as one is skipped. */
+    static List<Stretch> parse(String ended) {
+        List<Stretch> out = new ArrayList<>();
+        if (ended == null || ended.isEmpty()) return out;
+        for (String line : ended.split("\n")) {
             String[] parts = line.trim().split(" ");
-            if (parts.length != 2 || !(parts[0].equals("1") || parts[0].equals("0"))) continue;
+            if (parts.length != 2) continue;
             try {
-                out.add(new Edge(parts[0].equals("1"), Long.parseLong(parts[1])));
+                long from = Long.parseLong(parts[0]);
+                long until = Long.parseLong(parts[1]);
+                if (until >= from) out.add(new Stretch(from, until));
             } catch (NumberFormatException e) {
-                // Not an edge: skipped.
+                // Not a stretch: skipped.
             }
         }
         return out;
     }
 
-    /** The queue without the edges at or before `through`: those the app has kept. */
-    static String dropThrough(String queue, long through) {
+    /** The ended list without the stretches ending at or before `through`: those the app kept. */
+    static String dropThrough(String ended, long through) {
         StringBuilder out = new StringBuilder();
-        for (Edge edge : parse(queue)) {
-            if (edge.at <= through) continue;
+        for (Stretch s : parse(ended)) {
+            if (s.until <= through) continue;
             if (out.length() > 0) out.append('\n');
-            out.append(edge.on ? "1 " : "0 ").append(edge.at);
+            out.append(s.from).append(' ').append(s.until);
         }
         return out.toString();
     }

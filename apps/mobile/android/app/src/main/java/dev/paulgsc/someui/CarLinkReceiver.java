@@ -15,8 +15,8 @@ import android.os.Build;
  * not once the app is force-stopped, until it is opened again.
  *
  * It does one small thing and returns: when the edge is the chosen
- * device's, it queues it for the app (CarEdges), notes since when it is
- * connected, and tells a running app. The receiver is disabled in the
+ * device's, it opens or ends the phone's stretch (CarEdges) and tells a
+ * running app. The receiver is disabled in the
  * manifest and enabled only while a device is chosen (CarLinkPlugin.choose),
  * and even if woken with none chosen it stores nothing.
  */
@@ -39,16 +39,11 @@ public class CarLinkReceiver extends BroadcastReceiver {
         }
         if (!CarEdges.ours(chosen, address)) return;
         long at = System.currentTimeMillis();
-        // The plugin's drain rewrites the queue on its own thread.
+        // The plugin reads and drains on its own thread.
         synchronized (CarLinkPlugin.LOCK) {
-            SharedPreferences.Editor edit = prefs.edit()
-                .putString(CarLinkPlugin.KEY_QUEUE, CarEdges.append(prefs.getString(CarLinkPlugin.KEY_QUEUE, ""), on, at));
-            if (on) {
-                edit.putLong(CarLinkPlugin.KEY_SINCE, at).putInt(CarLinkPlugin.KEY_SINCE_BOOT, CarLinkPlugin.bootCount(context));
-            } else {
-                edit.remove(CarLinkPlugin.KEY_SINCE).remove(CarLinkPlugin.KEY_SINCE_BOOT);
-            }
-            edit.apply();
+            CarEdges.Held held = CarLinkPlugin.held(prefs);
+            CarEdges.Held next = on ? CarEdges.connect(held, at) : CarEdges.disconnect(held, at);
+            CarLinkPlugin.hold(prefs, next, on ? CarLinkPlugin.bootCount(context) : -1);
         }
         CarLinkPlugin.heard();
     }

@@ -1,18 +1,18 @@
 /**
  * Every sensed place at once (#3907): which one the owner is sensed at now,
  * and each one's stretches, from the sensors' own sensing (`./sensed` for
- * home, `./sensed-edges` for the car). Pure; the dial and the Now face read
+ * home, `./sensed-stretches` for the car). Pure; the dial and the Now face read
  * it.
  */
 import type { Sensing } from "@/lib/clock/sensed"
 import { homeAt, sensedSpans } from "@/lib/clock/sensed"
-import type { EdgeSensing } from "@/lib/clock/sensed-edges"
-import { connectedNow, edgeSpans } from "@/lib/clock/sensed-edges"
+import type { StretchSensing } from "@/lib/clock/sensed-stretches"
+import { connectedNow, stretchSpans } from "@/lib/clock/sensed-stretches"
 import type { SensedPlace, SensedSpans } from "@/lib/clock/sensors"
 import { placeNowOf } from "@/lib/clock/sensors"
 import type { Minute } from "@/lib/clock/types"
 
-export type Sensings = { readonly home: Sensing; readonly car: EdgeSensing }
+export type Sensings = { readonly home: Sensing; readonly car: StretchSensing }
 
 /** The place the owner is sensed at `now`, or null (C2241: the car first). */
 export const placeAt = (s: Sensings, now: Minute): SensedPlace | null =>
@@ -25,5 +25,5 @@ export const sensedNow = (
   now: Minute
 ): SensedSpans => ({
   home: sensedSpans(kept.home, s.home),
-  car: edgeSpans(kept.car, s.car, now),
+  car: stretchSpans(kept.car, s.car, now),
 })

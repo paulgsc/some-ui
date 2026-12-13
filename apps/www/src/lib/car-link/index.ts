@@ -1,7 +1,8 @@
 /**
  * The car's Bluetooth (#3907, C2240): the app's `CarLink` plugin, which lists
- * the phone's paired devices, keeps the one the owner chose, and queues its
- * connects and disconnects even while the app is closed (C2242). Every call
+ * the phone's paired devices, keeps the one the owner chose, and turns its
+ * connects and disconnects into stretches even while the app is closed
+ * (C2242), held until the app has kept them. Every call
  * goes through `callForeign` (F1). A build without the plugin, a phone with
  * no Bluetooth, or a refused permission answers `unavailable`.
  *
@@ -33,13 +34,13 @@ function native(): Promise<typeof NativeModule> {
 /** A paired device as the owner sees it. */
 export type CarDevice = { readonly id: string; readonly name: string }
 
-/** A connect (`on`) or disconnect of the chosen device, at epoch ms. */
-type CarEdge = { readonly on: boolean; readonly at: number }
+/** A stretch the chosen device was connected, in epoch ms. */
+type CarStretch = { readonly from: number; readonly until: number }
 
-/** What the phone has heard: the queued edges, and since when it is connected now (null: not). */
+/** What the phone holds: the stretches ended since the last drain, and since when one is open (null: none). */
 export type CarRead = {
-  readonly edges: ReadonlyArray<CarEdge>
-  readonly since: number | null
+  readonly ended: ReadonlyArray<CarStretch>
+  readonly open: number | null
 }
 
 /** Listing the paired devices may put up Android's permission prompt: a person answers it. */
@@ -102,18 +103,18 @@ export const chooseDevice = (
     m.choose(device === null ? null : { id: device.id, name: device.name })
   )
 
-/** What the phone has heard of the chosen device since the last drain. */
+/** What the phone holds of the chosen device. */
 export const readCar = (): Promise<ForeignOutcome<CarRead>> =>
   ask(READ_DEADLINE_MS, (m) => m.read())
 
-/** Tells the phone the edges at or before `through` are kept. */
+/** Tells the phone the stretches ending at or before `through` are kept. */
 export function drainCar(through: number): void {
-  // Ignored: a failure is reported by the port, and the edges stay queued
-  // for the next read, which reads them again harmlessly.
+  // Ignored: a failure is reported by the port, and the stretches stay for
+  // the next read, which keeps them again to the same end.
   void ask(READ_DEADLINE_MS, (m) => m.drained(through))
 }
 
-/** Calls `listener` whenever an edge is queued while the app runs; returns what stops it. */
+/** Calls `listener` whenever a stretch opens or ends while the app runs; returns what stops it. */
 export function watchCar(listener: () => void): () => void {
   let stopped = false
   const handle = ask(READ_DEADLINE_MS, (m) =>

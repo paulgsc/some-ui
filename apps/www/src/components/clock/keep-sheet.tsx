@@ -139,11 +139,14 @@ const Draft = ({
   // since a short trip out between two of home's answers falls inside a
   // stretch (C2133), and a sensor can be wrong (C2240).
   const over = sensed.filter((s) => s.from < end && s.until > draft.from)
-  // Sensed at the window's own place too (the car on the driveway, home's
-  // network still answering): nothing to warn of.
-  const there = over.some((s) => s.place === placeOf(draft.task))
-    ? undefined
-    : over.at(0)
+  const own = over.filter((s) => s.place === placeOf(draft.task))
+  // A stretch elsewhere that a stretch at the window's own place overlaps
+  // (the car on the driveway, home's network still answering) is no warning.
+  const there = over.find(
+    (s) =>
+      s.place !== placeOf(draft.task) &&
+      !own.some((o) => o.from < s.until && o.until > s.from)
+  )
   // A stretch is known by its place and start: its end grows as it is sensed.
   const warned =
     there !== undefined &&

@@ -16,8 +16,8 @@ import type { ClockRecord } from "@/lib/clock/record"
 import type * as Records from "@/lib/clock/records"
 import type { Sensing } from "@/lib/clock/sensed"
 import type * as SensedCar from "@/lib/clock/sensed-car"
-import type { EdgeSensing } from "@/lib/clock/sensed-edges"
 import type * as SensedHome from "@/lib/clock/sensed-home"
+import type { StretchSensing } from "@/lib/clock/sensed-stretches"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { Dial } from "@/components/clock/dial"
@@ -50,20 +50,20 @@ vi.mock("@/lib/clock/sensed-home", async (importOriginal) => ({
   sensedHome: (): Sensing => sensing,
 }))
 
-const car: { sensing: EdgeSensing } = vi.hoisted(() => ({
-  sensing: { open: null, keptUntil: null, connected: null, through: null },
+const car: { sensing: StretchSensing } = vi.hoisted(() => ({
+  sensing: { open: null, keptUntil: null },
 }))
 
 vi.mock("@/lib/clock/sensed-car", async (importOriginal) => ({
   ...(await importOriginal<typeof SensedCar>()),
-  sensedCar: (): EdgeSensing => car.sensing,
+  sensedCar: (): StretchSensing => car.sensing,
 }))
 
 beforeEach(() => {
   kept.next = "kept"
   kept.records = []
   Object.assign(sensing, { stretch: null, keptUntil: null, heard: null })
-  car.sensing = { open: null, keptUntil: null, connected: null, through: null }
+  car.sensing = { open: null, keptUntil: null }
 })
 afterEach(cleanup)
 
@@ -170,12 +170,7 @@ describe("the dial", () => {
 
   it("in the car while its Bluetooth is connected, a home task only marks, and the car wins over home (C2241)", () => {
     Object.assign(sensing, { heard: NOW })
-    car.sensing = {
-      open: { from: NOW - 30, until: NOW - 5 },
-      keptUntil: null,
-      connected: true,
-      through: null,
-    }
+    car.sensing = { open: NOW - 30, keptUntil: null }
     const onKept = open()
     tap(W.hubIn("home"))
     fireEvent.click(screen.getByRole("img", { name: W.mode("home/leisure") }))
