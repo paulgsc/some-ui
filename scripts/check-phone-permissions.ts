@@ -24,35 +24,43 @@ import type {
 import {
   findPhonePermissionDrift,
   manifestPermissions,
+  pluginAliases,
 } from "../packages/eslint/src/phone-permissions.ts"
 
 const root = repoRoot()
 const read = (path: string): string => readFileSync(join(root, path), "utf8")
 
 // A parameter, so the row is read as the family, not as today's rows.
-const asRow = (id: string, row: PhonePermission): TableRow =>
-  row.kind === "signal"
-    ? { id, android: null, declaredBy: null }
-    : {
-        id,
-        android: row.android,
-        declaredBy: row.declaredBy === "app" ? "app" : "dependency",
-      }
+const asRow = (id: string, row: PhonePermission): TableRow => ({
+  id,
+  android: row.android,
+  declaredBy: row.declaredBy === "app" ? "app" : "dependency",
+  ask: row.kind === "prompt" ? row.ask : null,
+})
 
 const table: ReadonlyArray<TableRow> = Object.entries(PHONE_PERMISSIONS).map(
   ([id, row]) => asRow(id, row)
 )
 const policy: {
   readonly permissions: PolicyPermissions
+  readonly dataSafetyForm?: unknown
 } = JSON.parse(read("apps/mobile/review/policy.json"))
 const manifest = manifestPermissions(
   read("apps/mobile/android/app/src/main/AndroidManifest.xml")
+)
+
+const aliases = pluginAliases(
+  read(
+    "apps/mobile/android/app/src/main/java/dev/paulgsc/someui/PermissionsPlugin.java"
+  )
 )
 
 const problems = findPhonePermissionDrift({
   table,
   policy: policy.permissions,
   manifest,
+  form: policy.dataSafetyForm,
+  aliases,
 })
 if (problems.length > 0) {
   for (const problem of problems) {

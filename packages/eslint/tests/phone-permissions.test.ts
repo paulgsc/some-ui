@@ -6,6 +6,7 @@ import type { TableRow } from "@eslint/phone-permissions.js"
 import {
   findPhonePermissionDrift,
   manifestPermissions,
+  pluginAliases,
 } from "@eslint/phone-permissions.js"
 import { describe, expect, it } from "vitest"
 
@@ -20,13 +21,14 @@ const TABLE: ReadonlyArray<TableRow> = [
     id: "microphone",
     android: "android.permission.RECORD_AUDIO",
     declaredBy: "app",
+    ask: "microphone",
   },
   {
     id: "wake",
     android: "android.permission.WAKE_LOCK",
     declaredBy: "dependency",
+    ask: null,
   },
-  { id: "signal", android: null, declaredBy: null },
 ]
 
 const answered = { reason: "why", dataSafety: "None" }
@@ -43,6 +45,8 @@ const drift = (
     table: TABLE,
     policy: POLICY,
     manifest: manifestPermissions(MANIFEST),
+    form: { collected: [{ type: "Audio", what: "takes" }] },
+    aliases: new Set(["microphone"]),
     ...over,
   })
 
@@ -52,6 +56,17 @@ describe("manifestPermissions", () => {
       { name: "android.permission.RECORD_AUDIO", removed: false },
       { name: "android.permission.USE_BIOMETRIC", removed: true },
     ])
+  })
+})
+
+describe("pluginAliases", () => {
+  it("reads the aliases the plugin's annotation declares", () => {
+    const java = [
+      'static final String MICROPHONE = "microphone";',
+      'static final String UNUSED = "unused";',
+      "@Permission(alias = PermissionsPlugin.MICROPHONE, strings = {})",
+    ].join("\n")
+    expect([...pluginAliases(java)]).toEqual(["microphone"])
   })
 })
 
@@ -109,6 +124,18 @@ describe("findPhonePermissionDrift", () => {
     ])
   })
 
+  it("fails a question the plugin can't ask, and a missing form", () => {
+    expect(drift({ aliases: new Set() })).toEqual([
+      expect.stringMatching(/asks with "microphone"/),
+    ])
+    expect(drift({ form: undefined })).toEqual([
+      expect.stringMatching(/no "dataSafetyForm"/),
+    ])
+    expect(drift({ form: { collected: [{ type: "Audio" }] } })).toEqual([
+      expect.stringMatching(/needs a "type" and a "what"/),
+    ])
+  })
+
   it("fails a row the manifest removes", () => {
     expect(
       drift({
@@ -118,6 +145,7 @@ describe("findPhonePermissionDrift", () => {
             id: "finger",
             android: "android.permission.USE_BIOMETRIC",
             declaredBy: "dependency",
+            ask: null,
           },
         ],
         policy: { ...POLICY, "android.permission.USE_BIOMETRIC": answered },

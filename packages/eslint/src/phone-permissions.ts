@@ -10,10 +10,12 @@
 // policy.json to the built APK's merged manifest, which no PR builds, so the
 // three agree only together.
 
-/** A table row as the check reads it: a signal has no Android name. */
+/** A table row as the check reads it. */
 export type TableRow = {
   readonly id: string
   readonly android: string | null
+  /** The plugin alias a prompt row asks with; null for an install row. */
+  readonly ask: string | null
   /** "app", or the dependency whose manifest brings it. */
   readonly declaredBy: "app" | "dependency" | null
 }
@@ -39,6 +41,47 @@ export function manifestPermissions(
   })
 }
 
+/** The aliases `@Permission(alias = PermissionsPlugin.X, …)` declares. */
+export function pluginAliases(java: string): ReadonlySet<string> {
+  const constants = new Map<string, string>()
+  for (const match of java.matchAll(
+    /static final String (\w+) = "([^"]+)";/g
+  )) {
+    const [, name, value] = match
+    if (name !== undefined && value !== undefined) constants.set(name, value)
+  }
+  const aliases = new Set<string>()
+  for (const match of java.matchAll(/alias = PermissionsPlugin\.(\w+)/g)) {
+    const value = match[1] === undefined ? undefined : constants.get(match[1])
+    if (value !== undefined) aliases.add(value)
+  }
+  return aliases
+}
+
+/** policy.json's `dataSafetyForm` has answers, each with a type and what. */
+function formProblems(form: unknown): ReadonlyArray<string> {
+  const collected =
+    typeof form === "object" && form !== null
+      ? Reflect.get(form, "collected")
+      : undefined
+  if (!Array.isArray(collected) || collected.length === 0) {
+    return [
+      'policy.json has no "dataSafetyForm" with "collected" answers: what Play\'s Data safety form records, by data type.',
+    ]
+  }
+  return collected.flatMap((answer: unknown, index) => {
+    const has = (key: string): boolean =>
+      typeof answer === "object" &&
+      answer !== null &&
+      isAnswer(Reflect.get(answer, key))
+    return has("type") && has("what")
+      ? []
+      : [
+          `policy.json's dataSafetyForm answer ${index + 1} needs a "type" and a "what".`,
+        ]
+  })
+}
+
 const isAnswer = (value: unknown): boolean =>
   typeof value === "string" && value.trim().length > 0
 
@@ -46,8 +89,12 @@ export function findPhonePermissionDrift(input: {
   readonly table: ReadonlyArray<TableRow>
   readonly policy: PolicyPermissions
   readonly manifest: ReadonlyArray<ManifestPermission>
+  /** policy.json's `dataSafetyForm`. */
+  readonly form: unknown
+  /** What `pluginAliases` reads from PermissionsPlugin.java. */
+  readonly aliases: ReadonlySet<string>
 }): ReadonlyArray<string> {
-  const problems: Array<string> = []
+  const problems: Array<string> = [...formProblems(input.form)]
   const declared = input.table.filter(
     (row): row is TableRow & { android: string } => row.android !== null
   )
@@ -81,6 +128,11 @@ export function findPhonePermissionDrift(input: {
     }
   }
   for (const row of declared) {
+    if (row.ask !== null && !input.aliases.has(row.ask)) {
+      problems.push(
+        `The table's ${row.id} asks with "${row.ask}", which PermissionsPlugin.java declares no alias for.`
+      )
+    }
     if (!inPolicy.includes(row.android)) {
       problems.push(
         `The table's ${row.id} (${row.android}) is not in policy.json "permissions".`

@@ -109,8 +109,10 @@ export function manifestFacts(doc) {
 
 const PKG = "${applicationId}"
 
-/** Policy keys may name the app's own package as `${applicationId}`. */
-/** A map's entries, less its `$comment`, with the app's package filled in. */
+/**
+ * A map's entries, less its `$comment`, with the app's own package filled in
+ * where a key names it as `${applicationId}`.
+ */
 const expandKeys = (map, applicationId) =>
   new Map(
     Object.entries(map ?? {})

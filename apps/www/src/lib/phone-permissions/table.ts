@@ -1,5 +1,5 @@
 /**
- * Every permission, special access and signal the Android app can hold, one
+ * Every permission the Android app can hold, one
  * row each (#3908, C2251): the family Settings › Permissions shows, and the
  * one the manifest and the Play review's record must agree with.
  *
@@ -18,10 +18,11 @@
  * - `install`: granted when the app is installed; nothing to turn on.
  * - `prompt`: Android asks the person, the first time the app wants it. Turned
  *   on by asking (`ask`, an alias `PermissionsPlugin.java` declares); once
- *   Android won't ask again, by `screen`.
- * - `special`: a special app access, turned on only in Android's own
- *   settings, at `screen`.
- * - `signal`: something the app reads that needs no permission (none yet).
+ *   Android won't ask, by `screen`.
+ *
+ * A kind joins the union with its first row and the code that uses it (a
+ * special access such as usage access, turned on only in Android's own
+ * settings; a signal read with no permission, such as the next alarm).
  */
 
 /** Android's screens the app opens, each straight to this app's own. */
@@ -30,14 +31,9 @@ export type PhoneScreen =
   | "app-details"
   /** The app's notification settings. */
   | "app-notifications"
-  /** Usage access, at this app's switch where Android allows it. */
-  | "usage-access"
 
 /** What `PermissionsPlugin.java` can ask for, each its own alias there. */
 export type PhoneAsk = "microphone" | "notifications"
-
-/** What `PermissionsPlugin.java` can read for a special access. */
-export type PhoneSpecialCheck = "usage-access"
 
 /** Who puts the permission in the manifest. */
 type DeclaredBy =
@@ -60,12 +56,6 @@ export type PhonePermission =
       /** Where to turn it on once Android won't ask again. */
       readonly screen: PhoneScreen
     })
-  | (Declared & {
-      readonly kind: "special"
-      readonly check: PhoneSpecialCheck
-      readonly screen: PhoneScreen
-    })
-  | { readonly kind: "signal" }
 
 export const PHONE_PERMISSIONS = {
   microphone: {

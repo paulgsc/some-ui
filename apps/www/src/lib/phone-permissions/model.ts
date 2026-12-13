@@ -5,9 +5,9 @@
  *
  * - A reading carries the generation it was asked in, so a late answer never
  *   lands over a newer one (the app came back to the front twice).
- * - Turning one on asks Android (a `prompt` row) or opens Android's screen
- *   for it (a `special` row, or a `prompt` row Android won't ask again). One
- *   at a time: a second tap while one is under way does nothing.
+ * - Turning one on asks Android, and opens Android's screen for it when
+ *   Android shows no question. One at a time: a second tap while one is
+ *   under way does nothing.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -16,7 +16,6 @@ import type {
   PhonePermission,
   PhonePermissionId,
   PhoneScreen,
-  PhoneSpecialCheck,
 } from "./table"
 import { PHONE_PERMISSION_IDS, PHONE_PERMISSIONS } from "./table"
 
@@ -25,23 +24,19 @@ export type Reading = "on" | "off" | "unknown"
 
 /** A row the person can turn on: it has a reading. */
 export type SwitchableId = {
-  [K in PhonePermissionId]: (typeof PHONE_PERMISSIONS)[K]["kind"] extends
-    | "prompt"
-    | "special"
-    ? K
-    : never
+  [
+    K in PhonePermissionId
+  ]: (typeof PHONE_PERMISSIONS)[K]["kind"] extends "prompt" ? K : never
 }[PhonePermissionId]
 
 /** What the native port reads, by what it reads it with. */
-export type ReadKey =
-  | { readonly by: "ask"; readonly ask: PhoneAsk }
-  | { readonly by: "special"; readonly check: PhoneSpecialCheck }
+export type ReadKey = { readonly by: "ask"; readonly ask: PhoneAsk }
 
-/** Android's answer to an ask; `blocked` is a no Android won't ask again. */
+/** Android's answer to an ask; `blocked`: Android showed no question. */
 export type AskAnswer = "granted" | "denied" | "blocked"
 
 export type Note =
-  /** Android won't ask again, so its own screen was opened. */
+  /** Android showed no question, so its own screen was opened. */
   | { readonly kind: "opened-screen"; readonly id: SwitchableId }
   /** The person said no to Android's question. */
   | { readonly kind: "declined"; readonly id: SwitchableId }
@@ -105,8 +100,7 @@ export const INITIAL: PermissionsState = {
 }
 
 // A parameter, so the row is read as the family, not as today's rows.
-const canTurnOn = (row: PhonePermission): boolean =>
-  row.kind === "prompt" || row.kind === "special"
+const canTurnOn = (row: PhonePermission): boolean => row.kind === "prompt"
 
 const isSwitchable = (id: PhonePermissionId): id is SwitchableId =>
   canTurnOn(PHONE_PERMISSIONS[id])
@@ -115,22 +109,13 @@ const isSwitchable = (id: PhonePermissionId): id is SwitchableId =>
 export const SWITCHABLE: ReadonlyArray<SwitchableId> =
   PHONE_PERMISSION_IDS.filter(isSwitchable)
 
-type SwitchableRow = Extract<PhonePermission, { kind: "prompt" | "special" }>
+type SwitchableRow = Extract<PhonePermission, { kind: "prompt" }>
 
 const rowOf = (id: SwitchableId): SwitchableRow => PHONE_PERMISSIONS[id]
 
-/** Where a special row's tap goes, said beside its button; null for a prompt row. */
-export function specialScreen(id: SwitchableId): PhoneScreen | null {
-  const row = rowOf(id)
-  return row.kind === "special" ? row.screen : null
-}
-
 /** How the native port reads a row. */
 export function readKeyOf(id: SwitchableId): ReadKey {
-  const row = rowOf(id)
-  return row.kind === "prompt"
-    ? { by: "ask", ask: row.ask }
-    : { by: "special", check: row.check }
+  return { by: "ask", ask: rowOf(id).ask }
 }
 
 const same = (state: PermissionsState): Stepped => ({ state, effects: [] })
@@ -188,14 +173,9 @@ export function step(
       if (state.busy !== null || state.phase === "unavailable") {
         return same(state)
       }
-      const row = rowOf(event.id)
-      const next = { ...state, busy: event.id, note: null }
       return {
-        state: next,
-        effects:
-          row.kind === "prompt"
-            ? [{ kind: "ask", id: event.id, ask: row.ask }]
-            : [{ kind: "open", id: event.id, screen: row.screen }],
+        state: { ...state, busy: event.id, note: null },
+        effects: [{ kind: "ask", id: event.id, ask: rowOf(event.id).ask }],
       }
     }
     case "asked": {
@@ -217,20 +197,16 @@ export function step(
     }
     case "opened": {
       if (state.busy !== event.id) return same(state)
-      const row = rowOf(event.id)
-      // A prompt row reaches its screen only when Android won't ask again.
       return same({
         ...state,
         busy: null,
-        note:
-          row.kind === "prompt"
-            ? { kind: "opened-screen", id: event.id }
-            : null,
+        note: { kind: "opened-screen", id: event.id },
       })
     }
     case "turn-on-failed": {
       if (state.busy !== event.id) return same(state)
-      return same({
+      // The person may have answered after all: read what is on now.
+      return startRead({
         ...state,
         busy: null,
         note: { kind: "failed", id: event.id },

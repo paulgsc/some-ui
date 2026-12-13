@@ -13,7 +13,7 @@ import type {
   PermissionsState,
   SwitchableId,
 } from "@/lib/phone-permissions/model"
-import { specialScreen, SWITCHABLE } from "@/lib/phone-permissions/model"
+import { SWITCHABLE } from "@/lib/phone-permissions/model"
 import type { PhonePermissionId } from "@/lib/phone-permissions/table"
 import {
   PHONE_PERMISSION_IDS,
@@ -25,7 +25,6 @@ import {
   phoneWords,
   readingWords,
   ROW_WORDS,
-  screenWords,
 } from "@/lib/phone-permissions/words"
 import { SettingsBlock } from "@/components/settings/settings-page"
 
@@ -44,7 +43,6 @@ const Asks = ({
 }): JSX.Element => {
   const words = ROW_WORDS[id]
   const reading = state.readings[id]
-  const screen = specialScreen(id)
   const canTurnOn =
     state.phase !== "unavailable" && reading !== undefined && reading !== "on"
   return (
@@ -72,11 +70,6 @@ const Asks = ({
               ? PERMISSIONS_WORDS.turningOn
               : PERMISSIONS_WORDS.turnOn}
           </Button>
-          {screen === null ? null : (
-            <span className="text-muted-foreground text-xs">
-              {screenWords(screen)}
-            </span>
-          )}
         </div>
       ) : null}
     </li>

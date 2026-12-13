@@ -531,8 +531,9 @@ Fails the run:
   `AndroidManifest.xml` rather than listed: the app never turns on the
   plugin's biometric unlock.
 - **Data safety.** Every permission's `policy.json` entry carries a
-  `dataSafety` line: what Play's Data safety form records for it, or that it
-  collects nothing
+  `dataSafety` line, what Play's Data safety form records for it or that it
+  collects nothing, and `dataSafetyForm` lists the form's answers by data
+  type
   ([source](https://support.google.com/googleplay/android-developer/answer/10787469)).
   None of today's permissions needs Play's Permissions Declaration Form
   ([Play's list](https://support.google.com/googleplay/android-developer/answer/9888170),
@@ -558,12 +559,14 @@ it), its `policy.json` entry, and its row with its words
 opens screens for them; a row needing a new question or screen adds it there.
 
 What Play Console needs by hand, when the app goes there (Play Console is the
-owner's): the Data safety form, filled from the `dataSafety` lines; a privacy
+owner's, ask #3910): the Data safety form, filled from `policy.json`'s
+`dataSafetyForm`, which lists by data type everything a paired phone copies
+home, whatever permission (if any) produced it; a privacy
 policy link, which every app needs
 ([source](https://support.google.com/googleplay/android-developer/answer/10144311));
-and, before the microphone's recordings are sent home on Play, an in-app
-disclosure right before Android's microphone question, which Play's User Data
-policy asks of personal data sent off the phone (same source).
+and, before the app is on Play, an in-app disclosure right before Android's
+microphone question, which Play's User Data policy asks of personal data sent
+off the phone (same source; #3909).
 
 #### Departures from Google's guidance
 

@@ -1,13 +1,13 @@
 package dev.paulgsc.someui;
 
 import android.Manifest;
-import android.app.AppOpsManager;
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Process;
 import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -28,6 +28,9 @@ import org.json.JSONObject;
  * each permission the app can ask for is on, asks for one, and opens
  * Android's own screen for one, straight to this app's page.
  *
+ * A permission with no row in www's table gets no code here: a row that
+ * needs a new question or screen adds it with the row.
+ *
  * The aliases are www's PhoneAsk, and the screens its PhoneScreen
  * (lib/phone-permissions/table.ts); a row added there that needs a new one
  * adds it here.
@@ -35,10 +38,13 @@ import org.json.JSONObject;
  * - read({keys}) answers {readings, phone}: "on" or "off" per key, in
  *   order, and the phone's name (the one the person sees in Android's About
  *   phone, else its model), since what is on differs from phone to phone. A
- *   key is {by: "ask", ask} or {by: "special", check}.
- * - ask({ask}) answers {answer}: "granted", "denied", or "blocked" when
- *   Android will not show its question (the person said no for good, or,
- *   for notifications before Android 13, there is no question to show).
+ *   key is {by: "ask", ask}.
+ * - ask({ask}) answers {answer}: "granted", "denied" (the person said no
+ *   to the question), or "blocked" when Android showed no question: it was
+ *   refused for good earlier, or, for notifications before Android 13, there
+ *   is no question to show. Android gives no direct sign of either, so a no
+ *   counts as blocked only when the app has asked before and Android offered
+ *   no reason to ask, before the question or after it.
  * - open({screen}) starts the screen and resolves once it is started.
  */
 @CapacitorPlugin(
@@ -68,8 +74,6 @@ public class PermissionsPlugin extends Plugin {
                 boolean on;
                 if ("ask".equals(by)) {
                     on = isOn(key.optString("ask"));
-                } else if ("special".equals(by) && "usage-access".equals(key.optString("check"))) {
-                    on = hasUsageAccess();
                 } else {
                     call.reject("Unknown key " + key, "BAD_KEYS");
                     return;
@@ -102,6 +106,10 @@ public class PermissionsPlugin extends Plugin {
             answer(call, "blocked");
             return;
         }
+        Activity activity = getActivity();
+        call.getData().put("rationaleBefore", ActivityCompat.shouldShowRequestPermissionRationale(activity, manifestName(alias)));
+        call.getData().put("askedBefore", asked().getBoolean(alias, false));
+        asked().edit().putBoolean(alias, true).apply();
         requestPermissionForAlias(alias, call, "answered");
     }
 
@@ -112,10 +120,9 @@ public class PermissionsPlugin extends Plugin {
             answer(call, "granted");
             return;
         }
-        // No rationale after a no: Android will not ask again.
-        String permission = MICROPHONE.equals(alias) ? Manifest.permission.RECORD_AUDIO : Manifest.permission.POST_NOTIFICATIONS;
-        boolean askable = ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), permission);
-        answer(call, askable ? "denied" : "blocked");
+        boolean rationaleAfter = ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), manifestName(alias));
+        boolean showedNone = call.getBoolean("askedBefore", false) && !call.getBoolean("rationaleBefore", false) && !rationaleAfter;
+        answer(call, showedNone ? "blocked" : "denied");
     }
 
     @PluginMethod
@@ -133,9 +140,6 @@ public class PermissionsPlugin extends Plugin {
             } else {
                 intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
             }
-        } else if ("usage-access".equals(screen)) {
-            // With the package, Android 10 and later open this app's own switch.
-            intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, app);
         } else {
             call.reject("Unknown screen " + screen, "BAD_SCREEN");
             return;
@@ -143,17 +147,8 @@ public class PermissionsPlugin extends Plugin {
         try {
             getActivity().startActivity(intent);
         } catch (ActivityNotFoundException e) {
-            if (!"usage-access".equals(screen)) {
-                call.reject("No such screen", "NO_SCREEN", e);
-                return;
-            }
-            // Some phones take the list without a package.
-            try {
-                getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
-            } catch (ActivityNotFoundException again) {
-                call.reject("No such screen", "NO_SCREEN", again);
-                return;
-            }
+            call.reject("No such screen", "NO_SCREEN", e);
+            return;
         }
         call.resolve();
     }
@@ -173,16 +168,13 @@ public class PermissionsPlugin extends Plugin {
         return named != null && !named.trim().isEmpty() ? named.trim() : Build.MODEL;
     }
 
-    private boolean hasUsageAccess() {
-        AppOpsManager ops = (AppOpsManager) getContext().getSystemService(Context.APP_OPS_SERVICE);
-        if (ops == null) return false;
-        int mode;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            mode = ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getContext().getPackageName());
-        } else {
-            mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getContext().getPackageName());
-        }
-        return mode == AppOpsManager.MODE_ALLOWED;
+    private static String manifestName(String alias) {
+        return MICROPHONE.equals(alias) ? Manifest.permission.RECORD_AUDIO : Manifest.permission.POST_NOTIFICATIONS;
+    }
+
+    /** Which questions the app has asked, so a no can be told from no question. */
+    private SharedPreferences asked() {
+        return getContext().getSharedPreferences("some-ui.permissions-asked", Context.MODE_PRIVATE);
     }
 
     private static void answer(PluginCall call, String answer) {

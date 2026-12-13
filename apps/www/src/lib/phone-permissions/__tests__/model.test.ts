@@ -73,7 +73,7 @@ describe("Settings › Permissions' model", () => {
     expect(no.state.note).toEqual({ kind: "declined", id: "microphone" })
   })
 
-  it("opens the row's own screen once Android won't ask again", () => {
+  it("opens the row's own screen when Android shows no question", () => {
     const busy = step(read(), { type: "turn-on", id: "notifications" }).state
     const blocked = step(busy, {
       type: "asked",
@@ -95,6 +95,10 @@ describe("Settings › Permissions' model", () => {
     const busy = step(read(), { type: "turn-on", id: "microphone" }).state
     const failed = step(busy, { type: "turn-on-failed", id: "microphone" })
     expect(failed.state.busy).toBeNull()
+    // The person may have answered after the wait gave up: read again.
+    expect(failed.effects).toEqual([
+      { kind: "read", generation: busy.generation + 1 },
+    ])
     expect(failed.state.note).toEqual({ kind: "failed", id: "microphone" })
     expect(step(failed.state, { type: "dismiss" }).state.note).toBeNull()
   })

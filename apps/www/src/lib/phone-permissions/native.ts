@@ -33,8 +33,8 @@ const Permissions = registerPlugin<PermissionsPlugin>("Permissions")
 
 /** Reading and opening answer at once. */
 const QUICK_MS = 10_000
-/** Android's question waits on a person. */
-const ASK_MS = 120_000
+/** Android's question waits on a person, who may leave it up a while. */
+const ASK_MS = 600_000
 
 function classify(error: unknown): ForeignVerdict {
   if (error instanceof ForeignDeadlineError) {

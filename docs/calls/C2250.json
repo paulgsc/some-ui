@@ -6,7 +6,7 @@
     "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/PermissionsPlugin.java",
     "some-ui:apps/www/src/lib/phone-permissions/native.ts"
   ],
-  "chose": "Reach for Settings › Permissions: rung 3, build only the gap. One small PermissionsPlugin reads whether each permission is on (Android's own grant check, notifications' enabled switch, usage access through AppOps), asks for one, and opens Android's exact screen for this app; www reaches it through one callForeign port.",
+  "chose": "Reach for Settings › Permissions: rung 3, build only the gap. One small PermissionsPlugin reads whether each permission is on (Android's own grant check, and notifications' enabled switch), asks for one, opens Android's exact screen for this app when Android shows no question, and names the phone; www reaches it through one callForeign port. A special access such as usage access joins the plugin with its first row.",
   "options": [
     "use Android's own App info › Permissions screen as is",
     "fold in capacitor-native-settings (opens system screens) beside each plugin's own checkPermissions",

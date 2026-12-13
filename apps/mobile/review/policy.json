@@ -19,11 +19,11 @@
     "$comment": "Every permission in the merged manifest, each with its reason and its Data safety answer (what Play's Data safety form records for it, https://support.google.com/googleplay/android-developer/answer/10787469). None needs a Permissions Declaration Form (Play's list, answer 9888170, checked 2026-12-13); a restricted one also carries a playDeclaration. The phone's Settings › Permissions table (apps/www/src/lib/phone-permissions/table.ts) names exactly these keys (pnpm check:phone-permissions).",
     "android.permission.INTERNET": {
       "reason": "The Home server block (Settings -> This phone; www lib/home-link, LA8): the sync from home fetches lessons from the LAN file_host, and pairing, unpairing, sending the shelf and copying sessions (each after a confirm naming the count and the host) reach the person's own home server, each on a tap.",
-      "dataSafety": "Collects nothing itself. What it carries to the person's own home server is declared under the data it carries (RECORD_AUDIO's entry for recordings); home's lessons come back the other way."
+      "dataSafety": "Collects nothing itself. It carries everything the phone keeps to the person's own home server while the phone is paired (LA15, docs/learner-data-authority.md), which is declared by data type in \"dataSafetyForm\" below, not by permission."
     },
     "android.permission.RECORD_AUDIO": {
       "reason": "Soundbites (/soundbites in the Practice wing, reached from Practice's Home -> Not today? Say why): the person records, on the phone, why a session did not happen. The WebView's getUserMedia, asked for by Capacitor's BridgeWebChromeClient on the first tap to talk. The Build Journal (/journal, the Studio wing's Home) records its voice takes the same way, and so does Game day (/game-week, in the Studio wing), where the person says a short bite about the game they are watching, and voice reflections (Reflect, in any session) too, as audio kept on the phone (apps/www src/lib/reflection-voice). Studio's New idea (/journal/idea) hands the microphone to the phone's own speech recognizer, offline, through the app's ListenPlugin, which asks for it on the first tap to say an idea, and answering Claude's questions about an idea in Your ideas (/journal/ideas) does the same; only the confirmed text is kept, never the sound.",
-      "dataSafety": "Audio > Voice or sound recordings: collected (sent to the person's own home server once they send a take), optional, not shared, encrypted in transit (the paired host is https only), deletable from My data. Studio's ideas keep no sound. Play does not say whether a server the person runs counts as collection (answer 10787469), so it is declared as collected."
+      "dataSafety": "Audio > Voice or sound recordings, in \"dataSafetyForm\": soundbites, Studio's takes and idea answers, Game day bites and voice reflections are kept on the phone and copied to home while paired. Studio's spoken ideas (ListenPlugin) keep only their text."
     },
     "android.permission.MODIFY_AUDIO_SETTINGS": {
       "reason": "Soundbites: Capacitor's BridgeWebChromeClient requests it with RECORD_AUDIO for any WebView audio capture. Install-time, no prompt.",
@@ -53,6 +53,37 @@
       "reason": "androidx.core (1.9+) declares and holds this signature permission to keep its runtime-registered receivers private on Android < 13. Not user-visible.",
       "dataSafety": "None: a signature permission the app holds over its own receivers."
     }
+  },
+
+  "dataSafetyForm": {
+    "$comment": "What Play's Data safety form records for the whole app (https://support.google.com/googleplay/android-developer/answer/10787469), by data type, since a paired phone copies everything it keeps to the person's own home server (LA15) whatever permission, if any, produced it. Declared as collected because Play does not say whether a server the person runs counts (C2252). Collection is optional throughout: nothing leaves the phone until it is paired with home. Nothing is shared with a third party. In transit: the paired host is https only (www lib/home-link pairingAddress, lib/device-backend/native-http). The owner fills the form in from this (ask #3910).",
+    "collected": [
+      {
+        "type": "Audio > Voice or sound recordings",
+        "what": "soundbites, Studio's takes and idea answers, Game day bites, voice reflections",
+        "deletion": "Studio's recordings, and takes home couldn't hear, can be deleted from My data (LA19); the rest cannot yet"
+      },
+      {
+        "type": "App activity > App interactions",
+        "what": "study sessions, typing rounds, Clock's records, the app's own events",
+        "deletion": "no in-app delete"
+      },
+      {
+        "type": "App activity > Other user-generated content",
+        "what": "written reflections, ideas and their notes, drama prompts and scene notes",
+        "deletion": "no in-app delete"
+      },
+      {
+        "type": "Personal info > Other info",
+        "what": "the Jobs record: the roles applied to and their decisions",
+        "deletion": "no in-app delete"
+      },
+      {
+        "type": "Device or other IDs",
+        "what": "Firebase Messaging's installation ID and token, once Jobs notices are turned on; sent to Google and to home (Firebase's list: https://firebase.google.com/docs/android/play-data-disclosure)",
+        "deletion": "turning Jobs notices off stops it"
+      }
+    ]
   },
 
   "restrictedPermissions": {

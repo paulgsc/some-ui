@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 
-import type { PermissionsPort } from "@/lib/phone-permissions/runtime"
+import type { AskAnswer } from "@/lib/phone-permissions/model"
+import type {
+  PermissionsPort,
+  PortResult,
+} from "@/lib/phone-permissions/runtime"
 import { createPermissionsRuntime } from "@/lib/phone-permissions/runtime"
 
 const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
@@ -72,6 +76,33 @@ describe("Settings › Permissions' runtime", () => {
       kind: "opened-screen",
       id: "microphone",
     })
+  })
+
+  it("settles an answer that lands after the page closed, so no row stays busy", async () => {
+    let answer: (value: "granted") => void = () => undefined
+    const port: PermissionsPort = {
+      read: vi.fn(() =>
+        Promise.resolve({
+          kind: "ok",
+          value: { readings: ["off", "off"], phone: "Galaxy S21" },
+        } as const)
+      ),
+      ask: vi.fn(
+        (): Promise<PortResult<AskAnswer>> =>
+          new Promise<PortResult<AskAnswer>>((resolve) => {
+            answer = (value): void => resolve({ kind: "ok", value })
+          })
+      ),
+      open: vi.fn(),
+    }
+    const runtime = createPermissionsRuntime(port, fakeDoc().doc)
+    const stop = runtime.start()
+    await settle()
+    runtime.dispatch({ type: "turn-on", id: "microphone" })
+    stop()
+    answer("granted")
+    await settle()
+    expect(runtime.snapshot().busy).toBeNull()
   })
 
   it("says it can't when the build has no plugin", async () => {

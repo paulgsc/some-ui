@@ -54,11 +54,11 @@ export function createPermissionsRuntime(
   > = document
 ): PermissionsRuntime {
   let state = INITIAL
-  let stopped = false
   const listeners = createListeners()
 
+  // Answers that land after the page closed still settle the shared state,
+  // so a row asked for just before leaving is never left busy.
   const dispatch = (event: PermissionsEvent): void => {
-    if (stopped) return
     const next = step(state, event)
     if (next.state !== state) {
       state = next.state
@@ -116,16 +116,12 @@ export function createPermissionsRuntime(
   }
 
   const start = (): (() => void) => {
-    stopped = false
     const changed = (): void => {
       if (doc.visibilityState === "visible") dispatch({ type: "read" })
     }
     doc.addEventListener("visibilitychange", changed)
     dispatch({ type: "read" })
-    return () => {
-      stopped = true
-      doc.removeEventListener("visibilitychange", changed)
-    }
+    return () => doc.removeEventListener("visibilitychange", changed)
   }
 
   return {

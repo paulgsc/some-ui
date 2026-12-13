@@ -7,7 +7,7 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Note, Reading, SwitchableId } from "./model"
-import type { PhonePermissionId, PhoneScreen } from "./table"
+import type { PhonePermissionId } from "./table"
 
 export type RowWords = {
   readonly name: string
@@ -18,7 +18,7 @@ export type RowWords = {
 export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   microphone: {
     name: "Microphone",
-    for: "Recording your voice: soundbites, Studio's takes and ideas, Game day, and voice reflections. What you record is kept on this phone, and at home once it is sent.",
+    for: "Recording your voice: soundbites, Studio's takes and ideas, Game day, and voice reflections. What you record is kept on this phone, and copied home while the phone is paired with it.",
   },
   notifications: {
     name: "Notifications",
@@ -26,7 +26,7 @@ export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   },
   internet: {
     name: "Internet",
-    for: "Reaching home: pairing, getting lessons from home, and sending what you choose.",
+    for: "Reaching home: pairing, getting lessons from home, and copying home what this phone keeps while paired.",
   },
   "network-state": {
     name: "Which networks the phone has",
@@ -54,16 +54,6 @@ export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   },
 }
 
-/** Where a tap goes, said before it goes there. */
-const SCREEN_WORDS: Readonly<Record<PhoneScreen, string>> = {
-  "app-details":
-    "Opens this app's page in Android's settings: tap Permissions there.",
-  "app-notifications": "Opens this app's notification settings in Android.",
-  "usage-access": "Opens Android's usage access list at this app.",
-}
-
-export const screenWords = (screen: PhoneScreen): string => SCREEN_WORDS[screen]
-
 const READING_WORDS: Readonly<Record<Reading, string>> = {
   on: "On",
   off: "Off",
@@ -77,7 +67,7 @@ export function noteWords(note: Note): string {
   const { name } = ROW_WORDS[note.id satisfies SwitchableId]
   switch (note.kind) {
     case "opened-screen": {
-      return `Android won't ask about ${name.toLowerCase()} again, so it opened the app's settings instead. Turn it on there, then come back.`
+      return `Android turns ${name.toLowerCase()} on in its own settings for this app now, so they are open. Turn it on there, then come back.`
     }
     case "declined": {
       return `${name} stays off. Tap Turn on again whenever you want it.`
@@ -97,7 +87,7 @@ export const phoneWords = (phone: string): string => `On this phone: ${phone}`
 export const PERMISSIONS_WORDS = {
   asks: "Asks you",
   asksLead:
-    "Android asks you before the app can use these. Each is off until you say yes.",
+    "Android asks you before the app can use these, and you can turn each off again in Android's settings.",
   installed: "Given when installed",
   installedLead:
     "Android gives the app these when it is installed, with nothing to turn on.",
