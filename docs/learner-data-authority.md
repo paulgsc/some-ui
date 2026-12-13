@@ -136,6 +136,8 @@ and only while that file's switch reads `on`.
   whatever its company or age; none at all
   on a day it couldn't read every application. And a reply that rejects an
   application and names its role, only once the mailbox took its outcome.
+  And a board's confirmation of an application, once the mailbox has kept
+  that application, or when step 2 already holds it (C2231).
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
 - **What leaves the mail:** one file per message it is sure of, in the
