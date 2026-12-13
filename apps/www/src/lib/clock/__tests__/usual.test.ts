@@ -69,17 +69,40 @@ describe("CLX1: a day's kind is a base kind from the shifts around it, and marks
     expect(dayKindOf(MON, w).marks).toEqual([])
   })
 
-  it("marks no late night for a sleep corrected to something else", () => {
-    const sleep = said({ from: at(MON, 0, 40), kind: "sleep" })
-    // Recalled afterwards: up until 3:00, the sleep said at 00:40 was not one.
+  it("marks no late night for a sleep corrected away, and still marks one shortened", () => {
+    const sleep = said({
+      from: at(MON, 0, 40),
+      until: at(MON, 7),
+      kind: "sleep",
+    })
+    // Recalled afterwards: up all night, the sleep said at 00:40 was not one.
+    const away = said({
+      from: at(MON, 0, 30),
+      until: at(MON, 7),
+      kind: "other",
+      recordedAt: at(MON, 9),
+    })
+    expect(
+      dayKindOf(MON, world(NOW, { checkIns: [sleep, away] })).marks
+    ).toEqual([])
+    // Up until 3:00, then asleep: a later night still.
     const up = said({
       from: at(MON, 0, 30),
       until: at(MON, 3),
       kind: "other",
       recordedAt: at(MON, 9),
     })
-    const corrected = world(NOW, { checkIns: [sleep, up] })
-    expect(dayKindOf(MON, corrected).marks).toEqual([])
+    expect(dayKindOf(MON, world(NOW, { checkIns: [sleep, up] })).marks).toEqual(
+      ["late-night"]
+    )
+  })
+
+  it("marks a late night from the minute a sleep is said", () => {
+    const now = at(MON, 0, 40)
+    const sleep = said({ from: now, kind: "sleep" })
+    expect(dayKindOf(MON, world(now, { checkIns: [sleep] })).marks).toEqual([
+      "late-night",
+    ])
   })
 })
 

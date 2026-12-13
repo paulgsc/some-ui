@@ -8,13 +8,14 @@
  * - **Base:** a workday has a shift; the first day off after a work block
  *   has none, the day before did; any other day is off.
  * - **Marks:** a game day has a game on the schedule; a late night is a day
- *   whose sleep began at or after midnight, as said and still holding: a
- *   sleep corrected to something else marks nothing.
+ *   whose sleep began at or after midnight, as said and holding somewhere
+ *   in the day's late hours: a sleep corrected away over all of them marks
+ *   nothing.
  */
 import type { Observed, World } from "@/lib/clock/observed"
-import { liveFacts, observed } from "@/lib/clock/observed"
+import { checkInEnd, liveFacts, observed } from "@/lib/clock/observed"
 import type { CheckIn, Day, Minute } from "@/lib/clock/types"
-import { DAY } from "@/lib/clock/types"
+import { DAY, STEP } from "@/lib/clock/types"
 
 /** A day's base kind, by the shifts around it. */
 type DayBase = "workday" | "first-off" | "off"
@@ -45,14 +46,25 @@ export type DayKind = {
 /** How long past midnight a night's sleep may begin and still be the night before's. */
 const LATE_UNTIL = 6 * 60
 
-/** Whether `c` still holds where it starts: no later record corrected it away. */
+/**
+ * Whether `c` holds anywhere from its start to `until` (the day's late
+ * hours): a sleep shortened by a later record still began after midnight,
+ * one corrected away over all of them did not. A sleep said at or after
+ * now has had nothing correct it, so it holds as said.
+ */
 function holds(
   c: CheckIn,
+  until: Minute,
   world: World,
   factAt: (m: Minute) => Observed
 ): boolean {
-  const at = observed(c.from, world, factAt)
-  return at?.src === "said" && at.checkIn === c
+  if (c.from >= world.now) return true
+  const end = Math.min(until, checkInEnd(c, world, factAt), world.now)
+  for (let m = c.from; m < end; m += STEP) {
+    const at = observed(m, world, factAt)
+    if (at?.src === "said" && at.checkIn === c) return true
+  }
+  return false
 }
 
 /** `day`'s kind, as Clock knows it in `world`. */
@@ -78,7 +90,7 @@ export function dayKindOf(
         c.kind === "sleep" &&
         c.from >= start &&
         c.from < start + LATE_UNTIL &&
-        holds(c, world, factAt)
+        holds(c, start + LATE_UNTIL, world, factAt)
     )
   )
     marks.push("late-night")
