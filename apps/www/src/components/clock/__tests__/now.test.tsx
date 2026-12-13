@@ -137,7 +137,7 @@ describe("CLL5: a screen reader hears what is under way, its name once", () => {
           now={now}
           known={known}
           policy={CLOCK_POLICY}
-          homeNow
+          placeNow="home"
           deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
@@ -165,7 +165,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
           now={now}
           known={fold([])}
           policy={CLOCK_POLICY}
-          homeNow
+          placeNow="home"
           deckIsDue
           onDeckShown={shown}
           onTimesheet={vi.fn()}
@@ -190,7 +190,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
             ...CLOCK_POLICY,
             deck: { ...CLOCK_POLICY.deck, most: 2 },
           }}
-          homeNow
+          placeNow="home"
           deckIsDue
           onDeckShown={shown}
           onTimesheet={vi.fn()}
@@ -215,7 +215,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
             ...CLOCK_POLICY,
             deck: { ...CLOCK_POLICY.deck, most: 0 },
           }}
-          homeNow
+          placeNow="home"
           deckIsDue
           onDeckShown={shown}
           onTimesheet={vi.fn()}
@@ -255,7 +255,7 @@ describe("CLL7: a routine's step is ticked on the dial's time face, from its mar
           now={now}
           known={fold(records)}
           policy={CLOCK_POLICY}
-          homeNow
+          placeNow="home"
           deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
@@ -314,7 +314,7 @@ describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
           now={now}
           known={fold(records)}
           policy={CLOCK_POLICY}
-          homeNow
+          placeNow="home"
           deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
@@ -374,7 +374,7 @@ describe("CLL10: leaving a routine through the dial finishes it, what is left un
           now={now}
           known={fold(records)}
           policy={CLOCK_POLICY}
-          homeNow={false}
+          placeNow={null}
           deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
@@ -442,7 +442,7 @@ describe("CLL16: an overrun says what it costs on the face, and offers nothing (
           now={now}
           known={known}
           policy={CLOCK_POLICY}
-          homeNow={false}
+          placeNow={null}
           deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
@@ -540,7 +540,7 @@ describe("CLG2: Clock's guess for now is confirmed with one tap, kept from now (
             }),
           ])}
           policy={CLOCK_POLICY}
-          homeNow
+          placeNow="home"
           deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}
@@ -575,7 +575,7 @@ describe("CLF3: a saying run into a fact of another kind is asked about on the f
           now={at(9, 20)}
           known={{ ...fold([drive]), facts: facts() }}
           policy={CLOCK_POLICY}
-          homeNow={false}
+          placeNow={null}
           deckIsDue={false}
           onDeckShown={vi.fn()}
           onTimesheet={vi.fn()}

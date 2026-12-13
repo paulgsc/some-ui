@@ -7,7 +7,9 @@
  *   on Clock's guess when it had one.
  * - `end`: a stuck card's time face, its hand turned back to when the
  *   check-in really ended, within the stretch. At the cap's own end it says
- *   "yes, really": the task is said over the whole stretch.
+ *   "yes, really": the task is said over the whole stretch. An unended
+ *   card's too: its hand turned on from the last known minute to when they
+ *   left, the place said from that minute to there.
  *
  * A step that answers the card returns the answer; what keeps it is
  * `keeping.ts`'s.
@@ -61,7 +63,8 @@ export function cardStart(card: Card): CardState {
             from: card.from,
           }
     }
-    case "stuck": {
+    case "stuck":
+    case "unended": {
       return { at: "end", hand: card.endGuess }
     }
     default: {
@@ -70,9 +73,12 @@ export function cardStart(card: Card): CardState {
   }
 }
 
-/** The hand's bounds on a stuck card: a step in, up to the cap's end. */
+/** The hand's bounds: a step in (past the last known, for an unended card), up to the card's end. */
 const handIn = (card: Card, m: Minute): Minute =>
-  Math.min(card.until, Math.max(card.from + STEP, m))
+  Math.min(
+    card.until,
+    Math.max((card.kind === "unended" ? card.known : card.from) + STEP, m)
+  )
 
 export function cardStep(
   card: Card,
@@ -88,6 +94,18 @@ export function cardStep(
     }
     case "hub": {
       if (state.at === "end") {
+        // When they left: the place said from the last known minute to the
+        // hand, never over what was sensed before it.
+        if (card.kind === "unended")
+          return {
+            state,
+            answer: {
+              case: "task",
+              task: card.task,
+              from: card.known,
+              until: state.hand,
+            },
+          }
         if (card.kind === "stuck" && state.hand >= card.until)
           return {
             state,
@@ -169,9 +187,11 @@ export function cardStep(
     }
     case "forgot": {
       const from =
-        state.at === "end"
-          ? Math.min(state.hand, card.until - STEP)
-          : state.from
+        card.kind === "unended"
+          ? card.known
+          : state.at === "end"
+            ? Math.min(state.hand, card.until - STEP)
+            : state.from
       return {
         state,
         answer: { case: "unrecalled", from, until: card.until },

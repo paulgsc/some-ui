@@ -43,6 +43,7 @@ import {
   saidBefore,
 } from "@/lib/clock/observed"
 import { sessionsOn } from "@/lib/clock/reckon"
+import type { SensedPlace } from "@/lib/clock/sensors"
 import type { Cell, CheckIn, Minute, StepMark } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
 import { targetOf, usualOf } from "@/lib/clock/usual"
@@ -111,7 +112,7 @@ type Run = {
 
 export type NowFace = {
   readonly now: Minute
-  /** Where the owner is: the place of the task under way, or home while home is sensed. */
+  /** Where the owner is: the place of the task under way, or the place sensed now. */
   readonly place: Place | null
   readonly live: Live | null
   readonly next: Next | null
@@ -518,7 +519,7 @@ function costed(live: Live | null, view: DayView): Live | null {
     : { ...live, pill: { case: "costly", of: live.pill.of, cost } }
 }
 
-/** Today's Now face. `view` is today's; `homeNow`, whether home is sensed now. */
+/** Today's Now face. `view` is today's; `placeNow`, the place sensed now (C2133, C2240). */
 /** Whether two cells of a plan are the same guess or the same practice planned. */
 const sameCell = (a: Cell, b: Cell): boolean =>
   a !== null &&
@@ -605,7 +606,7 @@ function doubtOf(world: World, factAt: (m: Minute) => Observed): Doubt | null {
   return { since: run.from, fact: fact.cell.label }
 }
 
-export function nowFace(view: DayView, homeNow: boolean): NowFace {
+export function nowFace(view: DayView, placeNow: SensedPlace | null): NowFace {
   const { world } = view
   const factAt = liveFacts(world)
   const live = costed(liveOf(world, factAt), view)
@@ -623,8 +624,7 @@ export function nowFace(view: DayView, homeNow: boolean): NowFace {
           null,
           world.now
         ))
-  const place =
-    live?.task != null ? placeOf(live.task) : homeNow ? "home" : null
+  const place = live?.task != null ? placeOf(live.task) : placeNow
   return {
     now: world.now,
     place,

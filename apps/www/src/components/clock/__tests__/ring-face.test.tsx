@@ -48,7 +48,7 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
       <RingFace
         under={null}
         marked="home"
-        homeNow={false}
+        placeNow={null}
         onTurn={onTurn}
         onPick={onPick}
         onHub={vi.fn()}

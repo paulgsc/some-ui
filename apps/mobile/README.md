@@ -530,11 +530,45 @@ Fails the run:
   which `androidx.biometric` brings with the SQLite plugin, are removed in
   `AndroidManifest.xml` rather than listed: the app never turns on the
   plugin's biometric unlock.
+- **Data safety.** Every permission's `policy.json` entry carries a
+  `dataSafety` line, what Play's Data safety form records for it or that it
+  collects nothing, and `dataSafetyForm` lists the form's answers by data
+  type
+  ([source](https://support.google.com/googleplay/android-developer/answer/10787469)).
+  None of today's permissions needs Play's Permissions Declaration Form
+  ([Play's list](https://support.google.com/googleplay/android-developer/answer/9888170),
+  checked 2026-12-13; C2252).
 - **The release build.** It is not debuggable, R8 ran (a non-empty
   `mapping.txt`), and it builds.
 
 Reported only: size, with a per-directory breakdown (warns over 25 MiB), and
 Android Lint (gated once `policy.json` sets `lint.gate`).
+
+#### Settings › Permissions and its table
+
+The phone's Settings › Permissions page shows every permission the app can
+hold, what each is for, whether it is on, and one tap to turn it on: Android's
+question, or Android's own screen for this app where there is no question.
+Where Android may not ask again, the page offers that screen rather than
+opening it, since Android tells a no for good from a dismissed question to no
+app (#3908). Its rows are `apps/www/src/lib/phone-permissions/table.ts`, and
+`pnpm check:phone-permissions` (in CI's guards) fails when that table,
+`policy.json`'s `permissions` and `android/app/src/main/AndroidManifest.xml`
+disagree, or an entry has no `dataSafety`. So a new permission is three
+lines that land together: the manifest line (or the dependency that brings
+it), its `policy.json` entry, and its row with its words
+(`lib/phone-permissions/words.ts`). `PermissionsPlugin.java` reads, asks and
+opens screens for them; a row needing a new question or screen adds it there.
+
+What Play Console needs by hand, when the app goes there (Play Console is the
+owner's, ask #3910): the Data safety form, filled from `policy.json`'s
+`dataSafetyForm`, which lists by data type everything a paired phone copies
+home, whatever permission (if any) produced it; a privacy
+policy link, which every app needs
+([source](https://support.google.com/googleplay/android-developer/answer/10144311));
+and, before the app is on Play, an in-app disclosure right before Android's
+microphone question, which Play's User Data policy asks of personal data sent
+off the phone (same source; #3909).
 
 #### Departures from Google's guidance
 

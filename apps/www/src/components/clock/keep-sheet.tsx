@@ -24,9 +24,10 @@ import { inBounds } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import { mayTake, meets, startAfter } from "@/lib/clock/dial-kept"
 import type { Task } from "@/lib/clock/modes"
-import { placeOf } from "@/lib/clock/modes"
+import type { SensedSpan } from "@/lib/clock/sensors"
+import { sensedElsewhere } from "@/lib/clock/sensors"
 import { timeOf } from "@/lib/clock/time"
-import type { Minute, Span } from "@/lib/clock/types"
+import type { Minute } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -53,8 +54,8 @@ export const KeepSheet = ({
 }: {
   /** The session theme it is drawn in, as the dial is. */
   night: SessionThemeId
-  /** The stretches home was sensed in (C2133). */
-  sensed: ReadonlyArray<Span>
+  /** The stretches each place was sensed in (C2133, C2240). */
+  sensed: ReadonlyArray<SensedSpan>
   /** The window as the dial left it; read once, then edited here. Null: closed. */
   initial: Keeping | null
   kept: ReadonlyArray<Kept>
@@ -117,7 +118,7 @@ const Draft = ({
 }: {
   /** The window to edit, read once: the sheet is keyed by it. */
   initialKeeping: Keeping
-  sensed: ReadonlyArray<Span>
+  sensed: ReadonlyArray<SensedSpan>
   kept: ReadonlyArray<Kept>
   now: Minute
   onCancel: () => void
@@ -126,22 +127,22 @@ const Draft = ({
   const [draft, setDraft] = useState<Keeping>(initialKeeping)
   const [refused, setRefused] = useState<string | null>(null)
   /** The stretch the owner said to keep over anyway: a different one warns again. */
-  const [anyway, setAnyway] = useState<Span | null>(null)
+  const [anyway, setAnyway] = useState<SensedSpan | null>(null)
   const end = draft.until ?? now
   const covered = meets(kept, draft.from, end)
   const takes = covered.filter(mayTake)
   const stays = covered.filter((k) => !mayTake(k))
   const after = takes.length === 0 ? null : startAfter(kept, draft.from, end)
   const today = dayOf(now)
-  // A window away from home over a stretch home was sensed in: the phone
-  // says when it was on home's network, and the owner may keep it anyway,
-  // since a short trip out between two answers falls inside a stretch (C2133).
-  const atHome =
-    placeOf(draft.task) === "home"
-      ? undefined
-      : sensed.find((s) => s.from < end && s.until > draft.from)
-  // A stretch is known by its start: its end grows as home answers.
-  const warned = atHome !== undefined && atHome.from !== anyway?.from
+  // A window at one place over a stretch another was sensed in: the phone
+  // says where it sensed the owner then, and the owner may keep it anyway,
+  // since a short trip out between two of home's answers falls inside a
+  // stretch (C2133), and a sensor can be wrong (C2240).
+  const there = sensedElsewhere(sensed, draft.task, draft.from, end)
+  // A stretch is known by its place and start: its end grows as it is sensed.
+  const warned =
+    there !== undefined &&
+    (there.from !== anyway?.from || there.place !== anyway.place)
   const inside =
     inBounds(draft.from, now) &&
     (draft.until === undefined ||
@@ -245,16 +246,17 @@ const Draft = ({
             ? W.invalid
             : !warned
               ? null
-              : W.homeThen(
-                  whenOf(atHome.from, today),
-                  whenOf(atHome.until, today)
+              : W.sensedThen(
+                  there.place,
+                  whenOf(there.from, today),
+                  whenOf(there.until, today)
                 )}
         </span>
         {inside && warned && (
           <Button
             variant="ghost"
             className="h-10 shrink-0"
-            onClick={() => setAnyway(atHome)}
+            onClick={() => setAnyway(there)}
           >
             {W.anyway}
           </Button>

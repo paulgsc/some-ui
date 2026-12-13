@@ -53,8 +53,8 @@ import { keepFromNow } from "@/lib/clock/keeping"
 import type { Task } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { ClockPolicy } from "@/lib/clock/policy"
-import { homeAt } from "@/lib/clock/sensed"
-import { sensedHome, subscribeSensedHome } from "@/lib/clock/sensed-home"
+import { placeAt } from "@/lib/clock/sensed-places"
+import type { SensedPlace } from "@/lib/clock/sensors"
 import { minuteOf } from "@/lib/clock/time"
 import { keepTodaysPlan } from "@/lib/clock/today"
 import type { Minute } from "@/lib/clock/types"
@@ -67,6 +67,7 @@ import { Dial } from "./dial"
 import { ModeGlyph } from "./glyphs"
 import { NowDial } from "./now-face"
 import { useClockKnown } from "./use-known"
+import { useSensings } from "./use-sensings"
 
 const W = CLOCK_WORDS.now
 
@@ -108,7 +109,7 @@ export const NowView = ({
   now,
   known,
   policy,
-  homeNow,
+  placeNow,
   deckIsDue,
   onDeckShown,
   onTimesheet,
@@ -119,8 +120,8 @@ export const NowView = ({
   now: Minute
   known: Known
   policy: ClockPolicy
-  /** Home is sensed now. */
-  homeNow: boolean
+  /** The place sensed now. */
+  placeNow: SensedPlace | null
   /** This phone's moment for the gap deck has come. */
   deckIsDue: boolean
   /** The deck was put away or finished: it waits for its next moment. */
@@ -130,7 +131,7 @@ export const NowView = ({
   const night = nightOf(useTheme().resolved)
   const today = dayOf(now)
   const view = dayView(today, known, now, policy)
-  const face = nowFace(view, homeNow)
+  const face = nowFace(view, placeNow)
   const cards = deckIsDue
     ? deckOf(
         deckDays(view.world).map((day) => dayView(day, known, now, policy))
@@ -324,14 +325,14 @@ export const ClockNow = (leave: Leave): JSX.Element => {
   /* oxlint-enable owner-guard/no-mount-snapshot */
   useLayoutEffect(() => deckOpened(openedAt), [openedAt])
   useEffect(watchDeckReturns, [])
-  const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
+  const sensings = useSensings()
   const next = useSyncExternalStore(subscribeDeckNext, deckNext)
   return (
     <NowView
       now={now}
       known={known}
       policy={policy}
-      homeNow={homeAt(sensing, now)}
+      placeNow={placeAt(sensings, now)}
       deckIsDue={deckDue(settledOnOpen(next, openedAt, policy), now)}
       onDeckShown={() => deckShown(now, policy)}
       {...leave}

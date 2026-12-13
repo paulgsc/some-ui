@@ -1,0 +1,24 @@
+{
+  "id": "C2243",
+  "made": "2026-12-13",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarEdges.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkPlugin.java",
+    "some-ui:apps/www/src/lib/clock/sensed-stretches.ts",
+    "some-ui:apps/www/src/lib/clock/record.ts",
+    "some-ui:apps/www/src/lib/clock/fold.ts",
+    "some-ui:apps/www/src/lib/clock/deck.ts",
+    "some-ui:apps/www/src/lib/clock/deck-card.ts"
+  ],
+  "chose": "A car stretch whose disconnect went unheard (the phone missed it, restarted, lost the Nearby devices permission, or found the car's audio no longer connected) is never dropped. It is kept on the record with its end unknown, a mode record {path: car, via: bluetooth} with no until, read as holding to the last end any record of it gave. The gap deck then asks when they left the car, on the stuck card's time face from that last known minute (an `unended` card). Answering says the car from the stretch's start to the minute picked; \"Don't remember\" keeps the rest as forgotten. The owner's words, relayed by the coordinator: \"go with b\".",
+  "options": [
+    "(a) drop the open stretch; what Clock kept while it was seen connected stands as the last known",
+    "(b) keep it on the record with an unknown end, and let the gap deck ask when they left (taken)"
+  ],
+  "undo": "Make CarEdges.unheard drop the open stretch instead of ending it unknown, drop the `unended` card from deck.ts, and list the drop in docs/discard-sites.md. Records already kept with no end then read as stretches to their last known end.",
+  "refs": [
+    "#3907",
+    "#3911"
+  ]
+}

@@ -14,7 +14,7 @@
  * `step`; the one record it writes is the task kept.
  */
 import type { JSX } from "react"
-import { useMemo, useReducer, useState, useSyncExternalStore } from "react"
+import { useMemo, useReducer, useState } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
 import { Button, usePager } from "@some-ui/shared"
 import type { SessionThemeId } from "@some-ui/styles/theme"
@@ -24,7 +24,6 @@ import { modeRecord } from "@/lib/clock/day"
 import type { Window } from "@/lib/clock/dial"
 import {
   AT_PLACES,
-  awayFromHome,
   defaultStart,
   earliest,
   keptSpan,
@@ -40,8 +39,8 @@ import { around, isTask, routineOf } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { ribbonOrder } from "@/lib/clock/ribbon"
-import { homeAt, sensedSpans } from "@/lib/clock/sensed"
-import { sensedHome, subscribeSensedHome } from "@/lib/clock/sensed-home"
+import { placeAt, sensedNow } from "@/lib/clock/sensed-places"
+import { allSensed, elsewhere } from "@/lib/clock/sensors"
 import { stampNow } from "@/lib/clock/stamp"
 import { timeOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
@@ -51,6 +50,7 @@ import { dialledAs, RingFace, TimeFace, whatOf } from "./dial-face"
 import { ModeGlyph } from "./glyphs"
 import type { Keeping } from "./keep-sheet"
 import { KeepSheet } from "./keep-sheet"
+import { useSensings } from "./use-sensings"
 
 const W = CLOCK_WORDS.dial
 
@@ -182,18 +182,18 @@ export const Dial = ({
     [known, policy, now]
   )
   const start = defaultStart(lastEnd(kept), now)
-  const sensing = useSyncExternalStore(subscribeSensedHome, sensedHome)
-  const homeNow = homeAt(sensing, now)
+  const sensings = useSensings()
+  const placeNow = placeAt(sensings, now)
   // The dial is keyed by each opening, so `initialTask` is read once, at its open.
   const [dial, dispatch] = useReducer(step, initialTask, (task) =>
     task === undefined
       ? AT_PLACES
-      : step(AT_PLACES, { type: "task", task, defaultStart: start, homeNow })
+      : step(AT_PLACES, { type: "task", task, defaultStart: start, placeNow })
   )
   const [card, setCard] = useState<Kept | null>(null)
   const [bubble, setBubble] = useState(false)
   const [keeping, setKeeping] = useState<Keeping | null>(null)
-  const sensed = sensedSpans(known.happened.sensedHome, sensing)
+  const sensed = allSensed(sensedNow(known.happened.sensed, sensings, now))
   const ribbon = useMemo(
     () => ribbonOrder(known.happened.checkIns, now),
     [known, now]
@@ -204,7 +204,7 @@ export const Dial = ({
     canNext: true,
     onPage: (to) => {
       const task = around(ribbon, current, to === "next" ? 1 : -1)
-      dispatch({ type: "task", task, defaultStart: start, homeNow })
+      dispatch({ type: "task", task, defaultStart: start, placeNow })
     },
   })
 
@@ -253,16 +253,16 @@ export const Dial = ({
   }
 
   const pickTask = (task: Task): void => {
-    if (awayFromHome(task, homeNow)) return
+    if (elsewhere(task, placeNow)) return
     setCard(null)
     setBubble(false)
-    dispatch({ type: "task", task, defaultStart: start, homeNow })
+    dispatch({ type: "task", task, defaultStart: start, placeNow })
   }
 
   /**
    * A task's glyph tapped on a ring (C2208): it is what is happening now,
    * kept from this minute. An earlier start is said on its time face, through
-   * the hub or the ribbon. A task away from home while home is sensed is only
+   * the hub or the ribbon. A task at a place other than the one sensed is only
    * marked, as the hub refuses it, and so is the task already under way, which
    * a tap must not start again; a refusal is said as a kept line is.
    */
@@ -272,7 +272,7 @@ export const Dial = ({
       last?.held.src === "said" &&
       last.held.checkIn.until === undefined &&
       last.held.checkIn.mode === mode
-    if (!isTask(mode) || awayFromHome(mode, homeNow) || running) {
+    if (!isTask(mode) || elsewhere(mode, placeNow) || running) {
       dispatch({ type: "turn", mode })
       return
     }
@@ -296,11 +296,11 @@ export const Dial = ({
             <RingFace
               under={dial.under}
               marked={dial.marked}
-              homeNow={homeNow}
+              placeNow={placeNow}
               onTurn={(mode) => dispatch({ type: "turn", mode })}
               onPick={pick}
               onHub={() =>
-                dispatch({ type: "hub", defaultStart: start, homeNow })
+                dispatch({ type: "hub", defaultStart: start, placeNow })
               }
             />
           ) : (
@@ -380,8 +380,8 @@ export const Dial = ({
           </span>
           <span className="text-muted-foreground text-xs">
             {dial.at === "ring"
-              ? awayFromHome(dial.marked, homeNow)
-                ? W.homeHere
+              ? placeNow !== null && elsewhere(dial.marked, placeNow)
+                ? W.sensedHere(placeNow)
                 : W.above(dial.marked) || W.places
               : windowLine(dial.window)}
           </span>
@@ -398,11 +398,11 @@ export const Dial = ({
                 key={d}
                 type="button"
                 onClick={() => pickTask(task)}
-                aria-disabled={awayFromHome(task, homeNow)}
+                aria-disabled={elsewhere(task, placeNow)}
                 className={cn(
                   "flex size-12 shrink-0 items-center justify-center rounded-full",
                   d === 0 && dial.at === "time" && "bg-accent",
-                  awayFromHome(task, homeNow) && "opacity-30"
+                  elsewhere(task, placeNow) && "opacity-30"
                 )}
               >
                 <ModeGlyph mode={task} className="size-7" />

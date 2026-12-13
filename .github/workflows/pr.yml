@@ -650,6 +650,13 @@ jobs:
       - name: Check the phone's gestures
         run: nix develop .#ci --command node scripts/check-gestures.ts
 
+      # #3908: Settings › Permissions' table (apps/www/src/lib/phone-permissions),
+      # the source AndroidManifest.xml and the Play review's policy.json name
+      # the same permissions, each with its Data safety answer
+      # (packages/eslint/src/phone-permissions.ts).
+      - name: Check the phone's permissions table
+        run: nix develop .#ci --command node scripts/check-phone-permissions.ts
+
       # scripts/check-commit-trailers.ts over every commit the PR adds; the
       # commit-msg hook runs it only where husky is installed.
       - name: Check every commit's trailers

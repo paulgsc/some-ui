@@ -48,6 +48,8 @@ const W = CLOCK_WORDS.deck
 function titleOf(card: Card): string {
   if (card.kind === "unsaid")
     return W.unsaid(timeOf(card.from), timeOf(card.until))
+  if (card.kind === "unended")
+    return W.unended(card.place, timeOf(card.from), timeOf(card.known))
   const what =
     card.task === null
       ? CLOCK_WORDS.kind(card.checkIn.kind)
@@ -57,8 +59,11 @@ function titleOf(card: Card): string {
 
 /** The line under the face: the guess, the end asked, or where what follows starts. */
 function promptOf(card: Card, state: CardState): string {
-  if (state.at === "end") return W.endAt(timeOf(state.hand))
-  if (card.kind === "stuck") return W.after(timeOf(state.from))
+  if (state.at === "end")
+    return card.kind === "unended"
+      ? W.leftAt(card.place, timeOf(state.hand))
+      : W.endAt(timeOf(state.hand))
+  if (card.kind !== "unsaid") return W.after(timeOf(state.from))
   return card.guess === null
     ? W.noGuess
     : W.guess(CLOCK_WORDS.dial.mode(card.guess))
@@ -111,12 +116,16 @@ const DeckCard = ({
       <p className="text-muted-foreground h-10 text-center text-sm">
         {promptOf(card, state)}
         <br />
-        {state.at === "end" ? W.endHint : W.ring}
+        {state.at !== "end"
+          ? W.ring
+          : card.kind === "unended"
+            ? W.leftHint
+            : W.endHint}
       </p>
       {state.at === "end" ? (
         <TimeFace
           size="small"
-          task={card.kind === "stuck" ? card.task : null}
+          task={card.kind === "unsaid" ? null : card.task}
           window={{ case: "pinned", start: card.from, hand: state.hand }}
           kept={kept}
           now={now}
@@ -130,7 +139,7 @@ const DeckCard = ({
           size="small"
           under={state.under}
           marked={state.marked}
-          homeNow={false}
+          placeNow={null}
           onTurn={(mode) => dispatch({ type: "turn", mode })}
           onHub={() => dispatch({ type: "hub" })}
         />
@@ -243,7 +252,7 @@ export const DeckSheet = ({
           <>
             <div ref={attach} className="space-y-1">
               <span className="bg-muted inline-block rounded-full px-2.5 py-0.5 text-xs">
-                {W.chip(dayOf(card.from) < dayOf(now), card.kind === "stuck")}
+                {W.chip(dayOf(card.from) < dayOf(now), card.kind)}
               </span>
               <h2 className="line-clamp-2 h-14 text-lg leading-snug font-semibold">
                 {titleOf(card)}

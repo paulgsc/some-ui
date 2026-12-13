@@ -9,11 +9,13 @@ import { assertNever, counted } from "@some-ui/core-utils"
 import type { Change } from "@/lib/clock/correct"
 import type { Cost, Owed } from "@/lib/clock/cost"
 import type { Context } from "@/lib/clock/day-kind"
+import type { Card } from "@/lib/clock/deck"
 import type { Effect } from "@/lib/clock/facts"
 import type { Mode, Place } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
 import type { Case, ClockPolicy } from "@/lib/clock/policy"
 import type { TuneProposal } from "@/lib/clock/propose"
+import type { SensedPlace } from "@/lib/clock/sensors"
 import type { TunedParam } from "@/lib/clock/tune"
 import type {
   Kind,
@@ -347,6 +349,31 @@ const OWED = { practice: "practice" } as const satisfies Readonly<
 /** The routine a step is of, or the step itself. */
 const parentOrSelf = (mode: Mode): Mode => parentOf(mode) ?? mode
 
+/** What each kind of gap deck card asks, for its chip. */
+const CHIP = {
+  unsaid: "not said",
+  stuck: "still running?",
+  unended: "when did you leave?",
+} as const satisfies Readonly<Record<Card["kind"], string>>
+
+/** Being at each place the phone senses, for a card's question. */
+const SENSED_IN: Readonly<Record<SensedPlace, string>> = {
+  home: "At home",
+  car: "In your car",
+}
+
+/** Each place the phone senses, as one leaves it. */
+const SENSED_LEFT: Readonly<Record<SensedPlace, string>> = {
+  home: "home",
+  car: "your car",
+}
+
+/** Where the phone was, for each place it senses. */
+const SENSED_WHERE: Readonly<Record<SensedPlace, string>> = {
+  home: "on home's network",
+  car: "connected to your car's Bluetooth",
+}
+
 /** Each kind of day, as a phrase that follows a task (C2203). */
 const CONTEXT_NAMES = {
   workday: "on workdays",
@@ -504,9 +531,10 @@ export const CLOCK_WORDS = {
     ended: "Ended",
     agree: "Keep it",
     invalid: "It has to start since yesterday and end after it starts, by now.",
-    homeHere: "Your phone is on home's network",
-    homeThen: (from: string, until: string): string =>
-      `Your phone was on home's network ${from}–${until}`,
+    sensedHere: (place: SensedPlace): string =>
+      `Your phone is ${SENSED_WHERE[place]}`,
+    sensedThen: (place: SensedPlace, from: string, until: string): string =>
+      `Your phone was ${SENSED_WHERE[place]} ${from}–${until}`,
     anyway: "Keep it anyway",
     cancel: "Not yet",
     meets: "It covers",
@@ -527,8 +555,8 @@ export const CLOCK_WORDS = {
   /** The gap deck (#3845): what Clock asks about stretches not said, today and yesterday. */
   deck: {
     title: "Fill the gaps",
-    chip: (yesterday: boolean, stuck: boolean): string =>
-      `${yesterday ? "Yesterday" : "Today"} · ${stuck ? "still running?" : "not said"}`,
+    chip: (yesterday: boolean, asks: Card["kind"]): string =>
+      `${yesterday ? "Yesterday" : "Today"} · ${CHIP[asks]}`,
     unsaid: (from: string, until: string): string =>
       `Nothing said, ${from} to ${until}`,
     stuck: (what: string, from: string, minutes: number): string =>
@@ -538,6 +566,12 @@ export const CLOCK_WORDS = {
     ring: "Turn to it, then tap the middle to go in or choose.",
     endAt: (at: string): string => `It ended at ${at}?`,
     endHint: "Turn to when it really ended, then tap the middle.",
+    /** A place sensed whose end went unheard (C2243). */
+    unended: (place: SensedPlace, from: string, known: string): string =>
+      `${SENSED_IN[place]} since ${from}. Your phone last saw it at ${known}. When did you leave?`,
+    leftAt: (place: SensedPlace, at: string): string =>
+      `You left ${SENSED_LEFT[place]} at ${at}?`,
+    leftHint: "Turn to when you left, then tap the middle.",
     after: (at: string): string => `Then, from ${at}?`,
     up: (name: string): string => `‹ ${name}`,
     forgot: "Don't remember",
