@@ -26,7 +26,7 @@ import type {
   Minute,
   Recorded,
 } from "@/lib/clock/types"
-import { covers, dayOf } from "@/lib/clock/types"
+import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 
 export type World = {
   readonly facts: Facts
@@ -56,6 +56,36 @@ export function liveFacts(world: World): (m: Minute) => Observed {
     const c = cellOf(of(dayOf(m)), m)
     return c?.k === "fact" ? { src: "fact", cell: c } : { src: "none" }
   }
+}
+
+/**
+ * The run of the fact at `m`: where that same fact (its kind, name and
+ * source, unbroken on the plan's grid) began, back to a day, and where it
+ * ends. Two facts of one name with a gap between them are two runs. Null
+ * when no fact is at `m`.
+ */
+export function factRun(
+  m: Minute,
+  factAt: (m: Minute) => Observed
+): { readonly from: Minute; readonly until: Minute } | null {
+  const at = factAt(m)
+  if (at.src !== "fact") return null
+  const { cell } = at
+  const same = (n: Minute): boolean => {
+    const o = factAt(n)
+    return (
+      o.src === "fact" &&
+      o.cell.kind === cell.kind &&
+      o.cell.label === cell.label &&
+      o.cell.source === cell.source
+    )
+  }
+  const grid = Math.floor(m / STEP) * STEP
+  let from = grid
+  while (from > m - DAY && same(from - STEP)) from -= STEP
+  let until = grid + STEP
+  while (until < m + DAY && same(until)) until += STEP
+  return { from, until }
 }
 
 /** Where a live check-in's cap ends it: sleep before a work day or a day off, or anything else. */

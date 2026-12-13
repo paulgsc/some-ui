@@ -34,6 +34,7 @@ import {
 import type { Observed, World } from "@/lib/clock/observed"
 import {
   checkInEnd,
+  factRun,
   liveFacts,
   liveNow,
   observed,
@@ -181,24 +182,6 @@ export function usualOf(
   return Math.max(STEP, Math.round(median(counted) / STEP) * STEP)
 }
 
-/** A fact's run around now: where the same fact began, back to a day, and where it ends. */
-function factRun(
-  label: string,
-  now: Minute,
-  factAt: (m: Minute) => Observed
-): { readonly from: Minute; readonly until: Minute } {
-  const same = (m: Minute): boolean => {
-    const o = factAt(m)
-    return o.src === "fact" && o.cell.label === label
-  }
-  const grid = Math.floor(now / STEP) * STEP
-  let from = grid
-  while (from > now - DAY && same(from - STEP)) from -= STEP
-  let until = grid + STEP
-  while (until < now + DAY && same(until)) until += STEP
-  return { from, until }
-}
-
 function pillOf(
   target: number | null,
   usual: number | null,
@@ -256,7 +239,11 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
     }
     case "fact": {
       const { cell } = o
-      const run = factRun(cell.label, world.now, factAt)
+      // Now shows a fact, so a run of it is at now.
+      const run = factRun(world.now, factAt) ?? {
+        from: world.now,
+        until: world.now,
+      }
       return {
         task: taskOfCell(cell),
         label: cell.label,

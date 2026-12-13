@@ -93,7 +93,7 @@
  */
 import type { Known } from "@/lib/clock/fold"
 import type { Observed, World } from "@/lib/clock/observed"
-import { liveFacts, observed, spanEnd } from "@/lib/clock/observed"
+import { factRun, liveFacts, observed, spanEnd } from "@/lib/clock/observed"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { TunedParam } from "@/lib/clock/tune"
 import type { CheckIn, Day, Minute, Span } from "@/lib/clock/types"
@@ -480,24 +480,18 @@ const windOf = (o: Observed | null): Wind => {
 
 /**
  * Whether the minute `m` is a fact the wind-down ran into: with nothing
- * said there, or with a live check-in said before that fact began.
+ * said there, or with a live check-in said before that fact began. Said
+ * during it, or as a span afterwards, it is the owner's own account.
  */
 function ranInto(
   m: Minute,
   by: CheckIn | null,
   factAt: (m: Minute) => Observed
 ): boolean {
-  const fact = factAt(m)
-  if (fact.src !== "fact") return false
+  const run = factRun(m, factAt)
+  if (run === null) return false
   if (by === null) return true
-  if (by.until !== undefined) return false
-  const said = factAt(by.from)
-  return !(
-    said.src === "fact" &&
-    said.cell.kind === fact.cell.kind &&
-    said.cell.label === fact.cell.label &&
-    said.cell.source === fact.cell.source
-  )
+  return by.until === undefined && by.from < run.from
 }
 
 /**
