@@ -109,8 +109,11 @@ public class PermissionsPlugin extends Plugin {
             answer(call, "granted");
             return;
         }
-        // Before Android 13 notifications are not asked for: only their screen turns them on.
-        if (NOTIFICATIONS.equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        // Notifications have no question before Android 13, nor once granted
+        // and then switched off in settings: only their screen turns them on.
+        if (NOTIFICATIONS.equals(alias)
+            && (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || getPermissionState(NOTIFICATIONS) == PermissionState.GRANTED)) {
             answer(call, "settings-only");
             return;
         }

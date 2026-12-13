@@ -142,6 +142,11 @@ export const PhonePermissions = (): JSX.Element => {
         <Notice
           tone={state.note.kind === "failed" ? "warning" : "neutral"}
           action={noticeAction(state.note, runtime.dispatch)}
+          onDismiss={
+            state.note.kind === "offer-screen"
+              ? (): void => runtime.dispatch({ type: "dismiss" })
+              : undefined
+          }
         >
           {noteWords(state.note)}
         </Notice>

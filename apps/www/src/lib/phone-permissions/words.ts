@@ -18,7 +18,7 @@ export type RowWords = {
 export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   microphone: {
     name: "Microphone",
-    for: "Recording your voice wherever the app records: soundbites, Studio's takes, Jobs and scene notes, reflections, Game day and more. What you record is kept on this phone, and copied home while the phone is paired with it. Studio's spoken ideas keep only their words.",
+    for: "Recording your voice wherever the app records: soundbites, Studio's takes, Jobs and scene notes, reflections, Game day and more. What you record is kept on this phone, and copied home while the phone is paired with it.",
   },
   notifications: {
     name: "Notifications",

@@ -23,7 +23,7 @@
     },
     "android.permission.RECORD_AUDIO": {
       "reason": "Soundbites (/soundbites in the Practice wing, reached from Practice's Home -> Not today? Say why): the person records, on the phone, why a session did not happen. The WebView's getUserMedia, asked for by Capacitor's BridgeWebChromeClient on the first tap to talk. The Build Journal (/journal, the Studio wing's Home) records its voice takes the same way, and so does Game day (/game-week, in the Studio wing), where the person says a short bite about the game they are watching, and voice reflections (Reflect, in any session) too, as audio kept on the phone (apps/www src/lib/reflection-voice). Studio's New idea (/journal/idea) hands the microphone to the phone's own speech recognizer, offline, through the app's ListenPlugin, which asks for it on the first tap to say an idea, and answering Claude's questions about an idea in Your ideas (/journal/ideas) does the same; only the confirmed text is kept, never the sound.",
-      "dataSafety": "Audio > Voice or sound recordings, in \"dataSafetyForm\": soundbites, Studio's takes and idea answers, Game day bites and voice reflections are kept on the phone and copied to home while paired. Studio's spoken ideas (ListenPlugin) keep only their text."
+      "dataSafety": "Audio > Voice or sound recordings, in \"dataSafetyForm\": every voice note and take is kept on the phone and copied to home while paired. Only Studio's New idea, read through the phone's speech recognizer (ListenPlugin), keeps just its words."
     },
     "android.permission.MODIFY_AUDIO_SETTINGS": {
       "reason": "Soundbites: Capacitor's BridgeWebChromeClient requests it with RECORD_AUDIO for any WebView audio capture. Install-time, no prompt.",
@@ -60,7 +60,7 @@
     "collected": [
       {
         "type": "Audio > Voice or sound recordings",
-        "what": "every voice note and take the app records, for example soundbites, Studio's takes and idea answers, Game day bites, voice reflections, Jobs and scene notes, LeetType and grammar-lens takes; Studio's spoken new ideas keep only their words",
+        "what": "every voice note and take the app records, for example soundbites, Studio's takes and idea answers, Game day bites, voice reflections, Jobs and scene notes, LeetType and grammar-lens takes; spoken idea answers are takes too, and only Studio's New idea read through the phone's speech recognizer keeps just its words",
         "deletion": "Studio's recordings, and takes home couldn't hear, can be deleted from My data (LA19); the rest cannot yet"
       },
       {
@@ -87,7 +87,8 @@
     "passedOn": {
       "$comment": "Whether these count as 'shared' on Play's form is the owner's call (ask #3910): Play does not count a transfer to a service provider acting on the developer's behalf as sharing, and CLAUDE.md counts the Jobs mailbox and a routine's model as third parties.",
       "jobsMailbox": "home passes written reflections' text, asks for the next scene, the Jobs decisions and scouts files, and finished LeetType sessions to the Jobs mailbox on Cloudflare, where the owner's routine reads them (docs/learner-data-authority.md)",
-      "google": "Firebase Messaging's installation ID and token go to Google to deliver Jobs notices"
+      "routineModel": "the owner's routine reads what the Jobs mailbox holds and hands it to its model to work on",
+      "google": "Firebase Messaging's installation ID and token go to Google to deliver Jobs notices, and each notice passes through Google on its way to the phone"
     }
   },
 
