@@ -504,7 +504,15 @@ function windDownEnd(
   const near = nearOf(long, window)
   const all = [...steps(window)].map((m) => {
     const o = observed(m, near, factAt)
-    return { m, wind: windOf(o), by: o?.src === "said" ? o.checkIn : null }
+    // A live check-in said before getting home (in the shift, on the drive)
+    // runs on over the facts (C1769), but it is no answer about the evening.
+    const before =
+      o?.src === "said" &&
+      o.checkIn.until === undefined &&
+      o.checkIn.from < window.from
+    return before
+      ? { m, wind: "none" as const, by: null }
+      : { m, wind: windOf(o), by: o?.src === "said" ? o.checkIn : null }
   })
   const first = all.findIndex((s) => s.wind !== "none")
   if (first === -1) return null
@@ -521,12 +529,13 @@ function windDownEnd(
   }
   if (at.wind !== "wind") return null
   for (const s of all.slice(first)) {
+    give(s.by)
+    if (s.wind === "else") return { end: s.m, by }
     // A wind-down a fact cuts into (an event, a game) is not its own length:
     // what was said runs on over the fact (C1769), but is not measured.
     if (factAt(s.m).src === "fact") return null
-    give(s.by)
     if (s.wind === "wind") continue
-    return s.wind === "else" ? { end: s.m, by } : null
+    return null
   }
   return null
 }
