@@ -101,6 +101,14 @@ export type ClockPolicy = {
    */
   readonly cases: ReadonlyArray<Case>
   /**
+   * Routine steps pointed out on the dial as each run of their routine
+   * starts (#3845, C2205). None in code: each is a reminder the owner
+   * accepted (`policyOf`).
+   */
+  readonly reminders: ReadonlyArray<Task>
+  /** When Clock proposes a reminder: a step left undone on `least` or more of its routine's last `runs` runs. */
+  readonly remind: { readonly runs: number; readonly least: number }
+  /**
    * When Clock proposes a split: a context with `least` days of a task and
    * other days with as many, whose usual lengths differ by `leastMinutes`
    * or more and by `ratio` or more, the longer against the shorter.
@@ -167,7 +175,8 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 7: an overrun says what it costs (`cost`).
   // 8: the gap deck waits for the face to settle before it comes (`deck.settleMinutes`).
   // 9: a context can be its own case (`cases`, `split`).
-  version: 9,
+  // 10: a step often left undone can be pointed out (`reminders`, `remind`).
+  version: 10,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -237,6 +246,10 @@ export const CLOCK_POLICY: ClockPolicy = {
   // An hour: a step done an hour after the last is a new start, not the same run.
   routineGapMinutes: 60,
   cases: [],
+  reminders: [],
+  // Six runs, about a week of nights; three of them: half, often enough to
+  // be a habit rather than an evening.
+  remind: { runs: 6, least: 3 },
   // Three days each way: one or two long mornings are mornings, not a case.
   // Half an hour and half as long again: less is within how a length is said
   // ("about an hour"), and a step's few minutes never make a case of noise.

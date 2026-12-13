@@ -20,6 +20,7 @@ import type {
   Minute,
   PracticeId,
   PredictorId,
+  RemindProposal,
   SplitProposal,
 } from "@/lib/clock/types"
 import type { Look } from "@/lib/clock/week"
@@ -343,6 +344,9 @@ const OWED = { practice: "practice" } as const satisfies Readonly<
   Record<Owed, string>
 >
 
+/** The routine a step is of, or the step itself. */
+const parentOrSelf = (mode: Mode): Mode => parentOf(mode) ?? mode
+
 /** Each kind of day, as a phrase that follows a task (C2203). */
 const CONTEXT_NAMES = {
   workday: "on workdays",
@@ -409,6 +413,9 @@ export const CLOCK_WORDS = {
           : `Squeezing the week's ${OWED[cost.of]}`
       }`,
     tick: (step: string): string => `Tick ${step}: when was it?`,
+    /** A step still to do that Clock points out (C2205). */
+    tickPointed: (step: string): string =>
+      `Tick ${step}: when was it? Often left undone`,
     ticked: (step: string): string => `${step}, done`,
     skippedStep: (step: string): string => `${step}, skipped`,
     doneNoTime: "Done, no time",
@@ -650,6 +657,25 @@ export const CLOCK_WORDS = {
       `${modeName(p.task)} ${CONTEXT_NAMES[p.context]}: ${
         p.as === "target" ? "a target of" : "usually"
       } ${length(minutes)}. Other days stay as they are.`,
+    /** Steps often left undone (C2205). */
+    reminders: "Steps often left undone",
+    remindersAbout:
+      "When a routine's step is often left undone, Clock asks whether to point it out on the dial each time the routine starts.",
+    noReminders: "No step is often left undone.",
+    /** A step pointed out, as a line. */
+    reminder: (task: Mode): string =>
+      `${modeName(task)}: pointed out on the dial`,
+    remind: (p: RemindProposal): string =>
+      `${modeName(p.task)} was left undone on ${String(p.missed)} of the last ${String(p.ofRuns)} times you started ${modeName(parentOrSelf(p.task)).toLowerCase()}. Point it out on the dial each time?`,
+    pointOut: "Point it out",
+    stop: "Stop",
+    stopPointing: (task: Mode): string => `Stop pointing out ${modeName(task)}`,
+    remindStopped: (task: Mode): string =>
+      `Clock won't point out ${modeName(task)} any more.`,
+    remindAccepted: (p: RemindProposal): string =>
+      `Clock will point out ${modeName(p.task)} each time you start ${modeName(parentOrSelf(p.task)).toLowerCase()}.`,
+    remindDeclined: (p: RemindProposal, weeks: number): string =>
+      `The routine stays as it is. Clock won't ask about ${modeName(p.task)} again for ${String(weeks)} weeks.`,
     splitDeclined: (p: SplitProposal, weeks: number): string =>
       `${modeName(p.task)} stays the same every day. Clock won't ask about it ${CONTEXT_NAMES[p.context]} again for ${String(weeks)} weeks.`,
   },

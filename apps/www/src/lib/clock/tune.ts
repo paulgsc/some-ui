@@ -6,7 +6,7 @@
  * string. Pure.
  *
  * The policy also carries the cases the owner made, from each split they
- * accepted (C2203).
+ * accepted (C2203), and the steps they asked to be pointed out (C2205).
  *
  * Only an accepted tune moves a number (never a silent move): `policyOf`
  * applies the newest accepted tune of each member, and nothing else. A tune
@@ -17,6 +17,7 @@
 import type { Known } from "@/lib/clock/fold"
 import type { Case, ClockPolicy } from "@/lib/clock/policy"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { remindersOf } from "@/lib/clock/remind"
 import type { PlanAnswer, PredictorId } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
 
@@ -93,9 +94,14 @@ export function policyOf(
     if (isTunedParam(param) && fits(param, tune.to))
       policy = TUNED[param].write(policy, tune.to)
   const cases = casesOf(known.answers)
-  return cases.length === 0
+  const reminders = remindersOf(known.answers)
+  return cases.length === 0 && reminders.length === 0
     ? policy
-    : { ...policy, cases: [...policy.cases, ...cases] }
+    : {
+        ...policy,
+        cases: [...policy.cases, ...cases],
+        reminders: [...policy.reminders, ...reminders],
+      }
 }
 
 /**

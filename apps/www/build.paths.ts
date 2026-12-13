@@ -302,6 +302,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/policy.ts",
         "apps/www/src/lib/clock/propose.ts",
         "apps/www/src/lib/clock/reckon.ts",
+        "apps/www/src/lib/clock/remind.ts",
         "apps/www/src/lib/clock/ribbon.ts",
         "apps/www/src/lib/clock/record.ts",
         "apps/www/src/lib/clock/recorded.ts",

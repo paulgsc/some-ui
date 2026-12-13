@@ -937,3 +937,29 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
     ).toBeNull()
   })
 })
+
+describe("CLR7: a step the owner asked to have pointed out is, while it is still to do (C2205)", () => {
+  it("points out the step ahead, and no other", () => {
+    const w = world(at(WED, 22, 10), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22), at(WED, 22, 5)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 5)),
+      ],
+    })
+    const f = nowFace(
+      today({
+        ...w,
+        policy: {
+          ...w.policy,
+          reminders: ["home/sleep/prepare/clothes", "home/sleep/prepare/teeth"],
+        },
+      }),
+      true
+    )
+    const pointed = f.routine?.steps
+      .filter((st) => st.pointed === true)
+      .map((st) => st.task)
+    // Teeth is done: nothing to point out.
+    expect(pointed).toEqual(["home/sleep/prepare/clothes"])
+  })
+})
