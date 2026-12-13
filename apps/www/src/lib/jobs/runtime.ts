@@ -489,14 +489,18 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           why: notice.why?.kind === kind ? null : notice.why,
         }
         publish()
-        // A kind still on that waits on a token is asked for quietly.
+        // A kind still on that waits on a token is asked for in its own
+        // name, so a no or a failure is said under its switch.
+        const still = NOTICE_KINDS.find(
+          (each) => state.home.notice.kinds[each].wanted
+        )
         if (
           asking &&
-          anyWanted() &&
+          still !== undefined &&
           state.home.notice.token === null &&
           ports.notice !== undefined
         ) {
-          void askForToken(ports.notice, null)
+          void askForToken(ports.notice, still)
         }
         return
       }

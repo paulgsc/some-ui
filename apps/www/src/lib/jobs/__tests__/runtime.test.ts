@@ -655,7 +655,7 @@ describe("the arrival notice", () => {
     expect(runtime.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
   })
 
-  it("turned off while its ask waits, lets the ask go and asks quietly for a kind still on", async () => {
+  it("turned off while its ask waits, asks for a kind still on in that kind's name", async () => {
     const answers: Array<(asked: NoticeAsked) => void> = []
     const runtime = createJobsRuntime(
       ports({
@@ -670,7 +670,31 @@ describe("the arrival notice", () => {
     runtime.wantNotice("run", true)
     runtime.wantNotice("reply", true)
     runtime.wantNotice("reply", false)
-    expect(runtime.getSnapshot().notice.asking).toBeNull()
+    expect(runtime.getSnapshot().notice.asking).toBe("run")
+    answers[2]?.({ kind: "not-allowed" })
+    await settle()
+    expect(runtime.getSnapshot().notice.why).toEqual({
+      kind: "run",
+      reason: "not-allowed",
+    })
+    expect(runtime.getSnapshot().state.home.notice.kinds.run.wanted).toBe(false)
+  })
+
+  it("turned off while its ask waits, lets the ask go and takes the token asked for a kind still on", async () => {
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("run", true)
+    runtime.wantNotice("reply", true)
+    runtime.wantNotice("reply", false)
     expect(answers).toHaveLength(3)
     // The reply's ask fails late: nothing is said under its switch.
     answers[1]?.({ kind: "failed" })
