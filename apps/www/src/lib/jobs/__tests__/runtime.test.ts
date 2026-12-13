@@ -6,6 +6,7 @@ import { isFile } from "@/lib/jobs/files"
 import { exchangeJobs } from "@/lib/jobs/home"
 import type { PickRef } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
+import { NO_NOTICE } from "@/lib/jobs/notice"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
 import { STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
@@ -538,18 +539,41 @@ describe("the arrival notice", () => {
     const { port } = asking({ kind: "token", token: "t1" })
     const runtime = createJobsRuntime(ports({ notice: port }))
     expect(runtime.getSnapshot().notice.offered).toBe(true)
-    runtime.wantNotice(true)
-    expect(runtime.getSnapshot().notice.asking).toBe(true)
+    runtime.wantNotice("run", true)
+    expect(runtime.getSnapshot().notice.asking).toBe("run")
     await settle()
     expect(runtime.getSnapshot().state.home.notice).toEqual({
-      wanted: true,
       token: "t1",
-      filed: null,
+      kinds: {
+        run: { wanted: true, filed: null, unoffered: false },
+        reply: { wanted: false, filed: null, unoffered: false },
+      },
     })
     expect(runtime.getSnapshot().notice).toEqual({
       offered: true,
-      asking: false,
+      asking: null,
       why: null,
+    })
+  })
+
+  it("turns the reply's notice on and off on its own, under the one token", async () => {
+    const { port } = asking({ kind: "token", token: "t1" })
+    const runtime = createJobsRuntime(ports({ notice: port }))
+    runtime.wantNotice("run", true)
+    await settle()
+    runtime.wantNotice("reply", true)
+    expect(runtime.getSnapshot().notice.asking).toBe("reply")
+    await settle()
+    expect(runtime.getSnapshot().state.home.notice.kinds.reply.wanted).toBe(
+      true
+    )
+    runtime.wantNotice("reply", false)
+    expect(runtime.getSnapshot().state.home.notice).toEqual({
+      token: "t1",
+      kinds: {
+        run: { wanted: true, filed: null, unoffered: false },
+        reply: { wanted: false, filed: null, unoffered: false },
+      },
     })
   })
 
@@ -557,31 +581,150 @@ describe("the arrival notice", () => {
     const gone = createJobsRuntime(
       ports({ notice: asking({ kind: "unavailable" }).port })
     )
-    gone.wantNotice(true)
+    gone.wantNotice("reply", true)
     await settle()
     expect(gone.getSnapshot().notice.offered).toBe(false)
-    expect(gone.getSnapshot().state.home.notice.wanted).toBe(false)
+    expect(gone.getSnapshot().state.home.notice.kinds.reply.wanted).toBe(false)
 
+    // Android's one permission serves both: a no turns off each kind home
+    // holds no token for, not only the one asked for.
     const refused = createJobsRuntime(
       ports({ notice: asking({ kind: "not-allowed" }).port })
     )
-    refused.wantNotice(true)
+    refused.wantNotice("run", true)
+    refused.wantNotice("reply", true)
     await settle()
-    expect(refused.getSnapshot().notice.why).toBe("not-allowed")
-    expect(refused.getSnapshot().state.home.notice.wanted).toBe(false)
+    expect(refused.getSnapshot().notice.why).toEqual({
+      kinds: ["run", "reply"],
+      reason: "not-allowed",
+    })
+    expect(refused.getSnapshot().state.home.notice.kinds.reply.wanted).toBe(
+      false
+    )
+    expect(refused.getSnapshot().state.home.notice.kinds.run.wanted).toBe(false)
+  })
+
+  it("turned on both before the push service answers, and it fails, turns both off and says so under each", async () => {
+    const failing = createJobsRuntime(
+      ports({ notice: asking({ kind: "failed" }).port })
+    )
+    failing.wantNotice("run", true)
+    failing.wantNotice("reply", true)
+    await settle()
+    expect(failing.getSnapshot().notice.why).toEqual({
+      kinds: ["run", "reply"],
+      reason: "failed",
+    })
+    expect(failing.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
+
+    // A kind home already holds a token for stays on.
+    const p = ports()
+    const held = createJobsRuntime({
+      ...p,
+      notice: asking({ kind: "token", token: "t1" }).port,
+    })
+    held.wantNotice("run", true)
+    await settle()
+    held.keeping.noticed({ type: "notice-filed", kind: "run", token: "t1" })
+    const later = createJobsRuntime({
+      ...p,
+      notice: asking({ kind: "failed" }).port,
+    })
+    await settle()
+    later.wantNotice("reply", true)
+    await settle()
+    expect(later.getSnapshot().notice.why).toEqual({
+      kinds: ["reply"],
+      reason: "failed",
+    })
+    expect(later.getSnapshot().state.home.notice.kinds.run).toEqual({
+      wanted: true,
+      filed: "t1",
+      unoffered: false,
+    })
+  })
+
+  it("keeps a kind on whose token the phone holds, home not yet told, when a later ask fails", async () => {
+    let answer: NoticeAsked = { kind: "token", token: "t1" }
+    const runtime = createJobsRuntime(
+      ports({ notice: { register: () => Promise.resolve(answer) } })
+    )
+    runtime.wantNotice("run", true)
+    await settle()
+    answer = { kind: "failed" }
+    runtime.wantNotice("reply", true)
+    await settle()
+    expect(runtime.getSnapshot().notice.why).toEqual({
+      kinds: ["reply"],
+      reason: "failed",
+    })
+    expect(runtime.getSnapshot().state.home.notice).toEqual({
+      token: "t1",
+      kinds: {
+        run: { wanted: true, filed: null, unoffered: false },
+        reply: { wanted: false, filed: null, unoffered: false },
+      },
+    })
+  })
+
+  it("turned on, off and on again, says a failure of the last ask under its switch", async () => {
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("reply", true)
+    runtime.wantNotice("reply", false)
+    runtime.wantNotice("reply", true)
+    expect(answers).toHaveLength(2)
+    // The first ask was let go: its answer is not kept.
+    answers[0]?.({ kind: "token", token: "early" })
+    answers[1]?.({ kind: "failed" })
+    await settle()
+    expect(runtime.getSnapshot().notice).toEqual({
+      offered: true,
+      asking: null,
+      why: { kinds: ["reply"], reason: "failed" },
+    })
+    expect(runtime.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
   })
 
   it("asks again on start while it is on, for a token that changed", async () => {
     const p = ports()
     const first = asking({ kind: "token", token: "t1" })
     const runtime = createJobsRuntime({ ...p, notice: first.port })
-    runtime.wantNotice(true)
+    runtime.wantNotice("reply", true)
     await settle()
     const next = asking({ kind: "token", token: "t2" })
     const restarted = createJobsRuntime({ ...p, notice: next.port })
     await settle()
     expect(next.asked()).toBe(1)
     expect(restarted.getSnapshot().state.home.notice.token).toBe("t2")
+  })
+
+  it("opens a record kept before the kinds of notice with its run's notice as it was", () => {
+    const p = ports()
+    writeStored(p.storage, EMPTY)
+    const kept = p.storage.getItem(STORAGE_KEY) ?? ""
+    const kinds = `"notice":${JSON.stringify(NO_NOTICE)}`
+    expect(kept).toContain(kinds)
+    p.storage.setItem(
+      STORAGE_KEY,
+      kept.replace(kinds, '"notice":{"wanted":true,"token":"t1","filed":"t1"}')
+    )
+    expect(createJobsRuntime(p).getSnapshot().state.home.notice).toEqual({
+      token: "t1",
+      kinds: {
+        run: { wanted: true, filed: "t1", unoffered: false },
+        reply: { wanted: false, filed: null, unoffered: false },
+      },
+    })
   })
 
   it("turned off, keeps no late token as asked for", async () => {
@@ -596,14 +739,65 @@ describe("the arrival notice", () => {
         },
       })
     )
-    runtime.wantNotice(true)
-    runtime.wantNotice(false)
+    runtime.wantNotice("run", true)
+    runtime.wantNotice("run", false)
     answer({ kind: "token", token: "late" })
     await settle()
+    expect(runtime.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
+  })
+
+  it("turned off while its ask waits, asks for a kind still on in that kind's name", async () => {
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("run", true)
+    runtime.wantNotice("reply", true)
+    runtime.wantNotice("reply", false)
+    expect(runtime.getSnapshot().notice.asking).toBe("run")
+    answers[2]?.({ kind: "not-allowed" })
+    await settle()
+    expect(runtime.getSnapshot().notice.why).toEqual({
+      kinds: ["run"],
+      reason: "not-allowed",
+    })
+    expect(runtime.getSnapshot().state.home.notice.kinds.run.wanted).toBe(false)
+  })
+
+  it("turned off while its ask waits, lets the ask go and takes the token asked for a kind still on", async () => {
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("run", true)
+    runtime.wantNotice("reply", true)
+    runtime.wantNotice("reply", false)
+    expect(answers).toHaveLength(3)
+    // The reply's ask fails late: nothing is said under its switch.
+    answers[1]?.({ kind: "failed" })
+    answers[2]?.({ kind: "token", token: "t1" })
+    await settle()
+    expect(runtime.getSnapshot().notice.why).toBeNull()
     expect(runtime.getSnapshot().state.home.notice).toEqual({
-      wanted: false,
-      token: null,
-      filed: null,
+      token: "t1",
+      kinds: {
+        run: { wanted: true, filed: null, unoffered: false },
+        reply: { wanted: false, filed: null, unoffered: false },
+      },
     })
   })
 })

@@ -1529,13 +1529,7 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
     ).toEqual([...VARIABLE_METHOD_SENDS].sort())
     expect(
       deleteRisks("lib/jobs/home.ts", read("lib/jobs/home.ts")).variable
-    ).toEqual([
-      [
-        "filing.method",
-        '"/jobs/notice"',
-        "JSON.stringify({ token: filing.token })",
-      ],
-    ])
+    ).toEqual([["filing.method", '"/jobs/notice"', "noticeBody(filing)"]])
     expect(read("lib/home-link/sessions.ts")).toContain(
       'if (method !== "GET" && method !== "POST" && method !== "PATCH")'
     )

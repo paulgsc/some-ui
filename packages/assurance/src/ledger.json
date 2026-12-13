@@ -1795,7 +1795,7 @@
           "claim": "What the Jobs notice keeps stays small.",
           "requirement": "One row per phone registered for the notice, gone when it withdraws, and one row per notice sent; the rate is stated from measurement.",
           "verdict": "unproven",
-          "conclusion": "A phone's registration is one row that leaves when the phone withdraws; the record of notices sent grows by a row per notice, unmeasured.",
+          "conclusion": "A phone's registration is one row that leaves when the phone withdraws every kind; the record of notices sent grows by a row per run record or owed mail reply home noticed, unmeasured.",
           "evidence": [
             {
               "class": "structural",
@@ -5751,14 +5751,14 @@
     {
       "store": "server:jobs_notice_device",
       "class": "cache",
-      "growth": "Per phone install that asked for the arrival notice (FCM token, <= 4096 chars).",
-      "horizon": "deleted when the phone withdraws (DELETE /jobs/notice) or FCM says UNREGISTERED",
+      "growth": "Per phone install that asked for either notice, the morning run's or a reply's (FCM token, <= 4096 chars, and the kinds it asked for).",
+      "horizon": "deleted when the phone withdraws every kind (DELETE /jobs/notice) or FCM says UNREGISTERED",
       "family": "morning-run"
     },
     {
       "store": "server:jobs_notice_sent",
       "class": "telemetry",
-      "growth": "Per morning-run record home noticed: one tiny row (said, device count); append-only.",
+      "growth": "Per run record home noticed, and per owed mail reply home noticed, closed or lost (several replies in one pass are several rows behind the phone's one notice): one tiny row each (kind run|reply, name, said including reply, device count); append-only.",
       "family": "morning-run"
     },
     {
@@ -7606,14 +7606,14 @@
     },
     {
       "id": "jobs-notice",
-      "name": "Home tells the phone the morning run is in",
-      "why": "After each mailbox pass home looks at the Jobs run records it holds from the last 12 hours that it has not told of, and tells each phone that asked, through Firebase Cloud Messaging, once per record, in fixed words (RUN4, server#470). A re-run after the picks are in is recorded and told to nobody.",
+      "name": "Home tells the phone the morning run is in, or a reply waits",
+      "why": "After each mailbox pass home looks at the Jobs run records it holds from the last 12 hours that it has not told of, and tells each phone that asked, through Firebase Cloud Messaging, once per record, in fixed words (RUN4, server#470). A re-run after the picks are in is recorded and told to nobody. The same pass tells each phone that asked for it that a mail reply home took into the record waits on the owner (#3789): one notice per phone per pass, in fixed words, however many replies the pass noticed, while jobs_notice_sent keeps a row for each reply; turning it on sends no backlog.",
       "serves": ["morning-run"],
       "witnesses": ["RR3"],
       "segments": [
         {
           "id": "ask",
-          "name": "The phone asks for the notice, files its notice token with home, and withdraws it. Ours, on the phone.",
+          "name": "The phone asks for each kind of notice, files its notice token with home per kind, and withdraws it. Ours, on the phone.",
           "owner": "ours",
           "on": "phone",
           "paths": [
@@ -7631,7 +7631,7 @@
         },
         {
           "id": "pass",
-          "name": "The notice pass, run after each mailbox pass: reads the run records home holds, decides the words, sends, records what it said and forgets a phone FCM no longer knows. Ours, on home.",
+          "name": "The notice pass, run after each mailbox pass: reads the run records home holds and the mail replies home took into the record, decides the words, sends, records what it said and forgets a phone FCM no longer knows. Ours, on home.",
           "owner": "ours",
           "on": "home",
           "paths": [

@@ -42,6 +42,8 @@ import type {
   ShareKind,
 } from "./model"
 import { EMPTY, step } from "./model"
+import type { NoticeKind } from "./notice"
+import { NOTICE_KINDS } from "./notice"
 import { readOn } from "./standing"
 import { openStored, THIS_BUILD, writeStored } from "./stored"
 
@@ -60,18 +62,24 @@ export type JobsSnapshot = {
   problem: string | null
   /** What the pick forms hold that isn't kept yet (`./drafts`). */
   drafts: FormDrafts
-  /** Whether this phone can be told when a morning run is in (`./notice`). */
+  /** Whether this phone can be told of each kind of notice (`./notice`). */
   notice: NoticeView
 }
 
-/** What the notice's control shows. */
+/** What the notice's controls show, one per kind. */
 export type NoticeView = {
-  /** The control is shown: this build can ask, and has not found it can't. */
+  /** The controls are shown: this build can ask, and has not found it can't. */
   readonly offered: boolean
-  /** Waiting on Android's prompt, or the push service. */
-  readonly asking: boolean
-  /** Why the last ask came to nothing, in the person's terms, or null. */
-  readonly why: "not-allowed" | "failed" | null
+  /** The kind turned on that waits on Android's prompt, or the push service. */
+  readonly asking: NoticeKind | null
+  /**
+   * Why the last ask came to nothing, in the person's terms, said under
+   * each kind it turned off.
+   */
+  readonly why: {
+    readonly kinds: ReadonlyArray<NoticeKind>
+    readonly reason: "not-allowed" | "failed"
+  } | null
 }
 
 /** What asking the push service for this phone's token came to. */
@@ -159,10 +167,10 @@ export type JobsRuntime = {
   /** Audio no note lists (the app closed mid-save). Best effort. */
   sweep: () => void
   /**
-   * Turns the notice on or off. On asks the push service for this phone's
-   * token; the next exchange with home files it (`./home`).
+   * Turns one kind of notice on or off. On asks the push service for this
+   * phone's token; the next exchange with home files it (`./home`).
    */
-  wantNotice: (on: boolean) => void
+  wantNotice: (kind: NoticeKind, on: boolean) => void
   /**
    * The person read the change the record refused and closed it, so the
    * next refusal, though it says the same, is said again.
@@ -205,7 +213,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   const listeners = new Set<() => void>()
   let notice: NoticeView = {
     offered: ports.notice !== undefined,
-    asking: false,
+    asking: null,
     why: null,
   }
   /** The latest ask: an earlier one's answer is stale. */
@@ -293,37 +301,54 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   }
 
   /**
-   * Asks the push service for this phone's token. `quiet`: nobody pressed
-   * anything, so a failure is not shown.
+   * Asks the push service for this phone's token, for the kind the person
+   * turned on; `null`: nobody pressed anything, so a failure is not shown.
    */
   const askForToken = async (
     port: NoticePort,
-    quiet: boolean
+    kind: NoticeKind | null
   ): Promise<void> => {
     asks += 1
     const mine = asks
-    if (!quiet) {
-      notice = { ...notice, asking: true, why: null }
+    const quiet = kind === null
+    if (kind !== null) {
+      notice = { ...notice, asking: kind, why: null }
       publish()
     }
     const asked = await port.register()
     if (mine !== asks) return
-    notice = { ...notice, asking: false }
+    notice = { ...notice, asking: null }
     switch (asked.kind) {
       case "token": {
         commit({ type: "notice-token", token: asked.token }, quiet)
         break
       }
       case "unavailable": {
-        notice = { offered: false, asking: false, why: null }
-        commit({ type: "notice-wanted", wanted: false }, true)
+        notice = { offered: false, asking: null, why: null }
+        for (const each of NOTICE_KINDS) {
+          commit({ type: "notice-wanted", kind: each, wanted: false }, true)
+        }
         break
       }
       case "not-allowed":
       case "failed": {
-        if (!quiet) {
-          notice = { ...notice, why: asked.kind }
-          commit({ type: "notice-wanted", wanted: false }, true)
+        // One permission and one token serve every kind. Android's no turns
+        // off each kind on that home holds no token for; a failure, each
+        // kind on only while this phone holds no token either, since no
+        // other ask is left to get one. Each says why.
+        if (kind !== null) {
+          const { token, kinds: of } = state.home.notice
+          const kinds = NOTICE_KINDS.filter(
+            (each) =>
+              each === kind ||
+              (of[each].wanted &&
+                of[each].filed === null &&
+                (asked.kind === "not-allowed" || token === null))
+          )
+          notice = { ...notice, why: { kinds, reason: asked.kind } }
+          for (const each of kinds) {
+            commit({ type: "notice-wanted", kind: each, wanted: false }, true)
+          }
         }
         break
       }
@@ -389,9 +414,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   }
 
   // A token can change under the app (FCM rotates them): ask again on each
-  // start while the notice is on, so home holds the current one.
-  if (ports.notice !== undefined && state.home.notice.wanted) {
-    void askForToken(ports.notice, true)
+  // start while any notice is on, so home holds the current one.
+  const anyWanted = (): boolean =>
+    NOTICE_KINDS.some((kind) => state.home.notice.kinds[kind].wanted)
+  if (ports.notice !== undefined && anyWanted()) {
+    void askForToken(ports.notice, null)
   }
 
   return {
@@ -450,22 +477,38 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       fileRefused(name): void {
         commit({ type: "file-refused", name })
       },
-      noticeFiled(token): void {
-        commit({ type: "notice-filed", token }, true)
-      },
-      noticeRefused(): void {
-        commit({ type: "notice-token", token: null }, true)
+      noticed(action): void {
+        commit(action, true)
       },
     },
-    wantNotice(on): void {
-      if (!commit({ type: "notice-wanted", wanted: on }) && !on) return
+    wantNotice(kind, on): void {
+      if (!commit({ type: "notice-wanted", kind, wanted: on }) && !on) return
       if (!on) {
-        asks += 1
-        notice = { ...notice, asking: false, why: null }
+        // An ask for this kind, or any with no kind left on, is let go: its
+        // answer, a token or a failure, is not kept or said.
+        const asking = notice.asking === kind
+        if (asking || !anyWanted()) asks += 1
+        notice = {
+          ...notice,
+          asking: asking ? null : notice.asking,
+        }
         publish()
+        // A kind still on that waits on a token is asked for in its own
+        // name, so a no or a failure is said under its switch.
+        const still = NOTICE_KINDS.find(
+          (each) => state.home.notice.kinds[each].wanted
+        )
+        if (
+          asking &&
+          still !== undefined &&
+          state.home.notice.token === null &&
+          ports.notice !== undefined
+        ) {
+          void askForToken(ports.notice, still)
+        }
         return
       }
-      if (ports.notice !== undefined) void askForToken(ports.notice, false)
+      if (ports.notice !== undefined) void askForToken(ports.notice, kind)
     },
     dismissProblem(): void {
       problem = null
