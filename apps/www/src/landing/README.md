@@ -124,6 +124,34 @@ controls (a feature's demo is the one clip with controls, and only once pressed)
 the stage only while the show's clock has its scene up). A reader who prefers less motion
 sees each clip's preview, still.
 
+## Frozen captures
+
+An investigation's figures are evidence: a write-up cites what a browser showed on one
+day, at one commit, so a later recapture must never take their place. Such figures are
+frozen once as a capture. Its manifest sits beside the write-up,
+`investigations/<investigation>-capture.json` (Page Filter's is the first), and names
+the capture's id, the commit it was taken at, its release tag, and the byte count and
+SHA-256 of the archive and of every figure in it. `frozen-capture.ts` reads it, for the
+two places that touch the archive:
+
+- **Publishing.** The archive becomes a GitHub release under the manifest's tag, made
+  only by the Publish Frozen Capture workflow (`.github/workflows/publish-capture.yml`),
+  so the release says which run made it and from which manifest. Run it from main,
+  under Actions, with the capture's id and an https link that downloads the archive
+  without signing in (`investigation` only if two manifests share the id). It checks
+  the archive's size and SHA-256, then that it holds exactly the manifest's figures,
+  each with its size and SHA-256, and publishes nothing if any differs. The release
+  names the pinned commit, is never marked latest, and its notes link the run and the
+  manifest. Run again, it changes nothing when the release already holds the same
+  archive, and fails, for a person to look at, when the tag holds anything else.
+- **Building.** `fetch-site-media.sh` downloads each manifest's release, runs the same
+  checks (`scripts/verify-capture.sh`), and moves the figures in only if all pass. The
+  renderer checks each figure against the manifest again. Without them, the figures
+  keep their labelled fallback.
+
+Neither step extracts a path from the archive: each figure the manifest names is
+streamed out by name and cut at its expected size plus one byte.
+
 ## Themes
 
 The landing wears the repo's session themes (C1184): `themes.ts` takes each one's colours

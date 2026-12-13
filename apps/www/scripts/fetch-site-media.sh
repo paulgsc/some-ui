@@ -15,7 +15,8 @@
 # report says which kinds were found; in Actions it goes to the step summary.
 #
 # Needs: gh, signed in with read access to the repository's Actions
-# (GH_TOKEN in Actions), unzip and zipinfo.
+# (GH_TOKEN in Actions), unzip and zipinfo, and for the frozen captures node
+# 22.18 or later (pages.yml runs it in the nix shell for that).
 #
 # No pipefail: a listing that fails at the head of a `| while` is passed
 # over, so one failed listing costs one kind, not the rest.
@@ -53,6 +54,11 @@ trap swap EXIT
 rm -rf "$media"
 mkdir -p "$media"
 : > "$work/seen"
+# Investigations with a frozen capture: each manifest's name, less its suffix.
+frozen=""
+for manifest in "$here"/../src/landing/investigations/*-capture.json; do
+  [ -f "$manifest" ] && frozen="$frozen $(basename "$manifest" -capture.json)"
+done
 for producer in site-assets.yml:push,workflow_dispatch,schedule snips-capture.yml:workflow_dispatch; do
   workflow="${producer%%:*}"
   events="${producer#*:}"
@@ -83,8 +89,13 @@ for producer in site-assets.yml:push,workflow_dispatch,schedule snips-capture.ym
         ! grep -q '^l' "$zip.list" && unzip -q "$zip" -d "$out" &&
         find "$out" ! -type f ! -type d > "$zip.odd" && [ ! -s "$zip.odd" ]; then
         (cd "$out" && find . -type f) | while read -r file; do
-          # Historical evidence never comes from a regenerating artifact.
-          case "$file" in ./investigations/page-filter/*) continue ;; esac
+          # Historical evidence never comes from a regenerating artifact:
+          # nothing under an investigation that freezes a capture (below).
+          frozen_file=false
+          for investigation in $frozen; do
+            case "$file" in "./investigations/$investigation/"*) frozen_file=true ;; esac
+          done
+          "$frozen_file" && continue
           mkdir -p "$media/$(dirname "$file")"
           mv "$out/$file" "$media/$file"
         done
@@ -96,37 +107,31 @@ for producer in site-assets.yml:push,workflow_dispatch,schedule snips-capture.ym
     done
   done
 done
-# The frozen case study has a durable release asset, not an expiring job
-# artifact. Only the named entries are streamed (no archive paths extracted);
-# the renderer checks each entry against the tracked byte count and SHA-256.
-manifest="$here/../src/landing/investigations/page-filter-capture.json"
-if [ -f "$manifest" ] && command -v node >/dev/null; then
-  tag="$(node -p 'require(process.argv[1]).releaseTag' "$manifest")"
-  capture_id="$(node -p 'require(process.argv[1]).id' "$manifest")"
-  archive="$work/frozen-$capture_id.zip"
-  rm -f "$archive"
-  if gh release download "$tag" --repo "$repo" --pattern "$tag.zip" --output "$archive" &&
-    node -e '
-      const fs = require("node:fs")
-      const crypto = require("node:crypto")
-      const expected = require(process.argv[1]).archive
-      const file = process.argv[2]
-      if (fs.statSync(file).size !== expected.bytes ||
-        crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") !== expected.sha256)
-        process.exit(1)
-    ' "$manifest" "$archive"; then
-    dest="$media/investigations/page-filter/$capture_id"
-    mkdir -p "$dest"
-    node -e 'for (const [name, figure] of Object.entries(require(process.argv[1]).files)) console.log(name, figure.bytes)' "$manifest" |
-      while read -r name bytes; do
-        # Never write more than the expected byte count plus one.
-        unzip -p "$archive" "$name" | head -c "$(( bytes + 1 ))" > "$dest/$name"
-      done
-    echo "- Frozen Page Filter evidence: $tag (individual hashes checked by the build)" >> "$report"
+# Frozen captures (src/landing/frozen-capture.ts) come from their durable
+# release assets, which publish-capture.yml publishes, never from an expiring
+# job artifact. verify-capture.sh checks each archive and streams only the
+# named figures, without extracting a path, into a folder of its own, and
+# only an archive that passes every check moves in. The renderer checks each
+# figure again against the manifest it was built with.
+for manifest in "$here"/../src/landing/investigations/*-capture.json; do
+  [ -f "$manifest" ] || continue
+  investigation="$(basename "$manifest" -capture.json)"
+  if tag="$(node "$here/frozen-capture.ts" field "$manifest" releaseTag)" &&
+    capture_id="$(node "$here/frozen-capture.ts" field "$manifest" id)" &&
+    archive="$work/frozen-$capture_id.zip" &&
+    staged="$work/frozen-$capture_id" &&
+    rm -rf "$archive" "$staged" &&
+    gh release download "$tag" --repo "$repo" --pattern "$tag.zip" --output "$archive" &&
+    bash "$here/verify-capture.sh" "$manifest" "$archive" "$staged"; then
+    dest="$media/investigations/$investigation/$capture_id"
+    rm -rf "$dest"
+    mkdir -p "$(dirname "$dest")"
+    mv "$staged" "$dest"
+    echo "- Frozen $investigation evidence: $tag, every figure checked" >> "$report"
   else
-    echo "- Frozen Page Filter evidence unavailable; the historical figures keep their labelled fallback" >> "$report"
+    echo "- Frozen $investigation evidence unavailable; its historical figures keep their labelled fallback" >> "$report"
   fi
-fi
+done
 {
   echo "Site media found (a slot with none draws its placeholder):"
   (cd "$media" && find . -type f | sort)
