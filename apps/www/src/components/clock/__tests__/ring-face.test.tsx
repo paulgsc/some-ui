@@ -74,6 +74,20 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
     expect(onPick).not.toHaveBeenCalled()
   })
 
+  it("a turn of two places, in moves React has not drawn between, lands two places on", () => {
+    const onTurn = mount()
+    const ring = screen.getByLabelText(CLOCK_WORDS.dial.ring)
+    const step = 4 / places.length
+    act(() => {
+      pointer(ring, "pointerdown", point(0))
+      pointer(ring, "pointermove", point(step / 2))
+      pointer(ring, "pointermove", point(step * 1.05))
+      pointer(ring, "pointermove", point(step * 2.1))
+      pointer(ring, "pointerup", point(step * 2.1))
+    })
+    expect(onTurn).toHaveBeenLastCalledWith(places.at(-2))
+  })
+
   it("a tap on a mode still picks it", () => {
     const onTurn = mount()
     // In the car: a place of the ring other than home.

@@ -79,13 +79,18 @@ export const RingFace = ({
   const left = useRef(0)
   /** When a turn last ended: a click that lands with it picks nothing. */
   const turnedAt = useRef(-Infinity)
+  /** The mode this turn last sent: React may not have drawn it yet when the next place comes. */
+  const sent = useRef<Mode | null>(null)
   const turned = useEffectEvent((m: number): void => {
     const { steps, rest } = ringSteps(left.current + m, n)
     left.current = rest
-    if (steps !== 0) onTurn(around(ring, marked, -steps))
+    if (steps === 0) return
+    sent.current = around(ring, sent.current ?? marked, -steps)
+    onTurn(sent.current)
   })
   const settled = useEffectEvent((): void => {
     left.current = 0
+    sent.current = null
     turnedAt.current = performance.now()
   })
   useEffect(() => {
