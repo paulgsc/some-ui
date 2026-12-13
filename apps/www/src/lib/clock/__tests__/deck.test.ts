@@ -261,7 +261,35 @@ describe("CLD9: a place sensed whose end went unheard is asked when they left (C
       task: "car",
       from: left.from,
       known: left.until,
-      until: Math.min(now, left.from + CLOCK_POLICY.checkInCap.other),
+      until: Math.min(now, left.until + CLOCK_POLICY.checkInCap.other),
+    })
+  })
+
+  it("never reaches over what was said or recorded after its last known minute", () => {
+    const cooking = said({
+      from: at(WED, 18, 30),
+      kind: "leisure",
+      via: "dial",
+      mode: "home/leisure",
+    })
+    const card = deckAt(now, { sensed, checkIns: [cooking] }).find(
+      (c) => c.kind === "unended"
+    )
+    expect(card?.until).toBe(at(WED, 18, 30))
+  })
+
+  it("asks of a long drive too, the cap counted from the last known minute", () => {
+    const trip = {
+      from: at(TUE, 17, 40),
+      until: at(TUE, 21, 50),
+      unended: true as const,
+    }
+    const card = deckAt(now, { sensed: { car: [trip], home: [] } }).find(
+      (c) => c.kind === "unended"
+    )
+    expect(card).toMatchObject({
+      known: trip.until,
+      until: trip.until + CLOCK_POLICY.checkInCap.other,
     })
   })
 

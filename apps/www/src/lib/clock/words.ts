@@ -348,6 +348,13 @@ const OWED = { practice: "practice" } as const satisfies Readonly<
 /** The routine a step is of, or the step itself. */
 const parentOrSelf = (mode: Mode): Mode => parentOf(mode) ?? mode
 
+/** What each kind of gap deck card asks, for its chip. */
+const CHIP = {
+  unsaid: "not said",
+  stuck: "still running?",
+  unended: "when did you leave?",
+} as const
+
 /** Being at each place the phone senses, for a card's question. */
 const SENSED_IN: Readonly<Record<SensedPlace, string>> = {
   home: "At home",
@@ -547,8 +554,8 @@ export const CLOCK_WORDS = {
   /** The gap deck (#3845): what Clock asks about stretches not said, today and yesterday. */
   deck: {
     title: "Fill the gaps",
-    chip: (yesterday: boolean, stuck: boolean): string =>
-      `${yesterday ? "Yesterday" : "Today"} · ${stuck ? "still running?" : "not said"}`,
+    chip: (yesterday: boolean, asks: "unsaid" | "stuck" | "unended"): string =>
+      `${yesterday ? "Yesterday" : "Today"} · ${CHIP[asks]}`,
     unsaid: (from: string, until: string): string =>
       `Nothing said, ${from} to ${until}`,
     stuck: (what: string, from: string, minutes: number): string =>

@@ -44,7 +44,7 @@ function held(kept: ReadonlyArray<Owed>): ReadonlyArray<SensedStretch> {
   const records: Array<ClockRecord> = []
   kept.forEach((k, i) => {
     const stamp = {
-      id: `r${String(i)}`,
+      id: `r${String(i).padStart(4, "0")}`,
       at: "2026-12-13T10:00:00.000Z",
       now: 1000 + i,
     }

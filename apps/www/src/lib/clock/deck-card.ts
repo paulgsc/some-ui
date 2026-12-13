@@ -9,7 +9,7 @@
  *   check-in really ended, within the stretch. At the cap's own end it says
  *   "yes, really": the task is said over the whole stretch. An unended
  *   card's too: its hand turned on from the last known minute to when they
- *   left, the place said from its start to there.
+ *   left, the place said from that minute to there.
  *
  * A step that answers the card returns the answer; what keeps it is
  * `keeping.ts`'s.
@@ -94,14 +94,15 @@ export function cardStep(
     }
     case "hub": {
       if (state.at === "end") {
-        // When they left: the place said from its start to the hand.
+        // When they left: the place said from the last known minute to the
+        // hand, never over what was sensed before it.
         if (card.kind === "unended")
           return {
             state,
             answer: {
               case: "task",
               task: card.task,
-              from: card.from,
+              from: card.known,
               until: state.hand,
             },
           }

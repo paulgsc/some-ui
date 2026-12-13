@@ -191,15 +191,23 @@ function unendedOf(world: World, since: Minute): ReadonlyArray<Card> {
     const spans = world.happened.sensed[place]
     spans.forEach((s, i) => {
       if (s.unended !== true || s.from < since) return
-      const next = spans[i + 1]?.from ?? Number.POSITIVE_INFINITY
+      const known = s.until
+      // Ended by the latest: the place's next stretch, the first thing said
+      // or recorded after the last known minute (never to be said over),
+      // now, or the cap from the last known.
+      const after = [
+        ...spans.slice(i + 1, i + 2).map((n) => n.from),
+        ...world.happened.checkIns.map((c) => c.from),
+        ...world.happened.recorded.map((r) => r.from),
+      ].filter((m) => m > known)
       const until = Math.min(
         world.now,
-        next,
-        s.from + world.policy.checkInCap.other
+        known + world.policy.checkInCap.other,
+        ...after
       )
-      if (until <= s.until + STEP) return
+      if (until <= known + STEP) return
       const said = world.happened.checkIns.some(
-        (c) => c.until !== undefined && c.from <= s.until && c.until > s.until
+        (c) => c.until !== undefined && c.from <= known && c.until > known
       )
       if (said) return
       out.push({
@@ -207,9 +215,9 @@ function unendedOf(world: World, since: Minute): ReadonlyArray<Card> {
         place,
         task: place,
         from: s.from,
-        known: s.until,
+        known,
         until,
-        endGuess: Math.min(until, s.until + STEP),
+        endGuess: Math.min(until, known + STEP),
       })
     })
   }

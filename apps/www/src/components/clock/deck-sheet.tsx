@@ -252,7 +252,7 @@ export const DeckSheet = ({
           <>
             <div ref={attach} className="space-y-1">
               <span className="bg-muted inline-block rounded-full px-2.5 py-0.5 text-xs">
-                {W.chip(dayOf(card.from) < dayOf(now), card.kind !== "unsaid")}
+                {W.chip(dayOf(card.from) < dayOf(now), card.kind)}
               </span>
               <h2 className="line-clamp-2 h-14 text-lg leading-snug font-semibold">
                 {titleOf(card)}

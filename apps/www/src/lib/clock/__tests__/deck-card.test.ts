@@ -154,7 +154,7 @@ describe("CLD10: an unended card asks when they left, from the last known minute
     endGuess: at(D, 18, 15),
   }
 
-  it("opens on the time face just past the last known, and says the car from its start to the hand", () => {
+  it("opens on the time face just past the last known, and says the car from there to the hand", () => {
     expect(cardStart(unended)).toEqual({ at: "end", hand: unended.endGuess })
     expect(
       run(unended, [
@@ -165,7 +165,7 @@ describe("CLD10: an unended card asks when they left, from the last known minute
     ).toEqual({
       case: "task",
       task: "car",
-      from: unended.from,
+      from: unended.known,
       until: at(D, 19),
     })
   })
