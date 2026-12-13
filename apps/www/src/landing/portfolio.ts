@@ -79,11 +79,9 @@ export function portfolio(
     button.className = "portfolio-item"
     const { svg, line } = perimeter(page)
     const investigation = panel.dataset["investigation"]
-    const investigationView = panel.dataset["investigationView"]
-    if (investigation && investigationView) {
-      const label = investigationView === "tldr" ? "TL;DR" : "Comic"
-      button.setAttribute("aria-label", `${label}: ${title.textContent}`)
-      button.textContent = label
+    if (investigation) {
+      button.setAttribute("aria-label", `Comic: ${title.textContent}`)
+      button.textContent = "Comic"
     } else button.append(title.textContent, svg)
     const beats = Array.from(
       panel.querySelectorAll<HTMLElement>("[data-story-beat]")
@@ -449,25 +447,18 @@ export function portfolio(
   }
 
   function sidebarRows(choices: Array<Item>): Array<HTMLElement> {
-    const groups = new Set<string>()
-    return choices.flatMap((item) => {
+    return choices.map((item) => {
       const key = item.investigation
-      if (!key) return [item.sidebar]
-      if (groups.has(key)) return []
-      groups.add(key)
+      if (!key) return item.sidebar
       const group = page.createElement("section")
       group.className = "portfolio-investigation"
       const heading = page.createElement("h3")
       heading.className = "portfolio-item-heading"
       heading.textContent = item.title.textContent
       const rows = page.createElement("ul")
-      for (const member of choices.filter(
-        (other) => other.investigation === key
-      )) {
-        const entry = page.createElement("li")
-        entry.append(member.button)
-        rows.append(entry)
-      }
+      const comic = page.createElement("li")
+      comic.append(item.button)
+      rows.append(comic)
       const writeup = investigationNav
         .get(key)
         ?.querySelector<HTMLAnchorElement>("[data-investigation-writeup]")
@@ -484,7 +475,7 @@ export function portfolio(
         rows.append(entry)
       }
       group.append(heading, rows)
-      return [group]
+      return group
     })
   }
 

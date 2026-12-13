@@ -51,11 +51,8 @@ function mount({
       <div data-investigation-nav="page-filter">
         <a data-investigation-writeup href="/investigations/page-filter/">Technical write-up</a>
       </div>
-      <section data-portfolio-item="investigations" data-investigation="page-filter" data-investigation-view="tldr">
-        <h2>Dark mode</h2><p class="investigation-brief">Short read</p>
-      </section>
       <section data-portfolio-item="investigations" data-investigation="page-filter" data-investigation-view="comic">
-        <h2>Dark mode</h2><ol class="investigation-comic"><li>First panel</li></ol>
+        <h2>Dark mode</h2><details><summary>TL;DR</summary><p>Short read</p></details><details open><summary>Comic</summary><ol class="investigation-comic"><li>First panel</li></ol></details>
       </section>
       <section data-portfolio-item="investigations">
         <h2>CPU</h2>
@@ -163,13 +160,14 @@ describe("desktop portfolio workspace", () => {
     click('[data-portfolio-section="investigations"]')
     expect(selected()).toBe("Dark mode")
     expect(
-      document.querySelector(`${PANEL} .investigation-brief`)?.textContent
-    ).toBe("Short read")
+      document
+        .querySelector(`${PANEL} details:first-of-type`)
+        ?.hasAttribute("open")
+    ).toBe(false)
     const rows = [
       ...document.querySelectorAll(".portfolio-investigation li"),
     ].map((row) => row.textContent)
-    expect(rows).toEqual(["TL;DR", "Comic", "Technical write-up"])
-    click('.portfolio-investigation button[aria-label^="Comic:"]')
+    expect(rows).toEqual(["Comic", "Technical write-up"])
     expect(document.querySelector(`${PANEL} .investigation-comic`)).toBe(comic)
     desktop.matches = false
     desktop.dispatchEvent(new Event("change"))

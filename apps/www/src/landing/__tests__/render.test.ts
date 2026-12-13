@@ -788,7 +788,14 @@ describe("renderLanding", () => {
     expect(page).not.toContain("Read the technical write-up")
     expect(page).toContain('aria-label="Browse investigations"')
     expect(page).toContain(">Comic</a>")
-    expect(page).toContain(">TL;DR</a>")
+    expect(page).not.toContain(">TL;DR</a>")
+    for (const gap of LANDING_WORDS.gaps) {
+      const disclosure = `<details class="investigation-disclosure" name="investigation-${gap.id}-view"`
+      expect(page).toContain(`${disclosure}>\n      <summary>TL;DR</summary>`)
+      expect(page).toContain(
+        `${disclosure} open>\n      <summary>Comic</summary>`
+      )
+    }
     expect(page).toContain(
       '<details class="comic-lens-toggle"><summary aria-label='
     )

@@ -554,17 +554,18 @@ test.describe("the Pages build", () => {
       const sections = sidebar.locator(".portfolio-investigation")
       await expect(sections).toHaveCount(2)
       await expect(sections.first().locator("li")).toHaveText([
-        "TL;DR",
         "Comic",
         "Technical write-up",
       ])
-      await expect(
-        page.locator(".portfolio-stage .investigation-brief:visible")
-      ).toHaveCount(1)
-      await sections
-        .first()
-        .getByRole("button", { name: /^Comic:/i })
-        .click()
+      const accordion = page.locator(
+        ".portfolio-stage article:not([hidden]) .investigation-disclosure"
+      )
+      await expect(accordion.first()).not.toHaveAttribute("open")
+      await expect(accordion.last()).toHaveAttribute("open", "")
+      await accordion.first().locator("summary").click()
+      await expect(accordion.first()).toHaveAttribute("open", "")
+      await expect(accordion.last()).not.toHaveAttribute("open")
+      await accordion.last().locator("summary").click()
       await expect(
         sections.first().getByRole("link", { name: /Technical write-up/i })
       ).toHaveAttribute(
