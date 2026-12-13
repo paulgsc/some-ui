@@ -30,7 +30,7 @@ import type {
   PassReason,
   ShareKind,
 } from "./model"
-import type { NoticeState } from "./notice"
+import type { NoticeKind, NoticeState } from "./notice"
 import type { Pivot, Sort, Stand } from "./record-view"
 import { STANDS } from "./record-view"
 import type { NoticeView } from "./runtime"
@@ -601,29 +601,65 @@ export const postingTextLabel = (needed: boolean): string =>
 export const postingTextHint =
   "Paste the posting itself, its description word for word"
 
-/** The arrival notice's control (`./notice`, Settings' Jobs row). */
-export const NOTICE_WORDS = {
-  label: "Tell me when the morning run is in",
-  off: "Home sends this phone a notification when the morning run has picked, picked nothing or couldn’t finish. Google carries it, so it says only that.",
+/** Each kind of notice's words: its switch, and what it stands for. */
+type NoticeKindWords = {
+  readonly label: string
+  readonly off: string
+  readonly onFiled: string
+  readonly onWaiting: string
+  /** On, and home doesn't tell of this yet: asked again each time. */
+  readonly notOffered: string
+}
+
+const ON_WAITING =
+  "On. Home starts telling this phone the next time Jobs reaches it on the home Wi‑Fi."
+
+/** The notices' controls (`./notice`, Settings' Jobs row), one per kind. */
+export const NOTICE_WORDS: Readonly<Record<NoticeKind, NoticeKindWords>> = {
+  run: {
+    label: "Tell me when the morning run is in",
+    off: "Home sends this phone a notification when the morning run has picked, picked nothing or couldn’t finish. Google carries it, so it says only that.",
+    onFiled: "On. Home tells this phone when the morning run is in.",
+    onWaiting: ON_WAITING,
+    notOffered:
+      "On. Home doesn’t tell of the morning run yet. This phone asks again each time Jobs reaches it on the home Wi‑Fi.",
+  },
+  reply: {
+    label: "Tell me when a reply waits on me",
+    off: "Home sends this phone a notification when a reply in my job mail waits on my answer. Google carries it, so it says only that a reply waits.",
+    onFiled: "On. Home tells this phone when a reply waits on me.",
+    onWaiting: ON_WAITING,
+    notOffered:
+      "On. Home doesn’t tell of replies yet. This phone asks again each time Jobs reaches it on the home Wi‑Fi.",
+  },
+}
+
+/** What a control says while it asks, or after an ask came to nothing. */
+export const NOTICE_ASKED = {
   asking: "Asking Android…",
-  onFiled: "On. Home tells this phone when the morning run is in.",
-  onWaiting:
-    "On. Home starts telling this phone the next time Jobs reaches it on the home Wi‑Fi.",
   notAllowed:
     "Android won’t let Jobs show notifications. Turn them on in the app’s settings, then try again.",
   failed: "That didn’t work. Try again.",
 } as const
 
-/** What the control says under it, from what the record and the ask hold. */
+/**
+ * What the control of `kind` says under it, from what the record and the
+ * ask hold.
+ */
 export function noticeSaid(
+  kind: NoticeKind,
   notice: NoticeState,
   view: Pick<NoticeView, "asking" | "why">
 ): string {
-  if (view.asking) return NOTICE_WORDS.asking
-  if (view.why === "not-allowed") return NOTICE_WORDS.notAllowed
-  if (view.why === "failed") return NOTICE_WORDS.failed
-  if (!notice.wanted) return NOTICE_WORDS.off
-  return notice.token !== null && notice.filed === notice.token
-    ? NOTICE_WORDS.onFiled
-    : NOTICE_WORDS.onWaiting
+  if (view.asking === kind) return NOTICE_ASKED.asking
+  if (view.why?.kinds.includes(kind) === true) {
+    return view.why.reason === "not-allowed"
+      ? NOTICE_ASKED.notAllowed
+      : NOTICE_ASKED.failed
+  }
+  const words = NOTICE_WORDS[kind]
+  const { wanted, filed, unoffered } = notice.kinds[kind]
+  if (!wanted) return words.off
+  if (notice.token !== null && filed === notice.token) return words.onFiled
+  return unoffered ? words.notOffered : words.onWaiting
 }

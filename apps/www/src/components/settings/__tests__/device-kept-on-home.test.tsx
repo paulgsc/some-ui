@@ -25,9 +25,10 @@ const home = vi.hoisted(
   (): {
     sent: Array<{ method: string; url: string; body?: unknown }>
     record: string | null
-    /** Whether this build can tell the phone of a morning run (RUN5). */
+    /** Whether this build can tell the phone of a morning run or a reply (RUN5). */
     noticeOffered: boolean
-    wanted: Array<boolean>
+    /** Each switch turned, as `kind:on`. */
+    wanted: Array<string>
     unsent: Unsendable
     /** What home refused, and the notes Try again was pressed on (GWB23). */
     refused: Array<VoiceRefusal>
@@ -90,7 +91,7 @@ vi.mock("@/lib/jobs", async () => {
   const { EMPTY } = await import("@/lib/jobs/model")
   const made = (offered: boolean): unknown => ({
     state: EMPTY,
-    notice: { offered, asking: false, why: null },
+    notice: { offered, asking: null, why: null },
   })
   // One snapshot per `noticeOffered`, as `useSyncExternalStore` needs.
   const snapshots = new Map([true, false].map((o) => [o, made(o)]))
@@ -98,7 +99,8 @@ vi.mock("@/lib/jobs", async () => {
     phoneJobs: (): unknown => ({
       getSnapshot: () => snapshots.get(home.noticeOffered),
       subscribe: () => () => undefined,
-      wantNotice: (on: boolean) => home.wanted.push(on),
+      wantNotice: (kind: string, on: boolean) =>
+        home.wanted.push(`${kind}:${String(on)}`),
     }),
   }
 })
@@ -264,18 +266,25 @@ describe("what this phone keeps on home", () => {
     expect(screen.queryByRole("button", { name: /delete/i })).toBeNull()
   })
 
-  it("offers the arrival notice under the Jobs record, where this build can be told", async () => {
+  it("offers each notice under the Jobs record, where this build can be told", async () => {
     await mount()
     expect(screen.queryByRole("switch")).toBeNull()
     cleanup()
     home.noticeOffered = true
     await mount()
-    const toggle = screen.getByRole("switch", {
+    const run = screen.getByRole("switch", {
       name: "Tell me when the morning run is in",
     })
-    expect(screen.getByText(/Google carries it/)).toBeTruthy()
-    fireEvent.click(toggle)
-    expect(home.wanted).toEqual([true])
+    const reply = screen.getByRole("switch", {
+      name: "Tell me when a reply waits on me",
+    })
+    expect(
+      screen.getByText(/Google carries it, so it says only that\./)
+    ).toBeTruthy()
+    expect(screen.getByText(/says only that a reply waits/)).toBeTruthy()
+    fireEvent.click(reply)
+    fireEvent.click(run)
+    expect(home.wanted).toEqual(["reply:true", "run:true"])
     expect(home.sent).toEqual([])
   })
 })
