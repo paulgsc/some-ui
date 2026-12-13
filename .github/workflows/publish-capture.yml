@@ -87,18 +87,23 @@ jobs:
             echo "commit=$(node "$cli" field "$path" pinCommit)"
           } >> "$GITHUB_OUTPUT"
 
-      # Capped at the expected size plus one byte, so a wrong link fails the
-      # size check below instead of filling the disk.
+      # Capped at the expected size plus one byte, so a wrong link fails
+      # instead of filling the disk: curl stops at the cap (exit 63) when the
+      # server sends a length, and head cuts it (curl exit 23) when not.
       - name: Download the archive
         env:
           SOURCE_URL: ${{ inputs.source_url }}
           NAME: ${{ steps.manifest.outputs.name }}
           BYTES: ${{ steps.manifest.outputs.bytes }}
         run: |
+          case "$SOURCE_URL" in
+            https://*) ;;
+            *) echo "::error::source_url must be an https:// link"; exit 1 ;;
+          esac
           mkdir -p "$RUNNER_TEMP/capture"
           curl --fail --silent --show-error --location \
             --proto '=https' --proto-redir '=https' \
-            --max-filesize "$((BYTES + 1))" "$SOURCE_URL" |
+            --max-filesize "$((BYTES + 1))" --url "$SOURCE_URL" |
             head -c "$((BYTES + 1))" > "$RUNNER_TEMP/capture/$NAME"
 
       - name: Check the archive against the manifest
@@ -125,15 +130,26 @@ jobs:
             cat "$RUNNER_TEMP/release.err" >&2
             exit 1
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha > "$RUNNER_TEMP/tag" 2> "$RUNNER_TEMP/tag.err"; then
-            tag_commit=$(cat "$RUNNER_TEMP/tag")
+          # An annotated tag names a tag object; follow it to its commit.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha' > "$RUNNER_TEMP/tag" 2> "$RUNNER_TEMP/tag.err"; then
+            read -r tag_type tag_commit < "$RUNNER_TEMP/tag"
+            if [ "$tag_type" = tag ]; then
+              tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag_commit" --jq .object.sha)
+            fi
           elif grep -q 'HTTP 404' "$RUNNER_TEMP/tag.err"; then
             tag_commit=-
           else
             cat "$RUNNER_TEMP/tag.err" >&2
             exit 1
           fi
-          decision=$(node apps/www/scripts/frozen-capture.ts decide "$MANIFEST" "$release" "$tag_commit")
+          if ! decision=$(node apps/www/scripts/frozen-capture.ts decide "$MANIFEST" "$release" "$tag_commit" 2> "$RUNNER_TEMP/decide.err"); then
+            cat "$RUNNER_TEMP/decide.err" >&2
+            {
+              echo "Release $TAG already holds something else; nothing was changed:"
+              sed 's/^\[frozen-capture\] /- /' "$RUNNER_TEMP/decide.err"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           echo "decision=$decision" >> "$GITHUB_OUTPUT"
           echo "Release $TAG: $decision" >> "$GITHUB_STEP_SUMMARY"
 
@@ -169,8 +185,18 @@ jobs:
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" \
             -F draft=false -f make_latest=false > /dev/null
           published=true
-          # What was published, checked as a rerun would check it.
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/published.json"
-          tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)
-          test "$(node "$cli" decide "$MANIFEST" "$RUNNER_TEMP/published.json" "$tag_commit")" = unchanged
           echo "Published $TAG with $NAME" >> "$GITHUB_STEP_SUMMARY"
+          # What was published, checked as a rerun would check it. GitHub can
+          # take a moment to report the tag and the asset's digest, so a few
+          # tries; if it still differs, the release stays and a rerun says
+          # whether it holds the archive.
+          for try in 1 2 3 4 5; do
+            sleep $((try * 3))
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/published.json" || continue
+            tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha) || continue
+            if [ "$(node "$cli" decide "$MANIFEST" "$RUNNER_TEMP/published.json" "$tag_commit")" = unchanged ]; then
+              exit 0
+            fi
+          done
+          echo "::error::$TAG was published, but GitHub does not yet report it as holding the archive; rerun to check"
+          exit 1

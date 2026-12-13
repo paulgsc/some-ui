@@ -270,6 +270,16 @@ describe("deciding whether to publish", () => {
     ).toBe("conflict")
   })
 
+  it("fails a draft, a prerelease, or an asset with no digest", () => {
+    for (const other of [
+      { ...release, draft: true },
+      { ...release, prerelease: true },
+      { ...release, assets: [{ ...asset, digest: null }] },
+    ]) {
+      expect(decidePublish(manifest, other, COMMIT).kind).toBe("conflict")
+    }
+  })
+
   it("fails when the tag or release names another commit", () => {
     expect(decidePublish(manifest, null, "f".repeat(40)).kind).toBe("conflict")
     expect(
