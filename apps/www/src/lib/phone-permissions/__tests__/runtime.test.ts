@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from "vitest"
+
+import type { PermissionsPort } from "@/lib/phone-permissions/runtime"
+import { createPermissionsRuntime } from "@/lib/phone-permissions/runtime"
+
+const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
+
+function fakeDoc(): {
+  doc: Parameters<typeof createPermissionsRuntime>[1]
+  show: () => void
+} {
+  const target = new EventTarget()
+  const visibilityState: DocumentVisibilityState = "visible"
+  const doc = Object.assign(target, { visibilityState })
+  return {
+    doc,
+    show: () => target.dispatchEvent(new Event("visibilitychange")),
+  }
+}
+
+describe("Settings › Permissions' runtime", () => {
+  it("reads on start and again on every return to the front", async () => {
+    const port: PermissionsPort = {
+      read: vi.fn(() =>
+        Promise.resolve({ kind: "ok", value: ["off", "on"] } as const)
+      ),
+      ask: vi.fn(),
+      open: vi.fn(),
+    }
+    const { doc, show } = fakeDoc()
+    const runtime = createPermissionsRuntime(port, doc)
+    const stop = runtime.start()
+    await settle()
+    expect(runtime.snapshot().readings).toEqual({
+      microphone: "off",
+      notifications: "on",
+    })
+    show()
+    await settle()
+    expect(port.read).toHaveBeenCalledTimes(2)
+    stop()
+    show()
+    expect(port.read).toHaveBeenCalledTimes(2)
+  })
+
+  it("opens the screen when Android won't ask, then re-reads on return", async () => {
+    const port: PermissionsPort = {
+      read: vi.fn(() =>
+        Promise.resolve({ kind: "ok", value: ["off", "off"] } as const)
+      ),
+      ask: vi.fn(() =>
+        Promise.resolve({ kind: "ok", value: "blocked" } as const)
+      ),
+      open: vi.fn(() => Promise.resolve({ kind: "ok", value: null } as const)),
+    }
+    const { doc } = fakeDoc()
+    const runtime = createPermissionsRuntime(port, doc)
+    runtime.start()
+    await settle()
+    runtime.dispatch({ type: "turn-on", id: "microphone" })
+    await settle()
+    expect(port.ask).toHaveBeenCalledWith("microphone")
+    expect(port.open).toHaveBeenCalledWith("app-details")
+    expect(runtime.snapshot().note).toEqual({
+      kind: "opened-screen",
+      id: "microphone",
+    })
+  })
+
+  it("says it can't when the build has no plugin", async () => {
+    const port: PermissionsPort = {
+      read: vi.fn(() => Promise.resolve({ kind: "unavailable" } as const)),
+      ask: vi.fn(),
+      open: vi.fn(),
+    }
+    const runtime = createPermissionsRuntime(port, fakeDoc().doc)
+    runtime.start()
+    await settle()
+    expect(runtime.snapshot().phase).toBe("unavailable")
+  })
+})

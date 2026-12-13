@@ -1,0 +1,130 @@
+/**
+ * Settings › Permissions' runtime (#3908): runs `./model`'s effects over a
+ * `PermissionsPort` and re-reads every time the app comes back to the front
+ * (the person may have just turned one on in Android's settings). The page
+ * reads `snapshot` and dispatches taps; it holds nothing itself.
+ */
+import { assertNever, createListeners } from "@some-ui/core-utils"
+
+import type {
+  AskAnswer,
+  PermissionsEffect,
+  PermissionsEvent,
+  PermissionsState,
+  ReadKey,
+  Reading,
+} from "./model"
+import { INITIAL, readKeyOf, step, SWITCHABLE } from "./model"
+import type { PhoneAsk, PhoneScreen } from "./table"
+
+export type PortResult<T> =
+  | { readonly kind: "ok"; readonly value: T }
+  /** This build has no way to read or change them. */
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "failed" }
+
+/** The native side, each call already through `callForeign`. Never throws. */
+export type PermissionsPort = {
+  readonly read: (
+    keys: ReadonlyArray<ReadKey>
+  ) => Promise<PortResult<ReadonlyArray<Reading>>>
+  readonly ask: (ask: PhoneAsk) => Promise<PortResult<AskAnswer>>
+  readonly open: (screen: PhoneScreen) => Promise<PortResult<null>>
+}
+
+export type PermissionsRuntime = {
+  readonly snapshot: () => PermissionsState
+  readonly subscribe: (listener: () => void) => () => void
+  readonly dispatch: (event: PermissionsEvent) => void
+  /** Reads now and on every return to the front; returns the stop. */
+  readonly start: () => () => void
+}
+
+export function createPermissionsRuntime(
+  port: PermissionsPort,
+  doc: Pick<
+    Document,
+    "visibilityState" | "addEventListener" | "removeEventListener"
+  > = document
+): PermissionsRuntime {
+  let state = INITIAL
+  let stopped = false
+  const listeners = createListeners()
+
+  const dispatch = (event: PermissionsEvent): void => {
+    if (stopped) return
+    const next = step(state, event)
+    if (next.state !== state) {
+      state = next.state
+      listeners.notify()
+    }
+    for (const effect of next.effects) void run(effect)
+  }
+
+  const run = async (effect: PermissionsEffect): Promise<void> => {
+    switch (effect.kind) {
+      case "read": {
+        const result = await port.read(SWITCHABLE.map(readKeyOf))
+        if (result.kind === "unavailable") {
+          dispatch({ type: "unavailable" })
+        } else if (
+          result.kind === "failed" ||
+          result.value.length !== SWITCHABLE.length
+        ) {
+          dispatch({ type: "read-failed", generation: effect.generation })
+        } else {
+          const { value } = result
+          dispatch({
+            type: "read-done",
+            generation: effect.generation,
+            readings: Object.fromEntries(
+              SWITCHABLE.map((id, index) => [id, value[index] ?? "unknown"])
+            ),
+          })
+        }
+        return
+      }
+      case "ask": {
+        const result = await port.ask(effect.ask)
+        if (result.kind === "unavailable") dispatch({ type: "unavailable" })
+        else if (result.kind === "failed") {
+          dispatch({ type: "turn-on-failed", id: effect.id })
+        } else {
+          dispatch({ type: "asked", id: effect.id, answer: result.value })
+        }
+        return
+      }
+      case "open": {
+        const result = await port.open(effect.screen)
+        if (result.kind === "unavailable") dispatch({ type: "unavailable" })
+        else if (result.kind === "failed") {
+          dispatch({ type: "turn-on-failed", id: effect.id })
+        } else dispatch({ type: "opened", id: effect.id })
+        return
+      }
+      default: {
+        return assertNever(effect)
+      }
+    }
+  }
+
+  const start = (): (() => void) => {
+    stopped = false
+    const changed = (): void => {
+      if (doc.visibilityState === "visible") dispatch({ type: "read" })
+    }
+    doc.addEventListener("visibilitychange", changed)
+    dispatch({ type: "read" })
+    return () => {
+      stopped = true
+      doc.removeEventListener("visibilitychange", changed)
+    }
+  }
+
+  return {
+    snapshot: () => state,
+    subscribe: listeners.add,
+    dispatch,
+    start,
+  }
+}

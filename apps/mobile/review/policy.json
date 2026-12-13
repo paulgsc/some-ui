@@ -16,32 +16,42 @@
   },
 
   "permissions": {
+    "$comment": "Every permission in the merged manifest, each with its reason and its Data safety answer (what Play's Data safety form records for it, https://support.google.com/googleplay/android-developer/answer/10787469). None needs a Permissions Declaration Form (Play's list, answer 9888170, checked 2026-12-13); a restricted one also carries a playDeclaration. The phone's Settings › Permissions table (apps/www/src/lib/phone-permissions/table.ts) names exactly these keys (pnpm check:phone-permissions).",
     "android.permission.INTERNET": {
-      "reason": "The Home server block (Settings -> This phone; www lib/home-link, LA8): the sync from home fetches lessons from the LAN file_host, and pairing, unpairing, sending the shelf and copying sessions (each after a confirm naming the count and the host) reach the person's own home server, each on a tap."
+      "reason": "The Home server block (Settings -> This phone; www lib/home-link, LA8): the sync from home fetches lessons from the LAN file_host, and pairing, unpairing, sending the shelf and copying sessions (each after a confirm naming the count and the host) reach the person's own home server, each on a tap.",
+      "dataSafety": "Collects nothing itself. What it carries to the person's own home server is declared under the data it carries (RECORD_AUDIO's entry for recordings); home's lessons come back the other way."
     },
     "android.permission.RECORD_AUDIO": {
-      "reason": "Soundbites (/soundbites in the Practice wing, reached from Practice's Home -> Not today? Say why): the person records, on the phone, why a session did not happen. The WebView's getUserMedia, asked for by Capacitor's BridgeWebChromeClient on the first tap to talk. The Build Journal (/journal, the Studio wing's Home) records its voice takes the same way, and so does Game day (/game-week, in the Studio wing), where the person says a short bite about the game they are watching, and voice reflections (Reflect, in any session) too, as audio kept on the phone (apps/www src/lib/reflection-voice). Studio's New idea (/journal/idea) hands the microphone to the phone's own speech recognizer, offline, through the app's ListenPlugin, which asks for it on the first tap to say an idea, and answering Claude's questions about an idea in Your ideas (/journal/ideas) does the same; only the confirmed text is kept, never the sound."
+      "reason": "Soundbites (/soundbites in the Practice wing, reached from Practice's Home -> Not today? Say why): the person records, on the phone, why a session did not happen. The WebView's getUserMedia, asked for by Capacitor's BridgeWebChromeClient on the first tap to talk. The Build Journal (/journal, the Studio wing's Home) records its voice takes the same way, and so does Game day (/game-week, in the Studio wing), where the person says a short bite about the game they are watching, and voice reflections (Reflect, in any session) too, as audio kept on the phone (apps/www src/lib/reflection-voice). Studio's New idea (/journal/idea) hands the microphone to the phone's own speech recognizer, offline, through the app's ListenPlugin, which asks for it on the first tap to say an idea, and answering Claude's questions about an idea in Your ideas (/journal/ideas) does the same; only the confirmed text is kept, never the sound.",
+      "dataSafety": "Audio > Voice or sound recordings: collected (sent to the person's own home server once they send a take), optional, not shared, encrypted in transit (the paired host is https only), deletable from My data. Studio's ideas keep no sound. Play does not say whether a server the person runs counts as collection (answer 10787469), so it is declared as collected."
     },
     "android.permission.MODIFY_AUDIO_SETTINGS": {
-      "reason": "Soundbites: Capacitor's BridgeWebChromeClient requests it with RECORD_AUDIO for any WebView audio capture. Install-time, no prompt."
+      "reason": "Soundbites: Capacitor's BridgeWebChromeClient requests it with RECORD_AUDIO for any WebView audio capture. Install-time, no prompt.",
+      "dataSafety": "None: it routes the microphone on the phone, and nothing it touches leaves the phone."
     },
     "android.permission.POST_NOTIFICATIONS": {
-      "reason": "Study nudges are local notifications (@capacitor/local-notifications); asked for from Settings -> Study reminders."
+      "reason": "Study nudges are local notifications (@capacitor/local-notifications); asked for from Settings -> Study reminders.",
+      "dataSafety": "None: it shows notices on the phone."
     },
     "android.permission.RECEIVE_BOOT_COMPLETED": {
-      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver)."
+      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver).",
+      "dataSafety": "None: it puts a study reminder back on the phone after a restart."
     },
     "android.permission.WAKE_LOCK": {
-      "reason": "@capacitor/local-notifications, to deliver a scheduled nudge while the phone sleeps."
+      "reason": "@capacitor/local-notifications, to deliver a scheduled nudge while the phone sleeps.",
+      "dataSafety": "None: it wakes the phone briefly to show a reminder."
     },
     "android.permission.ACCESS_NETWORK_STATE": {
-      "reason": "Firebase Messaging (@capacitor/push-notifications, the Jobs arrival notice: Settings -> the Jobs record's row; README 'The Jobs arrival notice') checks for a connection before asking Google for this install's token. Install-time, no prompt."
+      "reason": "Firebase Messaging (@capacitor/push-notifications, the Jobs arrival notice: Settings -> the Jobs record's row; README 'The Jobs arrival notice') checks for a connection before asking Google for this install's token. Install-time, no prompt.",
+      "dataSafety": "None: which networks the phone has is read on the phone and never sent."
     },
     "com.google.android.c2dm.permission.RECEIVE": {
-      "reason": "Firebase Messaging: lets Google Play services deliver the Jobs arrival notice, which home sends only after the person turns it on. Install-time, no prompt."
+      "reason": "Firebase Messaging: lets Google Play services deliver the Jobs arrival notice, which home sends only after the person turns it on. Install-time, no prompt.",
+      "dataSafety": "Device or other IDs: Firebase Messaging's installation ID and token, collected for app functionality once the person turns Jobs notices on, sent to Google and to the person's own home server, not shared further. Play's Data safety help names a Firebase installation ID as an example of this type (answer 10787469); Firebase's own list: https://firebase.google.com/docs/android/play-data-disclosure"
     },
     "${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": {
-      "reason": "androidx.core (1.9+) declares and holds this signature permission to keep its runtime-registered receivers private on Android < 13. Not user-visible."
+      "reason": "androidx.core (1.9+) declares and holds this signature permission to keep its runtime-registered receivers private on Android < 13. Not user-visible.",
+      "dataSafety": "None: a signature permission the app holds over its own receivers."
     }
   },
 

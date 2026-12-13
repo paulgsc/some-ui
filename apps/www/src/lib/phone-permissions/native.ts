@@ -1,0 +1,102 @@
+/**
+ * The app's own `Permissions` plugin (`apps/mobile`'s
+ * `PermissionsPlugin.java`), as the port `./runtime` runs over. Every wait
+ * goes through `callForeign` (F1); a build without the plugin answers
+ * `unavailable`, and the page says it can't read them here.
+ *
+ * Only ever imported dynamically, by `./runtime`'s caller on the Android app.
+ * The plugin proxy is never resolved from a promise (it answers `then`).
+ */
+import { registerPlugin } from "@capacitor/core"
+import type { ForeignPort, ForeignVerdict } from "@some-ui/intent-kit"
+import {
+  callForeign,
+  ForeignDeadlineError,
+  reportFailure,
+} from "@some-ui/intent-kit"
+
+import { isMissingPlugin } from "@/lib/intent/foreign"
+
+import type { AskAnswer, ReadKey, Reading } from "./model"
+import type { PortResult, PermissionsPort } from "./runtime"
+import type { PhoneAsk, PhoneScreen } from "./table"
+
+type PermissionsPlugin = {
+  read: (options: {
+    keys: ReadonlyArray<ReadKey>
+  }) => Promise<{ readings: ReadonlyArray<"on" | "off"> }>
+  ask: (options: { ask: PhoneAsk }) => Promise<{ answer: AskAnswer }>
+  open: (options: { screen: PhoneScreen }) => Promise<void>
+}
+
+const Permissions = registerPlugin<PermissionsPlugin>("Permissions")
+
+/** Reading and opening answer at once. */
+const QUICK_MS = 10_000
+/** Android's question waits on a person. */
+const ASK_MS = 120_000
+
+function classify(error: unknown): ForeignVerdict {
+  if (error instanceof ForeignDeadlineError) {
+    return {
+      kind: "unreachable",
+      retryable: true,
+      summary: "Android didn't answer about the app's permissions in time.",
+    }
+  }
+  return isMissingPlugin(error)
+    ? {
+        kind: "unavailable",
+        retryable: false,
+        summary: "This build of the app can't read its permissions.",
+      }
+    : {
+        kind: "unknown",
+        retryable: true,
+        summary: "Reading or changing the app's permissions didn't work.",
+      }
+}
+
+const PORT: ForeignPort = {
+  name: "phone permissions",
+  classify,
+  report: reportFailure,
+}
+
+/** One call, its answer read once it is in: the plugin's promise is never chained. */
+async function through<Raw, T>(
+  deadlineMs: number,
+  start: () => Promise<Raw>,
+  answer: (raw: Raw) => T
+): Promise<PortResult<T>> {
+  const outcome = await callForeign<Raw>({ port: PORT, deadlineMs, start })
+    .outcome
+  if (outcome.status === "succeeded") {
+    return { kind: "ok", value: answer(outcome.value) }
+  }
+  if (outcome.status === "failed" && outcome.error.kind === "unavailable") {
+    return { kind: "unavailable" }
+  }
+  return { kind: "failed" }
+}
+
+export const nativePermissions: PermissionsPort = {
+  read: (keys) =>
+    through(
+      QUICK_MS,
+      () => Permissions.read({ keys }),
+      ({ readings }): ReadonlyArray<Reading> => readings
+    ),
+  ask: (ask) =>
+    through(
+      ASK_MS,
+      () => Permissions.ask({ ask }),
+      ({ answer }): AskAnswer => answer
+    ),
+  open: (screen) =>
+    through(
+      QUICK_MS,
+      () => Permissions.open({ screen }),
+      (): null => null
+    ),
+}
