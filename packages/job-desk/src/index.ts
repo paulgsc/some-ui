@@ -7,6 +7,7 @@ export {
   BOARDS,
   JobApplicationSchema,
   MAX_APPLIED_PART,
+  NOT_STATED,
   parseJobApplication,
 } from "./application"
 export type {

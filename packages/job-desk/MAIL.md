@@ -179,7 +179,9 @@ summary or any PR, but for a ready reply's address, subject and body
    company by its full name (case, punctuation and Inc, LLC, Ltd and the
    like aside: `Acme Robotics, Inc.` and `Acme Robotics` are one, `Acme
    Health` and `Acme Robotics` are two); the same title (case and
-   punctuation aside, `Sr.` and `Senior` alike); the same place, spelled
+   punctuation aside, `Sr.` and `Senior` alike; a title `Not stated` is the
+   same as none, so a role-less record is always an application of its
+   own); the same place, spelled
    either way (`Remote` and `Remote, US`, `New York` and `New York, NY`)
    or not stated on one of them; and days at most 30 apart (a record's day
    is a pick's digest day or an item's `on`), so applying again to a role
@@ -229,9 +231,19 @@ summary or any PR, but for a ready reply's address, subject and body
      an application, a message about a reply, or anything about a job I
      didn't apply to;
    - it asks nothing of me (one that does is below);
-   - it names exactly one role and the company it is at, and the message
+   - it names the company, and one role there or none, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
-     or a role with no company, is left;
+     or a role with no company, is left. One naming the company and no
+     role (a hiring system's "Thank you for applying to Acme") is kept with
+     the title `Not stated` (`NOT_STATED`), but only when no record at that
+     company, of any title, is within 30 days of it either way (in step 2's
+     records, a pick or an `applied-…` item, debriefed or not, or one step
+     3 kept today), and no `applied-…` item at that company of any age, nor
+     one step 3 kept today, has the title `Not stated`: beside one, it most likely confirms that
+     application, and the phone shows one application per fingerprint, so a
+     second role-less one would hide the first. Read the confirmations that
+     name a role before those that don't, so one that does is kept first
+     (C2230);
    - it is not one application (as step 2 reads it) with an application
      in step 2's list, nor with one step 3 kept today: that application is
      known already. One that is one application only with a record step 2's
@@ -254,7 +266,8 @@ summary or any PR, but for a ready reply's address, subject and body
 
    For each kept message, note the company, the title and the place as
    the confirmation names them, word for word with no space at either end
-   (a place it doesn't name is `Not stated`), and the board it came
+   (a place it doesn't name is `Not stated`, and so is a role it doesn't
+   name), and the board it came
    through, one of `BOARDS`: the board that sent it (Indeed's confirmation
    is `indeed`), or the hiring system's (`greenhouse`, `lever`, `ashby`,
    `workday`), `linkedin` for LinkedIn's, and `other` for any other.
@@ -362,7 +375,9 @@ summary or any PR, but for a ready reply's address, subject and body
      the application itself ("we received your application"), which step
      3 handles.
 
-   A message that names the company but no title is not matched, even
+   An application whose title is `Not stated` is matched by no reply: a
+   reply about it is a reply that waits (below). A message that names the
+   company but no title is not matched, even
    when only one application there is in the list: I may have applied there
    on my own. Two applications it could answer, a message that only might
    be about the application, and one in a language the pass can't read
