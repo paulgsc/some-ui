@@ -37,7 +37,7 @@ export type Dial =
   | { readonly at: "time"; readonly task: Task; readonly window: Window }
 
 export type DialEvent =
-  /** The ring turned to `mode` (a swipe, or a tap on a glyph that holds tasks, C2208). */
+  /** The ring turned to `mode` (a turn of the finger, C2207, or a tap on a glyph that holds tasks, C2208). */
   | { readonly type: "turn"; readonly mode: Mode }
   /** A tap on the hub: drill into the marked mode, or back up from a task's face. */
   | {

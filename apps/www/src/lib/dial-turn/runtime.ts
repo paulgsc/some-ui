@@ -1,9 +1,10 @@
 /**
- * Turning the dial's time face: the phone's fourth gesture runtime (GES5,
- * beside the pager's, the pull's and the pinch's; #3845, C2134), so it is
- * the one place this gesture's pointer code lives. The face it is attached to
- * carries `data-claims-pointer="both"`, so the pull and the pager leave a
- * touch there to it.
+ * Turning the dial, its time face (C2134) and its rings of modes (C2207):
+ * the phone's fourth gesture runtime (GES5, beside the pager's, the pull's
+ * and the pinch's; #3845), so it is the one place this gesture's pointer code
+ * lives. The face or ring it is attached to carries
+ * `data-claims-pointer="both"`, so the pull and the pager leave a touch there
+ * to it.
  *
  * - **One finger turns** the face: each move reports the minutes turned
  *   since the last (`onTurn`), clockwise later; letting go reports
