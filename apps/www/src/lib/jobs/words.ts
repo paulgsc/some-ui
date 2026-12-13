@@ -358,6 +358,13 @@ export function applicationLine(a: Application): string {
   return `${a.company} · ${a.day}${where}`
 }
 
+/** A reply that is a board's message notice (C2235): the board, as its badge says it. */
+export const boardNoticeBadge = (board: Board): string => boardLabels[board]
+
+/** What a board's message notice means, beside its badge. */
+export const boardNoticeSays = (board: Board): string =>
+  `A message on ${boardLabels[board]}. Open it there: what it says isn’t known here.`
+
 /** Why a reply that waits names only a company: it matched no job here. */
 export const inboxWaitsWhy =
   "It named no job I could match. The email is still in your inbox."

@@ -1,3 +1,4 @@
+import { BOARD_NOTICE_NOTES } from "@job-desk/outcome"
 import type { JobWaiting } from "@job-desk/waiting"
 import {
   parseJobWaiting,
@@ -47,6 +48,17 @@ describe("some-ui.job-waiting/1", () => {
   it("counts a note's 200 in code points, as home and the Worker do", () => {
     expect(parse({ ...WAITING, note: "\u{1F600}".repeat(200) })).toBe(true)
     expect(parse({ ...WAITING, note: "\u{1F600}".repeat(201) })).toBe(false)
+  })
+
+  it("takes a board's notice note on a reply that waits, and on no other outcome (C2235)", () => {
+    const linkedin = BOARD_NOTICE_NOTES.linkedin ?? ""
+    const name = waitingFileName(WAITING.id)
+    expect(
+      waitingFindings({ ...WAITING, outcome: "reply", note: linkedin }, name)
+    ).toEqual([])
+    expect(waitingFindings({ ...WAITING, note: linkedin }, name)).toEqual([
+      'The note must be "An interview asked for by email".',
+    ])
   })
 
   it("finds a wrong name, a note of its own, and a day off the sent instant", () => {

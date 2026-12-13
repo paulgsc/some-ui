@@ -1,0 +1,23 @@
+{
+  "id": "C2235",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/outcome.ts",
+    "some-ui:packages/job-desk/src/waiting.ts",
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:apps/www/src/lib/jobs/course.ts",
+    "some-ui:apps/www/src/components/jobs/board-notice.tsx",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "A reply the mail pass reads from a job board's message notice says which board by its note: the pass writes that board's line from one closed table, BOARD_NOTICE_NOTES in @some-ui/job-desk (a board missing from it writes the usual note), job-desk's checks take that line for a reply alone, and the phone reads the board back by exact match (noticeBoardOf) to badge the reply with the board's name wherever it shows. No schema changes across the Worker, home and the phone.",
+  "options": [
+    "the note keyed to a closed table of board notice lines, matched exactly (chosen)",
+    "a typed board field in a versioned /2 outcome and waiting schema, across the mailbox Worker, home (paulgsc/server) and the phone"
+  ],
+  "gray": "A string carries meaning, which is the smell CLAUDE.md names: a branch on a runtime value where a compile-time field could hold it. Defended because the note is the one field all three already carry and keep (free text to 200 characters on the Worker and home), the table is closed and matched exactly from one source the pass and the phone both import, and a /2 schema would need a server PR and a Worker change for a badge. The owner sees the result on every board reply: 'Indeed' or 'LinkedIn' beside it.",
+  "undo": "Drop BOARD_NOTICE_NOTES and noticeBoardOf from packages/job-desk/src/outcome.ts (and noteFindings' board branch), the board-notice lines in MAIL.md steps 5 and 6, and noticeBoard, BriefView.board and components/jobs/board-notice.tsx from the phone; replies already kept with a board's note then show as replies by email without a badge.",
+  "refs": [
+    "#3789"
+  ]
+}

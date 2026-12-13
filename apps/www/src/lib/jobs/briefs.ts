@@ -7,6 +7,7 @@
  * stands (`standingBriefs`), whatever order home served them in.
  */
 import type {
+  Board,
   JobBrief,
   JobStep,
   NextStepKind,
@@ -15,7 +16,12 @@ import type {
 import { standingBriefs, stepOf, stepState } from "@some-ui/job-desk"
 
 import type { Application } from "./course"
-import { applicationsOf, standingAnswers, standingOutcomes } from "./course"
+import {
+  applicationsOf,
+  noticeBoard,
+  standingAnswers,
+  standingOutcomes,
+} from "./course"
 import type { JobEvent, JobsState } from "./model"
 
 type Answered = JobEvent & { type: "answered" }
@@ -51,11 +57,15 @@ function stateOf(
   )
 }
 
-/** A reply's deck, my standing answer to it, and where its step stands. */
+/**
+ * A reply's deck, my standing answer to it, where its step stands, and the
+ * board whose message notice it is, if it is one (C2235).
+ */
 export type BriefView = {
   readonly brief: JobBrief | null
   readonly answer: Answered | null
   readonly step: StepState
+  readonly board: Board | null
 }
 
 /** The deck, answer and step for the reply recorded as `outcomeId`. */
@@ -65,6 +75,7 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
     answer: answer ?? null,
     step: stateOf(answer, settledSteps(state).get(outcomeId)),
+    board: noticeBoard(state.log, outcomeId),
   }
 }
 
