@@ -1,6 +1,6 @@
 name: Extension Release
-# Publish cadence for AMO extensions that have cleared compliance (epic
-# #310) and are explicitly opted in below. A person's only routine step is
+# Publish cadence for AMO extensions that have cleared compliance
+# (extensions/docs/amo-compliance.md) and are explicitly opted in below. A person's only routine step is
 # to skim one release PR and squash-merge it: the version, the changelog, and
 # both AMO text fields ("Version notes" and "Notes for reviewers") arrive
 # already written and already checked against the build they describe.

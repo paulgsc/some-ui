@@ -1,6 +1,7 @@
 name: Sign Firefox Extension (Manual)
-# Manual-only AMO signing gate, for the extensions extension-release.yml does
-# not sign (it signs suspender-ledger from its release PR).
+# Manual-only AMO signing gate for any extension, mainly those
+# extension-release.yml does not sign (it signs suspender-ledger once its
+# release PR merges).
 #
 # Usage:
 #   Actions → "Sign Firefox Extension (Manual)" → Run workflow

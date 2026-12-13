@@ -7,8 +7,8 @@ name: Extension CI
 #           └── verify[matrix] (per-extension: typecheck/lint/test/build)
 #
 # Signing is NOT wired here. extension-release.yml signs suspender-ledger
-# from its release PR; extension-sign-manual.yml (workflow_dispatch) remains
-# the manual path for the other extensions.
+# once its release PR merges; extension-sign-manual.yml (workflow_dispatch)
+# remains the manual path, mainly for the other extensions.
 #
 # Workspace packages are built once and shared via the
 # workspace-packages-dist artifact.
