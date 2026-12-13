@@ -1,7 +1,7 @@
 /**
  * Clock's dial (#3845), as the phone draws it, for `../clock-fit.spec.ts`:
- * open on the places, at 21:07 on a fixed day, with two windows kept since
- * the evening began (eating, then leisure) so the time face has arcs to
+ * Today's face, whose place opens the dial in place on the places (C2209),
+ * at 21:07 on a fixed day, with two windows kept since the evening began (eating, then leisure) so the time face has arcs to
  * draw and Keep this? has a stretch to name.
  *
  * And Today's Now face (`clock-now`), at the same minute, home sensed:
@@ -16,8 +16,6 @@
  * the pill says which practice it pushes back.
  */
 import type { JSX } from "react"
-import { useTheme } from "@/providers/theme"
-import { nightOf } from "@some-ui/styles/theme"
 
 import { slotsOf } from "@/lib/clock/cost"
 import { modeRecord, planRecord } from "@/lib/clock/day"
@@ -27,7 +25,6 @@ import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { DAY } from "@/lib/clock/types"
-import { DialSheet } from "@/components/clock/dial-sheet"
 import { NowView } from "@/components/clock/now"
 
 /** 21:07 on a Thursday. */
@@ -89,16 +86,17 @@ const STUCK = fold([
 ])
 const noop = (): void => undefined
 
-/** The dial in the page's theme's night, as Today draws it. */
+/** Today over the dial's evening: its spec opens the dial in place, from the header's place (C2209). */
 const Dial = (): JSX.Element => (
-  <DialSheet
-    night={nightOf(useTheme().resolved)}
-    open
+  <NowView
     now={NOW}
     known={KNOWN}
     policy={CLOCK_POLICY}
-    onClose={noop}
-    onKept={noop}
+    homeNow
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
   />
 )
 

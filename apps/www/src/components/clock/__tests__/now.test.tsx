@@ -1,8 +1,8 @@
 /**
  * @vitest-environment jsdom
  *
- * Today opens on the Now face alone: the place in the header opens the dial
- * at its places, and the header's icons go to the Timesheet and to what
+ * Today opens on the Now face alone: the place in the header turns the face
+ * into the dial at its places, in place (C2209), and the header's icons go to the Timesheet and to what
  * Clock learned. Opening it keeps today's plan, as the Timesheet does.
  */
 import { ThemeProvider } from "@/providers/theme"
@@ -69,11 +69,16 @@ describe("CLL4: Today is the Now face, and the place opens the dial", () => {
     expect(readable(hub.getByText(W.now.nothing))).toBe(true)
   })
 
-  it("opens the dial at the places from the header", async () => {
+  it("turns the face itself into the dial at the places, with no sheet, and back (C2209)", async () => {
     await mount()
     fireEvent.click(screen.getByRole("button", { name: W.now.change }))
-    expect(screen.getByText(W.dial.title)).toBeTruthy()
+    expect(screen.getByRole("region", { name: W.dial.title })).toBeTruthy()
     expect(screen.getByText(W.dial.places)).toBeTruthy()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.queryByRole("region", { name: W.now.face })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: `‹ ${W.now.back}` }))
+    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
+    expect(screen.queryByRole("region", { name: W.dial.title })).toBeNull()
   })
 
   it("goes to the Timesheet and to what Clock learned", async () => {

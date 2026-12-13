@@ -1,0 +1,21 @@
+{
+  "id": "C2209",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/clock/now.tsx",
+    "apps/www/src/components/clock/dial.tsx",
+    "apps/www/src/components/clock/dial-sheet.tsx",
+    "apps/www/src/components/clock/dial-face.tsx"
+  ],
+  "chose": "The place in the Now face's header turns the face itself into the dial, in place: the root ring stands where the face's ring was, as wide as the column, with the slide above it and the ribbon below, and the header's place gives way to a way back to Now. No sheet comes up. Keeping returns to the face and says what was kept in a Notice; Keep this? stays a sheet, for a window with times of its own.",
+  "options": [
+    "the dial in place of the face, the header's place becoming the way back",
+    "the dial in a bottom sheet over the face (C2179 as it was)",
+    "the dial on a page of its own"
+  ],
+  "gray": "The owner asked for the clock to fill the screen and for no drawer when dialling in. Where the dial lives, and how one gets back from it, is what they see on every tap of the place.",
+  "undo": "Wrap the dial in components/clock/dial.tsx in a bottom Sheet again and open it from now.tsx over the face.",
+  "moves": "C2179",
+  "refs": ["#3845", "#3703"]
+}
