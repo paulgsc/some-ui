@@ -74,11 +74,6 @@ const manifest = ({
         <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
       </intent-filter>
     </receiver>
-    <receiver android:name="dev.paulgsc.someui.DeviceSignalsReceiver" android:enabled="false" android:exported="true">
-      <intent-filter>
-        <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
-      </intent-filter>
-    </receiver>
     ${extraApp}
   </application>
 </manifest>`

@@ -134,9 +134,6 @@
     "${applicationId}.CarLinkReceiver": {
       "reason": "Hears the person's chosen car Bluetooth connect and disconnect (#3907, www lib/car-link), even while the app is closed: the system's Bluetooth delivers ACL_CONNECTED and ACL_DISCONNECTED to it, so it must be exported. Both are protected broadcasts that only the system may send, and it acts only on the device the person chose. Disabled in the manifest until a device is chosen, and again once none is."
     },
-    "${applicationId}.DeviceSignalsReceiver": {
-      "reason": "Hears the phone's next alarm change (#3923, Clock's wake alarm, C2254), even while the app is closed: the system's AlarmManager delivers NEXT_ALARM_CLOCK_CHANGED to it, so it must be exported. That action is a protected broadcast that only the system may send, and the receiver reads nothing from the intent: it reads the next alarm from AlarmManager itself and sends what it holds to home. Disabled in the manifest until the person turns this phone's wake alarm on in Settings, and again once they turn it off."
-    },
     "${applicationId}.MainActivity": {
       "reason": "The launcher activity behind the plain app icon, which opens the foyer (/foyer) on a cold start and resumes the app where it was on a warm one: the home screen starts it, so it must be exported."
     },

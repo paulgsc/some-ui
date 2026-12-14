@@ -252,13 +252,15 @@
              C2254): DeviceSignalsReceiver reads it and sends it home.
              Disabled until the owner turns their wake alarm on for this
              phone in Settings (AlarmSignal.turn), and disabled again when
-             they turn it off. Exported so the system's AlarmManager can
-             reach it; the action is a protected broadcast, which only the
-             system may send. No permission. -->
+             they turn it off. Not exported: AlarmManager sends the action
+             from the system process, whose broadcasts reach a receiver that
+             isn't exported, so nothing outside the app can start it, and
+             the Play review's exported list (apps/mobile/review/policy.json)
+             needs no entry for it. No permission. -->
         <receiver
             android:name=".DeviceSignalsReceiver"
             android:enabled="false"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
             </intent-filter>
