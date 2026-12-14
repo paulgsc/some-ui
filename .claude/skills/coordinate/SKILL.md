@@ -208,12 +208,13 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 - CI Gate fails when a newer push cancelled a run's test jobs. That verdict is stale, not a
   failure of the code: check the head's own run, and re-run its failed jobs if they were the
   cancelled ones (#3922).
-- The second Codex review, which starts when you mark a PR ready, finds real defects even
-  after a clean draft review: twice it found P2s the draft's had not (#3911, #3914). Don't
-  merge by hand before its review or reaction is on the PR, unless Codex has no credits
-  (above, "When Codex has no credits"), and disarm for a real finding as "Review before CI"
-  says. An armed PR may still merge before it posts; that race is accepted. Before acting on a Codex thread, check that it is unresolved and from this head's
-  round: resolved threads from earlier rounds still show against a new head (#3923).
+- The second Codex review, which starts when you mark a PR ready, finds real defects even after
+  a clean draft review: twice it found P2s the draft's had not (#3911, #3914). Don't merge by
+  hand before its review, or its 👍 reaction (no findings), is on the PR, unless Codex has no
+  credits (above, "When Codex has no credits"), and disarm for a real finding as "Review before
+  CI" says. An armed PR may still merge before it posts; that race is accepted. Before acting on
+  a Codex thread, check that it is unresolved and from this head's round: resolved threads from
+  earlier rounds still show against a new head (#3923).
 - You are the merger, so never stand down from babysitting a PR you are to merge (babysit's
   stand-down waits on a human merger).
 - Before merging, check the head and every check run yourself. Merge with `expectedHeadSha`
@@ -269,13 +270,13 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   `render-docker-release.yml` pushed. It builds only on `main`, and a failed proof publishes
   nothing (RI1, #2925). If server's `release-lock.yml` doesn't run after it, dispatch it by hand
   (#2918, Nov 13).
-- A bot PR pushed with `GITHUB_TOKEN` gets its runs held as `action_required`, and none
-  starts until approved (`actions_run_trigger` → `rerun_workflow_run`, or
-  `gh api -X POST repos/paulgsc/some-ui/actions/runs/<id>/approve`). When it is behind, bring
-  it up to date with Update branch. Approve again after every update of its branch, a
-  regeneration or your own Update branch alike, since each holds the new runs again and the
-  queue times out on them (#3853 waited 90 minutes, #3922). Never push an empty commit, and
-  never close and reopen (#2814, Nov 10; #2885).
+- A bot PR pushed with `GITHUB_TOKEN` gets its runs held as `action_required`, and none starts
+  until approved (`actions_run_trigger` → `rerun_workflow_run`, or `gh api -X POST
+  repos/paulgsc/some-ui/actions/runs/<id>/approve`). When it is behind, bring it up to date with
+  Update branch on its turn (above, "Review before CI", step 5). Approve again after every
+  update of its branch, a regeneration or your own Update branch alike, since each holds the new
+  runs again and the queue times out on them (#3853 waited 90 minutes, #3922). Never push an
+  empty commit, and never close and reopen (#2814, Nov 10; #2885).
 
 - A server PR whose last check is CodeQL can sit on `PR gate` for hours: dispatch
   `gate-verdict.yml` with no inputs (#2885, Nov 12; server #814).
