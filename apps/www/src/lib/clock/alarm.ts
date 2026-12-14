@@ -32,15 +32,13 @@ export type AlarmRecord = Extract<ClockRecord, { readonly kind: "alarm" }>
 
 const isAlarm = (r: ClockRecord): r is AlarmRecord => r.kind === "alarm"
 
-/** Whether `a` was read after `b`: by minute, then `seq`, then the record's instant and id. */
+/** Whether `a` was read after `b`: by the instant it was recorded, then the phone's own order and the id. */
 const later = (a: AlarmRecord, b: AlarmRecord): boolean =>
-  a.body.recordedAt !== b.body.recordedAt
-    ? a.body.recordedAt > b.body.recordedAt
+  a.recordedAt !== b.recordedAt
+    ? a.recordedAt > b.recordedAt
     : a.body.seq !== b.body.seq
       ? a.body.seq > b.body.seq
-      : a.recordedAt !== b.recordedAt
-        ? a.recordedAt > b.recordedAt
-        : a.id > b.id
+      : a.id > b.id
 
 /** `records`' alarm readings, oldest first. */
 export function alarmReadings(

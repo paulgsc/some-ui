@@ -5,8 +5,9 @@
  *
  * - A reading carries the generation it was asked in, so a late answer never
  *   lands over a newer one (the app came back to the front twice).
- * - Turning one on asks Android (a special access: `disclose`). Where there
- *   is no question, it opens Android's screen for it; where Android may not ask again, it offers that
+ * - Turning one on asks Android; a special access, which Android never asks
+ *   about, says what it reads first (`disclose`). Where there is no
+ *   question, it opens Android's screen for it; where Android may not ask again, it offers that
  *   screen, since no app can tell a no for good from a dismissed question.
  *   One at a time: a second tap while one is under way does nothing.
  */

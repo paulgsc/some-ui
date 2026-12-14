@@ -22,8 +22,10 @@ public class UsageJobService extends JobService {
         long endsAt = SystemClock.uptimeMillis() + BUDGET_MS;
         new Thread(() -> {
             try {
-                UsageSignal.look(app);
+                DeviceSignalsPlugin.lookEach(app);
                 ClockOutbox.sendHeld(app, !DeviceSignalsPlugin.inFront(), endsAt);
+            } catch (RuntimeException failed) {
+                // Ignored: what is held stays for the next run or the page's next look.
             } finally {
                 jobFinished(params, false);
             }

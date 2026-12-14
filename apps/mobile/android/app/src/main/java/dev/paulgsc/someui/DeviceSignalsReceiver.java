@@ -33,6 +33,8 @@ public class DeviceSignalsReceiver extends BroadcastReceiver {
             try {
                 AlarmSignal.look(app);
                 ClockOutbox.sendHeld(app, !DeviceSignalsPlugin.inFront(), endsAt);
+            } catch (RuntimeException failed) {
+                // Ignored: what is held stays for the page's next look, which reports a failure of its own.
             } finally {
                 pending.finish();
             }

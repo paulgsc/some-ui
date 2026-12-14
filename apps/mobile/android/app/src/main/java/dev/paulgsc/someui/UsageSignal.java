@@ -75,23 +75,28 @@ final class UsageSignal {
         if (!PermissionsPlugin.usageOn(context)) {
             unschedule(context);
             // Turned on again later, it reads from then: never the time it was off.
-            Map<String, String> forget = new HashMap<>();
-            forget.put(CURSOR, null);
-            forget.put(FRONT, null);
-            ClockOutbox.keepAll(context, new ArrayList<>(), forget);
+            if (ClockOutbox.state(context, CURSOR) != null) {
+                Map<String, String> forget = new HashMap<>();
+                forget.put(CURSOR, null);
+                forget.put(FRONT, null);
+                ClockOutbox.keepAll(context, new ArrayList<>(), forget);
+            }
             return 0;
         }
         schedule(context);
         long now = System.currentTimeMillis();
-        String was = ClockOutbox.state(context, CURSOR);
+        Long was = number(ClockOutbox.state(context, CURSOR));
         if (was == null) {
-            // First seen on: from now, nothing before.
+            // First seen on (or what was kept doesn't read): from now, nothing before.
             Map<String, String> start = new HashMap<>();
             start.put(CURSOR, String.valueOf(now));
             ClockOutbox.keepAll(context, new ArrayList<>(), start);
             return 0;
         }
-        long cursor = Long.parseLong(was);
+        long cursor = was;
+        // The clock set back: nothing to read until it passes the cursor again,
+        // and the app in front there stays the one carried.
+        if (now <= cursor) return 0;
         UsageStatsManager usage = context.getSystemService(UsageStatsManager.class);
         if (usage == null) return 0;
         UsageEvents events = usage.queryEvents(cursor, now);
@@ -106,8 +111,8 @@ final class UsageSignal {
         }
         String front = ClockOutbox.state(context, FRONT);
         UsageStretches.Read stretches = UsageStretches.read(read, cursor, front, now, GAP_MS, UsageSignal::dayStart, ignored(context));
-        String seqWas = ClockOutbox.state(context, SEQ);
-        long seq = seqWas == null ? 0L : Long.parseLong(seqWas);
+        Long seqWas = number(ClockOutbox.state(context, SEQ));
+        long seq = seqWas == null ? 0L : seqWas;
         List<JSONObject> records = new ArrayList<>();
         PackageManager packages = context.getPackageManager();
         for (UsageStretches.Stretch s : stretches.closed) {
@@ -117,13 +122,22 @@ final class UsageSignal {
             seq++;
         }
         Map<String, String> state = new HashMap<>();
-        // Never back: a clock set back would otherwise read a span twice.
-        state.put(CURSOR, String.valueOf(Math.max(cursor, stretches.cursor)));
+        state.put(CURSOR, String.valueOf(stretches.cursor));
         state.put(FRONT, stretches.front);
         state.put(SEQ, String.valueOf(seq));
         // The records and where they were read to, in one commit (ClockOutbox.keepAll).
         ClockOutbox.keepAll(context, records, state);
         return records.size();
+    }
+
+    /** `text` as a whole number, or null when it is none or doesn't read as one. */
+    private static Long number(String text) {
+        if (text == null) return null;
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException unreadable) {
+            return null;
+        }
     }
 
     /** Android's event type as a stretch's, or 0 for one that says nothing of the front. */

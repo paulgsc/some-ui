@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.Log;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -43,6 +44,9 @@ import org.json.JSONException;
  */
 @CapacitorPlugin(name = "DeviceSignals")
 public class DeviceSignalsPlugin extends Plugin {
+
+    /** The tag `adb logcat -s SomeUI` reads, as www's reportFailure writes. */
+    private static final String LOG_TAG = "SomeUI";
 
     /** A look's send waits at most this long for home. */
     private static final long SEND_BUDGET_MS = 12_000L;
@@ -151,17 +155,28 @@ public class DeviceSignalsPlugin extends Plugin {
     private void lookThenSend(PluginCall call) {
         Context context = getContext().getApplicationContext();
         new Thread(() -> {
-            try {
-                AlarmSignal.look(context);
-                UsageSignal.look(context);
-            } catch (RuntimeException failed) {
-                // The page reports it; what is held stays for the next look.
-                call.reject("the phone couldn't read its signals", failed);
-                return;
-            }
+            lookEach(context);
             call.resolve(held(context));
-            ClockOutbox.sendHeld(context, false, SystemClock.uptimeMillis() + SEND_BUDGET_MS);
+            try {
+                ClockOutbox.sendHeld(context, false, SystemClock.uptimeMillis() + SEND_BUDGET_MS);
+            } catch (RuntimeException failed) {
+                // Ignored: what is held is the page's to keep and send, as without a pairing.
+            }
         }, "signals-look").start();
+    }
+
+    /** Reads each signal on its own, so one that fails never keeps the others, or what is held, from the page. */
+    static void lookEach(Context context) {
+        try {
+            AlarmSignal.look(context);
+        } catch (RuntimeException failed) {
+            Log.w(LOG_TAG, "the alarm couldn't be read", failed);
+        }
+        try {
+            UsageSignal.look(context);
+        } catch (RuntimeException failed) {
+            Log.w(LOG_TAG, "phone use couldn't be read", failed);
+        }
     }
 
     private static JSObject held(Context context) {
