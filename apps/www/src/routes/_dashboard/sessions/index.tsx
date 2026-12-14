@@ -678,8 +678,8 @@ const SessionsOutcome = (): JSX.Element => {
 const SessionsRoute = (): JSX.Element => <SessionsOutcome />
 
 export const Route = createFileRoute("/_dashboard/sessions/")({
-  // See `$sessionId.tsx`'s loader for why this is a non-awaited prefetch and
-  // not `ensureQueryData`: a head start, never a gate.
+  // See `$sessionId.tsx`'s loader for why this is a non-awaited head start
+  // and not an awaited read: a head start, never a gate.
   loader: ({ context }) => {
     void headStart(context.queryClient, sessionsQuery)
   },

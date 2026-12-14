@@ -156,9 +156,10 @@ export const Route = createFileRoute("/_dashboard/sessions/$sessionId")({
       ? { open: search.open }
       : {},
   // Starts the session fetch when navigation starts (on hover, via
-  // `defaultPreload: "intent"`) rather than after mount. Not awaited: a pure
-  // head start that never holds navigation up; `useSession` still decides
-  // what is shown.
+  // `defaultPreload: "intent"`) rather than after mount. Not awaited, and a
+  // head start rather than an awaited read (`queryClient.query` with
+  // `staleTime: "static"`, which replaced `ensureQueryData`): it never holds
+  // navigation up, and `useSession` still decides what is shown.
   loader: ({ context, params }) => {
     void headStart(context.queryClient, sessionQuery(String(params.sessionId)))
   },

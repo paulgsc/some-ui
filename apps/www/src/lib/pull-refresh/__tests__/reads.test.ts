@@ -67,7 +67,7 @@ describe("a pull's reads", () => {
     const onScreen = vi.fn(() => Promise.resolve("a"))
     const offScreen = vi.fn(() => Promise.resolve("b"))
     shown("on", onScreen)
-    await client.prefetchQuery({ queryKey: ["off"], queryFn: offScreen })
+    await client.query({ queryKey: ["off"], queryFn: offScreen })
     await vi.waitFor(() => expect(onScreen).toHaveBeenCalledTimes(1))
     const { router, invalidate } = fakeRouter()
 

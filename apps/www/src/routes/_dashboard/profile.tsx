@@ -172,7 +172,7 @@ const ProfileRoute = (): JSX.Element => {
 
 export const Route = createFileRoute("/_dashboard/profile")({
   // See `sessions/$sessionId.tsx`'s loader for why this is a non-awaited
-  // prefetch and not `ensureQueryData`: a head start, never a gate.
+  // head start and not an awaited read: a head start, never a gate.
   loader: ({ context }) => {
     void headStart(context.queryClient, profileQuery)
   },
