@@ -1,0 +1,18 @@
+{
+  "id": "C2255",
+  "made": "2026-12-14",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/settings/wake-alarm.tsx",
+    "some-ui:apps/www/src/lib/device-signals/switch.ts",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/AlarmSignal.java"
+  ],
+  "chose": "Only a phone the owner turns on in Settings › This phone › My wake alarm reads its alarm, off by default; they turn it on on the S21, the phone they set their alarm on. An alarm on another phone (a nap, another app's alarm) then never moves the plan. Each phone reads the readings home holds from every phone, the newest holding. Put to the owner through the coordinator; they did not object.",
+  "options": [
+    "a switch per phone in Settings, off by default (taken)",
+    "every phone with the app reads its own alarm, the newest reading of any phone holding"
+  ],
+  "gray": "Which phone's alarm plans the wake: the owner sees it in Settings and in Clock's plan.",
+  "undo": "Read the alarm on every phone: drop the switch and its row, and enable the receiver always.",
+  "refs": ["#3703"]
+}

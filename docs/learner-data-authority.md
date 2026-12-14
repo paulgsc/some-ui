@@ -665,7 +665,9 @@ declared (checked by reading every call site and by the tests named).
   Nothing but the drain, Korean's look, the idea screen's ask for a
   take's words, My data's reads, Ideas on home's reads, Takes on home's
   reads, Studio's feed videos' list, aph's read of its record as its
-  screens mount (AR1), a closed week's read of its record (RR30) and the
+  screens mount (AR1), a closed week's read of its record (RR30), Clock's
+  read of every phone's signals as a Clock screen opens, the day turns or
+  the time zone changes (C2253) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime
@@ -712,7 +714,13 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/call-videos.ts`, `lib/home-link/renders.ts`,
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
-  `lib/home-link/aph.ts` (AR1) and `lib/home-link/week-record.ts` (RR30);
+  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30) and
+  `lib/home-link/clock-read.ts` (C2253);
+  one that has `clock-read.ts` send anything but one `GET` of
+  `/clock/records?from=&until=` per ask, naming only the days asked about,
+  lets anything but `lib/clock/signals-home.ts` call it, or has
+  `refreshHeardSignals` ask but as a Clock screen opens
+  (`components/clock/use-known.ts`), the day turns or the time zone changes;
   one that has the `read` `aph.ts` hands its
   `keep` send anything but one `GET /aph`, or lets anything but
   `components/aph/device-aph-lane.tsx` call `readAphOnOpen`; one that has

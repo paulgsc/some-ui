@@ -73,7 +73,7 @@
       },
       {
         "type": "App activity > App interactions",
-        "what": "what the person does in the app, for example study and Practice sessions, typing rounds, Clock's records (the times the phone sensed the person in their car among them), Read aloud's word sets and paces, Studio's time log, the app's own events",
+        "what": "what the person does in the app, for example study and Practice sessions, typing rounds, Clock's records (the times the phone sensed the person in their car, and the alarms they set to wake on the phone they choose, among them), Read aloud's word sets and paces, Studio's time log, the app's own events",
         "deletion": "no in-app delete"
       },
       {

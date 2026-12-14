@@ -13,6 +13,7 @@ import { replan } from "@/lib/clock/plan-version"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
+import { heardSignals } from "@/lib/clock/signals-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
 import type { Day, Facts, Minute, PlanVersion } from "@/lib/clock/types"
@@ -36,7 +37,13 @@ const policyNow = (): ClockPolicy => policyOf(fold(clockRecords()))
 export function keepTodaysPlan(): void {
   const stamp = stampNow()
   const policy = policyNow()
-  const plan = planToKeep(clockRecords(), policy, stamp, seasonGames())
+  const plan = planToKeep(
+    clockRecords(),
+    policy,
+    stamp,
+    seasonGames(),
+    heardSignals()
+  )
   if (plan === null) return
   const kept = keepClockRecord(plan)
   const was = refusedOn

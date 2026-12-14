@@ -120,6 +120,19 @@ type AnswerBody = {
     }
 )
 
+/**
+ * A reading of a phone's next alarm: `next` absent when none is set, and
+ * `off`, never with `next`, when the owner turned the phone's alarm off in
+ * Settings. `phone` is the reading phone's own random id.
+ */
+type AlarmBody = {
+  readonly next?: Minute
+  readonly off?: true
+  readonly phone: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -150,6 +163,8 @@ type Bodies = {
   readonly tune: Tune
   readonly step: StepBody
   readonly answer: AnswerBody
+  /** A phone's next alarm as it read it: when the owner plans to wake (`./alarm`). */
+  readonly alarm: AlarmBody
 }
 
 type RecordKind = keyof Bodies
@@ -213,7 +228,14 @@ const isPractice = oneOf<PracticeId>(["topik", "rust-rounds", "interview"])
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
 const isDecision = oneOf(["accepted", "declined"])
-const isSource = oneOf(["timesheet", "corrected", "shift", "schedule", "event"])
+const isSource = oneOf([
+  "timesheet",
+  "corrected",
+  "shift",
+  "schedule",
+  "event",
+  "alarm",
+])
 
 const int = (v: unknown): v is number => Number.isSafeInteger(v)
 const str = (v: unknown): v is string => typeof v === "string"
@@ -312,6 +334,13 @@ const BODY: {
     v.weeks <= 520 &&
     int(v.bias) &&
     isDecision(v.decision),
+  alarm: (v) =>
+    int(v.recordedAt) &&
+    int(v.seq) &&
+    word(v.phone) &&
+    (v.off === undefined || (v.off === true && v.next === undefined)) &&
+    // An alarm still to ring when it was read, as home holds it.
+    (v.next === undefined || (int(v.next) && v.next >= v.recordedAt)),
   answer: (v) =>
     isDecision(v.decision) &&
     int(v.policy) &&

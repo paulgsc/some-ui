@@ -1,0 +1,20 @@
+{
+  "id": "C2254",
+  "made": "2026-12-14",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/ClockOutbox.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/AlarmSignal.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/DeviceSignalsReceiver.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/DeviceSignalsPlugin.java",
+    "some-ui:apps/www/src/lib/clock/signals-phone.ts",
+    "some-ui:apps/www/src/lib/device-signals"
+  ],
+  "chose": "The phone at home sends its alarm home itself, also with the app closed (the owner, through the coordinator, 2026-12-14: \"b\"). Built as the device-signals family's native outbox, which the phone's app usage will use next: the phone makes each record (it is the one writer of alarm records), holds it, and PUTs it home over Wi-Fi with the pairing's token; the page keeps each under the same id, so the clock lane's own send finds home holding it unchanged, and only then lets the phone drop it. A manifest receiver, enabled only while the switch is on, reads the alarm when Android says it changed; whether Android wakes a closed app for that is unsettled, so the page also reads it at each look, and Settings says when a send with the app closed last reached home, so the owner can tell on the phone.",
+  "options": [
+    "a: the reading reaches home only when the owner opens the app on that phone",
+    "b: the phone sends it home itself, also with the app closed (taken)"
+  ],
+  "undo": "Delete ClockOutbox, DeviceSignalsReceiver and its manifest entry; have the page keep and send alarm readings through the clock lane alone. Records already sent stay on home.",
+  "refs": ["#3703"]
+}

@@ -453,7 +453,8 @@ function nextOf(
       case "corrected":
       case "shift":
       case "schedule":
-      case "event": {
+      case "event":
+      case "alarm": {
         return {
           task: b.task,
           label: b.label,
