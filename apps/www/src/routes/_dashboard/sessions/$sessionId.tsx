@@ -9,6 +9,7 @@ import {
 } from "@some-ui/shared"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { headStart } from "@/lib/head-start"
 import { IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
 import { sessionQuery, useSession } from "@/lib/tenant"
@@ -155,13 +156,12 @@ export const Route = createFileRoute("/_dashboard/sessions/$sessionId")({
       ? { open: search.open }
       : {},
   // Starts the session fetch when navigation starts (on hover, via
-  // `defaultPreload: "intent"`) rather than after mount. Not awaited, and
-  // `prefetchQuery` not `ensureQueryData`: a pure head start that never
-  // holds navigation up; `useSession` still decides what is shown.
+  // `defaultPreload: "intent"`) rather than after mount. Not awaited, and a
+  // head start rather than an awaited read (`queryClient.query` with
+  // `staleTime: "static"`, which replaced `ensureQueryData`): it never holds
+  // navigation up, and `useSession` still decides what is shown.
   loader: ({ context, params }) => {
-    void context.queryClient.prefetchQuery(
-      sessionQuery(String(params.sessionId))
-    )
+    void headStart(context.queryClient, sessionQuery(String(params.sessionId)))
   },
   component: SessionPlayerRoute,
 })

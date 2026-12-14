@@ -1,6 +1,6 @@
 /**
  * What a pull reads again: every query a mounted screen is showing, every
- * matched route's loader (each only a `prefetchQuery` head start, so a
+ * matched route's loader (each only a `headStart`, so a
  * failing one leaves the page as it is), and what each shown screen
  * registered past the query cache (`./refreshers`, PULL1).
  */

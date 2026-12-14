@@ -13,6 +13,7 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { ArrowRight, Play, Sparkles } from "lucide-react"
 
+import { headStart } from "@/lib/head-start"
 import { IntentFailure } from "@/lib/intent/render"
 import type { QueryOutcome } from "@/lib/query-outcome"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
@@ -260,8 +261,8 @@ export const Route = createFileRoute("/_dashboard/app")({
   // concurrent with each other - what they were waiting on was this component
   // rendering at all. See `$sessionId.tsx`'s loader for the prefetch rationale.
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(profileQuery)
-    void context.queryClient.prefetchQuery(sessionsQuery)
+    void headStart(context.queryClient, profileQuery)
+    void headStart(context.queryClient, sessionsQuery)
   },
   component: DashboardHome,
 })

@@ -10,6 +10,7 @@ import {
 } from "@some-ui/shared"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { headStart } from "@/lib/head-start"
 import { IntentFailure } from "@/lib/intent/render"
 import { isOfferedActivityId } from "@/lib/playable"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
@@ -129,7 +130,7 @@ export const Route = createFileRoute("/_dashboard/sessions/new")({
   loaderDeps: ({ search }) => ({ edit: search.edit }),
   loader: ({ context, deps }) => {
     if (!deps.edit) return
-    void context.queryClient.prefetchQuery(sessionQuery(deps.edit))
+    void headStart(context.queryClient, sessionQuery(deps.edit))
   },
   component: NewSessionRoute,
 })
