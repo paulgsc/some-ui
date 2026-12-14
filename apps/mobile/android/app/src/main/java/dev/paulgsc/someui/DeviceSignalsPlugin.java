@@ -49,6 +49,23 @@ public class DeviceSignalsPlugin extends Plugin {
 
     private BroadcastReceiver alarmChanged;
 
+    /** Whether the app's page is in front: DeviceSignalsReceiver's send then is not one with the app closed. */
+    private static volatile boolean inFront = false;
+
+    static boolean inFront() {
+        return inFront;
+    }
+
+    @Override
+    protected void handleOnResume() {
+        inFront = true;
+    }
+
+    @Override
+    protected void handleOnPause() {
+        inFront = false;
+    }
+
     @Override
     public void load() {
         alarmChanged = new BroadcastReceiver() {

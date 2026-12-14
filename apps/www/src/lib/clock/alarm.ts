@@ -4,19 +4,23 @@
  * network, kept as an `alarm` record. It is a fact of the day it rings on:
  * the plan wakes the owner then (`./plan`), where it would otherwise guess.
  *
- * - **A reading** is the phone's next alarm, or that none is set. The phone
+ * - **A reading** is a phone's next alarm, that none is set, or that the
+ *   owner turned the phone's alarm off (`off`, read as none set). The phone
  *   makes each record itself, only when the reading differs from the one it
  *   kept last, so a day adds a few at most against Clock's cap
- *   (`AlarmSignal.java`; `./alarm-phone` keeps what it holds).
+ *   (`AlarmSignal.java`; `./signals-phone` keeps what it holds). Its day is
+ *   the day it was read, so a week's read from home finds the reading that
+ *   moved or cancelled an alarm whatever day that alarm was for.
  * - **The alarm of a day** is the newest reading naming an alarm that day
  *   that no reading taken before it rang said otherwise (`alarmOn`). So an
  *   alarm that rang stays that morning's plan, though the phone's next alarm
  *   has since moved on or none is set; one moved or cancelled before it rang
  *   is not.
  *
- * Every phone paired to home reads the same readings, the newest of any
- * phone holding, so the alarm set on the phone at home plans the day on the
- * phone carried.
+ * Every phone paired to home reads the same readings, so the alarm set on
+ * the phone at home plans the day on the phone carried. Each reading names
+ * its phone: a phone with no alarm for the day never overrules one with an
+ * alarm (`alarmOn`).
  *
  * Pure.
  */
@@ -24,7 +28,6 @@ import type { ClockRecord } from "@/lib/clock/record"
 import type { Day, Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
-/** An alarm record. */
 export type AlarmRecord = Extract<ClockRecord, { readonly kind: "alarm" }>
 
 const isAlarm = (r: ClockRecord): r is AlarmRecord => r.kind === "alarm"
@@ -49,22 +52,46 @@ export function alarmReadings(
 }
 
 /**
- * The minute the owner planned to wake on `day`, by the alarm set for it, or
- * null when none was: the newest reading naming an alarm on `day` that no
- * reading taken after it, and before it rang, said otherwise.
+ * The newest reading of `readings` (one phone's, oldest first) naming an
+ * alarm on `day` that no later reading taken before it rang said otherwise
+ * (an `off` says none is set), or undefined.
  */
-export function alarmOn(
+function standing(
   readings: ReadonlyArray<AlarmRecord>,
   day: Day
-): Minute | null {
-  let found: Minute | null = null
+): AlarmRecord | undefined {
+  let found: AlarmRecord | undefined
   readings.forEach((r, i) => {
     const next = r.body.next
     if (next === undefined || dayOf(next) !== day) return
     const overruled = readings
       .slice(i + 1)
       .some((o) => o.body.recordedAt < next && o.body.next !== next)
-    if (!overruled) found = next
+    if (!overruled) found = r
   })
   return found
+}
+
+/**
+ * The minute the owner planned to wake on `day`, by the alarm set for it, or
+ * null when none was. Each phone's readings stand alone, so a phone with no
+ * alarm set never overrules one with an alarm; of phones that each name one,
+ * the one read last holds.
+ */
+export function alarmOn(
+  readings: ReadonlyArray<AlarmRecord>,
+  day: Day
+): Minute | null {
+  const byPhone = new Map<string, Array<AlarmRecord>>()
+  for (const r of readings) {
+    const own = byPhone.get(r.body.phone)
+    if (own === undefined) byPhone.set(r.body.phone, [r])
+    else own.push(r)
+  }
+  let found: AlarmRecord | undefined
+  for (const own of byPhone.values()) {
+    const r = standing(own, day)
+    if (r !== undefined && (found === undefined || later(r, found))) found = r
+  }
+  return found?.body.next ?? null
 }

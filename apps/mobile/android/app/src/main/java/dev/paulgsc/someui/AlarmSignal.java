@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.GregorianCalendar;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.UUID;
@@ -24,8 +25,10 @@ import org.json.JSONObject;
  * both come here.
  *
  * A record is `{ id, kind: "alarm", day, recordedAt, body }`, the body
- * `{ next?, recordedAt, seq }` in Clock's minutes (`minuteOf`, as www's
- * lib/clock/time has it); `next` is absent when none is set.
+ * `{ next?, off?, phone, recordedAt, seq }` in Clock's minutes (`minuteOf`,
+ * as www's lib/clock/time has it): `next` absent when none is set, `off`
+ * when the owner turned it off here, and `day` the day it was read, so a
+ * week's read from home finds what moved or cancelled an alarm.
  */
 final class AlarmSignal {
 
@@ -37,6 +40,8 @@ final class AlarmSignal {
     private static final String KEPT = "kept";
     private static final String NONE = "none";
     private static final String SEQ = "seq";
+    /** This install's own random id, which each reading names (never the phone's name). */
+    private static final String PHONE = "phone";
 
     /** Clock's day 0, 2024-01-01, at UTC midnight. */
     private static final long EPOCH_UTC = 1_704_067_200_000L;
@@ -58,7 +63,10 @@ final class AlarmSignal {
      * again keeps the alarm as it is then.
      */
     static synchronized void turn(Context context, boolean on) {
-        SharedPreferences.Editor edit = prefs(context).edit().putBoolean(ON, on);
+        SharedPreferences prefs = prefs(context);
+        // Off says so on the record, so no phone goes on planning the last alarm.
+        if (!on && prefs.getBoolean(ON, false)) hold(context, null, true);
+        SharedPreferences.Editor edit = prefs.edit().putBoolean(ON, on);
         if (!on) edit.remove(KEPT);
         edit.commit();
         context.getPackageManager().setComponentEnabledSetting(
@@ -70,9 +78,10 @@ final class AlarmSignal {
 
     /** The minute `ms` falls in on this phone's wall clock, as www's minuteOf. */
     static long minuteOf(long ms) {
-        Calendar local = Calendar.getInstance();
+        // Gregorian whatever the locale's calendar, as JavaScript's Date is.
+        Calendar local = new GregorianCalendar();
         local.setTimeInMillis(ms);
-        Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        Calendar utc = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
         utc.clear();
         utc.set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH));
         long day = Math.round((utc.getTimeInMillis() - EPOCH_UTC) / (double) DAY_MS);
@@ -94,29 +103,44 @@ final class AlarmSignal {
         if (!isOn(context)) return false;
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         AlarmManager.AlarmClockInfo info = alarms == null ? null : alarms.getNextAlarmClock();
-        long nowMs = System.currentTimeMillis();
-        long now = minuteOf(nowMs);
+        long now = minuteOf(System.currentTimeMillis());
         // An alarm in the minute now is ringing: read as the plan it was.
         Long next = info == null ? null : Math.max(now, minuteOf(info.getTriggerTime()));
         String reading = next == null ? NONE : String.valueOf(next);
         SharedPreferences prefs = prefs(context);
         if (reading.equals(prefs.getString(KEPT, null))) return false;
+        if (!hold(context, next, false)) return false;
+        prefs.edit().putString(KEPT, reading).commit();
+        return true;
+    }
+
+    /** Holds a reading in ClockOutbox: `next`, or none set; `off` when turned off. Whether it was held. */
+    private static boolean hold(Context context, Long next, boolean off) {
+        SharedPreferences prefs = prefs(context);
+        long nowMs = System.currentTimeMillis();
+        long now = minuteOf(nowMs);
         long seq = prefs.getLong(SEQ, 0L);
+        String phone = prefs.getString(PHONE, null);
+        if (phone == null) {
+            phone = UUID.randomUUID().toString();
+            prefs.edit().putString(PHONE, phone).commit();
+        }
         JSONObject record;
         try {
-            JSONObject body = new JSONObject().put("recordedAt", now).put("seq", seq);
+            JSONObject body = new JSONObject().put("phone", phone).put("recordedAt", now).put("seq", seq);
             if (next != null) body.put("next", next.longValue());
+            if (off) body.put("off", true);
             record = new JSONObject()
                 .put("id", UUID.randomUUID().toString())
                 .put("kind", "alarm")
-                .put("day", Math.floorDiv(next == null ? now : next, (long) DAY))
+                .put("day", Math.floorDiv(now, (long) DAY))
                 .put("recordedAt", isoOf(nowMs))
                 .put("body", body);
         } catch (JSONException never) {
             return false;
         }
         ClockOutbox.keep(context, record);
-        prefs.edit().putString(KEPT, reading).putLong(SEQ, seq + 1).commit();
+        prefs.edit().putLong(SEQ, seq + 1).commit();
         return true;
     }
 }

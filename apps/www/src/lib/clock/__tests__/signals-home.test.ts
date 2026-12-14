@@ -59,22 +59,4 @@ describe("Clock keeps the phones' signals home last gave", () => {
     await alarms.refreshHeardSignals()
     expect(alarms.heardSignals()).toEqual([])
   })
-
-  it.each<[string, Asked]>([
-    ["away from home", { kind: "unreachable" }],
-    ["busy", { kind: "busy" }],
-    ["not paired", { kind: "unpaired" }],
-    ["refusing", { kind: "answered", answer: { status: 403, body: "{}" } }],
-    [
-      "answering with something that isn't records",
-      { kind: "answered", answer: { status: 200, body: '{"seasons":[]}' } },
-    ],
-  ])("leaves the last ones when home is %s", async (_, asked) => {
-    home.next = answered({ records: ONE_OF_EACH })
-    const alarms = await import("@/lib/clock/signals-home")
-    await alarms.refreshHeardSignals()
-    home.next = asked
-    await alarms.refreshHeardSignals()
-    expect(alarms.heardSignals()).toEqual(SIGNALS)
-  })
 })

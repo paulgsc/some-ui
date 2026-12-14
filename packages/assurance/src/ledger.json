@@ -5254,7 +5254,7 @@
     {
       "store": "phone:clock-signals-heard",
       "class": "cache",
-      "growth": "bounded: the records every phone made from what it read of the owner's day (lib/clock/signals: alarm readings and stretches of phone use), about the last week through tomorrow (GET /clock/records), a few hundred records of under 1 KB each at most; each answer replaces the one before.",
+      "growth": "bounded: the records every phone made from what it read of the owner's day (lib/clock/signals: alarm readings and stretches of phone use), read on the last week through tomorrow (GET /clock/records), a few hundred records of under 1 KB each at most; each answer replaces the one before.",
       "horizon": "replaced by the next answer home gives",
       "family": "what-is-kept"
     },
@@ -6534,6 +6534,7 @@
           "on": "phone",
           "paths": [
             "some-ui:apps/www/src/lib/clock/signals-home.ts",
+            "some-ui:apps/www/src/lib/home-link/kept-answer.ts",
             "some-ui:apps/www/src/lib/clock/alarm.ts"
           ]
         },

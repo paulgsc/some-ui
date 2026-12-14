@@ -32,7 +32,7 @@ public class DeviceSignalsReceiver extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 AlarmSignal.look(app);
-                ClockOutbox.sendHeld(app, true, endsAt);
+                ClockOutbox.sendHeld(app, !DeviceSignalsPlugin.inFront(), endsAt);
             } finally {
                 pending.finish();
             }

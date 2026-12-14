@@ -3,11 +3,11 @@ package dev.paulgsc.someui;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
-import android.net.Network;
-import android.os.SystemClock;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -19,16 +19,9 @@ import org.json.JSONObject;
  * reading reaches home with the app closed. The page keeps each under the
  * same id, so its own send finds home holding it unchanged.
  *
- * - keep: holds a record (the alarm read, AlarmSignal; phone use,
- *   UsageSignal).
- * - sendHeld: PUTs each held record home has not taken yet over the
- *   phone's Wi-Fi or Ethernet (HomeRoutes), with the pairing's token
- *   (HomeCredentialPlugin.storedPairing). Without a pairing, over https
- *   only, nothing is sent and the page's own send carries them later.
- * - held / drained: what the page reads and, once kept, lets go.
- *
- * Every method is synchronized on the class: the receiver's thread and the
- * page's calls share one queue.
+ * The queue's reads and writes are synchronized on the class; a send copies
+ * what it owes under the lock and talks to home outside it, so a slow home
+ * never holds up the page's calls.
  */
 final class ClockOutbox {
 
@@ -36,10 +29,15 @@ final class ClockOutbox {
 
     static final String PREFS = "clock_outbox";
     private static final String QUEUE = "queue";
-    /** When a send with no page last reached home, by record kind: this, then the kind. */
+    /** When a send with no page last reached home, by record kind. */
     private static final String SENT_CLOSED_AT = "sent_closed_at_";
 
-    private static final int REQUEST_TIMEOUT_MS = 4_000;
+    /**
+     * Each request's connect and read timeouts. Home is on the local
+     * network, and a route asks only with twice this left before its end,
+     * so a receiver's eight seconds leave room to start (DeviceSignalsReceiver).
+     */
+    private static final int REQUEST_TIMEOUT_MS = 2_000;
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -51,6 +49,12 @@ final class ClockOutbox {
         } catch (JSONException unreadable) {
             return new JSONArray();
         }
+    }
+
+    /** An entry's record, or null for an entry that holds none. */
+    private static JSONObject recordOf(JSONArray queue, int i) {
+        JSONObject entry = queue.optJSONObject(i);
+        return entry == null ? null : entry.optJSONObject("record");
     }
 
     // commit(), not apply(): a record held must be on disk before the
@@ -76,8 +80,8 @@ final class ClockOutbox {
         JSONArray queue = queue(prefs(context));
         JSONArray records = new JSONArray();
         for (int i = 0; i < queue.length(); i++) {
-            JSONObject entry = queue.optJSONObject(i);
-            if (entry != null && entry.optJSONObject("record") != null) records.put(entry.optJSONObject("record"));
+            JSONObject record = recordOf(queue, i);
+            if (record != null) records.put(record);
         }
         return records;
     }
@@ -88,24 +92,58 @@ final class ClockOutbox {
         JSONArray queue = queue(prefs);
         JSONArray left = new JSONArray();
         for (int i = 0; i < queue.length(); i++) {
-            JSONObject entry = queue.optJSONObject(i);
-            JSONObject record = entry == null ? null : entry.optJSONObject("record");
-            if (record != null && !ids.contains(record.optString("id"))) left.put(entry);
+            JSONObject record = recordOf(queue, i);
+            if (record != null && !ids.contains(record.optString("id"))) left.put(queue.opt(i));
         }
         save(prefs, left);
     }
 
-    /** When a send of a `kind` record with no page last reached home, epoch ms, or 0 before one. */
+    /** When a `kind` record sent with no page last reached home, epoch ms, or 0 before one. */
     static long sentClosedAt(Context context, String kind) {
         return prefs(context).getLong(SENT_CLOSED_AT + kind, 0L);
     }
 
+    /** The held records home has not taken yet, oldest first. */
+    private static synchronized List<JSONObject> owed(Context context) {
+        JSONArray queue = queue(prefs(context));
+        List<JSONObject> owed = new ArrayList<>();
+        for (int i = 0; i < queue.length(); i++) {
+            JSONObject record = recordOf(queue, i);
+            if (record != null && !queue.optJSONObject(i).optBoolean("home")) owed.add(record);
+        }
+        return owed;
+    }
+
+    /** Marks the records with these ids as home's and, sent with no page, when each kind last reached home. */
+    private static synchronized void taken(Context context, Set<String> ids, Set<String> kinds, boolean closed) {
+        SharedPreferences prefs = prefs(context);
+        JSONArray queue = queue(prefs);
+        for (int i = 0; i < queue.length(); i++) {
+            JSONObject record = recordOf(queue, i);
+            if (record == null || !ids.contains(record.optString("id"))) continue;
+            try {
+                queue.getJSONObject(i).put("home", true);
+            } catch (JSONException never) {
+                // Ignored: it is sent again, and home answers unchanged.
+            }
+        }
+        SharedPreferences.Editor edit = prefs.edit().putString(QUEUE, queue.toString());
+        if (closed) {
+            long now = System.currentTimeMillis();
+            for (String kind : kinds) edit.putLong(SENT_CLOSED_AT + kind, now);
+        }
+        edit.commit();
+    }
+
     /**
-     * Sends home each held record it has not taken, before `endsAt`
-     * (SystemClock.uptimeMillis). `closed`: sent with no page, so the time
-     * of a send that reached home is kept for Settings to say.
+     * Sends home each held record it has not taken, over the phone's Wi-Fi or
+     * Ethernet (HomeRoutes) with the pairing's token
+     * (HomeCredentialPlugin.storedPairing), before `endsAt`
+     * (SystemClock.uptimeMillis). Without a pairing, or one not over https,
+     * nothing is sent, and the page's own send carries them later.
+     * `closed`: sent with no page in front, so Settings can say when.
      */
-    static synchronized void sendHeld(Context context, boolean closed, long endsAt) {
+    static void sendHeld(Context context, boolean closed, long endsAt) {
         String pairing = HomeCredentialPlugin.storedPairing(context);
         if (pairing == null) return;
         String base;
@@ -121,51 +159,23 @@ final class ClockOutbox {
         if (!base.startsWith("https://")) return;
         ConnectivityManager connectivity = context.getSystemService(ConnectivityManager.class);
         if (connectivity == null) return;
-        SharedPreferences prefs = prefs(context);
-        JSONArray queue = queue(prefs);
-        java.util.Set<String> reached = new java.util.HashSet<>();
-        for (int i = 0; i < queue.length(); i++) {
-            JSONObject entry = queue.optJSONObject(i);
-            JSONObject record = entry == null ? null : entry.optJSONObject("record");
-            if (record == null || entry.optBoolean("home")) continue;
-            int status = put(connectivity, base, token, record, endsAt);
+        Set<String> ids = new HashSet<>();
+        Set<String> kinds = new HashSet<>();
+        for (JSONObject record : owed(context)) {
+            HomeRoutes.Request request = new HomeRoutes.Request();
+            request.method = "PUT";
+            request.url = base.replaceAll("/+$", "") + "/clock/records/" + record.optString("id");
+            request.headers.put("Authorization", "Bearer " + token);
+            request.headers.put("Content-Type", "application/json");
+            request.body = record.toString().getBytes(StandardCharsets.UTF_8);
+            request.timeoutMs = REQUEST_TIMEOUT_MS;
+            HomeRoutes.Routed routed = HomeRoutes.route(connectivity, request, endsAt, null);
             // 200: added or already held as it is. Anything else waits for
             // the page's own send, which says what went wrong.
-            if (status != 200) break;
-            reached.add(record.optString("kind"));
-            try {
-                entry.put("home", true);
-            } catch (JSONException never) {
-                // Ignored: it is sent again, and home answers unchanged.
-            }
+            if (routed.answer == null || routed.answer.status != 200) break;
+            ids.add(record.optString("id"));
+            kinds.add(record.optString("kind"));
         }
-        SharedPreferences.Editor edit = prefs.edit().putString(QUEUE, queue.toString());
-        if (closed) {
-            long now = System.currentTimeMillis();
-            for (String kind : reached) edit.putLong(SENT_CLOSED_AT + kind, now);
-        }
-        edit.commit();
-    }
-
-    /** PUTs `record` over the phone's local networks; home's status, or 0 when none answered. */
-    private static int put(ConnectivityManager connectivity, String base, String token, JSONObject record, long endsAt) {
-        HomeRoutes.Request request = new HomeRoutes.Request();
-        request.method = "PUT";
-        request.url = base.replaceAll("/+$", "") + "/clock/records/" + record.optString("id");
-        request.headers.put("Authorization", "Bearer " + token);
-        request.headers.put("Content-Type", "application/json");
-        request.body = record.toString().getBytes(StandardCharsets.UTF_8);
-        request.timeoutMs = REQUEST_TIMEOUT_MS;
-        List<Network> networks = new ArrayList<>(HomeRoutes.candidates(connectivity, null));
-        for (Network network : networks) {
-            if (SystemClock.uptimeMillis() + 2L * request.timeoutMs > endsAt) return 0;
-            try {
-                return HomeRoutes.send(network, request, endsAt).status;
-            } catch (Exception failed) {
-                // Ignored: the next network is asked; a PUT of the same
-                // record twice changes nothing on home.
-            }
-        }
-        return 0;
+        if (!ids.isEmpty()) taken(context, ids, kinds, closed);
     }
 }

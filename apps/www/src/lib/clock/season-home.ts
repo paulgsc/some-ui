@@ -11,36 +11,29 @@
  * season: today's plan is kept without the games, and their arrival shows as
  * changed facts, which offers a re-plan.
  */
-import {
-  canonicalJson,
-  createListeners,
-  jsonOf,
-  localStorageOrNull,
-  onJson,
-  openKept,
-  salvageList,
-  writeKept,
-} from "@some-ui/core-utils"
+import { onJson, salvageList } from "@some-ui/core-utils"
 
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { SeasonGame } from "@/lib/clock/season"
 import { clockGames, isSeasonGame, seasonOf } from "@/lib/clock/season"
 import type { Game } from "@/lib/clock/types"
 import { askGameSchedule } from "@/lib/home-link/game-schedule"
+import { keptAnswer } from "@/lib/home-link/kept-answer"
 
-const CLOCK_SEASON_KEY = "some-ui:clock-season"
+const season = keptAnswer<ReadonlyArray<SeasonGame>>({
+  key: "some-ui:clock-season",
+  read: onJson(salvageList(isSeasonGame)),
+  empty: [],
+  ask: () => askGameSchedule(),
+  parse: seasonOf,
+})
 
-const read = onJson(salvageList(isSeasonGame))
-const listeners = createListeners()
-let kept: ReadonlyArray<SeasonGame> | null = null
-/** The games on the clock, and the zone they were placed in. */
-let placed: { zone: string; games: ReadonlyArray<Game> } | null = null
-let asking = 0
-
-const keptSeason = (): ReadonlyArray<SeasonGame> => {
-  kept ??= openKept(localStorageOrNull(), CLOCK_SEASON_KEY, read, []).value
-  return kept
-}
+/** The games on the clock, the season and the zone they were placed from. */
+let placed: {
+  zone: string
+  from: ReadonlyArray<SeasonGame>
+  games: ReadonlyArray<Game>
+} | null = null
 
 /**
  * The season's games on this phone's clock: the same array until the season
@@ -49,24 +42,13 @@ const keptSeason = (): ReadonlyArray<SeasonGame> => {
  */
 export function seasonGames(): ReadonlyArray<Game> {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  if (placed?.zone !== zone)
-    placed = { zone, games: clockGames(keptSeason(), CLOCK_POLICY) }
+  const from = season.value()
+  if (placed?.zone !== zone || placed.from !== from)
+    placed = { zone, from, games: clockGames(from, CLOCK_POLICY) }
   return placed.games
 }
 
-export const subscribeSeason = listeners.add
+export const subscribeSeason = season.subscribe
 
-/** Asks home for the season and keeps what it says, as the module's rules have it. */
-export async function refreshSeason(): Promise<void> {
-  const mine = ++asking
-  const asked = await askGameSchedule()
-  if (mine !== asking) return
-  if (asked.kind !== "answered" || asked.answer.status !== 200) return
-  const season = seasonOf(jsonOf(asked.answer.body))
-  if (season === null) return
-  if (canonicalJson(season) === canonicalJson(keptSeason())) return
-  writeKept(localStorageOrNull(), CLOCK_SEASON_KEY, season, read)
-  kept = season
-  placed = null
-  listeners.notify()
-}
+/** Asks home for the season and keeps what it says (`keptAnswer`). */
+export const refreshSeason = season.refresh
