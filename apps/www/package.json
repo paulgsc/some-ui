@@ -107,6 +107,6 @@
     "oxc-parser": "catalog:",
     "remark-gfm": "4.0.1",
     "typescript": "catalog:",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
