@@ -17,7 +17,6 @@
     "clean:build": "turbo clean:build && turbo daemon stop && rm -rf dist",
     "build": "scripts/with-limits.sh turbo run build --filter='!./crates/*'",
     "build:crates": "scripts/with-limits.sh turbo run build --filter='./crates/*'",
-    "build:unsafe": "turbo run build --filter='!./crates/*'",
     "build:template": "cargo run --manifest-path crates/pkg_cloner/Cargo.toml",
     "wasm:link": "scripts/wasm-link.sh",
     "wasm:unlink": "scripts/wasm-unlink.sh",
