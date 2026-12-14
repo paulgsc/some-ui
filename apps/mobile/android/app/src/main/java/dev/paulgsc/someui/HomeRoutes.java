@@ -118,8 +118,13 @@ final class HomeRoutes {
      * stopped waiting for it.
      */
     static Routed route(ConnectivityManager connectivity, Request request, long endsAt) {
+        return route(connectivity, request, endsAt, connectivity.getActiveNetwork());
+    }
+
+    /** As `route`, but leaving out only `skip`: null asks every local network (ClockOutbox, with no page to have tried one). */
+    static Routed route(ConnectivityManager connectivity, Request request, long endsAt, Network skip) {
         Routed routed = new Routed();
-        for (Network network : candidates(connectivity, connectivity.getActiveNetwork())) {
+        for (Network network : candidates(connectivity, skip)) {
             String kind = describe(connectivity, network);
             if (SystemClock.uptimeMillis() + 2L * request.timeoutMs > endsAt) {
                 routed.tried.add(kind + ": not asked, no time left");

@@ -1,14 +1,47 @@
 import { describe, expect, it } from "vitest"
 
 import type { PermissionsState } from "@/lib/phone-permissions/model"
-import { INITIAL, step, SWITCHABLE } from "@/lib/phone-permissions/model"
+import {
+  INITIAL,
+  readKeyOf,
+  step,
+  SWITCHABLE,
+} from "@/lib/phone-permissions/model"
 
 const read = (state: PermissionsState = INITIAL): PermissionsState =>
   step(state, { type: "read" }).state
 
 describe("Settings › Permissions' model", () => {
   it("lists exactly the rows the person can turn on", () => {
-    expect(SWITCHABLE).toEqual(["microphone", "notifications", "nearby"])
+    expect(SWITCHABLE).toEqual([
+      "microphone",
+      "notifications",
+      "nearby",
+      "usage",
+    ])
+  })
+
+  it("reads a special access by its own key, not by asking", () => {
+    expect(SWITCHABLE.map(readKeyOf).at(-1)).toEqual({
+      by: "special",
+      special: "usage",
+    })
+  })
+
+  it("says what usage access reads before its screen opens, then opens it on Continue", () => {
+    const disclosed = step(read(), { type: "turn-on", id: "usage" })
+    expect(disclosed.effects).toEqual([])
+    expect(disclosed.state.note).toEqual({ kind: "disclose", id: "usage" })
+    expect(disclosed.state.busy).toBeNull()
+    const opening = step(disclosed.state, { type: "open-screen", id: "usage" })
+    expect(opening.effects).toEqual([
+      { kind: "open", id: "usage", screen: "usage-access" },
+    ])
+    expect(
+      step(opening.state, { type: "opened", id: "usage" }).state.note
+    ).toEqual({ kind: "opened-screen", id: "usage" })
+    // Not now: nothing opens, nothing is read.
+    expect(step(disclosed.state, { type: "dismiss" }).state.note).toBeNull()
   })
 
   it("reads, and drops an answer to an older read", () => {
@@ -45,6 +78,7 @@ describe("Settings › Permissions' model", () => {
       microphone: "unknown",
       notifications: "unknown",
       nearby: "unknown",
+      usage: "unknown",
     })
   })
 

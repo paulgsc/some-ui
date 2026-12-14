@@ -6,7 +6,8 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import type { Note, Reading, SwitchableId } from "./model"
+import type { Note, Reading, SpecialId, SwitchableId } from "./model"
+import { isSpecial } from "./model"
 import type { PhonePermissionId } from "./table"
 
 export type RowWords = {
@@ -28,6 +29,10 @@ export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
     name: "Nearby devices",
     for: "Clock's car: seeing the Bluetooth devices this phone is paired with, and when the one you chose as your car's connects. When you were in your car is kept on this phone and on home. Asked for when you choose it in Settings › This phone.",
   },
+  usage: {
+    name: "Usage access",
+    for: "Clock's phone use: how many minutes each app was open on this phone, and when, never what you did in it. Kept on this phone and on home. Turned on only in Android's settings.",
+  },
   bluetooth: {
     name: "Bluetooth",
     for: "The same as Nearby devices, on older Android versions, where it comes with the app.",
@@ -46,7 +51,7 @@ export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   },
   "after-restart": {
     name: "Starting after a restart",
-    for: "Putting a study reminder back after the phone restarts.",
+    for: "Putting a study reminder back after the phone restarts, and going on reading your phone use once you've turned Usage access on.",
   },
   "while-asleep": {
     name: "Waking briefly",
@@ -62,6 +67,16 @@ export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   },
 }
 
+/**
+ * What a special access reads, said before Android's screen opens: Play's
+ * prominent disclosure (User Data policy), shown in the app before any of
+ * it is read. Its Play Console text is in `apps/mobile/review/policy.json`.
+ */
+const DISCLOSURES: Readonly<Record<SpecialId, string>> = {
+  usage:
+    "With usage access, this app reads which apps you had open on this phone and for how many minutes, also while the app is closed, so Clock can show where your time went. It never reads what you do inside them. What it reads is kept on this phone and on your home server, nowhere else. Continue to Android's list, find this app and turn it on.",
+}
+
 const READING_WORDS: Readonly<Record<Reading, string>> = {
   on: "On",
   off: "Off",
@@ -75,7 +90,12 @@ export function noteWords(note: Note): string {
   const { name } = ROW_WORDS[note.id satisfies SwitchableId]
   switch (note.kind) {
     case "opened-screen": {
-      return `Android's settings for this app are open: turn ${name.toLowerCase()} on there, then come back.`
+      return isSpecial(note.id)
+        ? `Android's ${name.toLowerCase()} list is open: find this app, turn it on there, then come back.`
+        : `Android's settings for this app are open: turn ${name.toLowerCase()} on there, then come back.`
+    }
+    case "disclose": {
+      return DISCLOSURES[note.id]
     }
     case "offer-screen": {
       return `Android may not ask about ${name.toLowerCase()} again. You can turn it on in Android's settings for this app.`
@@ -109,4 +129,8 @@ export const PERMISSIONS_WORDS = {
     "This version of the app can't check its permissions. Android's settings for this app still show them.",
   ok: "OK",
   openSettings: "Open Android's settings",
+  continue: "Continue",
+  turnedOnInSettings: "Turned on in Android's settings",
+  turnedOnInSettingsLead:
+    "Android never asks about these. Each is turned on only in Android's own settings, and off there again.",
 } as const

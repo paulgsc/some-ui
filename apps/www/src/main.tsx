@@ -83,7 +83,7 @@ const router = createRouter({
   defaultPreload: "intent",
   scrollRestoration: true,
   defaultStructuralSharing: true,
-  // Zero: React Query owns caching. Loaders call `prefetchQuery`, which skips
+  // Zero: React Query owns caching. Loaders call `headStart`, which skips
   // a fresh query and dedupes one in flight.
   defaultPreloadStaleTime: 0,
   // 404, error boundary and loading skeleton for every route, overridable.

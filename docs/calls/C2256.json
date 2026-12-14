@@ -1,0 +1,27 @@
+{
+  "id": "C2256",
+  "made": "2026-12-14",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageSignal.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageStretches.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageJobService.java",
+    "some-ui:apps/www/src/lib/clock/usage.ts",
+    "some-ui:apps/www/src/lib/clock/signals.ts",
+    "some-ui:apps/www/src/lib/clock/record.ts",
+    "some-ui:apps/www/src/lib/phone-permissions",
+    "some-ui:apps/mobile/review/policy.json"
+  ],
+  "chose": "Reach for where the owner's phone time goes: rung 3, built only as the gap. The owner ruled out ActivityWatch and any third-party tracker (2026-12-13); Digital Wellbeing has no export. Android's UsageStatsManager is the record; what is built is its read, a record, and the wiring. Inward: the second member of the device signals family (C2253), so it reuses DeviceSignals, ClockOutbox (one native writer and sender) and the page's one keep and one read from home; it is evidence of activity, neither a place nor a plan, so its own kind, usage: one record per closed stretch of use, merged across gaps of at most 15 minutes and split at midnight, with each app's whole minutes by the name the launcher shows, never a package id or anything done in an app; apps under a minute left out, at most 24. Usage access is a new kind of row in Settings › Permissions, special: never asked, turned on only in Android's screen, after the app's prominent disclosure (Play's User Data policy; it is not on Play's declaration form list, checked 2026-12-14). Every phone with usage access on reads, from when it is first seen on (no backfill), also with the app closed, by a job every three hours, since Android keeps events only a few days. Over time sums the last week by app across the phones.",
+  "options": [
+    "ActivityWatch or another tracker (ruled out by the owner)",
+    "Digital Wellbeing (no export or API)",
+    "per-app daily totals, one record a phone a day (no when, which is what Clock is about)",
+    "per-stretch records by app (taken)",
+    "a per-phone switch beside usage access (not taken: usage access itself is the owner's consent)",
+    "QUERY_ALL_PACKAGES to name apps (not taken: Play gates it; a launcher-intent query names every app the owner can open)"
+  ],
+  "gray": "Reach before you build: a new kind of record, a special access with a Play disclosure, a background job, and a view in Over time the owner sees.",
+  "undo": "Delete UsageSignal, UsageStretches and UsageJobService with their manifest entries, the usage row and the special kind in phone-permissions, the usage kind and usage.ts, and the Over time section. Usage records already kept stay on the record and read as nothing once the kind is gone.",
+  "refs": ["#3703"]
+}

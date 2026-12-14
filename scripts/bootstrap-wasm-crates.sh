@@ -4,7 +4,7 @@ set -euo pipefail
 # On-demand bootstrap for the Rust/wasm-bindgen crates under crates/.
 #
 # .claude/hooks/session-start.sh intentionally skips these
-# (`pnpm build:unsafe --filter='!./crates/*'`) to keep session startup
+# (`pnpm build`, which filters out `./crates/*`) to keep session startup
 # fast for sessions that never touch wasm code. Run this script by hand
 # when a task actually depends on one of them (e.g. @some-ui/honeycomb
 # depends on hangul-game-core and some-hexagon).

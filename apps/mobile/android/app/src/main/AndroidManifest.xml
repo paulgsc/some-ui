@@ -35,6 +35,19 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Clock's phone use (C2256): the apps the person can open from
+             the launcher, so each is named as the launcher names it.
+             Narrower than QUERY_ALL_PACKAGES, which Play gates. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- The home screens, which phone use leaves out: a launcher (One
+             UI Home among them) need not be launchable itself. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <!-- CarLinkPlugin and CarLinkReceiver (#3907, www lib/car-link): the
@@ -46,6 +59,23 @@
          nothing asks for BLUETOOTH_SCAN. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Usage access (C2256, www lib/phone-permissions' "usage" row, and
+         Clock's phone use): which apps were in front on this phone and for
+         how long, never what was done in them. A special access Android
+         never asks about: the person turns it on only in Android's Usage
+         access screen, after the app says what it reads (Play's prominent
+         disclosure). Protected, so Lint's ProtectedPermissions is ignored
+         here: a normal app may declare it and be granted it there. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Starting after a restart: study reminders put back
+         (@capacitor/local-notifications declares it too), and phone use's
+         read every few hours kept across restarts (UsageJobService, a
+         persisted job, which Android refuses to schedule without it). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- androidx.biometric (a dependency of @capacitor-community/sqlite)
          declares these two, but the plugin reaches its biometric code only
@@ -217,6 +247,32 @@
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
+
+        <!-- The next alarm changing with the app closed (Clock epic #3703,
+             C2254): DeviceSignalsReceiver reads it and sends it home.
+             Disabled until the owner turns their wake alarm on for this
+             phone in Settings (AlarmSignal.turn), and disabled again when
+             they turn it off. Not exported: AlarmManager sends the action
+             from the system process, whose broadcasts reach a receiver that
+             isn't exported, so nothing outside the app can start it, and
+             the Play review's exported list (apps/mobile/review/policy.json)
+             needs no entry for it. No permission. -->
+        <receiver
+            android:name=".DeviceSignalsReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Phone use read every few hours with the app closed (C2256):
+             UsageSignal schedules it while usage access is on and cancels
+             it once off. Only the system binds it. -->
+        <service
+            android:name=".UsageJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- No FCM token until the Jobs notice is turned on (README "The
              Jobs arrival notice"); the push plugin's register() turns this

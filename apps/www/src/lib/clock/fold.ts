@@ -12,6 +12,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
 import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
@@ -25,6 +26,7 @@ import type {
   Facts,
   Game,
   Happened,
+  Minute,
   PlanVersion,
   Recorded,
   Shift,
@@ -182,8 +184,13 @@ function sensedOf(
 export function fold(
   records: ReadonlyArray<ClockRecord>,
   games: ReadonlyArray<Game> = [],
-  recorded: ReadonlyArray<Recorded> = []
+  recorded: ReadonlyArray<Recorded> = [],
+  /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
+  heardSignals: ReadonlyArray<ClockRecord> = []
 ): Known {
+  const own = new Set(records.map((r) => r.id))
+  const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
+  const alarms = alarmReadings(signals)
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
   const skips = newestBy(
@@ -219,6 +226,7 @@ export function fold(
   return {
     facts: {
       shiftOn,
+      alarmOn: (day: Day): Minute | null => alarmOn(alarms, day),
       events: [...events.values()]
         .filter((r) => r.body.removed !== true)
         .map(({ body: { id, kind, from, until, note } }): ClockEvent => ({
@@ -232,6 +240,14 @@ export function fold(
     },
     happened: {
       recorded,
+      phoneUse: signals
+        .filter(ofKind("usage"))
+        .map(({ body: { from, until, apps } }) => ({
+          from,
+          until,
+          apps: apps.map(([name, minutes]) => ({ name, minutes })),
+        }))
+        .sort((a, b) => a.from - b.from),
       checkIns: [
         ...records.filter(ofKind("check-in")).map((r) => r.body),
         ...records.filter(ofKind("mode")).flatMap(dialled),

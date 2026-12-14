@@ -17,7 +17,6 @@
     "clean:build": "turbo clean:build && turbo daemon stop && rm -rf dist",
     "build": "scripts/with-limits.sh turbo run build --filter='!./crates/*'",
     "build:crates": "scripts/with-limits.sh turbo run build --filter='./crates/*'",
-    "build:unsafe": "turbo run build --filter='!./crates/*'",
     "build:template": "cargo run --manifest-path crates/pkg_cloner/Cargo.toml",
     "wasm:link": "scripts/wasm-link.sh",
     "wasm:unlink": "scripts/wasm-unlink.sh",
@@ -88,12 +87,12 @@
     "react-dom": "19.2.8",
     "stylelint": "17.16.0",
     "stylelint-config-standard": "40.0.0",
-    "stylelint-order": "8.1.2",
+    "stylelint-order": "9.0.0",
     "tsx": "^4.19.2",
     "turbo": "^2.10.8",
     "typescript": "catalog:",
     "typescript-language-server": "4.3.3",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }

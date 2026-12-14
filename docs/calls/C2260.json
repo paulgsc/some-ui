@@ -1,0 +1,20 @@
+{
+  "id": "C2260",
+  "made": "2026-12-14",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageJobService.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageSignal.java"
+  ],
+  "chose": "With the app closed, a phone with usage access on reads its use every three hours (a periodic job, persisted across restarts), since Android keeps usage events only a few days and the phone at home rarely has the app open.",
+  "options": [
+    "only when the app is open",
+    "a job every three hours (taken)",
+    "a job every hour"
+  ],
+  "gray": "How fresh phone use is on the other phone, and how often the phone wakes for it.",
+  "undo": "Change UsageSignal.JOB_EVERY_MS, or remove the job.",
+  "refs": [
+    "#3703"
+  ]
+}

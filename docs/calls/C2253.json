@@ -1,0 +1,29 @@
+{
+  "id": "C2253",
+  "made": "2026-12-14",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/alarm.ts",
+    "some-ui:apps/www/src/lib/clock/signals.ts",
+    "some-ui:apps/www/src/lib/clock/signals-home.ts",
+    "some-ui:apps/www/src/lib/clock/plan.ts",
+    "some-ui:apps/www/src/lib/clock/fold.ts",
+    "some-ui:apps/www/src/lib/clock/record.ts",
+    "some-ui:apps/www/src/lib/device-signals",
+    "some-ui:apps/www/src/lib/home-link/clock-read.ts",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/DeviceSignalsPlugin.java"
+  ],
+  "chose": "Reach for Clock knowing when the owner plans to wake: rung 3, built only as the gap. The phone's own clock already holds the plan (AlarmManager.getNextAlarmClock, no permission), and home already serves every paired phone's Clock records to every other (GET /clock/records reads by account), so what is built is a small read and the wiring. Family: device signals feeding Clock, each a typed member with the record kind that says what it is: places stay mode records via a sensor (C2133, C2240), the alarm is a plan kept as its own kind, alarm (a server change, specified to the coordinator), and app usage (next) is evidence of activity, its own kind again. A plan is not a place, so the alarm is not a mode. On the phone there is one plugin for signals that are not places (DeviceSignals), the alarm its first member and usage its next, never a plugin per signal; in Clock, one compile-time list of signal kinds (lib/clock/signals.ts) that one runtime keeps and one read brings back from home. In Clock the alarm is a fact of the day it rings on: the plan wakes the owner then instead of guessing, and an alarm heard after a day was planned offers a re-plan, as any changed fact does. The phone carried reads every phone's alarm readings from home and keeps the last answer, as it does the season.",
+  "options": [
+    "ActivityWatch or another third-party tracker (ruled out by the owner, 2026-12-13: no fetch, no network hop, no third party)",
+    "an existing Capacitor plugin for the next alarm (none found; the read is one platform call with no permission)",
+    "keeping the alarm as a mode record via a new sensor (rejected: a mode is a place or a task dialled, and fold would read the alarm as one)",
+    "a new record kind, alarm, read by the plan as a fact (chosen)",
+    "a manifest receiver for ACTION_NEXT_ALARM_CLOCK_CHANGED alone (not relied on: the AlarmManager reference says it is only sent to registered receivers, while the implicit-broadcast exceptions list names it; unverified without a device. C2254 adds one, with a read at each look beside it)"
+  ],
+  "gray": "Reach before you build: a new kind of record, a new plugin and a new read from home. The owner sees the alarm in Clock's plan, and which phone's alarm counts and when the phone at home reports it are theirs to say (asked through the coordinator).",
+  "undo": "Delete alarm.ts, signals.ts, signals-home.ts, lib/device-signals, home-link/clock-read.ts and DeviceSignalsPlugin, the alarm kind and the alarm cell source, and alarmOn from Facts. Alarm records already kept stay on the record and read as nothing once the kind is gone.",
+  "refs": [
+    "#3703"
+  ]
+}

@@ -24,7 +24,7 @@ import type {
   Span,
   Tune,
 } from "@/lib/clock/types"
-import { STEPS } from "@/lib/clock/types"
+import { DAY, STEPS } from "@/lib/clock/types"
 
 /** A run of equal cells: how a kept plan is written, about a dozen to a day. */
 type Run = readonly [count: number, cell: Cell]
@@ -120,6 +120,31 @@ type AnswerBody = {
     }
 )
 
+/**
+ * A reading of a phone's next alarm: `next` absent when none is set, and
+ * `off`, never with `next`, when the owner turned the phone's alarm off in
+ * Settings. `phone` is the reading phone's own random id.
+ */
+type AlarmBody = {
+  readonly next?: Minute
+  readonly off?: true
+  readonly phone: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
+/** An app and the whole minutes it was in front in a stretch. */
+type AppMinutes = readonly [name: string, minutes: number]
+
+/** A stretch of phone use: at most a day, its apps the most used first. */
+type UsageBody = Span & {
+  readonly apps: ReadonlyArray<AppMinutes>
+  /** The reading phone's own random id, as an alarm reading names it. */
+  readonly phone: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -150,6 +175,14 @@ type Bodies = {
   readonly tune: Tune
   readonly step: StepBody
   readonly answer: AnswerBody
+  /** A phone's next alarm as it read it: when the owner plans to wake (`./alarm`). */
+  readonly alarm: AlarmBody
+  /**
+   * A stretch of use on a phone, by the minutes each app was in front, as
+   * the phone read it (`./usage`, C2256): app names only, never what was
+   * done in them. Each closed stretch is kept once.
+   */
+  readonly usage: UsageBody
 }
 
 type RecordKind = keyof Bodies
@@ -213,7 +246,14 @@ const isPractice = oneOf<PracticeId>(["topik", "rust-rounds", "interview"])
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
 const isDecision = oneOf(["accepted", "declined"])
-const isSource = oneOf(["timesheet", "corrected", "shift", "schedule", "event"])
+const isSource = oneOf([
+  "timesheet",
+  "corrected",
+  "shift",
+  "schedule",
+  "event",
+  "alarm",
+])
 
 const int = (v: unknown): v is number => Number.isSafeInteger(v)
 const str = (v: unknown): v is string => typeof v === "string"
@@ -312,6 +352,22 @@ const BODY: {
     v.weeks <= 520 &&
     int(v.bias) &&
     isDecision(v.decision),
+  alarm: (v) =>
+    int(v.recordedAt) &&
+    int(v.seq) &&
+    word(v.phone) &&
+    (v.off === undefined || (v.off === true && v.next === undefined)) &&
+    // An alarm still to ring when it was read, as home holds it.
+    (v.next === undefined || (int(v.next) && v.next >= v.recordedAt)),
+  usage: (v) =>
+    int(v.from) &&
+    int(v.until) &&
+    v.until > v.from &&
+    v.until - v.from <= DAY &&
+    isApps(v.apps, v.until - v.from) &&
+    word(v.phone) &&
+    int(v.recordedAt) &&
+    int(v.seq),
   answer: (v) =>
     isDecision(v.decision) &&
     int(v.policy) &&
@@ -324,6 +380,28 @@ const BODY: {
 /** A word: as a mode's path is, 1 to 64 UTF-16 units. */
 const word = (v: unknown): v is string =>
   str(v) && v.length > 0 && v.length <= 64
+
+/** The most apps a stretch of phone use names, as home holds it. */
+const MAX_APPS = 24
+
+/**
+ * A stretch's apps as home holds them: 1 to 24 `[name, minutes]`, names
+ * distinct, each 1 to the stretch's minutes, together no more than it.
+ */
+function isApps(v: unknown, minutes: number): boolean {
+  if (!Array.isArray(v) || v.length === 0 || v.length > MAX_APPS) return false
+  const names = new Set<string>()
+  let total = 0
+  for (const app of v) {
+    if (!Array.isArray(app) || app.length !== 2) return false
+    const [name, used]: ReadonlyArray<unknown> = app
+    if (!word(name) || names.has(name) || !within(used, 1, minutes))
+      return false
+    names.add(name)
+    total += used
+  }
+  return total <= minutes
+}
 
 /** A whole number from `lo` to `hi`. */
 const within = (v: unknown, lo: number, hi: number): v is number =>

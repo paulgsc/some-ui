@@ -73,6 +73,8 @@ export type Game = {
 export type Facts = {
   /** The shift on a day, or null for a day off. */
   readonly shiftOn: (day: Day) => Shift | null
+  /** The minute an alarm was set to wake the owner on a day, or null (`./alarm`). */
+  readonly alarmOn: (day: Day) => Minute | null
   readonly events: ReadonlyArray<ClockEvent>
   readonly games: ReadonlyArray<Game>
 }
@@ -133,6 +135,16 @@ export type Happened = {
   readonly sensed: SensedSpans
   /** A routine's steps marked with no time of their own: done, or skipped (#3845, C2187). */
   readonly marks: ReadonlyArray<StepMark>
+  /** Stretches of use on the owner's phones, by the minutes each app was in front (C2256), by start. */
+  readonly phoneUse: ReadonlyArray<PhoneUse>
+}
+
+/** A stretch of use on one of the owner's phones: each app's whole minutes in front, the most used first. */
+export type PhoneUse = Span & {
+  readonly apps: ReadonlyArray<{
+    readonly name: string
+    readonly minutes: number
+  }>
 }
 
 /**
@@ -228,6 +240,8 @@ export type Cell =
         | "shift"
         | "schedule"
         | "event"
+        /** The alarm set to wake the owner (`./alarm`). */
+        | "alarm"
     }
   | {
       readonly k: "guess"
