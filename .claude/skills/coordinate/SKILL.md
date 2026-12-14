@@ -203,7 +203,15 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   PR yourself. Never wait on events alone (#2823).
 - Re-check a "clean" PR directly. When a re-run turns a PR green, merge it by hand with
   `expectedHeadSha`: auto-merge doesn't fire again, and a refused one does not re-arm itself
-  (#2814, Nov 9; #2967, #2918, Nov 14).
+  (#2814, Nov 9; #2967, #2918, Nov 14). Arming a PR that is already mergeable answers 422
+  "clean status": that is not a refusal, so merge it directly then (#3912, #3922).
+- CI Gate fails when a newer push cancelled a run's test jobs. That verdict is stale, not a
+  failure of the code: check the head's own run, and re-run its failed jobs if they were the
+  cancelled ones (#3922).
+- On a head marked ready, wait for Codex's ready-for-review pass before merging, even when the
+  draft's review was clean: twice it found real P2s the draft's had not (#3911, #3914). Before
+  acting on a Codex thread, check that it is unresolved and from this head's round: resolved
+  threads from earlier rounds still show against a new head (#3923).
 - You are the merger, so never stand down from babysitting a PR you are to merge (babysit's
   stand-down waits on a human merger).
 - Before merging, check the head and every check run yourself. Merge with `expectedHeadSha`
@@ -262,8 +270,9 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 - A bot PR pushed with `GITHUB_TOKEN` runs no CI. To start it:
 
   - approve its `action_required` runs (`actions_run_trigger` → `rerun_workflow_run`, or
-    `gh api -X POST repos/paulgsc/some-ui/actions/runs/<id>/approve`), again after each
-    regeneration of the www release PR;
+    `gh api -X POST repos/paulgsc/some-ui/actions/runs/<id>/approve`), again after every
+    update of its branch, a regeneration or your own Update branch alike: each holds the new
+    runs again, and the queue times out on them (#3853 waited 90 minutes, #3922);
   - or, when it is behind, use Update branch as a person.
 
   Never push an empty commit, and never close and reopen (#2814, Nov 10; #2885).
@@ -284,6 +293,16 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   the publish run's log (#2885, Nov 12).
 - Check a fact against its primary source (merged PRs, tables, the code) before relaying it
   (#2814; #2885, Nov 12).
+- Verify a merge made with `-s ours` (or any merge meant to keep a branch's tree) by its tree
+  hash, `git rev-parse <commit>^{tree}` against the commit it should equal. A three-dot compare
+  shows the other side's changes as if they were dropped (#3924, #3922).
+- A cloud session can't create, edit or delete a GitHub release ("not permitted for this
+  session type"). A release goes through its workflow (`publish-capture.yml`), which is the
+  owner's to dispatch (#3922).
+- When a worker says it skipped a check because the check would not run in its sandbox, have
+  the cause fixed rather than the skip accepted: on Dec 14 the root `pnpm check:*` wrapper
+  failed without a user systemd, a check was skipped, and the PR went red on it in CI (#3923,
+  #3922).
 - When the owner is away (#2823):
   - keep everything that needs the box off the critical path;
   - put every home step in one list on the record issue;
