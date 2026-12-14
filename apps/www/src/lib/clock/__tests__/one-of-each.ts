@@ -160,6 +160,7 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
         ["YouTube", 32],
         ["X", 8],
       ],
+      phone: "s21",
       recordedAt: at(1, 8, 10),
       seq: 0,
     },

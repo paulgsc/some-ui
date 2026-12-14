@@ -32,7 +32,7 @@ import org.json.JSONObject;
  * records: the page's look and UsageJobService both come here.
  *
  * A record is `{ id, kind: "usage", day, recordedAt, body }`, the body
- * `{ from, until, apps: [[name, minutes]], recordedAt, seq }` in Clock's
+ * `{ from, until, apps: [[name, minutes]], phone, recordedAt, seq }` in Clock's
  * minutes (AlarmSignal.minuteOf). An app is named as the launcher names it;
  * apps under a minute are left out, and at most MAX_APPS kept, the most
  * used first. This app and the home screen are left out: Clock knows this
@@ -116,7 +116,7 @@ final class UsageSignal {
         List<JSONObject> records = new ArrayList<>();
         PackageManager packages = context.getPackageManager();
         for (UsageStretches.Stretch s : stretches.closed) {
-            JSONObject record = recordOf(s, packages, seq, now);
+            JSONObject record = recordOf(s, packages, ClockOutbox.phone(context), seq, now);
             if (record == null) continue;
             records.add(record);
             seq++;
@@ -190,17 +190,17 @@ final class UsageSignal {
     }
 
     /** `s` as a record, or null when no app was in front a whole minute. */
-    static JSONObject recordOf(UsageStretches.Stretch s, PackageManager packages, long seq, long nowMs) {
+    static JSONObject recordOf(UsageStretches.Stretch s, PackageManager packages, String phone, long seq, long nowMs) {
         // By name: two apps the launcher names alike count as one.
         Map<String, Long> byName = new LinkedHashMap<>();
         for (Map.Entry<String, Long> app : s.ms.entrySet()) {
             byName.merge(nameOf(packages, app.getKey()), app.getValue(), Long::sum);
         }
-        return recordOf(s.from, s.until, byName, seq, nowMs);
+        return recordOf(s.from, s.until, byName, phone, seq, nowMs);
     }
 
     /** The record of a stretch from `fromMs` to `untilMs` with each app's ms by name, or null when none reached a minute. */
-    static JSONObject recordOf(long fromMs, long untilMs, Map<String, Long> byName, long seq, long nowMs) {
+    static JSONObject recordOf(long fromMs, long untilMs, Map<String, Long> byName, String phone, long seq, long nowMs) {
         List<Map.Entry<String, Long>> apps = new ArrayList<>();
         for (Map.Entry<String, Long> app : byName.entrySet()) {
             if (app.getValue() >= 60_000L) apps.add(app);
@@ -225,6 +225,7 @@ final class UsageSignal {
                 .put("from", from)
                 .put("until", until)
                 .put("apps", named)
+                .put("phone", phone)
                 .put("recordedAt", AlarmSignal.minuteOf(nowMs))
                 .put("seq", seq);
             return new JSONObject()

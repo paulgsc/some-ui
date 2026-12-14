@@ -139,6 +139,8 @@ type AppMinutes = readonly [name: string, minutes: number]
 /** A stretch of phone use: at most a day, its apps the most used first. */
 type UsageBody = Span & {
   readonly apps: ReadonlyArray<AppMinutes>
+  /** The reading phone's own random id, as an alarm reading names it. */
+  readonly phone: string
   readonly recordedAt: Minute
   readonly seq: number
 }
@@ -363,6 +365,7 @@ const BODY: {
     v.until > v.from &&
     v.until - v.from <= DAY &&
     isApps(v.apps, v.until - v.from) &&
+    word(v.phone) &&
     int(v.recordedAt) &&
     int(v.seq),
   answer: (v) =>

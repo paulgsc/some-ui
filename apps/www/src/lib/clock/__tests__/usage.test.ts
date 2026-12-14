@@ -48,6 +48,7 @@ describe("a stretch of phone use as kept", () => {
       },
     ],
     ["a name past 64 units", { apps: [["x".repeat(65), 1]] }],
+    ["no phone", { phone: undefined }],
     ["a stretch over a day", { until: at(1, 7) + 1441 }],
     ["a stretch that ends before it starts", { until: at(1, 7) }],
   ])("is refused with %s", (_, over) => {

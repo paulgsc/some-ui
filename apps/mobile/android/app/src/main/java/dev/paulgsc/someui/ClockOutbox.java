@@ -32,6 +32,7 @@ final class ClockOutbox {
     private static final String QUEUE = "queue";
     /** When a send with no page last reached home, by record kind. */
     private static final String SENT_CLOSED_AT = "sent_closed_at_";
+    private static final String PHONE = "phone";
     /** A signal's own read state, by its key. */
     private static final String STATE = "state_";
 
@@ -98,6 +99,22 @@ final class ClockOutbox {
             else edit.putString(STATE + e.getKey(), e.getValue());
         }
         edit.commit();
+    }
+
+    /**
+     * This install's own random id, which every record the phone makes names
+     * (never the phone's name): made the first time it is asked for, and
+     * left out of backups with the rest of the outbox, so a restored or new
+     * install is a phone of its own.
+     */
+    static synchronized String phone(Context context) {
+        SharedPreferences prefs = prefs(context);
+        String phone = prefs.getString(PHONE, null);
+        if (phone == null) {
+            phone = java.util.UUID.randomUUID().toString();
+            prefs.edit().putString(PHONE, phone).commit();
+        }
+        return phone;
     }
 
     /** A signal's own read state kept by `keepAll`, or null. */
