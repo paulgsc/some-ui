@@ -30,7 +30,7 @@ export const RESUME_FLAG_KEY = "__sl_resuming"
  */
 export function markBeforeDiscard(key: string, prefix: string): void {
   try {
-    // eslint-disable-next-line extension-charter/no-raw-storage -- runs inside the target page, not extension code; see docstring above.
+    // oxlint-disable-next-line extension-charter/no-raw-storage -- runs inside the target page, not extension code; see docstring above.
     sessionStorage.setItem(key, "1")
   } catch {
     // Ignored: storage unavailable (e.g. a sandboxed frame) — resume just won't veil.
@@ -51,7 +51,7 @@ export function markBeforeDiscard(key: string, prefix: string): void {
  */
 export function unmarkAfterDiscard(key: string, prefix: string): void {
   try {
-    // eslint-disable-next-line extension-charter/no-raw-storage -- runs inside the target page, mirrors markBeforeDiscard.
+    // oxlint-disable-next-line extension-charter/no-raw-storage -- runs inside the target page, mirrors markBeforeDiscard.
     sessionStorage.removeItem(key)
   } catch {
     // Ignored: storage unavailable — nothing to clear.

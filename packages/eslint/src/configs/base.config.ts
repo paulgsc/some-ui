@@ -1,69 +1,31 @@
-import prettier from "eslint-config-prettier"
-import { defineConfig } from "eslint/config"
-import globals from "globals"
+import type { Preset } from "@eslint/define-config.js"
 
 /**
  * Exported so a config spread after this one - and that also sets
  * `no-restricted-imports` for the same files (theme-protocol.config.ts does,
  * for its app-theme-provider ban) - can restate this pattern instead of
- * silently dropping it. Flat config replaces this rule's value wholesale at
- * the most specific matching config; there is no way to keep both without
- * merging the pattern lists by hand.
+ * silently dropping it. A later block replaces this rule's value wholesale;
+ * there is no way to keep both without merging the pattern lists by hand.
  */
 export const parentRelativeImportPattern = {
-  group: ["../*"],
+  // Every depth. ESLint matched `group` as gitignore does, where `../*`
+  // also caught `../../x`; Oxlint matches globs, so the depth is spelled.
+  group: ["../**"],
   message:
     "Parent-relative imports ('../') are not allowed - use this workspace's path alias (e.g. \"@your-alias/...\") instead. Same-directory relative imports ('./...') are still fine.",
 }
 
-export default defineConfig(
-  prettier,
+const baseConfig: Preset = [
   {
-    ignores: [
-      "**/jest.config.js",
-      "**/tailwind.config.js",
-      "**/node_modules/**",
-      "**/dist/**",
-      "**/package.json",
-      "**/package-lock.json",
-      "**/public/**",
-      "**/fixtures/**",
-      "**/coverage/**",
-      "**/__snapshots__/**",
-      "**/.docusaurus/**",
-      "**/*.cache/**",
-      "**/build/**",
-      "**/out/**",
-      "**/.next/**",
-      "**/tsconfig.json",
-      ".stylelintrc.mjs",
-      "**/vite-env.d.ts",
-
-      ".playwright*/**",
-      ".chromium*/**",
-
-      "playwright-report/**",
-      "test-results/**",
-      "blob-report/**",
-    ],
-  },
-  {
-    languageOptions: {
-      globals: {
-        ...globals.es2020,
-        ...globals.node,
-        ...globals.browser,
-        browser: "readonly",
-        chrome: "readonly",
-      },
-    },
     rules: {
       "no-implicit-coercion": ["error", { boolean: false }],
       "no-lonely-if": "error",
       "logical-assignment-operators": "error",
       "no-else-return": "error",
       "no-console": "error",
-      "no-process-exit": "error",
+      // Unicorn's reading, which spares a `#!` script, an exit handler and a
+      // worker_threads file (C2198).
+      "unicorn/no-process-exit": "error",
       "no-fallthrough": [
         "error",
         { commentPattern: ".*intentional fallthrough.*" },
@@ -74,7 +36,7 @@ export default defineConfig(
       "no-useless-concat": "error",
       "no-var": "error",
       "one-var": ["error", "never"],
-      // Enforce explicit radix in parseInt — aligns with ESLint v10 deprecation
+      // Enforce explicit radix in parseInt — aligns with ESLint v10's deprecation
       // of the "always"/"as-needed" options; "always" is now the only behavior
       radix: "error",
       // Prefer template literals over string concatenation
@@ -93,11 +55,8 @@ export default defineConfig(
       // anything. Crossing a directory boundary should go through the
       // workspace's own path alias instead.
       //
-      // "../*" is a gitignore-style pattern (this rule matches import
-      // specifiers with the `ignore` package), not a regex - `*` still
-      // matches across `/` here because the match is anchored on a
-      // relative-path root, so this one pattern catches "../x" and
-      // "../../x" alike without needing one entry per depth.
+      // "../**" is a glob, not a regex: it catches "../x" and "../../x"
+      // alike without needing one entry per depth.
       "no-restricted-imports": [
         "error",
         {
@@ -105,5 +64,7 @@ export default defineConfig(
         },
       ],
     },
-  }
-)
+  },
+]
+
+export default baseConfig

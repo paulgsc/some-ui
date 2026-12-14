@@ -7,6 +7,8 @@
  */
 import { canonicalJson, isRecord } from "@some-ui/core-utils"
 
+import type { Sensor } from "@/lib/clock/sensors"
+import { ENDS_UNHEARD, isSensor, SENSORS } from "@/lib/clock/sensors"
 import type {
   Cell,
   CheckIn,
@@ -22,7 +24,7 @@ import type {
   Span,
   Tune,
 } from "@/lib/clock/types"
-import { STEPS } from "@/lib/clock/types"
+import { DAY, STEPS } from "@/lib/clock/types"
 
 /** A run of equal cells: how a kept plan is written, about a dozen to a day. */
 type Run = readonly [count: number, cell: Cell]
@@ -37,9 +39,11 @@ type KeptPlan = {
 
 /**
  * A task dialled (#3845, C2132): open (no `until`: still going, until the
- * next kept one) or a closed window. Or, `via: "link"`, a stretch the phone
- * found home answering (C2133), from its first answer to its last: the
- * newest record of a stretch's `from` holds. `path` is read as a word, never
+ * next kept one) or a closed window. Or, `via` a sensor (`./sensors`), a
+ * stretch the phone sensed the owner at that sensor's place: home answering
+ * (`link`, C2133) or the car's Bluetooth connected (`bluetooth`, C2240). The
+ * newest record of a place's stretch's `from` holds; one with no `until` ended
+ * unheard, its end unknown (C2243). `path` is read as a word, never
  * checked against today's tree here, so a task renamed or retired later never
  * turns a kept record away (`isClockRecord`).
  */
@@ -52,14 +56,94 @@ export type ModeBody =
       readonly recordedAt: Minute
       readonly seq: number
     }
+  | SensedBody
+
+/** A stretch sensed: each sensor's record names that sensor's place. */
+type SensedBody = {
+  readonly [S in Sensor]: {
+    readonly path: (typeof SENSORS)[S]
+    readonly from: Minute
+    readonly via: S
+    readonly recordedAt: Minute
+    readonly seq: number
+  } & ((typeof ENDS_UNHEARD)[S] extends true
+    ? {
+        /** Absent: the stretch ended unheard, its end unknown (the owner's ruling, C2243). */
+        readonly until?: Minute
+      }
+    : { readonly until: Minute })
+}[Sensor]
+
+/**
+ * A routine step marked with no time of its own (#3845, C2187): done, or
+ * skipped, in the run that started at `routine`. `path` is read as a word,
+ * as a mode record's is; `why` is read only as a word when set. Home holds
+ * the same shape (paulgsc/server#1466, `Kind::Step`).
+ */
+type StepBody = {
+  readonly path: string
+  readonly routine: Minute
+  readonly mark: "done" | "skipped"
+  readonly why?: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
+/**
+ * The owner's answer to a split or a reminder (#3845, C2203), as the wire
+ * carries it: the task's path, and a split's context, as words read by
+ * `fold` against the phone's own sets; the evidence it was asked on kept
+ * with it. Home holds the same shape (paulgsc/server `Kind::Answer`).
+ */
+type AnswerBody = {
+  readonly decision: "accepted" | "declined"
+  readonly policy: number
+  readonly recordedAt: Minute
+  readonly seq: number
+} & (
   | {
-      readonly path: "home"
-      readonly from: Minute
-      readonly until: Minute
-      readonly via: "link"
-      readonly recordedAt: Minute
-      readonly seq: number
+      readonly of: "split"
+      readonly path: string
+      readonly context: string
+      readonly as: "target" | "expectation"
+      readonly minutes: number
+      readonly usual: number
+      readonly otherwise: number
+      readonly seen: number
+      readonly ofDays: number
     }
+  | {
+      readonly of: "remind"
+      readonly path: string
+      readonly missed: number
+      readonly ofRuns: number
+    }
+)
+
+/**
+ * A reading of a phone's next alarm: `next` absent when none is set, and
+ * `off`, never with `next`, when the owner turned the phone's alarm off in
+ * Settings. `phone` is the reading phone's own random id.
+ */
+type AlarmBody = {
+  readonly next?: Minute
+  readonly off?: true
+  readonly phone: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
+/** An app and the whole minutes it was in front in a stretch. */
+type AppMinutes = readonly [name: string, minutes: number]
+
+/** A stretch of phone use: at most a day, its apps the most used first. */
+type UsageBody = Span & {
+  readonly apps: ReadonlyArray<AppMinutes>
+  /** The reading phone's own random id, as an alarm reading names it. */
+  readonly phone: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
 
 /** Each kind of record and what it carries. */
 type Bodies = {
@@ -89,6 +173,16 @@ type Bodies = {
    * newest of a `param` holds (`fold`), and only an accepted one moves it.
    */
   readonly tune: Tune
+  readonly step: StepBody
+  readonly answer: AnswerBody
+  /** A phone's next alarm as it read it: when the owner plans to wake (`./alarm`). */
+  readonly alarm: AlarmBody
+  /**
+   * A stretch of use on a phone, by the minutes each app was in front, as
+   * the phone read it (`./usage`, C2256): app names only, never what was
+   * done in them. Each closed stretch is kept once.
+   */
+  readonly usage: UsageBody
 }
 
 type RecordKind = keyof Bodies
@@ -152,7 +246,14 @@ const isPractice = oneOf<PracticeId>(["topik", "rust-rounds", "interview"])
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
 const isDecision = oneOf(["accepted", "declined"])
-const isSource = oneOf(["timesheet", "corrected", "shift", "schedule", "event"])
+const isSource = oneOf([
+  "timesheet",
+  "corrected",
+  "shift",
+  "schedule",
+  "event",
+  "alarm",
+])
 
 const int = (v: unknown): v is number => Number.isSafeInteger(v)
 const str = (v: unknown): v is string => typeof v === "string"
@@ -201,13 +302,23 @@ const BODY: {
     int(v.from) &&
     (v.via === "dial"
       ? v.until === undefined || (int(v.until) && v.until > v.from)
-      : v.via === "link" &&
-        v.path === "home" &&
-        int(v.until) &&
-        v.until > v.from) &&
+      : isSensor(v.via) &&
+        v.path === SENSORS[v.via] &&
+        (v.until === undefined
+          ? ENDS_UNHEARD[v.via]
+          : int(v.until) && v.until > v.from)) &&
     int(v.recordedAt) &&
     int(v.seq),
   skip: (v) => int(v.hour) && isPractice(v.practice) && str(v.why),
+  step: (v) =>
+    str(v.path) &&
+    v.path.length > 0 &&
+    v.path.length <= 64 &&
+    int(v.routine) &&
+    (v.mark === "done" || v.mark === "skipped") &&
+    (v.why === undefined || str(v.why)) &&
+    int(v.recordedAt) &&
+    int(v.seq),
   shift: (v) =>
     (v.off === true && Object.keys(v).length === 1) ||
     (span(v) && (v.source === "timesheet" || v.source === "corrected")),
@@ -241,7 +352,76 @@ const BODY: {
     v.weeks <= 520 &&
     int(v.bias) &&
     isDecision(v.decision),
+  alarm: (v) =>
+    int(v.recordedAt) &&
+    int(v.seq) &&
+    word(v.phone) &&
+    (v.off === undefined || (v.off === true && v.next === undefined)) &&
+    // An alarm still to ring when it was read, as home holds it.
+    (v.next === undefined || (int(v.next) && v.next >= v.recordedAt)),
+  usage: (v) =>
+    int(v.from) &&
+    int(v.until) &&
+    v.until > v.from &&
+    v.until - v.from <= DAY &&
+    isApps(v.apps, v.until - v.from) &&
+    word(v.phone) &&
+    int(v.recordedAt) &&
+    int(v.seq),
+  answer: (v) =>
+    isDecision(v.decision) &&
+    int(v.policy) &&
+    v.policy >= 1 &&
+    int(v.recordedAt) &&
+    int(v.seq) &&
+    isAnswered(v),
 }
+
+/** A word: as a mode's path is, 1 to 64 UTF-16 units. */
+const word = (v: unknown): v is string =>
+  str(v) && v.length > 0 && v.length <= 64
+
+/** The most apps a stretch of phone use names, as home holds it. */
+const MAX_APPS = 24
+
+/**
+ * A stretch's apps as home holds them: 1 to 24 `[name, minutes]`, names
+ * distinct, each 1 to the stretch's minutes, together no more than it.
+ */
+function isApps(v: unknown, minutes: number): boolean {
+  if (!Array.isArray(v) || v.length === 0 || v.length > MAX_APPS) return false
+  const names = new Set<string>()
+  let total = 0
+  for (const app of v) {
+    if (!Array.isArray(app) || app.length !== 2) return false
+    const [name, used]: ReadonlyArray<unknown> = app
+    if (!word(name) || names.has(name) || !within(used, 1, minutes))
+      return false
+    names.add(name)
+    total += used
+  }
+  return total <= minutes
+}
+
+/** A whole number from `lo` to `hi`. */
+const within = (v: unknown, lo: number, hi: number): v is number =>
+  int(v) && v >= lo && v <= hi
+
+/** A count of `n` out of `of`, as an answer's evidence keeps one: 1 ≤ n ≤ of ≤ 520. */
+const counted = (n: unknown, of: unknown): boolean =>
+  within(of, 1, 520) && within(n, 1, of)
+
+/** What an answer is to: its member's own fields; any other `of` is no answer. */
+const isAnswered = (v: Record<string, unknown>): boolean =>
+  v.of === "split"
+    ? word(v.path) &&
+      word(v.context) &&
+      (v.as === "target" || v.as === "expectation") &&
+      within(v.minutes, 1, 1440) &&
+      within(v.usual, 0, 1440) &&
+      within(v.otherwise, 0, 1440) &&
+      counted(v.seen, v.ofDays)
+    : v.of === "remind" && word(v.path) && counted(v.missed, v.ofRuns)
 
 /** An ISO 8601 instant as `Date.prototype.toISOString` writes one. */
 const isInstant = (v: unknown): v is string =>

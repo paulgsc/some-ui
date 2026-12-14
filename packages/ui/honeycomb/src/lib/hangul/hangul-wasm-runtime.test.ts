@@ -9,7 +9,7 @@ const changeMode = vi.fn()
 
 vi.mock("@some-ui/hangul-game-core", () => ({
   default: vi.fn().mockResolvedValue(undefined),
-  // eslint-disable-next-line prefer-arrow-callback -- must be `new`-able (an arrow fn has no [[Construct]]), matching how hangul-wasm-runtime.ts calls `new module.HangulGameCore(...)`
+  // oxlint-disable-next-line prefer-arrow-callback -- must be `new`-able (an arrow fn has no [[Construct]]), matching how hangul-wasm-runtime.ts calls `new module.HangulGameCore(...)`
   HangulGameCore: vi.fn(function MockHangulGameCore(...args: Array<unknown>) {
     hangulGameCoreCtor(...args)
     return { changeMode, reset: vi.fn() }

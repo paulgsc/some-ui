@@ -19,13 +19,17 @@ updates:
       typescript-tooling:
         patterns:
           - "typescript*"
-          - "@typescript-eslint/*"
           - "tsc-*"
         update-types: ["minor", "patch"]
-      eslint:
+      # The lint and format toolchain (#3854): oxlint and its type-aware
+      # runner, the plugin types and the parser the checks read with, and
+      # the one ESLint plugin the kit runs as an Oxlint JS plugin.
+      oxc:
         patterns:
-          - "eslint*"
-          - "@eslint/*"
+          - "oxlint*"
+          - "oxfmt"
+          - "oxc-parser"
+          - "eslint-plugin-react-you-might-not-need-an-effect"
         update-types: ["minor", "patch"]
       vite:
         patterns:

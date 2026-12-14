@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>FIXTURE: an Actions-style job log (not github.com)</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          14px -apple-system,
+          Segoe UI,
+          Helvetica,
+          Arial,
+          sans-serif;
+        background: #fff;
+        color: #1f2328;
+      }
+      header {
+        padding: 12px 24px;
+        border-bottom: 1px solid #d1d9e0;
+        background: #f6f8fa;
+      }
+      .banner {
+        background: #fff8c5;
+        border: 1px solid #d4a72c;
+        padding: 6px 10px;
+        margin: 8px 0;
+        font-size: 12px;
+      }
+      main {
+        display: flex;
+      }
+      nav {
+        width: 260px;
+        padding: 16px;
+        border-right: 1px solid #d1d9e0;
+      }
+      nav a {
+        display: block;
+        padding: 6px 8px;
+        border-radius: 6px;
+        color: #1f2328;
+        text-decoration: none;
+      }
+      nav a.sel {
+        background: #eaeef2;
+      }
+      section {
+        flex: 1;
+        padding: 16px;
+      }
+      .job {
+        background: #fff;
+        border: 1px solid #d1d9e0;
+        border-radius: 6px;
+      }
+      .job h2 {
+        margin: 0;
+        padding: 12px 16px;
+        font-size: 16px;
+        border-bottom: 1px solid #d1d9e0;
+      }
+      details.step {
+        border-bottom: 1px solid #eaeef2;
+      }
+      details.step summary {
+        padding: 6px 16px;
+        cursor: pointer;
+      }
+      .line {
+        display: flex;
+        font:
+          12px ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        line-height: 20px;
+        padding: 0 16px;
+      }
+      .line:hover {
+        background: #f6f8fa;
+      }
+      .ln {
+        color: #59636e;
+        width: 56px;
+        flex: none;
+        text-align: right;
+        padding-right: 16px;
+        text-decoration: none;
+      }
+      .c31 {
+        color: #cf222e;
+      }
+      .c32 {
+        color: #1a7f37;
+      }
+      .c33 {
+        color: #9a6700;
+      }
+      .c34 {
+        color: #0969da;
+      }
+      .c35 {
+        color: #8250df;
+      }
+      .c36 {
+        color: #1b7c83;
+      }
+      .c90 {
+        color: #59636e;
+      }
+      .b {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>paulgsc/some-ui</b> · Trunk · Node CI (full workspace)
+      <div class="banner">
+        FIXTURE. This page is not github.com. It holds the real public log of
+        job 150962067315 (run 49076638329, commit 8c70737; its largest step,
+        www:test, cut to its first 30,000 lines), rendered in a GitHub-like log
+        DOM: each step a details element, each line a div with its number and
+        ANSI colour spans. Expanding a step appends its lines in chunks of 500
+        per frame, as a streaming log viewer does.
+      </div>
+    </header>
+    <main>
+      <nav>
+        <a class="sel" href="#">Node CI (full workspace)</a><a href="#">Build</a
+        ><a href="#">Lint</a>
+      </nav>
+      <section>
+        <div class="job">
+          <h2>Node CI (full workspace)</h2>
+          <div id="steps"></div>
+        </div>
+      </section>
+    </main>
+    <script src="log.js"></script>
+    <script>
+      const esc = (s) =>
+        s.replace(
+          /[&<>]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]
+        )
+      function ansi(s) {
+        let out = "",
+          open = 0
+        for (const part of s.split(/\x1b\[([\d;]*)m/).entries()) {
+          const [i, p] = part
+          if (i % 2 === 0) {
+            out += esc(p)
+            continue
+          }
+          while (open) {
+            out += "</span>"
+            open--
+          }
+          for (const code of p.split(";")) {
+            if (/^(3[1-6]|90)$/.test(code)) {
+              out += `<span class="c${code}">`
+              open++
+            } else if (code === "1") {
+              out += '<span class="b">'
+              open++
+            }
+          }
+        }
+        while (open) {
+          out += "</span>"
+          open--
+        }
+        return out
+      }
+      const host = document.getElementById("steps")
+      let n = 0
+      window.__stream = { done: false, started: 0, ended: 0, frames: [] }
+      LOG.forEach((st, i) => {
+        const d = document.createElement("details")
+        d.className = "step"
+        d.innerHTML = `<summary>${esc(st.name)} <span class="c90">(${st.lines.length} lines)</span></summary>`
+        d.addEventListener("toggle", () => {
+          if (!d.open || d.dataset.filled) return
+          d.dataset.filled = "1"
+          let k = 0
+          const base = n
+          n += st.lines.length
+          const pump = () => {
+            const f = document.createDocumentFragment()
+            for (let j = 0; j < 500 && k < st.lines.length; j++, k++) {
+              const div = document.createElement("div")
+              div.className = "line"
+              div.innerHTML = `<a class="ln" href="#L${base + k + 1}">${base + k + 1}</a><span>${ansi(st.lines[k])}</span>`
+              f.appendChild(div)
+            }
+            d.appendChild(f)
+            if (k < st.lines.length) requestAnimationFrame(pump)
+            else {
+              window.__stream.ended = performance.now()
+              window.__stream.done = true
+            }
+          }
+          window.__stream.started = performance.now()
+          requestAnimationFrame(pump)
+        })
+        host.appendChild(d)
+      })
+      // frame-gap probe: longest gap between animation frames from load on
+      let last = performance.now()
+      ;(function tick(t) {
+        window.__stream.frames.push(t - last)
+        last = t
+        requestAnimationFrame(tick)
+      })(last)
+      // open the largest step, as a reader opening the failing step would
+      const big = [...host.children].reduce((a, b) =>
+        LOG[[...host.children].indexOf(a)].lines.length >=
+        LOG[[...host.children].indexOf(b)].lines.length
+          ? a
+          : b
+      )
+      big.id = "big"
+      setTimeout(() => {
+        big.open = true
+      }, 300)
+    </script>
+  </body>
+</html>

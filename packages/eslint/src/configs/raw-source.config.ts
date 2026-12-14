@@ -1,4 +1,4 @@
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 
 import { reactImportBanSelectors } from "./react.config.js"
 
@@ -16,11 +16,11 @@ import { reactImportBanSelectors } from "./react.config.js"
  * plus this): it turns off base.config.ts's "../" ban, then restates the
  * dynamic-import half of the rule (react.config.ts's no-restricted-syntax)
  * without `parentRelativeDynamicImportSelectors`. The React-import-ban
- * selectors are redeclared, not dropped: flat config replaces this rule's
+ * selectors are redeclared, not dropped: a later block replaces this rule's
  * value wholesale, so omitting them would silently disable that unrelated
  * check too.
  */
-export default defineConfig(
+const rawSourceConfig: Preset = [
   {
     rules: {
       "no-restricted-imports": "off",
@@ -29,7 +29,9 @@ export default defineConfig(
   {
     files: ["**/*.{mdx,js,jsx,ts,tsx}"],
     rules: {
-      "no-restricted-syntax": ["error", ...reactImportBanSelectors],
+      "restricted/syntax": ["error", ...reactImportBanSelectors],
     },
-  }
-)
+  },
+]
+
+export default rawSourceConfig

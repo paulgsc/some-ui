@@ -39,6 +39,7 @@ const sortingRow = (take: LibraryTake): JSX.Element => (
  * where it is made Ready for pickup.
  */
 const ConveyorPage = (): JSX.Element => {
+  // oxlint-disable-next-line react/globals -- built once per page load and kept; Oxlint's port reports the module-level `??=`, which eslint-plugin-react-hooks did not (C2193)
   ports ??= {
     home: takesHome,
     player: audioPlayer,

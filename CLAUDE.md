@@ -107,7 +107,7 @@ mandates.
 ## Pre-commit verification (Claude Code Remote)
 
 `.husky/pre-commit` skips its `lint-staged` step when `CLAUDE_CODE_REMOTE=true` — for a
-commit spanning many workspaces, running per-package `eslint` and `tsc --noEmit` there
+commit spanning many workspaces, running per-package `tsc --noEmit` there
 routinely exceeds this sandbox's command timeout, which hangs the
 commit rather than failing it cleanly. `commit-msg` (commitlint and the Change-Kind check) still
 runs regardless.
@@ -117,10 +117,10 @@ manually run the equivalent of what `lint-staged.config.js` would have run over 
 staged changes, and treat a failure the same way you would a failed hook — fix it, don't
 commit past it:
 
-- `eslint --fix` (or at minimum a clean `eslint`) for every touched package
-- `oxlint --type-aware` from the repo root over the touched TypeScript files (the lint
-  rules that need types, `.oxlintrc.json`; about fifteen seconds for the whole repo with
-  no paths)
+- `oxlint --type-aware` from the repo root over the touched files: every lint rule, the
+  type-aware ones included, each file under its workspace's `oxlint.config.ts`; about
+  twenty seconds for the whole repo with no paths. The kit's dist must be built
+  (`pnpm --filter @some-ui/eslint-kit build`), since every config loads its rules from it
 - `tsc --noEmit` (project-aware typecheck) for every touched package
 - `pnpm format` (Oxfmt, the whole repo in about a second; `pnpm format:write` fixes it)
 - `stylelint --allow-empty-input` over any touched `**/*.css` files
@@ -305,7 +305,7 @@ shows one card of several (a question, a scene, a page of a list) turns it by a 
 beside the visible control that does the same, and nothing else carries touch or pointer code:
 the pull down from a page's top (`apps/www/src/lib/pull-refresh`) is the other gesture, and it
 reads the pager's one direction lock. A pinch to zoom (`apps/www/src/lib/pinch-zoom`, C1673) is
-the third, and turning Clock's time face (`apps/www/src/lib/dial-turn`, C2134) the fourth, each on a
+the third, and turning Clock's dial, its time face and its rings of modes (`apps/www/src/lib/dial-turn`, C2134, C2207), the fourth, each on a
 surface that claims the pointer. A surface that claims the pointer for itself (a
 drag-and-drop list, a zoomable video) carries `data-claims-pointer`. `pnpm check:gestures`
 (`scripts/check-gestures.ts`, rule in `packages/eslint/src/gestures.ts`; also in root `pnpm lint`)
@@ -368,9 +368,8 @@ trees named `__tests__/` or `tests/` (`packages/eslint/tests`,
 This is enforced, not advisory: `pnpm check:test-layout` (`scripts/check-test-layout.ts`,
 rule in `packages/eslint/src/test-layout.ts`) fails the PR workflow and root `pnpm lint`
 (#772, #1475). Colocating a second test beside the file you're editing is the easy path,
-and it fails that check. The check is deliberately not an ESLint rule: `eslint --cache`
-re-uses a file's result until the file itself changes, so a sibling-dependent verdict
-goes stale. When moving tests, prefer the package's path alias over `../`, which most
+and it fails that check. The check is deliberately not a lint rule: a lint rule reads one
+file at a time, so a verdict that depends on a file's siblings is out of its reach. When moving tests, prefer the package's path alias over `../`, which most
 workspaces ban. Watch any test that derives a directory from `import.meta.url` to scan it:
 it now sits one level deeper and can pass having scanned nothing.
 
@@ -650,9 +649,9 @@ invariant kept only what a person has to judge:
 
 > **L3: An exemption names what ends the resource.**
 >
-> - _Claim:_ every `eslint-disable` of `require-named-lifetime` or `require-scoped-lifetime`
->   has a line starting `Lifetime:` in the unbroken `//` comment block directly above it,
->   saying what ends the resource.
+> - _Claim:_ every `oxlint-disable` (or `eslint-disable`, which Oxlint also honours) of
+>   `require-named-lifetime` or `require-scoped-lifetime` has a line starting `Lifetime:` in
+>   the unbroken `//` comment block directly above it, saying what ends the resource.
 > - _Falsified by_ a hunk that writes or rewords a `Lifetime:` line so it no longer names
 >   what ends the resource, or that changes what ends an exempted resource without
 >   updating that line; or a hunk that turns `require-lifetime-comment` off or narrows it.
@@ -850,11 +849,11 @@ one session, or is a single incident with a silent failure mode and a near-free 
 never "sounds like good practice."
 
 - **A fresh clone has no prebuilt `dist/` — `pnpm install` alone isn't enough.** Through
-  turbo this is handled: `typecheck`, `lint:js` and `lint:typed` declare `dependsOn: ["^build"]` (and
-  `lint:js` also `@some-ui/eslint-kit#build`, which most `eslint.config.js` files import without
+  turbo this is handled: `typecheck` and `lint:js` declare `dependsOn: ["^build"]` (and
+  `lint:js` also `@some-ui/eslint-kit#build`, which most `oxlint.config.ts` files import without
   declaring it), so `npx turbo run typecheck --filter=<pkg>` builds what it needs first
   (#1454). Anything run _outside_ turbo — `pnpm --filter <pkg> exec tsc --noEmit`, `vitest`,
-  an extension's e2e — still needs the dependencies built: `npx turbo run build
+  `oxlint` from the root, an extension's e2e — still needs the dependencies built: `npx turbo run build
   --filter="www^..." --continue` (the `--continue` matters: without it, one unrelated package's
   build failure aborts the whole graph, and `tsc --noEmit` then reports a wall of `Cannot find
   module '@some-ui/...'` errors that look real but just mean "never built"). Scope

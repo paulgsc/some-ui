@@ -140,19 +140,16 @@ catalog:
   get-tsconfig: 4.14.3
   # The Go compiler: every `tsc` here, typecheck and declaration emit. 7.0 has
   # no stable compiler API, so no code here imports `typescript` (the readers
-  # above parse with oxc). typescript-eslint still needs 6.0's API (its peer
-  # is <6.1); packages/eslint gives it `@typescript/typescript6` under the
-  # `typescript` name, Microsoft's advice for such tools, until phase 4 of
-  # #3854 retires ESLint.
+  # above parse with oxc).
   typescript: 7.0.2
-catalogs:
-  # TypeScript 6.0's API under the `typescript` name, Microsoft's advice for a
-  # tool that still imports it. Only packages/eslint takes it, so that
-  # typescript-eslint's peer resolves here while every `tsc` is the main
-  # catalog's 7.x; the alias's bin is `tsc6`, so it shadows no `tsc`. Goes
-  # when phase 4 of #3854 retires ESLint (C2166).
-  typescript6:
-    typescript: npm:@typescript/typescript6@6.0.2
+packageExtensions:
+  # The one ESLint plugin the kit runs, as an Oxlint JS plugin (C2190), names
+  # `eslint` as a peer; its code never imports it. Optional, so pnpm does
+  # not install ESLint to satisfy it.
+  eslint-plugin-react-you-might-not-need-an-effect:
+    peerDependenciesMeta:
+      eslint:
+        optional: true
 # `pnpm add` writes exact versions. pnpm 12 ignores this in .npmrc.
 saveExact: true
 allowBuilds:

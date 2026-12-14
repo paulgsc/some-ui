@@ -61,6 +61,18 @@ kept 4.4). The agent picks spans, not whole takes.
 - **Most notes are left out, and that is the editing.** The record lists each take it leaves
   out with why (`conversation.ts`, the editorial selection).
 
+## Before the script
+
+The source pack is what the agent gathers to write the script from: the owner's own messages
+about the story, quoted, with what was decided and built between them. It starts where the
+story starts. The owner, on the Clock essay's first cut (2026-12-12): "it seems to be starting
+in the middle, not starting from the beginning". That pack began at the message that asked for
+the essay, and the epic's paraphrase of the origin left out the owner's own framing (a day as
+24 slots, a week that repeats). So before the script is written, the pack names the owner's
+first message about the story, with its date, and quotes the owner from there. A paraphrase,
+such as an epic's "Why" or a call's summary, points to the owner's message, which the pack
+quotes.
+
 ## Structure
 
 - **Everything is introduced before it is used** (the owner, 2026-12-12, reviewing the
@@ -88,7 +100,7 @@ kept 4.4). The agent picks spans, not whole takes.
 - **The essay opens on the moderator's one-turn frame and the first chapter above,** and
   **closes on a verdict:** the moderator asks for it, the agent gives it with what to do, and
   the moderator closes in one line.
-- **Fit the policy:** at most 40 turns and 20 minutes (`turnsMost`, `mostMs`). Trimming means
+- **Fit the policy:** at most 80 turns and 30 minutes (`turnsMost`, `mostMs`). Trimming means
   fewer owner spans, not shorter answers, and never an introduction a later turn relies on.
 
 ## What is on screen

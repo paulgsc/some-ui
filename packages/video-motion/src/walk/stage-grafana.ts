@@ -24,6 +24,7 @@
  */
 
 import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import type { Page, Request } from "playwright-core"
 import { chromium } from "playwright-core"
 
@@ -482,6 +483,15 @@ export async function openGrafanaStage(
           )
         }
         await writeFile(path, png)
+      },
+      record: async (out): Promise<() => Promise<void>> => {
+        const { width, height } = page.viewportSize() ?? spec.viewport
+        await page.screencast.start({
+          path: join(out, "screen.webm"),
+          size: { width, height },
+          fps: 24,
+        })
+        return () => page.screencast.stop()
       },
       problems: (): ReadonlyArray<string> => problems,
       close: () => browser.close(),

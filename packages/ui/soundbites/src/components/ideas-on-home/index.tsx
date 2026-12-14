@@ -758,7 +758,7 @@ export const IdeasOnHome = ({
   pair,
   refresh,
 }: IdeasOnHomeProps): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime, and what it runs on, are taken once per mount, as the idea screens' are */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime, and what it runs on, are taken once per mount, as the idea screens' are */
   const [runtime] = useState(() =>
     createIdeasOnHome({
       home,
@@ -770,7 +770,7 @@ export const IdeasOnHome = ({
   )
   const [redoTakes] = useState(() => redo?.takes)
   const [lists] = useState(initialLists)
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => runtime.attach(lists), [runtime, lists])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const { dispatch } = runtime

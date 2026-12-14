@@ -116,7 +116,7 @@ export const ExerciseCard: FC<ExerciseCardProps> = ({
   // plugin). It bails on this component because of the `hunk` conditional
   // object over the `ReadBlock` union below, unrelated to this memo, so the
   // bail has no runtime effect.
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
+  // oxlint-disable-next-line react/preserve-manual-memoization
   const blocks = useMemo(() => promptBlocksOf(step), [step])
   const hunk = diff && {
     path: diff.path,

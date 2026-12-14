@@ -139,7 +139,7 @@ test("P3: a plated card reads and opens in one click", async ({ fixture }) => {
   // fixture's `/watch` has no page to open.
   await page.evaluate(() => {
     // Lifetime: the test's page, which closes with its context.
-    // eslint-disable-next-line extension-charter/require-scoped-lifetime
+    // oxlint-disable-next-line extension-charter/require-scoped-lifetime
     document.addEventListener("click", (e) => {
       const link = e.target instanceof Element ? e.target.closest("a") : null
       document.body.dataset["opened"] = link?.getAttribute("href") ?? ""

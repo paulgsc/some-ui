@@ -118,8 +118,13 @@ final class HomeRoutes {
      * stopped waiting for it.
      */
     static Routed route(ConnectivityManager connectivity, Request request, long endsAt) {
+        return route(connectivity, request, endsAt, connectivity.getActiveNetwork());
+    }
+
+    /** As `route`, but leaving out only `skip`: null asks every local network (ClockOutbox, with no page to have tried one). */
+    static Routed route(ConnectivityManager connectivity, Request request, long endsAt, Network skip) {
         Routed routed = new Routed();
-        for (Network network : candidates(connectivity, connectivity.getActiveNetwork())) {
+        for (Network network : candidates(connectivity, skip)) {
             String kind = describe(connectivity, network);
             if (SystemClock.uptimeMillis() + 2L * request.timeoutMs > endsAt) {
                 routed.tried.add(kind + ": not asked, no time left");
@@ -177,6 +182,17 @@ final class HomeRoutes {
      */
     static Answer send(Network network, Request request, long endsAt) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) network.openConnection(new URL(request.url));
+        return exchange(connection, request, Math.max(0, endsAt - SystemClock.uptimeMillis()));
+    }
+
+    /**
+     * `request` over the opened, not yet connected `connection`, cut off
+     * `leftMs` from now (NA2). A body's output is set up before connecting:
+     * once connected, HttpURLConnection refuses it (IllegalStateException).
+     * Plain Java over the connection, so the JVM tests run it
+     * (HomeRoutesTest).
+     */
+    static Answer exchange(HttpURLConnection connection, Request request, long leftMs) throws IOException {
         // A read timeout bounds each stall, not the whole answer: this ends it.
         Timer watchdog = new Timer("home-route-deadline", true);
         watchdog.schedule(new TimerTask() {
@@ -184,7 +200,7 @@ final class HomeRoutes {
             public void run() {
                 connection.disconnect();
             }
-        }, Math.max(0, endsAt - SystemClock.uptimeMillis()));
+        }, leftMs);
         try {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(request.timeoutMs);
@@ -193,14 +209,17 @@ final class HomeRoutes {
             for (Map.Entry<String, String> header : request.headers.entrySet()) {
                 connection.setRequestProperty(header.getKey(), header.getValue());
             }
+            // A body goes with a PUT or a POST only: on a GET, output would make it a POST.
+            if (request.body != null) {
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(request.body.length);
+            }
             try {
                 connection.connect();
             } catch (IOException never) {
                 throw new NotConnected(never);
             }
             if (request.body != null) {
-                connection.setDoOutput(true);
-                connection.setFixedLengthStreamingMode(request.body.length);
                 try (OutputStream out = connection.getOutputStream()) {
                     out.write(request.body);
                 }

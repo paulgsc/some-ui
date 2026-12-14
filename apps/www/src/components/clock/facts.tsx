@@ -12,7 +12,7 @@
  * - **How Clock guesses**: each guess and its rule, how far off it has run
  *   lately, and a move Clock proposes when a bias has held for weeks, which
  *   the owner accepts or declines (CLK11). Accepted, it is the guess from
- *   then on; either answer is kept (`keepTune`).
+ *   then on; either answer is kept (`keepAnswerTo`).
  *
  * It reads a snapshot (`useClockKnown`) and keeps through `lib/clock/keeping`.
  * What was kept, or why not, is a Notice over the screen.
@@ -30,32 +30,40 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@some-ui/shared"
+import { Minus, Plus } from "lucide-react"
 
 import type { EventDraft } from "@/lib/clock/facts"
 import { effectsOf, eventsAhead, gamesAhead, shiftsOf } from "@/lib/clock/facts"
 import type { Kept } from "@/lib/clock/keeping"
 import {
+  keepAnswerTo,
   keepEvent,
   keepRemoval,
   keepRestore,
   keepShift,
-  keepTune,
 } from "@/lib/clock/keeping"
+import type { Task } from "@/lib/clock/modes"
+import { TASKS } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
-import type { Proposal } from "@/lib/clock/propose"
+import type { TuneProposal } from "@/lib/clock/propose"
 import { learned } from "@/lib/clock/propose"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
-import { dateOf, hm } from "@/lib/clock/time"
+import { leftUndone, remindOf } from "@/lib/clock/remind"
+import { dateOf, timeOf } from "@/lib/clock/time"
 import { TUNED } from "@/lib/clock/tune"
 import type {
   ClockEvent,
   Day,
   Facts,
   Minute,
+  PlanAnswer,
+  RemindProposal,
   Shift,
+  SplitProposal,
   Tune,
 } from "@/lib/clock/types"
-import { DAY, dayOf } from "@/lib/clock/types"
+import { DAY, dayOf, STEP } from "@/lib/clock/types"
+import { splitOf } from "@/lib/clock/usual"
 import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -92,8 +100,8 @@ const sayKept = (kept: Kept, line: string, undo?: ClockEvent): Said =>
 /** A shift's times, each saying so when it falls the day before or after. */
 const shiftTimes = (shift: Shift, day: Day): string =>
   W.facts.shift(
-    W.time(hm(shift.from), shift.from < day * DAY),
-    W.time(hm(shift.until), false, shift.until >= (day + 1) * DAY)
+    W.time(timeOf(shift.from), shift.from < day * DAY),
+    W.time(timeOf(shift.until), false, shift.until >= (day + 1) * DAY)
   )
 
 const nameOf = (e: ClockEvent): string =>
@@ -180,7 +188,7 @@ const ShiftBody = ({
       </div>
       {span.until <= span.from && (
         <p className="text-muted-foreground text-sm">
-          {W.eventSheet.effect({ k: "empty" }, hm)}
+          {W.eventSheet.effect({ k: "empty" }, timeOf)}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -328,7 +336,7 @@ const EventBody = ({
         aria-live="polite"
       >
         {effects.map((e) => (
-          <li key={e.k}>{W.eventSheet.effect(e, hm)}</li>
+          <li key={e.k}>{W.eventSheet.effect(e, timeOf)}</li>
         ))}
       </ul>
       <div className="flex gap-2">
@@ -348,17 +356,106 @@ const Asked = ({
   proposal,
   onAnswer,
 }: {
-  proposal: Proposal
+  proposal: TuneProposal
   onAnswer: (decision: Tune["decision"]) => void
 }): JSX.Element => (
   <div className="bg-muted space-y-2 rounded-xl p-3">
-    <p className="text-sm">{W.facts.proposal(proposal, hm)}</p>
+    <p className="text-sm">{W.facts.proposal(proposal, timeOf)}</p>
     <div className="flex gap-2">
       <Button
         className="h-11 min-w-0 flex-1"
         onClick={() => onAnswer("accepted")}
       >
         {W.facts.accept}
+      </Button>
+      <Button
+        variant="outline"
+        className="h-11"
+        onClick={() => onAnswer("declined")}
+      >
+        {W.facts.notNow}
+      </Button>
+    </div>
+  </div>
+)
+
+/**
+ * A split Clock proposes (C2203), the owner naming the number: prefilled
+ * with the usual on those days, moved five minutes at a time.
+ */
+const SplitAsked = ({
+  proposal,
+  initialMinutes,
+  onAnswer,
+}: {
+  proposal: SplitProposal
+  initialMinutes: number
+  onAnswer: (minutes: number, decision: PlanAnswer["decision"]) => void
+}): JSX.Element => {
+  const [minutes, setMinutes] = useState(initialMinutes)
+  const by = (step: number): void =>
+    setMinutes(Math.min(DAY, Math.max(STEP, minutes + step)))
+  return (
+    <div className="bg-muted space-y-2 rounded-xl p-3">
+      <p className="text-sm">{W.facts.split(proposal, minutes)}</p>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11 shrink-0"
+          aria-label={W.facts.less}
+          onClick={() => by(-STEP)}
+        >
+          <Minus aria-hidden className="size-4" />
+        </Button>
+        <span className="min-w-0 flex-1 text-center font-semibold tabular-nums">
+          {W.length(minutes)}
+        </span>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11 shrink-0"
+          aria-label={W.facts.more}
+          onClick={() => by(STEP)}
+        >
+          <Plus aria-hidden className="size-4" />
+        </Button>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          className="h-11 min-w-0 flex-1"
+          onClick={() => onAnswer(minutes, "accepted")}
+        >
+          {W.facts.makeCase}
+        </Button>
+        <Button
+          variant="outline"
+          className="h-11"
+          onClick={() => onAnswer(minutes, "declined")}
+        >
+          {W.facts.notNow}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** A step Clock proposes to point out (C2205), with Point it out and Not now. */
+const RemindAsked = ({
+  proposal,
+  onAnswer,
+}: {
+  proposal: RemindProposal
+  onAnswer: (decision: PlanAnswer["decision"]) => void
+}): JSX.Element => (
+  <div className="bg-muted space-y-2 rounded-xl p-3">
+    <p className="text-sm">{W.facts.remind(proposal)}</p>
+    <div className="flex gap-2">
+      <Button
+        className="h-11 min-w-0 flex-1"
+        onClick={() => onAnswer("accepted")}
+      >
+        {W.facts.pointOut}
       </Button>
       <Button
         variant="outline"
@@ -386,6 +483,69 @@ export const ClockFacts = (): JSX.Element => {
     () => learned(known, policy, today),
     [known, policy, today]
   )
+  // `splitOf` reads the runs over before today, so a split holds all day.
+  const splits = useMemo(() => {
+    const world = {
+      facts: known.facts,
+      happened: known.happened,
+      policy,
+      now,
+    }
+    return TASKS.flatMap((task) => {
+      const split = splitOf(task, world, known.answers)
+      return split === null ? [] : [split]
+    })
+  }, [known, policy, now])
+  // Read from the runs before today, as splits are: a reminder holds all day.
+  const reminds = useMemo(() => {
+    const world = {
+      facts: known.facts,
+      happened: known.happened,
+      policy,
+      now,
+    }
+    return TASKS.flatMap((task) => {
+      const remind = remindOf(task, world, known.answers)
+      return remind === null ? [] : [remind]
+    })
+  }, [known, policy, now])
+  /** Stops pointing out a step: the owner's later answer, declined, with what Clock counts now. */
+  const stopRemind = (task: Task): void => {
+    const counted = leftUndone(task, {
+      facts: known.facts,
+      happened: known.happened,
+      policy,
+      now,
+    }) ?? { of: "remind" as const, task, missed: 0, ofRuns: 0 }
+    setSaid(
+      sayKept(keepAnswerTo(counted, "declined"), W.facts.remindStopped(task))
+    )
+  }
+  const answerRemind = (
+    p: RemindProposal,
+    decision: PlanAnswer["decision"]
+  ): void =>
+    setSaid(
+      sayKept(
+        keepAnswerTo(p, decision),
+        decision === "accepted"
+          ? W.facts.remindAccepted(p)
+          : W.facts.remindDeclined(p, policy.usual.days / 7)
+      )
+    )
+  const answerSplit = (
+    p: SplitProposal,
+    minutes: number,
+    decision: PlanAnswer["decision"]
+  ): void =>
+    setSaid(
+      sayKept(
+        keepAnswerTo({ ...p, minutes }, decision),
+        decision === "accepted"
+          ? W.facts.splitAccepted(p, minutes)
+          : W.facts.splitDeclined(p, policy.usual.days / 7)
+      )
+    )
   const [open, setOpen] = useState<Open>(null)
   const [said, setSaid] = useState<Said | null>(null)
   const close = (): void => setOpen(null)
@@ -397,13 +557,13 @@ export const ClockFacts = (): JSX.Element => {
     setSaid(sayKept(keepRemoval(event), W.facts.removed(nameOf(event)), event))
   const restore = (event: ClockEvent): void =>
     setSaid(sayKept(keepRestore(event), W.facts.restored(nameOf(event))))
-  const answer = (p: Proposal, decision: Tune["decision"]): void =>
+  const answer = (p: TuneProposal, decision: Tune["decision"]): void =>
     setSaid(
       sayKept(
-        keepTune(p, decision),
+        keepAnswerTo(p, decision),
         decision === "accepted"
-          ? W.facts.accepted(p, hm)
-          : W.facts.declined(p, hm)
+          ? W.facts.accepted(p, timeOf)
+          : W.facts.declined(p, timeOf)
       )
     )
 
@@ -472,7 +632,7 @@ export const ClockFacts = (): JSX.Element => {
               {W.facts.game(
                 g.label,
                 whenOf(dayOf(g.kickoff), today),
-                hm(g.kickoff)
+                timeOf(g.kickoff)
               )}
             </li>
           ))}
@@ -496,8 +656,8 @@ export const ClockFacts = (): JSX.Element => {
                   {W.facts.event(
                     W.eventSheet[e.kind],
                     whenOf(dayOf(e.from), today),
-                    hm(e.from),
-                    hm(e.until)
+                    timeOf(e.from),
+                    timeOf(e.until)
                   )}
                 </span>
               </span>
@@ -522,7 +682,7 @@ export const ClockFacts = (): JSX.Element => {
       <Section title={W.facts.guesses}>
         <p className="text-muted-foreground text-sm">{W.facts.guessesAbout}</p>
         <ul className="space-y-2">
-          {W.facts.guess(policy, hm).map((g) => {
+          {W.facts.guess(policy, timeOf).map((g) => {
             const why = W.facts.unlearned[g.predictor]
             return (
               <li key={g.name} className="space-y-1 text-sm">
@@ -561,6 +721,60 @@ export const ClockFacts = (): JSX.Element => {
             )
           })}
         </ul>
+      </Section>
+      <Section title={W.facts.cases}>
+        <p className="text-muted-foreground text-sm">{W.facts.casesAbout}</p>
+        {policy.cases.length === 0 && splits.length === 0 && (
+          <p className="text-sm">{W.facts.noCases}</p>
+        )}
+        {policy.cases.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {policy.cases.map((c) => (
+              <li key={`${c.task} ${c.context} ${c.as}`}>{W.facts.case(c)}</li>
+            ))}
+          </ul>
+        )}
+        {splits.map((p) => (
+          <SplitAsked
+            key={`${p.task} ${p.context}`}
+            proposal={p}
+            initialMinutes={p.minutes}
+            onAnswer={(minutes, decision) => answerSplit(p, minutes, decision)}
+          />
+        ))}
+      </Section>
+      <Section title={W.facts.reminders}>
+        <p className="text-muted-foreground text-sm">
+          {W.facts.remindersAbout}
+        </p>
+        {policy.reminders.length === 0 && reminds.length === 0 && (
+          <p className="text-sm">{W.facts.noReminders}</p>
+        )}
+        {policy.reminders.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {policy.reminders.map((task) => (
+              <li key={task} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1">{W.facts.reminder(task)}</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-11 shrink-0"
+                  aria-label={W.facts.stopPointing(task)}
+                  onClick={() => stopRemind(task)}
+                >
+                  {W.facts.stop}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {reminds.map((p) => (
+          <RemindAsked
+            key={p.task}
+            proposal={p}
+            onAnswer={(decision) => answerRemind(p, decision)}
+          />
+        ))}
       </Section>
       <Sheet
         open={open !== null}

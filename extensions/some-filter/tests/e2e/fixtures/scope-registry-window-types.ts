@@ -9,7 +9,7 @@ import type * as CustodyPrimitiveModule from "@filter/adapter/custody-primitive"
 import type * as ScopeRegistryModule from "@filter/adapter/scope-registry"
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging into the global Window requires `interface`; `type` cannot merge.
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging into the global Window requires `interface`; `type` cannot merge.
   interface Window {
     ScopeRegistryModule: typeof ScopeRegistryModule
     CustodyPrimitiveModule: typeof CustodyPrimitiveModule

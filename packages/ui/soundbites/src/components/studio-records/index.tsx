@@ -29,7 +29,7 @@ export const StudioRecords = ({
   ports,
   openInMyData,
 }: StudioRecordsProps): JSX.Element => {
-  /* eslint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are */
+  /* oxlint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are */
   const [records] = useState(() => createStudioRecords(ports))
   useEffect(() => records.attach(), [records])
   const state = useSyncExternalStore(records.subscribe, records.getSnapshot)

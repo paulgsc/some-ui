@@ -32,6 +32,7 @@ import {
 import { z } from "zod"
 
 import type { JobEvent, JobsState } from "./model"
+import type { NoticeState } from "./notice"
 import { NO_NOTICE } from "./notice"
 
 export const STORAGE_KEY = "some-ui:jobs"
@@ -222,6 +223,13 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
   z.object({ ...Stamp, type: z.literal("arrived"), shareId: z.string() }),
 ])
 
+/** One kind of notice (`./notice`). */
+const NoticeOfKind = z.object({
+  wanted: z.boolean(),
+  filed: z.string().nullable(),
+  unoffered: z.boolean(),
+})
+
 const StoredSchema = z.object({
   v: z.literal(VERSION),
   digests: z.array(DigestSchema),
@@ -277,13 +285,28 @@ const StoredSchema = z.object({
                 return read.success ? [read.data] : []
               })
         ),
-      // A record kept before the phone could be told of a run has none.
+      // A record kept before the phone could be told of a run has none, and
+      // one kept before the kinds of notice holds the run's alone.
       notice: z
-        .object({
-          wanted: z.boolean(),
-          token: z.string().nullable(),
-          filed: z.string().nullable(),
-        })
+        .union([
+          z.object({
+            token: z.string().nullable(),
+            kinds: z.object({ run: NoticeOfKind, reply: NoticeOfKind }),
+          }),
+          z
+            .object({
+              wanted: z.boolean(),
+              token: z.string().nullable(),
+              filed: z.string().nullable(),
+            })
+            .transform(({ wanted, token, filed }): NoticeState => ({
+              token,
+              kinds: {
+                ...NO_NOTICE.kinds,
+                run: { wanted, filed, unoffered: false },
+              },
+            })),
+        ])
         .default(NO_NOTICE),
       // A record kept before briefs came home reads them from the first.
       briefsAfter: z.string().nullable().default(null),

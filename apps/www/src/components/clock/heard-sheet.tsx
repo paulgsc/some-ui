@@ -26,7 +26,7 @@ import type { Draft, Offer } from "@/lib/clock/heard-day"
 import { notReady, readyOf } from "@/lib/clock/heard-day"
 import { markKept } from "@/lib/clock/heard-kept"
 import { keepHeard } from "@/lib/clock/keeping"
-import { hm } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import type { Day, Minute } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -40,7 +40,8 @@ type Row = { readonly offer: Offer; readonly ticked: boolean }
 
 /** What a line says, its missing pieces said as such. */
 function lineOf(draft: Draft): string {
-  const at = (m: Minute | null): string | null => (m === null ? null : hm(m))
+  const at = (m: Minute | null): string | null =>
+    m === null ? null : timeOf(m)
   switch (draft.k) {
     case "span": {
       return S.span(W.kind(draft.kind), at(draft.from), at(draft.until))
@@ -55,7 +56,7 @@ function lineOf(draft: Draft): string {
         : S.minutes(what, draft.minutes)
     }
     case "shift": {
-      return S.shift(hm(draft.span.from), hm(draft.span.until))
+      return S.shift(timeOf(draft.span.from), timeOf(draft.span.until))
     }
     case "now": {
       const what =
@@ -64,7 +65,7 @@ function lineOf(draft: Draft): string {
             ? W.kind("practice")
             : W.practice(draft.practice)
           : W.kind(draft.kind)
-      return S.now(what, hm(draft.from))
+      return S.now(what, timeOf(draft.from))
     }
     default: {
       return assertNever(draft)

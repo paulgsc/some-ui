@@ -46,7 +46,7 @@ vi.mock(
     "useTransferPreview" | "useCopyDeviceSessions"
   > => ({
     useTransferPreview: () =>
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the one field the screen reads of a query result.
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- the one field the screen reads of a query result.
       ({ data: preview }) as ReturnType<typeof TenantModule.useTransferPreview>,
     useCopyDeviceSessions:
       () =>

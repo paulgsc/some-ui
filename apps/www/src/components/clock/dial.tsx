@@ -1,0 +1,425 @@
+/**
+ * What are you doing? (#3845): the dial, in place of the Now face's ring
+ * (C2209), never in a sheet over it. Dial
+ * the place and drill (the hub) down to the task, and a tap on its glyph
+ * keeps it from now (C2208). Or take it through the hub or straight from the
+ * ribbon to its time face, turn it back to when it started, and slide to
+ * keep. The usual window is open, still going until the next one kept; a
+ * window already past is pinned at both ends (the bubble). Keep this? names
+ * what a window from the time face covers before it is kept. The layout holds still (HS1): the
+ * slide's row, the face, the legend and the ribbon keep their heights at
+ * every step, and what was kept is said in a Notice.
+ *
+ * It reads a snapshot (the records, now) and dispatches to the dial's pure
+ * `step`; the one record it writes is the task kept.
+ */
+import type { JSX } from "react"
+import { useMemo, useReducer, useState } from "react"
+import { assertNever, cn } from "@some-ui/core-utils"
+import { Button, usePager } from "@some-ui/shared"
+import type { SessionThemeId } from "@some-ui/styles/theme"
+import { MapPinned } from "lucide-react"
+
+import { modeRecord } from "@/lib/clock/day"
+import type { Window } from "@/lib/clock/dial"
+import {
+  AT_PLACES,
+  defaultStart,
+  earliest,
+  keptSpan,
+  offers,
+  step,
+} from "@/lib/clock/dial"
+import type { Kept } from "@/lib/clock/dial-kept"
+import { keptSince, lastEnd } from "@/lib/clock/dial-kept"
+import type { Known } from "@/lib/clock/fold"
+import { keepStepMarks } from "@/lib/clock/keeping"
+import type { Mode, Task } from "@/lib/clock/modes"
+import { around, isTask, routineOf } from "@/lib/clock/modes"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import { clockRecords, keepClockRecord } from "@/lib/clock/records"
+import { ribbonOrder } from "@/lib/clock/ribbon"
+import { placeAt, sensedNow } from "@/lib/clock/sensed-places"
+import { allSensed, elsewhere } from "@/lib/clock/sensors"
+import { stampNow } from "@/lib/clock/stamp"
+import { timeOf } from "@/lib/clock/time"
+import type { Minute } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+
+import { dialledAs, RingFace, TimeFace, whatOf } from "./dial-face"
+import { ModeGlyph } from "./glyphs"
+import type { Keeping } from "./keep-sheet"
+import { KeepSheet } from "./keep-sheet"
+import { useSensings } from "./use-sensings"
+
+const W = CLOCK_WORDS.dial
+
+/** What the legend's subtitle says of a window. */
+function windowLine(w: Window): string {
+  switch (w.case) {
+    case "open": {
+      return `${W.startAt(timeOf(w.hand))} · ${W.stillGoing}`
+    }
+    case "pinned": {
+      return `${W.startAt(timeOf(w.start))} · ${W.endAt(timeOf(w.hand))}`
+    }
+    case "closed": {
+      return `${W.startAt(timeOf(w.start))} · ${W.endAt(timeOf(w.end))}`
+    }
+    default: {
+      return assertNever(w)
+    }
+  }
+}
+
+/** Slide to keep: a deck of two, "not kept yet" and "kept", turned by the pager (C2135). */
+const SlideToKeep = ({ onSlid }: { onSlid: () => void }): JSX.Element => {
+  const { attach, offset } = usePager({
+    canPrev: true,
+    canNext: false,
+    onPage: (to) => {
+      if (to === "prev") onSlid()
+    },
+  })
+  return (
+    <div
+      ref={attach}
+      className="bg-muted relative flex h-12 items-center overflow-hidden rounded-full"
+    >
+      <span
+        aria-hidden
+        className="bg-primary absolute left-1 size-10 rounded-full"
+        style={{ transform: `translateX(${String(Math.max(0, offset))}px)` }}
+      />
+      <button
+        type="button"
+        onClick={onSlid}
+        className="text-muted-foreground w-full text-center text-sm"
+      >
+        {W.slide} ›
+      </button>
+    </div>
+  )
+}
+
+/** The card a tap on a kept stretch opens: what it was, when, and whose record it is. */
+const KeptCard = ({
+  kept,
+  onClose,
+}: {
+  kept: Kept
+  onClose: () => void
+}): JSX.Element => {
+  const as = dialledAs(kept)
+  const what = whatOf(kept)
+  const open = kept.held.src === "said" && kept.held.checkIn.until === undefined
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      className="bg-popover absolute inset-x-4 bottom-0 flex items-center gap-3 rounded-2xl border p-3 text-left shadow-md"
+    >
+      {as !== null && <ModeGlyph mode={as} placed className="size-8" />}
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium">
+          {what} ·{" "}
+          {open
+            ? `${W.stillGoing}, ${timeOf(kept.from)}`
+            : `${timeOf(kept.from)}–${timeOf(kept.until)}`}
+        </span>
+        <span className="text-muted-foreground text-xs">
+          {as !== null && `${W.above(as)} · `}
+          {kept.held.src === "practice"
+            ? W.card.app
+            : as === null
+              ? W.card.said
+              : W.card.dialled}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+export const Dial = ({
+  night,
+  now,
+  known,
+  policy,
+  onKept,
+  initialTask,
+  run,
+}: {
+  /**
+   * The routine run under way, if one is (C2187, C2188): a step of it opened
+   * here may be marked done with no time, or skipped; and keeping a task
+   * outside the routine finishes it, its steps left undone marked skipped.
+   */
+  run?: {
+    readonly routine: Mode
+    readonly start: Minute
+    readonly undone: ReadonlyArray<Task>
+    /** The steps a mark may be kept for: those ahead, and those marked already. */
+    readonly markable: ReadonlyArray<Task>
+    /** When the step under way began: only a task kept from then on, still going, leaves it. */
+    readonly since: Minute
+  }
+  /** A task to open on, at its time face: a routine step ticked on the Now face. */
+  initialTask?: Task
+  /** The session theme Keep this? is drawn in: the person's theme's night, as the face is. */
+  night: SessionThemeId
+  now: Minute
+  known: Known
+  policy: ClockPolicy
+  /** What the Now face says once a task is kept, or why it was not. */
+  onKept: (said: string) => void
+}): JSX.Element => {
+  const kept = useMemo(
+    () =>
+      keptSince(
+        { facts: known.facts, happened: known.happened, policy, now },
+        earliest(now)
+      ),
+    [known, policy, now]
+  )
+  const start = defaultStart(lastEnd(kept), now)
+  const sensings = useSensings()
+  const placeNow = placeAt(sensings, now)
+  // The dial is keyed by each opening, so `initialTask` is read once, at its open.
+  const [dial, dispatch] = useReducer(step, initialTask, (task) =>
+    task === undefined
+      ? AT_PLACES
+      : step(AT_PLACES, { type: "task", task, defaultStart: start, placeNow })
+  )
+  const [card, setCard] = useState<Kept | null>(null)
+  const [bubble, setBubble] = useState(false)
+  const [keeping, setKeeping] = useState<Keeping | null>(null)
+  const sensed = allSensed(sensedNow(known.happened.sensed, sensings, now))
+  const ribbon = useMemo(
+    () => ribbonOrder(known.happened.checkIns, now),
+    [known, now]
+  )
+  const current = dial.at === "time" ? dial.task : ribbon[0]
+  const { attach: ribbonAttach } = usePager({
+    canPrev: true,
+    canNext: true,
+    onPage: (to) => {
+      const task = around(ribbon, current, to === "next" ? 1 : -1)
+      dispatch({ type: "task", task, defaultStart: start, placeNow })
+    },
+  })
+
+  const keep = (k: Keeping): string | null => {
+    const result = keepClockRecord(
+      modeRecord(k.task, k, clockRecords(), stampNow())
+    )
+    if (result !== "kept") return CLOCK_WORDS.notKept(result)
+    setKeeping(null)
+    const kept = W.kept(
+      W.mode(k.task),
+      timeOf(k.from),
+      k.until === undefined ? null : timeOf(k.until)
+    )
+    // Leaving the routine finishes it (C2188): what is left undone is skipped.
+    if (
+      run !== undefined &&
+      routineOf(k.task) !== run.routine &&
+      k.until === undefined &&
+      k.from >= run.since
+    ) {
+      const finished = keepStepMarks(
+        run.undone.map((task) => ({ task, mark: "skipped" as const })),
+        run.start
+      )
+      onKept(
+        finished === "kept"
+          ? `${kept} · ${CLOCK_WORDS.now.finished(W.mode(run.routine), run.undone.length)}`
+          : `${kept} · ${CLOCK_WORDS.notKept(finished)}`
+      )
+      return null
+    }
+    onKept(kept)
+    return null
+  }
+
+  /** Marks the step opened here with no time of its own (C2187). */
+  const markStep = (mark: "done" | "skipped"): void => {
+    if (run === undefined || dial.at !== "time") return
+    const result = keepStepMarks([{ task: dial.task, mark }], run.start)
+    onKept(
+      result === "kept"
+        ? CLOCK_WORDS.now.marked(W.mode(dial.task), mark)
+        : CLOCK_WORDS.notKept(result)
+    )
+  }
+
+  const pickTask = (task: Task): void => {
+    if (elsewhere(task, placeNow)) return
+    setCard(null)
+    setBubble(false)
+    dispatch({ type: "task", task, defaultStart: start, placeNow })
+  }
+
+  /**
+   * A task's glyph tapped on a ring (C2208): it is what is happening now,
+   * kept from this minute. An earlier start is said on its time face, through
+   * the hub or the ribbon. A task at a place other than the one sensed is only
+   * marked, as the hub refuses it, and so is the task already under way, which
+   * a tap must not start again; a refusal is said as a kept line is.
+   */
+  const pick = (mode: Mode): void => {
+    const last = kept.at(-1)
+    const running =
+      last?.held.src === "said" &&
+      last.held.checkIn.until === undefined &&
+      last.held.checkIn.mode === mode
+    if (!isTask(mode) || elsewhere(mode, placeNow) || running) {
+      dispatch({ type: "turn", mode })
+      return
+    }
+    const refused = keep({ task: mode, from: now })
+    if (refused !== null) onKept(refused)
+  }
+
+  const span = dial.at === "time" ? keptSpan(dial.window) : null
+  return (
+    <>
+      <section aria-label={W.title} className="flex flex-col gap-3">
+        <div className="h-12">
+          {dial.at === "time" && span !== null && (
+            <SlideToKeep
+              onSlid={() => setKeeping({ task: dial.task, ...span })}
+            />
+          )}
+        </div>
+        <div className="relative">
+          {dial.at === "ring" ? (
+            <RingFace
+              under={dial.under}
+              marked={dial.marked}
+              placeNow={placeNow}
+              onTurn={(mode) => dispatch({ type: "turn", mode })}
+              onPick={pick}
+              onHub={() =>
+                dispatch({ type: "hub", defaultStart: start, placeNow })
+              }
+            />
+          ) : (
+            <TimeFace
+              task={dial.task}
+              window={dial.window}
+              kept={kept}
+              now={now}
+              onTurn={(minutes) => {
+                setCard(null)
+                dispatch({ type: "drag", minutes, now })
+              }}
+              onSettle={() => dispatch({ type: "settle", now })}
+              onTapAt={(m) =>
+                setCard(kept.find((k) => m >= k.from && m < k.until) ?? null)
+              }
+              onHub={() => {
+                setCard(null)
+                dispatch({ type: "hub", defaultStart: start })
+              }}
+            />
+          )}
+          {dial.at === "time" && (
+            <div className="absolute right-0 bottom-0 flex flex-col items-end gap-2">
+              {bubble &&
+                run !== undefined &&
+                run.markable.includes(dial.task) &&
+                (["done", "skipped"] as const).map((mark) => (
+                  <Button
+                    key={mark}
+                    variant="secondary"
+                    className="h-11 shadow-md"
+                    onClick={() => markStep(mark)}
+                  >
+                    {mark === "done"
+                      ? CLOCK_WORDS.now.doneNoTime
+                      : CLOCK_WORDS.now.skipStep}
+                  </Button>
+                ))}
+              {bubble &&
+                offers(dial.window).map((o) => (
+                  <Button
+                    key={o}
+                    variant="secondary"
+                    className="h-11 shadow-md"
+                    onClick={() => {
+                      setBubble(false)
+                      dispatch(
+                        o === "clear"
+                          ? { type: "clear", defaultStart: start }
+                          : { type: o }
+                      )
+                    }}
+                  >
+                    {W[o]}
+                  </Button>
+                ))}
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={W.bubble}
+                aria-expanded={bubble}
+                className="size-12 rounded-full shadow-md"
+                onClick={() => setBubble(!bubble)}
+              >
+                <MapPinned aria-hidden className="size-5" />
+              </Button>
+            </div>
+          )}
+          {card !== null && (
+            <KeptCard kept={card} onClose={() => setCard(null)} />
+          )}
+        </div>
+        <div className="flex h-12 flex-col items-center justify-center text-center">
+          <span className="font-medium">
+            {W.mode(dial.at === "ring" ? dial.marked : dial.task)}
+          </span>
+          <span className="text-muted-foreground text-xs">
+            {dial.at === "ring"
+              ? placeNow !== null && elsewhere(dial.marked, placeNow)
+                ? W.sensedHere(placeNow)
+                : W.above(dial.marked) || W.places
+              : windowLine(dial.window)}
+          </span>
+        </div>
+        <div
+          ref={ribbonAttach}
+          aria-label={W.ribbon}
+          className="flex h-16 items-center justify-center gap-2 overflow-hidden"
+        >
+          {[-2, -1, 0, 1, 2].map((d) => {
+            const task = around(ribbon, current, d)
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => pickTask(task)}
+                aria-disabled={elsewhere(task, placeNow)}
+                className={cn(
+                  "flex size-12 shrink-0 items-center justify-center rounded-full",
+                  d === 0 && dial.at === "time" && "bg-accent",
+                  elsewhere(task, placeNow) && "opacity-30"
+                )}
+              >
+                <ModeGlyph mode={task} className="size-7" />
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      <KeepSheet
+        night={night}
+        sensed={sensed}
+        initial={keeping}
+        kept={kept}
+        now={now}
+        onCancel={() => setKeeping(null)}
+        onKeep={keep}
+      />
+    </>
+  )
+}

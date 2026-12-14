@@ -18,20 +18,20 @@
   ],
   "scripts": {
     "build": "tsc --outDir dist/esm && tsc-alias -p tsconfig.tsc-alias.json",
-    "clean": "rm -rf .turbo node_modules .eslintcache && pnpm clean:build",
+    "clean": "rm -rf .turbo node_modules && pnpm clean:build",
     "clean:build": "rm -rf ./dist ./tsconfig.tsbuildinfo",
     "knip": "knip --directory \"$(git rev-parse --show-toplevel)\" --workspace \"$(git rev-parse --show-prefix | sed 's:/*$::')\"",
-    "lint": "pnpm lint:js && pnpm lint:typed && pnpm typecheck",
-    "lint:js": "eslint \"**/*.{js,mjs,ts,tsx}\" --cache",
-    "lint:typed": "oxlint --type-aware -c ../../.oxlintrc.json",
+    "lint": "pnpm lint:js && pnpm typecheck",
+    "lint:js": "oxlint --type-aware",
     "typecheck": "tsc --noEmit",
     "test": "vitest"
   },
   "dependencies": {
+    "@some-ui/eslint-kit": "workspace:*",
     "@vitejs/plugin-react": "^6.3.1",
     "get-tsconfig": "catalog:",
     "oxc-parser": "catalog:",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -41,7 +41,7 @@
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "exports": {
     ".": {
@@ -77,10 +77,6 @@
     "./vitest/source-graph": {
       "types": "./dist/esm/src/vitest/source-graph.d.ts",
       "import": "./dist/esm/src/vitest/source-graph.js"
-    },
-    "./vitest/syntax": {
-      "types": "./dist/esm/src/vitest/syntax.d.ts",
-      "import": "./dist/esm/src/vitest/syntax.js"
     },
     "./bundle-paths": {
       "types": "./dist/esm/src/bundle-paths/index.d.ts",

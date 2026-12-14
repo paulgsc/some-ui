@@ -79,7 +79,7 @@ const workspaces: Array<WorkspaceFacts> = tracked
   .filter((path) => WORKSPACE.test(path))
   .map((path) => {
     const dir = dirname(path)
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a package.json's shape, read for four fields
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- a package.json's shape, read for four fields
     const manifest = JSON.parse(
       readFileSync(join(root, path), "utf8")
     ) as Manifest
@@ -132,7 +132,7 @@ const reports = assessVestiges(workspaces, commits, today).filter(
 )
 
 if (git("rev-parse", "--is-shallow-repository").trim() === "true") {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.warn(
     "[vestiges] shallow clone: own-change dates are clipped; run `git fetch --unshallow` first"
   )
@@ -143,12 +143,12 @@ for (const r of reports) {
       ? "never"
       : `${r.daysSinceOwnChange}d${r.sweepOnly ? " (sweeps only)" : ""}`
   const flags = [r.reached ? "" : "unreached", ...r.drift].filter(Boolean)
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(
     `${String(r.score).padStart(2)}  ${r.dir.padEnd(38)} own change ${age.padEnd(18)} ${String(r.dependents).padStart(2)} dependents  ${flags.join(", ")}`
   )
 }
-// eslint-disable-next-line no-console
+// oxlint-disable-next-line no-console
 console.log(
   `[vestiges] ${reports.filter((r) => r.candidate).length} candidate(s)${all ? ` of ${reports.length} workspaces listed` : ""}. Higher is likelier dead; see CLAUDE.md "Vestiges".`
 )
@@ -161,7 +161,7 @@ console.log(
 const usageAt = process.argv.indexOf("--usage")
 const usageFile = usageAt === -1 ? undefined : process.argv[usageAt + 1]
 if (usageFile === undefined) {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(
     "[vestiges] usage candidates: none read; pass --usage <a walkthrough's friction.json> to list the modules nobody opens."
   )
@@ -176,7 +176,7 @@ if (usageFile === undefined) {
     )
   const { modules } = read
   const silent = silentModules(modules)
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   for (const s of silent)
     console.log(
       `silent  ${s.pipeline.padEnd(38)} ${s.weeksQuiet === null ? "never opened" : `not opened in ${String(s.weeksQuiet)} weeks`}`
@@ -184,7 +184,7 @@ if (usageFile === undefined) {
   const unmeasured = modules.filter(
     (m) => m.opened.kind === "not-measured"
   ).length
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(
     `[vestiges] ${String(silent.length)} usage candidate(s): quiet ${String(SILENT_WEEKS)} weeks or more; ${String(unmeasured)} module(s) not measured, so never called silent.`
   )

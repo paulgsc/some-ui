@@ -1,0 +1,28 @@
+{
+  "id": "C2190",
+  "made": "2026-12-12",
+  "by": "claude",
+  "moves": "C2160",
+  "paths": [
+    "some-ui:packages/eslint/src/define-config.ts",
+    "some-ui:packages/eslint/src/index.ts",
+    "some-ui:packages/eslint/src/configs",
+    "some-ui:packages/eslint/src/plugins",
+    "some-ui:packages/eslint/src/rules/rule-api.ts",
+    "some-ui:packages/eslint/tests/helpers/oxlint.ts",
+    "some-ui:oxlint.config.ts",
+    "some-ui:apps/www/oxlint.config.ts",
+    "some-ui:lint-staged.config.js"
+  ],
+  "chose": "ESLint retires and Oxlint runs every rule (#3854 phase 4). The kit keeps its flat-config shape: each config is an ordered list of blocks ({ files, excludeFiles, rules }), and the kit's defineConfig turns a preset plus a workspace's own blocks into one Oxlint config, each block an override in order, flat config's `ignores` as `excludeFiles`, a block of only `ignorePatterns` as a global ignore. Every workspace's eslint.config.js becomes an oxlint.config.ts exporting defineConfig(preset, ...blocks), and its one `oxlint --type-aware` runs built-ins, house rules and the type-aware rules together: the typed rules leave the root .oxlintrc.json (deleted) for the kit's typed.config.ts, in every preset, with www's exhaustive switch as exhaustiveSwitchConfig in www's own config. Each house plugin is one module under src/plugins, loaded as a JS plugin from the kit's dist by absolute path; the house rules keep ESLint's plugin API, which Oxlint runs, typed by a local rule-api.ts over @types/estree that mirrors ESLint's own declarations. defineConfig throws on a block that names only a rule's severity after another gave it options, since Oxlint drops the options where ESLint kept them. The kit's lint tests run the real oxlint over each snippet, and calculateConfig folds the overrides as Oxlint does. lint-staged runs one `oxlint --type-aware --fix` from the root, which finds each file's workspace config.",
+  "options": [
+    "the kit's blocks compiled by defineConfig into each workspace's oxlint.config.ts",
+    "one hand-written .oxlintrc.json per workspace, extending a shared JSON through `extends` paths",
+    "Oxlint's `extends` of config objects, with the kit's configs as whole OxlintConfig objects instead of block lists"
+  ],
+  "gray": "All three run the same rules. They differ in what a workspace config reads like, whether a block keeps flat config's order-and-replace rules, and whether TypeScript checks a workspace's rule names and options.",
+  "undo": "Write each workspace's config as plain Oxlint JSON and delete define-config.ts; the blocks stay as they are.",
+  "refs": [
+    "#3854"
+  ]
+}

@@ -1,8 +1,8 @@
 /**
- * The dial's two faces (#3845): a ring of modes, turned one step a swipe by
- * the pager (GES5) or straight to a glyph by a tap; and a task's time face,
- * turned by the finger (`lib/dial-turn`, C2134), the twelve hours its hand is
- * in, with what is kept there drawn in each task's hue. The hub and the
+ * The dial's two faces (#3845): a ring of modes, turned by the finger a
+ * place each nth of a turn (`lib/dial-turn`, C2207), a tap on a glyph turning
+ * to it or, in the dial, keeping a task from now (C2208); and a task's time face, turned by the finger (`lib/dial-turn`,
+ * C2134), the twelve hours its hand is in, with what is kept there drawn in each task's hue. The hub and the
  * bubble sit beside the face, not in it, so a tap on them is never a tap on
  * the face. Both read the dial's state and say what happened; neither keeps
  * a time of its own.
@@ -10,14 +10,15 @@
 import type { JSX } from "react"
 import { useEffect, useEffectEvent, useRef } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
-import { usePager } from "@some-ui/shared"
 import { Clock } from "lucide-react"
 
 import type { Window } from "@/lib/clock/dial"
-import { awayFromHome, handOf } from "@/lib/clock/dial"
+import { handOf } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { around, hueOf, isTask, ringOf } from "@/lib/clock/modes"
+import type { SensedPlace } from "@/lib/clock/sensors"
+import { elsewhere } from "@/lib/clock/sensors"
 import type { Minute } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import {
@@ -26,15 +27,27 @@ import {
   bandStart,
   FACE_MINUTES,
   minuteAt,
+  ringSteps,
 } from "@/lib/dial-turn"
 
 import { HUE_TEXT, ModeGlyph } from "./glyphs"
 
 const W = CLOCK_WORDS.dial
 
-/** The face's side, and where its glyphs sit from the centre, in pixels. */
-const SIDE = 288
-const RING_R = 108
+/**
+ * The face's box, and where its glyphs sit from the centre as a share of its
+ * side. Full is the Now face's own ring, as wide as the column allows (C2209);
+ * small sits on a gap deck card.
+ */
+const SIZE = {
+  full: { box: "aspect-square w-full max-w-[22rem]", ring: 0.375 },
+  small: { box: "size-56", ring: 0.366 },
+} as const
+
+type Size = keyof typeof SIZE
+
+/** How long after a turn ends a click is the turn's own, not a pick. */
+const TURN_CLICK_MS = 300
 
 const HUB =
   "bg-card absolute top-1/2 left-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm"
@@ -42,33 +55,68 @@ const HUB =
 export const RingFace = ({
   under,
   marked,
-  homeNow,
+  placeNow,
   onTurn,
+  onPick,
   onHub,
+  size = "full",
 }: {
+  size?: Size
   under: Mode | null
   marked: Mode
-  /** Home is sensed now: modes away from home are dimmed, and the hub refuses them. */
-  homeNow: boolean
+  /** The place sensed now: modes at another are dimmed, and the hub refuses them. */
+  placeNow: SensedPlace | null
   onTurn: (mode: Mode) => void
+  /** A tap on a glyph (C2208); without it, a tap turns the ring to it. */
+  onPick?: (mode: Mode) => void
   onHub: () => void
 }): JSX.Element => {
+  const { box, ring: RING_R } = SIZE[size]
   const ring = ringOf(under)
   const at = Math.max(0, ring.indexOf(marked))
   const n = ring.length
-  const { attach } = usePager({
-    canPrev: n > 1,
-    canNext: n > 1,
-    onPage: (to) => {
-      onTurn(around(ring, marked, to === "next" ? 1 : -1))
-    },
+  // A finger turns the ring (C2207): each nth of a turn moves the marked
+  // mode one place, clockwise bringing the one before it to the top.
+  const face = useRef<HTMLDivElement>(null)
+  const left = useRef(0)
+  /** When a turn last ended: a click that lands with it picks nothing. */
+  const turnedAt = useRef(-Infinity)
+  /** The mode this turn last sent: React may not have drawn it yet when the next place comes. */
+  const sent = useRef<Mode | null>(null)
+  const turned = useEffectEvent((m: number): void => {
+    const { steps, rest } = ringSteps(left.current + m, n)
+    left.current = rest
+    if (steps === 0) return
+    sent.current = around(ring, sent.current ?? marked, -steps)
+    onTurn(sent.current)
   })
+  const settled = useEffectEvent((): void => {
+    left.current = 0
+    sent.current = null
+    turnedAt.current = performance.now()
+  })
+  useEffect(() => {
+    const node = face.current
+    if (node === null) return undefined
+    return attachDialTurn(node, {
+      onTurn: turned,
+      onSettle: settled,
+      // A tap lands on a mode's own button.
+      onTap: () => undefined,
+    })
+  }, [])
+  const picked = (mode: Mode): void => {
+    if (performance.now() - turnedAt.current < TURN_CLICK_MS) return
+    const choose = onPick ?? onTurn
+    choose(mode)
+  }
   return (
-    <div className="relative mx-auto" style={{ width: SIDE, height: SIDE }}>
+    <div className={cn("relative mx-auto", box)}>
       <div
-        ref={attach}
+        ref={face}
+        data-claims-pointer="both"
         aria-label={W.ring}
-        className="border-border absolute inset-0 rounded-full border"
+        className="border-border absolute inset-0 touch-none rounded-full border select-none"
       >
         <span
           aria-hidden
@@ -76,20 +124,20 @@ export const RingFace = ({
         />
         {ring.map((mode, i) => {
           const a = (((i - at + n) % n) / n) * 2 * Math.PI
-          const x = SIDE / 2 + RING_R * Math.sin(a)
-          const y = SIDE / 2 - RING_R * Math.cos(a)
+          const x = 50 + 100 * RING_R * Math.sin(a)
+          const y = 50 - 100 * RING_R * Math.cos(a)
           return (
             <button
               key={mode}
               type="button"
               aria-pressed={mode === marked}
-              onClick={() => onTurn(mode)}
+              onClick={() => picked(mode)}
               className={cn(
                 "absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-transform",
                 mode === marked && "bg-accent scale-110",
-                awayFromHome(mode, homeNow) && "opacity-30"
+                elsewhere(mode, placeNow) && "opacity-30"
               )}
-              style={{ left: x, top: y }}
+              style={{ left: `${String(x)}%`, top: `${String(y)}%` }}
             >
               <ModeGlyph mode={mode} className="size-7" />
             </button>
@@ -169,6 +217,7 @@ export function whatOf(k: Kept): string {
 export const TimeFace = ({
   task,
   window: w,
+  size = "full",
   kept,
   now,
   onTurn,
@@ -176,8 +225,10 @@ export const TimeFace = ({
   onTapAt,
   onHub,
 }: {
-  task: Task
+  /** The task whose time it is; null for a check-in said before the dial, by its kind only. */
+  task: Task | null
   window: Window
+  size?: Size
   kept: ReadonlyArray<Kept>
   now: Minute
   onTurn: (minutes: number) => void
@@ -186,6 +237,7 @@ export const TimeFace = ({
   onTapAt: (m: Minute) => void
   onHub: () => void
 }): JSX.Element => {
+  const { box } = SIZE[size]
   const face = useRef<HTMLDivElement>(null)
   const start = bandStart(handOf(w), now)
   const end = start + FACE_MINUTES
@@ -211,7 +263,7 @@ export const TimeFace = ({
   }
   const windowArc = shown(wFrom, wUntil)
   return (
-    <div className="relative mx-auto" style={{ width: SIDE, height: SIDE }}>
+    <div className={cn("relative mx-auto", box)}>
       <div
         ref={face}
         data-claims-pointer="both"
@@ -258,7 +310,10 @@ export const TimeFace = ({
               fill="none"
               strokeWidth={10}
               strokeLinecap="round"
-              className={cn("stroke-current", HUE_TEXT[hueOf(task)])}
+              className={cn(
+                "stroke-current",
+                task === null ? "text-muted-foreground" : HUE_TEXT[hueOf(task)]
+              )}
             />
           )}
           <path
@@ -275,7 +330,11 @@ export const TimeFace = ({
         onClick={onHub}
         className={HUB}
       >
-        <ModeGlyph mode={task} className="size-9" />
+        {task === null ? (
+          <Clock aria-hidden className="text-muted-foreground size-8" />
+        ) : (
+          <ModeGlyph mode={task} className="size-9" />
+        )}
       </button>
     </div>
   )

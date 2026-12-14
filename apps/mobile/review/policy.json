@@ -16,32 +16,96 @@
   },
 
   "permissions": {
+    "$comment": "Every permission in the merged manifest, each with its reason and its Data safety answer (what Play's Data safety form records for it, https://support.google.com/googleplay/android-developer/answer/10787469). None needs a Permissions Declaration Form (Play's list, answer 9888170, checked 2026-12-13); a restricted one also carries a playDeclaration. The phone's Settings › Permissions table (apps/www/src/lib/phone-permissions/table.ts) names exactly these keys (pnpm check:phone-permissions).",
     "android.permission.INTERNET": {
-      "reason": "The Home server block (Settings -> This phone; www lib/home-link, LA8): the sync from home fetches lessons from the LAN file_host, and pairing, unpairing, sending the shelf and copying sessions (each after a confirm naming the count and the host) reach the person's own home server, each on a tap."
+      "reason": "The Home server block (Settings -> This phone; www lib/home-link, LA8): the sync from home fetches lessons from the LAN file_host, and pairing, unpairing, sending the shelf and copying sessions (each after a confirm naming the count and the host) reach the person's own home server, each on a tap.",
+      "dataSafety": "Collects nothing itself. It carries everything the phone keeps to the person's own home server while the phone is paired (LA15, docs/learner-data-authority.md), which is declared by data type in \"dataSafetyForm\" below, not by permission."
     },
     "android.permission.RECORD_AUDIO": {
-      "reason": "Soundbites (/soundbites in the Practice wing, reached from Practice's Home -> Not today? Say why): the person records, on the phone, why a session did not happen. The WebView's getUserMedia, asked for by Capacitor's BridgeWebChromeClient on the first tap to talk. The Build Journal (/journal, the Studio wing's Home) records its voice takes the same way, and so does Game day (/game-week, in the Studio wing), where the person says a short bite about the game they are watching, and voice reflections (Reflect, in any session) too, as audio kept on the phone (apps/www src/lib/reflection-voice). Studio's New idea (/journal/idea) hands the microphone to the phone's own speech recognizer, offline, through the app's ListenPlugin, which asks for it on the first tap to say an idea, and answering Claude's questions about an idea in Your ideas (/journal/ideas) does the same; only the confirmed text is kept, never the sound."
+      "reason": "Soundbites (/soundbites in the Practice wing, reached from Practice's Home -> Not today? Say why): the person records, on the phone, why a session did not happen. The WebView's getUserMedia, asked for by Capacitor's BridgeWebChromeClient on the first tap to talk. The Build Journal (/journal, the Studio wing's Home) records its voice takes the same way, and so does Game day (/game-week, in the Studio wing), where the person says a short bite about the game they are watching, and voice reflections (Reflect, in any session) too, as audio kept on the phone (apps/www src/lib/reflection-voice). Studio's New idea (/journal/idea) hands the microphone to the phone's own speech recognizer, offline, through the app's ListenPlugin, which asks for it on the first tap to say an idea, and answering Claude's questions about an idea in Your ideas (/journal/ideas) does the same; only the confirmed text is kept, never the sound.",
+      "dataSafety": "Audio > Voice or sound recordings, in \"dataSafetyForm\": every voice note and take is kept on the phone and copied to home while paired. Only Studio's New idea, read through the phone's speech recognizer (ListenPlugin), keeps just its words."
     },
     "android.permission.MODIFY_AUDIO_SETTINGS": {
-      "reason": "Soundbites: Capacitor's BridgeWebChromeClient requests it with RECORD_AUDIO for any WebView audio capture. Install-time, no prompt."
+      "reason": "Soundbites: Capacitor's BridgeWebChromeClient requests it with RECORD_AUDIO for any WebView audio capture. Install-time, no prompt.",
+      "dataSafety": "None: it routes the microphone on the phone, and nothing it touches leaves the phone."
     },
     "android.permission.POST_NOTIFICATIONS": {
-      "reason": "Study nudges are local notifications (@capacitor/local-notifications); asked for from Settings -> Study reminders."
+      "reason": "Study nudges are local notifications (@capacitor/local-notifications); asked for from Settings -> Study reminders.",
+      "dataSafety": "None: it shows notices on the phone."
     },
     "android.permission.RECEIVE_BOOT_COMPLETED": {
-      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver)."
+      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver), and phone use's read every few hours is kept across restarts (UsageJobService, a persisted job; C2260). The app's manifest declares it itself.",
+      "dataSafety": "None: it puts a study reminder back, and the phone-use read, after a restart."
     },
     "android.permission.WAKE_LOCK": {
-      "reason": "@capacitor/local-notifications, to deliver a scheduled nudge while the phone sleeps."
+      "reason": "@capacitor/local-notifications, to deliver a scheduled nudge while the phone sleeps.",
+      "dataSafety": "None: it wakes the phone briefly to show a reminder."
     },
     "android.permission.ACCESS_NETWORK_STATE": {
-      "reason": "Firebase Messaging (@capacitor/push-notifications, the Jobs arrival notice: Settings -> the Jobs record's row; README 'The Jobs arrival notice') checks for a connection before asking Google for this install's token. Install-time, no prompt."
+      "reason": "Firebase Messaging (@capacitor/push-notifications, the Jobs arrival notice: Settings -> the Jobs record's row; README 'The Jobs arrival notice') checks for a connection before asking Google for this install's token. Install-time, no prompt.",
+      "dataSafety": "None: which networks the phone has is read on the phone and never sent."
     },
     "com.google.android.c2dm.permission.RECEIVE": {
-      "reason": "Firebase Messaging: lets Google Play services deliver the Jobs arrival notice, which home sends only after the person turns it on. Install-time, no prompt."
+      "reason": "Firebase Messaging: lets Google Play services deliver the Jobs arrival notice, which home sends only after the person turns it on. Install-time, no prompt.",
+      "dataSafety": "Device or other IDs: Firebase Messaging's installation ID and token, collected for app functionality once the person turns Jobs notices on, sent to Google and to the person's own home server, not shared further. Play's Data safety help names a Firebase installation ID as an example of this type (answer 10787469); Firebase's own list: https://firebase.google.com/docs/android/play-data-disclosure"
+    },
+    "android.permission.BLUETOOTH_CONNECT": {
+      "reason": "Clock's car (Settings -> This phone -> My car's Bluetooth; www lib/car-link): the person chooses which of the phone's paired Bluetooth devices is their car's, and while it is connected Clock knows they are in their car (CarLinkPlugin, CarLinkReceiver). Asked for only when they tap to choose; nothing is asked and nothing heard with none chosen. No scan and no location.",
+      "dataSafety": "App activity > App interactions, in \"dataSafetyForm\": the stretches the person was in their car (Clock's car, www lib/car-link), derived on the phone from their chosen device's connection and kept on the phone and on home, their own server. Not location: no GPS and no scan. The device's address stays on the phone."
+    },
+    "android.permission.PACKAGE_USAGE_STATS": {
+      "reason": "Clock's phone use (Settings -> Permissions -> Usage access; C2256): how many minutes each app was in front on this phone, and when, so Clock can show where the person's time went. A special access: turned on only by the person in Android's Usage access screen, after the app's prominent disclosure (www lib/phone-permissions/words.ts, DISCLOSURES). Read on the phone, also with the app closed; never what was done in an app.",
+      "dataSafety": "App activity > Installed apps, in \"dataSafetyForm\": the minutes each app was in front, by app name and stretch of use, kept on the phone and on home, the person's own server. Never content, never the apps' own data. Not on Play's Permissions Declaration Form list (answer 9888170, checked 2026-12-14); covered by the User Data policy's prominent disclosure and consent (answer 10144311), which the app shows before Android's screen opens."
+    },
+    "android.permission.BLUETOOTH": {
+      "reason": "The same as BLUETOOTH_CONNECT on Android 11 and older (maxSdkVersion 30), where listing paired devices and hearing a connection need it. Install-time, no prompt.",
+      "dataSafety": "The same as BLUETOOTH_CONNECT, on Android 11 and older."
     },
     "${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": {
-      "reason": "androidx.core (1.9+) declares and holds this signature permission to keep its runtime-registered receivers private on Android < 13. Not user-visible."
+      "reason": "androidx.core (1.9+) declares and holds this signature permission to keep its runtime-registered receivers private on Android < 13. Not user-visible.",
+      "dataSafety": "None: a signature permission the app holds over its own receivers."
+    }
+  },
+
+  "dataSafetyForm": {
+    "$comment": "What Play's Data safety form records for the whole app (https://support.google.com/googleplay/android-developer/answer/10787469), by data type. A paired phone copies home everything it keeps (LA15), whatever permission, if any, produced it; the full list, kind by kind, is docs/learner-data-authority.md, 'What leaves the device', and each 'what' below names examples, not every kind. Declared as collected because Play does not say whether a server the person runs counts (C2252). Collection is optional throughout: nothing leaves the phone until it is paired with home. In transit: the paired host is https only (www lib/home-link pairingAddress, lib/device-backend/native-http). Shared: see 'passedOn'. The owner fills the form in from this (ask #3910).",
+    "collected": [
+      {
+        "type": "Audio > Voice or sound recordings",
+        "what": "every voice note and take the app records, for example soundbites, Studio's takes and idea answers, Game day bites, voice reflections, Jobs and scene notes, LeetType and grammar-lens takes; spoken idea answers are takes too, and only Studio's New idea read through the phone's speech recognizer keeps just its words",
+        "deletion": "Studio's recordings, and takes home couldn't hear, can be deleted from My data (LA19); the rest cannot yet"
+      },
+      {
+        "type": "App activity > App interactions",
+        "what": "what the person does in the app, for example study and Practice sessions, typing rounds, Clock's records (the times the phone sensed the person in their car, and the alarms they set to wake on the phone they choose, among them), Read aloud's word sets and paces, Studio's time log, the app's own events",
+        "deletion": "no in-app delete"
+      },
+      {
+        "type": "App activity > Installed apps",
+        "what": "once the person turns usage access on (C2256): the names of the apps they had in front on the phone and for how many minutes, by stretch of use, for Clock's phone use; never what was done in them. The owner confirms the type on ask #3910: the other that fits is 'App activity > Other actions'",
+        "deletion": "no in-app delete; turning usage access off in Android's settings stops it"
+      },
+      {
+        "type": "App activity > Other user-generated content",
+        "what": "what the person writes, for example reflections, ideas and their notes, asks for the next scene",
+        "deletion": "no in-app delete"
+      },
+      {
+        "type": "Personal info > Other info",
+        "what": "the Jobs record: the roles applied to and the decisions on them",
+        "deletion": "no in-app delete"
+      },
+      {
+        "type": "Device or other IDs",
+        "what": "Firebase Messaging's installation ID and token, once Jobs notices are turned on, sent to Google and to home (Firebase's list: https://firebase.google.com/docs/android/play-data-disclosure)",
+        "deletion": "turning Jobs notices off stops it"
+      }
+    ],
+    "passedOn": {
+      "$comment": "Whether these count as 'shared' on Play's form is the owner's call (ask #3910): Play does not count a transfer to a service provider acting on the developer's behalf as sharing, and CLAUDE.md counts the Jobs mailbox and a routine's model as third parties.",
+      "jobsMailbox": "home passes written reflections' text, asks for the next scene, the Jobs decisions and scouts files, and finished LeetType sessions to the Jobs mailbox on Cloudflare, where the owner's routine reads them (docs/learner-data-authority.md)",
+      "routineModel": "the owner's routine reads what the Jobs mailbox holds and hands it to its model to work on",
+      "google": "Firebase Messaging's installation ID and token go to Google to deliver Jobs notices, and each notice passes through Google on its way to the phone"
     }
   },
 
@@ -67,6 +131,9 @@
   },
 
   "exportedComponents": {
+    "${applicationId}.CarLinkReceiver": {
+      "reason": "Hears the person's chosen car Bluetooth connect and disconnect (#3907, www lib/car-link), even while the app is closed: the system's Bluetooth delivers ACL_CONNECTED and ACL_DISCONNECTED to it, so it must be exported. Both are protected broadcasts that only the system may send, and it acts only on the device the person chose. Disabled in the manifest until a device is chosen, and again once none is."
+    },
     "${applicationId}.MainActivity": {
       "reason": "The launcher activity behind the plain app icon, which opens the foyer (/foyer) on a cold start and resumes the app where it was on a warm one: the home screen starts it, so it must be exported."
     },

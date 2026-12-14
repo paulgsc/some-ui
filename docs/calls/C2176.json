@@ -1,0 +1,21 @@
+{
+  "id": "C2176",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/now-face.ts",
+    "some-ui:apps/www/src/components/clock/now-face.tsx"
+  ],
+  "chose": "Past its usual length a task stays calm on the Now face: the ring runs on in a paler run of the same hue, and the pill says \"Longer than usual · nothing waits on it\". There is no red and no alert yet: what an overrun costs (the next planned slot today, or the week's squeeze) is costOf and weekRoom, which come in PR4 of the story. The pill is a closed union (left, calm, none), so PR4 adds the costly case as a member.",
+  "options": [
+    "calm only until costOf lands",
+    "a plain over-time warning now, without a cost",
+    "no pill past the usual"
+  ],
+  "gray": "The owner's ruling is that an alert names its cost or stays calm. Building the cost in this PR would double it; a costless warning would break the ruling. Which of the calm forms reads right is a screen choice.",
+  "undo": "Add the costly member to Pill in now-face.ts and draw it; nothing else depends on calm.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

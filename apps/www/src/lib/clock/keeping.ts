@@ -1,8 +1,9 @@
 /**
  * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
  * its undo, a shift or a day off, an appointment or errand and its removal,
- * the answer to a proposed move of a guess (CLK11), and a row of a day said
- * aloud, once ticked (CLK9).
+ * the answer to a proposed move of a guess (CLK11), a row of a day said
+ * aloud, once ticked (CLK9), a gap deck card's answer, and a routine's
+ * steps marked with no time of their own (#3845).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
@@ -17,7 +18,14 @@ import {
   skipRecords,
   undoRecords,
 } from "@/lib/clock/correct"
-import { checkInRecord } from "@/lib/clock/day"
+import type { Saying } from "@/lib/clock/day"
+import {
+  answerRecord,
+  checkInRecord,
+  modeRecord,
+  stepRecord,
+} from "@/lib/clock/day"
+import type { DeckAnswer } from "@/lib/clock/deck"
 import type { EventDraft, ShiftSaid } from "@/lib/clock/facts"
 import {
   eventRecord,
@@ -27,14 +35,23 @@ import {
 } from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
+import type { Task } from "@/lib/clock/modes"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
+import { heardSignals } from "@/lib/clock/signals-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
-import type { ClockEvent, Day, Skip, Tune } from "@/lib/clock/types"
+import type {
+  ClockEvent,
+  Day,
+  Minute,
+  PlanAnswer,
+  Skip,
+  StepMark,
+} from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 
 export type Kept = ReturnType<typeof keepClockRecord>
@@ -63,7 +80,7 @@ export function keepAnswer(
 ): Kept {
   const stamp = stampNow()
   const records = clockRecords()
-  const known = fold(records, seasonGames())
+  const known = fold(records, seasonGames(), [], heardSignals())
   const world = {
     facts: known.facts,
     happened: known.happened,
@@ -99,11 +116,23 @@ export const keepRemoval = (event: ClockEvent): Kept =>
 export const keepRestore = (event: ClockEvent): Kept =>
   keepAll([restoreRecord(event, stampNow())])
 
-/** Keeps the owner's answer to `proposal` (CLK11): accepted, it moves the guess from now on. */
-export const keepTune = (
+/**
+ * Keeps the owner's answer to anything Clock proposed (C2201), one path for
+ * the whole family: a tune its own record (CLK11), a split or a reminder an
+ * answer record (C2203). An accepted split is a case from then on
+ * (`policyOf`); nothing else is written.
+ */
+export function keepAnswerTo(
   proposal: Proposal,
-  decision: Tune["decision"]
-): Kept => keepAll([tuneRecord(proposal, decision, stampNow())])
+  decision: PlanAnswer["decision"]
+): Kept {
+  const stamp = stampNow()
+  return keepAll([
+    proposal.of === "tune"
+      ? tuneRecord(proposal, decision, stamp)
+      : answerRecord(proposal, decision, clockRecords(), stamp),
+  ])
+}
 
 /**
  * Keeps a ticked row of a day said aloud (CLK9): a span as Fill in keeps one
@@ -130,4 +159,80 @@ export function keepHeard(ready: Ready): Kept {
       return assertNever(ready)
     }
   }
+}
+
+/**
+ * Keeps a gap deck card's answer: the task picked, said afterwards over its
+ * span, or "Don't remember" as the `unknown` check-in over it (C2180), which
+ * Clock counts as forgotten and never asks about again.
+ */
+export function keepDeckAnswer(answer: DeckAnswer): Kept {
+  const span = {
+    since: answer.from,
+    until: answer.until,
+    note: "",
+    via: "tap",
+  } as const
+  switch (answer.case) {
+    case "task": {
+      return keepClockRecord(
+        modeRecord(
+          answer.task,
+          { from: answer.from, until: answer.until },
+          clockRecords(),
+          stampNow()
+        )
+      )
+    }
+    case "really": {
+      const { kind, practice } = answer.checkIn
+      const saying: Saying =
+        kind === "practice" && practice !== undefined
+          ? { kind, practice, ...span }
+          : { kind: kind === "practice" ? "other" : kind, ...span }
+      return keepClockRecord(checkInRecord(saying, clockRecords(), stampNow()))
+    }
+    case "unrecalled": {
+      return keepClockRecord(
+        checkInRecord({ kind: "unknown", ...span }, clockRecords(), stampNow())
+      )
+    }
+    default: {
+      return assertNever(answer)
+    }
+  }
+}
+
+/**
+ * Keeps routine steps marked with no time of their own (C2187), each in the
+ * run that started at `routine`: one done or skipped on the dial, or every
+ * step left undone when the owner leaves the routine (C2188).
+ */
+export function keepStepMarks(
+  marks: ReadonlyArray<{
+    readonly task: Task
+    readonly mark: StepMark["mark"]
+  }>,
+  routine: Minute
+): Kept {
+  for (const { task, mark } of marks) {
+    const kept = keepClockRecord(
+      stepRecord(task, routine, mark, clockRecords(), stampNow())
+    )
+    if (kept !== "kept") return kept
+  }
+  return "kept"
+}
+
+/**
+ * Keeps a task the owner confirmed on the Now face as what they are doing,
+ * dialled from this minute on: Clock's guess for now (C2206), or a saying
+ * still running though it ran into a fact of another kind (#3900). The
+ * stretch before stays as it was, for the gap deck to ask about.
+ */
+export const keepFromNow = (task: Task): Kept => {
+  const stamp = stampNow()
+  return keepClockRecord(
+    modeRecord(task, { from: stamp.now }, clockRecords(), stamp)
+  )
 }

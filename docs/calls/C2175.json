@@ -1,0 +1,22 @@
+{
+  "id": "C2175",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/now-face.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts"
+  ],
+  "chose": "The Now face's \"usually about…\" is learned, never set: the middle (median, the lower of two) of how long the task ran when dialled or, for practice, recorded by its app, over the last 28 days, once it ran at least 3 times, rounded to the plan's five minutes. Before that the hub says \"no usual length yet\". It is policy (CLOCK_POLICY.usual, version 4), so a moved story moves the numbers. Routines' targets, the owner's own, come with the routines (PR3) and are not this number.",
+  "options": [
+    "the median over 28 days, at least 3 times",
+    "the mean over the same",
+    "the last time it ran",
+    "a fixed length per task in policy"
+  ],
+  "gray": "How Clock says what is usual is what the owner reads every time Today opens; the window, the floor and the average are a matter of how it feels against the owner's days, which no check settles. The owner's ruling (routines are targets, the rest learns) rules out a fixed length.",
+  "undo": "Change CLOCK_POLICY.usual or usualOf in apps/www/src/lib/clock/now-face.ts; the hub follows.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

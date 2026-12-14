@@ -20,7 +20,7 @@ import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type * as Records from "@/lib/clock/records"
-import { hm } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import type * as Correcting from "@/components/clock/correct-sheet"
@@ -84,8 +84,35 @@ function open(view: DayView, m: Minute): ReturnType<typeof vi.fn> {
 const button = (name: string): HTMLElement =>
   screen.getByRole("button", { name })
 
+/**
+ * The time selects a label names, found from the labels themselves.
+ * `getByLabelText` reads every element's `labels`, which jsdom works out
+ * afresh after each render, at a cost that grows with the time options a
+ * sheet draws; under CI load that ran past the test timeout (CLC9). CST1:
+ * these helpers never read `labels`, so finding a select costs the same
+ * however many lines a sheet holds.
+ */
+function selects(label: string): Array<HTMLSelectElement> {
+  const out: Array<HTMLSelectElement> = []
+  for (const l of document.querySelectorAll("label")) {
+    if (l.textContent !== label) continue
+    const el = document.getElementById(l.htmlFor)
+    if (el instanceof HTMLSelectElement) out.push(el)
+  }
+  return out
+}
+
+/** The one time select a label names. */
+function select(label: string): HTMLSelectElement {
+  const found = selects(label)
+  const one = found.at(0)
+  if (found.length !== 1 || one === undefined)
+    throw new Error(`not one select labelled ${label}`)
+  return one
+}
+
 const pick = (label: string, value: Minute): void => {
-  fireEvent.change(screen.getByLabelText(label), {
+  fireEvent.change(select(label), {
     target: { value: String(value) },
   })
 }
@@ -106,7 +133,7 @@ describe("CLK13: an overnight shift is corrected from its second day, its start 
       CLOCK_POLICY
     )
     open(view, at(TUE, 2))
-    const from = screen.getByLabelText<HTMLSelectElement>(W.correct.from)
+    const from = select(W.correct.from)
     // Earlier than the start it holds: offered only as far back as the afternoon before.
     expect([...from.options].map((o) => Number(o.value))).toContain(at(MON, 15))
     pick(W.correct.from, at(MON, 16))
@@ -131,7 +158,7 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
     })
     fireEvent.click(button(W.correct.save))
     expect(saved).toHaveBeenCalledWith(
-      W.correct.saved("Rest", "18:00", "19:30")
+      W.correct.saved("Rest", "6:00 PM", "7:30 PM")
     )
     expect(M.clockRecords().map((r) => [r.kind, r.body])).toEqual([
       [
@@ -158,12 +185,14 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
             k: "shift",
             span: { from: at(MON, 8), until: at(MON, 16, 30) },
           },
-          hm
+          timeOf
         )
       )
     ).toBeTruthy()
     fireEvent.click(button(W.correct.save))
-    expect(saved).toHaveBeenCalledWith(W.correct.shiftSaved("08:00", "16:30"))
+    expect(saved).toHaveBeenCalledWith(
+      W.correct.shiftSaved("8:00 AM", "4:30 PM")
+    )
     expect(fold(M.clockRecords()).facts.shiftOn(MON)).toEqual({
       from: at(MON, 8),
       until: at(MON, 16, 30),
@@ -173,9 +202,7 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
 
   it("over a shift still running, it opens with the whole shift, so Save as offered keeps it whole", () => {
     open(monday(fold([]), at(MON, 12, 3)), at(MON, 10))
-    expect(screen.getByLabelText<HTMLSelectElement>(W.correct.to).value).toBe(
-      String(at(MON, 17))
-    )
+    expect(select(W.correct.to).value).toBe(String(at(MON, 17)))
     expect(screen.queryByLabelText(W.correct.note)).toBeNull()
     fireEvent.click(button(W.correct.save))
     expect(fold(M.clockRecords()).facts.shiftOn(MON)).toEqual({
@@ -187,18 +214,20 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
 
   it("a shift's end can move into the next morning", () => {
     open(monday(), at(MON, 10))
-    const to = screen.getByLabelText<HTMLSelectElement>(W.correct.to)
+    const to = select(W.correct.to)
     const nextMorning = [...to.options].find(
       (o) => o.value === String(at(MON + 1, 6, 30))
     )
-    expect(nextMorning?.textContent).toBe(W.time("06:30", false, true))
+    expect(nextMorning?.textContent).toBe(W.time("6:30 AM", false, true))
   })
 
   it("an end before the start saves nothing, and says why", () => {
     open(monday(), at(MON, 19))
     pick(W.correct.from, at(MON, 20))
     pick(W.correct.to, at(MON, 19))
-    expect(screen.getByText(W.correct.change({ k: "empty" }, hm))).toBeTruthy()
+    expect(
+      screen.getByText(W.correct.change({ k: "empty" }, timeOf))
+    ).toBeTruthy()
     expect(button(W.correct.save).hasAttribute("disabled")).toBe(true)
   })
 
@@ -266,6 +295,16 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
     return onSaved
   }
 
+  it("CST1: finds a sheet's time selects without reading any element's labels", () => {
+    const labels = vi.spyOn(HTMLSelectElement.prototype, "labels", "get")
+    fill(monday())
+    const to = selects(W.correct.to)
+    expect(to.length).toBe(fillLines(monday()).length)
+    expect(selects(W.correct.from)).toHaveLength(to.length)
+    expect(labels).not.toHaveBeenCalled()
+    labels.mockRestore()
+  })
+
   it("nothing ticked, nothing kept", () => {
     const saved = fill(monday())
     fireEvent.click(button(W.fill.save))
@@ -283,7 +322,7 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
     if (i < 0 || first === undefined) throw new Error("no guessed line")
     fill(view)
     const tick = screen.getAllByRole("checkbox", { name: W.fill.tick }).at(i)
-    const to = screen.getAllByLabelText(W.correct.to).at(i)
+    const to = selects(W.correct.to).at(i)
     if (tick === undefined || to === undefined) throw new Error("no lines")
     // Ended early: the rest of the guess is a same-kind guess beside it.
     fireEvent.change(to, { target: { value: String(first.until - 30) } })
@@ -300,8 +339,8 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
   it("a ticked line that can't be kept stays, and says so", () => {
     const saved = fill(monday())
     const tick = screen.getAllByRole("checkbox", { name: W.fill.tick }).at(0)
-    const from = screen.getAllByLabelText(W.correct.from).at(0)
-    const to = screen.getAllByLabelText<HTMLSelectElement>(W.correct.to).at(0)
+    const from = selects(W.correct.from).at(0)
+    const to = selects(W.correct.to).at(0)
     if (tick === undefined || from === undefined || to === undefined)
       throw new Error("no lines")
     fireEvent.change(from, { target: { value: to.value } })
@@ -317,9 +356,9 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
   it("a gap ending now, between five-minute steps, shows its own end", () => {
     const now = at(MON, 21, 37)
     fill(monday(fold([]), now))
-    const to = screen.getAllByLabelText<HTMLSelectElement>(W.correct.to).at(-1)
+    const to = selects(W.correct.to).at(-1)
     expect(to?.value).toBe(String(now))
-    expect(to?.selectedOptions[0]?.textContent).toBe("21:37")
+    expect(to?.selectedOptions[0]?.textContent).toBe("9:37 PM")
   })
 
   it("one line ticked keeps that line as its guess said", () => {

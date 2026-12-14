@@ -60,11 +60,17 @@ function freeText(record: ClockRecord): ReadonlyArray<string> {
     case "event": {
       return [record.body.note]
     }
+    case "step": {
+      return record.body.why === undefined ? [] : [record.body.why]
+    }
     case "mode":
     case "shift":
     case "dropped":
     case "plan":
-    case "tune": {
+    case "tune":
+    case "answer":
+    case "alarm":
+    case "usage": {
       return []
     }
     default: {

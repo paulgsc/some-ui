@@ -10,7 +10,7 @@
  * harmless. web-ext must be on PATH.
  */
 
-/* eslint-disable no-console, no-process-exit -- CLI gate: reports on stderr and CI reads its exit code. */
+/* oxlint-disable no-console, unicorn/no-process-exit -- CLI gate: reports on stderr and CI reads its exit code. */
 import { spawnSync } from "node:child_process"
 
 const ACCEPTED = new Set([

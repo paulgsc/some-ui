@@ -19,7 +19,7 @@ vi.mock("@honeycomb/lib/hangul/hangul-wasm-runtime", () => ({
  * an `{ id }` stand-in is cast to it here, once.
  */
 function asWasmGameBridge(bridge: { id: string }): WasmGameBridge {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see comment above
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see comment above
   return bridge as unknown as WasmGameBridge
 }
 

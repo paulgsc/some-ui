@@ -1,19 +1,32 @@
 /**
  * Clock's dial (#3845), as the phone draws it, for `../clock-fit.spec.ts`:
- * open on the places, at 21:07 on a fixed day, with two windows kept since
- * the evening began (eating, then leisure) so the time face has arcs to
+ * Today's face, whose place opens the dial in place on the places (C2209),
+ * at 21:07 on a fixed day, with two windows kept since the evening began (eating, then leisure) so the time face has arcs to
  * draw and Keep this? has a stretch to name.
+ *
+ * And Today's Now face (`clock-now`), at the same minute, home sensed:
+ * cleaning since 20:40, cleaned three evenings before so it has a usual
+ * length, and the night's practice planned ahead of it.
+ *
+ * And the gap deck over that face (`clock-deck`), its moment come, with a
+ * drive dialled yesterday that nothing ended, so a stuck card too.
+ *
+ * And an overrun with a cost (`clock-costly`): cleaning an hour, its usual
+ * half an hour, twenty minutes before the day's first planned practice, so
+ * the pill says which practice it pushes back.
  */
-import type { JSX } from "react"
-import { useTheme } from "@/providers/theme"
-import { nightOf } from "@some-ui/styles/theme"
+import type { ComponentProps, JSX } from "react"
+import { useState } from "react"
 
-import { modeRecord } from "@/lib/clock/day"
+import { slotsOf } from "@/lib/clock/cost"
+import { modeRecord, planRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import type { Task } from "@/lib/clock/modes"
+import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { DAY } from "@/lib/clock/types"
-import { DialSheet } from "@/components/clock/dial-sheet"
+import { NowView } from "@/components/clock/now"
 
 /** 21:07 on a Thursday. */
 const NOW = 1045 * DAY + 21 * 60 + 7
@@ -39,21 +52,198 @@ function kept(): ReadonlyArray<ClockRecord> {
 }
 
 const KNOWN = fold(kept())
+
+/** The dial's evening, then cleaning since 20:40, after three evenings' cleaning of 30, 45 and 60 minutes. */
+function cleaning(): ReadonlyArray<ClockRecord> {
+  const out = [...kept()]
+  const windows = [
+    { from: at(19) - 3 * DAY, until: at(19, 30) - 3 * DAY },
+    { from: at(19) - 2 * DAY, until: at(19, 45) - 2 * DAY },
+    { from: at(19) - DAY, until: at(20) - DAY },
+    { from: at(20, 40) },
+  ]
+  windows.forEach((w, i) => {
+    out.push(
+      modeRecord("home/clean", w, out, {
+        id: `fit-clean-${String(i)}`,
+        at: "2026-12-11T20:40:00.000Z",
+        now: w.until ?? w.from,
+      })
+    )
+  })
+  return out
+}
+
+const CLEANING = fold(cleaning())
+
+/** The cleaning evening, and a drive dialled yesterday at 5:30 PM that nothing ended: the deck's stuck card. */
+const STUCK = fold([
+  ...cleaning(),
+  modeRecord("car", { from: at(17, 30) - DAY }, cleaning(), {
+    id: "fit-drive",
+    at: "2026-12-10T17:30:00.000Z",
+    now: at(17, 30) - DAY,
+  }),
+])
 const noop = (): void => undefined
 
-/** The dial in the page's theme's night, as Today draws it. */
+/** Today with the dial held here, as the route holds it in its history (C2209). */
+const Here = (
+  props: Omit<ComponentProps<typeof NowView>, "dialing" | "onDialing">
+): JSX.Element => {
+  const [dialing, setDialing] = useState(false)
+  return <NowView {...props} dialing={dialing} onDialing={setDialing} />
+}
+
+/** Today over the dial's evening: its spec opens the dial in place, from the header's place (C2209). */
 const Dial = (): JSX.Element => (
-  <DialSheet
-    night={nightOf(useTheme().resolved)}
-    open
+  <Here
     now={NOW}
     known={KNOWN}
     policy={CLOCK_POLICY}
-    onClose={noop}
-    onKept={noop}
+    placeNow="home"
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
   />
 )
 
-export const CLOCK_FIXTURES = { "clock-dial": Dial }
+/** Today's Now face. */
+const Now = (): JSX.Element => (
+  <Here
+    now={NOW}
+    known={CLEANING}
+    policy={CLOCK_POLICY}
+    placeNow="home"
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
+/** Getting ready for bed: teeth from 8:50 PM, bathing since 8:56 PM. */
+const BEDTIME = fold(
+  (
+    [
+      { task: "home/sleep/prepare/teeth", from: at(20, 50), until: at(20, 56) },
+      { task: "home/sleep/prepare/bathe", from: at(20, 56) },
+    ] satisfies ReadonlyArray<{ task: Task; from: number; until?: number }>
+  ).reduce<Array<ClockRecord>>(
+    (out, w, i) => [
+      ...out,
+      modeRecord(w.task, w, out, {
+        id: `fit-bed-${String(i)}`,
+        at: "2026-12-11T20:56:00.000Z",
+        now: w.from,
+      }),
+    ],
+    []
+  )
+)
+
+/** A routine on the Now face: its steps on the ring, the one under way against its target, one pointed out (C2205). */
+const Routine = (): JSX.Element => (
+  <Here
+    now={NOW}
+    known={BEDTIME}
+    policy={{ ...CLOCK_POLICY, reminders: ["home/sleep/prepare/clothes"] }}
+    placeNow="home"
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
+/** The gap deck over the face, its moment come: the evening's gap before the cleaning, and the day's before it. */
+const Deck = (): JSX.Element => (
+  <Here
+    now={NOW}
+    known={STUCK}
+    policy={CLOCK_POLICY}
+    placeNow="home"
+    deckIsDue
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
+/** The day's plan, kept at 6 AM, and its first planned practice. */
+const PLAN = freeze(1045, fold([]).facts, CLOCK_POLICY, at(6))
+const FIRST = slotsOf(PLAN.cells, 1045)[0]?.from ?? at(19)
+/** Twenty minutes before it. */
+const COSTLY_NOW = FIRST - 20
+
+/** The plan kept, three days' half hour of cleaning, and cleaning for an hour now. */
+const COSTLY = fold(
+  [
+    { from: COSTLY_NOW - 3 * DAY, until: COSTLY_NOW - 3 * DAY + 30 },
+    { from: COSTLY_NOW - 2 * DAY, until: COSTLY_NOW - 2 * DAY + 30 },
+    { from: COSTLY_NOW - DAY, until: COSTLY_NOW - DAY + 30 },
+    { from: COSTLY_NOW - 60 },
+  ].reduce<Array<ClockRecord>>(
+    (out, w, i) => [
+      ...out,
+      modeRecord("home/clean", w, out, {
+        id: `fit-cost-${String(i)}`,
+        at: "2026-12-11T06:00:00.000Z",
+        now: w.from,
+      }),
+    ],
+    [
+      planRecord(PLAN, CLOCK_POLICY, {
+        id: "fit-plan",
+        at: "2026-12-11T06:00:00.000Z",
+        now: at(6),
+      }),
+    ]
+  )
+)
+
+/** An overrun before planned practice: the pill says which practice it pushes back. */
+const Costly = (): JSX.Element => (
+  <Here
+    now={COSTLY_NOW}
+    known={COSTLY}
+    policy={CLOCK_POLICY}
+    placeNow="home"
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
+/** Nothing said, ten minutes into the day's first planned practice: the face shows Clock's guess to confirm (C2206). */
+const Guess = (): JSX.Element => (
+  <Here
+    now={FIRST + 10}
+    known={fold([
+      planRecord(PLAN, CLOCK_POLICY, {
+        id: "fit-plan",
+        at: "2026-12-11T06:00:00.000Z",
+        now: at(6),
+      }),
+    ])}
+    policy={CLOCK_POLICY}
+    placeNow="home"
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+  />
+)
+
+export const CLOCK_FIXTURES = {
+  "clock-dial": Dial,
+  "clock-now": Now,
+  "clock-deck": Deck,
+  "clock-routine": Routine,
+  "clock-costly": Costly,
+  "clock-guess": Guess,
+}
 
 export type ClockId = keyof typeof CLOCK_FIXTURES

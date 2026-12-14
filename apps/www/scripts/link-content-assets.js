@@ -33,7 +33,7 @@ try {
     readlinkSync(retiredTopiks) === resolve(contentPublicDir, "topiks")
   ) {
     rmSync(retiredTopiks)
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log("[link-content-assets] removed retired public/topiks link")
   }
 } catch {
@@ -61,6 +61,6 @@ for (const name of ["sfx", "hangul"]) {
   }
 
   symlinkSync(src, dest, "dir")
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(`[link-content-assets] linked public/${name} -> ${src}`)
 }

@@ -238,7 +238,7 @@ test.describe("SF-RC2: leaving auto mode returns the page to native (#1341)", ()
 
     const sw = await backgroundWorker(context)
     const tabId = await sw.evaluate(async () => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       const tabs = await chrome.tabs.query({})
       const t = tabs.find((tab) =>
         tab.url?.includes("legibility-repair-page.html")
@@ -248,7 +248,7 @@ test.describe("SF-RC2: leaving auto mode returns the page to native (#1341)", ()
     })
     // tab-state.ts's STATE_CYCLE: auto -> off.
     await sw.evaluate(async (id) => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       await chrome.tabs.sendMessage(id, { type: "CYCLE_TAB_STATE" })
     }, tabId)
     await page.waitForTimeout(400)

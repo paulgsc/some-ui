@@ -131,6 +131,22 @@ public class HomeCredentialPlugin extends Plugin {
         return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /**
+     * The pairing as stored, read with no page (ClockOutbox's sends while
+     * the app is closed), or null when there is none or it can't be read
+     * now. Never deletes: what can't be read is the page's to settle, the
+     * next time it reads the pairing.
+     */
+    static String storedPairing(Context context) {
+        String stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(RECORD, null);
+        if (stored == null) return null;
+        try {
+            return decrypt(stored);
+        } catch (Exception unreadable) {
+            return null;
+        }
+    }
+
     /** A record that can never be read again: see the class comment. */
     private static final class Lost extends Exception {
 

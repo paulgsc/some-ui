@@ -1,10 +1,4 @@
-import {
-  noFixedStatusColor,
-  noStructuralPaletteColor,
-  noThemeBoundary,
-} from "@eslint/rules/index.js"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 
 import { parentRelativeImportPattern } from "./base.config.js"
 import {
@@ -16,11 +10,11 @@ import { compiledPackageStyleImportBanPattern } from "./style-import-protocol.co
 /**
  * Exported so a raw-source workspace that turns off the parent-relative-import
  * ban (see base.config.ts) can redeclare `no-restricted-imports` with this
- * pattern: flat config replaces a rule's value wholesale, so one pattern
+ * pattern: a later block replaces a rule's value wholesale, so one pattern
  * cannot be removed without restating the rest.
  */
 export const themeProviderBanPattern = {
-  group: ["**/apps/www/**", "@/providers/theme"],
+  group: ["**/apps/www/**", "@/providers/theme", "@/providers/theme/**"],
   message:
     "Reusable UI must not import an app's theme provider. Theme reaches components by CSS inheritance from the host's DOM boundary — there is nothing to subscribe to. If you need the registry itself, import @some-ui/styles/theme.",
 }
@@ -32,13 +26,19 @@ export const themeProviderBanPattern = {
  * a router and coupling to one framework (#1146).
  */
 export const routerImportBanPattern = {
+  // A package and every subpath of it: Oxlint matches globs, where ESLint
+  // read `next` as gitignore does, everything under it included.
   group: [
     "@tanstack/react-router",
+    "@tanstack/react-router/**",
     "@tanstack/react-router-devtools",
+    "@tanstack/react-router-devtools/**",
     "next",
-    "next/*",
+    "next/**",
     "react-router",
+    "react-router/**",
     "react-router-dom",
+    "react-router-dom/**",
   ],
   message:
     "Reusable UI must not import a router or framework-navigation package. Accept route/query/navigation state as props or context from the host instead — a component under packages/ui/* must stay mountable from any client, and importing a router directly ties it to one.",
@@ -59,37 +59,18 @@ export const routerDynamicImportSelectors = [
 ]
 
 /**
- * Plugin enforcing the theme protocol (`@some-ui/styles/theme`) at the one
- * boundary nothing could check before: reusable UI source.
- *
- * It states how a *component* may express theme-dependent intent. Without
- * it, components mounted their own palette (`dark code` on a root) or used
- * literal grays, invisible in review, and those subtrees ignored the session
- * theme.
- */
-export const themeProtocolPlugin = {
-  meta: { name: "theme-protocol", version: "0.0.1" },
-  rules: {
-    "no-theme-boundary": noThemeBoundary,
-    "no-structural-palette-color": noStructuralPaletteColor,
-    "no-fixed-status-color": noFixedStatusColor,
-  },
-}
-
-/**
  * Scoped to reusable UI, and applied by `uiRecommended` rather than by the
  * base preset. An app is a *host*: choosing a feature appearance for a
  * surface it owns is exactly the opt-in this protocol asks for, so apps/www
  * routes are deliberately out of scope.
  *
- * Globs are workspace-relative because every workspace runs ESLint from its
+ * Globs are workspace-relative because every workspace's config sits in its
  * own directory.
  */
-export default defineConfig([
+const themeProtocolConfig: Preset = [
   {
     files: ["**/*.{ts,tsx}"],
-    ignores: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
-    plugins: { "theme-protocol": themeProtocolPlugin },
+    excludeFiles: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
     rules: {
       "theme-protocol/no-theme-boundary": "error",
       "theme-protocol/no-structural-palette-color": "error",
@@ -97,7 +78,7 @@ export default defineConfig([
       // The one place that answers "what may a reusable UI workspace not
       // import". A package reaching into an app's theme provider is the
       // coupling this architecture prevents (and the protocol is CSS
-      // inheritance, with nothing to subscribe to). Flat config replaces a
+      // inheritance, with nothing to subscribe to). A later block replaces a
       // rule's value at the most specific match, so base.config.ts's
       // parent-relative ban is restated with the other three.
       "no-restricted-imports": [
@@ -114,7 +95,7 @@ export default defineConfig([
       // Likewise for the dynamic-import half: react.config.ts's global
       // `no-restricted-syntax` selectors are restated alongside
       // routerDynamicImportSelectors, or this block would replace them.
-      "no-restricted-syntax": [
+      "restricted/syntax": [
         "error",
         ...reactImportBanSelectors,
         ...parentRelativeDynamicImportSelectors,
@@ -122,7 +103,9 @@ export default defineConfig([
       ],
     },
   },
-])
+]
+
+export default themeProtocolConfig
 
 /** The palette rules a ratchet can switch off, by the name a caller uses. */
 const PALETTE_RULES = {
@@ -138,7 +121,7 @@ const PALETTE_RULES = {
  * defaulting to "inherit"); a palette color needs a per-call judgment about
  * which role the literal stood for.
  *
- * Each caller lives in the unmigrated package's own `eslint.config.js`, in
+ * Each caller lives in the unmigrated package's own `oxlint.config.ts`, in
  * front of whoever next edits it, and says why its files are not migrated
  * yet (a fixed art direction, a surface about to be rewritten). Delete a glob
  * to migrate it.
@@ -146,13 +129,13 @@ const PALETTE_RULES = {
 export function paletteRatchet(
   globs: Array<string>,
   rules: ReadonlyArray<keyof typeof PALETTE_RULES>
-): Array<Linter.Config> {
-  return defineConfig([
+): Preset {
+  return [
     {
       files: globs,
       rules: Object.fromEntries(
         rules.map((rule) => [PALETTE_RULES[rule], "off"])
       ),
     },
-  ])
+  ]
 }

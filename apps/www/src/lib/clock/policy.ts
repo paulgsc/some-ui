@@ -5,6 +5,8 @@
  */
 import type { Surface } from "@some-ui/engagement"
 
+import type { Context } from "@/lib/clock/day-kind"
+import type { Task } from "@/lib/clock/modes"
 import type { PracticeId } from "@/lib/clock/types"
 
 /** An affordance of the registry (`@some-ui/engagement`), as its events name it. */
@@ -12,6 +14,14 @@ type Source = {
   readonly pipeline: string
   readonly affordance: string
   readonly surface: Surface
+}
+
+/** A context made its own case (C2203): in `context`, `task`'s target or expectation is `minutes`. */
+export type Case = {
+  readonly task: Task
+  readonly context: Context
+  readonly as: "target" | "expectation"
+  readonly minutes: number
 }
 
 export type ClockPolicy = {
@@ -72,6 +82,65 @@ export type ClockPolicy = {
   readonly stayedMinutes: number
   /** A sitting put away and come back to within this many minutes is one sitting. */
   readonly rejoinMinutes: number
+  /**
+   * A task's usual length, as the Now face says it (#3845): the middle of how
+   * long it ran when said or recorded over the last `days`, once it was at
+   * least `least` times. Learned, never set: routines' targets are the
+   * owner's (C2175).
+   */
+  readonly usual: { readonly days: number; readonly least: number }
+  /**
+   * A routine's steps (#3845): how long each is meant to take, the owner's
+   * target rather than a length Clock learns (owner's ruling: "routines are
+   * targets, the rest learns"). A step with none has no target yet.
+   */
+  readonly targets: Readonly<Partial<Record<Task, number>>>
+  /**
+   * Contexts made their own case (#3845, C2203). None in code: each is a
+   * split the owner accepted, with the number they named (`policyOf`).
+   */
+  readonly cases: ReadonlyArray<Case>
+  /**
+   * Routine steps pointed out on the dial as each run of their routine
+   * starts (#3845, C2205). None in code: each is a reminder the owner
+   * accepted (`policyOf`).
+   */
+  readonly reminders: ReadonlyArray<Task>
+  /** When Clock proposes a reminder: a step left undone on `least` or more of its routine's last `runs` runs. */
+  readonly remind: { readonly runs: number; readonly least: number }
+  /**
+   * When Clock proposes a split: a context with `least` days of a task and
+   * other days with as many, whose usual lengths differ by `leastMinutes`
+   * or more and by `ratio` or more, the longer against the shorter.
+   */
+  readonly split: {
+    readonly least: number
+    readonly leastMinutes: number
+    readonly ratio: number
+  }
+  /** A step said within this many minutes after the one before it is the same run of its routine. */
+  readonly routineGapMinutes: number
+  /**
+   * The gap deck (#3845): what it asks, from the last `days` days only (what a
+   * person can still recall), gaps of at least `leastMinutes` in pieces of at
+   * most `longestMinutes` (C2182), at most `most` cards; and when it comes back once shown, `apartMinutes` later and up to
+   * `spreadMinutes` more, drawn at random (C2181); never as Clock opens,
+   * only once the face has shown `settleMinutes` (C2204).
+   */
+  readonly deck: {
+    readonly days: number
+    readonly leastMinutes: number
+    readonly longestMinutes: number
+    readonly most: number
+    readonly apartMinutes: number
+    readonly spreadMinutes: number
+    readonly settleMinutes: number
+  }
+  /**
+   * What an overrun costs (#3845, C2202): a planned slot today starting
+   * within `reachMinutes` of now is the one it pushes back.
+   */
+  readonly cost: { readonly reachMinutes: number }
   /** How Clock learns how far off its guesses run, and when it proposes a move (CLK11). */
   readonly tune: {
     /** A week's bias counts only when it is at least this far off, either way. */
@@ -100,7 +169,14 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 2: practice is also counted from the sittings home recorded (CLK15).
   // 3: how far off the guesses run is measured week by week, and a run of
   // weeks proposes a move the owner accepts or declines (CLK11, `tune`).
-  version: 3,
+  // 4: the Now face says how long each task usually runs (`usual`, #3845).
+  // 5: the gap deck asks what happened in the stretches not said (`deck`).
+  // 6: routines' steps carry targets (`targets`, `routineGapMinutes`).
+  // 7: an overrun says what it costs (`cost`).
+  // 8: the gap deck waits for the face to settle before it comes (`deck.settleMinutes`).
+  // 9: a context can be its own case (`cases`, `split`).
+  // 10: a step often left undone can be pointed out (`reminders`, `remind`).
+  version: 10,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -151,6 +227,54 @@ export const CLOCK_POLICY: ClockPolicy = {
   stayedMinutes: 10,
   // As long as stayed: a pause shorter than a sitting that counts is part of it.
   rejoinMinutes: 10,
+  // Four weeks, as a bias is read (`tune.weeks` and more): long enough to
+  // hold both kinds of week, short enough to follow a moved habit. Three
+  // times: one is a time, two may be the same odd week.
+  usual: { days: 28, least: 3 },
+  // Suggested, as the v8.5 prototype the owner agreed: half an hour awake in
+  // bed, a quarter washing up, ten minutes to dress; five each for teeth,
+  // clothes and the bed, twenty to bathe. The owner's to move.
+  targets: {
+    "home/wake/in-bed": 30,
+    "home/wake/wash": 15,
+    "home/wake/dress": 10,
+    "home/sleep/prepare/teeth": 5,
+    "home/sleep/prepare/bathe": 20,
+    "home/sleep/prepare/clothes": 5,
+    "home/sleep/prepare/bed": 5,
+  },
+  // An hour: a step done an hour after the last is a new start, not the same run.
+  routineGapMinutes: 60,
+  cases: [],
+  reminders: [],
+  // Six runs, about a week of nights; three of them: half, often enough to
+  // be a habit rather than an evening.
+  remind: { runs: 6, least: 3 },
+  // Three days each way: one or two long mornings are mornings, not a case.
+  // Half an hour and half as long again: less is within how a length is said
+  // ("about an hour"), and a step's few minutes never make a case of noise.
+  split: { least: 3, leastMinutes: 30, ratio: 1.5 },
+  // Today and yesterday: past that, a stretch not said is past what anyone
+  // remembers well, and stays not said. Fifteen minutes, as Today's own
+  // gaps (`gaps`), and six cards, a sitting's worth. Three hours a card: a
+  // stretch longer than that is seldom one thing. Two hours apart and up to
+  // two more: often enough to catch a day, seldom enough not to nag.
+  deck: {
+    days: 2,
+    leastMinutes: 15,
+    longestMinutes: 180,
+    most: 6,
+    apartMinutes: 120,
+    spreadMinutes: 120,
+    // Two minutes: a look at the time is not interrupted, and a drag down
+    // to check again lands on the page (LT2); an owner still there is asked.
+    settleMinutes: 2,
+  },
+  cost: {
+    // Half an hour: an overrun that long past the usual is seldom wrapped up
+    // in less, and a slot that soon is the next thing it pushes.
+    reachMinutes: 30,
+  },
   tune: {
     // Half an hour: less than that is within how loosely a time is said
     // ("about eleven"), and a quick pick moves by a quarter of an hour.

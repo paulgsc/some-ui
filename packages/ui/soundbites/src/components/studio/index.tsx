@@ -51,11 +51,11 @@ export const Studio = ({
   ideas,
   initialProject,
 }: StudioProps): JSX.Element => {
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount, as the soundbites page's is */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount, as the soundbites page's is */
   const [runtime] = useState(() =>
     createStudio({ ...phoneStudioPorts(), ...ports }, initialProject ?? null)
   )
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const { dispatch } = runtime

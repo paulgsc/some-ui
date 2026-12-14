@@ -13,8 +13,8 @@
     }
   },
   "include": [
-    "eslint.config.*.{cjs,mjs,js,ts}",
-    "eslint.config.{cjs,mjs,js,ts}",
+    "oxlint.config.*.{cjs,mjs,js,ts}",
+    "oxlint.config.{cjs,mjs,js,ts}",
     "scripts",
     "src",
     "tests",

@@ -45,6 +45,28 @@ export const BOARDS = [
 
 export type Board = (typeof BOARDS)[number]
 
+/**
+ * What an application read from mail carries for a part its confirmation
+ * doesn't name: a place, or, from a hiring system's "Thank you for applying
+ * to Acme", the role (MAIL.md step 3). The same words for both, so the phone
+ * and home show it as written, and step 2 joins no other record to a
+ * role-less one by its title.
+ */
+export const NOT_STATED = "Not stated"
+
+/**
+ * Each job board's own page of my messages there, at its plain address,
+ * with no token and no tracking (C2232). A board's notice that a company
+ * wrote to me links the message through its click tracking, a run of
+ * encoded bytes the mailbox refuses, so a deck's "Do it" for that notice
+ * opens this page instead (MAIL.md step 5). A board missing here has no
+ * page the pass may link, and the step has none.
+ */
+export const BOARD_MESSAGES: Readonly<Partial<Record<Board, string>>> = {
+  indeed: "https://messages.indeed.com/",
+  linkedin: "https://www.linkedin.com/messaging/",
+}
+
 /** The one note an application read from mail carries, so a re-read is the same bytes. */
 export const APPLIED_NOTE = "Applied, by email"
 
@@ -60,7 +82,7 @@ export function lineOf(max: number): z.ZodString {
     .string()
     .max(max)
     .regex(
-      // eslint-disable-next-line no-control-regex -- the point is to refuse control characters, as the Worker's `isLine` does
+      // oxlint-disable-next-line no-control-regex -- the point is to refuse control characters, as the Worker's `isLine` does
       /^(?!\p{White_Space})(?![\s\S]*\p{White_Space}$)[^\u0000-\u001f\u007f-\u009f]+$/u
     )
 }

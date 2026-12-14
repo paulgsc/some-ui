@@ -1,3 +1,4 @@
+import { mountDeckController } from "./deck-runtime.ts"
 /**
  * The landing's one script (C1422): it enhances the show and the features'
  * demos (C1921), and nothing else.
@@ -25,27 +26,15 @@
  *   a reader picks a theme of the other mode, its clips move to that
  *   variant, and each face shows the variant now in view.
  */
-import type { PagerRuntime, PagerState, Turn } from "@some-ui/shared"
-import { createPager, offsetOf } from "@some-ui/shared"
-
-import type { DeckEvent, DeckState } from "./deck.ts"
-import { DECK_QUERY, restAt, step, viewOf } from "./deck.ts"
+import type { DeckView } from "./deck.ts"
+import { DECK_QUERY } from "./deck.ts"
 import { drawPools } from "./pool-dom.ts"
+import { portfolio } from "./portfolio.ts"
+import { storyCubes } from "./story-cubes.ts"
 import { faceOn } from "./timeline.ts"
 import type { MediaVariant } from "./variants.ts"
 import { DEVICE_QUERY, variantNamed } from "./variants.ts"
 import { LANDING_WORDS } from "./words.ts"
-
-const REDUCE = "(prefers-reduced-motion: reduce)"
-const prefersMotion = (): boolean => !matchMedia(REDUCE).matches
-
-/** The deck's facts for the pager: it always turns both ways, being round. */
-const ROUND = {
-  orientation: "horizontal",
-  canPrev: true,
-  canNext: true,
-  held: false,
-} as const
 
 /** How recently the deck lost focus to nothing for its teardown to count it as the deck's. */
 const JUST_LOST_MS = 200
@@ -65,8 +54,6 @@ function mountDeck(
   const n = scenes.length
   if (n < 2) return () => undefined
   const words = LANDING_WORDS.deck
-  let state: DeckState = restAt(Math.min(from, n - 1))
-  let frame = 0
 
   const title = (at: number): string =>
     scenes[at]?.querySelector("h4")?.textContent ?? ""
@@ -87,7 +74,7 @@ function mountDeck(
       dot.type = "button"
       dot.setAttribute("aria-label", words.landed(title(i), i + 1, n))
       dot.addEventListener("click", () => {
-        run({ type: "goto", at: i })
+        controller.goTo(i)
       })
       return dot
     })
@@ -105,74 +92,33 @@ function mountDeck(
   flat.tabIndex = 0
   show.dataset["deck"] = "on"
 
-  function draw(): void {
-    const view = viewOf(state, n, performance.now())
+  function draw(view: DeckView, atRest: boolean): void {
     scenes.forEach((scene, i) => {
       const face =
         i === view.at ? "current" : i === view.incoming ? "incoming" : null
       if (face === null) scene.removeAttribute("data-face")
       else scene.dataset["face"] = face
       // Only the scene at rest is the reader's, by keyboard or reader.
-      scene.inert = !(face === "current" && state.kind === "rest")
+      scene.inert = !(face === "current" && atRest)
     })
     flat.style.setProperty("--p", String(view.progress))
     flat.style.setProperty("--side", String(view.side))
-    flat.dataset["moving"] = state.kind === "rest" ? "" : "true"
+    flat.dataset["moving"] = atRest ? "" : "true"
     ;[...dots.children].forEach((dot, i) => {
       if (i === view.at) dot.setAttribute("aria-current", "true")
       else dot.removeAttribute("aria-current")
     })
   }
 
-  function run(event: DeckEvent): void {
-    const [next, effects] = step(state, event, n, prefersMotion())
-    state = next
-    for (const effect of effects) {
-      status.textContent = words.landed(title(effect.at), effect.at + 1, n)
-      kept(effect.at)
-    }
-    draw()
-    if (state.kind === "settle" && frame === 0)
-      frame = requestAnimationFrame(tick)
-  }
-
-  function tick(now: number): void {
-    frame = 0
-    run({ type: "frame", now })
-  }
-
-  const turn = (to: Turn): void => {
-    run({ type: "turn", to, now: performance.now() })
-  }
-
-  const pager: PagerRuntime = createPager({ deck: () => ROUND, page: turn })
-  let was: PagerState["kind"] = "idle"
-  const unsubscribe = pager.subscribe(() => {
-    const now = pager.getState()
-    if (now.kind === "tracking" && was !== "tracking") run({ type: "touch" })
-    if (now.kind === "dragging") {
-      const width = flat.clientWidth || 1
-      run({ type: "drag", progress: offsetOf(now, ROUND) / width })
-    }
-    // Let go short, or the touch turned out to be a scroll: back it goes.
-    // A touch that turned the deck waits for the pager's turn instead.
-    if (now.kind === "idle" || now.kind === "passed") {
-      run({ type: "release", now: performance.now() })
-    }
-    was = now.kind
+  const controller = mountDeckController(flat, {
+    count: n,
+    from,
+    draw,
+    landed: (at): void => {
+      status.textContent = words.landed(title(at), at + 1, n)
+      kept(at)
+    },
   })
-  const detach = pager.attach(flat, "horizontal")
-  // Vertical scroll and a pinch stay the page's.
-  flat.style.touchAction = "pan-y pinch-zoom"
-
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
-    // Alt+Left is the browser's Back, and the rest are someone else's too.
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    event.preventDefault()
-    turn(event.key === "ArrowRight" ? "next" : "prev")
-  }
-  flat.addEventListener("keydown", onKey)
   // Hiding the deck as the window widens can blur it before its media
   // query reports the change (a style read in between is enough), so a
   // focus it lost to nothing just before the teardown still counts as its.
@@ -182,7 +128,6 @@ function mountDeck(
   }
   flat.addEventListener("focusout", onOut)
   dots.addEventListener("focusout", onOut)
-  draw()
 
   return () => {
     // Focus in the deck, its dots included, moves to the show as the deck
@@ -194,12 +139,9 @@ function mountDeck(
       ((active === null || active === document.body) &&
         performance.now() - lostAt < JUST_LOST_MS)
     // A turn in flight lands where it was going.
-    run({ type: "touch" })
-    flat.removeEventListener("keydown", onKey)
+    controller.dispose(true)
     flat.removeEventListener("focusout", onOut)
-    detach()
-    unsubscribe()
-    cancelAnimationFrame(frame)
+    dots.removeEventListener("focusout", onOut)
     for (const scene of scenes) {
       scene.removeAttribute("data-face")
       scene.inert = false
@@ -418,46 +360,82 @@ function clips(): void {
 }
 
 /**
- * Each feature's demo, played in place of its still with explicit controls
- * (#3792, C1921): the link's own clip, the still as its poster. The clip is
- * not `.media`, so the show's clips() never pauses it.
+ * A feature shares one player between its explicit Play link and the
+ * desktop stage. Creating it in place preserves the still as its poster.
+ * The show's ambient clips never own this controlled player.
  */
+function playDemo(
+  button: HTMLAnchorElement,
+  mode: "manual" | "auto"
+): HTMLVideoElement | null {
+  const pic = button.closest(".feature")?.querySelector<HTMLElement>(".pic")
+  if (pic == null) return null
+  let video = pic.querySelector<HTMLVideoElement>("video.demo")
+  if (video === null) {
+    video = document.createElement("video")
+    video.className = "demo"
+    video.controls = true
+    video.muted = true
+    video.playsInline = true
+    video.preload = "metadata"
+    video.src = button.href
+    const label = button.dataset["label"]
+    if (label !== undefined) video.setAttribute("aria-label", label)
+    const dark = button.dataset["dark"]
+    if (dark !== undefined) {
+      video.dataset["light"] = button.href
+      video.dataset["dark"] = dark
+      if (shownVariant() === "dark") video.src = dark
+    }
+    const still = pic.querySelector<HTMLImageElement>("img.still")
+    if (still !== null) video.poster = still.currentSrc || still.src
+    pic.replaceChildren(video)
+  }
+  if (mode === "manual") {
+    video.currentTime = 0
+    video.focus({ preventScroll: true })
+  }
+  void video.play().catch(() => {
+    // Ignored: a blocked autoplay keeps the poster, native controls, and Play link.
+  })
+  return video
+}
+
 function demos(): void {
   for (const button of document.querySelectorAll<HTMLAnchorElement>(
     "a[data-demo]"
   )) {
-    const pic = button.closest(".feature")?.querySelector<HTMLElement>(".pic")
-    if (pic == null) continue
     button.addEventListener("click", (event) => {
-      event.preventDefault()
-      let video = pic.querySelector<HTMLVideoElement>("video.demo")
-      if (video === null) {
-        video = document.createElement("video")
-        video.className = "demo"
-        video.controls = true
-        video.playsInline = true
-        video.preload = "auto"
-        video.src = button.href
-        const label = button.dataset["label"]
-        if (label !== undefined) video.setAttribute("aria-label", label)
-        const dark = button.dataset["dark"]
-        if (dark !== undefined) {
-          video.dataset["light"] = button.href
-          video.dataset["dark"] = dark
-          if (shownVariant() === "dark") video.src = dark
-        }
-        const still = pic.querySelector<HTMLImageElement>("img.still")
-        if (still !== null) video.poster = still.currentSrc || still.src
-        pic.replaceChildren(video)
-      }
-      video.currentTime = 0
-      video.focus({ preventScroll: true })
-      video.play().catch(() => {
-        // Ignored: a clip the browser won't start still shows its
-        // controls, where the reader presses play themselves.
-      })
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return
+      if (playDemo(button, "manual") !== null) event.preventDefault()
     })
   }
+}
+
+function comicLenses(): void {
+  const targets = Array.from(
+    document.querySelectorAll<HTMLElement>(".comic-target")
+  )
+  if (targets.length === 0) return
+  for (const target of targets) {
+    const reset = (): void => {
+      delete target.dataset["lensDismissed"]
+    }
+    target.addEventListener("pointerleave", reset)
+    target.addEventListener("focusout", reset)
+    target.addEventListener("click", reset)
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return
+    for (const target of targets) {
+      if (!target.matches(":hover, :focus-within, :has(details[open])"))
+        continue
+      target.dataset["lensDismissed"] = ""
+      const disclosure = target.querySelector("details")
+      if (disclosure !== null) disclosure.open = false
+    }
+  })
 }
 
 document.documentElement.classList.add("enhanced")
@@ -498,4 +476,7 @@ for (const radio of document.querySelectorAll<HTMLInputElement>(
   radio.addEventListener("change", followTheme)
 clips()
 demos()
+portfolio(playDemo)
+comicLenses()
+storyCubes()
 deck()

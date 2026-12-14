@@ -1,0 +1,21 @@
+{
+  "id": "C2232",
+  "made": "2026-12-13",
+  "by": "claude",
+  "moves": "C2042",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/application.ts",
+    "some-ui:packages/job-desk/src/brief.ts",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "A deck for a job board's notice that a company wrote to the owner there (JM1) links, as `portal` or `{\"via\":\"link\"}`, the board's own messages page from a closed table in code (`BOARD_MESSAGES`: Indeed's and LinkedIn's) at its plain address. It never uses the notice's tracked link, which is a run of encoded bytes the mailbox refuses, and it never writes a ready reply. A board the table doesn't list gets no link. C2042 kept `link` to the employer's page alone, and this adds the board's page for this one case. The coordinator approved it on 2026-12-13, after the owner said the message was \"in the Indeed app\" and \"waiting for my response\".",
+  "options": [
+    "the board's plain messages page, from a closed table (chosen)",
+    "the notice's own tracked \"View message\" link (refused by the mailbox's encoded-run check, and it carries a token)",
+    "no link: the owner opens the board themselves (JM1 as it landed)"
+  ],
+  "gray": "The deck opens the board's message list, not the one message, so the owner finds the company's thread there. The table's addresses were written from knowledge, not opened from this sandbox (Indeed answers bots 403). A wrong one sends \"Do it\" to a page that doesn't exist, which the owner would see.",
+  "undo": "Drop BOARD_MESSAGES and the board-link sentence from MAIL.md step 5, so a notice's step has no link again.",
+  "refs": ["#3789"]
+}

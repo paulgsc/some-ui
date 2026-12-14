@@ -1,43 +1,4 @@
-import {
-  messageSentOnlyThrough,
-  noDirectPageShowing,
-  noLogicLayerSideEffects,
-  noPlaybackPolling,
-  noRawStorage,
-  noUnprefixedNamespace,
-  noZindexEscalation,
-  requireLifetimeComment,
-  requireNamedLifetime,
-  requireScopedLifetime,
-} from "@eslint/rules/index.js"
-import { defineConfig } from "eslint/config"
-
-/**
- * Plugin object containing all Good-Citizen Charter lint rules.
- *
- * Import extensionsCharterConfig for the base config (z-index + raw-storage on
- * by default), then add workspace-specific overrides for the two rules that
- * require per-workspace configuration:
- *
- *   - extension-charter/no-unprefixed-namespace  → requires { prefix } option
- *   - extension-charter/no-logic-layer-side-effects → enable via `files` glob
- *     pointing at your workspace logic directories (e.g. lib/fsm.ts, logic/)
- */
-export const extensionCharterPlugin = {
-  meta: { name: "extension-charter", version: "0.0.1" },
-  rules: {
-    "no-unprefixed-namespace": noUnprefixedNamespace,
-    "no-zindex-escalation": noZindexEscalation,
-    "no-logic-layer-side-effects": noLogicLayerSideEffects,
-    "no-raw-storage": noRawStorage,
-    "require-named-lifetime": requireNamedLifetime,
-    "require-scoped-lifetime": requireScopedLifetime,
-    "require-lifetime-comment": requireLifetimeComment,
-    "no-direct-page-showing": noDirectPageShowing,
-    "no-playback-polling": noPlaybackPolling,
-    "message-sent-only-through": messageSentOnlyThrough,
-  },
-}
+import type { Preset } from "@eslint/define-config.js"
 
 /**
  * Base Charter config: registers the plugin and enables the rules that
@@ -48,12 +9,9 @@ export const extensionCharterPlugin = {
  *   - no-unprefixed-namespace  → needs `prefix` option
  *   - no-logic-layer-side-effects → needs `files` glob to select logic dirs
  */
-const extensionsCharterConfig = defineConfig([
+const extensionsCharterConfig: Preset = [
   {
     files: ["**/*.{js,mjs,cjs,ts,tsx,cts,mts}"],
-    plugins: {
-      "extension-charter": extensionCharterPlugin,
-    },
     rules: {
       "extension-charter/no-zindex-escalation": "error",
       "extension-charter/no-raw-storage": "error",
@@ -67,7 +25,7 @@ const extensionsCharterConfig = defineConfig([
       ],
       // §8, the listener and frame-loop half. `warn`: an audit everywhere; a
       // workspace that has adopted a lifetime helper turns it to "error" in
-      // its own eslint.config.js, as some-drama does.
+      // its own oxlint.config.ts, as some-drama does.
 
       "extension-charter/require-scoped-lifetime": [
         "warn",
@@ -80,6 +38,6 @@ const extensionsCharterConfig = defineConfig([
       "extension-charter/require-lifetime-comment": "error",
     },
   },
-])
+]
 
 export default extensionsCharterConfig

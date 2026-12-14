@@ -63,7 +63,7 @@ export const TerminalLayer = ({
           >
             {r.spans.map((s, at) => (
               // A span's place in its line is its identity; two can read alike.
-              // eslint-disable-next-line react/no-array-index-key
+              // oxlint-disable-next-line react/no-array-index-key
               <span key={at} style={{ color: s.colour }}>
                 {s.text}
               </span>

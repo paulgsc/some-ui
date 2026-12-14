@@ -196,7 +196,7 @@ function isBackgroundMessage(v: unknown): v is MessageBridge {
     case "SET_ACTIVE": {
       return v.id === null || typeof v.id === "string"
     }
-    // eslint-disable-next-line switch-lint/require-fail-fast-default
+    // oxlint-disable-next-line switch-lint/require-fail-fast-default
     default: {
       return false
     }

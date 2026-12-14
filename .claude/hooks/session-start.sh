@@ -11,15 +11,11 @@ pnpm install
 
 # Build every workspace package's dist/ output so lint/typecheck can resolve
 # `@some-ui/shared`, `@some-ui/react-hooks`, etc. via their
-# package.json main/exports instead of hitting import/no-unresolved or
-# TS2307 on a cold checkout.
+# package.json main/exports instead of hitting TS2307 (or, in the
+# type-aware lint, unresolved types) on a cold checkout.
 #
-# - `build:unsafe` instead of `build`: the latter wraps turbo in
-#   scripts/with-limits.sh, which shells out to `systemd-run --user --scope`
-#   for memory limiting. There's no user D-Bus session in this sandbox, so
-#   that fails outright ("Failed to connect to bus: No medium found").
-#   Both scripts now carry `--filter='!./crates/*'`, so the only difference
-#   between them is the resource-limit wrapper.
+# - `build` runs under scripts/with-limits.sh, which finds no user systemd in
+#   this sandbox and so runs turbo without resource limits.
 # - The crates filter lives in the root package.json rather than here. The
 #   Rust/wasm-bindgen crates (leetype-wasm, hangul-game-core, some-hexagon)
 #   are
@@ -32,7 +28,7 @@ pnpm install
 #   `scripts/bootstrap-wasm-crates.sh` first on a cold sandbox).
 # - `--continue=always`: without it, one package's build failure aborts the
 #   whole turbo run and leaves every other, unrelated package unbuilt too.
-pnpm build:unsafe --continue=always || true
+pnpm build --continue=always || true
 
 # apps/www's build regenerates src/routeTree.gen.ts via
 # @tanstack/router-plugin's codegen, whose output format (quote style,

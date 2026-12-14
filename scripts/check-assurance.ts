@@ -19,31 +19,31 @@ import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
 // Relative imports on purpose: Node's type stripping resolves no path aliases.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   parseLedger,
   readLedgerLeniently,
 } from "../packages/assurance/src/ledger.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import type { Ledger } from "../packages/assurance/src/ledger.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { findProcessViolations } from "../packages/assurance/src/processes.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import type { Finding } from "../packages/assurance/src/rules.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   findLedgerViolations,
   findRatchetViolations,
   tablesLeft,
 } from "../packages/assurance/src/rules.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import {
   gitOrNull,
   repoRoot,
   resolveBaseRef,
   worktreeFiles,
 } from "../packages/eslint/src/git-tree.ts"
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { parseDeclarations } from "../packages/eslint/src/policy-docs.ts"
 
 const LEDGER = "packages/assurance/src/ledger.json"

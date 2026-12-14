@@ -1,19 +1,4 @@
-import { requireReactPeerDependency } from "@eslint/rules/index.js"
-import { defineConfig } from "eslint/config"
-
-/**
- * Plugin enforcing the React-library externalization invariant: any workspace
- * that builds with the shared `@some-ui/vite-config` (which force-externalizes
- * react/react-dom) must declare them in `peerDependencies`, or the emitted
- * bundle can leak a runtime `require("react")` that only fails when a consumer
- * loads it. See rules/require-react-peer-dependency.ts.
- */
-const reactPeerDependencyPlugin = {
-  meta: { name: "react-peer-dependency", version: "0.0.1" },
-  rules: {
-    "require-react-peer-dependency": requireReactPeerDependency,
-  },
-}
+import type { Preset } from "@eslint/define-config.js"
 
 /**
  * On by default (included in maishatuRecommended). Like wasm-loader-guard this
@@ -22,12 +7,13 @@ const reactPeerDependencyPlugin = {
  * peerDependencies is never intentional, and the failure is otherwise only
  * caught at runtime in a consuming app.
  */
-export default defineConfig([
+const reactPeerDependencyConfig: Preset = [
   {
     files: ["**/*.{js,jsx,ts,tsx,cts,mts}"],
-    plugins: { "react-peer-dependency": reactPeerDependencyPlugin },
     rules: {
       "react-peer-dependency/require-react-peer-dependency": "error",
     },
   },
-])
+]
+
+export default reactPeerDependencyConfig

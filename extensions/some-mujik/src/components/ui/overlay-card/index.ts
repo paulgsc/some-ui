@@ -176,7 +176,7 @@ export function createOverlayCard(): OverlayCard {
     // this component's teardown. Bounded by the overlay's own lifetime — it
     // is a visual cycle belonging to a card that is on screen, and it stops
     // when the card goes.
-    // eslint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
+    // oxlint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
     metaCycleTimer = window.setInterval((): void => {
       metaVisible = !metaVisible
 

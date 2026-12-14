@@ -1,0 +1,22 @@
+{
+  "id": "C2184",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/modes.ts",
+    "some-ui:apps/www/src/lib/clock/fold.ts",
+    "some-ui:apps/www/src/lib/clock/blocks.ts"
+  ],
+  "chose": "Getting up and sleep grow steps: home/wake becomes a routine of awake in bed, washing up and getting dressed, and home/sleep becomes getting ready for bed (a routine of teeth, bathing, clothes, the bed) and asleep. A record kept before, with the path home/wake or home/sleep, is read as the step it meant, home/wake/in-bed or home/sleep/asleep (taskOfPath); the record is never rewritten, and Clock's sleep guesses name the same steps. This is the owner's ruling 6 (#3845, 2026-12-12: existing sleep and wake records are mapped onto the new routine steps; the mapping only adds), the coordinator agreeing the read-side form.",
+  "options": [
+    "read old paths as their first-meant step, nothing rewritten",
+    "read old paths as the routine as a whole",
+    "rewrite old records to the new paths"
+  ],
+  "gray": "The owner ruled that the mapping only adds; which step an old 'getting up' or 'sleep' reads as is how the owner's past days read now.",
+  "undo": "Change WAS in lib/clock/modes.ts; every old record reads the new way, none having changed.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

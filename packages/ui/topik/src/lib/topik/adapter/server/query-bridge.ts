@@ -27,7 +27,7 @@ class QueryBridge implements IQueryBridge {
    * Returns promise that resolves with data or rejects with error
    */
   async fetchCatalog(): Promise<TopikManifestFile> {
-    return this.queryClient.fetchQuery({
+    return this.queryClient.query({
       queryKey: metadataKeys.manifest(),
       queryFn: this.catalogQueryFn,
     })
@@ -38,7 +38,7 @@ class QueryBridge implements IQueryBridge {
    * Returns promise that resolves with data or rejects with error
    */
   async fetchTopik(key: string): Promise<Array<ConversationBatch>> {
-    return this.queryClient.fetchQuery({
+    return this.queryClient.query({
       queryKey: topikKeys.detail(key),
       queryFn: () => this.topikQueryFn(key),
     })

@@ -29,7 +29,7 @@ import type { ContentToWorkerMessage } from "@suspender/types/messages"
  */
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- `interface` is required to merge into the built-in Window type
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- `interface` is required to merge into the built-in Window type
   interface Window {
     /** True while the page holds unsaved/in-progress form input. */
     isReceivingFormInput: boolean
@@ -55,7 +55,7 @@ function isPrintableKey(key: string): boolean {
 // document_idle content script into a live isolated world instead of a fresh
 // one — which is exactly the "SyntaxError: redeclaration of const" signature.
 // Delete alongside worker/core/trace.ts once the bug is found.
-// eslint-disable-next-line no-console -- temporary diagnostic instrumentation
+// oxlint-disable-next-line no-console -- temporary diagnostic instrumentation
 console.log(
   `[SL:watch] init t=${performance.now().toFixed(1)}ms readyState=${document.readyState} url=${location.href} title=${JSON.stringify(document.title)}`
 )
@@ -149,7 +149,7 @@ function notifyWorker(message: ContentToWorkerMessage): void {
   try {
     // Ignored: sendMessage rejects when no receiver exists or the context was
     // invalidated; neither is fatal for the page, so swallow it.
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     void Promise.resolve(chrome.runtime.sendMessage(message)).catch(
       () => undefined
     )

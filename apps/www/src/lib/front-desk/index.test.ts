@@ -17,6 +17,7 @@ describe("the front desk's concerns", () => {
       "phone",
       "home",
       "data",
+      "permissions",
       "appearance",
     ])
     expect(ids(false, true)).toEqual(["appearance"])
@@ -26,7 +27,15 @@ describe("the front desk's concerns", () => {
   it("says what is behind each card in the person's terms", () => {
     const words = [
       ...(
-        ["status", "phone", "home", "data", "appearance", "account"] as const
+        [
+          "status",
+          "phone",
+          "permissions",
+          "home",
+          "data",
+          "appearance",
+          "account",
+        ] as const
       ).flatMap((id) => [concern(id).title, concern(id).tab, concern(id).lead]),
       ...Object.values(FRONT_DESK_WORDS),
     ]
@@ -41,7 +50,10 @@ describe("the front desk's concerns", () => {
       "Home",
       "My data",
     ])
-    expect(bar?.more.map((page) => page.id)).toEqual(["appearance"])
+    expect(bar?.more.map((page) => page.id)).toEqual([
+      "permissions",
+      "appearance",
+    ])
   })
 
   it("gives the desktop web and a viewer's build no bar: they have cards", () => {

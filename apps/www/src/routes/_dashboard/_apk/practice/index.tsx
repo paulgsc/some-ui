@@ -24,6 +24,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Check, SquareTerminal } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
+import { headStart } from "@/lib/head-start"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
@@ -292,7 +293,7 @@ const RustRoundsCard = ({ visit }: { visit: Visit }): JSX.Element => {
   // Read once as Home opens, never on each render; it changes only in Rust
   // Rounds itself, which is left to come back here. The week open now
   // (RR13), or, while the phone holds none, where the rounds were left.
-  /* eslint-disable owner-guard/no-mount-snapshot -- read once as Home opens, as the line above says: Rust Rounds is left to come back here, which mounts Home afresh */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- read once as Home opens, as the line above says: Rust Rounds is left to come back here, which mounts Home afresh */
   const [{ line, essay }] = useState(
     () =>
       rustWeekEntry(browserLocalStorage, Date.now()) ?? {
@@ -300,7 +301,7 @@ const RustRoundsCard = ({ visit }: { visit: Visit }): JSX.Element => {
         essay: null,
       }
   )
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useShelf(visit, "rust-rounds", RUST_ROUNDS)
   return (
     <div className="flex flex-col gap-2">
@@ -402,7 +403,7 @@ const PracticeHome = (): JSX.Element => {
 
 export const Route = createFileRoute("/_dashboard/_apk/practice/")({
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(sessionsQuery)
+    void headStart(context.queryClient, sessionsQuery)
   },
   component: PracticeHome,
 })

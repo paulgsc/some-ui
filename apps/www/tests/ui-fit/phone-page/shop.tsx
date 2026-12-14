@@ -12,7 +12,7 @@ import { HANDHELD_MAX_HEIGHT } from "@some-ui/react-hooks"
 import type { ShopPort } from "@some-ui/topik"
 // This page is its own build (`build:fit-phone`) and in no shipped bundle,
 // so the eager edge the rule guards against costs nothing here.
-// eslint-disable-next-line lazy-registry/no-eager-registry-import
+// oxlint-disable-next-line lazy-registry/no-eager-registry-import
 import { PortionAsk, ShopScreen } from "@some-ui/topik"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import { simulatedPattern, SPEAKING } from "@some-ui/voice-capture/testing"

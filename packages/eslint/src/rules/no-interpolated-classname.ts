@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 const DEFAULT_ATTRIBUTE_NAMES = ["className", "class"]
 const DEFAULT_CALLEE_NAMES = [
@@ -27,10 +27,10 @@ function isIgnored(fragment: string, ignore: Array<string>): boolean {
   return ignore.some((needle) => fragment.includes(needle))
 }
 
-// rawNode/parts: any — ESTree shapes not modeled precisely by @types/eslint's
+// rawNode/parts: any — ESTree shapes not modeled precisely by rule-api.ts's
 // Node union; same "rawNode: any" convention documented in the other rules
 // in this directory (no-unsafe-* is off repo-wide for this reason).
-/* eslint-disable @typescript-eslint/no-explicit-any -- see comment above */
+/* oxlint-disable typescript/no-explicit-any -- see comment above */
 
 function flattenPlusChain(node: any): Array<any> {
   if (node.type === "BinaryExpression" && node.operator === "+") {
@@ -119,7 +119,7 @@ export const noInterpolatedClassname: Rule.RuleModule = {
     },
   },
   create(context) {
-    // context.options is any[] per @types/eslint; no-unsafe-assignment is intentionally off
+    // context.options is any[], as rule-api.ts types it; no-unsafe-assignment is intentionally off
     const options = context.options[0] ?? {}
     const attributeNames: Array<string> =
       options.attributeNames ?? DEFAULT_ATTRIBUTE_NAMES

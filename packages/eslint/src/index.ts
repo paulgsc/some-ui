@@ -1,33 +1,22 @@
-import { defineConfig } from "eslint/config"
-import type { Config } from "typescript-eslint"
-
 import {
   baseConfig,
   catchGuardConfig,
-  catchGuardPlugin,
   compiledPackageStyleImportBanPattern,
   depsOverrideConfig,
-  extensionCharterPlugin,
+  exhaustiveSwitchConfig,
   extensionsCharterConfig,
   extensionsSecurityConfig,
   failureLogConfig,
   fitsTheBoxConfig,
-  fitsTheBoxPlugin,
   intentGuardConfig,
-  intentGuardPlugin,
   keptRecordConfig,
-  keptRecordPlugin,
   lazyRegistryConfig,
-  lazyRegistryPlugin,
   logGuardConfig,
-  logGuardPlugin,
   oneOwnerConfig,
   ownerGuardConfig,
-  ownerGuardPlugin,
   parentRelativeDynamicImportSelectors,
   parentRelativeImportPattern,
   queryGuardConfig,
-  queryGuardPlugin,
   rawSourceConfig,
   reactConfig,
   reactImportBanSelectors,
@@ -36,24 +25,31 @@ import {
   routerImportBanPattern,
   styleImportProtocolConfig,
   switchLintConfig,
-  switchLintPlugin,
   tailwindIdiomConfig,
-  tailwindIdiomPlugin,
   testsOverrideConfig,
   themeProtocolConfig,
-  themeProtocolPlugin,
   themeProviderBanPattern,
   toolsOverrideConfig,
+  typedConfig,
   typescriptConfig,
   wasmLoaderGuardConfig,
 } from "./configs/index.js"
+import type { Preset } from "./define-config.js"
+
+/**
+ * A workspace's `oxlint.config.ts` exports `defineConfig(preset, ...blocks)`:
+ * see define-config.ts for how the blocks become Oxlint's config (C2190).
+ */
+export { defineConfig } from "./define-config.js"
+export type { Block, IgnoreBlock, Preset, Rules } from "./define-config.js"
 
 /**
  * Full recommended preset
  */
-export const maishatuRecommended: Config = defineConfig(
+export const maishatuRecommended: Preset = [
   ...baseConfig,
   ...typescriptConfig,
+  ...typedConfig,
   ...reactConfig,
   ...reactPeerDependencyConfig,
   ...wasmLoaderGuardConfig,
@@ -63,39 +59,36 @@ export const maishatuRecommended: Config = defineConfig(
   ...fitsTheBoxConfig,
   ...catchGuardConfig,
   ...failureLogConfig,
-  toolsOverrideConfig,
-  testsOverrideConfig,
-  depsOverrideConfig
-)
+  ...toolsOverrideConfig,
+  ...testsOverrideConfig,
+  ...depsOverrideConfig,
+]
 
 /**
  * Non-stylistic preset
  */
-export const maishatuNonStylistic: Config = defineConfig(
+export const maishatuNonStylistic: Preset = [
   ...baseConfig,
   ...typescriptConfig,
+  ...typedConfig,
   ...reactConfig,
   ...reactPeerDependencyConfig,
   ...wasmLoaderGuardConfig,
   ...tailwindIdiomConfig,
   ...catchGuardConfig,
   ...failureLogConfig,
-  toolsOverrideConfig,
-  testsOverrideConfig
-)
+  ...toolsOverrideConfig,
+  ...testsOverrideConfig,
+]
 
 // ── Extension configs ──────────────────────────────────────────────────────
 
-export {
-  extensionsSecurityConfig,
-  extensionsCharterConfig,
-  extensionCharterPlugin,
-}
+export { extensionsSecurityConfig, extensionsCharterConfig }
 
 // ── Switch-statement idiom rules ───────────────────────────────────────────
-export { switchLintConfig, switchLintPlugin }
+export { switchLintConfig }
 
-// ── Reusable no-restricted-syntax fragment for workspace-level overrides ───
+// ── Reusable restricted/syntax fragments for workspace-level overrides ────
 // See its own doc comment in react.config.ts.
 export { parentRelativeDynamicImportSelectors, reactImportBanSelectors }
 
@@ -105,29 +98,29 @@ export { parentRelativeDynamicImportSelectors, reactImportBanSelectors }
 export { rawSourceConfig }
 
 // ── Intent boundary guard (#937 S1) ─────────────────────────────────────────
-export { intentGuardConfig, intentGuardPlugin }
+export { intentGuardConfig }
 
 // ── Query-hook default-elision guard (#968/MS8) ────────────────────────────
-export { queryGuardConfig, queryGuardPlugin }
+export { queryGuardConfig }
 
 // ── State seeded from a prop or the clock (#1659) ──────────────────────────
-export { ownerGuardConfig, ownerGuardPlugin }
+export { ownerGuardConfig }
 
 // ── A kept record read only through core-utils' storage owner (KR1) ───────
-export { keptRecordConfig, keptRecordPlugin }
+export { keptRecordConfig }
 
 // ── One reporter, an error's message only (apps/mailbox, MB3); and, in
 // every preset's `src/`, failures through `reportFailure` (FT1) ───────────
-export { logGuardConfig, logGuardPlugin, failureLogConfig }
+export { logGuardConfig, failureLogConfig }
 
 // ── A catch that drops its error says why (FT2), in every preset ──────────
-export { catchGuardConfig, catchGuardPlugin }
+export { catchGuardConfig }
 
 // ── Tailwind static-classname idiom rules ──────────────────────────────────
-export { fitsTheBoxConfig, fitsTheBoxPlugin }
+export { fitsTheBoxConfig }
 
 // ── Theme protocol (reusable UI must inherit its theme, not choose one) ────
-export { themeProtocolConfig, themeProtocolPlugin, themeProviderBanPattern }
+export { themeProtocolConfig, themeProviderBanPattern }
 export { paletteRatchet } from "./configs/index.js"
 
 // ── Parent-relative import ban (base.config.ts), for a workspace that sets
@@ -142,14 +135,18 @@ export { routerImportBanPattern, routerDynamicImportSelectors }
 export { styleImportProtocolConfig, compiledPackageStyleImportBanPattern }
 
 // ── Lazy content-registry loading ──────────────────────────────────────────
-export { lazyRegistryConfig, lazyRegistryPlugin }
-export { tailwindIdiomConfig, tailwindIdiomPlugin }
+export { lazyRegistryConfig }
+export { tailwindIdiomConfig }
+
+// ── The type-aware rules (C2160), and www's exhaustive switch ─────────────
+export { typedConfig, exhaustiveSwitchConfig }
+export { oneOwnerConfig }
 
 /**
  * Recommended preset for browser-extension workspaces.
  * Extends maishatuRecommended with AMO security rules and Good-Citizen Charter lints.
  */
-export const extensionsRecommended: Config = [
+export const extensionsRecommended: Preset = [
   ...maishatuRecommended,
   ...extensionsSecurityConfig,
   ...extensionsCharterConfig,
@@ -174,7 +171,7 @@ export const extensionsRecommended: Config = [
  * `extensionsRecommended` are. `keptRecordConfig` rides along: a UI package's
  * stores read the page's storage only through core-utils (KR1).
  */
-export const uiRecommended: Config = [
+export const uiRecommended: Preset = [
   ...maishatuRecommended,
   ...themeProtocolConfig,
   ...keptRecordConfig,
@@ -193,7 +190,7 @@ export const uiRecommended: Config = [
  * it does not apply; a lint that must look at every source file cannot, so
  * it is scoped by who extends it.
  */
-export const appsRecommended: Config = [
+export const appsRecommended: Preset = [
   ...maishatuRecommended,
   ...lazyRegistryConfig,
   ...styleImportProtocolConfig,
@@ -203,7 +200,7 @@ export const appsRecommended: Config = [
  * maishatuRecommended for a workspace that ships raw TS source with no build
  * step of its own; see raw-source.config.ts.
  */
-export const rawSourceRecommended: Config = [
+export const rawSourceRecommended: Preset = [
   ...maishatuRecommended,
   ...rawSourceConfig,
 ]

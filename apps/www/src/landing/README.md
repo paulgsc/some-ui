@@ -2,8 +2,8 @@
 
 GitHub Pages serves a static CV at https://paulgsc.github.io/some-ui/ (PAGES, #3401;
 C1055). It is a landing, the résumé's pages, `/authorship` and a 404 page, with no app.
-The landing reads whole with no script. Its one script, `enhance.ts` (C1422), only
-enhances the show (below, "The show on a phone" and "Media").
+The landing reads whole with no script. Its one script, `enhance.ts` (C1422), adds
+the desktop workspace, the phone's deck, and in-place media.
 `render.ts` draws the landing at build time from the résumé's data and `words.ts`, and
 `apps/www/render-public-site.ts` writes the pages for `vite.config.ts`'s `publicSite` to
 fill.
@@ -30,6 +30,26 @@ a dashboard row), so they need no producer of their own.
 
 The show follows as the extra, under "Every project, a scene at a time". Experience
 follows the show, and "What I'm investigating" (the gaps, each a question) comes last.
+
+## The desktop workspace
+
+At 64rem wide and 38rem high, `portfolio.ts` enhances the same static articles into
+one viewport. Work, Experience and Investigations switch the stage; one accordion
+item is open at a time. The Rust service is first. The same work, walkthrough and
+investigation nodes go back in document order when the viewport no longer fits.
+Phones and no-script readers still have the existing document. The desktop stage
+does not run the show’s shared typewriter or cube clock.
+
+The readable copy is present immediately. The selection timer waits for media or
+a bounded fallback and allows a playing demo to finish within the dwell budget.
+Selecting an item or section stops rotation until Resume; keyboard focus inside
+the evidence and hidden tabs do not advance it. Reduced motion starts without
+rotation or autoplay. The visible Android demo uses the same controlled player as
+its Watch link, starts muted, and retains the still as its poster.
+
+A normal Pages publish checks the built lead stills and demo before replacing the
+public site. PR previews and the local build can still exercise the compact fallback.
+Optional walkthrough and investigation media are not publish blockers.
 
 ## The show
 
@@ -104,6 +124,34 @@ controls (a feature's demo is the one clip with controls, and only once pressed)
 the stage only while the show's clock has its scene up). A reader who prefers less motion
 sees each clip's preview, still.
 
+## Frozen captures
+
+An investigation's figures are evidence: a write-up cites what a browser showed on one
+day, at one commit, so a later recapture must never take their place. Such figures are
+frozen once as a capture. Its manifest sits beside the write-up,
+`investigations/<investigation>-capture.json` (Page Filter's is the first), and names
+the capture's id, the commit it was taken at, its release tag, and the byte count and
+SHA-256 of the archive and of every figure in it. `frozen-capture.ts` reads it, for the
+two places that touch the archive:
+
+- **Publishing.** The archive becomes a GitHub release under the manifest's tag, made
+  only by the Publish Frozen Capture workflow (`.github/workflows/publish-capture.yml`),
+  so the release says which run made it and from which manifest. Run it from main,
+  under Actions, with the capture's id and an https link that downloads the archive
+  without signing in (`investigation` only if two manifests share the id). It checks
+  the archive's size and SHA-256, then that it holds exactly the manifest's figures,
+  each with its size and SHA-256, and publishes nothing if any differs. The release
+  names the pinned commit, is never marked latest, and its notes link the run and the
+  manifest. Run again, it changes nothing when the release already holds the same
+  archive, and fails, for a person to look at, when the tag holds anything else.
+- **Building.** `fetch-site-media.sh` downloads each manifest's release, runs the same
+  checks (`scripts/verify-capture.sh`), and moves the figures in only if all pass. The
+  renderer checks each figure against the manifest again. Without them, the figures
+  keep their labelled fallback.
+
+Neither step extracts a path from the archive: each figure the manifest names is
+streamed out by name and cut at its expected size plus one byte.
+
 ## Themes
 
 The landing wears the repo's session themes (C1184): `themes.ts` takes each one's colours
@@ -168,3 +216,22 @@ deploy with no media would. If a fetch finds nothing, the media from your last p
 stay. The first build takes a few minutes. A later one rebuilds only what changed. One
 difference from Pages: a path the site doesn't have shows the landing here, where Pages
 shows its 404 page.
+
+### Scenario accordion
+
+When the Pages build has the recorded frames for a scenario, Work opens that
+scenario as one row. The right-hand stage shows its beats in order. The border
+measures the entire row, the portfolio pause preserves the current beat, and
+Previous/Next lets a reader step through without rotation. At narrow widths or
+without script all beats read in order as a regular article. The evidence for
+these five scenarios is a set of stills, not a self-contained video player.
+
+`stories.ts` names the editorial beats and their exact walk labels.
+The APK and dashboard stops are from their own sample fixtures; the failed
+essay is not an explanation of the Grafana trace. Snips Capture exports the
+matching real frames as `site-assets-stories-<sha>`; the existing Pages asset
+fetch picks up the newest successful capture from main. Raw captures are not
+checked in. A missing frame withholds that whole story, and with no complete
+stories Work falls back to its existing artifacts. To locally stage a verified
+capture, run `tsx scripts/portfolio-story-assets.ts <walks> <site-media>` from
+`apps/www` before building Pages.

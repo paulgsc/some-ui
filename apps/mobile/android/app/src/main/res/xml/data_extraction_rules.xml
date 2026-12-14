@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- API 31 and later: all but the pairing (HomeCredentialPlugin.PREFS); README PD3. -->
+<!-- API 31 and later: all but the pairing (HomeCredentialPlugin.PREFS), and the wake alarm's switch and the records it holds and where phone use was read to (AlarmSignal.PREFS, ClockOutbox.PREFS: this phone's own, so never another's); README PD3. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="home_credential.xml" />
+        <exclude domain="sharedpref" path="alarm_signal.xml" />
+        <exclude domain="sharedpref" path="clock_outbox.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="home_credential.xml" />
+        <exclude domain="sharedpref" path="alarm_signal.xml" />
+        <exclude domain="sharedpref" path="clock_outbox.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -5,8 +5,8 @@ A scheduled task runs this once a day, after the morning jobs run
 applied to: it records each application a board's confirmation email
 tells of, each reply it is sure of as that job's outcome, and each reply
 that waits on me but names no job it can match, on home, through the
-mailbox's `outcome` folder, and trashes promotions, the rejections it
-matched to an application, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
+mailbox's `outcome` folder, and trashes promotions, the confirmations it recorded, the rejections
+it matched to an application, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
 fail, so it runs on its own (C1897, CLAUDE.md "One job per file, one job
 per process").
 
@@ -73,7 +73,7 @@ pnpm --filter @some-ui/job-desk build
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox;
-trash a message as steps 1, 6, 7 and 9 say; and, for step 8 only, search the
+trash a message as steps 1, 3, 6, 7 and 9 say; and, for step 8 only, search the
 web and read public pages over HTTPS, and read this repo's résumé evidence
 (`ROUTINE.md` §1). It never replies, sends, forwards,
 drafts, labels, archives, marks as spam or read, deletes for good, or
@@ -84,14 +84,16 @@ email; one it wrongly trashes could cost me a job.
 
 **What leaves the mail.** Only the files below, in the mailbox's `outcome`
 folder: an outcome (the application's fingerprint, one of `OUTCOMES`, when
-the reply was sent, and the fixed note `OUTCOME_NOTES` gives that outcome);
+the reply was sent, and the fixed note `OUTCOME_NOTES` gives that outcome,
+or for a board's message notice the board's fixed line in
+`BOARD_NOTICE_NOTES`);
 an application (the posting's company, title and place as its confirmation
 names them, their fingerprint, the board, when it was sent, and
 `APPLIED_NOTE`); and a reply that waits (the company, what it asks, when it
 was sent, and the outcome's note). Step 8's deck, in the `brief` folder,
 adds a next step's facts (its kind from a closed list, the day it is due or
 set for, how long it takes, and the link to the employer's page where I do
-it), the job and the company as the web describes them, and my fit; from
+it, or a board's own messages page, `BOARD_MESSAGES`), the job and the company as the web describes them, and my fit; from
 /3 on, instead of the link, how I do the step from the app: that page, or
 a reply ready for my mail app (the address the reply came from, its
 subject with `Re: `, and a body the pass writes, C2042). A step's
@@ -179,7 +181,9 @@ summary or any PR, but for a ready reply's address, subject and body
    company by its full name (case, punctuation and Inc, LLC, Ltd and the
    like aside: `Acme Robotics, Inc.` and `Acme Robotics` are one, `Acme
    Health` and `Acme Robotics` are two); the same title (case and
-   punctuation aside, `Sr.` and `Senior` alike); the same place, spelled
+   punctuation aside, `Sr.` and `Senior` alike; a title `Not stated` is the
+   same as none, so a role-less record is always an application of its
+   own); the same place, spelled
    either way (`Remote` and `Remote, US`, `New York` and `New York, NY`)
    or not stated on one of them; and days at most 30 apart (a record's day
    is a pick's digest day or an item's `on`), so applying again to a role
@@ -226,17 +230,31 @@ summary or any PR, but for a ready reply's address, subject and body
    - it confirms that an application of mine was sent: "your application
      was sent to", "thank you for applying", "we received your
      application". Not a job alert, a recommendation, a reminder to finish
-     an application, a message about a reply, or anything about a job I
+     an application, a booking, scheduling or calendar confirmation (steps
+     4 and 9 read those), a message about a reply, or anything about a job I
      didn't apply to;
    - it asks nothing of me (one that does is below);
-   - it names exactly one role and the company it is at, and the message
+   - it names the company, and one role there or none, and the message
      itself, not only its thread, is in the inbox. One naming two roles,
-     or a role with no company, is left;
+     or a role with no company, is left. One naming the company and no
+     role (a hiring system's "Thank you for applying to Acme") is kept with
+     the title `Not stated` (`NOT_STATED`), but only when no record at that
+     company, of any title, is within 30 days of it either way (in step 2's
+     records, a pick or an `applied-…` item, debriefed or not, or one step
+     3 kept today), and no `applied-…` item at that company of any age, nor
+     one step 3 kept today, has the title `Not stated`: beside one, it most likely confirms that
+     application, and the phone shows one application per fingerprint, so a
+     second role-less one would hide the first. Read the confirmations that
+     name a role before those that don't, so one that does is kept first
+     (C2230);
    - it is not one application (as step 2 reads it) with an application
      in step 2's list, nor with one step 3 kept today: that application is
-     known already. One that is one application only with a record step 2's
-     list leaves out (a pick not debriefed yet) is recorded, and the two
-     become one application on the list;
+     known already. When it meets every other condition here and is not
+     starred, its message is trashed, as a kept one's is below (C2231);
+     one starred, or whose trash fails, is read again on a later run within
+     the 60 days. One that is one application only with a record
+     step 2's list leaves out (a pick not debriefed yet) is recorded, and
+     the two become one application on the list;
    - its company, title and place carry no line break or other control
      character (one that does can't pass the check, so it is left).
 
@@ -254,7 +272,8 @@ summary or any PR, but for a ready reply's address, subject and body
 
    For each kept message, note the company, the title and the place as
    the confirmation names them, word for word with no space at either end
-   (a place it doesn't name is `Not stated`), and the board it came
+   (a place it doesn't name is `Not stated`, and so is a role it doesn't
+   name), and the board it came
    through, one of `BOARDS`: the board that sent it (Indeed's confirmation
    is `indeed`), or the hiring system's (`greenhouse`, `lever`, `ashby`,
    `workday`), `linkedin` for LinkedIn's, and `other` for any other.
@@ -277,8 +296,15 @@ summary or any PR, but for a ready reply's address, subject and body
    it must print `[]`, and `201` or `200` mean it is kept, `409` that an
    earlier pass read the message otherwise (the first reading stands).
    A kept one joins step 2's list as a record, as step 2 joins records.
-   Its message stays in the inbox, untouched (C1943): a confirmation is no
-   rejection, and the pass never archives.
+   Only then, for `201` or `200`, trash that one message, unless it is
+   starred, in which case step 7 trashes it once I unstar it (C2231, which
+   moves C1943): the owner, 2026-12-12, "the APK
+   should just receive that metadata and record it and then trash the
+   email". The application is kept before the message goes, so what the
+   board confirmed is in the record. `409`, anything else or no answer:
+   trash nothing. A trash that fails is neither retried nor counted here:
+   step 7 finishes it on a later day. A confirmation step 3 wrote as a
+   reply that waits is never trashed.
 
 4. **Find replies.** For each application on step 2's list, search the
    inbox for mail since its day that names its company, by the same
@@ -362,7 +388,9 @@ summary or any PR, but for a ready reply's address, subject and body
      the application itself ("we received your application"), which step
      3 handles.
 
-   A message that names the company but no title is not matched, even
+   An application whose title is `Not stated` is matched by no reply: a
+   reply about it is a reply that waits (below). A message that names the
+   company but no title is not matched, even
    when only one application there is in the list: I may have applied there
    on my own. Two applications it could answer, a message that only might
    be about the application, and one in a language the pass can't read
@@ -381,11 +409,13 @@ summary or any PR, but for a ready reply's address, subject and body
    ```
 
    Leave alone a message with a file in the folder, one step 3 kept, one
-   that confirmed a booked step (step 4), one step 4 matched to an application that step 5 read as exactly one
+   that confirmed a booked step (step 4), a board's message notice step 5
+   matched (JM1), one step 4 matched to an application that step 5 read as exactly one
    outcome, and one this pass tried to put today, even if the put went
    unanswered (it may be kept). Read each other result, together with
    every message step 4 left unmatched, or matched but step 5 couldn't
-   read as one outcome, that was sent in that window, and keep it as a
+   read as one outcome (never a board's notice step 5 left), that was
+   sent in that window, and keep it as a
    reply that waits only when all hold:
 
    - it is from a company, or a hiring system writing for it, about an
@@ -418,6 +448,45 @@ summary or any PR, but for a ready reply's address, subject and body
      above;
    - `viewed`: they say my application was viewed, and nothing more.
 
+   **A board's message notice** (JM1, below) is `reply`. A job board that
+   carries messages between employers and me (Indeed, LinkedIn,
+   ZipRecruiter) often sends only a notice that a company wrote to me there
+   ("New Message from Acme - Data Analyst", "Log in to view and respond"),
+   with the company's words behind its login. When step 4 matched it to an
+   application on step 2's list, by the company and the title the notice
+   names, it says a person there wrote about that application and the
+   answer is mine to give on the board: it is `reply`, that application's
+   outcome, and is never left "too vague to read" (the owner, 2026-12-12:
+   the app "is not letting me know about this. That's a gap"). It is no
+   uncertain reading (C1895): what it says is certain, and only the
+   message's words are out of reach, which no outcome records anyway. Its
+   deck's step (step 8) is the kind `reply`, done on the board: its
+   link is the messages page of the board that sent the notice (by its
+   sender's domain or a subdomain of it, or the board's relay for
+   employers' messages: indeed.com or indeedemail.com is `indeed`,
+   linkedin.com `linkedin`), as
+   `BOARD_MESSAGES` (`src/application.ts`) gives it (as
+   `portal`, or with the step act on as `{"via":"link","url":"…"}`), never
+   the notice's own link, whose tracking the mailbox refuses, and never a
+   ready reply, as the board's address is no person's; a board it doesn't
+   list has no link (C2232). Any board notice kept as `reply`, matched as
+   an outcome or kept by step 4 as a reply that waits (step 6), carries as
+   its note that board's line in `BOARD_NOTICE_NOTES`
+   (`src/outcome.ts`), the board again by the notice's sender's domain, so
+   the phone badges the reply with the board's name (C2235); a board the
+   table doesn't list writes the usual note. A board sends a notice for each
+   message and reminds me of an unread one, so read an application's
+   notices oldest first, and leave a notice sent more than 14 days ago
+   (by then I have seen it on the board), or one sent within 7 days after
+   a `reply` of that application kept by an earlier pass or read as
+   `reply` earlier in this one, whatever its put then answers: what waits is on the phone already. A left notice
+   is not read again as a reply that waits, today or on a later day. A
+   notice that names no role, or a role no application on the list
+   matches, is read as before, since a board sends the same notice for an
+   employer's first approach. A hiring system's own
+   portal (Greenhouse, Workday) is the employer's, as step 8 says: its
+   notice is read as any reply is.
+
    A message that fits none, or more than one, isn't recorded against the
    application: step 4's search for replies that wait reads it again. Keep its
    Gmail message id (the message's, never its thread's, exactly as Gmail
@@ -449,7 +518,10 @@ summary or any PR, but for a ready reply's address, subject and body
    ```
 
    The note is the one `OUTCOME_NOTES` gives that outcome, word for word, so
-   the same message read on two days is the same bytes. Check it as `ROUTINE.md` §8
+   the same message read on two days is the same bytes. A board's message
+   notice (step 5) is the one exception: its `reply` writes, word for word,
+   its board's line in `BOARD_NOTICE_NOTES`, the board that sent it by its
+   sender's domain, and the usual note for a board the table doesn't list. Check it as `ROUTINE.md` §8
    checks the digest:
 
    ```sh
@@ -481,13 +553,16 @@ summary or any PR, but for a ready reply's address, subject and body
    inbox: I see its status on the phone, and the message is there when I
    go to answer it. A reply that waits is never trashed.
 
-7. **Finish.** A rejection whose outcome is kept but whose message an
+7. **Finish.** A rejection whose outcome is kept, or a confirmation whose
+   application is kept, but whose message an
    earlier pass couldn't trash (its trash failed, or it stopped in
    between) is finished here, whatever the application's standing now and
    however old it is. Step 2 read every decisions file, so every
    withdrawal is known: for each `outcome-…` item whose outcome is
-   `rejected` that step 2 listed in the `outcome` folder (not one put today: today's failures wait for
-   tomorrow) that no file's `withdrawals` names, ask Gmail for that one
+   `rejected` that no file's `withdrawals` names, and each `applied-…`
+   item (a confirmation step 3 recorded, C2231; an application can't be
+   taken back on the phone), that step 2 listed in the `outcome` folder
+   (not one put today: today's failures wait for tomorrow), ask Gmail for that one
    message's labels by the id its name carries, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
    gone, there is nothing to do. Nothing else is read or put, and nothing
@@ -567,7 +642,8 @@ summary or any PR, but for a ready reply's address, subject and body
       click tracking: it is how I get there, and it goes only to the Jobs
       mailbox and home (C1988). Never a link that unsubscribes, changes my
       email settings or only shows the message in a browser; with no link
-      to the step, `portal` is null. Nothing else of the message is written.
+      to the step, `portal` is null. For a board's message notice (step 5),
+      the step's page is the board's messages page (C2232). Nothing else of the message is written.
 
       With the step act on, `/3`'s step has `act` instead of `portal`, how
       "Do it" on the phone does the step (C2042):
@@ -727,3 +803,52 @@ steps it settled, by how (scheduled, done, lapsed), how many it left due
 for being unsure, how many couldn't be put, and how many wait for `later`.
 Never a count of replies I let pass that it trashed: that is the phone's
 record, not the pass's.
+
+## Promises
+
+**JM1: A board's message notice about a known application is recorded.**
+
+- _Claim:_ MAIL.md has the pass record, as that application's `reply`
+  outcome, a board's notice that a company wrote to me there with its words
+  behind the board's login, when step 4 matched the notice to an
+  application on step 2's list by the company and title it names, unless it
+  was sent more than 14 days ago or within 7 days after a `reply` of that
+  application kept before or read earlier in the same run.
+- _Family:_ each job board that carries messages (Indeed, LinkedIn,
+  ZipRecruiter) × the notice's shape (a subject naming the company
+  and the role, a body that is only a link, or the role named only in the
+  body) × the application's record (a pick, or an `applied-…` item,
+  including one step 3 recorded the same run) × its notices' order (the
+  first, a reminder within 7 days of a kept reply, one after that, several
+  in one run).
+- _Falsified by_ a hunk of this file that removes, narrows or rewords step
+  5's "A board's message notice" paragraph or its `reply` bullet so a
+  matched notice the Claim covers (sent in the last 14 days, and not within
+  7 days after a kept `reply` of its application) could fit no outcome or
+  one other than `reply`, or that shortens the 14 days or lengthens the 7; that drops from step 2's list, or from step 4's
+  company search, any application step 2 lists or step 3 adds that day
+  (an `applied-…` item included); that makes step 1 trash a message naming
+  the company of a record; or that adds a condition in steps 2 to 6 under
+  which a matched notice is left or not put; or that removes, narrows or
+  rewrites step 6's writing, checking or putting of an outcome or a
+  waiting file so a matched notice's could go unwritten or unput. Also a
+  hunk of
+  `src/outcome.ts` that removes `reply` from what an outcome may be or its
+  note, or narrows `noteFindings` or `BOARD_NOTICE_NOTES` so a line step 6
+  writes for a matched notice fails the check, or of `src/decisions.ts` that
+  removes it from `OUTCOMES`.
+- _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
+  notes (`noteFindings`, `BOARD_NOTICE_NOTES`) in `src/outcome.ts`,
+  `src/waiting.ts` and `src/decisions.ts`.
+- _Why not enforced:_ the pass is a session following these words while
+  it reads mail. No code classifies a message, so no lint, type or test
+  can see the choice; a test could only re-read the schema, which already
+  holds `reply`. A person checks the hunk.
+- _Tolerance:_ a notice for an application the pass doesn't know (applied
+  elsewhere, or more than 120 days before) or naming no role is left, as
+  an employer's first approach looks the same. A second message from the
+  employer within 7 days after a kept reply is left with the reminders, and a
+  hiring system's own portal's notice is read as any reply is. A
+  rejection sent through the board's messages is recorded as a `reply` that
+  waits on me (C2233): the notice can't tell them apart, and only opening
+  the message on the board does.

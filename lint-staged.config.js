@@ -38,15 +38,12 @@ function groupByPackage(files) {
   return byPackage
 }
 
-const ESLINT_CHUNK_SIZE = 8
-
 /**
  * `public/` directories (packages/some-content/public, packages/ui/*\/public)
  * hold static assets/data, not project source - some of them (e.g. leetype's
  * demo code samples) happen to use source-like extensions like `.ts` so
  * they're syntax-highlighted correctly at runtime, but they don't belong to
- * any package's tsconfig and shouldn't be run through project-aware
- * ESLint/tsc, which require one.
+ * any package's tsconfig and shouldn't be run through tsc, which requires one.
  */
 function isProjectSource(file) {
   return !path.resolve(file).split(path.sep).includes("public")
@@ -66,35 +63,6 @@ function escapeForDoubleQuotedShell(value) {
     .replace(/"/g, '\\"')
     .replace(/`/g, "\\`")
     .replace(/\$/g, "\\$")
-}
-
-/**
- * ESLint per-package execution, chunked to cap per-invocation memory.
- */
-function buildEslintCommands(files) {
-  const grouped = groupByPackage(files.filter(isProjectSource))
-  const commands = []
-
-  for (const [pkgRoot, pkgFiles] of grouped.entries()) {
-    const safePkgRoot = escapeForDoubleQuotedShell(pkgRoot)
-    for (let i = 0; i < pkgFiles.length; i += ESLINT_CHUNK_SIZE) {
-      const chunk = pkgFiles.slice(i, i + ESLINT_CHUNK_SIZE)
-      const relative = chunk
-        .map(
-          (f) => `"${escapeForDoubleQuotedShell(path.relative(pkgRoot, f))}"`
-        )
-        .join(" ")
-
-      commands.push(
-        [
-          "sh -c",
-          `'cd "${safePkgRoot}" && eslint --fix --no-ignore ${relative}'`,
-        ].join(" ")
-      )
-    }
-  }
-
-  return commands
 }
 
 /**
@@ -122,12 +90,12 @@ function buildTscCommands(files) {
 }
 
 const config = {
-  "**/*.{js,mjs,ts,tsx}": buildEslintCommands,
-  // The type-aware rules (C2160): one run from the root, where
-  // .oxlintrc.json sits; it finds each file's tsconfig itself and skips what
-  // the config ignores (`public/` included), even when handed the path.
-  "**/*.{ts,tsx,cts,mts}": [
-    "oxlint --type-aware --no-error-on-unmatched-pattern",
+  // Every lint rule, the type-aware ones included (C2161, C2190): one run
+  // from the root. Oxlint finds the oxlint.config.ts of each file's
+  // workspace and each file's tsconfig itself, and skips what that config
+  // ignores (`public/` included), even when handed the path.
+  "**/*.{js,mjs,cjs,jsx,ts,tsx,cts,mts}": [
+    "oxlint --type-aware --fix --no-error-on-unmatched-pattern",
   ],
   "**/*.{ts,tsx}": buildTscCommands,
   // Oxfmt skips what .oxfmtrc.jsonc ignores even when handed the path, and

@@ -304,6 +304,52 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
     ).toBeTruthy()
   })
 
+  it("badges the step of a board's message notice with the board (C2235)", async () => {
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    const { BOARD_NOTICE_NOTES } = await import("@some-ui/job-desk")
+    phoneJobs().keeping.merged(
+      [
+        {
+          id: "mail-n1",
+          at: "2026-12-12T18:00:00Z",
+          type: "outcome",
+          fingerprint: FP,
+          event: "reply",
+          on: "2026-12-12",
+          note: BOARD_NOTICE_NOTES.indeed ?? "",
+          source: "mail",
+        },
+      ],
+      false
+    )
+    const name = "job-brief-mail-n1.json"
+    phoneJobs().keeping.briefsFetched(
+      [
+        {
+          name,
+          file: { ...sampleBrief(), outcomeId: "mail-n1", fingerprint: FP },
+        },
+      ],
+      name,
+      []
+    )
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    render(<BriefScreen outcomeId="mail-n1" card={0} onCard={vi.fn()} />)
+    expect(screen.getByText("Indeed")).toBeTruthy()
+    expect(
+      screen.getByText(
+        "A message on Indeed. Open it there: what it says isn’t known here."
+      )
+    ).toBeTruthy()
+  })
+
+  it("shows no board for a reply by email", async () => {
+    await showBrief(0)
+    expect(screen.queryByText(/A message on/)).toBeNull()
+  })
+
   it("says there is no brief when none has come", async () => {
     mockJobs()
     const { BriefScreen } = await import("@/components/jobs/brief")

@@ -16,6 +16,7 @@
 import type { JSX, ReactNode } from "react"
 import { Button, Label, Notice, Switch } from "@some-ui/shared"
 
+import { dayAndTime } from "@/lib/format"
 import type { Pairing } from "@/lib/home-link"
 import { useHomeLink } from "@/lib/home-link"
 import { appEventsLane } from "@/lib/home-link/app-events"
@@ -39,13 +40,14 @@ import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useRefusals, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import {
   KEPT_ON_HOME,
-  lookedAt,
   REFUSED,
   refusedLine,
   SHEET,
   unsentLines,
 } from "@/lib/home-link/words"
 import { phoneJobs } from "@/lib/jobs"
+import type { NoticeKind } from "@/lib/jobs/notice"
+import { NOTICE_KINDS } from "@/lib/jobs/notice"
 import { NOTICE_WORDS, noticeSaid } from "@/lib/jobs/words"
 import type { BoardPage, BoardRow } from "@/lib/status-board"
 import { BOARD_WORDS } from "@/lib/status-board/words"
@@ -99,7 +101,7 @@ function laneRow(
     line: unseen ? BOARD_WORDS.unseen(KEPT_ON_HOME.opens[id]) : view.line,
     more:
       last?.kind === "synced"
-        ? [BOARD_WORDS.lastWent(lookedAt(last.at)), ...more]
+        ? [BOARD_WORDS.lastWent(dayAndTime(last.at)), ...more]
         : more,
     mark: { kind: "lane", where: view.where, how: unseen ? null : view.how },
     page: PAGES[id],
@@ -170,37 +172,38 @@ const AphRow = (): JSX.Element => (
 )
 
 /** Nothing being asked: what the switch stands for, from the record alone. */
-const STANDING = { asking: false, why: null } as const
+const STANDING = { asking: null, why: null } as const
 
 /**
- * Whether home tells this phone when the morning run is in (RUN5), where
- * this build can be told; nothing where it can't. Under the switch, what it
- * stands for, and an ask under way, or why it came to nothing.
+ * Whether home tells this phone of one kind of notice (RUN5; a reply that
+ * waits on me, #3789), where this build can be told. Under the switch, what
+ * it stands for, and an ask under way, or why it came to nothing.
  */
-const JobsNotice = (): JSX.Element | null => {
+const JobsNotice = ({ kind }: { kind: NoticeKind }): JSX.Element => {
   const { state, notice } = useJobs()
-  if (!notice.offered) return null
+  const failed = notice.why?.kinds.includes(kind) === true
   const asked =
-    notice.asking || notice.why !== null
-      ? noticeSaid(state.home.notice, notice)
+    notice.asking === kind || failed
+      ? noticeSaid(kind, state.home.notice, notice)
       : null
+  const id = `jobs-notice-${kind}`
   return (
     <div className="flex items-start gap-3 rounded-md border p-3">
       <Switch
-        id="jobs-notice"
-        checked={state.home.notice.wanted}
-        disabled={notice.asking}
-        onCheckedChange={(on) => phoneJobs().wantNotice(on)}
+        id={id}
+        checked={state.home.notice.kinds[kind].wanted}
+        disabled={notice.asking === kind}
+        onCheckedChange={(on) => phoneJobs().wantNotice(kind, on)}
       />
       <div className="space-y-1">
-        <Label htmlFor="jobs-notice" className="text-sm">
-          {NOTICE_WORDS.label}
+        <Label htmlFor={id} className="text-sm">
+          {NOTICE_WORDS[kind].label}
         </Label>
         <p className="text-muted-foreground text-xs">
-          {noticeSaid(state.home.notice, STANDING)}
+          {noticeSaid(kind, state.home.notice, STANDING)}
         </p>
       </div>
-      {asked === null ? null : notice.why === null ? (
+      {asked === null ? null : !failed ? (
         <Notice>{asked}</Notice>
       ) : (
         <Notice key={asked} role="alert" tone="warning" dismissible>
@@ -211,9 +214,22 @@ const JobsNotice = (): JSX.Element | null => {
   )
 }
 
+/** Each kind of notice home can tell this phone of, where it can be told. */
+const JobsNotices = (): JSX.Element | null => {
+  const { notice } = useJobs()
+  if (!notice.offered) return null
+  return (
+    <div className="space-y-2">
+      {NOTICE_KINDS.map((kind) => (
+        <JobsNotice key={kind} kind={kind} />
+      ))}
+    </div>
+  )
+}
+
 const JobsRow = (): JSX.Element => (
   <Row id="jobs" reading={useLaneView(jobsLane)} lane={jobsLane}>
-    <JobsNotice />
+    <JobsNotices />
   </Row>
 )
 

@@ -7,42 +7,36 @@
 
 import logGuardConfig, {
   failureLogConfig,
-  logGuardPlugin,
 } from "@eslint/configs/log-guard.config.js"
+import type { Preset } from "@eslint/define-config.js"
 import {
   appsRecommended,
   extensionsRecommended,
   maishatuRecommended,
   uiRecommended,
 } from "@eslint/index.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
-import globals from "globals"
 import { describe, expect, it } from "vitest"
 
 import {
   expectMessageForRule,
   expectNoMessageForRule,
-  flat,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TS_FILE = "src/index.ts"
 const RULE = "log-guard/console-reports-message-only"
 
-function makeConfig(declaredGlobals: boolean): Array<Linter.Config> {
-  return defineConfig([
+/** `declaredGlobals`: the browser's globals declared, or no environment's. */
+function makeConfig(declaredGlobals: boolean): Preset {
+  return [
     {
       files: ["**/*.ts"],
-      languageOptions: {
-        parser: typescriptParser,
-        ...(declaredGlobals ? { globals: globals.browser } : {}),
-      },
-      plugins: { "log-guard": logGuardPlugin },
+      env: declaredGlobals
+        ? { browser: true }
+        : { browser: false, node: false, es2020: false },
       rules: { [RULE]: ["error", { reporter: "report" }] },
     },
-  ])
+  ]
 }
 
 // The mailbox's reporter as it stands (apps/mailbox/src/index.ts).
@@ -113,16 +107,13 @@ describe("lint: log-guard/console-reports-message-only (MB3)", () => {
 })
 
 describe("lint: log-guard as FT1 (failureLogConfig)", () => {
-  const config = defineConfig([
-    { files: ["**/*.ts"], languageOptions: { parser: typescriptParser } },
-    ...failureLogConfig,
-  ])
+  const config = [...failureLogConfig]
 
   it("fires on console in src/, whatever no-console disable sits above it", async () => {
     for (const code of [
-      `// eslint-disable-next-line no-console\nconsole.error("failed", error)`,
-      `// eslint-disable-next-line no-console -- dev only\nconsole.warn("x")`,
-      `/* eslint-disable no-console */\nconsole.info("x")`,
+      `// oxlint-disable-next-line no-console\nconsole.error("failed", error)`,
+      `// oxlint-disable-next-line no-console -- dev only\nconsole.warn("x")`,
+      `/* oxlint-disable no-console */\nconsole.info("x")`,
       `globalThis.console.error("failed")`,
       `function report(error: unknown) { console.error("x") }`,
     ]) {
@@ -148,21 +139,21 @@ describe("lint: log-guard as FT1 (failureLogConfig)", () => {
   })
 
   it("is on in every preset's src/ but an extension's", async () => {
-    const code = `// eslint-disable-next-line no-console\nconsole.error("x")`
+    const code = `// oxlint-disable-next-line no-console\nconsole.error("x")`
     for (const preset of [
       maishatuRecommended,
       uiRecommended,
       appsRecommended,
     ]) {
-      const msgs = await lintSnippet(flat(preset), code, TS_FILE)
+      const msgs = await lintSnippet(preset, code, TS_FILE)
       expectMessageForRule(msgs, RULE, code)
     }
-    const msgs = await lintSnippet(flat(extensionsRecommended), code, TS_FILE)
+    const msgs = await lintSnippet(extensionsRecommended, code, TS_FILE)
     expectNoMessageForRule(msgs, RULE, code)
   })
 
   it("yields to the mailbox's own setting when spread after it", async () => {
-    const mailbox = [...flat(maishatuRecommended), ...logGuardConfig]
+    const mailbox = [...maishatuRecommended, ...logGuardConfig]
     const msgs = await lintSnippet(mailbox, REPORT, TS_FILE)
     expectNoMessageForRule(msgs, RULE, "the mailbox's report")
   })

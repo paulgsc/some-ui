@@ -1,8 +1,8 @@
-import type { Rule, Scope } from "eslint"
+import type { Rule, Scope } from "./rule-api.js"
 
 import { hookName, within } from "./react-hook-ast.js"
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union */
+/* oxlint-disable typescript/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union */
 
 /**
  * The "latest ref": an effect whose only job is `fooRef.current = foo`, so

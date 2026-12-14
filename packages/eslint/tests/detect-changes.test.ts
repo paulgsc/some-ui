@@ -142,8 +142,6 @@ const e2eFlags = (changed: ReadonlyArray<string>): Record<string, boolean> =>
 const NONE = {
   rust: false,
   node: false,
-  extensions: false,
-  wasm: false,
   render: false,
   lockfile: false,
   ci: false,
@@ -249,10 +247,7 @@ describe("CD1: a change-detection flag is true only for a file it names", () => 
   // Markdown, which its source may import (`?raw`) and its checks may read;
   // `rust` leaves a crate's out, which no crate reads.
   it.each([
-    [
-      "crates/leetype-engine/README.md",
-      { ...NONE, extensions: true, wasm: true },
-    ],
+    ["crates/leetype-engine/README.md", NONE],
     ["nix/README.md", { ...NONE, ci: true }],
     [
       "packages/ui/topik/src/lib/topik/generation/lesson-prompt.md",
@@ -274,8 +269,6 @@ describe("CD1: a change-detection flag is true only for a file it names", () => 
     ["packages/ui/topik/package.json", "lockfile"],
     ["scripts/audit-node-licenses.mjs", "lockfile"],
     ["scripts/check-catalog-drift.mjs", "node"],
-    ["extensions/some-filter/src/x.ts", "extensions"],
-    ["crates/leetype-engine/Cargo.toml", "wasm"],
     ["infra/render/build.sh", "render"],
     [".github/workflows/pr.yml", "ci"],
     ["flake.lock", "ci"],

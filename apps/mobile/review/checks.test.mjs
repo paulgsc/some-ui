@@ -69,13 +69,18 @@ const manifest = ({
         android:permission="android.permission.DUMP" android:enabled="true" android:exported="true" />
     <receiver android:name="com.google.firebase.iid.FirebaseInstanceIdReceiver"
         android:permission="com.google.android.c2dm.permission.SEND" android:exported="true" />
+    <receiver android:name="dev.paulgsc.someui.CarLinkReceiver" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+      </intent-filter>
+    </receiver>
     ${extraApp}
   </application>
 </manifest>`
 
-const allowedPermissions = Object.keys(policy.permissions).map((p) =>
-  p.replaceAll("${applicationId}", "dev.paulgsc.someui")
-)
+const allowedPermissions = Object.keys(policy.permissions)
+  .filter((p) => p !== "$comment")
+  .map((p) => p.replaceAll("${applicationId}", "dev.paulgsc.someui"))
 
 const facts = (opts) =>
   manifestFacts(
@@ -137,6 +142,20 @@ test("reviewManifest fails an unlisted permission, a stale one, and a restricted
   assert.ok(
     reviewManifest(missing, policy, "debug").some((f) =>
       /no longer has/.test(f.message)
+    )
+  )
+})
+
+test("reviewManifest fails a permission with no Data safety answer", () => {
+  const { dataSafety: _, ...bare } =
+    policy.permissions["android.permission.INTERNET"]
+  const withoutAnswer = {
+    ...policy,
+    permissions: { ...policy.permissions, "android.permission.INTERNET": bare },
+  }
+  assert.ok(
+    reviewManifest(facts(), withoutAnswer, "debug").some((f) =>
+      /INTERNET has no "dataSafety"/.test(f.message)
     )
   )
 })

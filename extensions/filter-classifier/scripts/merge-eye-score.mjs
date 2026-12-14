@@ -14,7 +14,7 @@
  * never touches disk.
  */
 
-/* eslint-disable no-console -- this file's only output surface is its own CLI */
+/* oxlint-disable no-console -- this file's only output surface is its own CLI */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"

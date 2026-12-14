@@ -19,7 +19,7 @@ import { loadRealWasm } from "./load-real-wasm"
  * documented shape matches `PlayableGame`.
  */
 function asPlayableGame(instance: unknown): PlayableGame {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above; the crate's documented shape is not statically checkable from `unknown`
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see above; the crate's documented shape is not statically checkable from `unknown`
   return instance as PlayableGame
 }
 

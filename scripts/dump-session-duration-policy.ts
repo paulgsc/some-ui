@@ -26,7 +26,7 @@
  * script that runs once, by hand, to regenerate one fixture does not
  * justify adding one just to satisfy this rule.
  */
-// eslint-disable-next-line no-restricted-imports -- see comment above
+// oxlint-disable-next-line no-restricted-imports -- see comment above
 import { DEFAULT_SESSION_DURATION_POLICY } from "../apps/www/src/lib/session-duration-policy/index.ts"
 
 process.stdout.write(

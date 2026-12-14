@@ -1,5 +1,5 @@
-import type { SourceCode } from "eslint"
 import type * as ESTree from "estree"
+import type { SourceCode } from "./rule-api.js"
 
 /**
  * Whether a comment in the unbroken run of `//` lines directly above `line`

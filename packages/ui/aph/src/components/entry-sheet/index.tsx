@@ -108,7 +108,7 @@ const EntryDetail = ({
   const chips = labelsFor(settings, entry)
   // An edit buffer for the note I'm typing: seeded from the entry it edits,
   // and EntrySheet keys this by `entry.id`, so another entry is a fresh one.
-  // eslint-disable-next-line owner-guard/no-mount-snapshot -- edit buffer, keyed by the entry it edits (see above)
+  // oxlint-disable-next-line owner-guard/no-mount-snapshot -- edit buffer, keyed by the entry it edits (see above)
   const [note, setNote] = useState(entry.note ?? "")
 
   return (
@@ -279,9 +279,9 @@ const MineEditor = ({
   entry: Entry
   store: AphStore
 }): JSX.Element => {
-  // eslint-disable-next-line owner-guard/no-mount-snapshot -- edit buffer, keyed by the figure it edits (mineKey)
+  // oxlint-disable-next-line owner-guard/no-mount-snapshot -- edit buffer, keyed by the figure it edits (mineKey)
   const [digits, setDigits] = useState(String(entry.mine?.value ?? ""))
-  // eslint-disable-next-line owner-guard/no-mount-snapshot -- edit buffer, keyed by the figure it edits (mineKey)
+  // oxlint-disable-next-line owner-guard/no-mount-snapshot -- edit buffer, keyed by the figure it edits (mineKey)
   const [approx, setApprox] = useState(entry.mine?.approx ?? true)
   const [refused, setRefused] = useState(false)
   const valid = digits !== ""

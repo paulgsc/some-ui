@@ -1,0 +1,229 @@
+package dev.paulgsc.someui;
+
+import android.Manifest;
+import android.app.AppOpsManager;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Process;
+import android.provider.Settings;
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationManagerCompat;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Settings › Permissions (www's lib/phone-permissions, #3908): reads whether
+ * each permission the app can ask for is on, asks for one, and opens
+ * Android's own screen for one, straight to this app's page.
+ *
+ * A permission with no row in www's table gets no code here: a row that
+ * needs a new question or screen adds it with the row.
+ *
+ * The aliases are www's PhoneAsk, and the screens its PhoneScreen
+ * (lib/phone-permissions/table.ts); a row added there that needs a new one
+ * adds it here.
+ *
+ * - read({keys}) answers {readings, phone}: "on" or "off" per key, in
+ *   order, and the phone's name (the one the person sees in Android's About
+ *   phone, else its model), since what is on differs from phone to phone. A
+ *   key is {by: "ask", ask}, or {by: "special", special} for a special
+ *   access Android never asks about (usage access).
+ * - ask({ask}) answers {answer}: "granted"; "denied", when Android would
+ *   ask again; "blocked", when it gives no sign it would (the person said
+ *   no for good, here or anywhere else in the app, or dismissed the
+ *   question: Android tells these apart to no app), so the page offers its
+ *   settings screen rather than guessing; or "settings-only", for
+ *   notifications before Android 13, which have no question at all.
+ * - open({screen}) starts the screen and resolves once it is started.
+ */
+@CapacitorPlugin(
+    name = "Permissions",
+    permissions = {
+        @Permission(alias = PermissionsPlugin.MICROPHONE, strings = { Manifest.permission.RECORD_AUDIO }),
+        @Permission(alias = PermissionsPlugin.NOTIFICATIONS, strings = { Manifest.permission.POST_NOTIFICATIONS }),
+        @Permission(alias = PermissionsPlugin.NEARBY, strings = { Manifest.permission.BLUETOOTH_CONNECT })
+    }
+)
+public class PermissionsPlugin extends Plugin {
+
+    static final String MICROPHONE = "microphone";
+    static final String NOTIFICATIONS = "notifications";
+    /** The car's Bluetooth (#3907): its paired devices and their connections. */
+    static final String NEARBY = "nearby";
+    /** Usage access (C2256): a special access, read here, turned on only in its screen. */
+    static final String USAGE = "usage";
+
+    /** Each alias's manifest permission: what www's PhoneAsk may name. */
+    private static final Map<String, String> MANIFEST_NAMES = new HashMap<>();
+
+    static {
+        MANIFEST_NAMES.put(MICROPHONE, Manifest.permission.RECORD_AUDIO);
+        MANIFEST_NAMES.put(NOTIFICATIONS, Manifest.permission.POST_NOTIFICATIONS);
+        MANIFEST_NAMES.put(NEARBY, Manifest.permission.BLUETOOTH_CONNECT);
+    }
+
+    @PluginMethod
+    public void read(PluginCall call) {
+        JSArray keys = call.getArray("keys");
+        if (keys == null) {
+            call.reject("No keys", "BAD_KEYS");
+            return;
+        }
+        JSArray readings = new JSArray();
+        try {
+            for (int i = 0; i < keys.length(); i++) {
+                JSONObject key = keys.getJSONObject(i);
+                String by = key.optString("by");
+                boolean on;
+                if ("ask".equals(by)) {
+                    on = isOn(key.optString("ask"));
+                } else if ("special".equals(by) && USAGE.equals(key.optString("special"))) {
+                    on = usageOn(getContext());
+                } else {
+                    call.reject("Unknown key " + key, "BAD_KEYS");
+                    return;
+                }
+                readings.put(on ? "on" : "off");
+            }
+        } catch (JSONException e) {
+            call.reject("Unreadable keys", "BAD_KEYS", e);
+            return;
+        }
+        JSObject result = new JSObject();
+        result.put("readings", readings);
+        result.put("phone", phoneName());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void ask(PluginCall call) {
+        String alias = call.getString("ask");
+        if (!MANIFEST_NAMES.containsKey(alias)) {
+            call.reject("Unknown ask " + alias, "BAD_ASK");
+            return;
+        }
+        if (isOn(alias)) {
+            answer(call, "granted");
+            return;
+        }
+        // Notifications have no question before Android 13, nor once granted
+        // and then switched off in settings: only their screen turns them on.
+        if (NOTIFICATIONS.equals(alias)
+            && (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || getPermissionState(NOTIFICATIONS) == PermissionState.GRANTED)) {
+            answer(call, "settings-only");
+            return;
+        }
+        requestPermissionForAlias(alias, call, "answered");
+    }
+
+    @PermissionCallback
+    private void answered(PluginCall call) {
+        String alias = call.getString("ask");
+        if (isOn(alias)) {
+            answer(call, "granted");
+            return;
+        }
+        boolean asksAgain = ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), MANIFEST_NAMES.get(alias));
+        answer(call, asksAgain ? "denied" : "blocked");
+    }
+
+    @PluginMethod
+    public void open(PluginCall call) {
+        String screen = call.getString("screen");
+        Context context = getContext();
+        Uri app = Uri.fromParts("package", context.getPackageName(), null);
+        Intent intent;
+        if ("app-details".equals(screen)) {
+            intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
+        } else if ("usage-access".equals(screen)) {
+            // Straight to this app's switch where Android allows it (10 and
+            // later take the package); the list of apps otherwise.
+            intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) intent.setData(app);
+        } else if ("app-notifications".equals(screen)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+            } else {
+                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
+            }
+        } else {
+            call.reject("Unknown screen " + screen, "BAD_SCREEN");
+            return;
+        }
+        try {
+            getActivity().startActivity(intent);
+        } catch (ActivityNotFoundException atThisApp) {
+            if (!"usage-access".equals(screen) || intent.getData() == null) {
+                call.reject("No such screen", "NO_SCREEN", atThisApp);
+                return;
+            }
+            try {
+                getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+            } catch (ActivityNotFoundException e) {
+                call.reject("No such screen", "NO_SCREEN", e);
+                return;
+            }
+        }
+        call.resolve();
+    }
+
+    private boolean isOn(String alias) {
+        if (NOTIFICATIONS.equals(alias)) {
+            return NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        }
+        // Before Android 12 there is no question: the install-time BLUETOOTH
+        // (maxSdkVersion 30) does the same.
+        if (NEARBY.equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return true;
+        }
+        return getPermissionState(alias) == PermissionState.GRANTED;
+    }
+
+    /**
+     * Whether usage access is on for this app: its app op allowed, or left
+     * at the default with the permission granted (which is what the default
+     * means for this op).
+     */
+    static boolean usageOn(Context context) {
+        AppOpsManager ops = context.getSystemService(AppOpsManager.class);
+        if (ops == null) return false;
+        int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            ? ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.getPackageName())
+            : ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.getPackageName());
+        if (mode == AppOpsManager.MODE_DEFAULT) {
+            return context.checkSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS) == PackageManager.PERMISSION_GRANTED;
+        }
+        return mode == AppOpsManager.MODE_ALLOWED;
+    }
+
+    /** The name the person gave the phone (About phone), else its model. */
+    private String phoneName() {
+        String named = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1
+            ? Settings.Global.getString(getContext().getContentResolver(), Settings.Global.DEVICE_NAME)
+            : null;
+        return named != null && !named.trim().isEmpty() ? named.trim() : Build.MODEL;
+    }
+
+    private static void answer(PluginCall call, String answer) {
+        JSObject result = new JSObject();
+        result.put("answer", answer);
+        call.resolve(result);
+    }
+}

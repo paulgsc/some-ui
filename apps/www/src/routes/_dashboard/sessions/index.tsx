@@ -34,6 +34,7 @@ import {
 } from "lucide-react"
 
 import { MOBILE_APP } from "@/lib/build-profile"
+import { headStart } from "@/lib/head-start"
 import { useIntent, useIntentEffect } from "@/lib/intent"
 import { IntentButton, IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
@@ -677,10 +678,10 @@ const SessionsOutcome = (): JSX.Element => {
 const SessionsRoute = (): JSX.Element => <SessionsOutcome />
 
 export const Route = createFileRoute("/_dashboard/sessions/")({
-  // See `$sessionId.tsx`'s loader for why this is a non-awaited prefetch and
-  // not `ensureQueryData`: a head start, never a gate.
+  // See `$sessionId.tsx`'s loader for why this is a non-awaited head start
+  // and not an awaited read: a head start, never a gate.
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(sessionsQuery)
+    void headStart(context.queryClient, sessionsQuery)
   },
   component: SessionsRoute,
 })

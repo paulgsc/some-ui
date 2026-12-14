@@ -10,21 +10,72 @@
  * and the newest tune of each, either answer, is what Clock asks again by
  * (CLK11, `propose.ts`). Pure.
  */
-import { isTask, KIND_OF, practiceOf } from "@/lib/clock/modes"
+import { assertNever } from "@some-ui/core-utils"
+
+import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
+import { isContext } from "@/lib/clock/day-kind"
+import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
+import type { SensedStretch, Sensor } from "@/lib/clock/sensors"
 import type {
   CheckIn,
+  PlanAnswer,
   ClockEvent,
   Day,
   Facts,
   Game,
   Happened,
+  Minute,
   PlanVersion,
   Recorded,
   Shift,
   Tune,
 } from "@/lib/clock/types"
+
+/** An answer as kept, read against this phone's tree and contexts; null when it names one this phone doesn't know. */
+function answerOf(r: Of<"answer">): PlanAnswer | null {
+  const b = r.body
+  const task = taskOfPath(b.path)
+  if (task === null) return null
+  const common = {
+    decision: b.decision,
+    policy: b.policy,
+    recordedAt: b.recordedAt,
+    seq: b.seq,
+  }
+  switch (b.of) {
+    case "split": {
+      const { context } = b
+      return isContext(context)
+        ? {
+            ...common,
+            of: "split",
+            task,
+            context,
+            as: b.as,
+            minutes: b.minutes,
+            usual: b.usual,
+            otherwise: b.otherwise,
+            seen: b.seen,
+            ofDays: b.ofDays,
+          }
+        : null
+    }
+    case "remind": {
+      return {
+        ...common,
+        of: "remind",
+        task,
+        missed: b.missed,
+        ofRuns: b.ofRuns,
+      }
+    }
+    default: {
+      return assertNever(b)
+    }
+  }
+}
 
 /** A tune as kept: what was said, and the day it was said on. */
 type KeptTune = Tune & { readonly day: Day }
@@ -41,17 +92,24 @@ export type Known = {
     /** The newest accepted of each: the number Clock guesses with now (`policyOf`). */
     readonly accepted: ReadonlyMap<string, KeptTune>
   }
+  /**
+   * The owner's answers to splits and reminders (C2203), in the order said.
+   * One whose task or context this phone doesn't know is left as kept and
+   * read by nothing here.
+   */
+  readonly answers: ReadonlyArray<PlanAnswer>
 }
 
 /**
  * A task dialled, as the check-in `observed` reads (#3845): open or closed as
- * it was kept, its `kind` the task's. A path the tree no longer has reads as
- * `other`, so no kept record goes unread.
+ * it was kept, its `kind` the task's. A path the tree has since grown under
+ * reads as the step it meant (`taskOfPath`); one it no longer has at all
+ * reads as `other`, so no kept record goes unread.
  */
 function dialled(r: Of<"mode">): ReadonlyArray<CheckIn> {
   const b = r.body
   if (b.via !== "dial") return []
-  const task = isTask(b.path) ? b.path : null
+  const task = taskOfPath(b.path)
   const practice = task === null ? null : practiceOf(task)
   return [
     {
@@ -93,6 +151,32 @@ const ofKind =
     r.kind === kind
 
 /**
+ * The stretches `sensor` sensed its place in: the newest record of each
+ * `from` holds. One whose newest record has no end ended unheard (C2243):
+ * it holds to the latest end any record of it gave, the last known.
+ */
+function sensedOf(
+  records: ReadonlyArray<ClockRecord>,
+  sensor: Sensor
+): ReadonlyArray<SensedStretch> {
+  const of = records.filter(ofKind("mode")).filter((r) => r.body.via === sensor)
+  const known = new Map<number, number>()
+  for (const { body } of of)
+    if (body.until !== undefined)
+      known.set(
+        body.from,
+        Math.max(known.get(body.from) ?? body.from, body.until)
+      )
+  return [...newestBy(of, (r) => r.body.from).values()]
+    .map(({ body: { from, until } }): SensedStretch =>
+      until === undefined
+        ? { from, until: known.get(from) ?? from, unended: true }
+        : { from, until }
+    )
+    .sort((a, b) => a.from - b.from)
+}
+
+/**
  * What `records` hold, with `games`, the season as home last gave it
  * (`season-home`), and `recorded`, the practice the apps recorded
  * (`recordedOf`, CLK15).
@@ -100,8 +184,13 @@ const ofKind =
 export function fold(
   records: ReadonlyArray<ClockRecord>,
   games: ReadonlyArray<Game> = [],
-  recorded: ReadonlyArray<Recorded> = []
+  recorded: ReadonlyArray<Recorded> = [],
+  /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
+  heardSignals: ReadonlyArray<ClockRecord> = []
 ): Known {
+  const own = new Set(records.map((r) => r.id))
+  const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
+  const alarms = alarmReadings(signals)
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
   const skips = newestBy(
@@ -137,6 +226,7 @@ export function fold(
   return {
     facts: {
       shiftOn,
+      alarmOn: (day: Day): Minute | null => alarmOn(alarms, day),
       events: [...events.values()]
         .filter((r) => r.body.removed !== true)
         .map(({ body: { id, kind, from, until, note } }): ClockEvent => ({
@@ -150,6 +240,14 @@ export function fold(
     },
     happened: {
       recorded,
+      phoneUse: signals
+        .filter(ofKind("usage"))
+        .map(({ body: { from, until, apps } }) => ({
+          from,
+          until,
+          apps: apps.map(([name, minutes]) => ({ name, minutes })),
+        }))
+        .sort((a, b) => a.from - b.from),
       checkIns: [
         ...records.filter(ofKind("check-in")).map((r) => r.body),
         ...records.filter(ofKind("mode")).flatMap(dialled),
@@ -160,14 +258,25 @@ export function fold(
       dropped: records
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
-      sensedHome: [
-        ...newestBy(
-          records.filter(ofKind("mode")).filter((r) => r.body.via === "link"),
-          (r) => r.body.from
-        ).values(),
-      ]
-        .map(({ body: { from, until } }) => ({ from, until: until ?? from }))
-        .sort((a, b) => a.from - b.from),
+      marks: records.filter(ofKind("step")).flatMap(({ body }) => {
+        const task = taskOfPath(body.path)
+        return task === null
+          ? []
+          : [
+              {
+                task,
+                routine: body.routine,
+                mark: body.mark,
+                ...(body.why === undefined ? {} : { why: body.why }),
+                recordedAt: body.recordedAt,
+                seq: body.seq,
+              },
+            ]
+      }),
+      sensed: {
+        car: sensedOf(records, "bluetooth"),
+        home: sensedOf(records, "link"),
+      },
     },
     planOn: (day) => plans.get(day)?.plan ?? null,
     tunes: {
@@ -178,5 +287,12 @@ export function fold(
         [...acceptedTunes].map(([param, r]) => [param, keptTune(r)])
       ),
     },
+    answers: records
+      .filter(ofKind("answer"))
+      .flatMap((r) => {
+        const a = answerOf(r)
+        return a === null ? [] : [a]
+      })
+      .sort((a, b) => a.recordedAt - b.recordedAt || a.seq - b.seq),
   }
 }

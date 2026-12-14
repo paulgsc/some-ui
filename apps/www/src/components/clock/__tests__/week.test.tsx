@@ -20,7 +20,7 @@ const dayButtons = (): Array<HTMLElement> =>
     .filter(
       (b) => b.textContent !== "" && b.getAttribute("aria-label") !== null
     )
-    .filter((b) => !/\d\d:00: /.test(b.getAttribute("aria-label") ?? ""))
+    .filter((b) => !/\d:00 [AP]M: /.test(b.getAttribute("aria-label") ?? ""))
     .slice(0, 7)
 
 const mount = async (
@@ -44,7 +44,7 @@ describe("CLW3: the Week says what each hour holds, and opens a day on Today", (
     await mount(0)
     const hours = screen
       .getAllByRole("button")
-      .filter((b) => /\d\d:00: /.test(b.getAttribute("aria-label") ?? ""))
+      .filter((b) => /\d:00 [AP]M: /.test(b.getAttribute("aria-label") ?? ""))
     expect(hours).toHaveLength(7 * 24)
     expect(screen.getByText(CLOCK_WORDS.week.tapHour)).toBeTruthy()
     const first = hours.at(0)

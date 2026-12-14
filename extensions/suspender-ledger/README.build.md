@@ -15,7 +15,7 @@ clean machine, using only the public npm registry. The archive is
 │   └── suspender-ledger/   # this extension: source, README.build.md,
 │                           # amo-notes.md, release/ (notes and file hashes)
 ├── packages/
-│   ├── eslint/             # shared ESLint config (workspace devDependency)
+│   ├── eslint/             # shared Oxlint config kit (workspace devDependency)
 │   ├── some-styles/        # shared styles (other extensions use it; unused here)
 │   └── tsconfig/           # shared TypeScript config (workspace devDependency)
 ├── package.json            # root workspace manifest, pruned to this archive

@@ -1,0 +1,25 @@
+{
+  "id": "C2204",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/deck-timing.ts",
+    "some-ui:apps/www/src/lib/clock/deck-shown.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts",
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "The gap deck never comes up as Clock opens, or as the app comes back to it. A moment that has come by then, including the first on a phone that never showed the deck, waits until the face has shown for two minutes (`policy.deck.settleMinutes`). Clock's face reads the deck as due from the minute it opened, so the first paint already has it shut. The moved moment is kept before the face paints, and kept again whenever the app comes back into view. The rest of C2181 stands: a random moment 2 to 4 hours after the deck is put away, kept per phone, never over the dial or Say your day.",
+  "options": [
+    "wait two minutes after Clock opens before a due deck comes",
+    "show it at once, as C2181 chose, and let a drag down on the deck do nothing",
+    "only ever bring the deck while Clock is open, never on opening",
+    "a button for the deck, with no moment"
+  ],
+  "gray": "C2181 had the deck come at once on a phone that never showed it. Shown on arrival, it covers the page the owner opened Clock to see, and the drag down to check again (LT2), which is how main's APK launch test found it. How long the face shows before the deck comes is a number the owner sees.",
+  "undo": "Drop `settledOnOpen` from ClockNow's `deckIsDue`, its `deckOpened` layout effect and `watchDeckReturns`, and `deck.settleMinutes`. The deck then comes on arrival again.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ],
+  "moves": "C2181"
+}

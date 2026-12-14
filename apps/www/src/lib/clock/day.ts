@@ -16,17 +16,23 @@ import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
 import { freeze } from "@/lib/clock/plan-version"
 import type { ClockPolicy } from "@/lib/clock/policy"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { runsOf } from "@/lib/clock/record"
+import { SENSORS } from "@/lib/clock/sensors"
 import type {
   Day,
   DayPlan,
   Game,
   Kind,
   Minute,
+  PlanAnswer,
   PlanVersion,
   PracticeId,
+  RemindProposal,
   Span,
+  SplitProposal,
+  StepMark,
   Via,
 } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
@@ -79,10 +85,11 @@ export function planToKeep(
   records: ReadonlyArray<ClockRecord>,
   policy: ClockPolicy,
   stamp: Stamp,
-  games: ReadonlyArray<Game> = []
+  games: ReadonlyArray<Game> = [],
+  heardSignals: ReadonlyArray<ClockRecord> = []
 ): ClockRecord | null {
   const day = dayOf(stamp.now)
-  const known = fold(records, games)
+  const known = fold(records, games, [], heardSignals)
   if (known.planOn(day) !== null) return null
   return planRecord(freeze(day, known.facts, policy, stamp.now), policy, stamp)
 }
@@ -126,7 +133,12 @@ const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
   Math.max(
     -1,
     ...records.map((r) =>
-      r.kind === "check-in" || r.kind === "mode" ? r.body.seq : -1
+      r.kind === "check-in" ||
+      r.kind === "mode" ||
+      r.kind === "step" ||
+      r.kind === "answer"
+        ? r.body.seq
+        : -1
     )
   ) + 1
 
@@ -157,25 +169,94 @@ export function modeRecord(
   }
 }
 
-/** A stretch home was sensed in (C2133), as kept: the newest record of its `from` holds. */
-export function sensedRecord(
-  span: Span,
+/** A routine step marked with no time of its own (C2187): done or skipped, in the run started at `routine`. */
+export function stepRecord(
+  task: Task,
+  routine: Minute,
+  mark: StepMark["mark"],
   records: ReadonlyArray<ClockRecord>,
   stamp: Stamp
 ): ClockRecord {
   return {
     id: stamp.id,
-    kind: "mode",
-    day: dayOf(span.from),
+    kind: "step",
+    day: dayOf(routine),
     recordedAt: stamp.at,
     body: {
-      path: "home",
-      from: span.from,
-      until: span.until,
-      via: "link",
+      path: task,
+      routine,
+      mark,
       recordedAt: stamp.now,
       seq: nextSeq(records),
     },
+  }
+}
+
+/**
+ * The owner's answer to a split or a reminder (C2203), about the day it was
+ * said on. The task goes as its path, as a step record's does.
+ */
+export function answerRecord(
+  proposal: SplitProposal | RemindProposal,
+  decision: PlanAnswer["decision"],
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  const common = {
+    decision,
+    policy: CLOCK_POLICY.version,
+    recordedAt: stamp.now,
+    seq: nextSeq(records),
+  }
+  const { task, ...rest } = proposal
+  return {
+    id: stamp.id,
+    kind: "answer",
+    day: dayOf(stamp.now),
+    recordedAt: stamp.at,
+    body: { ...rest, path: task, ...common },
+  }
+}
+
+/** A stretch a sensor sensed its place in, as kept: one that can end unheard may leave its end out (C2243). */
+type SensedKept =
+  | { readonly sensor: "link"; readonly span: Span }
+  | {
+      readonly sensor: "bluetooth"
+      readonly span: { readonly from: Minute; readonly until?: Minute }
+    }
+
+/** A stretch a sensor sensed its place in (C2133, C2240), as kept: the newest record of its `from` holds. With no `until`, it ended unheard (C2243). */
+export function sensedRecord(
+  sensed: SensedKept,
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  const meta = { recordedAt: stamp.now, seq: nextSeq(records) }
+  const { span } = sensed
+  return {
+    id: stamp.id,
+    kind: "mode",
+    day: dayOf(span.from),
+    recordedAt: stamp.at,
+    body:
+      sensed.sensor === "link"
+        ? {
+            path: SENSORS.link,
+            via: "link",
+            from: span.from,
+            until: sensed.span.until,
+            ...meta,
+          }
+        : {
+            path: SENSORS.bluetooth,
+            via: "bluetooth",
+            from: span.from,
+            ...(sensed.span.until === undefined
+              ? {}
+              : { until: sensed.span.until }),
+            ...meta,
+          },
   }
 }
 

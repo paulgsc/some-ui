@@ -28,9 +28,9 @@ export const MarkTheme = ({
   from: SessionThemeId | undefined
 }): JSX.Element => {
   const name = useId()
-  /* eslint-disable owner-guard/no-mount-snapshot -- an edit buffer over the theme it edits; the page keys it by template */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- an edit buffer over the theme it edits; the page keys it by template */
   const [chosen, setChosen] = useState(from)
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   return (
     <Part label={WORDS.label}>
       <p className="text-sm">

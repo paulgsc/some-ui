@@ -1,6 +1,6 @@
 name: Extension Release
-# Publish cadence for AMO extensions that have cleared compliance (epic
-# #310) and are explicitly opted in below. A person's only routine step is
+# Publish cadence for AMO extensions that have cleared compliance
+# (extensions/docs/amo-compliance.md) and are explicitly opted in below. A person's only routine step is
 # to skim one release PR and squash-merge it: the version, the changelog, and
 # both AMO text fields ("Version notes" and "Notes for reviewers") arrive
 # already written and already checked against the build they describe.
@@ -50,9 +50,9 @@ name: Extension Release
 # minor or major, with a stated rationale), and the changelog section is the
 # AMO version notes, so a changeset would be a third copy of both.
 #
-# Extensions still gated by epic #310 are unaffected: this workflow only
-# ever acts on EXTENSION_NAME below, and extension-sign-manual.yml remains
-# the manual escape hatch for them. For this extension it signs only a
+# Other extensions are unaffected: this workflow only ever acts on
+# EXTENSION_NAME below, and extension-sign-manual.yml remains the manual
+# path for them. For this extension it signs only a
 # release commit, since the sign step requires a matching release record.
 on:
   push:

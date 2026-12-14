@@ -14,7 +14,7 @@ import { Button, TakeList } from "@some-ui/shared"
 import { phoneDayHearing } from "@/lib/clock/day-hearing-home"
 import { saidAt } from "@/lib/clock/heard-day"
 import { heardKept, keptRows, subscribeHeardKept } from "@/lib/clock/heard-kept"
-import { hm, isoDateOf, minuteOf } from "@/lib/clock/time"
+import { timeOf, isoDateOf, minuteOf } from "@/lib/clock/time"
 import type { Day } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { phoneDayTakes } from "@/lib/day-takes"
@@ -73,7 +73,7 @@ export const DaySaid = ({
             hear(t.id, t.recordedAt)
           }}
         >
-          <span>{S.open(hm(minuteOf(new Date(t.recordedAt))))}</span>
+          <span>{S.open(timeOf(minuteOf(new Date(t.recordedAt))))}</span>
           <span>›</span>
         </Button>
       ))}

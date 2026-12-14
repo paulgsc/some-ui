@@ -122,7 +122,7 @@ export async function resolveFontPath() {
       digest(readFileSync(join(cacheDir, name))) !== expected
   )
   if (missing.length) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(`[resume] fetching ${missing.length} pinned font file(s)...`)
     for (const [name, path, expected] of missing) {
       await ensureFile(name, path, expected)

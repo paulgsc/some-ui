@@ -1,0 +1,20 @@
+{
+  "id": "C2192",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/eslint/src/configs/typescript.config.ts",
+    "some-ui:packages/eslint/src/configs/react.config.ts"
+  ],
+  "chose": "Rules ESLint ran that stay off under Oxlint, each because something else already holds it: no-dupe-args and no-octal (both are errors in strict code, which every ES module and TypeScript file is); react/jsx-uses-react and react/jsx-uses-vars (they fed core no-unused-vars, and Oxlint's sees JSX itself); react/no-deprecated (typescript/no-deprecated covers it with types, in TypeScript outside tests, scripts and tools, which is where React components live; a .js component or a test lost it); react-hooks/config and react-hooks/gating (they check React Compiler options this repo does not set); import/no-unresolved (tsc reports an unresolved import in every TypeScript file; Oxlint has no resolver check); and no-redeclare on TypeScript files (tsc reports every redeclaration there, no-var leaves no var, and Oxlint's core rule reports a type and a value sharing a name, which typescript-eslint's did not). jsx-a11y/control-has-associated-label's includeRoles, which Oxlint refuses, needs no replacement: the recommended set ESLint ran had the rule off.",
+  "options": [
+    "these off, each held elsewhere",
+    "keep eslint-plugin-react and eslint-plugin-react-hooks as Oxlint JS plugins for the four React rules",
+    "turn Oxlint's no-redeclare on for TypeScript and rename the type-and-value pairs it reports"
+  ],
+  "gray": "No check, convention or owner decision says which of these rules is worth keeping a plugin or a rename for; each is already held by tsc, strict mode or another rule.",
+  "undo": "Turn a rule back on in the kit's config when Oxlint carries it, or add its plugin as a JS plugin.",
+  "refs": [
+    "#3854"
+  ]
+}

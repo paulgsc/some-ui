@@ -60,8 +60,8 @@ test.describe("diagnosticsLink", () => {
   }) => {
     await page.setContent(`<body></body>`)
     const result = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["diagnosticsLink"] as (opts: {
         href: string
         tooltip: string
@@ -101,8 +101,8 @@ test.describe("diagnosticsLink", () => {
   test("accepts a custom label", async ({ page }) => {
     await page.setContent(`<body></body>`)
     const text = await page.evaluate((inline) => {
-      eval(inline) // eslint-disable-line no-eval
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any
+      eval(inline) // oxlint-disable-line no-eval
+      // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-explicit-any
       const fn = (window as any)["diagnosticsLink"] as (opts: {
         href: string
         tooltip: string

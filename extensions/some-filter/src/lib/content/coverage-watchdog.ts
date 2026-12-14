@@ -630,7 +630,7 @@ export function createScopeCoverageWatchdog<Rho = unknown, Pi = unknown>(
       // NOT stopped when the tab goes hidden. See
       // shadow-scope-discovery.ts's exemption for why this says so plainly
       // rather than naming a teardown that was never wired.
-      // eslint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
+      // oxlint-disable-next-line extension-charter/require-named-lifetime -- lifetime stated above
       pollHandle = setInterval(() => {
         check(registry, "poll")
       }, SCOPE_COVERAGE_POLL_MS)

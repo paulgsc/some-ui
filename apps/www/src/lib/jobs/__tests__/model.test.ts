@@ -5,6 +5,7 @@ import type { Course } from "@/lib/jobs/course"
 import {
   applicationsOf,
   courseOf,
+  noticeBoard,
   standingAnswers,
   waitingReplies,
   waitsOnYou,
@@ -1076,6 +1077,31 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
     })
     expect(withdrawn).toBe(state)
     expect(applicationsOf(state)).toEqual([])
+  })
+
+  it("names the board of a reply home read from a board's message notice, and none else (C2235)", () => {
+    const notice = {
+      ...WAITING,
+      id: "mail-w2",
+      event: "reply" as const,
+      note: "A message on Indeed that waits on you",
+    }
+    const outcome: JobEvent = {
+      id: "mail-r2",
+      at: "2026-10-21T18:00:00Z",
+      type: "outcome",
+      fingerprint: "acme|data analyst|remote",
+      event: "reply",
+      on: "2026-10-21",
+      note: "A message on LinkedIn that waits on you",
+      source: "mail",
+    }
+    const state = fromHome(EMPTY, [WAITING, notice, outcome])
+    expect(noticeBoard(state.log, "mail-w2")).toBe("indeed")
+    expect(noticeBoard(state.log, "mail-r2")).toBe("linkedin")
+    expect(noticeBoard(state.log, "mail-w1")).toBeNull()
+    expect(noticeBoard(state.log, "nothing")).toBeNull()
+    expect(noticeBoard(state.log, null)).toBeNull()
   })
 
   it("lets a reply that waits go once my mail settled its step (JOBMAIL-ACT)", () => {

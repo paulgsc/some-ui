@@ -1,0 +1,24 @@
+{
+  "id": "C2181",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/deck-timing.ts",
+    "some-ui:apps/www/src/lib/clock/deck-shown.ts",
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/lib/clock/policy.ts"
+  ],
+  "chose": "The gap deck comes up over the Now face, never over the dial or Say your day, when this phone's moment has come and something of today or yesterday is open. A phone that never showed it shows it at once. Put away (Later, or the sheet closed) or finished, it comes back at a random moment from 2 to 4 hours later (policy.deck apartMinutes 120, spreadMinutes 120, on the plan's five minutes). The moment is kept per phone, as an instant, a convenience rather than the owner's record. A moment that comes with nothing to ask is spent as if shown, so the deck never comes up the instant a gap closes (when the dial or Say your day is put away).",
+  "options": [
+    "a random moment 2 to 4 hours after it was put away, kept per phone",
+    "a fixed time of day",
+    "every time Clock opens with something open",
+    "only on a button"
+  ],
+  "gray": "The owner ruled that the deck appears at random moments; how often, and what counts as shown, is how much it asks of their day, which they feel rather than any check measures.",
+  "undo": "Change policy.deck apartMinutes and spreadMinutes, or deckDue in deck-timing.ts.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ]
+}

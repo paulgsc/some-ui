@@ -1,0 +1,23 @@
+{
+  "id": "C2170",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/date-utils.ts",
+    "some-ui:apps/www/src/lib/clock/time.ts",
+    "some-ui:apps/www/src/components/clock/week.tsx",
+    "some-ui:apps/www/src/components/clock/time-select.tsx"
+  ],
+  "chose": "A time of day the phone shows is on the 12-hour clock with AM or PM, written by one formatter, timeOfDay in @some-ui/core-utils: \"8:30 PM\", \"12:05 AM\", and \"3 PM\" for an hour's mark (hourOfDay). Clock's timeOf and the owner's pacificClock (Jobs' interview week, Rust's work tracker) both go through it, so no Clock screen, Week row label, picker or notice says a 24-hour HH:MM. The AM/PM is upper case, as Intl's en-US already writes it on the screens that format a time from the phone's locale (clockOf, Pull's \"12:59 PM\"). Midnight at the end of a day is \"12:00 AM (next day)\", replacing the picker's \"24:00\".",
+  "options": [
+    "one shared 12-hour formatter in core-utils, upper-case AM/PM, used by Clock and pacificClock",
+    "the same with lower-case am/pm",
+    "a Clock-only formatter in lib/clock/time.ts",
+    "Intl's toLocaleTimeString with the phone's locale, which follows a phone set to a 24-hour locale"
+  ],
+  "gray": "The owner asked for AM/PM rather than military time; the casing, the Week's narrow hour marks and whether to follow the phone's locale are a matter of how it reads on the screen. Following the locale would bring back 24-hour times on a phone whose locale writes them, which the owner said they don't want.",
+  "undo": "Change timeOfDay and hourOfDay in packages/core-utils/src/lib/date-utils.ts; every shown time follows.",
+  "refs": [
+    "#3845"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "C2259",
+  "made": "2026-12-14",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageSignal.java",
+    "some-ui:apps/www/src/lib/clock/record.ts"
+  ],
+  "chose": "A stretch names at most 24 apps, the most used first, each with at least a whole minute in front; this app and the home screen are left out, since Clock knows this app's own use already. Policy (UsageSignal.MAX_APPS), and home holds 1 to 24.",
+  "options": [
+    "every app",
+    "apps of a minute or more, at most 24, without this app and the home screen (taken)"
+  ],
+  "gray": "What Over time's phone use lists, and how big a record is.",
+  "undo": "Change UsageSignal.MAX_APPS (home's shape too above 24) or the ignored set.",
+  "refs": [
+    "#3703"
+  ]
+}

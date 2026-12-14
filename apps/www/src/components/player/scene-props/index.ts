@@ -97,7 +97,7 @@ function lookup(
   registryKey: string
 ): Record<string, unknown> | undefined {
   return Object.hasOwn(props, registryKey)
-    ? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- hasOwn just proved this string is one of the map's keys
+    ? // oxlint-disable-next-line typescript/consistent-type-assertions -- hasOwn just proved this string is one of the map's keys
       props[registryKey as PanelKey]
     : undefined
 }

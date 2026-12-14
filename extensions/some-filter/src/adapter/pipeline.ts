@@ -982,7 +982,7 @@ export function createContentSession(
       // under the veil forever with the failure visible nowhere. Still call
       // trigger() on the partial/stale hypothesis so fire()'s own try/catch
       // gets a chance to settle *something* rather than nothing at all.
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.error("[some-filter] pipeline ingest() failed:", error)
     }
   }
@@ -1071,7 +1071,7 @@ export function createContentSession(
       // forever with the failure visible nowhere but here — reported as
       // `"error"` rather than a bare empty actions array so the caller can
       // tell it apart from a genuine "nothing to do" verdict (#1266).
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.error("[some-filter] pipeline fire() failed:", error)
       outcome = { kind: "error", error }
       // Bot-found (Codex confirming review on #1443, the ordinary-round
@@ -1194,7 +1194,7 @@ export function createContentSession(
         // an unhandled rejection that takes the listener path down with it
         // for the rest of the page's life. Caught per half so one failing
         // scope does not cost the other half its pass.
-        // eslint-disable-next-line no-console
+        // oxlint-disable-next-line no-console
         console.error("[some-filter] interaction contrast pass failed:", error)
         // Bot-found (Codex confirming review on #1443): a throw from
         // auditLegibility/realizeLegibility/realizeForegroundRepairs above
@@ -1228,7 +1228,7 @@ export function createContentSession(
           // one that never ran if it does so silently, because the next
           // person to wonder why a hover repair took a while has nothing to
           // find.
-          // eslint-disable-next-line no-console
+          // oxlint-disable-next-line no-console
           console.info(
             `[some-filter] settled-interaction audit took ${Math.round(elapsed)}ms (budget ${INTERACTION_AUDIT_BUDGET_MS}ms); throttling it to one per ${INTERACTION_AUDIT_COOLDOWN_MS / 1000}s for this page. Full rounds still cover it.`
           )
@@ -1247,7 +1247,7 @@ export function createContentSession(
     try {
       onInteractionSettled?.()
     } catch (error) {
-      // eslint-disable-next-line no-console
+      // oxlint-disable-next-line no-console
       console.error("[some-filter] interaction shadow pass failed:", error)
     }
   }

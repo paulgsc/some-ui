@@ -4,7 +4,7 @@
  *
  * Nothing under `core/` imports the DOM, `browser.*`, a clock or a session
  * counter — `core.test.ts` runs under vitest's node environment to prove it,
- * and `eslint.config.js` puts every file here under
+ * and `oxlint.config.ts` puts every file here under
  * `extension-charter/no-logic-layer-side-effects`.
  */
 

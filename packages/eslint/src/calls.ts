@@ -113,7 +113,7 @@ const isDay = (value: unknown): value is string =>
   !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
   new Date(`${value}T00:00:00Z`).toISOString().startsWith(value)
 
-// eslint-disable-next-line one-owner/no-local-primitive -- build tooling sits below core-utils in the build graph (#2112), and check:calls runs with no install
+// oxlint-disable-next-line one-owner/no-local-primitive -- build tooling sits below core-utils in the build graph (#2112), and check:calls runs with no install
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 

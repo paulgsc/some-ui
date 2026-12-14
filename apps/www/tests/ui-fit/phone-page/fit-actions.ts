@@ -10,7 +10,7 @@ import { useEffect } from "react"
 export type FitActions = Readonly<Record<string, (arg: never) => void>>
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- only an interface merges into Window
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- only an interface merges into Window
   interface Window {
     /** Set while a fixture that has actions is mounted. */
     fitActions?: FitActions

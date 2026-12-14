@@ -1,4 +1,4 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
 import { commentBlockAbove } from "./comment-block.js"
 
@@ -8,19 +8,21 @@ const LIFETIME_RULES = new Set([
   "extension-charter/require-scoped-lifetime",
 ])
 
-const DIRECTIVE = /^\s*eslint-disable(?:-next-line|-line)?(?:\s+([^]*))?$/
+const DIRECTIVE =
+  /^\s*(?:ox|es)lint-disable(?:-next-line|-line)?(?:\s+([^]*))?$/
 
 /**
  * Invariant L3 in extensions/common's GOOD_CITIZEN.md: an exemption from
  * `require-named-lifetime` or `require-scoped-lifetime` names what ends the
  * resource, in a line starting `Lifetime:` inside the unbroken run of `//`
- * comment lines directly above the directive (for `eslint-disable-line`,
+ * comment lines directly above the directive (for `oxlint-disable-line`,
  * directly above the line it sits on).
  *
  * The rule checks only that the line is there. Whether what it says is true
  * needs a person to read it, and that half of L3 stays with review.
  *
- * It reads directives that name either rule. A bare `eslint-disable` names
+ * It reads directives that name either rule, as `oxlint-disable` or the
+ * `eslint-disable` Oxlint also honours. A bare `oxlint-disable` names
  * none; whether one silences a lifetime rule depends on the line below it,
  * so those stay with review.
  */

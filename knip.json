@@ -46,10 +46,15 @@
         "scripts/walks-bundle.ts",
         "scripts/snips-wrapped.ts",
         "scripts/show-faces.ts",
+        "scripts/check-landing-media.ts",
+        "scripts/portfolio-story-assets.ts",
         "src/landing/authorship.tsx",
         "src/landing/enhance.ts",
         "src/landing/page.css"
       ]
+    },
+    "packages/eslint": {
+      "entry": ["src/index.ts", "src/syntax.ts", "src/plugins/*.ts"]
     },
     "extensions/common": {
       "ignoreDependencies": ["@types/firefox-webext-browser"]

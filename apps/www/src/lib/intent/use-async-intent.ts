@@ -117,7 +117,7 @@ export function useAsyncIntent<TVariables, TData>(
         return succeeded(local.value)
       }
       case "failed": {
-        // eslint-disable-next-line react-hooks/refs -- `retry` closes over `dispatchingRef` (the thundering-herd guard above) but only reads `.current` when actually invoked later, never during this render - see use-intent.ts's identical justification.
+        // oxlint-disable-next-line react/refs -- `retry` closes over `dispatchingRef` (the thundering-herd guard above) but only reads `.current` when actually invoked later, never during this render - see use-intent.ts's identical justification.
         return failed(mapError(local.error), retry)
       }
       default: {

@@ -89,15 +89,15 @@ export const CONVERSATION_RECORD_SCHEMA = "some-ui.conversation/2"
 export const CONVERSATION_RECORD_SCHEMA_V1 = "some-ui.conversation/1"
 
 /**
- * How much one conversation holds: policy, moved with the story (C771).
- * Forty turns is about a twenty-minute podcast at thirty seconds a turn,
- * twice the ten minutes the owner named (2026-11-25).
+ * How much one conversation holds: policy, moved with the story (C771, C2200).
+ * Eighty turns leaves room for the host's glosses that "everything is
+ * introduced before it is used" asks for, inside the thirty-minute bound.
  */
 export const CONVERSATION_POLICY = {
   /** The most turns one version has. */
-  turnsMost: 40,
+  turnsMost: 80,
   /** The most points (takes) the owner gives one conversation, retakes included. */
-  pointsMost: 40,
+  pointsMost: 80,
   /**
    * The most characters a topic, a note or a kept answer's reason runs: the
    * owner's spoken notes run to about 3,000 (C1563, moving 600).
@@ -110,10 +110,10 @@ export const CONVERSATION_POLICY = {
   speakersMost: 8,
   /**
    * The longest podcast a version may be green-lit at, as home measured its
-   * audio (`heard`), never estimated from its words (C1563, #3555): the
-   * forty turns above at thirty seconds each.
+   * audio (`heard`), never estimated from its words (C1563, #3555). The owner
+   * set thirty minutes as the bound (C2200, moving C1563's twenty).
    */
-  mostMs: 20 * 60_000,
+  mostMs: 30 * 60_000,
   /** The most sources one line names. */
   evidenceMost: 8,
   /** The most unused stretches of the owner's takes one version lists. */

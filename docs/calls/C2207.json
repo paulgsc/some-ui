@@ -1,0 +1,23 @@
+{
+  "id": "C2207",
+  "made": "2026-12-12",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/dial-face.tsx",
+    "some-ui:apps/www/src/lib/dial-turn/model.ts",
+    "some-ui:apps/www/src/lib/dial-turn/runtime.ts"
+  ],
+  "chose": "The dial's rings of modes turn under the finger, as its time face does, through the same gesture runtime (`lib/dial-turn`, the fourth, GES5), not a fifth. Each nth of a turn moves the marked mode one place, and turning clockwise brings the mode before it to the top. A tap on a glyph still picks it straight away. A click that comes within 300 ms of a turn ending is the turn's own, not a pick. The ring claims the pointer (`data-claims-pointer=\"both\"`), so a swipe on it no longer pages: on the gap deck, cards turn by a swipe beside the ring and by its controls.",
+  "options": [
+    "turn the rings with the time face's runtime",
+    "keep the rings on the pager, a swipe a step (C2134)",
+    "a fifth runtime for the rings"
+  ],
+  "gray": "The owner, on the APK of 2026-12-12: \"I can't like rotate around for some rings. Like, why is that?\" C2134 left the rings on the pager. How far a turn must go to move a place, and how a turn's last touch is told from a tap, are things the owner feels in the hand.",
+  "undo": "Put `usePager` back on `RingFace` and drop its `attachDialTurn`, `ringSteps` and `data-claims-pointer`.",
+  "refs": [
+    "#3845",
+    "#3703"
+  ],
+  "moves": "C2134"
+}

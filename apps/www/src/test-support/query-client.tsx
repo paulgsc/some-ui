@@ -37,7 +37,7 @@ export function queryClientWrapper(
 export function fakeQueryResult<T>(
   fields: Partial<QueryObserverBaseResult<T>>
 ): UseQueryResult<T> {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- stubbing TanStack Query's rich UseQueryResult with only the fields queryOutcome() reads
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- stubbing TanStack Query's rich UseQueryResult with only the fields queryOutcome() reads
   return fields as UseQueryResult<T>
 }
 

@@ -4,31 +4,32 @@
  * component definition style (arrow functions), nested components
  * (allowAsProps:false), useless fragments (allowExpressions:true),
  * exhaustive-deps at error, alt-text on the `Image` alias, and the
- * config's own no-restricted-syntax selectors, and import/no-cycle on a
+ * config's own restricted/syntax selectors, and import/no-cycle on a
  * real module graph (IC1, below). Plugin defaults are left to upstream.
  *
- * react.config.ts has no TypeScript parser: production composes it with
- * typescript.config.ts. Snippets with TS syntax use `tsReactConfig`.
+ * Oxlint parses TypeScript itself, so react.config.ts alone lints a TS
+ * snippet: `tsReactConfig` is that config (under ESLint it added
+ * typescript-eslint's recommended set for the parser).
  */
 
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import reactConfig from "@eslint/configs/react.config.js"
-import tseslint from "typescript-eslint"
 import { describe, expect, it } from "vitest"
 
 import {
   expectNoMessageForRule,
   expectSnippet,
+  lintFile,
   lintSnippet,
   PACKAGE_ROOT,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
-const tsReactConfig = [...tseslint.configs.recommended, ...reactConfig]
+const tsReactConfig = reactConfig
 
 const COMPONENT = "src/Foo.tsx"
 const MODULE = "src/Foo.ts"
-const SYNTAX = "no-restricted-syntax"
+const SYNTAX = "restricted/syntax"
 
 describe("lint: react.config", () => {
   it.each<readonly [string, string, string, string, boolean]>([
@@ -204,11 +205,11 @@ describe("lint: react-hooks/exhaustive-deps (severity escalated to error)", () =
       `,
       "src/useData.ts"
     )
-    const msg = messages.find((m) => m.ruleId === "react-hooks/exhaustive-deps")
+    const msg = messages.find((m) => m.ruleId === "react/exhaustive-deps")
     if (msg === undefined) {
       const fired = messages.map((m) => m.ruleId).join(", ") || "(none)"
       throw new Error(
-        `Expected react-hooks/exhaustive-deps to fire on missing dep.\n  Rules that fired: ${fired}`
+        `Expected react/exhaustive-deps to fire on missing dep.\n  Rules that fired: ${fired}`
       )
     }
     expect(msg.severity).toBe(2)
@@ -227,7 +228,7 @@ describe("lint: react-hooks/exhaustive-deps (severity escalated to error)", () =
     )
     expectNoMessageForRule(
       messages,
-      "react-hooks/exhaustive-deps",
+      "react/exhaustive-deps",
       "useEffect with correct deps"
     )
   })
@@ -244,9 +245,9 @@ describe("lint: react-hooks/exhaustive-deps (severity escalated to error)", () =
  *   banned, which `ignoreExternal` must not read as a package), and whether
  *   the back edge is a value or a type-only import.
  * - Proof: these cases, on real files in tests/lint-fixtures/import-cycle
- *   (a .ts and a .tsx module importing each other), resolved through the
- *   config's own resolvers (`@lint-fixtures/*` is in this package's
- *   tsconfig paths).
+ *   (a .ts and a .tsx module importing each other), linted in place, so
+ *   Oxlint resolves each alias through this package's tsconfig paths
+ *   (`@lint-fixtures/*`).
  *
  */
 describe("lint: import/no-cycle walks the module graph (IC1)", () => {
@@ -254,9 +255,7 @@ describe("lint: import/no-cycle walks the module graph (IC1)", () => {
   const lintFixture = async (
     name: string
   ): Promise<Awaited<ReturnType<typeof lintSnippet>>> => {
-    const file = `${CYCLE}/${name}`
-    const code = readFileSync(path.join(PACKAGE_ROOT, file), "utf8")
-    return lintSnippet(tsReactConfig, code, file)
+    return lintFile(tsReactConfig, `${CYCLE}/${name}`)
   }
 
   it.each(["clock.ts", "ticker.tsx"])(
@@ -278,13 +277,20 @@ describe("lint: import/no-cycle walks the module graph (IC1)", () => {
     )
   })
 
-  it("resolves every fixture import, so a silent pass is not a missing file", async () => {
+  // ESLint answered this with import/no-unresolved, which Oxlint does not
+  // carry (C2192): each alias import names a fixture that is there.
+  it("resolves every fixture import, so a silent pass is not a missing file", () => {
     for (const name of ["typed-clock.ts", "typed-ticker.ts"]) {
-      expectNoMessageForRule(
-        await lintFixture(name),
-        "import/no-unresolved",
-        name
-      )
+      const code = readFileSync(path.join(PACKAGE_ROOT, CYCLE, name), "utf8")
+      const targets = [...code.matchAll(/from "@lint-fixtures\/([^"]+)"/g)]
+      expect(targets.length, name).toBeGreaterThan(0)
+      for (const [, target = ""] of targets) {
+        const base = path.join(PACKAGE_ROOT, "tests/lint-fixtures", target)
+        expect(
+          [".ts", ".tsx"].some((ext) => existsSync(`${base}${ext}`)),
+          `${name} imports ${target}`
+        ).toBe(true)
+      }
     }
   })
 })

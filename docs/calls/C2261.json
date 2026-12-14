@@ -1,0 +1,17 @@
+{
+  "id": "C2261",
+  "made": "2026-12-14",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/records.ts"
+  ],
+  "chose": "The phone's cap on Clock's records stays at 10,000 (C1752 stands, unmoved), though phone use brings its fill from about eight months to about six; it is revisited before it fills (#3925). Asked through the coordinator, \"Do you want the cap left at 10,000 for now, and revisited closer to the limit?\", the owner said: \"yes\".",
+  "options": [
+    "keep 10,000 and revisit before it fills (taken)",
+    "raise it now",
+    "let go of records home holds"
+  ],
+  "gray": "A cap that guards the record (CLAUDE.md, \"Policy limits move with the story\": a guard that protects the record needs the owner).",
+  "undo": "Raise CLOCK_RECORDS_MAX in records.ts, by a call that moves this one.",
+  "refs": ["#3925", "#3703"]
+}

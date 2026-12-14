@@ -37,7 +37,7 @@ class Refusal extends Error {
 }
 
 function log(fields) {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(JSON.stringify({ at: new Date().toISOString(), ...fields }))
 }
 
@@ -201,7 +201,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(`[resume] ${err.message}`)
   process.exitCode = 1
 })

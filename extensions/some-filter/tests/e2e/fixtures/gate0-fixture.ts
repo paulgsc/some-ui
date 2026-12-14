@@ -48,7 +48,7 @@ type Gate0Fixtures = {
 export const pageCreatedAt = new WeakMap<Page, number>()
 
 export const test = base.extend<Gate0Fixtures>({
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern
   videoDir: async ({}, use) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sw-gate0-video-"))
     await use(dir)

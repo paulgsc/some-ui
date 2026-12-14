@@ -136,17 +136,21 @@ and only while that file's switch reads `on`.
   whatever its company or age; none at all
   on a day it couldn't read every application. And a reply that rejects an
   application and names its role, only once the mailbox took its outcome.
+  And a board's confirmation of an application, once the mailbox has kept
+  that application, or when step 2 already holds it (C2231).
   Single messages, never a thread, and to Gmail's trash, which keeps them 30
   days. Nothing else is trashed, and it never replies, sends or labels.
 - **What leaves the mail:** one file per message it is sure of, in the
   mailbox's `outcome` folder (`MailEventSchema`,
   `packages/job-desk/src/mail.ts`): for a reply about an application, the
   application's fingerprint, the outcome, the day and instant it was sent,
-  and a fixed note per outcome; for a board's confirmation of an
+  and a fixed note per outcome, which for a job board's notice that a
+  company wrote there names the board (C2235); for a board's confirmation of an
   application, the posting's company, title and place as it names them,
   their fingerprint, the board, when it was sent and a fixed note; for a
   reply that waits on the owner but answers no application the pass can name, the
-  company, what it asks, when it was sent and a fixed note. The company,
+  company, what it asks, when it was sent and a fixed note, naming the
+  board for a board's notice. The company,
   title and place are the posting's facts, as a digest already carries
   them to the mailbox. It goes through the Jobs mailbox on
   Cloudflare to home, which adds it to the application's record. No
@@ -165,7 +169,9 @@ the message it already read, the mailbox's `outcome`, `decisions` and `brief`
 folders and the résumé, as the jobs run already does. Its web searches carry
 only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
-link from the message: the employer's page where the step is done. What the
+link: the employer's page where the step is done, from the message, or, for
+a job board's notice that a company wrote there, the board's own messages
+page at its plain address (C2232). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
 decisions file.
@@ -276,9 +282,9 @@ declared (checked by reading every call site and by the tests named).
   (#3691; the phone's in-process backend is not `file_host`); one
   that passes `"ceremony"` for such a request; one that makes
   `createFileHostTransport`'s `purpose` optional, or deletes its authority check
-  or the per-send `isCurrent` check; one that adds an `eslint-disable` for
-  `no-restricted-globals` or `no-restricted-properties` under `apps/www/src`, or
-  a file to the exemption list in `apps/www/eslint.config.js`; or one that adds
+  or the per-send `isCurrent` check; one that adds an `oxlint-disable` (or the
+  `eslint-disable` Oxlint also honours) for `no-restricted-globals` or `no-restricted-properties` under `apps/www/src`, or
+  a file to the exemption list in `apps/www/oxlint.config.ts`; or one that adds
   to `isCorpusRead` in `tests/local-mode/no-egress.spec.ts` a route that carries
   a learner's state.
 - _Scope:_ `apps/www/src`. Not covered: a package under `packages/` that makes
@@ -289,7 +295,7 @@ declared (checked by reading every call site and by the tests named).
   `ask` issues of both repositories from GitHub's public list through
   `fetch-kit`, without credentials, and sends nothing of the owner's.
 - _Why not enforced:_ the globals are, by lint
-  (`apps/www/eslint.config.js`), and the lint's exemption list and the absence of
+  (`apps/www/oxlint.config.ts`), and the lint's exemption list and the absence of
   a disable are pinned by `lib/serving-privacy/__tests__/egress-choke-points.test.ts`.
   What no rule can check is that a request through the transport states its
   purpose truthfully: the type system enforces that a purpose is stated, not that
@@ -659,7 +665,9 @@ declared (checked by reading every call site and by the tests named).
   Nothing but the drain, Korean's look, the idea screen's ask for a
   take's words, My data's reads, Ideas on home's reads, Takes on home's
   reads, Studio's feed videos' list, aph's read of its record as its
-  screens mount (AR1), a closed week's read of its record (RR30) and the
+  screens mount (AR1), a closed week's read of its record (RR30), Clock's
+  read of every phone's signals as a Clock screen opens, the day turns or
+  the time zone changes (C2253) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime
@@ -706,7 +714,13 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/call-videos.ts`, `lib/home-link/renders.ts`,
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
-  `lib/home-link/aph.ts` (AR1) and `lib/home-link/week-record.ts` (RR30);
+  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30) and
+  `lib/home-link/clock-read.ts` (C2253);
+  one that has `clock-read.ts` send anything but one `GET` of
+  `/clock/records?from=&until=` per ask, naming only the days asked about,
+  lets anything but `lib/clock/signals-home.ts` call it, or has
+  `refreshHeardSignals` ask but as a Clock screen opens
+  (`components/clock/use-known.ts`), the day turns or the time zone changes;
   one that has the `read` `aph.ts` hands its
   `keep` send anything but one `GET /aph`, or lets anything but
   `components/aph/device-aph-lane.tsx` call `readAphOnOpen`; one that has
@@ -1757,16 +1771,16 @@ What no test can say is where a reflection goes once an allowed module holds it:
   called only from `drainHome`'s `letGoHeld` port, in the `finally` after
   that part, with the
   ids `heldWritten` reads from what home answered (`sent.reflections`). Two
-  allowlists in `apps/www/eslint.config.js` bound where one can travel: the
+  allowlists in `apps/www/oxlint.config.ts` bound where one can travel: the
   modules that hold or show reflections (`REFLECTION_MODULES`) import from
   `@/` only what `REFLECTION_MAY_IMPORT` names and nothing from `fetch-kit`;
   and no module imports a reflection module but those,
   `REFLECTION_IMPORTERS` and tests (`reflection-voice/budget`, a size, aside).
 - _Falsified by:_ a hunk that removes or narrows either LA16 block in
-  `apps/www/eslint.config.js` (a glob, a pattern, the restated base
+  `apps/www/oxlint.config.ts` (a glob, a pattern, the restated base
   patterns), moves a module that holds reflections out of
-  `REFLECTION_MODULES`, or adds an `eslint-disable` of `no-restricted-imports`
-  in a file either block covers; a hunk that adds a name to
+  `REFLECTION_MODULES`, or adds an `oxlint-disable` (or the `eslint-disable`
+  Oxlint also honours) of `no-restricted-imports` in a file either block covers; a hunk that adds a name to
   `REFLECTION_MAY_IMPORT`, `REFLECTION_IMPORTERS` or `allowImportNames` (read
   the module it names against the claim); a hunk, in a module either list
   names, that passes a reflection or a value built from one to a call that

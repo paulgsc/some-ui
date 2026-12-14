@@ -1,5 +1,5 @@
-import type { Rule } from "eslint"
 import type * as ESTree from "estree"
+import type { Rule } from "./rule-api.js"
 
 /** A key's name: `x` when not computed, or a string literal `"x"` / `["x"]`. */
 export function keyName(key: ESTree.Node, computed: boolean): string | null {

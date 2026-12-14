@@ -28,7 +28,7 @@ new package against these two rather than an arbitrary sibling.
   `dependencies`. Get this wrong and you get duplicate-React or
   duplicate-store bugs at the consumer, not at build time.
 - **Scripts** (names matter — see §4 on turbo): `build`,
-  `clean`, `clean:build`, `lint`, `lint:js`, `lint:typed`,
+  `clean`, `clean:build`, `lint`, `lint:js`,
   `typecheck`. Add `test` if the package ships tests. Formatting is the
   root's `pnpm format` (Oxfmt over the whole repo), not a package script.
 - **`sideEffects`:** `["*.css"]` if the package ships a stylesheet, `false`
@@ -94,11 +94,6 @@ lint import-resolution until these are updated:
 2. **Root `tsconfig.json`** `compilerOptions.paths` — add
    `"@<x>/*": ["./packages/<path>/src/"]` so the rest of the monorepo can
    import the package by its short alias during type-checking.
-3. **`packages/eslint/tsconfig.workspace-resolve.json`**
-   `compilerOptions.paths` — add `"@some-ui/<x>": ["../<path>/src/index.ts"]`
-   (keyed by the real package _name_, not the short alias) so ESLint's
-   import resolver can follow imports of the bare package name to source
-   instead of the built `dist/`.
 
 ## 6. Scaffolding it: `pnpm build:template`
 
@@ -111,7 +106,7 @@ and `jest`/`vitest` configs into a freshly created `<new-package>/src/`
 directory.
 
 It does **not** touch §3–5 — the vite-config call, the barrel content, or
-the three registration points above are still a manual step after running
+the two registration points above are still a manual step after running
 it.
 
 As part of this story, `pkg_cloner` was bolstered (it was "too happy

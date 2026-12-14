@@ -132,7 +132,7 @@ function held<T>(get: () => T | undefined): () => T {
 }
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- TS global augmentation requires `interface`, not `type`
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- TS global augmentation requires `interface`, not `type`
   interface Window {
     __policyViolations?: Array<string>
   }
@@ -443,6 +443,172 @@ test.describe("the Pages build", () => {
     }
   })
 
+  test("a wide but short window has no stage, and reads whole with or without its script (C1422)", async ({
+    browser,
+  }) => {
+    for (const javaScriptEnabled of [true, false]) {
+      const context = await browser.newContext({
+        javaScriptEnabled,
+        viewport: { width: 1280, height: 600 },
+      })
+      try {
+        const page = await context.newPage()
+        await page.goto(`${app().origin}${BASE}`)
+        await expect(page.locator("[data-portfolio-workspace]")).toBeHidden()
+        await expect(page.locator("#h-exp")).toBeVisible()
+        await expect(
+          page.locator('.top .contact a[href="resume/"]')
+        ).toBeVisible()
+        await expect(
+          page.locator('.top .contact a[href="resume.pdf"]')
+        ).toBeVisible()
+      } finally {
+        await context.close()
+      }
+    }
+  })
+
+  test("hover holds the timed fallback in mid-width and short windows", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    for (const size of [
+      { width: 1000, height: 800 },
+      { width: 1280, height: 560 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.goto(`${app().origin}${BASE}`)
+      await expect(page.locator("[data-portfolio-workspace]")).toBeHidden()
+      const cube = page.locator(".show .stage .block--copy")
+      const track = cube.locator(".tk").first()
+      await expect(track).toHaveCSS("animation-play-state", "running")
+      await page.locator(".show").hover({ position: { x: 12, y: 12 } })
+      await expect(track).toHaveCSS("animation-play-state", "paused")
+      await page.mouse.move(0, 0)
+      await expect(track).toHaveCSS("animation-play-state", "running")
+    }
+  })
+
+  test("the comics and both write-ups read without JavaScript or egress", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      reducedMotion: "reduce",
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    })
+    try {
+      const seen = watch(context)
+      const page = await context.newPage()
+      await page.goto(`${app().origin}${BASE}#investigations`)
+      await expect(
+        page.locator(".investigation-comic .comic-panel")
+      ).toHaveCount(11)
+      await expect(page.locator(".comic-character").first()).toHaveCSS(
+        "animation-name",
+        "none"
+      )
+      await expect(
+        page.locator(".investigation-subtitle").first()
+      ).toBeVisible()
+      await expect(
+        page.getByRole("navigation", { name: "Browse investigations" })
+      ).toBeVisible()
+      await expect(page.locator(".comic-target").first()).toBeHidden()
+      for (const id of ["page-filter", "cores"]) {
+        await page.goto(`${app().origin}${BASE}investigations/${id}/`)
+        await expect(page.locator("h1")).toBeVisible()
+        await expect(page.locator("script")).toHaveCount(0)
+        await expect(page.locator(".callout.measured").first()).toBeVisible()
+        await expect(page.locator(".callout.hypothesis").first()).toBeVisible()
+        await expect(
+          page.getByText("This figure was not built for this deploy.").first()
+        ).toBeVisible()
+        await page.locator(".investigation-mobile-toc summary").click()
+        await expect(
+          page.locator(".investigation-mobile-toc a").first()
+        ).toBeVisible()
+        await expect(
+          page.getByRole("link", { name: "← All investigations" })
+        ).toHaveAttribute("href", `${BASE}#investigations`)
+      }
+      expect(seen.filter((line) => !line.includes(app().origin))).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
+  test("puts the technical write-ups in the desktop sidebar and enlarges comic dialogue", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      reducedMotion: "reduce",
+      viewport: { width: 1440, height: 900 },
+    })
+    try {
+      const page = await context.newPage()
+      await page.goto(`${app().origin}${BASE}#investigations`)
+      const sidebar = page.locator(".portfolio-sidebar")
+      const sections = sidebar.locator(".portfolio-investigation")
+      await expect(sections).toHaveCount(2)
+      await expect(sections.first().locator("li")).toHaveText([
+        "Comic",
+        "Technical write-up",
+      ])
+      const accordion = page.locator(
+        ".portfolio-stage article:not([hidden]) .investigation-disclosure"
+      )
+      const fixedFrame = page.locator(
+        ".portfolio-stage article:not([hidden]) .investigation-switch"
+      )
+      const before = await fixedFrame.boundingBox()
+      const openSummary = accordion.last().locator(":scope > summary")
+      const comicHeaderBefore = await openSummary.boundingBox()
+      await expect(accordion.first()).not.toHaveAttribute("open")
+      await expect(accordion.last()).toHaveAttribute("open", "")
+      await accordion.first().locator(":scope > summary").click()
+      await expect(accordion.first()).toHaveAttribute("open", "")
+      await expect(accordion.last()).not.toHaveAttribute("open")
+      expect(await fixedFrame.boundingBox()).toEqual(before)
+      expect(await openSummary.boundingBox()).toEqual(comicHeaderBefore)
+      expect(
+        await accordion
+          .first()
+          .evaluate(
+            (details) =>
+              getComputedStyle(details, "::details-content").transitionDuration
+          )
+      ).toBe("0s")
+      await accordion.last().locator(":scope > summary").click()
+      await expect(
+        sections.first().getByRole("link", { name: /Technical write-up/i })
+      ).toHaveAttribute(
+        "href",
+        `${app().origin}${BASE}investigations/page-filter/`
+      )
+      await expect(
+        page.locator(".portfolio-stage .investigation-subtitle:visible")
+      ).toHaveCount(1)
+      const target = page
+        .locator(".portfolio-stage .comic-target:visible")
+        .first()
+      const bubble = target.locator("summary")
+      const lens = target.locator(".comic-lens")
+      await expect(lens).toBeHidden()
+      await bubble.hover()
+      await expect(lens).toBeVisible()
+      await page.keyboard.press("Escape")
+      await expect(lens).toBeHidden()
+      await page.mouse.move(0, 0)
+      await bubble.focus()
+      await expect(lens).toBeVisible()
+    } finally {
+      await context.close()
+    }
+  })
+
   test("reaches no other origin, and its policy is enforced", async ({
     browser,
     context,
@@ -450,6 +616,7 @@ test.describe("the Pages build", () => {
   }) => {
     const violations: Array<string> = []
     await page.addInitScript(() => {
+      Math.random = (): number => 0.5
       window.__policyViolations = []
       document.addEventListener("securitypolicyviolation", (event) => {
         window.__policyViolations?.push(event.blockedURI)
@@ -480,13 +647,22 @@ test.describe("the Pages build", () => {
     await expect(
       page.locator(".stage .face[data-asset] .title-card")
     ).toHaveCount(faces)
-    await expect(
-      page.locator('article[data-slot="still"] .drawing')
-    ).toHaveCount(2)
-    // Nothing on a card is a link or a control (C1064, C1065).
-    await expect(
-      page.locator("article[data-slot] a, article[data-slot] button")
-    ).toHaveCount(0)
+    const investigations = page.locator(
+      'article[data-investigation-view="comic"]'
+    )
+    await expect(investigations).toHaveCount(2)
+    await expect(investigations.locator(".comic-panel")).toHaveCount(11)
+    const writeups = page.locator("[data-investigation-writeup]")
+    await expect(writeups).toHaveCount(2)
+    await expect(writeups.first()).toHaveAttribute(
+      "href",
+      `${BASE}investigations/page-filter/`
+    )
+    await expect(writeups.last()).toHaveAttribute(
+      "href",
+      `${BASE}investigations/cores/`
+    )
+    await expect(investigations.locator("a")).toHaveCount(0)
     // A clip is never a player (C1064), and is hidden from a reader who
     // prefers less motion.
     await expect(
@@ -509,43 +685,31 @@ test.describe("the Pages build", () => {
         )
       )
     ).toBe(true)
-    // On a wide screen the show plays on its one clock (C1182): each
-    // episode is read out once, by the copy block, and every track that
-    // loops runs over the same cycle. The only tracks that play once are
-    // the dashboard band's first round (C1443), on its plates, each over
-    // within that cycle.
+    // Desktop offers one artifact at a time. The border itself completes
+    // the dwell; manual selection cancels it and leaves the artifact open.
     await page.setViewportSize({ width: 1280, height: 800 })
-    for (const episode of shownEpisodes())
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const sidebar = page.locator("[data-portfolio-items]")
+    const stage = page.locator("[data-portfolio-stage]")
+    const openRow = sidebar.locator('button[aria-expanded="true"]')
+    const closedRow = sidebar.locator('button[aria-expanded="false"]').first()
+    const nextTitle = await closedRow.innerText()
+    const activeBorder = openRow.locator(".portfolio-perimeter rect")
+    await expect(openRow).toHaveAttribute("data-counting", "")
+    await activeBorder.evaluate((line) => {
+      line.getAnimations()[0]?.finish()
+    })
+    await expect(openRow).toHaveText(nextTitle)
+    await expect(stage.locator(":scope > :not([hidden])")).toHaveCount(1)
+    for (const scene of drawnScenes(PINNED_SEED)) {
+      await sidebar
+        .getByRole("button", { name: scene.title, exact: true })
+        .click()
       await expect(
-        page.getByRole("heading", { level: 3, name: episode.title })
-      ).toHaveCount(1)
-    const tracks = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter(
-          (a) => a instanceof CSSAnimation && a.animationName.startsWith("s-")
-        )
-        .map((a) => {
-          const timing = a.effect?.getTiming()
-          const target =
-            a.effect instanceof KeyframeEffect ? a.effect.target : null
-          return {
-            duration: Number(timing?.duration),
-            loops: timing?.iterations === Infinity,
-            onPlate:
-              target instanceof Element && target.matches(".dash-band .plate"),
-          }
-        })
-    )
-    const loops = tracks.filter((t) => t.loops)
-    expect(loops.length).toBeGreaterThan(shownEpisodes().length * 3)
-    const durations = new Set(loops.map((t) => t.duration))
-    expect(durations.size).toBe(1)
-    const cycle = Math.max(...durations)
-    for (const once of tracks.filter((t) => !t.loops)) {
-      expect(once.onPlate).toBe(true)
-      expect(once.duration).toBeLessThan(cycle)
+        stage.getByRole("heading", { name: scene.title, level: 4 })
+      ).toBeVisible()
     }
+    await expect(sidebar.locator("[data-counting]")).toHaveCount(0)
     // For a reader who prefers less motion nothing turns, types or breathes.
     await page.emulateMedia({ reducedMotion: "reduce" })
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)

@@ -112,7 +112,7 @@ export const SpeechProvider = ({
      * every discarded render pass, with no cleanup to dispose it. The one
      * extra commit this costs is what `fallback` renders.
      */
-    // eslint-disable-next-line react-hooks/set-state-in-effect, react-you-might-not-need-an-effect/no-external-store-subscription -- see above
+    // oxlint-disable-next-line react/set-state-in-effect, react-you-might-not-need-an-effect/no-external-store-subscription -- see above
     setSession({ adapter, manager })
 
     return (): void => {
@@ -125,7 +125,7 @@ export const SpeechProvider = ({
     // render for any caller passing an inline literal. So is `muted`: it is
     // only the new session's starting state here, and flipping it must not
     // rebuild the session - the effect below applies every later change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [configKey])
 
   useEffect(() => {

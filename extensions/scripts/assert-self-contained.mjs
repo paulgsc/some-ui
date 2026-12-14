@@ -21,7 +21,7 @@
 // baseline can only be reduced (never grown) as builds are fixed.
 //
 // Usage: node extensions/scripts/assert-self-contained.mjs <extension-dist-dir> [--baseline <file>]
-/* eslint-disable no-console, no-process-exit -- CLI gate: reports on stderr and CI reads its exit code. */
+/* oxlint-disable no-console, unicorn/no-process-exit -- CLI gate: reports on stderr and CI reads its exit code. */
 import { existsSync, readFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"

@@ -109,13 +109,15 @@ export function manifestFacts(doc) {
 
 const PKG = "${applicationId}"
 
-/** Policy keys may name the app's own package as `${applicationId}`. */
+/**
+ * A map's entries, less its `$comment`, with the app's own package filled in
+ * where a key names it as `${applicationId}`.
+ */
 const expandKeys = (map, applicationId) =>
   new Map(
-    Object.entries(map ?? {}).map(([k, v]) => [
-      k.replaceAll(PKG, applicationId),
-      v,
-    ])
+    Object.entries(map ?? {})
+      .filter(([k]) => k !== "$comment")
+      .map(([k, v]) => [k.replaceAll(PKG, applicationId), v])
   )
 
 const hasReason = (entry) =>
@@ -172,6 +174,15 @@ export function reviewManifest(facts, policy, variant) {
       )
     }
     if (
+      entry &&
+      !(typeof entry.dataSafety === "string" && entry.dataSafety.trim())
+    ) {
+      error(
+        "permissions",
+        `${variant}: policy.json's ${name} has no "dataSafety": what Play's Data safety form records for it, or that it collects nothing.`
+      )
+    }
+    if (
       restriction &&
       !(
         typeof entry?.playDeclaration === "string" &&
@@ -194,7 +205,8 @@ export function reviewManifest(facts, policy, variant) {
     }
   }
 
-  // Exported components: explicit, allowlisted, and with a reason.
+  // Exported components: explicit, allowlisted, and with a reason (PLAY1: every component the
+  // built APK exports, in both variants, has a policy.json entry, or main's APK run fails here).
   const exportedAllowed = expandKeys(policy.exportedComponents, applicationId)
   const exported = new Set()
   for (const c of facts.components) {

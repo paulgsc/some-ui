@@ -10,7 +10,10 @@ import type { JSX } from "react"
 import { cn } from "@some-ui/core-utils"
 import type { LucideIcon } from "lucide-react"
 import {
+  AlarmClock,
+  Bath,
   BedDouble,
+  BedSingle,
   BookOpen,
   Briefcase,
   Brush,
@@ -18,11 +21,15 @@ import {
   Car,
   Code,
   Coffee,
+  Droplets,
   House,
   Languages,
   MapPin,
   MessagesSquare,
+  Moon,
+  Shirt,
   ShoppingBag,
+  Smile,
   Sunrise,
   Sunset,
   Ticket,
@@ -55,6 +62,13 @@ const DRAWN: Readonly<Record<Glyph, LucideIcon>> = {
   calendar: CalendarClock,
   bag: ShoppingBag,
   ticket: Ticket,
+  alarm: AlarmClock,
+  drops: Droplets,
+  shirt: Shirt,
+  moon: Moon,
+  smile: Smile,
+  bath: Bath,
+  "bed-made": BedSingle,
 }
 
 /** Each hue as its theme token's colour (a whole class each, so the build sees it). */

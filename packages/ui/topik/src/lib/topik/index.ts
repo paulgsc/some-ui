@@ -2,7 +2,7 @@
  * Session State Machine - Public API
  *
  * The barrel the package's components import; modules inside src/lib/topik
- * import leaf modules instead (eslint.config.js says why).
+ * import leaf modules instead (oxlint.config.ts says why).
  */
 
 // CORE TYPES

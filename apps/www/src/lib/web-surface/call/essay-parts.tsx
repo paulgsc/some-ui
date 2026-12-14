@@ -206,12 +206,12 @@ export const Inline = ({ text }: { text: string }): JSX.Element => (
   <>
     {codeSpans(text).map((span, i) =>
       span.code ? (
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <code key={i} className="font-mono text-[0.9em]">
           {span.text}
         </code>
       ) : (
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key
         <span key={i}>{span.text}</span>
       )
     )}

@@ -69,7 +69,7 @@ async function readBundle(
   sessionId: string
 ): Promise<MinimalBundle | undefined> {
   const raw: unknown = await sw.evaluate((key) => {
-    // eslint-disable-next-line no-restricted-globals
+    // oxlint-disable-next-line no-restricted-globals
     return chrome.storage.local
       .get(key)
       .then((store: Record<string, unknown>) => store[key])
@@ -346,7 +346,7 @@ test.describe("SF-OB — the mode-exit scope audit only runs when actually leavi
 
     const sw = await backgroundWorker(context)
     const tabId = await sw.evaluate(async () => {
-      // eslint-disable-next-line no-restricted-globals
+      // oxlint-disable-next-line no-restricted-globals
       const tabs = await chrome.tabs.query({})
       const t = tabs.find((tab) => tab.url?.includes("light-page.html"))
       if (t?.id === undefined) throw new Error("no matching tab")
@@ -360,7 +360,7 @@ test.describe("SF-OB — the mode-exit scope audit only runs when actually leavi
     // "scope.coverage_violated".
     for (let i = 0; i < 2; i++) {
       await sw.evaluate(async (id) => {
-        // eslint-disable-next-line no-restricted-globals
+        // oxlint-disable-next-line no-restricted-globals
         await chrome.tabs.sendMessage(id, { type: "CYCLE_TAB_STATE" })
       }, tabId)
       await page.waitForTimeout(150)

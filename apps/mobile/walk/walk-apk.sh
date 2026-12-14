@@ -111,8 +111,9 @@ walk rust-rounds "$repo/apps/mobile/snips/sample-routes.json" || failed=1
 # Studio's Renders, the same Monday: an essay waiting for an oven, one in
 # line, down to Coming below the fold, then Run it again (#3476).
 walk renders "$repo/apps/mobile/snips/sample-routes.json" || failed=1
+walk hangul-topik "$repo/apps/mobile/snips/sample-routes.json" || failed=1
 if [ -n "$dark_walks" ]; then
   mkdir -p "$dark_walks"
-  walk jobs "$repo/apps/www/tests/walk/jobs-week.json" "$dark_walks" "$dark_theme" || failed=1
+  PORTFOLIO_RECORD_WALKS=0 walk jobs "$repo/apps/www/tests/walk/jobs-week.json" "$dark_walks" "$dark_theme" || failed=1
 fi
 exit "$failed"

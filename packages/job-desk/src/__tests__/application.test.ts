@@ -4,7 +4,9 @@ import {
   applicationFileName,
   applicationFindings,
   APPLIED_NOTE,
+  BOARD_MESSAGES,
   MAX_APPLIED_PART,
+  NOT_STATED,
   parseJobApplication,
 } from "@job-desk/application"
 import type { Parsed } from "@job-desk/shared"
@@ -29,6 +31,23 @@ const parse = (value: unknown): Parsed<JobApplication> =>
 describe("some-ui.job-application/1", () => {
   it("takes an application read from a confirmation", () => {
     expect(parse(APPLICATION)).toEqual({ ok: true, value: APPLICATION })
+  })
+
+  // A hiring system's "Thank you for applying to Acme" names no role: the
+  // application is kept with the role and the place not stated (MAIL.md step
+  // 3), and its fingerprint is the company's with both parts not stated.
+  it("fingerprints a role-less application by its company alone", () => {
+    const roleless: JobApplication = {
+      ...APPLICATION,
+      fingerprint: "acme|not stated|not stated",
+      title: NOT_STATED,
+      location: NOT_STATED,
+      board: "greenhouse",
+    }
+    expect(parse(roleless)).toEqual({ ok: true, value: roleless })
+    expect(
+      applicationFindings(roleless, applicationFileName(roleless.id))
+    ).toEqual([])
   })
 
   it.each([
@@ -114,4 +133,18 @@ describe("some-ui.job-application/1", () => {
       "on must be 2026-12-07, the day it was sent in Pacific time.",
     ])
   })
+})
+
+// A deck links a board's messages page as it is written here (C2232): it
+// must be a plain https address, with nothing a token or tracking could hide in.
+describe("BOARD_MESSAGES", () => {
+  it.each(Object.entries(BOARD_MESSAGES))(
+    "%s is a plain https page",
+    (_, url) => {
+      const parsed = new URL(url)
+      expect(parsed.protocol).toBe("https:")
+      expect(parsed.search + parsed.hash).toBe("")
+      expect(url.length).toBeLessThan(64)
+    }
+  )
 })

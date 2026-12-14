@@ -278,7 +278,7 @@ type JobsHome = {
    * until a home that keeps them has answered.
    */
   runs: ReadonlyArray<JobsRun> | null
-  /** Whether home tells this phone when a morning run is in (`./notice`). */
+  /** What home tells this phone of, per kind of notice (`./notice`). */
   notice: NoticeState
   /**
    * The name of the last brief home served (`./home` step 5),
@@ -854,7 +854,9 @@ export function step(state: JobsState, action: JobsAction): JobsState {
     }
     case "notice-wanted":
     case "notice-token":
-    case "notice-filed": {
+    case "notice-filed":
+    case "notice-withdrawn":
+    case "notice-unoffered": {
       const notice = stepNotice(state.home.notice, action)
       if (notice === state.home.notice) return state
       return { ...state, home: { ...state.home, notice } }

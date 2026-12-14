@@ -10,7 +10,7 @@
  * a decay is a fixed factor per sample, and a caller's pitches are ratios
  * of whole numbers. Random choices come from an integer generator with a
  * fixed seed (`dice`). Lint holds this module and its callers to that
- * (`eslint.config.js`).
+ * (`oxlint.config.ts`).
  *
  * It writes mono 48 kHz 16-bit WAV (`wavOf`), what the renderer reads.
  */

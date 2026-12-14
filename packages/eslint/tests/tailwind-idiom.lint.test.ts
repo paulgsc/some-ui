@@ -4,44 +4,36 @@
  *
  * Purely syntactic (TemplateLiteral/BinaryExpression shape checks against
  * ancestor JSXAttribute/CallExpression nodes, no type information needed),
- * so a plain @typescript-eslint/parser with ecmaFeatures.jsx is enough —
- * same rationale as switch-lint.lint.test.ts.
+ * so Oxlint lints the snippets with no type information, as
+ * switch-lint.lint.test.ts does.
  *
  * filePath passed to lintSnippet must end in .tsx for JSX syntax to parse.
  */
 
-import { tailwindIdiomPlugin } from "@eslint/configs/tailwind-idiom.config.js"
-import typescriptParser from "@typescript-eslint/parser"
-import type { Linter } from "eslint"
-import { defineConfig } from "eslint/config"
+import type { Preset } from "@eslint/define-config.js"
 import { describe, expect, it } from "vitest"
 
-import type { SnippetCase } from "./helpers/eslint-resolver.js"
+import type { SnippetCase } from "./helpers/oxlint.js"
 import {
   expectMessageForRule,
   expectNoMessageForRule,
   expectSnippet,
   lintSnippet,
-} from "./helpers/eslint-resolver.js"
+} from "./helpers/oxlint.js"
 
 const TSX_FILE = "src/example.tsx"
 
-function makeConfig(options?: Record<string, unknown>): Array<Linter.Config> {
-  return defineConfig([
+function makeConfig(options?: Record<string, unknown>): Preset {
+  return [
     {
       files: ["**/*.tsx"],
-      languageOptions: {
-        parser: typescriptParser,
-        parserOptions: { ecmaFeatures: { jsx: true } },
-      },
-      plugins: { "tailwind-idiom": tailwindIdiomPlugin },
       rules: {
         "tailwind-idiom/no-interpolated-classname": options
           ? ["error", options]
           : "error",
       },
     },
-  ])
+  ]
 }
 
 const RULE = "tailwind-idiom/no-interpolated-classname"

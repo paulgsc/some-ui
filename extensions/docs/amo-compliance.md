@@ -267,9 +267,9 @@ automated data-collection review flags. Currently only `suspender-ledger` declar
 
 ---
 
-### C2 · No Security-Focused ESLint Rules for Extensions _(weight: 2)_
+### C2 · No Security-Focused Lint Rules for Extensions _(weight: 2)_
 
-General ESLint configs do not cover extension-specific attack surfaces. Security rules that
+General lint configs do not cover extension-specific attack surfaces. Security rules that
 should be enforced across all extension workspaces:
 
 | Rule                                               | Rationale                                  |
@@ -498,7 +498,7 @@ push to main / PR
 └── extension-detect (discovers changed extensions)
     └── extension-verify (per changed extension)
         ├── typecheck
-        ├── lint (ESLint + check:headers)
+        ├── lint (Oxlint + check:headers)
         ├── test
         ├── build:firefox
         └── web-ext lint (extensions/scripts/web-ext-lint-gate.mjs: warnings as errors,
@@ -508,7 +508,7 @@ push to main / PR
 ### Signing — two paths, both human-gated
 
 **Manual (`extension-sign-manual.yml`)** — any extension, `workflow_dispatch` only, hard-gated by
-the `compliance_confirmed` checkbox referencing epic #310 §11's pre-sign checklist.
+the `compliance_confirmed` checkbox confirming §11's pre-sign checklist.
 
 **Automated release PR (`extension-release.yml`)** — opted-in extensions only (currently just
 `suspender-ledger`; see A4's Status note above for what "opted in" requires):

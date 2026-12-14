@@ -17,20 +17,17 @@ import {
   settingsQuery,
 } from "@/lib/tenant"
 
-/** A real client with `prefetchQuery` stubbed: no queryFn runs. */
+/** A real client with `query` stubbed, which `headStart` calls: no queryFn runs. */
 function recordingContext(): {
   context: { queryClient: QueryClient }
   prefetched: () => Array<ReadonlyArray<unknown>>
 } {
   const queryClient = new QueryClient()
-  const prefetchQuery = vi
-    .spyOn(queryClient, "prefetchQuery")
-    .mockResolvedValue(undefined)
+  const query = vi.spyOn(queryClient, "query").mockResolvedValue(undefined)
 
   return {
     context: { queryClient },
-    prefetched: () =>
-      prefetchQuery.mock.calls.map(([options]) => options.queryKey),
+    prefetched: () => query.mock.calls.map(([options]) => options.queryKey),
   }
 }
 
@@ -51,7 +48,7 @@ function keysPrefetchedBy(
 ): Array<ReadonlyArray<unknown>> {
   expect(loader, "route has no loader").toBeTypeOf("function")
   const { context, prefetched } = recordingContext()
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see LoaderUnderTest
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- see LoaderUnderTest
   const run = loader as LoaderUnderTest
   run({ context, ...args })
   return prefetched()
@@ -125,7 +122,7 @@ describe("route loaders prefetch what their components read", () => {
 
     expect(loaderDeps, "route has no loaderDeps").toBeTypeOf("function")
     expect(
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- loaderDeps is typed against this route's validated search; the one field the loader reads is what matters here
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- loaderDeps is typed against this route's validated search; the one field the loader reads is what matters here
       (loaderDeps as (args: { search: { edit?: string } }) => unknown)({
         search: { edit: "draft-3" },
       })

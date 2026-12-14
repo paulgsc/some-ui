@@ -55,11 +55,16 @@
  *    (LA13), and the run reads what home heard in it (paulgsc/server#596).
  *    A `200` records the file shared and arrived; a `409` or `422` is a
  *    refusal, kept by name and the file never filed again;
- * 2¾. whether home should tell this phone when a morning run is in
- *    (`PUT` or `DELETE /jobs/notice`, `./notice`'s `noticeFiling`): at most
- *    one token taken back and one filed. A `200` records what home holds; a
- *    `422` is a token home won't take, dropped so it is not sent again; a
- *    home from before the notice (a `404`) is asked again next time;
+ * 2¾. whether home should tell this phone of each kind of notice, the
+ *    morning run in and a reply that waits on me (`PUT` or `DELETE
+ *    /jobs/notice`, `./notice`'s `noticeFiling`): at most, for each kind,
+ *    its token taken back and one filed (`./notice`'s `noticeAfter` reads
+ *    each answer). A `200` records what home holds; a `422` to a `PUT`
+ *    that names its kind is a home that doesn't offer that kind yet, asked
+ *    again next time, and to a `DELETE` that names one, the `DELETE` sent
+ *    again as every kind; to one that names none, a token home won't take,
+ *    dropped so it is not sent again; a home from before the notice (a
+ *    `404`) is asked again next time;
  * 3. home's records of the morning runs (`GET /jobs/runs`), its newest
  *    few: what each run did, and what it couldn't, a stopped run included.
  *    A record the phone can't read is skipped, and a home that doesn't keep
@@ -98,7 +103,8 @@ import type {
   ShareKind,
 } from "./model"
 import { DIGESTS_PER_RUN } from "./model"
-import { noticeFiling } from "./notice"
+import type { NoticeAction, NoticeFiling, NoticeKind } from "./notice"
+import { NOTICE_KINDS, noticeAfter, noticeBody, noticeFiling } from "./notice"
 import { homeOutbox } from "./sent"
 import { EventSchema, isUnknownKind } from "./stored"
 
@@ -137,10 +143,8 @@ export type JobsRecordPort = {
   filed: (kind: ShareKind, file: OutgoingFile) => boolean
   /** Home refused the file of this name. */
   fileRefused: (name: string) => void
-  /** Home holds `token` for this phone's notice, or none. */
-  noticeFiled: (token: string | null) => void
-  /** Home won't take this phone's token: it is dropped. */
-  noticeRefused: () => void
+  /** What home answered of this phone's notices (`./notice`'s `noticeAfter`). */
+  noticed: (action: NoticeAction) => void
 }
 
 const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
@@ -258,8 +262,11 @@ async function readRecord(
   return null
 }
 
-/** At most a token taken back and one filed. */
-const NOTICE_FILINGS_PER_EXCHANGE = 2
+/**
+ * At most, for each kind, its token taken back and one filed, and a taking
+ * back sent again as every kind.
+ */
+const NOTICE_FILINGS_PER_EXCHANGE = 2 * NOTICE_KINDS.length + 1
 
 const NoticeAnswer = z.object({
   change: z.enum(["added", "unchanged", "removed"]),
@@ -270,18 +277,30 @@ async function fileNotice(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {
+  const passed: Array<NoticeKind> = []
+  let again: NoticeFiling = null
   for (let i = 0; i < NOTICE_FILINGS_PER_EXCHANGE; i += 1) {
-    const filing = noticeFiling(keeping.state().home.notice)
+    const filing = again ?? noticeFiling(keeping.state().home.notice, passed)
+    again = null
     if (filing === null) return null
-    const answer = await send(
-      filing.method,
-      "/jobs/notice",
-      JSON.stringify({ token: filing.token })
-    )
+    const answer = await send(filing.method, "/jobs/notice", noticeBody(filing))
     if (answer.status === 401) return { kind: "forgotten" }
-    // A home from before the notice: nothing filed, and asked again later.
-    if (answer.status === 404) return null
-    if (answer.status === 422) {
+    const answered =
+      answer.status === 404
+        ? "absent"
+        : answer.status === 422
+          ? "refused"
+          : answer.status === 200 && readAs(NoticeAnswer, answer.body) !== null
+            ? "done"
+            : null
+    if (answered === null) return unexpectedAnswer("the notice", answer.status)
+    const after = noticeAfter(filing, answered)
+    if (after.kind === "absent") return null
+    if (after.kind === "again") {
+      again = after.filing
+      continue
+    }
+    if (after.refused) {
       // Never the token: it names this phone to its push service.
       reportFailure({
         port: "home server (notice)",
@@ -290,14 +309,9 @@ async function fileNotice(
           summary: "Home didn’t take this phone’s notice token.",
         },
       })
-      if (filing.method === "PUT") keeping.noticeRefused()
-      else keeping.noticeFiled(null)
-      continue
     }
-    if (answer.status !== 200 || readAs(NoticeAnswer, answer.body) === null) {
-      return unexpectedAnswer("the notice", answer.status)
-    }
-    keeping.noticeFiled(filing.method === "PUT" ? filing.token : null)
+    if (after.passed !== null) passed.push(after.passed)
+    keeping.noticed(after.action)
   }
   return null
 }

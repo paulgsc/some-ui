@@ -7,7 +7,12 @@ import type {
   Node,
 } from "oxc-parser"
 
-import { forEachChild, lineOf, parseSource, stringText } from "./syntax.js"
+import {
+  forEachChild,
+  lineOf,
+  parseSource,
+  stringText,
+} from "@some-ui/eslint-kit/syntax"
 
 /** How a package's own imports name its source. */
 export type SourceGraph = {

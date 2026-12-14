@@ -1,3 +1,5 @@
+import type { ComicPanel, InvestigationId } from "./investigation-comic.ts"
+
 /**
  * The landing's words (PAGES, #3401): the public site's front page, a CV for
  * whoever is sent the link. One table, so a review reads every sentence the
@@ -52,18 +54,14 @@ export type FeatureWords = {
   readonly actions: ReadonlyArray<FeatureAction>
 }
 
-/**
- * One gap card: one visual and one line on why. A gap is a question I am
- * investigating, so its title asks it (#3792, C1923).
- */
 export type GapWords = {
-  readonly id: "page-filter" | "cores"
+  readonly id: InvestigationId
   readonly title: string
-  readonly line: string
-  /** A still, always: a gap shows a picture, not a clip. */
-  readonly visual: `stills/${string}.png`
-  /** What the drawn visual is, said on it. */
-  readonly visualNote: string
+  readonly status: string
+  readonly summary: string
+  readonly brief: string
+  readonly panels: ReadonlyArray<ComicPanel>
+  readonly writeup: `investigations/${InvestigationId}/`
 }
 
 /** Everything the landing says that is not a fact from the résumé. */
@@ -79,6 +77,26 @@ export type LandingWords = {
   /** The mochi's button, which sends it a hug (C1187). */
   readonly hug: string
   readonly projectsTitle: string
+  readonly portfolio: {
+    readonly nav: string
+    readonly work: string
+    readonly investigations: string
+    readonly artifacts: string
+    readonly pause: string
+    readonly resume: string
+    readonly stories: string
+    readonly storyIntro: string
+    readonly previousBeat: string
+    readonly nextBeat: string
+    /** The next control, when the next step is the story's recording. */
+    readonly watchRecording: string
+    /** A story's steps turned as a cube, where the stage is not shown. */
+    readonly cubeSteps: string
+    readonly chooseStep: string
+    readonly step: (at: number, of: number) => string
+    /** The dot of the step being shown, when that step is the recording. */
+    readonly replayStep: (step: string) => string
+  }
   /** The projects the landing leads with, each a claim beside its picture (#3792). */
   readonly features: ReadonlyArray<FeatureWords>
   /** The show's heading, under the features: every project, a scene at a time. */
@@ -119,6 +137,25 @@ export const LANDING_WORDS: LandingWords = {
   photoAlt: "Paul Gathondu",
   hug: "Send Mochi a hug",
   projectsTitle: "What I built and use every day",
+  portfolio: {
+    nav: "Portfolio sections",
+    work: "Work",
+    investigations: "Investigations",
+    artifacts: "Artifacts",
+    pause: "Pause rotation",
+    resume: "Resume rotation",
+    stories: "Apps I built for everyday life",
+    storyIntro:
+      "I use them to practice job interviews, study Korean, and make videos. Pick a story to see one in action.",
+    previousBeat: "Previous step",
+    nextBeat: "Next step",
+    watchRecording: "Watch recording",
+    cubeSteps:
+      "Story steps. Swipe, use the arrow keys, or select a step below.",
+    chooseStep: "Choose a story step",
+    step: (at, of) => `Step ${String(at)} of ${String(of)}`,
+    replayStep: (step) => `${step}: replay recording`,
+  },
   features: [
     {
       id: "server",
@@ -196,18 +233,166 @@ export const LANDING_WORDS: LandingWords = {
   gaps: [
     {
       id: "page-filter",
-      title: "How can Page Filter be sure it has darkened a whole page?",
-      line: "Pages draw some parts inside their own components and keep changing after they load. I'm working out how the filter can reach those parts and know it has.",
-      visual: "stills/page-filter.png",
-      visualNote: "Drawing: the page goes dark, one part stays white",
+      title: "Can dark mode keep up with GitHub?",
+      panels: [
+        {
+          id: "01",
+          mochi: "happy",
+          tin: "curious",
+          says: [
+            [
+              "mochi",
+              "White pages strain my eyes. I built Page Filter to change that.",
+            ],
+            ["tin", "Why not use the site's own dark mode?"],
+          ],
+        },
+        {
+          id: "02",
+          inset: "settled",
+          insetNote: "GitHub, with Page Filter on",
+          mochi: "neutral",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "Bright white text still strains my eyes. I use softer gray on dark.",
+            ],
+            ["tin", "Oh, you soften the words, too."],
+          ],
+        },
+        {
+          id: "03",
+          inset: "flash",
+          insetNote: "The next issue, its first frame. Real capture.",
+          mochi: "frustrated",
+          tin: "perplexed",
+          says: [
+            ["mochi", "But watch what happens when I click to the next issue…"],
+            ["tin", "Whoa! What was that white box?"],
+          ],
+        },
+        {
+          id: "04",
+          mochi: "issue",
+          tin: "anxious",
+          says: [
+            [
+              "mochi",
+              "GitHub draws the new part before my extension can darken it. A third of a second of white.",
+            ],
+            ["tin", "Every time?"],
+            ["mochi", "Five times out of five."],
+          ],
+        },
+        {
+          id: "05",
+          inset: "log",
+          insetNote: "A 30,000-line build log: the extension's work in orange",
+          mochi: "angry",
+          tin: "perplexed",
+          says: [
+            [
+              "mochi",
+              "And on a huge build log, it checks so much that the page freezes. A click took 8.6 seconds.",
+            ],
+            ["tin", "So it reacts too late, and works too hard?"],
+          ],
+        },
+        {
+          id: "06",
+          mochi: "intuition",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "Yes. The fix: put the dark theme in place before anything is drawn, so there's nothing to catch up on.",
+            ],
+            ["tin", "Show me the details!"],
+          ],
+        },
+      ],
+      summary:
+        "I soften bright text as well as backgrounds. On GitHub, Page Filter can still flash white or stall on long logs.",
+      brief:
+        "White backgrounds strain my eyes, and bright white text on a dark page can too. Page Filter gives me softer gray text on a dark background. My GitHub tests found white flashes lasting about a third of a second and an 8.6-second click on a long build log. I’m working on applying the palette before new content is drawn.",
+      status: "Open. Measured on GitHub; the fix is in progress.",
+      writeup: "investigations/page-filter/",
     },
     {
       id: "cores",
-      title: "What stalls when my render job takes all four cores?",
-      line: "When work slows down, I'm measuring whether it's my code or the machine. This is my server's own CPU panel, from the dashboards I keep as code, drawn in CI on a made-up week in which a nightly render job takes every core and work queues for them.",
-      visual: "stills/cores.png",
-      visualNote:
-        "Drawing of my server's CPU panel on sample data: busy and waiting, of 4 cores",
+      title: "Can I keep using my apps while a video renders?",
+      panels: [
+        {
+          id: "01",
+          mochi: "happy",
+          tin: "curious",
+          says: [
+            [
+              "mochi",
+              "My home server is one small computer with four cores. It runs my apps and renders my videos.",
+            ],
+            ["tin", "Both at once?"],
+          ],
+        },
+        {
+          id: "02",
+          inset: "cores",
+          insetNote: "My server's CPU chart, on a made-up week. Sample data.",
+          mochi: "hesitation",
+          tin: "curious",
+          says: [
+            [
+              "mochi",
+              "A render can take hours. Green is how busy the cores are; yellow is work waiting for a core.",
+            ],
+            ["tin", "So who waits?"],
+          ],
+        },
+        {
+          id: "03",
+          mochi: "intuition",
+          tin: "perplexed",
+          says: [
+            [
+              "mochi",
+              "I set the rule: my apps go first. The video pauses and waits its turn.",
+            ],
+            ["tin", "Does it really work that way?"],
+          ],
+        },
+        {
+          id: "04",
+          mochi: "question",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "That's what I'm measuring. So far the box sits idle most of the time, and my own code slows it more than the hardware.",
+            ],
+            ["tin", "So you fix the code first?"],
+          ],
+        },
+        {
+          id: "05",
+          mochi: "ceremonious",
+          tin: "happy",
+          says: [
+            [
+              "mochi",
+              "Exactly. New hardware comes last, once I can predict what it would buy.",
+            ],
+            ["tin", "Show me the details!"],
+          ],
+        },
+      ],
+      summary:
+        "I put my apps ahead of video rendering. Now I’m measuring whether they stay responsive on four cores.",
+      brief:
+        "My four-core server runs my apps and renders my videos. The apps come first; video should wait when they need the cores. I’m measuring whether that holds on my own machine, and whether the bottleneck is my code or the hardware.",
+      status:
+        "Open. Policy in place; the measurement on the real machine is next.",
+      writeup: "investigations/cores/",
     },
   ],
 }

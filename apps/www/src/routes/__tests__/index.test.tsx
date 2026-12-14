@@ -69,7 +69,7 @@ vi.mock(
     const actual = await importOriginal<typeof ReactRouterModule>()
     return {
       ...actual,
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a router-free stand-in; only `to` and children are read
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- a router-free stand-in; only `to` and children are read
       Link: (({ to, children }: { to: string; children: ReactNode }) => (
         <a href={to}>{children}</a>
       )) as unknown as typeof actual.Link,

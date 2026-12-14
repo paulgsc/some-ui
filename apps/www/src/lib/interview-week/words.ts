@@ -153,7 +153,7 @@ export const INTERVIEW_WORDS = {
     title: "No interview week on this phone yet",
     line: "Each Monday home writes a week: an invented company and role, a few questions to answer aloud, and a few short pieces to read aloud. It shows here once this phone has it from home.",
   },
-  /** The brief's heading: "Week 47 · due Sunday 23:59", or a real step's: "Phone screen · Tuesday". */
+  /** The brief's heading: "Week 47 · due Sunday 11:59 PM", or a real step's: "Phone screen · Tuesday". */
   heading: (week: Dated): string => {
     const occasion = occasionOf(week)
     return occasion.for === "step"

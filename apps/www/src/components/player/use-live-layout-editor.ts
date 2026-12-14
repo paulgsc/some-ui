@@ -77,7 +77,7 @@ export function useLiveLayoutEditor(
   // Seeded once from what a previous mount (or tab) left behind
   // (`durable-failure.ts`); the effect below keeps it in step.
   const [restoredFailure, setRestoredFailure] = useState(() =>
-    // eslint-disable-next-line owner-guard/no-mount-snapshot -- seeded once by design (comment above); the effect below keeps it in step
+    // oxlint-disable-next-line owner-guard/no-mount-snapshot -- seeded once by design (comment above); the effect below keeps it in step
     readDurableFailure(session.id)
   )
   const lastHandledStatusRef = useRef<

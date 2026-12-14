@@ -1795,7 +1795,7 @@
           "claim": "What the Jobs notice keeps stays small.",
           "requirement": "One row per phone registered for the notice, gone when it withdraws, and one row per notice sent; the rate is stated from measurement.",
           "verdict": "unproven",
-          "conclusion": "A phone's registration is one row that leaves when the phone withdraws; the record of notices sent grows by a row per notice, unmeasured.",
+          "conclusion": "A phone's registration is one row that leaves when the phone withdraws every kind; the record of notices sent grows by a row per run record or owed mail reply home noticed, unmeasured.",
           "evidence": [
             {
               "class": "structural",
@@ -5248,7 +5248,14 @@
     {
       "store": "phone:clock-records",
       "class": "record",
-      "growth": "Per thing told to Clock and per plan it makes (CLK2, some-ui#3705), about forty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads and per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:clock-signals-heard",
+      "class": "cache",
+      "growth": "bounded: the records every phone made from what it read of the owner's day (lib/clock/signals: alarm readings and stretches of phone use), read on the last week through tomorrow (GET /clock/records), a few hundred records of under 1 KB each at most; each answer replaces the one before.",
+      "horizon": "replaced by the next answer home gives",
       "family": "what-is-kept"
     },
     {
@@ -5751,14 +5758,14 @@
     {
       "store": "server:jobs_notice_device",
       "class": "cache",
-      "growth": "Per phone install that asked for the arrival notice (FCM token, <= 4096 chars).",
-      "horizon": "deleted when the phone withdraws (DELETE /jobs/notice) or FCM says UNREGISTERED",
+      "growth": "Per phone install that asked for either notice, the morning run's or a reply's (FCM token, <= 4096 chars, and the kinds it asked for).",
+      "horizon": "deleted when the phone withdraws every kind (DELETE /jobs/notice) or FCM says UNREGISTERED",
       "family": "morning-run"
     },
     {
       "store": "server:jobs_notice_sent",
       "class": "telemetry",
-      "growth": "Per morning-run record home noticed: one tiny row (said, device count); append-only.",
+      "growth": "Per run record home noticed, and per owed mail reply home noticed, closed or lost (several replies in one pass are several rows behind the phone's one notice): one tiny row each (kind run|reply, name, said including reply, device count); append-only.",
       "family": "morning-run"
     },
     {
@@ -6006,7 +6013,7 @@
     {
       "store": "server:clock_record",
       "class": "record",
-      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan; paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
+      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan, a phone's next alarm, a stretch of phone use by app; paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
       "horizon": "kept for good: the record is the owner's (CLAUDE.md, \"Never lose the record\"); it goes only with the account",
       "family": "what-is-kept"
     },
@@ -6433,6 +6440,176 @@
           "tracked": "some-ui#2382"
         }
       ]
+    },
+    {
+      "id": "car-sensing",
+      "name": "The phone senses the car",
+      "why": "While the paired Bluetooth device the owner chose (their car's radio adapter) is connected, Clock senses they are in the car (#3907, C2240, C2242): the phone turns its connects and disconnects into stretches, even with the app closed, and holds each until the app has kept it as a Clock record.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "receiver",
+          "name": "The manifest receiver Android wakes for the chosen device's connect and disconnect, and the stretches it holds (CarEdges). Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkReceiver.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarEdges.java"
+          ]
+        },
+        {
+          "id": "plugin",
+          "name": "The CarLink plugin: the paired devices, the choice, and each read with its look at the audio profiles. Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLinkPlugin.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/CarLook.java"
+          ]
+        },
+        {
+          "id": "keeping",
+          "name": "The page reads what the phone holds, keeps each stretch as a Clock record, and lets the phone go of it only once kept. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/car-link",
+            "some-ui:apps/www/src/lib/clock/sensed-car.ts",
+            "some-ui:apps/www/src/lib/clock/sensed-stretches.ts"
+          ]
+        },
+        {
+          "id": "android-bluetooth",
+          "name": "Android's Bluetooth stack: the connection broadcasts, which it withholds from a force-stopped app, and the audio and call profiles. Android's.",
+          "owner": "foreign",
+          "on": "phone",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "A read, a choice or a let-go of the phone's stretches that fails or never answers is written to the phone's failure log, which How it's running shows; one that works leaves nothing.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/lib/failure-log"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "wake-alarm",
+      "name": "The phone at home tells Clock its alarm",
+      "why": "While the owner has turned it on for a phone, the next alarm that phone's clock will ring is when Clock plans for them to wake, on each of their phones (#3703, C2253, C2254): the phone reads it, makes each change an alarm record, holds it and sends it home itself, also with the app closed; the page keeps each under the same id; every phone reads the readings back from home.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "reader",
+          "name": "The alarm's reading, the outbox that holds and sends each record home, and the manifest receiver Android may wake when the alarm changes. Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/AlarmSignal.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/ClockOutbox.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/DeviceSignalsReceiver.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/DeviceSignalsPlugin.java"
+          ]
+        },
+        {
+          "id": "keeping",
+          "name": "The page keeps each record the phone holds as its own Clock record and lets the phone drop only those; Settings' switch. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/device-signals",
+            "some-ui:apps/www/src/lib/clock/signals.ts",
+            "some-ui:apps/www/src/lib/clock/signals-phone.ts",
+            "some-ui:apps/www/src/lib/clock/alarm-phone.ts"
+          ]
+        },
+        {
+          "id": "reading-back",
+          "name": "Each phone reads the alarm readings home holds and plans the wake from them. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/clock/signals-home.ts",
+            "some-ui:apps/www/src/lib/home-link/kept-answer.ts",
+            "some-ui:apps/www/src/lib/clock/alarm.ts"
+          ]
+        },
+        {
+          "id": "android-alarm",
+          "name": "Android's AlarmManager: the next alarm clock, and whether it wakes a closed app when that changes (unsettled: Settings says when a send with the app closed last reached home). Android's.",
+          "owner": "foreign",
+          "on": "phone",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "Settings › This phone › My wake alarm says when the phone last got an alarm to home with the app closed; a look, a turn or a let-go that fails is written to the phone's failure log.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/components/settings/wake-alarm.tsx"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "phone-use",
+      "name": "The phones tell Clock where their time went",
+      "why": "Once the owner turns on usage access on a phone, it reads which apps were in front and for how long, never what was done in them (#3703, C2256): each closed stretch of use becomes a usage record, held and sent home by the phone itself, also with the app closed, every few hours; the page keeps each under the same id; every phone reads every phone's back from home, and Over time sums the week by app.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "reader",
+          "name": "The usage read: Android's events into stretches (UsageStretches), each a record held in the outbox, and the job that reads and sends every few hours. Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageSignal.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageStretches.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageJobService.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/ClockOutbox.java"
+          ]
+        },
+        {
+          "id": "keeping",
+          "name": "The page keeps each record the phone holds and lets the phone drop only those. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/clock/signals.ts",
+            "some-ui:apps/www/src/lib/clock/signals-phone.ts"
+          ]
+        },
+        {
+          "id": "reading-back",
+          "name": "Each phone reads every phone's stretches from home, and Over time sums the week by app. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/clock/signals-home.ts",
+            "some-ui:apps/www/src/lib/clock/usage.ts"
+          ]
+        },
+        {
+          "id": "android-usage",
+          "name": "Android's UsageStatsManager: the events, kept only a few days, and JobScheduler, which runs the read when it chooses. Android's.",
+          "owner": "foreign",
+          "on": "phone",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "Settings › Permissions says whether usage access is on; a look or a let-go that fails is written to the phone's failure log.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/lib/phone-permissions"
+        }
+      ],
+      "checks": []
     },
     {
       "id": "device-speech",
@@ -7606,14 +7783,14 @@
     },
     {
       "id": "jobs-notice",
-      "name": "Home tells the phone the morning run is in",
-      "why": "After each mailbox pass home looks at the Jobs run records it holds from the last 12 hours that it has not told of, and tells each phone that asked, through Firebase Cloud Messaging, once per record, in fixed words (RUN4, server#470). A re-run after the picks are in is recorded and told to nobody.",
+      "name": "Home tells the phone the morning run is in, or a reply waits",
+      "why": "After each mailbox pass home looks at the Jobs run records it holds from the last 12 hours that it has not told of, and tells each phone that asked, through Firebase Cloud Messaging, once per record, in fixed words (RUN4, server#470). A re-run after the picks are in is recorded and told to nobody. The same pass tells each phone that asked for it that a mail reply home took into the record waits on the owner (#3789): one notice per phone per pass, in fixed words, however many replies the pass noticed, while jobs_notice_sent keeps a row for each reply; turning it on sends no backlog.",
       "serves": ["morning-run"],
       "witnesses": ["RR3"],
       "segments": [
         {
           "id": "ask",
-          "name": "The phone asks for the notice, files its notice token with home, and withdraws it. Ours, on the phone.",
+          "name": "The phone asks for each kind of notice, files its notice token with home per kind, and withdraws it. Ours, on the phone.",
           "owner": "ours",
           "on": "phone",
           "paths": [
@@ -7631,7 +7808,7 @@
         },
         {
           "id": "pass",
-          "name": "The notice pass, run after each mailbox pass: reads the run records home holds, decides the words, sends, records what it said and forgets a phone FCM no longer knows. Ours, on home.",
+          "name": "The notice pass, run after each mailbox pass: reads the run records home holds and the mail replies home took into the record, decides the words, sends, records what it said and forgets a phone FCM no longer knows. Ours, on home.",
           "owner": "ours",
           "on": "home",
           "paths": [

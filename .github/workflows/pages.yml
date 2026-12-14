@@ -181,12 +181,14 @@ jobs:
       # from this repository's own successful producer runs on main, by
       # apps/www/scripts/fetch-site-media.sh, which says what it takes and
       # refuses. The owner's local preview runs the same script (C1111).
-      # Best effort: the deploy goes on without any it can't fetch.
+      # Best effort: the deploy goes on without any it can't fetch. In the
+      # nix shell for its Node, which checks the frozen captures with type
+      # stripping the runner's own Node may lack.
       - name: Fetch the site's media
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash apps/www/scripts/fetch-site-media.sh
+        run: nix develop .#ci --command bash apps/www/scripts/fetch-site-media.sh
 
       - name: Build www and its workspace dependencies
         run: nix develop .#ci --command pnpm turbo build --filter=www... --concurrency=100%
@@ -215,6 +217,11 @@ jobs:
           test -f apps/www/dist/resume/index.html
           test -f apps/www/dist/authorship/index.html
           test -f apps/www/dist/404.html
+      # Optional walkthrough stills and investigations can still use their
+      # drawings. A missing lead still or demo must not replace the live CV.
+      - name: Require the landing's lead media before publishing
+        if: github.event_name != 'pull_request' && !inputs.rollback_sha
+        run: nix develop .#ci --command pnpm --filter www exec tsx scripts/check-landing-media.ts
       # Uploaded here, inside this job's concurrency group, so a run's
       # deploy queues as soon as its own build ends while the next approved
       # run's build is only starting: concurrency does not order jobs, so a

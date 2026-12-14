@@ -149,7 +149,7 @@ async function crawlOne(
         // esbuild (under tsx) may decorate the serialized source with a
         // `__name` helper call; the page has no such helper, so a no-op one
         // is bound as the re-materialized function's only free name.
-        // eslint-disable-next-line no-new-func, @typescript-eslint/consistent-type-assertions
+        // oxlint-disable-next-line no-new-func, typescript/consistent-type-assertions
         const instrument = new Function(
           "__name",
           `return (${instrumentSource})`

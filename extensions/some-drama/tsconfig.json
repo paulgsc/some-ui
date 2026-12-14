@@ -16,6 +16,6 @@
     "uno.config.popup.ts",
     "uno.sources.ts",
     "vitest.config.ts",
-    "eslint.config.js"
+    "oxlint.config.ts"
   ]
 }

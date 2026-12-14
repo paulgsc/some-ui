@@ -287,9 +287,10 @@ because a reviewer stops when the falsifier doesn't match.
 
 **L3: An exemption names what ends the resource.**
 
-- _Claim:_ every `eslint-disable` of `require-named-lifetime` or
-  `require-scoped-lifetime` has a line starting `Lifetime:` in the unbroken
-  `//` comment block directly above it, saying what ends the resource.
+- _Claim:_ every `oxlint-disable` (or `eslint-disable`, which Oxlint also
+  honours) of `require-named-lifetime` or `require-scoped-lifetime` has a
+  line starting `Lifetime:` in the unbroken `//` comment block directly above
+  it, saying what ends the resource.
 - _Falsified by_ a hunk that writes or rewords a `Lifetime:` line so it no
   longer names what ends the resource, or that changes what ends an exempted
   resource (drops its stop, moves its teardown) without updating that line;

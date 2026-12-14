@@ -126,7 +126,7 @@ export function useIntent<TVariables, TData, TStep extends string = never>(
         return succeeded(mutation.data)
       }
       case "error": {
-        // eslint-disable-next-line react-hooks/refs -- `retry` closes over `dispatchingRef` (the thundering-herd guard above), but only reads `.current` when actually invoked later from an event handler, never during this render. The rule can't statically see that distinction and flags any ref-reading closure handed into a render-time value.
+        // oxlint-disable-next-line react/refs -- `retry` closes over `dispatchingRef` (the thundering-herd guard above), but only reads `.current` when actually invoked later from an event handler, never during this render. The rule can't statically see that distinction and flags any ref-reading closure handed into a render-time value.
         return failed(mapError(mutation.error), retry)
       }
       default: {

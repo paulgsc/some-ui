@@ -1114,10 +1114,10 @@ the one-line summaries.
 > - _Falsified by_ a hunk that adds any other import to `engine.ts`; that adds
 >   such a dependency to `packages/makjang/package.json`; that removes,
 >   narrows or re-scopes the `src/engine.ts` block of
->   `packages/makjang/eslint.config.js`; that moves or renames `engine.ts` out
+>   `packages/makjang/oxlint.config.ts`; that moves or renames `engine.ts` out
 >   of that block's `files`; or that deletes or weakens
 >   `packages/makjang/src/__tests__/package-shape.test.ts`, or deletes,
->   renames or moves it or `eslint.config.js`, which a pure rename shows with
+>   renames or moves it or `oxlint.config.ts`, which a pure rename shows with
 >   no hunk at all.
 > - _Scope:_ `packages/makjang`.
 > - _Why not wholly enforced:_ the imports are lint (`no-restricted-imports`

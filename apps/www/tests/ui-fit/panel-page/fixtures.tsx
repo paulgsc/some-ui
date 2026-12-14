@@ -22,7 +22,7 @@ import type { Dish, LessonItem, ReadAloudDeck, SceneAsk } from "@some-ui/topik"
 // This page is its own build (`build:fit`) and in no shipped bundle, so the
 // eager edge the rule guards against costs nothing here, and the quiz stages
 // are reachable through no lazy entry.
-// eslint-disable-next-line lazy-registry/no-eager-registry-import
+// oxlint-disable-next-line lazy-registry/no-eager-registry-import
 import {
   AskScene,
   DramaLesson,

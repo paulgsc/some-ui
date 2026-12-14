@@ -7,13 +7,15 @@
  *    (by `recordedAt`, then `seq`);
  * 3. a live check-in still running: started at or before the minute, and not
  *    yet ended by a later live check-in, a recorded session starting at or
- *    after it, a fact boundary or its cap;
+ *    after it, or its cap; a fact it runs into never ends it;
  * 4. a fact (a shift, the drive, a game, an event), which needs no check-in
  *    (C1769);
  * 5. nothing: not said.
  *
  * Pure. `World` carries the time "now"; nothing reads a clock.
  */
+import { assertNever } from "@some-ui/core-utils"
+
 import { cellOf, plan } from "@/lib/clock/plan"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type {
@@ -26,7 +28,7 @@ import type {
   Minute,
   Recorded,
 } from "@/lib/clock/types"
-import { covers, dayOf, STEP } from "@/lib/clock/types"
+import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 
 export type World = {
   readonly facts: Facts
@@ -58,31 +60,165 @@ export function liveFacts(world: World): (m: Minute) => Observed {
   }
 }
 
-const factKey = (o: Observed): string | null =>
-  o.src === "fact" ? o.cell.label : null
+/**
+ * The run of the fact at `m`: where that same fact (its kind, name and
+ * source, unbroken on the plan's grid) began, back to a day, and where it
+ * ends. Two facts of one name with a gap between them are two runs. Null
+ * when no fact is at `m`.
+ */
+export function factRun(
+  m: Minute,
+  factAt: (m: Minute) => Observed
+): { readonly from: Minute; readonly until: Minute } | null {
+  const at = factAt(m)
+  if (at.src !== "fact") return null
+  const { cell } = at
+  const same = (n: Minute): boolean => {
+    const o = factAt(n)
+    return (
+      o.src === "fact" &&
+      o.cell.kind === cell.kind &&
+      o.cell.label === cell.label &&
+      o.cell.source === cell.source
+    )
+  }
+  const grid = Math.floor(m / STEP) * STEP
+  let from = grid
+  while (from > m - DAY && same(from - STEP)) from -= STEP
+  let until = grid + STEP
+  while (until < m + DAY && same(until)) until += STEP
+  return { from, until }
+}
 
-/** Where a live check-in stops on its own: its cap, or the first change of fact after it starts. */
-export function spanEnd(
-  c: CheckIn,
-  world: World,
-  factAt: (m: Minute) => Observed = liveFacts(world)
-): Minute {
-  if (c.until !== undefined) return c.until
+/** Where a live check-in's cap ends it: sleep before a work day or a day off, or anything else. */
+export function capEnd(c: CheckIn, world: World): Minute {
   const { checkInCap: cap } = world.policy
   const sleepCap =
     world.facts.shiftOn(dayOf(c.from + 6 * 60)) === null
       ? cap.sleepBeforeOff
       : cap.sleepBeforeWork
-  const end = c.from + (c.kind === "sleep" ? sleepCap : cap.other)
-  const start = factKey(factAt(c.from))
-  // Facts change on the plan's grid: scan its boundaries, not the check-in's minute offset.
-  for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < end; m += STEP)
-    if (factKey(factAt(m)) !== start) return m
-  return end
+  return c.from + (c.kind === "sleep" ? sleepCap : cap.other)
 }
 
-const later = (a: CheckIn, b: CheckIn): boolean =>
-  a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.seq > b.seq
+/**
+ * The end of the fact of `c`'s own kind it was said in (C2210), which
+ * vouches for it to there: work said in a shift or on the drive to it, the
+ * drive said on the drive, an appointment at an event (the plan draws an
+ * errand as one too), leisure during a game.
+ * Read from the facts themselves, so another fact inside the one it was said
+ * in, or a different one right after it, never stands in for it. Null when
+ * it was said in none.
+ */
+export function vouchedUntil(c: CheckIn, world: World): Minute | null {
+  const { facts, policy } = world
+  const at = c.from
+  const day = dayOf(at)
+  const shifts = [day - 1, day, day + 1].flatMap((d) => {
+    const s = facts.shiftOn(d)
+    return s === null ? [] : [s]
+  })
+  const drive = policy.driveMinutes
+  switch (c.kind) {
+    case "work": {
+      return (
+        shifts.find((s) => s.from - drive <= at && at < s.until)?.until ?? null
+      )
+    }
+    case "drive": {
+      for (const s of shifts) {
+        if (s.from - drive <= at && at < s.from) return s.from
+        if (s.until <= at && at < s.until + drive) return s.until + drive
+      }
+      return null
+    }
+    case "appointment": {
+      return (
+        facts.events.find((e) => e.from <= at && at < e.until)?.until ?? null
+      )
+    }
+    case "leisure": {
+      const game = facts.games.find(
+        (g) => g.kickoff <= at && at < g.kickoff + g.minutes
+      )
+      return game === undefined ? null : game.kickoff + game.minutes
+    }
+    // No fact is of these kinds: nothing vouches for them.
+    case "sleep":
+    case "rest":
+    case "practice":
+    case "other":
+    case "unknown": {
+      return null
+    }
+    default: {
+      return assertNever(c.kind)
+    }
+  }
+}
+
+/**
+ * Whether the fact `cell` at `m` agrees with what `c` says: it is of its
+ * kind, or it is the drive to the shift, which vouches for work said on it
+ * (C2210). Any other fact, even one inside the shift, is another fact.
+ */
+export function agrees(
+  c: CheckIn,
+  m: Minute,
+  cell: Extract<Observed, { src: "fact" }>["cell"],
+  world: World
+): boolean {
+  if (cell.kind === c.kind) return true
+  return (
+    c.kind === "work" &&
+    cell.kind === "drive" &&
+    vouchedUntil({ ...c, from: m }, world) !== null
+  )
+}
+
+/**
+ * Where `c` first ran into a fact of another kind that began after it was
+ * said (the drive running into the shift), up to `until`; null when it ran
+ * into none. A fact is its run on the plan's grid (`factRun`), so the one
+ * under way when it was said, the owner's to see, never counts, while a
+ * later one of the same name does; nor does one that agrees with it
+ * (`agrees`) (#3900).
+ */
+export function disagreedAt(
+  c: CheckIn,
+  until: Minute,
+  world: World,
+  factAt: (m: Minute) => Observed
+): Minute | null {
+  for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m <= until; m += STEP) {
+    const o = factAt(m)
+    if (o.src !== "fact" || agrees(c, m, o.cell, world)) continue
+    const run = factRun(m, factAt)
+    if (run !== null && run.from > c.from) return run.from
+  }
+  return null
+}
+
+/**
+ * Where a live check-in stops on its own: its cap, or, when a fact of its
+ * own kind it was said in runs longer, that fact's end (C2210). A fact it
+ * runs into never ends it, as a check-in during a fact overrides it (C1769)
+ * and a task kept runs until the next one kept (C2132).
+ */
+export function spanEnd(c: CheckIn, world: World): Minute {
+  if (c.until !== undefined) return c.until
+  const cap = capEnd(c, world)
+  const vouched = vouchedUntil(c, world)
+  return vouched === null ? cap : Math.max(cap, vouched)
+}
+
+/** When something was said: the minute, and the order within it. */
+export type Said = { readonly recordedAt: Minute; readonly seq: number }
+
+/** Whether `a` was said before `b`: by minute, then by order within it. */
+export const saidBefore = (a: Said, b: Said): boolean =>
+  a.recordedAt !== b.recordedAt ? a.recordedAt < b.recordedAt : a.seq < b.seq
+
+const later = (a: CheckIn, b: CheckIn): boolean => saidBefore(b, a)
 
 // The recorded session at `m`. Before now, any that covers it: a sitting
 // covers the minute it was last left. At now, only one reported while still
@@ -99,25 +235,30 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
   })
 
 /** Where a live check-in ends without a recorded session: its own end, or the next live check-in. */
-export function saidUntil(
-  c: CheckIn,
-  world: World,
-  factAt: (m: Minute) => Observed = liveFacts(world)
-): Minute {
-  let end = spanEnd(c, world, factAt)
+export function saidUntil(c: CheckIn, world: World): Minute {
+  let end = spanEnd(c, world)
   for (const o of world.happened.checkIns)
     if (o !== c && o.until === undefined && o.from > c.from)
       end = Math.min(end, o.from)
   return end
 }
 
+/**
+ * Where a check-in ends as the timeline reads it: its own end when said
+ * afterwards; live, where `saidUntil` ends it or a session recorded at or
+ * after its start cuts it.
+ */
+export function checkInEnd(c: CheckIn, world: World): Minute {
+  if (c.until !== undefined) return c.until
+  let cut = saidUntil(c, world)
+  for (const r of world.happened.recorded)
+    if (r.from >= c.from) cut = Math.min(cut, r.from)
+  return cut
+}
+
 /** The live check-in running at `m`, if one is: never a span said afterwards. */
-function liveRunning(
-  m: Minute,
-  world: World,
-  factAt: (m: Minute) => Observed
-): CheckIn | null {
-  const { recorded, checkIns } = world.happened
+function liveRunning(m: Minute, world: World): CheckIn | null {
+  const { checkIns } = world.happened
   let last: CheckIn | null = null
   for (const c of checkIns) {
     if (c.until !== undefined || c.from > m) continue
@@ -129,9 +270,7 @@ function liveRunning(
       last = c
   }
   if (last === null) return null
-  let cut = saidUntil(last, world, factAt)
-  for (const r of recorded) if (r.from >= last.from) cut = Math.min(cut, r.from)
-  return m < cut ? last : null
+  return m < checkInEnd(last, world) ? last : null
 }
 
 /** Steps 1, 3 and 4: what happened at `m` without spans said afterwards. */
@@ -142,7 +281,7 @@ function recordedOrLive(
 ): Observed {
   const r = sessionAt(world, m)
   if (r !== undefined) return { src: "practice", recorded: r }
-  const live = liveRunning(m, world, factAt)
+  const live = liveRunning(m, world)
   if (live !== null) return { src: "said", checkIn: live }
   return factAt(m)
 }
@@ -162,6 +301,27 @@ export function observed(
     if (recalled !== null) return { src: "said", checkIn: recalled }
   }
   return recordedOrLive(m, world, factAt)
+}
+
+/**
+ * Whether `c` is what happened anywhere from its start to `until`: a saying
+ * a later one took over in full (the dial's "takes the overlap") is no
+ * longer what happened there. Read at its first minute, then on the plan's
+ * grid, so a window off the grid or shorter than a step is still read.
+ */
+export function holdsIn(
+  c: CheckIn,
+  until: Minute,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): boolean {
+  const minutes = [c.from]
+  for (let m = (Math.floor(c.from / STEP) + 1) * STEP; m < until; m += STEP)
+    minutes.push(m)
+  return minutes.some((m) => {
+    const o = observed(m, world, factAt)
+    return o?.src === "said" && o.checkIn === c
+  })
 }
 
 /**

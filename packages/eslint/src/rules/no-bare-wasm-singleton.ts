@@ -1,7 +1,7 @@
-import type { Rule } from "eslint"
+import type { Rule } from "./rule-api.js"
 
-// ESTree shapes aren't narrowed cleanly by @types/eslint's Node union.
-/* eslint-disable @typescript-eslint/no-explicit-any -- ESTree shapes not modeled precisely by @types/eslint's Node union, see comment above */
+// ESTree shapes aren't narrowed cleanly by rule-api.ts's Node union.
+/* oxlint-disable typescript/no-explicit-any -- ESTree shapes not modeled precisely by rule-api.ts's Node union, see comment above */
 
 /**
  * The wasm-bindgen crate names, listed because they share no pattern.

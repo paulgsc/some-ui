@@ -15,7 +15,7 @@ const EXPECTED_CANONICAL = "https://paulgsc.github.io/some-ui/resume/"
 const EXPECTED_RESUME_ID = "paul-gathondu-resume"
 
 function fail(message) {
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.error(`[check-resume-deploy] FAIL: ${message}`)
   process.exitCode = 1
 }
@@ -28,7 +28,7 @@ function extractTag(html, regex, label) {
 
 async function main() {
   const url = process.argv[2] || DEFAULT_URL
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(`[check-resume-deploy] checking ${url}`)
 
   const response = await fetch(url, { redirect: "manual" })
@@ -79,10 +79,10 @@ async function main() {
   }
 
   if (process.exitCode) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.error("[check-resume-deploy] one or more checks failed")
   } else {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(
       "[check-resume-deploy] OK: 200, résumé metadata, canonical URL, stable identifier all present"
     )

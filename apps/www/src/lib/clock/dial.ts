@@ -16,7 +16,9 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Mode, Task } from "@/lib/clock/modes"
-import { isTask, parentOf, placeOf, ringOf } from "@/lib/clock/modes"
+import { isTask, parentOf, ringOf } from "@/lib/clock/modes"
+import type { SensedPlace } from "@/lib/clock/sensors"
+import { elsewhere } from "@/lib/clock/sensors"
 import type { Minute } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 
@@ -37,21 +39,21 @@ export type Dial =
   | { readonly at: "time"; readonly task: Task; readonly window: Window }
 
 export type DialEvent =
-  /** The ring turned to `mode` (a swipe, or a tap on its glyph). */
+  /** The ring turned to `mode` (a turn of the finger, C2207, or a tap on a glyph that holds tasks, C2208). */
   | { readonly type: "turn"; readonly mode: Mode }
   /** A tap on the hub: drill into the marked mode, or back up from a task's face. */
   | {
       readonly type: "hub"
       readonly defaultStart: Minute
-      /** Home is sensed now (C2133): a task away from home is refused. */
-      readonly homeNow?: boolean
+      /** The place sensed now (C2133, C2240): a task at another is refused. */
+      readonly placeNow?: SensedPlace | null
     }
   /** Straight to a task's face (the ribbon). */
   | {
       readonly type: "task"
       readonly task: Task
       readonly defaultStart: Minute
-      readonly homeNow?: boolean
+      readonly placeNow?: SensedPlace | null
     }
   /** The time face turned by `minutes` (negative: back), the finger still down. */
   | { readonly type: "drag"; readonly minutes: number; readonly now: Minute }
@@ -110,10 +112,6 @@ function moved(w: Window, to: Minute): Window {
   }
 }
 
-/** Whether `mode` claims a place away from home while home is sensed now: an impossible claim. */
-export const awayFromHome = (mode: Mode, homeNow = false): boolean =>
-  homeNow && placeOf(mode) !== "home"
-
 function faceOf(task: Task, start: Minute): Dial {
   return { at: "time", task, window: { case: "open", hand: start } }
 }
@@ -131,7 +129,7 @@ export function step(dial: Dial, event: DialEvent): Dial {
         return { at: "ring", under: up, marked: dial.task }
       }
       if (isTask(dial.marked))
-        return awayFromHome(dial.marked, event.homeNow)
+        return elsewhere(dial.marked, event.placeNow ?? null)
           ? dial
           : faceOf(dial.marked, event.defaultStart)
       const ring = ringOf(dial.marked)
@@ -141,7 +139,7 @@ export function step(dial: Dial, event: DialEvent): Dial {
         : { at: "ring", under: dial.marked, marked: first }
     }
     case "task": {
-      return awayFromHome(event.task, event.homeNow)
+      return elsewhere(event.task, event.placeNow ?? null)
         ? dial
         : faceOf(event.task, event.defaultStart)
     }

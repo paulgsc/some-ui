@@ -11,7 +11,7 @@ name: Extension Context Detection
 # Given that, an extension is included if:
 #   a) extension-relevant CI config changed (force-all) — scoped to
 #      extension.yml/_extension-*.yml + shared actions, not every workflow
-#      file, so e.g. editing pedagogy.yml doesn't force a full re-verify, OR
+#      file, so e.g. editing pages.yml doesn't force a full re-verify, OR
 #   b) a workspace package that extensions transitively depend on changed (force-all), OR
 #   c) any file under extensions/<name>/ appears in the git diff, OR
 #   d) a crate in crates/ that the extension lists as a workspace dependency changed.
@@ -65,8 +65,6 @@ jobs:
               - '.github/workflows/_extension-*.yml'
               - '.github/actions/**'
               - 'extensions/scripts/**'
-              # Every extension's `pnpm lint` runs its lint:typed against it.
-              - '.oxlintrc.json'
 
       - name: Resolve changed shared extension deps
         id: shared-deps

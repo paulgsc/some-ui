@@ -19,6 +19,7 @@ export const SUNDAY: Day = 6
 
 export function facts(over: Partial<Facts> = {}): Facts {
   return {
+    alarmOn: () => null,
     shiftOn: (day: Day): Shift | null => {
       return weekday(day) < 5
         ? { from: at(day, 9), until: at(day, 17), source: "timesheet" }
@@ -42,7 +43,9 @@ const NOTHING: Happened = {
   checkIns: [],
   skips: [],
   dropped: [],
-  sensedHome: [],
+  sensed: { car: [], home: [] },
+  marks: [],
+  phoneUse: [],
 }
 
 export function world(

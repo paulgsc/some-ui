@@ -7,13 +7,24 @@
 import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
+import type { Cost, Owed } from "@/lib/clock/cost"
+import type { Context } from "@/lib/clock/day-kind"
+import type { Card } from "@/lib/clock/deck"
 import type { Effect } from "@/lib/clock/facts"
-import type { Mode } from "@/lib/clock/modes"
+import type { Mode, Place } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
-import type { ClockPolicy } from "@/lib/clock/policy"
-import type { Proposal } from "@/lib/clock/propose"
+import type { Case, ClockPolicy } from "@/lib/clock/policy"
+import type { TuneProposal } from "@/lib/clock/propose"
+import type { SensedPlace } from "@/lib/clock/sensors"
 import type { TunedParam } from "@/lib/clock/tune"
-import type { Kind, Minute, PracticeId, PredictorId } from "@/lib/clock/types"
+import type {
+  Kind,
+  Minute,
+  PracticeId,
+  PredictorId,
+  RemindProposal,
+  SplitProposal,
+} from "@/lib/clock/types"
 import type { Look } from "@/lib/clock/week"
 
 const KINDS: Readonly<Record<Kind, string>> = {
@@ -43,6 +54,7 @@ export type Source =
   | "shift"
   | "schedule"
   | "event"
+  | "alarm"
   | "guess"
   | "planned"
   | "skipped"
@@ -56,6 +68,7 @@ const SOURCES: Readonly<Record<Source, string>> = {
   shift: "From your shift",
   schedule: "From the NFL schedule",
   event: "From what you added",
+  alarm: "From your alarm",
   guess: "Clock's guess",
   planned: "Planned practice",
   skipped: "You skipped it",
@@ -94,17 +107,17 @@ const lower = (text: string): string =>
 const saidAs = (kind: Kind, practice: PracticeId | undefined): string =>
   practice === undefined ? KINDS[kind] : PRACTICES[practice]
 
-/** One thing a correction changes, as its preview says it before Save, its times as `hm` writes them. */
-function change(c: Change, hm: (m: Minute) => string): string {
+/** One thing a correction changes, as its preview says it before Save, its times as `timeOf` writes them. */
+function change(c: Change, timeOf: (m: Minute) => string): string {
   switch (c.k) {
     case "empty": {
       return "The end has to be after the start."
     }
     case "shift": {
-      return `This corrects the day's shift to ${hm(c.span.from)}–${hm(c.span.until)}.`
+      return `This corrects the day's shift to ${timeOf(c.span.from)}–${timeOf(c.span.until)}.`
     }
     case "stays": {
-      return `${PRACTICES[c.practice]} at ${hm(c.from)} stays as the app recorded it.`
+      return `${PRACTICES[c.practice]} at ${timeOf(c.from)} stays as the app recorded it.`
     }
     case "replaces": {
       return `This replaces what you said here (${saidAs(c.was.kind, c.was.practice)}).`
@@ -113,7 +126,7 @@ function change(c: Change, hm: (m: Minute) => string): string {
       return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`
     }
     case "drops": {
-      return `Clock's guess of ${lower(c.guess.label)} ${hm(c.guess.from)}–${hm(c.guess.until)} is dropped, since you gave the ${c.guess.side === "after" ? "end" : "start"}.`
+      return `Clock's guess of ${lower(c.guess.label)} ${timeOf(c.guess.from)}–${timeOf(c.guess.until)} is dropped, since you gave the ${c.guess.side === "after" ? "end" : "start"}.`
     }
     case "takes-in": {
       return `The ${length(c.guess.until - c.guess.from)} of ${lower(c.guess.label)} left ${c.guess.side} it is taken in.`
@@ -125,7 +138,7 @@ function change(c: Change, hm: (m: Minute) => string): string {
 }
 
 /** What adding an appointment or errand does to its day, as the sheet says it before Add. */
-function effect(e: Effect, hm: (m: Minute) => string): string {
+function effect(e: Effect, timeOf: (m: Minute) => string): string {
   switch (e.k) {
     case "empty": {
       return "The end has to be after the start."
@@ -134,15 +147,15 @@ function effect(e: Effect, hm: (m: Minute) => string): string {
       return "It takes the whole shift: Clock counts no work then. Correct the shift if that's not right."
     }
     case "work-after": {
-      return `The shift starts after it, at ${hm(e.at)}.`
+      return `The shift starts after it, at ${timeOf(e.at)}.`
     }
     case "work-stops": {
       return e.resumes === null
-        ? `The shift stops at ${hm(e.at)}. Correct the shift if that's not right.`
-        : `The shift stops at ${hm(e.at)} and picks up again at ${hm(e.resumes)}. Correct the shift if you're not going back.`
+        ? `The shift stops at ${timeOf(e.at)}. Correct the shift if that's not right.`
+        : `The shift stops at ${timeOf(e.at)} and picks up again at ${timeOf(e.resumes)}. Correct the shift if you're not going back.`
     }
     case "whole-day": {
-      return `Clock will guess the rest of that day (${hm(e.span.from)}–${hm(e.span.until)}) is taken, so it plans no practice then.`
+      return `Clock will guess the rest of that day (${timeOf(e.span.from)}–${timeOf(e.span.until)}) is taken, so it plans no practice then.`
     }
     case "around": {
       return e.before === e.after
@@ -161,7 +174,7 @@ function effect(e: Effect, hm: (m: Minute) => string): string {
 /** Each guess Clock makes, named, with its rule as the policy sets it now. */
 function guesses(
   p: ClockPolicy,
-  hm: (m: Minute) => string
+  timeOf: (m: Minute) => string
 ): ReadonlyArray<{
   readonly predictor: PredictorId
   readonly name: string
@@ -202,7 +215,7 @@ function guesses(
           : p.shows
               .map(
                 (s) =>
-                  `${s.label}, ${weekdays[s.weekday] ?? ""} at ${hm(s.from)}`
+                  `${s.label}, ${weekdays[s.weekday] ?? ""} at ${timeOf(s.from)}`
               )
               .join("; "),
     },
@@ -236,7 +249,7 @@ function ranOff(param: TunedParam, by: number): string {
 function guessedAs(
   param: TunedParam,
   value: number,
-  hm: (m: Minute) => string
+  timeOf: (m: Minute) => string
 ): string {
   switch (param) {
     case "sleep.workdayMinutes": {
@@ -246,7 +259,7 @@ function guessedAs(
       return `${length(value)} of sleep before days off`
     }
     case "sleep.offWake": {
-      return `getting up at ${hm(value)} on days off`
+      return `getting up at ${timeOf(value)} on days off`
     }
     case "windDownMinutes": {
       return `${length(value)} winding down after work`
@@ -284,6 +297,9 @@ function length(minutes: number): string {
 const MODE_NAMES: Readonly<Record<Mode, string>> = {
   home: "Home",
   "home/wake": "Getting up",
+  "home/wake/in-bed": "Awake in bed",
+  "home/wake/wash": "Washing up",
+  "home/wake/dress": "Getting dressed",
   "home/eat": "Eating",
   "home/study": "Studying",
   "home/study/topik": "TOPIK",
@@ -293,6 +309,12 @@ const MODE_NAMES: Readonly<Record<Mode, string>> = {
   "home/clean": "Cleaning",
   "home/wind-down": "Winding down",
   "home/sleep": "Sleep",
+  "home/sleep/prepare": "Getting ready for bed",
+  "home/sleep/prepare/teeth": "Brushing teeth",
+  "home/sleep/prepare/bathe": "Bathing",
+  "home/sleep/prepare/clothes": "Setting out clothes",
+  "home/sleep/prepare/bed": "Making the bed",
+  "home/sleep/asleep": "Asleep",
   car: "Driving",
   work: "Work",
   "work/working": "Working",
@@ -305,6 +327,14 @@ const MODE_NAMES: Readonly<Record<Mode, string>> = {
 
 const modeName = (mode: Mode): string => MODE_NAMES[mode]
 
+/** Where the owner is, as the Now face's header says it. */
+const AT_PLACE: Readonly<Record<Place, string>> = {
+  home: "At home",
+  car: "In the car",
+  work: "At work",
+  out: "Out",
+}
+
 /** A mode's path above it, as the legend's subtitle: "Home › Studying". */
 function pathAbove(mode: Mode): string {
   const parts: Array<string> = []
@@ -312,6 +342,48 @@ function pathAbove(mode: Mode): string {
     parts.unshift(MODE_NAMES[up])
   return parts.join(" › ")
 }
+
+/** What the week's plan asks for, as a squeeze names it (C2202). */
+const OWED = { practice: "practice" } as const satisfies Readonly<
+  Record<Owed, string>
+>
+
+/** The routine a step is of, or the step itself. */
+const parentOrSelf = (mode: Mode): Mode => parentOf(mode) ?? mode
+
+/** What each kind of gap deck card asks, for its chip. */
+const CHIP = {
+  unsaid: "not said",
+  stuck: "still running?",
+  unended: "when did you leave?",
+} as const satisfies Readonly<Record<Card["kind"], string>>
+
+/** Being at each place the phone senses, for a card's question. */
+const SENSED_IN: Readonly<Record<SensedPlace, string>> = {
+  home: "At home",
+  car: "In your car",
+}
+
+/** Each place the phone senses, as one leaves it. */
+const SENSED_LEFT: Readonly<Record<SensedPlace, string>> = {
+  home: "home",
+  car: "your car",
+}
+
+/** Where the phone was, for each place it senses. */
+const SENSED_WHERE: Readonly<Record<SensedPlace, string>> = {
+  home: "on home's network",
+  car: "connected to your car's Bluetooth",
+}
+
+/** Each kind of day, as a phrase that follows a task (C2203). */
+const CONTEXT_NAMES = {
+  workday: "on workdays",
+  "first-off": "on the first day off after a work block",
+  off: "on days off",
+  "game-day": "on game days",
+  "late-night": "after a late night",
+} as const satisfies Readonly<Record<Context, string>>
 
 export const CLOCK_WORDS = {
   /** The wing's name and what you come in for. */
@@ -334,13 +406,61 @@ export const CLOCK_WORDS = {
     tomorrow: "Tomorrow",
     pagerLabel: "days",
   },
+  /** Today's Now face (#3845): the task under way on its ring. */
   now: {
-    label: "Now",
+    at: (place: Place | null): string =>
+      place === null ? "Where are you?" : AT_PLACE[place],
+    change: "Change what you're doing",
+    face: "What's happening now",
     nothing: "Not said",
-    since: (what: string, at: string): string => `${what}, since ${at}`,
-    recording: (practice: string): string => `${practice}, recording`,
-    fact: (what: string, from: string): string => `${what} · ${from}`,
-    hint: "Tap to dial what you're doing, and since when",
+    nothingHint: "Tap the place at the top to say what you're doing",
+    /** Clock's guess for now, with nothing said (C2206). */
+    guessed: (since: string): string => `Clock's guess, from ${since}`,
+    yesThat: "Yes, that",
+    changeGuess: "Change",
+    fromNow: (what: string): string => `${what}, from now`,
+    /** What was said ran into a fact of another kind (#3900): is it still so? */
+    still: (what: string): string => `Still ${what}?`,
+    ranInto: (fact: string, at: string): string => `${fact} since ${at}`,
+    yes: "Yes",
+    since: (at: string): string => `since ${at}`,
+    until: (at: string): string => `until ${at}`,
+    usually: (minutes: number): string => `usually about ${length(minutes)}`,
+    noUsual: "no usual length yet",
+    target: (minutes: number): string => `target ${length(minutes)}`,
+    left: (minutes: number, of: "target" | "usual"): string =>
+      `${length(minutes)} left of the ${of}`,
+    calm: (of: "target" | "usual"): string =>
+      of === "target"
+        ? "Past the target · nothing waits on it"
+        : "Longer than usual · nothing waits on it",
+    /** Past it, and why going on costs: the slot it pushes back, or the week it squeezes (C2202). */
+    costly: (of: "target" | "usual", cost: Cost): string =>
+      `${of === "target" ? "Past the target" : "Longer than usual"} · ${
+        cost.k === "slot"
+          ? `Pushing ${PRACTICES[cost.slot.practice]} back`
+          : `Squeezing the week's ${OWED[cost.of]}`
+      }`,
+    tick: (step: string): string => `Tick ${step}: when was it?`,
+    /** A step still to do that Clock points out (C2205). */
+    tickPointed: (step: string): string =>
+      `Tick ${step}: when was it? Often left undone`,
+    ticked: (step: string): string => `${step}, done`,
+    skippedStep: (step: string): string => `${step}, skipped`,
+    doneNoTime: "Done, no time",
+    skipStep: "Skipped",
+    marked: (step: string, mark: "done" | "skipped"): string =>
+      `${step}: ${mark === "done" ? "done" : "skipped"}`,
+    finished: (routine: string, skipped: number): string =>
+      skipped === 0
+        ? `${routine}: finished`
+        : `${routine}: finished, ${String(skipped)} left undone`,
+    nextLine: (what: string, at: string | null): string =>
+      at === null ? `Next: ${what}, now` : `Next: ${what}, about ${at}`,
+    say: "Say your day",
+    timesheet: "Timesheet",
+    learned: "Clock learned",
+    back: "Now",
   },
   notSaid: (minutes: number, spans: ReadonlyArray<string>, more: boolean) =>
     `${length(minutes)} not said · ${spans.join(", ")}${more ? "…" : ""}`,
@@ -413,9 +533,10 @@ export const CLOCK_WORDS = {
     ended: "Ended",
     agree: "Keep it",
     invalid: "It has to start since yesterday and end after it starts, by now.",
-    homeHere: "Your phone is on home's network",
-    homeThen: (from: string, until: string): string =>
-      `Your phone was on home's network ${from}–${until}`,
+    sensedHere: (place: SensedPlace): string =>
+      `Your phone is ${SENSED_WHERE[place]}`,
+    sensedThen: (place: SensedPlace, from: string, until: string): string =>
+      `Your phone was ${SENSED_WHERE[place]} ${from}–${until}`,
     anyway: "Keep it anyway",
     cancel: "Not yet",
     meets: "It covers",
@@ -432,6 +553,36 @@ export const CLOCK_WORDS = {
       said: "Said before the dial",
       app: "The app's own record",
     },
+  },
+  /** The gap deck (#3845): what Clock asks about stretches not said, today and yesterday. */
+  deck: {
+    title: "Fill the gaps",
+    chip: (yesterday: boolean, asks: Card["kind"]): string =>
+      `${yesterday ? "Yesterday" : "Today"} · ${CHIP[asks]}`,
+    unsaid: (from: string, until: string): string =>
+      `Nothing said, ${from} to ${until}`,
+    stuck: (what: string, from: string, minutes: number): string =>
+      `${what} since ${from}, ${length(minutes)}. Really?`,
+    guess: (what: string): string => `Clock's guess was ${what}.`,
+    noGuess: "What were you doing?",
+    ring: "Turn to it, then tap the middle to go in or choose.",
+    endAt: (at: string): string => `It ended at ${at}?`,
+    endHint: "Turn to when it really ended, then tap the middle.",
+    /** A place sensed whose end went unheard (C2243). */
+    unended: (place: SensedPlace, from: string, known: string): string =>
+      `${SENSED_IN[place]} since ${from}. Your phone last saw it at ${known}. When did you leave?`,
+    leftAt: (place: SensedPlace, at: string): string =>
+      `You left ${SENSED_LEFT[place]} at ${at}?`,
+    leftHint: "Turn to when you left, then tap the middle.",
+    after: (at: string): string => `Then, from ${at}?`,
+    up: (name: string): string => `‹ ${name}`,
+    forgot: "Don't remember",
+    forgotKept: (from: string, until: string): string =>
+      `Kept as not remembered, ${from}–${until}. Clock won't ask again.`,
+    done: "That's all of them. The next ones come at a random moment, later.",
+    later: "Later",
+    laterSaid: "Left for now. They come back in a later deck.",
+    pagerLabel: "cards",
   },
   /** The kinds a correction offers, Don't remember among them (C1762). */
   answers: [
@@ -466,6 +617,13 @@ export const CLOCK_WORDS = {
         : `${counted(done, "session")} · ${counted(planned, "hour")} planned`,
     skipped: (n: number): string => `${counted(n, "hour")} skipped`,
     none: "Nothing yet: weeks show here once Clock has kept a day's plan.",
+    phone: "Where your phone time went",
+    phoneAbout:
+      "The last 7 days on the phones that read it: the minutes each app was open, never what you did in it. A phone reads it once you turn on Usage access in Settings › Permissions.",
+    phoneNone:
+      "Nothing yet: your phone time shows here once a phone with Usage access on has read some.",
+    phoneTotal: (minutes: number): string => `${length(minutes)} in all`,
+    appMinutes: length,
     guesses: "How close the guesses were",
     guessesAbout:
       "Shows once Clock has learned from what you've said, guess by guess.",
@@ -514,14 +672,55 @@ export const CLOCK_WORDS = {
       shows: "A show's time is the broadcast's, so there's nothing to learn.",
     } satisfies Readonly<Record<PredictorId, string | null>>,
     /** A move Clock proposes, as the owner reads it before answering. */
-    proposal: (p: Proposal, hm: (m: Minute) => string): string =>
-      `${ranOff(p.param, p.bias)}, ${String(p.weeks)} weeks running. Guess ${guessedAs(p.param, p.to, hm)} instead of ${guessedAs(p.param, p.from, hm)}?`,
+    proposal: (p: TuneProposal, timeOf: (m: Minute) => string): string =>
+      `${ranOff(p.param, p.bias)}, ${String(p.weeks)} weeks running. Guess ${guessedAs(p.param, p.to, timeOf)} instead of ${guessedAs(p.param, p.from, timeOf)}?`,
     accept: "Accept",
     notNow: "Not now",
-    accepted: (p: Proposal, hm: (m: Minute) => string): string =>
-      `Clock now guesses ${guessedAs(p.param, p.to, hm)}. Plans made from now on use it; the ones already made stay as they were.`,
-    declined: (p: Proposal, hm: (m: Minute) => string): string =>
-      `Clock keeps guessing ${guessedAs(p.param, p.from, hm)}. It won't ask again while this run of weeks lasts. If a week breaks the run and it runs off again, it will.`,
+    accepted: (p: TuneProposal, timeOf: (m: Minute) => string): string =>
+      `Clock now guesses ${guessedAs(p.param, p.to, timeOf)}. Plans made from now on use it; the ones already made stay as they were.`,
+    declined: (p: TuneProposal, timeOf: (m: Minute) => string): string =>
+      `Clock keeps guessing ${guessedAs(p.param, p.from, timeOf)}. It won't ask again while this run of weeks lasts. If a week breaks the run and it runs off again, it will.`,
+    /** Kinds of day a task runs differently on (C2203). */
+    cases: "Days that run differently",
+    casesAbout:
+      "When a task runs clearly longer or shorter on one kind of day, Clock asks whether to make that day its own case. You name the number.",
+    noCases: "No kind of day runs differently yet.",
+    /** A case the owner made, as a line. */
+    case: (c: Case): string =>
+      `${modeName(c.task)} ${CONTEXT_NAMES[c.context]}: ${
+        c.as === "target" ? "target" : "usually"
+      } ${length(c.minutes)}`,
+    /** A split Clock proposes, with the number the owner is naming. */
+    split: (p: SplitProposal, minutes: number): string =>
+      `${modeName(p.task)} runs about ${length(p.usual)} ${CONTEXT_NAMES[p.context]} (${String(p.seen)} of the last ${String(p.ofDays)}), and about ${length(p.otherwise)} on other days. Make that its own case, with ${p.as === "target" ? "a target" : "a usual length"} of ${length(minutes)}?`,
+    less: "5 minutes less",
+    more: "5 minutes more",
+    makeCase: "Make it its own case",
+    splitAccepted: (p: SplitProposal, minutes: number): string =>
+      `${modeName(p.task)} ${CONTEXT_NAMES[p.context]}: ${
+        p.as === "target" ? "a target of" : "usually"
+      } ${length(minutes)}. Other days stay as they are.`,
+    /** Steps often left undone (C2205). */
+    reminders: "Steps often left undone",
+    remindersAbout:
+      "When a routine's step is often left undone, Clock asks whether to point it out on the dial each time the routine starts.",
+    noReminders: "No step is often left undone.",
+    /** A step pointed out, as a line. */
+    reminder: (task: Mode): string =>
+      `${modeName(task)}: pointed out on the dial`,
+    remind: (p: RemindProposal): string =>
+      `${modeName(p.task)} was left undone on ${String(p.missed)} of the last ${String(p.ofRuns)} times you started ${modeName(parentOrSelf(p.task)).toLowerCase()}. Point it out on the dial each time?`,
+    pointOut: "Point it out",
+    stop: "Stop",
+    stopPointing: (task: Mode): string => `Stop pointing out ${modeName(task)}`,
+    remindStopped: (task: Mode): string =>
+      `Clock won't point out ${modeName(task)} any more.`,
+    remindAccepted: (p: RemindProposal): string =>
+      `Clock will point out ${modeName(p.task)} each time you start ${modeName(parentOrSelf(p.task)).toLowerCase()}.`,
+    remindDeclined: (p: RemindProposal, weeks: number): string =>
+      `The routine stays as it is. Clock won't ask about ${modeName(p.task)} again for ${String(weeks)} weeks.`,
+    splitDeclined: (p: SplitProposal, weeks: number): string =>
+      `${modeName(p.task)} stays the same every day. Clock won't ask about it ${CONTEXT_NAMES[p.context]} again for ${String(weeks)} weeks.`,
   },
   /** A day's shift, from Facts (CLK5, CLK12). */
   shiftSheet: {

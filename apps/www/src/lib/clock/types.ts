@@ -5,7 +5,9 @@
  * the time saved, or a quick pick ("1 h ago") lands on no option at all.
  */
 
+import type { Context } from "@/lib/clock/day-kind"
 import type { Task } from "@/lib/clock/modes"
+import type { SensedSpans } from "@/lib/clock/sensors"
 
 export const DAY = 1440
 /** The plan's resolution. */
@@ -71,6 +73,8 @@ export type Game = {
 export type Facts = {
   /** The shift on a day, or null for a day off. */
   readonly shiftOn: (day: Day) => Shift | null
+  /** The minute an alarm was set to wake the owner on a day, or null (`./alarm`). */
+  readonly alarmOn: (day: Day) => Minute | null
   readonly events: ReadonlyArray<ClockEvent>
   readonly games: ReadonlyArray<Game>
 }
@@ -127,8 +131,77 @@ export type Happened = {
   readonly skips: ReadonlyArray<Skip>
   /** Guesses a correction contradicted (`around`), no longer shown as Clock's guess. */
   readonly dropped: ReadonlyArray<Span>
-  /** Stretches the phone found home answering (C2133): where the owner was, never what they said. */
-  readonly sensedHome: ReadonlyArray<Span>
+  /** Stretches the phone sensed each place in (C2133, C2240): where the owner was, never what they said. */
+  readonly sensed: SensedSpans
+  /** A routine's steps marked with no time of their own: done, or skipped (#3845, C2187). */
+  readonly marks: ReadonlyArray<StepMark>
+  /** Stretches of use on the owner's phones, by the minutes each app was in front (C2256), by start. */
+  readonly phoneUse: ReadonlyArray<PhoneUse>
+}
+
+/** A stretch of use on one of the owner's phones: each app's whole minutes in front, the most used first. */
+export type PhoneUse = Span & {
+  readonly apps: ReadonlyArray<{
+    readonly name: string
+    readonly minutes: number
+  }>
+}
+
+/**
+ * A routine step marked without a time (#3845): done with no time of its
+ * own, or skipped. `routine` is the minute its run started, which ties it to
+ * that run; a later mark of the same step and run is what holds.
+ */
+export type StepMark = {
+  readonly task: Task
+  readonly routine: Minute
+  readonly mark: "done" | "skipped"
+  readonly why?: string
+  readonly recordedAt: Minute
+  readonly seq: number
+}
+
+/**
+ * A context made its own case for a task, as Clock proposes it (#3845,
+ * C2203): in `context`, `task` runs about `usual` minutes against `otherwise`
+ * on other days, long on `seen` of the last `ofDays` such days. `as` says
+ * what the case sets: a routine step's target, or a learned task's
+ * expectation; `minutes` is the number, the owner's to name.
+ */
+export type SplitProposal = {
+  readonly of: "split"
+  readonly task: Task
+  readonly context: Context
+  readonly as: "target" | "expectation"
+  readonly minutes: number
+  readonly usual: number
+  readonly otherwise: number
+  readonly seen: number
+  readonly ofDays: number
+}
+
+/**
+ * A routine step left undone on `missed` of the last `ofRuns` runs of its
+ * routine, to be pointed out on the dial as each run starts (#3845).
+ */
+export type RemindProposal = {
+  readonly of: "remind"
+  readonly task: Task
+  readonly missed: number
+  readonly ofRuns: number
+}
+
+/**
+ * The owner's answer to a split or a reminder (C2203): accepted, it is acted
+ * on; declined, it keeps the same proposal from being asked again a while.
+ * `policy` is `CLOCK_POLICY.version` when it was said; `seq` orders it after
+ * everything said before it.
+ */
+export type PlanAnswer = (SplitProposal | RemindProposal) & {
+  readonly decision: "accepted" | "declined"
+  readonly policy: number
+  readonly recordedAt: Minute
+  readonly seq: number
 }
 
 /** Which predictor a guess came from: the closed set whose bias is kept (CLK11). */
@@ -167,6 +240,8 @@ export type Cell =
         | "shift"
         | "schedule"
         | "event"
+        /** The alarm set to wake the owner (`./alarm`). */
+        | "alarm"
     }
   | {
       readonly k: "guess"

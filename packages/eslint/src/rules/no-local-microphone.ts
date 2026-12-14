@@ -1,5 +1,5 @@
-import type { Rule, Scope } from "eslint"
 import type * as ESTree from "estree"
+import type { Rule, Scope } from "./rule-api.js"
 
 import { keyName, propertyName, staticText } from "./ast-names.js"
 

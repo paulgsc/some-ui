@@ -11,6 +11,7 @@
 import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answer"
+import { dayAndTime } from "@/lib/format"
 import { whenSaid } from "@/lib/journey"
 import { OFFLINE_SET_WORDS } from "@/lib/session-reflection/policy"
 import type { How, Where } from "@/lib/sharing-marks"
@@ -298,7 +299,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
       ? REFUSED.unknownKind
       : REFUSED.kinds[refusal.note.of]
   const at = Date.parse(refusal.note?.at ?? "")
-  const when = Number.isNaN(at) ? "" : ` recorded ${lookedAt(at)}`
+  const when = Number.isNaN(at) ? "" : ` recorded ${dayAndTime(at)}`
   const why =
     refusal.because === undefined
       ? REFUSED.unknownBecause
@@ -763,19 +764,10 @@ export const ROUTINE_LOOK = {
   notYet: "Korean looks the next time its list opens on this phone.",
 } as const
 
-/** A moment a look was made: its day and time. */
-export const lookedAt = (t: number): string =>
-  new Date(t).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })
-
 /** What Settings says of the last look, or that none was made yet. */
 export function lastLook(
   last: LastRead | null,
-  when: (t: number) => string = lookedAt
+  when: (t: number) => string = dayAndTime
 ): string {
   return last === null
     ? ROUTINE_LOOK.notYet

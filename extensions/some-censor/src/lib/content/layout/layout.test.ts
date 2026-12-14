@@ -210,7 +210,7 @@ describe("the instrument", () => {
     // complete program on its own. Re-materialize it and run the copy.
     const doc = fixtureDocument("yt-watch.html")
     const input = fingerprintInput("watch", "/watch")
-    // eslint-disable-next-line no-new-func, @typescript-eslint/consistent-type-assertions
+    // oxlint-disable-next-line no-new-func, typescript/consistent-type-assertions
     const copy = new Function(
       `return (${fingerprintSurface.toString()})`
     )() as typeof fingerprintSurface

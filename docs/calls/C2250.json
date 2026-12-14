@@ -1,0 +1,20 @@
+{
+  "id": "C2250",
+  "made": "2026-12-13",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/PermissionsPlugin.java",
+    "some-ui:apps/www/src/lib/phone-permissions/native.ts"
+  ],
+  "chose": "Reach for Settings › Permissions: rung 3, build only the gap. One small PermissionsPlugin reads whether each permission is on (Android's own grant check, and notifications' enabled switch), asks for one, opens Android's exact screen for this app when Android shows no question, and names the phone; www reaches it through one callForeign port. A special access such as usage access joins the plugin with its first row.",
+  "options": [
+    "use Android's own App info › Permissions screen as is",
+    "fold in capacitor-native-settings (opens system screens) beside each plugin's own checkPermissions",
+    "a small PermissionsPlugin of our own for reading, asking and opening (chosen)"
+  ],
+  "gray": "A new native component the owner would see on the phone. Android's App info is what the owner called 'a million different menu items' (owner, 2026-12-13, #3908) and lists no special access such as usage access; capacitor-native-settings only opens screens, so reading status would still need native code or one plugin per permission, and it is one more dependency in the merged manifest the Play review watches. What is ours: one page that says, in the owner's words, what each permission is for and whether it is on.",
+  "undo": "Delete PermissionsPlugin.java and its registerPlugin line in MainActivity.java, and lib/phone-permissions/native.ts; the page then says it can't check here.",
+  "refs": [
+    "#3908"
+  ]
+}

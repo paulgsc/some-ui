@@ -640,7 +640,7 @@ describe("readWatch (#1805)", () => {
 
 describe("readAutonav (#1805)", () => {
   const event = (detail: unknown): Event =>
-    // eslint-disable-next-line extension-charter/no-unprefixed-namespace -- YouTube's own event, as the page dispatches it
+    // oxlint-disable-next-line extension-charter/no-unprefixed-namespace -- YouTube's own event, as the page dispatches it
     new CustomEvent("yt-navigate", { detail })
 
   it("names the next video of an autoplay navigation, and of no other", () => {

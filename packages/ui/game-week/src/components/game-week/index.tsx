@@ -546,9 +546,9 @@ export const GameWeek = ({
 }: GameWeekProps): JSX.Element => {
   // The runtime owns the microphone, the store and home's feed for this
   // mount, so it is made once, from the ports it arrived with.
-  /* eslint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount (see above) */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount (see above) */
   const [runtime] = useState(() => createGameWeek(ports))
-  /* eslint-enable owner-guard/no-mount-snapshot */
+  /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const waiting = useSyncExternalStore(outbox.subscribe, outbox.getSnapshot)
