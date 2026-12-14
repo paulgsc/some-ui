@@ -107,12 +107,21 @@ describe("the alarm of a day", () => {
     expect(alarmOn(rs, 1)).toBe(at(1, 6))
   })
 
-  it("is the one read last when two phones each set one", () => {
+  it("is the earliest when two phones each set one", () => {
     const rs = alarmReadings([
-      read(at(1, 6), at(0, 21), "s21"),
-      read(at(1, 7), at(0, 22), "s26"),
+      read(at(1, 7), at(0, 21), "s21"),
+      read(at(1, 6), at(0, 22), "s26"),
+      read(at(1, 9), at(1, 8), "s26"),
     ])
-    expect(alarmOn(rs, 1)).toBe(at(1, 7))
+    expect(alarmOn(rs, 1)).toBe(at(1, 6))
+  })
+
+  it("stays the first that rang when a later one the same day is next", () => {
+    const rs = alarmReadings([
+      read(at(1, 6), at(0, 22)),
+      read(at(1, 9), at(1, 6)),
+    ])
+    expect(alarmOn(rs, 1)).toBe(at(1, 6))
   })
 
   it("is none when it was cancelled before it rang", () => {

@@ -52,31 +52,32 @@ export function alarmReadings(
 }
 
 /**
- * The newest reading of `readings` (one phone's, oldest first) naming an
- * alarm on `day` that no later reading taken before it rang said otherwise
- * (an `off` says none is set), or undefined.
+ * The alarms on `day` that `readings` (one phone's, oldest first) name and
+ * no later reading taken before each rang said otherwise (an `off` says none
+ * is set): each did ring, or will.
  */
 function standing(
   readings: ReadonlyArray<AlarmRecord>,
   day: Day
-): AlarmRecord | undefined {
-  let found: AlarmRecord | undefined
-  readings.forEach((r, i) => {
+): ReadonlyArray<Minute> {
+  return readings.flatMap((r, i) => {
     const next = r.body.next
-    if (next === undefined || dayOf(next) !== day) return
+    if (next === undefined || dayOf(next) !== day) return []
     const overruled = readings
       .slice(i + 1)
       .some((o) => o.body.recordedAt < next && o.body.next !== next)
-    if (!overruled) found = r
+    return overruled ? [] : [next]
   })
-  return found
 }
 
 /**
- * The minute the owner planned to wake on `day`, by the alarm set for it, or
- * null when none was. Each phone's readings stand alone, so a phone with no
- * alarm set never overrules one with an alarm; of phones that each name one,
- * the one read last holds.
+ * The minute the owner planned to wake on `day`, or null when no alarm was
+ * set for it: the earliest alarm standing that day, on any phone, since
+ * each did ring or will. Each phone's readings stand alone, so a phone with
+ * no alarm set never overrules one with an alarm, and a later alarm the same
+ * day (one that rang second) never moves the wake. A phone uninstalled with
+ * its switch on writes no `off`: its last alarm stands for the week home is
+ * read over.
  */
 export function alarmOn(
   readings: ReadonlyArray<AlarmRecord>,
@@ -88,10 +89,6 @@ export function alarmOn(
     if (own === undefined) byPhone.set(r.body.phone, [r])
     else own.push(r)
   }
-  let found: AlarmRecord | undefined
-  for (const own of byPhone.values()) {
-    const r = standing(own, day)
-    if (r !== undefined && (found === undefined || later(r, found))) found = r
-  }
-  return found?.body.next ?? null
+  const alarms = [...byPhone.values()].flatMap((own) => standing(own, day))
+  return alarms.length === 0 ? null : Math.min(...alarms)
 }
