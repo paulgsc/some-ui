@@ -1162,6 +1162,10 @@ describe("LA8: the phone reaches home through one module", () => {
 
   it("sends nothing for every phone's signals but one GET of Clock's records, and only Clock asks it (C2253)", () => {
     expect(sendCalls(SIGNALS_READ, read(SIGNALS_READ))).toEqual(SIGNALS_SENDS)
+    // The query names only the days asked about, never anything of the phone's.
+    expect(read(SIGNALS_READ)).toContain(
+      "const query = `from=${String(from)}&until=${String(until)}`"
+    )
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
       .filter((f) =>

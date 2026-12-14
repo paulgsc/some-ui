@@ -4,6 +4,8 @@
  * and the one place these words live, so they say what is kept where and
  * never the machinery behind it (`./__tests__/words.test.ts`).
  */
+import { dayAndTime } from "@/lib/format"
+
 export const DEVICE_SIGNALS_WORDS = {
   title: "My wake alarm",
   about:
@@ -14,10 +16,7 @@ export const DEVICE_SIGNALS_WORDS = {
   turnOff: "Stop using it",
   /** When the phone last got an alarm to home without the app open, epoch ms. */
   sentClosed: (at: number): string =>
-    `Last reached home with the app closed: ${new Date(at).toLocaleString(
-      undefined,
-      { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }
-    )}.`,
+    `Last reached home with the app closed: ${dayAndTime(at)}.`,
   neverClosed: "Hasn’t reached home with the app closed yet.",
   missing: "This phone can’t say when its next alarm is.",
   late: "The phone didn’t answer. Try again.",
