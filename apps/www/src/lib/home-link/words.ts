@@ -11,6 +11,7 @@
 import { assertNever, counted } from "@some-ui/core-utils"
 
 import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answer"
+import { dayAndTime } from "@/lib/format"
 import { whenSaid } from "@/lib/journey"
 import { OFFLINE_SET_WORDS } from "@/lib/session-reflection/policy"
 import type { How, Where } from "@/lib/sharing-marks"
@@ -764,13 +765,7 @@ export const ROUTINE_LOOK = {
 } as const
 
 /** A moment a look was made: its day and time. */
-export const lookedAt = (t: number): string =>
-  new Date(t).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })
+export const lookedAt = dayAndTime
 
 /** What Settings says of the last look, or that none was made yet. */
 export function lastLook(

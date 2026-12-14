@@ -16,7 +16,7 @@ describe("the phone's signal words", () => {
   it("never name the machinery", () => {
     const all = [
       ...strings(DEVICE_SIGNALS_WORDS),
-      DEVICE_SIGNALS_WORDS.sentClosed("Dec 14, 6:31 AM"),
+      DEVICE_SIGNALS_WORDS.sentClosed(Date.UTC(2026, 11, 14, 14, 31)),
     ]
     for (const words of all) {
       expect(words).not.toMatch(MACHINERY)
