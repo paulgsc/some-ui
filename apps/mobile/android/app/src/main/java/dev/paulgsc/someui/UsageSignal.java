@@ -7,12 +7,12 @@ import android.app.usage.UsageStatsManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,26 +46,25 @@ final class UsageSignal {
 
     private UsageSignal() {}
 
-    static final String PREFS = "usage_signal";
-    private static final String CURSOR = "cursor";
-    private static final String SEQ = "seq";
+    /** Its read state, kept in ClockOutbox with the records it makes. */
+    private static final String CURSOR = "usage_cursor";
+    private static final String FRONT = "usage_front";
+    private static final String SEQ = "usage_seq";
+
+    /** UsageEvents.Event.DEVICE_SHUTDOWN and DEVICE_STARTUP (API 29). */
+    private static final int DEVICE_SHUTDOWN = 26;
+    private static final int DEVICE_STARTUP = 27;
 
     /** Use further apart than this is two stretches. Policy (C2256). */
     static final long GAP_MS = 15L * 60_000L;
     /** The most apps a stretch names. Policy (C2256); home holds 1 to 24. */
     static final int MAX_APPS = 24;
-    /** How far before the cursor a read looks, to know what was in front there. */
-    private static final long LOOKBACK_MS = 6L * 3_600_000L;
     /** The longest name home keeps, in UTF-16 units. */
     private static final int MAX_NAME = 64;
 
     /** How often the job reads with the app closed: Android keeps events only a few days. */
     private static final long JOB_EVERY_MS = 3L * 3_600_000L;
     static final int JOB_ID = 3703;
-
-    private static SharedPreferences prefs(Context context) {
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-    }
 
     /**
      * Reads the stretches closed since the last read and holds a record of
@@ -76,21 +75,26 @@ final class UsageSignal {
         if (!PermissionsPlugin.usageOn(context)) {
             unschedule(context);
             // Turned on again later, it reads from then: never the time it was off.
-            prefs(context).edit().remove(CURSOR).commit();
+            Map<String, String> forget = new HashMap<>();
+            forget.put(CURSOR, null);
+            forget.put(FRONT, null);
+            ClockOutbox.keepAll(context, new ArrayList<>(), forget);
             return 0;
         }
         schedule(context);
-        SharedPreferences prefs = prefs(context);
         long now = System.currentTimeMillis();
-        long cursor = prefs.getLong(CURSOR, -1L);
-        if (cursor < 0) {
+        String was = ClockOutbox.state(context, CURSOR);
+        if (was == null) {
             // First seen on: from now, nothing before.
-            prefs.edit().putLong(CURSOR, now).commit();
+            Map<String, String> start = new HashMap<>();
+            start.put(CURSOR, String.valueOf(now));
+            ClockOutbox.keepAll(context, new ArrayList<>(), start);
             return 0;
         }
+        long cursor = Long.parseLong(was);
         UsageStatsManager usage = context.getSystemService(UsageStatsManager.class);
         if (usage == null) return 0;
-        UsageEvents events = usage.queryEvents(cursor - LOOKBACK_MS, now);
+        UsageEvents events = usage.queryEvents(cursor, now);
         // Null before the phone's first unlock after a restart: read later.
         if (events == null) return 0;
         List<UsageStretches.Event> read = new ArrayList<>();
@@ -100,19 +104,26 @@ final class UsageSignal {
             int kind = kindOf(e.getEventType());
             if (kind != 0) read.add(new UsageStretches.Event(e.getTimeStamp(), kind, e.getPackageName()));
         }
-        UsageStretches.Read stretches = UsageStretches.read(read, cursor, now, GAP_MS, UsageSignal::dayStart, ignored(context));
-        long seq = prefs.getLong(SEQ, 0L);
-        int held = 0;
+        String front = ClockOutbox.state(context, FRONT);
+        UsageStretches.Read stretches = UsageStretches.read(read, cursor, front, now, GAP_MS, UsageSignal::dayStart, ignored(context));
+        String seqWas = ClockOutbox.state(context, SEQ);
+        long seq = seqWas == null ? 0L : Long.parseLong(seqWas);
+        List<JSONObject> records = new ArrayList<>();
         PackageManager packages = context.getPackageManager();
         for (UsageStretches.Stretch s : stretches.closed) {
             JSONObject record = recordOf(s, packages, seq, now);
             if (record == null) continue;
-            ClockOutbox.keep(context, record);
+            records.add(record);
             seq++;
-            held++;
         }
-        prefs.edit().putLong(CURSOR, stretches.cursor).putLong(SEQ, seq).commit();
-        return held;
+        Map<String, String> state = new HashMap<>();
+        // Never back: a clock set back would otherwise read a span twice.
+        state.put(CURSOR, String.valueOf(Math.max(cursor, stretches.cursor)));
+        state.put(FRONT, stretches.front);
+        state.put(SEQ, String.valueOf(seq));
+        // The records and where they were read to, in one commit (ClockOutbox.keepAll).
+        ClockOutbox.keepAll(context, records, state);
+        return records.size();
     }
 
     /** Android's event type as a stretch's, or 0 for one that says nothing of the front. */
@@ -122,6 +133,9 @@ final class UsageSignal {
         if (type == UsageEvents.Event.MOVE_TO_FOREGROUND) return UsageStretches.FRONT;
         if (type == UsageEvents.Event.MOVE_TO_BACKGROUND) return UsageStretches.BACK;
         if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE) return UsageStretches.SCREEN_OFF;
+        // The phone shutting down or starting up (API 29, inlined so older
+        // phones never send them): nothing was in front while it was off.
+        if (type == DEVICE_SHUTDOWN || type == DEVICE_STARTUP) return UsageStretches.SCREEN_OFF;
         return 0;
     }
 
@@ -152,7 +166,10 @@ final class UsageSignal {
             ApplicationInfo info = packages.getApplicationInfo(app, 0);
             String name = packages.getApplicationLabel(info).toString().trim();
             if (name.isEmpty()) return "Another app";
-            return name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name;
+            if (name.length() <= MAX_NAME) return name;
+            // Never half a character: a cut surrogate pair is no name home keeps.
+            int end = Character.isHighSurrogate(name.charAt(MAX_NAME - 1)) ? MAX_NAME - 1 : MAX_NAME;
+            return name.substring(0, end);
         } catch (PackageManager.NameNotFoundException unseen) {
             return "Another app";
         }
@@ -163,9 +180,7 @@ final class UsageSignal {
         // By name: two apps the launcher names alike count as one.
         Map<String, Long> byName = new LinkedHashMap<>();
         for (Map.Entry<String, Long> app : s.ms.entrySet()) {
-            String name = nameOf(packages, app.getKey());
-            Long had = byName.get(name);
-            byName.put(name, (had == null ? 0L : had) + app.getValue());
+            byName.merge(nameOf(packages, app.getKey()), app.getValue(), Long::sum);
         }
         return recordOf(s.from, s.until, byName, seq, nowMs);
     }

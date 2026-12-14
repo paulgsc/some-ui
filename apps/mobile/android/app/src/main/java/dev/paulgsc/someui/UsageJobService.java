@@ -23,7 +23,7 @@ public class UsageJobService extends JobService {
         new Thread(() -> {
             try {
                 UsageSignal.look(app);
-                ClockOutbox.sendHeld(app, true, endsAt);
+                ClockOutbox.sendHeld(app, !DeviceSignalsPlugin.inFront(), endsAt);
             } finally {
                 jobFinished(params, false);
             }

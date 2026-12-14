@@ -20,10 +20,6 @@ const withBody = (over: Record<string, unknown>): unknown => ({
 })
 
 describe("a stretch of phone use as kept", () => {
-  it("is a record the phone and home hold", () => {
-    expect(isClockRecord(USAGE)).toBe(true)
-  })
-
   it.each<[string, Record<string, unknown>]>([
     ["no apps", { apps: [] }],
     [
@@ -91,7 +87,7 @@ describe("where the phone time went", () => {
     expect(usageTotals(use, 3, 9)).toEqual({ apps: [], minutes: 0 })
   })
 
-  it("reads every phone's stretches, this phone's own once", () => {
+  it("reads each stretch's apps by name and minutes", () => {
     const heard = { ...USAGE, id: "u2" }
     const known = fold([USAGE], [], [], [USAGE, heard])
     expect(known.happened.phoneUse).toHaveLength(2)

@@ -38,7 +38,7 @@ public class UsageStretchesTest {
     }
 
     private static UsageStretches.Read read(List<UsageStretches.Event> events, long cursor, long now) {
-        return UsageStretches.read(events, cursor, now, GAP, DAYS, NONE);
+        return UsageStretches.read(events, cursor, null, now, GAP, DAYS, NONE);
     }
 
     @Test
@@ -88,18 +88,41 @@ public class UsageStretchesTest {
         assertEquals(0, first.closed.size());
         events.add(front(at(9, 0), "x"));
         events.add(off(at(9, 5)));
-        UsageStretches.Read second = read(events, first.cursor, at(10, 0));
+        UsageStretches.Read second = UsageStretches.read(events, first.cursor, first.front, at(10, 0), GAP, DAYS, NONE);
         assertEquals(2, second.closed.size());
-        UsageStretches.Read third = read(events, second.cursor, at(11, 0));
+        UsageStretches.Read third = UsageStretches.read(events, second.cursor, second.front, at(11, 0), GAP, DAYS, NONE);
         assertEquals(0, third.closed.size());
     }
 
     @Test
-    public void anAppInFrontBeforeTheCursorCountsOnlyFromIt() {
+    public void theAppInFrontAtTheCursorCountsFromIt() {
         List<UsageStretches.Event> events = Arrays.asList(front(at(8, 0), "yt"), off(at(9, 0)));
-        UsageStretches.Read r = read(events, at(8, 30), at(10, 0));
+        UsageStretches.Read r = UsageStretches.read(events, at(8, 30), "yt", at(10, 0), GAP, DAYS, NONE);
         assertEquals(30 * MIN, (long) r.closed.get(0).ms.get("yt"));
         assertEquals(at(8, 30), r.closed.get(0).from);
+    }
+
+    @Test
+    public void anAppInFrontAcrossMidnightKeepsItsTimeHoweverLongBefore() {
+        // In front from 17:00 to 01:00 the next day, read at 00:10 and again at 02:00.
+        List<UsageStretches.Event> events = Arrays.asList(front(at(17, 0), "yt"), back(11 * DAY + 60 * MIN, "yt"));
+        UsageStretches.Read first = UsageStretches.read(events, at(16, 0), null, 11 * DAY + 10 * MIN, GAP, DAYS, NONE);
+        assertEquals(1, first.closed.size());
+        assertEquals(11 * DAY, first.cursor);
+        assertEquals("yt", first.front);
+        UsageStretches.Read second = UsageStretches.read(events, first.cursor, first.front, 11 * DAY + 120 * MIN, GAP, DAYS, NONE);
+        assertEquals(1, second.closed.size());
+        assertEquals(60 * MIN, (long) second.closed.get(0).ms.get("yt"));
+    }
+
+    @Test
+    public void nothingIsInFrontWhileThePhoneIsOff() {
+        // A shutdown reads as the screen going off (UsageSignal.kindOf).
+        List<UsageStretches.Event> events = Arrays.asList(
+            front(at(8, 0), "yt"), off(at(8, 10)), front(at(9, 0), "home"), back(at(9, 1), "home")
+        );
+        UsageStretches.Read r = read(events, at(7, 0), at(10, 0));
+        assertEquals(10 * MIN, (long) r.closed.get(0).ms.get("yt"));
     }
 
     @Test
@@ -127,7 +150,7 @@ public class UsageStretchesTest {
         List<UsageStretches.Event> events = Arrays.asList(
             front(at(8, 0), "home"), front(at(8, 5), "yt"), off(at(8, 15))
         );
-        UsageStretches.Read r = UsageStretches.read(events, at(7, 0), at(10, 0), GAP, DAYS, launcher);
+        UsageStretches.Read r = UsageStretches.read(events, at(7, 0), null, at(10, 0), GAP, DAYS, launcher);
         assertEquals(1, r.closed.size());
         assertEquals(at(8, 5), r.closed.get(0).from);
         assertEquals(null, r.closed.get(0).ms.get("home"));

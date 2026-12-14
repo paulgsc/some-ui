@@ -12,11 +12,14 @@ import java.util.Map;
  * than `gapMs` and split at each local midnight, so a stretch is one day's.
  * Pure Java over plain values, so the JVM tests run it (UsageStretchesTest).
  *
- * A read looks back from before its `cursor`, to know what was in front
- * there, and makes only stretches from the cursor on: each closed one (its
+ * A read starts at its `cursor` with the app the read before found in front
+ * there (`front`), and makes the stretches from it on: each closed one (its
  * end `gapMs` or more ago, nothing of it still in front) once. The next
  * cursor is where the first stretch not yet closed starts, or now when
- * there is none, so a stretch is never made twice nor missed.
+ * there is none, and the next `front` the app in front at that instant, so
+ * a stretch is never made twice nor missed, however long an app stays in
+ * front. An app is in front by package: two activities of one app resumed
+ * at once (split screen) count as the app's until either leaves.
  */
 final class UsageStretches {
 
@@ -63,10 +66,13 @@ final class UsageStretches {
     static final class Read {
         final List<Stretch> closed;
         final long cursor;
+        /** The app in front at `cursor`, or null. */
+        final String front;
 
-        Read(List<Stretch> closed, long cursor) {
+        Read(List<Stretch> closed, long cursor, String front) {
             this.closed = closed;
             this.cursor = cursor;
+            this.front = front;
         }
     }
 
@@ -86,16 +92,17 @@ final class UsageStretches {
     }
 
     /**
-     * The stretches closed by `now` from `cursor` on, of `events` (in any
-     * order, from before the cursor too), leaving out the apps in `ignored`.
+     * The stretches closed by `now` from `cursor` on, with `front` in front
+     * there, of `events` (in any order; any before the cursor are passed
+     * over), leaving out the apps in `ignored`.
      */
-    static Read read(List<Event> events, long cursor, long now, long gapMs, Days days, java.util.Set<String> ignored) {
+    static Read read(List<Event> events, long cursor, String front, long now, long gapMs, Days days, java.util.Set<String> ignored) {
         List<Event> sorted = new ArrayList<>(events);
         Collections.sort(sorted, (a, b) -> Long.compare(a.at, b.at));
         List<Span> spans = new ArrayList<>();
-        String front = null;
-        long since = 0;
+        long since = cursor;
         for (Event e : sorted) {
+            if (e.at < cursor) continue;
             if (e.at > now) break;
             if (e.kind == FRONT) {
                 if (front != null && !front.equals(e.app)) spans.add(new Span(front, since, e.at, false));
@@ -159,12 +166,19 @@ final class UsageStretches {
             }
             i = j;
         }
-        return new Read(closed, next);
+        return new Read(closed, next, frontAt(spans, next));
+    }
+
+    /** The app in front at `at` by `spans`, ignored ones too, or null. */
+    private static String frontAt(List<Span> spans, long at) {
+        for (Span s : spans) {
+            if (s.from <= at && (at < s.until || s.open)) return s.app;
+        }
+        return null;
     }
 
     private static void add(Map<String, Long> ms, Span s) {
-        Long had = ms.get(s.app);
-        ms.put(s.app, (had == null ? 0L : had) + (s.until - s.from));
+        ms.merge(s.app, s.until - s.from, Long::sum);
     }
 
     /** The length of the local day that holds `ms` (23 or 25 hours when the clocks change). */

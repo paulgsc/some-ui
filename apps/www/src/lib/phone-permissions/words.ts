@@ -7,8 +7,8 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Note, Reading, SpecialId, SwitchableId } from "./model"
+import { isSpecial } from "./model"
 import type { PhonePermissionId } from "./table"
-import { PHONE_PERMISSIONS } from "./table"
 
 export type RowWords = {
   readonly name: string
@@ -51,7 +51,7 @@ export const ROW_WORDS: Readonly<Record<PhonePermissionId, RowWords>> = {
   },
   "after-restart": {
     name: "Starting after a restart",
-    for: "Putting a study reminder back after the phone restarts.",
+    for: "Putting a study reminder back after the phone restarts, and going on reading your phone use once you've turned Usage access on.",
   },
   "while-asleep": {
     name: "Waking briefly",
@@ -77,9 +77,6 @@ const DISCLOSURES: Readonly<Record<SpecialId, string>> = {
     "With usage access, this app reads which apps you had open on this phone and for how many minutes, also while the app is closed, so Clock can show where your time went. It never reads what you do inside them. What it reads is kept on this phone and on your home server, nowhere else. Continue to Android's list, find this app and turn it on.",
 }
 
-const isSpecialRow = (id: SwitchableId): boolean =>
-  PHONE_PERMISSIONS[id].kind === "special"
-
 const READING_WORDS: Readonly<Record<Reading, string>> = {
   on: "On",
   off: "Off",
@@ -93,7 +90,7 @@ export function noteWords(note: Note): string {
   const { name } = ROW_WORDS[note.id satisfies SwitchableId]
   switch (note.kind) {
     case "opened-screen": {
-      return isSpecialRow(note.id)
+      return isSpecial(note.id)
         ? `Android's ${name.toLowerCase()} list is open: find this app, turn it on there, then come back.`
         : `Android's settings for this app are open: turn ${name.toLowerCase()} on there, then come back.`
     }

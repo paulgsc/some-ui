@@ -174,7 +174,6 @@ public class PermissionsPlugin extends Plugin {
                 call.reject("No such screen", "NO_SCREEN", atThisApp);
                 return;
             }
-            // A phone whose settings won't open at one app: the whole list.
             try {
                 getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
             } catch (ActivityNotFoundException e) {

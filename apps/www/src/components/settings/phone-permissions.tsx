@@ -14,7 +14,7 @@ import type {
   PermissionsState,
   SwitchableId,
 } from "@/lib/phone-permissions/model"
-import { SPECIAL, SWITCHABLE } from "@/lib/phone-permissions/model"
+import { ASKED, SPECIAL } from "@/lib/phone-permissions/model"
 import type { PermissionsRuntime } from "@/lib/phone-permissions/runtime"
 import type { PhonePermissionId } from "@/lib/phone-permissions/table"
 import {
@@ -29,11 +29,6 @@ import {
   ROW_WORDS,
 } from "@/lib/phone-permissions/words"
 import { SettingsBlock } from "@/components/settings/settings-page"
-
-const SPECIALS: ReadonlySet<SwitchableId> = new Set(SPECIAL)
-const ASKED: ReadonlyArray<SwitchableId> = SWITCHABLE.filter(
-  (id) => !SPECIALS.has(id)
-)
 
 const INSTALLED: ReadonlyArray<PhonePermissionId> = PHONE_PERMISSION_IDS.filter(
   (id) => PHONE_PERMISSIONS[id].kind === "install"

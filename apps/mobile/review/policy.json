@@ -34,8 +34,8 @@
       "dataSafety": "None: it shows notices on the phone."
     },
     "android.permission.RECEIVE_BOOT_COMPLETED": {
-      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver).",
-      "dataSafety": "None: it puts a study reminder back on the phone after a restart."
+      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver), and phone use's read every few hours is kept across restarts (UsageJobService, a persisted job; C2260). The app's manifest declares it itself.",
+      "dataSafety": "None: it puts a study reminder back, and the phone-use read, after a restart."
     },
     "android.permission.WAKE_LOCK": {
       "reason": "@capacitor/local-notifications, to deliver a scheduled nudge while the phone sleeps.",

@@ -623,7 +623,7 @@ export const CLOCK_WORDS = {
     phoneNone:
       "Nothing yet: your phone time shows here once a phone with Usage access on has read some.",
     phoneTotal: (minutes: number): string => `${length(minutes)} in all`,
-    appMinutes: (minutes: number): string => length(minutes),
+    appMinutes: length,
     guesses: "How close the guesses were",
     guessesAbout:
       "Shows once Clock has learned from what you've said, guess by guess.",

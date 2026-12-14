@@ -42,6 +42,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- The home screens, which phone use leaves out: a launcher (One
+             UI Home among them) need not be launchable itself. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <!-- CarLinkPlugin and CarLinkReceiver (#3907, www lib/car-link): the
@@ -64,6 +70,12 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+
+    <!-- Starting after a restart: study reminders put back
+         (@capacitor/local-notifications declares it too), and phone use's
+         read every few hours kept across restarts (UsageJobService, a
+         persisted job, which Android refuses to schedule without it). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- androidx.biometric (a dependency of @capacitor-community/sqlite)
          declares these two, but the plugin reaches its biometric code only

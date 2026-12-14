@@ -151,8 +151,14 @@ public class DeviceSignalsPlugin extends Plugin {
     private void lookThenSend(PluginCall call) {
         Context context = getContext().getApplicationContext();
         new Thread(() -> {
-            AlarmSignal.look(context);
-            UsageSignal.look(context);
+            try {
+                AlarmSignal.look(context);
+                UsageSignal.look(context);
+            } catch (RuntimeException failed) {
+                // The page reports it; what is held stays for the next look.
+                call.reject("the phone couldn't read its signals", failed);
+                return;
+            }
             call.resolve(held(context));
             ClockOutbox.sendHeld(context, false, SystemClock.uptimeMillis() + SEND_BUDGET_MS);
         }, "signals-look").start();

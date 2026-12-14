@@ -12,7 +12,7 @@ import { dayOf } from "@/lib/clock/types"
 export const USAGE_DAYS = 7
 
 /** An app and its minutes in front. */
-export type AppTotal = { readonly name: string; readonly minutes: number }
+type AppTotal = PhoneUse["apps"][number]
 
 /**
  * Each app's minutes in front on days `from` to `until` (exclusive), the

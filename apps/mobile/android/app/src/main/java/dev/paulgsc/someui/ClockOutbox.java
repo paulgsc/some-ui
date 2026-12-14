@@ -14,7 +14,8 @@ import org.json.JSONObject;
 
 /**
  * Clock records the phone makes itself, from what it reads of the owner's
- * day (www's lib/device-signals; Clock epic #3703, C2254): held here until
+ * day (www's lib/device-signals; Clock epic #3703, C2254; the alarm,
+ * AlarmSignal, and phone use, UsageSignal): held here until
  * the page keeps each in its own list, and sent home straight away, so a
  * reading reaches home with the app closed. The page keeps each under the
  * same id, so its own send finds home holding it unchanged.
@@ -31,6 +32,8 @@ final class ClockOutbox {
     private static final String QUEUE = "queue";
     /** When a send with no page last reached home, by record kind. */
     private static final String SENT_CLOSED_AT = "sent_closed_at_";
+    /** A signal's own read state, by its key. */
+    private static final String STATE = "state_";
 
     /**
      * Each request's connect and read timeouts. Home is on the local
@@ -73,6 +76,33 @@ final class ClockOutbox {
             return;
         }
         save(prefs, queue);
+    }
+
+    /**
+     * Holds `records` and writes `state` (a signal's own read state, such as
+     * where it read to) in one commit, so a process killed between the two
+     * can never hold a record its state says is still to make, or the
+     * reverse. A null value removes its key.
+     */
+    static synchronized void keepAll(Context context, List<JSONObject> records, java.util.Map<String, String> state) {
+        SharedPreferences prefs = prefs(context);
+        JSONArray queue = queue(prefs);
+        try {
+            for (JSONObject record : records) queue.put(new JSONObject().put("record", record).put("home", false));
+        } catch (JSONException never) {
+            return;
+        }
+        SharedPreferences.Editor edit = prefs.edit().putString(QUEUE, queue.toString());
+        for (java.util.Map.Entry<String, String> e : state.entrySet()) {
+            if (e.getValue() == null) edit.remove(STATE + e.getKey());
+            else edit.putString(STATE + e.getKey(), e.getValue());
+        }
+        edit.commit();
+    }
+
+    /** A signal's own read state kept by `keepAll`, or null. */
+    static synchronized String state(Context context, String key) {
+        return prefs(context).getString(STATE + key, null);
     }
 
     /** Each held record, oldest first. */

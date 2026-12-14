@@ -121,7 +121,7 @@ export const PHONE_PERMISSIONS = {
   "after-restart": {
     kind: "install",
     android: "android.permission.RECEIVE_BOOT_COMPLETED",
-    declaredBy: { dependency: "@capacitor/local-notifications" },
+    declaredBy: "app",
   },
   "while-asleep": {
     kind: "install",

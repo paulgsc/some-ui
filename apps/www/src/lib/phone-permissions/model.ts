@@ -5,9 +5,8 @@
  *
  * - A reading carries the generation it was asked in, so a late answer never
  *   lands over a newer one (the app came back to the front twice).
- * - Turning one on asks Android. A special access, which Android never asks
- *   about, first says what it reads (`disclose`), and taking that opens its
- *   screen. Where there is no question, it opens Android's screen for it; where Android may not ask again, it offers that
+ * - Turning one on asks Android (a special access: `disclose`). Where there
+ *   is no question, it opens Android's screen for it; where Android may not ask again, it offers that
  *   screen, since no app can tell a no for good from a dismissed question.
  *   One at a time: a second tap while one is under way does nothing.
  */
@@ -135,7 +134,7 @@ const canTurnOn = (row: PhonePermission): boolean =>
 const isSwitchable = (id: PhonePermissionId): id is SwitchableId =>
   canTurnOn(PHONE_PERMISSIONS[id])
 
-const isSpecial = (id: PhonePermissionId): id is SpecialId =>
+export const isSpecial = (id: PhonePermissionId): id is SpecialId =>
   PHONE_PERMISSIONS[id].kind === "special"
 
 /** The rows turned on only in Android's screen, in the table's order. */
@@ -145,6 +144,11 @@ export const SPECIAL: ReadonlyArray<SpecialId> =
 /** The switchable rows, in the table's order. */
 export const SWITCHABLE: ReadonlyArray<SwitchableId> =
   PHONE_PERMISSION_IDS.filter(isSwitchable)
+
+/** The rows Android asks about, in the table's order. */
+export const ASKED: ReadonlyArray<SwitchableId> = SWITCHABLE.filter(
+  (id) => !isSpecial(id)
+)
 
 type SwitchableRow = Extract<PhonePermission, { kind: "prompt" | "special" }>
 
@@ -159,11 +163,8 @@ export function readKeyOf(id: SwitchableId): ReadKey {
 }
 
 /** Asking Android for a row it asks about. */
-function askEffect(id: SwitchableId): PermissionsEffect {
-  const row = rowOf(id)
-  return row.kind === "prompt"
-    ? { kind: "ask", id, ask: row.ask }
-    : { kind: "open", id, screen: row.screen }
+function askEffect(id: Exclude<SwitchableId, SpecialId>): PermissionsEffect {
+  return { kind: "ask", id, ask: PHONE_PERMISSIONS[id].ask }
 }
 
 const same = (state: PermissionsState): Stepped => ({ state, effects: [] })
