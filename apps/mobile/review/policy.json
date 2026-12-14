@@ -34,8 +34,8 @@
       "dataSafety": "None: it shows notices on the phone."
     },
     "android.permission.RECEIVE_BOOT_COMPLETED": {
-      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver).",
-      "dataSafety": "None: it puts a study reminder back on the phone after a restart."
+      "reason": "@capacitor/local-notifications re-schedules pending nudges after a reboot (LocalNotificationRestoreReceiver), and phone use's read every few hours is kept across restarts (UsageJobService, a persisted job; C2260). The app's manifest declares it itself.",
+      "dataSafety": "None: it puts a study reminder back, and the phone-use read, after a restart."
     },
     "android.permission.WAKE_LOCK": {
       "reason": "@capacitor/local-notifications, to deliver a scheduled nudge while the phone sleeps.",
@@ -52,6 +52,10 @@
     "android.permission.BLUETOOTH_CONNECT": {
       "reason": "Clock's car (Settings -> This phone -> My car's Bluetooth; www lib/car-link): the person chooses which of the phone's paired Bluetooth devices is their car's, and while it is connected Clock knows they are in their car (CarLinkPlugin, CarLinkReceiver). Asked for only when they tap to choose; nothing is asked and nothing heard with none chosen. No scan and no location.",
       "dataSafety": "App activity > App interactions, in \"dataSafetyForm\": the stretches the person was in their car (Clock's car, www lib/car-link), derived on the phone from their chosen device's connection and kept on the phone and on home, their own server. Not location: no GPS and no scan. The device's address stays on the phone."
+    },
+    "android.permission.PACKAGE_USAGE_STATS": {
+      "reason": "Clock's phone use (Settings -> Permissions -> Usage access; C2256): how many minutes each app was in front on this phone, and when, so Clock can show where the person's time went. A special access: turned on only by the person in Android's Usage access screen, after the app's prominent disclosure (www lib/phone-permissions/words.ts, DISCLOSURES). Read on the phone, also with the app closed; never what was done in an app.",
+      "dataSafety": "App activity > Installed apps, in \"dataSafetyForm\": the minutes each app was in front, by app name and stretch of use, kept on the phone and on home, the person's own server. Never content, never the apps' own data. Not on Play's Permissions Declaration Form list (answer 9888170, checked 2026-12-14); covered by the User Data policy's prominent disclosure and consent (answer 10144311), which the app shows before Android's screen opens."
     },
     "android.permission.BLUETOOTH": {
       "reason": "The same as BLUETOOTH_CONNECT on Android 11 and older (maxSdkVersion 30), where listing paired devices and hearing a connection need it. Install-time, no prompt.",
@@ -75,6 +79,11 @@
         "type": "App activity > App interactions",
         "what": "what the person does in the app, for example study and Practice sessions, typing rounds, Clock's records (the times the phone sensed the person in their car, and the alarms they set to wake on the phone they choose, among them), Read aloud's word sets and paces, Studio's time log, the app's own events",
         "deletion": "no in-app delete"
+      },
+      {
+        "type": "App activity > Installed apps",
+        "what": "once the person turns usage access on (C2256): the names of the apps they had in front on the phone and for how many minutes, by stretch of use, for Clock's phone use; never what was done in them. The owner confirms the type on ask #3910: the other that fits is 'App activity > Other actions'",
+        "deletion": "no in-app delete; turning usage access off in Android's settings stops it"
       },
       {
         "type": "App activity > Other user-generated content",

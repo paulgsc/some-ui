@@ -25,7 +25,10 @@ const answered = (body: unknown): Asked => {
   return { kind: "answered", answer }
 }
 
-const ALARM = ONE_OF_EACH.find((r) => r.kind === "alarm")
+/** The records of ONE_OF_EACH that are the phones' signals. */
+const SIGNALS = ONE_OF_EACH.filter(
+  (r) => r.kind === "alarm" || r.kind === "usage"
+)
 
 beforeEach(() => {
   vi.resetModules()
@@ -39,13 +42,13 @@ describe("Clock keeps the phones' signals home last gave", () => {
     home.next = answered({ records: ONE_OF_EACH })
     const alarms = await import("@/lib/clock/signals-home")
     await alarms.refreshHeardSignals()
-    expect(alarms.heardSignals()).toEqual([ALARM])
+    expect(alarms.heardSignals()).toEqual(SIGNALS)
     expect(home.asked).toHaveLength(1)
     const [from, until] = home.asked[0] ?? [0, 0]
     expect(until - from).toBe(9)
     vi.resetModules()
     const reopened = await import("@/lib/clock/signals-home")
-    expect(reopened.heardSignals()).toEqual([ALARM])
+    expect(reopened.heardSignals()).toEqual(SIGNALS)
   })
 
   it("replaces them with a newer answer, none included", async () => {

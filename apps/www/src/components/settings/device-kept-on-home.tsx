@@ -16,6 +16,7 @@
 import type { JSX, ReactNode } from "react"
 import { Button, Label, Notice, Switch } from "@some-ui/shared"
 
+import { dayAndTime } from "@/lib/format"
 import type { Pairing } from "@/lib/home-link"
 import { useHomeLink } from "@/lib/home-link"
 import { appEventsLane } from "@/lib/home-link/app-events"
@@ -39,7 +40,6 @@ import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useRefusals, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import {
   KEPT_ON_HOME,
-  lookedAt,
   REFUSED,
   refusedLine,
   SHEET,
@@ -101,7 +101,7 @@ function laneRow(
     line: unseen ? BOARD_WORDS.unseen(KEPT_ON_HOME.opens[id]) : view.line,
     more:
       last?.kind === "synced"
-        ? [BOARD_WORDS.lastWent(lookedAt(last.at)), ...more]
+        ? [BOARD_WORDS.lastWent(dayAndTime(last.at)), ...more]
         : more,
     mark: { kind: "lane", where: view.where, how: unseen ? null : view.how },
     page: PAGES[id],

@@ -11,11 +11,11 @@
  *   (`AlarmSignal.java`; `./signals-phone` keeps what it holds). Its day is
  *   the day it was read, so a week's read from home finds the reading that
  *   moved or cancelled an alarm whatever day that alarm was for.
- * - **The alarm of a day** is the newest reading naming an alarm that day
- *   that no reading taken before it rang said otherwise (`alarmOn`). So an
- *   alarm that rang stays that morning's plan, though the phone's next alarm
- *   has since moved on or none is set; one moved or cancelled before it rang
- *   is not.
+ * - **The alarm of a day** is the earliest alarm standing that day, on any
+ *   phone: one no later reading of its phone, taken before it rang, said
+ *   otherwise (`alarmOn`). So an alarm that rang stays that morning's plan,
+ *   though the phone's next alarm has since moved on or none is set; one
+ *   moved or cancelled before it rang is not.
  *
  * Every phone paired to home reads the same readings, so the alarm set on
  * the phone at home plans the day on the phone carried. Each reading names

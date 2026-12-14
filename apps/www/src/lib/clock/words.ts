@@ -617,6 +617,13 @@ export const CLOCK_WORDS = {
         : `${counted(done, "session")} · ${counted(planned, "hour")} planned`,
     skipped: (n: number): string => `${counted(n, "hour")} skipped`,
     none: "Nothing yet: weeks show here once Clock has kept a day's plan.",
+    phone: "Where your phone time went",
+    phoneAbout:
+      "The last 7 days on the phones that read it: the minutes each app was open, never what you did in it. A phone reads it once you turn on Usage access in Settings › Permissions.",
+    phoneNone:
+      "Nothing yet: your phone time shows here once a phone with Usage access on has read some.",
+    phoneTotal: (minutes: number): string => `${length(minutes)} in all`,
+    appMinutes: length,
     guesses: "How close the guesses were",
     guessesAbout:
       "Shows once Clock has learned from what you've said, guess by guess.",

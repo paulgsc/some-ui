@@ -1,7 +1,8 @@
 /**
  * The signal records home holds from every phone (`./signals`), so the alarm
  * set on the phone at home plans the day on the phone carried: asked of home
- * each time a Clock screen opens or the day turns (`refreshHeardSignals`),
+ * each time a Clock screen opens, the day turns or the time zone changes
+ * (`refreshHeardSignals`),
  * about the last week through tomorrow, and the last answer kept on the phone, so
  * a day planned away from home still knows its alarm. They are home's copies
  * of records the phones keep, so a newer answer replaces the one before. An

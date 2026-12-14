@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.Log;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -23,15 +24,16 @@ import org.json.JSONException;
  * no network (www's lib/device-signals; Clock epic #3703, C2253, C2254): the
  * signals Clock reads that are neither a place (CarLinkPlugin, home's
  * answers) nor asked of anyone else. Each is a member here and in
- * ClockOutbox, never a plugin of its own; today the next alarm.
+ * ClockOutbox, never a plugin of its own: the next alarm, and phone use.
  *
  * - alarmSignal: whether this phone's alarm plans the owner's wake (off
  *   until they turn it on in Settings), and when a send with the app closed
  *   last reached home (epoch ms, 0 before one).
  * - turnAlarm({ on }): turns it on or off (AlarmSignal.turn); on reads it
  *   at once.
- * - look: reads every signal that is on now (the alarm: AlarmSignal.look),
- *   resolves with what is held, and sends that home (ClockOutbox.sendHeld).
+ * - look: reads every signal that is on now (the alarm: AlarmSignal.look;
+ *   phone use, while usage access is on: UsageSignal.look), resolves with
+ *   what is held, and sends that home (ClockOutbox.sendHeld).
  * - held / drained({ ids }): the records the phone made, for the page to
  *   keep, and letting go of those it kept.
  * - "changed": fired while the app runs and the alarm is on, when the next
@@ -42,6 +44,9 @@ import org.json.JSONException;
  */
 @CapacitorPlugin(name = "DeviceSignals")
 public class DeviceSignalsPlugin extends Plugin {
+
+    /** The tag `adb logcat -s SomeUI` reads, as www's reportFailure writes. */
+    private static final String LOG_TAG = "SomeUI";
 
     /** A look's send waits at most this long for home. */
     private static final long SEND_BUDGET_MS = 12_000L;
@@ -150,13 +155,7 @@ public class DeviceSignalsPlugin extends Plugin {
     private void lookThenSend(PluginCall call) {
         Context context = getContext().getApplicationContext();
         new Thread(() -> {
-            try {
-                AlarmSignal.look(context);
-            } catch (RuntimeException failed) {
-                // The page reports it; what is held stays for the next look.
-                call.reject("the phone couldn't read its signals", failed);
-                return;
-            }
+            lookEach(context);
             call.resolve(held(context));
             try {
                 ClockOutbox.sendHeld(context, false, SystemClock.uptimeMillis() + SEND_BUDGET_MS);
@@ -164,6 +163,20 @@ public class DeviceSignalsPlugin extends Plugin {
                 // Ignored: what is held is the page's to keep and send, as without a pairing.
             }
         }, "signals-look").start();
+    }
+
+    /** Reads each signal on its own, so one that fails never keeps the others, or what is held, from the page. */
+    static void lookEach(Context context) {
+        try {
+            AlarmSignal.look(context);
+        } catch (RuntimeException failed) {
+            Log.w(LOG_TAG, "the alarm couldn't be read", failed);
+        }
+        try {
+            UsageSignal.look(context);
+        } catch (RuntimeException failed) {
+            Log.w(LOG_TAG, "phone use couldn't be read", failed);
+        }
     }
 
     private static JSObject held(Context context) {

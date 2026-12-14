@@ -28,7 +28,7 @@ describe("Settings › Permissions' runtime", () => {
       read: vi.fn(() =>
         Promise.resolve({
           kind: "ok",
-          value: { readings: ["off", "on", "off"], phone: "Galaxy S21" },
+          value: { readings: ["off", "on", "off", "on"], phone: "Galaxy S21" },
         } as const)
       ),
       ask: vi.fn(),
@@ -42,6 +42,7 @@ describe("Settings › Permissions' runtime", () => {
       microphone: "off",
       notifications: "on",
       nearby: "off",
+      usage: "on",
     })
     expect(runtime.snapshot().phone).toBe("Galaxy S21")
     show()
