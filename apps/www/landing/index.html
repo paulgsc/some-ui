@@ -242,11 +242,11 @@
         object-fit: contain;
         background: var(--stage);
       }
-      .feature .pic--missing {
+      :is(.feature, .portfolio-story) .pic--missing {
         aspect-ratio: auto;
         min-height: 3.5rem;
       }
-      .feature .pic--missing .title-card {
+      :is(.feature, .portfolio-story) .pic--missing .title-card {
         position: static;
         color: var(--muted);
         font-size: 0.95rem;
@@ -1571,7 +1571,8 @@
         }
       }
       @media (width < 64rem), (height < 38rem) {
-        main:has(.portfolio-stories) > :is([data-legacy-work], .show) {
+        main:has(.portfolio-stories[data-complete-walk])
+          > :is([data-legacy-work], .show) {
           display: none;
         }
         .portfolio-story:has(.story-cube) {

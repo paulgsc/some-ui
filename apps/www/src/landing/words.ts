@@ -146,7 +146,7 @@ export const LANDING_WORDS: LandingWords = {
     resume: "Resume rotation",
     stories: "Apps I built for everyday life",
     storyIntro:
-      "I use them to practice job interviews, study Korean, and make videos. Pick a story to see one in action.",
+      "I built an Android app for things I do every week: practice for interviews, study Korean, keep up with Rust, make videos, look for work, and keep track of my day.",
     previousBeat: "Previous step",
     nextBeat: "Next step",
     watchRecording: "Watch recording",

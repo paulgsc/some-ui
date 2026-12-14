@@ -357,7 +357,7 @@ jobs:
     needs: [apk, dashboards]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # An absent or changed walk keeps the previous complete artifact usable.
+    # Missing beats leave gaps. If no artifact ships, Pages can use an earlier one.
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -365,14 +365,15 @@ jobs:
         with:
           build: none
           resume-assets: "false"
-      # The dashboards job may fail on its own (continue-on-error) and leave
-      # no walk: its stories are then skipped, and the APK's still ship.
+      # Either walk artifact can be missing; export any valid story beats
+      # from the artifact that is present.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: walks-dashboards-${{ github.run_id }}
           path: walks
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
         with:
           name: walks-${{ github.run_id }}
           path: walks

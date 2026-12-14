@@ -219,19 +219,20 @@ shows its 404 page.
 
 ### Scenario accordion
 
-When the Pages build has the recorded frames for a scenario, Work opens that
-scenario as one row. The right-hand stage shows its beats in order. The border
+Work introduces the app and opens each scenario as one row, whether or not the
+build has its captures. The right-hand stage shows its beats in order. The border
 measures the entire row, the portfolio pause preserves the current beat, and
 Previous/Next lets a reader step through without rotation. At narrow widths or
-without script all beats read in order as a regular article. The evidence for
-these five scenarios is a set of stills, not a self-contained video player.
+without script the written beats read in order as a regular article. Where the
+portfolio is enhanced, it can also play an available recording as the last beat.
 
 `stories.ts` names the editorial beats and their exact walk labels.
 The APK and dashboard stops are from their own sample fixtures; the failed
 essay is not an explanation of the Grafana trace. Snips Capture exports the
-matching real frames as `site-assets-stories-<sha>`; the existing Pages asset
+matching real frames as `site-assets-stories-<sha>`, logging and skipping unmatched
+or missing stills without renumbering. The existing Pages asset
 fetch picks up the newest successful capture from main. Raw captures are not
-checked in. A missing frame withholds that whole story, and with no complete
-stories Work falls back to its existing artifacts. To locally stage a verified
+checked in. A missing frame displays a note in that step instead of an image.
+An unavailable recording is noted and does not add a replay step. To locally stage a verified
 capture, run `tsx scripts/portfolio-story-assets.ts <walks> <site-media>` from
 `apps/www` before building Pages.
