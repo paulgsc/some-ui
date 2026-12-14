@@ -203,6 +203,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # The app's own JVM tests (apps/mobile/android/app/src/test): the plain
+      # Java of the phone's native code, NA2's HomeRoutesTest among them. Not
+      # report-only: a failing one fails the build.
+      - name: Unit tests (JVM)
+        working-directory: apps/mobile/android
+        env:
+          SOME_UI_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SOME_UI_VERSION_CODE: ${{ github.run_number }}
+          SOME_UI_VERSION_NAME: 0.1.${{ github.run_number }}+${{ github.sha }}
+        run: ./gradlew :app:testReleaseUnitTest --no-daemon
+
       # Android Lint over the release variant. Report-only: the review
       # summarizes it, and gates on it once apps/mobile/review/policy.json
       # sets lint.gate.

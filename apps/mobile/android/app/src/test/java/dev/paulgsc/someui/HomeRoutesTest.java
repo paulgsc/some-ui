@@ -2,9 +2,11 @@ package dev.paulgsc.someui;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -23,7 +25,7 @@ import org.junit.Test;
  */
 public class HomeRoutesTest {
 
-    private static final class Fake extends HttpURLConnection {
+    private static class Fake extends HttpURLConnection {
         final ByteArrayOutputStream written = new ByteArrayOutputStream();
 
         Fake() throws Exception {
@@ -31,7 +33,7 @@ public class HomeRoutesTest {
         }
 
         @Override
-        public void connect() {
+        public void connect() throws IOException {
             connected = true;
         }
 
@@ -77,11 +79,18 @@ public class HomeRoutesTest {
     }
 
     @Test
-    public void aRequestWithNoBodyWritesNothing() throws Exception {
-        Fake connection = new Fake();
+    public void aBodyOnAConnectionThatNeverOpensIsNotConnected() throws Exception {
+        Fake connection = new Fake() {
+            @Override
+            public void connect() throws IOException {
+                throw new IOException("no route to home");
+            }
+        };
         HomeRoutes.Request request = new HomeRoutes.Request();
-        HomeRoutes.Answer answer = HomeRoutes.exchange(connection, request, 10_000L);
-        assertEquals(200, answer.status);
+        request.method = "PUT";
+        request.body = "{}".getBytes(StandardCharsets.UTF_8);
+        // Nothing reached home: the route may ask the next network (NA2).
+        assertThrows(HomeRoutes.NotConnected.class, () -> HomeRoutes.exchange(connection, request, 10_000L));
         assertEquals(0, connection.written.size());
     }
 }

@@ -25,7 +25,9 @@
  *   S26 (Wi-Fi the default) and as the S21 Ultra (its traffic on mobile data
  *   while home answers only on Wi-Fi), each as the app was and with the fix;
  *   and apps/mobile's HomeRoutesTest, for a second try's body: it is set up
- *   before the connection opens, which HttpURLConnection requires.
+ *   before the connection opens, which HttpURLConnection requires. That
+ *   test runs in mobile-apk.yml's build on main, after merge: nothing on a
+ *   pull request builds the app's Java (CLAUDE.md's footgun).
  * - Tolerance: a per-app setting that keeps the app off Wi-Fi (One UI's
  *   "Mobile data only apps" and "Allowed networks for apps") is reported,
  *   not repaired: no network the app may not use can be asked. Every

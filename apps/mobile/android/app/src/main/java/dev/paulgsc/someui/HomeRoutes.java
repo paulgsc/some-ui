@@ -204,6 +204,7 @@ final class HomeRoutes {
             for (Map.Entry<String, String> header : request.headers.entrySet()) {
                 connection.setRequestProperty(header.getKey(), header.getValue());
             }
+            // A body goes with a PUT or a POST only: on a GET, output would make it a POST.
             if (request.body != null) {
                 connection.setDoOutput(true);
                 connection.setFixedLengthStreamingMode(request.body.length);
