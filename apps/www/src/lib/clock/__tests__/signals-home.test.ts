@@ -34,27 +34,27 @@ beforeEach(() => {
   home.asked = []
 })
 
-describe("Clock keeps the alarm readings home last gave", () => {
-  it("keeps only the alarms of home's answer, about yesterday to tomorrow, for the next time Clock opens", async () => {
+describe("Clock keeps the phones' signals home last gave", () => {
+  it("keeps only the signals of home's answer, about yesterday to tomorrow, for the next time Clock opens", async () => {
     home.next = answered({ records: ONE_OF_EACH })
-    const alarms = await import("@/lib/clock/alarm-home")
-    await alarms.refreshHeardAlarms()
-    expect(alarms.heardAlarms()).toEqual([ALARM])
+    const alarms = await import("@/lib/clock/signals-home")
+    await alarms.refreshHeardSignals()
+    expect(alarms.heardSignals()).toEqual([ALARM])
     expect(home.asked).toHaveLength(1)
     const [from, until] = home.asked[0] ?? [0, 0]
     expect(until - from).toBe(3)
     vi.resetModules()
-    const reopened = await import("@/lib/clock/alarm-home")
-    expect(reopened.heardAlarms()).toEqual([ALARM])
+    const reopened = await import("@/lib/clock/signals-home")
+    expect(reopened.heardSignals()).toEqual([ALARM])
   })
 
   it("replaces them with a newer answer, none included", async () => {
     home.next = answered({ records: ONE_OF_EACH })
-    const alarms = await import("@/lib/clock/alarm-home")
-    await alarms.refreshHeardAlarms()
+    const alarms = await import("@/lib/clock/signals-home")
+    await alarms.refreshHeardSignals()
     home.next = answered({ records: [] })
-    await alarms.refreshHeardAlarms()
-    expect(alarms.heardAlarms()).toEqual([])
+    await alarms.refreshHeardSignals()
+    expect(alarms.heardSignals()).toEqual([])
   })
 
   it.each<[string, Asked]>([
@@ -68,10 +68,10 @@ describe("Clock keeps the alarm readings home last gave", () => {
     ],
   ])("leaves the last ones when home is %s", async (_, asked) => {
     home.next = answered({ records: ONE_OF_EACH })
-    const alarms = await import("@/lib/clock/alarm-home")
-    await alarms.refreshHeardAlarms()
+    const alarms = await import("@/lib/clock/signals-home")
+    await alarms.refreshHeardSignals()
     home.next = asked
-    await alarms.refreshHeardAlarms()
-    expect(alarms.heardAlarms()).toEqual([ALARM])
+    await alarms.refreshHeardSignals()
+    expect(alarms.heardSignals()).toEqual([ALARM])
   })
 })

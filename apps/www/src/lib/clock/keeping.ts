@@ -11,7 +11,6 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import { heardAlarms } from "@/lib/clock/alarm-home"
 import type { Answer, Planned } from "@/lib/clock/correct"
 import {
   outcomeOf,
@@ -42,6 +41,7 @@ import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
+import { heardSignals } from "@/lib/clock/signals-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
 import type {
@@ -80,7 +80,7 @@ export function keepAnswer(
 ): Kept {
   const stamp = stampNow()
   const records = clockRecords()
-  const known = fold(records, seasonGames(), [], heardAlarms())
+  const known = fold(records, seasonGames(), [], heardSignals())
   const world = {
     facts: known.facts,
     happened: known.happened,

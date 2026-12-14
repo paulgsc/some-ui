@@ -3,7 +3,7 @@
  * no network (Clock epic #3703, C2254): today, the next alarm its clock will
  * ring, while the owner has turned it on for this phone. The phone makes
  * each record itself, holds it for the page and sends it home, also with the
- * app closed; the page keeps what it holds (`lib/clock/alarm-phone`). The
+ * app closed; the page keeps what it holds (`lib/clock/signals-phone`). The
  * app's `DeviceSignals` plugin answers; every call goes through
  * `callForeign` (F1). A build without the plugin answers `unavailable`.
  *
@@ -77,20 +77,21 @@ export const turnAlarm = (
 ): Promise<ForeignOutcome<ReadonlyArray<unknown>>> =>
   ask(async (m) => (await m.turnAlarm(on)).records)
 
-/** Reads the alarm now (only while on) and resolves what the phone holds; it then sends that home itself. */
-export const lookAlarm = (): Promise<ForeignOutcome<ReadonlyArray<unknown>>> =>
-  ask(async (m) => (await m.lookAlarm()).records)
+/** Reads every signal now (each only while on) and resolves what the phone holds; it then sends that home itself. */
+export const lookSignals = (): Promise<
+  ForeignOutcome<ReadonlyArray<unknown>>
+> => ask(async (m) => (await m.look()).records)
 
 /** Tells the phone the records with these ids are kept. */
 export const drainSignals = (
   ids: ReadonlyArray<string>
 ): Promise<ForeignOutcome<void>> => ask((m) => m.drained([...ids]))
 
-/** Calls `listener` whenever the next alarm changes while the app runs and it is on; returns what stops it. */
-export function watchNextAlarm(listener: () => void): () => void {
+/** Calls `listener` whenever a signal that is on changes while the app runs (the next alarm); returns what stops it. */
+export function watchSignals(listener: () => void): () => void {
   let stopped = false
   const handle = ask((m) =>
-    m.onAlarm(() => {
+    m.onChanged(() => {
       if (!stopped) listener()
     })
   )

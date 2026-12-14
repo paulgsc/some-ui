@@ -9,11 +9,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
 import { useMinuteClock } from "@/lib/clock"
-import {
-  heardAlarms,
-  refreshHeardAlarms,
-  subscribeHeardAlarms,
-} from "@/lib/clock/alarm-home"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import type { ClockPolicy } from "@/lib/clock/policy"
@@ -24,6 +19,11 @@ import {
   seasonGames,
   subscribeSeason,
 } from "@/lib/clock/season-home"
+import {
+  heardSignals,
+  refreshHeardSignals,
+  subscribeHeardSignals,
+} from "@/lib/clock/signals-home"
 import {
   recordedPractice,
   refreshRecorded,
@@ -46,7 +46,7 @@ export function useClockKnown(): {
   const records = useSyncExternalStore(subscribeClockRecords, clockRecords)
   const games = useSyncExternalStore(subscribeSeason, seasonGames)
   const recorded = useSyncExternalStore(subscribeRecorded, recordedPractice)
-  const alarms = useSyncExternalStore(subscribeHeardAlarms, heardAlarms)
+  const alarms = useSyncExternalStore(subscribeHeardSignals, heardSignals)
   const known = useMemo(
     () => fold(records, games, recorded, alarms),
     [records, games, recorded, alarms]
@@ -59,7 +59,7 @@ export function useClockKnown(): {
   useEffect(() => {
     void refreshSeason()
     void refreshRecorded()
-    void refreshHeardAlarms()
+    void refreshHeardSignals()
   }, [today, zone])
   return { now, known, records, policy }
 }

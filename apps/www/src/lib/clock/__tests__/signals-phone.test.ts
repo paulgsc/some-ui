@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * The wake alarm's runtime (`alarm-phone`) over a fake phone (C2254): it
- * keeps each record the phone holds under the phone's id, lets the phone
- * drop only those it kept, and never drops one it won't keep.
+ * What the phone makes, kept by the page (`signals-phone`, and the wake
+ * alarm switch's `alarm-phone`) over a fake phone (C2254): each record the
+ * phone holds is kept under the phone's id, the phone drops only those kept,
+ * and one Clock won't keep is never dropped.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -34,7 +35,7 @@ const idOf = (r: unknown): string | null =>
     : null
 
 vi.mock("@/lib/device-signals", () => ({
-  lookAlarm: (): Ok<Array<unknown>> => ok([...phone.held]),
+  lookSignals: (): Ok<Array<unknown>> => ok([...phone.held]),
   turnAlarm: (on: boolean): Ok<Array<unknown>> => {
     phone.turned.push(on)
     return ok([...phone.held])
@@ -46,7 +47,7 @@ vi.mock("@/lib/device-signals", () => ({
     phone.held = phone.held.filter((r) => !ids.includes(idOf(r) ?? ""))
     return ok(undefined)
   },
-  watchNextAlarm: () => (): void => undefined,
+  watchSignals: () => (): void => undefined,
 }))
 
 const reported: Array<unknown> = vi.hoisted(() => [])
@@ -73,9 +74,9 @@ beforeEach(() => {
 describe("the phone's wake alarm, kept by the page", () => {
   it("keeps what the phone holds at the page's start, then lets the phone drop it", async () => {
     phone.held = [ALARM]
-    const runtime = await import("@/lib/clock/alarm-phone")
+    const runtime = await import("@/lib/clock/signals-phone")
     const records = await import("@/lib/clock/records")
-    const stop = runtime.startReadingAlarm()
+    const stop = runtime.startReadingSignals()
     await flush()
     expect(records.clockRecords()).toEqual([ALARM])
     expect(phone.drained).toEqual([["al1"]])
@@ -86,13 +87,13 @@ describe("the phone's wake alarm, kept by the page", () => {
   it("keeps one already kept as it is, and lets it go", async () => {
     const records = await import("@/lib/clock/records")
     if (ALARM !== undefined) records.keepClockRecord(ALARM)
-    const runtime = await import("@/lib/clock/alarm-phone")
+    const runtime = await import("@/lib/clock/signals-phone")
     expect(runtime.keepHeld([ALARM])).toEqual(["al1"])
     expect(records.clockRecords()).toHaveLength(1)
   })
 
   it("leaves on the phone, and reports, a record it won't keep", async () => {
-    const runtime = await import("@/lib/clock/alarm-phone")
+    const runtime = await import("@/lib/clock/signals-phone")
     const taken = { ...ALARM, body: { recordedAt: 1, seq: 9 } }
     const records = await import("@/lib/clock/records")
     if (ALARM !== undefined) records.keepClockRecord(ALARM)

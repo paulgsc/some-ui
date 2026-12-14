@@ -185,13 +185,13 @@ export function fold(
   records: ReadonlyArray<ClockRecord>,
   games: ReadonlyArray<Game> = [],
   recorded: ReadonlyArray<Recorded> = [],
-  /** Alarm readings home holds from every phone (`./alarm-home`); this phone's own come back among them. */
-  heardAlarms: ReadonlyArray<ClockRecord> = []
+  /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
+  heardSignals: ReadonlyArray<ClockRecord> = []
 ): Known {
   const own = new Set(records.map((r) => r.id))
   const alarms = alarmReadings([
     ...records,
-    ...heardAlarms.filter((r) => !own.has(r.id)),
+    ...heardSignals.filter((r) => !own.has(r.id)),
   ])
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)

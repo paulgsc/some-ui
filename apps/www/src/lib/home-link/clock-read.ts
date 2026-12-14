@@ -1,8 +1,8 @@
 /**
  * Clock's records as home holds them (paulgsc/server `handlers::clock`,
  * `GET /clock/records?from=&until=`): every phone's paired to the account,
- * about the days `from` to `until` (exclusive). Clock reads the alarm
- * readings from them (`lib/clock/alarm-home`), so the alarm set on one phone
+ * about the days `from` to `until` (exclusive). Clock reads the phones'
+ * signals from them (`lib/clock/signals-home`), so the alarm set on one phone
  * plans the day on another. Nothing of the phone's is sent.
  */
 import type { Day } from "@/lib/clock/types"

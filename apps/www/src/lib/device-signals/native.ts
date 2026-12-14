@@ -20,11 +20,11 @@ export type NativeHeld = { records: Array<unknown> }
 type DeviceSignalsPlugin = {
   alarmSignal: () => Promise<NativeAlarmSignal>
   turnAlarm: (options: { on: boolean }) => Promise<NativeHeld>
-  lookAlarm: () => Promise<NativeHeld>
+  look: () => Promise<NativeHeld>
   held: () => Promise<NativeHeld>
   drained: (options: { ids: Array<string> }) => Promise<void>
   addListener: (
-    event: "alarm",
+    event: "changed",
     listener: () => void
   ) => Promise<PluginListenerHandle>
 }
@@ -39,8 +39,8 @@ export function turnAlarm(on: boolean): Promise<NativeHeld> {
   return DeviceSignals.turnAlarm({ on })
 }
 
-export function lookAlarm(): Promise<NativeHeld> {
-  return DeviceSignals.lookAlarm()
+export function look(): Promise<NativeHeld> {
+  return DeviceSignals.look()
 }
 
 export function held(): Promise<NativeHeld> {
@@ -51,7 +51,7 @@ export function drained(ids: Array<string>): Promise<void> {
   return DeviceSignals.drained({ ids })
 }
 
-/** The next alarm changed while the app runs and the alarm is on. */
-export function onAlarm(listener: () => void): Promise<PluginListenerHandle> {
-  return DeviceSignals.addListener("alarm", listener)
+/** A signal that is on changed while the app runs (the next alarm). */
+export function onChanged(listener: () => void): Promise<PluginListenerHandle> {
+  return DeviceSignals.addListener("changed", listener)
 }

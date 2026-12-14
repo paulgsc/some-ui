@@ -7,13 +7,13 @@
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
-import { heardAlarms } from "@/lib/clock/alarm-home"
 import { planRecord, planToKeep } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import { replan } from "@/lib/clock/plan-version"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
+import { heardSignals } from "@/lib/clock/signals-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
 import type { Day, Facts, Minute, PlanVersion } from "@/lib/clock/types"
@@ -42,7 +42,7 @@ export function keepTodaysPlan(): void {
     policy,
     stamp,
     seasonGames(),
-    heardAlarms()
+    heardSignals()
   )
   if (plan === null) return
   const kept = keepClockRecord(plan)

@@ -86,10 +86,10 @@ export function planToKeep(
   policy: ClockPolicy,
   stamp: Stamp,
   games: ReadonlyArray<Game> = [],
-  heardAlarms: ReadonlyArray<ClockRecord> = []
+  heardSignals: ReadonlyArray<ClockRecord> = []
 ): ClockRecord | null {
   const day = dayOf(stamp.now)
-  const known = fold(records, games, [], heardAlarms)
+  const known = fold(records, games, [], heardSignals)
   if (known.planOn(day) !== null) return null
   return planRecord(freeze(day, known.facts, policy, stamp.now), policy, stamp)
 }

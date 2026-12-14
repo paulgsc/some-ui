@@ -30,11 +30,11 @@ import org.json.JSONException;
  *   last reached home (epoch ms, 0 before one).
  * - turnAlarm({ on }): turns it on or off (AlarmSignal.turn); on reads it
  *   at once.
- * - lookAlarm: reads it now, and sends home what is held (AlarmSignal.look,
- *   ClockOutbox.sendHeld). No permission.
+ * - look: reads every signal that is on now (the alarm: AlarmSignal.look),
+ *   resolves with what is held, and sends that home (ClockOutbox.sendHeld).
  * - held / drained({ ids }): the records the phone made, for the page to
  *   keep, and letting go of those it kept.
- * - "alarm": fired while the app runs and the alarm is on, when the next
+ * - "changed": fired while the app runs and the alarm is on, when the next
  *   alarm changes. Registered at runtime, the one way the AlarmManager
  *   reference documents for ACTION_NEXT_ALARM_CLOCK_CHANGED, and
  *   unregistered when the plugin goes; with the app closed,
@@ -53,7 +53,7 @@ public class DeviceSignalsPlugin extends Plugin {
         alarmChanged = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (AlarmSignal.isOn(context)) notifyListeners("alarm", new JSObject());
+                if (AlarmSignal.isOn(context)) notifyListeners("changed", new JSObject());
             }
         };
         IntentFilter filter = new IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
@@ -102,7 +102,7 @@ public class DeviceSignalsPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void lookAlarm(PluginCall call) {
+    public void look(PluginCall call) {
         lookThenSend(call);
     }
 
@@ -129,7 +129,7 @@ public class DeviceSignalsPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Reads the alarm, resolves with what is held, then sends it home off the call. */
+    /** Reads every signal, resolves with what is held, then sends it home off the call. */
     private void lookThenSend(PluginCall call) {
         Context context = getContext().getApplicationContext();
         new Thread(() -> {
