@@ -36,7 +36,7 @@ const DESK =
 /** Bounds no Settings page shows, each with why. */
 const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/clock/record.ts#MAX_APPS":
-    "A bound on one stretch of phone use, as home holds it (C2256): the phone names the 24 apps it used most in a stretch and leaves the rest of that stretch's apps out, not a bound on how many stretches are kept.",
+    "A bound on one stretch of phone use (C2256): a stretch naming more than 24 apps doesn't read, as home holds none, and the phone names at most the 24 it used most (UsageSignal.MAX_APPS). Not a bound on how many stretches are kept.",
   "apps/www/src/lib/clock/usage.ts#USAGE_DAYS": TIME,
   "apps/www/src/lib/clock/modes.ts#RING_MAX":
     "How many modes a ring of Clock's dial holds: the shape of the tree in code, not a bound on what is kept.",
