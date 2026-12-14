@@ -1,0 +1,20 @@
+{
+  "id": "C2257",
+  "made": "2026-12-14",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageSignal.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageStretches.java"
+  ],
+  "chose": "Phone use merges into one stretch across gaps of at most 15 minutes (UsageSignal.GAP_MS), as policy: shorter gaps split a sitting with the phone into many records; longer ones join separate sittings. Moves with the story (CLAUDE.md, 'Policy limits move with the story').",
+  "options": [
+    "5 minutes",
+    "15 minutes (taken)",
+    "30 minutes"
+  ],
+  "gray": "How many records a day of phone use makes, and what a stretch means on Over time.",
+  "undo": "Change UsageSignal.GAP_MS and record a call that moves this one.",
+  "refs": [
+    "#3703"
+  ]
+}

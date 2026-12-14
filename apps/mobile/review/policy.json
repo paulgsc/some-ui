@@ -82,7 +82,7 @@
       },
       {
         "type": "App activity > Installed apps",
-        "what": "once the person turns usage access on (C2256): the names of the apps they had in front on the phone and for how many minutes, by stretch of use, for Clock's phone use; never what was done in them",
+        "what": "once the person turns usage access on (C2256): the names of the apps they had in front on the phone and for how many minutes, by stretch of use, for Clock's phone use; never what was done in them. The owner confirms the type on ask #3910: the other that fits is 'App activity > Other actions'",
         "deletion": "no in-app delete; turning usage access off in Android's settings stops it"
       },
       {

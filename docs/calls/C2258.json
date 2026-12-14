@@ -1,0 +1,18 @@
+{
+  "id": "C2258",
+  "made": "2026-12-14",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageSignal.java"
+  ],
+  "chose": "A phone reads its use from when usage access is first seen on, with nothing from before it (no backfill of the few days Android keeps); turned off, it forgets where it read to, so turned on again it reads from then, never the time it was off.",
+  "options": [
+    "no backfill (taken)",
+    "backfill the days Android still keeps"
+  ],
+  "gray": "What the owner's consent covers: the time from turning usage access on.",
+  "undo": "Start the first read's cursor that many days back.",
+  "refs": [
+    "#3703"
+  ]
+}
