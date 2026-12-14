@@ -12,9 +12,12 @@ export const DEVICE_SIGNALS_WORDS = {
   off: "Clock doesn’t use this phone’s alarm.",
   turnOn: "Use this phone’s alarm",
   turnOff: "Stop using it",
-  /** When the phone last got an alarm to home without the app open. */
-  sentClosed: (when: string): string =>
-    `Last reached home with the app closed: ${when}.`,
+  /** When the phone last got an alarm to home without the app open, epoch ms. */
+  sentClosed: (at: number): string =>
+    `Last reached home with the app closed: ${new Date(at).toLocaleString(
+      undefined,
+      { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }
+    )}.`,
   neverClosed: "Hasn’t reached home with the app closed yet.",
   missing: "This phone can’t say when its next alarm is.",
   late: "The phone didn’t answer. Try again.",

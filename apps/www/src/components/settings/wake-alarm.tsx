@@ -19,7 +19,6 @@ import {
   wakeAlarmSwitch,
 } from "@/lib/clock/alarm-phone"
 import { DEVICE_SIGNALS_WORDS as W } from "@/lib/device-signals/words"
-import { lookedAt } from "@/lib/home-link/words"
 import { SettingsBlock } from "@/components/settings/settings-page"
 
 export const WakeAlarm = (): JSX.Element => {
@@ -39,7 +38,7 @@ export const WakeAlarm = (): JSX.Element => {
             <p className="text-muted-foreground text-sm">
               {at.sentClosedAt === null
                 ? W.neverClosed
-                : W.sentClosed(lookedAt(at.sentClosedAt))}
+                : W.sentClosed(at.sentClosedAt)}
             </p>
           ) : null}
           <Button

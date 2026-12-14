@@ -239,6 +239,11 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (CLK8): Clock, which asks home for the followed teams' seasons each
   // time a day opens. It sends nothing of the phone's.
   "lib/clock/season-home.ts",
+  // LA8 (Clock epic #3703, C2253): Clock, which asks home for the records
+  // every phone made from what it read of the owner's day, the last week
+  // through tomorrow, each time a day opens. It sends nothing of the
+  // phone's but the days.
+  "lib/clock/signals-home.ts",
   // LA8 (CLK15): Clock, which asks home for the owner's `left`s of the
   // affordances it counts, a window at a time, each time a day opens. It
   // sends nothing of the phone's but the window and the affordances.
@@ -302,6 +307,8 @@ const KEEPERS = new Set([
   "lib/home-link/game-moments.ts",
   // CLK8: Clock's read of the followed teams' seasons.
   "lib/home-link/game-schedule.ts",
+  // C2253: Clock's read of every phone's signals (the alarm).
+  "lib/home-link/clock-read.ts",
   // CLK15: Clock's read of the sittings home recorded.
   "lib/home-link/app-event-lefts.ts",
   // CLK9: Clock's read of the rows home read from a day said.
@@ -332,6 +339,10 @@ const MOMENTS_SENDS = [['"GET"', "gameMomentsPath(gameId)"]]
 /** CLK8: the followed teams' seasons, and the one request it may send. */
 const SCHEDULE_READ = "lib/home-link/game-schedule.ts"
 const SCHEDULE_SENDS = [['"GET"', '"/games/schedule"']]
+
+/** C2253: every phone's signals, and the one request it may send. */
+const SIGNALS_READ = "lib/home-link/clock-read.ts"
+const SIGNALS_SENDS = [['"GET"', "`/clock/records?${query}`"]]
 
 /** CLK15: the owner's `left`s, and the one request it may send. */
 const LEFTS_READ = "lib/home-link/app-event-lefts.ts"
@@ -1147,6 +1158,18 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual(["lib/clock/season-home.ts"])
+  })
+
+  it("sends nothing for every phone's signals but one GET of Clock's records, and only Clock asks it (C2253)", () => {
+    expect(sendCalls(SIGNALS_READ, read(SIGNALS_READ))).toEqual(SIGNALS_SENDS)
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/clock-read"|from "@\/lib\/home-link\/clock-read"/.test(
+          read(f)
+        )
+      )
+    expect(readers).toEqual(["lib/clock/signals-home.ts"])
   })
 
   it("sends nothing for the sittings but one GET of the lefts, and only Clock asks it (CLK15)", () => {
