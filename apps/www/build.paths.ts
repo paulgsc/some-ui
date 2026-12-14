@@ -290,11 +290,12 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/signals.ts",
         "apps/www/src/lib/clock/signals-home.ts",
         "apps/www/src/lib/clock/signals-phone.ts",
+        "apps/www/src/lib/clock/usage.ts",
         "apps/www/src/lib/device-signals/**",
         "apps/www/src/components/settings/wake-alarm.tsx",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "the phone's own signals (C2253): the wake alarm it reads through DeviceSignalsPlugin, kept on the phone and sent home, and every phone's signals read back from home to plan Clock's day. Only the Android app holds the plugin and plans Clock",
+      why: "the phone's own signals (C2253): the wake alarm and the time spent in each app, read through DeviceSignalsPlugin, kept on the phone and sent home, also with the app closed (C2254) while Settings' switch is on (C2255), and every phone's signals read back from home to plan Clock's day. Only the Android app holds the plugin and plans Clock",
     },
     {
       modules: ["apps/www/src/lib/home-web/index.ts"],

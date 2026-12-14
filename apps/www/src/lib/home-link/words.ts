@@ -299,7 +299,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
       ? REFUSED.unknownKind
       : REFUSED.kinds[refusal.note.of]
   const at = Date.parse(refusal.note?.at ?? "")
-  const when = Number.isNaN(at) ? "" : ` recorded ${lookedAt(at)}`
+  const when = Number.isNaN(at) ? "" : ` recorded ${dayAndTime(at)}`
   const why =
     refusal.because === undefined
       ? REFUSED.unknownBecause
@@ -764,13 +764,10 @@ export const ROUTINE_LOOK = {
   notYet: "Korean looks the next time its list opens on this phone.",
 } as const
 
-/** A moment a look was made: its day and time. */
-export const lookedAt = dayAndTime
-
 /** What Settings says of the last look, or that none was made yet. */
 export function lastLook(
   last: LastRead | null,
-  when: (t: number) => string = lookedAt
+  when: (t: number) => string = dayAndTime
 ): string {
   return last === null
     ? ROUTINE_LOOK.notYet

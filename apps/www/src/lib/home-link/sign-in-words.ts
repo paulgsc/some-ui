@@ -12,10 +12,11 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answer"
+import { dayAndTime } from "@/lib/format"
 
 import { hostOf } from "./address"
 import type { HomeLinkState, PairFailure, UnpairedNote } from "./model"
-import { BLOCKED_LINE, lookedAt } from "./words"
+import { BLOCKED_LINE } from "./words"
 
 /** Which of the mark's looks the phone is in. */
 export type SignedIn =
@@ -117,7 +118,7 @@ export function signInView(
   state: HomeLinkState,
   when: { day: (t: number) => string; moment: (t: number) => string } = {
     day: pairedOn,
-    moment: lookedAt,
+    moment: dayAndTime,
   }
 ): SignInView {
   const { link } = state
