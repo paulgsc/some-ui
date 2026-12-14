@@ -284,6 +284,19 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "Clock's car (#3907): the CarLink plugin's port, the choice of the car's Bluetooth in Settings › This phone, and its words. Only the Android app holds the plugin and the phone's Bluetooth",
     },
     {
+      modules: [
+        "apps/www/src/lib/clock/alarm.ts",
+        "apps/www/src/lib/clock/alarm-phone.ts",
+        "apps/www/src/lib/clock/signals.ts",
+        "apps/www/src/lib/clock/signals-home.ts",
+        "apps/www/src/lib/clock/signals-phone.ts",
+        "apps/www/src/lib/device-signals/**",
+        "apps/www/src/components/settings/wake-alarm.tsx",
+      ],
+      profiles: [MOBILE_PROFILE],
+      why: "the phone's own signals (C2253): the wake alarm it reads through DeviceSignalsPlugin, kept on the phone and sent home, and every phone's signals read back from home to plan Clock's day. Only the Android app holds the plugin and plans Clock",
+    },
+    {
       modules: ["apps/www/src/lib/home-web/index.ts"],
       profiles: [MOBILE_PROFILE],
       why: "the home network's web pages the phone opens in its browser rather than carrying (the résumé builder, the teams home follows live): only the Android app links out to them; the web builds are those pages",
