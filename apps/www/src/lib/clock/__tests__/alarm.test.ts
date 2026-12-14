@@ -13,16 +13,24 @@ import { dayOf } from "@/lib/clock/types"
 import { at, facts } from "./world"
 
 let n = 0
-/** A reading of `next` taken at `when`, as the phone makes it (`AlarmSignal.java`). */
-function read(next: Minute | null, when: Minute): ClockRecord {
+/**
+ * A reading of `next` (null: none set, "off": turned off) taken at `when`
+ * on `phone`, as the phone makes it (`AlarmSignal.java`).
+ */
+function read(
+  next: Minute | null | "off",
+  when: Minute,
+  phone = "s21"
+): ClockRecord {
   n += 1
   return {
     id: `a${String(n)}`,
     kind: "alarm",
-    day: dayOf(next ?? when),
+    day: dayOf(when),
     recordedAt: new Date(when * 60_000).toISOString(),
     body: {
-      ...(next === null ? {} : { next }),
+      ...(next === null ? {} : next === "off" ? { off: true } : { next }),
+      phone,
       recordedAt: when,
       seq: n,
     },
@@ -30,12 +38,19 @@ function read(next: Minute | null, when: Minute): ClockRecord {
 }
 
 describe("an alarm reading as kept", () => {
-  it("is a record the phone and home hold, with no next when none is set", () => {
-    const set = read(at(1, 6, 30), at(0, 22))
-    const none = read(null, at(0, 23))
-    expect(isClockRecord(set)).toBe(true)
-    expect(isClockRecord(none)).toBe(true)
-    expect("next" in none.body).toBe(false)
+  it("is a record the phone and home hold with none set, or turned off", () => {
+    expect(isClockRecord(read(null, at(0, 23)))).toBe(true)
+    expect(isClockRecord(read("off", at(0, 23)))).toBe(true)
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ["off as anything but true", { off: false }],
+    ["off with an alarm", { off: true }],
+    ["no phone", { phone: undefined }],
+    ["a phone id past 64 units", { phone: "p".repeat(65) }],
+  ])("is refused with %s", (_, over) => {
+    const r = read(at(1, 6), at(0, 22))
+    expect(isClockRecord({ ...r, body: { ...r.body, ...over } })).toBe(false)
   })
 
   it("is refused with an alarm already rung when it was read", () => {
@@ -71,6 +86,31 @@ describe("the alarm of a day", () => {
     const rs = alarmReadings([
       read(at(1, 6), at(0, 21)),
       read(at(1, 7), at(0, 22)),
+    ])
+    expect(alarmOn(rs, 1)).toBe(at(1, 7))
+  })
+
+  it("is none once the phone's alarm was turned off before it rang", () => {
+    const rs = alarmReadings([
+      read(at(1, 6), at(0, 21)),
+      read("off", at(0, 22)),
+    ])
+    expect(alarmOn(rs, 1)).toBeNull()
+  })
+
+  it("is never overruled by another phone with no alarm set", () => {
+    const rs = alarmReadings([
+      read(at(1, 6), at(0, 21), "s21"),
+      read(null, at(0, 22), "s26"),
+      read("off", at(0, 23), "s26"),
+    ])
+    expect(alarmOn(rs, 1)).toBe(at(1, 6))
+  })
+
+  it("is the one read last when two phones each set one", () => {
+    const rs = alarmReadings([
+      read(at(1, 6), at(0, 21), "s21"),
+      read(at(1, 7), at(0, 22), "s26"),
     ])
     expect(alarmOn(rs, 1)).toBe(at(1, 7))
   })

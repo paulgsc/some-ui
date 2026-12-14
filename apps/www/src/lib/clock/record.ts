@@ -120,9 +120,15 @@ type AnswerBody = {
     }
 )
 
-/** A reading of the phone's next alarm: `next` absent when none is set. */
+/**
+ * A reading of a phone's next alarm: `next` absent when none is set, and
+ * `off`, never with `next`, when the owner turned the phone's alarm off in
+ * Settings. `phone` is the reading phone's own random id.
+ */
 type AlarmBody = {
   readonly next?: Minute
+  readonly off?: true
+  readonly phone: string
   readonly recordedAt: Minute
   readonly seq: number
 }
@@ -157,11 +163,7 @@ type Bodies = {
   readonly tune: Tune
   readonly step: StepBody
   readonly answer: AnswerBody
-  /**
-   * The next alarm a phone's clock will ring, as the phone read it, or with
-   * no `next` that none is set (`./alarm`): when the owner plans to wake.
-   * Kept only when the reading changes. The newest holds.
-   */
+  /** A phone's next alarm as it read it: when the owner plans to wake (`./alarm`). */
   readonly alarm: AlarmBody
 }
 
@@ -335,6 +337,8 @@ const BODY: {
   alarm: (v) =>
     int(v.recordedAt) &&
     int(v.seq) &&
+    word(v.phone) &&
+    (v.off === undefined || (v.off === true && v.next === undefined)) &&
     // An alarm still to ring when it was read, as home holds it.
     (v.next === undefined || (int(v.next) && v.next >= v.recordedAt)),
   answer: (v) =>

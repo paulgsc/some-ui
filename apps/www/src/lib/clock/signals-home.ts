@@ -2,63 +2,43 @@
  * The signal records home holds from every phone (`./signals`), so the alarm
  * set on the phone at home plans the day on the phone carried: asked of home
  * each time a Clock screen opens or the day turns (`refreshHeardSignals`),
- * about yesterday through tomorrow, and the last answer kept on the phone, so
+ * about the last week through tomorrow, and the last answer kept on the phone, so
  * a day planned away from home still knows its alarm. They are home's copies
  * of records the phones keep, so a newer answer replaces the one before. An
  * answer home doesn't give (not paired, away, busy, a refusal) or one that
  * doesn't read leaves the last one, and of two asks in flight only the later
  * one's answer can replace it.
  */
-import {
-  canonicalJson,
-  createListeners,
-  isRecord,
-  jsonOf,
-  localStorageOrNull,
-  onJson,
-  openKept,
-  salvageList,
-  writeKept,
-} from "@some-ui/core-utils"
+import { isRecord, onJson, salvageList } from "@some-ui/core-utils"
 
 import type { SignalRecord } from "@/lib/clock/signals"
 import { isSignalRecord } from "@/lib/clock/signals"
 import { minuteOf } from "@/lib/clock/time"
 import { dayOf } from "@/lib/clock/types"
 import { askClockRecords } from "@/lib/home-link/clock-read"
+import { keptAnswer } from "@/lib/home-link/kept-answer"
 
-const CLOCK_SIGNALS_KEY = "some-ui:clock-signals-heard"
+/** How many days back a read reaches: a reading's day is the day it was read, so a week finds one that moved or cancelled an alarm set up to a week ahead. */
+const HEARD_BACK = 7
 
-const read = onJson(salvageList(isSignalRecord))
-const listeners = createListeners()
-let kept: ReadonlyArray<SignalRecord> | null = null
-let asking = 0
+const signals = keptAnswer<ReadonlyArray<SignalRecord>>({
+  key: "some-ui:clock-signals-heard",
+  read: onJson(salvageList(isSignalRecord)),
+  empty: [],
+  ask: () => {
+    const today = dayOf(minuteOf(new Date()))
+    return askClockRecords(today - HEARD_BACK, today + 2)
+  },
+  parse: (body) =>
+    isRecord(body) && Array.isArray(body.records)
+      ? body.records.filter(isSignalRecord)
+      : null,
+})
 
 /** The signal records home last gave, oldest first as home ordered them. */
-export function heardSignals(): ReadonlyArray<SignalRecord> {
-  kept ??= openKept(localStorageOrNull(), CLOCK_SIGNALS_KEY, read, []).value
-  return kept
-}
+export const heardSignals = signals.value
 
-export const subscribeHeardSignals = listeners.add
+export const subscribeHeardSignals = signals.subscribe
 
-/** The signal records in home's answer, or null when it isn't one. */
-function signalsOf(body: unknown): ReadonlyArray<SignalRecord> | null {
-  if (!isRecord(body) || !Array.isArray(body.records)) return null
-  return body.records.filter(isSignalRecord)
-}
-
-/** Asks home for yesterday's through tomorrow's signal records and keeps what it says. */
-export async function refreshHeardSignals(): Promise<void> {
-  const mine = ++asking
-  const today = dayOf(minuteOf(new Date()))
-  const asked = await askClockRecords(today - 1, today + 2)
-  if (mine !== asking) return
-  if (asked.kind !== "answered" || asked.answer.status !== 200) return
-  const signals = signalsOf(jsonOf(asked.answer.body))
-  if (signals === null) return
-  if (canonicalJson(signals) === canonicalJson(heardSignals())) return
-  writeKept(localStorageOrNull(), CLOCK_SIGNALS_KEY, signals, read)
-  kept = signals
-  listeners.notify()
-}
+/** Asks home for the last week's through tomorrow's signal records and keeps what it says (`keptAnswer`). */
+export const refreshHeardSignals = signals.refresh

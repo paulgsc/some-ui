@@ -1,7 +1,3 @@
-import { fold } from "@/lib/clock/fold"
-import { clockDay } from "@/lib/clock/nudge"
-import { clockRecords } from "@/lib/clock/records"
-import { seasonGames } from "@/lib/clock/season-home"
 /**
  * The next nudge to hand the OS, on the phone (CLK10): `nextNudge` over the
  * reminder's input, with Clock's day when the owner uses Clock (any record
@@ -9,6 +5,10 @@ import { seasonGames } from "@/lib/clock/season-home"
  * Its day counts what home recorded as Clock's screens do (`recordedPractice`),
  * so a practice already done there is not asked for again.
  */
+import { fold } from "@/lib/clock/fold"
+import { clockDay } from "@/lib/clock/nudge"
+import { clockRecords } from "@/lib/clock/records"
+import { seasonGames } from "@/lib/clock/season-home"
 import { heardSignals } from "@/lib/clock/signals-home"
 import { recordedPractice } from "@/lib/clock/sittings-home"
 import { minuteOf } from "@/lib/clock/time"
