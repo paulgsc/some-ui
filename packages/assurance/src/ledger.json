@@ -5248,13 +5248,13 @@
     {
       "store": "phone:clock-records",
       "class": "record",
-      "growth": "Per thing told to Clock, per plan it makes and per change of the phone's next alarm it reads (CLK2, some-ui#3705), about forty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads and per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:clock-signals-heard",
       "class": "cache",
-      "growth": "bounded: the records every phone made from what it read of the owner's day (lib/clock/signals: alarm readings), about yesterday through tomorrow (GET /clock/records), a few records of under 200 bytes each; each answer replaces the one before.",
+      "growth": "bounded: the records every phone made from what it read of the owner's day (lib/clock/signals: alarm readings and stretches of phone use), about the last week through tomorrow (GET /clock/records), a few hundred records of under 1 KB each at most; each answer replaces the one before.",
       "horizon": "replaced by the next answer home gives",
       "family": "what-is-kept"
     },
@@ -6013,7 +6013,7 @@
     {
       "store": "server:clock_record",
       "class": "record",
-      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan, a phone's next alarm; paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
+      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan, a phone's next alarm, a stretch of phone use by app; paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
       "horizon": "kept for good: the record is the owner's (CLAUDE.md, \"Never lose the record\"); it goes only with the account",
       "family": "what-is-kept"
     },
@@ -6550,6 +6550,62 @@
           "says": "Settings › This phone › My wake alarm says when the phone last got an alarm to home with the app closed; a look, a turn or a let-go that fails is written to the phone's failure log.",
           "status": "live",
           "ref": "some-ui:apps/www/src/components/settings/wake-alarm.tsx"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "phone-use",
+      "name": "The phones tell Clock where their time went",
+      "why": "Once the owner turns on usage access on a phone, it reads which apps were in front and for how long, never what was done in them (#3703, C2256): each closed stretch of use becomes a usage record, held and sent home by the phone itself, also with the app closed, every few hours; the page keeps each under the same id; every phone reads every phone's back from home, and Over time sums the week by app.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "reader",
+          "name": "The usage read: Android's events into stretches (UsageStretches), each a record held in the outbox, and the job that reads and sends every few hours. Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageSignal.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageStretches.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/UsageJobService.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/ClockOutbox.java"
+          ]
+        },
+        {
+          "id": "keeping",
+          "name": "The page keeps each record the phone holds and lets the phone drop only those. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/clock/signals.ts",
+            "some-ui:apps/www/src/lib/clock/signals-phone.ts"
+          ]
+        },
+        {
+          "id": "reading-back",
+          "name": "Each phone reads every phone's stretches from home, and Over time sums the week by app. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/clock/signals-home.ts",
+            "some-ui:apps/www/src/lib/clock/usage.ts"
+          ]
+        },
+        {
+          "id": "android-usage",
+          "name": "Android's UsageStatsManager: the events, kept only a few days, and JobScheduler, which runs the read when it chooses. Android's.",
+          "owner": "foreign",
+          "on": "phone",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "Settings › Permissions says whether usage access is on; a look or a let-go that fails is written to the phone's failure log.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/lib/phone-permissions"
         }
       ],
       "checks": []

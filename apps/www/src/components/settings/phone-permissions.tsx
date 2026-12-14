@@ -14,7 +14,7 @@ import type {
   PermissionsState,
   SwitchableId,
 } from "@/lib/phone-permissions/model"
-import { SWITCHABLE } from "@/lib/phone-permissions/model"
+import { SPECIAL, SWITCHABLE } from "@/lib/phone-permissions/model"
 import type { PermissionsRuntime } from "@/lib/phone-permissions/runtime"
 import type { PhonePermissionId } from "@/lib/phone-permissions/table"
 import {
@@ -29,6 +29,11 @@ import {
   ROW_WORDS,
 } from "@/lib/phone-permissions/words"
 import { SettingsBlock } from "@/components/settings/settings-page"
+
+const SPECIALS: ReadonlySet<SwitchableId> = new Set(SPECIAL)
+const ASKED: ReadonlyArray<SwitchableId> = SWITCHABLE.filter(
+  (id) => !SPECIALS.has(id)
+)
 
 const INSTALLED: ReadonlyArray<PhonePermissionId> = PHONE_PERMISSION_IDS.filter(
   (id) => PHONE_PERMISSIONS[id].kind === "install"
@@ -78,14 +83,17 @@ const Asks = ({
   )
 }
 
-/** A note's one button: Android's settings when offered, else OK. */
+/** A note's one button: Android's settings when offered or disclosed, else OK. */
 const noticeAction = (
   note: Note,
   dispatch: PermissionsRuntime["dispatch"]
 ): { label: string; onClick: () => void } =>
-  note.kind === "offer-screen"
+  note.kind === "offer-screen" || note.kind === "disclose"
     ? {
-        label: PERMISSIONS_WORDS.openSettings,
+        label:
+          note.kind === "disclose"
+            ? PERMISSIONS_WORDS.continue
+            : PERMISSIONS_WORDS.openSettings,
         onClick: () => dispatch({ type: "open-screen", id: note.id }),
       }
     : {
@@ -113,7 +121,17 @@ export const PhonePermissions = (): JSX.Element => {
             : PERMISSIONS_WORDS.asksLead}
         </p>
         <ul className="space-y-4">
-          {SWITCHABLE.map((id) => (
+          {ASKED.map((id) => (
+            <Asks key={id} id={id} state={state} onTurnOn={turnOn} />
+          ))}
+        </ul>
+      </SettingsBlock>
+      <SettingsBlock title={PERMISSIONS_WORDS.turnedOnInSettings}>
+        <p className="text-muted-foreground text-sm">
+          {PERMISSIONS_WORDS.turnedOnInSettingsLead}
+        </p>
+        <ul className="space-y-4">
+          {SPECIAL.map((id) => (
             <Asks key={id} id={id} state={state} onTurnOn={turnOn} />
           ))}
         </ul>
@@ -143,7 +161,7 @@ export const PhonePermissions = (): JSX.Element => {
           tone={state.note.kind === "failed" ? "warning" : "neutral"}
           action={noticeAction(state.note, runtime.dispatch)}
           onDismiss={
-            state.note.kind === "offer-screen"
+            state.note.kind === "offer-screen" || state.note.kind === "disclose"
               ? (): void => runtime.dispatch({ type: "dismiss" })
               : undefined
           }

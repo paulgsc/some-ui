@@ -45,6 +45,7 @@ const NOTHING: Happened = {
   dropped: [],
   sensed: { car: [], home: [] },
   marks: [],
+  phoneUse: [],
 }
 
 export function world(

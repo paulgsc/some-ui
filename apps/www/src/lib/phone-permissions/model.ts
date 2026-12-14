@@ -5,8 +5,9 @@
  *
  * - A reading carries the generation it was asked in, so a late answer never
  *   lands over a newer one (the app came back to the front twice).
- * - Turning one on asks Android. Where there is no question, it opens
- *   Android's screen for it; where Android may not ask again, it offers that
+ * - Turning one on asks Android. A special access, which Android never asks
+ *   about, first says what it reads (`disclose`), and taking that opens its
+ *   screen. Where there is no question, it opens Android's screen for it; where Android may not ask again, it offers that
  *   screen, since no app can tell a no for good from a dismissed question.
  *   One at a time: a second tap while one is under way does nothing.
  */
@@ -17,6 +18,7 @@ import type {
   PhonePermission,
   PhonePermissionId,
   PhoneScreen,
+  PhoneSpecial,
 } from "./table"
 import { PHONE_PERMISSION_IDS, PHONE_PERMISSIONS } from "./table"
 
@@ -25,13 +27,24 @@ export type Reading = "on" | "off" | "unknown"
 
 /** A row the person can turn on: it has a reading. */
 export type SwitchableId = {
+  [K in PhonePermissionId]: (typeof PHONE_PERMISSIONS)[K]["kind"] extends
+    | "prompt"
+    | "special"
+    ? K
+    : never
+}[PhonePermissionId]
+
+/** A row turned on only in Android's own screen. */
+export type SpecialId = {
   [
     K in PhonePermissionId
-  ]: (typeof PHONE_PERMISSIONS)[K]["kind"] extends "prompt" ? K : never
+  ]: (typeof PHONE_PERMISSIONS)[K]["kind"] extends "special" ? K : never
 }[PhonePermissionId]
 
 /** What the native port reads, by what it reads it with. */
-export type ReadKey = { readonly by: "ask"; readonly ask: PhoneAsk }
+export type ReadKey =
+  | { readonly by: "ask"; readonly ask: PhoneAsk }
+  | { readonly by: "special"; readonly special: PhoneSpecial }
 
 /**
  * Android's answer to an ask: `denied` when it would ask again; `blocked`
@@ -46,6 +59,12 @@ export type Note =
   | { readonly kind: "opened-screen"; readonly id: SwitchableId }
   /** Android may not ask again: its screen is offered, never opened unasked. */
   | { readonly kind: "offer-screen"; readonly id: SwitchableId }
+  /**
+   * A special access says what it reads and where it is kept before its
+   * screen opens (Play's prominent disclosure, C2256); taking the offer
+   * opens it.
+   */
+  | { readonly kind: "disclose"; readonly id: SpecialId }
   /** The person said no to Android's question. */
   | { readonly kind: "declined"; readonly id: SwitchableId }
   /** Asking, or opening the screen, didn't work. */
@@ -110,22 +129,41 @@ export const INITIAL: PermissionsState = {
 }
 
 // A parameter, so the row is read as the family, not as today's rows.
-const canTurnOn = (row: PhonePermission): boolean => row.kind === "prompt"
+const canTurnOn = (row: PhonePermission): boolean =>
+  row.kind === "prompt" || row.kind === "special"
 
 const isSwitchable = (id: PhonePermissionId): id is SwitchableId =>
   canTurnOn(PHONE_PERMISSIONS[id])
+
+const isSpecial = (id: PhonePermissionId): id is SpecialId =>
+  PHONE_PERMISSIONS[id].kind === "special"
+
+/** The rows turned on only in Android's screen, in the table's order. */
+export const SPECIAL: ReadonlyArray<SpecialId> =
+  PHONE_PERMISSION_IDS.filter(isSpecial)
 
 /** The switchable rows, in the table's order. */
 export const SWITCHABLE: ReadonlyArray<SwitchableId> =
   PHONE_PERMISSION_IDS.filter(isSwitchable)
 
-type SwitchableRow = Extract<PhonePermission, { kind: "prompt" }>
+type SwitchableRow = Extract<PhonePermission, { kind: "prompt" | "special" }>
 
 const rowOf = (id: SwitchableId): SwitchableRow => PHONE_PERMISSIONS[id]
 
 /** How the native port reads a row. */
 export function readKeyOf(id: SwitchableId): ReadKey {
-  return { by: "ask", ask: rowOf(id).ask }
+  const row = rowOf(id)
+  return row.kind === "prompt"
+    ? { by: "ask", ask: row.ask }
+    : { by: "special", special: row.special }
+}
+
+/** Asking Android for a row it asks about. */
+function askEffect(id: SwitchableId): PermissionsEffect {
+  const row = rowOf(id)
+  return row.kind === "prompt"
+    ? { kind: "ask", id, ask: row.ask }
+    : { kind: "open", id, screen: row.screen }
 }
 
 const same = (state: PermissionsState): Stepped => ({ state, effects: [] })
@@ -189,9 +227,11 @@ export function step(
       if (state.busy !== null || state.phase === "unavailable") {
         return same(state)
       }
+      if (isSpecial(event.id))
+        return same({ ...state, note: { kind: "disclose", id: event.id } })
       return {
         state: { ...state, busy: event.id, note: null },
-        effects: [{ kind: "ask", id: event.id, ask: rowOf(event.id).ask }],
+        effects: [askEffect(event.id)],
       }
     }
     case "asked": {

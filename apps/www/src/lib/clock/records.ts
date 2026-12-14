@@ -69,7 +69,8 @@ function freeText(record: ClockRecord): ReadonlyArray<string> {
     case "plan":
     case "tune":
     case "answer":
-    case "alarm": {
+    case "alarm":
+    case "usage": {
       return []
     }
     default: {

@@ -12,6 +12,7 @@ import { firstPlanDay, weekStarts, weekTally } from "@/lib/clock/over-time"
 import type { WeekTally } from "@/lib/clock/over-time"
 import { dateOf } from "@/lib/clock/time"
 import { dayOf } from "@/lib/clock/types"
+import { USAGE_DAYS, usageTotals } from "@/lib/clock/usage"
 import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -85,6 +86,11 @@ export const ClockOverTime = (): JSX.Element => {
     [known, first, monday, now, policy]
   )
   const weeks = [...past, ...thisWeek]
+  const phone = useMemo(
+    () =>
+      usageTotals(known.happened.phoneUse, today - USAGE_DAYS + 1, today + 1),
+    [known, today]
+  )
   const most = Math.max(1, ...weeks.map((w) => w.inPlan + w.other))
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
@@ -116,6 +122,30 @@ export const ClockOverTime = (): JSX.Element => {
             {W.other}
           </li>
         </ul>
+      </section>
+      <section
+        aria-label={W.phone}
+        className="bg-card space-y-3 rounded-2xl p-4"
+      >
+        <h2 className="font-semibold">{W.phone}</h2>
+        <p className="text-muted-foreground text-sm">{W.phoneAbout}</p>
+        {phone.apps.length === 0 ? (
+          <p className="text-sm">{W.phoneNone}</p>
+        ) : (
+          <>
+            <p className="text-sm font-medium">{W.phoneTotal(phone.minutes)}</p>
+            <ul className="space-y-1 text-sm">
+              {phone.apps.map((app) => (
+                <li key={app.name} className="flex justify-between gap-2">
+                  <span>{app.name}</span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {W.appMinutes(app.minutes)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
       <section
         aria-label={W.guesses}

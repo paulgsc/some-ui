@@ -15,6 +15,8 @@ import { isClockRecord } from "@/lib/clock/record"
 const SIGNAL_KINDS = [
   /** The next alarm a phone's clock will ring: when the owner plans to wake (`./alarm`). */
   "alarm",
+  /** A stretch of use on a phone, by the minutes each app was in front (`./usage`). */
+  "usage",
 ] as const satisfies ReadonlyArray<ClockRecord["kind"]>
 
 type SignalKind = (typeof SIGNAL_KINDS)[number]

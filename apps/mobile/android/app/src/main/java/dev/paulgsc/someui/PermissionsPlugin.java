@@ -1,11 +1,14 @@
 package dev.paulgsc.someui;
 
 import android.Manifest;
+import android.app.AppOpsManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Process;
 import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -38,7 +41,8 @@ import org.json.JSONObject;
  * - read({keys}) answers {readings, phone}: "on" or "off" per key, in
  *   order, and the phone's name (the one the person sees in Android's About
  *   phone, else its model), since what is on differs from phone to phone. A
- *   key is {by: "ask", ask}.
+ *   key is {by: "ask", ask}, or {by: "special", special} for a special
+ *   access Android never asks about (usage access).
  * - ask({ask}) answers {answer}: "granted"; "denied", when Android would
  *   ask again; "blocked", when it gives no sign it would (the person said
  *   no for good, here or anywhere else in the app, or dismissed the
@@ -61,6 +65,8 @@ public class PermissionsPlugin extends Plugin {
     static final String NOTIFICATIONS = "notifications";
     /** The car's Bluetooth (#3907): its paired devices and their connections. */
     static final String NEARBY = "nearby";
+    /** Usage access (C2256): a special access, read here, turned on only in its screen. */
+    static final String USAGE = "usage";
 
     /** Each alias's manifest permission: what www's PhoneAsk may name. */
     private static final Map<String, String> MANIFEST_NAMES = new HashMap<>();
@@ -86,6 +92,8 @@ public class PermissionsPlugin extends Plugin {
                 boolean on;
                 if ("ask".equals(by)) {
                     on = isOn(key.optString("ask"));
+                } else if ("special".equals(by) && USAGE.equals(key.optString("special"))) {
+                    on = usageOn(getContext());
                 } else {
                     call.reject("Unknown key " + key, "BAD_KEYS");
                     return;
@@ -143,6 +151,11 @@ public class PermissionsPlugin extends Plugin {
         Intent intent;
         if ("app-details".equals(screen)) {
             intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
+        } else if ("usage-access".equals(screen)) {
+            // Straight to this app's switch where Android allows it (10 and
+            // later take the package); the list of apps otherwise.
+            intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) intent.setData(app);
         } else if ("app-notifications".equals(screen)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
@@ -156,9 +169,18 @@ public class PermissionsPlugin extends Plugin {
         }
         try {
             getActivity().startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            call.reject("No such screen", "NO_SCREEN", e);
-            return;
+        } catch (ActivityNotFoundException atThisApp) {
+            if (!"usage-access".equals(screen) || intent.getData() == null) {
+                call.reject("No such screen", "NO_SCREEN", atThisApp);
+                return;
+            }
+            // A phone whose settings won't open at one app: the whole list.
+            try {
+                getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+            } catch (ActivityNotFoundException e) {
+                call.reject("No such screen", "NO_SCREEN", e);
+                return;
+            }
         }
         call.resolve();
     }
@@ -173,6 +195,23 @@ public class PermissionsPlugin extends Plugin {
             return true;
         }
         return getPermissionState(alias) == PermissionState.GRANTED;
+    }
+
+    /**
+     * Whether usage access is on for this app: its app op allowed, or left
+     * at the default with the permission granted (which is what the default
+     * means for this op).
+     */
+    static boolean usageOn(Context context) {
+        AppOpsManager ops = context.getSystemService(AppOpsManager.class);
+        if (ops == null) return false;
+        int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            ? ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.getPackageName())
+            : ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.getPackageName());
+        if (mode == AppOpsManager.MODE_DEFAULT) {
+            return context.checkSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS) == PackageManager.PERMISSION_GRANTED;
+        }
+        return mode == AppOpsManager.MODE_ALLOWED;
     }
 
     /** The name the person gave the phone (About phone), else its model. */

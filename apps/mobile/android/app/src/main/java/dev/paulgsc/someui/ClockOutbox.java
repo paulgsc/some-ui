@@ -19,7 +19,8 @@ import org.json.JSONObject;
  * reading reaches home with the app closed. The page keeps each under the
  * same id, so its own send finds home holding it unchanged.
  *
- * - keep: holds a record (the alarm read, AlarmSignal; usage next).
+ * - keep: holds a record (the alarm read, AlarmSignal; phone use,
+ *   UsageSignal).
  * - sendHeld: PUTs each held record home has not taken yet over the
  *   phone's Wi-Fi or Ethernet (HomeRoutes), with the pairing's token
  *   (HomeCredentialPlugin.storedPairing). Without a pairing, over https
@@ -35,8 +36,8 @@ final class ClockOutbox {
 
     static final String PREFS = "clock_outbox";
     private static final String QUEUE = "queue";
-    /** When a send with no page last reached home, epoch ms. */
-    private static final String SENT_CLOSED_AT = "sent_closed_at";
+    /** When a send with no page last reached home, by record kind: this, then the kind. */
+    private static final String SENT_CLOSED_AT = "sent_closed_at_";
 
     private static final int REQUEST_TIMEOUT_MS = 4_000;
 
@@ -94,9 +95,9 @@ final class ClockOutbox {
         save(prefs, left);
     }
 
-    /** When a send with no page last reached home, epoch ms, or 0 before one. */
-    static long sentClosedAt(Context context) {
-        return prefs(context).getLong(SENT_CLOSED_AT, 0L);
+    /** When a send of a `kind` record with no page last reached home, epoch ms, or 0 before one. */
+    static long sentClosedAt(Context context, String kind) {
+        return prefs(context).getLong(SENT_CLOSED_AT + kind, 0L);
     }
 
     /**
@@ -122,7 +123,7 @@ final class ClockOutbox {
         if (connectivity == null) return;
         SharedPreferences prefs = prefs(context);
         JSONArray queue = queue(prefs);
-        boolean reached = false;
+        java.util.Set<String> reached = new java.util.HashSet<>();
         for (int i = 0; i < queue.length(); i++) {
             JSONObject entry = queue.optJSONObject(i);
             JSONObject record = entry == null ? null : entry.optJSONObject("record");
@@ -131,7 +132,7 @@ final class ClockOutbox {
             // 200: added or already held as it is. Anything else waits for
             // the page's own send, which says what went wrong.
             if (status != 200) break;
-            reached = true;
+            reached.add(record.optString("kind"));
             try {
                 entry.put("home", true);
             } catch (JSONException never) {
@@ -139,7 +140,10 @@ final class ClockOutbox {
             }
         }
         SharedPreferences.Editor edit = prefs.edit().putString(QUEUE, queue.toString());
-        if (reached && closed) edit.putLong(SENT_CLOSED_AT, System.currentTimeMillis());
+        if (closed) {
+            long now = System.currentTimeMillis();
+            for (String kind : reached) edit.putLong(SENT_CLOSED_AT + kind, now);
+        }
         edit.commit();
     }
 

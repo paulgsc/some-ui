@@ -19,10 +19,11 @@
  * - `prompt`: Android asks the person, the first time the app wants it. Turned
  *   on by asking (`ask`, an alias `PermissionsPlugin.java` declares); once
  *   Android won't ask, by `screen`.
+ * - `special`: a special access Android never asks about, turned on only in
+ *   its own `screen` (usage access, C2256). Read by `special`, which
+ *   `PermissionsPlugin.java` checks.
  *
- * A kind joins the union with its first row and the code that uses it (a
- * special access such as usage access, turned on only in Android's own
- * settings; a signal read with no permission, such as the next alarm).
+ * A kind joins the union with its first row and the code that uses it.
  */
 
 /** Android's screens the app opens, each straight to this app's own. */
@@ -31,9 +32,14 @@ export type PhoneScreen =
   | "app-details"
   /** The app's notification settings. */
   | "app-notifications"
+  /** Android's list of apps with usage access, at this app where it can be. */
+  | "usage-access"
 
 /** What `PermissionsPlugin.java` can ask for, each its own alias there. */
 export type PhoneAsk = "microphone" | "notifications" | "nearby"
+
+/** A special access `PermissionsPlugin.java` can read. */
+export type PhoneSpecial = "usage"
 
 /** Who puts the permission in the manifest. */
 type DeclaredBy =
@@ -54,6 +60,12 @@ export type PhonePermission =
       readonly kind: "prompt"
       readonly ask: PhoneAsk
       /** Where to turn it on once Android won't ask again. */
+      readonly screen: PhoneScreen
+    })
+  | (Declared & {
+      readonly kind: "special"
+      readonly special: PhoneSpecial
+      /** The only place it is turned on. */
       readonly screen: PhoneScreen
     })
 
@@ -78,6 +90,13 @@ export const PHONE_PERMISSIONS = {
     declaredBy: "app",
     ask: "nearby",
     screen: "app-details",
+  },
+  usage: {
+    kind: "special",
+    android: "android.permission.PACKAGE_USAGE_STATS",
+    declaredBy: "app",
+    special: "usage",
+    screen: "usage-access",
   },
   bluetooth: {
     kind: "install",

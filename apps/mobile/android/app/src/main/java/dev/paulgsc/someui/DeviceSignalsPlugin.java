@@ -23,15 +23,16 @@ import org.json.JSONException;
  * no network (www's lib/device-signals; Clock epic #3703, C2253, C2254): the
  * signals Clock reads that are neither a place (CarLinkPlugin, home's
  * answers) nor asked of anyone else. Each is a member here and in
- * ClockOutbox, never a plugin of its own; today the next alarm.
+ * ClockOutbox, never a plugin of its own: the next alarm, and phone use.
  *
  * - alarmSignal: whether this phone's alarm plans the owner's wake (off
  *   until they turn it on in Settings), and when a send with the app closed
  *   last reached home (epoch ms, 0 before one).
  * - turnAlarm({ on }): turns it on or off (AlarmSignal.turn); on reads it
  *   at once.
- * - look: reads every signal that is on now (the alarm: AlarmSignal.look),
- *   resolves with what is held, and sends that home (ClockOutbox.sendHeld).
+ * - look: reads every signal that is on now (the alarm: AlarmSignal.look;
+ *   phone use, while usage access is on: UsageSignal.look), resolves with
+ *   what is held, and sends that home (ClockOutbox.sendHeld).
  * - held / drained({ ids }): the records the phone made, for the page to
  *   keep, and letting go of those it kept.
  * - "changed": fired while the app runs and the alarm is on, when the next
@@ -84,7 +85,7 @@ public class DeviceSignalsPlugin extends Plugin {
         Context context = getContext();
         JSObject result = new JSObject();
         result.put("on", AlarmSignal.isOn(context));
-        result.put("sentClosedAt", ClockOutbox.sentClosedAt(context));
+        result.put("sentClosedAt", ClockOutbox.sentClosedAt(context, "alarm"));
         call.resolve(result);
     }
 
@@ -134,9 +135,10 @@ public class DeviceSignalsPlugin extends Plugin {
         Context context = getContext().getApplicationContext();
         new Thread(() -> {
             AlarmSignal.look(context);
+            UsageSignal.look(context);
             call.resolve(held(context));
             ClockOutbox.sendHeld(context, false, SystemClock.uptimeMillis() + SEND_BUDGET_MS);
-        }, "alarm-look").start();
+        }, "signals-look").start();
     }
 
     private static JSObject held(Context context) {
