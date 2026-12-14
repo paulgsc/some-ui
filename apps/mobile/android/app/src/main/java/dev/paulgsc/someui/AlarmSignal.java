@@ -39,6 +39,10 @@ final class AlarmSignal {
     /** The reading kept last: the minute, or NONE; absent before the first. */
     private static final String KEPT = "kept";
     private static final String NONE = "none";
+    /** When the reading kept last was kept, in Clock minutes. */
+    private static final String KEPT_AT = "kept_at";
+    /** How old an unchanged reading is before it is kept again: under the week home is read over (www's signals-home). */
+    private static final long REFRESH = 3L * 1440L;
     private static final String SEQ = "seq";
     /** This install's own random id, which each reading names (never the phone's name). */
     private static final String PHONE = "phone";
@@ -67,7 +71,7 @@ final class AlarmSignal {
         // Off says so on the record, so no phone goes on planning the last alarm.
         if (!on && prefs.getBoolean(ON, false)) hold(context, null, true);
         SharedPreferences.Editor edit = prefs.edit().putBoolean(ON, on);
-        if (!on) edit.remove(KEPT);
+        if (!on) edit.remove(KEPT).remove(KEPT_AT);
         edit.commit();
         context.getPackageManager().setComponentEnabledSetting(
             new ComponentName(context, DeviceSignalsReceiver.class),
@@ -108,9 +112,12 @@ final class AlarmSignal {
         Long next = info == null ? null : Math.max(now, minuteOf(info.getTriggerTime()));
         String reading = next == null ? NONE : String.valueOf(next);
         SharedPreferences prefs = prefs(context);
-        if (reading.equals(prefs.getString(KEPT, null))) return false;
+        // The same reading is kept again once it is a few days old, so an
+        // alarm set well ahead stays inside the week home is read over.
+        boolean fresh = now - prefs.getLong(KEPT_AT, Long.MIN_VALUE / 2) < REFRESH;
+        if (reading.equals(prefs.getString(KEPT, null)) && fresh) return false;
         if (!hold(context, next, false)) return false;
-        prefs.edit().putString(KEPT, reading).commit();
+        prefs.edit().putString(KEPT, reading).putLong(KEPT_AT, now).commit();
         return true;
     }
 

@@ -198,14 +198,17 @@ final class HomeRoutes {
             for (Map.Entry<String, String> header : request.headers.entrySet()) {
                 connection.setRequestProperty(header.getKey(), header.getValue());
             }
+            // Before connecting: once connected, these throw IllegalStateException.
+            if (request.body != null) {
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(request.body.length);
+            }
             try {
                 connection.connect();
             } catch (IOException never) {
                 throw new NotConnected(never);
             }
             if (request.body != null) {
-                connection.setDoOutput(true);
-                connection.setFixedLengthStreamingMode(request.body.length);
                 try (OutputStream out = connection.getOutputStream()) {
                     out.write(request.body);
                 }
