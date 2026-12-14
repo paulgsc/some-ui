@@ -36,7 +36,7 @@
     "@some-ui/speech": "workspace:*",
     "@some-ui/styles": "workspace:*",
     "@some-ui/voice-capture": "workspace:*",
-    "@tanstack/react-query": "^5.66.11",
+    "@tanstack/react-query": "^5.108.7",
     "lucide-react": "catalog:",
     "zod": "catalog:"
   },
