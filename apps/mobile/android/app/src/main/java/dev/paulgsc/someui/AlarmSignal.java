@@ -44,8 +44,6 @@ final class AlarmSignal {
     /** How old an unchanged reading is before it is kept again: under the week home is read over (www's signals-home). */
     private static final long REFRESH = 3L * 1440L;
     private static final String SEQ = "seq";
-    /** This install's own random id, which each reading names (never the phone's name). */
-    private static final String PHONE = "phone";
 
     /** Clock's day 0, 2024-01-01, at UTC midnight. */
     private static final long EPOCH_UTC = 1_704_067_200_000L;
@@ -127,11 +125,7 @@ final class AlarmSignal {
         long nowMs = System.currentTimeMillis();
         long now = minuteOf(nowMs);
         long seq = prefs.getLong(SEQ, 0L);
-        String phone = prefs.getString(PHONE, null);
-        if (phone == null) {
-            phone = UUID.randomUUID().toString();
-            prefs.edit().putString(PHONE, phone).commit();
-        }
+        String phone = ClockOutbox.phone(context);
         JSONObject record;
         try {
             JSONObject body = new JSONObject().put("phone", phone).put("recordedAt", now).put("seq", seq);

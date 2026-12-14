@@ -31,6 +31,7 @@ final class ClockOutbox {
     private static final String QUEUE = "queue";
     /** When a send with no page last reached home, by record kind. */
     private static final String SENT_CLOSED_AT = "sent_closed_at_";
+    private static final String PHONE = "phone";
 
     /**
      * Each request's connect and read timeouts. Home is on the local
@@ -101,6 +102,22 @@ final class ClockOutbox {
     /** When a `kind` record sent with no page last reached home, epoch ms, or 0 before one. */
     static long sentClosedAt(Context context, String kind) {
         return prefs(context).getLong(SENT_CLOSED_AT + kind, 0L);
+    }
+
+    /**
+     * This install's own random id, which every record the phone makes names
+     * (never the phone's name): made the first time it is asked for, and
+     * left out of backups with the rest of the outbox, so a restored or new
+     * install is a phone of its own.
+     */
+    static synchronized String phone(Context context) {
+        SharedPreferences prefs = prefs(context);
+        String phone = prefs.getString(PHONE, null);
+        if (phone == null) {
+            phone = java.util.UUID.randomUUID().toString();
+            prefs.edit().putString(PHONE, phone).commit();
+        }
+        return phone;
     }
 
     /** The held records home has not taken yet, oldest first. */
