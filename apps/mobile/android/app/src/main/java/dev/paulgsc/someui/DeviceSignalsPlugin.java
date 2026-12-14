@@ -80,10 +80,12 @@ public class DeviceSignalsPlugin extends Plugin {
         };
         IntentFilter filter = new IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
         Context context = getContext();
-        // A protected broadcast only the system sends, so the receiver is
-        // exported to the system alone; NOT_EXPORTED would keep it from it.
+        // A protected broadcast that AlarmManager sends from the system
+        // process, which reaches a receiver that isn't exported, so nothing
+        // outside the app can call this one (as the manifest's
+        // DeviceSignalsReceiver).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(alarmChanged, filter, Context.RECEIVER_EXPORTED);
+            context.registerReceiver(alarmChanged, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             context.registerReceiver(alarmChanged, filter);
         }

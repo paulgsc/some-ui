@@ -205,7 +205,8 @@ export function reviewManifest(facts, policy, variant) {
     }
   }
 
-  // Exported components: explicit, allowlisted, and with a reason.
+  // Exported components: explicit, allowlisted, and with a reason (PLAY1: every component the
+  // built APK exports, in both variants, has a policy.json entry, or main's APK run fails here).
   const exportedAllowed = expandKeys(policy.exportedComponents, applicationId)
   const exported = new Set()
   for (const c of facts.components) {
