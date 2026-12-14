@@ -154,6 +154,20 @@ describe("the plan of a day with an alarm", () => {
     })
   })
 
+  it("offers tonight's re-plan when tomorrow's alarm arrives, at the bedtime it sets", () => {
+    const tomorrow = facts({ alarmOn: (d) => (d === 2 ? at(2, 5) : null) })
+    const kept = freeze(1, facts(), CLOCK_POLICY, at(1, 6))
+    expect(factsChangedSince(kept, tomorrow, CLOCK_POLICY, at(1, 20))).toBe(
+      true
+    )
+    const bed = at(2, 5) - CLOCK_POLICY.sleep.workdayMinutes
+    expect(cellOf(plan(1, tomorrow, CLOCK_POLICY), bed)).toMatchObject({
+      k: "fact",
+      kind: "sleep",
+      source: "alarm",
+    })
+  })
+
   it("offers a re-plan when an alarm arrives after the day was planned", () => {
     const kept = freeze(1, facts(), CLOCK_POLICY, at(0, 20))
     expect(factsChangedSince(kept, withAlarm, CLOCK_POLICY, at(0, 21))).toBe(

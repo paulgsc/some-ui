@@ -62,6 +62,12 @@ const ALARM: Cell = {
   label: "Alarm",
   source: "alarm",
 }
+const BEDTIME: Cell = {
+  k: "fact",
+  kind: "sleep",
+  label: "To bed",
+  source: "alarm",
+}
 const DRIVE: Cell = {
   k: "fact",
   kind: "drive",
@@ -125,8 +131,14 @@ export function plan(
 
   const today = wakeOn(day, facts, policy)
   const tomorrow = wakeOn(day + 1, facts, policy)
-  // The alarm is a fact: a step at the minute it rings, before any guess.
+  // The alarm is a fact: a step at the minute it rings, and with one set for
+  // tomorrow a step at tonight's bedtime, before any guess. So an alarm heard
+  // after the day was planned changes a fact, which offers a re-plan.
   if (facts.alarmOn(day) !== null) put(today.wake, today.wake + STEP, ALARM)
+  if (facts.alarmOn(day + 1) !== null) {
+    const bed = DAY + tomorrow.wake - tomorrow.asleep
+    put(bed, bed + STEP, BEDTIME)
+  }
   put(today.wake - today.asleep, today.wake, SLEEP)
   put(DAY + tomorrow.wake - tomorrow.asleep, DAY, SLEEP)
   put(today.wake, today.wake + policy.sleep.readyMinutes, {
