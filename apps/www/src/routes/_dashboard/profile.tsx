@@ -19,6 +19,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
+import { headStart } from "@/lib/head-start"
 import { useIntent, useIntentEffect } from "@/lib/intent"
 import { IntentButton, IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
@@ -173,7 +174,7 @@ export const Route = createFileRoute("/_dashboard/profile")({
   // See `sessions/$sessionId.tsx`'s loader for why this is a non-awaited
   // prefetch and not `ensureQueryData`: a head start, never a gate.
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(profileQuery)
+    void headStart(context.queryClient, profileQuery)
   },
   component: ProfileRoute,
 })

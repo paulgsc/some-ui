@@ -12,6 +12,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { handOff, shareAgentExport } from "@/lib/agent-export"
 import { useArrivalKey } from "@/lib/arrival-key"
+import { headStart } from "@/lib/head-start"
 import { useAsyncIntent, useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
@@ -172,7 +173,7 @@ function validateSearch(search: Record<string, unknown>): SoundbitesSearch {
 export const Route = createFileRoute("/_dashboard/_apk/soundbites")({
   validateSearch,
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(sessionsQuery)
+    void headStart(context.queryClient, sessionsQuery)
   },
   component: SoundbitesRoute,
 })

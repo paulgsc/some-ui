@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { headStart } from "@/lib/head-start"
 import { settingsQuery } from "@/lib/tenant"
 import { StudySettings } from "@/components/settings/study-settings"
 
@@ -10,7 +11,7 @@ import { StudySettings } from "@/components/settings/study-settings"
  */
 export const Route = createFileRoute("/_dashboard/practice/settings")({
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(settingsQuery)
+    void headStart(context.queryClient, settingsQuery)
   },
   component: StudySettings,
 })

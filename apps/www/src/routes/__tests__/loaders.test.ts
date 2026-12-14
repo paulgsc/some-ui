@@ -17,20 +17,17 @@ import {
   settingsQuery,
 } from "@/lib/tenant"
 
-/** A real client with `prefetchQuery` stubbed: no queryFn runs. */
+/** A real client with `query` stubbed, which `headStart` calls: no queryFn runs. */
 function recordingContext(): {
   context: { queryClient: QueryClient }
   prefetched: () => Array<ReadonlyArray<unknown>>
 } {
   const queryClient = new QueryClient()
-  const prefetchQuery = vi
-    .spyOn(queryClient, "prefetchQuery")
-    .mockResolvedValue(undefined)
+  const query = vi.spyOn(queryClient, "query").mockResolvedValue(undefined)
 
   return {
     context: { queryClient },
-    prefetched: () =>
-      prefetchQuery.mock.calls.map(([options]) => options.queryKey),
+    prefetched: () => query.mock.calls.map(([options]) => options.queryKey),
   }
 }
 

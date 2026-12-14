@@ -24,6 +24,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Check, SquareTerminal } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
+import { headStart } from "@/lib/head-start"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
@@ -402,7 +403,7 @@ const PracticeHome = (): JSX.Element => {
 
 export const Route = createFileRoute("/_dashboard/_apk/practice/")({
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(sessionsQuery)
+    void headStart(context.queryClient, sessionsQuery)
   },
   component: PracticeHome,
 })
