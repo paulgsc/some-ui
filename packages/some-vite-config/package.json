@@ -31,7 +31,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "get-tsconfig": "catalog:",
     "oxc-parser": "catalog:",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -41,7 +41,7 @@
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "exports": {
     ".": {

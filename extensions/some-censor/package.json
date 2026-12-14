@@ -9,7 +9,7 @@
     "@some-ui/eslint-kit": "workspace:*",
     "@some-ui/tsconfig": "workspace:*",
     "@types/firefox-webext-browser": "143.0.1",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "web-ext": "10.7.0"
   },
   "homepage": "https://pgdev.maishatu.com/?tab=github",
