@@ -54,6 +54,7 @@ export type Source =
   | "shift"
   | "schedule"
   | "event"
+  | "alarm"
   | "guess"
   | "planned"
   | "skipped"
@@ -67,6 +68,7 @@ const SOURCES: Readonly<Record<Source, string>> = {
   shift: "From your shift",
   schedule: "From the NFL schedule",
   event: "From what you added",
+  alarm: "From your alarm",
   guess: "Clock's guess",
   planned: "Planned practice",
   skipped: "You skipped it",

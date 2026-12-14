@@ -7,6 +7,7 @@
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
+import { heardAlarms } from "@/lib/clock/alarm-home"
 import { planRecord, planToKeep } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import { replan } from "@/lib/clock/plan-version"
@@ -36,7 +37,13 @@ const policyNow = (): ClockPolicy => policyOf(fold(clockRecords()))
 export function keepTodaysPlan(): void {
   const stamp = stampNow()
   const policy = policyNow()
-  const plan = planToKeep(clockRecords(), policy, stamp, seasonGames())
+  const plan = planToKeep(
+    clockRecords(),
+    policy,
+    stamp,
+    seasonGames(),
+    heardAlarms()
+  )
   if (plan === null) return
   const kept = keepClockRecord(plan)
   const was = refusedOn

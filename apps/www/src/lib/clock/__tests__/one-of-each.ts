@@ -141,4 +141,11 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
       seq: 3,
     },
   },
+  {
+    id: "al1",
+    kind: "alarm",
+    day: 1,
+    recordedAt: AT,
+    body: { next: at(1, 6, 30), recordedAt: at(0, 21), seq: 4 },
+  },
 ]

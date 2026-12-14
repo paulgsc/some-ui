@@ -68,7 +68,8 @@ function lookOf(block: Block): Look {
     case "corrected":
     case "shift":
     case "schedule":
-    case "event": {
+    case "event":
+    case "alarm": {
       return "fact"
     }
     case "guess":

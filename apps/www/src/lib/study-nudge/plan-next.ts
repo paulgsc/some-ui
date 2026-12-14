@@ -5,6 +5,7 @@
  * Its day counts what home recorded as Clock's screens do (`recordedPractice`),
  * so a practice already done there is not asked for again.
  */
+import { heardAlarms } from "@/lib/clock/alarm-home"
 import { fold } from "@/lib/clock/fold"
 import { clockDay } from "@/lib/clock/nudge"
 import { clockRecords } from "@/lib/clock/records"
@@ -22,7 +23,7 @@ export function readClockDay(at: Date): ClockDay | null {
   const records = clockRecords()
   if (records.length === 0) return null
   // With the owner's accepted moves (CLK11): a day ahead is planned as Clock guesses now.
-  const known = fold(records, seasonGames(), recordedPractice())
+  const known = fold(records, seasonGames(), recordedPractice(), heardAlarms())
   return clockDay(known, minuteOf(at), policyOf(known))
 }
 

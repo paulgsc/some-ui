@@ -5248,7 +5248,14 @@
     {
       "store": "phone:clock-records",
       "class": "record",
-      "growth": "Per thing told to Clock and per plan it makes (CLK2, some-ui#3705), about forty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "growth": "Per thing told to Clock, per plan it makes and per change of the phone's next alarm it reads (CLK2, some-ui#3705), about forty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:clock-alarms-heard",
+      "class": "cache",
+      "growth": "bounded: the alarm readings home holds from every phone about yesterday through tomorrow (GET /clock/records), a few records of under 200 bytes each; each answer replaces the one before.",
+      "horizon": "replaced by the next answer home gives",
       "family": "what-is-kept"
     },
     {
@@ -6006,7 +6013,7 @@
     {
       "store": "server:clock_record",
       "class": "record",
-      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan; paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
+      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan, a phone's next alarm; paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
       "horizon": "kept for good: the record is the owner's (CLAUDE.md, \"Never lose the record\"); it goes only with the account",
       "family": "what-is-kept"
     },

@@ -12,6 +12,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
 import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
@@ -25,6 +26,7 @@ import type {
   Facts,
   Game,
   Happened,
+  Minute,
   PlanVersion,
   Recorded,
   Shift,
@@ -182,8 +184,15 @@ function sensedOf(
 export function fold(
   records: ReadonlyArray<ClockRecord>,
   games: ReadonlyArray<Game> = [],
-  recorded: ReadonlyArray<Recorded> = []
+  recorded: ReadonlyArray<Recorded> = [],
+  /** Alarm readings home holds from every phone (`./alarm-home`); this phone's own come back among them. */
+  heardAlarms: ReadonlyArray<ClockRecord> = []
 ): Known {
+  const own = new Set(records.map((r) => r.id))
+  const alarms = alarmReadings([
+    ...records,
+    ...heardAlarms.filter((r) => !own.has(r.id)),
+  ])
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
   const skips = newestBy(
@@ -219,6 +228,7 @@ export function fold(
   return {
     facts: {
       shiftOn,
+      alarmOn: (day: Day): Minute | null => alarmOn(alarms, day),
       events: [...events.values()]
         .filter((r) => r.body.removed !== true)
         .map(({ body: { id, kind, from, until, note } }): ClockEvent => ({

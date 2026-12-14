@@ -7,19 +7,25 @@ import type { ClockPolicy } from "@/lib/clock/policy"
 import type { Cell, Day, DayPlan, Facts, Minute } from "@/lib/clock/types"
 import { DAY, STEP, STEPS, weekday } from "@/lib/clock/types"
 
-/** When Clock guesses the owner wakes on `day`, and how long they slept before it. */
+/**
+ * When the owner wakes on `day`, and how long they slept before it: at the
+ * alarm set for it, or else when Clock guesses (`./alarm`).
+ */
 function wakeOn(
   day: Day,
   facts: Facts,
   policy: ClockPolicy
 ): { readonly wake: number; readonly asleep: number } {
   const shift = facts.shiftOn(day)
-  if (shift === null)
-    return { wake: policy.sleep.offWake, asleep: policy.sleep.offMinutes }
+  const alarm = facts.alarmOn(day)
+  const asleep =
+    shift === null ? policy.sleep.offMinutes : policy.sleep.workdayMinutes
+  if (alarm !== null) return { wake: alarm - day * DAY, asleep }
+  if (shift === null) return { wake: policy.sleep.offWake, asleep }
   const start = shift.from - day * DAY
   return {
     wake: start - policy.driveMinutes - policy.sleep.readyMinutes,
-    asleep: policy.sleep.workdayMinutes,
+    asleep,
   }
 }
 
@@ -49,6 +55,12 @@ const SLEEP: Cell = {
   kind: "sleep",
   label: "Sleep",
   predictor: "sleep",
+}
+const ALARM: Cell = {
+  k: "fact",
+  kind: "other",
+  label: "Alarm",
+  source: "alarm",
 }
 const DRIVE: Cell = {
   k: "fact",
@@ -113,6 +125,8 @@ export function plan(
 
   const today = wakeOn(day, facts, policy)
   const tomorrow = wakeOn(day + 1, facts, policy)
+  // The alarm is a fact: a step at the minute it rings, before any guess.
+  if (facts.alarmOn(day) !== null) put(today.wake, today.wake + STEP, ALARM)
   put(today.wake - today.asleep, today.wake, SLEEP)
   put(DAY + tomorrow.wake - tomorrow.asleep, DAY, SLEEP)
   put(today.wake, today.wake + policy.sleep.readyMinutes, {

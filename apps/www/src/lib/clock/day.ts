@@ -85,10 +85,11 @@ export function planToKeep(
   records: ReadonlyArray<ClockRecord>,
   policy: ClockPolicy,
   stamp: Stamp,
-  games: ReadonlyArray<Game> = []
+  games: ReadonlyArray<Game> = [],
+  heardAlarms: ReadonlyArray<ClockRecord> = []
 ): ClockRecord | null {
   const day = dayOf(stamp.now)
-  const known = fold(records, games)
+  const known = fold(records, games, [], heardAlarms)
   if (known.planOn(day) !== null) return null
   return planRecord(freeze(day, known.facts, policy, stamp.now), policy, stamp)
 }
@@ -127,15 +128,16 @@ export type Saying = (
   readonly via: Via
 }
 
-/** After every check-in and task dialled kept so far: a tie of start goes to the later saved. */
-const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
+/** After every check-in, task dialled and alarm read kept so far: a tie of start goes to the later saved. */
+export const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
   Math.max(
     -1,
     ...records.map((r) =>
       r.kind === "check-in" ||
       r.kind === "mode" ||
       r.kind === "step" ||
-      r.kind === "answer"
+      r.kind === "answer" ||
+      r.kind === "alarm"
         ? r.body.seq
         : -1
     )

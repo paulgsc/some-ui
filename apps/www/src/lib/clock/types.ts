@@ -73,6 +73,8 @@ export type Game = {
 export type Facts = {
   /** The shift on a day, or null for a day off. */
   readonly shiftOn: (day: Day) => Shift | null
+  /** The minute an alarm was set to wake the owner on a day, or null (`./alarm`). */
+  readonly alarmOn: (day: Day) => Minute | null
   readonly events: ReadonlyArray<ClockEvent>
   readonly games: ReadonlyArray<Game>
 }
@@ -228,6 +230,8 @@ export type Cell =
         | "shift"
         | "schedule"
         | "event"
+        /** The alarm set to wake the owner (`./alarm`). */
+        | "alarm"
     }
   | {
       readonly k: "guess"
