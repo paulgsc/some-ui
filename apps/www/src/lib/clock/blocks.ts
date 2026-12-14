@@ -60,7 +60,9 @@ export function taskOfCell(cell: Cell): Task | null {
           return "out/appointment"
         }
         case "alarm": {
-          return "home/wake/in-bed"
+          return cell.kind === "sleep"
+            ? "home/sleep/asleep"
+            : "home/wake/in-bed"
         }
         case "shift":
         case "timesheet":
