@@ -208,11 +208,11 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 - CI Gate fails when a newer push cancelled a run's test jobs. That verdict is stale, not a
   failure of the code: check the head's own run, and re-run its failed jobs if they were the
   cancelled ones (#3922).
-- Treat a finding from the second Codex review, the one marking ready starts, as real even
-  when the draft's review was clean, and disarm for it as "Review before CI" says: twice it
-  found P2s the draft's review had not (#3911, #3914). Before acting on a Codex thread, check
-  that it is unresolved and from this head's round: resolved threads from earlier rounds still
-  show against a new head (#3923).
+- The second Codex review, which starts when you mark a PR ready, finds real defects even
+  after a clean draft review: twice it found P2s the draft's had not (#3911, #3914). Don't
+  merge by hand before it has posted, and disarm for a real finding as "Review before CI"
+  says. Before acting on a Codex thread, check that it is unresolved and from this head's
+  round: resolved threads from earlier rounds still show against a new head (#3923).
 - You are the merger, so never stand down from babysitting a PR you are to merge (babysit's
   stand-down waits on a human merger).
 - Before merging, check the head and every check run yourself. Merge with `expectedHeadSha`
@@ -268,15 +268,12 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   `render-docker-release.yml` pushed. It builds only on `main`, and a failed proof publishes
   nothing (RI1, #2925). If server's `release-lock.yml` doesn't run after it, dispatch it by hand
   (#2918, Nov 13).
-- A bot PR pushed with `GITHUB_TOKEN` runs no CI. To start it:
-
-  - approve its `action_required` runs (`actions_run_trigger` → `rerun_workflow_run`, or
-    `gh api -X POST repos/paulgsc/some-ui/actions/runs/<id>/approve`), again after every
-    update of its branch, a regeneration or your own Update branch alike: each holds the new
-    runs again, and the queue times out on them (#3853 waited 90 minutes, #3922).
-    When it is behind, use Update branch, then approve the runs that holds.
-
-  Never push an empty commit, and never close and reopen (#2814, Nov 10; #2885).
+- A bot PR pushed with `GITHUB_TOKEN` runs no CI. To start it, approve its `action_required`
+  runs (`actions_run_trigger` → `rerun_workflow_run`, or
+  `gh api -X POST repos/paulgsc/some-ui/actions/runs/<id>/approve`). Approve them again after
+  every update of its branch, a regeneration or your own Update branch alike, since each holds
+  the new runs again and the queue times out on them (#3853 waited 90 minutes, #3922). Never
+  push an empty commit, and never close and reopen (#2814, Nov 10; #2885).
 
 - A server PR whose last check is CodeQL can sit on `PR gate` for hours: dispatch
   `gate-verdict.yml` with no inputs (#2885, Nov 12; server #814).
@@ -301,9 +298,9 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   session type"). A release goes through its workflow (`publish-capture.yml`), which is the
   owner's to dispatch (#3922).
 - When a worker says it skipped a check because the check would not run in its sandbox, have
-  the cause fixed rather than the skip accepted: on Dec 14 `scripts/with-limits.sh`, which
-  `pnpm check:bundle-paths`, `lint`, `typecheck` and `build` run under, failed without a user
-  systemd, that check was skipped, and the PR went red on it in CI (#3923, #3922).
+  the cause fixed rather than the skip accepted: on Dec 14 `scripts/with-limits.sh`, the
+  wrapper several root scripts run under, failed without a user systemd, so
+  `check:bundle-paths` was skipped, and the PR went red on it in CI (#3923, #3922).
 - When the owner is away (#2823):
   - keep everything that needs the box off the critical path;
   - put every home step in one list on the record issue;
