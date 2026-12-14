@@ -151,6 +151,11 @@ export const NowView = ({
   const [opened, setOpened] = useState(0)
   const [saying, setSaying] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
+  const openDial = (): void => {
+    setTicking(undefined)
+    setOpened(opened + 1)
+    setDial(true)
+  }
   const themed = sessionThemeProps(night)
   return (
     <>
@@ -176,11 +181,7 @@ export const NowView = ({
             <button
               type="button"
               aria-label={W.change}
-              onClick={() => {
-                setTicking(undefined)
-                setOpened(opened + 1)
-                setDial(true)
-              }}
+              onClick={openDial}
               className="flex min-h-11 min-w-0 items-center gap-2 text-lg font-semibold"
             >
               {face.place === null ? (
@@ -199,13 +200,34 @@ export const NowView = ({
           <Icon label={W.say} onClick={() => setSaying(true)}>
             <Mic aria-hidden className="size-5" />
           </Icon>
-          <Icon label={W.timesheet} onClick={onTimesheet}>
-            <Rows aria-hidden className="size-5" />
-          </Icon>
+          {dial && (
+            <Icon label={W.timesheet} onClick={onTimesheet}>
+              <Rows aria-hidden className="size-5" />
+            </Icon>
+          )}
           <Icon label={W.learned} onClick={onLearned}>
             <Sparkles aria-hidden className="size-5" />
           </Icon>
         </header>
+        {!dial && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="h-11 min-w-0 flex-1"
+              onClick={openDial}
+            >
+              {face.live === null ? W.logActivity : W.switchActivity}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11 min-w-0 flex-1"
+              onClick={onTimesheet}
+            >
+              <Rows aria-hidden className="size-4" />
+              {W.timesheet}
+            </Button>
+          </div>
+        )}
         {dial ? (
           <Dial
             key={opened}
@@ -256,9 +278,7 @@ export const NowView = ({
                     : { task: face.live.task, label: face.live.label }
                   : face.guess
               if (!yes || asked === null) {
-                setTicking(undefined)
-                setOpened(opened + 1)
-                setDial(true)
+                openDial()
                 return
               }
               const kept = keepFromNow(asked.task)
