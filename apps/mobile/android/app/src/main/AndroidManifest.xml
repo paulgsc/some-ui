@@ -218,6 +218,22 @@
             </intent-filter>
         </receiver>
 
+        <!-- The next alarm changing with the app closed (Clock epic #3703,
+             C2254): DeviceSignalsReceiver reads it and sends it home.
+             Disabled until the owner turns their wake alarm on for this
+             phone in Settings (AlarmSignal.turn), and disabled again when
+             they turn it off. Exported so the system's AlarmManager can
+             reach it; the action is a protected broadcast, which only the
+             system may send. No permission. -->
+        <receiver
+            android:name=".DeviceSignalsReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- No FCM token until the Jobs notice is turned on (README "The
              Jobs arrival notice"); the push plugin's register() turns this
              back on. -->

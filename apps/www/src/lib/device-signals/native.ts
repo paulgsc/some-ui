@@ -11,11 +11,18 @@
 import type { PluginListenerHandle } from "@capacitor/core"
 import { registerPlugin } from "@capacitor/core"
 
-/** The next alarm clock, in epoch ms, and the app that set it; both null when none is set. */
-export type NativeAlarm = { at: number | null; by: string | null }
+/** Whether this phone's alarm plans the wake, and when a send with the app closed last reached home (epoch ms, 0 before one). */
+export type NativeAlarmSignal = { on: boolean; sentClosedAt: number }
+
+/** The records the phone made and holds for the page, as it made them. */
+export type NativeHeld = { records: Array<unknown> }
 
 type DeviceSignalsPlugin = {
-  nextAlarm: () => Promise<NativeAlarm>
+  alarmSignal: () => Promise<NativeAlarmSignal>
+  turnAlarm: (options: { on: boolean }) => Promise<NativeHeld>
+  lookAlarm: () => Promise<NativeHeld>
+  held: () => Promise<NativeHeld>
+  drained: (options: { ids: Array<string> }) => Promise<void>
   addListener: (
     event: "alarm",
     listener: () => void
@@ -24,11 +31,27 @@ type DeviceSignalsPlugin = {
 
 const DeviceSignals = registerPlugin<DeviceSignalsPlugin>("DeviceSignals")
 
-export function nextAlarm(): Promise<NativeAlarm> {
-  return DeviceSignals.nextAlarm()
+export function alarmSignal(): Promise<NativeAlarmSignal> {
+  return DeviceSignals.alarmSignal()
 }
 
-/** The next alarm changed while the app runs. */
+export function turnAlarm(on: boolean): Promise<NativeHeld> {
+  return DeviceSignals.turnAlarm({ on })
+}
+
+export function lookAlarm(): Promise<NativeHeld> {
+  return DeviceSignals.lookAlarm()
+}
+
+export function held(): Promise<NativeHeld> {
+  return DeviceSignals.held()
+}
+
+export function drained(ids: Array<string>): Promise<void> {
+  return DeviceSignals.drained({ ids })
+}
+
+/** The next alarm changed while the app runs and the alarm is on. */
 export function onAlarm(listener: () => void): Promise<PluginListenerHandle> {
   return DeviceSignals.addListener("alarm", listener)
 }

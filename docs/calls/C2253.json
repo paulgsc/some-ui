@@ -18,7 +18,7 @@
     "an existing Capacitor plugin for the next alarm (none found; the read is one platform call with no permission)",
     "keeping the alarm as a mode record via a new sensor (rejected: a mode is a place or a task dialled, and fold would read the alarm as one)",
     "a new record kind, alarm, read by the plan as a fact (chosen)",
-    "a manifest receiver for ACTION_NEXT_ALARM_CLOCK_CHANGED (not relied on: the AlarmManager reference says it is only sent to registered receivers, while the implicit-broadcast exceptions list names it; unverified without a device, so the app reads at each look and listens only while it runs)"
+    "a manifest receiver for ACTION_NEXT_ALARM_CLOCK_CHANGED alone (not relied on: the AlarmManager reference says it is only sent to registered receivers, while the implicit-broadcast exceptions list names it; unverified without a device. C2254 adds one, with a read at each look beside it)"
   ],
   "gray": "Reach before you build: a new kind of record, a new plugin and a new read from home. The owner sees the alarm in Clock's plan, and which phone's alarm counts and when the phone at home reports it are theirs to say (asked through the coordinator).",
   "undo": "Delete alarm.ts, alarm-home.ts, lib/device-signals, home-link/clock-read.ts and DeviceSignalsPlugin, the alarm kind and the alarm cell source, and alarmOn from Facts. Alarm records already kept stay on the record and read as nothing once the kind is gone.",

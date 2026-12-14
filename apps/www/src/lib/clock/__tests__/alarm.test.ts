@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { AlarmRead } from "@/lib/clock/alarm"
-import {
-  alarmOn,
-  alarmReadings,
-  alarmRecord,
-  newestAlarm,
-  owedAlarm,
-} from "@/lib/clock/alarm"
+import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { fold } from "@/lib/clock/fold"
 import { cellOf, plan } from "@/lib/clock/plan"
 import { factsChangedSince, freeze } from "@/lib/clock/plan-version"
@@ -15,21 +8,25 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 import type { Minute } from "@/lib/clock/types"
+import { dayOf } from "@/lib/clock/types"
 
 import { at, facts } from "./world"
 
 let n = 0
-/** A reading of `next` taken at `when`. */
-function read(
-  next: Minute | null,
-  when: Minute,
-  id = `a${String(++n)}`
-): ClockRecord {
-  return alarmRecord({ next }, n, {
-    id,
-    at: new Date(when * 60_000).toISOString(),
-    now: when,
-  })
+/** A reading of `next` taken at `when`, as the phone makes it (`AlarmSignal.java`). */
+function read(next: Minute | null, when: Minute): ClockRecord {
+  n += 1
+  return {
+    id: `a${String(n)}`,
+    kind: "alarm",
+    day: dayOf(next ?? when),
+    recordedAt: new Date(when * 60_000).toISOString(),
+    body: {
+      ...(next === null ? {} : { next }),
+      recordedAt: when,
+      seq: n,
+    },
+  }
 }
 
 describe("an alarm reading as kept", () => {
@@ -38,31 +35,16 @@ describe("an alarm reading as kept", () => {
     const none = read(null, at(0, 23))
     expect(isClockRecord(set)).toBe(true)
     expect(isClockRecord(none)).toBe(true)
-    expect(set.day).toBe(1)
-    expect(none.day).toBe(0)
     expect("next" in none.body).toBe(false)
   })
 
   it("is refused with an alarm already rung when it was read", () => {
-    const r = read(at(1, 6), at(1, 7))
-    expect(isClockRecord(r)).toBe(false)
+    expect(isClockRecord(read(at(1, 6), at(1, 7)))).toBe(false)
   })
 
-  it("is owed only when the reading changes", () => {
-    const six: AlarmRead = { next: at(1, 6) }
-    expect(owedAlarm(undefined, six)).toBe(true)
-    expect(owedAlarm(undefined, { next: null })).toBe(true)
-    expect(owedAlarm(six, six)).toBe(false)
-    expect(owedAlarm(six, { next: at(1, 7) })).toBe(true)
-    expect(owedAlarm(six, { next: null })).toBe(true)
-    expect(owedAlarm({ next: null }, { next: null })).toBe(false)
-  })
-
-  it("reads the newest kept, whatever order the records come in", () => {
-    const a = read(at(1, 6), at(0, 21))
-    const b = read(null, at(0, 22))
-    expect(newestAlarm([b, a])).toEqual({ next: null })
-    expect(newestAlarm([])).toBeUndefined()
+  it("is refused with a next of null: absent, never null", () => {
+    const r = read(at(1, 6), at(0, 22))
+    expect(isClockRecord({ ...r, body: { ...r.body, next: null } })).toBe(false)
   })
 })
 

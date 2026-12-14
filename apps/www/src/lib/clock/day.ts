@@ -128,16 +128,15 @@ export type Saying = (
   readonly via: Via
 }
 
-/** After every check-in, task dialled and alarm read kept so far: a tie of start goes to the later saved. */
-export const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
+/** After every check-in and task dialled kept so far: a tie of start goes to the later saved. */
+const nextSeq = (records: ReadonlyArray<ClockRecord>): number =>
   Math.max(
     -1,
     ...records.map((r) =>
       r.kind === "check-in" ||
       r.kind === "mode" ||
       r.kind === "step" ||
-      r.kind === "answer" ||
-      r.kind === "alarm"
+      r.kind === "answer"
         ? r.body.seq
         : -1
     )

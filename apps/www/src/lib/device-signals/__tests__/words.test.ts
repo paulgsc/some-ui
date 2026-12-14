@@ -9,11 +9,16 @@ import { DEVICE_SIGNALS_WORDS } from "@/lib/device-signals/words"
 import { MACHINERY, strings } from "@/lib/home-link/__tests__/machinery"
 
 /** Android's own words a person never needs. */
-const ANDROID_MACHINERY = /\b(alarmmanager|broadcast|plugin|package|intent)\b/i
+const ANDROID_MACHINERY =
+  /\b(alarmmanager|broadcast|receiver|plugin|package|intent|outbox|queue)\b/i
 
 describe("the phone's signal words", () => {
   it("never name the machinery", () => {
-    for (const words of strings(DEVICE_SIGNALS_WORDS)) {
+    const all = [
+      ...strings(DEVICE_SIGNALS_WORDS),
+      DEVICE_SIGNALS_WORDS.sentClosed("Dec 14, 6:31 AM"),
+    ]
+    for (const words of all) {
       expect(words).not.toMatch(MACHINERY)
       expect(words).not.toMatch(ANDROID_MACHINERY)
     }

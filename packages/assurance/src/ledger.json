@@ -6497,6 +6497,62 @@
       "checks": []
     },
     {
+      "id": "wake-alarm",
+      "name": "The phone at home tells Clock its alarm",
+      "why": "While the owner has turned it on for a phone, the next alarm that phone's clock will ring is when Clock plans for them to wake, on each of their phones (#3703, C2253, C2254): the phone reads it, makes each change an alarm record, holds it and sends it home itself, also with the app closed; the page keeps each under the same id; every phone reads the readings back from home.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "reader",
+          "name": "The alarm's reading, the outbox that holds and sends each record home, and the manifest receiver Android may wake when the alarm changes. Ours, though no pull request builds it.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/AlarmSignal.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/ClockOutbox.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/DeviceSignalsReceiver.java",
+            "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/DeviceSignalsPlugin.java"
+          ]
+        },
+        {
+          "id": "keeping",
+          "name": "The page keeps each record the phone holds as its own Clock record and lets the phone drop only those; Settings' switch. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/device-signals",
+            "some-ui:apps/www/src/lib/clock/alarm-phone.ts"
+          ]
+        },
+        {
+          "id": "reading-back",
+          "name": "Each phone reads the alarm readings home holds and plans the wake from them. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/clock/alarm-home.ts",
+            "some-ui:apps/www/src/lib/clock/alarm.ts"
+          ]
+        },
+        {
+          "id": "android-alarm",
+          "name": "Android's AlarmManager: the next alarm clock, and whether it wakes a closed app when that changes (unsettled: Settings says when a send with the app closed last reached home). Android's.",
+          "owner": "foreign",
+          "on": "phone",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "Settings › This phone › My wake alarm says when the phone last got an alarm to home with the app closed; a look, a turn or a let-go that fails is written to the phone's failure log.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/components/settings/wake-alarm.tsx"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "device-speech",
       "name": "The phone speaks",
       "why": "In the Android app every line read aloud comes from the phone's own text-to-speech engine, since the WebView has no working speechSynthesis (#1625).",

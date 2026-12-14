@@ -1,37 +1,50 @@
 package dev.paulgsc.someui;
 
 import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
+import android.os.SystemClock;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
 
 /**
  * What the phone itself says about the owner's day, read on the phone with
- * no network (www's lib/device-signals; Clock epic #3703): the signals Clock
- * reads that are neither a place (CarLinkPlugin, home's answers) nor asked
- * of anyone else. Each is a method here, never a plugin of its own.
+ * no network (www's lib/device-signals; Clock epic #3703, C2253, C2254): the
+ * signals Clock reads that are neither a place (CarLinkPlugin, home's
+ * answers) nor asked of anyone else. Each is a member here and in
+ * ClockOutbox, never a plugin of its own; today the next alarm.
  *
- * - nextAlarm: the next alarm clock the phone will ring
- *   (AlarmManager.getNextAlarmClock, no permission), in epoch ms, and the
- *   app that set it; both null when none is set. Only alarms set with
- *   setAlarmClock count, from any app: the phone's Clock app's alarms, and
- *   any other app that sets one the same way.
- * - "alarm": fired while the app runs, when that alarm changes. The
- *   receiver is registered at runtime, the one way the AlarmManager
- *   reference documents for ACTION_NEXT_ALARM_CLOCK_CHANGED ("only sent to
- *   registered receivers"), and unregistered when the plugin goes. With the
- *   app closed nothing is heard; the page reads again when it next opens.
+ * - alarmSignal: whether this phone's alarm plans the owner's wake (off
+ *   until they turn it on in Settings), and when a send with the app closed
+ *   last reached home (epoch ms, 0 before one).
+ * - turnAlarm({ on }): turns it on or off (AlarmSignal.turn); on reads it
+ *   at once.
+ * - lookAlarm: reads it now, and sends home what is held (AlarmSignal.look,
+ *   ClockOutbox.sendHeld). No permission.
+ * - held / drained({ ids }): the records the phone made, for the page to
+ *   keep, and letting go of those it kept.
+ * - "alarm": fired while the app runs and the alarm is on, when the next
+ *   alarm changes. Registered at runtime, the one way the AlarmManager
+ *   reference documents for ACTION_NEXT_ALARM_CLOCK_CHANGED, and
+ *   unregistered when the plugin goes; with the app closed,
+ *   DeviceSignalsReceiver reads it, if Android wakes it.
  */
 @CapacitorPlugin(name = "DeviceSignals")
 public class DeviceSignalsPlugin extends Plugin {
+
+    /** A look's send waits at most this long for home. */
+    private static final long SEND_BUDGET_MS = 12_000L;
 
     private BroadcastReceiver alarmChanged;
 
@@ -40,7 +53,7 @@ public class DeviceSignalsPlugin extends Plugin {
         alarmChanged = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                notifyListeners("alarm", new JSObject());
+                if (AlarmSignal.isOn(context)) notifyListeners("alarm", new JSObject());
             }
         };
         IntentFilter filter = new IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
@@ -67,19 +80,71 @@ public class DeviceSignalsPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void nextAlarm(PluginCall call) {
-        AlarmManager alarms = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+    public void alarmSignal(PluginCall call) {
+        Context context = getContext();
         JSObject result = new JSObject();
-        AlarmManager.AlarmClockInfo next = alarms == null ? null : alarms.getNextAlarmClock();
-        if (next == null) {
-            result.put("at", JSObject.NULL);
-            result.put("by", JSObject.NULL);
-        } else {
-            result.put("at", next.getTriggerTime());
-            PendingIntent show = next.getShowIntent();
-            String by = show == null ? null : show.getCreatorPackage();
-            result.put("by", by == null ? JSObject.NULL : by);
-        }
+        result.put("on", AlarmSignal.isOn(context));
+        result.put("sentClosedAt", ClockOutbox.sentClosedAt(context));
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void turnAlarm(PluginCall call) {
+        Boolean on = call.getBoolean("on");
+        if (on == null) {
+            call.reject("on is required");
+            return;
+        }
+        Context context = getContext().getApplicationContext();
+        AlarmSignal.turn(context, on);
+        if (on) lookThenSend(call);
+        else call.resolve(held(context));
+    }
+
+    @PluginMethod
+    public void lookAlarm(PluginCall call) {
+        lookThenSend(call);
+    }
+
+    @PluginMethod
+    public void held(PluginCall call) {
+        call.resolve(held(getContext()));
+    }
+
+    @PluginMethod
+    public void drained(PluginCall call) {
+        JSArray ids = call.getArray("ids");
+        if (ids == null) {
+            call.reject("ids is required");
+            return;
+        }
+        List<String> list = new ArrayList<>();
+        try {
+            for (int i = 0; i < ids.length(); i++) list.add(ids.getString(i));
+        } catch (JSONException malformed) {
+            call.reject("ids must be strings");
+            return;
+        }
+        ClockOutbox.drained(getContext(), list);
+        call.resolve();
+    }
+
+    /** Reads the alarm, resolves with what is held, then sends it home off the call. */
+    private void lookThenSend(PluginCall call) {
+        Context context = getContext().getApplicationContext();
+        new Thread(() -> {
+            AlarmSignal.look(context);
+            call.resolve(held(context));
+            ClockOutbox.sendHeld(context, false, SystemClock.uptimeMillis() + SEND_BUDGET_MS);
+        }, "alarm-look").start();
+    }
+
+    private static JSObject held(Context context) {
+        JSArray records = new JSArray();
+        JSONArray all = ClockOutbox.held(context);
+        for (int i = 0; i < all.length(); i++) records.put(all.opt(i));
+        JSObject result = new JSObject();
+        result.put("records", records);
+        return result;
     }
 }

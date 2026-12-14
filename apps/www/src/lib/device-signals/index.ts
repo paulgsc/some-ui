@@ -1,7 +1,10 @@
 /**
  * What the phone itself says about the owner's day, read on the phone with
- * no network (Clock epic #3703): today, the next alarm its clock will ring.
- * The app's `DeviceSignals` plugin answers; every call goes through
+ * no network (Clock epic #3703, C2254): today, the next alarm its clock will
+ * ring, while the owner has turned it on for this phone. The phone makes
+ * each record itself, holds it for the page and sends it home, also with the
+ * app closed; the page keeps what it holds (`lib/clock/alarm-phone`). The
+ * app's `DeviceSignals` plugin answers; every call goes through
  * `callForeign` (F1). A build without the plugin answers `unavailable`.
  *
  * Only the Android app carries the plugin; elsewhere nothing here is called.
@@ -28,11 +31,11 @@ function native(): Promise<typeof NativeModule> {
   return loading
 }
 
-/** The next alarm clock, in epoch ms, and the app that set it (an Android package name); null when none is set. */
-export type NextAlarm = {
-  readonly at: number
-  readonly by: string | null
-} | null
+/** Whether this phone's alarm plans the wake, and when a send with the app closed last reached home (epoch ms), or null before one. */
+export type AlarmSignal = {
+  readonly on: boolean
+  readonly sentClosedAt: number | null
+}
 
 /** Each answers from the phone's own state. */
 const READ_DEADLINE_MS = 10_000
@@ -61,14 +64,29 @@ function ask<T>(
   }).outcome
 }
 
-/** The next alarm the phone will ring, or null when none is set. */
-export const readNextAlarm = (): Promise<ForeignOutcome<NextAlarm>> =>
+/** Whether this phone's alarm is on, and when a send with the app closed last reached home. */
+export const readAlarmSignal = (): Promise<ForeignOutcome<AlarmSignal>> =>
   ask(async (m) => {
-    const { at, by } = await m.nextAlarm()
-    return at === null ? null : { at, by }
+    const { on, sentClosedAt } = await m.alarmSignal()
+    return { on, sentClosedAt: sentClosedAt > 0 ? sentClosedAt : null }
   })
 
-/** Calls `listener` whenever the next alarm changes while the app runs; returns what stops it. */
+/** Turns this phone's alarm on or off; resolves what the phone holds (on reads it at once). */
+export const turnAlarm = (
+  on: boolean
+): Promise<ForeignOutcome<ReadonlyArray<unknown>>> =>
+  ask(async (m) => (await m.turnAlarm(on)).records)
+
+/** Reads the alarm now (only while on) and resolves what the phone holds; it then sends that home itself. */
+export const lookAlarm = (): Promise<ForeignOutcome<ReadonlyArray<unknown>>> =>
+  ask(async (m) => (await m.lookAlarm()).records)
+
+/** Tells the phone the records with these ids are kept. */
+export const drainSignals = (
+  ids: ReadonlyArray<string>
+): Promise<ForeignOutcome<void>> => ask((m) => m.drained([...ids]))
+
+/** Calls `listener` whenever the next alarm changes while the app runs and it is on; returns what stops it. */
 export function watchNextAlarm(listener: () => void): () => void {
   let stopped = false
   const handle = ask((m) =>

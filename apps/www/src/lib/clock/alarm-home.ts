@@ -46,7 +46,7 @@ export function heardAlarms(): ReadonlyArray<ClockRecord> {
 export const subscribeHeardAlarms = listeners.add
 
 /** The alarm readings in home's answer, or null when it isn't one. */
-export function alarmsOf(body: unknown): ReadonlyArray<ClockRecord> | null {
+function alarmsOf(body: unknown): ReadonlyArray<ClockRecord> | null {
   if (!isRecord(body) || !Array.isArray(body.records)) return null
   return body.records.filter(isAlarmRecord)
 }
