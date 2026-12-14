@@ -12,11 +12,11 @@ import type { DayView, Saying, Stamp } from "@/lib/clock/day"
 import { checkInRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import type { World } from "@/lib/clock/observed"
-import { liveFacts, observed } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
 import { around, droppedAt, gaps } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
+import { reviewEvidence } from "@/lib/clock/reporting"
 import type {
   Cell,
   CheckIn,
@@ -106,7 +106,7 @@ export function askOf(block: Block, view: DayView): Ask | null {
   const { world } = view
   if (block.source === "skipped")
     return { k: "skipped", skips: skipsIn(block, view) }
-  const o = block.past ? observed(block.from, world) : null
+  const o = block.past ? reviewEvidence(world)(block.from) : null
   if (o?.src === "practice")
     return { k: "recorded", practice: o.recorded.practice }
   const planned =
@@ -176,7 +176,7 @@ export type Change =
       readonly from: Minute
     }
   /** Something said before over part of the span, which this replaces there. */
-  | { readonly k: "replaces"; readonly was: CheckIn }
+  | { readonly k: "replaces"; readonly was: CheckIn; readonly overlap: Span }
   /** A fact the span covers for these times. */
   | { readonly k: "covers"; readonly fact: Extract<Cell, { k: "fact" }> }
   | { readonly k: "drops"; readonly guess: Beside }
@@ -197,9 +197,9 @@ export function changesOf(
     seen.add(key)
     out.push(change)
   }
-  const factAt = liveFacts(world)
+  const evidence = reviewEvidence(world)
   for (let m = outcome.save.from; m < outcome.save.until; m += STEP) {
-    const o = observed(m, world, factAt)
+    const o = evidence(m)
     if (o === null) break
     if (o.src === "practice")
       once(o.recorded, {
@@ -207,9 +207,21 @@ export function changesOf(
         practice: o.recorded.practice,
         from: o.recorded.from,
       })
-    else if (o.src === "said" && o.checkIn !== editing)
-      once(o.checkIn, { k: "replaces", was: o.checkIn })
-    else if (o.src === "fact") once(o.cell.label, { k: "covers", fact: o.cell })
+    else if (o.src === "said" && o.checkIn !== editing) {
+      // Walk the affected run, not the guessed end of an open report.
+      let until = m + 1
+      while (until < outcome.save.until) {
+        const next = evidence(until)
+        if (next?.src !== "said" || next.checkIn !== o.checkIn) break
+        until++
+      }
+      once(o.checkIn, {
+        k: "replaces",
+        was: o.checkIn,
+        overlap: { from: m, until },
+      })
+    } else if (o.src === "fact")
+      once(o.cell.label, { k: "covers", fact: o.cell })
   }
   for (const guess of outcome.beside?.takenIn ?? [])
     out.push({ k: "takes-in", guess })

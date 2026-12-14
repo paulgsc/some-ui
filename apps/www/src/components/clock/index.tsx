@@ -63,13 +63,16 @@ function dayName(offset: number, day: number): string {
 const BlockLines = ({ block }: { block: Block }): JSX.Element => (
   <>
     <time className="text-muted-foreground w-32 shrink-0 text-xs tabular-nums">
-      {timeOf(block.from)}–{timeOf(block.until)}
+      {timeOf(block.from)}
+      {block.endUnconfirmed === true ? null : `–${timeOf(block.until)}`}
     </time>
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-sm">{block.label}</span>
       {block.source !== "free" && (
         <span className="text-muted-foreground text-xs">
-          {W.source(block.source)}
+          {block.endUnconfirmed === true
+            ? W.timeline.openReport
+            : W.source(block.source)}
         </span>
       )}
     </span>
@@ -311,7 +314,10 @@ export const ClockTimesheet = ({
           offset={offset}
           refused={refused}
           onReplan={onReplan}
-          onAsk={setAsking}
+          onAsk={(next) => {
+            setSaid(null)
+            setAsking(next)
+          }}
           onFill={() => setFilling(fillLines(view))}
           onSaid={setSaid}
         />
