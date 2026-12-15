@@ -59,9 +59,9 @@ test.describe("the interview week fits the phone", () => {
       const aloud = page.locator("[data-card]")
       await expect(aloud.locator("[data-script]")).toBeVisible()
       // The line under the script holds its place as the count starts (HS1).
-      // UF2: it does so at every phone size on the runner's font, as CI's
-      // ui-fit step runs it; that font wraps the count's words where the
-      // sandbox's Inter did not (#3944).
+      // UF2: its height holds at every phone size on the font CI's ui-fit
+      // step renders with, wider than Inter (DejaVu Sans reproduces it),
+      // which wraps the count's words where Inter did not (#3944).
       const line = aloud.locator("p", { hasText: /^A take stops at/ })
       const before = await line.boundingBox()
       await aloud.getByRole("button", { name: "Start talking" }).click()
