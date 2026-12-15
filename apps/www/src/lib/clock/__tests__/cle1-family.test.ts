@@ -299,3 +299,178 @@ describe("CLE1 along a chain of corrections", () => {
     expect(runner(observed(at(SAT, 18, 45), w(k2, at(SAT, 20))))).toBeNull()
   })
 })
+
+/**
+ * CLE1 along chains (#3936): up to three successive edits of one entry, each
+ * saved going or ended, the last saved from the current version or from an
+ * editor still open on an older one. What holds: (a) for the first edit, the
+ * going ones included; one version per entry after every save; a stale save
+ * reads as the same save made fresh, whenever both come out going or both
+ * ended; and a chain of ended edits reads as one edit of the live entry with
+ * the last answer. Property (a) against the version just before is not one of
+ * them: moving a start later lets what came before run to it (C2264).
+ */
+describe("CLE1 along every chain of three edits", () => {
+  const CPOS = 4
+  const CR = 3
+  const CNOW = t(CPOS + 1) + 3
+  const CMIN: ReadonlyArray<Minute> = (() => {
+    const out: Array<Minute> = []
+    for (let m = BASE - 15; m < CNOW; m += 5) out.push(m)
+    return out
+  })()
+  type Ed = { readonly f: number; readonly u: number; readonly going: boolean }
+  const eds: ReadonlyArray<Ed> = (() => {
+    const out: Array<Ed> = []
+    for (let f = 0; f < CPOS; f++) {
+      for (let u = f + 1; u <= CPOS; u++) out.push({ f, u, going: false })
+      out.push({ f, u: 0, going: true })
+    }
+    return out
+  })()
+  const sig = (c: CheckIn | null): string =>
+    c === null
+      ? "-"
+      : `${c.kind}@${String(c.from - BASE)}${c.until === undefined ? "" : `-${String(c.until - BASE)}`}`
+  const label = (e: Ed): string =>
+    e.going ? `go${String(e.f)}` : `[${String(e.f)},${String(e.u)})`
+  const W = (rs: ReadonlyArray<ClockRecord>): World =>
+    world(CNOW, fold(rs).happened)
+  const rests = (w: World): ReadonlyArray<CheckIn> =>
+    w.happened.checkIns.filter((c) => c.kind === "rest")
+  const apply = (
+    rs: ReadonlyArray<ClockRecord>,
+    editing: CheckIn,
+    e: Ed
+  ): ReadonlyArray<ClockRecord> => {
+    const a: Answer = {
+      since: t(e.f),
+      until: e.going ? CNOW : t(e.u),
+      kind: "rest",
+      note: "",
+      via: "tap",
+      ...(e.going ? { going: true } : {}),
+    }
+    const outcome = outcomeOf(a, null, W(rs), null, editing)
+    return [...rs, ...recordsOf(outcome, a, rs, { ...stamp(), now: CNOW })]
+  }
+  const diff = (a: World, b: World): ReadonlyArray<string> =>
+    CMIN.flatMap((m) => {
+      const x = sig(runner(observed(m, a)))
+      const y = sig(runner(observed(m, b)))
+      return x === y ? [] : [`at ${String(m - BASE)}: ${x} vs ${y}`]
+    })
+  const firstEdit = (
+    w1: World,
+    w2: World,
+    root: CheckIn,
+    F: Minute
+  ): ReadonlyArray<string> => {
+    const fix = rests(w2).at(0) ?? null
+    const U = fix?.until ?? CNOW
+    const beforeRoot = (c: CheckIn): boolean =>
+      c.from < root.from || (c.from === root.from && c.seq < root.seq)
+    return CMIN.flatMap((m) => {
+      const now = runner(observed(m, w2))
+      if (m >= F && m < U)
+        return same(now, fix) ? [] : [`(b) at ${String(m - BASE)}: ${sig(now)}`]
+      const was = runner(observed(m, w1))
+      if (now === null || same(now, was)) return []
+      if (same(now, fix))
+        return fix?.until === undefined
+          ? []
+          : [`(a) correction shows at ${String(m - BASE)}`]
+      const standsIn =
+        beforeRoot(now) && F > root.from && m >= root.from && m < F
+      return standsIn && same(was, root)
+        ? []
+        : [`(a) at ${String(m - BASE)}: ${sig(now)} runs, was ${sig(was)}`]
+    })
+  }
+
+  it("holds for one version, stale saves and ended chains", () => {
+    const failures: Array<string> = []
+    let cases = 0
+    for (let c = 0; c < CPOS; c++)
+      for (const order of orderings<Who>(["R", "C"])) {
+        const base: Array<ClockRecord> = []
+        for (const who of order)
+          base.push(
+            checkInRecord(
+              {
+                kind: KIND[who],
+                since: who === "R" ? t(CR) : t(c),
+                note: "",
+                via: "tap",
+              },
+              base,
+              { ...stamp(), now: CNOW }
+            )
+          )
+        const w0 = W(base)
+        const R = rests(w0).at(0)
+        if (R === undefined) throw new Error("no root")
+        const at0 = `c=${String(c)} said ${order.join("")}`
+        for (const e1 of eds) {
+          const k1 = apply(base, R, e1)
+          const w1 = W(k1)
+          const C1 = rests(w1).at(0)
+          if (C1 === undefined) continue
+          const bad1 = firstEdit(w0, w1, R, t(e1.f))
+          if (bad1.length > 0)
+            failures.push(
+              `${at0} e1=${label(e1)}: ${bad1.slice(0, 2).join("; ")}`
+            )
+          for (const e2 of eds) {
+            const k2 = apply(k1, C1, e2)
+            const C2 = rests(W(k2)).at(0)
+            if (C2 === undefined) continue
+            const ended = C1.until !== undefined && C2.until !== undefined
+            for (const e3 of eds) {
+              cases++
+              const at3 = `${at0} e1=${label(e1)} e2=${label(e2)} e3=${label(e3)}`
+              const direct = W(apply(base, R, e3))
+              const directGoing = rests(direct).at(0)?.until === undefined
+              let fresh: World | null = null
+              let freshGoing = false
+              for (const [who, editing] of [
+                ["fresh", C2],
+                ["stale on the middle", C1],
+                ["stale on the first", R],
+              ] as const) {
+                const w3 = W(apply(k2, editing, e3))
+                const kept = rests(w3)
+                const only = kept.at(0)
+                if (kept.length !== 1 || only === undefined) {
+                  failures.push(
+                    `${at3} ${who}: ${String(kept.length)} versions`
+                  )
+                  continue
+                }
+                const going = only.until === undefined
+                if (fresh === null) {
+                  fresh = w3
+                  freshGoing = going
+                } else if (going === freshGoing) {
+                  const d = diff(w3, fresh)
+                  if (d.length > 0)
+                    failures.push(
+                      `${at3} ${who} vs fresh: ${d.slice(0, 2).join("; ")}`
+                    )
+                }
+                if (ended && going === directGoing) {
+                  const d = diff(w3, direct)
+                  if (d.length > 0)
+                    failures.push(
+                      `${at3} ${who} vs one edit: ${d.slice(0, 2).join("; ")}`
+                    )
+                }
+              }
+            }
+          }
+        }
+      }
+    expect(cases).toBeGreaterThan(20_000)
+    expect(failures.slice(0, 20)).toEqual([])
+  }, 600_000)
+})
