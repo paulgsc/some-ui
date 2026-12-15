@@ -74,8 +74,8 @@ export type SetIntake =
 
 /**
  * The sets in use are at `ADDED_SET_LIMIT`: `said`, and the key that makes
- * room, archiving one in My data (KEY1, #3977). The limit stays (the owner,
- * 2026-12-15: "it's doing its job").
+ * room, archiving one in My data (KEY1, #3977). An interim key: #3983 makes
+ * word sets first in, first out, which replaces this refusal and its key.
  */
 export const setsFull = (said: string): Refusal => toPage(said, "wordSets")
 
