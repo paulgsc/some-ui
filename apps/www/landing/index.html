@@ -331,6 +331,21 @@
         text-transform: uppercase;
         color: var(--accent);
       }
+      /* The latest drop's badge (C2370), on its story and its sidebar item:
+         the accent's own fill, a label and never a control. */
+      .drop-badge {
+        margin: 0 0 0.45rem;
+        font-size: 0.82rem;
+      }
+      .drop-badge strong,
+      .portfolio-item-badge {
+        display: inline-block;
+        padding: 0.1rem 0.55rem;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        font-weight: 700;
+      }
       /* A face's title card: what its screen shows when the build has no
          clip or still for it, and under a clip a reader who prefers less
          motion doesn't see. */
@@ -1406,6 +1421,11 @@
         background: var(--card);
         border-radius: 8px;
         padding: 6px 12px;
+      }
+      .portfolio-item-badge {
+        margin-inline-start: 0.4rem;
+        padding: 0 0.45rem;
+        font-size: 0.75rem;
       }
       .portfolio-bar button[aria-current="true"],
       .portfolio-item[aria-expanded="true"] {

@@ -17,6 +17,7 @@
 import { z } from "zod"
 
 import type { Walk } from "./run"
+import { apkStage } from "./stage-apk"
 
 /** The sample's own part: what the walk looks for on screen. */
 const SampleSchema = z.object({
@@ -31,12 +32,6 @@ const SampleSchema = z.object({
 })
 type Sample = z.infer<typeof SampleSchema>
 
-/** The app's package (`apps/mobile/capacitor.config.ts`). */
-const PKG = "dev.paulgsc.someui"
-
-/** The stand-in home, as the emulator reaches the runner (`stub-home.mjs`). */
-const HOME = "https://10.0.2.2:8787"
-
 /** How long the take runs: long enough to read as a take, short enough to watch. */
 const TAKE_MS = 4_000
 
@@ -46,7 +41,7 @@ const tab = (label: string): string => `nav >> a:has-text("${label}")`
 function walkOf(sample: Sample): Walk {
   return {
     app: "jobs",
-    stage: { kind: "apk", pkg: PKG, path: "/jobs", home: HOME },
+    stage: apkStage("/jobs"),
     microphone: { kind: "murmur", seconds: 12 },
     steps: [
       {

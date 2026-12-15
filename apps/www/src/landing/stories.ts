@@ -1,3 +1,6 @@
+/** A calendar day, `YYYY-MM-DD`. */
+export type IsoDay = `${number}-${number}-${number}`
+
 /** The same story catalog drives the capture export and the portfolio. */
 export type PortfolioStory = {
   readonly id: string
@@ -5,6 +8,8 @@ export type PortfolioStory = {
   readonly unit: string
   readonly purpose: string
   readonly walk: string
+  /** The day this app, or the version shown, went out new (`leadWithLatest`). */
+  readonly dropped?: IsoDay
   readonly beats: ReadonlyArray<
     readonly [frame: string, title: string, caption: string]
   >
@@ -167,7 +172,63 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
       ],
     ],
   },
+  {
+    id: "clock-guesses-my-day",
+    title: "Clock guesses what I'm doing",
+    unit: "TRACKING MY DAY",
+    purpose:
+      "I want to know where my day goes without filling in a form, and to practice in the time that's free.",
+    walk: "clock",
+    dropped: "2026-12-15",
+    beats: [
+      [
+        "Clock's guess",
+        "It guesses from my plan and what I've told it",
+        "Clock proposes where I am and what I'm doing. It stays a guess until I save it.",
+      ],
+      [
+        "Eating, you changed",
+        "I fix only the piece it got wrong",
+        "It thought I was still getting up. I tap that piece and pick Eating, and the place it had right stays.",
+      ],
+      [
+        "Practice that fits now",
+        "It suggests practice that fits",
+        "Breakfast usually takes me 35 minutes, so Clock offers interview practice for the time left. I can open it or say Not now.",
+      ],
+      [
+        "Today, said and guessed",
+        "Today keeps what I said apart from its guesses",
+        "What I said is marked as said. Clock's guesses for the gaps stay guesses until I review them.",
+      ],
+    ],
+  },
 ]
+
+/**
+ * `stories` with the latest drop first (C2370): the newest `dropped` day
+ * leads, the first of a tie, and the rest keep their order. `latest` is
+ * that story, or none when no story has a day.
+ */
+export function leadWithLatest<S extends Pick<PortfolioStory, "dropped">>(
+  stories: ReadonlyArray<S>
+): { readonly order: ReadonlyArray<S>; readonly latest: S | null } {
+  const latest = stories.reduce<S | null>(
+    (newest, story) =>
+      story.dropped !== undefined &&
+      (newest?.dropped === undefined || story.dropped > newest.dropped)
+        ? story
+        : newest,
+    null
+  )
+  return {
+    order:
+      latest === null
+        ? stories
+        : [latest, ...stories.filter((story) => story !== latest)],
+    latest,
+  }
+}
 
 export function storyStill(story: PortfolioStory, beat: number): string {
   return `stills/stories/${story.id}-${String(beat + 1)}.png`

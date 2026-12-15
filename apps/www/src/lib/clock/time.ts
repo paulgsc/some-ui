@@ -16,6 +16,16 @@ import { DAY, dayOf } from "@/lib/clock/types"
 const EPOCH_UTC = Date.UTC(2024, 0, 1)
 const DAY_MS = 86_400_000
 
+/** The minute a wall clock kept in UTC shows at `at`, as a capture's emulator keeps it. */
+export function utcMinuteOf(at: Date): Minute {
+  return Math.floor((at.getTime() - EPOCH_UTC) / 60_000)
+}
+
+/** The instant a wall clock kept in UTC shows minute `m`, as ISO text. */
+export function utcInstantOf(m: Minute): string {
+  return new Date(EPOCH_UTC + m * 60_000).toISOString()
+}
+
 /** The minute `at` falls in, on this phone's wall clock. */
 export function minuteOf(at: Date): Minute {
   const day = Math.round(

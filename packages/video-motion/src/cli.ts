@@ -36,6 +36,7 @@ import { HYPERFRAMES_VERSION } from "./pin"
 import { promoCutList, releaseProblems, ReleaseSchema } from "./promo"
 import { renderComposition } from "./render"
 import { themePalette, walkLook } from "./theme-palette"
+import { clock } from "./walk/clock"
 import { openMetrics, WEEK } from "./walk/dashboard-telemetry"
 import {
   homeCall,
@@ -90,7 +91,7 @@ const entry =
  * The apps a walk can show. The server's dashboards walk on a throwaway
  * Grafana over sample telemetry (`home-server`, `home-cores`; `home-call`,
  * `home-pipelines` and `home-pressure` for an essay, #3476). Suspender Ledger walks in the sandbox; Jobs,
- * Rust Rounds and Studio's Renders on the APK, inside a booted emulator
+ * Rust Rounds, Studio's Renders, TOPIK and Clock on the APK, inside a booted emulator
  * (`apps/mobile/walk/walk-apk.sh`).
  */
 const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
@@ -99,6 +100,7 @@ const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["rust-rounds", entry(rustRounds)],
   ["renders", entry(renders)],
   ["hangul-topik", entry(hangulTopik)],
+  ["clock", entry(clock)],
   ["home-portfolio", entry(homePortfolio)],
   ["home-server", entry(homeServer)],
   ["home-server-rows", entry(homeServerRows)],

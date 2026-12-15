@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { z } from "zod"
 
 import type { Walk } from "./run"
+import { apkStage } from "./stage-apk"
 
 const sample = z.object({ schema: z.literal("some-ui.stub-sample/snips/1") })
 const reply = `textarea[aria-label="Your model's reply"]`
@@ -21,12 +22,7 @@ function walk(): Walk {
     throw new Error("The TOPIK prompt needs its sample drama")
   return {
     app: "hangul-topik",
-    stage: {
-      kind: "apk",
-      pkg: "dev.paulgsc.someui",
-      path: "/practice",
-      home: "https://10.0.2.2:8787",
-    },
+    stage: apkStage("/practice"),
     steps: [
       {
         label: "Practice opens",

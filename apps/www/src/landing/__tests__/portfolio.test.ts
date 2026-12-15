@@ -12,6 +12,7 @@ function mount({
   reduced = false,
   stories = false,
   recording = false,
+  latest = false,
 } = {}): {
   desktop: EventTarget & { matches: boolean }
   play: Mock<() => null>
@@ -31,7 +32,7 @@ function mount({
         ${
           stories
             ? `
-        <article data-portfolio-item="work" data-portfolio-story>
+        <article data-portfolio-item="work" data-portfolio-story${latest ? " data-latest-drop" : ""}>
           <h3>Essay story</h3>
           <section data-story-beat>Queue</section>
           <section data-story-beat>Failed run</section>
@@ -135,6 +136,20 @@ describe("desktop portfolio workspace", () => {
     expect(
       document.querySelector("[data-portfolio-rotate]")?.textContent
     ).toMatch(/resume/i)
+  })
+
+  // Which story is first is render.ts's order (render.test); this holds
+  // only that the sidebar marks the one the page marked.
+  it("badges the latest drop's sidebar item and no other (C2370)", () => {
+    mount({ stories: true, latest: true })
+    const [first, ...rest] = document.querySelectorAll(
+      "[data-portfolio-items] .portfolio-item"
+    )
+    expect(first.querySelector(".portfolio-item-badge")?.textContent).toBe(
+      "Latest drop"
+    )
+    for (const item of rest)
+      expect(item.querySelector(".portfolio-item-badge")).toBeNull()
   })
 
   it("opens one article, advances it on time, and stops cycling after a manual pick", () => {

@@ -45,6 +45,20 @@ export type ApkStageSpec = {
   readonly home: string
 }
 
+/**
+ * The stage of an APK walk opening on `path`: our app's package
+ * (`apps/mobile/capacitor.config.ts`) against the stand-in home, as the
+ * emulator reaches the runner (`apps/mobile/compat/stub-home.mjs`).
+ */
+export function apkStage(path: string): ApkStageSpec {
+  return {
+    kind: "apk",
+    pkg: "dev.paulgsc.someui",
+    path,
+    home: "https://10.0.2.2:8787",
+  }
+}
+
 type Box = {
   readonly x: number
   readonly y: number

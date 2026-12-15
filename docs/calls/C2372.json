@@ -1,0 +1,28 @@
+{
+  "id": "C2372",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-motion/src/walk/run.ts",
+    "some-ui:packages/video-motion/src/walk/clock.ts",
+    "some-ui:apps/www/tests/walk/clock-morning.ts",
+    "some-ui:apps/www/tests/walk/clock-morning.json",
+    "some-ui:apps/mobile/walk/walk-apk.sh"
+  ],
+  "chose": "Clock's footage is one more APK walk, run by Snips Capture with the others. Clock's records are the phone's own, in the page's storage, so a walk may name page storage to seed (Walk.storage), set before the page's own scripts first read it and never over what it kept since. Clock's sample is a made-up Monday morning at the snips' frozen minute, made with the app's own record builders and held equal to its file by a test: four weeks of breakfast, then this morning's getting up with getting dressed said and no end. Clock's guess is then wrong (still getting up), so the walk shows the redesign's own gesture: Last reported kept apart, one piece changed to Eating, the start saved, the practice that fits the breakfast offered, and Today with what was said apart from its guesses. The guess is left as the app makes it; the sample does not steer it to be right. lib/demo, the family for sample records a viewer sees, cannot carry it: it seeds only viewer builds (VIEWER_BUILD, VITE_STATIC_DATA=true), and the APK the walks drive is the mobile build (apps/mobile build:web, VITE_STATIC_DATA=false, the device backend), where nothing is seeded; and the viewer's web and capture builds drop Clock altogether (its route draws nothing without VITE_DEVICE_BACKEND), so a Clock seed in lib/demo would reach no screen.",
+  "options": [
+    "Seed page storage on an APK walk, the guess left wrong so one piece is corrected (chosen)",
+    "Seed Clock's sample day in lib/demo, as the viewer build's other sample records are",
+    "Seed so that Clock's guess is right and one tap saves it",
+    "Walk the ui-fit phone page's Clock fixtures in the sandbox stage",
+    "Walk a fresh install with no records"
+  ],
+  "gray": "What morning the footage shows, and whether it shows Clock right or Clock corrected, is how a reader first meets Clock on the CV; no earlier call names the sample or the beats.",
+  "undo": "Remove the clock walk from walk-apk.sh and cli.ts, delete walk/clock.ts and tests/walk/clock-morning.{ts,json} with its test, and drop Walk.storage and storageScript from run.ts.",
+  "refs": [
+    "#3937",
+    "#3282",
+    "#3938",
+    "#3933"
+  ]
+}

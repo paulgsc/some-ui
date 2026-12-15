@@ -35,8 +35,10 @@ follows the show, and "What I'm investigating" (the gaps, each a question) comes
 
 At 64rem wide and 38rem high, `portfolio.ts` enhances the same static articles into
 one viewport. Work, Experience and Investigations switch the stage; one accordion
-item is open at a time. The Rust service is first. The same work, walkthrough and
-investigation nodes go back in document order when the viewport no longer fits.
+item is open at a time. Work opens on its first item, the scenario "Scenario
+accordion" (below) says leads, or the Rust service when no scenario shows. The same work,
+walkthrough and investigation nodes go back in document order when the viewport no
+longer fits.
 Phones and no-script readers still have the existing document. The desktop stage
 does not run the show’s shared typewriter or cube clock.
 
@@ -223,8 +225,9 @@ When the Pages build has the recorded frames for a scenario, Work opens that
 scenario as one row. The right-hand stage shows its beats in order. The border
 measures the entire row, the portfolio pause preserves the current beat, and
 Previous/Next lets a reader step through without rotation. At narrow widths or
-without script all beats read in order as a regular article. The evidence for
-these five scenarios is a set of stills, not a self-contained video player.
+without script all beats read in order as a regular article. Each scenario's
+evidence is a set of stills, then its walk's silent recording when the capture
+has one.
 
 `stories.ts` names the editorial beats and their exact walk labels.
 The APK and dashboard stops are from their own sample fixtures; the failed
@@ -235,3 +238,10 @@ checked in. A missing frame withholds that whole story, and with no complete
 stories Work falls back to its existing artifacts. To locally stage a verified
 capture, run `tsx scripts/portfolio-story-assets.ts <walks> <site-media>` from
 `apps/www` before building Pages.
+
+The newest app leads (C2370). A story whose app, or the version shown, went out
+new carries that day (`dropped`). Of the scenarios whose frames are all there, the
+one with the newest day comes first, else the first in `stories.ts`, and only it
+carries the "Latest drop" badge and its day (`words.ts`). A new app is one more
+story with its day. Clock is the first (#3937); its walk seeds a made-up morning
+into the phone's own records (`tests/walk/clock-morning.ts`).
