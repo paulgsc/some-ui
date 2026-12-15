@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
 import { SEED } from "@/lib/clock/mode-seed"
-import type { Task } from "@/lib/clock/modes"
+import type { ModeTree, Task } from "@/lib/clock/modes"
 import { taskOfPractice, treeOf } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
@@ -238,6 +238,38 @@ const step = (task: Task, from: Minute, until?: Minute): CheckIn =>
     mode: task,
   })
 
+/** The seed with each of Getting ready for bed's steps named hidden. */
+const hiding = (...ids: ReadonlyArray<string>): ModeTree =>
+  treeOf({
+    ...SEED,
+    places: SEED.places.map((p) =>
+      p.id === "home"
+        ? {
+            ...p,
+            cycle: (p.cycle ?? []).map((n) =>
+              n.id === "sleep"
+                ? {
+                    ...n,
+                    cycle: (n.cycle ?? []).map((c) =>
+                      c.id === "prepare"
+                        ? {
+                            ...c,
+                            cycle: (c.cycle ?? []).map((s) =>
+                              ids.includes(s.id)
+                                ? { ...s, hidden: true as const }
+                                : s
+                            ),
+                          }
+                        : c
+                    ),
+                  }
+                : n
+            ),
+          }
+        : p
+    ),
+  })
+
 describe("CLL6: a routine's steps are on the ring, measured against their targets", () => {
   // Getting ready for bed: teeth at 10:00 PM, then bathing since 10:06 PM.
   const v = today(
@@ -343,6 +375,42 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       task: "home/sleep/prepare/clothes",
       source: "routine",
     })
+  })
+
+  it("reads a hidden step said between two as in the run, and draws it not (review on #3968)", () => {
+    // Teeth, then bathing (hidden since), then clothes now: one run.
+    const w = world(at(WED, 22, 15), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+        step("home/sleep/prepare/clothes", at(WED, 22, 12)),
+      ],
+    })
+    const g = nowFace(
+      today({ ...w, policy: { ...w.policy, modes: hiding("bathe") } }),
+      "home"
+    )
+    expect(g.routine?.start).toBe(at(WED, 22))
+    expect(g.routine?.steps.map((st) => [st.task, st.state])).toEqual([
+      ["home/sleep/prepare/teeth", "done"],
+      ["home/sleep/prepare/clothes", "live"],
+      ["home/sleep/prepare/bed", "ahead"],
+    ])
+  })
+
+  it("gives a hidden step ahead no time on the ring (review on #3968)", () => {
+    const w = world(at(WED, 22, 5), {
+      checkIns: [step("home/sleep/prepare/teeth", at(WED, 22))],
+    })
+    const g = nowFace(
+      today({ ...w, policy: { ...w.policy, modes: hiding("clothes") } }),
+      "home"
+    )
+    const of = (task: string) => g.routine?.steps.find((st) => st.task === task)
+    expect(of("home/sleep/prepare/clothes")).toBeUndefined()
+    expect(of("home/sleep/prepare/bed")?.from).toBe(
+      of("home/sleep/prepare/bathe")?.until
+    )
   })
 
   it("holds the run: the step done, the one under way, the rest ahead in order", () => {

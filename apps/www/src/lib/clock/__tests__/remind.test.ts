@@ -24,6 +24,38 @@ const PREPARE = "home/sleep/prepare"
 const TEETH: Task = "home/sleep/prepare/teeth"
 const BATHE: Task = "home/sleep/prepare/bathe"
 
+/** The seed with each of Getting ready for bed's steps named hidden. */
+const hiding = (...ids: ReadonlyArray<string>): ReturnType<typeof treeOf> =>
+  treeOf({
+    ...SEED,
+    places: SEED.places.map((p) =>
+      p.id === "home"
+        ? {
+            ...p,
+            cycle: (p.cycle ?? []).map((n) =>
+              n.id === "sleep"
+                ? {
+                    ...n,
+                    cycle: (n.cycle ?? []).map((c) =>
+                      c.id === "prepare"
+                        ? {
+                            ...c,
+                            cycle: (c.cycle ?? []).map((s) =>
+                              ids.includes(s.id)
+                                ? { ...s, hidden: true as const }
+                                : s
+                            ),
+                          }
+                        : c
+                    ),
+                  }
+                : n
+            ),
+          }
+        : p
+    ),
+  })
+
 const dialled = (task: Task, from: Minute): CheckIn =>
   said({ from, until: from + 5, kind: "other", via: "dial", mode: task })
 
@@ -62,35 +94,7 @@ describe("CLR5: a routine's past runs are its steps dialled one after another, a
   })
 
   it("reads a step hidden since as in its run, never as leaving it (review on #3968)", () => {
-    const hidden = treeOf({
-      ...SEED,
-      places: SEED.places.map((p) =>
-        p.id === "home"
-          ? {
-              ...p,
-              cycle: (p.cycle ?? []).map((n) =>
-                n.id === "sleep"
-                  ? {
-                      ...n,
-                      cycle: (n.cycle ?? []).map((c) =>
-                        c.id === "prepare"
-                          ? {
-                              ...c,
-                              cycle: (c.cycle ?? []).map((s) =>
-                                s.id === "bathe"
-                                  ? { ...s, hidden: true as const }
-                                  : s
-                              ),
-                            }
-                          : c
-                      ),
-                    }
-                  : n
-              ),
-            }
-          : p
-      ),
-    })
+    const hidden = hiding("bathe")
     const w = world(NOW, { checkIns: NIGHTS })
     const runs = runsOf(PREPARE, {
       ...w,
@@ -98,6 +102,28 @@ describe("CLR5: a routine's past runs are its steps dialled one after another, a
     })
     expect(runs).toHaveLength(6)
     expect(runs.every((r) => r.done.has(BATHE))).toBe(true)
+  })
+
+  it("reads a hidden step said between two as in the run, never as leaving it (review on #3968)", () => {
+    // Each said live, with no end: teeth, bathing (hidden since), clothes.
+    const night = MON - 2
+    const live = (task: Task, from: Minute): CheckIn =>
+      said({ from, kind: "other", via: "dial", mode: task })
+    const w = world(NOW, {
+      checkIns: [
+        live(TEETH, at(night, 22)),
+        live(BATHE, at(night, 22, 6)),
+        live("home/sleep/prepare/clothes", at(night, 22, 12)),
+        dialled("home/sleep/prepare/bed", at(night, 22, 20)),
+      ],
+    })
+    const runs = runsOf(PREPARE, {
+      ...w,
+      policy: { ...w.policy, modes: hiding("bathe") },
+    })
+    expect(runs).toHaveLength(1)
+    expect(runs[0]?.done.has(TEETH)).toBe(true)
+    expect(runs[0]?.done.has("home/sleep/prepare/clothes")).toBe(true)
   })
 
   it("counts a step marked done with no time in its run", () => {
