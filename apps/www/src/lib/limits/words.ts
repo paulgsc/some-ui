@@ -163,7 +163,7 @@ export const PHONE_LIMITS = {
     what: "Word sets for reading aloud",
     standing: kept,
     atLimit: "makes-room",
-    then: "A new one makes room by letting the oldest one home has a copy of leave this phone. Your counts and pace on it stay. While home has a copy of none, a new one isn't added.",
+    then: "A new one makes room by letting the oldest one home has a copy of leave this phone. Home keeps it, and your counts and each word's pace stay on this phone. While home has a copy of none, a new one isn't added.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",

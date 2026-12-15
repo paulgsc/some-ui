@@ -14,6 +14,7 @@ import {
   setsLeaving,
   storedSet,
   withoutSets,
+  wordsKeptAfter,
   wordSetsList,
   wordsLeaving,
 } from "@topik/lib/topik/read-aloud/added-sets"
@@ -410,7 +411,7 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     expect(setsLeaving(sets, 2, none, onlyNine)).toBeNull()
   })
 
-  it("never lets go a set whose leaving would put a word id on another word", () => {
+  it("keeps the words of a set that leaves, so no later set takes their ids", () => {
     // `clash` names 주다's id as 받다, so the phone drops it while CAFE holds 주다.
     const clash: ReadAloudDeck = {
       ...CAFE,
@@ -423,11 +424,42 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
       ],
     }
     const sets = [
-      { ...added(CAFE), addedAt: at(-2) },
-      { ...added(clash), addedAt: at(-1) },
-      ...full(ADDED_SET_LIMIT - 2),
+      { ...added(CAFE), addedAt: at(-1) },
+      ...full(ADDED_SET_LIMIT - 1),
     ]
-    expect(ids(setsLeaving(sets, 1, none, every))).toEqual(["clash"])
+    const leaving = new Set(ids(setsLeaving(sets, 1, none, every)))
+    expect([...leaving]).toEqual(["cafe"])
+    const kept = wordsKeptAfter(sets, leaving, [])
+    expect(kept.map((word) => [word.id, word.lemma])).toEqual([
+      ["juda", "주다"],
+      ["keopi", "커피"],
+    ])
+    // Coming in now or later, `clash` still can't put 받다 on 주다's id.
+    const after = addSet(withoutSets(sets, leaving), clash, at(70))
+    expect(intakeSet(file(clash), withoutSets(sets, leaving), kept)).toEqual({
+      ok: false,
+      error: "No line in that word set can be read.",
+    })
+    const resolved = resolveSets(after, kept)
+    expect(resolved.all.words.find((word) => word.id === "juda")?.lemma).toBe(
+      "주다"
+    )
+    expect(resolved.sets.get("clash")?.lines).toEqual([])
+    // A word a remaining set still names isn't kept twice.
+    expect(wordsKeptAfter(sets, new Set(), kept)).toEqual(kept)
+  })
+
+  it("lets one go for each that comes in on a phone past the limit, and none for a set picked again", () => {
+    const sets = full(ADDED_SET_LIMIT + 3)
+    expect(ids(setsLeaving(sets, 1, none, every))).toEqual(["set-0"])
+    expect(setsLeaving(sets, 0, new Set(["set-4"]), every)).toEqual([])
+  })
+
+  it("counts a day that doesn't parse as oldest", () => {
+    const sets = full(ADDED_SET_LIMIT).map((set) =>
+      set.deck.id === "set-30" ? { ...set, addedAt: "" } : set
+    )
+    expect(ids(setsLeaving(sets, 1, none, every))).toEqual(["set-30"])
   })
 
   it("keeps every pace: leaving to make room is not a set picked again", () => {

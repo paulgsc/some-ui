@@ -21,8 +21,9 @@
  * leaves to make room for a new one once home's Korean record holds it as it
  * is (`setsLeaving`, over core-utils' `contentRoomFor`). What the owner made
  * of it stays: each word's pace, each sentence's tally row, the lens record
- * and the practice record are kept on the phone as they are, and home's copy
- * of the set still reads them. A set an older build archived (MD7, C232) is
+ * and the practice record are kept on the phone as they are, and home keeps
+ * the set. Its words stay too (`wordsKeptAfter`), each id still its own, so
+ * no later set can take a word's pace by naming its id as another word. A set an older build archived (MD7, C232) is
  * set aside: out of Read aloud, the lens and "Ready for you" until its scene
  * opens it again, and first to leave. Nothing archives one now.
  */
@@ -37,6 +38,7 @@ import {
 import type {
   ReadAloudDeck,
   ReadAloudLevel,
+  ReadAloudWord,
 } from "@topik/lib/topik/read-aloud/content"
 import { parseReadAloudDeck } from "@topik/lib/topik/read-aloud/content"
 import { z } from "zod"
@@ -130,11 +132,21 @@ export type ResolvedSets = {
 
 /**
  * The added sets, oldest first, as the drill reads them. A set's words are
- * judged against every earlier set's.
+ * judged against every earlier set's, and first against `kept`: the words of
+ * sets that have left the phone, which keep their ids, and so their paces,
+ * from any set that would name them as another word (C2416).
  */
-export function resolveSets(added: ReadonlyArray<AddedSet>): ResolvedSets {
+export function resolveSets(
+  added: ReadonlyArray<AddedSet>,
+  kept: ReadonlyArray<ReadAloudWord> = []
+): ResolvedSets {
   const known = new Map<string, string>()
   const words: ReadAloudDeck["words"] = []
+  for (const word of kept) {
+    if (known.has(word.id)) continue
+    known.set(word.id, word.lemma)
+    words.push(word)
+  }
   const lines: ReadAloudDeck["lines"] = []
   const lensLines: ReadAloudDeck["lines"] = []
   const sets = new Map<string, ReadAloudDeck>()
@@ -165,13 +177,14 @@ export function resolveSets(added: ReadonlyArray<AddedSet>): ResolvedSets {
  */
 export function wordsLeaving(
   before: ReadonlyArray<AddedSet>,
-  after: ReadonlyArray<AddedSet>
+  after: ReadonlyArray<AddedSet>,
+  keptWords: ReadonlyArray<ReadAloudWord> = []
 ): Set<string> {
   const kept = new Map(
-    resolveSets(after).all.words.map((word) => [word.id, word.lemma])
+    resolveSets(after, keptWords).all.words.map((word) => [word.id, word.lemma])
   )
   return new Set(
-    resolveSets(before)
+    resolveSets(before, keptWords)
       .all.words.filter((word) => kept.get(word.id) !== word.lemma)
       .map((word) => word.id)
   )
@@ -187,7 +200,8 @@ const isDeck = (value: unknown): boolean =>
  */
 export function intakeSet(
   text: string,
-  added: ReadonlyArray<AddedSet>
+  added: ReadonlyArray<AddedSet>,
+  keptWords: ReadonlyArray<ReadAloudWord> = []
 ): SetIntake {
   const raw = jsonValues(text).find(isDeck)
   if (raw === undefined) {
@@ -199,7 +213,7 @@ export function intakeSet(
   }
   const { deck } = parsed
   // Room under `ADDED_SET_LIMIT` is the group's to make (`setsLeaving`).
-  const after = resolveSets(addSet(added, deck, "")).sets
+  const after = resolveSets(addSet(added, deck, ""), keptWords).sets
   const kept = after.get(deck.id)
   if (kept === undefined || kept.lines.length === 0) {
     return { ok: false, error: "No line in that word set can be read." }
@@ -280,26 +294,9 @@ export const withoutSets = (
 ): Array<AddedSet> => added.filter((set) => !ids.has(set.deck.id))
 
 /**
- * The words `before` names that `after` names under another dictionary
- * form: a set's leaving would let a later set's clashing word take the id,
- * and with it the pace the phone kept for the first.
- */
-function wordsRenamed(
-  before: ReadonlyArray<AddedSet>,
-  after: ReadonlyArray<AddedSet>
-): boolean {
-  const kept = new Map(
-    resolveSets(after).all.words.map((word) => [word.id, word.lemma])
-  )
-  return resolveSets(before).all.words.some((word) => {
-    const lemma = kept.get(word.id)
-    return lemma !== undefined && lemma !== word.lemma
-  })
-}
-
-/**
  * A set aside leaves before every set in use, then the oldest added first.
- * The offset is far past any day a phone keeps.
+ * The offset is far past any day a phone keeps; a day that doesn't parse
+ * counts as oldest (`makesRoomFor`).
  */
 const SET_ASIDE_FIRST = 1e13
 
@@ -309,11 +306,11 @@ const leavesFirst = (set: AddedSet): number =>
     : Date.parse(set.archivedAt) - SET_ASIDE_FIRST
 
 /**
- * The sets that leave the phone to make room for `incoming` new ones under
- * `ADDED_SET_LIMIT` (C2415): the oldest home holds as it is (`held`), set
- * aside ones first, never one of `keep` (the group coming in) and never one
- * whose leaving would put a word id on another word. Empty while there is
- * room; null when home holds too few of them, so nothing comes in.
+ * The sets that leave the phone as `incoming` new ones come in (C2416):
+ * every set aside that home holds as it is, then, under `ADDED_SET_LIMIT`,
+ * the oldest home holds, one for each that comes in; never one of `keep`
+ * (the group coming in). Empty while there is room; null when home holds too
+ * few, so nothing comes in.
  */
 export function setsLeaving(
   added: ReadonlyArray<AddedSet>,
@@ -322,19 +319,32 @@ export function setsLeaving(
   held: (set: AddedSet) => boolean
 ): Array<AddedSet> | null {
   const mayLeave = (set: AddedSet): boolean =>
-    !keep.has(set.deck.id) &&
-    held(set) &&
-    !wordsRenamed(added, withoutSets(added, new Set([set.deck.id])))
-  const leaving = contentRoomFor(
-    "wordSets",
-    added,
-    incoming,
-    mayLeave,
-    leavesFirst
+    !keep.has(set.deck.id) && held(set)
+  const swept = added.filter((set) => set.archivedAt !== null && mayLeave(set))
+  const rest = withoutSets(added, new Set(swept.map((set) => set.deck.id)))
+  const room = contentRoomFor("wordSets", rest, incoming, mayLeave, leavesFirst)
+  return room === null ? null : [...swept, ...room]
+}
+
+/**
+ * `kept` with the words that leave with `leaving`: every word `added` names
+ * that it would no longer name without them, as it names it now. A word's
+ * id stays its own, so its pace stays the owner's (C2416).
+ */
+export function wordsKeptAfter(
+  added: ReadonlyArray<AddedSet>,
+  leaving: ReadonlySet<string>,
+  kept: ReadonlyArray<ReadAloudWord>
+): Array<ReadAloudWord> {
+  const after = new Set(
+    resolveSets(withoutSets(added, leaving), kept).all.words.map(
+      (word) => word.id
+    )
   )
-  if (leaving === null || leaving.length < 2) return leaving
-  const ids = new Set(leaving.map((set) => set.deck.id))
-  return wordsRenamed(added, withoutSets(added, ids)) ? null : leaving
+  return [
+    ...kept,
+    ...resolveSets(added, kept).all.words.filter((word) => !after.has(word.id)),
+  ]
 }
 
 /** One set as My data lists it (MD7). */
@@ -363,9 +373,10 @@ export type WordSetsList = {
 /** `added` as My data lists it, with what home holds of it (`held`). */
 export function wordSetsList(
   added: ReadonlyArray<AddedSet>,
-  held: (set: AddedSet) => boolean
+  held: (set: AddedSet) => boolean,
+  keptWords: ReadonlyArray<ReadAloudWord> = []
 ): WordSetsList {
-  const { sets } = resolveSets(added)
+  const { sets } = resolveSets(added, keptWords)
   return {
     sets: added
       .map((set): WordSetRow => ({

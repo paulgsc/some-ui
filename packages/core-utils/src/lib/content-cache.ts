@@ -41,7 +41,9 @@ export const CONTENT_CACHES = {
  * What `items` lets go to take `incoming` more under `max`: the oldest by
  * `at` of those home holds (`held`), as few as make room; empty while there
  * is room, and null when home holds too few to make it. Never one home
- * lacks.
+ * lacks. Past `max` already (an older, looser bound), it is one out for one
+ * in, never a catch-up. An `at` that is not a number (a date that didn't
+ * parse) counts as oldest.
  */
 export function makesRoomFor<T>(
   items: ReadonlyArray<T>,
@@ -50,12 +52,18 @@ export function makesRoomFor<T>(
   held: (item: T) => boolean,
   at: (item: T) => number
 ): Array<T> | null {
-  const over = items.length + incoming - max
+  const over = Math.min(incoming, items.length + incoming - max)
   if (over <= 0) return []
+  const age = (item: T): number => {
+    const when = at(item)
+    return Number.isNaN(when) ? Number.NEGATIVE_INFINITY : when
+  }
   const oldest = items
     .filter(held)
-    .sort((a, b) => at(a) - at(b))
+    .map((item) => ({ item, when: age(item) }))
+    .sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0))
     .slice(0, over)
+    .map(({ item }) => item)
   return oldest.length === over ? oldest : null
 }
 

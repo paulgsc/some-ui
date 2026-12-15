@@ -40,7 +40,11 @@ import {
   storedSet,
   wordSetsList,
 } from "@topik/lib/topik/read-aloud/added-sets"
-import type { ReadAloudLevel } from "@topik/lib/topik/read-aloud/content"
+import type {
+  ReadAloudLevel,
+  ReadAloudWord,
+} from "@topik/lib/topik/read-aloud/content"
+import { WordSchema } from "@topik/lib/topik/read-aloud/content"
 import type { ReadAloudFeedback } from "@topik/lib/topik/read-aloud/feedback"
 import {
   readFeedback,
@@ -75,6 +79,7 @@ export const READ_ALOUD_STORAGE_KEYS = {
   sets: "topik:read-aloud-sets",
   feedback: "topik:read-aloud-feedback",
   tally: "topik:read-aloud-tally",
+  keptWords: "topik:read-aloud-kept-words",
 } as const
 
 /** A counted rep or a finished set, as the drill reports it. */
@@ -107,6 +112,19 @@ export type ReadAloudStore = {
    * One reading per call.
    */
   heldByHome: () => (set: AddedSet) => boolean
+  /**
+   * The words of sets that left the phone (C2416): each keeps its id, so a
+   * later set can't take its pace by naming the id as another word.
+   */
+  keptWords: () => Array<ReadAloudWord>
+  /**
+   * Keeps `words`, then `sets`: whether the phone kept both. A set leaves
+   * only once its words are kept, so a failed write leaves every set.
+   */
+  saveSetsKeepingWords: (
+    sets: ReadonlyArray<AddedSet>,
+    words: ReadonlyArray<ReadAloudWord>
+  ) => boolean
   /** What the learner said at the end of a sitting, or null if nothing. */
   feedback: () => ReadAloudFeedback | null
   /** Whether the phone kept it: the learner is told when it did not. */
@@ -173,7 +191,18 @@ function readProgress(raw: unknown): Salvaged<ProgressDocument | null> | null {
 /** A reader of a stored document, on its text. */
 type Reader<T> = (raw: string) => Salvaged<T> | null
 
+/** The kept words as stored: a word that doesn't parse is left out alone. */
+function readKeptWords(raw: unknown): Salvaged<Array<ReadAloudWord>> | null {
+  if (!Array.isArray(raw)) return null
+  const words = raw.flatMap((entry): Array<ReadAloudWord> => {
+    const parsed = WordSchema.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
+  return { value: words, whole: words.length === raw.length }
+}
+
 const READERS = {
+  keptWords: onJson(readKeptWords),
   paces: onJson(readPaceBook),
   record: onJson(readPracticeRecord),
   progress: onJson(readProgress),
@@ -294,6 +323,11 @@ export function createReadAloudStore(
     saveSets: (next): void => {
       saveSets(next)
     },
+    keptWords: (): Array<ReadAloudWord> =>
+      read(READ_ALOUD_STORAGE_KEYS.keptWords, READERS.keptWords, []),
+    saveSetsKeepingWords: (next, words): boolean =>
+      write(READ_ALOUD_STORAGE_KEYS.keptWords, READERS.keptWords, words) &&
+      saveSets(next),
     heldByHome: (): ((set: AddedSet) => boolean) => {
       const held = koreanHeldNow()
       return (set) => held(setEntry(set))
@@ -325,7 +359,8 @@ export function phoneWordSets(
 ): PhoneWordSets {
   const store = createReadAloudStore(storage)
   return {
-    list: () => wordSetsList(store.sets(), store.heldByHome()),
+    list: () =>
+      wordSetsList(store.sets(), store.heldByHome(), store.keptWords()),
   }
 }
 

@@ -5,7 +5,8 @@ import { DeviceMyDataWordSets } from "@/components/settings/device-my-data-word-
 
 /**
  * My data's Korean word sets page (MY-DATA MD7, #2496): each word set this
- * phone keeps for Read aloud, and Archive or Bring back on each.
+ * phone keeps for Read aloud, newest first, and whether home has a copy
+ * (C2415: a set is a cache, so nothing here changes one).
  */
 const WordSetsPage = (): JSX.Element => (
   <div className="max-w-xl space-y-4">

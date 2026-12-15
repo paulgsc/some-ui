@@ -37,9 +37,10 @@ Remark 7.7, #2174). The frame the HOME-FIRST stories move the code toward:
   with a cap." So content the app is given to practise on (a word set, a
   scene, a round) is kept first in, first out at its kind's cap
   (`ContentKind` and `CONTENT_CACHES` in `@some-ui/core-utils`), and leaves
-  the phone only once home holds it, so the sessions, recordings,
-  reflections, counts, pace and telemetry that name it still read against
-  home's copy (C2416). Word sets are the first kind; each other wing's
+  the phone only once home holds it, so home keeps the content every
+  session, recording, reflection, count, pace and telemetry row names, and
+  the words a leaving word set named stay on the phone, each id still its
+  own, so no pace passes to another word (C2416). Word sets are the first kind; each other wing's
   content joins once its record is checked the same way.
 - **Drive stays only where nothing else reaches:** refreshing a digest, word
   set or drama away from home, Build Journal audio, and makjang's loop

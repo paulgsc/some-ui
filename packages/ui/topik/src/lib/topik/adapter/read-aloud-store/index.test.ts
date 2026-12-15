@@ -146,6 +146,19 @@ describe("the read-aloud store", () => {
     expect(store.sets()).toEqual([set])
   })
 
+  it("keeps a leaving set's words before the sets, and neither when the phone can't (C2416)", () => {
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    store.saveSets([SET])
+    const words = SET.deck.words
+    expect(store.saveSetsKeepingWords([], words)).toBe(true)
+    expect(createReadAloudStore(storage).keptWords()).toEqual(words)
+    expect(store.sets()).toEqual([])
+    expect(createReadAloudStore(refusing).saveSetsKeepingWords([], words)).toBe(
+      false
+    )
+  })
+
   it("holds a set as home holds it: none until the home link says (C2415)", () => {
     const storage = memoryStorage()
     const store = createReadAloudStore(storage)

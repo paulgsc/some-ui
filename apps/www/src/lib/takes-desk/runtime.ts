@@ -214,10 +214,9 @@ export function makesRoom<T extends { readonly id: string }>(
   at: (item: T) => number
 ): T | null {
   if (items.length < max) return null
-  // One out for one in, however far past `max` an older bound left it.
-  const room = makesRoomFor(items, items.length, 1, (item) => held(item.id), at)
-  return room?.[0] ?? null
+  return makesRoomFor(items, max, 1, (item) => held(item.id), at)?.[0] ?? null
 }
+
 const takenAt = (take: Take): number => take.takenAt
 
 /** The kit's take as the desk's port shows it. */

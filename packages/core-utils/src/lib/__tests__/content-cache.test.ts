@@ -36,6 +36,20 @@ describe("makesRoomFor: at a cap, only what home holds leaves", () => {
     expect(makesRoomFor(items(5), 5, 1, () => false, at)).toBeNull()
   })
 
+  it("past the cap already, lets one go for each that comes in", () => {
+    expect(ids(makesRoomFor(items(7), 5, 1, () => true, at))).toEqual(["i0"])
+    expect(makesRoomFor(items(7), 5, 0, () => true, at)).toEqual([])
+  })
+
+  it("counts an age that is not a number as oldest", () => {
+    const odd = [...items(3), { id: "blank", at: Number.NaN }]
+    expect(ids(makesRoomFor(odd, 4, 1, () => true, at))).toEqual(["blank"])
+    expect(ids(makesRoomFor(odd.reverse(), 4, 2, () => true, at))).toEqual([
+      "blank",
+      "i0",
+    ])
+  })
+
   it("orders by age, not by place in the list", () => {
     const shuffled = [...items(4)].reverse()
     expect(ids(makesRoomFor(shuffled, 4, 1, () => true, at))).toEqual(["i0"])
