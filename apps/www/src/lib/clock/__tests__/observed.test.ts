@@ -235,7 +235,7 @@ describe("CLF2: said in a fact of its own kind, a live check-in runs to the late
       mode: "home/projects",
     })
     const w = world(at(MON, 18))
-    expect(vouchedUntil(projects, w)).toBeNull()
+    expect(vouchedUntil({ ...projects, from: at(MON, 8, 34) }, w)).toBeNull()
     expect(disagreedAt(projects, at(MON, 11), w, liveFacts(w))).toBe(
       at(MON, 8, 30)
     )

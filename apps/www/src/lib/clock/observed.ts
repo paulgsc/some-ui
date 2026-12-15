@@ -16,7 +16,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import { placeOf, taskOfPath } from "@/lib/clock/modes"
+import { placeOf } from "@/lib/clock/modes"
 import { cellOf, plan } from "@/lib/clock/plan"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type {
@@ -103,12 +103,10 @@ export function capEnd(c: CheckIn, world: World): Minute {
 
 /**
  * Whether work `c` is at the shift's job: said on a sheet, or dialled under
- * the work place. A path the tree doesn't know reads as said on a sheet.
+ * the work place.
  */
-function atJob(c: CheckIn): boolean {
-  const task = c.mode === undefined ? null : taskOfPath(c.mode)
-  return task === null || placeOf(task) === "work"
-}
+const atJob = (c: CheckIn): boolean =>
+  c.mode === undefined || placeOf(c.mode) === "work"
 
 /**
  * The end of the fact of `c`'s own kind it was said in (C2210), which
