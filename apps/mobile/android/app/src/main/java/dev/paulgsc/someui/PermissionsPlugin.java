@@ -160,10 +160,7 @@ public class PermissionsPlugin extends Plugin {
             fail(call, "STILL_ASKING", "An earlier question's answer is still due", null);
             return;
         }
-        // With no answer due, nothing waits; kept so a stray waiter can never
-        // be left unanswered.
-        PluginCall before = watch.begin(call);
-        if (before != null) before.reject("A newer ask took its place", "SUPERSEDED");
+        watch.begin(call);
         Log.i(NativeLogPlugin.TAG, "permission ask: " + alias);
         watch.launching();
         try {
@@ -178,6 +175,17 @@ public class PermissionsPlugin extends Plugin {
         main.postDelayed(() -> {
             if (watch.unshown(call)) fail(call, "NO_QUESTION", "Android put no question up", null);
         }, QUESTION_MS);
+    }
+
+    /**
+     * The activity is going: its timers go with it, and an ask still waiting
+     * is told so rather than left to the page's deadline.
+     */
+    @Override
+    protected void handleOnDestroy() {
+        main.removeCallbacksAndMessages(null);
+        PluginCall call = watch.closed();
+        if (call != null) fail(call, "CLOSED", "The app closed while Android was asking", null);
     }
 
     @Override
@@ -205,12 +213,12 @@ public class PermissionsPlugin extends Plugin {
     private void answered(PluginCall saved) {
         boolean refusal = watch.isRefusal();
         PluginCall call = watch.heard();
+        if (call == null) return;
         // An answer inside the launch itself is Android refusing a second
         // question while an earlier one is still out ("only one set at a
         // time"), with nothing answered. That earlier question may be about
         // another permission, and its answer is not this ask's: say at once
         // that Android is still asking (C2402).
-        if (call == null) return;
         if (refusal) {
             fail(call, "STILL_ASKING", "Android is still asking an earlier question", null);
             return;

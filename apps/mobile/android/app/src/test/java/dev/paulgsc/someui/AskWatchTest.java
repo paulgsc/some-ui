@@ -152,13 +152,19 @@ public class AskWatchTest {
         assertEquals(ASK, watch.answered());
     }
 
+    /** The activity closing ends what was out and hands back the ask that waited, once. */
     @Test
-    public void aNewerAskReplacesTheOneLetGo() {
+    public void closingGivesUpTheWaitingAsk() {
         AskWatch<String> watch = new AskWatch<>();
-        watch.begin("first");
-        assertEquals("first", watch.begin(ASK));
-        assertFalse(watch.unshown("first"));
-        assertEquals(ASK, watch.answered());
+        watch.begin(ASK);
+        watch.launching();
+        watch.launched();
+        assertFalse(watch.mayLaunch());
+        assertEquals(ASK, watch.closed());
+        assertTrue(watch.mayLaunch());
+        assertFalse(watch.isRefusal());
+        assertNull(watch.heard());
+        assertNull(watch.closed());
     }
 
     @Test

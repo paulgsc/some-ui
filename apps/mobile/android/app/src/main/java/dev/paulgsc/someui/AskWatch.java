@@ -22,18 +22,27 @@ final class AskWatch<C> {
     /**
      * Questions launched whose answer has not reached the app yet. Android's
      * answer names no ask, so the app launches no new question while one is
-     * out: an answer then always belongs to the one launch out (C2402).
+     * out: an answer then always belongs to the one launch out (C2403).
      */
     private int out;
     /** How many times the app went behind something since `asking` began. */
     private int pauses;
 
-    /** Starts waiting on `call`: returns the ask it replaces, for the plugin to reject, or null. */
-    synchronized C begin(C call) {
-        C before = asking;
+    /**
+     * Starts waiting on `call`. The plugin begins only when no answer is
+     * due (`mayLaunch`), and every way an answer stops being due also ends
+     * the wait, so nothing is waiting here then.
+     */
+    synchronized void begin(C call) {
         asking = call;
         pauses = 0;
-        return before;
+    }
+
+    /** The activity closed: nothing is out any longer, and the ask that waited, or null. */
+    synchronized C closed() {
+        out = 0;
+        launching = null;
+        return answered();
     }
 
     /** The ask waiting, or null. */

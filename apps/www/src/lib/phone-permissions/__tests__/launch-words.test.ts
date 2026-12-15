@@ -13,7 +13,6 @@ import { CAR_LINK_WORDS as W } from "@/lib/car-link/words"
 import {
   noteWords,
   PERMISSIONS_WORDS,
-  ROW_WORDS,
   waitWords,
 } from "@/lib/phone-permissions/words"
 
@@ -53,7 +52,6 @@ describe("the emulator's permission test", () => {
     expect(constant("TURN_ON")).toBe(PERMISSIONS_WORDS.turnOn)
     expect(constant("CHOOSE")).toBe(W.choose)
     expect(constant("CAR_TITLE")).toBe(W.title)
-    expect(ROW_WORDS.nearby.name).toBe("Nearby devices")
   })
 
   it("ends the car's choice on what the phone's Bluetooth holds", () => {

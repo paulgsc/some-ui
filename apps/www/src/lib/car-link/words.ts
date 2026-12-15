@@ -5,7 +5,7 @@
  * it (`__tests__/words.test.ts`). Asking for "Nearby devices" is said as
  * Settings › Permissions says it, since it goes through the same path.
  */
-import { waitWords } from "@/lib/phone-permissions/words"
+import { PERMISSIONS_WORDS, waitWords } from "@/lib/phone-permissions/words"
 
 export const CAR_LINK_WORDS = {
   title: "My car’s Bluetooth",
@@ -14,7 +14,7 @@ export const CAR_LINK_WORDS = {
   choose: "Choose",
   change: "Change",
   stop: "Stop sensing my car",
-  cancel: "Not now",
+  cancel: PERMISSIONS_WORDS.notNow,
   noneChosen: "Clock doesn’t sense your car.",
   chosen: (name: string): string =>
     `Clock knows you’re in your car while ${name} is connected.`,
