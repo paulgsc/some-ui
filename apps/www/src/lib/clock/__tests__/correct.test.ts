@@ -819,6 +819,76 @@ describe("CLE1: an edit of something said replaces it, counted once (#3932)", ()
     })
   })
 
+  it("a report said in the same minute before the one corrected stays ended", () => {
+    const SAT = 5
+    const live = (
+      kind: Exclude<Kind, "practice">,
+      from: Minute,
+      records: ReadonlyArray<ClockRecord>
+    ): ClockRecord =>
+      checkInRecord(
+        { kind, since: from, note: "", via: "tap" },
+        records,
+        stamp(from)
+      )
+    const rest = live("rest", at(SAT, 19), [])
+    const other = live("other", at(SAT, 19), [rest])
+    const before = [rest, other]
+    const late = at(SAT, 21)
+    const w = world(late, fold(before).happened)
+    const said = w.happened.checkIns.find((c) => c.kind === "other") ?? null
+    if (said === null) throw new Error("nothing said")
+    const a: Answer = {
+      since: at(SAT, 19, 30),
+      until: at(SAT, 20),
+      kind: "other",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(a, null, w, null, said)
+    const after = [...before, ...recordsOf(outcome, a, before, stamp(late))]
+    const w2 = world(late, fold(after).happened)
+    for (const m of [at(SAT, 20, 30), late - 1])
+      expect(observed(m, w2)?.src).not.toBe("said")
+  })
+
+  it("a correction moved before a report it had ended leaves that report ended", () => {
+    const SAT = 5
+    const live = (
+      kind: Exclude<Kind, "practice">,
+      from: Minute,
+      records: ReadonlyArray<ClockRecord>
+    ): ClockRecord =>
+      checkInRecord(
+        { kind, since: from, note: "", via: "tap" },
+        records,
+        stamp(from)
+      )
+    const other = live("other", at(SAT, 18, 30), [])
+    const rest = live("rest", at(SAT, 19), [other])
+    const before = [other, rest]
+    const late = at(SAT, 21)
+    const w = world(late, fold(before).happened)
+    const said = w.happened.checkIns.find((c) => c.kind === "rest") ?? null
+    if (said === null) throw new Error("nothing said")
+    const a: Answer = {
+      since: at(SAT, 18),
+      until: at(SAT, 18, 45),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(a, null, w, null, said)
+    const after = [...before, ...recordsOf(outcome, a, before, stamp(late))]
+    const w2 = world(late, fold(after).happened)
+    expect(observed(at(SAT, 18, 50), w2)).toMatchObject({
+      src: "said",
+      checkIn: { kind: "other" },
+    })
+    for (const m of [at(SAT, 19, 30), at(SAT, 20, 30), late - 1])
+      expect(observed(m, w2)?.src).not.toBe("said")
+  })
+
   it("a correction that names itself is read, not followed forever", () => {
     const self = checkInRecord(
       {

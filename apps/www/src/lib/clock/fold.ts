@@ -160,21 +160,25 @@ function replacedOf(
 
 /**
  * The closed sayings that correct something said as it happened (CLE1),
- * through any chain of corrections, each with where that first live saying
- * started: by `placeOf`. A chain is walked once, its places seen kept, so
+ * through any chain of corrections, each with that first live saying's start
+ * and order: by `placeOf`. A chain is walked once, its places seen kept, so
  * a malformed one that loops ends.
  */
 function startedLiveOf(
   sayings: ReadonlyArray<Of<"check-in"> | Of<"mode">>
-): ReadonlyMap<string, Minute> {
+): ReadonlyMap<string, { from: Minute; seq: number }> {
   const at = new Map(sayings.map((r) => [placeOf(r.body), r]))
-  const rootOf = (r: Of<"check-in"> | Of<"mode">): Minute | null => {
+  const rootOf = (
+    r: Of<"check-in"> | Of<"mode">
+  ): { from: Minute; seq: number } | null => {
     const seen = new Set<string>()
     let here = r
     for (;;) {
       const target = "replaces" in here.body ? here.body.replaces : undefined
       if (target === undefined)
-        return here.body.until === undefined ? here.body.from : null
+        return here.body.until === undefined
+          ? { from: here.body.from, seq: here.body.seq }
+          : null
       const key = placeOf(target)
       const was = at.get(key)
       if (was === undefined || seen.has(key)) return null
@@ -182,7 +186,7 @@ function startedLiveOf(
       here = was
     }
   }
-  const out = new Map<string, Minute>()
+  const out = new Map<string, { from: Minute; seq: number }>()
   for (const r of sayings) {
     if (r.body.until === undefined) continue
     const root = rootOf(r)
