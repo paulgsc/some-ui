@@ -170,7 +170,7 @@ const PickButton = ({
 const refusedFor = (said: string, notes: VideoNotes): Refusal => ({
   said,
   wayOut: {
-    kind: "action",
+    kind: "act",
     label: WORDS.refused.download,
     run: notes.download,
   },

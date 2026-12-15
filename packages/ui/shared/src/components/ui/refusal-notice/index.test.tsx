@@ -41,7 +41,7 @@ describe("RefusalNotice", () => {
       <RefusalNotice
         refusal={{
           said: "No room for more notes.",
-          wayOut: { kind: "action", label: "Download them", run },
+          wayOut: { kind: "act", label: "Download them", run },
         }}
       />
     )

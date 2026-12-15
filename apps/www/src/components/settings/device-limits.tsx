@@ -43,7 +43,7 @@ const KeyAtLimit = ({
 }): JSX.Element | null => {
   const { key } = row.words
   if (key === undefined || !atLimit(reading)) return null
-  return key.kind === "page" ? (
+  return key.kind === "open" ? (
     <RoomPageLink page={key.page} className="text-sm" />
   ) : (
     <p className="text-muted-foreground text-xs">{key.why}</p>

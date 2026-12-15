@@ -1,0 +1,22 @@
+{
+  "id": "C2405",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/shared/src/lib/edges/index.ts",
+    "some-ui:packages/ui/shared/src/lib/refusal/index.ts",
+    "some-ui:packages/ui/shared/src/components/ui/refusal-notice/index.tsx",
+    "some-ui:apps/www/src/lib/room-pages/index.ts",
+    "some-ui:apps/www/src/lib/limits/words.ts"
+  ],
+  "chose": "Every refusal for a full limit on the phone carries its key (#3977, the owner: \"If I'm going to block you, I give you the key\"), as one type: a Refusal whose way out is an edge of #3981's union (open a page, or act right there) or none with why, said by RefusalNotice. Each key, by what actually frees a place: a desk or store that makes room only once home holds its takes (every take desk, scene notes, the lens record, the shop, idea and LeetType answers, Jobs voice notes, voice notes waiting, what waits to tell home) opens Settings, Home, where pairing and Send now are; a save the phone's room refused (the phone-full prompt with no session to offer, a take that ended with no room, a LeetType file, a home sync that left some out) opens This phone, its room (#3976 turns it into the breakdown of what fills it); voice reflections open Sessions, Reflections, where letting some go makes room; video notes act right there, downloading them, and their Limits rows open Video notes; word sets open My data's Korean word sets, an interim key until #3983 replaces the refusal with first in, first out. Clock's 10,000 entries and episode feedback's 1,000 notes carry none, with why: home keeps a copy of each, but this phone keeps its own copy of every one and none goes, so no step on the phone frees a place, and a page of what home holds would free nothing.",
+  "options": [
+    "One button per refusal written at each site, with no shared type; rejected: the next refusal compiles without one, which is how the owner met word sets with only a close button",
+    "Every key opens This phone's Limits; rejected: for a desk waiting on home it names a count, not the step (pairing, Send now)",
+    "For Clock and episode feedback, a page showing what home holds; rejected: it frees no place on the phone, so it would be a key that opens nothing",
+    "A Refusal type whose way out is an open or act edge of #3981's union, or none with why, each key chosen by what frees a place (chosen)"
+  ],
+  "gray": "#3977 says each refusal offers 'the step that makes room' and names a few (archive a set, open the breakdown, let a copy go, send what's waiting), not which step each of about twenty refusals gets; where several pages could serve, and whether a store that never lets go has any key, no check or earlier call settles, and the owner meets each choice on the screen.",
+  "undo": "Point a RoomPage at another route in lib/room-pages, or give a site another key; the type stays.",
+  "refs": ["#3977", "#3981", "#3976", "#3983", "#2107"]
+}

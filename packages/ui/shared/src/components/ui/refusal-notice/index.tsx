@@ -1,7 +1,7 @@
 /**
  * A refusal because something is full, said over the screen with its key
  * (KEY1, `lib/refusal`): what is full, then the step that makes room as the
- * notice's button. A `page` key opens through the host's `RoomPagesProvider`;
+ * notice's button. An `open` key opens through the host's `RoomPagesProvider`;
  * under none (a test, a build with no such page), the notice names where that
  * page is instead. A `none` key says why nothing lifts it.
  */
@@ -37,10 +37,10 @@ function useKey(refusal: Refusal): {
   const open = useContext(RoomPagesContext)
   const { wayOut } = refusal
   switch (wayOut.kind) {
-    case "action": {
+    case "act": {
       return { action: { label: wayOut.label, onClick: wayOut.run } }
     }
-    case "page": {
+    case "open": {
       const words = ROOM_PAGE_WORDS[wayOut.page]
       return open === null
         ? { line: `${words.label}: ${words.where}.` }

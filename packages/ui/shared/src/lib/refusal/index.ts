@@ -6,8 +6,8 @@
  * A screen that won't keep something because a limit is reached says what is
  * full, in the person's terms, and carries its `WayOut`, which is required:
  *
- * - `action`: a step taken right there (let one go, download, try again);
- * - `page`: the page where room is made, one of `RoomPage`, which the host
+ * - `act`: a step taken right there (let one go, download, try again);
+ * - `open`: the page where room is made, one of `RoomPage`, which the host
  *   opens (`RoomPagesProvider`), so a package names the page without knowing
  *   the host's routes, and the host's table of them is total;
  * - `none`: no step lifts it, and `why` says so.
@@ -15,6 +15,8 @@
  * Pure: `RefusalNotice` says it over the screen, and each page's label is
  * `ROOM_PAGE_WORDS`'s, tested for the person's terms.
  */
+
+import type { Edge } from "../edges"
 
 /** The pages that make room, as the host opens them. */
 export type RoomPage =
@@ -24,13 +26,12 @@ export type RoomPage =
   | "reflections"
   | "videoNotes"
 
+/**
+ * A refusal's key: one of its node's edges (`../edges`, #3981), opening the
+ * page that makes room or acting right there, or none, with why.
+ */
 export type WayOut =
-  | {
-      readonly kind: "action"
-      readonly label: string
-      readonly run: () => void
-    }
-  | { readonly kind: "page"; readonly page: RoomPage }
+  | Edge<RoomPage>
   | { readonly kind: "none"; readonly why: string }
 
 /** What is full, said, and the key that lifts it. */
@@ -65,8 +66,8 @@ export const ROOM_PAGE_WORDS: Readonly<
   },
 }
 
-/** A refusal whose key is a page. */
+/** A refusal whose key opens a page. */
 export const toPage = (said: string, page: RoomPage): Refusal => ({
   said,
-  wayOut: { kind: "page", page },
+  wayOut: { kind: "open", page },
 })

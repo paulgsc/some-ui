@@ -179,7 +179,7 @@ describe("SessionFilePickRuntime", () => {
       kind: "full",
       refusal: {
         said: "This phone is full: free some space, then pick the file again.",
-        wayOut: { kind: "page", page: "phoneStorage" },
+        wayOut: { kind: "open", page: "phoneStorage" },
       },
     })
   })

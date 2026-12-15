@@ -5,7 +5,7 @@
  * `CLAUDE.md`'s "State in the person's terms"; `./index` pairs each row with
  * the store it counts and the bound in code it shows.
  */
-import type { RoomPage } from "@some-ui/shared"
+import type { RoomPage, WayOut } from "@some-ui/shared"
 
 /**
  * What happens when one more comes at the limit: it isn't kept; the oldest
@@ -29,9 +29,7 @@ type TurnsAway = Extract<AtLimit, "refused" | "makes-room" | "waits">
  * The key a limit that can turn something away carries (KEY1, #3977): the
  * page where room is made, or why nothing makes it.
  */
-export type LimitKey =
-  | { readonly kind: "page"; readonly page: RoomPage }
-  | { readonly kind: "none"; readonly why: string }
+export type LimitKey = Extract<WayOut, { readonly kind: "open" | "none" }>
 
 type LimitLines = {
   /** What is kept, as the person knows it. */
@@ -59,7 +57,7 @@ export type LimitWords = LimitLines &
       }
   )
 
-const page = (to: RoomPage): LimitKey => ({ kind: "page", page: to })
+const page = (to: RoomPage): LimitKey => ({ kind: "open", page: to })
 const SEND_HOME = page("sendHome")
 
 /** The short label beside each limit, by what happens at it. */
