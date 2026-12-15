@@ -469,6 +469,21 @@ describe("NS11: the preview ends a report where Today does, a shift's end includ
   })
 })
 
+describe("NS12: a backdated start ends a lapsed report where Today will (Codex on #3940)", () => {
+  it("ends it at a start before its cap, and leaves it unsaid after", () => {
+    const t = at(WED - 2, 20)
+    const clean = dial("home/clean", at(WED - 2, 14))
+    const { w, reported } = now(t, { checkIns: [clean] })
+    expect(reported).toMatchObject({ live: false })
+    expect(
+      checkStart({ k: "say", task: "home/eat" }, at(WED - 2, 17), w, reported)
+    ).toMatchObject({ k: "ok", ends: { k: "at", checkIn: clean } })
+    expect(
+      checkStart({ k: "say", task: "home/eat" }, at(WED - 2, 19), w, reported)
+    ).toMatchObject({ k: "ok", ends: { k: "unknown", checkIn: clean } })
+  })
+})
+
 describe("NS7: an edit finds its entry by its line, though another edit saved first (CLE1)", () => {
   it("never reads the entry's own newer version as something it would write over", () => {
     const t = at(WED - 2, 21, 7)

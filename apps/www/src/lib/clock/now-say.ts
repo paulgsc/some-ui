@@ -47,6 +47,7 @@ import {
   liveFacts,
   liveNow,
   observed,
+  spanEnd,
   vouchedUntil,
 } from "@/lib/clock/observed"
 import {
@@ -468,7 +469,11 @@ export function checkStart(
       ends:
         reported === null
           ? null
-          : !reported.live ||
+          : // As Today will read it once saved: the report runs to the new
+            // start, unless that is past its own span's end (its cap, or
+            // the fact vouching for it) or well past its expectation, where
+            // what ended it is not said (`reviewEvidence`).
+            at > spanEnd(reported.checkIn, world) ||
               (reported.boundary !== null && at > reported.boundary + grace)
             ? { k: "unknown", checkIn: reported.checkIn }
             : { k: "at", checkIn: reported.checkIn },
