@@ -49,7 +49,7 @@ const offerMark = mark({
 })
 
 describe("ENT2: where each practice is done", () => {
-  it("is where the registry says its way in is offered, and its home is one of them", () => {
+  it("holds every route the registry offers its way in on, its home among them", () => {
     for (const practice of PRACTICES) {
       const ways = PIPELINES.flatMap((p) =>
         p.affordances.filter(

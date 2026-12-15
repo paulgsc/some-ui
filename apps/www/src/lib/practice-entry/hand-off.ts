@@ -10,7 +10,9 @@
  * tap and that word reach the page in either order (Capacitor sends a
  * plugin's event at once and posts the page event to a later turn), so a
  * word that comes after the tap makes the hand-off it wrote warm
- * (`warmHandOff`).
+ * (`warmHandOff`). That holds while the page that tapped is still there; a
+ * word that reached only the reloaded page would come after its way in was
+ * sent, and the reminder would read cold.
  *
  * Only for the next page: one older than `HAND_OFF_MS` is no hand-off (the
  * reload that was to take it never came), and a page that finds none starts
