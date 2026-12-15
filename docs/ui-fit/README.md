@@ -181,12 +181,14 @@ load-bearing:
 
 Promise UF4, a screen fits the phone:
 
-- _Claim:_ each screen a ui-fit spec opens on the phone page leaves the room
-  its shell gives it, and is never wider than the phone (`expectFitsPhone`,
-  `harness.ts`).
+- _Claim:_ each screen a ui-fit spec passes to `expectFitsPhone`
+  (`harness.ts`, directly or through `fitsEachPhone`) keeps everything it
+  holds within the room its shell gives it, and is never wider than the
+  phone.
 - _Family:_ each such screen; each viewport its spec measures (`VIEWPORTS`,
-  `PHONE_VIEWPORTS`); and the font it is drawn in, the CI runner's font
-  (wider than Inter) included.
+  `PHONE_VIEWPORTS`); drawn in the font CI's ui-fit step renders with, which
+  is wider than Inter. A screen no spec passes to `expectFitsPhone`, and any
+  other font, is outside UF4.
 - _Proof:_ the specs that call `expectFitsPhone`, `rust-week-fit` among them,
   every one run on a PR by `pr.yml`'s ui-fit step (UF1).
 
@@ -449,8 +451,8 @@ every shift a tap causes, so a screen that moves under each tap scores zero.
 The walks, and HS1's Family, are in `stays-put.spec.ts` (aph, and the
 measure's planted self-test) and one spec per wing beside it
 (`stays-put-rounds`, `-soundbites`, `-topik`, `-www`), each listed in
-`pr.yml`. HS1's Family also spans the font a screen is drawn in. CI's runner draws in
-a wider font than the Inter a sandbox falls back to, so a line that fits on one
+`pr.yml`. HS1's walks run in the font CI's ui-fit step renders with, and HS1 holds
+only there. That font is wider than the Inter a sandbox falls back to, so a line that fits on one
 line here can wrap to two there. The interview's cue line did that as its
 count started, and no one saw it, because no CI step ran `interview-fit` and
 local runs drew in Inter (#3944). `interview-fit` checks that line before and
