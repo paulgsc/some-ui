@@ -436,7 +436,7 @@ const Item = ({
           aria-label={MY_DATA.kind.tryAgainName(name)}
           onClick={() => onRetry(item.id)}
         >
-          {DELETING.tryAgain}
+          {MY_DATA.kind.tryAgain}
         </Button>
       ) : null}
       {remove.kind === "offer" ? (

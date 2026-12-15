@@ -4,6 +4,9 @@
  */
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
+/** The port every failure of the copy for home is told under. */
+const PORT = "voice notes (copy for home)"
+
 /**
  * Copies whose record storage would not keep (#3975), to the native log
  * when their count changes: each stays on this phone, tried again every
@@ -11,7 +14,7 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
  */
 export function reportedUnkept(count: number): void {
   reportFailure({
-    port: "voice notes (copy for home)",
+    port: PORT,
     error: {
       ...toIntentError(new Error("storage would not keep the copies' record")),
       summary: `${count} recording${count === 1 ? "" : "s"} couldn't be noted as going home: this phone's storage refused the note.`,
@@ -22,7 +25,7 @@ export function reportedUnkept(count: number): void {
 /** One note this phone failed to copy, to the native log (once per pass). */
 export function reported(error: unknown): void {
   reportFailure({
-    port: "voice notes (copy for home)",
+    port: PORT,
     error: {
       ...toIntentError(error),
       summary: "A voice note couldn't be copied for home.",

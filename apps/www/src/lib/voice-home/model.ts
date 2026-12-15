@@ -294,8 +294,8 @@ export type VoiceHomeState = {
   /** What home will never hold, with why. */
   readonly refused: ReadonlyArray<VoiceRefusal>
   /**
-   * Notes this phone had no room to copy yet, tried again when offered
-   * again, at each change to the store that holds it.
+   * Notes this phone had no room to copy: each goes home straight from the
+   * store that holds it (VO3), and is copied instead once there is room.
    */
   readonly roomless: ReadonlyArray<string>
   /** Set-aside marks owed to home, and those it took (MIC2). */
@@ -404,6 +404,14 @@ export type AsidePort = {
 export const retryable = (refusal: VoiceRefusal): boolean =>
   refusal.because !== "too-long"
 
+/**
+ * The notes going home straight from their own store (VO3): no room for a
+ * copy, and not copied, held or refused since.
+ */
+export function goingStraight(state: VoiceHomeState): ReadonlyArray<string> {
+  return state.roomless.filter((id) => !settled(state, id))
+}
+
 /** `id` is copied, held or refused: nothing more to do for it here. */
 export function settled(state: VoiceHomeState, id: string): boolean {
   return (
@@ -429,7 +437,7 @@ export function keptIn(state: VoiceHomeState): (id: string) => TakeKept {
   // and one tried again goes with the next send.
   const going = new Set([
     ...state.waiting.map((note) => note.id),
-    ...state.roomless.filter((id) => !settled(state, id)),
+    ...goingStraight(state),
     ...state.refused
       .filter((refusal) => refusal.retrying === true)
       .map(({ id }) => id),

@@ -16,6 +16,7 @@ import { interviewDesk } from "@/lib/interview-week"
 import { leetypeNotesHeldByHome, leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import type { Refused } from "@/lib/my-data/model"
 import { reflectionNotesKept } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { sceneNotesKept } from "@/lib/scene-voice"
@@ -76,9 +77,7 @@ export function voiceKept(id: string): TakeKept {
  * it, since one longer than home keeps would be refused again. Undefined
  * for a note home didn't refuse.
  */
-export function voiceRefusal(
-  id: string
-): { readonly why: string | null; readonly retry: boolean } | undefined {
+export function voiceRefusal(id: string): Refused | undefined {
   const refusal = phoneVoiceHome()
     .getSnapshot()
     .refused.find((each) => each.id === id)

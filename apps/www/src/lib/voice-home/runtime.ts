@@ -34,6 +34,7 @@ import type {
   VoiceOut,
 } from "./model"
 import {
+  goingStraight,
   INITIAL_VOICE_HOME,
   marksDue,
   parseVoiceHome,
@@ -191,11 +192,12 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
   const copying = new Set<string>()
   /** The notes going straight from their own store (VO3), by id. */
   let straight: ReadonlyMap<string, StraightNote> = new Map()
-  /** Those still to send: no room for a copy yet, and not settled since. */
-  const goingStraight = (): ReadonlyArray<StraightNote> =>
-    [...straight.values()].filter(
-      ({ note }) => state.roomless.includes(note.id) && !settled(state, note.id)
-    )
+  /** Those still to send (`goingStraight`), each with its store's audio. */
+  const straightNow = (): ReadonlyArray<StraightNote> =>
+    goingStraight(state).flatMap((id) => {
+      const each = straight.get(id)
+      return each === undefined ? [] : [each]
+    })
 
   let followed: { port: PairingPort; stop: () => void } | null = null
 
@@ -267,7 +269,7 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     keeping: {
       // Each copy waiting, then each note going straight from its store.
       state: (): VoiceHomeState => {
-        const extra = goingStraight()
+        const extra = straightNow()
         return extra.length === 0
           ? state
           : {

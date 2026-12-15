@@ -50,18 +50,6 @@ const PAIRED: VoiceHomeState = { ...INITIAL_VOICE_HOME, pairing: PAIRING }
 const copied = (state: VoiceHomeState, note: VoiceOut): VoiceHomeState =>
   stepVoiceHome(state, { kind: "copied", note })
 
-describe("whether Try again could change a refusal (GWB23)", () => {
-  it("could for every kind but one longer than home keeps", () => {
-    expect(
-      REFUSAL_KINDS.filter((because) =>
-        retryable({ id: "n1", why: "x", because })
-      )
-    ).toEqual(["gone", "other-recording", "fields"])
-    // An earlier build's refusal, with no kind: tried again as any other.
-    expect(retryable({ id: "n1", why: "x" })).toBe(true)
-  })
-})
-
 describe("the record of voice notes on their way home", () => {
   it("copies a note once, oldest first, and a note with no room waits for it", () => {
     const roomless = stepVoiceHome(INITIAL_VOICE_HOME, {
@@ -640,6 +628,9 @@ describe("a refusal tried again (GWB23)", () => {
         { id: NOTE.id, why: "x", because, note: NOTE },
       ])
       expect(settled(refused, NOTE.id)).toBe(true)
+      expect(retryable(refused.refused[0] ?? { id: "", why: "" })).toBe(
+        because !== "too-long"
+      )
       const retried = stepVoiceHome(refused, { kind: "retried", id: NOTE.id })
       if (because === "too-long") {
         expect(retried).toBe(refused)

@@ -120,7 +120,7 @@ async function readPhone(): Promise<PhoneRead> {
       // the pairing record is read, which the runtime reads again after
       // (#3152).
       const { place } = voiceKept(id)
-      const refused = place === "refused" ? voiceRefusal(id) : undefined
+      const refused = voiceRefusal(id)
       return {
         id,
         of,

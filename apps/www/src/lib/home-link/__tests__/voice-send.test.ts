@@ -203,6 +203,7 @@ const shelfRoom = { full: false }
 /** A shelf with room for `room` copies. */
 function shelf(room: number): BlobShelf {
   const held = new Map<string, Blob>()
+  // Each set-up starts with the room it names.
   shelfRoom.full = false
   return {
     put: (id, blob): Promise<void> => {
@@ -300,11 +301,6 @@ function setUp(
   })
 }
 
-/** The phone full again under `home`: no room for any copy (VO3). */
-function setUpFull(): void {
-  shelfRoom.full = true
-}
-
 const waiting = (): number =>
   renderHook(() => voiceLane.useCounts()).result.current.waiting
 
@@ -374,7 +370,8 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(home.getSnapshot().held).toEqual(["v1", "v2"])
     expect(voiceKept("v3")).toEqual({ place: "refused" })
     // The phone fills again: Try again sends it straight from its store.
-    setUpFull()
+    // The phone full again: no room for any copy.
+    shelfRoom.full = true
     home.retry("v3")
     expect(voiceKept("v3")).toEqual({ place: "going" })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })

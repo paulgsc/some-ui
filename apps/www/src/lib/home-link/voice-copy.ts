@@ -96,7 +96,6 @@ async function copyAll(): Promise<CopyPass> {
     }
   }
   home.goStraight(straight)
-  // Said once while it stays the same, not at every pass.
   if (unkeptCount > 0 && unkeptCount !== lastUnkept) reportedUnkept(unkeptCount)
   lastUnkept = unkeptCount
   return { ...pass, gone }

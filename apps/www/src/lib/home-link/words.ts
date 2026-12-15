@@ -285,7 +285,7 @@ export const REFUSED = {
   /** An earlier build's refusal, or a kind this build doesn't know. */
   unknownBecause: "home didn't take it.",
   tryAgain: "Try again",
-  /** Tried again: it goes once its recording is copied for home again. */
+  /** Tried again: it goes with the next send, copied or straight from where it was recorded. */
   retrying: "Goes again with the next send.",
   remove:
     "Each stays listed here. To remove a recording for good, delete it where you recorded it.",

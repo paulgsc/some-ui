@@ -35,7 +35,7 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import { settled } from "@/lib/voice-home/model"
+import { goingStraight } from "@/lib/voice-home/model"
 import type {
   Unsendable,
   VoiceHomeState,
@@ -78,7 +78,7 @@ export const voiceLane: Lane = {
     const { waiting, aside } = state
     return (
       waiting.length +
-      state.roomless.filter((id) => !settled(state, id)).length +
+      goingStraight(state).length +
       aside.owed.length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
