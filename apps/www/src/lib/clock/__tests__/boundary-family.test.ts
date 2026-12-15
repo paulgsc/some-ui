@@ -245,9 +245,13 @@ function verify(
           bad.push(`${tag}: ${name} cut ${String(line.cut)}`)
         // Today now shows a minute at or past where it cut it before, and
         // doesn't cut it where it ends now.
+        // Today cut it before where it showed it ending, and now shows it
+        // past that, uncut: the line names that old end.
         const before = reviewEvidence(w1).cutoff(report)
         const uncut =
-          cut !== end && before !== null && s2.some((m) => m >= before)
+          cut !== end && before === was && s2.some((m) => m >= before)
+            ? before
+            : null
         if (line.uncut !== uncut)
           bad.push(`${tag}: ${name} uncut ${String(line.uncut)}`)
       }
@@ -589,6 +593,42 @@ function meal(
 }
 
 describe("RDB1 at the edge of the edit's own reading (#3946's second review)", () => {
+  it("names the old cut where the save moves the expected end too (C2344)", () => {
+    const records: Array<ClockRecord> = []
+    meal(records, 1, 5, 0, 30)
+    meal(records, 2, 5, 0, 240)
+    meal(records, 3, 5, 0, 30)
+    meal(records, 4, 7, 0)
+    records.push(say("leisure", at(4, 9), records))
+    const w = worldOf(records, [], at(5, 12))
+    const edited = w.happened.checkIns.find(
+      (c) => c.mode === MEAL && c.from === at(3, 5)
+    )
+    if (edited === undefined) throw new Error("the meal")
+    const answer: Answer = {
+      since: at(3, 5),
+      until: at(3, 7, 30),
+      kind: "other",
+      note: "",
+      via: "tap",
+    }
+    // The usual length goes from 30 to 150 minutes: Today showed the 4th's
+    // meal to 7:30, and now to 9:00, where leisure starts, before 9:30.
+    const changes = changesOf(
+      outcomeOf(answer, null, w, null, edited),
+      w,
+      edited
+    )
+    expect(changes).toMatchObject([
+      { k: "boundary", at: at(4, 9), cut: null, uncut: at(4, 7, 30) },
+    ])
+    const seen: Seen = new Set()
+    const pick = (c: CheckIn): boolean => c.mode === MEAL && c.from === at(3, 5)
+    expect(
+      verify(records, [], pick, answer, at(5, 12), "moved expectation", seen)
+    ).toEqual([])
+  })
+
   it("names a meal starting just before a day past the edit, whose cut the edit moves past it", () => {
     const records: Array<ClockRecord> = []
     meal(records, 1, 5, 0, 30)
@@ -921,7 +961,7 @@ describe("RDB1 when an edit changes the kind of a day a case reads", () => {
     expect(
       lifted.map((c) => CLOCK_WORDS.correct.change(c, (m) => String(m)))
     ).toContain(
-      `Today now shows TOPIK to ${String(at(14, 12, 30))}, past its expected end. No new entry.`
+      `Today now shows TOPIK to ${String(at(14, 12, 30))}, no longer only to ${String(at(14, 10, 30))}. No new entry.`
     )
   })
 })

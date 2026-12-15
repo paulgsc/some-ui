@@ -201,7 +201,7 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
         at: at(MON, 18, 20),
         meets: true,
         cut: null,
-        uncut: false,
+        uncut: null,
       },
     ])
   })
@@ -214,7 +214,7 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
         at: at(MON, 18, 50),
         meets: true,
         cut: null,
-        uncut: false,
+        uncut: null,
       },
     ])
     expect(words(edit(at(MON, 18, 50)))).toEqual([
@@ -250,7 +250,7 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
         at: at(MON, 18, 20),
         meets: true,
         cut: null,
-        uncut: false,
+        uncut: null,
       },
     ])
   })
@@ -317,7 +317,7 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
       at: at(MON, 19),
       meets: false,
       cut: null,
-      uncut: false,
+      uncut: null,
     })
   })
 
@@ -341,7 +341,7 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
         at: at(MON, 18, 20),
         meets: true,
         cut: null,
-        uncut: false,
+        uncut: null,
       },
     ])
     // As kept: the edit in the saying's place, closed, started live.
@@ -465,7 +465,7 @@ describe("C2320: an editor open on an older version reads the entry as it is now
         at: at(SAT, 12, 40),
         meets: true,
         cut: null,
-        uncut: false,
+        uncut: null,
       },
     ])
     const boundary = changes.at(0)
@@ -554,7 +554,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       at: since,
       meets: true,
       cut: null,
-      uncut: false,
+      uncut: null,
     })
     expect(savedAt(since, since - 1)).toBe("said")
   })
@@ -568,7 +568,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       at: expected,
       meets: false,
       cut: expected,
-      uncut: false,
+      uncut: null,
     })
     // As saved: Driving to its expected end, then not said to the new start.
     expect(savedAt(since, expected - 1)).toBe("said")
@@ -616,7 +616,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
         at: since,
         meets: true,
         cut: null,
-        uncut: true,
+        uncut: at(SAT, 8, 30),
       },
     ])
   })
@@ -660,7 +660,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       at: at(SAT, 8, 50),
       meets: false,
       cut: null,
-      uncut: true,
+      uncut: at(SAT, 8, 30),
     })
   })
 
@@ -767,7 +767,7 @@ describe("C2320: moving a start later says how far the report before now runs", 
       at: at(SAT, 8, 30),
       meets: false,
       cut: null,
-      uncut: false,
+      uncut: null,
     })
   })
 
@@ -925,7 +925,7 @@ describe("RDB1: an edit of a span said afterwards previews every report whose sh
         at: at(SAT, 9, 15),
         meets: true,
         cut: null,
-        uncut: false,
+        uncut: null,
       },
     ])
     expect(keep).toMatchObject({

@@ -471,10 +471,11 @@ export type Change =
        */
       readonly cut: Minute | null
       /**
-       * Today cut it at its expected end before the save (C2262) and no
-       * longer does there: it shows to `at`, its own end, again.
+       * Where Today cut it before the save (C2262), when that was where it
+       * showed it ending and it now shows it on to `at`, uncut. Null
+       * otherwise.
        */
-      readonly uncut: boolean
+      readonly uncut: Minute | null
     }
   /** A fact the span covers for these times. */
   | { readonly k: "covers"; readonly fact: Extract<Cell, { k: "fact" }> }
@@ -644,8 +645,12 @@ function movedBy(
         meets: newEnd === save.from,
         // Today's cut, when it is what ends it there (C2262).
         cut: end === newEnd ? end : null,
-        // Today now shows it past where it cut it before (C2262).
-        uncut: end !== newEnd && newEnd > (cutBefore(report) ?? newEnd),
+        // Where Today cut it before (C2262), when that was its shown end
+        // and it now shows past it, uncut.
+        uncut:
+          end !== newEnd && cutBefore(report) === oldEnd && newEnd > oldEnd
+            ? oldEnd
+            : null,
       })
     }
     for (const overlap of minus(before, shown, limit))
