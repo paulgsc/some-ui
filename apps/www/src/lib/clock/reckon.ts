@@ -6,6 +6,7 @@
 import type { Observed, World } from "@/lib/clock/observed"
 import { liveFacts, observed, saidUntil } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
+import { reviewEvidence } from "@/lib/clock/reporting"
 import type {
   Cell,
   CheckIn,
@@ -34,10 +35,11 @@ export function gaps(
   world: World,
   atLeast = 15
 ): ReadonlyArray<Span> {
-  const factAt = liveFacts(world)
+  // Today's reading: a stale report's tail is a gap here as on the timeline.
+  const evidence = reviewEvidence(world).at
   const out: Array<{ from: Minute; until: Minute }> = []
   for (let m = day * DAY; m < (day + 1) * DAY && m < world.now; m += STEP) {
-    const o = observed(m, world, factAt)
+    const o = evidence(m)
     if (o?.src !== "none" || skippedAt(world, m)) continue
     const last = out.at(-1)
     const until = Math.min(m + STEP, world.now)
@@ -81,6 +83,7 @@ export type HeldUp = {
 /** How the kept plan held up, up to now: only what was said or practiced is compared. */
 export function heldUp(kept: PlanVersion, world: World): HeldUp {
   const factAt = liveFacts(world)
+  const evidence = reviewEvidence(world, factAt).at
   let asPlanned = 0
   let notSaid = 0
   let dontRemember = 0
@@ -89,7 +92,7 @@ export function heldUp(kept: PlanVersion, world: World): HeldUp {
   const spans: Array<{ -readonly [K in keyof Different]: Different[K] }> = []
   const start = kept.day * DAY
   for (let m = start; m < start + DAY && m < world.now; m += STEP) {
-    const o = observed(m, world, factAt)
+    const o = evidence(m)
     if (o === null) break
     if (o.src === "none") {
       if (!skippedAt(world, m)) notSaid += STEP

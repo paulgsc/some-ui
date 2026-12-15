@@ -1,14 +1,14 @@
 /**
  * A report records a start, not how long an open activity really lasted.
- * Today only questions the tail when a later report closes it well past
- * its expected end. Now and the learning model still read the live record.
+ * Today only questions the tail when a later report or a recorded session
+ * closes it well past its expected end. Now and the learning model still read the live record.
  */
 import type { Observed, World } from "@/lib/clock/observed"
 import {
   checkInEnd,
   liveFacts,
-  nextLiveStart,
   observed,
+  spanEnd,
   vouchedUntil,
 } from "@/lib/clock/observed"
 import type { CheckIn, Minute } from "@/lib/clock/types"
@@ -44,13 +44,11 @@ export function reviewEvidence(
     if (cached !== undefined) return cached
     let end: Minute | null = null
     if (report.until === undefined) {
-      const next = nextLiveStart(report, world)
-      // No successor yet, or something other than its start ended the report.
-      if (
-        next !== null &&
-        next <= world.now &&
-        checkInEnd(report, world) === next
-      ) {
+      // Ended, by a later report or a session the app recorded: not live,
+      // and not run out to its own span's end, which the deck's stuck card
+      // asks about (`deck.ts`).
+      const closed = checkInEnd(report, world)
+      if (closed <= world.now && closed !== spanEnd(report, world)) {
         // A target, a usual length or a shift that vouches for it: any one
         // is an expectation, and the latest of them is the boundary.
         const ends = [
@@ -59,7 +57,8 @@ export function reviewEvidence(
         ].filter((m): m is Minute => m !== null)
         if (ends.length > 0) {
           const boundary = Math.max(...ends)
-          if (next > boundary + world.policy.reviewGraceMinutes) end = boundary
+          if (closed > boundary + world.policy.reviewGraceMinutes)
+            end = boundary
         }
       }
     }

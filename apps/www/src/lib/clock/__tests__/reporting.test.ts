@@ -13,6 +13,7 @@ import { dayView, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import { liveNow, observed } from "@/lib/clock/observed"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { gaps } from "@/lib/clock/reckon"
 import { reviewEvidence } from "@/lib/clock/reporting"
 
 import { at, said, world } from "./world"
@@ -172,6 +173,79 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
       )
     expect(leavesGap(changesFor(at(MON, 17, 30), at(MON, 18)))).toBe(false)
     expect(leavesGap(changesFor(at(MON, 16, 30), at(MON, 18)))).toBe(true)
+  })
+
+  it("cuts a report a recorded session ended late, and leaves one run to its cap to the deck", () => {
+    const current = said({ kind: "drive", mode: "car", from: drive })
+    const none = { shiftOn: (): null => null }
+    const ended = world(
+      at(MON, 11),
+      {
+        checkIns: [current],
+        recorded: [
+          {
+            from: at(MON, 10),
+            minutes: 10,
+            practice: "topik",
+            reached: "finished",
+          },
+        ],
+      },
+      none
+    )
+    expect(reviewEvidence(ended).cutoff(current)).toBe(drive + 30)
+    const capped = world(at(MON, 13), { checkIns: [current] }, none)
+    expect(reviewEvidence(capped).cutoff(current)).toBeNull()
+  })
+
+  it("Today's not-said stretches, Fill in and the deck read the cut tail as a gap", () => {
+    const w = world(
+      later + 15,
+      {
+        checkIns: [
+          said({ kind: "drive", mode: "car", from: drive }),
+          said({ kind: "work", from: later }),
+        ],
+      },
+      { shiftOn: () => null }
+    )
+    expect(gaps(MON, w)).toContainEqual({ from: drive + 30, until: later })
+  })
+
+  it("holds a gap review over a report that starts off the plan's grid", () => {
+    const w = world(
+      at(MON, 11),
+      {
+        checkIns: [
+          said({ kind: "drive", mode: "car", from: drive }),
+          said({ kind: "work", from: at(MON, 10, 47) }),
+        ],
+      },
+      { shiftOn: () => null }
+    )
+    const changes = changesOf(
+      outcomeOf(
+        {
+          kind: "rest",
+          since: at(MON, 9),
+          until: at(MON, 10, 50),
+          via: "tap",
+          note: "",
+        },
+        null,
+        w,
+        null
+      ),
+      w,
+      null
+    )
+    expect(changes).toContainEqual(
+      expect.objectContaining({
+        k: "replaces",
+        overlap: { from: at(MON, 10, 47), until: at(MON, 10, 50) },
+      })
+    )
+    expect(leavesGap(changes)).toBe(true)
   })
 
   it("does not cut a live report or treat a saved future or bounded report as a successor", () => {

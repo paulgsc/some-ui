@@ -195,6 +195,20 @@ export type Change =
   | { readonly k: "drops"; readonly guess: Beside }
   | { readonly k: "takes-in"; readonly guess: Beside }
 
+/**
+ * The minutes of `span` to read what it says over: the plan's grid, its last
+ * minute, and the start of each saying or session inside it, so one that
+ * starts off the grid (a report at 10:47) is never stepped over. In order.
+ */
+function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
+  const inside = (m: Minute): boolean => m >= span.from && m < span.until
+  const out = new Set<Minute>([span.until - 1])
+  for (let m = span.from; m < span.until; m += STEP) out.add(m)
+  for (const c of world.happened.checkIns) if (inside(c.from)) out.add(c.from)
+  for (const r of world.happened.recorded) if (inside(r.from)) out.add(r.from)
+  return [...out].sort((a, b) => a - b)
+}
+
 /** What saving `outcome` changes, in order, each once; `editing` is the check-in being edited, not replaced. */
 export function changesOf(
   outcome: Outcome,
@@ -211,7 +225,7 @@ export function changesOf(
     out.push(change)
   }
   const evidence = reviewEvidence(world).at
-  for (let m = outcome.save.from; m < outcome.save.until; m += STEP) {
+  for (const m of minutesIn(outcome.save, world)) {
     const o = evidence(m)
     if (o === null) break
     if (o.src === "practice")

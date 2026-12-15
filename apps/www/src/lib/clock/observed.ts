@@ -235,7 +235,7 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
   })
 
 /** The next open report by activity start, regardless of when it was entered. */
-export function nextLiveStart(c: CheckIn, world: World): Minute | null {
+function nextLiveStart(c: CheckIn, world: World): Minute | null {
   let next: Minute | null = null
   for (const o of world.happened.checkIns)
     if (o.until === undefined && o.from > c.from)
