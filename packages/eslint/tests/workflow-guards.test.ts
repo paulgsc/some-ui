@@ -20,6 +20,7 @@ import {
   findPrCommitHookViolations,
   findRetentionViolations,
   findRs2Violations,
+  findUnrunUiFitSpecs,
   isGuardedWorkflowPath,
   literalKeyPrefix,
   producerNames,
@@ -898,5 +899,116 @@ describe("describeWorkflowViolation", () => {
     for (const [violation, expected] of cases) {
       expect(describeWorkflowViolation(violation)).toContain(expected)
     }
+  })
+})
+
+describe("findUnrunUiFitSpecs (UF1)", () => {
+  const specs = [
+    "apps/www/tests/ui-fit/a-fit.spec.ts",
+    "apps/www/tests/ui-fit/b-fit.spec.ts",
+    "apps/www/tests/ui-fit/harness.ts",
+  ]
+  /** A workflow with the ui-fit step running `inStep`, and `elsewhere` after it. */
+  const runner = (inStep: string, elsewhere = ""): string =>
+    [
+      "jobs:",
+      "  e2e:",
+      "    steps:",
+      "      - name: E2E — fits (tests/ui-fit/b-fit.spec.ts in the name)",
+      "        if: true",
+      "        run: |",
+      "          pnpm --filter www build:fit-phone",
+      `          pnpm test:e2e ${inStep}`,
+      "          # tests/ui-fit/b-fit.spec.ts is left out",
+      "      - name: CSP",
+      `        run: pnpm test:e2e ${elsewhere}`,
+    ].join("\n")
+
+  it("flags a spec the ui-fit step names nowhere, and passes one it runs", () => {
+    expect(
+      findUnrunUiFitSpecs(specs, runner("tests/ui-fit/a-fit.spec.ts"))
+    ).toEqual([
+      { kind: "uiFitUnrun", file: "apps/www/tests/ui-fit/b-fit.spec.ts" },
+    ])
+    expect(
+      findUnrunUiFitSpecs(
+        specs,
+        runner("tests/ui-fit/a-fit.spec.ts tests/ui-fit/b-fit.spec.ts")
+      )
+    ).toEqual([])
+  })
+
+  it("never counts a spec named in a comment, the step's name or another step", () => {
+    expect(
+      findUnrunUiFitSpecs(
+        specs,
+        runner(
+          "tests/ui-fit/a-fit.spec.ts # tests/ui-fit/b-fit.spec.ts",
+          "tests/ui-fit/b-fit.spec.ts"
+        )
+      )
+    ).toEqual([
+      { kind: "uiFitUnrun", file: "apps/www/tests/ui-fit/b-fit.spec.ts" },
+    ])
+  })
+
+  it("never counts a step that names the build anywhere but its run, a multi-line name, or env", () => {
+    const decoy = [
+      "jobs:",
+      "  e2e:",
+      "    steps:",
+      "      - name: Skip build:fit here",
+      "        run: pnpm test tests/ui-fit/b-fit.spec.ts",
+      "      - name: >-",
+      "          tests/ui-fit/b-fit.spec.ts",
+      "        env:",
+      "          SPEC: tests/ui-fit/b-fit.spec.ts",
+      "        run: |",
+      "          pnpm --filter www build:fit",
+      "          pnpm test:e2e tests/ui-fit/a-fit.spec.ts",
+    ].join("\n")
+    expect(findUnrunUiFitSpecs(specs, decoy)).toEqual([
+      { kind: "uiFitUnrun", file: "apps/www/tests/ui-fit/b-fit.spec.ts" },
+    ])
+  })
+
+  it("reads only a step's own run, under steps:, continued lines and quoted hashes included", () => {
+    const yaml = [
+      "jobs:",
+      "  e2e:",
+      "    strategy:",
+      "      matrix:",
+      "        include:",
+      "          - name: m",
+      "            run: pnpm build:fit tests/ui-fit/b-fit.spec.ts",
+      "    steps:",
+      "      - run: pnpm build:fit",
+      "        with:",
+      "          run: tests/ui-fit/b-fit.spec.ts",
+      "      -",
+      "        run: pnpm x tests/ui-fit/b-fit.spec.ts",
+      "      - name: fit",
+      "        run: pnpm --filter www build:fit &&",
+      '          playwright test --grep "a #1" tests/ui-fit/a-fit.spec.ts',
+    ].join("\n")
+    expect(findUnrunUiFitSpecs(specs, yaml)).toEqual([
+      { kind: "uiFitUnrun", file: "apps/www/tests/ui-fit/b-fit.spec.ts" },
+    ])
+  })
+
+  it("never counts a longer name as the spec it begins with", () => {
+    expect(
+      findUnrunUiFitSpecs(
+        ["apps/www/tests/ui-fit/a-fit.spec.ts"],
+        runner(
+          "tests/ui-fit/a-fit.spec.tsx tests/ui-fit/a-fit.spec.ts-old xtests/ui-fit/a-fit.spec.ts tests/ui-fit/a-fit.spec.ts/x"
+        )
+      )
+    ).toHaveLength(1)
+  })
+
+  it("flags every spec when no step builds the fixtures, or the runner is gone", () => {
+    expect(findUnrunUiFitSpecs(specs, "jobs: {}\n")).toHaveLength(2)
+    expect(findUnrunUiFitSpecs(specs, null)).toHaveLength(2)
   })
 })

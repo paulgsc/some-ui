@@ -1,0 +1,22 @@
+{
+  "id": "C2314",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:.github/workflows/pr.yml",
+    "some-ui:packages/eslint/src/workflow-guards.ts",
+    "some-ui:scripts/check-workflows.ts"
+  ],
+  "chose": "Every spec in apps/www/tests/ui-fit runs on a PR (UF1): pr.yml's ui-fit step names all of them, and check:workflows fails a spec no step names, with no list of specs left out. All 13 unrun specs passed when run here (attention, brief, cast, clock, episodes, interview, journal, previews, rust-week, sign-in, takes, wings, work-tracker), so none needed a reason to stay out; a spec that one day must (a desktop-only build, say) adds an exemption to the guard in its own PR, with the reason beside it.",
+  "options": [
+    "Run every spec, the guard with no exemptions (chosen)",
+    "Run every spec, with a reasoned skip list in the step's comment the guard reads",
+    "Add only clock-fit and wings-fit, and leave the rest to the step's comment"
+  ],
+  "gray": "#3944 allowed leaving a spec out with a reason in the step's comment. Whether the run's extra minute is worth it, and whether exemptions should exist before one is needed, is a preference no check settles.",
+  "undo": "Remove a spec from the step and add its path, with the reason, to an exemption list read by findUnrunUiFitSpecs.",
+  "refs": [
+    "#3944",
+    "#3940"
+  ]
+}

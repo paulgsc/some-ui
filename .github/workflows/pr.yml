@@ -297,7 +297,11 @@ jobs:
       # invoked, so a panel could paint outside its rect for months with every
       # check green. This runs its specs, on PRs that touch UI or what www
       # builds it with (`ui_fit` in _detect-changes.yml says which, and why).
-      - name: E2E — content fits its box, and stays put (panels, launcher, exercise shell, incident session, Jobs cards, Studio's phone screens, code card, the weekly call's and the essay's frames, drag-down indicator, My data, Rust Rounds, take pattern, and every walked phone screen)
+      # Every spec in apps/www/tests/ui-fit runs here or in the docker run
+      # below: `pnpm check:workflows` fails one that neither names (UF1,
+      # #3944), since a spec left off this list measured nothing (Now's
+      # start sheet ran off a phone held sideways with every check green).
+      - name: E2E — content fits its box, and stays put (panels, launcher, exercise shell, incident session, Jobs cards, Studio's phone screens, code card, the weekly call's and the essay's frames, drag-down indicator, My data, Rust Rounds, take pattern, Clock, the wings, and every walked phone screen)
         if: contains(fromJSON(needs.changes.outputs.e2e), 'ui_fit')
         run: |
           # www's dependencies only: the fixture pages are their own builds
@@ -334,7 +338,20 @@ jobs:
               tests/ui-fit/game-day-fit.spec.ts \
               tests/ui-fit/stays-put-soundbites.spec.ts \
               tests/ui-fit/stays-put-topik.spec.ts \
-              tests/ui-fit/stays-put-www.spec.ts || status=$?
+              tests/ui-fit/stays-put-www.spec.ts \
+              tests/ui-fit/attention-fit.spec.ts \
+              tests/ui-fit/brief-fit.spec.ts \
+              tests/ui-fit/cast-fit.spec.ts \
+              tests/ui-fit/clock-fit.spec.ts \
+              tests/ui-fit/episodes-fit.spec.ts \
+              tests/ui-fit/interview-fit.spec.ts \
+              tests/ui-fit/journal-fit.spec.ts \
+              tests/ui-fit/previews-fit.spec.ts \
+              tests/ui-fit/rust-week-fit.spec.ts \
+              tests/ui-fit/sign-in-fit.spec.ts \
+              tests/ui-fit/takes-fit.spec.ts \
+              tests/ui-fit/wings-fit.spec.ts \
+              tests/ui-fit/work-tracker-fit.spec.ts || status=$?
 
           # The weekly call's frame (CF1) and the essays' (EF1, EF2) are measured in the face home
           # draws it in: inside the Playwright image home's render image is

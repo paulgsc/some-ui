@@ -168,11 +168,13 @@ export const StartSheet = ({
     >
       <SheetContent
         side="bottom"
+        data-scroll-intent
         data-theme={sessionThemeProps(night)["data-theme"]}
         style={sessionThemeProps(night).style}
         className={cn(
           sessionThemeProps(night).className,
-          "rounded-t-3xl px-5 pt-6 pb-8"
+          // scroll-intent: the time, its day, its quick picks and what saving does, read top to bottom; on a phone held sideways (780×390) they pass the screen's height (#3944)
+          "max-h-[90dvh] overflow-y-auto rounded-t-3xl px-5 pt-6 pb-8"
         )}
       >
         <SheetHeader className="px-0 text-left">
