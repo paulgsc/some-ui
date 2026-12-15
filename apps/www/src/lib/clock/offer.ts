@@ -1,3 +1,4 @@
+import type { DayView } from "@/lib/clock/day"
 /**
  * Practice that fits now (#3933, RD3a; calls C2350, C2351): Clock's offer of a
  * practice the owner planned, in a window that can hold it. Optional
@@ -6,14 +7,15 @@
  * what Now reads (`nowOf`) and the reminder's day (`clockDay`).
  *
  * - **Why it fits** is one of a closed family (`OfferReason`): practice
- *   today's plan holds for now with nothing said over it (Now's own guess,
- *   `face.guess`, so a skipped hour or a practice done today is none), or a
+ *   today's plan holds for now with nothing said over it (its run in the
+ *   day's cells; the reminder's day says whether its hour was skipped or
+ *   the practice is done today, and then it is none), or a
  *   stop the owner said (a meal, a break at work: `policy.offer.stops`) with
  *   room before its end. Each is a case the compiler checks, never a string.
  *   Only a stop said as it happens is one: Now reads only those as what is
  *   on (`reportedOf`).
- * - **The window** is the plan's run of that practice as Now's guess reads
- *   it, or the stop from its start to the end Clock expects
+ * - **The window** is the plan's run of that practice, one offer for the
+ *   whole run whatever was said before it, or the stop from its start to the end Clock expects
  *   (`expectedEndOf`, as Now and Today read it). It is
  *   offered while the time left holds the practice's least minutes
  *   (`policy.offer.minutes`); after that there is no offer, and the screen
@@ -29,15 +31,14 @@
  *   edit that moves the window is a new offer, never the old one rewritten.
  */
 import type { Task } from "@/lib/clock/modes"
-import { placeOf, practiceOf } from "@/lib/clock/modes"
+import { placeOf } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { SensedPlace } from "@/lib/clock/sensors"
-import { instantOf, minuteOf } from "@/lib/clock/time"
+import { minuteOf } from "@/lib/clock/time"
 import type { Minute, PracticeId, Span } from "@/lib/clock/types"
-import { dayOf } from "@/lib/clock/types"
+import { DAY, dayOf, STEP } from "@/lib/clock/types"
 import type { ClockDay, PlannedHour } from "@/lib/study-nudge"
-import { plannedWithin } from "@/lib/study-nudge"
 
 /** Why a practice fits now. */
 type OfferReason =
@@ -114,16 +115,42 @@ function todaysLeft(day: ClockDay, now: Minute): ReadonlyArray<PlannedHour> {
   })
 }
 
+/** The run of one practice today's plan holds at `now`, from its first cell to its last. */
+function runAt(
+  shown: DayView["shown"],
+  now: Minute
+): { practice: PracticeId; from: Minute; until: Minute } | null {
+  const cells = shown ?? []
+  const start = dayOf(now) * DAY
+  const i = Math.floor((now - start) / STEP)
+  const cell = cells[i] ?? null
+  if (cell?.k !== "planned") return null
+  const same = (j: number): boolean => {
+    const c = cells[j] ?? null
+    return c?.k === "planned" && c.practice === cell.practice
+  }
+  let first = i
+  while (first > 0 && same(first - 1)) first--
+  let last = i + 1
+  while (last < cells.length && same(last)) last++
+  return {
+    practice: cell.practice,
+    from: start + first * STEP,
+    until: start + last * STEP,
+  }
+}
+
 /** What Clock offers now, or why it offers nothing. */
 export function offerOf(
   read: NowRead,
+  shown: DayView["shown"],
   day: ClockDay,
   now: Minute,
   placeNow: SensedPlace | null,
   policy: ClockPolicy,
   setAside: ReadonlySet<string>
 ): OfferRead {
-  const { face, holding, reported } = read
+  const { holding, reported } = read
   const current = reported !== null && !reported.stale ? reported : null
   const kept = (offer: PracticeOffer): OfferRead =>
     setAside.has(offer.id) ? none("set-aside") : { k: "offer", offer }
@@ -171,37 +198,25 @@ export function offerOf(
   if (holding !== null) return none("under-way")
   if (placeNow === "car") return none("in-the-car")
 
-  // The plan's practice for now, as Now guesses it: its run, not skipped,
-  // not done today. Past a report gone quiet, Now guesses from the plan's
-  // block under way (`face.next`) instead; the reminder's day says whether
-  // that hour is still waiting.
-  // A block under way is drawn from now, so its offer is held to the hour's
-  // own start: one offer for the run, not one a minute.
-  const hour = plannedWithin(day, instantOf(now), HOUR)
-  const under =
-    face.guess?.source === "planned"
-      ? face.guess
-      : face.next?.source === "planned" &&
-          face.next.task !== null &&
-          face.next.at <= now &&
-          now < face.next.until &&
-          hour !== undefined &&
-          !hour.done
-        ? {
-            task: face.next.task,
-            from: minuteOf(hour.at),
-            until: face.next.until,
-          }
-        : null
-  const practice = under === null ? null : practiceOf(under.task)
-  if (
-    under === null ||
-    practice === null ||
-    (face.guess === null && hour?.practice !== practice)
-  )
+  // Today's plan's practice for now: its run in the day's cells, read the
+  // same whatever was said before it, so the run is one offer.
+  const run = runAt(shown, now)
+  if (run === null) return none("no-hour-now")
+  // The reminder's day leaves out a skipped hour and marks a practice done
+  // today; its latest hour of this run, begun by now and covering it, says
+  // whether the practice still waits.
+  const hour = day.planned
+    .filter(
+      (p) =>
+        p.practice === run.practice &&
+        minuteOf(p.at) >= run.from &&
+        minuteOf(p.at) <= now
+    )
+    .at(-1)
+  if (hour === undefined || hour.done || now >= minuteOf(hour.at) + HOUR)
     return none("no-hour-now")
-  const guess = under
-  const window = { from: guess.from, until: guess.until }
+  const practice = run.practice
+  const window = { from: run.from, until: run.until }
   const because: OfferReason = { k: "planned-hour" }
   if (!fits(practice, window)) return none("too-short")
   return kept({

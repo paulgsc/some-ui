@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
 import { KIND_OF } from "@/lib/clock/modes"
-import type { NowRead } from "@/lib/clock/now-say"
 import { nowOf } from "@/lib/clock/now-say"
 import type { World } from "@/lib/clock/observed"
 import type { NoOffer, OfferRead } from "@/lib/clock/offer"
@@ -16,7 +15,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { instantOf } from "@/lib/clock/time"
 import type { CheckIn, Happened, Minute, PracticeId } from "@/lib/clock/types"
-import { dayOf } from "@/lib/clock/types"
+import { DAY, dayOf, STEP } from "@/lib/clock/types"
 import type { ClockDay } from "@/lib/study-nudge"
 
 import { at, said, world } from "./world"
@@ -24,17 +23,16 @@ import { at, said, world } from "./world"
 /** A Wednesday: a 09:00–17:00 shift. */
 const WED = 2 + 7 * 4
 
-function read(t: Minute, happened: Partial<Happened> = {}): NowRead {
+function viewAt(t: Minute, happened: Partial<Happened> = {}): DayView {
   const w: World = world(t, happened)
   const day = dayOf(t)
-  const view: DayView = {
+  return {
     day,
     when: "today",
     kept: null,
     shown: plan(day, w.facts, w.policy),
     world: w,
   }
-  return nowOf(view, null)
 }
 
 const dial = (
@@ -73,13 +71,28 @@ const offerAt = (
   d: ClockDay,
   placeNow: SensedPlace | null = null,
   aside: ReadonlySet<string> = new Set()
-): OfferRead => offerOf(read(t, happened), d, t, placeNow, CLOCK_POLICY, aside)
+): OfferRead => {
+  const view = viewAt(t, happened)
+  return offerOf(
+    nowOf(view, placeNow),
+    view.shown,
+    d,
+    t,
+    placeNow,
+    CLOCK_POLICY,
+    aside
+  )
+}
 
 const why = (r: OfferRead): NoOffer | null => (r.k === "none" ? r.why : null)
 
 describe("OF1: practice today's plan holds for now, with nothing said over it", () => {
-  // Wednesday's plan: TOPIK from 19:00, Interview from 20:00, an hour each.
-  const none_ = day([])
+  // Wednesday's plan: TOPIK from 19:00, Interview from 20:00, an hour each,
+  // and the reminder's day listing both.
+  const none_ = day([
+    { h: 19, practice: "topik" },
+    { h: 20, practice: "interview" },
+  ])
 
   it("offers the plan's practice for the rest of its run, as Now guesses it", () => {
     expect(offerAt(at(WED, 19, 10), {}, none_)).toEqual({
@@ -117,35 +130,25 @@ describe("OF1: practice today's plan holds for now, with nothing said over it", 
   })
 
   it("offers nothing for a practice done today, or an hour skipped", () => {
-    const done = {
-      recorded: [
-        {
-          practice: "topik" as const,
-          from: at(WED, 7),
-          minutes: 20,
-          reached: "finished" as const,
-        },
-      ],
-    }
-    expect(why(offerAt(at(WED, 19, 10), done, none_))).toBe("no-hour-now")
-    const skipped = {
-      skips: [{ hour: at(WED, 19), practice: "topik" as const, why: "out" }],
-    }
-    expect(why(offerAt(at(WED, 19, 10), skipped, none_))).toBe("no-hour-now")
+    // Done today, as the reminder's day marks it.
+    const done = day([{ h: 19, practice: "topik", done: true }])
+    expect(why(offerAt(at(WED, 19, 10), {}, done))).toBe("no-hour-now")
+    // A skipped hour is left out of the reminder's day.
+    expect(why(offerAt(at(WED, 19, 10), {}, day([])))).toBe("no-hour-now")
   })
 
   it("offers the plan's practice past a report gone quiet, as Now proposes it", () => {
     // A break said at 18:00, expected for 45 minutes: quiet since 18:45.
     const quiet = { checkIns: [...BREAKS, dial("work/break", at(WED, 18))] }
     const topik = day([{ h: 19, practice: "topik" }])
-    const r = offerAt(at(WED, 19, 10), quiet, topik)
+    const r = offerAt(at(WED, 19, 12), quiet, topik)
     expect(r.k === "offer" && r.offer.practice).toBe("topik")
     expect(r.k === "offer" && r.offer.window).toEqual({
       from: at(WED, 19),
       until: at(WED, 20),
     })
     // One offer for the run, whatever the minute.
-    const later = offerAt(at(WED, 19, 30), quiet, topik)
+    const later = offerAt(at(WED, 19, 33), quiet, topik)
     expect(r.k === "offer" && later.k === "offer" && r.offer.id).toBe(
       later.k === "offer" ? later.offer.id : null
     )
@@ -253,7 +256,7 @@ describe("OF2: a stop said with an end Clock expects", () => {
 })
 
 describe("OF3: Not now sets one offer aside, never its successor", () => {
-  const evening = day([])
+  const evening = day([{ h: 19, practice: "topik" }])
 
   it("an offer set aside is not offered again", () => {
     const r = offerAt(at(WED, 19, 10), {}, evening)
@@ -286,5 +289,128 @@ describe("OF3: Not now sets one offer aside, never its successor", () => {
     )
     expect(second.k).toBe("offer")
     expect(second.k === "offer" && second.offer.id).not.toBe(first.offer.id)
+  })
+})
+
+/** Today's cells with each practice planned over its span, and nothing else. */
+function cells(
+  runs: ReadonlyArray<{ from: Minute; until: Minute; practice: PracticeId }>
+): NonNullable<DayView["shown"]> {
+  return Array.from({ length: DAY / STEP }, (_, i) => {
+    const m = WED * DAY + i * STEP
+    const r = runs.find((x) => x.from <= m && m < x.until)
+    return r === undefined
+      ? null
+      : { k: "planned" as const, practice: r.practice }
+  })
+}
+
+/** The reminder's day for `shown`, as `clockDay` lists it: each run's start and each :00 inside it. */
+function dayFor(
+  runs: ReadonlyArray<{ from: Minute; until: Minute; practice: PracticeId }>,
+  done: ReadonlySet<PracticeId> = new Set()
+): ClockDay {
+  return {
+    planned: runs.flatMap((r) => {
+      const ats: Array<Minute> = []
+      for (let m = r.from; m < r.until; m += STEP)
+        if (m === r.from || m % 60 === 0) ats.push(m)
+      return ats.map((m) => ({
+        at: instantOf(m),
+        practice: r.practice,
+        done: done.has(r.practice),
+      }))
+    }),
+    asleep: [],
+  }
+}
+
+describe("OF4: one offer for a whole planned run, at any minute", () => {
+  const offerIn = (
+    runs: ReadonlyArray<{ from: Minute; until: Minute; practice: PracticeId }>,
+    t: Minute,
+    happened: Partial<Happened> = {},
+    aside: ReadonlySet<string> = new Set()
+  ): OfferRead => {
+    const view = { ...viewAt(t, happened), shown: cells(runs) }
+    return offerOf(
+      nowOf(view, null),
+      view.shown,
+      dayFor(runs),
+      t,
+      null,
+      CLOCK_POLICY,
+      aside
+    )
+  }
+  const ids = (r: OfferRead): string | null =>
+    r.k === "offer" ? r.offer.id : null
+
+  it("keeps one id across the :00 inside a run off the hour, and off the five-minute grid", () => {
+    const runs = [
+      {
+        from: at(WED, 19, 30),
+        until: at(WED, 21, 30),
+        practice: "rust-rounds" as const,
+      },
+    ]
+    const first = offerIn(runs, at(WED, 19, 41))
+    expect(first.k === "offer" && first.offer.window).toEqual({
+      from: at(WED, 19, 30),
+      until: at(WED, 21, 30),
+    })
+    for (const t of [
+      at(WED, 19, 58),
+      at(WED, 20, 3),
+      at(WED, 20, 31),
+      at(WED, 21, 7),
+    ])
+      expect(ids(offerIn(runs, t))).toBe(ids(first))
+  })
+
+  it("stays set aside across the :00", () => {
+    const runs = [
+      {
+        from: at(WED, 19, 30),
+        until: at(WED, 21, 30),
+        practice: "rust-rounds" as const,
+      },
+    ]
+    const first = ids(offerIn(runs, at(WED, 19, 40)))
+    if (first === null) throw new Error("expected an offer")
+    expect(why(offerIn(runs, at(WED, 20, 30), {}, new Set([first])))).toBe(
+      "set-aside"
+    )
+  })
+
+  it("offers a run that follows another practice's, from its own start", () => {
+    const runs = [
+      {
+        from: at(WED, 19, 15),
+        until: at(WED, 19, 45),
+        practice: "topik" as const,
+      },
+      {
+        from: at(WED, 19, 45),
+        until: at(WED, 21),
+        practice: "rust-rounds" as const,
+      },
+    ]
+    for (const t of [at(WED, 19, 50), at(WED, 20, 5)]) {
+      const r = offerIn(runs, t)
+      expect(r.k === "offer" && r.offer.practice).toBe("rust-rounds")
+      expect(r.k === "offer" && r.offer.window.from).toBe(at(WED, 19, 45))
+    }
+  })
+
+  it("holds past a report gone quiet, at every minute", () => {
+    const quiet = { checkIns: [...BREAKS, dial("work/break", at(WED, 18))] }
+    const runs = [
+      { from: at(WED, 19), until: at(WED, 20), practice: "topik" as const },
+    ]
+    const first = ids(offerIn(runs, at(WED, 19, 1), quiet))
+    expect(first).not.toBeNull()
+    for (let t = at(WED, 19, 2); t < at(WED, 19, 55); t += 7)
+      expect(ids(offerIn(runs, t, quiet))).toBe(first)
   })
 })
