@@ -13,7 +13,7 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
-import { checkInEnd, endOf, observed } from "@/lib/clock/observed"
+import { checkInEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
 import { around, droppedAt, edgesIn, gaps } from "@/lib/clock/reckon"
@@ -374,28 +374,6 @@ function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
 }
 
 /**
- * The report said before `editing` that runs up to its start with no end of
- * its own, so moving `editing`'s start moves that report's end with it
- * (C2320): the known boundary an edit previews from both sides. Null when
- * none does: a report with its own end, or one capped before it.
- */
-function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
-  if (editing.until !== undefined && editing.until <= editing.from) return null
-  // The record itself, not Today's cut of it: a report Today already cuts
-  // short still runs up to this start, and moving the start can un-cut it.
-  const o = observed(editing.from - 1, world)
-  if (o?.src !== "said" || sameLine(o.checkIn, editing)) return null
-  const prev = o.checkIn
-  // Linked only where `editing` is what ends it: its live start, not an
-  // equal time (a cap, a session, or a span said afterwards that starts there).
-  return prev.until === undefined &&
-    checkInEnd(prev, world) === editing.from &&
-    endOf(editing, prev) === editing.from
-    ? prev
-    : null
-}
-
-/**
  * How Today shows `report` in `world`, up to `limit`: the minute after the
  * last one it shows it, and how many minutes it shows it. A span said
  * afterwards can show over part of its run; its run after that still counts.
@@ -490,31 +468,43 @@ export function changesOf(
   // Editing a start that a report before it runs up to moves that report's
   // end too: said as one boundary, not as a replacement of its tail.
   const current = editing === null ? null : currentOf(editing, world)
-  const prev = current === null ? null : linkedBefore(current, world)
-  // One rule for the boundary: where Today shows the report before ending,
-  // before the save and after it (`afterSave`), by Today's own reading
-  // (`reviewEvidence`, its cut included, C2262). Whatever ends it in the
-  // new record (this start, another, a session, a span said afterwards,
-  // its cap), a change is said.
+  // One rule for the boundary: where Today shows each report going on
+  // before the edited one ending, before the save and after it
+  // (`afterSave`), by Today's own reading (`reviewEvidence`, its cut
+  // included, C2262). Moving a start moves the end of what it ends, and of
+  // what it now ends instead; whatever else ends one (another start, a
+  // session, a span said afterwards, its cap), a change is said.
   const after =
-    prev === null || current === null || outcome.save.from === current.from
+    current === null || outcome.save.from === current.from
       ? null
       : afterSave(world, current, outcome.save, outcome.going)
-  let moved = false
-  if (prev !== null && after !== null) {
-    // As far as the record runs it, before or after: past that it isn't shown.
-    const limit = Math.max(checkInEnd(prev, world), checkInEnd(prev, after))
-    const was = shownOf(prev, world, limit).until
-    const now = shownOf(prev, after, limit).until
-    // Still shown after the save: its end moved. Shown nowhere, the edit
-    // says over all of it, and the walk below says that it replaces it.
-    if (now !== was && now > prev.from) {
-      moved = true
+  const bounded: Array<CheckIn> = []
+  if (current !== null && after !== null) {
+    const reach = Math.max(current.from, outcome.save.from)
+    for (const c of world.happened.checkIns) {
+      if (c.until !== undefined || sameLine(c, current)) continue
+      if (c.from >= reach || c.from < reach - DAY) continue
+      // Only one whose end in the record moves, or that the edit saved with
+      // an end says over, can be shown differently.
+      const endBefore = checkInEnd(c, world)
+      const endAfter = checkInEnd(c, after)
+      const overlaps =
+        !outcome.going &&
+        outcome.save.from < endBefore &&
+        outcome.save.until > c.from
+      if (endBefore === endAfter && !overlaps) continue
+      const limit = Math.max(endBefore, endAfter)
+      const was = shownOf(c, world, limit).until
+      const now = shownOf(c, after, limit).until
+      // Shown nowhere after, the edit says over all of it: the walk below
+      // says it replaces it.
+      if (now === was || now <= c.from) continue
+      bounded.push(c)
       // Today's cut, when it is what ends it there (C2262).
-      const end = reviewEvidence(after).cutoff(prev)
+      const end = reviewEvidence(after).cutoff(c)
       out.push({
         k: "boundary",
-        was: prev,
+        was: c,
         at: now,
         meets: now === outcome.save.from,
         cut: end === now ? end : null,
@@ -536,7 +526,7 @@ export function changesOf(
     else if (
       o.src === "said" &&
       !sameLine(o.checkIn, editing) &&
-      !(moved && sameLine(o.checkIn, prev))
+      !bounded.some((c) => sameLine(o.checkIn, c))
     ) {
       if (m < (walked.get(o.checkIn) ?? m)) continue
       // Walk the affected run, not the guessed end of an open report.

@@ -29,7 +29,7 @@ import {
 } from "@some-ui/shared"
 
 import type { Block } from "@/lib/clock/blocks"
-import type { Answer, Ask, Planned } from "@/lib/clock/correct"
+import type { Answer, Ask, Change, Outcome, Planned } from "@/lib/clock/correct"
 import {
   changesOf,
   editSpan,
@@ -41,9 +41,10 @@ import {
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
+import type { World } from "@/lib/clock/observed"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { timeOf } from "@/lib/clock/time"
-import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
+import type { PlanVersion, Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -134,6 +135,35 @@ function draftOf(
   }
 }
 
+/** What saving `answer` previews: its outcome, its changes, and the boundary the owner can keep, with the edit that keeps it (C2322). */
+type Preview = {
+  readonly outcome: Outcome
+  readonly changes: ReadonlyArray<Change>
+  readonly later: Extract<Change, { k: "boundary" }> | null
+  readonly keptEnd: Answer | null
+}
+
+function previewOf(
+  answer: Answer,
+  plan: PlanVersion | null,
+  world: World,
+  ask: Extract<Ask, { k: "past" }>
+): Preview {
+  const outcome = outcomeOf(answer, plan, world, ask.shiftDay, ask.said)
+  const changes = changesOf(outcome, world, ask.said)
+  let later: Preview["later"] = null
+  let keptEnd: Answer | null = null
+  for (const c of changes) {
+    if (c.k !== "boundary" || later !== null) continue
+    const end = keptEndOf(c, ask.said, world, outcome)
+    if (end !== null) {
+      later = c
+      keptEnd = end
+    }
+  }
+  return { outcome, changes, later, keptEnd }
+}
+
 const Refused = ({
   why,
   onDismiss,
@@ -175,18 +205,16 @@ const AnswerBody = ({
   // The preview reads Today minute by minute (`changesOf`, `keptEndOf`): read
   // once per draft's times and kind, not again for each letter of the note.
   const { from, until, kind, practice, going } = draft
-  const { outcome, changes, later, keptEnd } = useMemo(() => {
-    const timed = answerOf({ from, until, kind, practice, going, note: "" })
-    const o = outcomeOf(timed, plan, world, ask.shiftDay, ask.said)
-    const c = changesOf(o, world, ask.said)
-    const b = c.find((x) => x.k === "boundary")
-    return {
-      outcome: o,
-      changes: c,
-      later: b,
-      keptEnd: b === undefined ? null : keptEndOf(b, ask.said, world, o),
-    }
-  }, [from, until, kind, practice, going, plan, world, ask])
+  const { outcome, changes, later, keptEnd } = useMemo(
+    () =>
+      previewOf(
+        answerOf({ from, until, kind, practice, going, note: "" }),
+        plan,
+        world,
+        ask
+      ),
+    [from, until, kind, practice, going, plan, world, ask]
+  )
   // A linked start moved later: the owner may keep the report before at its
   // old end, leaving the minutes between unsaid (C2322).
   const [keepEnd, setKeepEnd] = useState(false)
@@ -214,7 +242,7 @@ const AnswerBody = ({
     }
     // The edit first: refused after it, the report before runs on to the
     // new start (C2320), the default, and nothing of it is said over.
-    if (keeping && later !== undefined) {
+    if (keeping && later !== null) {
       const end = keepAnswer(keptEnd, day, null, "span-only", later.was)
       // The edit is kept, so the sheet closes either way, saying so.
       if (end !== "kept") {
@@ -339,7 +367,7 @@ const AnswerBody = ({
           })}
         </ul>
       )}
-      {!outsideGap && keptEnd !== null && later !== undefined && (
+      {!outsideGap && keptEnd !== null && later !== null && (
         <div className="flex flex-wrap gap-2">
           <Chip picked={keepEnd} onTap={() => setKeepEnd(!keepEnd)}>
             {W.correct.keepEnd(later.was, timeOf(keptEnd.until))}
