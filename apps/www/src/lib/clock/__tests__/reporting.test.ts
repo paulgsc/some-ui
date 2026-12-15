@@ -248,6 +248,49 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
     expect(leavesGap(changes)).toBe(true)
   })
 
+  it("previews each run of a report a recorded session splits", () => {
+    const work = said({ kind: "work", from: at(MON, 9), until: at(MON, 12) })
+    const w = world(at(MON, 13), {
+      checkIns: [work],
+      recorded: [
+        {
+          from: at(MON, 10),
+          minutes: 30,
+          practice: "topik",
+          reached: "finished",
+        },
+      ],
+    })
+    const changes = changesOf(
+      outcomeOf(
+        {
+          kind: "rest",
+          since: at(MON, 9),
+          until: at(MON, 12),
+          via: "tap",
+          note: "",
+        },
+        null,
+        w,
+        null
+      ),
+      w,
+      null
+    )
+    expect(changes.filter((c) => c.k === "replaces")).toEqual([
+      {
+        k: "replaces",
+        was: work,
+        overlap: { from: at(MON, 9), until: at(MON, 10) },
+      },
+      {
+        k: "replaces",
+        was: work,
+        overlap: { from: at(MON, 10, 30), until: at(MON, 12) },
+      },
+    ])
+  })
+
   it("does not cut a live report or treat a saved future or bounded report as a successor", () => {
     const current = said({ kind: "drive", mode: "car", from: drive })
     const w = world(

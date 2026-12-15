@@ -225,6 +225,9 @@ export function changesOf(
     out.push(change)
   }
   const evidence = reviewEvidence(world).at
+  // Where each report's last run in the span ended: one report read on both
+  // sides of a session gets one line per run, so the preview says all of it.
+  const walked = new Map<CheckIn, Minute>()
   for (const m of minutesIn(outcome.save, world)) {
     const o = evidence(m)
     if (o === null) break
@@ -235,6 +238,7 @@ export function changesOf(
         from: o.recorded.from,
       })
     else if (o.src === "said" && o.checkIn !== editing) {
+      if (m < (walked.get(o.checkIn) ?? m)) continue
       // Walk the affected run, not the guessed end of an open report.
       let until = m + 1
       while (until < outcome.save.until) {
@@ -242,11 +246,8 @@ export function changesOf(
         if (next?.src !== "said" || next.checkIn !== o.checkIn) break
         until++
       }
-      once(o.checkIn, {
-        k: "replaces",
-        was: o.checkIn,
-        overlap: { from: m, until },
-      })
+      walked.set(o.checkIn, until)
+      out.push({ k: "replaces", was: o.checkIn, overlap: { from: m, until } })
     } else if (o.src === "fact")
       once(o.cell.label, { k: "covers", fact: o.cell })
   }
