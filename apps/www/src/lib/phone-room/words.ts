@@ -18,26 +18,25 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   game: "Those home has leave this phone on their own.",
   jobs: "Those home has leave this phone on their own.",
   scene:
-    "Those home has leave this phone on their own once their scene has been sent.",
+    "Those home has leave this phone on their own, but for the notes of a scene not sent yet.",
   "rust-round":
     "A card's notes leave this phone on their own once home has them. A week's takes stay.",
   studio:
-    "Studio's takes go as you chose in Studio. Idea answers stay until their room is full, then the oldest home has makes room.",
+    "Idea answers and takes with no scene yet stay until their room is full. Then the oldest home has makes room.",
   soundbite:
-    "Those home has stay until you keep a seventh, which replaces the one you pick.",
+    "Those home has stay until you keep a seventh, which replaces the one you pick, or else the oldest home has.",
   lens: CAP,
   leetype: CAP,
   hunch: CAP,
   day: CAP,
-  reflection:
-    "Those home has stay until you let them go under Reflections, or their session goes.",
-  interview: "Those home has stay on this phone: nothing lets them go yet.",
+  reflection: "Those home has stay until you let them go under Reflections.",
+  interview: "Those home has stay on this phone until you delete them.",
 }
 
 /** A store not open since the app started, counted in the last row until it is. */
 export const UNCOUNTED: Readonly<Record<"studio" | "soundbite", string>> = {
   studio:
-    "Studio's project takes are counted here until you open Studio once since the app started.",
+    "Studio's project takes are counted here: those home doesn't have yet until you open Studio once since the app started, and those home has for as long as this phone keeps them.",
   soundbite:
     "Soundbites are counted here until you open Soundbites once since the app started.",
 }
@@ -59,7 +58,7 @@ export const PHONE_ROOM = {
   pull: "what fills this phone",
   database: {
     name: "Sessions and records",
-    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone once home has it, when you let it go from your study list or clear finished sessions in Settings, Home.",
+    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone when you let it go: from your study list, by clearing finished sessions in Settings, Home, or when the phone is full and offers to.",
     open: "Open your sessions",
   },
   homeToo: (count: number, size: string): string =>
