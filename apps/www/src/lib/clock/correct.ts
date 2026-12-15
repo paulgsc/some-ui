@@ -197,19 +197,23 @@ export type Change =
 
 /**
  * The minutes of `span` to read what it says over: every step from its
- * start, its last minute, and the start of each saying or session inside it, so one that
- * starts off the grid (a report at 10:47) is never stepped over. In order.
+ * start, its last minute, and where each saying or session inside it starts
+ * or ends, so a run off the grid (a report at 10:47, or back at 10:17 after
+ * a session) is never stepped over. In order.
  */
 function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
   const inside = (m: Minute): boolean => m >= span.from && m < span.until
   const out = new Set<Minute>([span.until - 1])
   for (let m = span.from; m < span.until; m += STEP) out.add(m)
-  for (const c of world.happened.checkIns) if (inside(c.from)) out.add(c.from)
-  for (const r of world.happened.recorded) if (inside(r.from)) out.add(r.from)
+  for (const c of world.happened.checkIns)
+    for (const m of [c.from, c.until])
+      if (m !== undefined && inside(m)) out.add(m)
+  for (const r of world.happened.recorded)
+    for (const m of [r.from, r.from + r.minutes]) if (inside(m)) out.add(m)
   return [...out].sort((a, b) => a - b)
 }
 
-/** What saving `outcome` changes, in order, each once; `editing` is the check-in being edited, not replaced. */
+/** What saving `outcome` changes, in order: each thing once, a report once per run; `editing` is the check-in being edited, not replaced. */
 export function changesOf(
   outcome: Outcome,
   world: World,

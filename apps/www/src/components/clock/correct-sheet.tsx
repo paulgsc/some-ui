@@ -34,6 +34,7 @@ import { changesOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
+import { startIn } from "@/lib/clock/reckon"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { timeOf } from "@/lib/clock/time"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
@@ -99,9 +100,18 @@ function draftOf(
     }
   const said = ask.said
   const kind = said?.kind ?? block.kind ?? "other"
+  // A gap ends where the next saying starts, on any minute, so Save is not
+  // held from the start by a report the grid's step reaches into.
+  const until =
+    block.source === "not-said"
+      ? startIn(block.from, block.until, view.world)
+      : block.until
   return {
     from: block.from,
-    until: Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
+    until: Math.max(
+      block.from + (until < block.until ? 1 : STEP),
+      Math.min(until, lastStep(now))
+    ),
     kind: isAnswered(kind) ? kind : "other",
     practice: said?.practice ?? ask.planned?.practice ?? "topik",
     note: said?.note ?? "",

@@ -252,6 +252,50 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
     })
   })
 
+  it("previews a run that comes back off the grid, where a session ends", () => {
+    const work = said({ kind: "work", from: at(MON, 9), until: at(MON, 12) })
+    const w = world(at(MON, 13), {
+      checkIns: [work],
+      recorded: [
+        {
+          from: at(MON, 10),
+          minutes: 16,
+          practice: "topik",
+          reached: "finished",
+        },
+        {
+          from: at(MON, 10, 19),
+          minutes: 30,
+          practice: "topik",
+          reached: "finished",
+        },
+      ],
+    })
+    const changes = changesOf(
+      outcomeOf(
+        {
+          kind: "rest",
+          since: at(MON, 9),
+          until: at(MON, 12),
+          via: "tap",
+          note: "",
+        },
+        null,
+        w,
+        null
+      ),
+      w,
+      null
+    )
+    expect(
+      changes.flatMap((c) => (c.k === "replaces" ? [c.overlap] : []))
+    ).toEqual([
+      { from: at(MON, 9), until: at(MON, 10) },
+      { from: at(MON, 10, 16), until: at(MON, 10, 19) },
+      { from: at(MON, 10, 49), until: at(MON, 12) },
+    ])
+  })
+
   it("previews each run of a report a recorded session splits", () => {
     const work = said({ kind: "work", from: at(MON, 9), until: at(MON, 12) })
     const w = world(at(MON, 13), {

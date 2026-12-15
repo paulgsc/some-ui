@@ -29,6 +29,20 @@ const skippedAt = (world: World, m: Minute): boolean =>
 export const droppedAt = (world: World, m: Minute): boolean =>
   world.happened.dropped.some((r) => covers(r, m))
 
+/**
+ * The first saying or session to start after `from` and before `until`, or
+ * `until`. They start on any minute: a stretch read on the plan's grid ends
+ * where one starts, not at the end of the step it starts in (10:47, not 10:50).
+ */
+export function startIn(from: Minute, until: Minute, world: World): Minute {
+  let first = until
+  for (const c of world.happened.checkIns)
+    if (c.from > from && c.from < first) first = c.from
+  for (const r of world.happened.recorded)
+    if (r.from > from && r.from < first) first = r.from
+  return first
+}
+
 /** Stretches of a day before now that nothing answers: not said, not a fact, not a skipped hour. */
 export function gaps(
   day: Day,
@@ -37,22 +51,12 @@ export function gaps(
 ): ReadonlyArray<Span> {
   // Today's reading: a stale report's tail is a gap here as on the timeline.
   const evidence = reviewEvidence(world).at
-  // Sayings and sessions start on any minute: a gap ends where one starts,
-  // not at the end of the step it starts in (a report at 10:47).
-  const starts = [
-    ...world.happened.checkIns.map((c) => c.from),
-    ...world.happened.recorded.map((r) => r.from),
-  ]
   const out: Array<{ from: Minute; until: Minute }> = []
   for (let m = day * DAY; m < (day + 1) * DAY && m < world.now; m += STEP) {
     const o = evidence(m)
     if (o?.src !== "none" || skippedAt(world, m)) continue
     const last = out.at(-1)
-    const until = Math.min(
-      m + STEP,
-      world.now,
-      ...starts.filter((at) => at > m && at < m + STEP)
-    )
+    const until = Math.min(m + STEP, world.now, startIn(m, m + STEP, world))
     if (last?.until === m) last.until = until
     else out.push({ from: m, until })
   }
