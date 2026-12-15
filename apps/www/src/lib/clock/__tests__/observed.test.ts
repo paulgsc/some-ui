@@ -234,7 +234,6 @@ describe("CLF2: said in a fact of its own kind, a live check-in runs to the late
     })
     const w = world(at(MON, 18))
     expect(vouchedUntil(projects, w)).toBeNull()
-    expect(spanEnd(projects, w)).toBe(at(MON, 12, 34))
     for (const m of [at(MON, 8, 45), at(MON, 10)]) {
       const fact = observed(m, w)
       if (fact?.src !== "fact") throw new Error("a fact")

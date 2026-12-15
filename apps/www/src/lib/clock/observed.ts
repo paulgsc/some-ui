@@ -101,17 +101,13 @@ export function capEnd(c: CheckIn, world: World): Minute {
   return c.from + (c.kind === "sleep" ? sleepCap : cap.other)
 }
 
-/**
- * Whether `c` is work at the shift's job: said as work, or dialled under the
- * work place. My projects at home is work too, but no shift vouches for it
- * or agrees with it (C2396).
- */
-const shiftWork = (c: CheckIn): boolean =>
-  c.kind === "work" && (c.mode === undefined || placeOf(c.mode) === "work")
+/** Whether work `c` is at the shift's job: said on a sheet, or dialled under the work place. */
+const atJob = (c: CheckIn): boolean =>
+  c.mode === undefined || placeOf(c.mode) === "work"
 
 /**
  * The end of the fact of `c`'s own kind it was said in (C2210), which
- * vouches for it to there: work said in a shift or on the drive to it, the
+ * vouches for it to there: work at the job said in a shift or on the drive to it, the
  * drive said on the drive, an appointment at an event (the plan draws an
  * errand as one too), leisure during a game.
  * Read from the facts themselves, so another fact inside the one it was said
@@ -129,7 +125,7 @@ export function vouchedUntil(c: CheckIn, world: World): Minute | null {
   const drive = policy.driveMinutes
   switch (c.kind) {
     case "work": {
-      if (!shiftWork(c)) return null
+      if (!atJob(c)) return null
       return (
         shifts.find((s) => s.from - drive <= at && at < s.until)?.until ?? null
       )
@@ -178,10 +174,10 @@ export function agrees(
   cell: Extract<Observed, { src: "fact" }>["cell"],
   world: World
 ): boolean {
-  if (c.kind === "work" && !shiftWork(c)) return false
+  if (c.kind === "work" && !atJob(c)) return false
   if (cell.kind === c.kind) return true
   return (
-    shiftWork(c) &&
+    c.kind === "work" &&
     cell.kind === "drive" &&
     vouchedUntil({ ...c, from: m }, world) !== null
   )

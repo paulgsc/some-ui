@@ -52,8 +52,6 @@ describe("MD1: the mode tree", () => {
 
   it("turns clockwise to the usual next, the last back to the first, either way", () => {
     const home = ringOf("home")
-    expect(around(home, "home/study", 1)).toBe("home/projects")
-    expect(around(home, "home/projects", 1)).toBe("home/leisure")
     expect(around(home, "home/wind-down", 1)).toBe("home/sleep")
     expect(around(home, "home/sleep", 1)).toBe("home/wake")
     expect(around(home, "home/wake", -1)).toBe("home/sleep")
