@@ -1,11 +1,15 @@
 export type {
   EngagementEvent,
+  EntryLaunch,
+  EntryRoute,
   EventKind,
   Surface,
   VisitEnding,
 } from "./lib/events"
 export {
   ELSEWHERE,
+  ENTRY_LAUNCHES,
+  ENTRY_ROUTES,
   EVENT_FIELDS,
   EVENT_KINDS,
   SURFACES,
@@ -38,7 +42,7 @@ export type { Offer, Visit, VisitPage } from "./lib/visit"
 export { createVisit, pageVisit, watchVisit } from "./lib/visit"
 export { EARLY_WAITING, engage, setEngagementSink } from "./lib/sink"
 export type { EventCheck } from "./lib/check-event"
-export { checkEvent, isEventShape } from "./lib/check-event"
+export { checkEvent, isEventShape, isId } from "./lib/check-event"
 export { PIPELINES, UNMEASURED } from "./lib/pipelines"
 export type { ModuleOpens, Silent } from "./lib/silence"
 export {

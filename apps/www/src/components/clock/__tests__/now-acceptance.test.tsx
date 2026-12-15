@@ -31,13 +31,13 @@ import type { Mode, Task } from "@/lib/clock/modes"
 import { layersOf } from "@/lib/clock/now-say"
 import { clockDay } from "@/lib/clock/nudge"
 import { observed } from "@/lib/clock/observed"
+import type { PracticeOffer } from "@/lib/clock/offer"
 import { OFFER_WORDS } from "@/lib/clock/offer-words"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { minuteOf, timeOf } from "@/lib/clock/time"
-import type { PracticeId } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { NowView } from "@/components/clock/now"
@@ -59,7 +59,7 @@ afterEach(cleanup)
 function show(
   now: number,
   placeNow: SensedPlace | null = null,
-  onPractice: (practice: PracticeId) => void = vi.fn()
+  onPractice: (offer: PracticeOffer) => void = vi.fn()
 ): void {
   cleanup()
   render(

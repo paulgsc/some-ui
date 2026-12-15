@@ -22,6 +22,7 @@ import { clockDay } from "@/lib/clock/nudge"
 import { placeAt } from "@/lib/clock/sensed-places"
 import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
+import { markWayIn } from "@/lib/practice-entry"
 import { PRACTICE_HOME, wingHome } from "@/lib/wings"
 
 import { useClockKnown } from "./use-known"
@@ -80,6 +81,8 @@ export const HeadlineView = ({
       ) : (
         <Link
           to={PRACTICE_HOME[nudge.practice]}
+          // Clock's suggestion, though no offer of Now's (RD3b).
+          onClick={() => markWayIn(nudge.practice, { route: "clock-offer" })}
           aria-label={`${W.nudge(nudge)}. ${W.open(nudge)}`}
           className={`${NUDGE_ROW} text-foreground font-medium`}
         >

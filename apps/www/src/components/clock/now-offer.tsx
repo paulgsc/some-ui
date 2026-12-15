@@ -9,13 +9,15 @@
  */
 import type { JSX } from "react"
 import { useEffect, useState } from "react"
-import { pageVisit } from "@some-ui/engagement"
 import { Button } from "@some-ui/shared"
 
-import type { OfferRead } from "@/lib/clock/offer"
+import type {
+  OfferRead,
+  PracticeOffer as PracticeOfferRead,
+} from "@/lib/clock/offer"
 import { createOfferSlot, watchSlot } from "@/lib/clock/offer-slot"
 import { OFFER_WORDS as W } from "@/lib/clock/offer-words"
-import type { Minute, PracticeId } from "@/lib/clock/types"
+import type { Minute } from "@/lib/clock/types"
 
 export const PracticeOffer = ({
   read,
@@ -26,15 +28,16 @@ export const PracticeOffer = ({
   read: OfferRead
   now: Minute
   /** Open was tapped: go to the practice, where it is practised. */
-  onOpen: (practice: PracticeId) => void
+  onOpen: (offer: PracticeOfferRead) => void
   /** Not now was tapped: what it did, for the screen's Notice. */
   onSetAside: (line: string) => void
 }): JSX.Element => {
-  // A visit of the slot's own (ENGAGE, `pageVisit`): it ends as Now closes
-  // or the app goes to the back.
-  const [visit] = useState(() => pageVisit(document))
-  const [slot] = useState(() => createOfferSlot(visit))
-  useEffect(() => watchSlot(slot, visit, document), [slot, visit])
+  // A visit of the slot's own (ENGAGE): away from the start when the page
+  // is hidden, and ended as Now closes or the app goes to the back.
+  const [slot] = useState(() =>
+    createOfferSlot({ startsAway: document.visibilityState === "hidden" })
+  )
+  useEffect(() => watchSlot(slot, document), [slot])
   const offer = read.k === "offer" ? read.offer : null
   // On screen once painted; a different offer withdraws the last.
   useEffect(() => slot.showing(offer, now), [slot, offer, now])
@@ -62,7 +65,7 @@ export const PracticeOffer = ({
               className="h-11 min-w-0 flex-1"
               onClick={() => {
                 slot.open(read.offer)
-                onOpen(read.offer.practice)
+                onOpen(read.offer)
               }}
             >
               {W.open(read.offer.practice)}

@@ -6,6 +6,7 @@
  * wire is the record.
  */
 import { canonicalJson, isRecord } from "@some-ui/core-utils"
+import { isId } from "@some-ui/engagement"
 
 import type { Sensor } from "@/lib/clock/sensors"
 import { ENDS_UNHEARD, isSensor, SENSORS } from "@/lib/clock/sensors"
@@ -25,7 +26,7 @@ import type {
   Span,
   Tune,
 } from "@/lib/clock/types"
-import { DAY, STEPS } from "@/lib/clock/types"
+import { DAY, PRACTICES, STEPS } from "@/lib/clock/types"
 
 /** A run of equal cells: how a kept plan is written, about a dozen to a day. */
 type Run = readonly [count: number, cell: Cell]
@@ -148,6 +149,17 @@ type UsageBody = Span & {
   readonly seq: number
 }
 
+/** Why an offer fit: an hour today's plan held, or a stop said with room left. */
+type OfferBecause = "planned-hour" | "reported-stop"
+
+/** An offer as kept: `from` and `until` are ISO 8601 instants, `from` first. */
+type OfferBody = {
+  readonly practice: PracticeId
+  readonly from: string
+  readonly until: string
+  readonly because: OfferBecause
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -186,6 +198,11 @@ type Bodies = {
    * done in them. Each closed stretch is kept once.
    */
   readonly usage: UsageBody
+  /**
+   * A practice Clock offered (`keepOffer`, RD3b), under an id of the
+   * record's own: which practice, its window as instants, and why it fit.
+   */
+  readonly offer: OfferBody
 }
 
 type RecordKind = keyof Bodies
@@ -245,7 +262,7 @@ const isKind = oneOf<Kind>([
   "other",
   "unknown",
 ])
-const isPractice = oneOf<PracticeId>(["topik", "rust-rounds", "interview"])
+const isPractice = oneOf<PracticeId>(PRACTICES)
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
 const isDecision = oneOf(["accepted", "declined"])
@@ -377,6 +394,13 @@ const BODY: {
     word(v.phone) &&
     int(v.recordedAt) &&
     int(v.seq),
+  offer: (v) =>
+    Object.keys(v).length === 4 &&
+    isPractice(v.practice) &&
+    isInstant(v.from) &&
+    isInstant(v.until) &&
+    Date.parse(v.until) > Date.parse(v.from) &&
+    (v.because === "planned-hour" || v.because === "reported-stop"),
   answer: (v) =>
     isDecision(v.decision) &&
     int(v.policy) &&
@@ -452,6 +476,9 @@ export function isClockRecord(value: unknown): value is ClockRecord {
     value.id.length > 0 &&
     value.id.length <= 64 &&
     isRecordKind(value.kind) &&
+    // An offer's id is what a way in into its practice names (RD3b), so it
+    // is an id home takes there too.
+    (value.kind !== "offer" || isId(value.id)) &&
     int(value.day) &&
     isInstant(value.recordedAt) &&
     isRecord(value.body) &&

@@ -7,7 +7,6 @@
  * nothing.
  */
 import type { EngagementEvent } from "@some-ui/engagement"
-import { createVisit } from "@some-ui/engagement"
 import { describe, expect, it } from "vitest"
 
 import type { PracticeOffer } from "@/lib/clock/offer"
@@ -22,17 +21,27 @@ const offer = (id: string): PracticeOffer => ({
 
 function harness(startsAway = false): {
   events: Array<EngagementEvent>
+  kept: Array<string>
   slot: ReturnType<typeof createOfferSlot>
-  visit: ReturnType<typeof createVisit>
 } {
   const events: Array<EngagementEvent> = []
-  const visit = createVisit(
-    () => new Date("2026-12-16T18:10:00Z"),
-    (e) => events.push(e),
-    startsAway
-  )
-  return { events, slot: createOfferSlot(visit, () => 0), visit }
+  const kept: Array<string> = []
+  const slot = createOfferSlot({
+    startsAway,
+    clock: () => new Date("2026-12-16T18:10:00Z"),
+    send: (e) => events.push(e),
+    minute: () => 0,
+    keep: (o) => kept.push(o.id),
+  })
+  return { events, kept, slot }
 }
+
+/** A slot at minute `m()`, its events into `events`, keeping nothing. */
+const slotAt = (
+  events: Array<EngagementEvent>,
+  m: () => number
+): ReturnType<typeof createOfferSlot> =>
+  createOfferSlot({ send: (e) => events.push(e), minute: m, keep: () => {} })
 
 const kinds = (events: ReadonlyArray<EngagementEvent>): Array<string> =>
   events.map((e) =>
@@ -56,10 +65,10 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
   })
 
   it("Open is taken, and the offer is never passed over after", () => {
-    const { events, slot, visit } = harness()
+    const { events, slot } = harness()
     slot.showing(offer("a"), 0)
     slot.open(offer("a"))
-    visit.end("moved-on")
+    slot.end("moved-on")
     expect(kinds(events)).toEqual(["offered", "taken"])
   })
 
@@ -91,9 +100,9 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
   })
 
   it("the same offer drawn again after a visit ends is offered again", () => {
-    const { events, slot, visit } = harness()
+    const { events, slot } = harness()
     slot.showing(offer("h"), 0)
-    visit.end("moved-on")
+    slot.end("moved-on")
     slot.showing(offer("h"), 0)
     expect(kinds(events)).toEqual([
       "offered",
@@ -104,8 +113,7 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
 
   it("back in the same minute, what was shown is offered again at once", () => {
     const events: Array<EngagementEvent> = []
-    const visit = createVisit(undefined, (e) => events.push(e))
-    const slot = createOfferSlot(visit, () => 100)
+    const slot = slotAt(events, () => 100)
     slot.showing(offer("i"), 100)
     slot.away()
     slot.back()
@@ -119,8 +127,7 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
   it("back a minute later, an offer that ran out meanwhile is never offered", () => {
     let m = 100
     const events: Array<EngagementEvent> = []
-    const visit = createVisit(undefined, (e) => events.push(e))
-    const slot = createOfferSlot(visit, () => m)
+    const slot = slotAt(events, () => m)
     slot.showing(offer("j"), m)
     slot.away()
     m = 140
@@ -133,8 +140,7 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
   it("back a minute later, what Now draws afresh is offered once", () => {
     let m = 100
     const events: Array<EngagementEvent> = []
-    const visit = createVisit(undefined, (e) => events.push(e))
-    const slot = createOfferSlot(visit, () => m)
+    const slot = slotAt(events, () => m)
     slot.showing(offer("k"), m)
     slot.away()
     m = 101
@@ -156,10 +162,38 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
   })
 
   it("an offer held while the app was away is offered once it comes back", () => {
-    const { events, slot, visit } = harness(true)
+    const { events, slot } = harness(true)
     slot.showing(offer("g"), 0)
-    visit.appear()
+    slot.back()
     expect(kinds(events)).toEqual(["offered"])
+  })
+})
+
+describe("OFS2: an offer is kept as made the first time it is on screen (RD3b)", () => {
+  it("keeps the offer each time it is offered, which keepOffer holds once", () => {
+    const { kept, slot } = harness()
+    slot.showing(offer("m"), 0)
+    slot.showing(offer("m"), 0)
+    slot.end("moved-on")
+    slot.showing(offer("m"), 0)
+    expect(kept).toEqual(["m", "m"])
+  })
+
+  it("keeps nothing of an offer never seen, and keeps it once it is", () => {
+    const { kept, slot } = harness(true)
+    slot.showing(offer("n"), 0)
+    expect(kept).toEqual([])
+    slot.back()
+    expect(kept).toEqual(["n"])
+  })
+
+  it("keeps a new window's offer as its own, and nothing for Not now", () => {
+    const { kept, slot } = harness()
+    slot.showing(offer("p"), 0)
+    slot.showing(offer("q"), 0)
+    slot.notNow(offer("q"))
+    slot.showing(null, 0)
+    expect(kept).toEqual(["p", "q"])
   })
 })
 
@@ -175,9 +209,8 @@ describe("OFS1: watchSlot holds the slot's visit to the page", () => {
       document.dispatchEvent(new Event("visibilitychange"))
     }
     const events: Array<EngagementEvent> = []
-    const visit = createVisit(undefined, (e) => events.push(e))
-    const slot = createOfferSlot(visit, () => 7)
-    const stop = watchSlot(slot, visit, document)
+    const slot = slotAt(events, () => 7)
+    const stop = watchSlot(slot, document)
     slot.showing(offer("w"), 7)
     turn("hidden")
     turn("visible")

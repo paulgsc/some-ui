@@ -41,7 +41,10 @@ export type Kind =
   | "unknown"
 
 /** The practice Clock plans. */
-export type PracticeId = "topik" | "rust-rounds" | "interview"
+/** Every practice Clock plans, in the order it names them. */
+export const PRACTICES = ["topik", "rust-rounds", "interview"] as const
+
+export type PracticeId = (typeof PRACTICES)[number]
 
 /**
  * How far a recorded session got, as the practice app reports it. A sitting

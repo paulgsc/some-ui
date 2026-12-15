@@ -1,0 +1,27 @@
+{
+  "id": "C2393",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/practice-entry/index.ts",
+    "some-ui:apps/www/src/lib/app-events/index.ts",
+    "some-ui:packages/engagement/src/lib/sittings.ts",
+    "some-ui:packages/engagement/src/lib/pipelines/practice.ts",
+    "some-ui:packages/engagement/src/lib/pipelines/jobs.ts"
+  ],
+  "chose": "The newest way into each practice holds until another way into that practice replaces it. Leaving the practice's place doesn't end it, so the left a screen sends as the owner leaves still names the way it was reached, and the screen locked or the app put away and brought back to the same screen is the same way in, since nothing was reached again. So a way in lasts until another way into that practice, however long that is: the phone's page can live for days, and coming back from the app switcher to a practice screen and going on within the practice (Practice Home to another lesson) is still the way in that first reached it, a Clock offer's included. The way in is a navigation, and none was made; bounding it by a time would credit or uncredit it by time, which #3933 rules out. A wing's icon, the foyer, Clock's Open or a reminder each make a new one. A later way in is its own: entering the practice's place from outside makes one, and so does a mark (a wing's icon, Clock's Open, a reminder) even inside the place, so a session reached later by the wing's icon is never credited to an earlier offer. A wing's icon on the open app is itself a warm launch, whatever order the page hears it and its return to the front, and one tapped on the very screen it opens makes nothing, since the router goes nowhere. The sink stamps the way in on the taken and left of the affordances Clock counts as that practice (CLOCK_POLICY.sources: TOPIK's read-aloud sets, Rust Rounds' card, the interview week), never on a Clock affordance or another practice's, so no practice's code changes. Each way in is an entered event of a practice-entry affordance in the practice's own pipeline (jobs for the interview week), which emits entered and nothing else. A sitting carries its first left's way in, absent when that names none, and a left under a way in the sitting didn't begin under (another, or one where the sitting's was unknown) begins a sitting of its own even within the rejoin window, so two halves reached two ways are two sittings and may each count for less than one would have.",
+  "options": [
+    "Newest way in per practice until a way in replaces it, stamped on Clock's counted affordances, sittings split by a different way in (chosen)",
+    "End every way in when the app comes back to the front, which drops an offer's credit when the screen locks mid-lesson and can send two ways in for one tap",
+    "End a way in when the owner leaves the practice's place, so the left sent on leaving names none",
+    "Stamp every taken and left of the practice's whole pipeline",
+    "Keep sittings whole across ways in and give each the first one's"
+  ],
+  "gray": "Which evidence is the practice module's, how long a way in lasts and whether a new way in splits a sitting all change what RD3c will count, and no check or earlier decision settles them.",
+  "undo": "Change stamp or practiceOf in practice-entry/index.ts, or drop the split in sittingsOf; events already kept keep the entry they carry.",
+  "refs": [
+    "#3948",
+    "#3950",
+    "#3949"
+  ]
+}

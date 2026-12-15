@@ -1,0 +1,25 @@
+{
+  "id": "C2394",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/offer.ts",
+    "some-ui:apps/www/src/lib/clock/offer-slot.ts",
+    "some-ui:apps/www/src/lib/clock/keeping.ts",
+    "some-ui:apps/www/src/lib/clock/record.ts"
+  ],
+  "chose": "An offer is kept as a clock_record of kind offer the first time it is on screen, by the same offered event that counts it shown, so an offer never seen is never kept; shown again on this phone, nothing new is kept. The record takes an id of its own (crypto.randomUUID()), not the offer's in-app id (why, practice and window), because home holds one record per id and refuses a different one under it: two phones showing the same offer, or this phone after its storage is cleared, would otherwise collide and be refused on every load. A way in from Now's Open names that record's id as its offer (keptOfferId finds it by practice, window and reason), an id home takes both as the record's and as the event's. The record is on the day its window opens, with its window as instants and why it fit (planned-hour or reported-stop), and nothing of the stop's task, which is kept as it was said.",
+  "options": [
+    "Keep it when first on screen, under a record id of its own (chosen)",
+    "Keep it under the offer's own id, which two phones would both use",
+    "Keep it when Clock first reads it, seen or not",
+    "Keep it only once it is opened"
+  ],
+  "gray": "#3948 says when first shown and to key the record by the offer id; whether that id is the in-app one or the record's own, and what the record holds beside #3950's four fields, are choices the owner would meet in RD3c's review.",
+  "undo": "Stop keepOffer in offer-slot.ts; records kept stay (append-only) and read as offers that were shown.",
+  "refs": [
+    "#3948",
+    "#3950",
+    "#3933"
+  ]
+}

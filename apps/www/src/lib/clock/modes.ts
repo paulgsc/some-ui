@@ -10,6 +10,7 @@
  * ("Policy limits move with the story").
  */
 import type { Kind, PracticeId } from "@/lib/clock/types"
+import { PRACTICES } from "@/lib/clock/types"
 
 /** What a mode is drawn with: a glyph id, drawn in code (`components/clock/glyphs`). */
 export type Glyph =
@@ -259,12 +260,6 @@ export function around<T>(ring: ReadonlyArray<T>, at: T, by: number): T {
 
 /** Every task, in the tree's order (depth first, each ring clockwise). */
 export const TASKS: ReadonlyArray<Task> = [...NODES.keys()].filter(isTask)
-
-const PRACTICES: ReadonlyArray<PracticeId> = [
-  "topik",
-  "rust-rounds",
-  "interview",
-]
 
 /** Each practice's task: where the dial keeps it. */
 const TASK_OF_PRACTICE = {
