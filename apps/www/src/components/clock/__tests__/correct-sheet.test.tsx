@@ -410,4 +410,49 @@ describe("CLRG1: a gap review opens at the gap's exact end", () => {
       expect.objectContaining({ from: block.from, until: at(MON, 8, 22) }),
     ])
   })
+
+  it("ends the draft at the block's last step, not at a short session hidden inside it", () => {
+    const stamp = (now: Minute, id: string): Stamp => ({
+      now,
+      id,
+      at: "2026-12-14T19:00:00.000Z",
+    })
+    const drive = modeRecord(
+      "car",
+      { from: at(MON, 6) },
+      [],
+      stamp(at(MON, 6), "d")
+    )
+    const next = modeRecord(
+      "work/working",
+      { from: at(MON, 8, 22) },
+      [drive],
+      stamp(at(MON, 8, 22), "n")
+    )
+    const known = fold([drive, next])
+    const view = monday(
+      {
+        ...known,
+        happened: {
+          ...known.happened,
+          recorded: [
+            {
+              from: at(MON, 7, 31),
+              minutes: 2,
+              practice: "topik",
+              reached: "finished",
+            },
+          ],
+        },
+      },
+      at(MON, 9)
+    )
+    const { block } = tap(view, at(MON, 8, 15))
+    expect(block.from).toBeLessThan(at(MON, 7, 31))
+    open(view, at(MON, 8, 15))
+    // Ends where the report starts, not at the session hidden at 7:31; the
+    // session is inside the draft, so Save waits for the owner's times.
+    expect(select(W.correct.to).value).toBe(String(at(MON, 8, 22)))
+    expect(button(W.correct.save).hasAttribute("disabled")).toBe(true)
+  })
 })

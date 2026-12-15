@@ -101,17 +101,23 @@ function draftOf(
   const said = ask.said
   const kind = said?.kind ?? block.kind ?? "other"
   // A gap ends where the next saying starts, on any minute, so Save is not
-  // held from the start by a report the grid's step reaches into.
-  const until =
+  // held from the start by a report the grid's last step reaches into. Only
+  // that step is read, as `gaps` reads it: a short session hidden inside
+  // the block does not end the draft far before the tap.
+  const exact =
     block.source === "not-said"
-      ? startIn(block.from, block.until, view.world)
+      ? startIn(
+          Math.max(block.from, block.until - STEP),
+          block.until,
+          view.world
+        )
       : block.until
   return {
     from: block.from,
-    until: Math.max(
-      block.from + (until < block.until ? 1 : STEP),
-      Math.min(until, lastStep(now))
-    ),
+    until:
+      exact < block.until
+        ? Math.max(block.from + 1, Math.min(exact, now))
+        : Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
     kind: isAnswered(kind) ? kind : "other",
     practice: said?.practice ?? ask.planned?.practice ?? "topik",
     note: said?.note ?? "",
