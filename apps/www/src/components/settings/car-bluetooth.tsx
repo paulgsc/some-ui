@@ -65,7 +65,7 @@ export const CarBluetooth = (): JSX.Element => {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" data-car-choice="">
           <Button className="h-11" disabled={busy} onClick={pickCar}>
             {chosen === null ? W.choose : W.change}
           </Button>

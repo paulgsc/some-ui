@@ -100,7 +100,11 @@ public class PermissionAskTest {
     private static void open(String path) {
         Log.i(TAG, "permission ask test: open " + path);
         onWebView().forceJavascriptEnabled();
-        onWebView().perform(script("location.assign('" + path + "'); return true;", castOrDie(Boolean.class)));
+        // The WebView starts on about:blank; a path assigned there resolves
+        // against nothing, so wait for the app's own page first.
+        until("the app's page to load", text -> "https:".equals(tryTap("return location.protocol;")));
+        String moved = tryTap("location.assign('" + path + "'); return 'tapped';");
+        if (!"tapped".equals(moved)) fail("couldn't open " + path);
         SystemClock.sleep(1_000);
         until("the page " + path, text -> text.contains(path.endsWith("permissions") ? TURN_ON : CAR_TITLE));
     }
@@ -129,30 +133,36 @@ public class PermissionAskTest {
         }
     }
 
+    /** Taps Nearby devices' Turn on once the row offers it, enabled. */
     private static void tapNearbyTurnOn() {
         Log.i(TAG, "permission ask test: tap Turn on");
-        Boolean tapped = onWebView().perform(script(
+        until("an enabled Turn on for Nearby devices", text -> "tapped".equals(tryTap(
             "var row = document.querySelector('[data-permission=\"nearby\"]');"
                 + "var b = row && row.querySelector('button');"
-                + "if (!b || b.disabled) return false; b.click(); return true;",
-            castOrDie(Boolean.class))).get();
-        if (!Boolean.TRUE.equals(tapped)) fail("no Turn on to tap for Nearby devices: " + pageText());
+                + "if (!b || b.textContent.trim() !== '" + TURN_ON + "') return 'absent';"
+                + "if (b.disabled) return 'disabled'; b.click(); return 'tapped';")));
     }
 
+    /**
+     * Taps the car's Choose (`data-car-choice`, car-bluetooth.tsx) once it
+     * is enabled: it stays disabled while the page reads what was chosen.
+     */
     private static void tapCarChoose() {
         Log.i(TAG, "permission ask test: tap Choose");
-        Boolean tapped = onWebView().perform(script(
-            // The Choose whose card is the car's: up from each button to the
-            // first ancestor that says the car's title.
-            "var bs = Array.prototype.slice.call(document.querySelectorAll('button'))"
-                + "  .filter(function (x) { return x.textContent.trim() === '" + CHOOSE + "'; });"
-                + "var b = bs.filter(function (x) {"
-                + "  for (var a = x.parentElement; a; a = a.parentElement) {"
-                + "    if ((a.innerText || '').indexOf('" + CAR_TITLE + "') >= 0) return true;"
-                + "  } return false; })[0];"
-                + "if (!b || b.disabled) return false; b.click(); return true;",
-            castOrDie(Boolean.class))).get();
-        if (!Boolean.TRUE.equals(tapped)) fail("no Choose to tap under My car's Bluetooth: " + pageText());
+        until("an enabled Choose under My car's Bluetooth", text -> "tapped".equals(tryTap(
+            "var b = document.querySelector('[data-car-choice] button');"
+                + "if (!b || b.textContent.trim() !== '" + CHOOSE + "') return 'absent';"
+                + "if (b.disabled) return 'disabled'; b.click(); return 'tapped';")));
+    }
+
+    /** Runs a tap's script: what it found ("absent", "disabled", "tapped"), or "" while the page can't be read. */
+    private static String tryTap(String js) {
+        try {
+            String done = onWebView().perform(script(js, castOrDie(String.class))).get();
+            return done == null ? "" : done;
+        } catch (RuntimeException covered) {
+            return "";
+        }
     }
 
     /** Answers Android's question with the button `which` names. */
