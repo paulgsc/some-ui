@@ -1,0 +1,24 @@
+{
+  "id": "C2350",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/engagement/src/lib/events.ts",
+    "some-ui:packages/engagement/src/lib/pipelines/clock.ts",
+    "some-ui:apps/www/src/lib/clock/offer.ts",
+    "some-ui:apps/www/src/lib/practice-entry",
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "server:crates/db/app_event/src/model.rs",
+    "server:crates/db/clock/src/lib.rs"
+  ],
+  "chose": "Reach for Practice's offers and entry routes (#3933). Verdict: reuse inward and build only the gap (rung 3 on our own pipeline, no outside tool). The practice module's evidence already exists and stays the source: @some-ui/engagement's taken/left events from TOPIK's places, home's app_event table, GET /app-events/lefts, sittingsOf and Clock's recordedOf (stayed, exercised, finished). An offer shown on Now, opened, or let go is the engagement visit grammar that already exists (offered, taken, passed-over) on a new Clock affordance, a registry entry, not a second pipeline. What is ours, and missing, is the explicit reference: one family of three compile-time members, an Offer (Clock's prediction that a practice fits a window, kept as made so it can be evaluated), an Entry (one way into a practice: route clock-offer | reminder | direct | other | unknown, launch cold | warm | unknown, and the offer it came from when it did), and the module's evidence carrying that entry's id. Nothing is matched by proximity of time. A tap is an open and nothing more: no step writes activity, a count or an end.",
+  "options": [
+    "Use: a product-analytics tool (PostHog, Plausible, Umami, Matomo) with UTM-style attribution; ruled out untried for the owner's practice record by 'Private only where the data is personal', and a hosted tier would hold it as a third party",
+    "Fold in: self-host one of those on home and send launches to it; rejected because home already keeps the same events (app_event's engagement family) and the module's evidence already flows there, so a second store would split one record in two",
+    "Build a new practice-attribution pipeline and table of its own; rejected as a second pipeline beside engagement (C820)",
+    "Extend the engagement family and Clock's records with the missing reference only (chosen)"
+  ],
+  "gray": "Where offers and entry routes are kept is a new kind of record and a contract with home, and the issue asks to verify what is emitted before inventing a pipeline; no check settles whether the gap is a new store or a member of the existing families.",
+  "undo": "Retire the Clock practice-offer affordance in @some-ui/engagement's registry (retired: true, ids are forever), drop the entry reference from the events that carry it, and stop drawing the offer in Now's practice slot.",
+  "refs": ["#3933", "#3937", "#3940", "#3943"]
+}
