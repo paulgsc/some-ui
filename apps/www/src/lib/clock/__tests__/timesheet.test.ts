@@ -200,7 +200,7 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
         was: before,
         at: at(MON, 18, 20),
         meets: true,
-        cut: null,
+        shows: { k: "end" },
       },
     ])
   })
@@ -212,7 +212,7 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
         was: before,
         at: at(MON, 18, 50),
         meets: true,
-        cut: null,
+        shows: { k: "end" },
       },
     ])
     expect(words(edit(at(MON, 18, 50)))).toEqual([
@@ -220,7 +220,7 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
     ])
   })
 
-  it("previews no boundary when the start stays, or the report before has its own end", () => {
+  it("previews nothing when the start stays, and a boundary for a report before with its own end (#3946)", () => {
     expect(edit(at(MON, 18, 35))).toEqual([])
     const ended = said({
       kind: "leisure",
@@ -240,7 +240,16 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
       w2,
       edited
     )
-    expect(changes.map((c) => c.k)).toEqual(["replaces"])
+    // Today shows it to 6:20 after the save: its shown end moves (RDB1).
+    expect(changes).toEqual([
+      {
+        k: "boundary",
+        was: ended,
+        at: at(MON, 18, 20),
+        meets: true,
+        shows: { k: "end" },
+      },
+    ])
   })
 })
 
@@ -304,7 +313,7 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
       was: before,
       at: at(MON, 19),
       meets: false,
-      cut: null,
+      shows: { k: "end" },
     })
   })
 
@@ -327,7 +336,7 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
         was: before,
         at: at(MON, 18, 20),
         meets: true,
-        cut: null,
+        shows: { k: "end" },
       },
     ])
     // As kept: the edit in the saying's place, closed, started live.
@@ -450,7 +459,7 @@ describe("C2320: an editor open on an older version reads the entry as it is now
         was: lunch,
         at: at(SAT, 12, 40),
         meets: true,
-        cut: null,
+        shows: { k: "end" },
       },
     ])
     const boundary = changes.at(0)
@@ -538,7 +547,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       was: driving,
       at: since,
       meets: true,
-      cut: null,
+      shows: { k: "end" },
     })
     expect(savedAt(since, since - 1)).toBe("said")
   })
@@ -551,7 +560,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       was: driving,
       at: expected,
       meets: false,
-      cut: expected,
+      shows: { k: "cut", runsOn: true },
     })
     // As saved: Driving to its expected end, then not said to the new start.
     expect(savedAt(since, expected - 1)).toBe("said")
@@ -593,7 +602,13 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       late
     )
     expect(changes).toEqual([
-      { k: "boundary", was: driving, at: since, meets: true, cut: null },
+      {
+        k: "boundary",
+        was: driving,
+        at: since,
+        meets: true,
+        shows: { k: "uncut", from: at(SAT, 8, 30) },
+      },
     ])
   })
 
@@ -635,7 +650,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       was: driving,
       at: at(SAT, 8, 50),
       meets: false,
-      cut: null,
+      shows: { k: "uncut", from: at(SAT, 8, 30) },
     })
   })
 
@@ -741,7 +756,7 @@ describe("C2320: moving a start later says how far the report before now runs", 
       was: driving,
       at: at(SAT, 8, 30),
       meets: false,
-      cut: null,
+      shows: { k: "end" },
     })
   })
 
@@ -778,7 +793,7 @@ describe("C2320: moving a start later says how far the report before now runs", 
   })
 })
 
-describe("C2322: keeping an end is offered only for an edit of something that began live", () => {
+describe("C2322: keeping an end is offered only where it changes nothing but the minutes between", () => {
   it("is offered for an ended correction of a report said live", () => {
     const SAT = 5
     const other = said({ kind: "other", from: at(SAT, 8, 40) })
@@ -811,7 +826,7 @@ describe("C2322: keeping an end is offered only for an edit of something that be
     })
   })
 
-  it("isn't offered for an edit of a span said afterwards (#3946)", () => {
+  it("isn't offered where keeping it would also unsay minutes past the new start (#3946)", () => {
     const SAT = 5
     const other = said({ kind: "other", from: at(SAT, 8, 40) })
     const appointment = said({ kind: "appointment", from: at(SAT, 11, 20) })
@@ -831,6 +846,96 @@ describe("C2322: keeping an end is offered only for an edit of something that be
     const outcome = outcomeOf(answer, null, w, null, span)
     const boundary = changesOf(outcome, w, span).find((c) => c.k === "boundary")
     if (boundary === undefined) throw new Error("a boundary")
+    // Other shows again under 11:00-11:20 once the span moves off it; kept
+    // ending at 10:30, those minutes would be Not said too.
+    expect(boundary).toMatchObject({ was: other, at: at(SAT, 11, 20) })
     expect(keptEndOf(boundary, span, w, outcome)).toBeNull()
+  })
+})
+
+describe("RDB1: an edit of a span said afterwards previews every report whose shown run moves (#3946)", () => {
+  const SAT = 5
+  const NOW_SAT = at(SAT, 15)
+  const other = said({ kind: "other", from: at(SAT, 8, 40) })
+  const span = said({
+    kind: "rest",
+    from: at(SAT, 9),
+    until: at(SAT, 9, 30),
+  })
+  const move = (
+    w: World,
+    since: Minute,
+    until: Minute
+  ): {
+    readonly changes: ReadonlyArray<Change>
+    readonly keep: ReturnType<typeof keptEndOf>
+  } => {
+    const answer: Answer = { since, until, kind: "rest", note: "", via: "tap" }
+    const outcome = outcomeOf(answer, null, w, null, span)
+    const changes = changesOf(outcome, w, span)
+    const boundary = changes.find((c) => c.k === "boundary")
+    return {
+      changes,
+      keep:
+        boundary === undefined ? null : keptEndOf(boundary, span, w, outcome),
+    }
+  }
+
+  it("names a report it no longer says over, and what it newly says over", () => {
+    // Other runs on under the span and after it, to its cap.
+    const w = world(NOW_SAT, { checkIns: [other, span] })
+    const { changes } = move(w, at(SAT, 9, 15), at(SAT, 9, 45))
+    expect(changes).toEqual([
+      {
+        k: "shows-again",
+        was: other,
+        run: { from: at(SAT, 9), until: at(SAT, 9, 15) },
+      },
+      {
+        k: "replaces",
+        was: other,
+        overlap: { from: at(SAT, 9, 30), until: at(SAT, 9, 45) },
+      },
+    ])
+    expect(words(changes)).toEqual([
+      `Something else shows again from ${String(at(SAT, 9))} to ${String(at(SAT, 9, 15))}, as you said it.`,
+      `This replaces Something else from ${String(at(SAT, 9, 30))} to ${String(at(SAT, 9, 45))}.`,
+    ])
+  })
+
+  it("moves the end of the report before it, and offers to keep it where only the minutes between change", () => {
+    const next = said({ kind: "appointment", from: at(SAT, 9, 30) })
+    const w = world(NOW_SAT, { checkIns: [other, next, span] })
+    const { changes, keep } = move(w, at(SAT, 9, 15), at(SAT, 9, 30))
+    expect(changes).toEqual([
+      {
+        k: "boundary",
+        was: other,
+        at: at(SAT, 9, 15),
+        meets: true,
+        shows: { k: "end" },
+      },
+    ])
+    expect(keep).toMatchObject({
+      since: at(SAT, 8, 40),
+      until: at(SAT, 9),
+      kind: "other",
+    })
+  })
+
+  it("names a report it no longer hides at all", () => {
+    const hidden = said({
+      kind: "leisure",
+      from: at(SAT, 9, 10),
+      until: at(SAT, 9, 20),
+      recordedAt: span.recordedAt - 1,
+    })
+    const w = world(NOW_SAT, { checkIns: [hidden, span] })
+    const { changes } = move(w, at(SAT, 10), at(SAT, 10, 30))
+    expect(changes).toContainEqual({
+      k: "shows-again",
+      was: hidden,
+      run: { from: at(SAT, 9, 10), until: at(SAT, 9, 20) },
+    })
   })
 })

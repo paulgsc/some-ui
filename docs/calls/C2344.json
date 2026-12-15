@@ -1,0 +1,21 @@
+{
+  "id": "C2344",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/correct.ts",
+    "some-ui:apps/www/src/lib/clock/words.ts"
+  ],
+  "chose": "A boundary says what ends the report where Today now shows it (`Shows`, one union): its own end or another report over it, \"Driving now ends at 8:20 AM[, where this starts].\"; Today's cut at its expected end, \"Driving now runs on, but Today shows it only to 8:30 AM, its expected end.\" where Today, read without that cut, would show it running longer than before, else \"Today now shows Meal only to 7:30 AM, its expected end.\"; or no cut where Today cut it before, \"Today now shows Meal to 9:00 AM[, where this starts], no longer only to 7:30 AM.\" \"Now runs on\" and \"no longer only to\" are said only of what Today shows, since a save can move a report's expected end (its task's usual length) without moving its run.",
+  "options": [
+    "one line per thing that ends it on Today, from a union the compiler checks (taken)",
+    "keep \"now ends at\" and \"now runs on\" for every moved end",
+    "say \"past its expected end\" (dropped: the save can move the expected end)"
+  ],
+  "gray": "How the preview words a change of Today's reading rather than of the record is a choice about the screen the owner reads.",
+  "undo": "Collapse `Shows` in correct.ts to its `end` and `cut` members, and their words in words.ts, by a call that moves this one.",
+  "refs": [
+    "#3946",
+    "#3937"
+  ]
+}

@@ -135,6 +135,9 @@ function draftOf(
   }
 }
 
+/** A note's stand-in in the preview: only whether one is given changes what saving does. */
+const NOTED = "note"
+
 /** What saving `answer` previews: its outcome, its changes, and the boundary the owner can keep, with the edit that keeps it (C2322). */
 type Preview = {
   readonly outcome: Outcome
@@ -202,18 +205,28 @@ const AnswerBody = ({
   const { world, day } = view
   const reviewingGap = gap !== null
   const plan = reviewingGap ? null : view.kept
-  // The preview reads Today minute by minute (`changesOf`, `keptEndOf`): read
-  // once per draft's times and kind, not again for each letter of the note.
+  // The preview reads Today over the edit's window, before and after the
+  // save (`changesOf`, `keptEndOf`): read once per draft's times and kind,
+  // and whether a note is given, not again for each letter of it. A note
+  // matters only in that it saves a task dialled as a check-in (#3955).
   const { from, until, kind, practice, going } = draft
+  const noted = draft.note.trim() !== ""
   const { outcome, changes, later, keptEnd } = useMemo(
     () =>
       previewOf(
-        answerOf({ from, until, kind, practice, going, note: "" }),
+        answerOf({
+          from,
+          until,
+          kind,
+          practice,
+          going,
+          note: noted ? NOTED : "",
+        }),
         plan,
         world,
         ask
       ),
-    [from, until, kind, practice, going, plan, world, ask]
+    [from, until, kind, practice, going, noted, plan, world, ask]
   )
   // A linked start moved later: the owner may keep the report before at its
   // old end, leaving the minutes between unsaid (C2322).

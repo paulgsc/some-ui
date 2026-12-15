@@ -1,0 +1,17 @@
+{
+  "id": "C2343",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/correct.ts",
+    "some-ui:apps/www/src/components/clock/correct-sheet.tsx"
+  ],
+  "chose": "A gap review (CLRG1) is held only where its answer says over something said, recorded or a fact (`leavesGap`: replaces, stays, covers), as before. Where it only moves where Today cuts a report, through the kind of a day it makes (a sleep over the small hours makes a late night, which a case of a task reads), the preview names that report's new end and the review still saves.",
+  "options": [
+    "hold only what says over a record; name a moved cut and save (taken)",
+    "hold any review whose preview names a report outside the gap, a moved cut included"
+  ],
+  "gray": "Before RDB1 a gap review could never name a report outside itself. Holding it would refuse a true answer (the night's sleep) because of how Today reads a later report, while not holding it lets a gap's answer change Today beyond the gap; no check or earlier call settles which the owner wants.",
+  "undo": "Add `boundary` and `shows-again` to `leavesGap` in correct.ts by a call that moves this one.",
+  "refs": ["#3946", "#3937"]
+}
