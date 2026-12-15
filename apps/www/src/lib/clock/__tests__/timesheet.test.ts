@@ -777,3 +777,28 @@ describe("C2320: moving a start later says how far the report before now runs", 
     })
   })
 })
+
+describe("C2322: keeping an end is offered only for an edit of something going", () => {
+  it("isn't offered for an edit of a span said afterwards (#3946)", () => {
+    const SAT = 5
+    const other = said({ kind: "other", from: at(SAT, 8, 40) })
+    const appointment = said({ kind: "appointment", from: at(SAT, 11, 20) })
+    const span = said({
+      kind: "rest",
+      from: at(SAT, 10, 30),
+      until: at(SAT, 11, 20),
+    })
+    const w = world(at(SAT, 15), { checkIns: [other, appointment, span] })
+    const answer: Answer = {
+      since: at(SAT, 10, 50),
+      until: at(SAT, 11),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(answer, null, w, null, span)
+    const boundary = changesOf(outcome, w, span).find((c) => c.k === "boundary")
+    if (boundary === undefined) throw new Error("a boundary")
+    expect(keptEndOf(boundary, span, w, outcome)).toBeNull()
+  })
+})

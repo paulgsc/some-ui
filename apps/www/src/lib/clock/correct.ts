@@ -414,6 +414,11 @@ export function keptEndOf(
     return null
   const editing = currentOf(given, world)
   const { save, going } = outcome
+  // The premise (C2322): the edited report was going, so its live start is
+  // what ended the report before. For an edit of a span said afterwards,
+  // keeping an end can leave minutes past the save unsaid too; it waits on
+  // #3946, which checks every minute a kept end changes.
+  if (editing.until !== undefined) return null
   if (save.from <= editing.from) return null
   const { was } = change
   const base = {

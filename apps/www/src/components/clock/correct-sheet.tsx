@@ -356,7 +356,7 @@ const AnswerBody = ({
         >
           {changes.map((c) => {
             const line =
-              keeping && c.k === "boundary"
+              keeping && c === later && c.k === "boundary"
                 ? W.correct.keptEnd(
                     c.was,
                     timeOf(keptEnd.until),
