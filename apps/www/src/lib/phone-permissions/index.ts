@@ -34,7 +34,7 @@ function native(): Promise<typeof NativeModule | null> {
               port: "phone permissions",
               error: {
                 ...toIntentError(error),
-                kind: "unavailable",
+                kind: "unreachable",
                 retryable: true,
               },
             })

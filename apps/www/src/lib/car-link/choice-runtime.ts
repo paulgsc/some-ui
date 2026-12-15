@@ -70,6 +70,7 @@ export function readCarChoice(): void {
 export function pickCar(): void {
   if (choice.at !== "shown") return
   dispatch({ type: "pick" })
+  picking?.abort()
   picking = new AbortController()
   void listAfterAsking(picking.signal)
 }
@@ -100,6 +101,9 @@ export function watchCarChoice(
       void lookAgain()
   }
   doc.addEventListener("visibilitychange", back)
+  // Back on this section from within the app (Settings › Permissions, say)
+  // changes no visibility, so it looks once as it shows.
+  back()
   return (): void => {
     doc.removeEventListener("visibilitychange", back)
   }
@@ -109,7 +113,10 @@ async function listAfterAsking(signal: AbortSignal): Promise<void> {
   const asked = await askPhone("nearby", signal)
   if (signal.aborted) return
   if (asked.kind !== "ok") {
-    dispatch({ type: "failed", problem: W.unasked })
+    dispatch({
+      type: "failed",
+      problem: asked.kind === "unavailable" ? W.cantAsk : W.unasked,
+    })
     return
   }
   switch (asked.value) {

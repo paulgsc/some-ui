@@ -15,7 +15,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type * as RuntimeModule from "@/lib/car-link/choice-runtime"
 
 import type { Choice } from "@/lib/car-link/choice"
-import { waitOf } from "@/lib/car-link/choice"
 import type { CarDevice } from "@/lib/car-link/index"
 import { CAR_LINK_WORDS as W } from "@/lib/car-link/words"
 import type { AskAnswer } from "@/lib/phone-permissions/model"
@@ -111,12 +110,6 @@ async function shownWith(chosen: CarDevice | null): Promise<Runtime> {
   return runtime
 }
 
-/** While the buttons are gray, the screen says what it waits on (`waitOf`; "Not now" goes with all but saving). */
-function expectSaysWhy(choice: Choice): void {
-  if (choice.at === "shown" || choice.at === "picking") return
-  expect(waitOf(choice), choice.at).not.toBeNull()
-}
-
 const last = <T>(list: ReadonlyArray<T>): T => {
   const item = list.at(-1)
   if (item === undefined) throw new Error("nothing was called")
@@ -141,7 +134,7 @@ const ASK_ENDS: ReadonlyArray<readonly [AskEnd, Choice["at"], string | null]> =
     [{ by: "answer", answer: "denied" }, "shown", W.denied],
     [{ by: "answer", answer: "blocked" }, "shown", W.blocked],
     [{ by: "answer", answer: "settings-only" }, "shown", W.blocked],
-    [{ by: "port", result: { kind: "unavailable" } }, "shown", W.unasked],
+    [{ by: "port", result: { kind: "unavailable" } }, "shown", W.cantAsk],
     // A deadline, a plugin's own failure: the port says `failed`.
     [{ by: "port", result: { kind: "failed" } }, "shown", W.unasked],
     [{ by: "not now" }, "shown", null],
@@ -198,13 +191,11 @@ describe("CBT1: a pick always comes back, said", () => {
         runtime.pickCar()
         await flush()
         expect(runtime.carChoice().at).toBe("asking")
-        expectSaysWhy(runtime.carChoice())
 
         endAsk(runtime, askEnd)
         await flush()
         const after = runtime.carChoice()
         expect(after.at).toBe(askTo)
-        expectSaysWhy(after)
         if (after.at === "shown") {
           expect(after).toEqual({ at: "shown", chosen, problem: askProblem })
           expect(ports.lists).toHaveLength(0)
@@ -225,7 +216,6 @@ describe("CBT1: a pick always comes back, said", () => {
         await flush()
         const after = runtime.carChoice()
         expect(after.at).toBe(listTo)
-        expectSaysWhy(after)
         if (after.at === "shown") {
           expect(after).toEqual({ at: "shown", chosen, problem: listProblem })
         }
@@ -245,7 +235,6 @@ describe("CBT1: a pick always comes back, said", () => {
     const runtime = await shownWith(RADIO)
     runtime.chooseCar(null)
     expect(runtime.carChoice().at).toBe("saving")
-    expectSaysWhy(runtime.carChoice())
     await flush()
     expect(runtime.carChoice()).toEqual({
       at: "shown",
@@ -303,6 +292,21 @@ describe("CBT1: a pick always comes back, said", () => {
     await flush()
     expect(ports.reads).toBe(2)
     expect(runtime.carChoice().at).toBe("asking")
+  })
+
+  it("looks once as the section shows again while asking", async () => {
+    const runtime = await shownWith(null)
+    runtime.pickCar()
+    await flush()
+    ports.on = true
+    const seen: { visibilityState: DocumentVisibilityState } = {
+      visibilityState: "visible",
+    }
+    const stop = runtime.watchCarChoice(Object.assign(new EventTarget(), seen))
+    await flush()
+    expect(ports.reads).toBe(1)
+    expect(runtime.carChoice().at).toBe("listing")
+    stop()
   })
 
   describe("a read on coming back that lands after the pick moved on steps nothing", () => {

@@ -4,7 +4,7 @@
  * devices" is asked for through Settings › Permissions' one path, the paired
  * devices are listed, and the one picked, or none, is kept. A failure is said in the owner's words
  * (`./words`), and what was chosen stays as it was.
- * Held by CBT1 (#3959, `__tests__/choice-runtime.test.ts`).
+ * CBT1 (#3959), held by `__tests__/choice-runtime.test.ts`.
  */
 import { assertNever } from "@some-ui/core-utils"
 
