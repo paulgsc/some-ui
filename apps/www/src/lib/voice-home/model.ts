@@ -75,7 +75,8 @@
  *   notes both held; a refusal tried again on a full phone held, its
  *   refusal gone; home unreachable, then a later pass reaching none, still
  *   sends it; a store with no recording, or one that deleted it meanwhile,
- *   leaves it on the phone with no refusal kept; home failing
+ *   leaves it on the phone with no refusal kept; the lane asks for a run
+ *   for a note going straight, as for a copy waiting; home failing
  *   leaves it going, and refusing it says so) and `__tests__/model.test.ts`
  *   "VO3" and "VO2, VO3" (home's word settles a note sent straight, under
  *   this pairing only; a new refusal replaces the one tried again, and one
@@ -539,11 +540,7 @@ export function stepVoiceHome(
       const copied = state.waiting.find((note) => note.id === event.id)
       // Sent straight from its own store, for want of room for a copy (VO3).
       const straight = state.roomless.includes(event.id)
-      // Home holding a note is its word whatever this phone set back while
-      // it went (a Try again set back, its store not read yet).
-      const retold =
-        event.kind === "held" && state.refused.some(({ id }) => id === event.id)
-      if (copied === undefined && !straight && !retold) return state
+      if (copied === undefined && !straight) return state
       // A word heard after the pairing changed is another home's: the copy
       // waits, and goes to this one (HP1).
       if (event.kind === "held" && event.pairing !== state.pairing) {
