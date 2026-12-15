@@ -53,7 +53,8 @@ export function readingOf(
   for (const span of merged(spans)) {
     const until = Math.min(span.until, world.now)
     if (until <= span.from) continue
-    const points = cutsIn({ from: span.from, until }, world, cutoff)
+    // What was said changes only at these cuts, never on the plan's grid.
+    const points = cutsIn({ from: span.from, until }, world, cutoff, false)
     points.forEach((m, j) => {
       const o = at(m)
       if (o?.src !== "said") return

@@ -419,16 +419,18 @@ function check(
 describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the save, over the family", () => {
   // What the whole grid said, across its slices.
   const said: Seen = new Set()
-  // One test per report before and edited entry, so each slice runs in
-  // about a second.
-  it.each([
-    ["drive", "live"],
-    ["drive", "span"],
-    ["other", "live"],
-    ["other", "span"],
-  ] as const)(
-    "holds in every case, before %s, editing a %s entry",
-    (before, edit) => {
+  // One test per report before, edited entry and its old start, so each
+  // slice runs in under 0.8 s here (0.3-0.8 s on 2026-12-15), with room for a
+  // slower CI runner.
+  it.each(
+    (["drive", "other"] as const).flatMap((before) =>
+      (["live", "span"] as const).flatMap((edit) =>
+        ([60, 100] as const).map((old) => [before, edit, old] as const)
+      )
+    )
+  )(
+    "holds in every case, before %s, editing a %s entry from %i",
+    (before, edit, old) => {
       // Including each old start (60, 100): an edit of its end alone, and a
       // move of more than a day.
       const starts = [
@@ -447,17 +449,16 @@ describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the s
       const bad: Array<string> = []
       let cases = 0
       let checked = 0
-      for (const old of [60, 100])
-        for (const extra of extras)
-          for (const from of starts)
-            for (const until of [from + 15, from + 60, "going" as const]) {
-              cases++
-              const found = check(before, edit, old, extra, from, until, said)
-              if (found === null) continue
-              checked++
-              bad.push(...found)
-            }
-      expect(cases).toBeGreaterThan(1100)
+      for (const extra of extras)
+        for (const from of starts)
+          for (const until of [from + 15, from + 60, "going" as const]) {
+            cases++
+            const found = check(before, edit, old, extra, from, until, said)
+            if (found === null) continue
+            checked++
+            bad.push(...found)
+          }
+      expect(cases).toBeGreaterThan(550)
       // Every case with an outcome to save is checked: none passes vacuously.
       expect(checked).toBeGreaterThan(cases * 0.9)
       expect(bad).toEqual([])

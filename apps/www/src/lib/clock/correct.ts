@@ -576,7 +576,7 @@ export function keptEndOf(
     )
       return null
   const evidence = reviewEvidence(both)
-  for (const m of cutsIn(between, both, evidence.cutoff)) {
+  for (const m of cutsIn(between, both, evidence.cutoff, false)) {
     const o = evidence.at(m)
     if (o?.src === "said" || o?.src === "practice") return null
   }

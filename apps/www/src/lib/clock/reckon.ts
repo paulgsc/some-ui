@@ -65,14 +65,18 @@ const REACH = DAY
  * (`edgesIn`), where an open report runs out (its cap, or the next start),
  * and where Today stops a stale report (`cutoff`, C2262). The timeline
  * (`blocksOf`) and `gaps` read the same cuts, so a stretch not said starts
- * and ends at the same minute in both (#3935).
+ * and ends at the same minute in both (#3935). Without the grid, what was
+ * said and recorded, read alone, is the same between any two cuts: an
+ * edit's preview reads it that way (`readingOf`, #3946).
  */
 export function cutsIn(
   span: Span,
   world: World,
-  cutoff: (report: CheckIn) => Minute | null
+  cutoff: (report: CheckIn) => Minute | null,
+  /** Whether to cut on the plan's grid too: what was said, read alone, changes only at the other cuts. */
+  grid = true
 ): ReadonlyArray<Minute> {
-  const out = new Set<Minute>(edgesIn(span, world))
+  const out = new Set<Minute>([span.from, ...edgesIn(span, world)])
   const add = (m: Minute | null): void => {
     if (m !== null && m > span.from && m < span.until) out.add(m)
   }
@@ -89,7 +93,7 @@ export function cutsIn(
     add(checkInEnd(c, world))
     add(cutoff(c))
   }
-  for (let m = span.from; m < span.until; m += STEP) out.add(m)
+  if (grid) for (let m = span.from; m < span.until; m += STEP) out.add(m)
   return [...out].sort((a, b) => a - b)
 }
 
