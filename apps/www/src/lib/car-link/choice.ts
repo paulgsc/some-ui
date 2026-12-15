@@ -4,6 +4,7 @@
  * devices" is asked for through Settings › Permissions' one path, the paired
  * devices are listed, and the one picked, or none, is kept. A failure is said in the owner's words
  * (`./words`), and what was chosen stays as it was.
+ * CBT1 (#3959), held by `__tests__/choice-runtime.test.ts`.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -18,6 +19,8 @@ export type Choice =
       readonly chosen: CarDevice | null
       readonly problem: string | null
     }
+  /** Asking Android for "Nearby devices", which may put its question up. */
+  | { readonly at: "asking"; readonly chosen: CarDevice | null }
   /** Listing the paired devices. */
   | { readonly at: "listing"; readonly chosen: CarDevice | null }
   /** The owner picks from `devices`. */
@@ -37,9 +40,12 @@ export type ChoiceEvent =
   | { readonly type: "read"; readonly chosen: CarDevice | null }
   | { readonly type: "failed"; readonly problem: string }
   | { readonly type: "pick" }
+  /** "Nearby devices" is on. */
+  | { readonly type: "allowed" }
   | { readonly type: "listed"; readonly devices: ReadonlyArray<CarDevice> }
   | { readonly type: "choose"; readonly device: CarDevice | null }
   | { readonly type: "saved" }
+  /** "Not now": lets go of asking, listing or picking. */
   | { readonly type: "cancel" }
 
 export const CHOICE_START: Choice = { at: "reading" }
@@ -64,7 +70,10 @@ export function stepChoice(c: Choice, e: ChoiceEvent): Choice {
         : shown(chosenOf(c), e.problem)
     }
     case "pick": {
-      return c.at === "shown" ? { at: "listing", chosen: c.chosen } : c
+      return c.at === "shown" ? { at: "asking", chosen: c.chosen } : c
+    }
+    case "allowed": {
+      return c.at === "asking" ? { at: "listing", chosen: c.chosen } : c
     }
     case "listed": {
       return c.at === "listing"
@@ -80,10 +89,33 @@ export function stepChoice(c: Choice, e: ChoiceEvent): Choice {
       return c.at === "saving" ? shown(c.to, null) : c
     }
     case "cancel": {
-      return c.at === "picking" ? shown(c.chosen, null) : c
+      return c.at === "asking" || c.at === "listing" || c.at === "picking"
+        ? shown(c.chosen, null)
+        : c
     }
     default: {
       return assertNever(e)
+    }
+  }
+}
+
+/** What a tap waits on the phone for, which the screen says; null when it doesn't wait. */
+export type ChoiceWait = Extract<Choice["at"], "asking" | "listing" | "saving">
+
+export function waitOf(c: Choice): ChoiceWait | null {
+  switch (c.at) {
+    case "reading":
+    case "shown":
+    case "picking": {
+      return null
+    }
+    case "asking":
+    case "listing":
+    case "saving": {
+      return c.at
+    }
+    default: {
+      return assertNever(c)
     }
   }
 }

@@ -67,10 +67,15 @@ const PORT: ForeignPort = {
 async function through<Raw, T>(
   deadlineMs: number,
   start: () => Promise<Raw>,
-  answer: (raw: Raw) => T
+  answer: (raw: Raw) => T,
+  signal?: AbortSignal
 ): Promise<PortResult<T>> {
-  const outcome = await callForeign<Raw>({ port: PORT, deadlineMs, start })
-    .outcome
+  const outcome = await callForeign<Raw>({
+    port: PORT,
+    deadlineMs,
+    start,
+    signal,
+  }).outcome
   if (outcome.status === "succeeded") {
     return { kind: "ok", value: answer(outcome.value) }
   }
@@ -87,11 +92,12 @@ export const nativePermissions: PermissionsPort = {
       () => Permissions.read({ keys }),
       ({ readings, phone }): PhoneReading => ({ readings, phone })
     ),
-  ask: (ask) =>
+  ask: (ask, signal) =>
     through(
       ASK_MS,
       () => Permissions.ask({ ask }),
-      ({ answer }): AskAnswer => answer
+      ({ answer }): AskAnswer => answer,
+      signal
     ),
   open: (screen) =>
     through(

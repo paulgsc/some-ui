@@ -43,6 +43,6 @@ export async function foreignValue<T>(
   const outcome = await call.outcome
   if (outcome.status === "succeeded") return outcome.value
   if (outcome.status === "failed") throw failed(outcome.error)
-  // Nothing in this app abandons a call.
+  // Its caller let go of it, and so reads no value.
   throw new Error("a foreign call was abandoned")
 }
