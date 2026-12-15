@@ -41,6 +41,20 @@ const clock: Pipeline = {
       emits: ["taken"],
       touches: false,
     },
+    // Practice that fits now (#3933, RD3a; C2350): Now's offer of a practice
+    // planned for a window that can hold it. Shown is `offered`, Open is
+    // `taken` (it opens the practice, which records any practice itself),
+    // Not now and a window gone are `passed-over`. Taking it touches no
+    // domain: only the practice's own sitting does.
+    {
+      id: "practice-offer",
+      surface: "apk",
+      name: "Practice that fits now",
+      routes: ["/clock"],
+      offer: "served",
+      emits: ["offered", "taken", "passed-over"],
+      touches: false,
+    },
     // Over time (CLK5, #3708): does planning help?
     {
       id: "over-time",

@@ -19,6 +19,7 @@
 import { expect, test } from "@playwright/test"
 import type { Page } from "@playwright/test"
 
+import { OFFER_WORDS } from "@/lib/clock/offer-words"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import {
@@ -108,6 +109,7 @@ test.describe("Clock's Now face fits the phone", () => {
     "clock-routine",
     "clock-costly",
     "clock-guess",
+    "clock-offer",
   ] as const satisfies ReadonlyArray<ClockId>)
     for (const phone of PHONE_VIEWPORTS) {
       test(`${NOW} at ${phone.name} (${phone.width}x${phone.height})`, async ({
@@ -121,6 +123,16 @@ test.describe("Clock's Now face fits the phone", () => {
         await expect(
           page.getByRole("button", { name: W.timesheet })
         ).toBeVisible()
+        // The practice that fits (#3933): offered in the planned hour and in
+        // the break, with both its actions on the page.
+        if (NOW === "clock-guess" || NOW === "clock-offer") {
+          await expect(
+            page.getByRole("button", { name: /^Open / })
+          ).toBeVisible()
+          await expect(
+            page.getByRole("button", { name: OFFER_WORDS.notNow })
+          ).toBeVisible()
+        }
         expect(errors, errors.join("\n")).toEqual([])
         const { mounted, violations } = await findViolations(page)
         expect(mounted).toBe(true)
