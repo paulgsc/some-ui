@@ -133,6 +133,8 @@ describe("MS1: an edit from the basket that keeps the rules is taken (#3965)", (
     const renamed = at(newer, "out/gym", (n) => ({ ...n, name: "Gym" }))
     expect(refusalsOf(newer, renamed)).toEqual([])
     expect(kinds(refusalsOf(SEED, newer))).toEqual(["shape"])
+    // The mark is an edit's rule: a version read may hold a seed step's mode.
+    expect(unreadBy(SEED, newer, new Map())).toEqual([])
   })
 })
 
@@ -334,20 +336,20 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
   })
 
   it("refuses a version past what home keeps in one record", () => {
-    const leaf = (id: string): TreeNode => ({
+    // Twelve to a ring, neighbours apart: no rule but size is broken.
+    const hue = (i: number): Hue => (i % 2 === 0 ? "red" : "green")
+    const leaf = (id: string, i: number): TreeNode => ({
       id,
       name: "A name long enough to fill a record fast, many times over",
       glyph: "pin",
-      hue: "red",
+      hue: hue(i),
       kind: "other",
     })
-    const mode = (id: string, cycle: ReadonlyArray<TreeNode>): TreeNode => ({
-      id,
-      name: "Many",
-      glyph: "pin",
-      hue: "red",
-      cycle,
-    })
+    const mode = (
+      id: string,
+      i: number,
+      cycle: ReadonlyArray<TreeNode>
+    ): TreeNode => ({ id, name: "Many", glyph: "pin", hue: hue(i), cycle })
     const twelve = (f: (i: number) => TreeNode): ReadonlyArray<TreeNode> =>
       Array.from({ length: 12 }, (_, i) => f(i))
     const big = add(
@@ -355,22 +357,24 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
       "out",
       mode(
         "big.a",
+        0,
         twelve((i) =>
           mode(
             `${String(i)}.b`,
+            i,
             twelve((j) =>
               mode(
                 `${String(j)}.c`,
-                twelve((k) => leaf(`${String(k)}.d`))
+                j,
+                twelve((k) => leaf(`${String(k)}.d`, k))
               )
             )
           )
         )
       )
     )
-    expect(kinds(refusalsOf(SEED, big))).not.toContain("size")
     const made = versionRecord(SEED, big, STAMP)
-    expect(made.k === "refused" ? kinds(made.refusals) : []).toContain("size")
+    expect(made.k === "refused" ? kinds(made.refusals) : []).toEqual(["size"])
   })
 
   it("reads a word this phone's basket lacks as a newer phone's version", () => {
@@ -488,7 +492,7 @@ describe("MS3: over a family of edits, every version taken keeps every path it h
     // Every version taken reads back, through every seed step, as saved.
     const known = fold(kept)
     expect(known.unread).toEqual([])
-    expect(known.modes.body).toEqual(seedStepped(held))
+    expect(known.modes.body).toEqual(held)
     // The walk tried each way of losing the record, and each was refused.
     for (const k of ["kept", "kind", "anchor"]) expect(refused).toContain(k)
   })

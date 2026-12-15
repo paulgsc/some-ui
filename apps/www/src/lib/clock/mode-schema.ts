@@ -9,7 +9,8 @@
  * - the version fits in one record home keeps (`size`);
  * - each mode the owner adds has an id with their mark (`OWNERS_MARK`), one
  *   no seed id has (`shape`), so a mode of theirs never shares a path with
- *   one a later seed adds (C2400).
+ *   one a later seed adds (C2400); never held on read, where a version may
+ *   hold a newer seed's mode, which has none.
  *
  * The rest keep the record (CLAUDE.md, "Never lose the record") and keep
  * every reader safe: held when a version is saved, and again when it is
@@ -36,14 +37,13 @@
  * version is read as it was saved, through the seed's steps alone
  * (`seedStepped`, C2400). Pure.
  */
-import { canonicalJson } from "@some-ui/core-utils"
-
 import type { Stamp } from "@/lib/clock/day"
 import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { GLYPHS, HUES, RING_MAX } from "@/lib/clock/mode-basket"
 import { ANCHORS, practiceOf, treeOf } from "@/lib/clock/modes"
 import type { ClockRecord, ModesBody } from "@/lib/clock/record"
 import {
+  bytesOf,
   HOME_RECORD_BYTES,
   isKind,
   isModesBody,
@@ -197,16 +197,28 @@ function within(
 }
 
 /**
- * The rules `next` breaks, as a version after `prev`: its own (`within`),
- * and the record's (every earlier path kept, a task with its kind, `was`
- * only grown, the anchors on the dial). `ever`: each path any version saved
- * before held, with its name, kept as `prev`'s are, so a version left unread
- * still binds every one after it. None: it may be kept, and it holds.
+ * The rules `next` breaks as an edit of `prev`, the tree the owner sees: its
+ * own (`within`), the record's (every earlier path kept, a task with its
+ * kind, `was` only grown, the anchors on the dial), and the owner's mark on
+ * each mode added. None: it may be kept, and it holds.
  */
-export function refusalsOf(
+export const refusalsOf = (
+  prev: TreeBody,
+  next: TreeBody
+): ReadonlyArray<Refusal> => rulesOf(prev, next, new Map(), true)
+
+/**
+ * The rules `next` breaks after `prev`. `ever`: each path any version saved
+ * before held, with its name, each still there (hidden or not), so a version
+ * left unread still binds every one after it. `marked`: whether a mode added
+ * must carry the owner's mark, an edit's rule; a version read may hold a
+ * newer seed's mode, which has none.
+ */
+function rulesOf(
   prev: TreeBody,
   next: TreeBody,
-  ever: ReadonlyMap<string, string> = new Map()
+  ever: ReadonlyMap<string, string>,
+  marked: boolean
 ): ReadonlyArray<Refusal> {
   const out: Array<Refusal> = []
   const before = treeOf(prev).nodes
@@ -241,12 +253,13 @@ export function refusalsOf(
   // A mode added without the owner's mark could share a path with one a
   // later seed adds; one home refuses: each said once, as a shape, and only
   // when no rule above says why.
-  const unmarked = [...after.keys()].some(
-    (path) =>
-      !before.has(path) &&
-      !ever.has(path) &&
-      !(path.split("/").at(-1) ?? "").includes(OWNERS_MARK)
-  )
+  const unmarked =
+    marked &&
+    [...after.keys()].some(
+      (path) =>
+        !before.has(path) &&
+        !(path.split("/").at(-1) ?? "").includes(OWNERS_MARK)
+    )
   if ((unmarked || !isModesBody(next)) && !out.some((r) => r.k === "long-name"))
     out.push({ k: "shape" })
   return out
@@ -277,7 +290,7 @@ export const unreadBy = (
   next: TreeBody,
   ever: ReadonlyMap<string, string>
 ): ReadonlyArray<Refusal> =>
-  refusalsOf(held, next, ever).filter((r) => ON_READ.has(r.k))
+  rulesOf(held, next, ever, false).filter((r) => ON_READ.has(r.k))
 
 /**
  * The record that keeps `next` as the version after `prev`, the tree the
@@ -301,10 +314,7 @@ export function versionRecord(
   }
   const refusals = [
     ...refusalsOf(prev, next),
-    ...(new TextEncoder().encode(canonicalJson(record)).length >
-    HOME_RECORD_BYTES
-      ? [{ k: "size" } as const]
-      : []),
+    ...(bytesOf(record) > HOME_RECORD_BYTES ? [{ k: "size" } as const] : []),
   ]
   return refusals.length > 0
     ? { k: "refused", refusals }

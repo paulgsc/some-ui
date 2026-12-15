@@ -109,8 +109,8 @@ export type Known = {
   readonly modes: ModeTree
   /**
    * Each version of the tree saved and not read, in the order saved, with
-   * why: kept, never dropped, and nothing is saved over it while one is
-   * (the editor in Clock's settings).
+   * why: kept, never dropped. An editor must save nothing while one is, as
+   * each version after it is held to the paths it holds (#3965's editor).
    */
   readonly unread: ReadonlyArray<Unread>
 }

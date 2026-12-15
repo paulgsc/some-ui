@@ -13,7 +13,7 @@ import {
 import type { Appended } from "@/lib/bounded-list"
 import { appendList } from "@/lib/bounded-list"
 import type { ClockRecord } from "@/lib/clock/record"
-import { HOME_RECORD_BYTES, isClockRecord } from "@/lib/clock/record"
+import { bytesOf, HOME_RECORD_BYTES, isClockRecord } from "@/lib/clock/record"
 
 /** Where this phone keeps them: the page's storage, one JSON list. */
 export const CLOCK_RECORDS_KEY = "some-ui:clock-records"
@@ -106,7 +106,7 @@ export function keepClockRecord(
   if (!isClockRecord(record)) return "malformed"
   if (
     freeText(record).some((text) => text.length > CLOCK_NOTE_MAX) ||
-    new TextEncoder().encode(canonicalJson(record)).length > HOME_RECORD_BYTES
+    bytesOf(record) > HOME_RECORD_BYTES
   )
     return "too-long"
   // Read afresh: another tab, or a test, may have written since the snapshot.

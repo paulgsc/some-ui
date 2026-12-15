@@ -260,7 +260,9 @@ export const SEED: TreeBody = { v: 1, places: SEED_PLACES, was: SEED_WAS }
  * compiler holds every reader of. None yet: the first change to the seed
  * after #3965 adds its case here (adding a node at a ring position and hue
  * it names, adding an anchor, or turning a task into a mode with its `was`),
- * with its step in `SEED_STEPS`.
+ * with its step in `SEED_STEPS`. Every step is taken over every saved
+ * version, those saved after it too, so each is a no-op on a tree that
+ * already took it.
  */
 export type SeedStep = never
 

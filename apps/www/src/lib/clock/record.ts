@@ -448,6 +448,10 @@ export const WORD_MAX = 64
 /** Home's cap on one record, in UTF-8 bytes (paulgsc/server `clock_record`). */
 export const HOME_RECORD_BYTES = 64 * 1024
 
+/** How many bytes `record` is as home measures it against `HOME_RECORD_BYTES`. */
+export const bytesOf = (record: ClockRecord): number =>
+  new TextEncoder().encode(canonicalJson(record)).length
+
 /** A word: as a mode's path is, 1 to `WORD_MAX` UTF-16 units. */
 const word = (v: unknown): v is string =>
   str(v) && v.length > 0 && v.length <= WORD_MAX
