@@ -11,7 +11,7 @@ import type { Cost, Owed } from "@/lib/clock/cost"
 import type { Context } from "@/lib/clock/day-kind"
 import type { Card } from "@/lib/clock/deck"
 import type { Effect } from "@/lib/clock/facts"
-import type { Mode, Place } from "@/lib/clock/modes"
+import type { Mode } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
 import type { LayerSource, Role, Why } from "@/lib/clock/now-say"
 import type { Case, ClockPolicy } from "@/lib/clock/policy"
@@ -333,22 +333,6 @@ const MODE_NAMES: Readonly<Record<Mode, string>> = {
 
 const modeName = (mode: Mode): string => MODE_NAMES[mode]
 
-/** Where the owner is, as the Now face's header says it. */
-const AT_PLACE: Readonly<Record<Place, string>> = {
-  home: "At home",
-  car: "In the car",
-  work: "At work",
-  out: "Out",
-}
-
-/** A mode's path above it, as the legend's subtitle: "Home › Studying". */
-function pathAbove(mode: Mode): string {
-  const parts: Array<string> = []
-  for (let up = parentOf(mode); up !== null; up = parentOf(up))
-    parts.unshift(MODE_NAMES[up])
-  return parts.join(" › ")
-}
-
 /** What the week's plan asks for, as a squeeze names it (C2202). */
 const OWED = { practice: "practice" } as const satisfies Readonly<
   Record<Owed, string>
@@ -598,33 +582,6 @@ export const CLOCK_WORDS = {
     timesheet: "Timesheet",
     learned: "Clock learned",
     back: "Now",
-    // The Now face and its ring (#3845), read by the dial until its removal.
-    at: (place: Place | null): string =>
-      place === null ? "Where are you?" : AT_PLACE[place],
-    face: "What's happening now",
-    nothing: "Not said",
-    nothingHint: "Tap the place at the top to say what you're doing",
-    /** Clock's guess for now, with nothing said (C2206). */
-    guessed: (since: string): string => `Clock's guess, from ${since}`,
-    yesThat: "Yes, that",
-    changeGuess: "Change",
-    fromNow: (what: string): string => `${what}, from now`,
-    /** What was said ran into a fact of another kind (#3900): is it still so? */
-    still: (what: string): string => `Still ${what}?`,
-    yes: "Yes",
-    since: (at: string): string => `since ${at}`,
-    until: (at: string): string => `until ${at}`,
-    usually: (minutes: number): string => `usually about ${length(minutes)}`,
-    target: (minutes: number): string => `target ${length(minutes)}`,
-    tick: (step: string): string => `Tick ${step}: when was it?`,
-    /** A step still to do that Clock points out (C2205). */
-    tickPointed: (step: string): string =>
-      `Tick ${step}: when was it? Often left undone`,
-    ticked: (step: string): string => `${step}, done`,
-    skippedStep: (step: string): string => `${step}, skipped`,
-    nextLine: (what: string, at: string | null): string =>
-      at === null ? `Next: ${what}, now` : `Next: ${what}, about ${at}`,
-    logActivity: "Log activity",
   },
   notSaid: (minutes: number, spans: ReadonlyArray<string>, more: boolean) =>
     `${length(minutes)} not said · ${spans.join(", ")}${more ? "…" : ""}`,
@@ -674,50 +631,17 @@ export const CLOCK_WORDS = {
     practice: (done: number, planned: number): string =>
       `Practice: ${String(done)} of ${String(planned)} planned hours done`,
   },
-  /** The dial (#3845): place, mode, task, then its window. */
+  /** The gap deck's faces (#3845, C2183): a ring of modes and a time face. */
   dial: {
-    title: "What are you doing?",
     mode: modeName,
-    above: pathAbove,
-    places: "Where you are",
     hubIn: (mode: Mode): string => `Into ${modeName(mode)}`,
     hubUp: "Back up",
     ring: "Turn to choose",
-    ribbon: "Everything you can pick",
-    startAt: (at: string): string => `start ${at}`,
-    endAt: (at: string): string => `end ${at}`,
-    stillGoing: "still going",
     face: "Turn back to when it started",
-    bubble: "Pins",
-    pinStart: "Pin the start here",
-    pinEnd: "Pin the end here",
-    clear: "Clear",
-    slide: "Slide to keep",
-    keepTitle: "Keep this?",
-    started: "Started",
-    ended: "Ended",
-    agree: "Keep it",
-    invalid: "It has to start since yesterday and end after it starts, by now.",
-    sensedHere: (place: SensedPlace): string =>
-      `Your phone is ${SENSED_WHERE[place]}`,
-    sensedThen: (place: SensedPlace, from: string, until: string): string =>
-      `Your phone was ${SENSED_WHERE[place]} ${from}–${until}`,
-    anyway: "Keep it anyway",
-    cancel: "Not yet",
-    meets: "It covers",
-    take: "This one takes the overlap (the other stays on record)",
-    after: "Start this one after it",
-    appStays: (what: string, from: string, until: string): string =>
-      `The app's own record of ${what} ${from}–${until} stays`,
     kept: (what: string, from: string, until: string | null): string =>
       until === null
         ? `Now: ${what}, since ${from}`
         : `Kept: ${what}, ${from}–${until}`,
-    card: {
-      dialled: "Kept on the dial",
-      said: "Said before the dial",
-      app: "The app's own record",
-    },
   },
   /** The gap deck (#3845): what Clock asks about stretches not said, today and yesterday. */
   deck: {

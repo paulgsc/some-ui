@@ -59,7 +59,7 @@ export type Layer = {
 }
 
 /** What a proposal came from, for "Why this guess?". */
-export type Basis =
+type Basis =
   /** Today's kept plan has it for now (C2206): one of Clock's guesses, or a planned practice. */
   | {
       readonly k: "plan"

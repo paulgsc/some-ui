@@ -6,7 +6,7 @@
 // Two rules, over every source file a phone build can carry (below):
 //
 // - **A touch or pointer handler lives in a gesture's runtime** (the pager's,
-//   the pull's, the pinch's or the dial's turn).
+//   the pull's, the pinch's or the gap deck's faces' turn).
 //   A React `onTouch*`/`onPointer*` prop, a `"touchmove"`-style event name
 //   (what `addEventListener` takes), or an import of a gesture library fails
 //   anywhere else: each is a gesture with its own thresholds, which is how a
@@ -23,7 +23,7 @@
 
 import { phoneSources } from "./phone-sources.ts"
 
-/** Where the phone's four gestures live: the swipe, the pull, the pinch (C1673) and the dial's turn (C2134). */
+/** Where the phone's four gestures live: the swipe, the pull, the pinch (C1673) and the gap deck's faces' turn (C2134, C2300). */
 const GESTURE_MODULES: ReadonlySet<string> = new Set([
   "packages/ui/shared/src/lib/pager/runtime/index.ts",
   "apps/www/src/lib/pull-refresh/runtime.ts",
