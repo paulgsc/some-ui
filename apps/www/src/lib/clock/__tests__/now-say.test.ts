@@ -204,11 +204,14 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
       reported,
       null
     )
+    expect(hidden.onDial("out/errand")).toBe(false)
     expect(bare.basis).toEqual({ k: "after", task: "out/errand" })
     expect(bare.task).toBe("out/leisure")
   })
 
   it("after a routine step hidden since, puts forward the step after it, not the routine's first", () => {
+    const hidden = hide("home/sleep/prepare/bathe")
+    expect(hidden.onDial("home/sleep/prepare/bathe")).toBe(false)
     const { w, face, reported } = now(at(WED, 22, 15), {
       checkIns: [
         dial("home/sleep/prepare/teeth", at(WED, 22, 0), at(WED, 22, 5)),
@@ -217,10 +220,7 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
     })
     const bare = proposalOf(
       { ...face, next: null, guess: null },
-      {
-        ...w,
-        policy: { ...w.policy, modes: hide("home/sleep/prepare/bathe") },
-      },
+      { ...w, policy: { ...w.policy, modes: hidden } },
       reported,
       null
     )

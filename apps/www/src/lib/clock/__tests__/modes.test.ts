@@ -2,16 +2,15 @@ import { describe, expect, it } from "vitest"
 
 import { keptSince } from "@/lib/clock/dial-kept"
 import { fold } from "@/lib/clock/fold"
-import type { TreeBody } from "@/lib/clock/mode-basket"
 import { RING_MAX } from "@/lib/clock/mode-basket"
 import { OWNERS_MARK } from "@/lib/clock/mode-schema"
-import { SEED, SEED_KINDS } from "@/lib/clock/mode-seed"
+import { SEED_KINDS } from "@/lib/clock/mode-seed"
 import type { Mode } from "@/lib/clock/modes"
-import { around, parentOf, placeOf, SEED_TREE, treeOf } from "@/lib/clock/modes"
+import { around, parentOf, placeOf, SEED_TREE } from "@/lib/clock/modes"
 import type { ClockRecord, ModeBody } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 
-import { at, said, world } from "./world"
+import { at, hide, said, world } from "./world"
 
 const { hueOf, isRoutine, isTask, ringOf, routineOf, taskOfPath } = SEED_TREE
 
@@ -80,21 +79,11 @@ describe("MD1: the mode tree", () => {
   })
 
   it("keeps a hidden node off the dial and still reads it (#3965)", () => {
-    const [home, ...rest] = SEED.places
-    const hidden: TreeBody = {
-      ...SEED,
-      places: [
-        {
-          ...home,
-          cycle: home.cycle?.map((n) =>
-            n.id === "clean" ? { ...n, hidden: true as const } : n
-          ),
-        },
-        ...rest,
-      ],
-    }
-    const tree = treeOf(hidden)
+    const tree = hide("home/clean")
     expect(tree.ringOf("home")).not.toContain("home/clean")
+    // Where it sits on its ring, hidden or not.
+    expect(tree.cycleOf("home")).toEqual(SEED_TREE.ringOf("home"))
+    expect(tree.cycleOf(null)).toEqual(SEED_TREE.ringOf(null))
     expect(tree.tasks).not.toContain("home/clean")
     expect(tree.isTask("home/clean")).toBe(true)
     expect(tree.nameOf("home/clean")).toBe("Cleaning")

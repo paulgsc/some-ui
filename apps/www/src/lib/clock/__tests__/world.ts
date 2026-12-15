@@ -84,12 +84,13 @@ export function orderings<T>(xs: ReadonlyArray<T>): Array<Array<T>> {
   )
 }
 
-/** `body` with the node at `path` changed by `edit` (null: taken away). */
+/** `body` with the node at `path` changed by `edit` (null: taken away); a path the tree lacks throws. */
 export function edited(
   body: TreeBody,
   path: string,
   edit: (n: TreeNode) => TreeNode | null
 ): TreeBody {
+  const hit = { found: false }
   const [head, ...rest] = path.split("/")
   const walk = (
     ring: ReadonlyArray<TreeNode>,
@@ -99,13 +100,18 @@ export function edited(
     ring.flatMap((n) => {
       if (n.id !== id) return [n]
       if (below.length === 0) {
+        hit.found = true
         const out = edit(n)
         return out === null ? [] : [out]
       }
       const [next, ...more] = below
-      return [{ ...n, cycle: walk(n.cycle ?? [], next, more) }]
+      return n.cycle === undefined
+        ? [n]
+        : [{ ...n, cycle: walk(n.cycle, next, more) }]
     })
-  return { ...body, places: walk(body.places, head, rest) }
+  const places = walk(body.places, head, rest)
+  if (!hit.found) throw new Error(`no node at ${path}`)
+  return { ...body, places }
 }
 
 /** The seed, read, with the node at each of `paths` hidden. */
