@@ -276,3 +276,52 @@ describe("Walk B: a known shared boundary", () => {
     expect(M.clockRecords()).toEqual(before)
   })
 })
+
+describe("RDB1 in the sheet: a note given on a task dialled (#3955)", () => {
+  const NOW = at(5, 12)
+  const meal = (
+    records: Array<ClockRecord>,
+    day: number,
+    minutes?: number
+  ): void => {
+    const from = at(day, day === 4 ? 7 : 5)
+    records.push(
+      modeRecord(
+        "home/eat",
+        { from, ...(minutes === undefined ? {} : { until: from + minutes }) },
+        records,
+        stamp(minutes === undefined ? from : at(day, 23), `meal-${String(day)}`)
+      )
+    )
+  }
+
+  it("previews what saving it as a check-in moves, before the save", () => {
+    const records: Array<ClockRecord> = []
+    // Meals of 30, 240, 240 and 30 minutes: the usual length is 30, so
+    // Today cuts the 4th's meal at 7:30. Given a note, the 3rd's meal is
+    // saved as a check-in, no longer the task, and the usual length is 240.
+    meal(records, 0, 30)
+    meal(records, 1, 240)
+    meal(records, 2, 240)
+    meal(records, 3, 30)
+    meal(records, 4)
+    records.push(
+      checkInRecord(
+        { kind: "leisure", since: at(4, 9), note: "", via: "tap" },
+        records,
+        stamp(at(4, 9), "leisure")
+      )
+    )
+    seed(records, NOW)
+    const view = dayAt(NOW, 3)
+    const block = saidBlocks(view).find((b) => b.from === at(3, 5))
+    if (block === undefined) throw new Error("the 3rd's meal is said")
+    openOn(view, block)
+    const lifted = `Today now shows ${W.dial.mode("home/eat")} to ${timeOf(at(4, 9))}, no longer only to ${timeOf(at(4, 7, 30))}. No new entry.`
+    expect(screen.queryByText(lifted)).toBeNull()
+    const note = document.getElementById("clock-correct-note")
+    if (note === null) throw new Error("the note field")
+    fireEvent.change(note, { target: { value: "lunch" } })
+    expect(screen.getByText(lifted)).toBeTruthy()
+  })
+})
