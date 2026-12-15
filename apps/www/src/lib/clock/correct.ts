@@ -11,6 +11,7 @@ import type { Block } from "@/lib/clock/blocks"
 import type { DayView, Saying, Stamp } from "@/lib/clock/day"
 import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
+import type { Task } from "@/lib/clock/modes"
 import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import { checkInEnd } from "@/lib/clock/observed"
@@ -154,6 +155,8 @@ export type Outcome =
       readonly replaces: CheckIn | null
       /** An edit of something still going that still reaches now: kept going, with no end. */
       readonly going: boolean
+      /** What the save says, as `recordsOf` keeps it: its kind, note and times. */
+      readonly saying: Saying
     }
 
 /**
@@ -228,75 +231,126 @@ const withoutLine = (world: World, editing: CheckIn): World => ({
 })
 
 /**
- * `world` as it reads once `save` is saved (CLE1): as a new version of
- * `current`'s line in place of the old, still going or ended, carrying where
- * its live start was, so it ends what that start ended; or, with no
- * `current`, as a new span said afterwards, which ends nothing.
+ * `world` as it reads once `saying` is saved (CLE1), as the records it
+ * writes fold (`editRecord`): as a new version of `current`'s line in place
+ * of the old, the task dialled kept or a check-in, still going or ended,
+ * carrying where its live start was, so it ends what that start ended; or,
+ * with no `current`, as a new span said afterwards, which ends nothing.
  */
 function afterSave(
   world: World,
   current: CheckIn | null,
-  save: Span,
-  going: boolean
+  saying: Saying
 ): { readonly world: World; readonly saved: CheckIn } {
-  if (current === null) {
-    const said: CheckIn = {
-      kind: "other",
-      from: save.from,
-      until: save.until,
-      via: "tap",
-      recordedAt: world.now,
-      seq: Number.MAX_SAFE_INTEGER,
-    }
-    return {
-      saved: said,
-      world: {
-        ...world,
-        happened: {
-          ...world.happened,
-          checkIns: [...world.happened.checkIns, said],
-        },
-      },
-    }
-  }
-  const { until: _until, ...rest } = current
-  const saved: CheckIn = {
-    ...rest,
-    from: save.from,
-    ...(going ? {} : { until: save.until }),
-    ...(current.until === undefined
-      ? { startedLive: { from: current.from, seq: current.seq } }
-      : {}),
-    line: current.line ?? { recordedAt: current.recordedAt, seq: current.seq },
+  const key = `${current === null ? "" : lineOf(current)}|${JSON.stringify(saying)}`
+  const cached = afterCache.get(world)?.get(key)
+  if (cached !== undefined) return cached
+  const task = taskKept(saying, current)
+  const practice = task === null ? null : practiceOf(task)
+  const note = saying.note.trim()
+  const said: CheckIn = {
+    from: saying.since,
+    ...(saying.until === undefined ? {} : { until: saying.until }),
+    ...(task === null
+      ? {
+          kind: saying.kind,
+          ...(saying.kind === "practice" ? { practice: saying.practice } : {}),
+          ...(note === "" ? {} : { note }),
+          via: saying.via,
+        }
+      : {
+          kind: KIND_OF[task],
+          ...(practice === null ? {} : { practice }),
+          via: "dial" as const,
+          mode: task,
+        }),
+    // Where its live start was: this version's, if still going, else the
+    // one its line already carries, as the fold reads it.
+    ...(current === null
+      ? {}
+      : current.until === undefined
+        ? { startedLive: { from: current.from, seq: current.seq } }
+        : current.startedLive === undefined
+          ? {}
+          : { startedLive: current.startedLive }),
+    ...(current === null
+      ? {}
+      : {
+          line: current.line ?? {
+            recordedAt: current.recordedAt,
+            seq: current.seq,
+          },
+        }),
     recordedAt: world.now,
     seq: Number.MAX_SAFE_INTEGER,
   }
-  const without = withoutLine(world, current)
-  return {
-    saved,
+  const without = current === null ? world : withoutLine(world, current)
+  const out = {
+    saved: said,
     world: {
       ...without,
       happened: {
         ...without.happened,
-        checkIns: [...without.happened.checkIns, saved],
+        checkIns: [...without.happened.checkIns, said],
       },
     },
   }
+  const byKey: Map<string, { readonly world: World; readonly saved: CheckIn }> =
+    afterCache.get(world) ?? new Map()
+  afterCache.set(world, byKey.set(key, out))
+  return out
 }
 
+/** Each world's saves, read once: the preview and the kept end read the same ones. */
+const afterCache = new WeakMap<
+  World,
+  Map<string, { readonly world: World; readonly saved: CheckIn }>
+>()
+
 /**
- * Where saving `save` over `current` can change what Today shows (#3946):
- * from a day before the earlier start, which an open report can reach back
- * no further than, to a day past the later end, which a report it regrows
- * or stops can run on no further than. A span said anew changes only itself.
+ * Where saving `saved` over `current` can change what Today shows (#3946),
+ * in order. Around the edit: from a day before the earlier start, which an
+ * open report can reach back no further than, to a day past the later end,
+ * which a report it regrows or stops runs on no further than. Then the run
+ * of each later open report of a task dialled there, for as long as its
+ * usual length reads that day (`usualOf`, `policy.usual.days`): a run of the
+ * task changed there moves where Today cuts it. A span said anew changes
+ * only itself.
  */
-function windowOf(current: CheckIn | null, save: Span, world: World): Span {
-  if (current === null) return save
+function spansOf(
+  current: CheckIn | null,
+  saved: CheckIn,
+  world: World,
+  compared: ReadonlyArray<World>
+): ReadonlyArray<Span> {
+  if (current === null)
+    return [{ from: saved.from, until: saved.until ?? world.now }]
   const end = current.until ?? checkInEnd(current, world)
-  return {
-    from: Math.min(current.from, save.from) - DAY,
-    until: Math.max(end, save.until) + DAY,
+  const near = {
+    from: Math.min(current.from, saved.from) - DAY,
+    until: Math.max(end, saved.until ?? world.now) + DAY,
   }
+  const tasks = new Set<Task>()
+  for (const c of [...world.happened.checkIns, saved])
+    if (c.mode !== undefined && c.from < near.until && c.from >= near.from)
+      tasks.add(c.mode)
+  const reach = near.until + world.policy.usual.days * DAY
+  // Only an open report is cut, and only within its own run: one that
+  // starts past `near` ends where it did, as nothing the edit saves starts
+  // after it, so its run moves only where its cut does.
+  const cutoffs = compared.map((w) => reviewEvidence(w).cutoff)
+  const later = world.happened.checkIns
+    .filter(
+      (c) =>
+        c.until === undefined &&
+        c.mode !== undefined &&
+        tasks.has(c.mode) &&
+        c.from >= near.until &&
+        c.from < Math.min(reach, world.now) &&
+        new Set(cutoffs.map((cut) => cut(c))).size > 1
+    )
+    .map((c) => ({ from: c.from, until: checkInEnd(c, world) }))
+  return [near, ...later]
 }
 
 /**
@@ -353,12 +407,24 @@ export function outcomeOf(
   }
   if (span.until <= span.from) return { k: "empty" }
   const beside = kept === null ? null : around(span, answer.kind, kept, world)
+  const save = beside?.save ?? span
   return {
     k: "said",
-    save: beside?.save ?? span,
+    save,
     beside,
     replaces: editing,
     going,
+    saying: sayingOf(answer, save, going),
+  }
+}
+
+/** What saving `answer` over `save` says: its kind and note, from the save's start, with its end unless still going. */
+function sayingOf(answer: Answer, save: Span, going: boolean): Saying {
+  const { until: _said, going: _going, ...saying } = answer
+  return {
+    ...saying,
+    since: save.from,
+    ...(going ? {} : { until: save.until }),
   }
 }
 
@@ -436,7 +502,7 @@ export function keptEndOf(
   if (change.k !== "boundary" || given === null || outcome.k !== "said")
     return null
   const editing = currentOf(given, world)
-  const { save, going } = outcome
+  const { save } = outcome
   if (save.from <= editing.from) return null
   const { was } = change
   const base = {
@@ -450,14 +516,14 @@ export function keptEndOf(
     was.kind === "practice"
       ? { ...base, kind: "practice", practice: was.practice ?? "topik" }
       : { ...base, kind: was.kind }
-  const span = windowOf(editing, save, world)
-  const once = afterSave(world, editing, save, going).world
+  const edit = afterSave(world, editing, outcome.saying)
+  const once = edit.world
   const both = afterSave(
     once,
     was,
-    { from: was.from, until: editing.from },
-    false
+    sayingOf(answer, { from: was.from, until: editing.from }, false)
   ).world
+  const span = spansOf(editing, edit.saved, world, [world, once, both])
   const key = lineOf(was)
   const before = readingOf(span, world).get(key)?.runs ?? []
   if (endOf(before) !== editing.from) return null
@@ -465,13 +531,11 @@ export function keptEndOf(
   const kept = readingOf(span, both)
   const keptRuns = kept.get(key)?.runs ?? []
   if (!sameRuns(keptRuns, before)) return null
-  // Every minute the second save changes (#3946): it only takes the report
-  // off minutes between its old end and the edit's new start, and moves
-  // nothing else.
+  // Every minute the second save changes (#3946): beyond giving the report
+  // back the minutes it showed before, it only takes it off minutes between
+  // its old end and the edit's new start, and moves nothing else.
   const between = { from: editing.from, until: save.from }
   const afterEdit = saved.get(key)?.runs ?? []
-  if (minus(keptRuns, afterEdit, Number.POSITIVE_INFINITY).length > 0)
-    return null
   if (
     minus(afterEdit, keptRuns, Number.POSITIVE_INFINITY).some(
       (r) => r.from < between.from || r.until > between.until
@@ -504,9 +568,9 @@ function movedBy(
   world: World,
   current: CheckIn | null
 ): ReadonlyArray<Change> {
-  const { save, going } = outcome
-  const { world: after, saved } = afterSave(world, current, save, going)
-  const span = windowOf(current, save, world)
+  const { save } = outcome
+  const { world: after, saved } = afterSave(world, current, outcome.saying)
+  const span = spansOf(current, saved, world, [world, after])
   const was = readingOf(span, world)
   const now = readingOf(span, after)
   const edited = lineOf(saved)
@@ -607,6 +671,23 @@ export function changesOf(
   ]
 }
 
+/**
+ * The task dialled that saving `saying` over `replaces` keeps (CLE1): its
+ * own, when the answer keeps its kind and practice and gives no note (a task
+ * dialled holds none); null when the save is a check-in.
+ */
+function taskKept(saying: Saying, replaces: CheckIn | null): Task | null {
+  const task = replaces?.mode
+  if (task === undefined) return null
+  const same =
+    saying.note.trim() === "" &&
+    KIND_OF[task] === saying.kind &&
+    (saying.kind === "practice"
+      ? practiceOf(task) === saying.practice
+      : practiceOf(task) === null)
+  return same ? task : null
+}
+
 /** The id of the `i`th record one save makes: the stamp's own, then numbered. */
 const idOf = (stamp: Stamp, i: number): string =>
   i === 0 ? stamp.id : `${stamp.id}.${String(i)}`
@@ -624,16 +705,8 @@ export function editRecord(
 ): ClockRecord {
   if (replaces === null) return checkInRecord(saying, records, stamp)
   const at = { recordedAt: replaces.recordedAt, seq: replaces.seq }
-  const task = replaces.mode
-  // A task dialled holds no note: one given keeps the answer a check-in.
-  const same =
-    task !== undefined &&
-    saying.note.trim() === "" &&
-    KIND_OF[task] === saying.kind &&
-    (saying.kind === "practice"
-      ? practiceOf(task) === saying.practice
-      : practiceOf(task) === null)
-  return task !== undefined && same
+  const task = taskKept(saying, replaces)
+  return task !== null
     ? modeRecord(
         task,
         {
@@ -665,13 +738,8 @@ export function recordsOf(
     }
     case "said": {
       const { save, replaces, going } = outcome
-      const { until: _said, going: _going, ...saying } = answer
       const said = editRecord(
-        {
-          ...saying,
-          since: save.from,
-          ...(going ? {} : { until: save.until }),
-        },
+        sayingOf(answer, save, going),
         replaces,
         records,
         stamp

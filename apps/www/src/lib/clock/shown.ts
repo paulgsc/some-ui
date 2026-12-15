@@ -28,25 +28,53 @@ export function lineOf(c: CheckIn): string {
   return `${String(first.recordedAt)}:${String(first.seq)}`
 }
 
-/** Where Today shows each report in `span` of `world`, up to now. */
-export function readingOf(span: Span, world: World): Reading {
+/**
+ * Where Today shows each report in `spans` of `world`, up to now: the spans
+ * in order, a run that crosses from one into the next kept whole. Each
+ * world's reading of the same spans is read once.
+ */
+export function readingOf(spans: ReadonlyArray<Span>, world: World): Reading {
+  const key = spans.map((s) => `${String(s.from)}-${String(s.until)}`).join()
+  const cached = readings.get(world)?.get(key)
+  if (cached !== undefined) return cached
   const out = new Map<string, { report: CheckIn; runs: Array<Span> }>()
-  const until = Math.min(span.until, world.now)
-  if (until <= span.from) return out
   const evidence = reviewEvidence(world)
-  const points = cutsIn({ from: span.from, until }, world, evidence.cutoff)
-  points.forEach((m, j) => {
-    const o = evidence.at(m)
-    if (o?.src !== "said") return
-    const next = points[j + 1] ?? until
-    const key = lineOf(o.checkIn)
-    const entry = out.get(key) ?? { report: o.checkIn, runs: [] }
-    out.set(key, entry)
-    const last = entry.runs.at(-1)
-    if (last?.until === m)
-      entry.runs[entry.runs.length - 1] = { ...last, until: next }
-    else entry.runs.push({ from: m, until: next })
-  })
+  for (const span of merged(spans)) {
+    const until = Math.min(span.until, world.now)
+    if (until <= span.from) continue
+    const points = cutsIn({ from: span.from, until }, world, evidence.cutoff)
+    points.forEach((m, j) => {
+      const o = evidence.at(m)
+      if (o?.src !== "said") return
+      const next = points[j + 1] ?? until
+      const line = lineOf(o.checkIn)
+      const entry = out.get(line) ?? { report: o.checkIn, runs: [] }
+      out.set(line, entry)
+      const last = entry.runs.at(-1)
+      if (last?.until === m)
+        entry.runs[entry.runs.length - 1] = { ...last, until: next }
+      else entry.runs.push({ from: m, until: next })
+    })
+  }
+  const byKey = readings.get(world) ?? new Map<string, Reading>()
+  readings.set(world, byKey.set(key, out))
+  return out
+}
+
+const readings = new WeakMap<World, Map<string, Reading>>()
+
+/** `spans` in order, each overlapping or touching pair made one. */
+function merged(spans: ReadonlyArray<Span>): ReadonlyArray<Span> {
+  const out: Array<Span> = []
+  for (const s of [...spans].sort((a, b) => a.from - b.from)) {
+    const last = out.at(-1)
+    if (last !== undefined && s.from <= last.until)
+      out[out.length - 1] = {
+        from: last.from,
+        until: Math.max(last.until, s.until),
+      }
+    else out.push(s)
+  }
   return out
 }
 

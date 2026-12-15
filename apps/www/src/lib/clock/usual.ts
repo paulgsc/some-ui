@@ -44,27 +44,68 @@ type Ran = { readonly from: Minute; readonly minutes: number }
 function ranOf(task: Task, world: World, before: Minute): ReadonlyArray<Ran> {
   const since = before - world.policy.usual.days * DAY
   const within = (m: Minute): boolean => m >= since && m < before
+  const { sittings, said } = runsOf(task, world)
+  const ran: Array<Ran> = sittings.filter((r) => within(r.from))
+  // The app's own record of the same sitting is the one counted: one that
+  // starts inside the check-in's own span, before what else ends it.
+  for (const c of said)
+    if (within(c.from) && !(c.sitting !== null && c.sitting < before))
+      ran.push({ from: c.from, minutes: c.minutes })
+  return ran.filter((r) => r.minutes > 0)
+}
+
+/**
+ * Every run of `task` in `world`, whatever the window: the sittings its app
+ * recorded, and each time it was said, with how long the timeline reads it
+ * and where the first sitting recorded inside its own span starts, if any.
+ * Read once per world, since Today reads a task's usual length at each
+ * report of it (#3946).
+ */
+function runsOf(
+  task: Task,
+  world: World
+): {
+  readonly sittings: ReadonlyArray<Ran>
+  readonly said: ReadonlyArray<Ran & { readonly sitting: Minute | null }>
+} {
+  const cached = runs.get(world)?.get(task)
+  if (cached !== undefined) return cached
   const practice = practiceOf(task)
   const sittings =
     practice === null
       ? []
       : world.happened.recorded.filter(
-          (r) => r.practice === practice && r.running !== true && within(r.from)
+          (r) => r.practice === practice && r.running !== true
         )
-  const ran: Array<Ran> = sittings.map(({ from, minutes }) => ({
-    from,
-    minutes,
-  }))
-  for (const c of world.happened.checkIns) {
-    if (c.mode !== task || !within(c.from)) continue
-    // The app's own record of the same sitting is the one counted: one
-    // that starts inside the check-in's own span, before what else ends it.
-    const own = c.until ?? saidUntil(c, world)
-    if (sittings.some((r) => r.from >= c.from && r.from < own)) continue
-    ran.push({ from: c.from, minutes: checkInEnd(c, world) - c.from })
+  const said = world.happened.checkIns
+    .filter((c) => c.mode === task)
+    .map((c) => {
+      const own = c.until ?? saidUntil(c, world)
+      let first: Minute | null = null
+      for (const r of sittings)
+        if (
+          r.from >= c.from &&
+          r.from < own &&
+          (first === null || r.from < first)
+        )
+          first = r.from
+      return {
+        from: c.from,
+        minutes: checkInEnd(c, world) - c.from,
+        sitting: first,
+      }
+    })
+  const out = {
+    sittings: sittings.map(({ from, minutes }) => ({ from, minutes })),
+    said,
   }
-  return ran.filter((r) => r.minutes > 0)
+  const byTask: Map<Task, ReturnType<typeof runsOf>> = runs.get(world) ??
+  new Map()
+  runs.set(world, byTask.set(task, out))
+  return out
 }
+
+const runs = new WeakMap<World, Map<Task, ReturnType<typeof runsOf>>>()
 
 /** The case the owner made for `task` that holds on the day of `at`, as `as`; the newest made holds. */
 function caseOn(
