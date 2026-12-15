@@ -312,7 +312,7 @@ describe("CBT1: a pick always comes back, said", () => {
     > = [
       [
         "not now",
-        (runtime) => {
+        (runtime): Promise<void> => {
           runtime.cancelCarPick()
           return Promise.resolve()
         },
@@ -322,7 +322,7 @@ describe("CBT1: a pick always comes back, said", () => {
       ],
       [
         "not now, then a new pick",
-        async (runtime) => {
+        async (runtime): Promise<void> => {
           runtime.cancelCarPick()
           runtime.pickCar()
           await flush()
@@ -333,7 +333,7 @@ describe("CBT1: a pick always comes back, said", () => {
       ],
       [
         "the ask answered granted",
-        async (runtime) => {
+        async (runtime): Promise<void> => {
           endAsk(runtime, { by: "answer", answer: "granted" })
           await flush()
         },
@@ -343,7 +343,7 @@ describe("CBT1: a pick always comes back, said", () => {
       ],
       [
         "the ask answered denied",
-        async (runtime) => {
+        async (runtime): Promise<void> => {
           endAsk(runtime, { by: "answer", answer: "denied" })
           await flush()
         },
