@@ -22,6 +22,7 @@ import {
   within,
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { SEED_TREE } from "@/lib/clock/modes"
 
 import type { Stamp } from "@/lib/clock/day"
 import { modeRecord, planRecord } from "@/lib/clock/day"
@@ -92,7 +93,7 @@ function correctTo(task: Task): void {
     const tile = tiles().at(i)
     if (tile === undefined) throw new Error(`no layer ${String(i)}`)
     const role = (tile.getAttribute("aria-label") ?? "").split(":")[0] ?? ""
-    const name = N.layer(mode, i === 0 ? "place" : "activity")
+    const name = N.layer(mode, i === 0 ? "place" : "activity", SEED_TREE)
     if ((tile.getAttribute("aria-label") ?? "").startsWith(`${role}: ${name},`))
       return
     fireEvent.click(tile)
@@ -140,10 +141,10 @@ describe("ACC-A: a whole day, sparse input, nothing kept for the owner", () => {
     // 4. 8:00, Bluetooth: in the car is sensed, driving only guessed.
     show(at(8), "car")
     expect(tiles()[0]?.getAttribute("aria-label")).toBe(
-      N.tile(N.role.place, N.layer("car", "place"), N.source.sensed)
+      N.tile(N.role.place, N.layer("car", "place", SEED_TREE), N.source.sensed)
     )
     expect(tiles()[1]?.getAttribute("aria-label")).toBe(
-      N.tile(N.role.activity, W.dial.mode("car"), N.source.guessed)
+      N.tile(N.role.activity, W.dial.mode("car", SEED_TREE), N.source.guessed)
     )
     expect(said().some((c) => c.mode === "car")).toBe(false)
 
@@ -167,7 +168,7 @@ describe("ACC-A: a whole day, sparse input, nothing kept for the owner", () => {
     show(at(13))
     expect(screen.queryByRole("region", { name: N.recorded })).toBeNull()
     const shift = within(screen.getByRole("region", { name: N.lastReported }))
-    expect(shift.getByText(W.dial.mode("work/working"))).toBeTruthy()
+    expect(shift.getByText(W.dial.mode("work/working", SEED_TREE))).toBeTruthy()
     expect(
       shift.getByText(`${N.startedAt(timeOf(at(8, 35)))} · ${N.endUnconfirmed}`)
     ).toBeTruthy()
@@ -216,7 +217,7 @@ describe("ACC-B: a known shared boundary, corrected in its place", () => {
     const sheet = within(editTo("12:24"))
     expect(
       sheet.getByText(
-        `${N.preview.ends(W.dial.mode("home/eat"), timeOf(at(12, 24)))} / ${N.preview.starts(W.dial.mode("home/clean"), timeOf(at(12, 24)))}. ${N.preview.noNew}`
+        `${N.preview.ends(W.dial.mode("home/eat", SEED_TREE), timeOf(at(12, 24)))} / ${N.preview.starts(W.dial.mode("home/clean", SEED_TREE), timeOf(at(12, 24)))}. ${N.preview.noNew}`
       )
     ).toBeTruthy()
     fireEvent.click(sheet.getByRole("button", { name: N.saveCorrection }))
@@ -234,7 +235,7 @@ describe("ACC-B: a known shared boundary, corrected in its place", () => {
     const sheet = within(editTo("12:24"))
     fireEvent.click(
       sheet.getByRole("checkbox", {
-        name: N.keepEnd(W.dial.mode("home/eat"), timeOf(at(12, 23))),
+        name: N.keepEnd(W.dial.mode("home/eat", SEED_TREE), timeOf(at(12, 23))),
       })
     )
     expect(
@@ -242,7 +243,7 @@ describe("ACC-B: a known shared boundary, corrected in its place", () => {
         N.preview.gap(
           timeOf(at(12, 23)),
           timeOf(at(12, 24)),
-          W.dial.mode("home/clean"),
+          W.dial.mode("home/clean", SEED_TREE),
           timeOf(at(12, 24))
         )
       )

@@ -6,6 +6,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import type { ModeTree } from "@/lib/clock/modes"
 import type { NoOffer, PracticeOffer } from "@/lib/clock/offer"
 import { timeOf } from "@/lib/clock/time"
 import type { Minute, PracticeId } from "@/lib/clock/types"
@@ -35,14 +36,14 @@ export const OFFER_WORDS = {
   heading: "Practice that fits now",
   practice: (practice: PracticeId): string => CLOCK_WORDS.practice(practice),
   /** Why it fits, in one line. */
-  why: (offer: PracticeOffer, now: Minute): string => {
+  why: (offer: PracticeOffer, now: Minute, modes: ModeTree): string => {
     const until = timeOf(offer.window.until)
     switch (offer.because.k) {
       case "planned-hour": {
         return `Planned until ${until}, ${left(offer, now)}.`
       }
       case "reported-stop": {
-        return `${CLOCK_WORDS.dial.mode(offer.because.task)} until about ${until}, ${left(offer, now)}.`
+        return `${CLOCK_WORDS.dial.mode(offer.because.task, modes)} until about ${until}, ${left(offer, now)}.`
       }
       default: {
         return assertNever(offer.because)

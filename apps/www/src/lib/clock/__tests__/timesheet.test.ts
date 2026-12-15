@@ -8,6 +8,7 @@ import type { DayView } from "@/lib/clock/day"
 import { dayView } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
+import { SEED_TREE } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import { checkInEnd } from "@/lib/clock/observed"
 import { freeze } from "@/lib/clock/plan-version"
@@ -49,7 +50,7 @@ const blocks = (rows: ReadonlyArray<Row>): ReadonlyArray<Block> =>
   rows.flatMap((r) => (r.k === "block" ? [r.block] : []))
 
 const words = (changes: ReadonlyArray<Change>): ReadonlyArray<string> =>
-  changes.map((c) => CLOCK_WORDS.correct.change(c, String))
+  changes.map((c) => CLOCK_WORDS.correct.change(c, String, SEED_TREE))
 
 describe("RD2: Today keeps what was said, the sensed place and Clock's guess apart", () => {
   const car = {
@@ -271,7 +272,7 @@ describe("RD2: an overlap names what it overlaps, and for how long (#3932)", () 
   it("names a meal dialled", () => {
     expect(overlap(said({ kind: "other", mode: "home/eat", ...span }))).toEqual(
       [
-        `This replaces ${CLOCK_WORDS.dial.mode("home/eat")} from ${String(at(MON, 19, 20))} to ${String(at(MON, 19, 25))}.`,
+        `This replaces ${CLOCK_WORDS.dial.mode("home/eat", SEED_TREE)} from ${String(at(MON, 19, 20))} to ${String(at(MON, 19, 25))}.`,
       ]
     )
   })
@@ -568,8 +569,8 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
     expect(savedAt(since, since - 1)).toBe("none")
     const change = boundaryAt(since)
     if (change === undefined) throw new Error("a boundary")
-    expect(CLOCK_WORDS.correct.change(change, String)).toBe(
-      `${CLOCK_WORDS.dial.mode("car")} now runs on, but Today shows it only to ${String(expected)}, its expected end. No new entry.`
+    expect(CLOCK_WORDS.correct.change(change, String, SEED_TREE)).toBe(
+      `${CLOCK_WORDS.dial.mode("car", SEED_TREE)} now runs on, but Today shows it only to ${String(expected)}, its expected end. No new entry.`
     )
   })
 
@@ -707,7 +708,9 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       k
     )
     expect(changes.some((c) => c.k === "boundary")).toBe(true)
-    const lines = changes.map((c) => CLOCK_WORDS.correct.change(c, String))
+    const lines = changes.map((c) =>
+      CLOCK_WORDS.correct.change(c, String, SEED_TREE)
+    )
     expect(lines.some((l) => l.includes("not said"))).toBe(false)
   })
 })

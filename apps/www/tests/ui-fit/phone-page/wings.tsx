@@ -10,6 +10,7 @@ import type { JSX } from "react"
 import { Route as Foyer } from "@/routes/_dashboard/_apk/foyer"
 import { Route as Practice } from "@/routes/_dashboard/_apk/practice/index"
 import { routeComponent } from "@/test-support/router-stubs"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { HeadlineView } from "@/components/clock/headline"
 
 import { routed } from "./my-data"
@@ -21,6 +22,7 @@ const WED = (2 + 7 * 4) * 24 * 60
 const Headlines = (): JSX.Element => (
   <div className="mx-auto flex w-full max-w-md flex-col gap-4">
     <HeadlineView
+      modes={SEED_TREE}
       now={WED + 9 * 60 + 42}
       headline={{
         k: "doing",
@@ -31,11 +33,13 @@ const Headlines = (): JSX.Element => (
       nudge={{ practice: "rust-rounds", now: false, at: WED + 16 * 60 }}
     />
     <HeadlineView
+      modes={SEED_TREE}
       now={WED + 7 * 60 + 12}
       headline={{ k: "guess", task: "home/sleep/prepare/teeth" }}
       nudge={{ practice: "interview", now: true, at: WED + 7 * 60 }}
     />
     <HeadlineView
+      modes={SEED_TREE}
       now={WED + 22 * 60}
       headline={{ k: "nothing" }}
       nudge={null}

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest"
 
 import type { Headline, Nudge } from "@/lib/clock/headline"
 import { HEADLINE_WORDS as W } from "@/lib/clock/headline-words"
+import { SEED_TREE } from "@/lib/clock/modes"
 import type { PracticeId } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
@@ -61,7 +62,7 @@ const nudges: ReadonlyArray<Nudge | null> = [
 const lines = (): Array<string> => [
   W.label,
   W.now(at(2, 9, 42)),
-  ...headlines.flatMap((h) => Object.values(W.lines(h))),
+  ...headlines.flatMap((h) => Object.values(W.lines(h, SEED_TREE))),
   ...nudges.map((n) => W.nudge(n)),
   ...nudges.flatMap((n) => (n === null ? [] : [W.open(n)])),
 ]
@@ -76,17 +77,22 @@ describe("HW1: the headline speaks in the person's terms", () => {
 
   it("a reported entry is said as reported, a guess as a guess", () => {
     expect(
-      W.lines({
-        k: "doing",
-        what: "Studying",
-        since: at(2, 9, 5),
-        source: "said",
-      })
+      W.lines(
+        {
+          k: "doing",
+          what: "Studying",
+          since: at(2, 9, 5),
+          source: "said",
+        },
+        SEED_TREE
+      )
     ).toEqual({ what: "Studying", how: "Since 9:05 AM · Reported" })
-    expect(W.lines({ k: "guess", task: "home/wake/in-bed" }).how).toBe(
-      "Clock's guess · not saved"
+    expect(
+      W.lines({ k: "guess", task: "home/wake/in-bed" }, SEED_TREE).how
+    ).toBe("Clock's guess · not saved")
+    expect(W.lines({ k: "nothing" }, SEED_TREE).what).toBe(
+      "Nothing reported yet"
     )
-    expect(W.lines({ k: "nothing" }).what).toBe("Nothing reported yet")
   })
 
   it("the nudge names the practice and when, or that none is left today", () => {

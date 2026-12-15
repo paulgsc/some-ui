@@ -1,13 +1,20 @@
 /**
  * Clock's modes as one typed tree (#3845, C2131): places at the root, what is
- * done there below, each node with its glyph and hue. A level's children are
- * an ordered ring, and the order is the cycle the owner lives through:
- * clockwise is the usual next. A path is a string the tree's own type derives
- * (`"home/study/topik"`), so a mode under the wrong parent can't be written.
- * A `Task` is a leaf, the only thing the dial keeps; `KIND_OF` reads each as
- * the `Kind` the plan, the guesses and Held up already speak, so they read the
- * dial's records unchanged. Pure. The order and the hues are policy
- * ("Policy limits move with the story").
+ * done there below, each node with its name, glyph and hue. A level's
+ * children are an ordered ring, and the order is the cycle the owner lives
+ * through: clockwise is the usual next. A `Task` is a leaf, the only thing
+ * the dial keeps, each with the `Kind` the plan, the guesses and Held up
+ * already speak, so they read the dial's records unchanged.
+ *
+ * The tree is the owner's (#3965, C2398): a `ModeTree` value, built from one
+ * version of it (`TreeBody`, the shape a `modes` record keeps), and read
+ * from `policy.modes`. The basket it is built from stays here, at compile
+ * time: the glyphs drawn in code, the seven hues, the `Kind`s and the
+ * practices. `SEED` is the tree an owner who never edits reads. A path is
+ * either a seed path, a string literal the seed's own type derives
+ * (`"home/study/topik"`), or one the owner made, which only a tree mints
+ * (`Owned`), so no code branches on a path it was handed as a plain string.
+ * Pure.
  */
 import type { Kind, PracticeId } from "@/lib/clock/types"
 import { PRACTICES } from "@/lib/clock/types"
@@ -52,95 +59,255 @@ export type Hue =
   | "blue"
   | "violet"
 
-type Node = {
+/**
+ * One node of a version of the tree, as a `modes` record keeps it: a leaf
+ * with its `kind` (and its `practice`, when it is one), or a ring under it.
+ */
+type TreeNode = {
   readonly id: string
+  /** What the owner calls it, in their words. */
+  readonly name: string
   readonly glyph: Glyph
   readonly hue: Hue
-  readonly cycle?: readonly [Node, ...Array<Node>]
+  readonly kind?: Kind
+  readonly practice?: PracticeId
   /**
    * A routine (#3845): its ring is its steps in the order they are done,
    * each a task with a target the owner sets (`policy.targets`), ticked on
    * the Now face as they are done.
    */
   readonly routine?: true
+  /** Off the dial, and still read wherever a record names it (#3965). */
+  readonly hidden?: true
+  /** The ring under it; never empty (home refuses an empty one, paulgsc/server#1520). */
+  readonly cycle?: ReadonlyArray<TreeNode>
 }
 
-/** The tree. Every ring at most `RING_MAX` long; neighbours differ in hue, the ring wrapping. */
-const MODES = [
+/**
+ * One version of the tree: its places, and `was`, the paths a kept record
+ * may hold that the tree has since turned into a parent, each read as the
+ * task it meant (owner's ruling 6, #3845, 2026-12-12: the mapping only
+ * adds; C2184), so a record is never rewritten.
+ */
+export type TreeBody = {
+  readonly v: 1
+  /** Never empty, as a ring is not. */
+  readonly places: ReadonlyArray<TreeNode>
+  readonly was: Readonly<Partial<Record<string, string>>>
+}
+
+/** The tree an owner who never edits reads. Every ring at most `RING_MAX` long; neighbours differ in hue, the ring wrapping. */
+const SEED_PLACES = [
   {
     id: "home",
+    name: "Home",
     glyph: "house",
     hue: "orange",
     cycle: [
       {
         id: "wake",
+        name: "Getting up",
         glyph: "sunrise",
         hue: "yellow",
         routine: true,
         cycle: [
-          { id: "in-bed", glyph: "alarm", hue: "violet" },
-          { id: "wash", glyph: "drops", hue: "teal" },
-          { id: "dress", glyph: "shirt", hue: "orange" },
+          {
+            id: "in-bed",
+            name: "Awake in bed",
+            glyph: "alarm",
+            hue: "violet",
+            kind: "other",
+          },
+          {
+            id: "wash",
+            name: "Washing up",
+            glyph: "drops",
+            hue: "teal",
+            kind: "other",
+          },
+          {
+            id: "dress",
+            name: "Getting dressed",
+            glyph: "shirt",
+            hue: "orange",
+            kind: "other",
+          },
         ],
       },
-      { id: "eat", glyph: "meal", hue: "orange" },
+      {
+        id: "eat",
+        name: "Eating",
+        glyph: "meal",
+        hue: "orange",
+        kind: "other",
+      },
       {
         id: "study",
+        name: "Studying",
         glyph: "book",
         hue: "blue",
         cycle: [
-          { id: "topik", glyph: "hangul", hue: "red" },
-          { id: "rust-rounds", glyph: "code", hue: "orange" },
-          { id: "interview", glyph: "talk", hue: "teal" },
+          {
+            id: "topik",
+            name: "TOPIK",
+            glyph: "hangul",
+            hue: "red",
+            kind: "practice",
+            practice: "topik",
+          },
+          {
+            id: "rust-rounds",
+            name: "Rust Rounds",
+            glyph: "code",
+            hue: "orange",
+            kind: "practice",
+            practice: "rust-rounds",
+          },
+          {
+            id: "interview",
+            name: "Interview prep",
+            glyph: "talk",
+            hue: "teal",
+            kind: "practice",
+            practice: "interview",
+          },
         ],
       },
-      { id: "projects", glyph: "repo", hue: "yellow" },
-      { id: "leisure", glyph: "screen", hue: "violet" },
-      { id: "clean", glyph: "broom", hue: "teal" },
-      { id: "wind-down", glyph: "sunset", hue: "green" },
+      {
+        id: "projects",
+        name: "My projects",
+        glyph: "repo",
+        hue: "yellow",
+        kind: "work",
+      },
+      {
+        id: "leisure",
+        name: "Leisure",
+        glyph: "screen",
+        hue: "violet",
+        kind: "leisure",
+      },
+      {
+        id: "clean",
+        name: "Cleaning",
+        glyph: "broom",
+        hue: "teal",
+        kind: "other",
+      },
+      {
+        id: "wind-down",
+        name: "Winding down",
+        glyph: "sunset",
+        hue: "green",
+        kind: "leisure",
+      },
       {
         id: "sleep",
+        name: "Sleep",
         glyph: "bed",
         hue: "red",
         cycle: [
           {
             id: "prepare",
+            name: "Getting ready for bed",
             glyph: "moon",
             hue: "blue",
             routine: true,
             cycle: [
-              { id: "teeth", glyph: "smile", hue: "teal" },
-              { id: "bathe", glyph: "bath", hue: "blue" },
-              { id: "clothes", glyph: "shirt", hue: "orange" },
-              { id: "bed", glyph: "bed-made", hue: "violet" },
+              {
+                id: "teeth",
+                name: "Brushing teeth",
+                glyph: "smile",
+                hue: "teal",
+                kind: "other",
+              },
+              {
+                id: "bathe",
+                name: "Bathing",
+                glyph: "bath",
+                hue: "blue",
+                kind: "other",
+              },
+              {
+                id: "clothes",
+                name: "Setting out clothes",
+                glyph: "shirt",
+                hue: "orange",
+                kind: "other",
+              },
+              {
+                id: "bed",
+                name: "Making the bed",
+                glyph: "bed-made",
+                hue: "violet",
+                kind: "other",
+              },
             ],
           },
-          { id: "asleep", glyph: "bed", hue: "red" },
+          {
+            id: "asleep",
+            name: "Asleep",
+            glyph: "bed",
+            hue: "red",
+            kind: "sleep",
+          },
         ],
       },
     ],
   },
-  { id: "car", glyph: "car", hue: "red" },
+  { id: "car", name: "Driving", glyph: "car", hue: "red", kind: "drive" },
   {
     id: "work",
+    name: "Work",
     glyph: "briefcase",
     hue: "blue",
     cycle: [
-      { id: "working", glyph: "tools", hue: "blue" },
-      { id: "break", glyph: "cup", hue: "yellow" },
+      {
+        id: "working",
+        name: "Working",
+        glyph: "tools",
+        hue: "blue",
+        kind: "work",
+      },
+      {
+        id: "break",
+        name: "A break",
+        glyph: "cup",
+        hue: "yellow",
+        kind: "rest",
+      },
     ],
   },
   {
     id: "out",
+    name: "Out",
     glyph: "pin",
     hue: "green",
     cycle: [
-      { id: "appointment", glyph: "calendar", hue: "teal" },
-      { id: "errand", glyph: "bag", hue: "green" },
-      { id: "leisure", glyph: "ticket", hue: "violet" },
+      {
+        id: "appointment",
+        name: "An appointment",
+        glyph: "calendar",
+        hue: "teal",
+        kind: "appointment",
+      },
+      {
+        id: "errand",
+        name: "An errand",
+        glyph: "bag",
+        hue: "green",
+        kind: "other",
+      },
+      {
+        id: "leisure",
+        name: "Out for fun",
+        glyph: "ticket",
+        hue: "violet",
+        kind: "leisure",
+      },
     ],
   },
-] as const satisfies readonly [Node, ...Array<Node>]
+] as const satisfies readonly [TreeNode, ...Array<TreeNode>]
 
 /** The most a ring holds: twelve, a clock's face. */
 export const RING_MAX = 12
@@ -163,92 +330,149 @@ type Leaves<N, P extends string> = N extends {
     ? `${P}${I}`
     : never
 
-type Root = (typeof MODES)[number]
+type Root = (typeof SEED_PLACES)[number]
 
-/** Any node of the tree, by its path. */
-export type Mode = Paths<Root, "">
+declare const OWNED: unique symbol
+
+/**
+ * A path the owner made in Settings (#3965), which only a `ModeTree` mints,
+ * by what it is there: a mode, a task, a place, or a place that is a task.
+ */
+type Owned<K extends "mode" | "task" | "place" | "place-task"> = string & {
+  readonly [OWNED]: K
+}
+
+/** Any node of a tree, by its path. */
+export type Mode =
+  | Paths<Root, "">
+  | Owned<"mode" | "task" | "place" | "place-task">
 /** A leaf: what the dial keeps. */
-export type Task = Leaves<Root, "">
+export type Task = Leaves<Root, ""> | Owned<"task" | "place-task">
 /** A root: where the owner is. */
-export type Place = Root["id"]
+export type Place = Root["id"] | Owned<"place" | "place-task">
 
-/** Each node by its path, read once from the tree. */
-const NODES: ReadonlyMap<string, Node> = (() => {
-  const out = new Map<string, Node>()
-  const walk = (nodes: ReadonlyArray<Node>, prefix: string): void => {
-    for (const n of nodes) {
+/** The seed's paths a kept record may hold that the seed turned into a parent. */
+const SEED_WAS = {
+  "home/wake": "home/wake/in-bed",
+  "home/sleep": "home/sleep/asleep",
+} as const satisfies Readonly<Record<string, Task>>
+
+/** The seed as one version of the tree. */
+export const SEED: TreeBody = { v: 1, places: SEED_PLACES, was: SEED_WAS }
+
+/** One version of the tree, read: every question a reader asks of it. */
+export type ModeTree = {
+  /** The ring under `mode` (null: the places), in its cycle's order, hidden ones left out; empty under a task. */
+  readonly ringOf: (mode: Mode | null) => ReadonlyArray<Mode>
+  readonly isTask: (v: unknown) => v is Task
+  /** Whether `mode` is a routine: its children are steps done in order. */
+  readonly isRoutine: (mode: Mode) => boolean
+  /** The routine a task is a step of, or null. */
+  readonly routineOf: (task: Task) => Mode | null
+  /** The `Kind` the plan, the guesses and Held up read a task as. */
+  readonly kindOf: (task: Task) => Kind
+  readonly glyphOf: (mode: Mode) => Glyph
+  readonly hueOf: (mode: Mode) => Hue
+  /** What the owner calls `mode`. */
+  readonly nameOf: (mode: Mode) => string
+  /** Every task on the dial, in the tree's order (depth first, each ring clockwise). */
+  readonly tasks: ReadonlyArray<Task>
+  /** The task a kept record's path is read as: itself, what it was before the tree grew, or null. */
+  readonly taskOfPath: (path: string) => Task | null
+}
+
+/** `body` read as a tree. Its paths are its own: a path no record of it names is never asked of it. */
+export function treeOf(body: TreeBody): ModeTree {
+  const nodes = new Map<string, TreeNode>()
+  const walk = (ring: ReadonlyArray<TreeNode>, prefix: string): void => {
+    for (const n of ring) {
       const path = `${prefix}${n.id}`
-      out.set(path, n)
+      nodes.set(path, n)
       if (n.cycle !== undefined) walk(n.cycle, `${path}/`)
     }
   }
-  walk(MODES, "")
-  return out
-})()
-
-const isMode = (v: unknown): v is Mode => typeof v === "string" && NODES.has(v)
-
-export const isTask = (v: unknown): v is Task =>
-  isMode(v) && NODES.get(v)?.cycle === undefined
-
-const isPlace = (v: unknown): v is Place => isMode(v) && !v.includes("/")
-
-/** The node at `mode`. */
-function nodeOf(mode: Mode): Node {
-  const node = NODES.get(mode)
-  if (node === undefined) throw new Error(`no mode ${mode}`)
-  return node
+  walk(body.places, "")
+  const nodeOf = (mode: Mode): TreeNode => {
+    const node = nodes.get(mode)
+    if (node === undefined) throw new Error(`no mode ${mode}`)
+    return node
+  }
+  // A path this tree holds is one of its modes: the one place a plain
+  // string becomes a `Mode`.
+  const isMode = (v: unknown): v is Mode =>
+    typeof v === "string" && nodes.has(v)
+  const isTask = (v: unknown): v is Task =>
+    isMode(v) && nodes.get(v)?.cycle === undefined
+  const isRoutine = (mode: Mode): boolean => nodeOf(mode).routine === true
+  const visible = (
+    ring: ReadonlyArray<TreeNode>,
+    prefix: string
+  ): Array<Mode> =>
+    ring.flatMap((n) => {
+      const path = `${prefix}${n.id}`
+      return n.hidden === true || !isMode(path) ? [] : [path]
+    })
+  const onDial = (path: Mode): boolean =>
+    path.split("/").every((_, i, parts) => {
+      const node = nodes.get(parts.slice(0, i + 1).join("/"))
+      return node !== undefined && node.hidden !== true
+    })
+  return {
+    ringOf: (mode): ReadonlyArray<Mode> =>
+      mode === null
+        ? visible(body.places, "")
+        : visible(nodeOf(mode).cycle ?? [], `${mode}/`),
+    isTask,
+    isRoutine,
+    routineOf: (task): Mode | null => {
+      const up = parentOf(task)
+      return up !== null && isRoutine(up) ? up : null
+    },
+    kindOf: (task): Kind => {
+      const kind = nodeOf(task).kind
+      if (kind === undefined) throw new Error(`no kind for ${task}`)
+      return kind
+    },
+    glyphOf: (mode) => nodeOf(mode).glyph,
+    hueOf: (mode) => nodeOf(mode).hue,
+    nameOf: (mode) => nodeOf(mode).name,
+    tasks: [...nodes.keys()].filter(isTask).filter(onDial),
+    taskOfPath: (path): Task | null => {
+      if (isTask(path)) return path
+      const was = body.was[path]
+      return was !== undefined && isTask(was) ? was : null
+    },
+  }
 }
 
-export const glyphOf = (mode: Mode): Glyph => nodeOf(mode).glyph
-
-/** Whether `mode` is a routine: its children are steps done in order. */
-export const isRoutine = (mode: Mode): boolean => nodeOf(mode).routine === true
-
-/** The routine a task is a step of, or null. */
-export function routineOf(task: Task): Mode | null {
-  const up = parentOf(task)
-  return up !== null && isRoutine(up) ? up : null
-}
+/** The seed, read. */
+export const SEED_TREE: ModeTree = treeOf(SEED)
 
 /**
- * Paths a kept record may hold that the tree has since turned into a parent
- * (owner's ruling 6, #3845, 2026-12-12: the mapping only adds; C2184): each
- * reads as the step it meant, and the record itself is never rewritten.
+ * Whether `part`, the start of a mode's path up to a `/`, is a node of the
+ * mode's tree: always, since a tree holds each node's parents (`treeOf`
+ * walks each ring under its node), so the start of a path is a mode as the
+ * path is. The one other place a string becomes a `Mode`.
  */
-const WAS: Readonly<Record<string, Task>> = {
-  "home/wake": "home/wake/in-bed",
-  "home/sleep": "home/sleep/asleep",
-}
+const isAbove = (part: string): part is Mode => part !== ""
 
-/** The task a kept record's path is read as: itself, what it was before the tree grew, or null. */
-export const taskOfPath = (path: string): Task | null =>
-  isTask(path) ? path : (WAS[path] ?? null)
-export const hueOf = (mode: Mode): Hue => nodeOf(mode).hue
+/** Whether `part`, the first part of a mode's path, is its place: always, as `isAbove`. */
+const isRoot = (part: string): part is Place =>
+  isAbove(part) && !part.includes("/")
 
-/** The place a mode is under. */
-export const placeOf = (mode: Mode): Place => {
-  const root = mode.split("/")[0]
-  if (!isPlace(root)) throw new Error(`no place for ${mode}`)
+/** The place a mode is under: the first part of its path. */
+export function placeOf(mode: Mode): Place {
+  const root = mode.split("/")[0] ?? ""
+  if (!isRoot(root)) throw new Error(`no place for ${mode}`)
   return root
 }
 
-/** The parent of `mode`, or null for a place. */
+/** The parent of `mode`, or null for a place: its path less its last part. */
 export function parentOf(mode: Mode): Mode | null {
   const cut = mode.lastIndexOf("/")
   if (cut < 0) return null
   const up = mode.slice(0, cut)
-  return isMode(up) ? up : null
-}
-
-/** The ring under `mode` (null: the places), in its cycle's order; empty under a task. */
-export function ringOf(mode: Mode | null): ReadonlyArray<Mode> {
-  if (mode === null) return MODES.map((n) => n.id)
-  return (nodeOf(mode).cycle ?? []).map((n) => {
-    const path = `${mode}/${n.id}`
-    if (!isMode(path)) throw new Error(`no mode ${path}`)
-    return path
-  })
+  return isAbove(up) ? up : null
 }
 
 /** The item `by` steps clockwise from `at` on `ring`, wrapping: the usual next is one step. */
@@ -260,10 +484,10 @@ export function around<T>(ring: ReadonlyArray<T>, at: T, by: number): T {
   return out
 }
 
-/** Every task, in the tree's order (depth first, each ring clockwise). */
-export const TASKS: ReadonlyArray<Task> = [...NODES.keys()].filter(isTask)
-
-/** Each practice's task: where the dial keeps it. */
+/**
+ * Each practice's task: where the dial keeps it. A practice is the basket's
+ * (`PRACTICES`), so its task is a seed path every tree keeps.
+ */
 const TASK_OF_PRACTICE = {
   topik: "home/study/topik",
   "rust-rounds": "home/study/rust-rounds",
@@ -277,29 +501,3 @@ export const taskOfPractice = (practice: PracticeId): Task =>
 /** The practice a task is, if it is one. */
 export const practiceOf = (task: Task): PracticeId | null =>
   PRACTICES.find((p) => TASK_OF_PRACTICE[p] === task) ?? null
-
-/** Each task as the `Kind` the plan, the guesses and Held up read. */
-export const KIND_OF: Readonly<Record<Task, Kind>> = {
-  "home/wake/in-bed": "other",
-  "home/wake/wash": "other",
-  "home/wake/dress": "other",
-  "home/eat": "other",
-  "home/study/topik": "practice",
-  "home/study/rust-rounds": "practice",
-  "home/study/interview": "practice",
-  "home/projects": "work",
-  "home/leisure": "leisure",
-  "home/clean": "other",
-  "home/wind-down": "leisure",
-  "home/sleep/prepare/teeth": "other",
-  "home/sleep/prepare/bathe": "other",
-  "home/sleep/prepare/clothes": "other",
-  "home/sleep/prepare/bed": "other",
-  "home/sleep/asleep": "sleep",
-  car: "drive",
-  "work/working": "work",
-  "work/break": "rest",
-  "out/appointment": "appointment",
-  "out/errand": "other",
-  "out/leisure": "leisure",
-}

@@ -10,7 +10,7 @@ import { useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import { Button } from "@some-ui/shared"
 
-import type { Task } from "@/lib/clock/modes"
+import type { ModeTree, Task } from "@/lib/clock/modes"
 import type { NowFace } from "@/lib/clock/now-face"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -24,24 +24,26 @@ type Run = NonNullable<NowFace["routine"]>
 export type StepAnswer = "now" | "done" | "skipped"
 
 export const Steps = ({
+  modes,
   run,
   onAnswer,
 }: {
+  modes: ModeTree
   run: Run
   onAnswer: (task: Task, answer: StepAnswer) => void
 }): JSX.Element => {
   const [open, setOpen] = useState<Task | null>(null)
   return (
     <section
-      aria-label={W.steps(CLOCK_WORDS.dial.mode(run.routine))}
+      aria-label={W.steps(CLOCK_WORDS.dial.mode(run.routine, modes))}
       className="flex flex-col gap-1"
     >
       <h3 className="text-muted-foreground text-xs tracking-wide uppercase">
-        {W.steps(CLOCK_WORDS.dial.mode(run.routine))}
+        {W.steps(CLOCK_WORDS.dial.mode(run.routine, modes))}
       </h3>
       <ul className="flex flex-col gap-1">
         {run.steps.map((st) => {
-          const name = CLOCK_WORDS.dial.mode(st.task)
+          const name = CLOCK_WORDS.dial.mode(st.task, modes)
           const answerable =
             st.state === "ahead" ||
             st.state === "ticked" ||
@@ -62,14 +64,22 @@ export const Steps = ({
                   )}
                 >
                   <span aria-hidden className="contents">
-                    <ModeGlyph mode={st.task} className="size-5 shrink-0" />
+                    <ModeGlyph
+                      mode={st.task}
+                      modes={modes}
+                      className="size-5 shrink-0"
+                    />
                   </span>
                   <span className="min-w-0 flex-1">{said}</span>
                 </button>
               ) : (
                 <div className="flex min-h-11 items-center gap-2 px-3 text-sm">
                   <span aria-hidden className="contents">
-                    <ModeGlyph mode={st.task} className="size-5 shrink-0" />
+                    <ModeGlyph
+                      mode={st.task}
+                      modes={modes}
+                      className="size-5 shrink-0"
+                    />
                   </span>
                   <span className="min-w-0 flex-1">{said}</span>
                 </div>

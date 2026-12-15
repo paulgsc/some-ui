@@ -1,3 +1,13 @@
+import { ThemeProvider } from "@/providers/theme"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 /**
  * @vitest-environment jsdom
  *
@@ -11,16 +21,7 @@
  * (C2186–C2188), the cost of an overrun (C2202), a report run into a shift
  * (#3900), and today's plan kept on opening.
  */
-import { ThemeProvider } from "@/providers/theme"
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { SEED_TREE } from "@/lib/clock/modes"
 
 import { facts } from "@/lib/clock/__tests__/world"
 import { slotsOf } from "@/lib/clock/cost"
@@ -160,10 +161,10 @@ describe("RD2: a right guess takes one start-time tap (C2206)", () => {
     const { known, slot } = planned()
     const now = slot.from + 10
     show(known, now)
-    const label = W.dial.mode(`home/study/${slot.practice}`)
+    const label = W.dial.mode(`home/study/${slot.practice}`, SEED_TREE)
     // The place is sensed; the rest is Clock's guess.
     expect(tile(N.role.place).getAttribute("aria-label")).toBe(
-      N.tile(N.role.place, W.dial.mode("home"), N.source.sensed)
+      N.tile(N.role.place, W.dial.mode("home", SEED_TREE), N.source.sensed)
     )
     expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
       N.tile(N.role.activity, label, N.source.guessed)
@@ -200,28 +201,36 @@ describe("RD3: a wrong lower layer is corrected alone", () => {
     // The ring under Home › Study, and nothing at another place.
     const offered = sheet.getAllByRole("button", { pressed: undefined })
     expect(
-      sheet.queryByRole("button", { name: new RegExp(W.dial.mode("car")) })
+      sheet.queryByRole("button", {
+        name: new RegExp(W.dial.mode("car", SEED_TREE)),
+      })
     ).toBeNull()
     expect(offered.map((b) => b.textContent)).toEqual(
       expect.arrayContaining([
-        W.dial.mode("home/study/topik"),
-        W.dial.mode("home/study/rust-rounds"),
-        W.dial.mode("home/study/interview"),
+        W.dial.mode("home/study/topik", SEED_TREE),
+        W.dial.mode("home/study/rust-rounds", SEED_TREE),
+        W.dial.mode("home/study/interview", SEED_TREE),
       ])
     )
     const other =
       slot.practice === "interview"
         ? "home/study/topik"
         : "home/study/interview"
-    fireEvent.click(sheet.getByRole("button", { name: W.dial.mode(other) }))
+    fireEvent.click(
+      sheet.getByRole("button", { name: W.dial.mode(other, SEED_TREE) })
+    )
     expect(tile(N.role.place).getAttribute("aria-label")).toBe(
-      N.tile(N.role.place, W.dial.mode("home"), N.source.sensed)
+      N.tile(N.role.place, W.dial.mode("home", SEED_TREE), N.source.sensed)
     )
     expect(tile(N.role.kind).getAttribute("aria-label")).toBe(
-      N.tile(N.role.kind, W.dial.mode("home/study"), N.source.guessed)
+      N.tile(
+        N.role.kind,
+        W.dial.mode("home/study", SEED_TREE),
+        N.source.guessed
+      )
     )
     expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
-      N.tile(N.role.activity, W.dial.mode(other), N.source.changed)
+      N.tile(N.role.activity, W.dial.mode(other, SEED_TREE), N.source.changed)
     )
     fireEvent.click(
       screen.getByRole("button", { name: N.quickAt(N.ago(5), timeOf(now - 5)) })
@@ -238,7 +247,9 @@ describe("RD3: a wrong lower layer is corrected alone", () => {
     const sheet = within(screen.getByRole("dialog"))
     expect(
       sheet
-        .getByRole("button", { name: new RegExp(N.layer("car", "place")) })
+        .getByRole("button", {
+          name: new RegExp(N.layer("car", "place", SEED_TREE)),
+        })
         .hasAttribute("disabled")
     ).toBe(true)
     cleanup()
@@ -246,15 +257,15 @@ describe("RD3: a wrong lower layer is corrected alone", () => {
     fireEvent.click(tile(N.role.place))
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
-        name: new RegExp(N.layer("car", "place")),
+        name: new RegExp(N.layer("car", "place", SEED_TREE)),
       })
     )
     // In the car is a place; driving is a guess of what is done there.
     expect(tile(N.role.place).getAttribute("aria-label")).toBe(
-      N.tile(N.role.place, N.layer("car", "place"), N.source.changed)
+      N.tile(N.role.place, N.layer("car", "place", SEED_TREE), N.source.changed)
     )
     expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
-      N.tile(N.role.activity, W.dial.mode("car"), N.source.guessed)
+      N.tile(N.role.activity, W.dial.mode("car", SEED_TREE), N.source.guessed)
     )
   })
 })
@@ -266,23 +277,27 @@ describe("RD4: switching keeps the place, and says what ends", () => {
     expect(screen.getByRole("region", { name: N.recorded })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: N.switchActivity }))
     const sheet = within(screen.getByRole("dialog"))
-    expect(sheet.getByText(N.placeIs(N.layer("home", "place")))).toBeTruthy()
+    expect(
+      sheet.getByText(N.placeIs(N.layer("home", "place", SEED_TREE)))
+    ).toBeTruthy()
     expect(
       sheet
-        .getByRole("button", { name: W.dial.mode("home/clean") })
+        .getByRole("button", { name: W.dial.mode("home/clean", SEED_TREE) })
         .hasAttribute("disabled")
     ).toBe(true)
     expect(
-      sheet.queryByRole("button", { name: W.dial.mode("work/working") })
+      sheet.queryByRole("button", {
+        name: W.dial.mode("work/working", SEED_TREE),
+      })
     ).toBeNull()
     fireEvent.click(
-      sheet.getByRole("button", { name: W.dial.mode("home/eat") })
+      sheet.getByRole("button", { name: W.dial.mode("home/eat", SEED_TREE) })
     )
     const start = within(screen.getByRole("dialog"))
     const at = timeOf(NOW)
     expect(
       start.getByText(
-        `${N.preview.ends(W.dial.mode("home/clean"), at)} / ${N.preview.starts(W.dial.mode("home/eat"), at)}`
+        `${N.preview.ends(W.dial.mode("home/clean", SEED_TREE), at)} / ${N.preview.starts(W.dial.mode("home/eat", SEED_TREE), at)}`
       )
     ).toBeTruthy()
     fireEvent.click(start.getByRole("button", { name: N.saveFrom }))
@@ -313,7 +328,7 @@ describe("RD5: a stale report sits under Last reported, its end never invented",
     show(fold(records), NOW, null)
     expect(screen.getByRole("region", { name: N.title })).toBeTruthy()
     const last = within(screen.getByRole("region", { name: N.lastReported }))
-    expect(last.getByText(W.dial.mode("car"))).toBeTruthy()
+    expect(last.getByText(W.dial.mode("car", SEED_TREE))).toBeTruthy()
     expect(
       last.getByText(`${N.startedAt(timeOf(NOW - 45))} · ${N.endUnconfirmed}`)
     ).toBeTruthy()
@@ -336,7 +351,9 @@ describe("RD6: Edit start replaces the entry, counted once (CLE1)", () => {
     ).toBeTruthy()
     fireEvent.click(sheet.getByRole("button", { name: N.saveCorrection }))
     expect(
-      screen.getByText(N.updated(W.dial.mode("home/clean"), timeOf(NOW - 22)))
+      screen.getByText(
+        N.updated(W.dial.mode("home/clean", SEED_TREE), timeOf(NOW - 22))
+      )
     ).toBeTruthy()
     const said = fold(clockRecords()).happened.checkIns
     expect(said).toHaveLength(1)
@@ -358,7 +375,7 @@ describe("RD6: Edit start replaces the entry, counted once (CLE1)", () => {
     const at = timeOf(NOW - 32)
     expect(
       sheet.getByText(
-        `${N.preview.ends(W.dial.mode("home/eat"), at)} / ${N.preview.starts(W.dial.mode("home/clean"), at)}. ${N.preview.noNew}`
+        `${N.preview.ends(W.dial.mode("home/eat", SEED_TREE), at)} / ${N.preview.starts(W.dial.mode("home/clean", SEED_TREE), at)}. ${N.preview.noNew}`
       )
     ).toBeTruthy()
   })
@@ -378,7 +395,7 @@ describe("RD7: a start never writes over another entry", () => {
     expect(
       sheet.getByText(
         N.preview.overlaps([
-          `${W.dial.mode("home/eat")} ${timeOf(NOW - 27)}–${timeOf(NOW - 17)}`,
+          `${W.dial.mode("home/eat", SEED_TREE)} ${timeOf(NOW - 27)}–${timeOf(NOW - 17)}`,
         ])
       )
     ).toBeTruthy()
@@ -399,12 +416,12 @@ describe("RD8: a routine's steps on Now (C2186, C2187), and leaving it finishes 
     show(fold(bedtime()))
     const steps = within(
       screen.getByRole("region", {
-        name: N.steps(W.dial.mode("home/sleep/prepare")),
+        name: N.steps(W.dial.mode("home/sleep/prepare", SEED_TREE)),
       })
     )
     fireEvent.click(
       steps.getByRole("button", {
-        name: new RegExp(W.dial.mode("home/sleep/prepare/clothes")),
+        name: new RegExp(W.dial.mode("home/sleep/prepare/clothes", SEED_TREE)),
       })
     )
     fireEvent.click(steps.getByRole("button", { name: N.doneNoTime }))
@@ -428,12 +445,12 @@ describe("RD8: a routine's steps on Now (C2186, C2187), and leaving it finishes 
     )
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
-        name: new RegExp(N.layer("car", "place")),
+        name: new RegExp(N.layer("car", "place", SEED_TREE)),
       })
     )
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
-        name: W.dial.mode("car"),
+        name: W.dial.mode("car", SEED_TREE),
       })
     )
     fireEvent.click(
@@ -510,7 +527,11 @@ describe("RD10: a report run into a fact of another kind gives way to it, never 
       )
     ).toBeTruthy()
     expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
-      N.tile(N.role.activity, W.dial.mode("work/working"), N.source.guessed)
+      N.tile(
+        N.role.activity,
+        W.dial.mode("work/working", SEED_TREE),
+        N.source.guessed
+      )
     )
     fireEvent.click(screen.getByText(N.why))
     expect(screen.getByText(new RegExp("Work began at 9:00 AM"))).toBeTruthy()

@@ -21,7 +21,7 @@ import { taskOfCell } from "@/lib/clock/blocks"
 import { fillLines } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
-import { isTask, taskOfPractice } from "@/lib/clock/modes"
+import { taskOfPractice } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import {
   capEnd,
@@ -187,7 +187,7 @@ function stuckOf(world: World, since: Minute): ReadonlyArray<Card> {
 function unendedOf(world: World, since: Minute): ReadonlyArray<Card> {
   const out: Array<Card> = []
   for (const place of SENSED_PLACES) {
-    if (!isTask(place)) continue
+    if (!world.policy.modes.isTask(place)) continue
     const spans = world.happened.sensed[place]
     spans.forEach((s) => {
       if (s.unended !== true || s.from < since) return

@@ -15,8 +15,8 @@ import { Clock } from "lucide-react"
 import type { Window } from "@/lib/clock/dial"
 import { handOf } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
-import type { Mode, Task } from "@/lib/clock/modes"
-import { around, hueOf, isTask, ringOf } from "@/lib/clock/modes"
+import type { Mode, ModeTree, Task } from "@/lib/clock/modes"
+import { around } from "@/lib/clock/modes"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { elsewhere } from "@/lib/clock/sensors"
 import type { Minute } from "@/lib/clock/types"
@@ -53,6 +53,7 @@ const HUB =
   "bg-card absolute top-1/2 left-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm"
 
 export const RingFace = ({
+  modes,
   under,
   marked,
   placeNow,
@@ -60,6 +61,8 @@ export const RingFace = ({
   onHub,
   size = "full",
 }: {
+  /** The owner's tree, whose rings it turns. */
+  modes: ModeTree
   size?: Size
   under: Mode | null
   marked: Mode
@@ -70,7 +73,7 @@ export const RingFace = ({
   onHub: () => void
 }): JSX.Element => {
   const { box, ring: RING_R } = SIZE[size]
-  const ring = ringOf(under)
+  const ring = modes.ringOf(under)
   const at = Math.max(0, ring.indexOf(marked))
   const n = ring.length
   // A finger turns the ring (C2207): each nth of a turn moves the marked
@@ -136,23 +139,23 @@ export const RingFace = ({
               )}
               style={{ left: `${String(x)}%`, top: `${String(y)}%` }}
             >
-              <ModeGlyph mode={mode} className="size-7" />
+              <ModeGlyph mode={mode} modes={modes} className="size-7" />
             </button>
           )
         })}
       </div>
       <button
         type="button"
-        aria-label={W.hubIn(marked)}
+        aria-label={W.hubIn(marked, modes)}
         onClick={onHub}
         className={HUB}
       >
         {under === null ? (
           <Clock aria-hidden className="text-muted-foreground size-8" />
         ) : (
-          <ModeGlyph mode={under} className="size-9" />
+          <ModeGlyph mode={under} modes={modes} className="size-9" />
         )}
-        {!isTask(marked) && (
+        {!modes.isTask(marked) && (
           <span
             aria-hidden
             className="text-muted-foreground absolute bottom-2 text-xs"
@@ -204,14 +207,15 @@ const dialledAs = (k: Kept): Task | null =>
   k.held.src === "said" ? (k.held.checkIn.mode ?? null) : null
 
 /** What a kept stretch was, in words. */
-export function whatOf(k: Kept): string {
+export function whatOf(k: Kept, modes: ModeTree): string {
   if (k.held.src === "practice")
     return CLOCK_WORDS.practice(k.held.recorded.practice)
   const as = dialledAs(k)
-  return as === null ? CLOCK_WORDS.kind(k.held.checkIn.kind) : W.mode(as)
+  return as === null ? CLOCK_WORDS.kind(k.held.checkIn.kind) : W.mode(as, modes)
 }
 
 export const TimeFace = ({
+  modes,
   task,
   window: w,
   size = "full",
@@ -222,6 +226,8 @@ export const TimeFace = ({
   onTapAt,
   onHub,
 }: {
+  /** The owner's tree, which colours and draws what was kept. */
+  modes: ModeTree
   /** The task whose time it is; null for a check-in said before the dial, by its kind only. */
   task: Task | null
   window: Window
@@ -296,7 +302,9 @@ export const TimeFace = ({
                 strokeLinecap="butt"
                 className={cn(
                   "stroke-current opacity-75",
-                  as === null ? "text-muted-foreground" : HUE_TEXT[hueOf(as)]
+                  as === null
+                    ? "text-muted-foreground"
+                    : HUE_TEXT[modes.hueOf(as)]
                 )}
               />
             )
@@ -309,7 +317,9 @@ export const TimeFace = ({
               strokeLinecap="round"
               className={cn(
                 "stroke-current",
-                task === null ? "text-muted-foreground" : HUE_TEXT[hueOf(task)]
+                task === null
+                  ? "text-muted-foreground"
+                  : HUE_TEXT[modes.hueOf(task)]
               )}
             />
           )}
@@ -330,7 +340,7 @@ export const TimeFace = ({
         {task === null ? (
           <Clock aria-hidden className="text-muted-foreground size-8" />
         ) : (
-          <ModeGlyph mode={task} className="size-9" />
+          <ModeGlyph mode={task} modes={modes} className="size-9" />
         )}
       </button>
     </div>

@@ -11,7 +11,7 @@ import type { Cost, Owed } from "@/lib/clock/cost"
 import type { Context } from "@/lib/clock/day-kind"
 import type { Card } from "@/lib/clock/deck"
 import type { Effect } from "@/lib/clock/facts"
-import type { Mode } from "@/lib/clock/modes"
+import type { Mode, ModeTree } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
 import type { LayerSource, Role, Why } from "@/lib/clock/now-say"
 import type { Case, ClockPolicy } from "@/lib/clock/policy"
@@ -110,15 +110,19 @@ const saidAs = (kind: Kind, practice: PracticeId | undefined): string =>
   practice === undefined ? KINDS[kind] : PRACTICES[practice]
 
 /** A report as a preview names it: the task dialled, or what was said and its note. */
-const reportName = (c: CheckIn): string =>
+const reportName = (c: CheckIn, modes: ModeTree): string =>
   c.mode === undefined
     ? c.note === undefined || c.note === ""
       ? saidAs(c.kind, c.practice)
       : `${saidAs(c.kind, c.practice)} (${c.note})`
-    : CLOCK_WORDS.dial.mode(c.mode)
+    : CLOCK_WORDS.dial.mode(c.mode, modes)
 
 /** One thing a correction changes, as its preview says it before Save, its times as `timeOf` writes them. */
-function change(c: Change, timeOf: (m: Minute) => string): string {
+function change(
+  c: Change,
+  timeOf: (m: Minute) => string,
+  modes: ModeTree
+): string {
   switch (c.k) {
     case "empty": {
       return "The end has to be after the start."
@@ -130,13 +134,13 @@ function change(c: Change, timeOf: (m: Minute) => string): string {
       return `${PRACTICES[c.practice]} at ${timeOf(c.from)} stays as the app recorded it.`
     }
     case "replaces": {
-      return `This replaces ${reportName(c.was)} from ${timeOf(c.overlap.from)} to ${timeOf(c.overlap.until)}.`
+      return `This replaces ${reportName(c.was, modes)} from ${timeOf(c.overlap.from)} to ${timeOf(c.overlap.until)}.`
     }
     case "shows-again": {
-      return `${reportName(c.was)} shows again from ${timeOf(c.run.from)} to ${timeOf(c.run.until)}, as you said it.`
+      return `${reportName(c.was, modes)} shows again from ${timeOf(c.run.from)} to ${timeOf(c.run.until)}, as you said it.`
     }
     case "boundary": {
-      const name = reportName(c.was)
+      const name = reportName(c.was, modes)
       const at = timeOf(c.at)
       const where = c.meets ? ", where this starts" : ""
       switch (c.shows.k) {
@@ -327,41 +331,6 @@ function length(minutes: number): string {
   return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m)} min`
 }
 
-/** Each mode's name (#3845): what the legend says, and a glyph's label for a screen reader. */
-const MODE_NAMES: Readonly<Record<Mode, string>> = {
-  home: "Home",
-  "home/wake": "Getting up",
-  "home/wake/in-bed": "Awake in bed",
-  "home/wake/wash": "Washing up",
-  "home/wake/dress": "Getting dressed",
-  "home/eat": "Eating",
-  "home/study": "Studying",
-  "home/study/topik": "TOPIK",
-  "home/study/rust-rounds": "Rust Rounds",
-  "home/study/interview": "Interview prep",
-  "home/projects": "My projects",
-  "home/leisure": "Leisure",
-  "home/clean": "Cleaning",
-  "home/wind-down": "Winding down",
-  "home/sleep": "Sleep",
-  "home/sleep/prepare": "Getting ready for bed",
-  "home/sleep/prepare/teeth": "Brushing teeth",
-  "home/sleep/prepare/bathe": "Bathing",
-  "home/sleep/prepare/clothes": "Setting out clothes",
-  "home/sleep/prepare/bed": "Making the bed",
-  "home/sleep/asleep": "Asleep",
-  car: "Driving",
-  work: "Work",
-  "work/working": "Working",
-  "work/break": "A break",
-  out: "Out",
-  "out/appointment": "An appointment",
-  "out/errand": "An errand",
-  "out/leisure": "Out for fun",
-}
-
-const modeName = (mode: Mode): string => MODE_NAMES[mode]
-
 /** What the week's plan asks for, as a squeeze names it (C2202). */
 const OWED = { practice: "practice" } as const satisfies Readonly<
   Record<Owed, string>
@@ -430,9 +399,9 @@ export const CLOCK_WORDS = {
   now: {
     title: "What are you doing?",
     /** Something said, by name: its task, its practice, or its kind. */
-    what: (c: CheckIn): string =>
+    what: (c: CheckIn, modes: ModeTree): string =>
       c.mode !== undefined
-        ? modeName(c.mode)
+        ? modes.nameOf(c.mode)
         : c.practice !== undefined
           ? PRACTICES[c.practice]
           : KINDS[c.kind],
@@ -458,8 +427,8 @@ export const CLOCK_WORDS = {
       changed: "You changed",
     } as const satisfies Readonly<Record<LayerSource, string>>,
     /** A layer's name: a place by where it is ("In the car", never "Driving"), the rest by the tree's. */
-    layer: (mode: Mode, role: Role): string =>
-      role === "place" && mode === "car" ? "In the car" : modeName(mode),
+    layer: (mode: Mode, role: Role, modes: ModeTree): string =>
+      role === "place" && mode === "car" ? "In the car" : modes.nameOf(mode),
     tile: (role: string, what: string, source: string): string =>
       `${role}: ${what}, ${source}`,
     expected: "Expected duration",
@@ -488,10 +457,10 @@ export const CLOCK_WORDS = {
     quickAt: (what: string, at: string): string => `${what}, ${at}`,
     why: "Why this guess?",
     /** What a proposal came from. */
-    basis: (basis: Why): string => {
+    basis: (basis: Why, modes: ModeTree): string => {
       switch (basis.k) {
         case "changed": {
-          return `You changed Clock's guess, ${modeName(basis.was)}. ${CLOCK_WORDS.now.basis(basis.why)}`
+          return `You changed Clock's guess, ${modes.nameOf(basis.was)}. ${CLOCK_WORDS.now.basis(basis.why, modes)}`
         }
         case "plan": {
           return basis.source === "planned"
@@ -502,10 +471,10 @@ export const CLOCK_WORDS = {
           return `${basis.label} began at ${timeOfDay(basis.since)}, after what you last said.`
         }
         case "routine": {
-          return `It's the next step of ${modeName(basis.routine)}.`
+          return `It's the next step of ${modes.nameOf(basis.routine)}.`
         }
         case "after": {
-          return `It comes after ${modeName(basis.task)} in Clock's usual order.`
+          return `It comes after ${modes.nameOf(basis.task)} in Clock's usual order.`
         }
         case "place": {
           return `Your phone is ${SENSED_WHERE[basis.place]}. Only the place is sensed; the rest is a guess.`
@@ -679,8 +648,9 @@ export const CLOCK_WORDS = {
   },
   /** The gap deck's faces (#3845, C2183): a ring of modes and a time face. */
   dial: {
-    mode: modeName,
-    hubIn: (mode: Mode): string => `Into ${modeName(mode)}`,
+    mode: (mode: Mode, modes: ModeTree): string => modes.nameOf(mode),
+    hubIn: (mode: Mode, modes: ModeTree): string =>
+      `Into ${modes.nameOf(mode)}`,
     hubUp: "Back up",
     ring: "Turn to choose",
     face: "Turn back to when it started",
@@ -821,18 +791,22 @@ export const CLOCK_WORDS = {
       "When a task runs clearly longer or shorter on one kind of day, Clock asks whether to make that day its own case. You name the number.",
     noCases: "No kind of day runs differently yet.",
     /** A case the owner made, as a line. */
-    case: (c: Case): string =>
-      `${modeName(c.task)} ${CONTEXT_NAMES[c.context]}: ${
+    case: (c: Case, modes: ModeTree): string =>
+      `${modes.nameOf(c.task)} ${CONTEXT_NAMES[c.context]}: ${
         c.as === "target" ? "target" : "usually"
       } ${length(c.minutes)}`,
     /** A split Clock proposes, with the number the owner is naming. */
-    split: (p: SplitProposal, minutes: number): string =>
-      `${modeName(p.task)} runs about ${length(p.usual)} ${CONTEXT_NAMES[p.context]} (${String(p.seen)} of the last ${String(p.ofDays)}), and about ${length(p.otherwise)} on other days. Make that its own case, with ${p.as === "target" ? "a target" : "a usual length"} of ${length(minutes)}?`,
+    split: (p: SplitProposal, minutes: number, modes: ModeTree): string =>
+      `${modes.nameOf(p.task)} runs about ${length(p.usual)} ${CONTEXT_NAMES[p.context]} (${String(p.seen)} of the last ${String(p.ofDays)}), and about ${length(p.otherwise)} on other days. Make that its own case, with ${p.as === "target" ? "a target" : "a usual length"} of ${length(minutes)}?`,
     less: "5 minutes less",
     more: "5 minutes more",
     makeCase: "Make it its own case",
-    splitAccepted: (p: SplitProposal, minutes: number): string =>
-      `${modeName(p.task)} ${CONTEXT_NAMES[p.context]}: ${
+    splitAccepted: (
+      p: SplitProposal,
+      minutes: number,
+      modes: ModeTree
+    ): string =>
+      `${modes.nameOf(p.task)} ${CONTEXT_NAMES[p.context]}: ${
         p.as === "target" ? "a target of" : "usually"
       } ${length(minutes)}. Other days stay as they are.`,
     /** Steps often left undone (C2205). */
@@ -841,21 +815,26 @@ export const CLOCK_WORDS = {
       "When a routine's step is often left undone, Clock asks whether to point it out on the dial each time the routine starts.",
     noReminders: "No step is often left undone.",
     /** A step pointed out, as a line. */
-    reminder: (task: Mode): string =>
-      `${modeName(task)}: pointed out on the dial`,
-    remind: (p: RemindProposal): string =>
-      `${modeName(p.task)} was left undone on ${String(p.missed)} of the last ${String(p.ofRuns)} times you started ${modeName(parentOrSelf(p.task)).toLowerCase()}. Point it out on the dial each time?`,
+    reminder: (task: Mode, modes: ModeTree): string =>
+      `${modes.nameOf(task)}: pointed out on the dial`,
+    remind: (p: RemindProposal, modes: ModeTree): string =>
+      `${modes.nameOf(p.task)} was left undone on ${String(p.missed)} of the last ${String(p.ofRuns)} times you started ${modes.nameOf(parentOrSelf(p.task)).toLowerCase()}. Point it out on the dial each time?`,
     pointOut: "Point it out",
     stop: "Stop",
-    stopPointing: (task: Mode): string => `Stop pointing out ${modeName(task)}`,
-    remindStopped: (task: Mode): string =>
-      `Clock won't point out ${modeName(task)} any more.`,
-    remindAccepted: (p: RemindProposal): string =>
-      `Clock will point out ${modeName(p.task)} each time you start ${modeName(parentOrSelf(p.task)).toLowerCase()}.`,
-    remindDeclined: (p: RemindProposal, weeks: number): string =>
-      `The routine stays as it is. Clock won't ask about ${modeName(p.task)} again for ${String(weeks)} weeks.`,
-    splitDeclined: (p: SplitProposal, weeks: number): string =>
-      `${modeName(p.task)} stays the same every day. Clock won't ask about it ${CONTEXT_NAMES[p.context]} again for ${String(weeks)} weeks.`,
+    stopPointing: (task: Mode, modes: ModeTree): string =>
+      `Stop pointing out ${modes.nameOf(task)}`,
+    remindStopped: (task: Mode, modes: ModeTree): string =>
+      `Clock won't point out ${modes.nameOf(task)} any more.`,
+    remindAccepted: (p: RemindProposal, modes: ModeTree): string =>
+      `Clock will point out ${modes.nameOf(p.task)} each time you start ${modes.nameOf(parentOrSelf(p.task)).toLowerCase()}.`,
+    remindDeclined: (
+      p: RemindProposal,
+      weeks: number,
+      modes: ModeTree
+    ): string =>
+      `The routine stays as it is. Clock won't ask about ${modes.nameOf(p.task)} again for ${String(weeks)} weeks.`,
+    splitDeclined: (p: SplitProposal, weeks: number, modes: ModeTree): string =>
+      `${modes.nameOf(p.task)} stays the same every day. Clock won't ask about it ${CONTEXT_NAMES[p.context]} again for ${String(weeks)} weeks.`,
   },
   /** A day's shift, from Facts (CLK5, CLK12). */
   shiftSheet: {
@@ -920,10 +899,15 @@ export const CLOCK_WORDS = {
     saved: (what: string, from: string, until: string): string =>
       `Saved: ${what} ${from}–${until}`,
     /** Keep the report before at its old end, leaving the minutes between unsaid (C2322). */
-    keepEnd: (was: CheckIn, at: string): string =>
-      `Keep ${reportName(was)} ending at ${at}`,
-    keptEnd: (was: CheckIn, end: string, start: string): string =>
-      `${reportName(was)} keeps its end at ${end}. Nothing is said from ${end} to ${start}.`,
+    keepEnd: (was: CheckIn, at: string, modes: ModeTree): string =>
+      `Keep ${reportName(was, modes)} ending at ${at}`,
+    keptEnd: (
+      was: CheckIn,
+      end: string,
+      start: string,
+      modes: ModeTree
+    ): string =>
+      `${reportName(was, modes)} keeps its end at ${end}. Nothing is said from ${end} to ${start}.`,
     /** The edit kept, the earlier end refused (C2322). */
     endNotKept: (why: string): string =>
       `Saved the change, but the earlier end wasn't kept: ${why}`,

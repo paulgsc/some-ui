@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Mode } from "@/lib/clock/modes"
-import { ringOf } from "@/lib/clock/modes"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { RingFace } from "@/components/clock/dial-face"
 
@@ -40,12 +40,13 @@ const point = (
 })
 
 describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2207)", () => {
-  const places = ringOf(null)
+  const places = SEED_TREE.ringOf(null)
 
   const mount = (): ReturnType<typeof vi.fn> => {
     const onTurn = vi.fn()
     render(
       <RingFace
+        modes={SEED_TREE}
         under={null}
         marked="home"
         placeNow={null}
@@ -73,7 +74,9 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
     // In the car: a place of the ring other than home.
     const second: Mode = "car"
     fireEvent.click(
-      screen.getByRole("button", { name: CLOCK_WORDS.dial.mode(second) })
+      screen.getByRole("button", {
+        name: CLOCK_WORDS.dial.mode(second, SEED_TREE),
+      })
     )
     expect(onTurn).not.toHaveBeenCalledWith(second)
   })
@@ -97,7 +100,9 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
     // In the car: a place of the ring other than home.
     const second: Mode = "car"
     fireEvent.click(
-      screen.getByRole("button", { name: CLOCK_WORDS.dial.mode(second) })
+      screen.getByRole("button", {
+        name: CLOCK_WORDS.dial.mode(second, SEED_TREE),
+      })
     )
     expect(onTurn).toHaveBeenCalledWith(second)
   })

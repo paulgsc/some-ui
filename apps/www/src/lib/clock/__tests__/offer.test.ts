@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
-import { KIND_OF } from "@/lib/clock/modes"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { nowOf } from "@/lib/clock/now-say"
 import type { World } from "@/lib/clock/observed"
 import type { NoOffer, OfferRead } from "@/lib/clock/offer"
@@ -42,7 +42,7 @@ const dial = (
 ): CheckIn =>
   said({
     from,
-    kind: KIND_OF[mode],
+    kind: SEED_TREE.kindOf(mode),
     via: "dial",
     mode,
     ...(until === undefined ? {} : { until }),

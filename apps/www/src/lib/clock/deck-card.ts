@@ -17,8 +17,8 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Card, DeckAnswer } from "@/lib/clock/deck"
-import type { Mode } from "@/lib/clock/modes"
-import { isTask, parentOf, ringOf } from "@/lib/clock/modes"
+import type { Mode, ModeTree } from "@/lib/clock/modes"
+import { parentOf } from "@/lib/clock/modes"
 import type { Minute } from "@/lib/clock/types"
 import { STEP } from "@/lib/clock/types"
 
@@ -83,12 +83,14 @@ const handIn = (card: Card, m: Minute): Minute =>
 export function cardStep(
   card: Card,
   state: CardState,
-  event: CardEvent
+  event: CardEvent,
+  modes: ModeTree
 ): { readonly state: CardState; readonly answer: DeckAnswer | null } {
   const stay = { state, answer: null }
   switch (event.type) {
     case "turn": {
-      return state.at === "ring" && ringOf(state.under).includes(event.mode)
+      return state.at === "ring" &&
+        modes.ringOf(state.under).includes(event.mode)
         ? { state: { ...state, marked: event.mode }, answer: null }
         : stay
     }
@@ -133,7 +135,7 @@ export function cardStep(
           answer: null,
         }
       }
-      if (isTask(state.marked))
+      if (modes.isTask(state.marked))
         return {
           state,
           answer: {
@@ -143,7 +145,7 @@ export function cardStep(
             until: card.until,
           },
         }
-      const first = ringOf(state.marked).at(0)
+      const first = modes.ringOf(state.marked).at(0)
       return first === undefined
         ? stay
         : {

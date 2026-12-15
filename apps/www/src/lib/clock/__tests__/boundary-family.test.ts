@@ -29,6 +29,7 @@ import {
 import type { Stamp } from "@/lib/clock/day"
 import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import { SEED_TREE } from "@/lib/clock/modes"
 import type { Task } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import { observed } from "@/lib/clock/observed"
@@ -638,7 +639,7 @@ describe("RDB1 at the edge of the edit's own reading (#3946's second review)", (
       { k: "boundary", at: at(4, 7, 30), shows: { k: "cut", runsOn: false } },
     ])
     const said = changes.map((c) =>
-      CLOCK_WORDS.correct.change(c, (m) => String(m))
+      CLOCK_WORDS.correct.change(c, (m) => String(m), SEED_TREE)
     )
     expect(said[0]).toMatch(
       /^Today now shows .+ only to \d+, its expected end\. No new entry\.$/
@@ -1063,7 +1064,9 @@ describe("RDB1 when an edit changes the kind of a day a case reads", () => {
       sleep
     )
     expect(
-      lifted.map((c) => CLOCK_WORDS.correct.change(c, (m) => String(m)))
+      lifted.map((c) =>
+        CLOCK_WORDS.correct.change(c, (m) => String(m), SEED_TREE)
+      )
     ).toContain(
       `Today now shows TOPIK to ${String(at(14, 12, 30))}, no longer only to ${String(at(14, 10, 30))}. No new entry.`
     )

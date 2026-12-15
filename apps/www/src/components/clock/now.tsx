@@ -62,7 +62,7 @@ import {
 import { deckDue, settledOnOpen } from "@/lib/clock/deck-timing"
 import type { Known } from "@/lib/clock/fold"
 import { keepStart, keepStartEdit, keepStepMarks } from "@/lib/clock/keeping"
-import type { Mode, Task } from "@/lib/clock/modes"
+import type { Mode, ModeTree, Task } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
 import type { NowFace } from "@/lib/clock/now-face"
 import type { Intent, Proposal, Reported } from "@/lib/clock/now-say"
@@ -102,7 +102,6 @@ import { useClockKnown } from "./use-known"
 import { useSensings } from "./use-sensings"
 
 const W = CLOCK_WORDS.now
-const name = CLOCK_WORDS.dial.mode
 
 /** The quick starts under Save start time, in minutes back. */
 const QUICK = [0, 5] as const
@@ -186,15 +185,17 @@ const Caption = ({
 
 /** Last reported (#3938): what was last said and since when, its end never invented. */
 const LastReported = ({
+  modes,
   reported,
   face,
   onEdit,
 }: {
+  modes: ModeTree
   reported: Reported
   face: NowFace
   onEdit: () => void
 }): JSX.Element => {
-  const what = W.what(reported.checkIn)
+  const what = W.what(reported.checkIn, modes)
   return (
     <section
       aria-label={W.lastReported}
@@ -258,6 +259,8 @@ export const NowView = ({
   const today = dayOf(now)
   const view = dayView(today, known, now, policy)
   const { world } = view
+  const { modes } = policy
+  const name = (mode: Mode): string => CLOCK_WORDS.dial.mode(mode, modes)
   const factAt = liveFacts(world)
   const read = nowOf(view, placeNow)
   const { face, reported, proposal: clocks, holding: live } = read
@@ -310,7 +313,8 @@ export const NowView = ({
   const sayStart = (task: Task, at: Minute): string | null => {
     const intent: Intent = { k: "say", task }
     const check = checkStart(intent, at, world, reported, factAt)
-    if (check.k !== "ok") return previewOf(check, intent, name(task), null, now)
+    if (check.k !== "ok")
+      return previewOf(check, intent, name(task), null, now, modes)
     const started = keepStart(task, at, leavingOf(face, at))
     if (started.kept !== "kept") return CLOCK_WORDS.notKept(started.kept)
     const line = W.saved(name(task), timeOf(at))
@@ -349,7 +353,7 @@ export const NowView = ({
   }
 
   const editStart = (r: Reported): void =>
-    openStart({ k: "edit", checkIn: r.checkIn }, W.what(r.checkIn))
+    openStart({ k: "edit", checkIn: r.checkIn }, W.what(r.checkIn, modes))
 
   const saveStart = (at: Minute, keepEnd: boolean): string | null => {
     if (starting === null) return null
@@ -357,7 +361,14 @@ export const NowView = ({
     if (intent.k === "say") return sayStart(intent.task, at)
     const check = checkStart(intent, at, world, reported, factAt)
     if (check.k !== "ok")
-      return previewOf(check, intent, starting.what, intent.checkIn.from, now)
+      return previewOf(
+        check,
+        intent,
+        starting.what,
+        intent.checkIn.from,
+        now,
+        modes
+      )
     const kept = keepStartEdit(
       intent.checkIn,
       at,
@@ -385,7 +396,7 @@ export const NowView = ({
 
   const next = face.next
   const themed = sessionThemeProps(night)
-  const layers = layersOfProposal(proposal)
+  const layers = layersOfProposal(proposal, modes)
   const expected = expectedOf(proposal.task, world)
   return (
     <>
@@ -429,7 +440,8 @@ export const NowView = ({
                 <p className="text-lg font-semibold">{live.label}</p>
               ) : (
                 <Tiles
-                  layers={saidLayers(live.task)}
+                  modes={modes}
+                  layers={saidLayers(live.task, modes)}
                   held={CLOCK_WORDS.source(live.source)}
                   onLayer={() => undefined}
                 />
@@ -459,7 +471,7 @@ export const NowView = ({
               </span>
             </div>
             {face.routine !== null && (
-              <Steps run={face.routine} onAnswer={answerStep} />
+              <Steps modes={modes} run={face.routine} onAnswer={answerStep} />
             )}
             <div className="flex gap-2">
               <Button
@@ -517,6 +529,7 @@ export const NowView = ({
             <div className="flex flex-col gap-3 rounded-3xl border p-3">
               <Caption title={W.suggestion} now={now} />
               <Tiles
+                modes={modes}
                 layers={layers}
                 held={null}
                 onLayer={(i) => {
@@ -569,7 +582,7 @@ export const NowView = ({
                 {W.why}
               </summary>
               <p className="text-muted-foreground mt-2">
-                {W.basis(proposal.basis)}
+                {W.basis(proposal.basis, modes)}
                 {placeNow !== null && proposal.basis.k !== "place"
                   ? ` ${W.sensedNow(placeNow)}`
                   : ""}{" "}
@@ -578,6 +591,7 @@ export const NowView = ({
             </details>
             {reported !== null && (
               <LastReported
+                modes={modes}
                 reported={reported}
                 face={face}
                 onEdit={() => editStart(reported)}
@@ -586,6 +600,7 @@ export const NowView = ({
           </section>
         )}
         <PracticeOffer
+          modes={modes}
           read={offer}
           now={now}
           onOpen={onPractice}
@@ -593,6 +608,7 @@ export const NowView = ({
         />
       </div>
       <LayerSheet
+        modes={modes}
         night={night}
         task={proposal.task}
         layer={layer === null ? null : (layers[layer] ?? null)}
@@ -602,7 +618,7 @@ export const NowView = ({
           if (layer !== null)
             setDraft({
               of: clocks.task,
-              p: changeLayer(proposal, layer, mode),
+              p: changeLayer(proposal, layer, mode, modes),
             })
           setLayer(null)
         }}
@@ -627,12 +643,13 @@ export const NowView = ({
       {switching !== null && (
         <SwitchSheet
           key={switching}
+          modes={modes}
           night={night}
           open
           current={
             reported === null
               ? (face.live?.label ?? "")
-              : W.what(reported.checkIn)
+              : W.what(reported.checkIn, modes)
           }
           currentTask={face.live?.task ?? null}
           place={

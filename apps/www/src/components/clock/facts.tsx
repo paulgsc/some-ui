@@ -42,8 +42,7 @@ import {
   keepRestore,
   keepShift,
 } from "@/lib/clock/keeping"
-import type { Task } from "@/lib/clock/modes"
-import { TASKS } from "@/lib/clock/modes"
+import type { ModeTree, Task } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { TuneProposal } from "@/lib/clock/propose"
 import { learned } from "@/lib/clock/propose"
@@ -384,10 +383,12 @@ const Asked = ({
  * with the usual on those days, moved five minutes at a time.
  */
 const SplitAsked = ({
+  modes,
   proposal,
   initialMinutes,
   onAnswer,
 }: {
+  modes: ModeTree
   proposal: SplitProposal
   initialMinutes: number
   onAnswer: (minutes: number, decision: PlanAnswer["decision"]) => void
@@ -397,7 +398,7 @@ const SplitAsked = ({
     setMinutes(Math.min(DAY, Math.max(STEP, minutes + step)))
   return (
     <div className="bg-muted space-y-2 rounded-xl p-3">
-      <p className="text-sm">{W.facts.split(proposal, minutes)}</p>
+      <p className="text-sm">{W.facts.split(proposal, minutes, modes)}</p>
       <div className="flex items-center gap-2">
         <Button
           variant="outline"
@@ -442,14 +443,16 @@ const SplitAsked = ({
 
 /** A step Clock proposes to point out (C2205), with Point it out and Not now. */
 const RemindAsked = ({
+  modes,
   proposal,
   onAnswer,
 }: {
+  modes: ModeTree
   proposal: RemindProposal
   onAnswer: (decision: PlanAnswer["decision"]) => void
 }): JSX.Element => (
   <div className="bg-muted space-y-2 rounded-xl p-3">
-    <p className="text-sm">{W.facts.remind(proposal)}</p>
+    <p className="text-sm">{W.facts.remind(proposal, modes)}</p>
     <div className="flex gap-2">
       <Button
         className="h-11 min-w-0 flex-1"
@@ -491,7 +494,7 @@ export const ClockFacts = (): JSX.Element => {
       policy,
       now,
     }
-    return TASKS.flatMap((task) => {
+    return policy.modes.tasks.flatMap((task) => {
       const split = splitOf(task, world, known.answers)
       return split === null ? [] : [split]
     })
@@ -504,7 +507,7 @@ export const ClockFacts = (): JSX.Element => {
       policy,
       now,
     }
-    return TASKS.flatMap((task) => {
+    return policy.modes.tasks.flatMap((task) => {
       const remind = remindOf(task, world, known.answers)
       return remind === null ? [] : [remind]
     })
@@ -518,7 +521,10 @@ export const ClockFacts = (): JSX.Element => {
       now,
     }) ?? { of: "remind" as const, task, missed: 0, ofRuns: 0 }
     setSaid(
-      sayKept(keepAnswerTo(counted, "declined"), W.facts.remindStopped(task))
+      sayKept(
+        keepAnswerTo(counted, "declined"),
+        W.facts.remindStopped(task, policy.modes)
+      )
     )
   }
   const answerRemind = (
@@ -529,8 +535,8 @@ export const ClockFacts = (): JSX.Element => {
       sayKept(
         keepAnswerTo(p, decision),
         decision === "accepted"
-          ? W.facts.remindAccepted(p)
-          : W.facts.remindDeclined(p, policy.usual.days / 7)
+          ? W.facts.remindAccepted(p, policy.modes)
+          : W.facts.remindDeclined(p, policy.usual.days / 7, policy.modes)
       )
     )
   const answerSplit = (
@@ -542,8 +548,8 @@ export const ClockFacts = (): JSX.Element => {
       sayKept(
         keepAnswerTo({ ...p, minutes }, decision),
         decision === "accepted"
-          ? W.facts.splitAccepted(p, minutes)
-          : W.facts.splitDeclined(p, policy.usual.days / 7)
+          ? W.facts.splitAccepted(p, minutes, policy.modes)
+          : W.facts.splitDeclined(p, policy.usual.days / 7, policy.modes)
       )
     )
   const [open, setOpen] = useState<Open>(null)
@@ -730,13 +736,16 @@ export const ClockFacts = (): JSX.Element => {
         {policy.cases.length > 0 && (
           <ul className="space-y-1 text-sm">
             {policy.cases.map((c) => (
-              <li key={`${c.task} ${c.context} ${c.as}`}>{W.facts.case(c)}</li>
+              <li key={`${c.task} ${c.context} ${c.as}`}>
+                {W.facts.case(c, policy.modes)}
+              </li>
             ))}
           </ul>
         )}
         {splits.map((p) => (
           <SplitAsked
             key={`${p.task} ${p.context}`}
+            modes={policy.modes}
             proposal={p}
             initialMinutes={p.minutes}
             onAnswer={(minutes, decision) => answerSplit(p, minutes, decision)}
@@ -754,12 +763,14 @@ export const ClockFacts = (): JSX.Element => {
           <ul className="space-y-1 text-sm">
             {policy.reminders.map((task) => (
               <li key={task} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1">{W.facts.reminder(task)}</span>
+                <span className="min-w-0 flex-1">
+                  {W.facts.reminder(task, policy.modes)}
+                </span>
                 <Button
                   variant="outline"
                   size="sm"
                   className="h-11 shrink-0"
-                  aria-label={W.facts.stopPointing(task)}
+                  aria-label={W.facts.stopPointing(task, policy.modes)}
                   onClick={() => stopRemind(task)}
                 >
                   {W.facts.stop}
@@ -771,6 +782,7 @@ export const ClockFacts = (): JSX.Element => {
         {reminds.map((p) => (
           <RemindAsked
             key={p.task}
+            modes={policy.modes}
             proposal={p}
             onAnswer={(decision) => answerRemind(p, decision)}
           />

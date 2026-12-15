@@ -15,7 +15,8 @@ import { assertNever } from "@some-ui/core-utils"
 
 import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
-import { KIND_OF, practiceOf, taskOfPath } from "@/lib/clock/modes"
+import type { ModeTree } from "@/lib/clock/modes"
+import { practiceOf, SEED_TREE } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
 import type { SensedStretch, Sensor } from "@/lib/clock/sensors"
@@ -36,9 +37,9 @@ import type {
 } from "@/lib/clock/types"
 
 /** An answer as kept, read against this phone's tree and contexts; null when it names one this phone doesn't know. */
-function answerOf(r: Of<"answer">): PlanAnswer | null {
+function answerOf(r: Of<"answer">, modes: ModeTree): PlanAnswer | null {
   const b = r.body
-  const task = taskOfPath(b.path)
+  const task = modes.taskOfPath(b.path)
   if (task === null) return null
   const common = {
     decision: b.decision,
@@ -105,19 +106,19 @@ export type Known = {
 /**
  * A task dialled, as the check-in `observed` reads (#3845): open or closed as
  * it was kept, its `kind` the task's. A path the tree has since grown under
- * reads as the step it meant (`taskOfPath`); one it no longer has at all
+ * reads as the step it meant (`ModeTree.taskOfPath`); one it no longer has at all
  * reads as `other`, so no kept record goes unread.
  */
-function dialled(r: Of<"mode">): ReadonlyArray<CheckIn> {
+function dialled(r: Of<"mode">, modes: ModeTree): ReadonlyArray<CheckIn> {
   const b = r.body
   if (b.via !== "dial") return []
-  const task = taskOfPath(b.path)
+  const task = modes.taskOfPath(b.path)
   const practice = task === null ? null : practiceOf(task)
   return [
     {
       from: b.from,
       ...(b.until === undefined ? {} : { until: b.until }),
-      kind: task === null ? "other" : KIND_OF[task],
+      kind: task === null ? "other" : modes.kindOf(task),
       ...(practice === null ? {} : { practice }),
       via: "dial",
       recordedAt: b.recordedAt,
@@ -280,6 +281,9 @@ export function fold(
   /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
   heardSignals: ReadonlyArray<ClockRecord> = []
 ): Known {
+  // The tree the records are read by: the seed, until the owner saves one
+  // of their own (#3965).
+  const modes = SEED_TREE
   const own = new Set(records.map((r) => r.id))
   const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
   const alarms = alarmReadings(signals)
@@ -362,7 +366,7 @@ export function fold(
         .sort((a, b) => a.from - b.from),
       checkIns: [
         ...said.filter(ofKind("check-in")).map((r) => r.body),
-        ...said.filter(ofKind("mode")).flatMap(dialled),
+        ...said.filter(ofKind("mode")).flatMap((r) => dialled(r, modes)),
       ].map(marked),
       skips: [...skips.values()]
         .filter((r) => r.body.undone !== true)
@@ -371,7 +375,7 @@ export function fold(
         .filter(ofKind("dropped"))
         .map(({ body: { from, until } }) => ({ from, until })),
       marks: records.filter(ofKind("step")).flatMap(({ body }) => {
-        const task = taskOfPath(body.path)
+        const task = modes.taskOfPath(body.path)
         return task === null
           ? []
           : [
@@ -402,7 +406,7 @@ export function fold(
     answers: records
       .filter(ofKind("answer"))
       .flatMap((r) => {
-        const a = answerOf(r)
+        const a = answerOf(r, modes)
         return a === null ? [] : [a]
       })
       .sort((a, b) => a.recordedAt - b.recordedAt || a.seq - b.seq),

@@ -373,9 +373,10 @@ const AnswerBody = ({
                 ? W.correct.keptEnd(
                     c.was,
                     timeOf(keptEnd.until),
-                    timeOf(outcome.k === "said" ? outcome.save.from : c.at)
+                    timeOf(outcome.k === "said" ? outcome.save.from : c.at),
+                    world.policy.modes
                   )
-                : W.correct.change(c, timeOf)
+                : W.correct.change(c, timeOf, world.policy.modes)
             return <li key={line}>{line}</li>
           })}
         </ul>
@@ -383,7 +384,11 @@ const AnswerBody = ({
       {!outsideGap && keptEnd !== null && later !== null && (
         <div className="flex flex-wrap gap-2">
           <Chip picked={keepEnd} onTap={() => setKeepEnd(!keepEnd)}>
-            {W.correct.keepEnd(later.was, timeOf(keptEnd.until))}
+            {W.correct.keepEnd(
+              later.was,
+              timeOf(keptEnd.until),
+              world.policy.modes
+            )}
           </Chip>
         </div>
       )}
