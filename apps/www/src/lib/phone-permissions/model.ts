@@ -10,6 +10,9 @@
  *   question, it opens Android's screen for it; where Android may not ask again, it offers that
  *   screen, since no app can tell a no for good from a dismissed question.
  *   One at a time: a second tap while one is under way does nothing.
+ * - While a tap waits on Android (`busy`), the page says what it waits on and
+ *   offers to let go (`let-go`), which abandons the wait and reads again
+ *   (CBT1, #3959): every wait ends in words or in the person's own way out.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -70,6 +73,12 @@ export type Note =
   /** Asking, or opening the screen, didn't work. */
   | { readonly kind: "failed"; readonly id: SwitchableId }
 
+/** What a tap waits on Android for: its question, or opening its screen. */
+export type Busy = {
+  readonly id: SwitchableId
+  readonly on: "ask" | "open"
+}
+
 export type PermissionsState = {
   /** `unavailable`: this build of the app can't read them (no plugin). */
   readonly phase: "reading" | "ready" | "unavailable"
@@ -77,8 +86,8 @@ export type PermissionsState = {
   /** The phone these readings are from; null until the first read. */
   readonly phone: string | null
   readonly readings: Readonly<Partial<Record<SwitchableId, Reading>>>
-  /** The row being turned on, if any. */
-  readonly busy: SwitchableId | null
+  /** The row being turned on, and what it waits on, if any. */
+  readonly busy: Busy | null
   readonly note: Note | null
 }
 
@@ -104,6 +113,8 @@ export type PermissionsEvent =
   | { readonly type: "opened"; readonly id: SwitchableId }
   | { readonly type: "turn-on-failed"; readonly id: SwitchableId }
   | { readonly type: "dismiss" }
+  /** "Not now" while a tap waits on Android. */
+  | { readonly type: "let-go" }
 
 export type PermissionsEffect =
   | { readonly kind: "read"; readonly generation: number }
@@ -113,6 +124,8 @@ export type PermissionsEffect =
       readonly id: SwitchableId
       readonly screen: PhoneScreen
     }
+  /** Lets go of the wait under way: its answer, if one comes, is never read. */
+  | { readonly kind: "abandon" }
 
 export type Stepped = {
   readonly state: PermissionsState
@@ -169,6 +182,10 @@ function askEffect(id: Exclude<SwitchableId, SpecialId>): PermissionsEffect {
 }
 
 const same = (state: PermissionsState): Stepped => ({ state, effects: [] })
+
+/** Whether `id` is the row waiting on Android. */
+const waiting = (state: PermissionsState, id: SwitchableId): boolean =>
+  state.busy?.id === id
 
 function startRead(state: PermissionsState): Stepped {
   const generation = state.generation + 1
@@ -232,15 +249,15 @@ export function step(
       if (isSpecial(event.id))
         return same({ ...state, note: { kind: "disclose", id: event.id } })
       return {
-        state: { ...state, busy: event.id, note: null },
+        state: { ...state, busy: { id: event.id, on: "ask" }, note: null },
         effects: [askEffect(event.id)],
       }
     }
     case "asked": {
-      if (state.busy !== event.id) return same(state)
+      if (!waiting(state, event.id)) return same(state)
       if (event.answer === "settings-only") {
         return {
-          state,
+          state: { ...state, busy: { id: event.id, on: "open" } },
           effects: [
             { kind: "open", id: event.id, screen: rowOf(event.id).screen },
           ],
@@ -266,14 +283,14 @@ export function step(
         return same(state)
       }
       return {
-        state: { ...state, busy: event.id, note: null },
+        state: { ...state, busy: { id: event.id, on: "open" }, note: null },
         effects: [
           { kind: "open", id: event.id, screen: rowOf(event.id).screen },
         ],
       }
     }
     case "opened": {
-      if (state.busy !== event.id) return same(state)
+      if (!waiting(state, event.id)) return same(state)
       return same({
         ...state,
         busy: null,
@@ -281,7 +298,7 @@ export function step(
       })
     }
     case "turn-on-failed": {
-      if (state.busy !== event.id) return same(state)
+      if (!waiting(state, event.id)) return same(state)
       // The person may have answered after all: read what is on now.
       return startRead({
         ...state,
@@ -291,6 +308,12 @@ export function step(
     }
     case "dismiss": {
       return same({ ...state, note: null })
+    }
+    case "let-go": {
+      if (state.busy === null) return same(state)
+      // The person may have answered Android meanwhile: read what is on now.
+      const read = startRead({ ...state, busy: null, note: null })
+      return { ...read, effects: [{ kind: "abandon" }, ...read.effects] }
     }
     default: {
       return assertNever(event)

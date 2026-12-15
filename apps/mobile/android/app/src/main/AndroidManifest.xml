@@ -60,6 +60,13 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Notifications (Android 13+): study reminders and Jobs notices, and
+         www lib/phone-permissions' "notifications" row. The notification
+         plugins declare it too; declared here so PermissionsPlugin's ask
+         never depends on a dependency's manifest (Capacitor drops the
+         answer to an ask for an undeclared permission, #3970). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Usage access (C2256, www lib/phone-permissions' "usage" row, and
          Clock's phone use): which apps were in front on this phone and for
          how long, never what was done in them. A special access Android

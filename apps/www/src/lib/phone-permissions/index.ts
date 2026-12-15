@@ -62,7 +62,7 @@ async function onNative<T>(
 const lazyNative: PermissionsPort = {
   read: (keys) => onNative((port) => port.read(keys)),
   ask: (ask, signal) => onNative((port) => port.ask(ask, signal)),
-  open: (screen) => onNative((port) => port.open(screen)),
+  open: (screen, signal) => onNative((port) => port.open(screen, signal)),
 }
 
 /**

@@ -1,0 +1,19 @@
+{
+  "id": "C2403",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/PermissionsPlugin.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/AskWatch.java",
+    "some-ui:apps/www/src/lib/phone-permissions/native.ts"
+  ],
+  "chose": "The app asks Android one permission question at a time, counting answers: while an earlier question's answer has not reached the app (its ask was given up on or let go of), a new ask is not launched and is rejected at once as STILL_ASKING, told in the failure log as Android not having finished with an earlier question. Android's answer names no ask, so this keeps a late answer from settling a newer ask for another permission. If an answer never arrives at all, every later ask says so until the app is closed and opened again.",
+  "options": [
+    "Hand each answer to whichever ask waits now; rejected (Codex on #3970): a late answer for the microphone could settle an ask for Nearby devices",
+    "Track launches in order and drop an answer whose launch was given up; rejected: one answer lost for good would put every later answer one behind for the rest of the session",
+    "Launch no new question while an answer is due, and say so at once (chosen)"
+  ],
+  "gray": "Android gives the app no way to match an answer to a question, so the app either risks matching wrongly or refuses to ask while one is out; the owner meets the second as a tap that says Android hasn't finished, and no check settles which is better.",
+  "undo": "Drop the mayLaunch check in PermissionsPlugin.ask, and answers again go to whichever ask waits.",
+  "refs": ["#3959", "#3970"]
+}
