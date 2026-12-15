@@ -18,10 +18,12 @@
  * - **One check per intent** (`checkStart`): a start said now (a guess
  *   confirmed, or a switch) begins after the report under way and ends it
  *   there, in Today's terms (`reviewEvidence`); an edit replaces the entry it
- *   edits (CLE1) and names the report before it when they meet; neither
+ *   edits (CLE1), matched by its line as the correction sheet matches one
+ *   (`sameLine`), and names the report before it when they meet; neither
  *   writes over another entry, said or recorded.
  */
 import { taskOfCell } from "@/lib/clock/blocks"
+import { sameLine } from "@/lib/clock/correct"
 import { earliest } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import { keptSince } from "@/lib/clock/dial-kept"
@@ -40,7 +42,14 @@ import {
 } from "@/lib/clock/modes"
 import type { NowFace } from "@/lib/clock/now-face"
 import type { Observed, World } from "@/lib/clock/observed"
-import { liveFacts, liveNow, observed } from "@/lib/clock/observed"
+import {
+  capEnd,
+  checkInEnd,
+  liveFacts,
+  liveNow,
+  observed,
+  vouchedUntil,
+} from "@/lib/clock/observed"
 import { expectedEndOf, expectedMinutes } from "@/lib/clock/reporting"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { elsewhere } from "@/lib/clock/sensors"
@@ -242,16 +251,25 @@ export function reportedOf(
   }
 }
 
-/** The last thing said, when it is open and nothing said or recorded since began after it. */
+/**
+ * The last thing said that nothing ended: open, said since yesterday, no
+ * fact vouching for its end (a shift ends work said in it), and running
+ * all the way to its cap, so no later saying or recorded session cut it.
+ * Clock no longer reads it as under way, yet its end is still unknown.
+ */
 function lastOpen(world: World): CheckIn | null {
   const { now } = world
-  const said = world.happened.checkIns.filter((c) => c.from <= now)
-  const last = [...said].sort((a, b) => a.from - b.from || a.seq - b.seq).at(-1)
-  if (last === undefined || last.until !== undefined) return null
-  if (last.from < earliest(now)) return null
-  if (world.happened.recorded.some((r) => r.from >= last.from && r.from <= now))
-    return null
-  return last
+  const lapsed = world.happened.checkIns.filter(
+    (c) =>
+      c.until === undefined &&
+      c.from >= earliest(now) &&
+      vouchedUntil(c, world) === null &&
+      capEnd(c, world) <= now &&
+      checkInEnd(c, world) === capEnd(c, world)
+  )
+  return (
+    [...lapsed].sort((a, b) => a.from - b.from || a.seq - b.seq).at(-1) ?? null
+  )
 }
 
 /** The fact under way now as a task, when it is one: what a doubted report gave way to. */
@@ -389,7 +407,7 @@ function beforeOf(
 ): CheckIn | null {
   const o = observed(c.from - 1, world, factAt)
   return o?.src === "said" &&
-    o.checkIn !== c &&
+    !sameLine(o.checkIn, c) &&
     o.checkIn.until === undefined &&
     o.checkIn.from < c.from
     ? o.checkIn
@@ -408,7 +426,12 @@ export function checkStart(
   if (at < earliest(now) || at > now) return { k: "outside" }
   if (intent.k === "say") {
     if (reported !== null) {
-      if (reported.task !== null && reported.task === intent.task)
+      // Saying again what Clock no longer reads as under way is a new start.
+      if (
+        reported.live &&
+        reported.task !== null &&
+        reported.task === intent.task
+      )
         return { k: "same" }
       if (at <= reported.from) return { k: "early", after: reported.from }
     }
@@ -421,7 +444,9 @@ export function checkStart(
       ends:
         reported === null
           ? null
-          : reported.expectedEnd !== null && at > reported.expectedEnd + grace
+          : !reported.live ||
+              (reported.expectedEnd !== null &&
+                at > reported.expectedEnd + grace)
             ? { k: "unknown", checkIn: reported.checkIn }
             : { k: "at", checkIn: reported.checkIn },
       before: null,
@@ -443,6 +468,10 @@ export function checkStart(
   }
 }
 
+/** Whether `c` is one of `but`, matched by its line (CLE1). */
+const sayingIn = (c: CheckIn, but: ReadonlyArray<CheckIn | null>): boolean =>
+  but.some((b) => sameLine(c, b))
+
 /** What was said or recorded over `from`–`until`, other than `but`: what a start may not write over. */
 function overlapping(
   world: World,
@@ -455,7 +484,7 @@ function overlapping(
     (k) =>
       k.from < until &&
       k.until > from &&
-      !(k.held.src === "said" && but.includes(k.held.checkIn))
+      !(k.held.src === "said" && sayingIn(k.held.checkIn, but))
   )
 }
 

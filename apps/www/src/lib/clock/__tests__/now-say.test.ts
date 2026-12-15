@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import type { DayView } from "@/lib/clock/day"
+import type { DayView, Stamp } from "@/lib/clock/day"
+import { modeRecord } from "@/lib/clock/day"
+import { fold } from "@/lib/clock/fold"
 import { KIND_OF, ringOf } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { Proposal } from "@/lib/clock/now-say"
@@ -17,6 +19,7 @@ import {
 } from "@/lib/clock/now-say"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { CheckIn, Happened } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 
@@ -336,5 +339,69 @@ describe("NS6: a start leaves a routine only from when its step under way began 
       undone: ["home/sleep/prepare/clothes", "home/sleep/prepare/bed"],
     })
     expect(leavingOf(face, night - 12)).toBeNull()
+  })
+})
+
+describe("NS8: a report past its cap stays as said, and saying it again is a new start", () => {
+  it("keeps the last open report, ends it at a time not said, and takes the same task again", () => {
+    const t = at(WED - 2, 18, 30)
+    const study = dial("home/study/topik", at(WED - 2, 14))
+    const { w, reported } = now(t, { checkIns: [study] })
+    expect(reported).toMatchObject({ checkIn: study, live: false, stale: true })
+    expect(
+      checkStart({ k: "say", task: "home/study/topik" }, t, w, reported)
+    ).toMatchObject({ k: "ok", ends: { k: "unknown" } })
+  })
+
+  it("leaves out a report a fact vouched for, or one a later saying ended", () => {
+    // Work said in the shift ends with it: Clock knows its end.
+    const work = dial("work/working", at(WED, 9, 30))
+    expect(now(at(WED, 18), { checkIns: [work] }).reported).toBeNull()
+    // A drive the next saying ended is not the last thing said.
+    const t = at(WED - 2, 23)
+    const drive = dial("car", at(WED - 2, 18))
+    const eat = dial("home/eat", at(WED - 2, 18, 40), at(WED - 2, 19))
+    expect(now(t, { checkIns: [drive, eat] }).reported?.checkIn).not.toBe(eat)
+  })
+})
+
+describe("NS7: an edit finds its entry by its line, though another edit saved first (CLE1)", () => {
+  it("never reads the entry's own newer version as something it would write over", () => {
+    const t = at(WED - 2, 21, 7)
+    const stamp = (id: string, now: number): Stamp => ({
+      id,
+      at: "2026-12-15T21:00:00.000Z",
+      now,
+    })
+    const first = modeRecord(
+      "home/clean",
+      { from: t - 27 },
+      [],
+      stamp("a", t - 27)
+    )
+    // The editor opened on this version.
+    const opened = fold([first]).happened.checkIns.at(0)
+    if (opened === undefined) throw new Error("said")
+    // Another editor saved a new start before this one did.
+    const again = modeRecord(
+      "home/clean",
+      { from: t - 25 },
+      [first],
+      stamp("b", t - 20),
+      { recordedAt: opened.recordedAt, seq: opened.seq }
+    )
+    const known = fold([first, again])
+    const w: World = {
+      facts: known.facts,
+      happened: known.happened,
+      policy: CLOCK_POLICY,
+      now: t,
+    }
+    expect(
+      checkStart({ k: "edit", checkIn: opened }, t - 22, w, null)
+    ).toMatchObject({
+      k: "ok",
+      at: t - 22,
+    })
   })
 })

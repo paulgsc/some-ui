@@ -202,7 +202,7 @@ export function editSpan(
  * reference, since a save reads a fresh fold and an editor may have opened on
  * an older version.
  */
-const sameLine = (a: CheckIn, b: CheckIn | null): boolean => {
+export const sameLine = (a: CheckIn, b: CheckIn | null): boolean => {
   if (b === null) return false
   const x = a.line ?? a
   const y = b.line ?? b
