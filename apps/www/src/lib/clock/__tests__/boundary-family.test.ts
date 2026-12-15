@@ -1068,3 +1068,44 @@ describe("RDB1 when an edit changes the kind of a day a case reads", () => {
     )
   })
 })
+
+describe("C2322 over the kept report's whole span (#3955, Codex)", () => {
+  it("withholds a kept end whose second save would say over a span said inside the report, a day back", () => {
+    // Something else said afterwards from yesterday 18:00 to today 23:00;
+    // Leisure said over yesterday 19:00-20:00; Rest over today 22:00-23:00.
+    // Each said last night, before now, so the second save is newer.
+    const records: Array<ClockRecord> = []
+    const said = (
+      kind: Exclude<Kind, "practice">,
+      since: Minute,
+      until: Minute
+    ): void => {
+      records.push(
+        checkInRecord(
+          { kind, since, until, note: "", via: "tap" },
+          records,
+          stamp(at(2, 23, 30))
+        )
+      )
+    }
+    said("other", at(1, 18), at(2, 23))
+    said("leisure", at(1, 19), at(1, 20))
+    said("rest", at(2, 22), at(2, 23))
+    const answer: Answer = {
+      since: at(2, 22, 30),
+      until: at(2, 23),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    }
+    const seen: Seen = new Set()
+    const pick = (c: CheckIn): boolean => c.kind === "rest"
+    // Kept ending at 22:00, Something else is said anew over its whole
+    // span, newer than Leisure, so yesterday's Leisure would be said over.
+    expect(
+      verify(records, [], pick, answer, at(3, 12), "whole span", seen)
+    ).toEqual([])
+    expect(seen).toContain("withheld")
+    expect(seen).not.toContain("kept")
+  })
+})

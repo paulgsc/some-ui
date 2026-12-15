@@ -537,12 +537,20 @@ export function keptEndOf(
     outcome.replaces ?? editing
   )
   const once = edit.world
-  const both = afterSave(
+  const keep = afterSave(
     once,
     was,
     sayingOf(answer, { from: was.from, until: editing.from }, false)
-  ).world
-  const span = spansOf(editing, edit.saved, world, [world, once, both])
+  )
+  const both = keep.world
+  // Every reading either save can change (#3955): the edit's reach, and the
+  // second save's own, which runs over all of the report it keeps, however
+  // far back it starts.
+  const worlds = [world, once, both]
+  const span = [
+    ...spansOf(editing, edit.saved, world, worlds),
+    ...spansOf(was, keep.saved, once, worlds),
+  ]
   const key = lineOf(was)
   const before = readingOf(span, world).get(key)?.runs ?? []
   if (endOf(before) !== editing.from) return null
