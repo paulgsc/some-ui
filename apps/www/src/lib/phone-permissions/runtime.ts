@@ -34,7 +34,11 @@ export type PermissionsPort = {
   readonly read: (
     keys: ReadonlyArray<ReadKey>
   ) => Promise<PortResult<PhoneReading>>
-  readonly ask: (ask: PhoneAsk) => Promise<PortResult<AskAnswer>>
+  /** `signal` lets go of the wait: the answer is then `failed`, and nobody reads it. */
+  readonly ask: (
+    ask: PhoneAsk,
+    signal?: AbortSignal
+  ) => Promise<PortResult<AskAnswer>>
   readonly open: (screen: PhoneScreen) => Promise<PortResult<null>>
 }
 

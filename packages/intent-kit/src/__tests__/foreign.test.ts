@@ -209,6 +209,36 @@ describe("callForeign", () => {
       ).toThrow(RangeError)
     }
   })
+
+  it("is abandoned when the caller's signal aborts, and never starts if it already has", async () => {
+    const port = {
+      name: "test port",
+      classify: (): ForeignVerdict => VERDICT,
+      report: (): void => undefined,
+    }
+    const never = (): Promise<never> => new Promise(() => undefined)
+    const later = new AbortController()
+    const waiting = callForeign({
+      port,
+      deadlineMs: 60_000,
+      start: never,
+      signal: later.signal,
+    })
+    later.abort()
+    expect(await waiting.outcome).toEqual({ status: "abandoned" })
+
+    const already = new AbortController()
+    already.abort()
+    const start = vi.fn(never)
+    const gone = callForeign({
+      port,
+      deadlineMs: 60_000,
+      start,
+      signal: already.signal,
+    })
+    expect(await gone.outcome).toEqual({ status: "abandoned" })
+    expect(start).not.toHaveBeenCalled()
+  })
 })
 
 describe("reportFailure", () => {

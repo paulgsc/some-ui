@@ -237,8 +237,9 @@ function playTone(
   tone: FeelingTone,
   signal: AbortSignal
 ): Promise<ForeignOutcome<void>> {
-  const call = callForeign({
+  return callForeign({
     port: TONE_PORT,
+    signal,
     deadlineMs: tone.length * 1000 + TONE_SLACK_MS,
     start: async (stopped) => {
       const context = makeContext()
@@ -261,10 +262,7 @@ function playTone(
         close()
       }
     },
-  })
-  if (signal.aborted) call.abandon()
-  else signal.addEventListener("abort", call.abandon, { once: true })
-  return call.outcome
+  }).outcome
 }
 
 // ── The port ────────────────────────────────────────────────────────────────
