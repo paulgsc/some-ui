@@ -420,7 +420,7 @@ describe("C2320: an editor open on an older version reads the entry as it is now
     expect(changes).toEqual([
       { k: "boundary", was: lunch, at: at(SAT, 12, 40) },
     ])
-    const boundary = changes[0]
+    const boundary = changes.at(0)
     if (boundary === undefined) throw new Error("a boundary")
     // Kept, Lunch ends where it ends now, 12:25, not the editor's 12:20.
     expect(keptEndOf(boundary, drive, w)).toMatchObject({
