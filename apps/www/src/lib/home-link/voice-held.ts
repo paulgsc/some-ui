@@ -78,13 +78,14 @@ export function voiceKept(id: string): TakeKept {
  */
 export function voiceRefusal(
   id: string
-): { readonly why: string; readonly retry: boolean } | undefined {
+): { readonly why: string | null; readonly retry: boolean } | undefined {
   const refusal = phoneVoiceHome()
     .getSnapshot()
     .refused.find((each) => each.id === id)
   if (refusal === undefined) return undefined
   return {
-    why: refusedWhy(refusal),
+    // An earlier build's refusal says no more than the row already does.
+    why: refusal.because === undefined ? null : refusedWhy(refusal),
     retry: refusal.because !== "too-long",
   }
 }

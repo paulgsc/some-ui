@@ -159,8 +159,8 @@ export const MY_DATA = {
  * person's terms (`Refused`'s `why`, as Settings' list says it), under its
  * row's "Home didn't take it".
  */
-export function refusedBecause({ why }: Refused): string {
-  return `Because ${why}`
+export function refusedBecause({ why }: Refused): string | null {
+  return why === null ? null : `Because ${why}`
 }
 
 /** A kind's line: `214 · since 12 Sep 2026`, and where it is when not home. */

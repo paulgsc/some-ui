@@ -279,9 +279,17 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
         const copy = await shelf.get(id)
         if (copy !== null) return copy
         const from = straight.get(id)
-        return from === undefined || !state.roomless.includes(id)
-          ? null
-          : from.audio()
+        if (from === undefined || !state.roomless.includes(id)) return null
+        const audio = await from.audio()
+        // Gone from its store (deleted where it was recorded): nothing to
+        // send, and no refusal home never gave (VO3).
+        if (audio === null) {
+          straight = new Map([...straight].filter(([each]) => each !== id))
+          apply({ kind: "unsendable", id })
+          // One tried again stays refused, its Try again offered again (VO2).
+          apply({ kind: "unretried", id })
+        }
+        return audio
       },
       encode: ports.encode,
       answered(answer): void {

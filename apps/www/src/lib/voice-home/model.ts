@@ -8,8 +8,9 @@
  * so letting it go from the screen it was recorded on never loses it before
  * home has it. The copy goes once home holds the note; `held` only grows,
  * and `refused` loses a note only once the owner asked to try it again
- * (`retried`) and its store offered it again (`copied`), so a note is never
- * copied twice unasked. A copy pass says
+ * (`retried`) and its store offered it again (`copied`), or, with no room
+ * for a copy, home answered it sent straight (VO3), so a note is never
+ * sent twice unasked. A copy pass says
  * what it could not copy (`CopyPass`), and the run after it says why
  * (`runEnd`, LA14).
  *
@@ -19,7 +20,9 @@
  *   each (`components/settings/device-kept-on-home.tsx`, `REFUSED`), and
  *   nothing here forgets it. `retried` marks it to go again: it stays
  *   refused, its copy here kept, until its store offers it again, as it is
- *   now, and only then waits; a copy already here is the copy only for the
+ *   now, and only then waits, or, with no room for a copy, goes straight
+ *   from its store and stays refused until home answers it, that answer
+ *   replacing it (VO3); a copy already here is the copy only for the
  *   same audio, kept as it is (never written again, nor taken away when
  *   the record of it waiting can't be kept), and other audio, a store with
  *   no recording of it, or one that lists it no more, leaves it refused.
@@ -57,24 +60,30 @@
  *   and why, with Try again), or a copy once there is room; never failing
  *   the run for room, since room is what sending it frees.
  * - _Family:_ the room for a copy (none, or some) × each store the lane
- *   lists (every `VoiceOf`: the pass and the exchange never read the kind)
+ *   lists, once it lists the note (every `VoiceOf`: the pass and the
+ *   exchange never read the kind; when each store is listed is
+ *   `lib/home-link/voice-candidates`' own, and VO2's Tolerance)
  *   × home's answer to the note sent straight (held, refused, failing,
  *   unreachable) × a refusal tried again with no room × a later pass that
  *   doesn't reach the note × home's word heard under another pairing × its
- *   store listing it with no recording.
+ *   store listing it with no recording, or no longer listing it × a Try
+ *   again set back before it went (VO2's store not read yet).
  * - _Proof:_ `lib/home-link/__tests__/voice-send.test.ts` "VO3", through
  *   the Jobs store (no room: every note held; some room: copies and straight
  *   notes both held; a refusal tried again on a full phone held, its
  *   refusal gone; home unreachable, then a later pass reaching none, still
- *   sends it; a store with no recording leaves it on the phone; home failing
+ *   sends it; a store with no recording, or one that deleted it meanwhile,
+ *   leaves it on the phone with no refusal kept; home failing
  *   leaves it going, and refusing it says so) and `__tests__/model.test.ts`
  *   "VO3" and "VO2, VO3" (home's word settles a note sent straight, under
- *   this pairing only; a new refusal replaces the one tried again; where
- *   each reads).
+ *   this pairing only; a new refusal replaces the one tried again, and one
+ *   set back reads refused; where each reads).
  * - _Tolerance:_ a note sent straight is read from its store at the send,
- *   so one its store no longer has then is refused as gone, its row saying
- *   so (it had no copy here either: there was no room for one); and until
- *   a copy pass has run in this launch, nothing goes straight.
+ *   so one its store no longer has then (deleted where it was recorded) is
+ *   not sent, and no refusal is kept for it; and until a copy pass has
+ *   listed its store in this launch, a note with no room reads as going
+ *   home but is not sent (Studio's and the soundbites' notes wait for their
+ *   pages to hand their stores in).
  *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
@@ -405,7 +414,7 @@ export function keptIn(state: VoiceHomeState): (id: string) => TakeKept {
   // and one tried again goes with the next send.
   const going = new Set([
     ...state.waiting.map((note) => note.id),
-    ...state.roomless,
+    ...state.roomless.filter((id) => !settled(state, id)),
     ...state.refused
       .filter((refusal) => refusal.retrying === true)
       .map(({ id }) => id),
@@ -592,6 +601,8 @@ export function stepVoiceHome(
       return {
         ...state,
         refused: state.refused.map((each) => (each === refusal ? kept : each)),
+        // Refused again as it was: nothing goes straight for it (VO3).
+        roomless: without(state.roomless, event.id),
       }
     }
     case "aside": {

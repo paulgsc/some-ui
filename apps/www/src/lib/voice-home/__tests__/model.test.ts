@@ -157,6 +157,14 @@ describe("the record of voice notes on their way home", () => {
     ])
     expect(keptIn(again)("n1")).toEqual({ place: "refused" })
     expect(settled(again, "n1")).toBe(true)
+    // Set back before it went (its store not read yet): refused, as before.
+    const setBack = stepVoiceHome(retried, { kind: "unretried", id: "n1" })
+    expect(setBack.roomless).toEqual([])
+    expect(keptIn(setBack)("n1")).toEqual({ place: "refused" })
+    // A record an earlier head wrote, both refused and without room, reads refused.
+    expect(keptIn({ ...setBack, roomless: ["n1"] })("n1")).toEqual({
+      place: "refused",
+    })
   })
 
   it("moves a waiting note to held or refused, once, and never copies it again", () => {

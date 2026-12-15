@@ -412,7 +412,7 @@ const Item = ({
             )}
           </span>
         )}
-        {item.refused === null ? null : (
+        {item.refused === null || item.refused.why === null ? null : (
           <span className="text-muted-foreground block text-xs">
             {refusedBecause(item.refused)}
           </span>

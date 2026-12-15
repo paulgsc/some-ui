@@ -290,8 +290,7 @@ function setUp(
 }
 
 /** The phone full again under `home`: no room for any copy (VO3). */
-function setUpFull(home: VoiceHome): void {
-  void home
+function setUpFull(): void {
   shelfRoom.full = true
 }
 
@@ -364,7 +363,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(home.getSnapshot().held).toEqual(["v1", "v2"])
     expect(voiceKept("v3")).toEqual({ place: "refused" })
     // The phone fills again: Try again sends it straight from its store.
-    setUpFull(home)
+    setUpFull()
     home.retry("v3")
     expect(voiceKept("v3")).toEqual({ place: "going" })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
@@ -390,6 +389,23 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
     expect(home.getSnapshot().held).toEqual(["v1"])
     expect(voiceKept("v2")).toEqual(ON_PHONE)
+  })
+
+  it("VO3: a note going straight that its store deleted meanwhile is not sent, and no refusal is kept for it", async () => {
+    setUp(0, { v1: new Blob(["a"]), v2: new Blob(["b"]) })
+    const unreachable: HomeCall = () => Promise.reject(new Error("offline"))
+    await sendVoice(unreachable, AT_PAIRING).catch(() => undefined)
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    // v2 deleted where it was recorded: no store lists it, nor has it.
+    fakes.jobs = record(["v1"])
+    fakes.audio.delete("v2")
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(home.getSnapshot()).toMatchObject({
+      held: ["v1"],
+      refused: [],
+      roomless: [],
+    })
   })
 
   it("VO3: while home can't be reached, a note with no room for a copy reads as going home, and home's refusal of it says so on its row", async () => {

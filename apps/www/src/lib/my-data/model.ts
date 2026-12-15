@@ -175,7 +175,7 @@ export type PhoneNote = {
  * again could change it (one longer than home keeps would be refused again).
  */
 export type Refused = {
-  readonly why: string
+  readonly why: string | null
   readonly retry: boolean
 }
 
