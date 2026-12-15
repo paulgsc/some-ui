@@ -478,7 +478,6 @@ describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the s
   // What the whole grid said, and how many cases it held, across its slices.
   const said: Seen = new Set()
   let cases = 0
-  let checked = 0
   // One test per report before, edited entry, its old start and slice of
   // what is in its way, under the file's budget.
   it.each(
@@ -493,15 +492,20 @@ describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the s
     "holds in every case, before %s, editing a %s entry from %i, slice %i",
     (before, edit, old, slice) => {
       const bad: Array<string> = []
+      let mine = 0
+      let saved = 0
       for (const extra of EXTRAS[slice] ?? [])
         for (const from of STARTS)
           for (const until of [from + 15, from + 60, "going" as const]) {
-            cases++
+            mine++
             const found = check(before, edit, old, extra, from, until, said)
             if (found === null) continue
-            checked++
+            saved++
             bad.push(...found)
           }
+      cases += mine
+      // Every case with an outcome to save is checked: none passes vacuously.
+      expect(saved).toBe(mine)
       expect(bad).toEqual([])
     }
   )
@@ -510,8 +514,6 @@ describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the s
     // 2 reports before x 2 edited entries x 2 old starts x 11 things in its
     // way x 17 new starts x 3 ends.
     expect(cases).toBe(2 * 2 * 2 * 11 * STARTS.length * 3)
-    // Every case with an outcome to save is checked: none passes vacuously.
-    expect(checked).toBeGreaterThan(cases * 0.9)
     for (const k of [
       "boundary",
       "replaces",
