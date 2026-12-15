@@ -396,51 +396,48 @@ function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
 }
 
 /**
- * The minute after the last one Today shows `report` in `world`, up to
- * `limit`: a span said afterwards can show over part of its run, and its
- * run after that still counts.
+ * How Today shows `report` in `world`, up to `limit`: the minute after the
+ * last one it shows it, and how many minutes it shows it. A span said
+ * afterwards can show over part of its run; its run after that still counts.
  */
-function shownUntil(report: CheckIn, world: World, limit: Minute): Minute {
+function shownOf(
+  report: CheckIn,
+  world: World,
+  limit: Minute
+): { readonly until: Minute; readonly minutes: number } {
   const at = reviewEvidence(world).at
-  let last = report.from
+  let until = report.from
+  let minutes = 0
   for (let m = report.from; m < Math.min(limit, world.now); m++) {
     const o = at(m)
-    if (o?.src === "said" && sameLine(o.checkIn, report)) last = m + 1
+    if (o?.src === "said" && sameLine(o.checkIn, report)) {
+      until = m + 1
+      minutes++
+    }
   }
-  return last
+  return { until, minutes }
 }
 
 /**
- * The edit that keeps the report before at its old end, when `change` moves
+ * The edit that keeps the report before at its old end, when an edit moves
  * a linked start later (C2322): the owner's explicit choice to leave the
  * minutes between unsaid, so that report gets the end it had, in its place
- * (CLE1). Null when `change` moves no boundary later, or when a span said
- * afterwards lies inside that report's run, which keeping its end would
- * say over, or when Today already cuts it short (C2262), which an end kept
- * would undo.
+ * (CLE1). Decided by the same reading as the boundary: offered only where
+ * Today showed it to that end before, and, on the world after both saves,
+ * still shows it there with nothing said from there to the edit's new start.
  */
 export function keptEndOf(
   change: Change,
   given: CheckIn | null,
-  world: World
+  world: World,
+  outcome: Outcome
 ): Answer | null {
-  if (change.k !== "boundary" || given === null) return null
+  if (change.k !== "boundary" || given === null || outcome.k !== "said")
+    return null
   const editing = currentOf(given, world)
-  if (change.at <= editing.from) return null
+  const { save, going } = outcome
+  if (save.from <= editing.from) return null
   const { was } = change
-  // Kept with an end, the report would be said newer than any span said
-  // afterwards inside its run, and say over it: not offered then.
-  const inside = world.happened.checkIns.some(
-    (c) =>
-      c.until !== undefined &&
-      !sameLine(c, was) &&
-      !sameLine(c, editing) &&
-      c.from < editing.from &&
-      c.until > was.from
-  )
-  if (inside) return null
-  // Today already shows it cut short: an end kept would show it longer.
-  if (reviewEvidence(world).cutoff(was) !== null) return null
   const base = {
     since: was.from,
     until: editing.from,
@@ -448,9 +445,30 @@ export function keptEndOf(
     // A task dialled is kept as the task again (CLE1); `via` names a sheet.
     via: was.via === "dial" ? ("tap" as const) : was.via,
   }
-  return was.kind === "practice"
-    ? { ...base, kind: "practice", practice: was.practice ?? "topik" }
-    : { ...base, kind: was.kind }
+  const answer: Answer =
+    was.kind === "practice"
+      ? { ...base, kind: "practice", practice: was.practice ?? "topik" }
+      : { ...base, kind: was.kind }
+  // Today shows it the same up to its old end, before and after both saves
+  // (to that end, and over the same minutes: nothing said inside it lost),
+  // and nothing is said from there to the edit's new start.
+  const before = shownOf(was, world, editing.from)
+  if (before.until !== editing.from) return null
+  const both = afterSave(
+    afterSave(world, editing, save, going),
+    was,
+    { from: was.from, until: editing.from },
+    false
+  )
+  const kept = shownOf(was, both, editing.from)
+  if (kept.until !== before.until || kept.minutes !== before.minutes)
+    return null
+  const at = reviewEvidence(both).at
+  for (let m = editing.from; m < save.from; m++) {
+    const o = at(m)
+    if (o?.src === "said" || o?.src === "practice") return null
+  }
+  return answer
 }
 
 /** What saving `outcome` changes, in order: each thing once, a report once per run; `editing` is the check-in being edited, not replaced. */
@@ -486,10 +504,13 @@ export function changesOf(
   if (prev !== null && after !== null) {
     // As far as the record runs it, before or after: past that it isn't shown.
     const limit = Math.max(checkInEnd(prev, world), checkInEnd(prev, after))
-    const was = shownUntil(prev, world, limit)
-    const now = shownUntil(prev, after, limit)
-    if (now !== was) {
+    const was = shownOf(prev, world, limit).until
+    const now = shownOf(prev, after, limit).until
+    // Still shown after the save: its end moved. Shown nowhere, the edit
+    // says over all of it, and the walk below says that it replaces it.
+    if (now !== was && now > prev.from) {
       moved = true
+      // Today's cut, when it is what ends it there (C2262).
       const end = reviewEvidence(after).cutoff(prev)
       out.push({
         k: "boundary",

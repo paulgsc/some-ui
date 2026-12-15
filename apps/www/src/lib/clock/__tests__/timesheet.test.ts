@@ -394,10 +394,11 @@ describe("C2322: keeping the earlier end is offered only where it says over noth
       note: "",
       via: "tap",
     }
-    const changes = changesOf(outcomeOf(answer, null, w, null, car), w, car)
+    const outcome = outcomeOf(answer, null, w, null, car)
+    const changes = changesOf(outcome, w, car)
     const boundary = changes.find((c) => c.k === "boundary")
     if (boundary === undefined) throw new Error("a boundary")
-    return keptEndOf(boundary, car, w)
+    return keptEndOf(boundary, car, w, outcome)
   }
 
   it("keeps the report before at its old end", () => {
@@ -441,7 +442,8 @@ describe("C2320: an editor open on an older version reads the entry as it is now
       note: "",
       via: "tap",
     }
-    const changes = changesOf(outcomeOf(answer, null, w, null, drive), w, drive)
+    const outcome = outcomeOf(answer, null, w, null, drive)
+    const changes = changesOf(outcome, w, drive)
     expect(changes).toEqual([
       {
         k: "boundary",
@@ -454,7 +456,7 @@ describe("C2320: an editor open on an older version reads the entry as it is now
     const boundary = changes.at(0)
     if (boundary === undefined) throw new Error("a boundary")
     // Kept, Lunch ends where it ends now, 12:25, not the editor's 12:20.
-    expect(keptEndOf(boundary, drive, w)).toMatchObject({
+    expect(keptEndOf(boundary, drive, w, outcome)).toMatchObject({
       until: at(SAT, 12, 25),
     })
   })

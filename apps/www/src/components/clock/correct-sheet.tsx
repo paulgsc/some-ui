@@ -14,7 +14,7 @@
  * everything typed stays and a Notice says why.
  */
 import type { JSX } from "react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import {
   Button,
@@ -171,19 +171,25 @@ const AnswerBody = ({
   const answer = answerOf(draft)
   const { world, day } = view
   const reviewingGap = gap !== null
-  const outcome = outcomeOf(
-    answer,
-    reviewingGap ? null : view.kept,
-    world,
-    ask.shiftDay,
-    ask.said
-  )
-  const changes = changesOf(outcome, world, ask.said)
+  const plan = reviewingGap ? null : view.kept
+  // The preview reads Today minute by minute (`changesOf`, `keptEndOf`): read
+  // once per draft's times and kind, not again for each letter of the note.
+  const { from, until, kind, practice, going } = draft
+  const { outcome, changes, later, keptEnd } = useMemo(() => {
+    const timed = answerOf({ from, until, kind, practice, going, note: "" })
+    const o = outcomeOf(timed, plan, world, ask.shiftDay, ask.said)
+    const c = changesOf(o, world, ask.said)
+    const b = c.find((x) => x.k === "boundary")
+    return {
+      outcome: o,
+      changes: c,
+      later: b,
+      keptEnd: b === undefined ? null : keptEndOf(b, ask.said, world, o),
+    }
+  }, [from, until, kind, practice, going, plan, world, ask])
   // A linked start moved later: the owner may keep the report before at its
   // old end, leaving the minutes between unsaid (C2322).
   const [keepEnd, setKeepEnd] = useState(false)
-  const later = changes.find((c) => c.k === "boundary")
-  const keptEnd = later === undefined ? null : keptEndOf(later, ask.said, world)
   const keeping = keepEnd && keptEnd !== null
   const outsideGap = reviewingGap && leavesGap(changes)
   const dayEnd = (day + 1) * DAY
@@ -323,7 +329,11 @@ const AnswerBody = ({
           {changes.map((c) => {
             const line =
               keeping && c.k === "boundary"
-                ? W.correct.keptEnd(c.was, timeOf(keptEnd.until), timeOf(c.at))
+                ? W.correct.keptEnd(
+                    c.was,
+                    timeOf(keptEnd.until),
+                    timeOf(outcome.k === "said" ? outcome.save.from : c.at)
+                  )
                 : W.correct.change(c, timeOf)
             return <li key={line}>{line}</li>
           })}

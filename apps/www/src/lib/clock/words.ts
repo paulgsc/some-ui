@@ -906,7 +906,7 @@ export const CLOCK_WORDS = {
     keepEnd: (was: CheckIn, at: string): string =>
       `Keep ${reportName(was)} ending at ${at}`,
     keptEnd: (was: CheckIn, end: string, start: string): string =>
-      `${reportName(was)} keeps its end at ${end}. ${end}–${start} stays not said.`,
+      `${reportName(was)} keeps its end at ${end}. Nothing is said from ${end} to ${start}.`,
     /** The edit kept, the earlier end refused (C2322). */
     endNotKept: (why: string): string =>
       `Saved the change, but the earlier end wasn't kept: ${why}`,
