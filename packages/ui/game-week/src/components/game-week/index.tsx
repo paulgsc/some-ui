@@ -50,6 +50,7 @@ import {
   MODE_WORDS,
   noGamesLine,
   noOfferLine,
+  NOTICES,
   outboxLine,
   TIER_TITLES,
   unitLine,
@@ -563,7 +564,7 @@ export const GameWeek = ({
   // A tap says again whatever the screen says of it, though it said the
   // same before and that was put away (the bites' limit, GWR1).
   const say = (said: Said): void => {
-    setHeard("")
+    if (heard === NOTICES.full) setHeard("")
     dispatch({ type: "say", said })
   }
   const pickFromLegend = (scenario: ScenarioId): void => {

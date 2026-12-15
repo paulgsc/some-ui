@@ -134,6 +134,14 @@ export type StuckPort = {
   subscribe: (listener: () => void) => () => void
 }
 
+const NONE_STUCK: ReadonlySet<string> = new Set()
+
+/** No bite stuck, ever: for a screen with no home to refuse one (the fit page, tests). */
+export const NOTHING_STUCK: StuckPort = {
+  getSnapshot: () => NONE_STUCK,
+  subscribe: () => (): void => undefined,
+}
+
 export type OutboxPort = {
   getSnapshot: () => OutboxView
   subscribe: (listener: () => void) => () => void

@@ -1,7 +1,7 @@
 import type { FeedPort } from "@game-week/lib/feed"
 import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import type { OutboxPort, StoredBite } from "@game-week/lib/ports"
-import { storedPrefs } from "@game-week/lib/ports"
+import { NOTHING_STUCK, storedPrefs } from "@game-week/lib/ports"
 import { WAITING_MAX_MS } from "@game-week/lib/room"
 import type { GameWeekPorts } from "@game-week/lib/runtime"
 import {
@@ -82,6 +82,7 @@ function phone(feed: FeedPort = fixtureFeed(() => NOW)): Phone {
       startRecording: mic.startRecording,
       owner: microphoneOwner(),
       player,
+      stuck: NOTHING_STUCK,
       store: {
         audio: () => Promise.resolve(new Blob(["said"])),
         keep: (bite): Promise<"kept"> => {

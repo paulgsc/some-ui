@@ -7,7 +7,7 @@
 import type { StoredBite } from "@some-ui/game-week"
 import { describe, expect, it } from "vitest"
 
-import { outboxView } from "@/lib/home-link/voice"
+import { outboxView, stuckOf } from "@/lib/home-link/voice"
 import { INITIAL_VOICE_HOME } from "@/lib/voice-home/model"
 
 const bite = (id: string, homeSince?: number): StoredBite => ({
@@ -76,5 +76,24 @@ describe("outboxView", () => {
       sending: false,
       onHome: null,
     })
+  })
+})
+
+describe("the game bites that won't go home as they are (GWR1, #2264)", () => {
+  it("names a refusal not tried again and a recording gone, never one tried again, and keeps the set while nothing moved", () => {
+    const refused = [
+      { id: "r1", why: "x", because: "fields" as const },
+      {
+        id: "r2",
+        why: "x",
+        because: "fields" as const,
+        retrying: true as const,
+      },
+    ]
+    const gone: ReadonlySet<string> = new Set(["g1"])
+    const ids = stuckOf(refused, gone)
+    expect([...ids].sort()).toEqual(["g1", "r1"])
+    expect(stuckOf(refused, gone)).toBe(ids)
+    expect(stuckOf([...refused], gone)).not.toBe(ids)
   })
 })

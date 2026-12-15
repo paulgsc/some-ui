@@ -5116,7 +5116,7 @@
     {
       "store": "phone:game-bites",
       "class": "record",
-      "growth": "Per game bite (up to a minute at 32 kbps, ~240 KB) until home holds it, then its audio leaves the phone and a small record stays (letGo, #2080); bounded by its own limit: no new bite starts past forty minutes of audio home doesn't hold yet (GWR1, #2264), the shelf itself uncapped so a bite already said is never refused at its keep.",
+      "growth": "Per game bite (up to a minute at 32 kbps, ~240 KB) until home holds it, then its audio leaves the phone and a small record stays (letGo, #2080); no new bite starts past forty minutes of audio home doesn't hold yet (GWR1, #2264), the shelf itself uncapped so a bite already said is never refused at its keep; bites home refused don't count against that limit and keep their audio, so they still grow without a bound of their own until Try again sends them.",
       "family": "what-is-kept"
     },
     {

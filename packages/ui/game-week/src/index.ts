@@ -28,7 +28,7 @@ export type {
   PrefsPort,
   StoredBite,
 } from "./lib/ports"
-export { storedPrefs } from "./lib/ports"
+export { NOTHING_STUCK, storedPrefs } from "./lib/ports"
 export type { GameWeekPorts } from "./lib/runtime"
 export type { GameMoment, GameMoments } from "./lib/moments"
 export { momentsWithNoBite, readMoments } from "./lib/moments"

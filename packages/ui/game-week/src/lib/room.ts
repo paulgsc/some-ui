@@ -19,8 +19,12 @@
  * - _Family:_ the audio waiting (under the limit by a minute, at it, past
  *   it) × bites home holds, or won't take as they are, which don't count ×
  *   home coming to hold one × the notice dismissed and the tap made again.
- * - _Proof:_ `__tests__/machine.test.ts` "GWR1" and
- *   `components/game-week/index.test.tsx` "GWR1".
+ * - _Proof:_ `__tests__/machine.test.ts` "GWR1" (the limit, stuck bites,
+ *   home holding one), `__tests__/runtime.test.ts` "GWR1" (the runtime
+ *   follows the `stuck` port while attached), `components/game-week/
+ *   index.test.tsx` "GWR1" (the notice at every tap), and www's
+ *   `lib/home-link/__tests__/voice-outbox.test.ts` "GWR1" (which bites are
+ *   stuck). The port is required, so a screen without it doesn't compile.
  * - _Tolerance:_ the limit is checked when a bite starts, so one recording
  *   as it is reached is kept and may pass it by its own length; a bite
  *   handed to the store and not yet kept, saved aside for a later try, or

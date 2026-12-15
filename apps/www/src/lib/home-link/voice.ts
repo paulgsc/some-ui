@@ -318,8 +318,11 @@ let stuckFrom: {
   readonly ids: ReadonlySet<string>
 } | null = null
 
-/** The notes that won't go home as they are: refused (not tried again), or gone. */
-function stuckOf(
+/**
+ * The notes that won't go home as they are (GWR1): refused and not tried
+ * again, or gone; the same set while neither input moved.
+ */
+export function stuckOf(
   refused: VoiceHomeState["refused"],
   gone: ReadonlySet<string>
 ): ReadonlySet<string> {

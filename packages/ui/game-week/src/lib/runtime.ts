@@ -43,8 +43,11 @@ const PAGE_TICK_MS = 500
 export type GameWeekPorts = {
   startRecording: StartRecording
   store: BiteStore
-  /** The bites that won't go home as they are (GWR1); none without it. */
-  stuck?: StuckPort | undefined
+  /**
+   * The bites that won't go home as they are (GWR1). Required, so no screen
+   * counts refused bites against the limit for want of it.
+   */
+  stuck: StuckPort
   feed: FeedPort
   prefs: PrefsPort
   /** Milliseconds since the epoch. */
@@ -240,13 +243,11 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       tellHome()
       const unwatchStore = ports.store.subscribe(reconcile)
       reconcile()
-      const { stuck } = ports
       const tellStuck = (): void => {
-        if (stuck === undefined) return
-        const ids = stuck.getSnapshot()
+        const ids = ports.stuck.getSnapshot()
         if (ids !== state.stuck) dispatch({ type: "stuck", ids })
       }
-      const unwatchStuck = stuck?.subscribe(tellStuck)
+      const unwatchStuck = ports.stuck.subscribe(tellStuck)
       tellStuck()
       const ticking = setInterval(
         () => dispatch({ type: "clock", ...clock() }),
@@ -255,7 +256,7 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       return () => {
         clearInterval(ticking)
         unwatchStore()
-        unwatchStuck?.()
+        unwatchStuck()
         told = null
         unwatchFeed()
         unwatchPage()
