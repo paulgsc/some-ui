@@ -157,8 +157,7 @@ public class PermissionsPlugin extends Plugin {
         // An earlier question's answer is still due (its ask was given up
         // on, or let go of): a new launch now could be handed that answer.
         if (!watch.mayLaunch()) {
-            Log.e(NativeLogPlugin.TAG, "permission ask: STILL_ASKING an earlier answer is due (" + alias + ")");
-            call.reject("An earlier question's answer is still due (" + alias + ")", "STILL_ASKING");
+            fail(call, "STILL_ASKING", "An earlier question's answer is still due", null);
             return;
         }
         // With no answer due, nothing waits; kept so a stray waiter can never
@@ -233,7 +232,7 @@ public class PermissionsPlugin extends Plugin {
     /**
      * The permission, and what Android says of it to this app as it runs
      * now, for the failure log's parenthesis (#3959): which Android user and
-     * which display the app runs as (Android 14+ keeps a permission per
+     * which virtual device the app runs on (Android 14+ keeps some grants per
      * device, and a second copy of the app in another profile has its own),
      * and whether Android counts it held. Settings can show it allowed for
      * one of these while the app runs as another.
