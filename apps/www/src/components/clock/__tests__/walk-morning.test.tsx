@@ -116,7 +116,11 @@ describe("the Clock walk's morning (C2372)", () => {
     // Breakfast as said, under Recorded, as the walk waits for it; then the
     // practice that fits what is left of it.
     show()
-    expect(screen.getByRole("region", { name: N.recorded })).toBeTruthy()
+    expect(
+      within(screen.getByRole("region", { name: N.recorded })).getAllByText(
+        "Eating"
+      ).length
+    ).toBeGreaterThan(0)
     const offer = within(
       screen.getByRole("region", { name: OFFER_WORDS.heading })
     )
