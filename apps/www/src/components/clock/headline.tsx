@@ -12,6 +12,7 @@ import { BrandMark } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { ChevronRight } from "lucide-react"
 
+import { hasAudience } from "@/lib/build-profile"
 import { dayView } from "@/lib/clock/day"
 import type { Headline, Nudge } from "@/lib/clock/headline"
 import { headlineOf, nudgeOf } from "@/lib/clock/headline"
@@ -25,6 +26,8 @@ import { PRACTICE_HOME, wingHome } from "@/lib/wings"
 
 import { useClockKnown } from "./use-known"
 import { useSensings } from "./use-sensings"
+
+const HEAD_ROW = "flex items-center gap-3 px-4 py-3"
 
 const NUDGE_ROW =
   "text-muted-foreground flex min-h-11 items-center gap-2 border-t px-4 text-sm"
@@ -40,31 +43,40 @@ export const HeadlineView = ({
   nudge: Nudge | null
 }): JSX.Element => {
   const { what, how } = W.lines(headline)
+  // A3: a link to a phone route only where this build carries it.
+  const apk = hasAudience("apk")
+  const clock = apk ? wingHome("clock") : null
+  const body = (
+    <>
+      <BrandMark tone="brand" className="size-12 shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-muted-foreground text-xs tracking-wide uppercase">
+          {W.now(now)}
+        </span>
+        <strong className="truncate text-xl font-bold tracking-tight">
+          {what}
+        </strong>
+        <span className="text-muted-foreground line-clamp-2 text-sm">
+          {how}
+        </span>
+      </span>
+    </>
+  )
   return (
     <section
       aria-label={W.label}
       className="bg-card text-card-foreground flex flex-col rounded-3xl border"
     >
-      <Link
-        to={wingHome("clock") ?? undefined}
-        className="flex items-center gap-3 px-4 py-3"
-      >
-        <BrandMark tone="brand" className="size-12 shrink-0" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-muted-foreground text-xs tracking-wide uppercase">
-            {W.now(now)}
-          </span>
-          <strong className="truncate text-xl font-bold tracking-tight">
-            {what}
-          </strong>
-          <span className="text-muted-foreground line-clamp-2 text-sm">
-            {how}
-          </span>
-        </span>
-        <ChevronRight aria-hidden className="text-muted-foreground size-5" />
-      </Link>
-      {nudge === null ? (
-        <p className={NUDGE_ROW}>{W.nudge(null)}</p>
+      {clock === null ? (
+        <div className={HEAD_ROW}>{body}</div>
+      ) : (
+        <Link to={clock} className={HEAD_ROW}>
+          {body}
+          <ChevronRight aria-hidden className="text-muted-foreground size-5" />
+        </Link>
+      )}
+      {nudge === null || !apk ? (
+        <p className={NUDGE_ROW}>{W.nudge(nudge)}</p>
       ) : (
         <Link
           to={PRACTICE_HOME[nudge.practice]}
