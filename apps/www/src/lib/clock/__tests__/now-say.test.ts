@@ -353,6 +353,22 @@ describe("NS8: a report past its cap stays as said, and saying it again is a new
     ).toMatchObject({ k: "ok", ends: { k: "unknown" } })
   })
 
+  it("never brings back a report a session recorded since came after (Codex on #3940)", () => {
+    const clean = dial("home/clean", at(WED - 2, 14))
+    const { reported } = now(at(WED - 2, 18, 30), {
+      checkIns: [clean],
+      recorded: [
+        {
+          practice: "topik",
+          from: at(WED - 2, 18, 15),
+          minutes: 15,
+          reached: "finished",
+        },
+      ],
+    })
+    expect(reported).toBeNull()
+  })
+
   it("leaves out a report a fact vouched for, or one a later saying ended", () => {
     // Work said in the shift ends with it: Clock knows its end.
     const work = dial("work/working", at(WED, 9, 30))

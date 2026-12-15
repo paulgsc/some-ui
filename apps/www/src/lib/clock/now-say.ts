@@ -235,7 +235,9 @@ export function reportedOf(
   }
   // Nothing said holds now, yet the last thing said may still be the last:
   // open, since yesterday, with nothing said or recorded after it. It stays
-  // as said, its end unknown, rather than vanish at its cap.
+  // as said, its end unknown, rather than vanish at its cap. Something
+  // under way now (an app's own session, a fact) is what Now shows instead.
+  if (face.live !== null) return null
   const last = lastOpen(world)
   if (last === null) return null
   return {
@@ -264,7 +266,9 @@ function lastOpen(world: World): CheckIn | null {
       c.from >= earliest(now) &&
       vouchedUntil(c, world) === null &&
       capEnd(c, world) <= now &&
-      checkInEnd(c, world) === capEnd(c, world)
+      checkInEnd(c, world) === capEnd(c, world) &&
+      // A session the app recorded since, even past the cap, came after it.
+      !world.happened.recorded.some((r) => r.from >= c.from && r.from <= now)
   )
   return (
     [...lapsed].sort((a, b) => a.from - b.from || a.seq - b.seq).at(-1) ?? null
