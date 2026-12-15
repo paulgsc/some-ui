@@ -1,8 +1,7 @@
 /**
  * What is already kept, as stretches (#3845, C2137): each what `observed`
  * says held there, a session an app recorded or what was said or dialled.
- * The gap deck's time face draws them, and Now names those a start would
- * write over (`now-say`'s `checkStart`), which it never does. Pure.
+ * The gap deck's time face draws them. Pure.
  */
 import type { Observed, World } from "@/lib/clock/observed"
 import { liveFacts, observed } from "@/lib/clock/observed"

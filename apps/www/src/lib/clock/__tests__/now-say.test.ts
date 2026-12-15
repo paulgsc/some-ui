@@ -365,6 +365,47 @@ describe("NS8: a report past its cap stays as said, and saying it again is a new
   })
 })
 
+describe("NS9: overlaps are read to the minute, and a stale task may be said again (Codex on #3940)", () => {
+  it("finds a one-minute saying between five-minute steps", () => {
+    const t = at(WED - 2, 20, 10)
+    const brief = dial("home/eat", at(WED - 2, 20, 1), at(WED - 2, 20, 2))
+    const { w } = now(t, { checkIns: [brief] })
+    const check = checkStart(
+      { k: "say", task: "home/clean" },
+      at(WED - 2, 20),
+      w,
+      null
+    )
+    expect(check).toMatchObject({
+      k: "overlaps",
+      with: [{ from: at(WED - 2, 20, 1), until: at(WED - 2, 20, 2) }],
+    })
+  })
+
+  it("lets the owner confirm Clock's guess of the same task once the report went stale", () => {
+    const t = at(WED - 2, 20, 45)
+    const drive = dial("car", at(WED - 2, 20))
+    const { w, reported } = now(t, { checkIns: [drive] }, "car")
+    expect(reported).toMatchObject({ live: true, stale: true })
+    expect(checkStart({ k: "say", task: "car" }, t, w, reported)).toMatchObject(
+      {
+        k: "ok",
+        ends: { k: "at", checkIn: drive },
+      }
+    )
+    // Still in time, the same task is what is under way: not saved twice.
+    const early = now(at(WED - 2, 20, 15), { checkIns: [drive] }, "car")
+    expect(
+      checkStart(
+        { k: "say", task: "car" },
+        at(WED - 2, 20, 15),
+        early.w,
+        early.reported
+      )
+    ).toEqual({ k: "same" })
+  })
+})
+
 describe("NS7: an edit finds its entry by its line, though another edit saved first (CLE1)", () => {
   it("never reads the entry's own newer version as something it would write over", () => {
     const t = at(WED - 2, 21, 7)

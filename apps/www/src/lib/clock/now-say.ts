@@ -26,7 +26,6 @@ import { taskOfCell } from "@/lib/clock/blocks"
 import { sameLine } from "@/lib/clock/correct"
 import { earliest } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
-import { keptSince } from "@/lib/clock/dial-kept"
 import type { Leaving } from "@/lib/clock/keeping"
 import type { Mode, Task } from "@/lib/clock/modes"
 import {
@@ -426,9 +425,11 @@ export function checkStart(
   if (at < earliest(now) || at > now) return { k: "outside" }
   if (intent.k === "say") {
     if (reported !== null) {
-      // Saying again what Clock no longer reads as under way is a new start.
+      // Saying again what has gone stale, or what Clock no longer reads as
+      // under way, is a new start: Clock's guess moved on and proposes it.
       if (
         reported.live &&
+        !reported.stale &&
         reported.task !== null &&
         reported.task === intent.task
       )
@@ -472,7 +473,12 @@ export function checkStart(
 const sayingIn = (c: CheckIn, but: ReadonlyArray<CheckIn | null>): boolean =>
   but.some((b) => sameLine(c, b))
 
-/** What was said or recorded over `from`–`until`, other than `but`: what a start may not write over. */
+/**
+ * What was said or recorded over `from`–`until`, other than `but`: what a
+ * start may not write over. Exact to the minute: what holds changes only
+ * where something said or recorded starts or ends, so each such minute in
+ * the span is read, however short the entry (a 20:01–20:02 saying).
+ */
 function overlapping(
   world: World,
   from: Minute,
@@ -480,13 +486,46 @@ function overlapping(
   but: ReadonlyArray<CheckIn | null>
 ): ReadonlyArray<Kept> {
   if (until <= from) return []
-  return keptSince(world, from).filter(
-    (k) =>
-      k.from < until &&
-      k.until > from &&
-      !(k.held.src === "said" && sayingIn(k.held.checkIn, but))
-  )
+  const factAt = liveFacts(world)
+  const edges = new Set<Minute>([from])
+  const edge = (m: Minute): void => {
+    if (m > from && m < until) edges.add(m)
+  }
+  for (const c of world.happened.checkIns) {
+    edge(c.from)
+    edge(checkInEnd(c, world))
+  }
+  for (const r of world.happened.recorded) {
+    edge(r.from)
+    edge(r.from + r.minutes)
+  }
+  const out: Array<Kept> = []
+  for (const m of [...edges].sort((a, b) => a - b)) {
+    const o = observed(m, world, factAt)
+    if (o === null || (o.src !== "said" && o.src !== "practice")) continue
+    if (o.src === "said" && sayingIn(o.checkIn, but)) continue
+    if (out.some((k) => sameHeldAs(k.held, o))) continue
+    const span =
+      o.src === "said"
+        ? { from: o.checkIn.from, until: checkInEnd(o.checkIn, world) }
+        : {
+            from: o.recorded.from,
+            until: o.recorded.from + o.recorded.minutes,
+          }
+    out.push({
+      from: Math.max(from, span.from),
+      until: Math.min(until, span.until),
+      held: o,
+    })
+  }
+  return out
 }
+
+/** Whether two held things are the same entry. */
+const sameHeldAs = (a: Kept["held"], b: Kept["held"]): boolean =>
+  a.src === "said"
+    ? b.src === "said" && a.checkIn === b.checkIn
+    : b.src === "practice" && a.recorded === b.recorded
 
 /**
  * The routine run a start at `from` leaves, if it leaves one (C2188): only a
