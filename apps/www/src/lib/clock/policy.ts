@@ -178,6 +178,7 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 8: the gap deck waits for the face to settle before it comes (`deck.settleMinutes`).
   // 9: a context can be its own case (`cases`, `split`).
   // 10: a step often left undone can be pointed out (`reminders`, `remind`).
+  // 11: Today leaves a stretch unconfirmed only past an estimate's grace (`reviewGraceMinutes`).
   version: 11,
   dose: {
     perDay: 2,

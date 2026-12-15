@@ -29,6 +29,11 @@
 # screen being used, since there is no other screen under it yet.
 1 apps/www/src/components/housekeeping/route-pending.tsx
 
+# Content: Review this gap's preview of the draft, in the place of the list of
+# what saving would change: when the times reach past the gap, the preview is
+# that saving is held, and it changes as the person moves the times.
+1 apps/www/src/components/clock/correct-sheet.tsx
+
 # Content: Jobs' count of the picks done today, read from the record as the
 # screen opens; it changes only when a pick is finished on its own screen.
 1 apps/www/src/components/jobs/today.tsx
