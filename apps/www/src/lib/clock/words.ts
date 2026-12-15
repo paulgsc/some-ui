@@ -788,6 +788,9 @@ export const CLOCK_WORDS = {
     cancel: "Cancel",
     saved: (what: string, from: string, until: string): string =>
       `Saved: ${what} ${from}–${until}`,
+    /** An edit of something still going (CLE1): it is still going, from its new start. */
+    savedGoing: (what: string, from: string): string =>
+      `Saved: ${what} since ${from}, still going`,
     shiftSaved: (from: string, until: string): string =>
       `Shift corrected: ${from}–${until}`,
   },

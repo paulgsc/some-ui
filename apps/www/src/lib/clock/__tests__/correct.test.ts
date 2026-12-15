@@ -14,13 +14,14 @@ import {
   undoRecords,
 } from "@/lib/clock/correct"
 import type { DayView, Stamp } from "@/lib/clock/day"
-import { dayView } from "@/lib/clock/day"
+import { dayView, modeRecord } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import type { World } from "@/lib/clock/observed"
+import { observed } from "@/lib/clock/observed"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
-import { gaps } from "@/lib/clock/reckon"
+import { gaps, sessionsOn } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 import type { Happened, Kind, Minute, PlanVersion } from "@/lib/clock/types"
@@ -401,5 +402,109 @@ describe("CLC6: every record a correction makes is one Clock keeps", () => {
     })
     const [said] = recordsOf(outcomeOf(a, kept, w, null), a, [], stamp())
     expect(said).toMatchObject({ kind: "check-in", day: MON - 1 })
+  })
+})
+
+describe("CLE1: an edit of something said replaces it, counted once (#3932)", () => {
+  const start = at(MON, 19, 25)
+  const now = at(MON, 19, 35)
+  const topik = (
+    records: ReadonlyArray<ClockRecord>
+  ): { known: Known; w: World; view: DayView } => {
+    const known = fold(records)
+    const w = world(now, known.happened)
+    const view = dayView(
+      MON,
+      { ...known, planOn: () => kept },
+      now,
+      CLOCK_POLICY
+    )
+    return { known, w, view }
+  }
+  const dialled = modeRecord(
+    "home/study/topik",
+    { from: start },
+    [],
+    stamp(start)
+  )
+  /** Edits what was said at 19:27 to start at 19:30, To left at 19:35. */
+  const edit = (
+    records: ReadonlyArray<ClockRecord>
+  ): ReadonlyArray<ClockRecord> => {
+    const { w, view } = topik(records)
+    const ask = askOf(blockAt(view, at(MON, 19, 32)), view)
+    const said = ask?.k === "past" ? ask.said : null
+    expect(said).not.toBeNull()
+    const a: Answer = {
+      since: at(MON, 19, 30),
+      until: now,
+      kind: "practice",
+      practice: "topik",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(a, kept, w, null, said)
+    expect(outcome).toMatchObject({ k: "said", going: true })
+    return [...records, ...recordsOf(outcome, a, records, stamp(now))]
+  }
+  const sessions = (
+    records: ReadonlyArray<ClockRecord>
+  ): ReturnType<typeof sessionsOn> => {
+    const { w } = topik(records)
+    return sessionsOn(MON, w)
+  }
+
+  it("moving an ongoing start keeps one session, still going, from the new start", () => {
+    const after = edit([dialled])
+    expect(sessions([dialled])).toHaveLength(1)
+    expect(sessions(after)).toEqual([
+      { from: at(MON, 19, 30), practice: "topik" },
+    ])
+    const { w } = topik(after)
+    expect(observed(at(MON, 19, 27), w)?.src).not.toBe("said")
+    const live = observed(now - 1, w)
+    expect(live).toMatchObject({
+      src: "said",
+      checkIn: { from: at(MON, 19, 30), mode: "home/study/topik" },
+    })
+    expect(live?.src === "said" ? live.checkIn.until : null).toBeUndefined()
+    for (const r of after) expect(isClockRecord(r)).toBe(true)
+  })
+
+  it("the same edit saved again still leaves one", () => {
+    const once = edit([dialled])
+    const twice = edit(once)
+    expect(sessions(twice)).toEqual([
+      { from: at(MON, 19, 30), practice: "topik" },
+    ])
+    expect(topik(twice).known.happened.checkIns).toHaveLength(1)
+  })
+
+  it("a save that ends it before the latest step ends it there", () => {
+    const { w, view } = topik([dialled])
+    const ask = askOf(blockAt(view, at(MON, 19, 32)), view)
+    const said = ask?.k === "past" ? ask.said : null
+    const a: Answer = {
+      since: start,
+      until: at(MON, 19, 30),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(a, kept, w, null, said)
+    const after = [dialled, ...recordsOf(outcome, a, [dialled], stamp(now))]
+    expect(topik(after).known.happened.checkIns).toMatchObject([
+      { from: start, until: at(MON, 19, 30), kind: "rest" },
+    ])
+    expect(sessions(after)).toEqual([])
+  })
+
+  it("a span said over a gap replaces nothing", () => {
+    const a = answer({ since: at(MON, 18), until: at(MON, 19) })
+    const outcome = outcomeOf(a, kept, world(now), null)
+    expect(outcome).toMatchObject({ k: "said", replaces: null, going: false })
+    expect(recordsOf(outcome, a, [], stamp(now))[0]?.body).not.toHaveProperty(
+      "replaces"
+    )
   })
 })

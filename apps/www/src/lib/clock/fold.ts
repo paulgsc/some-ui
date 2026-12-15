@@ -29,6 +29,7 @@ import type {
   Minute,
   PlanVersion,
   Recorded,
+  SaidAt,
   Shift,
   Tune,
 } from "@/lib/clock/types"
@@ -127,6 +128,35 @@ function dialled(r: Of<"mode">): ReadonlyArray<CheckIn> {
 
 const keptTune = (r: Of<"tune">): KeptTune => ({ ...r.body, day: r.day })
 
+/** A saying's place in what was said, as a key: its minute and its order. */
+const placeOf = (s: SaidAt): string =>
+  `${String(s.recordedAt)}:${String(s.seq)}`
+
+/**
+ * The sayings a correction replaced (#3932, CLE1), by `placeOf`: each one a
+ * check-in or task dialled names in `replaces`, and every correction of a
+ * saying but its newest, so a correction saved twice still leaves one. A
+ * correction of a correction replaces it in turn.
+ */
+function replacedOf(
+  sayings: ReadonlyArray<Of<"check-in"> | Of<"mode">>
+): ReadonlySet<string> {
+  const newest = new Map<string, Of<"check-in"> | Of<"mode">>()
+  for (const r of sayings) {
+    const target = "replaces" in r.body ? r.body.replaces : undefined
+    if (target === undefined) continue
+    const was = newest.get(placeOf(target))
+    if (was === undefined || newer(r, was)) newest.set(placeOf(target), r)
+  }
+  const out = new Set(newest.keys())
+  for (const r of sayings) {
+    const target = "replaces" in r.body ? r.body.replaces : undefined
+    if (target !== undefined && newest.get(placeOf(target)) !== r)
+      out.add(placeOf(r.body))
+  }
+  return out
+}
+
 /** Whether `a` was recorded after `b`; the later id breaks a tie, as home orders them. */
 const newer = (a: ClockRecord, b: ClockRecord): boolean =>
   a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.id > b.id
@@ -191,6 +221,13 @@ export function fold(
   const own = new Set(records.map((r) => r.id))
   const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
   const alarms = alarmReadings(signals)
+  // What the owner said, less each saying a correction replaced (CLE1).
+  const sayings = [
+    ...records.filter(ofKind("check-in")),
+    ...records.filter(ofKind("mode")).filter((r) => r.body.via === "dial"),
+  ]
+  const replaced = replacedOf(sayings)
+  const said = sayings.filter((r) => !replaced.has(placeOf(r.body)))
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
   const skips = newestBy(
@@ -249,8 +286,8 @@ export function fold(
         }))
         .sort((a, b) => a.from - b.from),
       checkIns: [
-        ...records.filter(ofKind("check-in")).map((r) => r.body),
-        ...records.filter(ofKind("mode")).flatMap(dialled),
+        ...said.filter(ofKind("check-in")).map((r) => r.body),
+        ...said.filter(ofKind("mode")).flatMap(dialled),
       ],
       skips: [...skips.values()]
         .filter((r) => r.body.undone !== true)

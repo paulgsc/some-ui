@@ -45,6 +45,7 @@ import { heardSignals } from "@/lib/clock/signals-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
 import type {
+  CheckIn,
   ClockEvent,
   Day,
   Minute,
@@ -76,7 +77,9 @@ export function keepAnswer(
   answer: Answer,
   day: Day,
   shiftDay: Day | null,
-  beside: Beside
+  beside: Beside,
+  /** What was said there that this edits (CLE1), saved in its place. */
+  editing: CheckIn | null = null
 ): Kept {
   const stamp = stampNow()
   const records = clockRecords()
@@ -88,7 +91,7 @@ export function keepAnswer(
     now: stamp.now,
   }
   const plan = beside === "as-previewed" ? known.planOn(day) : null
-  const outcome = outcomeOf(answer, plan, world, shiftDay)
+  const outcome = outcomeOf(answer, plan, world, shiftDay, editing)
   return keepAll(recordsOf(outcome, answer, records, stamp))
 }
 

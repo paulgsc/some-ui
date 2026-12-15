@@ -111,7 +111,17 @@ export type CheckIn = {
   readonly seq: number
   /** The task dialled, when it was (`via: "dial"`): `kind` is its `KIND_OF`. */
   readonly mode?: Task
+  /** The saying this one corrects (#3932, CLE1): it no longer holds, and this one does in its place. */
+  readonly replaces?: SaidAt
 }
+
+/**
+ * A saying's own place in what was said: the minute it was kept and its order
+ * (`seq`, one count over every check-in and task dialled on the phone), as
+ * each check-in and task dialled carries them. A correction names the saying
+ * it replaces by these (#3932).
+ */
+export type SaidAt = { readonly recordedAt: Minute; readonly seq: number }
 
 /** How a check-in record was said on a sheet. */
 export type Via = "tap" | "text" | "voice"

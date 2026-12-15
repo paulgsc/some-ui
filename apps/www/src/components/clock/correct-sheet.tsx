@@ -30,7 +30,7 @@ import {
 
 import type { Block } from "@/lib/clock/blocks"
 import type { Answer, Ask, Planned } from "@/lib/clock/correct"
-import { changesOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
+import { changesOf, lastStep, leavesGap, outcomeOf } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
@@ -75,7 +75,6 @@ const isAnswered = (kind: Kind): kind is Answered =>
   CLOCK_WORDS.answers.some((k) => k === kind)
 
 /** The last whole five minutes before `now`. */
-const lastStep = (now: Minute): Minute => Math.floor(now / STEP) * STEP
 
 /**
  * What "What happened here?" opens with: the block's times, and what was said
@@ -165,7 +164,8 @@ const AnswerBody = ({
     answer,
     reviewingGap ? null : view.kept,
     world,
-    ask.shiftDay
+    ask.shiftDay,
+    ask.said
   )
   const changes = changesOf(outcome, world, ask.said)
   const outsideGap = reviewingGap && leavesGap(changes)
@@ -182,7 +182,8 @@ const AnswerBody = ({
       answer,
       day,
       ask.shiftDay,
-      reviewingGap ? "span-only" : "as-previewed"
+      reviewingGap ? "span-only" : "as-previewed",
+      ask.said
     )
     if (kept !== "kept") {
       setRefused(W.notKept(kept))
@@ -195,16 +196,21 @@ const AnswerBody = ({
           timeOf(outcome.span.until)
         )
       )
-    else
+    else {
+      const what =
+        answer.kind === "practice"
+          ? W.practice(answer.practice)
+          : W.kind(answer.kind)
       onSaved(
-        W.correct.saved(
-          answer.kind === "practice"
-            ? W.practice(answer.practice)
-            : W.kind(answer.kind),
-          timeOf(outcome.save.from),
-          timeOf(outcome.save.until)
-        )
+        outcome.going
+          ? W.correct.savedGoing(what, timeOf(outcome.save.from))
+          : W.correct.saved(
+              what,
+              timeOf(outcome.save.from),
+              timeOf(outcome.save.until)
+            )
       )
+    }
   }
 
   return (
