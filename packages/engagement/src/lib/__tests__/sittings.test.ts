@@ -208,6 +208,37 @@ describe("CLS1: sittings from lefts", () => {
     ])
   })
 
+  it("CLS1 (RD3b): a sitting knows the way in it began under, and another way in is its own sitting", () => {
+    const got = sittingsOf(
+      [
+        left(0, 5, "read", undefined, { entry: "offer-way" }),
+        left(5 + 2, 12, "say-it", "say-it"),
+        left(12, 14, "read", undefined, { entry: "offer-way" }),
+        // Put away, then reached again directly within the window.
+        left(14 + 3, 30, "say-it", "elsewhere", { entry: "direct-way" }),
+        left(40, 45, "read", "elsewhere"),
+      ],
+      REGISTRY,
+      WINDOW
+    )
+    expect(got.map((s) => [s.from, s.until, s.entry])).toEqual([
+      [iso(0), iso(14), "offer-way"],
+      [iso(17), iso(30), "direct-way"],
+      // Home held no way in for it: unknown, never direct.
+      [iso(40), iso(45), undefined],
+    ])
+    expect("entry" in got[2]!).toBe(false)
+  })
+
+  it("CLS1 (RD3b): a sitting begun under no known way in is never credited to a later one", () => {
+    const got = sittingsOf(
+      [left(0, 5, "read"), left(6, 9, "say-it", "elsewhere", { entry: "w" })],
+      REGISTRY,
+      WINDOW
+    )
+    expect(got.map((s) => s.entry)).toEqual([undefined, "w"])
+  })
+
   it("ends a carried-on sitting whose next left began past the window: the rows between were lost", () => {
     const got = sittingsOf(
       [left(0, 5, "read", "say-it"), left(60, 65, "say-it")],

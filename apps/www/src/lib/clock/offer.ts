@@ -29,14 +29,16 @@ import type { DayView } from "@/lib/clock/day"
  * - **No offer is a reason too** (`NoOffer`), so every silence is named.
  * - **An offer's id is what it is**: why, which practice and its window. An
  *   edit that moves the window is a new offer, never the old one rewritten.
+ *   How one is kept is `keepOffer`'s (RD3b).
  */
 import type { Task } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { sessionsOn } from "@/lib/clock/reckon"
+import type { ClockRecord } from "@/lib/clock/record"
 import type { SensedPlace } from "@/lib/clock/sensors"
-import { minuteOf } from "@/lib/clock/time"
+import { instantOf, minuteOf } from "@/lib/clock/time"
 import type { Minute, PracticeId, Span } from "@/lib/clock/types"
 import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 import type { ClockDay, PlannedHour } from "@/lib/study-nudge"
@@ -229,3 +231,30 @@ export function offerOf(
     because,
   })
 }
+
+/**
+ * What a record of `offer` holds (#3950): which practice, its window as
+ * instants, and why it fit. Nothing of the stop's task: that was said, and
+ * is kept as said.
+ */
+export const offerBody = (
+  offer: PracticeOffer
+): Extract<ClockRecord, { kind: "offer" }>["body"] => ({
+  practice: offer.practice,
+  from: instantOf(offer.window.from).toISOString(),
+  until: instantOf(offer.window.until).toISOString(),
+  because: offer.because.k,
+})
+
+/** `offer`'s record: under `id`, on the day its window opens, recorded `at` (ISO 8601). */
+export const offerRecord = (
+  offer: PracticeOffer,
+  id: string,
+  at: string
+): Extract<ClockRecord, { kind: "offer" }> => ({
+  id,
+  kind: "offer",
+  day: dayOf(offer.window.from),
+  recordedAt: at,
+  body: offerBody(offer),
+})

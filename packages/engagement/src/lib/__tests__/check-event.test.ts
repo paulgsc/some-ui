@@ -154,6 +154,88 @@ describe("checkEvent: what an event may carry", () => {
     }
   })
 
+  describe("ENT1: a way into a practice, and the entry its practice carries (RD3b, C2390)", () => {
+    const ENTRY = "6f1d1c4e-3a52-4b8e-9a0f-0c2c6a1d8b11"
+    const entered = {
+      pipeline: "topik",
+      affordance: "practice-entry",
+      surface: "apk",
+      at: AT,
+      kind: "entered",
+      entry: ENTRY,
+      route: "clock-offer",
+      launch: "cold",
+    } as const
+
+    it.each([
+      entered,
+      { ...entered, offer: "planned-hour-topik-29400000-29400060" },
+      { ...entered, route: "direct", launch: "warm" },
+      { ...entered, route: "reminder", launch: "unknown" },
+      { ...entered, route: "other" },
+      { ...entered, route: "unknown" },
+      {
+        ...base,
+        affordance: "routine-read-aloud",
+        kind: "taken",
+        entry: ENTRY,
+      },
+      {
+        ...base,
+        kind: "left",
+        startedAt: EARLIER,
+        place: "echo",
+        entry: ENTRY,
+      },
+    ])("keeps $kind with its way in", (event) => {
+      expect(checkEvent(event, PIPELINES)).toEqual({ ok: true, event })
+      expect(isEventShape(event)).toBe(true)
+    })
+
+    it.each([
+      ["a route off the list", { ...entered, route: "widget" }, "route"],
+      ["a launch off the list", { ...entered, launch: "hot" }, "launch"],
+      [
+        "an offer on a way in that was no suggestion",
+        { ...entered, route: "direct", offer: "planned-hour-topik-1-2" },
+        "offer",
+      ],
+      [
+        "an offer that is words",
+        { ...entered, offer: "Practice that fits now" },
+        "offer",
+      ],
+      ["an entry that is words", { ...entered, entry: "from Clock" }, "entry"],
+      ["a way in with no entry", { ...entered, entry: undefined }, "entry"],
+      [
+        "an entry on a kind that never carries one",
+        { ...base, kind: "offered", entry: ENTRY },
+        "entry",
+      ],
+      [
+        "a way in named by an affordance that is no way in",
+        { ...entered, affordance: "routine-lens" },
+        "kind",
+      ],
+      [
+        "a route on a taken",
+        { ...base, kind: "taken", route: "direct" },
+        "route",
+      ],
+    ])("refuses %s", (_, event, field) => {
+      const value = Object.fromEntries(
+        Object.entries(event).filter(([, v]) => v !== undefined)
+      )
+      const checked = checkEvent(value, PIPELINES)
+      expect(checked.ok).toBe(false)
+      if (!checked.ok)
+        expect(checked.problems.some((p) => p.includes(field))).toBe(true)
+      // Which affordance is a way in is the registry's, which a read back
+      // doesn't hold; every other refusal is its shape's.
+      if (field !== "kind") expect(isEventShape(value)).toBe(false)
+    })
+  })
+
   it("refuses what is not an event at all", () => {
     expect(checkEvent(null, PIPELINES).ok).toBe(false)
     expect(checkEvent(["taken"], PIPELINES).ok).toBe(false)

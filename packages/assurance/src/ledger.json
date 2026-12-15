@@ -5248,7 +5248,7 @@
     {
       "store": "phone:clock-records",
       "class": "record",
-      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads and per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads, per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day) and per practice offer the first time it is on screen (RD3b, some-ui#3948, C2394: a few a day), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
       "family": "what-is-kept"
     },
     {
@@ -6013,7 +6013,7 @@
     {
       "store": "server:clock_record",
       "class": "record",
-      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan, a phone's next alarm, a stretch of phone use by app; paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
+      "growth": "Per record the phone keeps for Clock (a check-in, a skip, a shift or day off, an event, a dropped guess, a day's plan, a phone's next alarm, a stretch of phone use by app, a practice offer as it was first shown with its window and why (RD3b, some-ui#3950); paulgsc/server privacy invariant 42), about forty a day; one row per id, append-only, never deleted but with the account; body <= 64 KiB (a note or a skip's reason <= 1,000 UTF-16 units).",
       "horizon": "kept for good: the record is the owner's (CLAUDE.md, \"Never lose the record\"); it goes only with the account",
       "family": "what-is-kept"
     },
@@ -6172,7 +6172,7 @@
     {
       "store": "server:app_event",
       "class": "telemetry",
-      "growth": "Per obligation the phone ran to an ending (a take, about one row a take) and per engagement event (an offer, a take, a pass, a leave or an answer), a few hundred bytes each, append-only; no horizon (CK2 and ENG2, server app_event_repo).",
+      "growth": "Per obligation the phone ran to an ending (a take, about one row a take) and per engagement event (an offer, a take, a pass, a leave, an answer, or a way into a practice: how it was reached, whether the app was open and the offer it came from, ids only, with the practice's takes and leaves carrying that way in's id; RD3b, some-ui#3948, the owner's C2390), a few hundred bytes each, append-only; no horizon (CK2 and ENG2, server app_event_repo).",
       "family": "take-endings"
     },
     {

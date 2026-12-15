@@ -168,6 +168,11 @@ describe("the registry", () => {
       "only what was taken can be left",
     ],
     [
+      "a way in that is also taken",
+      [pipeline([affordance({ offer: null, emits: ["entered", "taken"] })])],
+      "a way in emits entered and nothing else",
+    ],
+    [
       "a said with no answers",
       [pipeline([affordance({ emits: ["offered", "said"] })])],
       "exactly when it names answers",

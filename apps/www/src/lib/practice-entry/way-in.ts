@@ -1,0 +1,187 @@
+/**
+ * Each way into a practice (#3933, RD3b; the owner's C2390, the reach
+ * C2350): how the owner reached TOPIK, Rust Rounds or the interview week,
+ * as one `entered` event of `@some-ui/engagement`'s, and the id the
+ * practice's own evidence then carries. Pure: the runtime beside it
+ * (`./index`) feeds it what the page sees and sends what it returns.
+ *
+ * - **A way in is a navigation into a practice's place** (`PRACTICE_AREA`)
+ *   from outside it, or the page's first place when it starts inside one. A
+ *   step within the place (Practice Home to a lesson) is no new way in.
+ * - **How it was reached** (`route`) is the mark its opener left just before
+ *   it went there: Clock's suggestion (`clock-offer`, with the offer's id
+ *   when it came from one), a reminder's tap (`reminder`), a wing's icon
+ *   (`direct`). With no mark it is `direct` from the practice's own wing or
+ *   the foyer, `other` from anywhere else in the app, and `unknown` for a
+ *   page that starts inside a practice nothing opened it at.
+ * - **Whether the app had to start** (`launch`) is the stretch at the
+ *   front's: `cold` when the page started for it, `warm` once it came back
+ *   or was brought back by an icon or a notification. A mark is used once,
+ *   by the next place, wherever that is.
+ * - **The newest way into each practice holds.** The practice's `taken`
+ *   and `left` carry it until another way in replaces it, so the `left` a
+ *   screen sends as the owner leaves still names the way it was reached, and
+ *   the screen locked or the app put away and brought back to the same
+ *   screen is the same way in: nothing was reached again. A later way in is
+ *   its own entry, never credited to one before it: a mark (a wing's icon,
+ *   Clock's Open, a reminder) makes one even inside the practice's place.
+ *
+ * Promise ENT2: held by `__tests__/way-in.test.ts`.
+ */
+import { assertNever } from "@some-ui/core-utils"
+import type { EntryLaunch, EntryRoute } from "@some-ui/engagement"
+
+import type { PracticeId } from "@/lib/clock/types"
+import { PRACTICES } from "@/lib/clock/types"
+import { FOYER, owns, PRACTICE_HOME, wingOf } from "@/lib/wings"
+
+/**
+ * Where each practice is done, the screens a way in reaches: its home
+ * (`PRACTICE_HOME`) and what that opens. TOPIK's lessons play in the session
+ * player, so its place holds `/sessions` beside Practice Home.
+ */
+const PRACTICE_AREA: Readonly<Record<PracticeId, ReadonlyArray<string>>> = {
+  topik: [PRACTICE_HOME.topik, "/sessions"],
+  "rust-rounds": [PRACTICE_HOME["rust-rounds"]],
+  interview: [PRACTICE_HOME.interview],
+}
+
+/** The practice whose place `path` is in, or null. */
+export function practiceAt(path: string): PracticeId | null {
+  return (
+    PRACTICES.find((p) => PRACTICE_AREA[p].some((root) => owns(root, path))) ??
+    null
+  )
+}
+
+/** What an opener says of the way in it is about to make. */
+export type Way =
+  /** Clock's suggestion: Now's Open (with its offer) or the foyer's nudge line. */
+  | { readonly route: "clock-offer"; readonly offer?: string }
+  /** A reminder's tap. */
+  | { readonly route: "reminder" }
+  /** A wing's icon on the launcher. */
+  | { readonly route: "direct" }
+
+/** A way about to be made: into `practice`, or into wherever it leads (null). */
+export type Mark = { readonly practice: PracticeId | null; readonly way: Way }
+
+/** One way in, as the `entered` event says it. */
+export type Entered = {
+  readonly practice: PracticeId
+  readonly entry: string
+  readonly route: EntryRoute
+  readonly launch: EntryLaunch
+  readonly offer?: string
+}
+
+export type EntryState = {
+  /** The stretch at the front's: whether the app had to start for it. */
+  readonly launch: EntryLaunch
+  /** The last place seen, or null before the page's first. */
+  readonly path: string | null
+  readonly mark: Mark | null
+  /** The newest way into each practice, by its id. */
+  readonly current: { readonly [P in PracticeId]?: string }
+}
+
+export type EntryInput =
+  /** The page started: `cold`, or as a reload handed it on (`mark`, `launch`). */
+  | {
+      readonly k: "began"
+      readonly launch: EntryLaunch
+      readonly mark: Mark | null
+    }
+  /**
+   * The page is at the front: for the first time since it loaded hidden
+   * (`started`: still the start the page began with), or again, already
+   * open (warm).
+   */
+  | { readonly k: "front"; readonly started: boolean }
+  /** An opener is about to go somewhere. */
+  | { readonly k: "mark"; readonly mark: Mark }
+  /** The page is at `path`; `id` names the way in, should this be one. */
+  | { readonly k: "at"; readonly path: string; readonly id: string }
+
+export const NO_ENTRY: EntryState = {
+  launch: "unknown",
+  path: null,
+  mark: null,
+  current: {},
+}
+
+/**
+ * How a way in at `path` was reached: the opener's mark meant for it, or
+ * else from what came before.
+ */
+function routeOf(
+  path: string,
+  before: string | null,
+  mark: Mark | null
+): Way | { readonly route: "other" | "unknown" } {
+  if (mark !== null) return mark.way
+  if (before === null) return { route: "unknown" }
+  const own = wingOf(path)?.id
+  const from = wingOf(before)?.id
+  return owns(FOYER, before) || (own !== undefined && own === from)
+    ? { route: "direct" }
+    : { route: "other" }
+}
+
+export function stepEntry(
+  state: EntryState,
+  input: EntryInput
+): { readonly state: EntryState; readonly entered: Entered | null } {
+  switch (input.k) {
+    case "began": {
+      return {
+        state: { ...NO_ENTRY, launch: input.launch, mark: input.mark },
+        entered: null,
+      }
+    }
+    case "front": {
+      // Back at the front on the screen it was left on is no new way in:
+      // nothing was reached again. Only how the stretch began changes.
+      return {
+        state: input.started ? state : { ...state, launch: "warm" },
+        entered: null,
+      }
+    }
+    case "mark": {
+      return { state: { ...state, mark: input.mark }, entered: null }
+    }
+    case "at": {
+      const { path, id } = input
+      const practice = practiceAt(path)
+      const was = state.path === null ? null : practiceAt(state.path)
+      const moved = { ...state, path, mark: null }
+      // The opener's mark, when it was meant for where this is.
+      const mark =
+        state.mark !== null &&
+        (state.mark.practice === null || state.mark.practice === practice)
+          ? state.mark
+          : null
+      if (practice === null || (practice === was && mark === null))
+        return { state: moved, entered: null }
+      const way = routeOf(path, state.path, mark)
+      const offer =
+        way.route === "clock-offer" && way.offer !== undefined
+          ? { offer: way.offer }
+          : {}
+      const entered: Entered = {
+        practice,
+        entry: id,
+        route: way.route,
+        launch: state.launch,
+        ...offer,
+      }
+      return {
+        state: { ...moved, current: { ...state.current, [practice]: id } },
+        entered,
+      }
+    }
+    default: {
+      return assertNever(input)
+    }
+  }
+}

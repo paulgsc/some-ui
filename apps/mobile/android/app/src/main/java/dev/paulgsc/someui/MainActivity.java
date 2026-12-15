@@ -145,10 +145,19 @@ public class MainActivity extends BridgeActivity {
      */
     @Override
     protected void onNewIntent(Intent intent) {
+        Bridge bridge = getBridge();
+        // A notification tapped while the app is open: tell www it was
+        // already open (lib/practice-entry, RD3b). This event is posted to a
+        // later turn and the plugin's tap below is sent at once, so the page
+        // may hear them in either order; it makes warm whatever the tap
+        // already handed on. A cold start needs nothing: a page that starts
+        // is the app starting.
+        if (bridge != null && pageLoaded && intent != null && intent.hasExtra(NOTIFICATION_EXTRA)) {
+            bridge.triggerWindowJSEvent("someui:launch");
+        }
         // Plugins (local notifications) read the intent here.
         super.onNewIntent(intent);
         setIntent(intent);
-        Bridge bridge = getBridge();
         if (bridge == null || intent == null) return;
         // A WebView older than android.minWebViewVersion: Capacitor has
         // loaded the update page (server.errorPath, webview-too-old.html) in

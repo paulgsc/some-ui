@@ -6,7 +6,9 @@
  *
  * - **Shown is `offered`**, once the offer is on screen: a visit holds what
  *   it shows while the app is at the back, so an offer that comes and goes
- *   unseen sends nothing ("Do not call an unseen offer ignored").
+ *   unseen sends nothing ("Do not call an unseen offer ignored"). That same
+ *   `offered` keeps the offer (`keepOffer`, RD3b), so nothing unseen is kept
+ *   either.
  * - **Open is `taken`**; it opens the practice, and nothing more.
  * - **Not now is `passed-over` / `put-away`**, and the offer stays set aside
  *   while the app runs (`setAside`). Nothing said or recorded changes.
@@ -21,8 +23,15 @@
  * app runs, and kept nowhere else.
  */
 import { createListeners } from "@some-ui/core-utils"
-import type { Offer, Visit, VisitPage } from "@some-ui/engagement"
+import type {
+  EngagementEvent,
+  Offer,
+  VisitEnding,
+  VisitPage,
+} from "@some-ui/engagement"
+import { createVisit, engage } from "@some-ui/engagement"
 
+import { keepOffer } from "@/lib/clock/keeping"
 import type { PracticeOffer } from "@/lib/clock/offer"
 import { minuteOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
@@ -67,10 +76,25 @@ export type OfferSlot = {
 /** This phone's minute, as Now's minute clock reads it when the app comes back. */
 const minuteNow = (): Minute => minuteOf(new Date())
 
-export function createOfferSlot(
-  visit: Visit,
-  minute: () => Minute = minuteNow
-): OfferSlot & {
+/** What the slot runs over: its visit's start, clock and sink, Now's minute, and where an offer is kept. */
+export type SlotPorts = {
+  /** The page is at the back as the slot begins: nothing is offered until it comes back. */
+  readonly startsAway?: boolean
+  readonly clock?: () => Date
+  readonly send?: (event: EngagementEvent) => void
+  readonly minute?: () => Minute
+  readonly keep?: (offer: PracticeOffer) => void
+}
+
+export function createOfferSlot({
+  startsAway = false,
+  clock = (): Date => new Date(),
+  send = engage,
+  minute = minuteNow,
+  keep = (offer): void => {
+    keepOffer(offer)
+  },
+}: SlotPorts = {}): OfferSlot & {
   /** The app went to the back: the visit ends, and what is shown waits. */
   readonly away: () => void
   /**
@@ -80,18 +104,29 @@ export function createOfferSlot(
    * app was away was never seen, so it is never counted).
    */
   readonly back: () => void
+  /** The slot's visit ends: Now closed. */
+  readonly end: (ending: VisitEnding) => void
 } {
-  let shown: string | null = null
+  let offerShown: PracticeOffer | null = null
+  // The slot's shelf holds one offer, so its visit's `offered` is the one
+  // shown (`keepOffer`).
+  const visit = createVisit(
+    clock,
+    (event) => {
+      send(event)
+      if (event.kind === "offered" && offerShown !== null) keep(offerShown)
+    },
+    startsAway
+  )
   let drawnAt: Minute | null = null
   let waiting = false
   return {
     showing: (offer, drawn): void => {
-      const id = offer?.id ?? null
-      if (shown !== null && id !== shown) {
+      if (offerShown !== null && offer?.id !== offerShown.id) {
         visit.show(SHELF, null)
         visit.end("offer-changed")
       }
-      shown = id
+      offerShown = offer
       drawnAt = drawn
       // Shown again on every draw: a visit offers an offer once, and a new
       // visit (the app back at the front, a remount) offers it again.
@@ -105,7 +140,7 @@ export function createOfferSlot(
     notNow: (offer): void => {
       visit.show(SHELF, null)
       visit.end("put-away")
-      shown = null
+      offerShown = null
       aside = new Set([...aside, offer.id])
       listeners.notify()
     },
@@ -117,6 +152,7 @@ export function createOfferSlot(
       if (drawnAt === minute()) visit.appear()
       else waiting = true
     },
+    end: (ending): void => visit.end(ending),
   }
 }
 
@@ -127,7 +163,6 @@ export function createOfferSlot(
  */
 export function watchSlot(
   slot: ReturnType<typeof createOfferSlot>,
-  visit: Visit,
   page: VisitPage
 ): () => void {
   const seen = (): void => {
@@ -137,6 +172,6 @@ export function watchSlot(
   page.addEventListener("visibilitychange", seen)
   return (): void => {
     page.removeEventListener("visibilitychange", seen)
-    visit.end("moved-on")
+    slot.end("moved-on")
   }
 }

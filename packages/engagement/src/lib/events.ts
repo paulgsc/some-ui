@@ -1,6 +1,6 @@
 /**
  * The vocabulary every pipeline uses to say whether it gets used (ENGAGE
- * ENG1, epic #2533): five events, one closed union, so no wing invents its
+ * ENG1, epic #2533): six events, one closed union, so no wing invents its
  * own.
  *
  * - `offered`: an affordance was put in front of the owner, on a surface.
@@ -16,6 +16,11 @@
  *   to (`next`).
  * - `said`: a friction answer the owner gave, one of the affordance's own
  *   answers.
+ * - `entered`: one way into a practice (#3933, RD3b; the owner's C2390):
+ *   its id (`entry`), how it was reached (`route`), whether the app had to
+ *   start (`launch`), and the Clock offer it came from (`offer`) when it came
+ *   from one. The practice's own `taken` and `left` then carry that `entry`,
+ *   so practice is tied to how it was reached by id, never by time.
  *
  * "Came back" is not an event. The reading computes it from the stamps when
  * it is read (canon Prop. 3.2, "Absence is an observation"): the time since
@@ -41,6 +46,7 @@ export const EVENT_KINDS = [
   "passed-over",
   "left",
   "said",
+  "entered",
 ] as const
 
 export type EventKind = (typeof EVENT_KINDS)[number]
@@ -80,6 +86,31 @@ export const VISIT_ENDINGS = [
 export type VisitEnding = (typeof VISIT_ENDINGS)[number]["id"]
 
 /**
+ * How a practice was reached (`entered`'s `route`), a closed list: from
+ * Clock's suggestion (Now's Open, the foyer's nudge line), a reminder's tap,
+ * directly (the wing, Practice Home, the practice's own menu), some other
+ * way in the app, or not known.
+ */
+export const ENTRY_ROUTES = [
+  "clock-offer",
+  "reminder",
+  "direct",
+  "other",
+  "unknown",
+] as const
+
+export type EntryRoute = (typeof ENTRY_ROUTES)[number]
+
+/**
+ * Whether the app had to start for it (`entered`'s `launch`): `cold` when
+ * this stretch at the front began with the app starting, `warm` when it was
+ * already open and came back, `unknown` when that wasn't seen.
+ */
+export const ENTRY_LAUNCHES = ["cold", "warm", "unknown"] as const
+
+export type EntryLaunch = (typeof ENTRY_LAUNCHES)[number]
+
+/**
  * The one ending a passed-over offer records when several are true at once
  * (the owner swiped a reminder away and then left the app, say): the first
  * of `VISIT_ENDINGS` among them. Undefined when none is, which means the
@@ -101,7 +132,11 @@ type Stamp = {
 
 export type EngagementEvent =
   | (Stamp & { readonly kind: "offered" })
-  | (Stamp & { readonly kind: "taken" })
+  | (Stamp & {
+      readonly kind: "taken"
+      /** The way in it was started under (`entered`'s `entry`), when known. */
+      readonly entry?: string
+    })
   | (Stamp & {
       readonly kind: "passed-over"
       /** When it was offered: the visit's start, for this offer. */
@@ -123,11 +158,22 @@ export type EngagementEvent =
        * which is plain. Absent: the app went to the back.
        */
       readonly next?: string
+      /** The way in its sitting began under (`entered`'s `entry`), when known. */
+      readonly entry?: string
     })
   | (Stamp & {
       readonly kind: "said"
       /** One of the affordance's answers. */
       readonly answer: string
+    })
+  | (Stamp & {
+      readonly kind: "entered"
+      /** This way in's own id, which the practice's `taken` and `left` carry. */
+      readonly entry: string
+      readonly route: EntryRoute
+      readonly launch: EntryLaunch
+      /** The Clock offer it came from: only with `route` `clock-offer`. */
+      readonly offer?: string
     })
 
 /**
@@ -160,11 +206,22 @@ export const EVENT_FIELDS: {
     "place",
   ],
   said: ["kind", "pipeline", "affordance", "surface", "at", "answer"],
+  entered: [
+    "kind",
+    "pipeline",
+    "affordance",
+    "surface",
+    "at",
+    "entry",
+    "route",
+    "launch",
+  ],
 }
 
 /**
- * The fields a kind carries only when the app knows them: a `left`'s `next`.
- * An event from a build before one is whole without it.
+ * The fields a kind carries only when the app knows them: a `left`'s `next`,
+ * the `entry` a `taken` or `left` began under, an `entered`'s `offer`. An
+ * event from a build before one is whole without it.
  */
 export const EVENT_EXTRAS: {
   readonly [K in EventKind]: ReadonlyArray<
@@ -172,8 +229,9 @@ export const EVENT_EXTRAS: {
   >
 } = {
   offered: [],
-  taken: [],
+  taken: ["entry"],
   "passed-over": [],
-  left: ["next"],
+  left: ["next", "entry"],
   said: [],
+  entered: ["offer"],
 }

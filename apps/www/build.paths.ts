@@ -271,6 +271,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "job-desk's main entry: the Jobs wing's Drive files, which only the Android app's Jobs wing reads and writes (src/lib/jobs). The web builds take only its id rule (the résumé builder) and its sample entry (/job-run)",
     },
     {
+      modules: ["apps/www/src/lib/practice-entry/**"],
+      profiles: [MOBILE_PROFILE],
+      why: "each way into a practice and how it was reached (RD3b, #3948): only the Android app has the practices Clock plans and sends their evidence home, so main.tsx installs it behind VITE_DEVICE_BACKEND and no other build takes it",
+    },
+    {
       modules: ["apps/www/src/lib/phone-permissions/native.ts"],
       profiles: [MOBILE_PROFILE],
       why: "Settings › Permissions' native port (#3908): PermissionsPlugin reads, asks for and opens Android's screens for the app's permissions, which only the Android app holds. The other builds' page answers that it can't check (lib/phone-permissions/index.ts reads VITE_DEVICE_BACKEND before it imports it)",

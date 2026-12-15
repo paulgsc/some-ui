@@ -78,6 +78,7 @@ import {
 } from "@/lib/clock/now-say"
 import { clockDay } from "@/lib/clock/nudge"
 import { liveFacts } from "@/lib/clock/observed"
+import type { PracticeOffer as PracticeOfferRead } from "@/lib/clock/offer"
 import { offerOf } from "@/lib/clock/offer"
 import { setAside, subscribeSetAside } from "@/lib/clock/offer-slot"
 import type { ClockPolicy } from "@/lib/clock/policy"
@@ -85,7 +86,7 @@ import { placeAt } from "@/lib/clock/sensed-places"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { minuteOf, timeOf } from "@/lib/clock/time"
 import { keepTodaysPlan } from "@/lib/clock/today"
-import type { Minute, PracticeId } from "@/lib/clock/types"
+import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -132,8 +133,8 @@ const Icon = ({
 type Leave = {
   onTimesheet: () => void
   onLearned: () => void
-  /** Open on the practice that fits now: its practice's home. */
-  onPractice: (practice: PracticeId) => void
+  /** Open on the practice that fits now: its practice's home, reached by that offer. */
+  onPractice: (offer: PracticeOfferRead) => void
 }
 
 /** A start sheet's opening: what it is for, what starts, and the time it opens on. */

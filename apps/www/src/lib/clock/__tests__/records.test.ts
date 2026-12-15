@@ -4,6 +4,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
+import { keepOffer, keptOfferId } from "@/lib/clock/keeping"
+import type { PracticeOffer } from "@/lib/clock/offer"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -76,6 +78,60 @@ describe("CLR2: every record Clock keeps reads back as a record, and nothing els
     ],
   ] as const)("refuses a body with %s", (_, i, body) => {
     expect(isClockRecord({ ...ONE_OF_EACH[i], body })).toBe(false)
+  })
+})
+
+describe("CLR2: an offer reads back only as home keeps one (RD3b, #3950)", () => {
+  const offer = ONE_OF_EACH.find((r) => r.kind === "offer")
+  it.each([
+    [
+      "a window that ends before it starts",
+      { until: "2026-12-08T18:00:00.000Z" },
+    ],
+    ["an instant not as the phone writes it", { from: "2026-12-08T19:00:00Z" }],
+    ["a reason off the list", { because: "felt-right" }],
+    ["a practice Clock doesn't plan", { practice: "chess" }],
+    ["a field beyond its four", { task: "work/break" }],
+  ])("refuses %s", (_, change) => {
+    expect(
+      isClockRecord({ ...offer, body: { ...offer?.body, ...change } })
+    ).toBe(false)
+  })
+
+  it.each([
+    ["the longest id a way in can name", "a".repeat(64), true],
+    ["one past it", "a".repeat(65), false],
+    ["the offer's own words", "planned-hour:topik:1560000:1560060", false],
+  ] as const)("holds the id a way in names: %s", (_, id, reads) => {
+    expect(isClockRecord({ ...offer, id })).toBe(reads)
+  })
+})
+
+describe("CLR2: an offer is kept once a phone, under an id of its own (RD3b, C2394)", () => {
+  beforeEach(() => localStorage.clear())
+  const offer: PracticeOffer = {
+    id: "planned-hour:topik:1560000:1560060",
+    practice: "topik",
+    window: { from: 1_560_000, until: 1_560_060 },
+    because: { k: "planned-hour" },
+  }
+
+  it("keeps it once however often it is shown, and finds it again by what it is", () => {
+    expect(keepOffer(offer)).toBe("kept")
+    expect(keepOffer(offer)).toBe("kept")
+    const kept = clockRecords()
+    expect(kept).toHaveLength(1)
+    const id = keptOfferId(offer)
+    expect(id).toBe(kept[0]?.id)
+    // An id home takes both as the record's and as a way in's offer.
+    expect(id).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+    // Another reason over the same window is another offer.
+    expect(
+      keptOfferId({
+        ...offer,
+        because: { k: "reported-stop", task: "home/eat" },
+      })
+    ).toBeUndefined()
   })
 })
 

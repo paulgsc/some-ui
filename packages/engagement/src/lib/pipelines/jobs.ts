@@ -155,6 +155,17 @@ const jobs: Pipeline = {
       places: INTERVIEW_PLACES,
       flow: INTERVIEW_FLOW,
     },
+    // One way into interview practice (RD3b, C2390): the interview week's
+    // `taken` and `left` carry the entry's id.
+    {
+      id: "practice-entry",
+      surface: "apk",
+      name: "A way into interview practice",
+      routes: ["/jobs/interview"],
+      offer: null,
+      emits: ["entered"],
+      touches: false,
+    },
     // The desktop: one morning's run, what it picked and why.
     {
       id: "morning-run",

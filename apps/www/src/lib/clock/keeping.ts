@@ -2,8 +2,9 @@
  * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
  * its undo, a shift or a day off, an appointment or errand and its removal,
  * the answer to a proposed move of a guess (CLK11), a row of a day said
- * aloud, once ticked (CLK9), a gap deck card's answer, and a routine's
- * steps marked with no time of their own (#3845).
+ * aloud, once ticked (CLK9), a gap deck card's answer, a routine's
+ * steps marked with no time of their own (#3845), and a practice offer
+ * (`keepOffer`, RD3b).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
@@ -38,6 +39,8 @@ import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { routineOf } from "@/lib/clock/modes"
+import type { PracticeOffer } from "@/lib/clock/offer"
+import { offerBody, offerRecord } from "@/lib/clock/offer"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -107,6 +110,36 @@ export const keepSkip = (planned: Planned, why: string): Kept =>
 /** Keeps the undoing of each of `skips` (C1756). */
 export const keepUndo = (skips: ReadonlyArray<Skip>): Kept =>
   keepAll(undoRecords(skips, stampNow()))
+
+/**
+ * The id of the record that keeps `offer` on this phone, if one does: the
+ * record of the same practice, window and reason, whatever its own id.
+ */
+export function keptOfferId(offer: PracticeOffer): string | undefined {
+  const body = offerBody(offer)
+  return clockRecords().find(
+    (r) =>
+      r.kind === "offer" &&
+      r.body.practice === body.practice &&
+      r.body.from === body.from &&
+      r.body.until === body.until &&
+      r.body.because === body.because
+  )?.id
+}
+
+/**
+ * Keeps `offer` as it was made, the first time it is on screen (the slot's
+ * `offered`, `offer-slot`), so it can be read after it has passed, and a
+ * later edit changes what is offered, never an offer kept. It takes a new id
+ * of its own (C2394): home holds one record per id and refuses another
+ * under it, and two phones, or this one after its storage is cleared, each
+ * keep the offer it showed. Shown again, it keeps nothing new.
+ */
+export function keepOffer(offer: PracticeOffer): Kept {
+  if (keptOfferId(offer) !== undefined) return "kept"
+  const stamp = stampNow()
+  return keepAll([offerRecord(offer, stamp.id, stamp.at)])
+}
 
 /** Keeps `day`'s shift as the owner gives it, or the day as off (CLK5, CLK12). */
 export const keepShift = (day: Day, said: ShiftSaid): Kept =>

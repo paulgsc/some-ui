@@ -12,6 +12,12 @@
  *   `left`, if its place came on within `rejoinMs` of that `at`, carries
  *   the same sitting on, and otherwise the sitting ended there.
  *
+ * A `left` under a way in (`entry`, RD3b) its sitting didn't begin under,
+ * another or none known, begins a sitting of its own: practice reached again
+ * another way is its own sitting, never credited to the way in before it.
+ * One that names none carries on whichever is open, since home holds no way
+ * in for it.
+ *
  * A carried-on sitting whose next `left` began more than `rejoinMs` after
  * the last ended too: rows between them were lost, so what happened in the
  * gap is not known. A sitting's `ending` is the furthest any of its places
@@ -52,6 +58,12 @@ export type Sitting = {
    * sitting was last left. Null when the affordance has no flow.
    */
   readonly ending: FlowEnding | null
+  /**
+   * The way in it began under (`entered`'s `entry`): its first `left`'s.
+   * Absent when that names none, which says the way in is not known, never
+   * that it was direct.
+   */
+  readonly entry?: string
 }
 
 type Row = {
@@ -65,6 +77,7 @@ type Open = {
   readonly first: Row
   readonly last: Row
   readonly ending: FlowEnding | null
+  readonly entry: string | undefined
 }
 
 const RANK: Record<FlowEnding, number> = {
@@ -110,7 +123,7 @@ export function sittingsOf(
   }
   const sittings: Array<Sitting> = []
   for (const { affordance, rows } of groups.values()) {
-    const close = ({ first, last, ending }: Open): void => {
+    const close = ({ first, last, ending, entry }: Open): void => {
       sittings.push({
         pipeline: first.left.pipeline,
         affordance: first.left.affordance,
@@ -119,6 +132,7 @@ export function sittingsOf(
         until: last.left.at,
         place: last.left.place,
         ending,
+        ...(entry === undefined ? {} : { entry }),
       })
     }
     let open: Open | null = null
@@ -126,13 +140,18 @@ export function sittingsOf(
       (a, b) => a.atMs - b.atMs || a.startedMs - b.startedMs
     )) {
       const was: Open | null = open
-      const rejoins = was !== null && row.startedMs - was.last.atMs <= rejoinMs
+      const { entry } = row.left
+      const rejoins =
+        was !== null &&
+        row.startedMs - was.last.atMs <= rejoinMs &&
+        (entry === undefined || entry === was.entry)
       if (was !== null && !rejoins) close(was)
       const here = flowEnding(affordance, row.left.place)
       const now: Open = {
         first: rejoins ? was.first : row,
         last: row,
         ending: rejoins ? further(was.ending, here) : here,
+        entry: rejoins ? was.entry : entry,
       }
       const { next } = row.left
       const leaves = next !== undefined && nextStep(affordance, next) === "out"

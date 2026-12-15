@@ -22,6 +22,7 @@ import { LocalNotifications } from "@capacitor/local-notifications"
 import { localStorageOrNull } from "@some-ui/core-utils"
 
 import { hasAudience } from "@/lib/build-profile"
+import { handOffReminder } from "@/lib/practice-entry"
 import { PRACTICE_HOME } from "@/lib/wings"
 
 import { setClockDaySource } from "./clock-source"
@@ -203,9 +204,13 @@ export function listenForNudgeTaps(): void {
     "localNotificationActionPerformed",
     ({ actionId, notification }) => {
       const url = nudgeTarget(actionId, notification.extra)
+      if (url === null) return
+      // The page reloads, so it hands on that a reminder was the way in
+      // (lib/practice-entry, RD3b), should it lead into a practice.
+      handOffReminder()
       // A full navigation, not a router push: this can arrive before the
       // router has mounted, on a cold start from the notification itself.
-      if (url !== null) window.location.assign(url)
+      window.location.assign(url)
     }
   )
 }
