@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { DayView, Stamp } from "@/lib/clock/day"
 import { modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
-import { SEED } from "@/lib/clock/mode-seed"
-import { SEED_TREE, treeOf } from "@/lib/clock/modes"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { Proposal } from "@/lib/clock/now-say"
 import {
@@ -24,7 +23,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { CheckIn, Happened } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 
-import { at, said, world } from "./world"
+import { at, hide, said, world } from "./world"
 
 /** A Wednesday: a 09:00–17:00 shift. */
 const WED = 2 + 7 * 4
@@ -194,23 +193,11 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
     expect(bare.task).toBe(firstTaskUnder("work", SEED_TREE))
   })
 
-  it("after a task hidden since, puts forward its ring from the first (#3965)", () => {
+  it("after a task hidden since, puts forward what follows where it sat on its ring (#3965)", () => {
     const { w, face, reported } = now(at(WED, 11, 0), {
       checkIns: [dial("out/errand", at(WED, 9, 0))],
     })
-    const hidden = treeOf({
-      ...SEED,
-      places: SEED.places.map((p) =>
-        p.id === "out"
-          ? {
-              ...p,
-              cycle: (p.cycle ?? []).map((n) =>
-                n.id === "errand" ? { ...n, hidden: true as const } : n
-              ),
-            }
-          : p
-      ),
-    })
+    const hidden = hide("out/errand")
     const bare = proposalOf(
       { ...face, next: null, guess: null },
       { ...w, policy: { ...w.policy, modes: hidden } },
@@ -218,33 +205,37 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
       null
     )
     expect(bare.basis).toEqual({ k: "after", task: "out/errand" })
-    expect(bare.task).toBe("out/appointment")
+    expect(bare.task).toBe("out/leisure")
+  })
+
+  it("after a routine step hidden since, puts forward the step after it, not the routine's first", () => {
+    const { w, face, reported } = now(at(WED, 22, 15), {
+      checkIns: [
+        dial("home/sleep/prepare/teeth", at(WED, 22, 0), at(WED, 22, 5)),
+        dial("home/sleep/prepare/bathe", at(WED, 22, 5)),
+      ],
+    })
+    const bare = proposalOf(
+      { ...face, next: null, guess: null },
+      {
+        ...w,
+        policy: { ...w.policy, modes: hide("home/sleep/prepare/bathe") },
+      },
+      reported,
+      null
+    )
+    expect(bare.basis).toEqual({
+      k: "after",
+      task: "home/sleep/prepare/bathe",
+    })
+    expect(bare.task).toBe("home/sleep/prepare/clothes")
   })
 
   it("after a task whose routine was hidden since, puts forward nothing under it (Codex on #3968)", () => {
     const { w, face, reported } = now(at(WED, 21, 0), {
       checkIns: [dial("home/sleep/prepare/teeth", at(WED, 20, 0))],
     })
-    const hidden = treeOf({
-      ...SEED,
-      places: SEED.places.map((p) =>
-        p.id === "home"
-          ? {
-              ...p,
-              cycle: (p.cycle ?? []).map((n) =>
-                n.id === "sleep"
-                  ? {
-                      ...n,
-                      cycle: (n.cycle ?? []).map((c) =>
-                        c.id === "prepare" ? { ...c, hidden: true as const } : c
-                      ),
-                    }
-                  : n
-              ),
-            }
-          : p
-      ),
-    })
+    const hidden = hide("home/sleep/prepare")
     const bare = proposalOf(
       { ...face, next: null, guess: null },
       { ...w, policy: { ...w.policy, modes: hidden } },

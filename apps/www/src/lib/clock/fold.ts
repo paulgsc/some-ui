@@ -337,7 +337,6 @@ export function fold(
   /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
   heardSignals: ReadonlyArray<ClockRecord> = []
 ): Known {
-  // The tree the records are read by.
   const { modes, unread } = modesOf(records)
   const own = new Set(records.map((r) => r.id))
   const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]

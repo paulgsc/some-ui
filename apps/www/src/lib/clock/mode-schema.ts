@@ -29,18 +29,14 @@
  *   the newest version alone reads every record;
  * - the paths code names stay on the dial (`anchor`).
  *
- * A task's kind is a guard on the record, not only policy: readers name and
- * count a past record by the tree as it is now (C2399), so a kind changed
- * would re-read history. Which glyphs, hues and kinds a kept version uses is
- * read against the basket by `treeBodyOf`: a version that uses one this
- * phone lacks is a newer phone's (`basket`), kept and left unread. A saved
- * version is read as it was saved, through the seed's steps alone
- * (`seedStepped`, C2400). Pure.
+ * A task's kind is a guard on the record (C2399). A version is read as saved,
+ * against this phone's basket (`treeBodyOf`, `basket`), through the seed's
+ * steps alone (C2400). Pure.
  */
 import type { Stamp } from "@/lib/clock/day"
 import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { GLYPHS, HUES, RING_MAX } from "@/lib/clock/mode-basket"
-import { ANCHORS, practiceOf, treeOf } from "@/lib/clock/modes"
+import { ANCHORS, byPath, practiceOf, treeOf } from "@/lib/clock/modes"
 import type { ClockRecord, ModesBody } from "@/lib/clock/record"
 import {
   bytesOf,
@@ -251,8 +247,8 @@ function rulesOf(
     if (!tree.isMode(path) || !tree.onDial(path))
       out.push({ k: "anchor", name: after.get(path)?.name ?? path })
   // A mode added without the owner's mark could share a path with one a
-  // later seed adds; one home refuses: each said once, as a shape, and only
-  // when no rule above says why.
+  // later seed adds; one home refuses: each said once, as a shape, unless
+  // a name past home's word already says why (`long-name`).
   const unmarked =
     marked &&
     [...after.keys()].some(
@@ -266,17 +262,8 @@ function rulesOf(
 }
 
 /** Each path `body` holds, with its name, as kept (whatever its basket). */
-export function pathsOf(body: ModesBody): ReadonlyMap<string, string> {
-  const out = new Map<string, string>()
-  const walk = (ring: ReadonlyArray<KeptNode>, prefix: string): void => {
-    for (const n of ring) {
-      out.set(`${prefix}${n.id}`, n.name)
-      if (n.cycle !== undefined) walk(n.cycle, `${prefix}${n.id}/`)
-    }
-  }
-  walk(body.places, "")
-  return out
-}
+export const pathsOf = (body: ModesBody): ReadonlyMap<string, string> =>
+  new Map([...byPath(body.places)].map(([path, n]) => [path, n.name]))
 
 /**
  * Why a kept version can't be read after `held`, the version read before it

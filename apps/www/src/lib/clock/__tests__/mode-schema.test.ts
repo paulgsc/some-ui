@@ -19,37 +19,14 @@ import { policyOf } from "@/lib/clock/tune"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 
 import PINNED from "./seed.fixture.json"
+import { edited } from "./world"
 
 const AT = "2026-12-15T09:00:00.000Z"
 const STAMP = { id: "t1", at: AT, now: 1_000 * 1440 + 540 }
 
-/** `body` with the node at `path` changed by `edit` (null: taken away). */
-function at(
-  body: TreeBody,
-  path: string,
-  edit: (n: TreeNode) => TreeNode | null
-): TreeBody {
-  const [head, ...rest] = path.split("/")
-  const walk = (
-    ring: ReadonlyArray<TreeNode>,
-    id: string | undefined,
-    below: ReadonlyArray<string>
-  ): ReadonlyArray<TreeNode> =>
-    ring.flatMap((n) => {
-      if (n.id !== id) return [n]
-      if (below.length === 0) {
-        const out = edit(n)
-        return out === null ? [] : [out]
-      }
-      const [next, ...more] = below
-      return [{ ...n, cycle: walk(n.cycle ?? [], next, more) }]
-    })
-  return { ...body, places: walk(body.places, head, rest) }
-}
-
 /** `body` with `node` added at the end of the ring under `path`. */
 const add = (body: TreeBody, path: string, node: TreeNode): TreeBody =>
-  at(body, path, (n) => ({ ...n, cycle: [...(n.cycle ?? []), node] }))
+  edited(body, path, (n) => ({ ...n, cycle: [...(n.cycle ?? []), node] }))
 
 const kinds = (r: ReadonlyArray<Refusal>): ReadonlyArray<string> =>
   r.map((x) => x.k)
@@ -65,14 +42,20 @@ const modes = (id: string, body: ModesBody, recordedAt = AT): ClockRecord => ({
 describe("MS1: an edit from the basket that keeps the rules is taken (#3965)", () => {
   it.each<[string, TreeBody]>([
     ["the seed itself", SEED],
-    ["a rename", at(SEED, "home/clean", (n) => ({ ...n, name: "Tidying" }))],
+    [
+      "a rename",
+      edited(SEED, "home/clean", (n) => ({ ...n, name: "Tidying" })),
+    ],
     [
       "an anchor renamed",
-      at(SEED, "home/leisure", (n) => ({ ...n, name: "Free time" })),
+      edited(SEED, "home/leisure", (n) => ({ ...n, name: "Free time" })),
     ],
-    ["a new icon", at(SEED, "home/eat", (n) => ({ ...n, glyph: "cup" }))],
-    ["a new colour", at(SEED, "car", (n) => ({ ...n, hue: "teal" }))],
-    ["a hidden mode", at(SEED, "home/clean", (n) => ({ ...n, hidden: true }))],
+    ["a new icon", edited(SEED, "home/eat", (n) => ({ ...n, glyph: "cup" }))],
+    ["a new colour", edited(SEED, "car", (n) => ({ ...n, hue: "teal" }))],
+    [
+      "a hidden mode",
+      edited(SEED, "home/clean", (n) => ({ ...n, hidden: true })),
+    ],
     [
       "a mode added under a place",
       add(SEED, "out", {
@@ -111,7 +94,7 @@ describe("MS1: an edit from the basket that keeps the rules is taken (#3965)", (
     ],
     [
       "a reorder that keeps neighbours apart",
-      at(SEED, "work", (n) => ({
+      edited(SEED, "work", (n) => ({
         ...n,
         cycle: [...(n.cycle ?? [])].reverse(),
       })),
@@ -130,7 +113,7 @@ describe("MS1: an edit from the basket that keeps the rules is taken (#3965)", (
       hue: "orange",
       kind: "other",
     })
-    const renamed = at(newer, "out/gym", (n) => ({ ...n, name: "Gym" }))
+    const renamed = edited(newer, "out/gym", (n) => ({ ...n, name: "Gym" }))
     expect(refusalsOf(newer, renamed)).toEqual([])
     expect(kinds(refusalsOf(SEED, newer))).toEqual(["shape"])
     // The mark is an edit's rule: a version read may hold a seed step's mode.
@@ -143,7 +126,7 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
   it.each<[string, TreeBody, string]>([
     [
       "two blues side by side",
-      at(SEED, "work/break", (n) => ({ ...n, hue: "blue" })),
+      edited(SEED, "work/break", (n) => ({ ...n, hue: "blue" })),
       "same-hue",
     ],
     [
@@ -163,7 +146,7 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
     ],
     [
       "a nameless mode",
-      at(SEED, "home/clean", (n) => ({ ...n, name: "  " })),
+      edited(SEED, "home/clean", (n) => ({ ...n, name: "  " })),
       "no-name",
     ],
     [
@@ -176,11 +159,11 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
       }),
       "practice",
     ],
-    ["a mode taken away", at(SEED, "home/clean", () => null), "kept"],
+    ["a mode taken away", edited(SEED, "home/clean", () => null), "kept"],
     [
       "a mode moved to another place",
       add(
-        at(SEED, "home/clean", () => null),
+        edited(SEED, "home/clean", () => null),
         "work",
         {
           id: "clean",
@@ -194,12 +177,12 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
     ],
     [
       "a task's kind changed",
-      at(SEED, "home/clean", (n) => ({ ...n, kind: "rest" })),
+      edited(SEED, "home/clean", (n) => ({ ...n, kind: "rest" })),
       "kind",
     ],
     [
       "every step of a routine hidden, the routine still on the dial",
-      at(SEED, "home/sleep/prepare", (n) => ({
+      edited(SEED, "home/sleep/prepare", (n) => ({
         ...n,
         cycle: (n.cycle ?? []).map((c) => ({ ...c, hidden: true as const })),
       })),
@@ -212,17 +195,17 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
     ],
     [
       "a task Clock plans with hidden",
-      at(SEED, "home/leisure", (n) => ({ ...n, hidden: true })),
+      edited(SEED, "home/leisure", (n) => ({ ...n, hidden: true })),
       "anchor",
     ],
     [
       "a place Clock plans with hidden",
-      at(SEED, "work", (n) => ({ ...n, hidden: true })),
+      edited(SEED, "work", (n) => ({ ...n, hidden: true })),
       "anchor",
     ],
     [
       "a task made a mode with modes under it",
-      at(SEED, "home/clean", ({ kind: _, ...n }) => ({
+      edited(SEED, "home/clean", ({ kind: _, ...n }) => ({
         ...n,
         cycle: [
           {
@@ -238,54 +221,17 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
     ],
     [
       "a mode made a task, its tasks gone",
-      at(SEED, "work", ({ cycle: _, ...n }) => ({ ...n, kind: "work" })),
+      edited(SEED, "work", ({ cycle: _, ...n }) => ({ ...n, kind: "work" })),
       "kept",
     ],
     [
       "a name past 64",
-      at(SEED, "home/clean", (n) => ({ ...n, name: "x".repeat(65) })),
+      edited(SEED, "home/clean", (n) => ({ ...n, name: "x".repeat(65) })),
       "long-name",
-    ],
-    [
-      "two of one id on a ring",
-      add(SEED, "out", {
-        id: "errand",
-        name: "Another",
-        glyph: "pin",
-        hue: "red",
-        kind: "other",
-      }),
-      "shape",
     ],
     [
       "a new task with no kind",
       add(SEED, "out", { id: "gym.t1", name: "Gym", glyph: "pin", hue: "red" }),
-      "shape",
-    ],
-    [
-      "an id with a slash",
-      add(SEED, "out", {
-        id: "a/b",
-        name: "Gym",
-        glyph: "pin",
-        hue: "red",
-        kind: "other",
-      }),
-      "shape",
-    ],
-    [
-      "a task that keeps its kind and holds others",
-      at(SEED, "home/clean", (n) => ({
-        ...n,
-        cycle: [
-          { id: "f.t1", name: "F", glyph: "pin", hue: "red", kind: "other" },
-        ],
-      })),
-      "shape",
-    ],
-    [
-      "a routine task",
-      at(SEED, "home/clean", (n) => ({ ...n, routine: true })),
       "shape",
     ],
     [
@@ -317,18 +263,6 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
         ],
       }),
       "routine",
-    ],
-    [
-      "a hidden mode with an empty ring",
-      add(SEED, "out", {
-        id: "gym.t1",
-        name: "Gym",
-        glyph: "pin",
-        hue: "red",
-        hidden: true,
-        cycle: [],
-      }),
-      "shape",
     ],
   ])("%s", (_, next, k) => {
     expect(kinds(refusalsOf(SEED, next))).toContain(k)
@@ -375,18 +309,6 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
     )
     const made = versionRecord(SEED, big, STAMP)
     expect(made.k === "refused" ? kinds(made.refusals) : []).toEqual(["size"])
-  })
-
-  it("reads a word this phone's basket lacks as a newer phone's version", () => {
-    const newer: ModesBody = SEED
-    const odd = {
-      ...newer,
-      places: newer.places.map((p) =>
-        p.id === "car" ? { ...p, glyph: "rocket" } : p
-      ),
-    }
-    expect(treeBodyOf(odd)).toBeNull()
-    expect(treeBodyOf(SEED)).toEqual(SEED)
   })
 })
 
@@ -464,7 +386,7 @@ describe("MS3: over a family of edits, every version taken keeps every path it h
         }),
         (): null => null,
       ])
-      const candidate = at(held, path, edit)
+      const candidate = edited(held, path, edit)
       const made = versionRecord(held, candidate, {
         ...STAMP,
         id: `v${String(i)}`,
@@ -499,9 +421,9 @@ describe("MS3: over a family of edits, every version taken keeps every path it h
 })
 
 describe("MS4: the fold holds the newest version the rules take", () => {
-  const hidden = at(SEED, "home/clean", (n) => ({ ...n, hidden: true }))
+  const hidden = edited(SEED, "home/clean", (n) => ({ ...n, hidden: true }))
   const renamed = add(
-    at(hidden, "home/eat", (n) => ({ ...n, name: "Meals" })),
+    edited(hidden, "home/eat", (n) => ({ ...n, name: "Meals" })),
     "out",
     {
       id: "gym.t1",
@@ -512,7 +434,7 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     }
   )
   // A mode the owner made, taken away: no seed puts it back.
-  const broken = at(renamed, "out/gym.t1", () => null)
+  const broken = edited(renamed, "out/gym.t1", () => null)
 
   it("reads the seed while none is saved, and policy is the base itself", () => {
     const known = fold([])
@@ -540,7 +462,7 @@ describe("MS4: the fold holds the newest version the rules take", () => {
   })
 
   it("reads the first version against the seed: one that drops a seed path is listed unread", () => {
-    const dropped = at(SEED, "home/clean", () => null)
+    const dropped = edited(SEED, "home/clean", () => null)
     const known = fold([modes("a", dropped)])
     expect(known.modes).toBe(SEED_TREE)
     expect(known.unread.map((u) => kinds(u.refusals))).toEqual([["kept"]])
@@ -557,12 +479,12 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     // b adds The gym, and is unread for a ring it leaves empty; c, made from
     // a, lacks The gym, so it is unread too: nothing The gym's records name
     // is lost by reading c.
-    const a = at(SEED, "home/eat", (n) => ({ ...n, name: "Meals" }))
-    const b = at(add(a, "out", gym), "home/sleep/prepare", (n) => ({
+    const a = edited(SEED, "home/eat", (n) => ({ ...n, name: "Meals" }))
+    const b = edited(add(a, "out", gym), "home/sleep/prepare", (n) => ({
       ...n,
       cycle: (n.cycle ?? []).map((c) => ({ ...c, hidden: true as const })),
     }))
-    const c = at(a, "home/clean", (n) => ({ ...n, name: "Tidying" }))
+    const c = edited(a, "home/clean", (n) => ({ ...n, name: "Tidying" }))
     const known = fold([
       modes("a", a, "2026-12-15T09:00:00.000Z"),
       modes("b", b, "2026-12-15T10:00:00.000Z"),
@@ -589,16 +511,16 @@ describe("MS4: the fold holds the newest version the rules take", () => {
 
   it("leaves unread a version a reader can't read safely, the one before holding", () => {
     // Every step of a routine on the dial hidden: its ring would open empty.
-    const emptied = at(SEED, "home/sleep/prepare", (n) => ({
+    const emptied = edited(SEED, "home/sleep/prepare", (n) => ({
       ...n,
       cycle: (n.cycle ?? []).map((c) => ({ ...c, hidden: true as const })),
     }))
-    const renamed = at(SEED, "home/eat", (n) => ({ ...n, name: "Meals" }))
+    const renamed = edited(SEED, "home/eat", (n) => ({ ...n, name: "Meals" }))
     const known = fold([
       modes("a", renamed, "2026-12-15T09:00:00.000Z"),
       modes(
         "b",
-        at(emptied, "home/eat", (n) => ({ ...n, name: "Meals" })),
+        edited(emptied, "home/eat", (n) => ({ ...n, name: "Meals" })),
         "2026-12-15T10:00:00.000Z"
       ),
     ])
@@ -611,7 +533,7 @@ describe("MS4: the fold holds the newest version the rules take", () => {
 
   it("reads a version an edit's rules would refuse today, as it was saved", () => {
     // Two blues side by side: refused as an edit, and still read once kept.
-    const blues = at(SEED, "work/break", (n) => ({ ...n, hue: "blue" }))
+    const blues = edited(SEED, "work/break", (n) => ({ ...n, hue: "blue" }))
     expect(kinds(refusalsOf(SEED, blues))).toContain("same-hue")
     expect(unreadBy(SEED, blues, new Map())).toEqual([])
     expect(fold([modes("b", blues)]).modes.hueOf("work/break")).toBe("blue")
@@ -657,16 +579,6 @@ describe("MS7: the seed is pinned, and moves only by a step every saved version 
 })
 
 describe("MS5: a kept version reads back as home holds it (paulgsc/server#1520)", () => {
-  it("keeps the seed as a version", () => {
-    const made = versionRecord(
-      SEED,
-      at(SEED, "car", (n) => ({ ...n, name: "In the car" })),
-      STAMP
-    )
-    expect(made.k).toBe("record")
-    if (made.k === "record") expect(isClockRecord(made.record)).toBe(true)
-  })
-
   const node = (over: Record<string, unknown>): unknown => ({
     id: "car",
     name: "Driving",

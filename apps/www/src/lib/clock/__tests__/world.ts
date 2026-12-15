@@ -1,4 +1,5 @@
 /** A sample week: shifts 09:00–17:00 on weekdays, the weekend off, a Niners game on Sunday at 13:25. */
+import type { TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { SEED } from "@/lib/clock/mode-seed"
 import type { ModeTree } from "@/lib/clock/modes"
 import { treeOf } from "@/lib/clock/modes"
@@ -83,34 +84,35 @@ export function orderings<T>(xs: ReadonlyArray<T>): Array<Array<T>> {
   )
 }
 
-/** The seed with each of Getting ready for bed's steps named hidden. */
-export const hiding = (...ids: ReadonlyArray<string>): ModeTree =>
-  treeOf({
-    ...SEED,
-    places: SEED.places.map((p) =>
-      p.id === "home"
-        ? {
-            ...p,
-            cycle: (p.cycle ?? []).map((n) =>
-              n.id === "sleep"
-                ? {
-                    ...n,
-                    cycle: (n.cycle ?? []).map((c) =>
-                      c.id === "prepare"
-                        ? {
-                            ...c,
-                            cycle: (c.cycle ?? []).map((s) =>
-                              ids.includes(s.id)
-                                ? { ...s, hidden: true as const }
-                                : s
-                            ),
-                          }
-                        : c
-                    ),
-                  }
-                : n
-            ),
-          }
-        : p
-    ),
-  })
+/** `body` with the node at `path` changed by `edit` (null: taken away). */
+export function edited(
+  body: TreeBody,
+  path: string,
+  edit: (n: TreeNode) => TreeNode | null
+): TreeBody {
+  const [head, ...rest] = path.split("/")
+  const walk = (
+    ring: ReadonlyArray<TreeNode>,
+    id: string | undefined,
+    below: ReadonlyArray<string>
+  ): ReadonlyArray<TreeNode> =>
+    ring.flatMap((n) => {
+      if (n.id !== id) return [n]
+      if (below.length === 0) {
+        const out = edit(n)
+        return out === null ? [] : [out]
+      }
+      const [next, ...more] = below
+      return [{ ...n, cycle: walk(n.cycle ?? [], next, more) }]
+    })
+  return { ...body, places: walk(body.places, head, rest) }
+}
+
+/** The seed, read, with the node at each of `paths` hidden. */
+export const hide = (...paths: ReadonlyArray<string>): ModeTree =>
+  treeOf(
+    paths.reduce(
+      (body, path) => edited(body, path, (n) => ({ ...n, hidden: true })),
+      SEED
+    )
+  )

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
-import { SEED } from "@/lib/clock/mode-seed"
 import type { Task } from "@/lib/clock/modes"
-import { taskOfPractice, treeOf } from "@/lib/clock/modes"
+import { taskOfPractice } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
@@ -17,7 +16,7 @@ import type {
 import { dayOf } from "@/lib/clock/types"
 import { usualOf } from "@/lib/clock/usual"
 
-import { at, hiding, said, world } from "./world"
+import { at, hide, said, world } from "./world"
 
 /** A Wednesday: a 09:00–17:00 shift. */
 const WED: Day = 2 + 7 * 4
@@ -265,26 +264,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
         step("home/sleep/prepare/bathe", at(WED, 22, 6)),
       ],
     })
-    const hidden = treeOf({
-      ...SEED,
-      places: SEED.places.map((p) =>
-        p.id === "home"
-          ? {
-              ...p,
-              cycle: (p.cycle ?? []).map((n) =>
-                n.id === "sleep"
-                  ? {
-                      ...n,
-                      cycle: (n.cycle ?? []).map((c) =>
-                        c.id === "prepare" ? { ...c, hidden: true as const } : c
-                      ),
-                    }
-                  : n
-              ),
-            }
-          : p
-      ),
-    })
+    const hidden = hide("home/sleep/prepare")
     const g = nowFace(
       today({ ...w, policy: { ...w.policy, modes: hidden } }),
       "home"
@@ -300,35 +280,7 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
         step("home/sleep/prepare/bathe", at(WED, 22, 6)),
       ],
     })
-    const hidden = treeOf({
-      ...SEED,
-      places: SEED.places.map((p) =>
-        p.id === "home"
-          ? {
-              ...p,
-              cycle: (p.cycle ?? []).map((n) =>
-                n.id === "sleep"
-                  ? {
-                      ...n,
-                      cycle: (n.cycle ?? []).map((c) =>
-                        c.id === "prepare"
-                          ? {
-                              ...c,
-                              cycle: (c.cycle ?? []).map((s) =>
-                                s.id === "bathe"
-                                  ? { ...s, hidden: true as const }
-                                  : s
-                              ),
-                            }
-                          : c
-                      ),
-                    }
-                  : n
-              ),
-            }
-          : p
-      ),
-    })
+    const hidden = hide("home/sleep/prepare/bathe")
     const g = nowFace(
       today({ ...w, policy: { ...w.policy, modes: hidden } }),
       "home"
@@ -355,7 +307,10 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       ],
     })
     const g = nowFace(
-      today({ ...w, policy: { ...w.policy, modes: hiding("bathe") } }),
+      today({
+        ...w,
+        policy: { ...w.policy, modes: hide("home/sleep/prepare/bathe") },
+      }),
       "home"
     )
     expect(g.routine?.start).toBe(at(WED, 22))
@@ -371,7 +326,10 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       checkIns: [step("home/sleep/prepare/teeth", at(WED, 22))],
     })
     const g = nowFace(
-      today({ ...w, policy: { ...w.policy, modes: hiding("clothes") } }),
+      today({
+        ...w,
+        policy: { ...w.policy, modes: hide("home/sleep/prepare/clothes") },
+      }),
       "home"
     )
     const of = (task: string): { from: number; until: number } | undefined =>

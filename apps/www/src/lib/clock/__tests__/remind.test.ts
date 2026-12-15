@@ -14,7 +14,7 @@ import type {
   StepMark,
 } from "@/lib/clock/types"
 
-import { at, hiding, said, world } from "./world"
+import { at, hide, said, world } from "./world"
 
 const MON: Day = 28
 const NOW = at(MON, 12)
@@ -60,7 +60,7 @@ describe("CLR5: a routine's past runs are its steps dialled one after another, a
   })
 
   it("reads a step hidden since as in its run, never as leaving it (review on #3968)", () => {
-    const hidden = hiding("bathe")
+    const hidden = hide("home/sleep/prepare/bathe")
     const w = world(NOW, { checkIns: NIGHTS })
     const runs = runsOf(PREPARE, {
       ...w,
@@ -85,7 +85,7 @@ describe("CLR5: a routine's past runs are its steps dialled one after another, a
     })
     const runs = runsOf(PREPARE, {
       ...w,
-      policy: { ...w.policy, modes: hiding("bathe") },
+      policy: { ...w.policy, modes: hide("home/sleep/prepare/bathe") },
     })
     expect(runs).toHaveLength(1)
     expect(runs[0]?.done.has(TEETH)).toBe(true)

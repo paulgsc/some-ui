@@ -342,13 +342,14 @@ function afterOf(
     // A ring under a mode hidden since (#3965) is off the dial: the search
     // goes on above it.
     if (up !== null && !modes.onDial(up)) continue
-    const ring = modes.ringOf(up)
-    // What follows a node on its ring: the rest, clockwise from it; every
-    // one on it, the first included, for a node hidden since (#3965).
+    // What follows a node on its ring: the rest, clockwise from where it
+    // sits, though it is hidden since (#3965), each on the dial.
+    const ring = modes.cycleOf(up)
     const at = node
-    const after = ring.includes(at)
-      ? ring.slice(1).map((_, i) => around(ring, at, i + 1))
-      : ring
+    const after = ring
+      .slice(1)
+      .map((_, i) => around(ring, at, i + 1))
+      .filter(modes.onDial)
     for (const m of after) {
       const next = firstUndoneUnder(m, done, modes)
       if (next !== null) return next

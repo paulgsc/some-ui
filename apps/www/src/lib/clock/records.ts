@@ -71,7 +71,7 @@ function freeText(record: ClockRecord): ReadonlyArray<string> {
     case "usage":
     case "offer":
     case "modes": {
-      // A tree's names are the owner's words, each at most 64 (`isClockRecord`).
+      // A tree's names are the owner's words, each at most `WORD_MAX` (`isClockRecord`).
       return []
     }
     default: {

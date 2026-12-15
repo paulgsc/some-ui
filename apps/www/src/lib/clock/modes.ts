@@ -17,7 +17,7 @@
  * Pure.
  */
 import type { Glyph, Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
-import type { SeedRoot } from "@/lib/clock/mode-seed"
+import type { SeedRoot as Root } from "@/lib/clock/mode-seed"
 import { SEED } from "@/lib/clock/mode-seed"
 import type { Kind, PracticeId } from "@/lib/clock/types"
 import { PRACTICES } from "@/lib/clock/types"
@@ -39,8 +39,6 @@ type Leaves<N, P extends string> = N extends {
   : N extends { readonly id: infer I extends string }
     ? `${P}${I}`
     : never
-
-type Root = SeedRoot
 
 declare const OWNED: unique symbol
 
@@ -79,6 +77,11 @@ export type ModeTree = {
   /** The routine a task is a step of, or null. */
   readonly routineOf: (task: Task) => Mode | null
   /**
+   * The ring under `mode` (null: the places) in its cycle's order, hidden
+   * ones too: where a node sits on its ring, though it is off the dial.
+   */
+  readonly cycleOf: (mode: Mode | null) => ReadonlyArray<Mode>
+  /**
    * Every step of `routine` in the order they are done, hidden ones too: a
    * run of it is read by these (what is in it, what left it, where a step
    * sits), and only those on the dial are put forward.
@@ -96,17 +99,25 @@ export type ModeTree = {
   readonly taskOfPath: (path: string) => Task | null
 }
 
-/** `body` read as a tree. Its paths are its own: a path no record of it names is never asked of it. */
-export function treeOf(body: TreeBody): ModeTree {
-  const nodes = new Map<string, TreeNode>()
-  const walk = (ring: ReadonlyArray<TreeNode>, prefix: string): void => {
+/** Every node of a tree by its path, depth first, each ring in its order: one walk for a tree read and one kept. */
+export function byPath<
+  N extends { readonly id: string; readonly cycle?: ReadonlyArray<N> },
+>(places: ReadonlyArray<N>): ReadonlyMap<string, N> {
+  const nodes = new Map<string, N>()
+  const walk = (ring: ReadonlyArray<N>, prefix: string): void => {
     for (const n of ring) {
       const path = `${prefix}${n.id}`
       nodes.set(path, n)
       if (n.cycle !== undefined) walk(n.cycle, `${path}/`)
     }
   }
-  walk(body.places, "")
+  walk(places, "")
+  return nodes
+}
+
+/** `body` read as a tree. Its paths are its own: a path no record of it names is never asked of it. */
+export function treeOf(body: TreeBody): ModeTree {
+  const nodes = byPath(body.places)
   const nodeOf = (mode: Mode): TreeNode => {
     const node = nodes.get(mode)
     if (node === undefined) throw new Error(`no mode ${mode}`)
@@ -127,6 +138,10 @@ export function treeOf(body: TreeBody): ModeTree {
       const path = `${prefix}${n.id}`
       return n.hidden === true || !isMode(path) ? [] : [path]
     })
+  const cycleOf = (mode: Mode | null): ReadonlyArray<Mode> =>
+    (mode === null ? body.places : (nodeOf(mode).cycle ?? []))
+      .map((n) => (mode === null ? n.id : `${mode}/${n.id}`))
+      .filter(isMode)
   const onDial = (path: Mode): boolean =>
     path.split("/").every((_, i, parts) => {
       const node = nodes.get(parts.slice(0, i + 1).join("/"))
@@ -143,10 +158,8 @@ export function treeOf(body: TreeBody): ModeTree {
     onDial,
     isTask,
     isRoutine,
-    stepsOf: (routine): ReadonlyArray<Task> =>
-      (nodeOf(routine).cycle ?? [])
-        .map((n) => `${routine}/${n.id}`)
-        .filter(isTask),
+    cycleOf,
+    stepsOf: (routine): ReadonlyArray<Task> => cycleOf(routine).filter(isTask),
     routineOf: (task): Mode | null => {
       const up = parentOf(task)
       return up !== null && isRoutine(up) ? up : null

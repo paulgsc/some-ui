@@ -248,7 +248,7 @@ function runOf(
   // A routine hidden since (#3965) runs no more: no steps, no next step.
   if (routine === null || !world.policy.modes.onDial(routine)) return null
   // Its steps hidden ones too: a hidden step said is still in the run, and
-  // still where it sits in the order (Codex and review on #3968).
+  // still where it sits in the order.
   const ring = world.policy.modes.stepsOf(routine)
   const shown = (m: Task): boolean =>
     m === live.task || world.policy.modes.onDial(m)
