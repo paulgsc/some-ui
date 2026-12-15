@@ -310,7 +310,7 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
       kind: "rest",
       from: at(MON, 18, 20),
       until: at(MON, 19, 30),
-      startedLive: true,
+      startedLive: at(MON, 18, 35),
     })
     const after = world(NOW, { checkIns: [before, saved] })
     expect(checkInEnd(before, after)).toBe(at(MON, 18, 20))
@@ -353,5 +353,7 @@ describe("#3935: the record and its gaps cut at the same minutes", () => {
     // The guesses cover the gap: none of it is left without a line.
     expect(inGap.at(0)?.from).toBe(gap.from)
     expect(inGap.at(-1)?.until).toBe(gap.until)
+    // And change where the plan does, on its grid, not five minutes from 7:04.
+    for (const l of inGap.slice(1)) expect(l.from % 5).toBe(0)
   })
 })

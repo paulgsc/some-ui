@@ -816,6 +816,11 @@ export const CLOCK_WORDS = {
     cancel: "Cancel",
     saved: (what: string, from: string, until: string): string =>
       `Saved: ${what} ${from}–${until}`,
+    /** Keep the report before at its old end, leaving the minutes between unsaid (C2322). */
+    keepEnd: (was: CheckIn, at: string): string =>
+      `Keep ${reportName(was)} ending at ${at}`,
+    keptEnd: (was: CheckIn, end: string, start: string): string =>
+      `${reportName(was)} keeps its end at ${end}. ${end}–${start} stays not said.`,
     /** An edit of something still going (CLE1): it is still going, from its new start. */
     savedGoing: (what: string, from: string): string =>
       `Saved: ${what} since ${from}, still going`,

@@ -33,6 +33,7 @@ import type { Answer, Ask, Planned } from "@/lib/clock/correct"
 import {
   changesOf,
   editSpan,
+  keptEndOf,
   lastStep,
   leavesGap,
   outcomeOf,
@@ -178,6 +179,12 @@ const AnswerBody = ({
     ask.said
   )
   const changes = changesOf(outcome, world, ask.said)
+  // A linked start moved later: the owner may keep the report before at its
+  // old end, leaving the minutes between unsaid (C2322).
+  const [keepEnd, setKeepEnd] = useState(false)
+  const later = changes.find((c) => c.k === "boundary")
+  const keptEnd = later === undefined ? null : keptEndOf(later, ask.said)
+  const keeping = keepEnd && keptEnd !== null
   const outsideGap = reviewingGap && leavesGap(changes)
   const dayEnd = (day + 1) * DAY
   // A shift can end the next morning, so its end reaches half a day past midnight.
@@ -188,6 +195,13 @@ const AnswerBody = ({
 
   const save = (): void => {
     if (outsideGap || outcome.k === "empty") return
+    if (keeping && later !== undefined) {
+      const first = keepAnswer(keptEnd, day, null, "span-only", later.was)
+      if (first !== "kept") {
+        setRefused(W.notKept(first))
+        return
+      }
+    }
     const kept: Kept = keepAnswer(
       answer,
       day,
@@ -303,12 +317,21 @@ const AnswerBody = ({
           className="text-muted-foreground space-y-1 text-sm"
           aria-live="polite"
         >
-          {changes.map((c) => (
-            <li key={W.correct.change(c, timeOf)}>
-              {W.correct.change(c, timeOf)}
-            </li>
-          ))}
+          {changes.map((c) => {
+            const line =
+              keeping && c.k === "boundary"
+                ? W.correct.keptEnd(c.was, timeOf(keptEnd.until), timeOf(c.at))
+                : W.correct.change(c, timeOf)
+            return <li key={line}>{line}</li>
+          })}
         </ul>
+      )}
+      {!outsideGap && keptEnd !== null && later !== undefined && (
+        <div className="flex flex-wrap gap-2">
+          <Chip picked={keepEnd} onTap={() => setKeepEnd(!keepEnd)}>
+            {W.correct.keepEnd(later.was, timeOf(keptEnd.until))}
+          </Chip>
+        </div>
       )}
       <div className="flex gap-2">
         <Button

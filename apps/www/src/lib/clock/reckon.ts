@@ -56,6 +56,9 @@ export function edgesIn(span: Span, world: World): ReadonlyArray<Minute> {
   return [...out].sort((a, b) => a - b)
 }
 
+/** How far before a span an open report can start and still end inside it: its cap (8 h at most) or a shift that vouches for it is shorter. */
+const REACH = DAY
+
 /**
  * Where a reading of `span` cuts it, in order from its start: each step of
  * the plan's grid, each saying's and session's own start and end
@@ -74,7 +77,16 @@ export function cutsIn(
     if (m !== null && m > span.from && m < span.until) out.add(m)
   }
   for (const c of world.happened.checkIns) {
-    if (c.until === undefined) add(checkInEnd(c, world))
+    // Only what can reach the span: an open report runs out within its cap
+    // or the fact that vouches for it, well inside `REACH`.
+    if (c.from >= span.until) continue
+    if (
+      c.until !== undefined ? c.until <= span.from : c.from < span.from - REACH
+    )
+      continue
+    // Only an open report runs out, or is cut (C2262).
+    if (c.until !== undefined) continue
+    add(checkInEnd(c, world))
     add(cutoff(c))
   }
   for (let m = span.from; m < span.until; m += STEP) out.add(m)

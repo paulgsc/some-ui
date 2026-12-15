@@ -1,0 +1,23 @@
+{
+  "id": "C2322",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/correct.ts",
+    "some-ui:apps/www/src/components/clock/correct-sheet.tsx",
+    "some-ui:apps/www/src/lib/clock/words.ts"
+  ],
+  "chose": "When an edit moves a linked start later, the sheet offers one toggle, \"Keep Lunch ending at 12:23\". Ticked, the save first edits the report before to end at its old end (in its place, CLE1), then saves the edit, and the preview says the minutes between stay not said. Unticked, which is the default, the earlier report runs on to the new start with no hole. Codex's acceptance Walk B asks for both; the owner endorsed the boundary without a silent hole, so the hole is only ever the owner's explicit choice.",
+  "options": [
+    "an opt-in toggle, default no hole (taken)",
+    "no option: the earlier report always runs on (C2320's first version)",
+    "ask every time"
+  ],
+  "gray": "Whether a moved boundary may leave a gap is how the owner corrects their day; the reference offers it, the owner's ruling favours no silent hole, and no check settles the default.",
+  "undo": "Drop the toggle in correct-sheet.tsx and keptEndOf in correct.ts by a call that moves this one.",
+  "refs": [
+    "#3939",
+    "#3937",
+    "#3932"
+  ]
+}

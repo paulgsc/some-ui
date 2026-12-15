@@ -6,13 +6,16 @@
     "some-ui:apps/www/src/lib/clock/correct.ts",
     "some-ui:apps/www/src/lib/clock/words.ts"
   ],
-  "chose": "Editing the start of something said, where a report before it ran up to that start with no end of its own, previews both sides as one boundary (\"Driving now ends at 8:20 AM, where this starts. No new entry.\") instead of \"This replaces Driving\" for its tail. Moving the start later says the report before runs on to it. Only an open report whose end is the edited start counts, and only while the new start stays inside that report's own cap; a report with its own end still reads as replaced. Nothing is written to the report before: its end follows from the next start, as it always did. The reference's \"leave the previous end unchanged\" choice is not ported: it would write an end for the owner onto a record they did not edit.",
+  "chose": "Editing the start of something said, where a report before it ran up to that start with no end of its own, previews both sides as one boundary (\"Driving now ends at 8:20 AM, where this starts. No new entry.\") instead of \"This replaces Driving\" for its tail. Moving the start later says the report before runs on to it. Only an open report whose end is the edited start counts, and only while the new start stays inside that report's own cap; a report with its own end still reads as replaced. Nothing is written to the report before: its end follows from the next start, as it always did. Keeping the earlier report's old end instead is the owner's explicit choice in the same sheet (C2322), never a default.",
   "options": [
-    "preview one boundary, both sides, with no gap option (taken)",
-    "also offer to leave the previous end where it was, writing it an end",
+    "preview one boundary, both sides, the old end kept only on the owner's choice (taken)",
     "keep \"This replaces\" for the tail, as before"
   ],
   "gray": "How an edit at a linked boundary reads, and whether it may leave a gap behind, is a choice about the screen the owner reads; the reference shows one way, and the port's rule against writing ends for the owner rules out part of it.",
   "undo": "Drop the boundary change in changesOf (correct.ts) by a call that moves this one.",
-  "refs": ["#3939", "#3937", "#3932"]
+  "refs": [
+    "#3939",
+    "#3937",
+    "#3932"
+  ]
 }

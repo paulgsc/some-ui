@@ -61,8 +61,9 @@ export function plannedIn(
   const hours: Array<Minute> = []
   const from = Math.max(span.from, day * DAY)
   const until = Math.min(span.until, (day + 1) * DAY)
-  for (let m = from; m < until; m += STEP) {
-    const c = cellOf(shown, m)
+  // The plan's cells, each read once: from the step `from` falls in.
+  for (let m = Math.floor(from / STEP) * STEP; m < until; m += STEP) {
+    const c = cellOf(shown, Math.max(m, from))
     if (c?.k !== "planned") continue
     practice ??= c.practice
     const hour = Math.floor(m / 60) * 60
@@ -342,12 +343,38 @@ function endsBefore(
   return (
     world.happened.checkIns.some(
       (c) =>
-        (c.until === undefined || c.startedLive === true) &&
+        (c.until === undefined ||
+          (c.startedLive !== undefined && prev.from < c.startedLive)) &&
         !sameSaying(c, editing) &&
         !sameSaying(c, prev) &&
         between(c.from)
     ) || world.happened.recorded.some((r) => r.from >= prev.from && r.from < at)
   )
+}
+
+/**
+ * The edit that keeps the report before at its old end, when `change` moves
+ * a linked start later (C2322): the owner's explicit choice to leave the
+ * minutes between unsaid, so that report gets the end it had, in its place
+ * (CLE1). Null when `change` moves no boundary later.
+ */
+export function keptEndOf(
+  change: Change,
+  editing: CheckIn | null
+): Answer | null {
+  if (change.k !== "boundary" || editing === null) return null
+  if (change.at <= editing.from) return null
+  const { was } = change
+  const base = {
+    since: was.from,
+    until: editing.from,
+    note: was.note ?? "",
+    // A task dialled is kept as the task again (CLE1); `via` names a sheet.
+    via: was.via === "dial" ? ("tap" as const) : was.via,
+  }
+  return was.kind === "practice"
+    ? { ...base, kind: "practice", practice: was.practice ?? "topik" }
+    : { ...base, kind: was.kind }
 }
 
 /** What saving `outcome` changes, in order: each thing once, a report once per run; `editing` is the check-in being edited, not replaced. */
@@ -568,7 +595,12 @@ export function fillLines(view: DayView): ReadonlyArray<FillLine> {
   }
   for (const gap of gaps(view.day, view.world)) {
     let from = gap.from
-    for (let m = gap.from + STEP; m < gap.until; m += STEP)
+    // A gap can start off the grid (7:04): the guess changes on it (7:05).
+    for (
+      let m = (Math.floor(gap.from / STEP) + 1) * STEP;
+      m < gap.until;
+      m += STEP
+    )
       if (keyOf(cell(m)) !== keyOf(cell(from))) {
         lines.push(line(from, m))
         from = m
