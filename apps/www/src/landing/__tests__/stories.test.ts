@@ -27,6 +27,14 @@ describe("leadWithLatest (C2370)", () => {
     expect(latest?.id).toBe(0)
   })
 
+  it("reads every story's day as YYYY-MM-DD, so days compare as text", () => {
+    for (const story of PORTFOLIO_STORIES)
+      if (story.dropped !== undefined)
+        expect(story.dropped).toMatch(
+          /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+        )
+  })
+
   it("makes the redesigned Clock the landing's latest drop", () => {
     const { order, latest } = leadWithLatest(PORTFOLIO_STORIES)
     expect(latest?.walk).toBe("clock")

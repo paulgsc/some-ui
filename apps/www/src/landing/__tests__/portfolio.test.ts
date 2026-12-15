@@ -138,8 +138,10 @@ describe("desktop portfolio workspace", () => {
     ).toMatch(/resume/i)
   })
 
-  it("badges the latest drop's sidebar item, and opens on it (C2370)", () => {
-    const { selected } = mount({ stories: true, latest: true })
+  // Which story is first is render.ts's order (render.test); this holds
+  // only that the sidebar marks the one the page marked.
+  it("badges the latest drop's sidebar item and no other (C2370)", () => {
+    mount({ stories: true, latest: true })
     const [first, ...rest] = document.querySelectorAll(
       "[data-portfolio-items] .portfolio-item"
     )
@@ -148,7 +150,6 @@ describe("desktop portfolio workspace", () => {
     )
     for (const item of rest)
       expect(item.querySelector(".portfolio-item-badge")).toBeNull()
-    expect(selected()).toBe("Essay story")
   })
 
   it("opens one article, advances it on time, and stops cycling after a manual pick", () => {

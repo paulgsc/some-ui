@@ -38,6 +38,13 @@ function frozenMinute(): number {
   )
 }
 
+/** Clock's day 0 (`time.ts`), as a UTC instant. */
+const EPOCH_UTC = Date.UTC(2024, 0, 1)
+
+/** The instant the emulator's wall clock, in UTC, shows minute `m`. */
+const stampOf = (m: number): string =>
+  new Date(EPOCH_UTC + m * 60_000).toISOString()
+
 type Said = {
   readonly task: Task
   readonly from: number
@@ -70,9 +77,9 @@ export function clockMorning(): ReadonlyArray<ClockRecord> {
       ...out,
       modeRecord(said.task, said, out, {
         id: `walk-clock-${String(i)}`,
-        at: new Date(
-          Date.UTC(2026, 10, 2, 9) - (40 - i) * 60_000
-        ).toISOString(),
+        // Kept as it was said: at its end, or its start while it runs, on
+        // the emulator's wall clock (UTC).
+        at: stampOf(said.until ?? said.from),
         now: said.until ?? said.from,
       }),
     ],
