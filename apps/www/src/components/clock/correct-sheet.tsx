@@ -183,7 +183,7 @@ const AnswerBody = ({
   // old end, leaving the minutes between unsaid (C2322).
   const [keepEnd, setKeepEnd] = useState(false)
   const later = changes.find((c) => c.k === "boundary")
-  const keptEnd = later === undefined ? null : keptEndOf(later, ask.said)
+  const keptEnd = later === undefined ? null : keptEndOf(later, ask.said, world)
   const keeping = keepEnd && keptEnd !== null
   const outsideGap = reviewingGap && leavesGap(changes)
   const dayEnd = (day + 1) * DAY
@@ -195,13 +195,6 @@ const AnswerBody = ({
 
   const save = (): void => {
     if (outsideGap || outcome.k === "empty") return
-    if (keeping && later !== undefined) {
-      const first = keepAnswer(keptEnd, day, null, "span-only", later.was)
-      if (first !== "kept") {
-        setRefused(W.notKept(first))
-        return
-      }
-    }
     const kept: Kept = keepAnswer(
       answer,
       day,
@@ -212,6 +205,15 @@ const AnswerBody = ({
     if (kept !== "kept") {
       setRefused(W.notKept(kept))
       return
+    }
+    // The edit first: refused after it, the report before runs on to the
+    // new start (C2320), the default, and nothing of it is said over.
+    if (keeping && later !== undefined) {
+      const end = keepAnswer(keptEnd, day, null, "span-only", later.was)
+      if (end !== "kept") {
+        setRefused(W.notKept(end))
+        return
+      }
     }
     if (outcome.k === "shift")
       onSaved(

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
 import type { Answer, Change } from "@/lib/clock/correct"
-import { changesOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
+import { changesOf, keptEndOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import { dayView } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
@@ -355,5 +355,42 @@ describe("#3935: the record and its gaps cut at the same minutes", () => {
     expect(inGap.at(-1)?.until).toBe(gap.until)
     // And change where the plan does, on its grid, not five minutes from 7:04.
     for (const l of inGap.slice(1)) expect(l.from % 5).toBe(0)
+  })
+})
+
+describe("C2322: keeping the earlier end is offered only where it says over nothing", () => {
+  const lunch = said({ kind: "other", from: at(MON, 12), note: "Lunch" })
+  const car = said({ kind: "drive", mode: "car", from: at(MON, 12, 20) })
+  const move = (w: World): ReturnType<typeof keptEndOf> => {
+    const answer: Answer = {
+      since: at(MON, 12, 40),
+      until: NOW,
+      kind: "drive",
+      note: "",
+      via: "tap",
+    }
+    const changes = changesOf(outcomeOf(answer, null, w, null, car), w, car)
+    const boundary = changes.find((c) => c.k === "boundary")
+    if (boundary === undefined) throw new Error("a boundary")
+    return keptEndOf(boundary, car, w)
+  }
+
+  it("keeps the report before at its old end", () => {
+    expect(move(world(NOW, { checkIns: [lunch, car] }))).toMatchObject({
+      since: at(MON, 12),
+      until: at(MON, 12, 20),
+      kind: "other",
+      note: "Lunch",
+    })
+  })
+
+  it("isn't offered over a span said afterwards inside it", () => {
+    const call = said({
+      kind: "other",
+      from: at(MON, 12, 5),
+      until: at(MON, 12, 10),
+      note: "Call",
+    })
+    expect(move(world(NOW, { checkIns: [lunch, call, car] }))).toBeNull()
   })
 })

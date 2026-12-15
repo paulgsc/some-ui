@@ -25,7 +25,7 @@ import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
 import { askOf } from "@/lib/clock/correct"
 import type { DayView, Stamp } from "@/lib/clock/day"
-import { checkInRecord, dayView, modeRecord } from "@/lib/clock/day"
+import { checkInRecord, dayView, modeRecord, planToKeep } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -76,12 +76,20 @@ function seed(records: ReadonlyArray<ClockRecord>, now: Minute): void {
   for (const r of records) M.keepClockRecord(r)
 }
 
-/** `day` as the phone's records show it at `now`, its plan made at 06:00. */
+/**
+ * `day` as the phone's records show it at `now`: its plan as kept there, if
+ * one was (so a save reads the plan its preview did), else made at 06:00.
+ */
 function dayAt(now: Minute, day = MON): DayView {
-  const kept = freeze(day, facts(), CLOCK_POLICY, at(day, 6))
+  const known = fold(M.clockRecords())
+  const made = freeze(day, facts(), CLOCK_POLICY, at(day, 6))
   return dayView(
     day,
-    { ...fold(M.clockRecords()), facts: facts(), planOn: () => kept },
+    {
+      ...known,
+      facts: facts(),
+      planOn: (d) => known.planOn(d) ?? (d === day ? made : null),
+    },
     now,
     CLOCK_POLICY
   )
@@ -189,18 +197,21 @@ describe("Walk B: a known shared boundary", () => {
   const WAIT = at(SAT, 12, 23)
   const MOVED = at(SAT, 12, 25)
   const records = (): ReadonlyArray<ClockRecord> => {
+    // The day's plan kept as the app keeps it, so each save reads it too.
+    const plan = planToKeep([], CLOCK_POLICY, stamp(at(SAT, 6), "plan"))
+    if (plan === null) throw new Error("a plan to keep")
     const lunch = checkInRecord(
       { kind: "other", since: LUNCH, note: "Lunch", via: "tap" },
-      [],
+      [plan],
       stamp(LUNCH, "lunch")
     )
     const waiting = modeRecord(
       "car",
       { from: WAIT },
-      [lunch],
+      [plan, lunch],
       stamp(WAIT, "waiting")
     )
-    return [lunch, waiting]
+    return [plan, lunch, waiting]
   }
   const waitingBlock = (view: DayView): Block => {
     const b = saidBlocks(view).find((x) => x.label === W.dial.mode("car"))
@@ -210,6 +221,7 @@ describe("Walk B: a known shared boundary", () => {
 
   it("moves Lunch's end with Waiting's start, and adds no entry", () => {
     seed(records(), NOW)
+    const before = M.clockRecords().length
     openOn(dayAt(NOW, SAT), waitingBlock(dayAt(NOW, SAT)))
     pick(W.correct.from, MOVED)
     expect(
@@ -218,6 +230,12 @@ describe("Walk B: a known shared boundary", () => {
       )
     ).toBeTruthy()
     fireEvent.click(button(W.correct.save))
+    // One record: the edit in Waiting's place, and no guess dropped beside it.
+    expect(
+      M.clockRecords()
+        .slice(before)
+        .map((r) => r.kind)
+    ).toEqual(["mode"])
     const said = saidBlocks(dayAt(NOW, SAT))
     expect(said.map((b) => [b.from, b.until])).toEqual([
       [LUNCH, MOVED],

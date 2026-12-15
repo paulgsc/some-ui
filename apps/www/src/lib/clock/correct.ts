@@ -356,15 +356,29 @@ function endsBefore(
  * The edit that keeps the report before at its old end, when `change` moves
  * a linked start later (C2322): the owner's explicit choice to leave the
  * minutes between unsaid, so that report gets the end it had, in its place
- * (CLE1). Null when `change` moves no boundary later.
+ * (CLE1). Null when `change` moves no boundary later, or when a span said
+ * afterwards lies inside that report's run, which keeping its end would
+ * say over.
  */
 export function keptEndOf(
   change: Change,
-  editing: CheckIn | null
+  editing: CheckIn | null,
+  world: World
 ): Answer | null {
   if (change.k !== "boundary" || editing === null) return null
   if (change.at <= editing.from) return null
   const { was } = change
+  // Kept with an end, the report would be said newer than any span said
+  // afterwards inside its run, and say over it: not offered then.
+  const inside = world.happened.checkIns.some(
+    (c) =>
+      c.until !== undefined &&
+      !sameSaying(c, was) &&
+      !sameSaying(c, editing) &&
+      c.from < editing.from &&
+      c.until > was.from
+  )
+  if (inside) return null
   const base = {
     since: was.from,
     until: editing.from,
