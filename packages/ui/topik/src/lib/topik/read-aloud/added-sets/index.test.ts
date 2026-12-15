@@ -399,6 +399,17 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     expect(ids(setsLeaving(sets, 2, none, every))).toEqual(["set-9", "set-0"])
   })
 
+  it("lets a set aside go first only once home holds it, as every other", () => {
+    const sets = full(ADDED_SET_LIMIT).map((set) =>
+      set.deck.id === "set-9" ? { ...set, archivedAt: at(99) } : set
+    )
+    const notNine = (set: AddedSet): boolean => set.deck.id !== "set-9"
+    expect(ids(setsLeaving(sets, 1, none, notNine))).toEqual(["set-0"])
+    const onlyNine = (set: AddedSet): boolean => set.deck.id === "set-9"
+    expect(ids(setsLeaving(sets, 1, none, onlyNine))).toEqual(["set-9"])
+    expect(setsLeaving(sets, 2, none, onlyNine)).toBeNull()
+  })
+
   it("never lets go a set whose leaving would put a word id on another word", () => {
     // `clash` names 주다's id as 받다, so the phone drops it while CAFE holds 주다.
     const clash: ReadAloudDeck = {
