@@ -135,6 +135,7 @@ import {
   wordsLeaving,
 } from "@topik/lib/topik/read-aloud/added-sets"
 import type { SetPractice } from "@topik/lib/topik/read-aloud/content"
+import { own } from "@topik/lib/topik/read-aloud/records"
 import type { Tally } from "@topik/lib/topik/read-aloud/tally"
 import { ChevronLeft, Loader2, Music, Users } from "lucide-react"
 
@@ -303,7 +304,7 @@ export const HandheldLesson = ({
     if (leaving === null) {
       say({
         tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding a set lets the oldest of those leave to make room.`,
+        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding sets lets the oldest of those leave to make room.`,
       })
       return null
     }
@@ -323,6 +324,7 @@ export const HandheldLesson = ({
     // Only a set picked again drops words, and their paces with them, once
     // the sets are kept; a set leaving to make room keeps its words (C2416).
     const gone = wordsLeaving(added, next, keptWords)
+    const pacesBefore = readAloud.paces()
     const leavingAll = [...leaving.setAside, ...leaving.room]
     if (leavingAll.length > 0) {
       const ids = new Set(leavingAll.map((set) => set.deck.id))
@@ -362,17 +364,21 @@ export const HandheldLesson = ({
         ? ""
         : setAside.length === 1
           ? ` "${setAside[0]?.deck.title ?? ""}", which you'd archived, left this phone.`
-          : ` ${setAside.length} word sets you'd archived, which home has a copy of, left this phone.`
+          : ` ${setAside.length} word sets you'd archived left this phone.`
     const one = leavingAll.length === 1
     const left =
       leavingAll.length === 0
         ? ""
         : `${madeRoom}${archived} Home has a copy of ${one ? "it" : "each"}, and your counts and the pace of ${one ? "its" : "their"} words stay on this phone.`
-    // A set picked again that no longer names a word takes that word's pace.
+    // A set picked again that drops a word, or names its id as another
+    // word, takes that word's pace, when it had one.
+    const paced = [...gone].filter((id) => own(pacesBefore, id) !== undefined)
     const paceGone =
-      gone.size === 0
+      paced.length === 0
         ? ""
-        : ` ${gone.size === 1 ? "One word" : `${gone.size} words`} the set you picked again no longer has ${gone.size === 1 ? "lost its" : "lost their"} pace.`
+        : paced.length === 1
+          ? " The set you picked again dropped or changed one word you'd read, so its pace is gone."
+          : ` The set you picked again dropped or changed ${paced.length} words you'd read, so their pace is gone.`
     say({ tone: "done", text: `Added ${what}.${unread}${left}${paceGone}` })
     return next
   }

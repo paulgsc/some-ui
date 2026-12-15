@@ -635,7 +635,7 @@ describe("HandheldLesson", () => {
     )
     expect(
       await screen.findByText(
-        "This phone keeps 50 word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding a set lets the oldest of those leave to make room."
+        "This phone keeps 50 word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding sets lets the oldest of those leave to make room."
       )
     ).toBeTruthy()
     expect(document.querySelector('[data-slot="read-aloud-level"]')).toBeNull()
@@ -849,7 +849,7 @@ describe("HandheldLesson", () => {
     expect(
       document.querySelector('[data-slot="routine-note"]')?.textContent
     ).toBe(
-      "This phone keeps 50 word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding a set lets the oldest of those leave to make room."
+      "This phone keeps 50 word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding sets lets the oldest of those leave to make room."
     )
     expect(store.sets()).toHaveLength(49)
   })
@@ -1133,10 +1133,10 @@ describe("HandheldLesson", () => {
     })
     await vi.waitFor(() =>
       expect(Object.keys(store.paces())).toEqual([levelOneWord])
-    ) // ...and the note says so.
+    )
     expect(
       await screen.findByText(
-        /One word the set you picked again no longer has lost its pace\./
+        /The set you picked again dropped or changed one word you'd read, so its pace is gone\./
       )
     ).toBeTruthy()
   })
