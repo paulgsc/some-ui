@@ -24,6 +24,8 @@ import { createListeners } from "@some-ui/core-utils"
 import type { Offer, Visit, VisitPage } from "@some-ui/engagement"
 
 import type { PracticeOffer } from "@/lib/clock/offer"
+import { minuteOf } from "@/lib/clock/time"
+import type { Minute } from "@/lib/clock/types"
 
 /** The affordance the offer is, in the CLOCK pipeline. */
 const PRACTICE_OFFER = {
@@ -51,20 +53,23 @@ const asOffer = (offer: PracticeOffer): Offer => ({
 
 /** The slot over one visit: what it shows, and what the owner does with it. */
 export type OfferSlot = {
-  /** What the slot shows now: an offer, or none. A different one withdraws the last. */
-  readonly showing: (offer: PracticeOffer | null) => void
+  /**
+   * What the slot shows now, drawn at Now's minute `drawn`: an offer, or
+   * none. A different one withdraws the last.
+   */
+  readonly showing: (offer: PracticeOffer | null, drawn: Minute) => void
   /** Open: the offer is taken. */
   readonly open: (offer: PracticeOffer) => void
   /** Not now: the offer is put away and set aside. */
   readonly notNow: (offer: PracticeOffer) => void
 }
 
-/** Whole minutes since the epoch: what Now's minute clock re-reads as the app comes back. */
-const minuteNow = (): number => Math.floor(Date.now() / 60_000)
+/** This phone's minute, as Now's minute clock reads it when the app comes back. */
+const minuteNow = (): Minute => minuteOf(new Date())
 
 export function createOfferSlot(
   visit: Visit,
-  minute: () => number = minuteNow
+  minute: () => Minute = minuteNow
 ): OfferSlot & {
   /** The app went to the back: the visit ends, and what is shown waits. */
   readonly away: () => void
@@ -77,17 +82,17 @@ export function createOfferSlot(
   readonly back: () => void
 } {
   let shown: string | null = null
-  let drawnAt: number | null = null
+  let drawnAt: Minute | null = null
   let waiting = false
   return {
-    showing: (offer): void => {
+    showing: (offer, drawn): void => {
       const id = offer?.id ?? null
       if (shown !== null && id !== shown) {
         visit.show(SHELF, null)
         visit.end("offer-changed")
       }
       shown = id
-      drawnAt = minute()
+      drawnAt = drawn
       // Shown again on every draw: a visit offers an offer once, and a new
       // visit (the app back at the front, a remount) offers it again.
       visit.show(SHELF, offer === null ? null : [asOffer(offer)])

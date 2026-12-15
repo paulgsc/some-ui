@@ -37,7 +37,7 @@ export const PracticeOffer = ({
   useEffect(() => watchSlot(slot, visit, document), [slot, visit])
   const offer = read.k === "offer" ? read.offer : null
   // On screen once painted; a different offer withdraws the last.
-  useEffect(() => slot.showing(offer), [slot, offer])
+  useEffect(() => slot.showing(offer, now), [slot, offer, now])
 
   return (
     <section
