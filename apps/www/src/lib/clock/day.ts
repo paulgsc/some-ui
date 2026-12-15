@@ -30,6 +30,7 @@ import type {
   PlanVersion,
   PracticeId,
   RemindProposal,
+  SaidAt,
   Span,
   SplitProposal,
   StepMark,
@@ -151,7 +152,9 @@ export function modeRecord(
   task: Task,
   span: { readonly from: Minute; readonly until?: Minute },
   records: ReadonlyArray<ClockRecord>,
-  stamp: Stamp
+  stamp: Stamp,
+  /** The saying this one corrects (CLE1), when it edits one. */
+  replaces?: SaidAt
 ): ClockRecord {
   return {
     id: stamp.id,
@@ -165,6 +168,7 @@ export function modeRecord(
       via: "dial",
       recordedAt: stamp.now,
       seq: nextSeq(records),
+      ...(replaces === undefined ? {} : { replaces }),
     },
   }
 }
@@ -269,7 +273,9 @@ export function sensedRecord(
 export function checkInRecord(
   saying: Saying,
   records: ReadonlyArray<ClockRecord>,
-  stamp: Stamp
+  stamp: Stamp,
+  /** The saying this one corrects (CLE1), when it edits one. */
+  replaces?: SaidAt
 ): ClockRecord {
   const seq = nextSeq(records)
   const note = saying.note.trim()
@@ -287,6 +293,7 @@ export function checkInRecord(
       via: saying.via,
       recordedAt: stamp.now,
       seq,
+      ...(replaces === undefined ? {} : { replaces }),
     },
   }
 }

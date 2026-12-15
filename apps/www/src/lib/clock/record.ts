@@ -19,6 +19,7 @@ import type {
   Minute,
   PracticeId,
   PredictorId,
+  SaidAt,
   Shift,
   Skip,
   Span,
@@ -55,6 +56,8 @@ export type ModeBody =
       readonly via: "dial"
       readonly recordedAt: Minute
       readonly seq: number
+      /** The saying this one corrects (#3932, CLE1), as a check-in names it. */
+      readonly replaces?: SaidAt
     }
   | SensedBody
 
@@ -257,6 +260,9 @@ const isSource = oneOf([
 
 const int = (v: unknown): v is number => Number.isSafeInteger(v)
 const str = (v: unknown): v is string => typeof v === "string"
+/** A correction's `replaces`: absent, or the minute and order of a saying. */
+const replaces = (v: unknown): boolean =>
+  v === undefined || (isRecord(v) && int(v.recordedAt) && int(v.seq))
 const span = (v: Record<string, unknown>): boolean =>
   int(v.from) && int(v.until) && v.until > v.from
 
@@ -294,15 +300,18 @@ const BODY: {
     (v.note === undefined || str(v.note)) &&
     isVia(v.via) &&
     int(v.recordedAt) &&
-    int(v.seq),
+    int(v.seq) &&
+    replaces(v.replaces),
   mode: (v) =>
     str(v.path) &&
     v.path.length > 0 &&
     v.path.length <= 64 &&
     int(v.from) &&
     (v.via === "dial"
-      ? v.until === undefined || (int(v.until) && v.until > v.from)
-      : isSensor(v.via) &&
+      ? (v.until === undefined || (int(v.until) && v.until > v.from)) &&
+        replaces(v.replaces)
+      : v.replaces === undefined &&
+        isSensor(v.via) &&
         v.path === SENSORS[v.via] &&
         (v.until === undefined
           ? ENDS_UNHEARD[v.via]

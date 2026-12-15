@@ -30,7 +30,13 @@ import {
 
 import type { Block } from "@/lib/clock/blocks"
 import type { Answer, Ask, Planned } from "@/lib/clock/correct"
-import { changesOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
+import {
+  changesOf,
+  editSpan,
+  lastStep,
+  leavesGap,
+  outcomeOf,
+} from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
@@ -57,6 +63,8 @@ type Draft = {
   readonly kind: Answered
   readonly practice: PracticeId
   readonly note: string
+  /** An edit of something still going, its end left alone: it stays going (CLE1). */
+  readonly going: boolean
 }
 
 function answerOf(d: Draft): Answer {
@@ -65,6 +73,7 @@ function answerOf(d: Draft): Answer {
     until: d.until,
     note: d.note,
     via: "tap" as const,
+    ...(d.going ? { going: true as const } : {}),
   }
   return d.kind === "practice"
     ? { ...base, kind: "practice", practice: d.practice }
@@ -73,9 +82,6 @@ function answerOf(d: Draft): Answer {
 
 const isAnswered = (kind: Kind): kind is Answered =>
   CLOCK_WORDS.answers.some((k) => k === kind)
-
-/** The last whole five minutes before `now`. */
-const lastStep = (now: Minute): Minute => Math.floor(now / STEP) * STEP
 
 /**
  * What "What happened here?" opens with: the block's times, and what was said
@@ -97,9 +103,22 @@ function draftOf(
       kind: "work",
       practice: "topik",
       note: "",
+      going: false,
     }
   const said = ask.said
-  const kind = said?.kind ?? block.kind ?? "other"
+  // An edit opens on the whole saying, which saving replaces (CLE1).
+  if (said !== null) {
+    const { from, until, going } = editSpan(said, view.world)
+    return {
+      from,
+      until,
+      going,
+      kind: isAnswered(said.kind) ? said.kind : "other",
+      practice: said.practice ?? "topik",
+      note: said.note ?? "",
+    }
+  }
+  const kind = block.kind ?? "other"
   // A gap ends where the next saying starts, on any minute, so Save is not
   // held from the start by a report the grid's last step reaches into. Only
   // that step is read, as `gaps` reads it: a short session hidden inside
@@ -119,8 +138,9 @@ function draftOf(
         ? Math.max(block.from + 1, Math.min(exact, now))
         : Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
     kind: isAnswered(kind) ? kind : "other",
-    practice: said?.practice ?? ask.planned?.practice ?? "topik",
-    note: said?.note ?? "",
+    practice: ask.planned?.practice ?? "topik",
+    note: "",
+    going: false,
   }
 }
 
@@ -165,7 +185,8 @@ const AnswerBody = ({
     answer,
     reviewingGap ? null : view.kept,
     world,
-    ask.shiftDay
+    ask.shiftDay,
+    ask.said
   )
   const changes = changesOf(outcome, world, ask.said)
   const outsideGap = reviewingGap && leavesGap(changes)
@@ -182,7 +203,8 @@ const AnswerBody = ({
       answer,
       day,
       ask.shiftDay,
-      reviewingGap ? "span-only" : "as-previewed"
+      reviewingGap ? "span-only" : "as-previewed",
+      ask.said
     )
     if (kept !== "kept") {
       setRefused(W.notKept(kept))
@@ -195,16 +217,21 @@ const AnswerBody = ({
           timeOf(outcome.span.until)
         )
       )
-    else
+    else {
+      const what =
+        answer.kind === "practice"
+          ? W.practice(answer.practice)
+          : W.kind(answer.kind)
       onSaved(
-        W.correct.saved(
-          answer.kind === "practice"
-            ? W.practice(answer.practice)
-            : W.kind(answer.kind),
-          timeOf(outcome.save.from),
-          timeOf(outcome.save.until)
-        )
+        outcome.going
+          ? W.correct.savedGoing(what, timeOf(outcome.save.from))
+          : W.correct.saved(
+              what,
+              timeOf(outcome.save.from),
+              timeOf(outcome.save.until)
+            )
       )
+    }
   }
 
   return (
@@ -234,7 +261,7 @@ const AnswerBody = ({
             value={draft.until}
             day={day}
             upTo={upTo}
-            onPick={(until) => set({ until })}
+            onPick={(until) => set({ until, going: false })}
           />
         </div>
       </div>

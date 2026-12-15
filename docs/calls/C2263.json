@@ -1,0 +1,22 @@
+{
+  "id": "C2263",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/correct.ts",
+    "some-ui:apps/www/src/components/clock/correct-sheet.tsx"
+  ],
+  "chose": "An edit of something said opens on the whole saying, not the block tapped, and replaces it (CLE1). An edit of something still going stays going when the owner leaves its To alone and nothing later (another start, a session the app recorded, its cap) would end it from the new start; picking any To ends it there. The receipt says \"since 7:30 PM, still going\". A note typed on a task dialled saves a check-in in its place, since a task dialled holds no note.",
+  "options": [
+    "To left alone keeps it going, checked by Clock's own end rule (taken)",
+    "To at the latest step keeps it going, read from the clock at save (the first cut; a sheet open across a step ended it)",
+    "a separate 'still going' switch on the sheet",
+    "every edit closes the entry; going on means saying it again"
+  ],
+  "gray": "Whether an edit of something under way keeps it under way is a choice the owner meets on the correction sheet; #3932 asked that a corrected start not end it, and no check or ruling says how the sheet tells the two apart.",
+  "undo": "Drop `going` from the sheet's draft and `staysGoing` in correct.ts, by a call that moves this one; edits then close what they edit.",
+  "refs": [
+    "#3932",
+    "#3936"
+  ]
+}

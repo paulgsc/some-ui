@@ -234,16 +234,35 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
     )
   })
 
-/** The next open report by activity start, regardless of when it was entered. */
+/**
+ * Where `o` ends `c`, if it does. An open report ends every report said going
+ * before its start, at its start. An ended correction of a live saying ends
+ * exactly what that saying's last live start was ending (said before it, by
+ * start and then order): at its own start when that is after `c`'s, else
+ * where that start was, so a correction never revives what a live start
+ * ended (CLE1).
+ */
+function endOf(o: CheckIn, c: CheckIn): Minute | null {
+  if (o.until === undefined) return o.from > c.from ? o.from : null
+  const first = o.startedLive
+  if (first === undefined) return null
+  const before =
+    c.from < first.from || (c.from === first.from && c.seq < first.seq)
+  if (!before) return null
+  return o.from > c.from ? o.from : first.from
+}
+
+/** Where the next live start after `c` ends it, regardless of when it was entered. */
 function nextLiveStart(c: CheckIn, world: World): Minute | null {
   let next: Minute | null = null
-  for (const o of world.happened.checkIns)
-    if (o.until === undefined && o.from > c.from)
-      next = next === null ? o.from : Math.min(next, o.from)
+  for (const o of world.happened.checkIns) {
+    const end = endOf(o, c)
+    if (end !== null) next = next === null ? end : Math.min(next, end)
+  }
   return next
 }
 
-/** Where a live check-in ends without a recorded session: its own end, or the next live check-in. */
+/** Where a live check-in ends without a recorded session: its own end, or the next live start (a correction of one included, CLE1). */
 export function saidUntil(c: CheckIn, world: World): Minute {
   const end = spanEnd(c, world)
   const next = nextLiveStart(c, world)

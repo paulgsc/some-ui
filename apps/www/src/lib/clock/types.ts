@@ -111,7 +111,32 @@ export type CheckIn = {
   readonly seq: number
   /** The task dialled, when it was (`via: "dial"`): `kind` is its `KIND_OF`. */
   readonly mode?: Task
+  /** The saying this one corrects (#3932, CLE1): it no longer holds, and this one does in its place. */
+  readonly replaces?: SaidAt
+  /**
+   * Set by the fold, never kept: on a correction, the first saying of its
+   * line of corrections. Two editors of one entry edit the same line, however
+   * many times it was corrected between them (CLE1).
+   */
+  readonly line?: SaidAt
+  /**
+   * Set by the fold, never kept: on an ended correction of something said as
+   * it happened, the start and order of its entry's newest version saved
+   * before it that was still going, on any branch of its line. It still began live, so it ends exactly the
+   * reports that start was ending (each said going before it): at its own
+   * start when that comes after the report's, else where that start was. A
+   * correction never revives what a live start ended (CLE1).
+   */
+  readonly startedLive?: { readonly from: Minute; readonly seq: number }
 }
+
+/**
+ * A saying's own place in what was said: the minute it was kept and its order
+ * (`seq`, one count over every check-in and task dialled on the phone), as
+ * each check-in and task dialled carries them. A correction names the saying
+ * it replaces by these (#3932).
+ */
+export type SaidAt = { readonly recordedAt: Minute; readonly seq: number }
 
 /** How a check-in record was said on a sheet. */
 export type Via = "tap" | "text" | "voice"

@@ -42,9 +42,11 @@ import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
 import { heardSignals } from "@/lib/clock/signals-home"
+import { recordedPractice } from "@/lib/clock/sittings-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
 import type {
+  CheckIn,
   ClockEvent,
   Day,
   Minute,
@@ -76,11 +78,15 @@ export function keepAnswer(
   answer: Answer,
   day: Day,
   shiftDay: Day | null,
-  beside: Beside
+  beside: Beside,
+  /** What was said there that this edits (CLE1), saved in its place. */
+  editing: CheckIn | null = null
 ): Kept {
   const stamp = stampNow()
   const records = clockRecords()
-  const known = fold(records, seasonGames(), [], heardSignals())
+  // The sessions the app recorded too, as the sheet's preview reads them, so
+  // what is saved ends where the preview said it would.
+  const known = fold(records, seasonGames(), recordedPractice(), heardSignals())
   const world = {
     facts: known.facts,
     happened: known.happened,
@@ -88,7 +94,7 @@ export function keepAnswer(
     now: stamp.now,
   }
   const plan = beside === "as-previewed" ? known.planOn(day) : null
-  const outcome = outcomeOf(answer, plan, world, shiftDay)
+  const outcome = outcomeOf(answer, plan, world, shiftDay, editing)
   return keepAll(recordsOf(outcome, answer, records, stamp))
 }
 

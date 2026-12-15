@@ -9,9 +9,11 @@ import { assertNever } from "@some-ui/core-utils"
 
 import type { Block } from "@/lib/clock/blocks"
 import type { DayView, Saying, Stamp } from "@/lib/clock/day"
-import { checkInRecord } from "@/lib/clock/day"
+import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
+import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
+import { checkInEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
 import { around, droppedAt, gaps } from "@/lib/clock/reckon"
@@ -32,8 +34,15 @@ import type {
 } from "@/lib/clock/types"
 import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 
-/** A span said afterwards: what "What happened here?" and Fill in save. */
-export type Answer = Saying & { readonly until: Minute }
+/**
+ * A span said afterwards: what "What happened here?" and Fill in save. An
+ * edit of something still going whose end the owner left alone says so
+ * (`going`), so it stays going (CLE1).
+ */
+export type Answer = Saying & {
+  readonly until: Minute
+  readonly going?: true
+}
 
 /** Planned practice in a stretch of a day: which, and the first minute of each planned hour. */
 export type Planned = {
@@ -136,6 +145,13 @@ export type Outcome =
       readonly k: "said"
       readonly save: Span
       readonly beside: Around | null
+      /**
+       * What was said here that this edits (CLE1): saved in its place, so
+       * it is never counted beside it. Null for a span said over a gap.
+       */
+      readonly replaces: CheckIn | null
+      /** An edit of something still going that still reaches now: kept going, with no end. */
+      readonly going: boolean
     }
 
 /**
@@ -151,31 +167,115 @@ export function leavesGap(changes: ReadonlyArray<Change>): boolean {
   )
 }
 
+/** The last step of the grid at or before `now`: the latest end the sheet's To offers. */
+export const lastStep = (now: Minute): Minute => Math.floor(now / STEP) * STEP
+
+/**
+ * What an edit of `said` opens on (CLE1): all of it, never only the part one
+ * block shows (a block ends at midnight, or where a session the app
+ * recorded starts), since saving replaces the whole saying with exactly what
+ * the editor showed. Something still going runs to the latest step; an open
+ * one a later report ended, to where Today draws its end.
+ */
+export function editSpan(
+  said: CheckIn,
+  world: World
+): Span & { readonly going: boolean } {
+  if (said.until !== undefined)
+    return { from: said.from, until: said.until, going: false }
+  const ends = reviewEvidence(world).cutoff(said) ?? checkInEnd(said, world)
+  // Going while nothing has ended it yet, as Now reads it (`m < end`).
+  const going = ends > world.now
+  const end = Math.min(ends, world.now)
+  return {
+    from: said.from,
+    until: going
+      ? Math.max(said.from + STEP, lastStep(world.now))
+      : Math.max(said.from + 1, end),
+    going,
+  }
+}
+
+/**
+ * Whether `a` and `b` are versions of one entry: the same line of
+ * corrections (CLE1), matched by where its first saying was said, never by
+ * reference, since a save reads a fresh fold and an editor may have opened on
+ * an older version.
+ */
+const sameLine = (a: CheckIn, b: CheckIn | null): boolean => {
+  if (b === null) return false
+  const x = a.line ?? a
+  const y = b.line ?? b
+  return x.recordedAt === y.recordedAt && x.seq === y.seq
+}
+
+/**
+ * Whether an edit of `editing` that left its end alone keeps it going: it
+ * was going, and from the answer's start it would still run through now,
+ * by the same rule that ends anything going (a later start, a session the
+ * app recorded, its cap), read without the saying it replaces.
+ */
+function staysGoing(
+  answer: Answer,
+  editing: CheckIn | null,
+  world: World
+): boolean {
+  if (editing === null || editing.until !== undefined) return false
+  if (answer.going !== true) return false
+  const { until: _end, going: _going, since, ...saying } = answer
+  const candidate: CheckIn = {
+    ...saying,
+    from: since,
+    recordedAt: world.now,
+    seq: Number.MAX_SAFE_INTEGER,
+  }
+  const without: World = {
+    ...world,
+    happened: {
+      ...world.happened,
+      checkIns: world.happened.checkIns.filter((c) => !sameLine(c, editing)),
+    },
+  }
+  return checkInEnd(candidate, without) > world.now
+}
+
 /**
  * What saving `answer` does. Work saved over a shift (`shiftDay`) corrects
  * that day's shift; anything else is said over the span, up to now, beside
- * the guesses of the day's kept plan (`around`), if one was kept.
+ * the guesses of the day's kept plan (`around`), if one was kept. An answer
+ * that edits something said (`editing`) replaces it (CLE1), and one still
+ * going whose end was left alone stays going (`staysGoing`).
  */
 export function outcomeOf(
   answer: Answer,
   kept: PlanVersion | null,
   world: World,
-  shiftDay: Day | null
+  shiftDay: Day | null,
+  editing: CheckIn | null = null
 ): Outcome {
-  if (answer.until <= answer.since) return { k: "empty" }
+  const going = staysGoing(answer, editing, world)
+  // Still going, it runs to now, whatever step To shows (#3936).
+  const until = going ? world.now : answer.until
+  if (until <= answer.since) return { k: "empty" }
   if (shiftDay !== null && answer.kind === "work")
     return {
       k: "shift",
       day: shiftDay,
-      span: { from: answer.since, until: answer.until },
+      span: { from: answer.since, until },
     }
   const span = {
     from: answer.since,
-    until: Math.min(answer.until, world.now),
+    until: Math.min(until, world.now),
   }
   if (span.until <= span.from) return { k: "empty" }
   const beside = kept === null ? null : around(span, answer.kind, kept, world)
-  return { k: "said", save: beside?.save ?? span, beside }
+  return {
+    k: "said",
+    save: beside?.save ?? span,
+    beside,
+    replaces: editing,
+    going,
+  }
 }
 
 /** One thing a save changes, as the preview says it. */
@@ -241,7 +341,7 @@ export function changesOf(
         practice: o.recorded.practice,
         from: o.recorded.from,
       })
-    else if (o.src === "said" && o.checkIn !== editing) {
+    else if (o.src === "said" && !sameLine(o.checkIn, editing)) {
       if (m < (walked.get(o.checkIn) ?? m)) continue
       // Walk the affected run, not the guessed end of an open report.
       let until = m + 1
@@ -266,6 +366,42 @@ export function changesOf(
 const idOf = (stamp: Stamp, i: number): string =>
   i === 0 ? stamp.id : `${stamp.id}.${String(i)}`
 
+/**
+ * The record of `saying`, in place of `replaces` when it edits a saying
+ * (CLE1): a task dialled stays the same task when the answer keeps its kind
+ * and practice, so Now still names it; anything else is a check-in.
+ */
+function editRecord(
+  saying: Saying,
+  replaces: CheckIn | null,
+  records: ReadonlyArray<ClockRecord>,
+  stamp: Stamp
+): ClockRecord {
+  if (replaces === null) return checkInRecord(saying, records, stamp)
+  const at = { recordedAt: replaces.recordedAt, seq: replaces.seq }
+  const task = replaces.mode
+  // A task dialled holds no note: one given keeps the answer a check-in.
+  const same =
+    task !== undefined &&
+    saying.note.trim() === "" &&
+    KIND_OF[task] === saying.kind &&
+    (saying.kind === "practice"
+      ? practiceOf(task) === saying.practice
+      : practiceOf(task) === null)
+  return task !== undefined && same
+    ? modeRecord(
+        task,
+        {
+          from: saying.since,
+          ...(saying.until === undefined ? {} : { until: saying.until }),
+        },
+        records,
+        stamp,
+        at
+      )
+    : checkInRecord(saying, records, stamp, at)
+}
+
 /** The records saving `answer` keeps: none, the corrected shift, or the span said and the guesses it drops. */
 export function recordsOf(
   outcome: Outcome,
@@ -283,8 +419,15 @@ export function recordsOf(
       ]
     }
     case "said": {
-      const said = checkInRecord(
-        { ...answer, since: outcome.save.from, until: outcome.save.until },
+      const { save, replaces, going } = outcome
+      const { until: _said, going: _going, ...saying } = answer
+      const said = editRecord(
+        {
+          ...saying,
+          since: save.from,
+          ...(going ? {} : { until: save.until }),
+        },
+        replaces,
         records,
         stamp
       )
