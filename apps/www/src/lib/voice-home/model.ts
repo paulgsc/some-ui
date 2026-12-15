@@ -55,10 +55,12 @@
  * - _Claim:_ a note the copy pass could not copy for want of room
  *   (`roomless`), whichever store lists it, is sent home in the same run
  *   straight from that store (`./runtime`'s `goStraight`), reads as going
- *   home on a paired phone, and leaves `roomless` only for `held` (then its
+ *   home on a paired phone, and leaves `roomless` for `held` (then its
  *   store lets it go, LG1), `refused` (its row says home didn't take it,
- *   and why, with Try again), or a copy once there is room; never failing
- *   the run for room, since room is what sending it frees.
+ *   why where this build knows, and Try again where that could change it),
+ *   a copy once there is room, its store having no recording of it, or a
+ *   Try again set back; never failing the run for room, since room is what
+ *   sending it frees, and asking for a run as a copy waiting does.
  * - _Family:_ the room for a copy (none, or some) × each store the lane
  *   lists, once it lists the note (every `VoiceOf`: the pass and the
  *   exchange never read the kind; when each store is listed is
@@ -537,7 +539,11 @@ export function stepVoiceHome(
       const copied = state.waiting.find((note) => note.id === event.id)
       // Sent straight from its own store, for want of room for a copy (VO3).
       const straight = state.roomless.includes(event.id)
-      if (copied === undefined && !straight) return state
+      // Home holding a note is its word whatever this phone set back while
+      // it went (a Try again set back, its store not read yet).
+      const retold =
+        event.kind === "held" && state.refused.some(({ id }) => id === event.id)
+      if (copied === undefined && !straight && !retold) return state
       // A word heard after the pairing changed is another home's: the copy
       // waits, and goes to this one (HP1).
       if (event.kind === "held" && event.pairing !== state.pairing) {

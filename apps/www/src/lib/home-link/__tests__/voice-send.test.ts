@@ -381,6 +381,9 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     const home = fakes.home
     if (home === null) throw new Error("no home")
     expect(voiceKept("v1")).toEqual({ place: "going" })
+    // Going straight is something to send, as a copy waiting is: the lane
+    // asks for a run when it moves.
+    expect(voiceLane.revision()).toBe(2)
     // A pass that reached only v2 (an unpairing, a store not read).
     home.goStraight([])
     expect(await home.keeping.audio("v1")).not.toBeNull()

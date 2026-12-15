@@ -161,6 +161,15 @@ describe("the record of voice notes on their way home", () => {
     const setBack = stepVoiceHome(retried, { kind: "unretried", id: "n1" })
     expect(setBack.roomless).toEqual([])
     expect(keptIn(setBack)("n1")).toEqual({ place: "refused" })
+    // Home holding it after all, its answer landing once it was set back.
+    expect(
+      stepVoiceHome(setBack, {
+        kind: "held",
+        id: "n1",
+        at: HEARD,
+        pairing: PAIRING,
+      })
+    ).toMatchObject({ held: ["n1"], refused: [] })
     // A record an earlier head wrote, both refused and without room, reads refused.
     expect(keptIn({ ...setBack, roomless: ["n1"] })("n1")).toEqual({
       place: "refused",

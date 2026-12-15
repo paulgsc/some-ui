@@ -567,7 +567,7 @@ describe("the voice notes home didn't take (GWB23)", () => {
       words.refusedLine({ id: "n2", why: "home answered 422" }),
     ]
     expect(lines[0]).toMatch(
-      /^A game bite recorded .+: its recording wasn't on this phone to send\.$/u
+      /^A game bite recorded .+: its copy for home wasn't on this phone\.$/u
     )
     // A time that doesn't read is left unsaid.
     expect(

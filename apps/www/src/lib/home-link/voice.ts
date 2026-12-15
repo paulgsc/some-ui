@@ -35,6 +35,7 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
+import { settled } from "@/lib/voice-home/model"
 import type {
   Unsendable,
   VoiceHomeState,
@@ -70,11 +71,14 @@ export const voiceLane: Lane = {
   exchange: sendVoice,
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make
-  // (ST33) are something to send too.
+  // (ST33) are something to send too, and so is a note going straight
+  // from its store for want of room for a copy (VO3).
   revision: () => {
-    const { waiting, aside } = phoneVoiceHome().getSnapshot()
+    const state = phoneVoiceHome().getSnapshot()
+    const { waiting, aside } = state
     return (
       waiting.length +
+      state.roomless.filter((id) => !settled(state, id)).length +
       aside.owed.length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
