@@ -63,7 +63,11 @@ const mount = async (): Promise<{
   const learned = vi.fn()
   render(
     <ThemeProvider>
-      <ClockNow onTimesheet={timesheet} onLearned={learned} />
+      <ClockNow
+        onTimesheet={timesheet}
+        onLearned={learned}
+        onPractice={vi.fn()}
+      />
     </ThemeProvider>
   )
   await act(() => Promise.resolve())
@@ -111,6 +115,7 @@ const show = (
         onDeckShown={vi.fn()}
         onTimesheet={vi.fn()}
         onLearned={vi.fn()}
+        onPractice={vi.fn()}
       />
     </ThemeProvider>
   )
@@ -534,6 +539,7 @@ describe("CLD5: the gap deck comes up over Now when its moment has come", () => 
           onDeckShown={shown}
           onTimesheet={vi.fn()}
           onLearned={vi.fn()}
+          onPractice={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -559,6 +565,7 @@ describe("CLD5: the gap deck comes up over Now when its moment has come", () => 
           onDeckShown={shown}
           onTimesheet={vi.fn()}
           onLearned={vi.fn()}
+          onPractice={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -584,6 +591,7 @@ describe("CLD5: the gap deck comes up over Now when its moment has come", () => 
           onDeckShown={shown}
           onTimesheet={vi.fn()}
           onLearned={vi.fn()}
+          onPractice={vi.fn()}
         />
       </ThemeProvider>
     )

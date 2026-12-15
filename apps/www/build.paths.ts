@@ -333,6 +333,9 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/clock/headline-words.ts",
         "apps/www/src/lib/clock/now-face.ts",
         "apps/www/src/lib/clock/now-say.ts",
+        "apps/www/src/lib/clock/offer.ts",
+        "apps/www/src/lib/clock/offer-slot.ts",
+        "apps/www/src/lib/clock/offer-words.ts",
         "apps/www/src/lib/clock/nudge.ts",
         "apps/www/src/lib/clock/observed.ts",
         "apps/www/src/lib/clock/over-time.ts",
@@ -370,7 +373,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
         "apps/www/src/lib/study-nudge/plan-next.ts",
       ],
       profiles: [MOBILE_PROFILE],
-      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), a day said aloud and what home heard in it (CLK9), home sensed from its answers (#3845, C2133), Now, where Clock proposes what is going on and the owner says when it started (#3938), the foyer's headline of Now and the practice Clock nudges toward (#3942), and the gap deck that asks about what was not said, on the faces its turn moves. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
+      why: "Clock (CLK2, CLK3, CLK4, CLK5, CLK8, CLK15): its records, kept on the phone and sent home, its Today, Week, Facts and Over time screens, its corrections, the reminder's reading of its day, the season it asks home for, the sittings home recorded, how far off its guesses run and the moves it proposes (CLK11), a day said aloud and what home heard in it (CLK9), home sensed from its answers (#3845, C2133), Now, where Clock proposes what is going on and the owner says when it started (#3938), the foyer's headline of Now and the practice Clock nudges toward (#3942), the practice that fits now on Now (#3933), and the gap deck that asks about what was not said, on the faces its turn moves. Only the Android app has Clock, behind its route's VITE_DEVICE_BACKEND gate. Its words and the route's search are named by every build's wing list and route tree, and lib/clock/index.ts is the minute clock every screen reads",
     },
     {
       modules: [

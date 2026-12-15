@@ -1,0 +1,27 @@
+{
+  "id": "C2351",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/offer.ts",
+    "some-ui:apps/www/src/lib/clock/offer-slot.ts",
+    "some-ui:apps/www/src/lib/clock/offer-words.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts",
+    "some-ui:apps/www/src/components/clock/now-offer.tsx",
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "Now always draws a 'Practice that fits now' slot at its foot, under what it reports or proposes. It offers a practice in one of two cases. One is practice today's plan holds for now with nothing under way: the window is that practice's whole run in the day's cells, so a run is one offer whatever minute it is read, cut at an hour skipped, and none when now's hour was skipped or the practice is done today by Clock's count (sessionsOn), as Now's own guess decides. The other is a stop the owner said as it happens (a meal, a break at work; policy.offer.stops) with an end Clock expects (expectedEndOf); its practice is today's planned practice not done yet, the hour under way first, then hours to come, then hours past, the first whose least minutes fit (policy.offer.minutes: TOPIK 5, Rust Rounds 10, Interview 15). It offers nothing while driving is said or a car task is under way, nor while a drive with no end said is still the last thing reported (whether the car is parked is unknown), nor with only the car sensed (in the car is never parked or safe), nor with less time left than the practice takes. When nothing fits, the slot says why in one line. Open opens the practice's home and nothing more. Not now sets that one offer aside for as long as the app runs and says so in a Notice, leaving every record as it was. An offer's id is its reason, practice and window, so an edit that moves a stop's window makes a new offer. Shown, opened and let go are the CLOCK pipeline's practice-offer visit, as the reach decided (call C2350): Not now is put-away, and a shown offer withdrawn is offer-changed.",
+  "options": [
+    "Always draw the slot, saying why when nothing fits (chosen)",
+    "Draw the slot only while something fits, so it comes and goes as time passes",
+    "Offer any practice in the policy's order, planned today or not",
+    "Offer in a stop with no expected end, from a default length per stop"
+  ],
+  "gray": "Which windows can hold practice, how short is too short, and whether a silent slot names its reason are choices about how Now reads to the owner; #3933 names the constraints (driving, Bluetooth alone, rest, uncertain timing) but not the windows or the minimums.",
+  "undo": "Remove PracticeOffer from now.tsx and the offer field from CLOCK_POLICY (a new policy version), and delete lib/clock/offer.ts, offer-slot.ts, offer-words.ts and components/clock/now-offer.tsx with their tests; retire the practice-offer affordance in @some-ui/engagement (retired: true).",
+  "refs": [
+    "#3933",
+    "#3947",
+    "#3937"
+  ]
+}
