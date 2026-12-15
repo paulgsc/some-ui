@@ -18,7 +18,7 @@
  */
 import { describe, expect, it } from "vitest"
 
-import type { Answer, Change } from "@/lib/clock/correct"
+import type { Answer, Change, Shows } from "@/lib/clock/correct"
 import {
   changesOf,
   keptEndOf,
@@ -31,6 +31,7 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
+import { observed } from "@/lib/clock/observed"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -91,6 +92,17 @@ function shown(w: World, report: CheckIn): ReadonlyArray<Minute> {
   }
   return out
 }
+/** The minute after the last one `report` runs in `w`, read without Today's cut. */
+function ownEnd(w: World, report: CheckIn): Minute {
+  let end = report.from
+  const until = Math.min(w.now, report.until ?? report.from + DAY)
+  for (let m = report.from; m < until; m++) {
+    const o = observed(m, w)
+    if (o?.src === "said" && same(o.checkIn, report)) end = m + 1
+  }
+  return end
+}
+
 const endOf = (minutes: ReadonlyArray<Minute>, from: Minute): Minute =>
   (minutes.at(-1) ?? from - 1) + 1
 
@@ -240,20 +252,22 @@ function verify(
           )
         if (line.meets !== (end === editedAfter?.from))
           bad.push(`${tag}: ${name} meets ${String(line.meets)}`)
+        // What ends it there, read from Today: its cut at its expected end
+        // (and whether its own run, read without the cut, got longer); no
+        // cut, where Today showed it ending at its cut before and now shows
+        // it past there; or its own end.
         const cut = reviewEvidence(w2).cutoff(after)
-        if ((line.cut !== null) !== (cut === end))
-          bad.push(`${tag}: ${name} cut ${String(line.cut)}`)
-        // Today now shows a minute at or past where it cut it before, and
-        // doesn't cut it where it ends now.
-        // Today cut it before where it showed it ending, and now shows it
-        // past that, uncut: the line names that old end.
-        const before = reviewEvidence(w1).cutoff(report)
-        const uncut =
-          cut !== end && before === was && s2.some((m) => m >= before)
-            ? before
-            : null
-        if (line.uncut !== uncut)
-          bad.push(`${tag}: ${name} uncut ${String(line.uncut)}`)
+        const cutBefore = reviewEvidence(w1).cutoff(report)
+        const shows: Shows =
+          cut === end
+            ? { k: "cut", runsOn: ownEnd(w2, after) > ownEnd(w1, report) }
+            : cutBefore !== null && cutBefore === was && end > cutBefore
+              ? { k: "uncut", from: cutBefore }
+              : { k: "end" }
+        if (JSON.stringify(line.shows) !== JSON.stringify(shows))
+          bad.push(
+            `${tag}: ${name} shows ${JSON.stringify(line.shows)}, Today ${JSON.stringify(shows)}`
+          )
       }
     } else if (said.length > 0)
       bad.push(`${tag}: boundary for ${name}, its end unchanged`)
@@ -593,6 +607,48 @@ function meal(
 }
 
 describe("RDB1 at the edge of the edit's own reading (#3946's second review)", () => {
+  it("says Today now cuts a meal whose own run didn't change (C2344)", () => {
+    const records: Array<ClockRecord> = []
+    meal(records, 1, 5, 0, 30)
+    meal(records, 2, 5, 0, 240)
+    meal(records, 3, 5, 0, 150)
+    meal(records, 4, 7, 0)
+    records.push(say("leisure", at(4, 9), records))
+    const w = worldOf(records, [], at(5, 12))
+    const edited = w.happened.checkIns.find(
+      (c) => c.mode === MEAL && c.from === at(3, 5)
+    )
+    if (edited === undefined) throw new Error("the meal")
+    const answer: Answer = {
+      since: at(3, 5),
+      until: at(3, 5, 30),
+      kind: "other",
+      note: "",
+      via: "tap",
+    }
+    // The usual length goes from 150 to 30 minutes: Today showed the 4th's
+    // meal to 9:00, and now cuts it at 7:30. Its own run is the same.
+    const changes = changesOf(
+      outcomeOf(answer, null, w, null, edited),
+      w,
+      edited
+    )
+    expect(changes).toMatchObject([
+      { k: "boundary", at: at(4, 7, 30), shows: { k: "cut", runsOn: false } },
+    ])
+    const said = changes.map((c) =>
+      CLOCK_WORDS.correct.change(c, (m) => String(m))
+    )
+    expect(said[0]).toMatch(
+      /^Today now shows .+ only to \d+, its expected end\. No new entry\.$/
+    )
+    const seen: Seen = new Set()
+    const pick = (c: CheckIn): boolean => c.mode === MEAL && c.from === at(3, 5)
+    expect(
+      verify(records, [], pick, answer, at(5, 12), "cut, not run on", seen)
+    ).toEqual([])
+  })
+
   it("names the old cut where the save moves the expected end too (C2344)", () => {
     const records: Array<ClockRecord> = []
     meal(records, 1, 5, 0, 30)
@@ -620,7 +676,11 @@ describe("RDB1 at the edge of the edit's own reading (#3946's second review)", (
       edited
     )
     expect(changes).toMatchObject([
-      { k: "boundary", at: at(4, 9), cut: null, uncut: at(4, 7, 30) },
+      {
+        k: "boundary",
+        at: at(4, 9),
+        shows: { k: "uncut", from: at(4, 7, 30) },
+      },
     ])
     const seen: Seen = new Set()
     const pick = (c: CheckIn): boolean => c.mode === MEAL && c.from === at(3, 5)
@@ -944,7 +1004,11 @@ describe("RDB1 when an edit changes the kind of a day a case reads", () => {
     }
     const changes = changesOf(outcomeOf(answer, null, w, null, null), w, null)
     expect(changes).toMatchObject([
-      { k: "boundary", at: at(14, 10, 30), cut: at(14, 10, 30) },
+      {
+        k: "boundary",
+        at: at(14, 10, 30),
+        shows: { k: "cut", runsOn: false },
+      },
     ])
     // Nothing said or recorded is said over: the review is not held.
     expect(leavesGap(changes)).toBe(false)

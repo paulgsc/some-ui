@@ -137,15 +137,24 @@ function change(c: Change, timeOf: (m: Minute) => string): string {
     }
     case "boundary": {
       const name = reportName(c.was)
-      if (c.cut !== null)
-        return `${name} now runs on, but Today shows it only to ${timeOf(c.at)}, its expected end. No new entry.`
-      if (c.uncut !== null)
-        return c.meets
-          ? `Today now shows ${name} to ${timeOf(c.at)}, where this starts, no longer only to ${timeOf(c.uncut)}. No new entry.`
-          : `Today now shows ${name} to ${timeOf(c.at)}, no longer only to ${timeOf(c.uncut)}. No new entry.`
-      return c.meets
-        ? `${name} now ends at ${timeOf(c.at)}, where this starts. No new entry.`
-        : `${name} now ends at ${timeOf(c.at)}. No new entry.`
+      const at = timeOf(c.at)
+      const where = c.meets ? ", where this starts" : ""
+      switch (c.shows.k) {
+        case "cut": {
+          return c.shows.runsOn
+            ? `${name} now runs on, but Today shows it only to ${at}, its expected end. No new entry.`
+            : `Today now shows ${name} only to ${at}, its expected end. No new entry.`
+        }
+        case "uncut": {
+          return `Today now shows ${name} to ${at}${where}, no longer only to ${timeOf(c.shows.from)}. No new entry.`
+        }
+        case "end": {
+          return `${name} now ends at ${at}${where}. No new entry.`
+        }
+        default: {
+          return assertNever(c.shows)
+        }
+      }
     }
     case "covers": {
       return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`

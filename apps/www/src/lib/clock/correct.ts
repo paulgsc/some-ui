@@ -436,6 +436,16 @@ function sayingOf(answer: Answer, save: Span, going: boolean): Saying {
   }
 }
 
+/**
+ * What ends a report where Today shows it once saved (C2262, C2344): its own
+ * end; Today's cut at its expected end, its own run longer than before or
+ * not; or no cut where Today cut it before, at `from`.
+ */
+export type Shows =
+  | { readonly k: "end" }
+  | { readonly k: "cut"; readonly runsOn: boolean }
+  | { readonly k: "uncut"; readonly from: Minute }
+
 /** One thing a save changes, as the preview says it. */
 export type Change =
   | { readonly k: "empty" }
@@ -465,19 +475,9 @@ export type Change =
       readonly at: Minute
       /** It ends where this edit now starts. */
       readonly meets: boolean
-      /**
-       * `at` is Today's cut of it, its expected end past the grace (C2262),
-       * not where the record ends it. Null otherwise.
-       */
-      readonly cut: Minute | null
-      /**
-       * Where Today cut it before the save (C2262), when that was where it
-       * showed it ending and it now shows it on to `at`, uncut. Null
-       * otherwise.
-       */
-      readonly uncut: Minute | null
+      /** What ends it there on Today, as the line says it. */
+      readonly shows: Shows
     }
-  /** A fact the span covers for these times. */
   | { readonly k: "covers"; readonly fact: Extract<Cell, { k: "fact" }> }
   | { readonly k: "drops"; readonly guess: Beside }
   | { readonly k: "takes-in"; readonly guess: Beside }
@@ -637,20 +637,23 @@ function movedBy(
       continue
     }
     if (moved) {
-      const end = cutoff(a?.report ?? report)
+      const now = a?.report ?? report
+      const end = cutoff(now)
+      const shows: Shows =
+        end === newEnd
+          ? {
+              k: "cut",
+              runsOn: checkInEnd(now, after) > checkInEnd(report, world),
+            }
+          : cutBefore(report) === oldEnd && newEnd > oldEnd
+            ? { k: "uncut", from: oldEnd }
+            : { k: "end" }
       out.push({
         k: "boundary",
         was: report,
         at: newEnd,
         meets: newEnd === save.from,
-        // Today's cut, when it is what ends it there (C2262).
-        cut: end === newEnd ? end : null,
-        // Where Today cut it before (C2262), when that was its shown end
-        // and it now shows past it, uncut.
-        uncut:
-          end !== newEnd && cutBefore(report) === oldEnd && newEnd > oldEnd
-            ? oldEnd
-            : null,
+        shows,
       })
     }
     for (const overlap of minus(before, shown, limit))
