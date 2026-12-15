@@ -36,8 +36,8 @@ follows the show, and "What I'm investigating" (the gaps, each a question) comes
 At 64rem wide and 38rem high, `portfolio.ts` enhances the same static articles into
 one viewport. Work, Experience and Investigations switch the stage; one accordion
 item is open at a time. Work opens on its first item: when the scenarios show
-(below), the latest drop if its frames are there, else the first scenario in
-`stories.ts`; with no scenario, the Rust service. The same work, walkthrough and
+(below), the newest drop among those whose frames are all there, else the first
+of those in `stories.ts`; with no scenario, the Rust service. The same work, walkthrough and
 investigation nodes go back in document order when the viewport no longer fits.
 Phones and no-script readers still have the existing document. The desktop stage
 does not run the show’s shared typewriter or cube clock.

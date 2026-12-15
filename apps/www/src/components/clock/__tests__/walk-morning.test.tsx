@@ -98,8 +98,10 @@ describe("the Clock walk's morning (C2372)", () => {
         name: /^Eating$/,
       })
     )
-    screen.getByRole("button", { name: /^Activity: Eating/ })
-    screen.getByRole("button", { name: /^Place: Home/ })
+    // What the walk waits for: the changed piece marked so, the place
+    // still Clock's guess.
+    screen.getByRole("button", { name: /^Activity: Eating, You changed$/ })
+    screen.getByRole("button", { name: /^Place: Home, Clock guessed$/ })
 
     // Breakfast saved from now.
     fireEvent.click(
@@ -111,8 +113,10 @@ describe("the Clock walk's morning (C2372)", () => {
       expect.objectContaining({ mode: "home/eat", from: FROZEN })
     )
 
-    // The practice that fits what is left of breakfast.
+    // Breakfast as said, under Recorded, as the walk waits for it; then the
+    // practice that fits what is left of it.
     show()
+    expect(screen.getByRole("region", { name: N.recorded })).toBeTruthy()
     const offer = within(
       screen.getByRole("region", { name: OFFER_WORDS.heading })
     )
