@@ -242,7 +242,7 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
  * where that start was, so a correction never revives what a live start
  * ended (CLE1).
  */
-function endOf(o: CheckIn, c: CheckIn): Minute | null {
+export function endOf(o: CheckIn, c: CheckIn): Minute | null {
   if (o.until === undefined) return o.from > c.from ? o.from : null
   const first = o.startedLive
   if (first === undefined) return null

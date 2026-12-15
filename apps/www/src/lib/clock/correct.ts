@@ -13,7 +13,7 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
-import { checkInEnd, spanEnd } from "@/lib/clock/observed"
+import { checkInEnd, endOf, spanEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
 import { around, droppedAt, edgesIn, gaps } from "@/lib/clock/reckon"
@@ -336,7 +336,11 @@ function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
   const o = reviewEvidence(world).at(editing.from - 1)
   if (o?.src !== "said" || sameLine(o.checkIn, editing)) return null
   const prev = o.checkIn
-  return prev.until === undefined && checkInEnd(prev, world) === editing.from
+  // Linked only where `editing` is what ends it: its live start, not an
+  // equal time (a cap, a session, or a span said afterwards that starts there).
+  return prev.until === undefined &&
+    checkInEnd(prev, world) === editing.from &&
+    endOf(editing, prev) === editing.from
     ? prev
     : null
 }
@@ -352,22 +356,10 @@ function endsBefore(
   at: Minute,
   world: World
 ): boolean {
-  // Where `c` ends `prev`, by observed.ts's rule: an open report at its
-  // start; an ended correction of a live one where its first live start did.
-  const endOf = (c: CheckIn): Minute | null => {
-    if (c.until === undefined) return c.from > prev.from ? c.from : null
-    const first = c.startedLive
-    if (first === undefined) return null
-    const before =
-      prev.from < first.from ||
-      (prev.from === first.from && prev.seq < first.seq)
-    if (!before) return null
-    return c.from > prev.from ? c.from : first.from
-  }
   return (
     world.happened.checkIns.some((c) => {
       if (sameLine(c, editing) || sameLine(c, prev)) return false
-      const end = endOf(c)
+      const end = endOf(c, prev)
       return end !== null && end < at
     }) ||
     world.happened.recorded.some((r) => r.from >= prev.from && r.from < at)

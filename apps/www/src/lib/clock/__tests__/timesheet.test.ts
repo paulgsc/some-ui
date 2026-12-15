@@ -428,3 +428,25 @@ describe("C2320: an editor open on an older version reads the entry as it is now
     })
   })
 })
+
+describe("C2320: a boundary is one the edited entry makes, not an equal time", () => {
+  // Saturday: no shift. Other runs from 8:00 to its cap at 12:00; Rest was
+  // said afterwards for 12:00-13:00, so it starts there but ends nothing.
+  const SAT = 5
+  const other = said({ kind: "other", from: at(SAT, 8) })
+  const rest = said({ kind: "rest", from: at(SAT, 12), until: at(SAT, 13) })
+  const w = world(at(SAT, 21), { checkIns: [other, rest] })
+
+  it("previews no boundary when a span said afterwards starts at the cap", () => {
+    expect(checkInEnd(other, w)).toBe(at(SAT, 12))
+    const answer: Answer = {
+      since: at(SAT, 11, 45),
+      until: at(SAT, 11, 55),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    }
+    const changes = changesOf(outcomeOf(answer, null, w, null, rest), w, rest)
+    expect(changes.some((c) => c.k === "boundary")).toBe(false)
+  })
+})
