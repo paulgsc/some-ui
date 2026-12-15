@@ -33,6 +33,8 @@ type Ports = {
   /** Whether "Nearby devices" reads as on, and how many reads. */
   on: boolean
   reads: number
+  /** When set, each read waits here until the test answers it. */
+  held: Array<Pending<boolean>> | null
 }
 
 const ports: Ports = vi.hoisted(() => ({
@@ -41,6 +43,7 @@ const ports: Ports = vi.hoisted(() => ({
   chosen: null,
   on: false,
   reads: 0,
+  held: null,
 }))
 
 function deferred<T>(
@@ -59,7 +62,9 @@ vi.mock("@/lib/phone-permissions", () => ({
   ): Promise<PortResult<AskAnswer>> => deferred(ports.asks, signal),
   isOnPhone: (): Promise<boolean> => {
     ports.reads += 1
-    return Promise.resolve(ports.on)
+    return ports.held === null
+      ? Promise.resolve(ports.on)
+      : deferred(ports.held, undefined)
   },
 }))
 
@@ -92,6 +97,7 @@ beforeEach(() => {
   ports.lists.length = 0
   ports.on = false
   ports.reads = 0
+  ports.held = null
   vi.resetModules()
 })
 
@@ -297,6 +303,102 @@ describe("CBT1: a pick always comes back, said", () => {
     await flush()
     expect(ports.reads).toBe(2)
     expect(runtime.carChoice().at).toBe("asking")
+  })
+
+  describe("a read on coming back that lands after the pick moved on steps nothing", () => {
+    type Meanwhile = (runtime: Runtime) => Promise<void>
+    const MEANWHILE: ReadonlyArray<
+      readonly [string, Meanwhile, Choice["at"], number, boolean]
+    > = [
+      [
+        "not now",
+        (runtime) => {
+          runtime.cancelCarPick()
+          return Promise.resolve()
+        },
+        "shown",
+        0,
+        true,
+      ],
+      [
+        "not now, then a new pick",
+        async (runtime) => {
+          runtime.cancelCarPick()
+          runtime.pickCar()
+          await flush()
+        },
+        "asking",
+        0,
+        false,
+      ],
+      [
+        "the ask answered granted",
+        async (runtime) => {
+          endAsk(runtime, { by: "answer", answer: "granted" })
+          await flush()
+        },
+        "listing",
+        1,
+        false,
+      ],
+      [
+        "the ask answered denied",
+        async (runtime) => {
+          endAsk(runtime, { by: "answer", answer: "denied" })
+          await flush()
+        },
+        "shown",
+        0,
+        false,
+      ],
+    ]
+
+    for (const [name, meanwhile, at, lists, letGo] of MEANWHILE) {
+      it(name, async () => {
+        const runtime = await shownWith(null)
+        const target = new EventTarget()
+        const seen: { visibilityState: DocumentVisibilityState } = {
+          visibilityState: "visible",
+        }
+        const stop = runtime.watchCarChoice(Object.assign(target, seen))
+        ports.held = []
+
+        target.dispatchEvent(new Event("visibilitychange"))
+        expect(ports.reads).toBe(0)
+
+        runtime.pickCar()
+        await flush()
+        target.dispatchEvent(new Event("visibilitychange"))
+        const read = last(ports.held)
+        await meanwhile(runtime)
+
+        read.resolve(true)
+        await flush()
+        expect(runtime.carChoice().at).toBe(at)
+        expect(ports.lists).toHaveLength(lists)
+        expect(last(ports.asks).signal?.aborted).toBe(letGo)
+        stop()
+      })
+    }
+
+    it("two returns in a row list once", async () => {
+      const runtime = await shownWith(null)
+      const target = new EventTarget()
+      const seen: { visibilityState: DocumentVisibilityState } = {
+        visibilityState: "visible",
+      }
+      const stop = runtime.watchCarChoice(Object.assign(target, seen))
+      ports.held = []
+      runtime.pickCar()
+      await flush()
+      target.dispatchEvent(new Event("visibilitychange"))
+      target.dispatchEvent(new Event("visibilitychange"))
+      for (const read of ports.held) read.resolve(true)
+      await flush()
+      expect(runtime.carChoice().at).toBe("listing")
+      expect(ports.lists).toHaveLength(1)
+      stop()
+    })
   })
 
   it("steps nothing on a late list answer to a pick let go of, a newer pick's included", async () => {
