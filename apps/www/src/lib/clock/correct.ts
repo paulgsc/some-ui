@@ -232,7 +232,8 @@ const withoutLine = (world: World, editing: CheckIn): World => ({
 
 /**
  * `world` as it reads once `saying` is saved (CLE1), as the records it
- * writes fold (`editRecord`): as a new version of `current`'s line in place
+ * writes fold (`editRecord`, which keeps a task dialled by `opened`, the
+ * version the editor opened on): as a new version of `current`'s line in place
  * of the old, the task dialled kept or a check-in, still going or ended,
  * carrying where its live start was, so it ends what that start ended; or,
  * with no `current`, as a new span said afterwards, which ends nothing.
@@ -240,12 +241,14 @@ const withoutLine = (world: World, editing: CheckIn): World => ({
 function afterSave(
   world: World,
   current: CheckIn | null,
-  saying: Saying
+  saying: Saying,
+  opened: CheckIn | null = current
 ): { readonly world: World; readonly saved: CheckIn } {
-  const key = `${current === null ? "" : lineOf(current)}|${JSON.stringify(saying)}`
+  const key = `${current === null ? "" : lineOf(current)}|${opened === null ? "" : `${String(opened.recordedAt)}:${String(opened.seq)}`}|${JSON.stringify(saying)}`
   const cached = afterCache.get(world)?.get(key)
   if (cached !== undefined) return cached
-  const task = taskKept(saying, current)
+  // Kept as `recordsOf` keeps it: by the version the editor opened on.
+  const task = taskKept(saying, opened)
   const practice = task === null ? null : practiceOf(task)
   const note = saying.note.trim()
   const said: CheckIn = {
@@ -311,11 +314,11 @@ const afterCache = new WeakMap<
  * Where saving `saved` over `current` can change what Today shows (#3946),
  * in order. Around the edit: from a day before the earlier start, which an
  * open report can reach back no further than, to a day past the later end,
- * which a report it regrows or stops runs on no further than. Then the run
- * of each later open report of a task dialled there, for as long as its
- * usual length reads that day (`usualOf`, `policy.usual.days`): a run of the
- * task changed there moves where Today cuts it. A span said anew changes
- * only itself.
+ * which a report it regrows or stops runs on no further than. Then the
+ * whole run of each open report of a task dialled there, from that start on
+ * and for as long as its usual length reads that day (`usualOf`,
+ * `policy.usual.days`), whose cut or end moves: a run of the task changed
+ * there moves where Today cuts it. A span said anew changes only itself.
  */
 function spansOf(
   current: CheckIn | null,
@@ -335,9 +338,10 @@ function spansOf(
     if (c.mode !== undefined && c.from < near.until && c.from >= near.from)
       tasks.add(c.mode)
   const reach = near.until + world.policy.usual.days * DAY
-  // Only an open report is cut, and only within its own run: one that
-  // starts past `near` ends where it did, as nothing the edit saves starts
-  // after it, so its run moves only where its cut does.
+  // Only an open report is cut, and only within its own run, which `near`
+  // may hold only the start of: its cut moves with the task's usual length,
+  // whatever day it falls on. Read whole, in every world compared, where
+  // the cut or its own end differs between them.
   const cutoffs = compared.map((w) => reviewEvidence(w).cutoff)
   const later = world.happened.checkIns
     .filter(
@@ -345,11 +349,15 @@ function spansOf(
         c.until === undefined &&
         c.mode !== undefined &&
         tasks.has(c.mode) &&
-        c.from >= near.until &&
-        c.from < Math.min(reach, world.now) &&
-        new Set(cutoffs.map((cut) => cut(c))).size > 1
+        c.from >= near.from &&
+        c.from < Math.min(reach, world.now)
     )
-    .map((c) => ({ from: c.from, until: checkInEnd(c, world) }))
+    .flatMap((c) => {
+      const ends = compared.map((w) => checkInEnd(c, w))
+      const moves =
+        new Set(cutoffs.map((cut) => cut(c))).size > 1 || new Set(ends).size > 1
+      return moves ? [{ from: c.from, until: Math.max(...ends) }] : []
+    })
   return [near, ...later]
 }
 
@@ -516,7 +524,12 @@ export function keptEndOf(
     was.kind === "practice"
       ? { ...base, kind: "practice", practice: was.practice ?? "topik" }
       : { ...base, kind: was.kind }
-  const edit = afterSave(world, editing, outcome.saying)
+  const edit = afterSave(
+    world,
+    editing,
+    outcome.saying,
+    outcome.replaces ?? editing
+  )
   const once = edit.world
   const both = afterSave(
     once,
@@ -569,7 +582,12 @@ function movedBy(
   current: CheckIn | null
 ): ReadonlyArray<Change> {
   const { save } = outcome
-  const { world: after, saved } = afterSave(world, current, outcome.saying)
+  const { world: after, saved } = afterSave(
+    world,
+    current,
+    outcome.saying,
+    outcome.replaces ?? current
+  )
   const span = spansOf(current, saved, world, [world, after])
   const was = readingOf(span, world)
   const now = readingOf(span, after)

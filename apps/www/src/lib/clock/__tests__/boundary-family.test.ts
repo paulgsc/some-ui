@@ -131,15 +131,18 @@ function verify(
   answer: Answer,
   now: Minute,
   tag: string,
-  seen: Seen
+  seen: Seen,
+  /** An older version of the edited entry the editor stayed open on (CLE1). */
+  opened?: CheckIn
 ): ReadonlyArray<string> | null {
   const w1 = worldOf(records, recorded, now)
   const edited =
     pick === null ? null : (w1.happened.checkIns.find(pick) ?? null)
   if (pick !== null && edited === null) return [`${tag}: no edited entry`]
-  const outcome = outcomeOf(answer, null, w1, null, edited)
+  const given = opened ?? edited
+  const outcome = outcomeOf(answer, null, w1, null, given)
   if (outcome.k !== "said") return null
-  const changes = changesOf(outcome, w1, edited)
+  const changes = changesOf(outcome, w1, given)
   for (const c of changes) seen.add(c.k)
   const boundaries = changes.filter(
     (c): c is Extract<Change, { k: "boundary" }> => c.k === "boundary"
@@ -238,7 +241,7 @@ function verify(
   }
   if (edited === null) return bad
   for (const boundary of boundaries) {
-    const offered = keptEndOf(boundary, edited, w1, outcome)
+    const offered = keptEndOf(boundary, given, w1, outcome)
     const prev = boundary.was
     const s1 = shown(w1, prev)
     // Keeping it applies only to a start moved later, past where Today
@@ -489,11 +492,14 @@ function checkDays(
 }
 
 describe("RDB1 across days: an edit moves a later report of the same task, and the preview says so", () => {
-  it("holds in every case", () => {
-    const bad: Array<string> = []
-    const seen: Seen = new Set()
-    let cases = 0
-    for (const usual of ["short", "long"] as const)
+  // What the whole grid said, across its slices.
+  const said: Seen = new Set()
+
+  it.each(["short", "long"] as const)(
+    "holds in every case, usual %s",
+    (usual) => {
+      const bad: Array<string> = []
+      let cases = 0
       for (const before of ["meal", "other"] as const)
         for (const edited of ["span", "meal", "new"] as const) {
           if (edited === "meal" && before !== "meal") continue
@@ -509,17 +515,19 @@ describe("RDB1 across days: an edit moves a later report of the same task, and t
                     length,
                     kind,
                     note,
-                    seen
+                    said
                   )
                   if (found === null) continue
                   cases++
                   bad.push(...found)
                 }
         }
-    expect(cases).toBeGreaterThan(160)
-    expect(bad).toEqual([])
-    // A later day's meal moves with the usual length, and each line and
-    // the kept end are exercised.
+      expect(cases).toBeGreaterThan(80)
+      expect(bad).toEqual([])
+    }
+  )
+
+  it("moves a later day's meal, and says each line and a kept end", () => {
     for (const k of [
       "boundary",
       "replaces",
@@ -527,6 +535,126 @@ describe("RDB1 across days: an edit moves a later report of the same task, and t
       "kept",
       "withheld",
     ] as const)
-      expect(seen).toContain(k)
+      expect(said).toContain(k)
+  })
+})
+
+/** A meal dialled on `day` from `h:mm`, to `until` minutes later if given. */
+function meal(
+  records: Array<ClockRecord>,
+  day: number,
+  h: number,
+  mm: number,
+  minutes?: number
+): void {
+  const from = at(day, h, mm)
+  records.push(
+    modeRecord(
+      MEAL,
+      { from, ...(minutes === undefined ? {} : { until: from + minutes }) },
+      records,
+      stamp(minutes === undefined ? from : at(day, 23))
+    )
+  )
+}
+
+describe("RDB1 at the edge of the edit's own reading (#3946's second review)", () => {
+  it("names a meal starting just before a day past the edit, whose cut the edit moves past it", () => {
+    const records: Array<ClockRecord> = []
+    meal(records, 1, 5, 0, 30)
+    meal(records, 2, 5, 0, 150)
+    meal(records, 3, 5, 0, 30)
+    meal(records, 4, 7, 0)
+    records.push(say("leisure", at(4, 10, 45), records))
+    const answer: Answer = {
+      since: at(3, 5),
+      until: at(3, 7, 30),
+      kind: "other",
+      note: "",
+      via: "tap",
+    }
+    const seen: Seen = new Set()
+    const edited = (c: CheckIn): boolean =>
+      c.mode === MEAL && c.from === at(3, 5)
+    expect(
+      verify(records, [], edited, answer, at(5, 12), "edge", seen)
+    ).toEqual([])
+    expect(seen).toContain("boundary")
+  })
+
+  it("withholds a kept end that would move that meal", () => {
+    const records: Array<ClockRecord> = []
+    meal(records, 1, 5, 0, 30)
+    meal(records, 2, 5, 0, 60)
+    meal(records, 3, 5, 0)
+    records.push(say("other", at(3, 5, 30), records))
+    records.push(say("leisure", at(3, 8), records))
+    meal(records, 4, 7, 30)
+    records.push(say("leisure", at(4, 11), records))
+    const answer: Answer = {
+      since: at(3, 6, 30),
+      until: at(3, 8),
+      kind: "other",
+      note: "",
+      via: "tap",
+    }
+    const seen: Seen = new Set()
+    const edited = (c: CheckIn): boolean =>
+      c.kind === "other" && c.mode === undefined && c.from === at(3, 5, 30)
+    expect(
+      verify(records, [], edited, answer, at(5, 12), "edge kept", seen)
+    ).toEqual([])
+  })
+})
+
+describe("RDB1 with the editor open on an older version (CLE1)", () => {
+  it("previews the task the save keeps, by the version the editor opened on", () => {
+    const records: Array<ClockRecord> = []
+    meal(records, 1, 5, 0, 30)
+    meal(records, 2, 5, 0, 150)
+    meal(records, 3, 5, 0, 30)
+    const opened = worldOf(records, [], at(5, 12)).happened.checkIns.at(-1)
+    if (opened === undefined) throw new Error("the meal")
+    // Since corrected to a check-in with a note: no longer the task dialled.
+    records.push(
+      checkInRecord(
+        {
+          kind: "other",
+          since: at(3, 5),
+          until: at(3, 5, 30),
+          note: "lunch",
+          via: "tap",
+        },
+        records,
+        stamp(at(3, 23)),
+        { recordedAt: opened.recordedAt, seq: opened.seq }
+      )
+    )
+    meal(records, 4, 7, 0)
+    records.push(say("leisure", at(4, 10, 45), records))
+    const answer: Answer = {
+      since: at(3, 5),
+      until: at(3, 7, 30),
+      kind: "other",
+      note: "",
+      via: "tap",
+    }
+    const seen: Seen = new Set()
+    const edited = (c: CheckIn): boolean =>
+      c.from === at(3, 5) && c.until !== undefined
+    expect(
+      verify(
+        records,
+        [],
+        edited,
+        answer,
+        at(5, 12),
+        "opened older",
+        seen,
+        opened
+      )
+    ).toEqual([])
+    // The save keeps the meal dialled, so day 4's meal is cut later.
+    expect(seen).toContain("boundary")
   })
 })
