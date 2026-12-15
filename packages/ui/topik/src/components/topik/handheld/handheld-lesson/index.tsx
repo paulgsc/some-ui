@@ -303,7 +303,7 @@ export const HandheldLesson = ({
     if (leaving === null) {
       say({
         tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy yet of enough of the others to let some go, so ${fresh === 1 ? "this one wasn't" : `these ${fresh} weren't`} added. Once home has a copy, adding one lets the oldest it has leave to make room.`,
+        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding a set lets the oldest of those leave to make room.`,
       })
       return null
     }
@@ -356,18 +356,24 @@ export const HandheldLesson = ({
         ? ""
         : room.length === 1
           ? ` To make room, "${room[0]?.deck.title ?? ""}" left this phone.`
-          : ` To make room, ${room.length} older word sets home has a copy of left this phone.`
+          : ` To make room, ${room.length} older word sets left this phone.`
     const archived =
       setAside.length === 0
         ? ""
         : setAside.length === 1
           ? ` "${setAside[0]?.deck.title ?? ""}", which you'd archived, left this phone.`
           : ` ${setAside.length} word sets you'd archived, which home has a copy of, left this phone.`
+    const one = leavingAll.length === 1
     const left =
       leavingAll.length === 0
         ? ""
-        : `${madeRoom}${archived} Home keeps ${leavingAll.length === 1 ? "it" : "them"}, and your counts stay on this phone${gone.size === 0 ? ", with each word's pace" : ""}.`
-    say({ tone: "done", text: `Added ${what}.${unread}${left}` })
+        : `${madeRoom}${archived} Home has a copy of ${one ? "it" : "each"}, and your counts and the pace of ${one ? "its" : "their"} words stay on this phone.`
+    // A set picked again that no longer names a word takes that word's pace.
+    const paceGone =
+      gone.size === 0
+        ? ""
+        : ` ${gone.size === 1 ? "One word" : `${gone.size} words`} the set you picked again no longer has ${gone.size === 1 ? "lost its" : "lost their"} pace.`
+    say({ tone: "done", text: `Added ${what}.${unread}${left}${paceGone}` })
     return next
   }
   const openSetText = (text: string): void => {
