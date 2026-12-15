@@ -115,13 +115,11 @@ function caseOn(
   as: Case["as"],
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): Case | null {
+  const cases = world.policy.cases.filter((c) => c.task === task && c.as === as)
+  // The kind of day is read only where a case could hold on it.
+  if (cases.length === 0) return null
   const kind = dayKindOf(dayOf(at), world, factAt)
-  return (
-    [...world.policy.cases]
-      .reverse()
-      .find((c) => c.task === task && c.as === as && isIn(kind, c.context)) ??
-    null
-  )
+  return cases.reverse().find((c) => isIn(kind, c.context)) ?? null
 }
 
 /**
@@ -141,8 +139,10 @@ export function usualOf(
   const cased = world.policy.cases.filter(
     (c) => c.task === task && c.as === "expectation"
   )
+  // Each run's kind of day is read only where a case of the task holds.
   const counted = ranOf(task, world, before)
     .filter((r) => {
+      if (cased.length === 0) return true
       const kind = dayKindOf(dayOf(r.from), world, factAt)
       return !cased.some((c) => isIn(kind, c.context))
     })
