@@ -14,17 +14,20 @@ import { createPermissionsRuntime } from "./runtime"
 import type { PhoneAsk } from "./table"
 
 const UNAVAILABLE = { kind: "unavailable" } as const
+const FAILED = { kind: "failed" } as const
 
-let loading: Promise<typeof NativeModule | null> | null = null
+/** The native port; null in a build without it; "unloaded" when its chunk didn't load, which a later call tries again. */
+type Native = typeof NativeModule | null | "unloaded"
+
+let loading: Promise<Native> | null = null
 
 /**
- * The native port, or null when its chunk won't load: said as unavailable
- * and reported, never a rejection a caller's state would wait on (CBT1).
- * The guard is read inline, so a build without the device backend drops the
- * native chunk (build.paths.ts: native-only code) and the page says it can't
- * check here.
+ * The native port, reported and said as a failure when its chunk won't load,
+ * never a rejection a caller's state would wait on (CBT1). The guard is read
+ * inline, so a build without the device backend drops the native chunk
+ * (build.paths.ts: native-only code) and the page says it can't check here.
  */
-function native(): Promise<typeof NativeModule | null> {
+function native(): Promise<Native> {
   loading ??=
     import.meta.env.VITE_DEVICE_BACKEND === "true"
       ? import("./native").then(
@@ -39,20 +42,27 @@ function native(): Promise<typeof NativeModule | null> {
               },
             })
             loading = null
-            return null
+            return "unloaded"
           }
         )
       : Promise.resolve(null)
   return loading
 }
 
+/** Runs `call` on the native port, or says why it can't. */
+async function onNative<T>(
+  call: (port: typeof NativeModule.nativePermissions) => Promise<PortResult<T>>
+): Promise<PortResult<T>> {
+  const module = await native()
+  if (module === null) return UNAVAILABLE
+  if (module === "unloaded") return FAILED
+  return call(module.nativePermissions)
+}
+
 const lazyNative: PermissionsPort = {
-  read: async (keys) =>
-    (await native())?.nativePermissions.read(keys) ?? UNAVAILABLE,
-  ask: async (ask, signal) =>
-    (await native())?.nativePermissions.ask(ask, signal) ?? UNAVAILABLE,
-  open: async (screen) =>
-    (await native())?.nativePermissions.open(screen) ?? UNAVAILABLE,
+  read: (keys) => onNative((port) => port.read(keys)),
+  ask: (ask, signal) => onNative((port) => port.ask(ask, signal)),
+  open: (screen) => onNative((port) => port.open(screen)),
 }
 
 /**

@@ -30,8 +30,7 @@ export const CAR_LINK_WORDS = {
   asking: "Asking Android for “Nearby devices”…",
   listing: "Looking for the Bluetooth devices this phone is paired with…",
   saving: "Keeping your choice…",
-  cantAsk:
-    "The app can’t ask Android about “Nearby devices” here. Turn it on in Settings › Permissions.",
+  cantAsk: "This version of the app can’t choose your car’s Bluetooth.",
   unasked:
     "Android didn’t answer about “Nearby devices”. Choose again, or turn it on in Settings › Permissions.",
   failed: "That didn’t work. Try again.",
