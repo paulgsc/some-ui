@@ -106,7 +106,7 @@ export function askOf(block: Block, view: DayView): Ask | null {
   const { world } = view
   if (block.source === "skipped")
     return { k: "skipped", skips: skipsIn(block, view) }
-  const o = block.past ? reviewEvidence(world)(block.from) : null
+  const o = block.past ? reviewEvidence(world).at(block.from) : null
   if (o?.src === "practice")
     return { k: "recorded", practice: o.recorded.practice }
   const planned =
@@ -197,7 +197,7 @@ export function changesOf(
     seen.add(key)
     out.push(change)
   }
-  const evidence = reviewEvidence(world)
+  const evidence = reviewEvidence(world).at
   for (let m = outcome.save.from; m < outcome.save.until; m += STEP) {
     const o = evidence(m)
     if (o === null) break
