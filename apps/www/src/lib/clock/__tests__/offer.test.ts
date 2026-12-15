@@ -150,7 +150,7 @@ describe("OF1: practice today's plan holds for now, with nothing said over it", 
     expect(next.k === "offer" && next.offer.practice).toBe("interview")
   })
 
-  it("offers the plan's practice past a report gone quiet, as Now proposes it", () => {
+  it("offers the plan's practice past a report gone quiet, from its run in the plan", () => {
     // A break said at 18:00, expected for 45 minutes: quiet since 18:45.
     const quiet = { checkIns: [...BREAKS, dial("work/break", at(WED, 18))] }
     const topik = day([{ h: 19, practice: "topik" }])
