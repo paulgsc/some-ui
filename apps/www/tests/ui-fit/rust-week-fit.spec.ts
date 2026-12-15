@@ -12,6 +12,10 @@
  * window too) and the two phones of `PHONE_VIEWPORTS` that `VIEWPORTS`
  * lacks.
  *
+ * UF3: a collapsed fork row fits every phone size on the font CI's ui-fit
+ * step renders with, wider than Inter (DejaVu Sans reproduces it); its
+ * summary wraps so the question keeps its share (#3944).
+ *
  * Run against a built phone page:
  *
  *   pnpm --filter www build:fit-phone

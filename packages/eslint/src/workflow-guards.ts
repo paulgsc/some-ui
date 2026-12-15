@@ -59,6 +59,17 @@ const RS1_FINGERPRINT =
 const SNAPSHOT_BRANCH = "bot/server-route-snapshot"
 export const RETENTION_FILE = ".github/workflows/retention.yml"
 
+/**
+ * UF1 (#3944): every ui-fit spec runs on a PR, at every phone and panel
+ * viewport it measures (its Family: each spec under `UI_FIT_DIR`, each size
+ * in apps/www/tests/ui-fit/harness.ts). The ui-fit step in `UI_FIT_RUNNER`
+ * names its specs one by one, so a spec it leaves out is run by nothing,
+ * and a surface it measures can break with every check green (Now's start
+ * sheet at 780×390 did, on #3940).
+ */
+export const UI_FIT_DIR = "apps/www/tests/ui-fit/"
+export const UI_FIT_RUNNER = ".github/workflows/pr.yml"
+
 export type WorkflowViolation =
   | {
       readonly kind: "retentionMissing"
@@ -88,6 +99,7 @@ export type WorkflowViolation =
       readonly actual: string | null
     }
   | { readonly kind: "rs2Named"; readonly file: string; readonly line: number }
+  | { readonly kind: "uiFitUnrun"; readonly file: string }
   | {
       readonly kind: "artifactUndeclared"
       readonly file: string
@@ -798,6 +810,114 @@ export function checkRs1(text: string | null): Array<WorkflowViolation> {
     : [{ kind: "rs1Changed", file: RS1_FILE, actual }]
 }
 
+/**
+ * The steps of `lines`: the items of each `steps:` list, each from its
+ * `-` to the next item at its indent or a line indented as little as the
+ * list's key. Read line by line, not as YAML (this script runs with no
+ * install): a step written in flow style, or a list inside a `run:` block
+ * scalar indented like steps, can mislead it, as #1604 found for every
+ * lexical reading. Review holds what this misses.
+ */
+function stepsOf(
+  lines: ReadonlyArray<string>
+): ReadonlyArray<ReadonlyArray<string>> {
+  const out: Array<ReadonlyArray<string>> = []
+  lines.forEach((line, at) => {
+    const list = /^(\s*)steps:\s*$/.exec(line)
+    if (list === null) return
+    const keyIndent = (list[1] ?? "").length
+    let itemIndent: number | null = null
+    let start: number | null = null
+    const close = (end: number): void => {
+      if (start !== null) out.push(lines.slice(start, end))
+      start = null
+    }
+    let i = at + 1
+    for (; i < lines.length; i++) {
+      const next = lines[i] ?? ""
+      if (isBlankOrComment(next)) continue
+      const indent = indentOf(next)
+      if (indent <= keyIndent) break
+      if (/^\s*-(\s|$)/.test(next) && (itemIndent ?? indent) === indent) {
+        itemIndent = indent
+        close(i)
+        start = i
+      }
+    }
+    close(i)
+  })
+  return out
+}
+
+/** `line` less a trailing `#` comment: a `#` after a space, outside quotes. */
+function uncommented(line: string): string {
+  let quote: string | null = null
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (quote !== null) {
+      if (ch === quote) quote = null
+    } else if (ch === '"' || ch === "'") quote = ch
+    else if (ch === "#" && (i === 0 || /\s/.test(line[i - 1] ?? "")))
+      return line.slice(0, i)
+  }
+  return line
+}
+
+/**
+ * What a step's own `run:` holds: its key at the step's own level (never
+ * a `run:` nested under `with:` or `env:`, or inside another key's
+ * value), its inline value and every line continuing it, less comments.
+ */
+function runOf(step: ReadonlyArray<string>): ReadonlyArray<string> {
+  const first = step[0] ?? ""
+  const level = indentOf(first) + 2
+  const out: Array<string> = []
+  step.forEach((line, i) => {
+    const key = /^(\s*)(- )?run:(.*)$/.exec(line)
+    if (key === null) return
+    const keyIndent = (key[1] ?? "").length + (key[2] === undefined ? 0 : 2)
+    if (keyIndent !== level) return
+    out.push(key[3] ?? "")
+    for (let j = i + 1; j < step.length; j++) {
+      const next = step[j] ?? ""
+      if (next.trim() !== "" && indentOf(next) <= keyIndent) break
+      out.push(next)
+    }
+  })
+  return out.filter((line) => !isBlankOrComment(line)).map(uncommented)
+}
+
+/** The run lines of the steps whose own `run:` builds the fixture pages (`build:fit`). */
+function uiFitRunLines(runner: string): ReadonlyArray<string> {
+  return stepsOf(runner.split(/\r?\n/))
+    .map(runOf)
+    .filter((run) => run.some((line) => line.includes("build:fit")))
+    .flat()
+}
+
+/**
+ * The ui-fit specs the ui-fit step of `runner` does not run (UF1): each
+ * spec under `UI_FIT_DIR` must be named, as `tests/ui-fit/<file>`, in the
+ * `run:` of a step whose own `run:` builds the fixture pages. A name
+ * anywhere else (another step, a step's name, `if:` or `env:`, a comment)
+ * runs nothing.
+ */
+export function findUnrunUiFitSpecs(
+  specs: ReadonlyArray<string>,
+  runner: string | null
+): Array<WorkflowViolation> {
+  const run = uiFitRunLines(runner ?? "").join("\n")
+  return specs
+    .filter((spec) => spec.startsWith(UI_FIT_DIR) && spec.endsWith(".spec.ts"))
+    .filter(
+      (spec) =>
+        !new RegExp(
+          `(?<![\\w./-])tests/ui-fit/${spec.slice(UI_FIT_DIR.length).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w./-])`
+        ).test(run)
+    )
+    .map((file) => ({ kind: "uiFitUnrun", file }))
+}
+
 export function findRs2Violations(
   file: string,
   text: string
@@ -845,6 +965,9 @@ export function describeWorkflowViolation(v: WorkflowViolation): string {
     }
     case "rs2Named": {
       return `${v.file}:${v.line}: names ${SNAPSHOT_BRANCH}. Only ${RS1_FILE} may (RS2, CLAUDE.md, "Cross-repo coupling"); paulgsc/server's routes.yml is that PR's one writer.`
+    }
+    case "uiFitUnrun": {
+      return `${v.file}: no step in ${UI_FIT_RUNNER} runs it, so what it measures can break with every check green (UF1, #3944). Add it to the ui-fit step's list of specs.`
     }
     case "artifactUndeclared": {
       return `${v.file}:${v.line}: uploads "${v.name}", which no family in packages/eslint/src/retention.ts declares. Add it to ARTIFACT_FAMILIES with its keep, TTL and workflows (CLAUDE.md, "Workflow storage").`

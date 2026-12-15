@@ -2,7 +2,8 @@
 // Guardrail over .github/: artifact retention and the retention families
 // (CLAUDE.md, "Workflow storage"), inline installs (node-ci-setup), PR
 // commits with the git hooks off (WR1), changesets/action paired with the
-// Changesets CLI's major (CS1), paths-filter negations (CD1), and the RS1 fingerprint and RS2
+// Changesets CLI's major (CS1), paths-filter negations (CD1), every ui-fit spec run on a PR
+// (UF1), and the RS1 fingerprint and RS2
 // branch-name checks (CLAUDE.md, "Cross-repo coupling"). The rules live in
 // packages/eslint/src/workflow-guards.ts.
 //
@@ -35,6 +36,9 @@ import {
   producerNames,
   RETENTION_FILE,
   RS1_FILE,
+  UI_FIT_DIR,
+  UI_FIT_RUNNER,
+  findUnrunUiFitSpecs,
   type WorkflowViolation,
 } from "../packages/eslint/src/workflow-guards.ts"
 
@@ -67,6 +71,13 @@ violations.push(
   ...checkRetentionTriggers(
     existsSync(retentionPath) ? readFileSync(retentionPath, "utf8") : null,
     new Set([...producers.values()].flat())
+  )
+)
+// UF1: every ui-fit spec runs on a PR.
+violations.push(
+  ...findUnrunUiFitSpecs(
+    worktreeFiles(root, [UI_FIT_DIR]),
+    texts.get(UI_FIT_RUNNER) ?? null
   )
 )
 const rs1Path = join(root, RS1_FILE)

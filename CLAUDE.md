@@ -218,7 +218,7 @@ the shortest life that works, and nothing recreated leaves its old copy behind.
   overwritten across runs, so a short `retention-days` is how a recreated one leaves no tail.
 - **Enforced by `pnpm check:workflows`** (`scripts/check-workflows.ts`, rules in
   `packages/eslint/src/workflow-guards.ts`), also in root `pnpm lint`. The same script carries RS1's fingerprint and RS2's grep
-  (above). It reads the value only as a direct child of the step's block-style `with:`
+  (above), and UF1: every spec in `apps/www/tests/ui-fit` is run by `pr.yml`'s ui-fit step (#3944). It reads the value only as a direct child of the step's block-style `with:`
   map, where the action gets it; anywhere else it does not count, and a flow-style
   `with: {...}` or `- {uses: ...}` step fails as unreadable. It finds steps by their `uses:` line, so an upload
   wrapped in a composite action or another publisher's upload action is not seen: add

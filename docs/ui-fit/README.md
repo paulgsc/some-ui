@@ -179,6 +179,27 @@ load-bearing:
   question is answered by CSS at paint time and nothing re-renders when a
   phone is turned over.
 
+Promise UF4, a screen fits the phone:
+
+- _Claim:_ each screen a ui-fit spec passes to `expectFitsPhone`
+  (`harness.ts`, directly or through `fitsEachPhone`) keeps everything it
+  holds within the room its shell gives it, and is never wider than the
+  phone.
+- _Family:_ each such screen; each viewport its spec measures (`VIEWPORTS`,
+  `PHONE_VIEWPORTS`); drawn in the font CI's ui-fit step renders with, which
+  is wider than Inter. A screen no spec passes to `expectFitsPhone`, and any
+  other font, is outside UF4.
+- _Proof:_ the specs that call `expectFitsPhone`, `rust-week-fit` among them,
+  every one run on a PR by `pr.yml`'s ui-fit step (UF1).
+
+The font joined the Family in #3944. A collapsed fork row in the rust week
+(`packages/ui/rust-rounds/src/components/point-takes`) held its summary
+unwrapped, ran 7px past a 360px screen in the runner's font and fit in Inter.
+That row's fit is promise UF3, a case of UF4.
+`rust-week-fit` had never run in CI, and every local run drew in Inter. To see
+the runner's width locally, hide Inter from fontconfig (a `rejectfont` on the
+`Inter` family in a `FONTCONFIG_FILE`), so DejaVu Sans renders.
+
 ### 2b. `apps/www/tests/ui-fit/launcher-fit.spec.ts` (Playwright, for `apps/www`)
 
 `panel-fit` only measures the panels its page mounts, so it never sees
@@ -430,7 +451,13 @@ every shift a tap causes, so a screen that moves under each tap scores zero.
 The walks, and HS1's Family, are in `stays-put.spec.ts` (aph, and the
 measure's planted self-test) and one spec per wing beside it
 (`stays-put-rounds`, `-soundbites`, `-topik`, `-www`), each listed in
-`pr.yml`. A phone screen none of them walks is outside HS1 until one does,
+`pr.yml`. HS1's walks run in the font CI's ui-fit step renders with, and HS1 holds
+only there. That font is wider than the Inter a sandbox falls back to, so a line that fits on one
+line here can wrap to two there. The interview's cue line did that as its
+count started, and no one saw it, because no CI step ran `interview-fit` and
+local runs drew in Inter (#3944). `interview-fit` checks that line before and
+after the count at every phone size, and `pr.yml` runs it with every other
+ui-fit spec (UF1). That check is promise UF2, HS1's case for the cue line. A phone screen none of them walks is outside HS1 until one does,
 with its fixture on the phone page (`./phone-page/fixtures.tsx`). A spec is
 its walks: taps built from the measure's own (`button`, `toScreen`,
 `waitsFor`, `putAway`, `picksFile`, `refuseWrites`), handed to `walkEachPhone` (`harness.ts`), which
@@ -497,8 +524,8 @@ stays with review and the walks.
 The ui-fit specs ran nowhere until #899. `pnpm test:ui-fit` existed, this
 document called them "the actual gate", and no workflow invoked them — which
 is its own lesson about where guardrails actually live. `pr.yml` now builds
-the panel page and the phone page and runs the ui-fit specs its ui-fit step
-lists whenever a PR touches `packages/ui/**`, `packages/some-content-registry/**`,
+the panel page and the phone page and runs every ui-fit spec, as
+`pnpm check:workflows` holds (UF1, #3944), whenever a PR touches `packages/ui/**`, `packages/some-content-registry/**`,
 `packages/some-styles/**`, `apps/www/src/**`, `apps/www/tests/ui-fit/**`,
 www's build config (the list is in `pr.yml`), the root `package.json` or
 `pnpm-lock.yaml`.
