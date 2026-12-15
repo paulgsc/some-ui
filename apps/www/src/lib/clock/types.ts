@@ -113,6 +113,12 @@ export type CheckIn = {
   readonly mode?: Task
   /** The saying this one corrects (#3932, CLE1): it no longer holds, and this one does in its place. */
   readonly replaces?: SaidAt
+  /**
+   * Set by the fold, never kept: a correction, ended or not, of something
+   * said as it happened. It still began then, so like any live start it ends
+   * what was going before it (CLE1).
+   */
+  readonly startedLive?: true
 }
 
 /**

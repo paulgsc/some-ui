@@ -25,6 +25,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { gaps, sessionsOn } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
+import { reviewEvidence } from "@/lib/clock/reporting"
 import type { Happened, Kind, Minute, PlanVersion } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
 
@@ -699,6 +700,84 @@ describe("CLE1: an edit of something said replaces it, counted once (#3932)", ()
       until: at(MON, 19, 31),
       going: false,
     })
+  })
+
+  it("something another start ends right now is not still going", () => {
+    const leisure = modeRecord(
+      "home/leisure",
+      { from: at(MON, 19, 35) },
+      [dialled],
+      stamp(at(MON, 19, 35))
+    )
+    const w = world(at(MON, 19, 35), fold([dialled, leisure]).happened)
+    const said = w.happened.checkIns.find((c) => c.from === start) ?? null
+    if (said === null) throw new Error("nothing said")
+    expect(editSpan(said, w)).toEqual({
+      from: start,
+      until: at(MON, 19, 35),
+      going: false,
+    })
+  })
+
+  it("its start moved to the current step, To left alone, it saves still going", () => {
+    const w = world(at(MON, 19, 37), fold([dialled]).happened)
+    const said = w.happened.checkIns.at(0) ?? null
+    if (said === null) throw new Error("nothing said")
+    const a: Answer = {
+      since: at(MON, 19, 35),
+      until: editSpan(said, w).until,
+      kind: "practice",
+      practice: "topik",
+      note: "",
+      via: "tap",
+      going: true,
+    }
+    expect(a.until).toBe(at(MON, 19, 35))
+    expect(outcomeOf(a, kept, w, null, said)).toMatchObject({
+      k: "said",
+      going: true,
+      save: { from: at(MON, 19, 35), until: at(MON, 19, 37) },
+    })
+  })
+
+  it("an open report Today cut short, saved unchanged, still ends the one before it", () => {
+    const SAT = 5
+    const late = at(SAT, 22)
+    const live = (
+      kind: Exclude<Kind, "practice">,
+      from: Minute,
+      records: ReadonlyArray<ClockRecord>
+    ): ClockRecord =>
+      checkInRecord(
+        { kind, since: from, note: "", via: "tap" },
+        records,
+        stamp(from)
+      )
+    const rest = live("rest", at(SAT, 18), [])
+    const drive = live("drive", at(SAT, 19), [rest])
+    const other = live("other", at(SAT, 21, 30), [rest, drive])
+    const before = [rest, drive, other]
+    const w = world(late, fold(before).happened)
+    const said = w.happened.checkIns.find((c) => c.kind === "drive") ?? null
+    if (said === null) throw new Error("nothing said")
+    const span = editSpan(said, w)
+    expect(span).toEqual({
+      from: at(SAT, 19),
+      until: at(SAT, 19, 30),
+      going: false,
+    })
+    const a: Answer = {
+      since: span.from,
+      until: span.until,
+      kind: "drive",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(a, null, w, null, said)
+    const after = [...before, ...recordsOf(outcome, a, before, stamp(late))]
+    const read = reviewEvidence(world(late, fold(after).happened)).at
+    for (const m of [at(SAT, 20, 5), at(SAT, 20, 35), at(SAT, 21, 5)])
+      expect(read(m)?.src).not.toBe("said")
   })
 
   it("a span said over a gap replaces nothing", () => {

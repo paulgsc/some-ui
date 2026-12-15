@@ -183,11 +183,10 @@ export function editSpan(
 ): Span & { readonly going: boolean } {
   if (said.until !== undefined)
     return { from: said.from, until: said.until, going: false }
-  const end = Math.min(
-    reviewEvidence(world).cutoff(said) ?? checkInEnd(said, world),
-    world.now
-  )
-  const going = end >= world.now
+  const ends = reviewEvidence(world).cutoff(said) ?? checkInEnd(said, world)
+  // Going while nothing has ended it yet, as Now reads it (`m < end`).
+  const going = ends > world.now
+  const end = Math.min(ends, world.now)
   return {
     from: said.from,
     until: going
@@ -231,7 +230,7 @@ function staysGoing(
       checkIns: world.happened.checkIns.filter((c) => !sameSaying(c, editing)),
     },
   }
-  return checkInEnd(candidate, without) >= world.now
+  return checkInEnd(candidate, without) > world.now
 }
 
 /**
@@ -248,16 +247,19 @@ export function outcomeOf(
   shiftDay: Day | null,
   editing: CheckIn | null = null
 ): Outcome {
-  if (answer.until <= answer.since) return { k: "empty" }
+  const going = staysGoing(answer, editing, world)
+  // Still going, it runs to now, whatever step To shows (#3936).
+  const until = going ? world.now : answer.until
+  if (until <= answer.since) return { k: "empty" }
   if (shiftDay !== null && answer.kind === "work")
     return {
       k: "shift",
       day: shiftDay,
-      span: { from: answer.since, until: answer.until },
+      span: { from: answer.since, until },
     }
   const span = {
     from: answer.since,
-    until: Math.min(answer.until, world.now),
+    until: Math.min(until, world.now),
   }
   if (span.until <= span.from) return { k: "empty" }
   const beside = kept === null ? null : around(span, answer.kind, kept, world)
@@ -266,7 +268,7 @@ export function outcomeOf(
     save: beside?.save ?? span,
     beside,
     replaces: editing,
-    going: staysGoing(answer, editing, world),
+    going,
   }
 }
 
