@@ -140,16 +140,26 @@ export function treeBodyOf(body: ModesBody): TreeBody | null {
       }
 }
 
-/** `have` with each node `want` holds that it lacks added at the end of its ring, below as well. */
+/**
+ * `have` with each node `want` holds that it lacks added at the end of its
+ * ring, below as well. A routine the seed grew a mode with modes under is read
+ * as a mode, since its steps are no longer all tasks (`routine`); the version
+ * stays read.
+ */
 function grafted(
   have: ReadonlyArray<TreeNode>,
   want: ReadonlyArray<TreeNode>
 ): ReadonlyArray<TreeNode> {
   const kept = have.map((h) => {
     const w = want.find((x) => x.id === h.id)
-    return w?.cycle !== undefined && h.cycle !== undefined
-      ? { ...h, cycle: grafted(h.cycle, w.cycle) }
-      : h
+    if (w?.cycle === undefined || h.cycle === undefined) return h
+    const cycle = grafted(h.cycle, w.cycle)
+    const grew = cycle.some(
+      (n) => n.cycle !== undefined && !h.cycle?.some((x) => x.id === n.id)
+    )
+    if (h.routine !== true || !grew) return { ...h, cycle }
+    const { routine: _, ...mode } = h
+    return { ...mode, cycle }
   })
   return [...kept, ...want.filter((w) => !have.some((h) => h.id === w.id))]
 }
@@ -317,7 +327,7 @@ export function refusalsOf(
 export const keepsAfter = (prev: TreeBody, next: TreeBody): boolean =>
   refusalsOf(prev, next).every((r) => !KEPT_ON_READ.has(r.k))
 
-/** Whether `view`, the tree a reader gets, is safe to read: its shape, practice, rings and anchors. */
+/** Whether `view`, the tree a reader gets, is safe to read: its shape, routines, practice, rings and anchors. */
 export const readable = (view: TreeBody): boolean =>
   refusalsOf(view, view).every((r) => !SAFE_ON_READ.has(r.k))
 

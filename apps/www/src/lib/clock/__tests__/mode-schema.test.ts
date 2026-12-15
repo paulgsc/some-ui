@@ -493,6 +493,36 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     expect(withSeed(SEED)).toEqual(SEED)
   })
 
+  it("reads a routine the seed grew a mode with modes under as a mode, keeping the version (review on #3968)", () => {
+    // Work made a routine of its tasks; a later seed adds a mode with its
+    // own ring under Work.
+    const saved = at(SEED, "work", (n) => ({ ...n, routine: true }))
+    expect(refusalsOf(SEED, saved)).toEqual([])
+    const later = add(SEED, "work", {
+      id: "meet",
+      name: "Meetings",
+      glyph: "pin",
+      hue: "teal",
+      cycle: [
+        { id: "call", name: "Calls", glyph: "pin", hue: "red", kind: "work" },
+      ],
+    })
+    const view = withSeed(saved, later)
+    expect(readable(view)).toBe(true)
+    const work = treeOf(view)
+    expect(work.isRoutine("work")).toBe(false)
+    expect(work.ringOf("work")).toContain("work/meet")
+    // Grafted a task only, it stays a routine.
+    const task = add(SEED, "work", {
+      id: "lunch",
+      name: "Lunch",
+      glyph: "cup",
+      hue: "teal",
+      kind: "work",
+    })
+    expect(treeOf(withSeed(saved, task)).isRoutine("work")).toBe(true)
+  })
+
   it("reads a version whose own mode took an id the seed took up since, as the owner made it", () => {
     // Saved before My projects, with a "projects" of the owner's own.
     const older = add(
