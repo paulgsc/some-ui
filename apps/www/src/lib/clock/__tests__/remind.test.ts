@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
-import { SEED } from "@/lib/clock/mode-seed"
 import type { Task } from "@/lib/clock/modes"
-import { treeOf } from "@/lib/clock/modes"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { remindOf, runsOf } from "@/lib/clock/remind"
 import { policyOf } from "@/lib/clock/tune"
@@ -16,45 +14,13 @@ import type {
   StepMark,
 } from "@/lib/clock/types"
 
-import { at, said, world } from "./world"
+import { at, hiding, said, world } from "./world"
 
 const MON: Day = 28
 const NOW = at(MON, 12)
 const PREPARE = "home/sleep/prepare"
 const TEETH: Task = "home/sleep/prepare/teeth"
 const BATHE: Task = "home/sleep/prepare/bathe"
-
-/** The seed with each of Getting ready for bed's steps named hidden. */
-const hiding = (...ids: ReadonlyArray<string>): ReturnType<typeof treeOf> =>
-  treeOf({
-    ...SEED,
-    places: SEED.places.map((p) =>
-      p.id === "home"
-        ? {
-            ...p,
-            cycle: (p.cycle ?? []).map((n) =>
-              n.id === "sleep"
-                ? {
-                    ...n,
-                    cycle: (n.cycle ?? []).map((c) =>
-                      c.id === "prepare"
-                        ? {
-                            ...c,
-                            cycle: (c.cycle ?? []).map((s) =>
-                              ids.includes(s.id)
-                                ? { ...s, hidden: true as const }
-                                : s
-                            ),
-                          }
-                        : c
-                    ),
-                  }
-                : n
-            ),
-          }
-        : p
-    ),
-  })
 
 const dialled = (task: Task, from: Minute): CheckIn =>
   said({ from, until: from + 5, kind: "other", via: "dial", mode: task })

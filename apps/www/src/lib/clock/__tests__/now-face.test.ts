@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
 import { SEED } from "@/lib/clock/mode-seed"
-import type { ModeTree, Task } from "@/lib/clock/modes"
+import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice, treeOf } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
@@ -17,7 +17,7 @@ import type {
 import { dayOf } from "@/lib/clock/types"
 import { usualOf } from "@/lib/clock/usual"
 
-import { at, said, world } from "./world"
+import { at, hiding, said, world } from "./world"
 
 /** A Wednesday: a 09:00–17:00 shift. */
 const WED: Day = 2 + 7 * 4
@@ -238,38 +238,6 @@ const step = (task: Task, from: Minute, until?: Minute): CheckIn =>
     mode: task,
   })
 
-/** The seed with each of Getting ready for bed's steps named hidden. */
-const hiding = (...ids: ReadonlyArray<string>): ModeTree =>
-  treeOf({
-    ...SEED,
-    places: SEED.places.map((p) =>
-      p.id === "home"
-        ? {
-            ...p,
-            cycle: (p.cycle ?? []).map((n) =>
-              n.id === "sleep"
-                ? {
-                    ...n,
-                    cycle: (n.cycle ?? []).map((c) =>
-                      c.id === "prepare"
-                        ? {
-                            ...c,
-                            cycle: (c.cycle ?? []).map((s) =>
-                              ids.includes(s.id)
-                                ? { ...s, hidden: true as const }
-                                : s
-                            ),
-                          }
-                        : c
-                    ),
-                  }
-                : n
-            ),
-          }
-        : p
-    ),
-  })
-
 describe("CLL6: a routine's steps are on the ring, measured against their targets", () => {
   // Getting ready for bed: teeth at 10:00 PM, then bathing since 10:06 PM.
   const v = today(
@@ -408,7 +376,11 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
     )
     const of = (task: string): { from: number; until: number } | undefined =>
       g.routine?.steps.find((st) => st.task === task)
-    expect(of("home/sleep/prepare/clothes")).toBeUndefined()
+    expect(g.routine?.steps.map((st) => [st.task, st.state])).toEqual([
+      ["home/sleep/prepare/teeth", "live"],
+      ["home/sleep/prepare/bathe", "ahead"],
+      ["home/sleep/prepare/bed", "ahead"],
+    ])
     expect(of("home/sleep/prepare/bed")?.from).toBe(
       of("home/sleep/prepare/bathe")?.until
     )
