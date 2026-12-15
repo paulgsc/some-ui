@@ -187,7 +187,7 @@ export function keepModes(
       .filter((r) => r.kind === "modes")
       .map((r) => Date.parse(r.recordedAt))
   )
-  // The latest instant a date holds: a record kept at it is followed there.
+  // The latest instant a date holds: past it, a save ties the newest kept.
   const floor = Math.min(newest + 1, 8.64e15)
   const at = new Date(Math.max(Date.parse(stamp.at), floor))
   // Its day the instant's, as home orders records by day first.
