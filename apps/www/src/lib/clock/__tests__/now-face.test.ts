@@ -406,7 +406,8 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       today({ ...w, policy: { ...w.policy, modes: hiding("clothes") } }),
       "home"
     )
-    const of = (task: string) => g.routine?.steps.find((st) => st.task === task)
+    const of = (task: string): { from: number; until: number } | undefined =>
+      g.routine?.steps.find((st) => st.task === task)
     expect(of("home/sleep/prepare/clothes")).toBeUndefined()
     expect(of("home/sleep/prepare/bed")?.from).toBe(
       of("home/sleep/prepare/bathe")?.until
