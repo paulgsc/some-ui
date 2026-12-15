@@ -5,9 +5,8 @@ import { askOf, changesOf, outcomeOf, recordsOf } from "@/lib/clock/correct"
 import type { Stamp } from "@/lib/clock/day"
 import { dayView, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
-import { observed } from "@/lib/clock/observed"
+import { liveNow, observed } from "@/lib/clock/observed"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
-import type { ClockRecord } from "@/lib/clock/record"
 import { reviewEvidence } from "@/lib/clock/reporting"
 
 import { at, said, world } from "./world"
@@ -23,44 +22,130 @@ const stamp = (now: number, id: string): Stamp => ({
 })
 
 describe("CLRG1: a guessed continuation does not turn into a report or block reviewing a gap", () => {
-  // Claim: a later report never promotes a stale inferred tail to a reported
-  // activity on Today. A repair of that gap keeps only its reviewed span.
-  // Family: no later report, later report before/at/after expectation, a bounded
-  // report or independent fact/session sharing the interval.
-  // Proof: drive the Today projection and its review/keep path with real records.
-  it.each([null, 20, 30, 165])(
-    "keeps the forecast boundary distinct from the next start (%s minutes)",
-    (offset) => {
-      const report = modeRecord(
-        "car",
-        { from: drive },
-        [],
-        stamp(drive, "drive")
-      )
-      const records: Array<ClockRecord> = [report]
-      if (offset !== null) {
-        const from = drive + offset
-        records.push(
-          modeRecord("work/working", { from }, records, stamp(from, "next"))
+  // Claim: Today keeps live and timely reports whole; only a late successor
+  // can leave the preceding inferred tail unconfirmed.
+  // Family: routine target, usual work and drive fallback; successor absent,
+  // inside, at or beyond the margin; scheduled work, explicit spans, app evidence.
+  // Proof: exercise the Today projection and the review/keep path.
+  const viewOf = (w: ReturnType<typeof world>): ReturnType<typeof dayView> =>
+    dayView(
+      MON,
+      { ...fold([]), happened: w.happened, facts: w.facts },
+      w.now,
+      w.policy
+    )
+
+  it.each([
+    ["routine", "home/wake/in-bed", "rest", 30],
+    ["work", "work/working", "work", 120],
+    ["drive", "car", "drive", 30],
+  ] as const)(
+    "cuts %s only beyond expectation plus the policy margin",
+    (_label, mode, kind, length) => {
+      const from = at(MON, 6)
+      // Supply a learned work expectation with three real, bounded past runs.
+      const earlier =
+        kind === "work"
+          ? [1, 2, 3].map((d) =>
+              said({ kind, mode, from: at(MON - d, 6), until: at(MON - d, 8) })
+            )
+          : []
+      const margin = CLOCK_POLICY.reviewGraceMinutes
+      const end = from + length
+      for (const after of [margin - 5, margin, margin + 1, margin + 5]) {
+        const next = said({
+          kind: "other",
+          from: end + after,
+          recordedAt: end + after + 90,
+        })
+        const current = said({ kind, mode, from })
+        const w = world(
+          next.recordedAt + 1,
+          { checkIns: [...earlier, current, next] },
+          { shiftOn: () => null }
+        )
+        const projection = reviewEvidence(w)
+        const first = blocksOf(viewOf(w)).find((block) => block.from === from)
+        expect(projection.cutoff(current), String(after)).toBe(
+          after > margin ? end : null
+        )
+        expect(projection.at(end), String(after)).toMatchObject(
+          after > margin ? { src: "none" } : { src: "said", checkIn: current }
+        )
+        expect(first?.endUnconfirmed, String(after)).toBe(
+          after > margin ? true : undefined
         )
       }
-      const view = dayView(MON, fold(records), later + 15, CLOCK_POLICY)
-      const blocks = blocksOf(view)
-      const first = blocks.find((block) => block.from === drive)
-      expect(first).toMatchObject({
-        source: "said",
-        endUnconfirmed: true,
-        until: drive + Math.min(offset ?? 30, 30),
-      })
-      const middle = blocks.find(
-        (block) => block.from <= missed && missed < block.until
-      )
-      if (offset === null || offset > 30)
-        expect(middle).toMatchObject({ source: "not-said" })
-      else expect(middle).toMatchObject({ source: "said", label: "Working" })
-      expect(records[0]).toEqual(report)
     }
   )
+
+  it("keeps a longer scheduled workday whole even with a four-hour learned usual", () => {
+    const start = at(MON, 9)
+    const finish = at(MON, 17, 30)
+    const mode = "work/working"
+    const past = [1, 2, 3].map((d) =>
+      said({ kind: "work", mode, from: at(MON - d, 9), until: at(MON - d, 13) })
+    )
+    const work = said({ kind: "work", mode, from: start })
+    const driving = said({ kind: "drive", mode: "car", from: finish })
+    const w = world(
+      finish + 5,
+      { checkIns: [...past, work, driving] },
+      {
+        shiftOn: (d) =>
+          d === MON
+            ? { from: start, until: finish, source: "timesheet" }
+            : null,
+      }
+    )
+    expect(
+      blocksOf(viewOf(w)).find((block) => block.from === start)
+    ).toMatchObject({ source: "said", until: finish })
+    expect(reviewEvidence(w).cutoff(work)).toBeNull()
+  })
+
+  it("keeps the 6:00 to 6:50 routine transition and the live 6:50 report through 7:30", () => {
+    const inBed = said({
+      kind: "rest",
+      mode: "home/wake/in-bed",
+      from: at(MON, 6),
+    })
+    const washing = said({
+      kind: "rest",
+      mode: "home/wake/wash",
+      from: at(MON, 6, 50),
+    })
+    const w = world(at(MON, 7, 30), { checkIns: [inBed, washing] })
+    const blocks = blocksOf(viewOf(w))
+    expect(blocks.find((b) => b.from === inBed.from)).toMatchObject({
+      source: "said",
+      until: washing.from,
+    })
+    const live = blocks.find((b) => b.from === washing.from)
+    expect(live).toMatchObject({ source: "said", until: w.now })
+    expect(live?.endUnconfirmed).toBeUndefined()
+    expect(liveNow(w)).toMatchObject({ src: "said", checkIn: washing })
+  })
+
+  it("does not cut a live report or treat a saved future or bounded report as a successor", () => {
+    const current = said({ kind: "drive", mode: "car", from: drive })
+    const w = world(
+      later,
+      {
+        checkIns: [
+          current,
+          said({ kind: "rest", from: at(MON, 9), until: at(MON, 9, 15) }),
+          said({ kind: "work", from: later + 5 }),
+        ],
+      },
+      { shiftOn: () => null }
+    )
+    expect(reviewEvidence(w).cutoff(current)).toBeNull()
+    expect(reviewEvidence(w).at(later - 5)).toMatchObject({
+      src: "said",
+      checkIn: current,
+    })
+  })
 
   it("backs up an exact historical repair without replacing the expired drive or later shift", () => {
     const report = modeRecord("car", { from: drive }, [], stamp(drive, "drive"))
@@ -97,7 +182,7 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
       later + 15,
       CLOCK_POLICY
     )
-    const evidence = reviewEvidence(after.world)
+    const evidence = reviewEvidence(after.world).at
     expect(evidence(missed)).toMatchObject({
       src: "said",
       checkIn: { kind: "work", until: missed + 10 },
@@ -116,7 +201,7 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
         { from: missed, minutes: 5, practice: "topik", reached: "finished" },
       ],
     })
-    const evidence = reviewEvidence(w)
+    const evidence = reviewEvidence(w).at
     expect(evidence(missed)).toMatchObject({ src: "practice" })
     expect(evidence(missed + 10)).toMatchObject({
       src: "said",

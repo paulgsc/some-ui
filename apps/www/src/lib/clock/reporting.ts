@@ -1,14 +1,20 @@
 /**
  * A report records a start, not how long an open activity really lasted.
- * The review surfaces stop extending it at a known expected boundary. The
- * records, app evidence and independent facts are unchanged.
+ * Today only questions the tail when a later report closes it well past
+ * its expected end. Now and the learning model still read the live record.
  */
 import type { Observed, World } from "@/lib/clock/observed"
-import { liveFacts, observed } from "@/lib/clock/observed"
+import {
+  checkInEnd,
+  liveFacts,
+  nextLiveStart,
+  observed,
+  vouchedUntil,
+} from "@/lib/clock/observed"
 import type { CheckIn, Minute } from "@/lib/clock/types"
 import { targetOf, usualOf } from "@/lib/clock/usual"
 
-export function expectedEndOf(
+function expectedEndOf(
   report: CheckIn,
   world: World,
   factAt: (m: Minute) => Observed
@@ -24,19 +30,47 @@ export function expectedEndOf(
   return minutes === null ? null : report.from + minutes
 }
 
-/** Reuse each report's expectation across all the minutes a day draws. */
+/** Today and its editors share a projection; its cutoff never closes a saved record. */
 export function reviewEvidence(
   world: World,
   factAt: (m: Minute) => Observed = liveFacts(world)
-): (m: Minute) => Observed | null {
+): {
+  readonly at: (m: Minute) => Observed | null
+  readonly cutoff: (report: CheckIn) => Minute | null
+} {
   const ends = new Map<CheckIn, Minute | null>()
-  return (m) => {
-    const at = observed(m, world, factAt)
-    if (at?.src !== "said" || at.checkIn.until !== undefined) return at
-    const report = at.checkIn
-    if (!ends.has(report))
-      ends.set(report, expectedEndOf(report, world, factAt))
-    const end = ends.get(report)
-    return end != null && end <= m ? factAt(m) : at
+  const cutoff = (report: CheckIn): Minute | null => {
+    const cached = ends.get(report)
+    if (cached !== undefined) return cached
+    let end: Minute | null = null
+    if (report.until === undefined) {
+      const next = nextLiveStart(report, world)
+      // No successor yet, or something other than its start ended the report.
+      if (
+        next !== null &&
+        next <= world.now &&
+        checkInEnd(report, world) === next
+      ) {
+        const expected = expectedEndOf(report, world, factAt)
+        if (expected !== null) {
+          const boundary = Math.max(
+            expected,
+            vouchedUntil(report, world) ?? expected
+          )
+          if (next > boundary + world.policy.reviewGraceMinutes) end = boundary
+        }
+      }
+    }
+    ends.set(report, end)
+    return end
+  }
+  return {
+    cutoff,
+    at: (m: Minute): Observed | null => {
+      const at = observed(m, world, factAt)
+      if (at?.src !== "said") return at
+      const end = cutoff(at.checkIn)
+      return end !== null && end <= m ? factAt(m) : at
+    },
   }
 }

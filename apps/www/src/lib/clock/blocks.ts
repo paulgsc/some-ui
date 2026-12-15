@@ -140,7 +140,7 @@ function ofCell(cell: Cell, past: boolean): Step {
   return { label: cell.label, kind: cell.kind, task, source: cell.source, past }
 }
 
-function ofObserved(o: Observed, cell: Cell): Step {
+function ofObserved(o: Observed, cell: Cell, endUnconfirmed: boolean): Step {
   switch (o.src) {
     case "practice": {
       return {
@@ -167,7 +167,7 @@ function ofObserved(o: Observed, cell: Cell): Step {
           o.checkIn.mode ??
           (practice === undefined ? null : taskOfPractice(practice)),
         source: "said",
-        ...(o.checkIn.until === undefined ? { endUnconfirmed: true } : {}),
+        ...(endUnconfirmed ? { endUnconfirmed: true } : {}),
         past: true,
       }
     }
@@ -212,7 +212,7 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
     const shown = view.shown?.[i] ?? null
     // A guess a correction contradicted is no longer Clock's guess.
     const cell = shown?.k === "guess" && droppedAt(world, m) ? null : shown
-    const o = view.when === "future" ? null : evidence(m)
+    const o = view.when === "future" ? null : evidence.at(m)
     const skip =
       cell?.k === "planned" && (o === null || o.src === "none")
         ? world.happened.skips.find(
@@ -226,7 +226,11 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
         ? ofSkip(skip, o !== null)
         : o === null
           ? ofCell(cell, false)
-          : ofObserved(o, cell)
+          : ofObserved(
+              o,
+              cell,
+              o.src === "said" && evidence.cutoff(o.checkIn) !== null
+            )
     const last = out.at(-1)
     if (last !== undefined && same(last, step)) last.until = m + STEP
     else out.push({ ...step, from: m, until: m + STEP })
