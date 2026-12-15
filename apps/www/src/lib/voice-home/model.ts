@@ -597,7 +597,7 @@ export function stepVoiceHome(
       if (
         refusal === undefined ||
         refusal.retrying === true ||
-        refusal.because === "too-long"
+        !retryable(refusal)
       ) {
         return state
       }

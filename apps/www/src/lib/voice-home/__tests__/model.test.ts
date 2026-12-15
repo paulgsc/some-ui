@@ -23,6 +23,7 @@ import {
   parseVoiceHome,
   passWith,
   REFUSAL_KINDS,
+  retryable,
   runEnd,
   settled,
   stepVoiceHome,
@@ -48,6 +49,18 @@ const PAIRED: VoiceHomeState = { ...INITIAL_VOICE_HOME, pairing: PAIRING }
 
 const copied = (state: VoiceHomeState, note: VoiceOut): VoiceHomeState =>
   stepVoiceHome(state, { kind: "copied", note })
+
+describe("whether Try again could change a refusal (GWB23)", () => {
+  it("could for every kind but one longer than home keeps", () => {
+    expect(
+      REFUSAL_KINDS.filter((because) =>
+        retryable({ id: "n1", why: "x", because })
+      )
+    ).toEqual(["gone", "other-recording", "fields"])
+    // An earlier build's refusal, with no kind: tried again as any other.
+    expect(retryable({ id: "n1", why: "x" })).toBe(true)
+  })
+})
 
 describe("the record of voice notes on their way home", () => {
   it("copies a note once, oldest first, and a note with no room waits for it", () => {
