@@ -59,6 +59,8 @@ test.describe("the interview week fits the phone", () => {
       const aloud = page.locator("[data-card]")
       await expect(aloud.locator("[data-script]")).toBeVisible()
       // The line under the script holds its place as the count starts (HS1).
+      // UF2: it does so at 360px whatever the font's width; CI's font wraps
+      // the count's words where the sandbox's Inter did not (#3944).
       const line = aloud.locator("p", { hasText: /^A take stops at/ })
       const before = await line.boundingBox()
       await aloud.getByRole("button", { name: "Start talking" }).click()
