@@ -1,0 +1,22 @@
+{
+  "id": "C2370",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/stories.ts",
+    "some-ui:apps/www/src/landing/render.ts",
+    "some-ui:apps/www/src/landing/portfolio.ts",
+    "some-ui:apps/www/src/landing/words.ts",
+    "some-ui:apps/www/landing/index.html"
+  ],
+  "chose": "'Latest drop' is a property of the landing's work family, not a Clock flag. A portfolio story carries an optional typed day it went out new (dropped, YYYY-MM-DD); one pure rule (leadWithLatest) puts the shown story with the newest day first and leaves the rest in their curated order, and only that story carries the 'Latest drop' badge and 'New on <day>' (words.ts), on its article and on its desktop sidebar item. The page, the desktop workspace and the phone's cubes all read the articles in document order, so 'first' follows from the one rule everywhere. Only the redesigned Clock carries a day (2026-12-15); no earlier story is given an invented one. A story without its frames is withheld whole, as before, and then nothing is badged.",
+  "options": [
+    "An optional dropped day on each story; the newest leads, the rest keep their order (chosen)",
+    "A required shipped day on every story, the whole work sorted newest first",
+    "A separate log of drops naming a story by id",
+    "A Clock-only flag that pins it first"
+  ],
+  "gray": "The owner asked that a new app come first with a badge and copy (2026-12-15); whether every story is re-sorted by date or only the newest moves, and what the badge says, are choices a reader sees on the CV and no earlier call settles. Sorting all by date would have needed ship days for older projects that no record gives, and would have moved the curated order C1919-C1921 set.",
+  "undo": "Remove dropped and leadWithLatest from stories.ts, the data-latest-drop attribute and drop-badge from render.ts, the sidebar badge from portfolio.ts, latestDrop and droppedOn from words.ts, and the two CSS rules from landing/index.html; storyPanels then filters PORTFOLIO_STORIES as it did.",
+  "refs": ["#3937", "#3792", "#3885"]
+}

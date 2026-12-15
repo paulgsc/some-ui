@@ -83,6 +83,12 @@ export function portfolio(
       button.setAttribute("aria-label", `Comic: ${title.textContent}`)
       button.textContent = "Comic"
     } else button.append(title.textContent, svg)
+    if (panel.hasAttribute("data-latest-drop")) {
+      const badge = page.createElement("span")
+      badge.className = "portfolio-item-badge"
+      badge.textContent = LANDING_WORDS.portfolio.latestDrop
+      button.append(" ", badge)
+    }
     const beats = Array.from(
       panel.querySelectorAll<HTMLElement>("[data-story-beat]")
     )

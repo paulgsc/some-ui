@@ -1,0 +1,110 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The Clock walk's steps (`packages/video-motion/src/walk/clock.ts`) on Now,
+ * over its sample morning (`tests/walk/clock-morning.ts`), so a change to
+ * Clock that would stall the walk fails here, not in Snips Capture.
+ */
+import { ThemeProvider } from "@/providers/theme"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
+import { FROZEN_MINUTE } from "@tests/walk/clock-morning"
+import sample from "@tests/walk/clock-morning.json"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { deckShown } from "@/lib/clock/deck-shown"
+import { fold } from "@/lib/clock/fold"
+import { OFFER_WORDS } from "@/lib/clock/offer-words"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { clockRecords } from "@/lib/clock/records"
+import { timeOf } from "@/lib/clock/time"
+import { CLOCK_WORDS } from "@/lib/clock/words"
+import { NowView } from "@/components/clock/now"
+
+const N = CLOCK_WORDS.now
+
+beforeEach(() => {
+  localStorage.clear()
+  for (const [key, value] of Object.entries(sample.storage))
+    localStorage.setItem(key, value)
+  deckShown(FROZEN_MINUTE, CLOCK_POLICY, 0)
+})
+afterEach(() => {
+  cleanup()
+})
+
+/** Now as the phone draws it, re-reading what was kept, as each step does. */
+function show(): void {
+  cleanup()
+  render(
+    <ThemeProvider>
+      <NowView
+        now={FROZEN_MINUTE}
+        known={fold(clockRecords())}
+        policy={CLOCK_POLICY}
+        placeNow={null}
+        deckIsDue={false}
+        onDeckShown={vi.fn()}
+        onTimesheet={vi.fn()}
+        onLearned={vi.fn()}
+        onPractice={vi.fn()}
+      />
+    </ThemeProvider>
+  )
+}
+
+describe("the Clock walk's morning (C2372)", () => {
+  it("guesses the routine, takes one piece changed, and offers practice that fits", () => {
+    show()
+    // Clock's guess: the morning's routine, with getting dressed under
+    // Last reported, its end unknown; nothing offered yet.
+    const routine = screen.getByRole("button", { name: /^Routine: Getting up/ })
+    expect(
+      within(screen.getByRole("region", { name: N.lastReported })).getByText(
+        "Getting dressed"
+      )
+    ).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /^Open Interview/ })).toBeNull()
+
+    // Change only this piece: Eating, the place kept.
+    fireEvent.click(routine)
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /^Eating$/,
+      })
+    )
+    // What the walk waits for: the changed piece marked so, the place
+    // still Clock's guess.
+    screen.getByRole("button", { name: /^Activity: Eating, You changed$/ })
+    screen.getByRole("button", { name: /^Place: Home, Clock guessed$/ })
+
+    // Breakfast saved from now.
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: N.quickAt(N.startNow, timeOf(FROZEN_MINUTE)),
+      })
+    )
+    expect(fold(clockRecords()).happened.checkIns.at(-1)).toEqual(
+      expect.objectContaining({ mode: "home/eat", from: FROZEN_MINUTE })
+    )
+
+    // Breakfast as said, under Recorded, as the walk waits for it; then the
+    // practice that fits what is left of it.
+    show()
+    expect(
+      within(screen.getByRole("region", { name: N.recorded })).getAllByText(
+        "Eating"
+      ).length
+    ).toBeGreaterThan(0)
+    const offer = within(
+      screen.getByRole("region", { name: OFFER_WORDS.heading })
+    )
+    expect(offer.getByRole("button", { name: /Interview/ })).toBeTruthy()
+    expect(offer.getByRole("button", { name: /Not now/ })).toBeTruthy()
+  })
+})

@@ -24,6 +24,7 @@ import {
 } from "@/landing/render"
 import type { ResolvedEpisode } from "@/landing/show"
 import { SHOW, showFor } from "@/landing/show"
+import { leadWithLatest, PORTFOLIO_STORIES } from "@/landing/stories"
 import { variantKey } from "@/landing/variants"
 import { LANDING_WORDS } from "@/landing/words"
 import { resumeData } from "@some-ui/resume"
@@ -771,7 +772,7 @@ describe("renderLanding", () => {
     const stories = [
       ...full.matchAll(/<article class="portfolio-story"[\s\S]*?<\/article>/g),
     ]
-    expect(stories).toHaveLength(6)
+    expect(stories).toHaveLength(PORTFOLIO_STORIES.length)
     for (const [story] of stories) {
       expect(story).toContain("Step 1 of")
       expect(story).toContain("Step 3 of")
@@ -786,6 +787,24 @@ describe("renderLanding", () => {
       expect(story).toContain(
         `<span class="steps-shown" data-with-recording="true">Step 1 of ${String(beats + 1)}</span>`
       )
+    }
+  })
+
+  it("leads the work with the latest drop, badged with its day (C2370)", () => {
+    const stories = [
+      ...full.matchAll(/<article class="portfolio-story"[\s\S]*?<\/article>/g),
+    ].map(([story]) => story)
+    const { latest } = leadWithLatest(PORTFOLIO_STORIES)
+    expect(latest?.walk).toBe("clock")
+    const [first, ...rest] = stories
+    expect(first).toContain(" data-latest-drop>")
+    expect(first).toContain(`<h3>${escapeHtml(latest?.title ?? "")}</h3>`)
+    expect(first).toContain(
+      '<p class="drop-badge"><strong>Latest drop</strong> <span aria-hidden="true">·</span> New on 15 December 2026</p>'
+    )
+    for (const story of rest) {
+      expect(story).not.toContain("data-latest-drop")
+      expect(story).not.toContain("drop-badge")
     }
   })
 

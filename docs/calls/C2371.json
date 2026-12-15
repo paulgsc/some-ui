@@ -1,0 +1,20 @@
+{
+  "id": "C2371",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/landing/stories.ts",
+    "some-ui:apps/www/src/landing/words.ts",
+    "some-ui:apps/www/src/landing/show.ts"
+  ],
+  "chose": "Clock joins the landing as a portfolio story only: not as a feature in words.ts, and not as an episode of the show. The stories replace the features and the show whenever one is complete (#3885), and the next capture on main makes them complete, so a story reaches both the desktop workspace and the phone. A feature would have to have its still and demo before every Pages publish (scripts/check-landing-media.ts), so a Clock feature before its first capture would block every publish from main; a show episode only shows when no story does, which is the fallback with no Clock frames anyway.",
+  "options": [
+    "A portfolio story only (chosen)",
+    "A story and a feature reusing the story's frames",
+    "A story and a show episode with Snips's route stills",
+    "Relax check-landing-media so a feature may publish on a placeholder"
+  ],
+  "gray": "The coordinator's brief named the desktop workspace, the phone deck and the features list; which of the landing's families Clock enters decides what a reader sees when a capture is missing, and whether merging can hold up a Pages publish.",
+  "undo": "Add a FeatureWords entry for Clock in words.ts (its picture a story still, its demo the story's recording) and widen FeatureWords.id; or add a Clock episode to show.ts.",
+  "refs": ["#3937", "#3885", "#3792"]
+}

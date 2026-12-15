@@ -15,7 +15,8 @@ import { appendList } from "@/lib/bounded-list"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 
-const CLOCK_RECORDS_KEY = "some-ui:clock-records"
+/** Where this phone keeps them: the page's storage, one JSON list. */
+export const CLOCK_RECORDS_KEY = "some-ui:clock-records"
 
 /**
  * How many this phone keeps. About forty a day fill it in some eight months;
