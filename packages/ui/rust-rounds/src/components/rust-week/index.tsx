@@ -718,7 +718,7 @@ const Paste = ({
       </p>
       <p className="text-sm">{WORDS.paste.say}</p>
       <TakeItem
-        fullPage="phoneStorage"
+        fullPage="sendHome"
         view={view}
         onTap={() => paste.tap(snapshot)}
         onPlay={(take) => takes.pattern.play(take)}
