@@ -1,8 +1,8 @@
 /**
- * Clock's dial (#3845), as the phone draws it, for `../clock-fit.spec.ts`:
- * Today's face, whose place opens the dial in place on the places (C2209),
- * at 21:07 on a fixed day, with two windows kept since the evening began (eating, then leisure) so the time face has arcs to
- * draw and Keep this? has a stretch to name.
+ * Clock's Now (#3938), as the phone draws it, for `../clock-fit.spec.ts`:
+ * at 21:07 on a fixed day, nothing under way, with two windows kept since
+ * the evening began (eating, then leisure), so the start sheet has a stretch
+ * to name (`clock-say`).
  *
  * And Today's Now face (`clock-now`), at the same minute, home sensed:
  * cleaning since 20:40, cleaned three evenings before so it has a usual
@@ -16,7 +16,6 @@
  * the pill says which practice it pushes back.
  */
 import type { ComponentProps, JSX } from "react"
-import { useState } from "react"
 
 import { slotsOf } from "@/lib/clock/cost"
 import { modeRecord, planRecord } from "@/lib/clock/day"
@@ -87,16 +86,13 @@ const STUCK = fold([
 ])
 const noop = (): void => undefined
 
-/** Today with the dial held here, as the route holds it in its history (C2209). */
-const Here = (
-  props: Omit<ComponentProps<typeof NowView>, "dialing" | "onDialing">
-): JSX.Element => {
-  const [dialing, setDialing] = useState(false)
-  return <NowView {...props} dialing={dialing} onDialing={setDialing} />
-}
+/** Now. */
+const Here = (props: ComponentProps<typeof NowView>): JSX.Element => (
+  <NowView {...props} />
+)
 
-/** Today over the dial's evening: its spec opens the dial in place, from the header's place (C2209). */
-const Dial = (): JSX.Element => (
+/** Now over the evening's two windows, nothing under way: its spec opens each of Now's sheets (#3938). */
+const Say = (): JSX.Element => (
   <Here
     now={NOW}
     known={KNOWN}
@@ -238,7 +234,7 @@ const Guess = (): JSX.Element => (
 )
 
 export const CLOCK_FIXTURES = {
-  "clock-dial": Dial,
+  "clock-say": Say,
   "clock-now": Now,
   "clock-deck": Deck,
   "clock-routine": Routine,

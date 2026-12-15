@@ -1,0 +1,23 @@
+{
+  "id": "C2303",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/lib/clock/now-face.ts"
+  ],
+  "chose": "Past its usual length or target, a task stays calm and the words stay: 'Longer than usual · nothing waits on it', or what going on costs (C2202). With no ring, they sit under the expected end while what was said is still the guess, and under Last reported once the guess has moved on. The expected end is an estimate, never an end.",
+  "options": [
+    "The pill's words under the expected end and Last reported (chosen)",
+    "Drop the overrun words with the ring",
+    "A banner over Now"
+  ],
+  "gray": "The ring that drew the overrun is gone; where its words go is a layout choice no check settles.",
+  "undo": "Record a call that moves this one, and move the words in now.tsx.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2176"
+}

@@ -365,7 +365,7 @@ const idOf = (stamp: Stamp, i: number): string =>
  * (CLE1): a task dialled stays the same task when the answer keeps its kind
  * and practice, so Now still names it; anything else is a check-in.
  */
-function editRecord(
+export function editRecord(
   saying: Saying,
   replaces: CheckIn | null,
   records: ReadonlyArray<ClockRecord>,

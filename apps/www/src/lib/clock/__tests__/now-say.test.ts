@@ -1,0 +1,340 @@
+import { describe, expect, it } from "vitest"
+
+import type { DayView } from "@/lib/clock/day"
+import { KIND_OF, ringOf } from "@/lib/clock/modes"
+import { nowFace } from "@/lib/clock/now-face"
+import type { Proposal } from "@/lib/clock/now-say"
+import {
+  changeLayer,
+  checkStart,
+  choicesAt,
+  firstTaskUnder,
+  layersOf,
+  layersOfProposal,
+  leavingOf,
+  proposalOf,
+  reportedOf,
+} from "@/lib/clock/now-say"
+import type { World } from "@/lib/clock/observed"
+import { plan } from "@/lib/clock/plan"
+import type { CheckIn, Happened } from "@/lib/clock/types"
+import { DAY, dayOf } from "@/lib/clock/types"
+
+import { at, said, world } from "./world"
+
+/** A Wednesday: a 09:00–17:00 shift. */
+const WED = 2 + 7 * 4
+
+function today(w: World): DayView {
+  const day = dayOf(w.now)
+  return {
+    day,
+    when: "today",
+    kept: null,
+    shown: plan(day, w.facts, w.policy),
+    world: w,
+  }
+}
+
+const dial = (
+  mode: NonNullable<CheckIn["mode"]>,
+  from: number,
+  until?: number
+): CheckIn =>
+  said({
+    from,
+    ...(until === undefined ? {} : { until }),
+    kind: KIND_OF[mode],
+    via: "dial",
+    mode,
+  })
+
+/** The face, the report and Clock's proposal at `now` over `happened`. */
+function now(
+  t: number,
+  happened: Partial<Happened> = {},
+  placeNow: "home" | "car" | null = null
+): {
+  w: World
+  face: ReturnType<typeof nowFace>
+  reported: ReturnType<typeof reportedOf>
+  proposal: Proposal
+} {
+  const w = world(t, happened)
+  const face = nowFace(today(w), placeNow)
+  const reported = reportedOf(w, face)
+  return {
+    w,
+    face,
+    reported,
+    proposal: proposalOf(face, w, reported, placeNow),
+  }
+}
+
+describe("NS1: the layers are the modes tree's path", () => {
+  it("draws a task as its path's prefixes, place first", () => {
+    expect(layersOf("home/wake/in-bed")).toEqual([
+      "home",
+      "home/wake",
+      "home/wake/in-bed",
+    ])
+    expect(layersOf("home/eat")).toEqual(["home", "home/eat"])
+  })
+
+  it("draws a task that is a place of its own as the place, then what is done there", () => {
+    expect(layersOf("car")).toEqual(["car", "car"])
+    const p: Proposal = {
+      task: "car",
+      sources: ["sensed", "guessed"],
+      basis: { k: "none" },
+    }
+    expect(layersOfProposal(p).map((l) => l.role)).toEqual([
+      "place",
+      "activity",
+    ])
+  })
+
+  it("names each layer's role: a routine and its step, a kind and its activity", () => {
+    const roles = (
+      task: Parameters<typeof firstTaskUnder>[0]
+    ): ReadonlyArray<string> =>
+      layersOfProposal({
+        task: firstTaskUnder(task),
+        sources: [],
+        basis: { k: "none" },
+      }).map((l) => l.role)
+    expect(roles("home/wake")).toEqual(["place", "routine", "step"])
+    expect(roles("home/study")).toEqual(["place", "kind", "activity"])
+    expect(roles("home/sleep/prepare")).toEqual([
+      "place",
+      "kind",
+      "routine",
+      "step",
+    ])
+  })
+})
+
+describe("NS2: a layer changed offers only the ring under the layers kept, and guesses the rest again", () => {
+  const p: Proposal = {
+    task: "home/wake/in-bed",
+    sources: ["sensed", "guessed", "guessed"],
+    basis: { k: "none" },
+  }
+
+  it("offers the ring under the layers before it", () => {
+    expect(choicesAt(p.task, 0)).toEqual(ringOf(null))
+    expect(choicesAt(p.task, 1)).toEqual(ringOf("home"))
+    expect(choicesAt(p.task, 2)).toEqual(ringOf("home/wake"))
+    expect(choicesAt("car", 1)).toEqual(["car"])
+  })
+
+  it("keeps the layers before, marks the one changed, guesses those after", () => {
+    expect(changeLayer(p, 2, "home/wake/wash")).toEqual({
+      ...p,
+      basis: { k: "changed", was: p.task, why: p.basis },
+      task: "home/wake/wash",
+      sources: ["sensed", "guessed", "changed"],
+    })
+    expect(changeLayer(p, 1, "home/study")).toEqual({
+      ...p,
+      basis: { k: "changed", was: p.task, why: p.basis },
+      task: "home/study/topik",
+      sources: ["sensed", "changed", "guessed"],
+    })
+    expect(changeLayer(p, 0, "car")).toEqual({
+      ...p,
+      basis: { k: "changed", was: p.task, why: p.basis },
+      task: "car",
+      sources: ["changed", "guessed"],
+    })
+  })
+
+  it("keeps what Clock first guessed, however many layers change", () => {
+    const once = changeLayer(p, 1, "home/study")
+    expect(changeLayer(once, 2, "home/study/interview").basis).toEqual({
+      k: "changed",
+      was: "home/wake/in-bed",
+      why: { k: "none" },
+    })
+  })
+
+  it("refuses a choice outside the ring, and leaves the same choice as it was", () => {
+    expect(changeLayer(p, 2, "home/study/topik")).toBe(p)
+    expect(changeLayer(p, 1, "home/wake")).toBe(p)
+  })
+})
+
+describe("NS3: Clock proposes from what it knows, and the place sensed wins over a guess elsewhere", () => {
+  it("takes the plan's guess under way, then what usually follows the last report", () => {
+    // A drive said an hour ago: past the policy's half hour.
+    const { w, face, reported, proposal } = now(at(WED, 7, 30), {
+      checkIns: [dial("car", at(WED, 6, 30))],
+    })
+    expect(reported?.stale).toBe(true)
+    expect(proposal.basis).toMatchObject({ k: "plan" })
+    // With nothing planned now, what follows the drive on its ring.
+    const bare = proposalOf(
+      { ...face, next: null, guess: null },
+      w,
+      reported,
+      null
+    )
+    expect(bare.basis).toEqual({ k: "after", task: "car" })
+    expect(bare.task).toBe(firstTaskUnder("work"))
+  })
+
+  it("gives a guess at another place than the one sensed way to the place", () => {
+    const { proposal } = now(
+      at(WED, 7, 30),
+      { checkIns: [dial("car", at(WED, 6, 30))] },
+      "car"
+    )
+    expect(proposal.basis).toEqual({ k: "place", place: "car" })
+    expect(proposal.sources).toEqual(["sensed", "guessed"])
+  })
+
+  it("proposes the fact a report ran into, the report kept as said (#3900)", () => {
+    const { reported, proposal } = now(at(WED, 9, 20), {
+      checkIns: [dial("car", at(WED, 8, 35))],
+    })
+    expect(reported?.stale).toBe(true)
+    expect(proposal.task).toBe("work/working")
+    expect(proposal.basis).toMatchObject({ k: "fact", since: at(WED, 9) })
+  })
+
+  it("names the car as sensed, never the drive", () => {
+    const { proposal } = now(at(WED - 2, 23, 30), {}, "car")
+    expect(proposal.task).toBe("car")
+    expect(proposal.sources).toEqual(["sensed", "guessed"])
+  })
+})
+
+describe("NS4: a report holds still; only the guess moves on", () => {
+  it("keeps a report in time as what is under way, and one past its expected end as stale", () => {
+    const clean = dial("home/clean", at(WED, 19))
+    expect(now(at(WED, 19, 20), { checkIns: [clean] }).reported).toMatchObject({
+      stale: false,
+      expectedEnd: null,
+    })
+    const drive = dial("car", at(WED - 2, 20))
+    const late = now(at(WED - 2, 20, 45), { checkIns: [drive] }).reported
+    expect(late).toMatchObject({
+      stale: true,
+      expectedEnd: at(WED - 2, 20, 30),
+    })
+    expect(late?.checkIn.until).toBeUndefined()
+  })
+})
+
+describe("NS5: a start is checked against what is beside it, per intent", () => {
+  const evening = at(WED - 2, 21, 7)
+  const clean = dial("home/clean", evening - 27)
+
+  it("says a start now ends the report under way there, after it began", () => {
+    const { w, reported } = now(evening, { checkIns: [clean] })
+    expect(
+      checkStart({ k: "say", task: "home/eat" }, evening, w, reported)
+    ).toEqual({
+      k: "ok",
+      at: evening,
+      ends: { k: "at", checkIn: clean },
+      before: null,
+    })
+    expect(
+      checkStart({ k: "say", task: "home/eat" }, evening - 30, w, reported)
+    ).toEqual({ k: "early", after: evening - 27 })
+    expect(
+      checkStart({ k: "say", task: "home/clean" }, evening, w, reported)
+    ).toEqual({ k: "same" })
+  })
+
+  it("leaves a stale report's end unknown past its expectation and Today's grace", () => {
+    const drive = dial("car", at(WED - 2, 18))
+    const { w, reported } = now(evening, { checkIns: [drive] })
+    const check = checkStart(
+      { k: "say", task: "home/eat" },
+      evening,
+      w,
+      reported
+    )
+    expect(check).toMatchObject({ k: "ok", ends: { k: "unknown" } })
+  })
+
+  it("refuses a time before yesterday began or after now", () => {
+    const { w } = now(evening)
+    const say = { k: "say", task: "home/eat" } as const
+    expect(checkStart(say, evening + 1, w, null)).toEqual({ k: "outside" })
+    expect(checkStart(say, (dayOf(evening) - 1) * DAY - 1, w, null)).toEqual({
+      k: "outside",
+    })
+  })
+
+  it("never writes over another entry, said or recorded, and names it", () => {
+    const eat = dial("home/eat", evening - 37, evening - 17)
+    const { w } = now(evening, {
+      checkIns: [eat],
+      recorded: [
+        {
+          practice: "topik",
+          from: evening - 120,
+          minutes: 20,
+          reached: "finished",
+        },
+      ],
+    })
+    const check = checkStart(
+      { k: "say", task: "home/clean" },
+      evening - 30,
+      w,
+      null
+    )
+    expect(check.k).toBe("overlaps")
+    if (check.k === "overlaps")
+      expect(check.with.map((k) => k.held.src)).toEqual(["said"])
+    expect(
+      checkStart({ k: "say", task: "home/clean" }, evening - 110, w, null).k
+    ).toBe("overlaps")
+  })
+
+  it("edits a start in its place, naming the open report before it as ending there", () => {
+    const eat = dial("home/eat", evening - 60)
+    const { w, reported } = now(evening, { checkIns: [eat, clean] })
+    expect(
+      checkStart({ k: "edit", checkIn: clean }, evening - 32, w, reported)
+    ).toEqual({
+      k: "ok",
+      at: evening - 32,
+      ends: null,
+      before: { k: "ends", checkIn: eat, at: evening - 32 },
+    })
+    expect(
+      checkStart({ k: "edit", checkIn: clean }, evening - 61, w, reported)
+    ).toEqual({ k: "early", after: evening - 60 })
+  })
+
+  it("keeps an edit of a closed entry before its end", () => {
+    const eat = dial("home/eat", evening - 60, evening - 40)
+    const { w } = now(evening, { checkIns: [eat] })
+    expect(
+      checkStart({ k: "edit", checkIn: eat }, evening - 40, w, null)
+    ).toEqual({ k: "pastEnd", until: evening - 40 })
+  })
+})
+
+describe("NS6: a start leaves a routine only from when its step under way began (C2188)", () => {
+  it("lists the steps still to do, and finishes nothing for an earlier start", () => {
+    const night = at(WED - 2, 21, 7)
+    const { face } = now(night, {
+      checkIns: [
+        dial("home/sleep/prepare/teeth", night - 17, night - 11),
+        dial("home/sleep/prepare/bathe", night - 11),
+      ],
+    })
+    expect(leavingOf(face, night)).toEqual({
+      routine: "home/sleep/prepare",
+      start: night - 17,
+      undone: ["home/sleep/prepare/clothes", "home/sleep/prepare/bed"],
+    })
+    expect(leavingOf(face, night - 12)).toBeNull()
+  })
+})

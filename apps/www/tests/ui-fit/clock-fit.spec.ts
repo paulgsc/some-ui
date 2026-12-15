@@ -1,5 +1,5 @@
 /**
- * Does Clock's Now face (#3845) fit the phone's page at each of its sizes,
+ * Does Clock's Now (#3938) fit the phone's page at each of its sizes,
  * held sideways included, measured as the panel sweep measures a page
  * (`findViolations`): nothing leaks past the column, and the page scrolls
  * down where it must.
@@ -7,12 +7,11 @@
  * Does the gap deck (#3845), a sheet over the Now face, fit as the dial's
  * sheets do?
  *
- * Does Clock's dial (#3845) fit the phone, at each of its sizes, held
- * sideways included: the places and a task's time face with the windows
- * kept that evening, in place on the Now face (C2209), measured as the face
- * is; and Keep this?, a sheet on the overlay plane the sweep's layout scan
- * leaves out (`findViolations` skips what is fixed, not what is inside it),
- * so it is measured as an overlay: inside the screen, never wider than it.
+ * Do Now's sheets (#3938) fit the phone, at each of its sizes, held
+ * sideways included: the layer sheet and the start sheet, on the overlay
+ * plane the sweep's layout scan leaves out (`findViolations` skips what is
+ * fixed, not what is inside it), so each is measured as an overlay: inside
+ * the screen, never wider than it.
  *
  *   pnpm --filter www build:fit-phone
  *   pnpm --filter www test:e2e tests/ui-fit/clock-fit.spec.ts
@@ -30,8 +29,8 @@ import {
 } from "./harness"
 import type { ClockId } from "./phone-page/clock"
 
-const W = CLOCK_WORDS.dial
-const FIXTURE: ClockId = "clock-dial"
+const W = CLOCK_WORDS.now
+const FIXTURE: ClockId = "clock-say"
 
 /** The open sheet on top fits the screen, once it has slid in: inside it, nothing across. */
 async function sheetFits(page: Page, where: string): Promise<void> {
@@ -70,7 +69,7 @@ async function fits(page: Page, where: string): Promise<void> {
   ).toEqual([])
 }
 
-test.describe("Clock's dial fits the phone", () => {
+test.describe("Now's sheets fit the phone", () => {
   const PAGE = servePhonePage()
   PAGE.skipUnbuilt()
   for (const phone of PHONE_VIEWPORTS) {
@@ -82,22 +81,19 @@ test.describe("Clock's dial fits the phone", () => {
       const errors: Array<string> = []
       page.on("pageerror", (error) => errors.push(error.message))
       await page.goto(PAGE.url(FIXTURE), { waitUntil: "load" })
-
-      await page.getByRole("button", { name: CLOCK_WORDS.now.change }).click()
       await expect(page.getByRole("region", { name: W.title })).toBeVisible()
-      await expect(page.getByRole("dialog")).toHaveCount(0)
-      await fits(page, "the places")
+      await fits(page, "Now")
 
       await page
-        .getByRole("img", { name: W.mode("home/study/topik") })
-        .first()
+        .getByRole("button", { name: new RegExp(`^${W.role.place}:`) })
         .click()
-      await expect(page.getByRole("button", { name: W.hubUp })).toBeVisible()
-      await fits(page, "TOPIK's time face")
+      await sheetFits(page, "the layer sheet")
+      await page.keyboard.press("Escape")
+      await expect(page.getByRole("dialog")).toHaveCount(0)
 
-      await page.getByRole("button", { name: `${W.slide} ›` }).click()
-      await expect(page.getByText(W.keepTitle)).toBeVisible()
-      await sheetFits(page, "Keep this?")
+      await page.getByRole("button", { name: W.otherTime }).click()
+      await expect(page.getByLabel(W.started)).toBeVisible()
+      await sheetFits(page, "the start sheet")
 
       expect(errors, errors.join("\n")).toEqual([])
     })
@@ -123,7 +119,7 @@ test.describe("Clock's Now face fits the phone", () => {
         page.on("pageerror", (error) => errors.push(error.message))
         await page.goto(PAGE.url(NOW), { waitUntil: "load" })
         await expect(
-          page.getByRole("button", { name: CLOCK_WORDS.now.change })
+          page.getByRole("button", { name: W.timesheet })
         ).toBeVisible()
         expect(errors, errors.join("\n")).toEqual([])
         const { mounted, violations } = await findViolations(page)

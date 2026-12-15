@@ -1,0 +1,23 @@
+{
+  "id": "C2309",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/lib/clock/now-say.ts"
+  ],
+  "chose": "With nothing said under way, or once what was said has run past what Clock expects (its target, usual length or the drive's policy minutes) or into a fact of another kind (#3900), Now proposes what is going on as tiles down the modes tree: the fact under way, today's plan's guess, the routine's next step, the plan's block under way, what usually follows the last report, or the place sensed, in that order; a guess at another place than the one sensed gives way to the place. Each tile says where it came from (Sensed, Clock guessed, You changed), and 'Why this guess?' says what it came from. Save start time keeps it with one tap (Now or 5 min ago), Other time… opens the start sheet. What was last said stays under Last reported, its end unconfirmed; nothing is ended or started for the owner.",
+  "options": [
+    "Tiles with their sources, one tap to save (chosen)",
+    "A name with Yes, that / Change, as before",
+    "A form of place, activity and time"
+  ],
+  "gray": "The redesign (#3937) settles the shape; the order of what a guess comes from is Claude's reading of Clock's own predictors.",
+  "undo": "Record a call that moves this one, and change proposalOf's order or the screen.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2206"
+}

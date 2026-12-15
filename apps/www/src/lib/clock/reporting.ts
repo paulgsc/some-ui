@@ -1,3 +1,4 @@
+import type { Task } from "@/lib/clock/modes"
 /**
  * A report records a start, not how long an open activity really lasted.
  * Today only questions the tail when a later report or a recorded session
@@ -11,22 +12,44 @@ import {
   spanEnd,
   vouchedUntil,
 } from "@/lib/clock/observed"
-import type { CheckIn, Minute } from "@/lib/clock/types"
+import type { CheckIn, Kind, Minute } from "@/lib/clock/types"
 import { targetOf, usualOf } from "@/lib/clock/usual"
 
-function expectedEndOf(
-  report: CheckIn,
+/**
+ * How long something said is expected to run, from `from`: a routine step's
+ * target, else its usual length, else the policy's drive for a drive; null
+ * with none. Today questions a tail past it (`reviewEvidence`), and Now
+ * shows it as an estimate, never an end (#3938).
+ */
+export function expectedMinutes(
+  task: Task | undefined,
+  kind: Kind,
   world: World,
-  factAt: (m: Minute) => Observed
-): Minute | null {
-  if (report.until !== undefined) return null
-  const task = report.mode
-  const minutes =
+  from: Minute,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): number | null {
+  return (
     (task === undefined
       ? null
-      : (targetOf(task, world, report.from) ??
-        usualOf(task, world, report.from, factAt))) ??
-    (report.kind === "drive" ? world.policy.driveMinutes : null)
+      : (targetOf(task, world, from) ?? usualOf(task, world, from, factAt))) ??
+    (kind === "drive" ? world.policy.driveMinutes : null)
+  )
+}
+
+/** Where an open report is expected to end, or null: closed, or nothing to expect. */
+export function expectedEndOf(
+  report: CheckIn,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): Minute | null {
+  if (report.until !== undefined) return null
+  const minutes = expectedMinutes(
+    report.mode,
+    report.kind,
+    world,
+    report.from,
+    factAt
+  )
   return minutes === null ? null : report.from + minutes
 }
 
