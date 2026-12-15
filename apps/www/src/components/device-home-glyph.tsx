@@ -123,11 +123,15 @@ const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
               )}
             >
               {view.line}
+              {/* No room on this phone for what home lacks: its key (KEY1),
+                in the line itself so what is below holds still (HS1). */}
+              {view.how === "no-room" ? (
+                <>
+                  {" "}
+                  <RoomPageLink page="phoneStorage" className="min-h-0" />
+                </>
+              ) : null}
             </SheetDescription>
-            {/* No room on this phone for what home lacks: its key (KEY1). */}
-            {view.how === "no-room" ? (
-              <RoomPageLink page="phoneStorage" className="self-start" />
-            ) : null}
           </SheetHeader>
           <div className="mt-4 flex flex-col gap-3">
             <dl className="divide-y rounded-2xl border text-sm">

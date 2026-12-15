@@ -134,11 +134,15 @@ const Row = ({
       </div>
       <p className="text-muted-foreground text-xs" role="status">
         {row.line}
+        {/* No room on this phone for what home lacks: its key (KEY1), in
+          the status line itself so the rows below hold still (HS1). */}
+        {row.mark.kind === "lane" && row.mark.how === "no-room" ? (
+          <>
+            {" "}
+            <RoomPageLink page="phoneStorage" className="min-h-0" />
+          </>
+        ) : null}
       </p>
-      {/* No room on this phone for what home lacks: its key (KEY1). */}
-      {row.mark.kind === "lane" && row.mark.how === "no-room" ? (
-        <RoomPageLink page="phoneStorage" className="text-xs" />
-      ) : null}
       <ul className="space-y-0.5">
         {reading.view.rows.map((r) => (
           <li key={r.label} className="text-muted-foreground text-xs">

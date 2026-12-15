@@ -89,7 +89,7 @@ export const CLOCK_FULL = {
   said: "This phone keeps no more of what you tell Clock. What you typed is still here.",
   wayOut: {
     kind: "none",
-    why: "Nothing Clock keeps goes to make room: home keeps a copy of each, and this phone keeps its own, for good.",
+    why: "Nothing Clock keeps goes to make room: each entry is kept for good.",
   },
 } as const satisfies Readonly<KeyedRefusal>
 

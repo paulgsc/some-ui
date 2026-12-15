@@ -117,6 +117,9 @@ const TickedRubric: FC<{
   )
 }
 
+/** The answers make room once home holds them: the key to a full phone (KEY1). */
+const FULL_PAGE: RoomPage = "sendHome"
+
 /**
  * A spoken answer (canon v1.2, Def. 9.5): the prompt, then tap to record,
  * type instead, or pass. The take is the take pattern's parts (`TakeItem`):
@@ -124,10 +127,6 @@ const TickedRubric: FC<{
  * Redo and Let it go. The rubric shows only once there is an answer or a
  * pass (Ax. 9.2); the learner ticks what an answer hit.
  */
-
-/** The answers make room once home holds them: the key to a full phone (KEY1). */
-const FULL_PAGE: RoomPage = "sendHome"
-
 export const RecordScreenView: FC<RecordScreenProps> = ({
   screen,
   glossary,
