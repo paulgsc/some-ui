@@ -359,6 +359,12 @@ describe("NS8: a report past its cap stays as said, and saying it again is a new
     expect(now(at(WED - 2, 16), { checkIns: [x, y] }).reported).toBeNull()
   })
 
+  it("never brings back a report work said since came after, its shift over (Codex on #3940)", () => {
+    const clean = dial("home/clean", at(WED, 0, 30))
+    const work = dial("work/working", at(WED, 9, 30))
+    expect(now(at(WED, 20), { checkIns: [clean, work] }).reported).toBeNull()
+  })
+
   it("never brings back a report a session recorded since came after (Codex on #3940)", () => {
     const clean = dial("home/clean", at(WED - 2, 14))
     const { reported } = now(at(WED - 2, 18, 30), {
@@ -448,6 +454,18 @@ describe("NS10: an overlap is named for the minutes each entry really holds", ()
         [at(WED - 2, 10, 30), at(WED - 2, 11)],
         [at(WED - 2, 11), at(WED - 2, 12)],
       ])
+  })
+})
+
+describe("NS11: the preview ends a report where Today does, a shift's end included (Codex on #3940)", () => {
+  it("names work said in a shift as ending at the new start, though past its usual length", () => {
+    const work = dial("work/working", at(WED, 9))
+    const t = at(WED, 15)
+    const { w, reported } = now(t, { checkIns: [work] })
+    expect(reported?.boundary).toBe(at(WED, 17))
+    expect(
+      checkStart({ k: "say", task: "home/eat" }, t, w, reported)
+    ).toMatchObject({ k: "ok", ends: { k: "at", checkIn: work } })
   })
 })
 

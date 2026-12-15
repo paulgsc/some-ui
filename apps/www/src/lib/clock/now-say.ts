@@ -49,7 +49,11 @@ import {
   observed,
   vouchedUntil,
 } from "@/lib/clock/observed"
-import { expectedEndOf, expectedMinutes } from "@/lib/clock/reporting"
+import {
+  expectedEndOf,
+  expectedMinutes,
+  reviewBoundary,
+} from "@/lib/clock/reporting"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { elsewhere } from "@/lib/clock/sensors"
 import type { CheckIn, Minute } from "@/lib/clock/types"
@@ -204,6 +208,12 @@ export type Reported = {
   /** Where it is expected to end (`expectedEndOf`), or null with nothing to expect. */
   readonly expectedEnd: Minute | null
   /**
+   * Where Today stops taking it as said when something starts well after it
+   * (`reviewBoundary`): the later of its expected end and the end of a fact
+   * vouching for it, such as a shift; null with neither.
+   */
+  readonly boundary: Minute | null
+  /**
    * The guess has moved on from it: its expected length has passed, a
    * fact of another kind began over it (#3900), or it is past what Clock
    * reads a report as holding (`checkInCap`). Its end is still unknown.
@@ -227,6 +237,7 @@ export function reportedOf(
       task: face.live?.task ?? null,
       from: o.checkIn.from,
       expectedEnd,
+      boundary: reviewBoundary(o.checkIn, world, factAt),
       stale:
         face.doubt !== null ||
         (expectedEnd !== null && expectedEnd <= world.now),
@@ -247,6 +258,7 @@ export function reportedOf(
       (last.practice === undefined ? null : taskOfPractice(last.practice)),
     from: last.from,
     expectedEnd: expectedEndOf(last, world, factAt),
+    boundary: reviewBoundary(last, world, factAt),
     stale: true,
     live: false,
   }
@@ -270,9 +282,16 @@ function lastOpen(world: World): CheckIn | null {
       // A session the app recorded since, even past the cap, came after it.
       !world.happened.recorded.some((r) => r.from >= c.from && r.from <= now)
   )
-  return (
+  const last =
     [...lapsed].sort((a, b) => a.from - b.from || a.seq - b.seq).at(-1) ?? null
+  // Anything said after it, a span said afterwards or work a shift vouched
+  // for included, means it is not the last thing said.
+  if (
+    last === null ||
+    world.happened.checkIns.some((c) => c.from > last.from && c.from <= now)
   )
+    return null
+  return last
 }
 
 /** The fact under way now as a task, when it is one: what a doubted report gave way to. */
@@ -450,8 +469,7 @@ export function checkStart(
         reported === null
           ? null
           : !reported.live ||
-              (reported.expectedEnd !== null &&
-                at > reported.expectedEnd + grace)
+              (reported.boundary !== null && at > reported.boundary + grace)
             ? { k: "unknown", checkIn: reported.checkIn }
             : { k: "at", checkIn: reported.checkIn },
       before: null,

@@ -53,6 +53,24 @@ export function expectedEndOf(
   return minutes === null ? null : report.from + minutes
 }
 
+/**
+ * Where an open report's expectation ends: a target, a usual length or a
+ * shift that vouches for it, any one an expectation, the latest of them the
+ * boundary; null with none. Today cuts a report closed well past it there
+ * (`reviewEvidence`), and Now's preview says the same before saving.
+ */
+export function reviewBoundary(
+  report: CheckIn,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): Minute | null {
+  const expectations = [
+    expectedEndOf(report, world, factAt),
+    vouchedUntil(report, world),
+  ].filter((m): m is Minute => m !== null)
+  return expectations.length > 0 ? Math.max(...expectations) : null
+}
+
 /** Today and its editors share a projection; its cutoff never closes a saved record. */
 export function reviewEvidence(
   world: World,
@@ -72,17 +90,12 @@ export function reviewEvidence(
       // asks about (`deck.ts`).
       const closed = checkInEnd(report, world)
       if (closed <= world.now && closed !== spanEnd(report, world)) {
-        // A target, a usual length or a shift that vouches for it: any one
-        // is an expectation, and the latest of them is the boundary.
-        const expectations = [
-          expectedEndOf(report, world, factAt),
-          vouchedUntil(report, world),
-        ].filter((m): m is Minute => m !== null)
-        if (expectations.length > 0) {
-          const boundary = Math.max(...expectations)
-          if (closed > boundary + world.policy.reviewGraceMinutes)
-            end = boundary
-        }
+        const boundary = reviewBoundary(report, world, factAt)
+        if (
+          boundary !== null &&
+          closed > boundary + world.policy.reviewGraceMinutes
+        )
+          end = boundary
       }
     }
     ends.set(report, end)
