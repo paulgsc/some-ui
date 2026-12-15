@@ -105,7 +105,7 @@ export type ForeignCallOptions<T> = {
    * and on `abandon`; pass it on where the platform takes one.
    */
   readonly start: (signal: AbortSignal) => PromiseLike<T> | T
-  /** The caller's own way to let go: aborting it abandons the call (at once, if it already has). */
+  /** The caller's own way to let go: aborting it abandons the call; already aborted, `start` is never called. */
   readonly signal?: AbortSignal
 }
 
@@ -191,9 +191,11 @@ export function callForeign<T>(options: ForeignCallOptions<T>): ForeignCall<T> {
     settle = resolve
   })
 
+  const abandon = (): void => decide({ status: "abandoned" })
   const decide = (next: ForeignOutcome<T>): void => {
     if (decided) return
     decided = true
+    signal?.removeEventListener("abort", abandon)
     if (timer !== null) clearTimeout(timer)
     timer = null
     if (next.status !== "succeeded") controller.abort()
@@ -209,6 +211,13 @@ export function callForeign<T>(options: ForeignCallOptions<T>): ForeignCall<T> {
   const fail = (cause: unknown): void => {
     if (!decided) decide({ status: "failed", error: classified(port, cause) })
   }
+
+  // A caller that let go already: nothing is started.
+  if (signal?.aborted === true) {
+    abandon()
+    return { outcome, abandon }
+  }
+  signal?.addEventListener("abort", abandon, { once: true })
 
   timer = setTimeout(() => {
     timer = null
@@ -226,8 +235,5 @@ export function callForeign<T>(options: ForeignCallOptions<T>): ForeignCall<T> {
     fail(error)
   }
 
-  const abandon = (): void => decide({ status: "abandoned" })
-  if (signal?.aborted === true) abandon()
-  else signal?.addEventListener("abort", abandon, { once: true })
   return { outcome, abandon }
 }

@@ -35,7 +35,7 @@ function native(): Promise<typeof NativeModule | null> {
               error: {
                 ...toIntentError(error),
                 kind: "unavailable",
-                retryable: false,
+                retryable: true,
               },
             })
             loading = null

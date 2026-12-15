@@ -70,8 +70,34 @@ export function readCarChoice(): void {
 export function pickCar(): void {
   if (choice.at !== "shown") return
   dispatch({ type: "pick" })
+  ask()
+}
+
+/** Asks anew, letting go of any ask before it. */
+function ask(): void {
+  picking?.abort()
   picking = new AbortController()
   void listAfterAsking(picking.signal)
+}
+
+/**
+ * While the section shows: back at the front while still asking (the owner
+ * may have turned "Nearby devices" on in Android's settings meanwhile), it
+ * asks again rather than wait on the ask before. Returns what stops it.
+ */
+export function watchCarChoice(
+  doc: Pick<
+    Document,
+    "visibilityState" | "addEventListener" | "removeEventListener"
+  > = document
+): () => void {
+  const back = (): void => {
+    if (doc.visibilityState === "visible" && choice.at === "asking") ask()
+  }
+  doc.addEventListener("visibilitychange", back)
+  return (): void => {
+    doc.removeEventListener("visibilitychange", back)
+  }
 }
 
 async function listAfterAsking(signal: AbortSignal): Promise<void> {

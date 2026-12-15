@@ -273,7 +273,7 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
     {
       modules: ["apps/www/src/lib/phone-permissions/native.ts"],
       profiles: [MOBILE_PROFILE],
-      why: "Settings › Permissions' native port (#3908): PermissionsPlugin reads, asks for and opens Android's screens for the app's permissions, which only the Android app holds. The other builds' page answers that it can't check (lib/phone-permissions/index.ts reads VITE_DEVICE_BACKEND at each call)",
+      why: "Settings › Permissions' native port (#3908): PermissionsPlugin reads, asks for and opens Android's screens for the app's permissions, which only the Android app holds. The other builds' page answers that it can't check (lib/phone-permissions/index.ts reads VITE_DEVICE_BACKEND before it imports it)",
     },
     {
       modules: [

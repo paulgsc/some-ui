@@ -210,7 +210,7 @@ describe("callForeign", () => {
     }
   })
 
-  it("is abandoned when the caller's signal aborts, at once if it already has", async () => {
+  it("is abandoned when the caller's signal aborts, and never starts if it already has", async () => {
     const port = {
       name: "test port",
       classify: (): ForeignVerdict => VERDICT,
@@ -229,18 +229,15 @@ describe("callForeign", () => {
 
     const already = new AbortController()
     already.abort()
-    let startedWith: AbortSignal | null = null
+    const start = vi.fn(never)
     const gone = callForeign({
       port,
       deadlineMs: 60_000,
-      start: (stopped) => {
-        startedWith = stopped
-        return never()
-      },
+      start,
       signal: already.signal,
     })
     expect(await gone.outcome).toEqual({ status: "abandoned" })
-    expect(startedWith).toHaveProperty("aborted", true)
+    expect(start).not.toHaveBeenCalled()
   })
 })
 

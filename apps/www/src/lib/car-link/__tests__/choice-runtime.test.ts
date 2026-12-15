@@ -230,6 +230,38 @@ describe("CBT1: a pick always comes back, said", () => {
     })
   })
 
+  it("asks again on coming back to the front while still asking, and only then", async () => {
+    const runtime = await shownWith(null)
+    const target = new EventTarget()
+    const visibilityState: DocumentVisibilityState = "visible"
+    const doc = Object.assign(target, { visibilityState })
+    const back = (): boolean =>
+      target.dispatchEvent(new Event("visibilitychange"))
+    const stop = runtime.watchCarChoice(doc)
+
+    back()
+    expect(ports.asks).toHaveLength(0)
+
+    runtime.pickCar()
+    await flush()
+    const first = last(ports.asks)
+    // The owner turned it on in Android's settings and came back.
+    back()
+    await flush()
+    expect(first.signal?.aborted).toBe(true)
+    expect(ports.asks).toHaveLength(2)
+    expect(runtime.carChoice().at).toBe("asking")
+
+    first.resolve({ kind: "ok", value: "denied" })
+    endAsk(runtime, { by: "answer", answer: "granted" })
+    await flush()
+    expect(runtime.carChoice().at).toBe("listing")
+
+    back()
+    expect(ports.asks).toHaveLength(2)
+    stop()
+  })
+
   it("steps nothing on a late answer to a pick let go of, a newer pick's included", async () => {
     const runtime = await shownWith(null)
     runtime.pickCar()

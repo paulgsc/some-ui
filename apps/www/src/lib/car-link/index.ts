@@ -81,7 +81,12 @@ function ask<T>(
   return callForeign<T>({
     port: PORT,
     deadlineMs,
-    start: async () => start(await native()),
+    start: async (stopped) => {
+      const module = await native()
+      // Let go while the plugin loaded: the phone is never asked.
+      if (stopped.aborted) throw new Error("let go before the plugin loaded")
+      return start(module)
+    },
     signal,
   }).outcome
 }
