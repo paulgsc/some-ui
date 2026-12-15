@@ -1,0 +1,24 @@
+{
+  "id": "C2300",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/dial-turn/runtime.ts",
+    "some-ui:packages/eslint/src/gestures.ts",
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "Now carries no gesture of its own: the dial it turned is gone (#3938). Turning a time face or a ring of modes stays the phone's fourth gesture runtime (lib/dial-turn) only where the gap deck answers a card on those faces (C2183); Now's tiles, sheets and quick starts are taps.",
+  "options": [
+    "Keep lib/dial-turn for the gap deck's faces only, Now all taps (chosen)",
+    "Delete lib/dial-turn and give the deck taps too, which reopens C2183's answered-on-the-faces design",
+    "Keep a dial on Now beside the tiles, as #3932 suggested for people who like it"
+  ],
+  "gray": "#3937 replaces the dial on Now; whether the deck keeps the faces is not this story's, and C2183 is not moved by it.",
+  "undo": "Record a call that moves this one, and bring a turnable face back onto Now through lib/dial-turn.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2134"
+}

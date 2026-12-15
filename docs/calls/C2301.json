@@ -1,0 +1,23 @@
+{
+  "id": "C2301",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/components/clock/now-start-sheet.tsx"
+  ],
+  "chose": "Slide to keep and Keep this? are gone with the dial. On Now a start is saved by one tap under Save start time (Now, 5 min ago) when Clock's guess is right, or through When did it start? (an exact minute from the phone's own time picker, Now / 5 / 15 min ago, a preview of what saving does, Save and Cancel). Nothing is kept by a gesture.",
+  "options": [
+    "One tap under Save start time, with a sheet for any other time (chosen)",
+    "Keep a slide that opens a confirm sheet every time",
+    "A confirm sheet after every tap"
+  ],
+  "gray": "#3932's walkthroughs read 'Slide to keep' as a final action that was not; the redesign makes the right guess one tap, and no check says how many taps a save is.",
+  "undo": "Record a call that moves this one, and put a confirm step in front of the quick starts.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2135"
+}

@@ -42,7 +42,7 @@ const point = (
 describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2207)", () => {
   const places = ringOf(null)
 
-  const mount = (onPick?: (mode: Mode) => void): ReturnType<typeof vi.fn> => {
+  const mount = (): ReturnType<typeof vi.fn> => {
     const onTurn = vi.fn()
     render(
       <RingFace
@@ -50,7 +50,6 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
         marked="home"
         placeNow={null}
         onTurn={onTurn}
-        onPick={onPick}
         onHub={vi.fn()}
       />
     )
@@ -60,8 +59,7 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
   }
 
   it("turning clockwise a place brings the mode before the marked one to the top", () => {
-    const onPick = vi.fn()
-    const onTurn = mount(onPick)
+    const onTurn = mount()
     const ring = screen.getByLabelText(CLOCK_WORDS.dial.ring)
     const step = 4 / places.length
     act(() => {
@@ -78,8 +76,6 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
       screen.getByRole("button", { name: CLOCK_WORDS.dial.mode(second) })
     )
     expect(onTurn).not.toHaveBeenCalledWith(second)
-    // Nor, in the dial, does it keep the task it lands on (C2208).
-    expect(onPick).not.toHaveBeenCalled()
   })
 
   it("a turn of two places, in moves React has not drawn between, lands two places on", () => {
@@ -104,16 +100,5 @@ describe("CLT1: a finger turns the ring of modes, a place each nth of a turn (C2
       screen.getByRole("button", { name: CLOCK_WORDS.dial.mode(second) })
     )
     expect(onTurn).toHaveBeenCalledWith(second)
-  })
-
-  it("a tap goes to the dial's pick, when it has one (C2208)", () => {
-    const onPick = vi.fn()
-    const onTurn = mount(onPick)
-    const second: Mode = "car"
-    fireEvent.click(
-      screen.getByRole("button", { name: CLOCK_WORDS.dial.mode(second) })
-    )
-    expect(onPick).toHaveBeenCalledWith(second)
-    expect(onTurn).not.toHaveBeenCalled()
   })
 })

@@ -1,0 +1,21 @@
+{
+  "id": "C2307",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "The gap deck comes up over Now when this phone's moment has come and something of today or yesterday is open, never over Say your day or one of Now's sheets (a layer, a start, a switch). Its timing is as C2181 and C2204 set it.",
+  "options": [
+    "Never over Now's sheets (chosen)",
+    "Over anything but Say your day"
+  ],
+  "gray": "With the dial gone, which of Now's surfaces the deck waits for is new; the old rule named the dial.",
+  "undo": "Record a call that moves this one, and change `busy` in now.tsx.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2181"
+}

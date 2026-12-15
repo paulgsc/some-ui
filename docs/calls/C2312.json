@@ -1,0 +1,23 @@
+{
+  "id": "C2312",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/now-say.ts",
+    "some-ui:apps/www/src/lib/clock/words.ts",
+    "some-ui:apps/www/src/lib/clock/modes.ts"
+  ],
+  "chose": "The car, a place that is itself a task in the modes tree, is drawn as two layers: Place 'In the car' (sensed when Bluetooth says so) and Activity 'Driving' (Clock's guess, or said). Bluetooth is never shown as driving (#3937 rule 1). The tree is not grown under the car here: the reference's In the car › Travel (Driving, Waiting parked) and Rest (Parked on lunch) need `car` to become a parent (read through `WAS`, as C2184 did for wake and sleep), and that belongs with the Practice story's parked lunch (#3933). Until it grows, with the car sensed every other place is off (C2133) and the only activity under the car is Driving, so a passenger can save nothing else there; that waits on the tree.",
+  "options": [
+    "Two layers for a place-task, the tree unchanged (chosen)",
+    "Grow the tree under the car now",
+    "One tile, 'Driving · Sensed'"
+  ],
+  "gray": "Growing the tree changes KIND_OF, the drive's policy minutes and every reader of `car`; which story carries it is a scope choice, and one tile would say Bluetooth means driving.",
+  "undo": "Record a call that moves this one; grow `car` in modes.ts with a WAS entry, and layersOf draws its path's prefixes as for any other task.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ]
+}

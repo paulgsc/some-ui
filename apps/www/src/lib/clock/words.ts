@@ -4,15 +4,16 @@
  * is said as the owner knows it ("You said", "From your timesheet"), never
  * as the model's names for it.
  */
-import { assertNever, counted } from "@some-ui/core-utils"
+import { assertNever, counted, timeOfDay } from "@some-ui/core-utils"
 
 import type { Change } from "@/lib/clock/correct"
 import type { Cost, Owed } from "@/lib/clock/cost"
 import type { Context } from "@/lib/clock/day-kind"
 import type { Card } from "@/lib/clock/deck"
 import type { Effect } from "@/lib/clock/facts"
-import type { Mode, Place } from "@/lib/clock/modes"
+import type { Mode } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
+import type { LayerSource, Role, Why } from "@/lib/clock/now-say"
 import type { Case, ClockPolicy } from "@/lib/clock/policy"
 import type { TuneProposal } from "@/lib/clock/propose"
 import type { SensedPlace } from "@/lib/clock/sensors"
@@ -339,22 +340,6 @@ const MODE_NAMES: Readonly<Record<Mode, string>> = {
 
 const modeName = (mode: Mode): string => MODE_NAMES[mode]
 
-/** Where the owner is, as the Now face's header says it. */
-const AT_PLACE: Readonly<Record<Place, string>> = {
-  home: "At home",
-  car: "In the car",
-  work: "At work",
-  out: "Out",
-}
-
-/** A mode's path above it, as the legend's subtitle: "Home › Studying". */
-function pathAbove(mode: Mode): string {
-  const parts: Array<string> = []
-  for (let up = parentOf(mode); up !== null; up = parentOf(up))
-    parts.unshift(MODE_NAMES[up])
-  return parts.join(" › ")
-}
-
 /** What the week's plan asks for, as a squeeze names it (C2202). */
 const OWED = { practice: "practice" } as const satisfies Readonly<
   Record<Owed, string>
@@ -419,27 +404,47 @@ export const CLOCK_WORDS = {
     pagerLabel: "days",
   },
   /** Today's Now face (#3845): the task under way on its ring. */
+  /** Now, prediction-first (#3938): Clock proposes, the owner fixes the first wrong piece and says when. */
   now: {
-    at: (place: Place | null): string =>
-      place === null ? "Where are you?" : AT_PLACE[place],
-    change: "Change what you're doing",
-    face: "What's happening now",
-    nothing: "Not said",
-    nothingHint: "Tap the place at the top to say what you're doing",
-    /** Clock's guess for now, with nothing said (C2206). */
-    guessed: (since: string): string => `Clock's guess, from ${since}`,
-    yesThat: "Yes, that",
-    changeGuess: "Change",
-    fromNow: (what: string): string => `${what}, from now`,
-    /** What was said ran into a fact of another kind (#3900): is it still so? */
-    still: (what: string): string => `Still ${what}?`,
-    ranInto: (fact: string, at: string): string => `${fact} since ${at}`,
-    yes: "Yes",
-    since: (at: string): string => `since ${at}`,
-    until: (at: string): string => `until ${at}`,
-    usually: (minutes: number): string => `usually about ${length(minutes)}`,
-    noUsual: "no usual length yet",
-    target: (minutes: number): string => `target ${length(minutes)}`,
+    title: "What are you doing?",
+    /** Something said, by name: its task, its practice, or its kind. */
+    what: (c: CheckIn): string =>
+      c.mode !== undefined
+        ? modeName(c.mode)
+        : c.practice !== undefined
+          ? PRACTICES[c.practice]
+          : KINDS[c.kind],
+    recorded: "Recorded",
+    notSaved: "Not saved",
+    youSaid: "You said",
+    suggestion: "Clock's suggestion",
+    underWay: "Under way",
+    nowAt: (at: string): string => `Now · ${at}`,
+    tapWrong: "Tap only the piece that's wrong.",
+    inToday: (at: string): string => `Started ${at}. This is in the Timesheet.`,
+    role: {
+      place: "Place",
+      kind: "Kind",
+      routine: "Routine",
+      step: "Step",
+      activity: "Activity",
+    } as const satisfies Readonly<Record<Role, string>>,
+    /** A layer's source, as its tile says it. */
+    source: {
+      sensed: "Sensed",
+      guessed: "Clock guessed",
+      changed: "You changed",
+    } as const satisfies Readonly<Record<LayerSource, string>>,
+    /** A layer's name: a place by where it is ("In the car", never "Driving"), the rest by the tree's. */
+    layer: (mode: Mode, role: Role): string =>
+      role === "place" && mode === "car" ? "In the car" : modeName(mode),
+    tile: (role: string, what: string, source: string): string =>
+      `${role}: ${what}, ${source}`,
+    expected: "Expected duration",
+    expectedEnd: "Expected end",
+    about: (minutes: number): string => `About ${length(minutes)} · estimate`,
+    around: (at: string): string => `Around ${at} · estimate`,
+    noUsual: "No usual length yet",
     left: (minutes: number, of: "target" | "usual"): string =>
       `${length(minutes)} left of the ${of}`,
     calm: (of: "target" | "usual"): string =>
@@ -453,12 +458,125 @@ export const CLOCK_WORDS = {
           ? `Pushing ${PRACTICES[cost.slot.practice]} back`
           : `Squeezing the week's ${OWED[cost.of]}`
       }`,
-    tick: (step: string): string => `Tick ${step}: when was it?`,
-    /** A step still to do that Clock points out (C2205). */
-    tickPointed: (step: string): string =>
-      `Tick ${step}: when was it? Often left undone`,
-    ticked: (step: string): string => `${step}, done`,
-    skippedStep: (step: string): string => `${step}, skipped`,
+    saveStart: "Save start time",
+    startNow: "Now",
+    ago: (minutes: number): string => `${String(minutes)} min ago`,
+    otherTime: "Other time…",
+    /** A quick start, as a screen reader says it. */
+    quickAt: (what: string, at: string): string => `${what}, ${at}`,
+    why: "Why this guess?",
+    /** What a proposal came from. */
+    basis: (basis: Why): string => {
+      switch (basis.k) {
+        case "changed": {
+          return `You changed Clock's guess, ${modeName(basis.was)}. ${CLOCK_WORDS.now.basis(basis.why)}`
+        }
+        case "plan": {
+          return basis.source === "planned"
+            ? `Today's plan has this practice from ${timeOfDay(basis.from)}.`
+            : `Today's plan guesses this from ${timeOfDay(basis.from)}.`
+        }
+        case "fact": {
+          return `${basis.label} began at ${timeOfDay(basis.since)}, after what you last said.`
+        }
+        case "routine": {
+          return `It's the next step of ${modeName(basis.routine)}.`
+        }
+        case "after": {
+          return `It comes after ${modeName(basis.task)} in Clock's usual order.`
+        }
+        case "place": {
+          return `Your phone is ${SENSED_WHERE[basis.place]}. Only the place is sensed; the rest is a guess.`
+        }
+        case "none": {
+          return "Clock has nothing to go on yet, so it starts at the top of its list."
+        }
+        default: {
+          return assertNever(basis)
+        }
+      }
+    },
+    guessOnly: "It's a guess until you save it.",
+    sensedNow: (place: SensedPlace): string =>
+      `Your phone is ${SENSED_WHERE[place]}.`,
+    lastReported: "Last reported",
+    startedAt: (at: string): string => `Started ${at}`,
+    endUnconfirmed: "actual end unconfirmed",
+    noEndYet: "no end reported yet",
+    /** What ran into a fact of another kind (#3900). */
+    ranInto: (fact: string, at: string): string => `${fact} since ${at}`,
+    edit: "Edit",
+    editWhat: (what: string): string => `Edit ${what}`,
+    editStart: "Edit start",
+    switchActivity: "Switch activity",
+    guessNext: "Clock's guess next",
+    notRecorded: "Not recorded",
+    reviewGuess: "Review guess",
+    /** The layer sheet. */
+    change: (role: string): string => `Change ${role.toLowerCase()}`,
+    changeOnly: "Change only this piece",
+    keepsBefore: (first: boolean): string =>
+      first
+        ? "Clock makes a fresh guess for the new place."
+        : "The pieces before it stay. Clock guesses the rest again.",
+    elsewhere: (place: SensedPlace): string =>
+      `Your phone is ${SENSED_WHERE[place]}, so this place is off for now.`,
+    /** The start sheet. */
+    whenStarted: "When did it start?",
+    changeStart: "Change start",
+    started: "Started",
+    saveFrom: "Save start",
+    saveCorrection: "Save correction",
+    cancel: "Cancel",
+    yesterday: (at: string): string => `${at} yesterday`,
+    whichDay: "Which day",
+    keepEnd: (what: string, at: string): string =>
+      `Keep ${what}'s end at ${at}`,
+    today: "Today",
+    yesterdayDay: "Yesterday",
+    preview: {
+      save: (what: string, at: string): string => `Save ${what} from ${at}.`,
+      ends: (what: string, at: string): string => `${what} ends · ${at}`,
+      endsUnknown: (what: string): string =>
+        `${what} ends at a time you didn't say`,
+      starts: (what: string, at: string): string => `${what} starts · ${at}`,
+      same: (from: string, to: string): string =>
+        `Start ${from} → ${to}. Same entry.`,
+      noNew: "No new entry.",
+      early: (at: string): string => `Choose a start after ${at}.`,
+      outside: "Choose a time since yesterday began, no later than now.",
+      pastEnd: (at: string): string => `Choose a start before it ended, ${at}.`,
+      already: "That's what you said you're doing.",
+      unchanged: "Pick a new start: this is when it starts now.",
+      gap: (from: string, to: string, what: string, at: string): string =>
+        `${from}–${to} stays unsaid. ${what} starts · ${at}. No new entry.`,
+      overlaps: (what: ReadonlyArray<string>): string =>
+        `Overlaps ${what.join(", ")}. Nothing will change. Pick a different time or cancel.`,
+    },
+    /** Switch activity. */
+    startOther: "Start something else",
+    current: (what: string, place: string): string =>
+      `Current: ${what} · ${place}`,
+    placeIs: (place: string): string => `Place: ${place}`,
+    changePlace: "Change place",
+    keepPlace: "Keep this place",
+    doingNext: "Doing next",
+    saveSwitch: "Save switch",
+    saved: (what: string, at: string): string =>
+      `Saved: ${what} · started ${at}.`,
+    updated: (what: string, at: string): string =>
+      `Updated: ${what} · started ${at}.`,
+    /** A routine's steps (C2186, C2187, C2205). */
+    steps: (routine: string): string => `${routine}: steps`,
+    stepState: {
+      done: "done",
+      live: "under way",
+      ahead: "to do",
+      ticked: "done, no time",
+      skipped: "skipped",
+    } as const,
+    pointed: "often left undone",
+    doingNow: "Doing it now",
     doneNoTime: "Done, no time",
     skipStep: "Skipped",
     marked: (step: string, mark: "done" | "skipped"): string =>
@@ -467,12 +585,8 @@ export const CLOCK_WORDS = {
       skipped === 0
         ? `${routine}: finished`
         : `${routine}: finished, ${String(skipped)} left undone`,
-    nextLine: (what: string, at: string | null): string =>
-      at === null ? `Next: ${what}, now` : `Next: ${what}, about ${at}`,
     say: "Say your day",
     timesheet: "Timesheet",
-    logActivity: "Log activity",
-    switchActivity: "Switch activity",
     learned: "Clock learned",
     back: "Now",
   },
@@ -541,50 +655,17 @@ export const CLOCK_WORDS = {
     practice: (done: number, planned: number): string =>
       `Practice: ${String(done)} of ${String(planned)} planned hours done`,
   },
-  /** The dial (#3845): place, mode, task, then its window. */
+  /** The gap deck's faces (#3845, C2183): a ring of modes and a time face. */
   dial: {
-    title: "What are you doing?",
     mode: modeName,
-    above: pathAbove,
-    places: "Where you are",
     hubIn: (mode: Mode): string => `Into ${modeName(mode)}`,
     hubUp: "Back up",
     ring: "Turn to choose",
-    ribbon: "Everything you can pick",
-    startAt: (at: string): string => `start ${at}`,
-    endAt: (at: string): string => `end ${at}`,
-    stillGoing: "still going",
     face: "Turn back to when it started",
-    bubble: "Pins",
-    pinStart: "Pin the start here",
-    pinEnd: "Pin the end here",
-    clear: "Clear",
-    slide: "Slide to keep",
-    keepTitle: "Keep this?",
-    started: "Started",
-    ended: "Ended",
-    agree: "Keep it",
-    invalid: "It has to start since yesterday and end after it starts, by now.",
-    sensedHere: (place: SensedPlace): string =>
-      `Your phone is ${SENSED_WHERE[place]}`,
-    sensedThen: (place: SensedPlace, from: string, until: string): string =>
-      `Your phone was ${SENSED_WHERE[place]} ${from}–${until}`,
-    anyway: "Keep it anyway",
-    cancel: "Not yet",
-    meets: "It covers",
-    take: "This one takes the overlap (the other stays on record)",
-    after: "Start this one after it",
-    appStays: (what: string, from: string, until: string): string =>
-      `The app's own record of ${what} ${from}–${until} stays`,
     kept: (what: string, from: string, until: string | null): string =>
       until === null
         ? `Now: ${what}, since ${from}`
         : `Kept: ${what}, ${from}–${until}`,
-    card: {
-      dialled: "Kept on the dial",
-      said: "Said before the dial",
-      app: "The app's own record",
-    },
   },
   /** The gap deck (#3845): what Clock asks about stretches not said, today and yesterday. */
   deck: {

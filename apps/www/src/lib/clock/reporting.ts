@@ -1,3 +1,4 @@
+import type { Task } from "@/lib/clock/modes"
 /**
  * A report records a start, not how long an open activity really lasted.
  * Today only questions the tail when a later report or a recorded session
@@ -11,23 +12,63 @@ import {
   spanEnd,
   vouchedUntil,
 } from "@/lib/clock/observed"
-import type { CheckIn, Minute } from "@/lib/clock/types"
+import type { CheckIn, Kind, Minute } from "@/lib/clock/types"
 import { targetOf, usualOf } from "@/lib/clock/usual"
 
-function expectedEndOf(
-  report: CheckIn,
+/**
+ * How long something said is expected to run, from `from`: a routine step's
+ * target, else its usual length, else the policy's drive for a drive; null
+ * with none. Today questions a tail past it (`reviewEvidence`), and Now
+ * shows it as an estimate, never an end (#3938).
+ */
+export function expectedMinutes(
+  task: Task | undefined,
+  kind: Kind,
   world: World,
-  factAt: (m: Minute) => Observed
-): Minute | null {
-  if (report.until !== undefined) return null
-  const task = report.mode
-  const minutes =
+  from: Minute,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): number | null {
+  return (
     (task === undefined
       ? null
-      : (targetOf(task, world, report.from) ??
-        usualOf(task, world, report.from, factAt))) ??
-    (report.kind === "drive" ? world.policy.driveMinutes : null)
+      : (targetOf(task, world, from) ?? usualOf(task, world, from, factAt))) ??
+    (kind === "drive" ? world.policy.driveMinutes : null)
+  )
+}
+
+/** Where an open report is expected to end, or null: closed, or nothing to expect. */
+export function expectedEndOf(
+  report: CheckIn,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): Minute | null {
+  if (report.until !== undefined) return null
+  const minutes = expectedMinutes(
+    report.mode,
+    report.kind,
+    world,
+    report.from,
+    factAt
+  )
   return minutes === null ? null : report.from + minutes
+}
+
+/**
+ * Where an open report's expectation ends: a target, a usual length or a
+ * shift that vouches for it, any one an expectation, the latest of them the
+ * boundary; null with none. Today cuts a report closed well past it there
+ * (`reviewEvidence`), and Now's preview says the same before saving.
+ */
+export function reviewBoundary(
+  report: CheckIn,
+  world: World,
+  factAt: (m: Minute) => Observed = liveFacts(world)
+): Minute | null {
+  const expectations = [
+    expectedEndOf(report, world, factAt),
+    vouchedUntil(report, world),
+  ].filter((m): m is Minute => m !== null)
+  return expectations.length > 0 ? Math.max(...expectations) : null
 }
 
 /** Today and its editors share a projection; its cutoff never closes a saved record. */
@@ -49,17 +90,12 @@ export function reviewEvidence(
       // asks about (`deck.ts`).
       const closed = checkInEnd(report, world)
       if (closed <= world.now && closed !== spanEnd(report, world)) {
-        // A target, a usual length or a shift that vouches for it: any one
-        // is an expectation, and the latest of them is the boundary.
-        const expectations = [
-          expectedEndOf(report, world, factAt),
-          vouchedUntil(report, world),
-        ].filter((m): m is Minute => m !== null)
-        if (expectations.length > 0) {
-          const boundary = Math.max(...expectations)
-          if (closed > boundary + world.policy.reviewGraceMinutes)
-            end = boundary
-        }
+        const boundary = reviewBoundary(report, world, factAt)
+        if (
+          boundary !== null &&
+          closed > boundary + world.policy.reviewGraceMinutes
+        )
+          end = boundary
       }
     }
     ends.set(report, end)

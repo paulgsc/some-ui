@@ -1,7 +1,7 @@
 /**
- * The dial's two faces (#3845): a ring of modes, turned by the finger a
- * place each nth of a turn (`lib/dial-turn`, C2207), a tap on a glyph turning
- * to it or, in the dial, keeping a task from now (C2208); and a task's time face, turned by the finger (`lib/dial-turn`,
+ * The gap deck's two faces (#3845, C2183): a ring of modes, turned by the
+ * finger a place each nth of a turn (`lib/dial-turn`, C2207), a tap on a
+ * glyph turning to it; and a task's time face, turned by the finger (`lib/dial-turn`,
  * C2134), the twelve hours its hand is in, with what is kept there drawn in each task's hue. The hub and the
  * bubble sit beside the face, not in it, so a tap on them is never a tap on
  * the face. Both read the dial's state and say what happened; neither keeps
@@ -57,7 +57,6 @@ export const RingFace = ({
   marked,
   placeNow,
   onTurn,
-  onPick,
   onHub,
   size = "full",
 }: {
@@ -66,9 +65,8 @@ export const RingFace = ({
   marked: Mode
   /** The place sensed now: modes at another are dimmed, and the hub refuses them. */
   placeNow: SensedPlace | null
+  /** The ring turned to a mode: by the finger, or by a tap on its glyph. */
   onTurn: (mode: Mode) => void
-  /** A tap on a glyph (C2208); without it, a tap turns the ring to it. */
-  onPick?: (mode: Mode) => void
   onHub: () => void
 }): JSX.Element => {
   const { box, ring: RING_R } = SIZE[size]
@@ -107,8 +105,7 @@ export const RingFace = ({
   }, [])
   const picked = (mode: Mode): void => {
     if (performance.now() - turnedAt.current < TURN_CLICK_MS) return
-    const choose = onPick ?? onTurn
-    choose(mode)
+    onTurn(mode)
   }
   return (
     <div className={cn("relative mx-auto", box)}>
@@ -203,7 +200,7 @@ function windowSpan(w: Window, now: Minute): readonly [Minute, Minute] {
 }
 
 /** The task a kept stretch was dialled as, if it was. */
-export const dialledAs = (k: Kept): Task | null =>
+const dialledAs = (k: Kept): Task | null =>
   k.held.src === "said" ? (k.held.checkIn.mode ?? null) : null
 
 /** What a kept stretch was, in words. */

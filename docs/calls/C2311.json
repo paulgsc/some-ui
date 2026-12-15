@@ -1,0 +1,23 @@
+{
+  "id": "C2311",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/clock/index.tsx",
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "Now has no dial to open in place and no entry in the page's history for one: its layer, start and switch are sheets over Now, as Clock's other sheets are (the correction sheet, Say your day, the gap deck). Cancel, the sheet's close or a tap outside closes one and writes nothing. The phone's back walks the app's history as it does over any of Clock's sheets, so it leaves Now rather than closing the sheet.",
+  "options": [
+    "Sheets over Now, back as over Clock's other sheets (chosen)",
+    "A history entry for each sheet, so back closes it",
+    "A dial entry in the history, as before"
+  ],
+  "gray": "The dial is gone; whether a sheet is an entry in the history is a navigation choice.",
+  "undo": "Record a call that moves this one, and put a search key back on the route.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2209"
+}
