@@ -390,6 +390,7 @@ const CardBody = <K extends BundleKind>({
       {(card.kind === "take" || card.kind === "unheard") && (
         <>
           <TakeItem
+            fullPage={words.full.page}
             view={view}
             size="large"
             buttonWords={takeWords}

@@ -178,7 +178,13 @@ export const StoragePrompt = ({
     <>
       {full === null ? null : full.removable === null ? (
         // No session to offer: the key is the page of what fills the phone (KEY1).
-        <RefusalNotice role="alert" refusal={PHONE_FULL} onDismiss={onSettle}>
+        <RefusalNotice
+          role="alert"
+          refusal={PHONE_FULL}
+          onDismiss={onSettle}
+          // Its page opens, and the prompt goes rather than cover it.
+          onKey={onSettle}
+        >
           <span className="flex items-center gap-2 font-medium">
             <HardDrive aria-hidden className="size-4 shrink-0" />
             {STORAGE_PROMPT.full}

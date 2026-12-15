@@ -3,6 +3,15 @@
  * paulgsc/some-ui#3977). The owner, 2026-12-15: "If I'm going to block you,
  * I give you the key."
  *
+ * **KEY1.** _Claim:_ every refusal for a full limit on the phone says what is
+ * full and carries its `WayOut`. _Family:_ every store with a count or byte
+ * cap, and the phone's room, on every phone screen that refuses a save at
+ * one: the take pattern's `full` and a take that ended with no room
+ * (`fullPage`, required), the bundle's full words, each Limits row that can
+ * turn something away (`LimitWords`' `key`), and each notice built on
+ * `Refusal`. _Proof:_ the types: none of these compiles without a key. What a
+ * type can't reach (a plain `Notice` whose words say full) stays review's.
+ *
  * A screen that won't keep something because a limit is reached says what is
  * full, in the person's terms, and carries its `WayOut`, which is required:
  *
@@ -40,20 +49,23 @@ export type Refusal = {
   readonly wayOut: WayOut
 }
 
-/** Each page that makes room: its button, and where it is, for a host that opens none. */
+/**
+ * Each page that makes room: its button, which says that it opens the page
+ * (it does nothing else), and where it is, for a host that opens none.
+ */
 export const ROOM_PAGE_WORDS: Readonly<
   Record<RoomPage, { readonly label: string; readonly where: string }>
 > = {
   wordSets: {
-    label: "Archive a word set",
+    label: "Open Korean word sets",
     where: "Settings, My data, Korean word sets",
   },
   phoneStorage: {
-    label: "See what fills this phone",
-    where: "Settings, This phone",
+    label: "Open My data",
+    where: "Settings, My data",
   },
   sendHome: {
-    label: "Send to home",
+    label: "Open Settings, Home",
     where: "Settings, Home",
   },
   reflections: {

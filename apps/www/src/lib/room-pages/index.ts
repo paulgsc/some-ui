@@ -12,7 +12,10 @@ import { hasAudience } from "@/lib/build-profile"
 
 const ROUTES: Readonly<Record<RoomPage, keyof FileRoutesByTo>> = {
   wordSets: "/settings/data/word-sets",
-  phoneStorage: "/settings/phone",
+  // My data, which lists each kind of recording this phone keeps, with what
+  // home doesn't hold yet and the owner's delete, until #3976's breakdown of
+  // what fills the phone.
+  phoneStorage: "/settings/data",
   sendHome: "/settings/home",
   reflections: "/sessions",
   videoNotes: "/journal/video-notes",

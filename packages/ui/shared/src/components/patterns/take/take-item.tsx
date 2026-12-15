@@ -67,9 +67,10 @@ export type TakeItemProps = {
   full?: Refusal | undefined
   /**
    * The page that makes room when a take ends with no room for it (KEY1):
-   * what fills this phone, unless the screen's store has its own.
+   * every screen names its own, as its store makes room (home holding its
+   * takes, or the phone's room), so none gets a key it didn't choose.
    */
-  fullPage?: RoomPage | undefined
+  fullPage: RoomPage
   className?: string
 } & Pick<TakeButtonProps, "size">
 
@@ -91,7 +92,7 @@ export type TakeNoticesProps = {
    */
   full?: Refusal | undefined
   /** `TakeItemProps["fullPage"]`. */
-  fullPage?: RoomPage | undefined
+  fullPage: RoomPage
 }
 
 /**
@@ -103,7 +104,7 @@ export const TakeNotices = ({
   view,
   words = TAKE_WORDS,
   full,
-  fullPage = "phoneStorage",
+  fullPage,
 }: TakeNoticesProps): JSX.Element | null => {
   if (full !== undefined) return <RefusalNotice refusal={full} />
   const { said } = view

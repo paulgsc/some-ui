@@ -239,7 +239,11 @@ const LineTakeButton = ({ take }: { take: LineTake }): JSX.Element => {
   return (
     <div data-slot="lens-take" className="flex justify-center">
       <TakeButton view={take.view.button} canStart={!full} onTap={take.onTap} />
-      <TakeNotices view={take.view} full={full ? TAKES_FULL : undefined} />
+      <TakeNotices
+        fullPage="sendHome"
+        view={take.view}
+        full={full ? TAKES_FULL : undefined}
+      />
     </div>
   )
 }

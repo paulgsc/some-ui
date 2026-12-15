@@ -109,6 +109,7 @@ const VoiceNote = ({
   return (
     <>
       <TakeItem
+        fullPage="phoneStorage"
         view={item}
         label={WORDS.voiceNote}
         onTap={() => dispatch({ type: "tapNote" })}
@@ -435,6 +436,7 @@ const DeskScreen = ({
         <p className="text-muted-foreground text-sm">{WORDS.noMicrophone}</p>
       ) : (
         <TakeItem
+          fullPage="phoneStorage"
           view={deskNote(state, desk, notes.takes, notes.port.pattern.options)}
           label={WORDS.voiceNote}
           onTap={() => dispatch({ type: "deskTapNote" })}

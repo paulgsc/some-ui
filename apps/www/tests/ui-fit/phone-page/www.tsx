@@ -157,6 +157,7 @@ const TakeFullFixture = (): JSX.Element => {
   return (
     <div style={column}>
       <TakeList
+        fullPage="phoneStorage"
         pattern={pattern}
         answers="card"
         takes={takes}

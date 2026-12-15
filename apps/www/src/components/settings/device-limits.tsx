@@ -7,6 +7,7 @@
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
+import type { RoomPage } from "@some-ui/shared"
 import { RoomPageLink } from "@some-ui/shared"
 
 import type { LimitConcern, LimitReading, LimitRow } from "@/lib/limits"
@@ -24,11 +25,24 @@ const standing = (row: LimitRow, reading: LimitReading | undefined): string => {
     : standingOf(row, reading.count)
 }
 
-/** Whether `reading` is at its limit: a count kept that has reached it. */
-const atLimit = (reading: LimitReading | undefined): boolean =>
-  reading?.kind === "counted" &&
-  reading.count.kept !== null &&
-  reading.count.kept >= reading.count.limit
+/**
+ * How near its limit a size is when the next save may not fit: a row in
+ * bytes refuses what would pass it, so it turns things away before it is at
+ * it (one take or note is a sliver of these limits).
+ */
+const NEAR_BYTES = 0.9
+
+/** Whether `row` is at its limit, or for a size, near enough to refuse. */
+const atLimit = (row: LimitRow, reading: LimitReading | undefined): boolean => {
+  if (reading?.kind !== "counted" || reading.count.kept === null) return false
+  const { kept, limit } = reading.count
+  return row.unit === "bytes" ? kept >= limit * NEAR_BYTES : kept >= limit
+}
+
+/** The page each concern's limits are on: a key to it would open this page. */
+const PAGE_OF: Readonly<Partial<Record<LimitConcern, RoomPage>>> = {
+  home: "sendHome",
+}
 
 /**
  * A row at a limit that turns something away, with its key (KEY1): the page
@@ -42,7 +56,9 @@ const KeyAtLimit = ({
   reading: LimitReading | undefined
 }): JSX.Element | null => {
   const { key } = row.words
-  if (key === undefined || !atLimit(reading)) return null
+  if (key === undefined || !atLimit(row, reading)) return null
+  // Its key is this page (Send now is right here): nothing more to open.
+  if (key.kind === "open" && PAGE_OF[row.concern] === key.page) return null
   return key.kind === "open" ? (
     <RoomPageLink page={key.page} className="text-sm" />
   ) : (

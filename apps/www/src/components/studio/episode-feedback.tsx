@@ -124,6 +124,7 @@ const SpokenPart = ({
   return (
     <div className="flex flex-col gap-2">
       <TakeList
+        fullPage="sendHome"
         pattern={phone.pattern}
         answers={line}
         takes={takes}

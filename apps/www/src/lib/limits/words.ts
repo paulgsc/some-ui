@@ -237,7 +237,7 @@ export const PHONE_LIMITS = {
     atLimit: "refused",
     key: {
       kind: "none",
-      why: "Remove one from the shelf in a Korean lesson, where it is kept.",
+      why: "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
     },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },

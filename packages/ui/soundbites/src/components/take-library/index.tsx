@@ -718,6 +718,7 @@ const PhoneTakes = ({
       <h2 className="text-sm font-semibold">{WORDS.record}</h2>
       <p className="text-muted-foreground text-sm">{WORDS.recordLine}</p>
       <TakeList
+        fullPage="sendHome"
         pattern={phone.pattern}
         answers={phone.line}
         takes={here}

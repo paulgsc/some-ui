@@ -92,6 +92,7 @@ const Screen = ({
   const takes = useSyncExternalStore(store.subscribe, store.getSnapshot)
   return (
     <TakeList
+      fullPage="phoneStorage"
       pattern={pattern}
       answers={answers}
       takes={takes}
@@ -113,7 +114,13 @@ const ExtraScreen = ({
 }): JSX.Element => {
   const takes = useSyncExternalStore(store.subscribe, store.getSnapshot)
   return (
-    <TakeList pattern={pattern} answers="card-1" takes={takes} extra={mine} />
+    <TakeList
+      fullPage="phoneStorage"
+      pattern={pattern}
+      answers="card-1"
+      takes={takes}
+      extra={mine}
+    />
   )
 }
 
@@ -393,6 +400,7 @@ describe("the take button, row and list", () => {
     )
     render(
       <TakeList
+        fullPage="phoneStorage"
         pattern={pattern}
         answers="card-1"
         takes={store.getSnapshot()}

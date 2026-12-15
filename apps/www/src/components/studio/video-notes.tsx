@@ -206,6 +206,7 @@ const PauseNote = ({
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium">{WORDS.at(draft.atMs)}</p>
       <TakeList
+        fullPage="videoNotes"
         pattern={desk.pattern}
         answers={line}
         takes={takes}

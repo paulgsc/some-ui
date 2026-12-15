@@ -29,8 +29,14 @@ export const RoomPagesProvider = ({
   <RoomPagesContext.Provider value={open}>{children}</RoomPagesContext.Provider>
 )
 
-/** The way `refusal` names, as a button where there is one to press. */
-function useKey(refusal: Refusal): {
+/**
+ * The way `refusal` names, as a button where there is one to press, which
+ * calls `pressed` after its step (a prompt that closes once its key is used).
+ */
+function useKey(
+  refusal: Refusal,
+  pressed: (() => void) | undefined
+): {
   action?: NoticeAction
   line?: string
 } {
@@ -38,7 +44,15 @@ function useKey(refusal: Refusal): {
   const { wayOut } = refusal
   switch (wayOut.kind) {
     case "act": {
-      return { action: { label: wayOut.label, onClick: wayOut.run } }
+      return {
+        action: {
+          label: wayOut.label,
+          onClick: (): void => {
+            wayOut.run()
+            pressed?.()
+          },
+        },
+      }
     }
     case "open": {
       const words = ROOM_PAGE_WORDS[wayOut.page]
@@ -47,7 +61,10 @@ function useKey(refusal: Refusal): {
         : {
             action: {
               label: words.label,
-              onClick: () => open(wayOut.page),
+              onClick: (): void => {
+                open(wayOut.page)
+                pressed?.()
+              },
             },
           }
     }
@@ -93,6 +110,8 @@ export type RefusalNoticeProps = {
   /** Attributes on what is said, for a screen that marks it (a take's seq). */
   saidProps?: HTMLAttributes<HTMLSpanElement> &
     Record<`data-${string}`, unknown>
+  /** Called once its key is pressed, after its step: a prompt that then closes. */
+  onKey?: () => void
   /** What is said, drawn the screen's way (an icon, a title); `refusal.said` otherwise. */
   children?: ReactNode
 } & Pick<
@@ -108,9 +127,10 @@ export const RefusalNotice = ({
   role,
   className,
   saidProps,
+  onKey,
   children,
 }: RefusalNoticeProps): JSX.Element => {
-  const { action, line } = useKey(refusal)
+  const { action, line } = useKey(refusal, onKey)
   return (
     <Notice
       key={refusal.said}

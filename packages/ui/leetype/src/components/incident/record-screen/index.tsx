@@ -169,6 +169,7 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
   const takeItem = (fullSaid?: Refusal): JSX.Element | null =>
     take === null ? null : (
       <TakeItem
+        fullPage="sendHome"
         view={take.item}
         onTap={onTap}
         onPlay={onPlay}

@@ -400,6 +400,7 @@ const AnswerRedo = ({
   }
   return (
     <TakeList
+      fullPage="sendHome"
       pattern={pattern}
       answers={line}
       takes={waiting}
