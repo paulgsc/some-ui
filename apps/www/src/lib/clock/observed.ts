@@ -12,7 +12,9 @@
  *    (C1769);
  * 5. nothing: not said.
  *
- * Pure. `World` carries the time "now"; nothing reads a clock.
+ * Pure. `World` carries the time "now"; nothing reads a clock. A live
+ * report's end is worked out once per world and kept with it (`liveEnds`),
+ * as a world is never changed in place.
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -28,6 +30,7 @@ import type {
   Happened,
   Minute,
   Recorded,
+  Shift,
 } from "@/lib/clock/types"
 import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 
@@ -94,11 +97,12 @@ export function factRun(
 /** Where a live check-in's cap ends it: sleep before a work day or a day off, or anything else. */
 export function capEnd(c: CheckIn, world: World): Minute {
   const { checkInCap: cap } = world.policy
+  if (c.kind !== "sleep") return c.from + cap.other
   const sleepCap =
     world.facts.shiftOn(dayOf(c.from + 6 * 60)) === null
       ? cap.sleepBeforeOff
       : cap.sleepBeforeWork
-  return c.from + (c.kind === "sleep" ? sleepCap : cap.other)
+  return c.from + sleepCap
 }
 
 /**
@@ -120,21 +124,24 @@ const atJob = (c: CheckIn): boolean =>
 export function vouchedUntil(c: CheckIn, world: World): Minute | null {
   const { facts, policy } = world
   const at = c.from
-  const day = dayOf(at)
-  const shifts = [day - 1, day, day + 1].flatMap((d) => {
-    const s = facts.shiftOn(d)
-    return s === null ? [] : [s]
-  })
+  const shifts = (): ReadonlyArray<Shift> => {
+    const day = dayOf(at)
+    return [day - 1, day, day + 1].flatMap((d) => {
+      const s = facts.shiftOn(d)
+      return s === null ? [] : [s]
+    })
+  }
   const drive = policy.driveMinutes
   switch (c.kind) {
     case "work": {
       if (!atJob(c)) return null
       return (
-        shifts.find((s) => s.from - drive <= at && at < s.until)?.until ?? null
+        shifts().find((s) => s.from - drive <= at && at < s.until)?.until ??
+        null
       )
     }
     case "drive": {
-      for (const s of shifts) {
+      for (const s of shifts()) {
         if (s.from - drive <= at && at < s.from) return s.from
         if (s.until <= at && at < s.until + drive) return s.until + drive
       }
@@ -287,11 +294,18 @@ export function saidUntil(c: CheckIn, world: World): Minute {
  */
 export function checkInEnd(c: CheckIn, world: World): Minute {
   if (c.until !== undefined) return c.until
+  const known = liveEnds.get(world) ?? new Map<CheckIn, Minute>()
+  const cached = known.get(c)
+  if (cached !== undefined) return cached
   let cut = saidUntil(c, world)
   for (const r of world.happened.recorded)
     if (r.from >= c.from) cut = Math.min(cut, r.from)
+  liveEnds.set(world, known.set(c, cut))
   return cut
 }
+
+/** Each world's live ends, worked out once: a world is never changed in place. */
+const liveEnds = new WeakMap<World, Map<CheckIn, Minute>>()
 
 /** The live check-in running at `m`, if one is: never a span said afterwards. */
 function liveRunning(m: Minute, world: World): CheckIn | null {

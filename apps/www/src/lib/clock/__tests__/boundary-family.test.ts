@@ -14,7 +14,11 @@
  * as it); the edit's new start (more than a day before, before, at, inside
  * and after the old run, past the grace); and its end (ended, or still
  * going). The oracle reads every report, open or closed, directly, not
- * through the code's own comparison. Bounded to run in seconds.
+ * through the code's own comparison.
+ *
+ * Its budget (#3958): every test here stays well inside vitest's default
+ * 5 s on a CI runner, so the grids are sliced. A slice that grows past it
+ * splits again, every case kept; the limit is never raised.
  */
 import { describe, expect, it } from "vitest"
 
@@ -31,8 +35,8 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import { SEED_TREE } from "@/lib/clock/modes"
 import type { Task } from "@/lib/clock/modes"
-import type { World } from "@/lib/clock/observed"
-import { observed } from "@/lib/clock/observed"
+import type { Observed, World } from "@/lib/clock/observed"
+import { liveFacts, observed } from "@/lib/clock/observed"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -79,12 +83,50 @@ const same = (a: CheckIn, b: CheckIn): boolean => {
 }
 
 /**
+ * One world's reading, minute by minute: Today's (`reviewEvidence`) and
+ * the timeline's own, without Today's cut (`observed`), over one plan of
+ * its facts. Each minute is read once per world, however many reports the
+ * oracle asks about, so a case costs its minutes, not its minutes times its
+ * reports (#3958).
+ */
+type Reading = {
+  readonly at: (m: Minute) => Observed | null
+  readonly own: (m: Minute) => Observed | null
+  readonly cutoff: (report: CheckIn) => Minute | null
+}
+const readings = new WeakMap<World, Reading>()
+function readingOf(w: World): Reading {
+  const known = readings.get(w)
+  if (known !== undefined) return known
+  const factAt = liveFacts(w)
+  const today = reviewEvidence(w, factAt)
+  const once = (
+    read: (m: Minute) => Observed | null
+  ): ((m: Minute) => Observed | null) => {
+    const seen = new Map<Minute, Observed | null>()
+    return (m) => {
+      if (seen.has(m)) return seen.get(m) ?? null
+      const o = read(m)
+      seen.set(m, o)
+      return o
+    }
+  }
+  const reading: Reading = {
+    at: once(today.at),
+    own: once((m) => observed(m, w, factAt)),
+    cutoff: today.cutoff,
+  }
+  readings.set(w, reading)
+  return reading
+}
+
+/**
  * The minutes Today shows `report` in `w`, up to now: from its start to its
  * own end, or a day on for one still open, which no report runs past (its
  * cap, or a fact that vouches for it).
  */
 function shown(w: World, report: CheckIn): ReadonlyArray<Minute> {
-  const read = reviewEvidence(w).at
+  const read = readingOf(w).at
   const out: Array<Minute> = []
   const until = Math.min(w.now, report.until ?? report.from + DAY)
   for (let m = report.from; m < until; m++) {
@@ -95,10 +137,11 @@ function shown(w: World, report: CheckIn): ReadonlyArray<Minute> {
 }
 /** The minute after the last one `report` runs in `w`, read without Today's cut. */
 function ownEnd(w: World, report: CheckIn): Minute {
+  const read = readingOf(w).own
   let end = report.from
   const until = Math.min(w.now, report.until ?? report.from + DAY)
   for (let m = report.from; m < until; m++) {
-    const o = observed(m, w)
+    const o = read(m)
     if (o?.src === "said" && same(o.checkIn, report)) end = m + 1
   }
   return end
@@ -257,8 +300,8 @@ function verify(
         // (and whether its own run, read without the cut, got longer); no
         // cut, where Today showed it ending at its cut before and now shows
         // it past there; or its own end.
-        const cut = reviewEvidence(w2).cutoff(after)
-        const cutBefore = reviewEvidence(w1).cutoff(report)
+        const cut = readingOf(w2).cutoff(after)
+        const cutBefore = readingOf(w1).cutoff(report)
         const shows: Shows =
           cut === end
             ? { k: "cut", runsOn: ownEnd(w2, after) > ownEnd(w1, report) }
@@ -332,7 +375,7 @@ function verify(
       )
     )
       why.push("unsays minutes past the new start")
-    const read = reviewEvidence(w3).at
+    const read = readingOf(w3).at
     for (let m = edited.from; m < outcome.save.from; m++) {
       const x = read(m)
       if (x?.src === "said" || x?.src === "practice") {
@@ -417,56 +460,62 @@ function check(
   )
 }
 
+/** The starts an edit moves to, each old start (60, 100) among them: an edit of its end alone, and a move of more than a day. */
+const STARTS = [
+  -1500, -1000, 0, 15, 30, 45, 50, 60, 70, 95, 100, 110, 130, 160, 200, 230,
+  260,
+] as const
+/** The one more thing in the edited entry's way, in four slices: nothing or a live start the same minute as the old one, then each kind from 50, 85 and 150. */
+const EXTRAS: ReadonlyArray<ReadonlyArray<Extra>> = [
+  [{ k: "none" }, { k: "same" }],
+  ...[50, 85, 150].map((x): ReadonlyArray<Extra> => [
+    { k: "live", x },
+    { k: "span", x },
+    { k: "session", x },
+  ]),
+]
+
 describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the save, over the family", () => {
-  // What the whole grid said, across its slices.
+  // What the whole grid said, and how many cases it held, across its slices.
   const said: Seen = new Set()
-  // One test per report before, edited entry and its old start, so each
-  // slice runs in under 0.8 s here (0.3-0.8 s on 2026-12-15), with room for a
-  // slower CI runner.
+  let cases = 0
+  // One test per report before, edited entry, its old start and slice of
+  // what is in its way, under the file's budget.
   it.each(
     (["drive", "other"] as const).flatMap((before) =>
       (["live", "span"] as const).flatMap((edit) =>
-        ([60, 100] as const).map((old) => [before, edit, old] as const)
+        ([60, 100] as const).flatMap((old) =>
+          EXTRAS.map((_, slice) => [before, edit, old, slice] as const)
+        )
       )
     )
   )(
-    "holds in every case, before %s, editing a %s entry from %i",
-    (before, edit, old) => {
-      // Including each old start (60, 100): an edit of its end alone, and a
-      // move of more than a day.
-      const starts = [
-        -1500, -1000, 0, 15, 30, 45, 50, 60, 70, 95, 100, 110, 130, 160, 200,
-        230, 260,
-      ]
-      const extras: ReadonlyArray<Extra> = [
-        { k: "none" },
-        { k: "same" },
-        ...[50, 85, 150].flatMap((x): ReadonlyArray<Extra> => [
-          { k: "live", x },
-          { k: "span", x },
-          { k: "session", x },
-        ]),
-      ]
+    "holds in every case, before %s, editing a %s entry from %i, slice %i",
+    (before, edit, old, slice) => {
       const bad: Array<string> = []
-      let cases = 0
-      let checked = 0
-      for (const extra of extras)
-        for (const from of starts)
+      let mine = 0
+      let saved = 0
+      for (const extra of EXTRAS[slice] ?? [])
+        for (const from of STARTS)
           for (const until of [from + 15, from + 60, "going" as const]) {
-            cases++
+            mine++
             const found = check(before, edit, old, extra, from, until, said)
             if (found === null) continue
-            checked++
+            saved++
             bad.push(...found)
           }
-      expect(cases).toBeGreaterThan(550)
-      // Every case with an outcome to save is checked: none passes vacuously.
-      expect(checked).toBeGreaterThan(cases * 0.9)
+      cases += mine
+      // Every case has an outcome to save, so each is checked: none passes
+      // vacuously.
+      expect(saved).toBe(mine)
       expect(bad).toEqual([])
     }
   )
 
-  it("says each line somewhere in the grid, and both offers and withholds a kept end", () => {
+  it("covers every case, says each line somewhere in the grid, and both offers and withholds a kept end", () => {
+    // 2 reports before x 2 edited entries x 2 old starts x 11 things in its
+    // way x 17 new starts x 3 ends.
+    expect(cases).toBe(2 * 2 * 2 * 11 * STARTS.length * 3)
     for (const k of [
       "boundary",
       "replaces",
@@ -542,42 +591,54 @@ function checkDays(
 }
 
 describe("RDB1 across days: an edit moves a later report of the same task, and the preview says so", () => {
-  // What the whole grid said, across its slices.
+  // What the whole grid said, and how many cases it held, across its slices.
   const said: Seen = new Set()
+  let cases = 0
+  const checked = { short: 0, long: 0 }
 
-  it.each(["short", "long"] as const)(
-    "holds in every case, usual %s",
-    (usual) => {
+  // One test per usual length, report before and edit, under the file's
+  // budget: the meal itself is edited only where it is the report before.
+  it.each(
+    (["short", "long"] as const).flatMap((usual) =>
+      (["meal", "other"] as const).flatMap((before) =>
+        (["span", "meal", "new"] as const)
+          .filter((edited) => edited !== "meal" || before === "meal")
+          .map((edited) => [usual, before, edited] as const)
+      )
+    )
+  )(
+    "holds in every case, usual %s, before %s, editing %s",
+    (usual, before, edited) => {
       const bad: Array<string> = []
-      let cases = 0
-      for (const before of ["meal", "other"] as const)
-        for (const edited of ["span", "meal", "new"] as const) {
-          if (edited === "meal" && before !== "meal") continue
-          for (const since of [-10, 15, 45])
-            for (const length of [15, 150])
-              for (const kind of ["other", "rest"] as const)
-                for (const note of ["", "lunch"] as const) {
-                  const found = checkDays(
-                    usual,
-                    before,
-                    edited,
-                    since,
-                    length,
-                    kind,
-                    note,
-                    said
-                  )
-                  if (found === null) continue
-                  cases++
-                  bad.push(...found)
-                }
-        }
-      expect(cases).toBeGreaterThan(80)
+      for (const since of [-10, 15, 45])
+        for (const length of [15, 150])
+          for (const kind of ["other", "rest"] as const)
+            for (const note of ["", "lunch"] as const) {
+              cases++
+              const found = checkDays(
+                usual,
+                before,
+                edited,
+                since,
+                length,
+                kind,
+                note,
+                said
+              )
+              if (found === null) continue
+              checked[usual]++
+              bad.push(...found)
+            }
       expect(bad).toEqual([])
     }
   )
 
-  it("moves a later day's meal, and says each line and a kept end", () => {
+  it("covers every case, moves a later day's meal, and says each line and a kept end", () => {
+    // 2 usual lengths x 5 edits (3 of a meal before, 2 of something else)
+    // x 3 starts x 2 lengths x 2 kinds x 2 notes.
+    expect(cases).toBe(2 * 5 * 3 * 2 * 2 * 2)
+    expect(checked.short).toBeGreaterThan(80)
+    expect(checked.long).toBeGreaterThan(80)
     for (const k of [
       "boundary",
       "replaces",
