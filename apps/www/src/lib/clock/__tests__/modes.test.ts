@@ -9,6 +9,7 @@ import {
   placeOf,
   RING_MAX,
   SEED,
+  SEED_KINDS,
   SEED_TREE,
   treeOf,
 } from "@/lib/clock/modes"
@@ -67,6 +68,8 @@ describe("MD1: the mode tree", () => {
   })
 
   it("names every node, and reads every task as its kind", () => {
+    // Held at compile time too: a seed task with no kind fails to compile.
+    expect(SEED_KINDS).toBe(true)
     expect(SEED_TREE.nameOf("home/projects")).toBe("My projects")
     expect(SEED_TREE.nameOf("car")).toBe("Driving")
     expect(SEED_TREE.kindOf("home/projects")).toBe("work")
@@ -239,5 +242,8 @@ describe("MD7: routines are steps in order, and paths the tree grew under still 
     expect(taskOfPath("home/study/topik")).toBe("home/study/topik")
     expect(taskOfPath("home/study")).toBeNull()
     expect(taskOfPath("home/nap")).toBeNull()
+    // An object's own names are no path (WAS once read them as tasks).
+    expect(taskOfPath("constructor")).toBeNull()
+    expect(taskOfPath("__proto__")).toBeNull()
   })
 })

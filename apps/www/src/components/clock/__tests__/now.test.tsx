@@ -1,13 +1,3 @@
-import { ThemeProvider } from "@/providers/theme"
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 /**
  * @vitest-environment jsdom
  *
@@ -21,7 +11,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
  * (C2186–C2188), the cost of an overrun (C2202), a report run into a shift
  * (#3900), and today's plan kept on opening.
  */
-import { SEED_TREE } from "@/lib/clock/modes"
+import { ThemeProvider } from "@/providers/theme"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { facts } from "@/lib/clock/__tests__/world"
 import { slotsOf } from "@/lib/clock/cost"
@@ -31,6 +30,7 @@ import { deckNext, deckShown } from "@/lib/clock/deck-shown"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"

@@ -61,7 +61,8 @@ export type Hue =
 
 /**
  * One node of a version of the tree, as a `modes` record keeps it: a leaf
- * with its `kind` (and its `practice`, when it is one), or a ring under it.
+ * with its `kind`, or a ring under it. Which task is a practice is the
+ * basket's (`taskOfPractice`), not a node's.
  */
 type TreeNode = {
   readonly id: string
@@ -70,7 +71,6 @@ type TreeNode = {
   readonly glyph: Glyph
   readonly hue: Hue
   readonly kind?: Kind
-  readonly practice?: PracticeId
   /**
    * A routine (#3845): its ring is its steps in the order they are done,
    * each a task with a target the owner sets (`policy.targets`), ticked on
@@ -153,7 +153,6 @@ const SEED_PLACES = [
             glyph: "hangul",
             hue: "red",
             kind: "practice",
-            practice: "topik",
           },
           {
             id: "rust-rounds",
@@ -161,7 +160,6 @@ const SEED_PLACES = [
             glyph: "code",
             hue: "orange",
             kind: "practice",
-            practice: "rust-rounds",
           },
           {
             id: "interview",
@@ -169,7 +167,6 @@ const SEED_PLACES = [
             glyph: "talk",
             hue: "teal",
             kind: "practice",
-            practice: "interview",
           },
         ],
       },
@@ -332,6 +329,21 @@ type Leaves<N, P extends string> = N extends {
 
 type Root = (typeof SEED_PLACES)[number]
 
+/** The seed's leaves with no `kind`: none, or `SEED_KINDS` below fails to compile. */
+type Kindless<N> = N extends {
+  readonly cycle: infer C extends ReadonlyArray<unknown>
+}
+  ? Kindless<C[number]>
+  : N extends { readonly kind: Kind }
+    ? never
+    : N
+
+/**
+ * Every seed leaf has its kind, held at compile time as `KIND_OF` held it:
+ * a task with none would leave `kindOf` nothing to read. Read by nothing.
+ */
+export const SEED_KINDS: [Kindless<Root>] extends [never] ? true : never = true
+
 declare const OWNED: unique symbol
 
 /**
@@ -397,8 +409,8 @@ export function treeOf(body: TreeBody): ModeTree {
     if (node === undefined) throw new Error(`no mode ${mode}`)
     return node
   }
-  // A path this tree holds is one of its modes: the one place a plain
-  // string becomes a `Mode`.
+  // A path this tree holds is one of its modes: where a plain string
+  // becomes a `Mode` (and `isAbove`, for a mode's own parents).
   const isMode = (v: unknown): v is Mode =>
     typeof v === "string" && nodes.has(v)
   const isTask = (v: unknown): v is Task =>
@@ -460,12 +472,12 @@ export const SEED_TREE: ModeTree = treeOf(SEED)
 const isAbove = (part: string): part is Mode => part !== ""
 
 /** Whether `part`, the first part of a mode's path, is its place: always, as `isAbove`. */
-const isRoot = (part: string): part is Place =>
-  isAbove(part) && !part.includes("/")
+const isRoot = (part: string): part is Place => isAbove(part)
 
 /** The place a mode is under: the first part of its path. */
 export function placeOf(mode: Mode): Place {
-  const root = mode.split("/")[0] ?? ""
+  const cut = mode.indexOf("/")
+  const root = cut < 0 ? mode : mode.slice(0, cut)
   if (!isRoot(root)) throw new Error(`no place for ${mode}`)
   return root
 }
