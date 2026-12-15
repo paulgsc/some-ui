@@ -14,7 +14,7 @@
  * everything typed stays and a Notice says why.
  */
 import type { JSX } from "react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import {
   Button,
@@ -29,10 +29,11 @@ import {
 } from "@some-ui/shared"
 
 import type { Block } from "@/lib/clock/blocks"
-import type { Answer, Ask, Planned } from "@/lib/clock/correct"
+import type { Answer, Ask, Change, Outcome, Planned } from "@/lib/clock/correct"
 import {
   changesOf,
   editSpan,
+  keptEndOf,
   lastStep,
   leavesGap,
   outcomeOf,
@@ -40,10 +41,10 @@ import {
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
-import { startIn } from "@/lib/clock/reckon"
+import type { World } from "@/lib/clock/observed"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { timeOf } from "@/lib/clock/time"
-import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
+import type { PlanVersion, Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -119,29 +120,48 @@ function draftOf(
     }
   }
   const kind = block.kind ?? "other"
-  // A gap ends where the next saying starts, on any minute, so Save is not
-  // held from the start by a report the grid's last step reaches into. Only
-  // that step is read, as `gaps` reads it: a short session hidden inside
-  // the block does not end the draft far before the tap.
-  const exact =
-    block.source === "not-said"
-      ? startIn(
-          Math.max(block.from, block.until - STEP),
-          block.until,
-          view.world
-        )
-      : block.until
+  // A gap's block ends where the next saying starts, on any minute
+  // (`blocksOf` cuts there), so it opens at that minute, up to now.
   return {
     from: block.from,
     until:
-      exact < block.until
-        ? Math.max(block.from + 1, Math.min(exact, now))
+      block.source === "not-said"
+        ? Math.max(block.from + 1, Math.min(block.until, now))
         : Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
     kind: isAnswered(kind) ? kind : "other",
     practice: ask.planned?.practice ?? "topik",
     note: "",
     going: false,
   }
+}
+
+/** What saving `answer` previews: its outcome, its changes, and the boundary the owner can keep, with the edit that keeps it (C2322). */
+type Preview = {
+  readonly outcome: Outcome
+  readonly changes: ReadonlyArray<Change>
+  readonly later: Extract<Change, { k: "boundary" }> | null
+  readonly keptEnd: Answer | null
+}
+
+function previewOf(
+  answer: Answer,
+  plan: PlanVersion | null,
+  world: World,
+  ask: Extract<Ask, { k: "past" }>
+): Preview {
+  const outcome = outcomeOf(answer, plan, world, ask.shiftDay, ask.said)
+  const changes = changesOf(outcome, world, ask.said)
+  let later: Preview["later"] = null
+  let keptEnd: Answer | null = null
+  for (const c of changes) {
+    if (c.k !== "boundary" || later !== null) continue
+    const end = keptEndOf(c, ask.said, world, outcome)
+    if (end !== null) {
+      later = c
+      keptEnd = end
+    }
+  }
+  return { outcome, changes, later, keptEnd }
 }
 
 const Refused = ({
@@ -181,14 +201,24 @@ const AnswerBody = ({
   const answer = answerOf(draft)
   const { world, day } = view
   const reviewingGap = gap !== null
-  const outcome = outcomeOf(
-    answer,
-    reviewingGap ? null : view.kept,
-    world,
-    ask.shiftDay,
-    ask.said
+  const plan = reviewingGap ? null : view.kept
+  // The preview reads Today minute by minute (`changesOf`, `keptEndOf`): read
+  // once per draft's times and kind, not again for each letter of the note.
+  const { from, until, kind, practice, going } = draft
+  const { outcome, changes, later, keptEnd } = useMemo(
+    () =>
+      previewOf(
+        answerOf({ from, until, kind, practice, going, note: "" }),
+        plan,
+        world,
+        ask
+      ),
+    [from, until, kind, practice, going, plan, world, ask]
   )
-  const changes = changesOf(outcome, world, ask.said)
+  // A linked start moved later: the owner may keep the report before at its
+  // old end, leaving the minutes between unsaid (C2322).
+  const [keepEnd, setKeepEnd] = useState(false)
+  const keeping = keepEnd && keptEnd !== null
   const outsideGap = reviewingGap && leavesGap(changes)
   const dayEnd = (day + 1) * DAY
   // A shift can end the next morning, so its end reaches half a day past midnight.
@@ -209,6 +239,16 @@ const AnswerBody = ({
     if (kept !== "kept") {
       setRefused(W.notKept(kept))
       return
+    }
+    // The edit first: refused after it, the report before runs on to the
+    // new start (C2320), the default, and nothing of it is said over.
+    if (keeping && later !== null) {
+      const end = keepAnswer(keptEnd, day, null, "span-only", later.was)
+      // The edit is kept, so the sheet closes either way, saying so.
+      if (end !== "kept") {
+        onSaved(W.correct.endNotKept(W.notKept(end)))
+        return
+      }
     }
     if (outcome.k === "shift")
       onSaved(
@@ -314,12 +354,25 @@ const AnswerBody = ({
           className="text-muted-foreground space-y-1 text-sm"
           aria-live="polite"
         >
-          {changes.map((c) => (
-            <li key={W.correct.change(c, timeOf)}>
-              {W.correct.change(c, timeOf)}
-            </li>
-          ))}
+          {changes.map((c) => {
+            const line =
+              keeping && later !== null && c === later
+                ? W.correct.keptEnd(
+                    c.was,
+                    timeOf(keptEnd.until),
+                    timeOf(outcome.k === "said" ? outcome.save.from : c.at)
+                  )
+                : W.correct.change(c, timeOf)
+            return <li key={line}>{line}</li>
+          })}
         </ul>
+      )}
+      {!outsideGap && keptEnd !== null && later !== null && (
+        <div className="flex flex-wrap gap-2">
+          <Chip picked={keepEnd} onTap={() => setKeepEnd(!keepEnd)}>
+            {W.correct.keepEnd(later.was, timeOf(keptEnd.until))}
+          </Chip>
+        </div>
       )}
       <div className="flex gap-2">
         <Button
@@ -526,14 +579,18 @@ const Body = ({
                 : W.correct.title}
             </SheetTitle>
             <p className="text-muted-foreground text-sm">
-              {W.correct.showing(
-                block.label,
-                block.endUnconfirmed === true
-                  ? W.timeline.openReport
-                  : block.source === "free"
-                    ? ""
-                    : W.source(block.source)
-              )}
+              {block.source === "not-said"
+                ? W.correct.gapAbout(
+                    block.label === W.source("not-said") ? null : block.label
+                  )
+                : W.correct.showing(
+                    block.label,
+                    block.endUnconfirmed === true
+                      ? W.timeline.openReport
+                      : block.source === "free"
+                        ? ""
+                        : W.source(block.source)
+                  )}
             </p>
           </SheetHeader>
           <AnswerBody

@@ -2,6 +2,7 @@ import type { FileRoutesByTo } from "@/routeTree.gen"
 
 import { hasAudience } from "@/lib/build-profile"
 import { CAST_WORDS } from "@/lib/cast/words"
+import type { PracticeId } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { VIEWER_BUILD } from "@/lib/data-mode"
 import type { Purpose } from "@/lib/purpose"
@@ -252,6 +253,20 @@ export const ROOMS: ReadonlyArray<Room> = [
 
 /** Where a wing is chosen: the phone's plain icon opens here. */
 export const FOYER = "/foyer" satisfies Path
+
+/** Where the phone opens `id`'s wing, or null where the phone has none. */
+export const wingHome = (id: WingId): Path | null =>
+  WINGS.find((wing) => wing.id === id)?.home ?? null
+
+/**
+ * Where each practice Clock plans is done on the phone: what the reminder
+ * opens (CLK10) and what the foyer's nudge opens (#3942).
+ */
+export const PRACTICE_HOME = {
+  topik: "/practice",
+  "rust-rounds": "/rust-rounds",
+  interview: "/jobs/interview",
+} as const satisfies Readonly<Record<PracticeId, Path>>
 
 /** What belongs to no wing: the account, this device, the theme. */
 export const FRONT_DESK: ReadonlyArray<Path> = ["/settings", "/auth"]

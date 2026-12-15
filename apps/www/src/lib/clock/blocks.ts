@@ -16,7 +16,7 @@ import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
 import type { Observed } from "@/lib/clock/observed"
-import { droppedAt } from "@/lib/clock/reckon"
+import { cutsIn, droppedAt } from "@/lib/clock/reckon"
 import { reviewEvidence } from "@/lib/clock/reporting"
 import type { Cell, Kind, Minute, Skip } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
@@ -201,15 +201,27 @@ const same = (a: Step, b: Step): boolean =>
   a.endUnconfirmed === b.endUnconfirmed &&
   a.past === b.past
 
-/** The day's blocks, in order, covering the whole day. */
+/**
+ * The day's blocks, in order, covering the whole day. A block ends where
+ * the plan's step does, or at the day's own cuts (`cutsIn`, #3935): where a
+ * saying or a recorded session starts or ends, an open report runs out, or
+ * a stale report is cut. A drive reported until 7:04 reads to 7:04, not to
+ * the step's 7:05, and the gap after it starts at 7:04 here and in `gaps`.
+ */
 export function blocksOf(view: DayView): ReadonlyArray<Block> {
   const { world } = view
   const evidence = reviewEvidence(world)
   const start = view.day * DAY
+  const day = { from: start, until: start + DAY }
+  // A day ahead reads only the plan's grid.
+  const points =
+    view.when === "future"
+      ? Array.from({ length: DAY / STEP }, (_, i) => start + i * STEP)
+      : cutsIn(day, world, evidence.cutoff)
   const out: Array<{ -readonly [K in keyof Block]: Block[K] }> = []
-  for (let i = 0; start + i * STEP < start + DAY; i++) {
-    const m = start + i * STEP
-    const shown = view.shown?.[i] ?? null
+  points.forEach((m, j) => {
+    const until = points[j + 1] ?? day.until
+    const shown = view.shown?.[Math.floor((m - start) / STEP)] ?? null
     // A guess a correction contradicted is no longer Clock's guess.
     const cell = shown?.k === "guess" && droppedAt(world, m) ? null : shown
     const o = view.when === "future" ? null : evidence.at(m)
@@ -232,8 +244,8 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
               o.src === "said" && evidence.cutoff(o.checkIn) !== null
             )
     const last = out.at(-1)
-    if (last !== undefined && same(last, step)) last.until = m + STEP
-    else out.push({ ...step, from: m, until: m + STEP })
-  }
+    if (last !== undefined && same(last, step)) last.until = until
+    else out.push({ ...step, from: m, until })
+  })
   return out
 }

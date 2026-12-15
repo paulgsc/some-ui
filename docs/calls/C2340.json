@@ -1,0 +1,21 @@
+{
+  "id": "C2340",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/foyer.tsx",
+    "some-ui:apps/www/src/components/clock/headline.tsx",
+    "some-ui:apps/www/src/lib/clock/headline.ts",
+    "some-ui:apps/www/src/lib/clock/headline-words.ts"
+  ],
+  "chose": "On the phone the foyer opens on Clock's headline, a card above the wings: \"Now · <time>\", what Clock has for now on one line (what is under way, by the same projection Now draws: nowOf), how Clock knows it on the next (\"Since 9:05 AM · Reported\", \"Since 9:00 AM · From your shift\", \"Clock's guess · not saved\", \"Last reported … · end unconfirmed\", or \"Nothing reported yet\" over \"Tap to tell Clock\"), and under a rule one tappable line naming the practice Clock nudges toward (\"TOPIK is planned now\", \"Next: Rust Rounds at 4:00 PM\", or \"Nothing else planned today\"), read from the reminder's day (clockDay) and opening that practice where the reminder's tap does. The card opens Clock. This moves the foyer's stance that it shows nothing of what is inside a wing, for Clock's headline alone: the wings below keep their names and jobs, with no counts, \"due\" or \"missed\", and \"Where to?\" stays as their heading. Other builds keep the plain \"Where to?\" header.",
+  "options": [
+    "A headline card above the wings, opening Clock, with a nudge row opening the practice (chosen)",
+    "A full-width banner across the top, the wings unchanged under it",
+    "Clock's line folded into the Clock wing's own card",
+    "Keep the foyer as it was and leave Clock's headline to Now"
+  ],
+  "gray": "The owner asked for Clock's claim of what is going on now and a short nudge as the foyer's headline, and left the design to the session (\"It could be a banner … but you can decide\"); the foyer's own docblock had said it shows nothing of any wing's state, so moving that is a call no check settles.",
+  "undo": "Have the foyer's VITE_DEVICE_BACKEND branch pass the plain \"Where to?\" header to Wings again (routes/_dashboard/_apk/foyer.tsx), and delete components/clock/headline.tsx, lib/clock/headline.ts and lib/clock/headline-words.ts with their tests and the ui-fit fixture.",
+  "refs": ["#3942", "#3937", "#3938"]
+}
