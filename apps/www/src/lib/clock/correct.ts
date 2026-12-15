@@ -315,10 +315,10 @@ const afterCache = new WeakMap<
  * in order. Around the edit: from a day before the earlier start, which an
  * open report can reach back no further than, to a day past the later end,
  * which a report it regrows or stops runs on no further than. Then the
- * whole run of each open task dialled from that start on, for as long as a
- * usual length reads those days (`usualOf`, `policy.usual.days`), whose cut
- * or end moves: a run changed there, or the kind of a day there, moves
- * where Today cuts it. A span said anew ends nothing, but can make a day a
+ * whole run of each open report from that start on, for as long as a usual
+ * length reads those days (`usualOf`, `policy.usual.days`), whose cut or end
+ * moves: a run changed there, or the kind of a day there, moves where Today
+ * cuts a task dialled. A span said anew ends nothing, but can make a day a
  * late night, so it is read the same way.
  */
 function spansOf(
@@ -338,16 +338,17 @@ function spansOf(
     until: Math.max(end, saved.until ?? world.now) + DAY,
   }
   const reach = near.until + world.policy.usual.days * DAY
-  // Outside `near`, only Today's cut of an open task dialled can move: its
-  // expectation reads the task's runs, and the kind of each day they fell
-  // on, over `policy.usual.days`, and the edit can change either. Each is
-  // read whole, in every world compared, where its cut or own end differs.
+  // Outside `near`, only an open report's run can move, and only where
+  // Today cuts it or it ends: a task dialled's expectation reads the task's
+  // runs, and the kind of each day they fell on, over `policy.usual.days`,
+  // and the edit can change either. Each open report is checked, whatever
+  // moves its cut, and read whole, in every world compared, where its cut
+  // or own end differs.
   const cutoffs = compared.map((w) => reviewEvidence(w).cutoff)
   const later = world.happened.checkIns
     .filter(
       (c) =>
         c.until === undefined &&
-        c.mode !== undefined &&
         c.from >= near.from &&
         c.from < Math.min(reach, world.now)
     )
