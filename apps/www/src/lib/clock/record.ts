@@ -461,6 +461,9 @@ const isAnswered = (v: Record<string, unknown>): boolean =>
 const isInstant = (v: unknown): v is string =>
   str(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v
 
+/** An offer's id, as an engagement event names one: 1 to 64 letters, digits, `-` or `_`. */
+const OFFER_ID = /^[A-Za-z0-9_-]{1,64}$/
+
 const isRecordKind = (v: unknown): v is RecordKind =>
   typeof v === "string" && Object.hasOwn(BODY, v)
 
@@ -477,6 +480,9 @@ export function isClockRecord(value: unknown): value is ClockRecord {
     value.id.length > 0 &&
     value.id.length <= 64 &&
     isRecordKind(value.kind) &&
+    // An offer's id is what a way in into its practice names (RD3b), so it
+    // is an id home takes there too.
+    (value.kind !== "offer" || OFFER_ID.test(value.id)) &&
     int(value.day) &&
     isInstant(value.recordedAt) &&
     isRecord(value.body) &&

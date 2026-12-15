@@ -97,6 +97,15 @@ describe("CLR2: an offer reads back only as home keeps one (RD3b, #3950)", () =>
       isClockRecord({ ...offer, body: { ...offer?.body, ...change } })
     ).toBe(false)
   })
+
+  it.each([
+    ["the longest id a way in can name", "a".repeat(64), true],
+    ["one past it", "a".repeat(65), false],
+    ["the offer's own words", "planned-hour:topik:1560000:1560060", false],
+    ["a space", "an offer", false],
+  ] as const)("holds the id a way in names: %s", (_, id, reads) => {
+    expect(isClockRecord({ ...offer, id })).toBe(reads)
+  })
 })
 
 describe("CLR2: an offer is kept once a phone, under an id of its own (RD3b, C2394)", () => {
