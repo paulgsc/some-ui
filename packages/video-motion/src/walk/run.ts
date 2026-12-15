@@ -67,7 +67,25 @@ export type Walk = {
   readonly stage: StageSpec
   /** A microphone the page is given in place of the device's (WALK3). */
   readonly microphone?: Microphone
+  /**
+   * The page's storage as the walk's story has it, by key (#3937): each
+   * key set before the page's own scripts first read it, and never over
+   * what the page has kept since, so a walk's own taps stay kept.
+   */
+  readonly storage?: Readonly<Record<string, string>>
   readonly steps: ReadonlyArray<Step>
+}
+
+/** The script that seeds `storage` into a page before its own run. */
+export function storageScript(
+  storage: Readonly<Record<string, string>>
+): string {
+  return `(() => {
+  const seed = ${JSON.stringify(storage)}
+  for (const [key, value] of Object.entries(seed))
+    if (window.localStorage.getItem(key) === null)
+      window.localStorage.setItem(key, value)
+})()`
 }
 
 /** The viewport a walk's places are in: CSS px, each `scale` px of a snip. */
@@ -317,6 +335,7 @@ export async function runWalk(
         ...(walk.microphone === undefined
           ? []
           : [microphoneScript(walk.microphone)]),
+        ...(walk.storage === undefined ? [] : [storageScript(walk.storage)]),
       ])
       await stage.settle()
     } catch (e) {

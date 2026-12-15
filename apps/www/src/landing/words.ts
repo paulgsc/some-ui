@@ -96,6 +96,10 @@ export type LandingWords = {
     readonly step: (at: number, of: number) => string
     /** The dot of the step being shown, when that step is the recording. */
     readonly replayStep: (step: string) => string
+    /** The badge on the story that leads the work, the newest app (C2370). */
+    readonly latestDrop: string
+    /** Beside the badge: the day it went out, `YYYY-MM-DD`. */
+    readonly droppedOn: (day: string) => string
   }
   /** The projects the landing leads with, each a claim beside its picture (#3792). */
   readonly features: ReadonlyArray<FeatureWords>
@@ -126,6 +130,30 @@ export type LandingWords = {
   readonly gaps: ReadonlyArray<GapWords>
 }
 
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const
+
+/** `YYYY-MM-DD` as a reader says it, "15 December 2026", the same on every machine. */
+function calendarDay(day: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
+  const name = match === null ? undefined : MONTHS.at(Number(match[2]) - 1)
+  if (match === null || name === undefined)
+    throw new Error(`Not a calendar day: ${day}`)
+  return `${String(Number(match[3]))} ${name} ${match[1]}`
+}
+
 export const LANDING_WORDS: LandingWords = {
   title: "Paul Gathondu, software engineer",
   description:
@@ -146,7 +174,7 @@ export const LANDING_WORDS: LandingWords = {
     resume: "Resume rotation",
     stories: "Apps I built for everyday life",
     storyIntro:
-      "I use them to practice job interviews, study Korean, and make videos. Pick a story to see one in action.",
+      "I use them to track my day, practice job interviews, study Korean, and make videos. Pick a story to see one in action.",
     previousBeat: "Previous step",
     nextBeat: "Next step",
     watchRecording: "Watch recording",
@@ -155,6 +183,8 @@ export const LANDING_WORDS: LandingWords = {
     chooseStep: "Choose a story step",
     step: (at, of) => `Step ${String(at)} of ${String(of)}`,
     replayStep: (step) => `${step}: replay recording`,
+    latestDrop: "Latest drop",
+    droppedOn: (day) => `New on ${calendarDay(day)}`,
   },
   features: [
     {

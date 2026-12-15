@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { DASHBOARD_WALKS } from "@some-ui/video-render"
+import { clock } from "@video-motion/walk/clock"
 import * as dashboards from "@video-motion/walk/home-dashboards"
 import {
   homeCall,
@@ -21,7 +22,7 @@ import {
 } from "@video-motion/walk/microphone"
 import { renders } from "@video-motion/walk/renders"
 import type { Step } from "@video-motion/walk/run"
-import { stepProblems } from "@video-motion/walk/run"
+import { stepProblems, storageScript } from "@video-motion/walk/run"
 import { rustRounds } from "@video-motion/walk/rust-rounds"
 import type { PlaceRead } from "@video-motion/walk/stage-apk"
 import {
@@ -113,6 +114,63 @@ const WeekBody = z.looseObject({
       })
     ),
   }),
+})
+
+describe("Clock's walk (#3937)", () => {
+  const sample: unknown = JSON.parse(
+    repoFile("apps/www/tests/walk/clock-morning.json")
+  )
+
+  it("reads its story sample, seeds it as the page's storage, and walks in order", () => {
+    const read = clock.sample.parse(sample)
+    const walk = clock.walk(read)
+    expect(walk.stage).toMatchObject({ kind: "apk", path: "/clock" })
+    expect(walk.storage).toEqual(read.storage)
+    expect(stepProblems(walk.steps)).toEqual([])
+  })
+
+  it("looks only for words Clock's screens say", () => {
+    const words = [
+      "apps/www/src/lib/clock/words.ts",
+      "apps/www/src/lib/clock/offer-words.ts",
+      "apps/www/src/lib/clock/modes.ts",
+    ]
+      .map(repoFile)
+      .join("\n")
+    const walk = clock.walk(clock.sample.parse(sample))
+    const said = walk.steps.flatMap((step) =>
+      [
+        step.until ?? "",
+        step.action.kind === "tap" || step.action.kind === "scroll"
+          ? step.action.target
+          : "",
+      ].flatMap((selector) =>
+        [
+          ...selector.matchAll(/(?:has-text\(|aria-label=|text=)"?([^")\]]+)/g),
+        ].map(([, text]) => text ?? "")
+      )
+    )
+    expect(said.length).toBeGreaterThan(0)
+    for (const text of said) expect(words).toContain(`"${text}"`)
+  })
+
+  it("seeds a key the page has not kept, and never over one it has", () => {
+    const kept = new Map([["kept", "the page's own"]])
+    const localStorage = {
+      getItem: (key: string): string | null => kept.get(key) ?? null,
+      setItem: (key: string, value: string): void => {
+        kept.set(key, value)
+      },
+    }
+    // The script as the page runs it, before its own scripts.
+    new Function("window", storageScript({ kept: "seed", fresh: "seed" }))({
+      localStorage,
+    })
+    expect(Object.fromEntries(kept)).toEqual({
+      kept: "the page's own",
+      fresh: "seed",
+    })
+  })
 })
 
 describe("Rust Rounds' walk (#3476)", () => {

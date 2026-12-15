@@ -46,8 +46,12 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
     (`src/walk/jobs.ts`), against the stand-in home answering its story sample
     (`apps/www/tests/walk/jobs-week.json`), and so does Rust Rounds
     (`src/walk/rust-rounds.ts`, #3476), on the snips' sample
-    (`apps/mobile/snips/sample-routes.json`), the Monday the APK's snips show. Both are
-    run by `apps/mobile/walk/walk-apk.sh` inside Snips Capture's emulator.
+    (`apps/mobile/snips/sample-routes.json`), the Monday the APK's snips show. Clock
+    walks here too (`src/walk/clock.ts`, #3937): its records are the phone's own, so its
+    sample is page storage (`apps/www/tests/walk/clock-morning.json`, a made-up Monday
+    morning) that the walk seeds before the page's own scripts first read it
+    (`Walk.storage`), never over what the page has kept since. All are run by
+    `apps/mobile/walk/walk-apk.sh` inside Snips Capture's emulator.
   - **In an app theme** (C1925, C1927): `motion walk`, `motion promo` and
     `motion walkthrough` take `--theme <app theme>`. A promo or walkthrough is then drawn
     in that theme's own palette (`src/theme-palette.ts`: ground, ink, accent and accent

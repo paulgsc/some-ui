@@ -35,7 +35,8 @@ follows the show, and "What I'm investigating" (the gaps, each a question) comes
 
 At 64rem wide and 38rem high, `portfolio.ts` enhances the same static articles into
 one viewport. Work, Experience and Investigations switch the stage; one accordion
-item is open at a time. The Rust service is first. The same work, walkthrough and
+item is open at a time. Work opens on its first item: the latest drop when the
+scenarios show (below), otherwise the Rust service. The same work, walkthrough and
 investigation nodes go back in document order when the viewport no longer fits.
 Phones and no-script readers still have the existing document. The desktop stage
 does not run the show’s shared typewriter or cube clock.
@@ -223,10 +224,22 @@ When the Pages build has the recorded frames for a scenario, Work opens that
 scenario as one row. The right-hand stage shows its beats in order. The border
 measures the entire row, the portfolio pause preserves the current beat, and
 Previous/Next lets a reader step through without rotation. At narrow widths or
-without script all beats read in order as a regular article. The evidence for
-these five scenarios is a set of stills, not a self-contained video player.
+without script all beats read in order as a regular article. Each scenario's
+evidence is a set of stills, then its walk's silent recording when the capture
+has one.
 
 `stories.ts` names the editorial beats and their exact walk labels.
+
+The newest app leads (C2370). A story whose app, or the version of it shown, went
+out new carries the day it did (`dropped`). Of the scenarios the build can show,
+the one with the newest day comes first, on the page, in the desktop workspace and
+on the phone's cubes alike, and only it carries the "Latest drop" badge and the
+day (`words.ts`, `latestDrop`, `droppedOn`); the rest keep their order. A new app
+is one more story with its day: nothing else moves it. Its frames come from its
+own walk like any other, so until a capture has them it is withheld whole, and
+no badge shows. The redesigned Clock is the first such story (#3937): its walk
+(`packages/video-motion/src/walk/clock.ts`) seeds a made-up Monday morning into
+the phone's own Clock records (`tests/walk/clock-morning.json`) before Clock opens.
 The APK and dashboard stops are from their own sample fixtures; the failed
 essay is not an explanation of the Grafana trace. Snips Capture exports the
 matching real frames as `site-assets-stories-<sha>`; the existing Pages asset

@@ -20,7 +20,12 @@ import type { ResumeData } from "@some-ui/resume"
  * cast's own drawing (`landingMochi`), until the owner's photo is bundled; a
  * reader can send it a hug (C1187).
  */
-import { PORTFOLIO_STORIES, storyRecording, storyStill } from "./stories.ts"
+import {
+  leadWithLatest,
+  PORTFOLIO_STORIES,
+  storyRecording,
+  storyStill,
+} from "./stories.ts"
 
 import { SHOW_BREAK_PX } from "./deck.ts"
 import { COMIC_INSETS, drawComicPanel } from "./investigation-comic.ts"
@@ -710,8 +715,13 @@ function storyPanels(
   words: LandingWords["portfolio"]
 ): string {
   const heading = words.stories
-  const stories = PORTFOLIO_STORIES.filter((story) =>
-    story.beats.every((_, index) => media.get(storyStill(story, index)) != null)
+  // The latest drop leads among the stories the build can show (C2370).
+  const { order: stories, latest } = leadWithLatest(
+    PORTFOLIO_STORIES.filter((story) =>
+      story.beats.every(
+        (_, index) => media.get(storyStill(story, index)) != null
+      )
+    )
   )
   if (stories.length === 0) return ""
   return `
@@ -735,8 +745,13 @@ function storyPanels(
               return `<span class="steps-shown" data-with-recording="false">${e(plain)}</span><span class="steps-shown" data-with-recording="true">${e(all)}</span>`
             }
             return `
-        <article class="portfolio-story" data-portfolio-item="work" data-portfolio-story>
-          <header class="portfolio-story-header">
+        <article class="portfolio-story" data-portfolio-item="work" data-portfolio-story${story === latest ? " data-latest-drop" : ""}>
+          <header class="portfolio-story-header">${
+            story === latest && story.dropped !== undefined
+              ? `
+            <p class="drop-badge"><strong>${e(words.latestDrop)}</strong> <span aria-hidden="true">·</span> ${e(words.droppedOn(story.dropped))}</p>`
+              : ""
+          }
             <p class="kicker">${e(story.unit)} <span aria-hidden="true">·</span> Sample data</p>
             <h3>${e(story.title)}</h3>
             <p class="portfolio-story-purpose">${e(story.purpose)}</p>
