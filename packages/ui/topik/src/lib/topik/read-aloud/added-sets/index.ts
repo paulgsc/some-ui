@@ -23,9 +23,10 @@
  * of it stays: each word's pace, each sentence's tally row, the lens record
  * and the practice record are kept on the phone as they are, and home keeps
  * the set. Its words stay too (`wordsKeptAfter`), each id still its own, so
- * no later set can take a word's pace by naming its id as another word. A set an older build archived (MD7, C232) is
- * set aside: out of Read aloud, the lens and "Ready for you" until its scene
- * opens it again, and first to leave. Nothing archives one now.
+ * no later set can take a word's pace by naming its id as another word. A
+ * set an older build archived (MD7, C232) is set aside: out of Read aloud,
+ * the lens and "Ready for you" until its scene opens it again, and it leaves
+ * at the next add once home holds it. Nothing archives one now.
  */
 
 import {

@@ -303,7 +303,7 @@ export const HandheldLesson = ({
     if (leaving === null) {
       say({
         tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy of enough of the oldest yet, so ${fresh === 1 ? "this one wasn't" : `these ${fresh} weren't`} added. Once home has a copy of the oldest, adding one lets the oldest leave to make room.`,
+        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy yet of enough of the others to let some go, so ${fresh === 1 ? "this one wasn't" : `these ${fresh} weren't`} added. Once home has a copy, adding one lets the oldest it has leave to make room.`,
       })
       return null
     }
@@ -356,7 +356,7 @@ export const HandheldLesson = ({
         ? ""
         : room.length === 1
           ? ` To make room, "${room[0]?.deck.title ?? ""}" left this phone.`
-          : ` To make room, the ${room.length} oldest word sets home has a copy of left this phone.`
+          : ` To make room, ${room.length} older word sets home has a copy of left this phone.`
     const archived =
       setAside.length === 0
         ? ""
@@ -366,7 +366,7 @@ export const HandheldLesson = ({
     const left =
       leavingAll.length === 0
         ? ""
-        : `${madeRoom}${archived} Home keeps ${leavingAll.length === 1 ? "it" : "them"}, and your counts and each word's pace stay on this phone.`
+        : `${madeRoom}${archived} Home keeps ${leavingAll.length === 1 ? "it" : "them"}, and your counts stay on this phone${gone.size === 0 ? ", with each word's pace" : ""}.`
     say({ tone: "done", text: `Added ${what}.${unread}${left}` })
     return next
   }
