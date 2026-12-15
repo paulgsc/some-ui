@@ -82,6 +82,22 @@ const PATHS: ReadonlyArray<{
     happened: { checkIns: [...BREAKS, dial("work/break", at(WED, 18))] },
   },
   {
+    // A break said inside TOPIK's hour, after any practice done in it, and
+    // gone quiet: three earlier breaks of 20 minutes, so 19:12 is quiet by
+    // 19:32. (Said at 18:00, a session recorded at 19:00 would replace it,
+    // and the case would be "nothing said".)
+    name: "past a report gone quiet, inside the hour",
+    now: at(WED, 19, 40),
+    happened: {
+      checkIns: [
+        ...[1, 2, 3].map((back) =>
+          dial("work/break", at(WED - back, 12), at(WED - back, 12, 20))
+        ),
+        dial("work/break", at(WED, 19, 12)),
+      ],
+    },
+  },
+  {
     // Eating, whose ring leads on to study: what usually follows it.
     name: "after a meal gone quiet",
     now: at(WED, 18, 50),
@@ -95,7 +111,9 @@ const PATHS: ReadonlyArray<{
     },
   },
   {
-    // The same, with the meal begun inside TOPIK's hour and gone quiet.
+    // The same, with the meal begun inside TOPIK's hour and gone quiet. Its
+    // control puts TOPIK forward from the plan (what comes next), not from
+    // what follows the meal; only its done cases reach the after basis too.
     name: "after a meal gone quiet, inside the hour",
     now: at(WED, 19, 50),
     happened: {
