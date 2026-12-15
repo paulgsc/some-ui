@@ -36,19 +36,30 @@ const QUICK_MS = 10_000
 /** Android's question waits on a person, who may leave it up a while. */
 const ASK_MS = 300_000
 
-/** Why the plugin gave up on an ask it could not see through (`PermissionsPlugin.java`). */
+/**
+ * Why the plugin gave up on an ask it could not see through
+ * (`PermissionsPlugin.java`), said for the app's failure log, which is
+ * where the owner reads it; the native message, naming the permission,
+ * follows in its parenthesis.
+ */
 const NATIVE_GIVE_UPS: ReadonlyMap<string, string> = new Map([
-  ["NO_QUESTION", "Android didn't put its question about a permission up."],
+  [
+    "NO_QUESTION",
+    "Android didn't show its question about a permission, so nothing was asked.",
+  ],
   [
     "NO_ANSWER",
-    "Android closed its question about a permission with no answer.",
+    "Android's question about a permission closed, and its answer never reached the app.",
   ],
-  ["ANSWER_FAILED", "Reading Android's answer about a permission didn't work."],
-  ["ASK_FAILED", "Asking Android about a permission didn't work."],
   [
     "STILL_ASKING",
-    "Android was still asking an earlier question about a permission.",
+    "Android was still showing an earlier question, so it didn't ask this one.",
   ],
+  [
+    "ANSWER_FAILED",
+    "Android answered about a permission, and the app couldn't read the answer.",
+  ],
+  ["ASK_FAILED", "The app couldn't ask Android about a permission."],
 ])
 
 const codeOf = (error: unknown): string | undefined =>
@@ -59,7 +70,8 @@ const codeOf = (error: unknown): string | undefined =>
     ? error.code
     : undefined
 
-function classify(error: unknown): ForeignVerdict {
+/** What a failure of the plugin means here; exported for its test. */
+export function classify(error: unknown): ForeignVerdict {
   const gaveUp = NATIVE_GIVE_UPS.get(codeOf(error) ?? "")
   if (gaveUp !== undefined) {
     return { kind: "unreachable", retryable: true, summary: gaveUp }

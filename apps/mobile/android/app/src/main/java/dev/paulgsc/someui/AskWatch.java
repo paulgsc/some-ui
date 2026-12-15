@@ -3,7 +3,8 @@ package dev.paulgsc.someui;
 /**
  * The one permission ask PermissionsPlugin waits on, and when it gives up
  * on it (CBT1, #3959). Pure: the plugin runs the timers and settles the
- * calls; this only decides, so AskWatchTest holds every order of events.
+ * calls; this only decides (reading at most which thread asks), so
+ * AskWatchTest holds every order of events.
  *
  * Android puts its question up over the app, which pauses the app, and
  * hands back its answer as the app resumes. So an ask that never paused

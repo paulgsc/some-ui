@@ -223,8 +223,9 @@ public class PermissionsPlugin extends Plugin {
 
     /** Rejects `call`, which no longer waits, with a line in the app's native log. */
     private static void fail(PluginCall call, String code, String message, Exception cause) {
-        Log.e(NativeLogPlugin.TAG, "permission ask: " + code + " " + message, cause);
-        call.reject(message, code, cause);
+        String said = message + " (" + call.getString("ask") + ")";
+        Log.e(NativeLogPlugin.TAG, "permission ask: " + code + " " + said, cause);
+        call.reject(said, code, cause);
     }
 
     @PluginMethod
