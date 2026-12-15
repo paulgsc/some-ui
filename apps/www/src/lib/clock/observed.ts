@@ -234,11 +234,15 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
     )
   })
 
+/** An ended correction of a live saying ends only what that saying's first start was ending (CLE1). */
+const startedBefore = (o: CheckIn, c: CheckIn): boolean =>
+  o.startedLive !== undefined && c.from < o.startedLive
+
 /** The next live start after `c`, regardless of when it was entered: an open report, or a correction of one (CLE1). */
 function nextLiveStart(c: CheckIn, world: World): Minute | null {
   let next: Minute | null = null
   for (const o of world.happened.checkIns)
-    if ((o.until === undefined || o.startedLive === true) && o.from > c.from)
+    if (o.from > c.from && (o.until === undefined || startedBefore(o, c)))
       next = next === null ? o.from : Math.min(next, o.from)
   return next
 }

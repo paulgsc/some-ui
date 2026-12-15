@@ -780,6 +780,68 @@ describe("CLE1: an edit of something said replaces it, counted once (#3932)", ()
       expect(read(m)?.src).not.toBe("said")
   })
 
+  it("an ended correction moved past a later start leaves that start going", () => {
+    const SAT = 5
+    const live = (
+      kind: Exclude<Kind, "practice">,
+      from: Minute,
+      records: ReadonlyArray<ClockRecord>
+    ): ClockRecord =>
+      checkInRecord(
+        { kind, since: from, note: "", via: "tap" },
+        records,
+        stamp(from)
+      )
+    const rest = live("rest", at(SAT, 18), [])
+    const other = live("other", at(SAT, 19), [rest])
+    const before = [rest, other]
+    const late = at(SAT, 20)
+    const w = world(late, fold(before).happened)
+    const said = w.happened.checkIns.find((c) => c.kind === "rest") ?? null
+    if (said === null) throw new Error("nothing said")
+    const a: Answer = {
+      since: at(SAT, 19, 15),
+      until: at(SAT, 19, 30),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(a, null, w, null, said)
+    const after = [...before, ...recordsOf(outcome, a, before, stamp(late))]
+    const w2 = world(late, fold(after).happened)
+    expect(observed(at(SAT, 19, 20), w2)).toMatchObject({
+      src: "said",
+      checkIn: { kind: "rest" },
+    })
+    expect(observed(at(SAT, 19, 45), w2)).toMatchObject({
+      src: "said",
+      checkIn: { kind: "other" },
+    })
+  })
+
+  it("a correction that names itself is read, not followed forever", () => {
+    const self = checkInRecord(
+      {
+        kind: "rest",
+        since: at(MON, 18),
+        until: at(MON, 19),
+        note: "",
+        via: "tap",
+      },
+      [],
+      stamp(at(MON, 19))
+    )
+    if (self.kind !== "check-in") throw new Error("not a check-in")
+    const looped: ClockRecord = {
+      ...self,
+      body: {
+        ...self.body,
+        replaces: { recordedAt: self.body.recordedAt, seq: self.body.seq },
+      },
+    }
+    expect(() => fold([looped])).not.toThrow()
+  })
+
   it("a span said over a gap replaces nothing", () => {
     const a = answer({ since: at(MON, 18), until: at(MON, 19) })
     const outcome = outcomeOf(a, kept, world(now), null)
