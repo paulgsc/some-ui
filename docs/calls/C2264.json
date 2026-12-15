@@ -6,7 +6,7 @@
     "some-ui:apps/www/src/lib/clock/observed.ts",
     "some-ui:apps/www/src/lib/clock/fold.ts"
   ],
-  "chose": "A correction that gives something said as it happened an end still began live: it ends exactly the reports its first start was ending (said before it, by start and then order in the minute), at its own start when that comes after the report's, else where the first start was. So moving a start later lets what came before run to the new start, moving it earlier ends what came before there, and a correction never brings back an activity a live start had ended.",
+  "chose": "A correction that gives something said as it happened an end still began live: it ends exactly the reports the saying it replaces was ending as last said going (said before it, by start and then order in the minute; a correction saved still going is itself a live start), at its own start when that comes after the report's, else where that start was. So moving a start later lets what came before run to the new start, moving it earlier ends what came before there, and a correction never brings back an activity a live start had ended.",
   "options": [
     "end what the first start ended, never reviving it (taken)",
     "treat the correction like any span said afterwards: it ends nothing, so an earlier open report runs on through it",

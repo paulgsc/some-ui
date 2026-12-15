@@ -115,11 +115,11 @@ export type CheckIn = {
   readonly replaces?: SaidAt
   /**
    * Set by the fold, never kept: on an ended correction of something said as
-   * it happened, that first saying's start and order. It still began live,
-   * so it ends exactly the reports that first start was ending (each said
-   * going before it): at its own start when that comes after the report's,
-   * else where the first start was. A correction never revives what a live
-   * start ended (CLE1).
+   * it happened, the start and order of the saying it replaces as last said
+   * going (back along its chain). It still began live, so it ends exactly the
+   * reports that start was ending (each said going before it): at its own
+   * start when that comes after the report's, else where that start was. A
+   * correction never revives what a live start ended (CLE1).
    */
   readonly startedLive?: { readonly from: Minute; readonly seq: number }
 }

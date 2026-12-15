@@ -237,9 +237,10 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
 /**
  * Where `o` ends `c`, if it does. An open report ends every report said going
  * before its start, at its start. An ended correction of a live saying ends
- * exactly what that first start was ending (said before it, by start and then
- * order): at its own start when that is after `c`'s, else where the first
- * start was, so a correction never revives what a live start ended (CLE1).
+ * exactly what that saying's last live start was ending (said before it, by
+ * start and then order): at its own start when that is after `c`'s, else
+ * where that start was, so a correction never revives what a live start
+ * ended (CLE1).
  */
 function endOf(o: CheckIn, c: CheckIn): Minute | null {
   if (o.until === undefined) return o.from > c.from ? o.from : null

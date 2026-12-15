@@ -133,64 +133,89 @@ const keptTune = (r: Of<"tune">): KeptTune => ({ ...r.body, day: r.day })
 const placeOf = (s: SaidAt): string =>
   `${String(s.recordedAt)}:${String(s.seq)}`
 
+type Saying = Of<"check-in"> | Of<"mode">
+
+const replacesOf = (r: Saying): SaidAt | undefined =>
+  "replaces" in r.body ? r.body.replaces : undefined
+
 /**
- * The sayings a correction replaced (#3932, CLE1), by `placeOf`: each one a
- * check-in or task dialled names in `replaces`, and every correction of a
- * saying but its newest, so a correction saved twice still leaves one. A
- * correction of a correction replaces it in turn.
+ * Each saying's root (CLE1), by `placeOf`: the first saying of its line of
+ * corrections, through any chain, or only the place named when that saying
+ * is not here. A chain is walked with the places it has seen, so a malformed
+ * one that loops ends.
  */
-function replacedOf(
-  sayings: ReadonlyArray<Of<"check-in"> | Of<"mode">>
-): ReadonlySet<string> {
-  const newest = new Map<string, Of<"check-in"> | Of<"mode">>()
+function rootsOf(sayings: ReadonlyArray<Saying>): ReadonlyMap<string, string> {
+  const at = new Map(sayings.map((r) => [placeOf(r.body), r]))
+  const out = new Map<string, string>()
   for (const r of sayings) {
-    const target = "replaces" in r.body ? r.body.replaces : undefined
-    if (target === undefined) continue
-    const was = newest.get(placeOf(target))
-    if (was === undefined || newer(r, was)) newest.set(placeOf(target), r)
-  }
-  const out = new Set(newest.keys())
-  for (const r of sayings) {
-    const target = "replaces" in r.body ? r.body.replaces : undefined
-    if (target !== undefined && newest.get(placeOf(target)) !== r)
-      out.add(placeOf(r.body))
+    let key = placeOf(r.body)
+    let here: Saying | undefined = r
+    const seen = new Set([key])
+    for (;;) {
+      const target = here === undefined ? undefined : replacesOf(here)
+      if (target === undefined) break
+      const next = placeOf(target)
+      if (seen.has(next)) break
+      seen.add(next)
+      key = next
+      here = at.get(next)
+    }
+    out.set(placeOf(r.body), key)
   }
   return out
 }
 
 /**
- * The closed sayings that correct something said as it happened (CLE1),
- * through any chain of corrections, each with that first live saying's start
- * and order: by `placeOf`. A chain is walked once, its places seen kept, so
- * a malformed one that loops ends.
+ * The sayings a correction replaced (#3932, CLE1), by `placeOf`: in each line
+ * of corrections, all but its newest correction, so a correction saved twice,
+ * or saved from an editor opened on an older version, still leaves one.
+ */
+function replacedOf(
+  sayings: ReadonlyArray<Saying>,
+  roots: ReadonlyMap<string, string>
+): ReadonlySet<string> {
+  const rootOf = (r: Saying): string =>
+    roots.get(placeOf(r.body)) ?? placeOf(r.body)
+  const newest = new Map<string, Saying>()
+  for (const r of sayings) {
+    if (replacesOf(r) === undefined) continue
+    const was = newest.get(rootOf(r))
+    if (was === undefined || newer(r, was)) newest.set(rootOf(r), r)
+  }
+  const out = new Set(newest.keys())
+  for (const r of sayings) {
+    const kept = newest.get(rootOf(r))
+    if (kept !== undefined && kept !== r) out.add(placeOf(r.body))
+  }
+  return out
+}
+
+/**
+ * The ended corrections of something said as it happened (CLE1), each with
+ * the start and order of the nearest saying it replaces, back along its
+ * chain, that was still going: the live start whose endings are in force,
+ * since a correction saved still going is itself a live start. By `placeOf`.
  */
 function startedLiveOf(
-  sayings: ReadonlyArray<Of<"check-in"> | Of<"mode">>
+  sayings: ReadonlyArray<Saying>
 ): ReadonlyMap<string, { from: Minute; seq: number }> {
   const at = new Map(sayings.map((r) => [placeOf(r.body), r]))
-  const rootOf = (
-    r: Of<"check-in"> | Of<"mode">
-  ): { from: Minute; seq: number } | null => {
-    const seen = new Set<string>()
-    let here = r
-    for (;;) {
-      const target = "replaces" in here.body ? here.body.replaces : undefined
-      if (target === undefined)
-        return here.body.until === undefined
-          ? { from: here.body.from, seq: here.body.seq }
-          : null
-      const key = placeOf(target)
-      const was = at.get(key)
-      if (was === undefined || seen.has(key)) return null
-      seen.add(key)
-      here = was
-    }
-  }
   const out = new Map<string, { from: Minute; seq: number }>()
   for (const r of sayings) {
-    if (r.body.until === undefined) continue
-    const root = rootOf(r)
-    if (root !== null) out.set(placeOf(r.body), root)
+    if (r.body.until !== undefined) {
+      const seen = new Set([placeOf(r.body)])
+      let target = replacesOf(r)
+      while (target !== undefined && !seen.has(placeOf(target))) {
+        seen.add(placeOf(target))
+        const was = at.get(placeOf(target))
+        if (was === undefined) break
+        if (was.body.until === undefined) {
+          out.set(placeOf(r.body), { from: was.body.from, seq: was.body.seq })
+          break
+        }
+        target = replacesOf(was)
+      }
+    }
   }
   return out
 }
@@ -264,7 +289,8 @@ export function fold(
     ...records.filter(ofKind("check-in")),
     ...records.filter(ofKind("mode")).filter((r) => r.body.via === "dial"),
   ]
-  const replaced = replacedOf(sayings)
+  const roots = rootsOf(sayings)
+  const replaced = replacedOf(sayings, roots)
   const said = sayings.filter((r) => !replaced.has(placeOf(r.body)))
   const startedLive = startedLiveOf(sayings)
   const marked = (c: CheckIn): CheckIn => {
