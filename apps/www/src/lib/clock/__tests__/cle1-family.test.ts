@@ -222,4 +222,39 @@ describe("CLE1 along a chain of corrections", () => {
     })
     expect(runner(observed(at(SAT, 19, 30), w(d)))).toBeNull()
   })
+
+  it("two editors of one going entry: the later save from the older one stays going", () => {
+    const now = at(SAT, 19, 35)
+    const rest = live("rest", at(SAT, 19, 25), [], at(SAT, 19, 25))
+    const w = (records: ReadonlyArray<ClockRecord>): World =>
+      world(now, fold(records).happened)
+    const opened =
+      w([rest]).happened.checkIns.find((c) => c.kind === "rest") ?? null
+    const save = (
+      records: ReadonlyArray<ClockRecord>,
+      from: Minute
+    ): ReadonlyArray<ClockRecord> => {
+      const a: Answer = {
+        since: from,
+        until: now,
+        kind: "rest",
+        note: "",
+        via: "tap",
+        going: true,
+      }
+      const outcome = outcomeOf(a, null, w(records), null, opened)
+      expect(outcome).toMatchObject({ k: "said", going: true })
+      return [
+        ...records,
+        ...recordsOf(outcome, a, records, { ...stamp(), now }),
+      ]
+    }
+    const first = save([rest], at(SAT, 19, 30))
+    const second = save(first, at(SAT, 19, 20))
+    const rests = w(second).happened.checkIns.filter((x) => x.kind === "rest")
+    expect(rests).toHaveLength(1)
+    expect(rests[0]).toMatchObject({ from: at(SAT, 19, 20) })
+    expect(rests[0]?.until).toBeUndefined()
+    expect(runner(observed(now - 1, w(second)))?.kind).toBe("rest")
+  })
 })

@@ -139,28 +139,26 @@ const replacesOf = (r: Saying): SaidAt | undefined =>
   "replaces" in r.body ? r.body.replaces : undefined
 
 /**
- * Each saying's root (CLE1), by `placeOf`: the first saying of its line of
- * corrections, through any chain, or only the place named when that saying
- * is not here. A chain is walked with the places it has seen, so a malformed
+ * Each saying's root (CLE1), by `placeOf`: the place of the first saying of
+ * its line of corrections, through any chain, even when that saying is not
+ * here. A chain is walked with the places it has seen, so a malformed
  * one that loops ends.
  */
-function rootsOf(sayings: ReadonlyArray<Saying>): ReadonlyMap<string, string> {
+function rootsOf(sayings: ReadonlyArray<Saying>): ReadonlyMap<string, SaidAt> {
   const at = new Map(sayings.map((r) => [placeOf(r.body), r]))
-  const out = new Map<string, string>()
+  const out = new Map<string, SaidAt>()
   for (const r of sayings) {
-    let key = placeOf(r.body)
+    let root: SaidAt = { recordedAt: r.body.recordedAt, seq: r.body.seq }
     let here: Saying | undefined = r
-    const seen = new Set([key])
+    const seen = new Set([placeOf(root)])
     for (;;) {
       const target = here === undefined ? undefined : replacesOf(here)
-      if (target === undefined) break
-      const next = placeOf(target)
-      if (seen.has(next)) break
-      seen.add(next)
-      key = next
-      here = at.get(next)
+      if (target === undefined || seen.has(placeOf(target))) break
+      seen.add(placeOf(target))
+      root = { recordedAt: target.recordedAt, seq: target.seq }
+      here = at.get(placeOf(target))
     }
-    out.set(placeOf(r.body), key)
+    out.set(placeOf(r.body), root)
   }
   return out
 }
@@ -172,10 +170,10 @@ function rootsOf(sayings: ReadonlyArray<Saying>): ReadonlyMap<string, string> {
  */
 function replacedOf(
   sayings: ReadonlyArray<Saying>,
-  roots: ReadonlyMap<string, string>
+  roots: ReadonlyMap<string, SaidAt>
 ): ReadonlySet<string> {
   const rootOf = (r: Saying): string =>
-    roots.get(placeOf(r.body)) ?? placeOf(r.body)
+    placeOf(roots.get(placeOf(r.body)) ?? r.body)
   const newest = new Map<string, Saying>()
   for (const r of sayings) {
     if (replacesOf(r) === undefined) continue
@@ -294,8 +292,15 @@ export function fold(
   const said = sayings.filter((r) => !replaced.has(placeOf(r.body)))
   const startedLive = startedLiveOf(sayings)
   const marked = (c: CheckIn): CheckIn => {
-    const root = startedLive.get(placeOf(c))
-    return root === undefined ? c : { ...c, startedLive: root }
+    const first = startedLive.get(placeOf(c))
+    const root = roots.get(placeOf(c))
+    const line =
+      root === undefined || placeOf(root) === placeOf(c) ? {} : { line: root }
+    return {
+      ...c,
+      ...line,
+      ...(first === undefined ? {} : { startedLive: first }),
+    }
   }
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)

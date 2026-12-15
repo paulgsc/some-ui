@@ -114,6 +114,12 @@ export type CheckIn = {
   /** The saying this one corrects (#3932, CLE1): it no longer holds, and this one does in its place. */
   readonly replaces?: SaidAt
   /**
+   * Set by the fold, never kept: on a correction, the first saying of its
+   * line of corrections. Two editors of one entry edit the same line, however
+   * many times it was corrected between them (CLE1).
+   */
+  readonly line?: SaidAt
+  /**
    * Set by the fold, never kept: on an ended correction of something said as
    * it happened, the start and order of the saying it replaces as last said
    * going (back along its chain). It still began live, so it ends exactly the
