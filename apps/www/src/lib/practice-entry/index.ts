@@ -168,17 +168,24 @@ export function installPracticeEntry(
       : { practice: null, way: { route: "direct" } }
   entry.feed({
     k: "began",
-    launch:
-      handed?.launch ?? (doc.visibilityState === "hidden" ? "unknown" : "cold"),
+    launch: handed?.launch ?? "cold",
     mark: handed?.mark ?? wing,
   })
   entry.feed({ k: "at", path: first })
   router.onPlace((pathname) => entry.feed({ k: "at", path: pathname }))
+  // A page that loaded hidden is still the app starting the first time it
+  // shows; every later return to the front is the app already open.
+  let shown = doc.visibilityState === "visible"
   doc.addEventListener("visibilitychange", () => {
-    if (doc.visibilityState === "visible") entry.feed({ k: "warm" })
+    if (doc.visibilityState !== "visible") return
+    entry.feed({ k: "front", started: !shown })
+    shown = true
   })
   // MainActivity: a notification brought the open app to the front. It
   // arrives before the notification's own tap, so the reload that tap makes
   // hands on a warm launch.
-  win.addEventListener("someui:launch", () => entry.feed({ k: "warm" }))
+  win.addEventListener("someui:launch", () => {
+    shown = true
+    entry.feed({ k: "front", started: false })
+  })
 }

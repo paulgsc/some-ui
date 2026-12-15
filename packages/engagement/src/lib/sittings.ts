@@ -58,9 +58,9 @@ export type Sitting = {
    */
   readonly ending: FlowEnding | null
   /**
-   * The way in it began under (`entered`'s `entry`): the first of its
-   * `left`s to name one. Absent when none did, which says the way in is not
-   * known, never that it was direct.
+   * The way in it began under (`entered`'s `entry`): its first `left`'s.
+   * Absent when that names none, which says the way in is not known, never
+   * that it was direct.
    */
   readonly entry?: string
 }
@@ -150,7 +150,7 @@ export function sittingsOf(
         first: rejoins ? was.first : row,
         last: row,
         ending: rejoins ? further(was.ending, here) : here,
-        entry: rejoins ? (was.entry ?? entry) : entry,
+        entry: rejoins ? was.entry : entry,
       }
       const { next } = row.left
       const leaves = next !== undefined && nextStep(affordance, next) === "out"

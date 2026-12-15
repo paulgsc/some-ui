@@ -18,10 +18,14 @@
  *   front's: `cold` when the page started for it, `warm` once it came back
  *   or was brought back by an icon or a notification. A mark is used once,
  *   by the next place, wherever that is.
- * - **The newest way into each practice holds.** The practice's `taken`
- *   and `left` carry it until another way in replaces it, so the `left` a
- *   screen sends as the owner leaves still names the way it was reached. A
- *   later way in is its own entry, never credited to one before it.
+ * - **The newest way into each practice holds, for the stretch at the
+ *   front.** The practice's `taken` and `left` carry it until another way in
+ *   replaces it, so the `left` a screen sends as the owner leaves still names
+ *   the way it was reached. A later way in is its own entry, never credited
+ *   to one before it: a mark (a wing's icon, Clock's Open) makes one even
+ *   inside the practice's place, and the app coming back to the front ends
+ *   every way in, so its first place after makes a new one and what is
+ *   practised before any place reads as unknown.
  *
  * Promise ENT2: held by `__tests__/way-in.test.ts`.
  */
@@ -29,18 +33,18 @@ import { assertNever } from "@some-ui/core-utils"
 import type { EntryLaunch, EntryRoute } from "@some-ui/engagement"
 
 import type { PracticeId } from "@/lib/clock/types"
-import { FOYER, owns, wingOf } from "@/lib/wings"
+import { FOYER, owns, PRACTICE_HOME, wingOf } from "@/lib/wings"
 
 /**
  * Where each practice is done, the screens a way in reaches: its home
  * (`PRACTICE_HOME`) and what that opens. TOPIK's lessons play in the session
  * player, so its place holds `/sessions` beside Practice Home.
  */
-const PRACTICE_AREA = {
-  topik: ["/practice", "/sessions"],
-  "rust-rounds": ["/rust-rounds"],
-  interview: ["/jobs/interview"],
-} as const satisfies Readonly<Record<PracticeId, ReadonlyArray<string>>>
+const PRACTICE_AREA: Readonly<Record<PracticeId, ReadonlyArray<string>>> = {
+  topik: [PRACTICE_HOME.topik, "/sessions"],
+  "rust-rounds": [PRACTICE_HOME["rust-rounds"]],
+  interview: [PRACTICE_HOME.interview],
+}
 
 export const PRACTICES: ReadonlyArray<PracticeId> = [
   "topik",
@@ -83,8 +87,13 @@ export type EntryState = {
   /** The last place seen, or null before the page's first. */
   readonly path: string | null
   readonly mark: Mark | null
-  /** The newest way into each practice, by its id. */
+  /** The newest way into each practice, by its id, in this stretch at the front. */
   readonly current: { readonly [P in PracticeId]?: string }
+  /**
+   * Whether the next place is the first since the stretch began: a way in
+   * of its own even within a practice's place.
+   */
+  readonly fresh: boolean
 }
 
 export type EntryInput =
@@ -94,8 +103,12 @@ export type EntryInput =
       readonly launch: EntryLaunch
       readonly mark: Mark | null
     }
-  /** The app is at the front again, already open: a warm stretch begins. */
-  | { readonly k: "warm" }
+  /**
+   * The page is at the front: for the first time since it loaded hidden
+   * (`started`: still the start the page began with), or again, already
+   * open (warm).
+   */
+  | { readonly k: "front"; readonly started: boolean }
   /** An opener is about to go somewhere. */
   | { readonly k: "mark"; readonly mark: Mark }
   /** The page is at `path`; `id` names the way in, should this be one. */
@@ -106,6 +119,7 @@ export const NO_ENTRY: EntryState = {
   path: null,
   mark: null,
   current: {},
+  fresh: true,
 }
 
 /** How a way into `practice` at `path` was reached, from what came before. */
@@ -136,8 +150,15 @@ export function stepEntry(
         entered: null,
       }
     }
-    case "warm": {
-      return { state: { ...state, launch: "warm" }, entered: null }
+    case "front": {
+      // Back at the front, every way in ends: what is practised from here
+      // was reached again, never on the strength of a way in made before.
+      return {
+        state: input.started
+          ? state
+          : { ...state, launch: "warm", current: {}, fresh: true },
+        entered: null,
+      }
     }
     case "mark": {
       return { state: { ...state, mark: input.mark }, entered: null }
@@ -146,8 +167,14 @@ export function stepEntry(
       const { path, id } = input
       const practice = practiceAt(path)
       const was = state.path === null ? null : practiceAt(state.path)
-      const moved = { ...state, path, mark: null }
-      if (practice === null || (practice === was && state.path !== null))
+      const moved = { ...state, path, mark: null, fresh: false }
+      const marked =
+        state.mark !== null &&
+        (state.mark.practice === null || state.mark.practice === practice)
+      if (
+        practice === null ||
+        (practice === was && state.path !== null && !marked && !state.fresh)
+      )
         return { state: moved, entered: null }
       const way = routeOf(practice, path, state.path, state.mark)
       const offer =

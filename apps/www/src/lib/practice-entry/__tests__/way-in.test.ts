@@ -6,17 +6,22 @@
  */
 import { describe, expect, it } from "vitest"
 
-import type { EntryInput, EntryState, Mark } from "@/lib/practice-entry/way-in"
+import type {
+  Entered,
+  EntryInput,
+  EntryState,
+  Mark,
+} from "@/lib/practice-entry/way-in"
 import { NO_ENTRY, practiceAt, stepEntry } from "@/lib/practice-entry/way-in"
 
 /** Runs `inputs` from no entry, giving each place the next id. */
 function run(inputs: ReadonlyArray<EntryInput | string>): {
   state: EntryState
-  entered: Array<unknown>
+  entered: Array<Entered>
 } {
   let state = NO_ENTRY
   let n = 0
-  const entered: Array<unknown> = []
+  const entered: Array<Entered> = []
   for (const input of inputs) {
     const next = stepEntry(
       state,
@@ -31,6 +36,7 @@ function run(inputs: ReadonlyArray<EntryInput | string>): {
 }
 
 const cold: EntryInput = { k: "began", launch: "cold", mark: null }
+const back: EntryInput = { k: "front", started: false }
 const mark = (m: Mark): EntryInput => ({ k: "mark", mark: m })
 const offerMark = mark({
   practice: "topik",
@@ -101,7 +107,7 @@ describe("ENT2: how each way in was reached", () => {
       run([{ k: "began", launch: "cold", mark: iconMark }, "/practice"]).entered
     ).toEqual([expect.objectContaining({ route: "direct", launch: "cold" })])
     expect(
-      run([cold, "/clock", { k: "warm" }, mark(iconMark), "/practice"]).entered
+      run([cold, "/clock", back, mark(iconMark), "/practice"]).entered
     ).toEqual([expect.objectContaining({ route: "direct", launch: "warm" })])
   })
 
@@ -178,18 +184,60 @@ describe("ENT2: one way in, until another", () => {
     expect(state.current).toEqual({ topik: "e2", "rust-rounds": "e3" })
   })
 
-  it("coming back to the front makes the next way in warm, not a way in itself", () => {
+  it("coming back to the front ends every way in, and the next place makes one, warm", () => {
+    const { state, entered } = run([
+      cold,
+      "/clock",
+      offerMark,
+      "/sessions/s1",
+      back,
+    ])
+    expect(entered).toEqual([
+      expect.objectContaining({
+        entry: "e2",
+        route: "clock-offer",
+        launch: "cold",
+      }),
+    ])
+    // Hours later, back from the app switcher, still on the session: what is
+    // practised now names no way in (unknown), never the morning's offer.
+    expect(state.current).toEqual({})
+    const next = run([
+      cold,
+      "/clock",
+      offerMark,
+      "/sessions/s1",
+      back,
+      "/practice",
+    ])
+    expect(next.entered).toEqual([
+      expect.objectContaining({ entry: "e2", route: "clock-offer" }),
+      expect.objectContaining({ entry: "e3", route: "direct", launch: "warm" }),
+    ])
+    expect(next.state.current).toEqual({ topik: "e3" })
+  })
+
+  it("a wing's icon tapped while inside the practice is a way in of its own", () => {
+    const { state, entered } = run([
+      cold,
+      "/clock",
+      offerMark,
+      "/sessions/s1",
+      back,
+      mark({ practice: null, way: { route: "direct" } }),
+      "/practice",
+    ])
+    expect(entered.map((e) => e.route)).toEqual(["clock-offer", "direct"])
+    expect(state.current).toEqual({ topik: "e3" })
+  })
+
+  it("a page that loaded hidden is still the app starting once it shows", () => {
     const { entered } = run([
       cold,
-      "/practice",
-      { k: "warm" },
-      "/practice",
+      { k: "front", started: true },
       "/foyer",
       "/practice",
     ])
-    expect(entered).toEqual([
-      expect.objectContaining({ entry: "e1", launch: "cold" }),
-      expect.objectContaining({ entry: "e4", launch: "warm" }),
-    ])
+    expect(entered).toEqual([expect.objectContaining({ launch: "cold" })])
   })
 })

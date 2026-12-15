@@ -4,6 +4,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
+import { keepOffer, keptOfferId } from "@/lib/clock/keeping"
+import type { PracticeOffer } from "@/lib/clock/offer"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -94,6 +96,34 @@ describe("CLR2: an offer reads back only as home keeps one (RD3b, #3950)", () =>
     expect(
       isClockRecord({ ...offer, body: { ...offer?.body, ...change } })
     ).toBe(false)
+  })
+})
+
+describe("CLR2: an offer is kept once a phone, under an id of its own (RD3b, C2394)", () => {
+  beforeEach(() => localStorage.clear())
+  const offer: PracticeOffer = {
+    id: "planned-hour:topik:1560000:1560060",
+    practice: "topik",
+    window: { from: 1_560_000, until: 1_560_060 },
+    because: { k: "planned-hour" },
+  }
+
+  it("keeps it once however often it is shown, and finds it again by what it is", () => {
+    expect(keepOffer(offer)).toBe("kept")
+    expect(keepOffer(offer)).toBe("kept")
+    const kept = clockRecords()
+    expect(kept).toHaveLength(1)
+    const id = keptOfferId(offer)
+    expect(id).toBe(kept[0]?.id)
+    // An id home takes both as the record's and as a way in's offer.
+    expect(id).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+    // Another reason over the same window is another offer.
+    expect(
+      keptOfferId({
+        ...offer,
+        because: { k: "reported-stop", task: "home/eat" },
+      })
+    ).toBeUndefined()
   })
 })
 

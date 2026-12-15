@@ -230,13 +230,13 @@ describe("CLS1: sittings from lefts", () => {
     expect("entry" in got[2]!).toBe(false)
   })
 
-  it("CLS1 (RD3b): a sitting whose first left names no way in takes the first that does", () => {
+  it("CLS1 (RD3b): a sitting whose first left names no way in began under none known", () => {
     const got = sittingsOf(
       [left(0, 5, "read"), left(6, 9, "say-it", "elsewhere", { entry: "w" })],
       REGISTRY,
       WINDOW
     )
-    expect(got.map((s) => s.entry)).toEqual(["w"])
+    expect(got.map((s) => s.entry)).toEqual([undefined])
   })
 
   it("ends a carried-on sitting whose next left began past the window: the rows between were lost", () => {

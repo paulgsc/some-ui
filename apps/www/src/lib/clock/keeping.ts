@@ -112,12 +112,31 @@ export const keepUndo = (skips: ReadonlyArray<Skip>): Kept =>
   keepAll(undoRecords(skips, stampNow()))
 
 /**
- * Keeps `offer` as it was made, the first time it is on screen: once under
- * its id, so being shown again keeps nothing new.
+ * The id of the record that keeps `offer` on this phone, if one does: the
+ * record of the same practice, window and reason, whatever its own id.
+ */
+export function keptOfferId(offer: PracticeOffer): string | undefined {
+  const { body } = offerRecord(offer, "", "")
+  return clockRecords().find(
+    (r) =>
+      r.kind === "offer" &&
+      r.body.practice === body.practice &&
+      r.body.from === body.from &&
+      r.body.until === body.until &&
+      r.body.because === body.because
+  )?.id
+}
+
+/**
+ * Keeps `offer` as it was made, the first time it is on screen, under a new
+ * id of its own (C2394): home holds one record per id and refuses another
+ * under it, and two phones, or this one after its storage is cleared, each
+ * keep the offer it showed. Shown again, it keeps nothing new.
  */
 export function keepOffer(offer: PracticeOffer): Kept {
-  if (clockRecords().some((r) => r.id === offer.id)) return "kept"
-  return keepAll([offerRecord(offer, stampNow().at)])
+  if (keptOfferId(offer) !== undefined) return "kept"
+  const stamp = stampNow()
+  return keepAll([offerRecord(offer, stamp.id, stamp.at)])
 }
 
 /** Keeps `day`'s shift as the owner gives it, or the day as off (CLK5, CLK12). */

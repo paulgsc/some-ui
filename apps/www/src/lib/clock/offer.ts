@@ -30,7 +30,8 @@ import type { DayView } from "@/lib/clock/day"
  * - **An offer's id is what it is**: why, which practice and its window. An
  *   edit that moves the window is a new offer, never the old one rewritten.
  *   The first time one is on screen it is kept as made (`offer-slot`,
- *   `keepOffer`, RD3b), so it can be read after it has passed.
+ *   `keepOffer`, RD3b), under an id of the record's own, so it can be read
+ *   after it has passed.
  */
 import type { Task } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
@@ -89,17 +90,13 @@ const HOUR = 60
 
 const none = (why: NoOffer): OfferRead => ({ k: "none", why })
 
-/**
- * An offer's id: what it is, so the same offer reads the same on every
- * render and is kept once (`keepOffer`). Letters, digits and `-` only, so it
- * is an id home takes both as the record's and as a way in's `offer`.
- */
+/** An offer's id: what it is, so the same offer reads the same on every render. */
 const idOf = (
   because: OfferReason,
   practice: PracticeId,
   window: Span
 ): string =>
-  `${because.k}-${practice}-${String(window.from)}-${String(window.until)}`
+  `${because.k}:${practice}:${String(window.from)}:${String(window.until)}`
 
 /**
  * Today's planned practice not done yet, in the order a stop offers it: the
@@ -238,15 +235,17 @@ export function offerOf(
 }
 
 /**
- * `offer` as Clock keeps it (RD3b, #3950): under its own id, on the day its
- * window opens, recorded `at` (ISO 8601), with its window as instants and
- * why it fit. Nothing of the stop's task: that was said, and is kept as said.
+ * `offer` as Clock keeps it (RD3b, #3950): under `id`, a new one for each
+ * keeping (`keepOffer`), on the day its window opens, recorded `at` (ISO
+ * 8601), with its window as instants and why it fit. Nothing of the stop's
+ * task: that was said, and is kept as said.
  */
 export const offerRecord = (
   offer: PracticeOffer,
+  id: string,
   at: string
 ): Extract<ClockRecord, { kind: "offer" }> => ({
-  id: offer.id,
+  id,
   kind: "offer",
   day: dayOf(offer.window.from),
   recordedAt: at,

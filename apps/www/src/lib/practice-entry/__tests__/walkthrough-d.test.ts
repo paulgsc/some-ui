@@ -11,6 +11,7 @@ import type { EngagementEvent, Sitting, SittingLeft } from "@some-ui/engagement"
 import { checkEvent, PIPELINES, sittingsOf } from "@some-ui/engagement"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { keptOfferId } from "@/lib/clock/keeping"
 import type { PracticeOffer } from "@/lib/clock/offer"
 import { createOfferSlot } from "@/lib/clock/offer-slot"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -24,7 +25,7 @@ const iso = (minutes: number): string =>
 
 /** The fixture day: a break at work from 12:00 with room for TOPIK. */
 const OFFER: PracticeOffer = {
-  id: `reported-stop-topik-${String(minuteOf(new Date(T0)))}-${String(minuteOf(new Date(T0 + 30 * 60_000)))}`,
+  id: "reported-stop:topik:fixture",
   practice: "topik",
   window: {
     from: minuteOf(new Date(T0)),
@@ -125,7 +126,7 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
       k: "mark",
       mark: {
         practice: "topik",
-        way: { route: "clock-offer", offer: OFFER.id },
+        way: { route: "clock-offer", offer: keptOfferId(OFFER) },
       },
     })
     w.entry.feed({ k: "at", path: "/practice" })
@@ -136,7 +137,7 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
     // Kept as made, under the offer's id, once on screen.
     expect(clockRecords()).toEqual([
       expect.objectContaining({
-        id: OFFER.id,
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         kind: "offer",
         body: {
           practice: "topik",
@@ -156,7 +157,7 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
         entry: expect.stringMatching(/^entry-/),
         route: "clock-offer",
         launch: "warm",
-        offer: OFFER.id,
+        offer: keptOfferId(OFFER),
       },
     ])
     // The open is the offer's own taken, on Clock's affordance, unstamped.
@@ -210,7 +211,7 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
     expect(
       w.sent.some((e) => e.kind === "passed-over" && e.ending === "put-away")
     ).toBe(true)
-    expect(clockRecords().map((r) => r.id)).toEqual([OFFER.id])
+    expect(clockRecords().map((r) => r.kind)).toEqual(["offer"])
   })
 
   it("a cold launch from a Clock link is still Clock's suggestion, launched cold", () => {
@@ -228,7 +229,7 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
       k: "mark",
       mark: {
         practice: "topik",
-        way: { route: "clock-offer", offer: OFFER.id },
+        way: { route: "clock-offer", offer: keptOfferId(OFFER) },
       },
     })
     w.entry.feed({ k: "at", path: "/practice" })
@@ -238,7 +239,7 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
       expect.objectContaining({
         route: "clock-offer",
         launch: "cold",
-        offer: OFFER.id,
+        offer: keptOfferId(OFFER),
       }),
     ])
     expect(finished(w.sent).map((s) => s.entry)).toEqual([

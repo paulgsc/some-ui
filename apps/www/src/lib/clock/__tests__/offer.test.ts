@@ -98,7 +98,7 @@ describe("OF1: practice today's plan holds for now, with nothing said over it", 
     expect(offerAt(at(WED, 19, 10), {}, none_)).toEqual({
       k: "offer",
       offer: {
-        id: `planned-hour-topik-${String(at(WED, 19))}-${String(at(WED, 20))}`,
+        id: `planned-hour:topik:${String(at(WED, 19))}:${String(at(WED, 20))}`,
         practice: "topik",
         window: { from: at(WED, 19), until: at(WED, 20) },
         because: { k: "planned-hour" },
