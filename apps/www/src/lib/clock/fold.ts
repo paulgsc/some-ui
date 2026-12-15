@@ -158,28 +158,40 @@ function replacedOf(
   return out
 }
 
-/** Whether `a` was recorded after `b`; the later id breaks a tie, as home orders them. */
 /**
  * The closed sayings that correct something said as it happened (CLE1),
- * through any chain of corrections: each still began live.
+ * through any chain of corrections, each with where that first live saying
+ * started: by `placeOf`. A chain is walked once, its places seen kept, so
+ * a malformed one that loops ends.
  */
 function startedLiveOf(
   sayings: ReadonlyArray<Of<"check-in"> | Of<"mode">>
-): ReadonlySet<string> {
+): ReadonlyMap<string, Minute> {
   const at = new Map(sayings.map((r) => [placeOf(r.body), r]))
-  const live = (r: Of<"check-in"> | Of<"mode">, seen: number): boolean => {
-    const target = "replaces" in r.body ? r.body.replaces : undefined
-    if (target === undefined) return r.body.until === undefined
-    const was = at.get(placeOf(target))
-    return was !== undefined && seen < sayings.length && live(was, seen + 1)
+  const rootOf = (r: Of<"check-in"> | Of<"mode">): Minute | null => {
+    const seen = new Set<string>()
+    let here = r
+    for (;;) {
+      const target = "replaces" in here.body ? here.body.replaces : undefined
+      if (target === undefined)
+        return here.body.until === undefined ? here.body.from : null
+      const key = placeOf(target)
+      const was = at.get(key)
+      if (was === undefined || seen.has(key)) return null
+      seen.add(key)
+      here = was
+    }
   }
-  return new Set(
-    sayings
-      .filter((r) => r.body.until !== undefined && live(r, 0))
-      .map((r) => placeOf(r.body))
-  )
+  const out = new Map<string, Minute>()
+  for (const r of sayings) {
+    if (r.body.until === undefined) continue
+    const root = rootOf(r)
+    if (root !== null) out.set(placeOf(r.body), root)
+  }
+  return out
 }
 
+/** Whether `a` was recorded after `b`; the later id breaks a tie, as home orders them. */
 const newer = (a: ClockRecord, b: ClockRecord): boolean =>
   a.recordedAt !== b.recordedAt ? a.recordedAt > b.recordedAt : a.id > b.id
 
@@ -251,8 +263,10 @@ export function fold(
   const replaced = replacedOf(sayings)
   const said = sayings.filter((r) => !replaced.has(placeOf(r.body)))
   const startedLive = startedLiveOf(sayings)
-  const marked = (c: CheckIn): CheckIn =>
-    startedLive.has(placeOf(c)) ? { ...c, startedLive: true } : c
+  const marked = (c: CheckIn): CheckIn => {
+    const root = startedLive.get(placeOf(c))
+    return root === undefined ? c : { ...c, startedLive: root }
+  }
   const shifts = newestBy(records.filter(ofKind("shift")), (r) => r.day)
   const events = newestBy(records.filter(ofKind("event")), (r) => r.body.id)
   const skips = newestBy(
