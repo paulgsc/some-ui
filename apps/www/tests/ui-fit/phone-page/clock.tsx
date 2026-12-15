@@ -14,6 +14,10 @@
  * And an overrun with a cost (`clock-costly`): cleaning an hour, its usual
  * half an hour, twenty minutes before the day's first planned practice, so
  * the pill says which practice it pushes back.
+ *
+ * And practice that fits a stop (`clock-offer`, #3933): a break at work said
+ * at noon, three earlier breaks of 45 minutes so Clock expects its end, the
+ * car sensed (a stop said is what says it has stopped), ten minutes in.
  */
 import type { ComponentProps, JSX } from "react"
 
@@ -102,6 +106,7 @@ const Say = (): JSX.Element => (
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
+    onPractice={noop}
   />
 )
 
@@ -116,6 +121,7 @@ const Now = (): JSX.Element => (
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
+    onPractice={noop}
   />
 )
 
@@ -150,6 +156,7 @@ const Routine = (): JSX.Element => (
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
+    onPractice={noop}
   />
 )
 
@@ -164,6 +171,7 @@ const Deck = (): JSX.Element => (
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
+    onPractice={noop}
   />
 )
 
@@ -210,6 +218,7 @@ const Costly = (): JSX.Element => (
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
+    onPractice={noop}
   />
 )
 
@@ -230,6 +239,51 @@ const Guess = (): JSX.Element => (
     onDeckShown={noop}
     onTimesheet={noop}
     onLearned={noop}
+    onPractice={noop}
+  />
+)
+
+/** Noon on the Thursday. */
+const NOON = at(12)
+
+/** Three earlier breaks, noon to 12:45, the day's plan, and a break since noon. */
+const BREAK = fold(
+  [
+    { from: NOON - 3 * DAY, until: NOON - 3 * DAY + 45 },
+    { from: NOON - 2 * DAY, until: NOON - 2 * DAY + 45 },
+    { from: NOON - DAY, until: NOON - DAY + 45 },
+    { from: NOON },
+  ].reduce<Array<ClockRecord>>(
+    (out, w, i) => [
+      ...out,
+      modeRecord("work/break", w, out, {
+        id: `fit-break-${String(i)}`,
+        at: "2026-12-11T12:00:00.000Z",
+        now: w.until ?? w.from,
+      }),
+    ],
+    [
+      planRecord(PLAN, CLOCK_POLICY, {
+        id: "fit-plan",
+        at: "2026-12-11T06:00:00.000Z",
+        now: at(6),
+      }),
+    ]
+  )
+)
+
+/** A break at work, the car sensed: the practice that fits it, with Open and Not now. */
+const Offer = (): JSX.Element => (
+  <Here
+    now={NOON + 10}
+    known={BREAK}
+    policy={CLOCK_POLICY}
+    placeNow="car"
+    deckIsDue={false}
+    onDeckShown={noop}
+    onTimesheet={noop}
+    onLearned={noop}
+    onPractice={noop}
   />
 )
 
@@ -240,6 +294,7 @@ export const CLOCK_FIXTURES = {
   "clock-routine": Routine,
   "clock-costly": Costly,
   "clock-guess": Guess,
+  "clock-offer": Offer,
 }
 
 export type ClockId = keyof typeof CLOCK_FIXTURES

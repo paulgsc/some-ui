@@ -82,6 +82,15 @@ export type ClockPolicy = {
   readonly sources: { readonly [P in PracticeId]: ReadonlyArray<Source> }
   /** A sitting this long or longer, finishing or exercising nothing, counts as stayed. */
   readonly stayedMinutes: number
+  /**
+   * Practice that fits now (#3933, RD3a; C2351): the least time left in a
+   * window for each practice to be offered, and the stops said with an
+   * expected end that can hold one.
+   */
+  readonly offer: {
+    readonly minutes: { readonly [P in PracticeId]: number }
+    readonly stops: ReadonlyArray<Task>
+  }
   /** A sitting put away and come back to within this many minutes is one sitting. */
   readonly rejoinMinutes: number
   /**
@@ -179,7 +188,8 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 9: a context can be its own case (`cases`, `split`).
   // 10: a step often left undone can be pointed out (`reminders`, `remind`).
   // 11: Today leaves a stretch unconfirmed only past an estimate's grace (`reviewGraceMinutes`).
-  version: 11,
+  // 12: Now offers practice that fits the time left (`offer`).
+  version: 12,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -229,6 +239,15 @@ export const CLOCK_POLICY: ClockPolicy = {
   // that long was practice the owner stayed with, even one that never got
   // to an exercise; a shorter one that exercised nothing was a look in.
   stayedMinutes: 10,
+  // Five minutes for TOPIK, as the redesign's parked lunch offered (a short
+  // reading or a few words); ten for a Rust Rounds card, a stayed sitting;
+  // a quarter of an hour to speak an interview answer through. A meal or a
+  // break at work is a stop said with an end Clock expects; the drive, work
+  // and sleep never are. The owner's to move.
+  offer: {
+    minutes: { topik: 5, "rust-rounds": 10, interview: 15 },
+    stops: ["home/eat", "work/break"],
+  },
   // As long as stayed: a pause shorter than a sitting that counts is part of it.
   rejoinMinutes: 10,
   // Four weeks, as a bias is read (`tune.weeks` and more): long enough to

@@ -36,6 +36,7 @@ import {
   KIND_OF,
   parentOf,
   placeOf,
+  practiceOf,
   ringOf,
   routineOf,
   taskOfPractice,
@@ -59,7 +60,7 @@ import {
 } from "@/lib/clock/reporting"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { elsewhere } from "@/lib/clock/sensors"
-import type { CheckIn, Minute } from "@/lib/clock/types"
+import type { CheckIn, Minute, PracticeId } from "@/lib/clock/types"
 
 /** Where a layer of a proposal came from. */
 export type LayerSource = "sensed" | "guessed" | "changed"
@@ -297,6 +298,43 @@ function lastOpen(world: World): CheckIn | null {
   return last
 }
 
+/**
+ * The first task down the tree from `mode` that is not a practice done
+ * today, each ring in its order; null when every one under it is (CNG1).
+ */
+function firstUndoneUnder(
+  mode: Mode,
+  done: ReadonlySet<PracticeId>
+): Task | null {
+  if (isTask(mode)) {
+    const practice = practiceOf(mode)
+    return practice !== null && done.has(practice) ? null : mode
+  }
+  for (const child of ringOf(mode)) {
+    const task = firstUndoneUnder(child, done)
+    if (task !== null) return task
+  }
+  return null
+}
+
+/**
+ * What usually follows `task`: the next on its ring, at its first task not
+ * a practice done today, which is never put forward again (CNG1). A ring
+ * whose every other node is passed over gives way to the ring above it, so
+ * what follows is never a practice done today, and never `task` itself.
+ */
+function afterOf(task: Task, done: ReadonlySet<PracticeId>): Task {
+  for (let node: Mode | null = task; node !== null; node = parentOf(node)) {
+    const ring = ringOf(parentOf(node))
+    for (let by = 1; by < ring.length; by++) {
+      const next = firstUndoneUnder(around(ring, node, by), done)
+      if (next !== null) return next
+    }
+  }
+  // Every other place is all practice done today: nothing the tree holds.
+  return firstTaskUnder(task)
+}
+
 /** The fact under way now as a task, when it is one: what a doubted report gave way to. */
 function factTask(world: World, factAt: (m: Minute) => Observed): Task | null {
   const o = factAt(world.now)
@@ -342,9 +380,7 @@ export function proposalOf(
               }
             : reported?.task != null
               ? {
-                  task: firstTaskUnder(
-                    around(ringOf(parentOf(reported.task)), reported.task, 1)
-                  ),
+                  task: afterOf(reported.task, face.done),
                   basis: { k: "after", task: reported.task },
                 }
               : null
