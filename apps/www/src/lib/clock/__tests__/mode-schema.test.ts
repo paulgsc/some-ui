@@ -119,6 +119,21 @@ describe("MS1: an edit from the basket that keeps the rules is taken (#3965)", (
   ])("%s", (_, next) => {
     expect(refusalsOf(SEED, next)).toEqual([])
   })
+
+  it("takes an edit of a mode a newer seed added, though its id has no mark", () => {
+    // The tree the owner edits is the one they see: today's seed may hold a
+    // mode this test's seed lacks, kept without the owner's mark.
+    const newer = add(SEED, "out", {
+      id: "gym",
+      name: "The gym",
+      glyph: "tools",
+      hue: "orange",
+      kind: "other",
+    })
+    const renamed = at(newer, "out/gym", (n) => ({ ...n, name: "Gym" }))
+    expect(refusalsOf(newer, renamed)).toEqual([])
+    expect(kinds(refusalsOf(SEED, newer))).toEqual(["shape"])
+  })
 })
 
 describe("MS2: an edit that breaks a rule is refused, saying which", () => {

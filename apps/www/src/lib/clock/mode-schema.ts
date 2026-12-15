@@ -7,8 +7,6 @@
  * - every name says something (`no-name`) and fits (`long-name`);
  * - on a ring, neighbours differ in hue, wrapping (`same-hue`), and a ring
  *   holds at most `RING_MAX` (`full`), hidden ones not counted;
- * - a routine's steps are tasks (`routine`), as its checklist, its targets
- *   and its reminders read them;
  * - each mode the owner adds has an id with their mark (`OWNERS_MARK`), one
  *   no seed id has (`shape`), so a mode of theirs never shares a path with
  *   one a later seed adds, on any phone or Clock (C2400).
@@ -19,6 +17,8 @@
  * gets), whatever the code that reads it:
  *
  * - its shape is one home keeps (`shape`, `isModesBody`);
+ * - a routine's steps are tasks (`routine`), as its checklist, its targets
+ *   and its reminders read them;
  * - a task is practice exactly where a practice's task is (`practice`,
  *   `taskOfPractice`);
  * - every mode on the dial has a task on the dial under it (`empty`), so
@@ -81,6 +81,7 @@ const KEPT_ON_READ: ReadonlySet<Refusal["k"]> = new Set(["kept", "kind", "was"])
 /** What the tree a reader gets must hold, read again whatever the code. */
 const SAFE_ON_READ: ReadonlySet<Refusal["k"]> = new Set([
   "shape",
+  "routine",
   "practice",
   "empty",
   "anchor",
@@ -195,9 +196,6 @@ function nodesOf(body: TreeBody): ReadonlyMap<string, TreeNode> {
   return out
 }
 
-/** The seed's paths: a version may add these without the owner's mark (`withSeed`). */
-const SEED_PATHS: ReadonlySet<string> = new Set(nodesOf(SEED).keys())
-
 /** Every ring of `body`: under whose path (null for the places), and what is on it. */
 function ringsOf(body: TreeBody): ReadonlyArray<{
   readonly under: string | null
@@ -302,9 +300,7 @@ export function refusalsOf(
   // when no rule above says why.
   const unmarked = [...after.keys()].some(
     (path) =>
-      !before.has(path) &&
-      !SEED_PATHS.has(path) &&
-      !(path.split("/").at(-1) ?? "").includes(OWNERS_MARK)
+      !before.has(path) && !(path.split("/").at(-1) ?? "").includes(OWNERS_MARK)
   )
   if ((unmarked || !isModesBody(next)) && !out.some((r) => r.k === "long-name"))
     out.push({ k: "shape" })
@@ -326,8 +322,10 @@ export const readable = (view: TreeBody): boolean =>
   refusalsOf(view, view).every((r) => !SAFE_ON_READ.has(r.k))
 
 /**
- * The record that keeps `next` as the version after `prev`, on the day it is
- * saved, under the stamp's id; or why it can't be (nothing kept). A record
+ * The record that keeps `next` as the version after `prev`, the tree the
+ * owner sees (`policy.modes.body`: the held version through today's seed,
+ * so every seed path is in it, and only a mode the owner adds is new), on
+ * the day it is saved, under the stamp's id; or why it can't be (nothing kept). A record
  * it makes is one `isClockRecord` reads and home keeps.
  */
 export function versionRecord(
