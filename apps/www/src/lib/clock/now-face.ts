@@ -44,7 +44,13 @@ import {
 } from "@/lib/clock/observed"
 import { sessionsOn } from "@/lib/clock/reckon"
 import type { SensedPlace } from "@/lib/clock/sensors"
-import type { Cell, CheckIn, Minute, StepMark } from "@/lib/clock/types"
+import type {
+  Cell,
+  CheckIn,
+  Minute,
+  PracticeId,
+  StepMark,
+} from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
 import { targetOf, usualOf } from "@/lib/clock/usual"
 import type { Source } from "@/lib/clock/words"
@@ -126,6 +132,8 @@ export type NowFace = {
    * or change, never ended for them (#3900).
    */
   readonly doubt: Doubt | null
+  /** The practices done today, by Clock's count (`sessionsOn`): never put forward again (CNG1). */
+  readonly done: ReadonlySet<PracticeId>
 }
 
 /** A saying run into a fact of another kind: since when, and which fact. */
@@ -415,15 +423,24 @@ const sameAs = (live: Live, b: Block): boolean =>
     ? live.task === b.task
     : live.label === b.label
 
-/** The first block of the plan ahead that is something other than what is under way. */
+/**
+ * The first block of the plan ahead that is something other than what is
+ * under way. A planned practice already done today is passed over, as the
+ * guess passes it over (`guessOf`): it is not asked about again (CNG1).
+ */
 function nextOf(
   blocks: ReadonlyArray<Block>,
   live: Live | null,
-  now: Minute
+  now: Minute,
+  done: ReadonlySet<PracticeId>
 ): Next | null {
   for (const b of blocks) {
     if (b.past || b.until <= now) continue
     if (live !== null && sameAs(live, b)) continue
+    if (b.source === "planned" && b.task !== null) {
+      const practice = practiceOf(b.task)
+      if (practice !== null && done.has(practice)) continue
+    }
     switch (b.source) {
       case "guess":
       case "planned": {
@@ -496,7 +513,11 @@ const sameCell = (a: Cell, b: Cell): boolean =>
  * of the plan starts. A skipped hour, a cell with no task, and free time are
  * no guess.
  */
-function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
+function guessOf(
+  view: DayView,
+  factAt: (m: Minute) => Observed,
+  done: ReadonlySet<PracticeId>
+): Guess | null {
   const { world } = view
   const cells = view.shown ?? []
   const start = view.day * DAY
@@ -514,13 +535,7 @@ function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
     )
   if (skipped(world.now)) return null
   // A practice done today is not asked about again.
-  if (
-    cell.k === "planned" &&
-    sessionsOn(view.day, world, factAt).some(
-      (x) => x.practice === cell.practice
-    )
-  )
-    return null
+  if (cell.k === "planned" && done.has(cell.practice)) return null
   // Back to where its run starts, stopping at what was said, recorded or
   // skipped: the guess is only for the time nothing answers.
   let first = i
@@ -538,8 +553,14 @@ function guessOf(view: DayView, factAt: (m: Minute) => Observed): Guess | null {
     ...world.happened.recorded.map((r) => r.from + r.minutes),
   ].filter((m) => m <= world.now)
   const from = Math.max(start + first * STEP, ...ended)
+  // Forward as back: a skipped hour ends the run (CNG1).
   let last = i + 1
-  while (last < cells.length && sameCell(cells[last] ?? null, cell)) last++
+  while (
+    last < cells.length &&
+    sameCell(cells[last] ?? null, cell) &&
+    !skipped(start + last * STEP)
+  )
+    last++
   return {
     task,
     label:
@@ -572,18 +593,23 @@ export function nowFace(view: DayView, placeNow: SensedPlace | null): NowFace {
   const factAt = liveFacts(world)
   const live = costed(liveOf(world, factAt), view)
   const routine = live === null ? null : runOf(live, world, factAt)
-  const guess = live === null ? guessOf(view, factAt) : null
+  // Practice done today, by Clock's count: never guessed for now or next (CNG1).
+  const done: ReadonlySet<PracticeId> = new Set(
+    sessionsOn(view.day, world, factAt).map((x) => x.practice)
+  )
+  const guess = live === null ? guessOf(view, factAt, done) : null
   const doubt = doubtOf(world, factAt)
   // With a guess for now, what comes next is what comes after its run.
   const blocks = blocksOf(view)
   const next =
     (routine === null ? null : nextInRun(routine)) ??
     (guess === null
-      ? nextOf(blocks, live, world.now)
+      ? nextOf(blocks, live, world.now, done)
       : nextOf(
           blocks.filter((b) => b.from >= guess.until),
           null,
-          world.now
+          world.now,
+          done
         ))
   const place = live?.task != null ? placeOf(live.task) : placeNow
   return {
@@ -594,5 +620,6 @@ export function nowFace(view: DayView, placeNow: SensedPlace | null): NowFace {
     routine,
     guess,
     doubt,
+    done,
   }
 }
