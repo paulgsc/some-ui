@@ -121,8 +121,8 @@ export type CheckIn = {
   readonly line?: SaidAt
   /**
    * Set by the fold, never kept: on an ended correction of something said as
-   * it happened, the start and order of the saying it replaces as last said
-   * going (back along its chain). It still began live, so it ends exactly the
+   * it happened, the start and order of its entry's newest version saved
+   * before it that was still going, on any branch of its line. It still began live, so it ends exactly the
    * reports that start was ending (each said going before it): at its own
    * start when that comes after the report's, else where that start was. A
    * correction never revives what a live start ended (CLE1).

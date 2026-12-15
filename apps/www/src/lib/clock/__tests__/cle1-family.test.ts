@@ -257,4 +257,45 @@ describe("CLE1 along a chain of corrections", () => {
     expect(rests[0]?.until).toBeUndefined()
     expect(runner(observed(now - 1, w(second)))?.kind).toBe("rest")
   })
+
+  it("a stale editor's ended save keeps the end a newer going edit gave", () => {
+    const other = live("other", at(SAT, 18), [], at(SAT, 18))
+    const rest = live("rest", at(SAT, 19), [other], at(SAT, 19))
+    const w = (records: ReadonlyArray<ClockRecord>, now: Minute): World =>
+      world(now, fold(records).happened)
+    const opened =
+      w([other, rest], at(SAT, 19, 10)).happened.checkIns.find(
+        (c) => c.kind === "rest"
+      ) ?? null
+    const save = (
+      records: ReadonlyArray<ClockRecord>,
+      now: Minute,
+      a: Answer
+    ): ReadonlyArray<ClockRecord> => {
+      const outcome = outcomeOf(a, null, w(records, now), null, opened)
+      return [
+        ...records,
+        ...recordsOf(outcome, a, records, { ...stamp(), now }),
+      ]
+    }
+    const k1 = save([other, rest], at(SAT, 19, 10), {
+      since: at(SAT, 18, 30),
+      until: at(SAT, 19, 10),
+      kind: "rest",
+      note: "",
+      via: "tap",
+      going: true,
+    })
+    expect(runner(observed(at(SAT, 18, 45), w(k1, at(SAT, 20))))?.kind).toBe(
+      "rest"
+    )
+    const k2 = save(k1, at(SAT, 20), {
+      since: at(SAT, 17, 30),
+      until: at(SAT, 17, 45),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    })
+    expect(runner(observed(at(SAT, 18, 45), w(k2, at(SAT, 20))))).toBeNull()
+  })
 })
