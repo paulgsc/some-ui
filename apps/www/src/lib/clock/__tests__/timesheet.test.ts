@@ -526,7 +526,68 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
     const change = boundaryAt(since)
     if (change === undefined) throw new Error("a boundary")
     expect(CLOCK_WORDS.correct.change(change, String)).toBe(
-      `${CLOCK_WORDS.dial.mode("car")} now runs to ${String(since)}, past its usual length, so ${String(expected)}–${String(since)} shows as not said. No new entry.`
+      `${CLOCK_WORDS.dial.mode("car")} now runs to ${String(since)}, where this starts, but Today shows it only to ${String(expected)}, its expected end. No new entry.`
     )
+  })
+
+  it("previews the report un-cut when the start moves back inside the grace", () => {
+    // Work said at 9:35: Today already cuts Driving at 8:30.
+    const late = said({
+      kind: "work",
+      mode: "work/working",
+      from: at(SAT, 9, 35),
+    })
+    const w2 = world(NOW_SAT, { checkIns: [driving, late] })
+    expect(reviewEvidence(w2).at(at(SAT, 9))?.src).toBe("none")
+    const since = at(SAT, 8, 40)
+    const changes = changesOf(
+      outcomeOf(
+        {
+          since,
+          until: NOW_SAT,
+          kind: "work",
+          note: "",
+          via: "tap",
+          going: true,
+        },
+        null,
+        w2,
+        null,
+        late
+      ),
+      w2,
+      late
+    )
+    expect(changes).toEqual([
+      { k: "boundary", was: driving, at: since, cut: null },
+    ])
+  })
+
+  it("names no 'not said' where a fact follows the cut (a weekday's shift)", () => {
+    const k = said({ kind: "work", mode: "work/working", from: at(MON, 8, 35) })
+    const wd = world(at(MON, 12), {
+      checkIns: [said({ kind: "drive", mode: "car", from: at(MON, 8) }), k],
+    })
+    const changes = changesOf(
+      outcomeOf(
+        {
+          since: at(MON, 9, 40),
+          until: at(MON, 12),
+          kind: "work",
+          note: "",
+          via: "tap",
+          going: true,
+        },
+        null,
+        wd,
+        null,
+        k
+      ),
+      wd,
+      k
+    )
+    expect(changes.some((c) => c.k === "boundary")).toBe(true)
+    const lines = changes.map((c) => CLOCK_WORDS.correct.change(c, String))
+    expect(lines.some((l) => l.includes("not said"))).toBe(false)
   })
 })

@@ -13,7 +13,7 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
-import { checkInEnd, endOf, spanEnd } from "@/lib/clock/observed"
+import { checkInEnd, endOf, observed, spanEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
 import { around, droppedAt, edgesIn, gaps } from "@/lib/clock/reckon"
@@ -345,8 +345,9 @@ export type Change =
       readonly at: Minute
       /**
        * Where Today stops showing that report once saved, when it runs past
-       * its expected end and grace before `at` (C2262): from there to `at`
-       * reads as not said. Null when it shows all the way.
+       * its expected end and grace before `at` (C2262); what Today shows
+       * from there to `at` is whatever else it holds. Null when it shows
+       * all the way.
        */
       readonly cut: Minute | null
     }
@@ -379,7 +380,9 @@ function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
  */
 function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
   if (editing.until !== undefined && editing.until <= editing.from) return null
-  const o = reviewEvidence(world).at(editing.from - 1)
+  // The record itself, not Today's cut of it: a report Today already cuts
+  // short still runs up to this start, and moving the start can un-cut it.
+  const o = observed(editing.from - 1, world)
   if (o?.src !== "said" || sameLine(o.checkIn, editing)) return null
   const prev = o.checkIn
   // Linked only where `editing` is what ends it: its live start, not an
