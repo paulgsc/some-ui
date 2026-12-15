@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="A private interaction prototype for Clock, with a sample day."
+    />
+    <title>Clock / A day in view</title>
+    <link rel="stylesheet" href="./clock.css" />
+    <script type="module" src="./clock.js"></script>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="brief">
+        <div class="eyebrow">
+          <span class="dot"></span> CLOCK / INTERACTION STUDY
+        </div>
+        <h1>A day<br />in view<span>.</span></h1>
+        <p>
+          Know what you’re doing. Record what changed. Look back without
+          guessing what Clock knows.
+        </p>
+        <div class="walk">
+          <div class="eyebrow">TRY THIS</div>
+          <ol>
+            <li>
+              <span>01</span>Open <b>Today</b>. Find the drive and the separate
+              Bluetooth record.
+            </li>
+            <li>
+              <span>02</span>Edit <b>Korean study</b>. Move the start to
+              <b>7:30 PM</b> and check the count.
+            </li>
+            <li>
+              <span>03</span>Try <b>7:20 PM</b>. Read the overlap, then cancel.
+            </li>
+          </ol>
+        </div>
+        <div class="foot">
+          Design prototype · Fictional data<br />Nothing is sent to Clock or
+          Home.
+        </div>
+      </aside>
+      <main class="phone" aria-label="Clock prototype">
+        <header class="top">
+          <div class="brand">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="16" r="12" />
+              <path d="M16 9v7l5 3" /></svg
+            ><span>Clock</span>
+          </div>
+          <button class="reset" id="reset" type="button">Reset demo</button>
+        </header>
+        <div class="date"><span>SAMPLE DAY</span><span>SUN · DEC 13</span></div>
+        <nav class="tabs" aria-label="Clock screens">
+          <button id="go-now" type="button">Now</button
+          ><button id="go-today" type="button">Today</button>
+        </nav>
+        <div
+          class="receipt"
+          role="status"
+          aria-live="polite"
+          hidden
+          id="receipt"
+        ></div>
+        <section id="view" aria-label="Clock screen"></section>
+        <footer class="app-foot">
+          <span class="dot"></span> LOCAL PROTOTYPE <span>NO LIVE DATA</span>
+        </footer>
+      </main>
+    </div>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <form id="form">
+        <div class="sheet-top">
+          <div class="eyebrow" id="editor-kicker">DAY RECORD</div>
+          <button
+            type="button"
+            id="dismiss"
+            class="close"
+            aria-label="Close without saving"
+          >
+            ×
+          </button>
+        </div>
+        <h2 id="editor-title">Log activity</h2>
+        <p id="editor-intro"></p>
+        <details id="dial-shortcut" hidden>
+          <summary>Use quick dial</summary>
+          <div class="quickdial" aria-label="Recent activity shortcuts">
+            <button type="button" data-kind="Korean study">Study</button
+            ><button type="button" data-kind="Break">Break</button
+            ><button type="button" data-kind="Driving">Drive</button
+            ><button type="button" data-kind="Eating">Eat</button>
+          </div>
+        </details>
+        <label for="kind">Activity</label
+        ><select id="kind" required>
+          <option value="">Choose an activity</option>
+          <option>Korean study</option>
+          <option>Driving</option>
+          <option>Eating</option>
+          <option>Break</option>
+          <option>Interview practice</option>
+          <option>Something else</option>
+        </select>
+        <div id="place-hint" class="place-hint"></div>
+        <div class="time-fields">
+          <div>
+            <label for="start">Started</label
+            ><input id="start" type="time" step="60" required />
+          </div>
+          <div>
+            <label for="end">Ended</label
+            ><input id="end" type="time" step="60" /><span class="tiny"
+              >Leave blank if ongoing.</span
+            >
+          </div>
+        </div>
+        <div class="quicktime" aria-label="Quick start times">
+          <button type="button" data-time="19:35">Now</button
+          ><button type="button" data-time="19:30">5 min ago</button
+          ><button type="button" data-time="19:20">15 min ago</button>
+        </div>
+        <div class="preview" id="preview" aria-live="polite"></div>
+        <div class="sheet-actions">
+          <button type="button" id="cancel" class="secondary">Cancel</button
+          ><button class="primary" id="commit" type="submit">
+            Save activity
+          </button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
