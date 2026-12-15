@@ -159,6 +159,13 @@ describe("framedBeats: each framing carries its own words (HFR1, HN1's split)", 
     expect(beats.flatMap((b) => b.hears ?? [])).toEqual(hears)
   })
 
+  it("a first step whose window holds no word takes the first word after it", () => {
+    const late = words.slice(-4)
+    const beats = framedBeats(f["tin-owlet"], { speaking: true, words: late })
+    expect(beats[0]?.words).toEqual(late.slice(0, 1))
+    expect(beats[1]?.words).toEqual(late)
+  })
+
   it("a step whose window holds no word keeps the last word before it", () => {
     const early = words.slice(0, 4)
     const beats = framedBeats(f["tin-owlet"], { speaking: true, words: early })

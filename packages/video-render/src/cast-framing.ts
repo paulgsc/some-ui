@@ -25,7 +25,8 @@
  * It is pure: the same scenes give the same framing. Its promise is HFR1:
  * every scene's framing is a function of its kind, an essay of talk and
  * shown scenes uses every shot in `SHOTS`, and a beat laid over its
- * framings keeps each word once (`__tests__/cast-framing.test.ts`). That
+ * framings puts each word in one window, a window with none of its own
+ * borrowing its nearest (`__tests__/cast-framing.test.ts`). That
  * a recorder lays its cast through these two is review's.
  */
 
@@ -157,9 +158,10 @@ export function castFraming(
 type Span = { readonly startMs: number; readonly endMs: number }
 
 /**
- * Each span in `spans` that starts in [from, to); when none does and some
- * started before, the last of those, so a speaking or covered step is never
- * left without a word.
+ * Each span in `spans` that starts in [from, to); when none does, the
+ * nearest one: the last that started before, else the first after. So a
+ * step is never left without a word while the scene has any, which a
+ * covered beat needs (`@some-ui/burn-ins`).
  */
 function windowed<W extends Span>(
   spans: ReadonlyArray<W>,
@@ -167,16 +169,17 @@ function windowed<W extends Span>(
   to: number
 ): ReadonlyArray<W> {
   const own = spans.filter((w) => w.startMs >= from && w.startMs < to)
-  if (own.length > 0 || from === 0) return own
-  const before = spans.filter((w) => w.startMs < from).at(-1)
-  return before === undefined ? [] : [before]
+  if (own.length > 0) return own
+  const near = spans.filter((w) => w.startMs < from).at(-1) ?? spans[0]
+  return near === undefined ? [] : [near]
 }
 
 /**
  * One character's beat over its framings in a scene: a beat per framing,
- * each with the words it says and hears in that framing's window, so a
- * word rides on one beat only (HN1). The first window takes every word that
- * starts before the second; the last runs to the scene's end.
+ * each with the words it says and hears in that framing's window (HN1's
+ * split). The first window takes every word that starts before the second;
+ * the last runs to the scene's end. A window holding no word of its own
+ * repeats its nearest, the one place a word rides two beats.
  */
 export function framedBeats<
   B extends {
