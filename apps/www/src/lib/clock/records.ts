@@ -13,7 +13,7 @@ import {
 import type { Appended } from "@/lib/bounded-list"
 import { appendList } from "@/lib/bounded-list"
 import type { ClockRecord } from "@/lib/clock/record"
-import { isClockRecord } from "@/lib/clock/record"
+import { HOME_RECORD_BYTES, isClockRecord } from "@/lib/clock/record"
 
 /** Where this phone keeps them: the page's storage, one JSON list. */
 export const CLOCK_RECORDS_KEY = "some-ui:clock-records"
@@ -30,9 +30,6 @@ export const CLOCK_RECORDS_MAX = 10_000
  * the start of a note (`plan.ts`), so a day's plan stays under home's cap.
  */
 export const CLOCK_NOTE_MAX = 1_000
-
-/** Home's cap on one record, in UTF-8 bytes (paulgsc/server `clock_record`). */
-const HOME_RECORD_BYTES = 64 * 1024
 
 /** `text` with each lone surrogate (a character cut in half) made U+FFFD, as home can store it. */
 const wellFormed = (text: string): string =>

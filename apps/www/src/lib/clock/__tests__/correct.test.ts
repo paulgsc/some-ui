@@ -51,6 +51,7 @@ function on(happened: Partial<Happened> = {}): {
     tunes: fold([]).tunes,
     answers: [],
     modes: SEED_TREE,
+    unread: [],
   }
   return { world: w, known, view: dayView(MON, known, NOW, CLOCK_POLICY) }
 }

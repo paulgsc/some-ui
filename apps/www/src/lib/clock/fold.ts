@@ -16,12 +16,9 @@ import { assertNever } from "@some-ui/core-utils"
 import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
 import type { TreeBody } from "@/lib/clock/mode-basket"
-import {
-  keepsAfter,
-  readable,
-  treeBodyOf,
-  withSeed,
-} from "@/lib/clock/mode-schema"
+import type { Refusal } from "@/lib/clock/mode-schema"
+import { pathsOf, treeBodyOf, unreadBy } from "@/lib/clock/mode-schema"
+import { SEED, seedStepped } from "@/lib/clock/mode-seed"
 import type { ModeTree } from "@/lib/clock/modes"
 import { practiceOf, SEED_TREE, treeOf } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
@@ -110,6 +107,19 @@ export type Known = {
   readonly answers: ReadonlyArray<PlanAnswer>
   /** The owner's tree of modes: the newest version they saved that the schema takes, or the seed (#3965). */
   readonly modes: ModeTree
+  /**
+   * Each version of the tree saved and not read, in the order saved, with
+   * why: kept, never dropped, and nothing is saved over it while one is
+   * (the editor in Clock's settings).
+   */
+  readonly unread: ReadonlyArray<Unread>
+}
+
+/** A version of the owner's tree kept and not read, and why. */
+type Unread = {
+  readonly id: string
+  readonly recordedAt: string
+  readonly refusals: ReadonlyArray<Refusal>
 }
 
 /**
@@ -280,16 +290,21 @@ function sensedOf(
 
 /**
  * The owner's tree (#3965, C2398, C2400): each version they saved, in the
- * order saved, held when it keeps the record of the one held before, both as
- * saved (`keepsAfter`: the record's rules, not an edit's), and the tree a
- * reader gets from it is safe (`readable`). That tree is the held version as
- * this Clock's seed needs it (`withSeed`: what the seed grew since added,
- * what code names on the dial). One saved by a phone whose basket has more,
- * or one that breaks the record's rules, is kept and left unread; the seed
- * holds while none is taken.
+ * order saved, read as saved with the seed's steps taken (`seedStepped`),
+ * and held when the rules that keep the record and every reader safe take
+ * it after the one held before (the seed, for the first) and every path a
+ * version before it held (`unreadBy`). One that breaks them, or one saved
+ * by a phone whose basket has more, is kept and listed unread, with why;
+ * the seed holds while none is taken.
  */
-function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
-  let held: TreeBody | null = null
+function modesOf(records: ReadonlyArray<ClockRecord>): {
+  readonly modes: ModeTree
+  readonly unread: ReadonlyArray<Unread>
+} {
+  let held: TreeBody = SEED
+  let read = false
+  const ever = new Map<string, string>()
+  const unread: Array<Unread> = []
   for (const r of records
     .filter(ofKind("modes"))
     .sort(
@@ -297,20 +312,17 @@ function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
         Date.parse(a.recordedAt) - Date.parse(b.recordedAt) ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     )) {
-    const next = treeBodyOf(r.body)
-    // Each saved version against the one saved before it, as both were
-    // saved: what today's seed adds to either (`withSeed`) binds neither, as
-    // no saved version could have known it (Codex on #3968). The first has
-    // none before it: today's seed is no measure of a version saved under an
-    // older one, whose ids it may have taken up since.
-    if (
-      next !== null &&
-      (held === null || keepsAfter(held, next)) &&
-      readable(withSeed(next))
-    )
+    const body = treeBodyOf(r.body)
+    const next = body === null ? null : seedStepped(body)
+    const refusals: ReadonlyArray<Refusal> =
+      next === null ? [{ k: "basket" }] : unreadBy(held, next, ever)
+    if (next !== null && refusals.length === 0) {
       held = next
+      read = true
+    } else unread.push({ id: r.id, recordedAt: r.recordedAt, refusals })
+    for (const [path, name] of pathsOf(r.body)) ever.set(path, name)
   }
-  return held === null ? SEED_TREE : treeOf(withSeed(held))
+  return { modes: read ? treeOf(held) : SEED_TREE, unread }
 }
 
 /**
@@ -326,7 +338,7 @@ export function fold(
   heardSignals: ReadonlyArray<ClockRecord> = []
 ): Known {
   // The tree the records are read by.
-  const modes = modesOf(records)
+  const { modes, unread } = modesOf(records)
   const own = new Set(records.map((r) => r.id))
   const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
   const alarms = alarmReadings(signals)
@@ -447,6 +459,7 @@ export function fold(
       ),
     },
     modes,
+    unread,
     answers: records
       .filter(ofKind("answer"))
       .flatMap((r) => {

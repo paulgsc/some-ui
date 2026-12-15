@@ -3,7 +3,15 @@
  * modes and tasks, each with its name, glyph, hue and a task's kind, as one
  * version of a tree (`SEED`). Its paths are the literal union `Mode`,
  * `Task` and `Place` derive (`./modes`), so code names only these.
+ *
+ * A version the owner saved is kept as they saved it, never measured against
+ * a later seed (C2400). So the seed is pinned (`__tests__/seed.fixture.json`),
+ * and a change to it is a step (`SeedStep`) that takes every saved version
+ * along, applied as each is read (`seedStepped`): `SEED` is the pinned seed
+ * with every step taken, and the fixture never moves.
  */
+import { assertNever } from "@some-ui/core-utils"
+
 import type { TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import type { Task } from "@/lib/clock/modes"
 import type { Kind } from "@/lib/clock/types"
@@ -245,3 +253,23 @@ const SEED_WAS = {
 
 /** The seed as one version of the tree. */
 export const SEED: TreeBody = { v: 1, places: SEED_PLACES, was: SEED_WAS }
+
+/**
+ * A change to the seed, as every version saved before it takes it: the
+ * closed family a seed change may be, decided in code, each a case the
+ * compiler holds every reader of. None yet: the first change to the seed
+ * after #3965 adds its case here (adding a node at a ring position and hue
+ * it names, adding an anchor, or turning a task into a mode with its `was`),
+ * with its step in `SEED_STEPS`.
+ */
+export type SeedStep = never
+
+/** Every step taken since the seed was pinned, oldest first. */
+const SEED_STEPS: ReadonlyArray<SeedStep> = []
+
+/** `body` with one step taken. */
+const taken = (_body: TreeBody, step: SeedStep): TreeBody => assertNever(step)
+
+/** A saved version with every seed step taken, as a reader gets it. */
+export const seedStepped = (body: TreeBody): TreeBody =>
+  SEED_STEPS.reduce(taken, body)

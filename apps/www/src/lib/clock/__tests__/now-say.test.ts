@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import type { DayView, Stamp } from "@/lib/clock/day"
 import { modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
-import { withSeed } from "@/lib/clock/mode-schema"
 import { SEED } from "@/lib/clock/mode-seed"
 import { SEED_TREE, treeOf } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
@@ -199,21 +198,19 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
     const { w, face, reported } = now(at(WED, 11, 0), {
       checkIns: [dial("out/errand", at(WED, 9, 0))],
     })
-    const hidden = treeOf(
-      withSeed({
-        ...SEED,
-        places: SEED.places.map((p) =>
-          p.id === "out"
-            ? {
-                ...p,
-                cycle: (p.cycle ?? []).map((n) =>
-                  n.id === "errand" ? { ...n, hidden: true as const } : n
-                ),
-              }
-            : p
-        ),
-      })
-    )
+    const hidden = treeOf({
+      ...SEED,
+      places: SEED.places.map((p) =>
+        p.id === "out"
+          ? {
+              ...p,
+              cycle: (p.cycle ?? []).map((n) =>
+                n.id === "errand" ? { ...n, hidden: true as const } : n
+              ),
+            }
+          : p
+      ),
+    })
     const bare = proposalOf(
       { ...face, next: null, guess: null },
       { ...w, policy: { ...w.policy, modes: hidden } },
@@ -228,30 +225,26 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
     const { w, face, reported } = now(at(WED, 21, 0), {
       checkIns: [dial("home/sleep/prepare/teeth", at(WED, 20, 0))],
     })
-    const hidden = treeOf(
-      withSeed({
-        ...SEED,
-        places: SEED.places.map((p) =>
-          p.id === "home"
-            ? {
-                ...p,
-                cycle: (p.cycle ?? []).map((n) =>
-                  n.id === "sleep"
-                    ? {
-                        ...n,
-                        cycle: (n.cycle ?? []).map((c) =>
-                          c.id === "prepare"
-                            ? { ...c, hidden: true as const }
-                            : c
-                        ),
-                      }
-                    : n
-                ),
-              }
-            : p
-        ),
-      })
-    )
+    const hidden = treeOf({
+      ...SEED,
+      places: SEED.places.map((p) =>
+        p.id === "home"
+          ? {
+              ...p,
+              cycle: (p.cycle ?? []).map((n) =>
+                n.id === "sleep"
+                  ? {
+                      ...n,
+                      cycle: (n.cycle ?? []).map((c) =>
+                        c.id === "prepare" ? { ...c, hidden: true as const } : c
+                      ),
+                    }
+                  : n
+              ),
+            }
+          : p
+      ),
+    })
     const bare = proposalOf(
       { ...face, next: null, guess: null },
       { ...w, policy: { ...w.policy, modes: hidden } },

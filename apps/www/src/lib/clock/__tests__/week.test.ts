@@ -29,6 +29,7 @@ function known(happened: Partial<Happened> = {}): Known {
     tunes: fold([]).tunes,
     answers: [],
     modes: SEED_TREE,
+    unread: [],
   }
 }
 

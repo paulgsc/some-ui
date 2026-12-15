@@ -81,6 +81,12 @@ export const MODE_WORDS = {
       case "anchor": {
         return `Clock plans with ${r.name}, so it stays. You can rename it or change its icon.`
       }
+      case "size": {
+        return "That's more modes than Clock keeps in one save. Shorten some names, or add fewer."
+      }
+      case "basket": {
+        return "These modes were saved on a phone with a newer Clock. Update Clock on this phone to read them."
+      }
       default: {
         return assertNever(r)
       }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
-import { withSeed } from "@/lib/clock/mode-schema"
 import { SEED } from "@/lib/clock/mode-seed"
 import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice, treeOf } from "@/lib/clock/modes"
@@ -266,30 +265,26 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
         step("home/sleep/prepare/bathe", at(WED, 22, 6)),
       ],
     })
-    const hidden = treeOf(
-      withSeed({
-        ...SEED,
-        places: SEED.places.map((p) =>
-          p.id === "home"
-            ? {
-                ...p,
-                cycle: (p.cycle ?? []).map((n) =>
-                  n.id === "sleep"
-                    ? {
-                        ...n,
-                        cycle: (n.cycle ?? []).map((c) =>
-                          c.id === "prepare"
-                            ? { ...c, hidden: true as const }
-                            : c
-                        ),
-                      }
-                    : n
-                ),
-              }
-            : p
-        ),
-      })
-    )
+    const hidden = treeOf({
+      ...SEED,
+      places: SEED.places.map((p) =>
+        p.id === "home"
+          ? {
+              ...p,
+              cycle: (p.cycle ?? []).map((n) =>
+                n.id === "sleep"
+                  ? {
+                      ...n,
+                      cycle: (n.cycle ?? []).map((c) =>
+                        c.id === "prepare" ? { ...c, hidden: true as const } : c
+                      ),
+                    }
+                  : n
+              ),
+            }
+          : p
+      ),
+    })
     const g = nowFace(
       today({ ...w, policy: { ...w.policy, modes: hidden } }),
       "home"

@@ -274,14 +274,14 @@ const sameCell = (a: Cell, b: Cell): boolean =>
   canonicalJson(a) === canonicalJson(b)
 
 /** A guard for one closed set of words. */
-function oneOf<T extends string>(
+export function oneOf<T extends string>(
   values: ReadonlyArray<T>
 ): (v: unknown) => v is T {
   const set: ReadonlySet<string> = new Set(values)
   return (v): v is T => typeof v === "string" && set.has(v)
 }
 
-const isKind = oneOf<Kind>(KINDS)
+export const isKind = oneOf<Kind>(KINDS)
 const isPractice = oneOf<PracticeId>(PRACTICES)
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
@@ -342,7 +342,7 @@ const BODY: {
   mode: (v) =>
     str(v.path) &&
     v.path.length > 0 &&
-    v.path.length <= 64 &&
+    v.path.length <= WORD_MAX &&
     int(v.from) &&
     (v.via === "dial"
       ? (v.until === undefined || (int(v.until) && v.until > v.from)) &&
@@ -359,7 +359,7 @@ const BODY: {
   step: (v) =>
     str(v.path) &&
     v.path.length > 0 &&
-    v.path.length <= 64 &&
+    v.path.length <= WORD_MAX &&
     int(v.routine) &&
     (v.mark === "done" || v.mark === "skipped") &&
     (v.why === undefined || str(v.why)) &&
@@ -438,9 +438,19 @@ const BODY: {
     isAnswered(v),
 }
 
-/** A word: as a mode's path is, 1 to 64 UTF-16 units. */
+/**
+ * The most UTF-16 units a word holds, as home counts them (paulgsc/server
+ * `MAX_WORD_UNITS`): a record's id, a mode's path, and each word of a tree
+ * of modes (a name, glyph and hue).
+ */
+export const WORD_MAX = 64
+
+/** Home's cap on one record, in UTF-8 bytes (paulgsc/server `clock_record`). */
+export const HOME_RECORD_BYTES = 64 * 1024
+
+/** A word: as a mode's path is, 1 to `WORD_MAX` UTF-16 units. */
 const word = (v: unknown): v is string =>
-  str(v) && v.length > 0 && v.length <= 64
+  str(v) && v.length > 0 && v.length <= WORD_MAX
 
 /** The fields a node of a tree of modes carries, and no other. */
 const NODE_FIELDS: ReadonlySet<string> = new Set([
@@ -488,7 +498,7 @@ function isNode(v: unknown, prefix: number): v is KeptNode {
   const maybe = (f: unknown): boolean => f === undefined || word(f)
   const yes = (f: unknown): boolean => f === undefined || f === true
   if (!(
-    path <= 64 &&
+    path <= WORD_MAX &&
     word(v.name) &&
     word(v.glyph) &&
     word(v.hue) &&
@@ -569,7 +579,7 @@ export function isClockRecord(value: unknown): value is ClockRecord {
     isRecord(value) &&
     str(value.id) &&
     value.id.length > 0 &&
-    value.id.length <= 64 &&
+    value.id.length <= WORD_MAX &&
     isRecordKind(value.kind) &&
     // An offer's id is what a way in into its practice names (RD3b), so it
     // is an id home takes there too.

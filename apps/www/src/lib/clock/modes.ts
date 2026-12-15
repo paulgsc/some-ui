@@ -65,6 +65,8 @@ export type Place = Root["id"] | Owned<"place" | "place-task">
 export type ModeTree = {
   /** The version read: what an edit starts from, and what the next one is checked against. */
   readonly body: TreeBody
+  /** Every node by its path, hidden or not, depth first, each ring in its order. */
+  readonly nodes: ReadonlyMap<string, TreeNode>
   /** The ring under `mode` (null: the places), in its cycle's order, hidden ones left out; empty under a task. */
   readonly ringOf: (mode: Mode | null) => ReadonlyArray<Mode>
   /** Whether `v` is a path of this tree: hidden or not. */
@@ -126,6 +128,7 @@ export function treeOf(body: TreeBody): ModeTree {
     })
   return {
     body,
+    nodes,
     ringOf: (mode): ReadonlyArray<Mode> =>
       mode === null
         ? visible(body.places, "")
@@ -213,8 +216,8 @@ const TASK_OF_PRACTICE = {
  * plan's blocks (`blocks.ts`), the stops an offer is said at
  * (`policy.offer.stops`), the places sensed (`sensors.ts`, `deck.ts`), the
  * place Now starts from (`now-say.ts`, `deck-card.ts`) and each practice's
- * task. A path named in code joins this list in the same change; a tree
- * saved before is read with it back on the dial (`withSeed`).
+ * task. A path named in code joins this list in the same change, with a
+ * seed step that puts it in every tree saved before (`SeedStep`).
  */
 export const ANCHORS = [
   "home",
