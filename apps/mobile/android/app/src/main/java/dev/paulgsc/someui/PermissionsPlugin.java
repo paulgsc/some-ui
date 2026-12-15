@@ -8,8 +8,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.provider.Settings;
+import android.util.Log;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSArray;
@@ -50,6 +53,18 @@ import org.json.JSONObject;
  *   settings screen rather than guessing; or "settings-only", for
  *   notifications before Android 13, which have no question at all.
  * - open({screen}) starts the screen and resolves once it is started.
+ *
+ * An ask always settles (CBT1, #3959). Android's answer arrives through
+ * Capacitor's queue of permission calls, which hands back whichever call
+ * it saved first, so this keeps the one call it is waiting on itself
+ * (AskWatch, as ListenPlugin keeps `asking`) and answers that one. If Android puts no
+ * question up (the app never goes behind it within QUESTION_MS), or the
+ * question closes and no answer follows within ANSWER_MS, the ask is
+ * rejected with NO_QUESTION or NO_ANSWER rather than left waiting; if
+ * Android refuses it at once because an earlier question is still out, it
+ * is rejected with STILL_ASKING; a failure reading the answer is rejected
+ * too, never only printed. Each step
+ * is one line under NativeLogPlugin's tag: adb logcat -s SomeUI.
  */
 @CapacitorPlugin(
     name = "Permissions",
@@ -67,6 +82,16 @@ public class PermissionsPlugin extends Plugin {
     static final String NEARBY = "nearby";
     /** Usage access (C2256): a special access, read here, turned on only in its screen. */
     static final String USAGE = "usage";
+
+    /** How long Android has to put its question up before the ask is called lost. */
+    static final long QUESTION_MS = 5_000;
+    /** How long after the question closes Android has to hand back its answer. */
+    static final long ANSWER_MS = 3_000;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    /** The ask waiting on Android, if any: one at a time, as Android asks. */
+    private final AskWatch<PluginCall> watch = new AskWatch<>();
 
     /** Each alias's manifest permission: what www's PhoneAsk may name. */
     private static final Map<String, String> MANIFEST_NAMES = new HashMap<>();
@@ -129,18 +154,121 @@ public class PermissionsPlugin extends Plugin {
             answer(call, "settings-only");
             return;
         }
-        requestPermissionForAlias(alias, call, "answered");
-    }
-
-    @PermissionCallback
-    private void answered(PluginCall call) {
-        String alias = call.getString("ask");
-        if (isOn(alias)) {
-            answer(call, "granted");
+        // An earlier question's answer is still due (its ask was given up
+        // on, or let go of): a new launch now could be handed that answer.
+        if (!watch.mayLaunch()) {
+            fail(call, "STILL_ASKING", "An earlier question's answer is still due", null);
             return;
         }
-        boolean asksAgain = ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), MANIFEST_NAMES.get(alias));
-        answer(call, asksAgain ? "denied" : "blocked");
+        watch.begin(call);
+        Log.i(NativeLogPlugin.TAG, "permission ask: " + alias);
+        watch.launching();
+        try {
+            requestPermissionForAlias(alias, call, "answered");
+        } catch (RuntimeException e) {
+            watch.unlaunched();
+            if (watch.drop(call)) fail(call, "ASK_FAILED", "Asking Android failed", e);
+            return;
+        } finally {
+            watch.launched();
+        }
+        main.postDelayed(() -> {
+            if (watch.unshown(call)) fail(call, "NO_QUESTION", "Android put no question up", null);
+        }, QUESTION_MS);
+    }
+
+    /**
+     * The activity is going: its timers go with it, and an ask still waiting
+     * is told so rather than left to the page's deadline.
+     */
+    @Override
+    protected void handleOnDestroy() {
+        main.removeCallbacksAndMessages(null);
+        PluginCall call = watch.closed();
+        if (call != null) fail(call, "CLOSED", "The app closed while Android was asking", null);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        watch.paused();
+    }
+
+    /** Back from Android's question: its answer is due now. */
+    @Override
+    protected void handleOnResume() {
+        PluginCall call = watch.waiting();
+        int mark = watch.resumed();
+        if (call == null || mark < 0) return;
+        main.postDelayed(() -> {
+            if (watch.unanswered(call, mark)) fail(call, "NO_ANSWER", "Android closed its question with no answer", null);
+        }, ANSWER_MS);
+    }
+
+    /**
+     * Android's answer. Capacitor passes the call it saved first, which is
+     * not always the one waiting (an ask let go of before Android answered
+     * stays first in its queue), so this answers the watched one instead.
+     */
+    @PermissionCallback
+    private void answered(PluginCall saved) {
+        boolean refusal = watch.isRefusal();
+        PluginCall call = watch.heard();
+        if (call == null) return;
+        // An answer inside the launch itself is Android refusing a second
+        // question while an earlier one is still out ("only one set at a
+        // time"), with nothing answered. That earlier question may be about
+        // another permission, and its answer is not this ask's: say at once
+        // that Android is still asking (C2402).
+        if (refusal) {
+            fail(call, "STILL_ASKING", "Android is still asking an earlier question", null);
+            return;
+        }
+        try {
+            String alias = call.getString("ask");
+            if (isOn(alias)) {
+                answer(call, "granted");
+                return;
+            }
+            boolean asksAgain = ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), MANIFEST_NAMES.get(alias));
+            Log.i(NativeLogPlugin.TAG, "permission ask: " + alias + (asksAgain ? " denied" : " blocked"));
+            answer(call, asksAgain ? "denied" : "blocked");
+        } catch (RuntimeException e) {
+            fail(call, "ANSWER_FAILED", "Reading Android's answer failed", e);
+        }
+    }
+
+    /**
+     * The permission, and what Android says of it to this app as it runs
+     * now, for the failure log's parenthesis (#3959): which Android user and
+     * which virtual device the app runs on (Android 14+ keeps some grants per
+     * device, and a second copy of the app in another profile has its own),
+     * and whether Android counts it held. Settings can show it allowed for
+     * one of these while the app runs as another.
+     */
+    private String where(String alias) {
+        String permission = MANIFEST_NAMES.get(alias);
+        Context context = getContext();
+        StringBuilder said = new StringBuilder(String.valueOf(alias));
+        try {
+            said.append("; user ").append(Process.myUid() / 100000);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                said.append(", device ").append(context.getDeviceId());
+            }
+            if (permission != null) {
+                boolean held = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+                said.append(", held ").append(held ? "yes" : "no");
+            }
+        } catch (RuntimeException e) {
+            said.append("; unreadable");
+        }
+        return said.toString();
+    }
+
+    /** Rejects `call`, which no longer waits, with a line in the app's native log. */
+    private void fail(PluginCall call, String code, String message, Exception cause) {
+        String said = message + " (" + where(call.getString("ask")) + ")";
+        Log.e(NativeLogPlugin.TAG, "permission ask: " + code + " " + said, cause);
+        call.reject(said, code, cause);
     }
 
     @PluginMethod
