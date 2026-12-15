@@ -338,9 +338,20 @@ function afterOf(
   modes: ModeTree
 ): Task {
   for (let node: Mode | null = task; node !== null; node = parentOf(node)) {
-    const ring = modes.ringOf(parentOf(node))
-    for (let by = 1; by < ring.length; by++) {
-      const next = firstUndoneUnder(around(ring, node, by), done, modes)
+    const up = parentOf(node)
+    // A ring under a mode hidden since (#3965) is off the dial: the search
+    // goes on above it.
+    if (up !== null && !modes.onDial(up)) continue
+    // What follows a node on its ring: the rest, clockwise from where it
+    // sits, though it is hidden since (#3965), each on the dial.
+    const ring = modes.cycleOf(up)
+    const at = node
+    const after = ring
+      .slice(1)
+      .map((_, i) => around(ring, at, i + 1))
+      .filter(modes.onDial)
+    for (const m of after) {
+      const next = firstUndoneUnder(m, done, modes)
       if (next !== null) return next
     }
   }

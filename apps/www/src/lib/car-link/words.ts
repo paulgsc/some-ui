@@ -2,8 +2,11 @@
  * Every word the car's Bluetooth shows (#3907): Settings' choice, and what a
  * failed look at the phone's Bluetooth says. Pure, and the one place these
  * words live, so they say what is kept where and never the machinery behind
- * it (`__tests__/words.test.ts`).
+ * it (`__tests__/words.test.ts`). Asking for "Nearby devices" is said as
+ * Settings › Permissions says it, since it goes through the same path.
  */
+import { PERMISSIONS_WORDS, waitWords } from "@/lib/phone-permissions/words"
+
 export const CAR_LINK_WORDS = {
   title: "My car’s Bluetooth",
   about:
@@ -11,7 +14,7 @@ export const CAR_LINK_WORDS = {
   choose: "Choose",
   change: "Change",
   stop: "Stop sensing my car",
-  cancel: "Not now",
+  cancel: PERMISSIONS_WORDS.notNow,
   noneChosen: "Clock doesn’t sense your car.",
   chosen: (name: string): string =>
     `Clock knows you’re in your car while ${name} is connected.`,
@@ -27,7 +30,7 @@ export const CAR_LINK_WORDS = {
   noBluetooth: "This phone has no Bluetooth.",
   bluetoothOff: "Bluetooth is off. Turn it on, then choose again.",
   late: "The phone didn’t answer. Try again.",
-  asking: "Asking Android for “Nearby devices”…",
+  asking: waitWords({ id: "nearby", on: "ask" }),
   listing: "Looking for the Bluetooth devices this phone is paired with…",
   saving: "Keeping your choice…",
   cantAsk: "This version of the app can’t choose your car’s Bluetooth.",

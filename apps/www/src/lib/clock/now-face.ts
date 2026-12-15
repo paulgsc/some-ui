@@ -245,8 +245,13 @@ function runOf(
 ): Run | null {
   if (live.task === null || live.source !== "said") return null
   const routine = world.policy.modes.routineOf(live.task)
-  if (routine === null) return null
-  const ring = world.policy.modes.ringOf(routine)
+  // A routine hidden since (#3965) runs no more: no steps, no next step.
+  if (routine === null || !world.policy.modes.onDial(routine)) return null
+  // Its steps hidden ones too: a hidden step said is still in the run, and
+  // still where it sits in the order.
+  const ring = world.policy.modes.stepsOf(routine)
+  const shown = (m: Task): boolean =>
+    m === live.task || world.policy.modes.onDial(m)
   // Every saying of the routine's steps but the one under way: an earlier
   // saying of the same step is still a link in the chain back.
   const ofRing = world.happened.checkIns.filter(
@@ -309,13 +314,12 @@ function runOf(
       done.set(c.mode, { from: c.from, until })
     start = c.from
   }
-  const tasks = ring.filter(world.policy.modes.isTask)
   const marked = marksIn(world, ring, live.task, start)
-  const at = tasks.indexOf(live.task)
+  const at = ring.indexOf(live.task)
   // Ahead in the order still to do: the steps after this one, then any
-  // before it left undone.
-  const ahead = [...tasks.slice(at + 1), ...tasks.slice(0, at)].filter(
-    (m) => !done.has(m) && !marked.has(m)
+  // before it left undone, each on the dial.
+  const ahead = [...ring.slice(at + 1), ...ring.slice(0, at)].filter(
+    (m) => world.policy.modes.onDial(m) && !done.has(m) && !marked.has(m)
   )
   const placed = new Map<Task, { from: Minute; until: Minute }>()
   let cursor = Math.max(world.now, live.from + (live.target ?? STEP_SHOWN))
@@ -324,7 +328,8 @@ function runOf(
     cursor += targetOf(m, world, from) ?? STEP_SHOWN
     placed.set(m, { from, until: cursor })
   }
-  const steps = tasks.map((m): Step => {
+  // Drawn: the steps on the dial, and the one under way though it was hidden.
+  const steps = ring.filter(shown).map((m): Step => {
     // Each step's target is its own day's, from where it starts on the ring.
     const target = targetOf(
       m,

@@ -80,7 +80,7 @@ export const PHONE_PERMISSIONS = {
   notifications: {
     kind: "prompt",
     android: "android.permission.POST_NOTIFICATIONS",
-    declaredBy: { dependency: "@capacitor/local-notifications" },
+    declaredBy: "app",
     ask: "notifications",
     screen: "app-notifications",
   },
