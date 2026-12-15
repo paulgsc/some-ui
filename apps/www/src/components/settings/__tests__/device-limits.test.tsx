@@ -8,10 +8,20 @@ import { elsewhere, ROOM_PAGE_WORDS } from "@some-ui/shared"
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 
+import type * as ReactRouterModule from "@tanstack/react-router"
+
 import type * as LimitsModule from "@/lib/limits"
 import type { LimitRow } from "@/lib/limits"
 import { PHONE_LIMITS, WHAT_HAPPENS } from "@/lib/limits/words"
 import { DeviceLimits } from "@/components/settings/device-limits"
+
+vi.mock(
+  "@tanstack/react-router",
+  async (importOriginal): Promise<typeof ReactRouterModule> => {
+    const { withPlainLink } = await import("@/test-support/router-stubs")
+    return withPlainLink(await importOriginal<typeof ReactRouterModule>())
+  }
+)
 
 vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
   const real = await actual<typeof LimitsModule>()
@@ -20,6 +30,7 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
     {
       id: "wordSets",
       concern: "phone",
+      opens: { kind: "page", to: "/settings/data/word-sets" },
       words: words.wordSets,
       unit: "count",
       sources: [],
@@ -28,6 +39,7 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
     {
       id: "stops",
       concern: "phone",
+      opens: { kind: "none", why: "No page lists these." },
       words: words.stops,
       unit: "count",
       sources: [],
@@ -36,6 +48,7 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
     {
       id: "lensTakes",
       concern: "phone",
+      opens: { kind: "recordings", of: "lens" },
       words: words.lensTakes,
       unit: "count",
       sources: [],
@@ -44,6 +57,7 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
     {
       id: "reflectionVoice",
       concern: "phone",
+      opens: { kind: "recordings", of: "reflection" },
       words: words.reflectionVoice,
       unit: "bytes",
       sources: [],
@@ -79,6 +93,18 @@ it("gives a limit that turns things away its key once it is reached (KEY1)", asy
   expect(
     screen.queryByText(ROOM_PAGE_WORDS.wordSets.label, { exact: false })
   ).toBeNull()
+})
+
+it("opens what each row counts, or says why it opens nothing (#3976)", async () => {
+  render(<DeviceLimits concern="phone" />)
+  await screen.findByText("12 of 50 kept")
+  // The plain stand-in for Link keeps `to` as given.
+  const to = (name: string): string | null | undefined =>
+    screen.getByText(name).closest("a")?.getAttribute("to")
+  expect(to(PHONE_LIMITS.wordSets.what)).toBe("/settings/data/word-sets")
+  expect(to(PHONE_LIMITS.lensTakes.what)).toBe("/settings/data/$kind")
+  expect(to(PHONE_LIMITS.stops.what)).toBeUndefined()
+  expect(screen.getByText("No page lists these.")).toBeTruthy()
 })
 
 it("counts again on a pull while it shows, and says when one couldn't be counted (PULL4)", async () => {

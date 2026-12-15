@@ -86,6 +86,7 @@ import {
   wentAtClose,
   WORD_SETS,
 } from "@/lib/my-data/words"
+import { PHONE_ROOM } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import type { TakeUse, TakeUses, UseSource } from "@/lib/take-uses"
 import { phoneTakeUses, unreadOf, usesOfTake } from "@/lib/take-uses"
@@ -279,6 +280,11 @@ export const MyDataOverview = ({
         )}
       </Section>
       <KeptForGood record={record} />
+      <PageRow
+        to="/settings/data/phone"
+        title={PHONE_ROOM.row}
+        line={PHONE_ROOM.rowLine}
+      />
       <PageRow
         to="/settings/data/calls"
         title={CALL_DELETING.row}
@@ -608,6 +614,7 @@ const PageRow = ({
   line,
 }: {
   to:
+    | "/settings/data/phone"
     | "/settings/data/calls"
     | "/settings/data/deleted"
     | "/settings/data/word-sets"

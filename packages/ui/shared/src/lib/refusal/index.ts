@@ -61,8 +61,8 @@ export const ROOM_PAGE_WORDS: Readonly<
     where: "Settings, My data, Korean word sets",
   },
   phoneStorage: {
-    label: "Open My data",
-    where: "Settings, My data",
+    label: "Open what fills this phone",
+    where: "Settings, My data, What fills this phone",
   },
   sendHome: {
     label: "Open Settings, Home",

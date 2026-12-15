@@ -78,7 +78,11 @@ async function askReceipts(): Promise<ReceiptsReading> {
   return asked.kind === "answered" ? readReceipts(asked.answer) : asked
 }
 
-async function readPhone(): Promise<PhoneRead> {
+/**
+ * This phone's recordings, each with its size and where it is kept: My
+ * data's read, which What fills this phone (`lib/phone-room`) reads too.
+ */
+export async function readPhone(): Promise<PhoneRead> {
   const { notes, unread } = await recordingsOnPhone().catch(
     (error: unknown) => {
       reportFailure({

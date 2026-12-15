@@ -1,0 +1,22 @@
+{
+  "id": "C2406",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/phone-room/model.ts",
+    "some-ui:apps/www/src/lib/phone-room/words.ts",
+    "some-ui:apps/www/src/components/settings/device-phone-room.tsx",
+    "some-ui:apps/www/src/lib/limits/index.ts",
+    "some-ui:apps/www/src/lib/room-pages/index.ts"
+  ],
+  "chose": "#3976, the owner: \"All of these things in Limits ... reference something in the app itself, so they shouldn't be dead text.\" Every Limits row carries a required `opens` (#3981's open edge): its page, a kind of recording's page in My data, or none with why, said under the row (the grammar lens record, reading-aloud days, the last drama and Korean kept to replay, which no page lists). \"Everything on this phone\" opens What fills this phone, a page under My data (Settings, My data, What fills this phone), extending My data rather than standing beside it. It reads the figure's two parts as the storage budget does (the database, measured; the WebView, the browser's estimate) and breaks them down: the database as \"Sessions and records\"; each kind of recording from My data's own read of this phone's copies, split into what home has too and what is only on this phone, the largest first; and \"Everything else\", the rest of the estimate once the recordings are taken out, never below nothing, so the rows add up to the figure, said with the browser's rounding. Each row keeps its ways on: a kind opens its My data page, where each can be played or deleted through My data's delete and its receipt; what is only on this phone opens Settings, Home, where it is sent; copies home holds of a kind whose store lets them go (game bites, Jobs notes, scene notes, Rust Rounds' notes, Studio's takes) can be let go now through LG1's letGoHeld, the existing path only; a kind whose copies stay after home has them says so, and nothing here lets them go. The 25 MB is said as what it is: the app's own budget, set to the room Android backs up for one app, past which Android stops backing it up without saying so. The phone's room key (RoomPage phoneStorage, C2405) now opens this page.",
+  "options": [
+    "A new top-level Settings page for the breakdown; rejected: My data already lists each kind of recording with what home doesn't hold yet, so the breakdown is one of its pages (C820)",
+    "Count each audio store directly by its shelf; rejected for now: My data's read already sizes each recording and knows where it is kept, and the rest of the browser's estimate (lists, copies on their way home) is honestly one remainder rather than a hand-kept list of every store",
+    "A let-go for every kind that home holds; rejected: only LG1's path may let a copy go (#3976), and most stores keep their copies by design until their own room fills",
+    "A typed opens on every Limits row and What fills this phone under My data, adding up by a remainder (chosen)"
+  ],
+  "gray": "#3976 says each row opens 'the page for what it counts' and that the breakdown adds up, but not which page each of thirty rows opens, where the breakdown lives, how a figure that is partly the browser's estimate adds up, or which kinds may offer a let-go; no check or earlier call settles these, and the owner meets each on the screen.",
+  "undo": "Point a row's opens elsewhere in lib/limits, or RoomPage phoneStorage back at My data in lib/room-pages; the page reads only.",
+  "refs": ["#3976", "#3977", "#3981", "#2107"]
+}

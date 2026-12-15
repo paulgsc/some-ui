@@ -17,10 +17,9 @@ export const ROOM_PAGE_ROUTES: Readonly<
   Record<RoomPage, keyof FileRoutesByTo>
 > = {
   wordSets: "/settings/data/word-sets",
-  // My data, which lists each kind of recording this phone keeps, with what
-  // home doesn't hold yet and the owner's delete, until #3976's breakdown of
-  // what fills the phone.
-  phoneStorage: "/settings/data",
+  // What fills this phone (#3976): its room, by what holds it, each row
+  // with its way to send, let go or delete.
+  phoneStorage: "/settings/data/phone",
   sendHome: "/settings/home",
   reflections: "/sessions",
   videoNotes: "/journal/video-notes",

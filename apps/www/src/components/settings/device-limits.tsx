@@ -7,8 +7,10 @@
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
+import { assertNever } from "@some-ui/core-utils"
 import type { RoomPage } from "@some-ui/shared"
 import { RoomPageLink } from "@some-ui/shared"
+import { Link } from "@tanstack/react-router"
 
 import type { LimitConcern, LimitReading, LimitRow } from "@/lib/limits"
 import { limits, rowsOf, standingOf } from "@/lib/limits"
@@ -66,6 +68,42 @@ const KeyAtLimit = ({
   )
 }
 
+const LINK = "text-sm font-medium underline underline-offset-2"
+
+/**
+ * A row's name, opening what it counts (#3976, the open edge of #3981): its
+ * page, or its kind's page in My data; a row with none says why below it.
+ */
+const RowName = ({ row }: { row: LimitRow }): JSX.Element => {
+  const { opens } = row
+  switch (opens.kind) {
+    case "page": {
+      return (
+        <Link to={opens.to} className={LINK}>
+          {row.words.what}
+        </Link>
+      )
+    }
+    case "recordings": {
+      return (
+        <Link
+          to="/settings/data/$kind"
+          params={{ kind: opens.of }}
+          className={LINK}
+        >
+          {row.words.what}
+        </Link>
+      )
+    }
+    case "none": {
+      return <span className="text-sm font-medium">{row.words.what}</span>
+    }
+    default: {
+      return assertNever(opens)
+    }
+  }
+}
+
 export const DeviceLimits = ({
   concern,
 }: {
@@ -86,13 +124,16 @@ export const DeviceLimits = ({
         {rowsOf(concern).map((row) => (
           <li key={row.id} className="space-y-0.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-medium">{row.words.what}</span>
+              <RowName row={row} />
               <span className="text-muted-foreground shrink-0 text-xs">
                 {WHAT_HAPPENS[row.words.atLimit]}
               </span>
             </div>
             <p className="text-sm">{standing(row, snapshot[row.id])}</p>
             <p className="text-muted-foreground text-xs">{row.words.then}</p>
+            {row.opens.kind === "none" ? (
+              <p className="text-muted-foreground text-xs">{row.opens.why}</p>
+            ) : null}
             <KeyAtLimit row={row} reading={snapshot[row.id]} />
           </li>
         ))}

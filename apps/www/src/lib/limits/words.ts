@@ -80,6 +80,21 @@ const using = (count: string, limit: string): string =>
 const MAKES_ROOM =
   "A new one replaces the oldest that home already has. While home has none of them, the new one isn't kept, and the screen you record on says so."
 
+/**
+ * Why a row opens no page (#3976): said under it, so a row that names
+ * something kept and can't take you there says so.
+ */
+export const NO_PAGE = {
+  lensRecord:
+    "No page lists these yet: each answer shows in its grammar lens session.",
+  practiceDays:
+    "No page lists these yet: your reading-aloud totals count every day.",
+  lastDrama:
+    "No page shows it: the next drama prompt reads it, until it is forgotten.",
+  shelfKorean:
+    "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
+} as const
+
 /** This phone: what it keeps itself (Settings → This phone). */
 export const PHONE_LIMITS = {
   storage: {
@@ -234,10 +249,7 @@ export const PHONE_LIMITS = {
     what: "Korean kept to replay",
     standing: kept,
     atLimit: "refused",
-    key: {
-      kind: "none",
-      why: "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
-    },
+    key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
   stops: {
