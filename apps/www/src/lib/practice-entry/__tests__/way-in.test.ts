@@ -208,9 +208,12 @@ describe("ENT2: one way in, until another", () => {
   // runtime reads as the app already open (markWingIcon).
   const wing: ReadonlyArray<EntryInput> = [back, mark(iconMark)]
   it.each([
-    ["the place before the app shows", [...wing, "/practice", back]],
-    ["the app shown before the place", [back, ...wing, "/practice"]],
-    ["the mark after the app shows", [back, ...wing, "/practice", back]],
+    ["the app shown before the tap", [back, ...wing, "/practice"]],
+    [
+      "the app shown between the tap and its place",
+      [...wing, back, "/practice"],
+    ],
+    ["the app shown after the place", [...wing, "/practice", back]],
   ] satisfies ReadonlyArray<[string, ReadonlyArray<EntryInput | string>]>)(
     "a wing's icon tapped while inside the practice is one way in of its own, warm, whatever order the page hears (%s)",
     (_, tap) => {

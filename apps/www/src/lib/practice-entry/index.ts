@@ -81,6 +81,8 @@ export type PracticeEntry = {
   readonly stamp: (event: EngagementEvent) => EngagementEvent
   /** The stretch at the front's launch, as a reload hands it on. */
   readonly launch: () => EntryLaunch
+  /** The last place it was told of, or null before the page's first. */
+  readonly path: () => string | null
 }
 
 /** A runtime over its ports: where events go, how ids and times are made. */
@@ -107,6 +109,7 @@ export function createPracticeEntry(
       return entry === undefined ? event : { ...event, entry }
     },
     launch: () => state.launch,
+    path: () => state.path,
   }
 }
 
@@ -130,13 +133,16 @@ export function markWayIn(practice: PracticeId | null, way: Way): void {
 }
 
 /**
- * A wing's icon was tapped while the app is open (`someui:wing`): the app
- * was already open, whatever order the page hears it come to the front in,
- * and the place it opens is reached directly.
+ * A wing's icon was tapped while the app is open (`someui:wing`), to open
+ * `to`: the app was already open, whatever order the page hears it come to
+ * the front in, and the place it opens is reached directly.
  */
-export function markWingIcon(): void {
+export function markWingIcon(to: string): void {
   const entry = page()
   entry.feed({ k: "front", started: false })
+  // Already there, the router goes nowhere, so no place would use the mark
+  // and the next step within the practice would take it for a way in.
+  if (entry.path() === to) return
   entry.feed({ k: "mark", mark: { practice: null, way: { route: "direct" } } })
 }
 

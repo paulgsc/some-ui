@@ -110,7 +110,7 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
 listenForWingEntry((to) => {
   // Behind the device build's gate, which the other builds fold away, so
   // they carry none of Clock's policy the way-in runtime reads.
-  if (import.meta.env.VITE_DEVICE_BACKEND === "true") markWingIcon()
+  if (import.meta.env.VITE_DEVICE_BACKEND === "true") markWingIcon(to)
   void router.navigate({ to })
 })
 
