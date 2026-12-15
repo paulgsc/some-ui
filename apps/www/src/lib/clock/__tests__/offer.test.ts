@@ -75,7 +75,7 @@ const offerAt = (
   const view = viewAt(t, happened)
   return offerOf(
     nowOf(view, placeNow),
-    view.shown,
+    view,
     d,
     t,
     placeNow,
@@ -130,11 +130,24 @@ describe("OF1: practice today's plan holds for now, with nothing said over it", 
   })
 
   it("offers nothing for a practice done today, or an hour skipped", () => {
-    // Done today, as the reminder's day marks it.
-    const done = day([{ h: 19, practice: "topik", done: true }])
-    expect(why(offerAt(at(WED, 19, 10), {}, done))).toBe("no-hour-now")
-    // A skipped hour is left out of the reminder's day.
-    expect(why(offerAt(at(WED, 19, 10), {}, day([])))).toBe("no-hour-now")
+    const done = {
+      recorded: [
+        {
+          practice: "topik" as const,
+          from: at(WED, 7),
+          minutes: 20,
+          reached: "finished" as const,
+        },
+      ],
+    }
+    expect(why(offerAt(at(WED, 19, 10), done, none_))).toBe("no-hour-now")
+    const skipped = {
+      skips: [{ hour: at(WED, 19), practice: "topik" as const, why: "out" }],
+    }
+    expect(why(offerAt(at(WED, 19, 10), skipped, none_))).toBe("no-hour-now")
+    // The skip is that hour's: the interview after it is still offered.
+    const next = offerAt(at(WED, 20, 10), skipped, none_)
+    expect(next.k === "offer" && next.offer.practice).toBe("interview")
   })
 
   it("offers the plan's practice past a report gone quiet, as Now proposes it", () => {
@@ -152,9 +165,19 @@ describe("OF1: practice today's plan holds for now, with nothing said over it", 
     expect(r.k === "offer" && later.k === "offer" && r.offer.id).toBe(
       later.k === "offer" ? later.offer.id : null
     )
-    // Done today, by the reminder's day: nothing waits.
-    const done = day([{ h: 19, practice: "topik", done: true }])
-    expect(why(offerAt(at(WED, 19, 10), quiet, done))).toBe("no-hour-now")
+    // Done today, by Clock's count: nothing waits.
+    const practised = {
+      ...quiet,
+      recorded: [
+        {
+          practice: "topik" as const,
+          from: at(WED, 7),
+          minutes: 20,
+          reached: "finished" as const,
+        },
+      ],
+    }
+    expect(why(offerAt(at(WED, 19, 10), practised, topik))).toBe("no-hour-now")
   })
 
   it("offers nothing while something else is under way", () => {
@@ -335,7 +358,7 @@ describe("OF4: one offer for a whole planned run, at any minute", () => {
     const view = { ...viewAt(t, happened), shown: cells(runs) }
     return offerOf(
       nowOf(view, null),
-      view.shown,
+      view,
       dayFor(runs),
       t,
       null,
@@ -401,6 +424,21 @@ describe("OF4: one offer for a whole planned run, at any minute", () => {
       expect(r.k === "offer" && r.offer.practice).toBe("rust-rounds")
       expect(r.k === "offer" && r.offer.window.from).toBe(at(WED, 19, 45))
     }
+  })
+
+  it("cuts a run at a skipped hour, and offers nothing in it", () => {
+    const runs = [
+      { from: at(WED, 19), until: at(WED, 21), practice: "topik" as const },
+    ]
+    const skipped = {
+      skips: [{ hour: at(WED, 20), practice: "topik" as const, why: "out" }],
+    }
+    const r = offerIn(runs, at(WED, 19, 30), skipped)
+    expect(r.k === "offer" && r.offer.window).toEqual({
+      from: at(WED, 19),
+      until: at(WED, 20),
+    })
+    expect(why(offerIn(runs, at(WED, 20, 10), skipped))).toBe("no-hour-now")
   })
 
   it("holds past a report gone quiet, at every minute", () => {

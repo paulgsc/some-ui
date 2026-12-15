@@ -265,7 +265,7 @@ export const NowView = ({
   const aside = useSyncExternalStore(subscribeSetAside, setAside)
   const offer = offerOf(
     read,
-    view.shown,
+    view,
     clockDay(known, now, policy),
     now,
     placeNow,

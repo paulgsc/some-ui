@@ -8,8 +8,8 @@ import type { DayView } from "@/lib/clock/day"
  *
  * - **Why it fits** is one of a closed family (`OfferReason`): practice
  *   today's plan holds for now with nothing said over it (its run in the
- *   day's cells; the reminder's day says whether its hour was skipped or
- *   the practice is done today, and then it is none), or a
+ *   day's cells, cut at skipped hours; none when now's hour was skipped or
+ *   the practice is done today, as Now's guess decides), or a
  *   stop the owner said (a meal, a break at work: `policy.offer.stops`) with
  *   room before its end. Each is a case the compiler checks, never a string.
  *   Only a stop said as it happens is one: Now reads only those as what is
@@ -34,10 +34,11 @@ import type { Task } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import type { ClockPolicy } from "@/lib/clock/policy"
+import { sessionsOn } from "@/lib/clock/reckon"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { minuteOf } from "@/lib/clock/time"
 import type { Minute, PracticeId, Span } from "@/lib/clock/types"
-import { DAY, dayOf, STEP } from "@/lib/clock/types"
+import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 import type { ClockDay, PlannedHour } from "@/lib/study-nudge"
 
 /** Why a practice fits now. */
@@ -115,35 +116,50 @@ function todaysLeft(day: ClockDay, now: Minute): ReadonlyArray<PlannedHour> {
   })
 }
 
-/** The run of one practice today's plan holds at `now`, from its first cell to its last. */
+/**
+ * The run of one practice today's plan holds at `now`, as Now's guess reads
+ * the plan (`guessOf`): the cells of that practice around now, cut where an
+ * hour of it was skipped; none when now's hour was skipped or the practice
+ * is done today by Clock's count (`sessionsOn`).
+ */
 function runAt(
-  shown: DayView["shown"],
+  view: DayView,
   now: Minute
 ): { practice: PracticeId; from: Minute; until: Minute } | null {
-  const cells = shown ?? []
-  const start = dayOf(now) * DAY
+  const cells = view.shown ?? []
+  const start = view.day * DAY
   const i = Math.floor((now - start) / STEP)
   const cell = cells[i] ?? null
   if (cell?.k !== "planned") return null
-  const same = (j: number): boolean => {
+  const { practice } = cell
+  const skipped = (m: Minute): boolean =>
+    view.world.happened.skips.some(
+      (k) =>
+        k.practice === practice &&
+        covers({ from: k.hour, until: k.hour + 60 }, m)
+    )
+  if (skipped(now)) return null
+  if (sessionsOn(view.day, view.world).some((x) => x.practice === practice))
+    return null
+  const holds = (j: number): boolean => {
     const c = cells[j] ?? null
-    return c?.k === "planned" && c.practice === cell.practice
+    return (
+      c?.k === "planned" &&
+      c.practice === practice &&
+      !skipped(start + j * STEP)
+    )
   }
   let first = i
-  while (first > 0 && same(first - 1)) first--
+  while (first > 0 && holds(first - 1)) first--
   let last = i + 1
-  while (last < cells.length && same(last)) last++
-  return {
-    practice: cell.practice,
-    from: start + first * STEP,
-    until: start + last * STEP,
-  }
+  while (last < cells.length && holds(last)) last++
+  return { practice, from: start + first * STEP, until: start + last * STEP }
 }
 
 /** What Clock offers now, or why it offers nothing. */
 export function offerOf(
   read: NowRead,
-  shown: DayView["shown"],
+  view: DayView,
   day: ClockDay,
   now: Minute,
   placeNow: SensedPlace | null,
@@ -200,21 +216,8 @@ export function offerOf(
 
   // Today's plan's practice for now: its run in the day's cells, read the
   // same whatever was said before it, so the run is one offer.
-  const run = runAt(shown, now)
+  const run = runAt(view, now)
   if (run === null) return none("no-hour-now")
-  // The reminder's day leaves out a skipped hour and marks a practice done
-  // today; its latest hour of this run, begun by now and covering it, says
-  // whether the practice still waits.
-  const hour = day.planned
-    .filter(
-      (p) =>
-        p.practice === run.practice &&
-        minuteOf(p.at) >= run.from &&
-        minuteOf(p.at) <= now
-    )
-    .at(-1)
-  if (hour === undefined || hour.done || now >= minuteOf(hour.at) + HOUR)
-    return none("no-hour-now")
   const practice = run.practice
   const window = { from: run.from, until: run.until }
   const because: OfferReason = { k: "planned-hour" }
