@@ -26,8 +26,10 @@ let bites: GameBites | null = null
 export function phoneGameBites(): GameBites {
   bites ??= createGameBites({
     storage: browserLocalStorage,
-    // No cap of the bites' own: every bite stays until home holds it,
-    // and only the phone's room refuses one (GW3).
+    // No byte cap on the shelf: a keep it refused would hold the bite in
+    // memory only. The bites' own limit refuses a new bite before it is
+    // said (`@some-ui/game-week`'s GWR1, #2264); every bite kept stays until
+    // home holds it (GW3).
     shelf: blobShelf({
       dbName: "some-ui.game-bites",
       maxBytes: Number.POSITIVE_INFINITY,

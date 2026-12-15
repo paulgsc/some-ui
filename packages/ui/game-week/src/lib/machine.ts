@@ -81,6 +81,7 @@ import type { Quiet } from "./quiet"
 import { hear, NOT_HEARD, quietEnough } from "./quiet"
 import type { RankedEntry } from "./ranked"
 import { nextUnit, otherSide, rankedList, unitOf } from "./ranked"
+import { waitingFull } from "./room"
 import { keptLine, NOTICES } from "./words"
 
 /** Whether `notice` says a bite isn't kept yet, which news of it being kept replaces. */
@@ -729,6 +730,9 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     case "say": {
       if (activity.kind !== "idle" || takeOf(state).kind !== "idle")
         return stay(state)
+      // Past the bites' limit, none is started; none kept is let go (#2264).
+      if (waitingFull(state.shelf))
+        return stay({ ...state, notice: NOTICES.full })
       return start(state, event.said)
     }
 

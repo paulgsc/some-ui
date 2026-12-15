@@ -18,7 +18,9 @@ import {
   UNDO_MS,
 } from "@game-week/lib/machine"
 import { MODE_RULES } from "@game-week/lib/modes"
+import type { StoredBite } from "@game-week/lib/ports"
 import { INITIAL_PREFS } from "@game-week/lib/ports"
+import { WAITING_MAX_MS, waitingMs } from "@game-week/lib/room"
 import { NOTICES } from "@game-week/lib/words"
 import { describe, expect, it } from "vitest"
 
@@ -47,6 +49,49 @@ describe("a tap", () => {
     const next = step(here(), { type: "say", said: THIRD })
     expect(phaseOf(next.state)).toBe("opening")
     expect(next.effects).toContainEqual({ type: "openMic" })
+  })
+
+  it("#2264: starts no bite past the bites' limit of audio waiting for home, and lets none go", () => {
+    const bite = (
+      id: string,
+      durationMs: number,
+      homeSince?: number
+    ): StoredBite => ({
+      id,
+      gameId: "g1",
+      at: new Date(T0).toISOString(),
+      contentType: "audio/webm",
+      durationMs,
+      fields: { how: "offered" },
+      holdUntil: T0,
+      ...(homeSince === undefined ? {} : { homeSince }),
+    })
+    const stored = (bites: ReadonlyArray<StoredBite>): GameWeekState =>
+      step(here(), { type: "stored", bites }).state
+    // A minute under the limit, and a bite home holds that doesn't count.
+    const under = stored([
+      bite("a", WAITING_MAX_MS - 60_000),
+      bite("b", 10 * 60_000, T0),
+    ])
+    expect(waitingMs(under.shelf)).toBe(WAITING_MAX_MS - 60_000)
+    expect(phaseOf(step(under, { type: "say", said: THIRD }).state)).toBe(
+      "opening"
+    )
+    const full = stored([bite("a", WAITING_MAX_MS - 60_000), bite("c", 60_000)])
+    const refused = step(full, { type: "say", said: THIRD })
+    expect(phaseOf(refused.state)).toBe("idle")
+    expect(refused.effects).toEqual([])
+    expect(refused.state.notice).toBe(NOTICES.full)
+    // Every bite kept stays kept.
+    expect(refused.state.shelf).toBe(full.shelf)
+    // Once home holds one, a bite starts again.
+    const freed = step(full, {
+      type: "stored",
+      bites: [bite("a", WAITING_MAX_MS - 60_000, T0), bite("c", 60_000)],
+    }).state
+    expect(phaseOf(step(freed, { type: "say", said: THIRD }).state)).toBe(
+      "opening"
+    )
   })
 
   it("lets a bite go when tapped again while the microphone opens", () => {

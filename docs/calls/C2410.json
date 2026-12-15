@@ -1,0 +1,20 @@
+{
+  "id": "C2410",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/game-week/src/lib/room.ts",
+    "some-ui:packages/ui/game-week/src/lib/machine.ts",
+    "some-ui:packages/ui/game-week/src/lib/words.ts"
+  ],
+  "chose": "Game bites get a limit of their own: forty minutes of audio home doesn't hold yet. Past it, a tap to say a bite starts nothing, and the screen says the limit, that the bites go home on their own while the phone is paired and the app is open, and that each leaves the phone once home has it. No bite already kept is let go to make room, and a bite already recording when the limit is reached is kept.",
+  "options": [
+    "No limit of the bites' own, only the phone's whole budget (as before); rejected: bites alone could fill the budget and refuse every other save on the phone (#2264)",
+    "A cap that lets the oldest bite go to make room; rejected: it lets go of audio home doesn't hold, a discard site docs/discard-sites.md reserves to the owner",
+    "A cap on the audio shelf's bytes, refusing the keep after the bite was said; rejected: a refused keep holds the bite in memory only, so closing the app loses what was said",
+    "Refuse a new bite before it starts, past forty minutes waiting for home, with words and what frees room (chosen)"
+  ],
+  "gray": "Where the limit sits and what the screen does at it are the owner's to feel during a game: too low and a long game away from home stops taking bites, too high and other saves are refused first. No check or earlier decision sets the number; forty minutes matches the Jobs notes' and LeetType answers' limits.",
+  "undo": "Move WAITING_MAX_MS in packages/ui/game-week/src/lib/room.ts (policy: CLAUDE.md, 'Policy limits move with the story'), or drop the waitingFull check in machine.ts's say step.",
+  "refs": ["#2264", "#3975"]
+}
