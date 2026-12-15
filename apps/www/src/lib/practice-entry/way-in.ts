@@ -32,6 +32,7 @@ import { assertNever } from "@some-ui/core-utils"
 import type { EntryLaunch, EntryRoute } from "@some-ui/engagement"
 
 import type { PracticeId } from "@/lib/clock/types"
+import { PRACTICES } from "@/lib/clock/types"
 import { FOYER, owns, PRACTICE_HOME, wingOf } from "@/lib/wings"
 
 /**
@@ -44,12 +45,6 @@ const PRACTICE_AREA: Readonly<Record<PracticeId, ReadonlyArray<string>>> = {
   "rust-rounds": [PRACTICE_HOME["rust-rounds"]],
   interview: [PRACTICE_HOME.interview],
 }
-
-export const PRACTICES: ReadonlyArray<PracticeId> = [
-  "topik",
-  "rust-rounds",
-  "interview",
-]
 
 /** The practice whose place `path` is in, or null. */
 export function practiceAt(path: string): PracticeId | null {
@@ -115,15 +110,16 @@ export const NO_ENTRY: EntryState = {
   current: {},
 }
 
-/** How a way into `practice` at `path` was reached, from what came before. */
+/**
+ * How a way in at `path` was reached: the opener's mark meant for it, or
+ * else from what came before.
+ */
 function routeOf(
-  practice: PracticeId,
   path: string,
   before: string | null,
   mark: Mark | null
 ): Way | { readonly route: "other" | "unknown" } {
-  if (mark !== null && (mark.practice === null || mark.practice === practice))
-    return mark.way
+  if (mark !== null) return mark.way
   if (before === null) return { route: "unknown" }
   const own = wingOf(path)?.id
   const from = wingOf(before)?.id
@@ -159,15 +155,15 @@ export function stepEntry(
       const practice = practiceAt(path)
       const was = state.path === null ? null : practiceAt(state.path)
       const moved = { ...state, path, mark: null }
-      const marked =
+      // The opener's mark, when it was meant for where this is.
+      const mark =
         state.mark !== null &&
         (state.mark.practice === null || state.mark.practice === practice)
-      if (
-        practice === null ||
-        (practice === was && state.path !== null && !marked)
-      )
+          ? state.mark
+          : null
+      if (practice === null || (practice === was && mark === null))
         return { state: moved, entered: null }
-      const way = routeOf(practice, path, state.path, state.mark)
+      const way = routeOf(path, state.path, mark)
       const offer =
         way.route === "clock-offer" && way.offer !== undefined
           ? { offer: way.offer }

@@ -6,6 +6,7 @@
  * wire is the record.
  */
 import { canonicalJson, isRecord } from "@some-ui/core-utils"
+import { isId } from "@some-ui/engagement"
 
 import type { Sensor } from "@/lib/clock/sensors"
 import { ENDS_UNHEARD, isSensor, SENSORS } from "@/lib/clock/sensors"
@@ -25,7 +26,7 @@ import type {
   Span,
   Tune,
 } from "@/lib/clock/types"
-import { DAY, STEPS } from "@/lib/clock/types"
+import { DAY, PRACTICES, STEPS } from "@/lib/clock/types"
 
 /** A run of equal cells: how a kept plan is written, about a dozen to a day. */
 type Run = readonly [count: number, cell: Cell]
@@ -198,10 +199,8 @@ type Bodies = {
    */
   readonly usage: UsageBody
   /**
-   * A practice Clock offered, kept as made the first time it was on screen
-   * (`./offer`, RD3b), under the offer's id: which practice, its window as
-   * instants, and why it fit. A later edit changes what is offered, never an
-   * offer kept.
+   * A practice Clock offered (`keepOffer`, RD3b), under an id of the
+   * record's own: which practice, its window as instants, and why it fit.
    */
   readonly offer: OfferBody
 }
@@ -263,7 +262,7 @@ const isKind = oneOf<Kind>([
   "other",
   "unknown",
 ])
-const isPractice = oneOf<PracticeId>(["topik", "rust-rounds", "interview"])
+const isPractice = oneOf<PracticeId>(PRACTICES)
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
 const isDecision = oneOf(["accepted", "declined"])
@@ -461,9 +460,6 @@ const isAnswered = (v: Record<string, unknown>): boolean =>
 const isInstant = (v: unknown): v is string =>
   str(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v
 
-/** An offer's id, as an engagement event names one: 1 to 64 letters, digits, `-` or `_`. */
-const OFFER_ID = /^[A-Za-z0-9_-]{1,64}$/
-
 const isRecordKind = (v: unknown): v is RecordKind =>
   typeof v === "string" && Object.hasOwn(BODY, v)
 
@@ -482,7 +478,7 @@ export function isClockRecord(value: unknown): value is ClockRecord {
     isRecordKind(value.kind) &&
     // An offer's id is what a way in into its practice names (RD3b), so it
     // is an id home takes there too.
-    (value.kind !== "offer" || OFFER_ID.test(value.id)) &&
+    (value.kind !== "offer" || isId(value.id)) &&
     int(value.day) &&
     isInstant(value.recordedAt) &&
     isRecord(value.body) &&

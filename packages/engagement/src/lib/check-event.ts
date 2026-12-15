@@ -44,12 +44,13 @@ function isStamp(value: unknown): value is string {
 }
 
 /**
- * An id the phone made (`crypto.randomUUID()`, or a Clock offer's): letters,
- * digits, `-` and `_`, at most 64, as home holds an entry's or an offer's.
+ * An id the phone made (`crypto.randomUUID()`) that an event may name, an
+ * entry's or a Clock offer record's: letters, digits, `-` and `_`, at most
+ * 64, as home holds one.
  */
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 
-const isId = (value: unknown): value is string =>
+export const isId = (value: unknown): value is string =>
   typeof value === "string" && ID.test(value)
 
 const isRoute = (value: unknown): boolean =>

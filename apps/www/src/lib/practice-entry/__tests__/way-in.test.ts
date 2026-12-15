@@ -4,7 +4,11 @@
  * wing's icon, the practice's own wing, another wing, none) × the page's
  * start (cold, warm, handed on) × staying in or leaving the practice's place.
  */
+import { PIPELINES } from "@some-ui/engagement"
 import { describe, expect, it } from "vitest"
+
+import { PRACTICES } from "@/lib/clock/types"
+import { PRACTICE_HOME } from "@/lib/wings"
 
 import type {
   Entered,
@@ -45,6 +49,24 @@ const offerMark = mark({
 })
 
 describe("ENT2: where each practice is done", () => {
+  it("is where the registry says its way in is offered, and its home is one of them", () => {
+    for (const practice of PRACTICES) {
+      const ways = PIPELINES.flatMap((p) =>
+        p.affordances.filter(
+          (a) =>
+            a.id === "practice-entry" &&
+            a.routes.some((route) => practiceAt(route) === practice)
+        )
+      )
+      expect(ways, practice).toHaveLength(1)
+      for (const way of ways) {
+        expect(way.routes, practice).toContain(PRACTICE_HOME[practice])
+        for (const route of way.routes)
+          expect(practiceAt(route), route).toBe(practice)
+      }
+    }
+  })
+
   it.each([
     ["/practice", "topik"],
     ["/sessions/abc", "topik"],

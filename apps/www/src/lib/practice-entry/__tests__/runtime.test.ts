@@ -14,6 +14,7 @@ import {
   HAND_OFF_MS,
   handOff,
   takeHandOff,
+  warmHandOff,
 } from "@/lib/practice-entry/hand-off"
 
 const AT = "2026-12-16T12:00:00.000Z"
@@ -92,9 +93,21 @@ describe("ENT2: a reminder's reload hands on its way in", () => {
     expect(takeHandOff()).toBeNull()
     sessionStorage.setItem(
       "some-ui:practice-entry-hand-off",
-      JSON.stringify({ route: "reminder", launch: "hot", at: Date.now() })
+      JSON.stringify({ launch: "hot", at: Date.now() })
     )
     expect(takeHandOff()).toBeNull()
+  })
+
+  it("is made warm by a later word that the app was open, only while it waits", () => {
+    handOff("cold", 1_000)
+    warmHandOff(1_200)
+    expect(takeHandOff(1_300)?.launch).toBe("warm")
+    // None waiting, or one too old: nothing is written.
+    warmHandOff(2_000)
+    expect(takeHandOff(2_000)).toBeNull()
+    handOff("cold", 1_000)
+    warmHandOff(1_000 + HAND_OFF_MS + 1)
+    expect(takeHandOff(1_000)?.launch).toBe("cold")
   })
 })
 
@@ -189,13 +202,22 @@ describe("ENT2: the page's runtime, as main.tsx installs it", () => {
     expect(ways(sent)).toEqual([["direct", "cold", undefined]])
   })
 
-  it("MainActivity's someui:launch makes a reminder's reload warm", async () => {
-    const first = await page("/clock")
-    window.dispatchEvent(new Event("someui:launch"))
-    first.module.handOffReminder()
-    // The reload: a new page at what the reminder opens.
-    vi.resetModules()
-    const second = await page("/practice")
-    expect(ways(second.sent)).toEqual([["reminder", "warm", undefined]])
-  })
+  // MainActivity's event is posted to a later turn and the plugin's tap is
+  // sent at once, so on a device the page can hear them in either order.
+  it.each([
+    ["the word before the tap", ["launch", "tap"]],
+    ["the tap before the word", ["tap", "launch"]],
+  ] as const)(
+    "MainActivity's someui:launch makes a reminder's reload warm, %s",
+    async (_, order) => {
+      const first = await page("/clock")
+      for (const step of order)
+        if (step === "launch") window.dispatchEvent(new Event("someui:launch"))
+        else first.module.handOffReminder()
+      // The reload: a new page at what the reminder opens.
+      vi.resetModules()
+      const second = await page("/practice")
+      expect(ways(second.sent)).toEqual([["reminder", "warm", undefined]])
+    }
+  )
 })

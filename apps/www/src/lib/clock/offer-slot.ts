@@ -6,10 +6,9 @@
  *
  * - **Shown is `offered`**, once the offer is on screen: a visit holds what
  *   it shows while the app is at the back, so an offer that comes and goes
- *   unseen sends nothing ("Do not call an unseen offer ignored"). The first
- *   time it is, the offer is kept as made (`keepOffer`, RD3b), so how it did
- *   can be read after it has passed; the same `offered` that counts it shown
- *   keeps it, so nothing unseen is kept either.
+ *   unseen sends nothing ("Do not call an unseen offer ignored"). That same
+ *   `offered` keeps the offer (`keepOffer`, RD3b), so nothing unseen is kept
+ *   either.
  * - **Open is `taken`**; it opens the practice, and nothing more.
  * - **Not now is `passed-over` / `put-away`**, and the offer stays set aside
  *   while the app runs (`setAside`). Nothing said or recorded changes.
@@ -110,7 +109,7 @@ export function createOfferSlot({
 } {
   let offerShown: PracticeOffer | null = null
   // The slot's shelf holds one offer, so its visit's `offered` is the one
-  // shown: kept as made, the first time.
+  // shown (`keepOffer`).
   const visit = createVisit(
     clock,
     (event) => {
@@ -119,17 +118,14 @@ export function createOfferSlot({
     },
     startsAway
   )
-  let shown: string | null = null
   let drawnAt: Minute | null = null
   let waiting = false
   return {
     showing: (offer, drawn): void => {
-      const id = offer?.id ?? null
-      if (shown !== null && id !== shown) {
+      if (offerShown !== null && offer?.id !== offerShown.id) {
         visit.show(SHELF, null)
         visit.end("offer-changed")
       }
-      shown = id
       offerShown = offer
       drawnAt = drawn
       // Shown again on every draw: a visit offers an offer once, and a new
@@ -144,7 +140,6 @@ export function createOfferSlot({
     notNow: (offer): void => {
       visit.show(SHELF, null)
       visit.end("put-away")
-      shown = null
       offerShown = null
       aside = new Set([...aside, offer.id])
       listeners.notify()

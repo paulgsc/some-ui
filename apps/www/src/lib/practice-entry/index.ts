@@ -22,13 +22,12 @@ import { engage } from "@some-ui/engagement"
 
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { PracticeId } from "@/lib/clock/types"
+import { PRACTICES } from "@/lib/clock/types"
 import { entryRoot } from "@/lib/wings/entry"
 
-import { handOff, takeHandOff } from "./hand-off"
+import { handOff, takeHandOff, warmHandOff } from "./hand-off"
 import type { Entered, EntryInput, Mark, Way } from "./way-in"
-import { NO_ENTRY, PRACTICES, stepEntry } from "./way-in"
-
-export type { Mark, Way } from "./way-in"
+import { NO_ENTRY, stepEntry } from "./way-in"
 
 /** The affordance each practice's way in is, in its pipeline. */
 const WAY_IN = {
@@ -40,7 +39,7 @@ const WAY_IN = {
 >
 
 /** The way in as its pipeline's `entered` event, at `at`. */
-export function enteredEvent(
+function enteredEvent(
   { practice, entry, route, launch, offer }: Entered,
   at: string
 ): EngagementEvent {
@@ -103,7 +102,6 @@ export function createPracticeEntry(
     },
     stamp: (event): EngagementEvent => {
       if (event.kind !== "taken" && event.kind !== "left") return event
-      if (event.entry !== undefined) return event
       const practice = practiceOf(event)
       const entry = practice === null ? undefined : state.current[practice]
       return entry === undefined ? event : { ...event, entry }
@@ -198,11 +196,12 @@ export function installPracticeEntry(
     entry.feed({ k: "front", started: !shown })
     shown = true
   })
-  // MainActivity: a notification brought the open app to the front. It
-  // arrives before the notification's own tap, so the reload that tap makes
-  // hands on a warm launch.
+  // MainActivity: a notification brought the open app to the front. It can
+  // reach the page before or after the notification's own tap (hand-off.ts),
+  // so it also makes warm a hand-off that tap already wrote.
   win.addEventListener("someui:launch", () => {
     shown = true
     entry.feed({ k: "front", started: false })
+    warmHandOff()
   })
 }

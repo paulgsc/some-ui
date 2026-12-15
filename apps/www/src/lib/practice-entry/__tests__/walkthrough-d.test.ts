@@ -135,10 +135,11 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
     w.entry.feed({ k: "at", path: "/clock" })
 
     // Kept as made, under an id of its own, once on screen.
-    expect(keptOfferId(OFFER)).toMatch(/^[0-9a-f-]{36}$/)
+    const kept = keptOfferId(OFFER)
+    expect(kept).toBeDefined()
     expect(clockRecords()).toEqual([
       expect.objectContaining({
-        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        id: kept,
         kind: "offer",
         body: {
           practice: "topik",
@@ -158,7 +159,7 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
         entry: expect.stringMatching(/^entry-/),
         route: "clock-offer",
         launch: "warm",
-        offer: keptOfferId(OFFER),
+        offer: kept,
       },
     ])
     // The open is the offer's own taken, on Clock's affordance, unstamped.
