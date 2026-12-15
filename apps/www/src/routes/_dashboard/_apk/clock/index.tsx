@@ -2,6 +2,7 @@ import type { JSX } from "react"
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
 
 import { dayOffsetOf } from "@/lib/clock/reach"
+import { markWayIn } from "@/lib/practice-entry"
 import { PRACTICE_HOME } from "@/lib/wings"
 import { ClockTimesheet } from "@/components/clock"
 import { ClockNow } from "@/components/clock/now"
@@ -39,7 +40,11 @@ const PhoneClock = (): JSX.Element => {
     <ClockNow
       onTimesheet={() => show({ day: 0, sheet: true, fromNow: true })}
       onLearned={() => void navigate({ to: "/clock-facts" })}
-      onPractice={(practice) => void navigate({ to: PRACTICE_HOME[practice] })}
+      onPractice={(offer) => {
+        // The way in is Clock's suggestion, from this offer (RD3b).
+        markWayIn(offer.practice, { route: "clock-offer", offer: offer.id })
+        void navigate({ to: PRACTICE_HOME[offer.practice] })
+      }}
     />
   )
 }

@@ -145,6 +145,14 @@ public class MainActivity extends BridgeActivity {
      */
     @Override
     protected void onNewIntent(Intent intent) {
+        // A notification tapped while the app is open: tell www it was
+        // already open (lib/practice-entry, RD3b) before the plugin delivers
+        // the tap below, whose page reload hands that on. A cold start needs
+        // nothing: a page that starts is the app starting.
+        Bridge open = getBridge();
+        if (open != null && pageLoaded && intent != null && intent.hasExtra(NOTIFICATION_EXTRA)) {
+            open.triggerWindowJSEvent("someui:launch", "{\"launch\":\"warm\"}");
+        }
         // Plugins (local notifications) read the intent here.
         super.onNewIntent(intent);
         setIntent(intent);

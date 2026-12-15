@@ -29,14 +29,17 @@ import type { DayView } from "@/lib/clock/day"
  * - **No offer is a reason too** (`NoOffer`), so every silence is named.
  * - **An offer's id is what it is**: why, which practice and its window. An
  *   edit that moves the window is a new offer, never the old one rewritten.
+ *   The first time one is on screen it is kept as made (`offer-slot`,
+ *   `keepOffer`, RD3b), so it can be read after it has passed.
  */
 import type { Task } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { sessionsOn } from "@/lib/clock/reckon"
+import type { ClockRecord } from "@/lib/clock/record"
 import type { SensedPlace } from "@/lib/clock/sensors"
-import { minuteOf } from "@/lib/clock/time"
+import { instantOf, minuteOf } from "@/lib/clock/time"
 import type { Minute, PracticeId, Span } from "@/lib/clock/types"
 import { covers, DAY, dayOf, STEP } from "@/lib/clock/types"
 import type { ClockDay, PlannedHour } from "@/lib/study-nudge"
@@ -86,13 +89,17 @@ const HOUR = 60
 
 const none = (why: NoOffer): OfferRead => ({ k: "none", why })
 
-/** An offer's id: what it is, so the same offer reads the same on every render. */
+/**
+ * An offer's id: what it is, so the same offer reads the same on every
+ * render and is kept once (`keepOffer`). Letters, digits and `-` only, so it
+ * is an id home takes both as the record's and as a way in's `offer`.
+ */
 const idOf = (
   because: OfferReason,
   practice: PracticeId,
   window: Span
 ): string =>
-  `${because.k}:${practice}:${String(window.from)}:${String(window.until)}`
+  `${because.k}-${practice}-${String(window.from)}-${String(window.until)}`
 
 /**
  * Today's planned practice not done yet, in the order a stop offers it: the
@@ -229,3 +236,24 @@ export function offerOf(
     because,
   })
 }
+
+/**
+ * `offer` as Clock keeps it (RD3b, #3950): under its own id, on the day its
+ * window opens, recorded `at` (ISO 8601), with its window as instants and
+ * why it fit. Nothing of the stop's task: that was said, and is kept as said.
+ */
+export const offerRecord = (
+  offer: PracticeOffer,
+  at: string
+): Extract<ClockRecord, { kind: "offer" }> => ({
+  id: offer.id,
+  kind: "offer",
+  day: dayOf(offer.window.from),
+  recordedAt: at,
+  body: {
+    practice: offer.practice,
+    from: instantOf(offer.window.from).toISOString(),
+    until: instantOf(offer.window.until).toISOString(),
+    because: offer.because.k,
+  },
+})

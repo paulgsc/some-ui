@@ -1,11 +1,15 @@
 export type {
   EngagementEvent,
+  EntryLaunch,
+  EntryRoute,
   EventKind,
   Surface,
   VisitEnding,
 } from "./lib/events"
 export {
   ELSEWHERE,
+  ENTRY_LAUNCHES,
+  ENTRY_ROUTES,
   EVENT_FIELDS,
   EVENT_KINDS,
   SURFACES,

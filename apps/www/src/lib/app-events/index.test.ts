@@ -175,6 +175,36 @@ describe("an engagement event (ENG2)", () => {
     expect(appEventsWaiting().map((e) => e.id)).toEqual(["e1", "g1"])
   })
 
+  it("carries the way into its practice, and a way in is kept as its own (RD3b)", () => {
+    const left = {
+      kind: "left",
+      pipeline: "topik",
+      affordance: "routine-read-aloud",
+      surface: "apk",
+      at: "2026-11-03T09:10:00.000Z",
+      startedAt: "2026-11-03T09:00:00.000Z",
+      place: "summary",
+      entry: "w-1",
+    } as const
+    const entered = {
+      kind: "entered",
+      pipeline: "topik",
+      affordance: "practice-entry",
+      surface: "apk",
+      at: "2026-11-03T08:59:00.000Z",
+      entry: "w-1",
+      route: "clock-offer",
+      launch: "warm",
+      offer: "planned-hour-topik-1-2",
+    } as const
+    expect(recordEngagement(left, null, "g1")).toBe(true)
+    expect(recordEngagement(entered, null, "g2")).toBe(true)
+    expect(appEventsWaiting()).toEqual([
+      { ...entered, family: "engagement", id: "g2", build: null },
+      { ...left, family: "engagement", id: "g1", build: null },
+    ])
+  })
+
   it("is not read back with a field outside its kind's", () => {
     const said = {
       ...taken,

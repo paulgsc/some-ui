@@ -148,6 +148,17 @@ type UsageBody = Span & {
   readonly seq: number
 }
 
+/** Why an offer fit: an hour today's plan held, or a stop said with room left. */
+type OfferBecause = "planned-hour" | "reported-stop"
+
+/** An offer as kept: `from` and `until` are ISO 8601 instants, `from` first. */
+type OfferBody = {
+  readonly practice: PracticeId
+  readonly from: string
+  readonly until: string
+  readonly because: OfferBecause
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -186,6 +197,13 @@ type Bodies = {
    * done in them. Each closed stretch is kept once.
    */
   readonly usage: UsageBody
+  /**
+   * A practice Clock offered, kept as made the first time it was on screen
+   * (`./offer`, RD3b), under the offer's id: which practice, its window as
+   * instants, and why it fit. A later edit changes what is offered, never an
+   * offer kept.
+   */
+  readonly offer: OfferBody
 }
 
 type RecordKind = keyof Bodies
@@ -377,6 +395,13 @@ const BODY: {
     word(v.phone) &&
     int(v.recordedAt) &&
     int(v.seq),
+  offer: (v) =>
+    Object.keys(v).length === 4 &&
+    isPractice(v.practice) &&
+    isInstant(v.from) &&
+    isInstant(v.until) &&
+    Date.parse(v.until) > Date.parse(v.from) &&
+    (v.because === "planned-hour" || v.because === "reported-stop"),
   answer: (v) =>
     isDecision(v.decision) &&
     int(v.policy) &&

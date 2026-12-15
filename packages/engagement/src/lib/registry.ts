@@ -223,6 +223,10 @@ function affordanceProblems(here: string, a: Affordance): Array<string> {
     problems.push(`${here}: only what was taken can be left`)
   if (emits.has("said") !== answers.length > 0)
     problems.push(`${here}: emits said exactly when it names answers`)
+  // A way into a practice is no offer and nothing taken: it is the
+  // navigation alone, which the practice's own events then name.
+  if (emits.has("entered") && a.emits.length !== 1)
+    problems.push(`${here}: a way in emits entered and nothing else`)
   for (const [what, list] of [
     ["place", places],
     ["answer", answers],

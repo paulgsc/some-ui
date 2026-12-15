@@ -1,6 +1,7 @@
 /**
- * The payload limit, held (CK's C3): an event is one of the five kinds, with
- * exactly its kind's fields (and any extra it may carry: a `left`'s `next`), naming an affordance the registry lists on
+ * The payload limit, held (CK's C3): an event is one of the six kinds, with
+ * exactly its kind's fields (and any extra it may carry: a `left`'s `next`,
+ * the `entry` of a `taken` or `left`, an `entered`'s `offer`), naming an affordance the registry lists on
  * that surface, of a kind that affordance emits, and any place, answer or
  * ending one of the declared ids. A field outside its kind's own is
  * refused, so words, audio and item content have nowhere to ride.
@@ -15,6 +16,8 @@ import type {
 } from "@engagement/lib/events"
 import {
   ELSEWHERE,
+  ENTRY_LAUNCHES,
+  ENTRY_ROUTES,
   EVENT_EXTRAS,
   EVENT_FIELDS,
   EVENT_KINDS,
@@ -39,6 +42,21 @@ function isStamp(value: unknown): value is string {
     new Date(time).toISOString().slice(0, 19) === value.slice(0, 19)
   )
 }
+
+/**
+ * An id the phone made (`crypto.randomUUID()`, or a Clock offer's): letters,
+ * digits, `-` and `_`, at most 64, as home holds an entry's or an offer's.
+ */
+const ID = /^[A-Za-z0-9_-]{1,64}$/
+
+const isId = (value: unknown): value is string =>
+  typeof value === "string" && ID.test(value)
+
+const isRoute = (value: unknown): boolean =>
+  ENTRY_ROUTES.some((route) => route === value)
+
+const isLaunch = (value: unknown): boolean =>
+  ENTRY_LAUNCHES.some((launch) => launch === value)
 
 /** Every field `kind` may carry: its own and its extras. */
 const allowedOf = (kind: EventKind): ReadonlyArray<string> => [
@@ -122,6 +140,18 @@ export function checkEvent(
     if (!(found.answers ?? []).some((a) => a.id === record["answer"]))
       problems.push(`answer: one of ${found.id}'s answers`)
   }
+  if ("entry" in record && !isId(record["entry"]))
+    problems.push("entry: an id the phone made")
+  if (kind === "entered") {
+    if (!isRoute(record["route"])) problems.push("route: one of the routes")
+    if (!isLaunch(record["launch"]))
+      problems.push("launch: cold, warm or unknown")
+    if ("offer" in record) {
+      if (!isId(record["offer"])) problems.push("offer: an id Clock made")
+      if (record["route"] !== "clock-offer")
+        problems.push("offer: only on a way in from Clock's suggestion")
+    }
+  }
 
   if (problems.length > 0 || !found || surface === undefined)
     return { ok: false, problems }
@@ -145,10 +175,13 @@ function rebuilt(
     surface,
     at: String(record["at"]),
   }
+  const entry = "entry" in record ? { entry: String(record["entry"]) } : {}
   switch (kind) {
-    case "offered":
-    case "taken": {
+    case "offered": {
       return { ...stamp, kind }
+    }
+    case "taken": {
+      return { ...stamp, kind, ...entry }
     }
     case "passed-over": {
       const ending = VISIT_ENDINGS.find((e) => e.id === record["ending"])?.id
@@ -168,10 +201,26 @@ function rebuilt(
         startedAt: String(record["startedAt"]),
         place: String(record["place"]),
         ...("next" in record ? { next: String(record["next"]) } : {}),
+        ...entry,
       }
     }
     case "said": {
       return { ...stamp, kind, answer: String(record["answer"]) }
+    }
+    case "entered": {
+      const route = ENTRY_ROUTES.find((r) => r === record["route"])
+      const launch = ENTRY_LAUNCHES.find((l) => l === record["launch"])
+      // checkEvent refused any other route or launch before this.
+      if (route === undefined || launch === undefined)
+        throw new Error("no such way in")
+      return {
+        ...stamp,
+        kind,
+        entry: String(record["entry"]),
+        route,
+        launch,
+        ...("offer" in record ? { offer: String(record["offer"]) } : {}),
+      }
     }
     default: {
       const none: never = kind
@@ -226,12 +275,16 @@ export function isEventShape(value: unknown): value is EngagementEvent {
     !keys.every((k) => allowed.includes(k))
   )
     return false
+  if ("offer" in record && record["route"] !== "clock-offer") return false
   return keys.every((key) => {
     const field = record[key]
     if (key === "kind") return true
     if (key === "surface") return SURFACES.some((s) => s === field)
     if (key === "at" || key === "offeredAt" || key === "startedAt")
       return isStamp(field)
+    if (key === "entry" || key === "offer") return isId(field)
+    if (key === "route") return isRoute(field)
+    if (key === "launch") return isLaunch(field)
     return typeof field === "string" && NAME.test(field)
   })
 }

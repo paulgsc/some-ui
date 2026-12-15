@@ -2,8 +2,9 @@
  * Keeping what the owner tells Clock (CLK4, CLK5): a correction, a skip and
  * its undo, a shift or a day off, an appointment or errand and its removal,
  * the answer to a proposed move of a guess (CLK11), a row of a day said
- * aloud, once ticked (CLK9), a gap deck card's answer, and a routine's
- * steps marked with no time of their own (#3845).
+ * aloud, once ticked (CLK9), a gap deck card's answer, a routine's
+ * steps marked with no time of their own (#3845), and a practice offer the
+ * first time it is on screen (RD3b).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
@@ -38,6 +39,8 @@ import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { routineOf } from "@/lib/clock/modes"
+import type { PracticeOffer } from "@/lib/clock/offer"
+import { offerRecord } from "@/lib/clock/offer"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -107,6 +110,15 @@ export const keepSkip = (planned: Planned, why: string): Kept =>
 /** Keeps the undoing of each of `skips` (C1756). */
 export const keepUndo = (skips: ReadonlyArray<Skip>): Kept =>
   keepAll(undoRecords(skips, stampNow()))
+
+/**
+ * Keeps `offer` as it was made, the first time it is on screen: once under
+ * its id, so being shown again keeps nothing new.
+ */
+export function keepOffer(offer: PracticeOffer): Kept {
+  if (clockRecords().some((r) => r.id === offer.id)) return "kept"
+  return keepAll([offerRecord(offer, stampNow().at)])
+}
 
 /** Keeps `day`'s shift as the owner gives it, or the day as off (CLK5, CLK12). */
 export const keepShift = (day: Day, said: ShiftSaid): Kept =>

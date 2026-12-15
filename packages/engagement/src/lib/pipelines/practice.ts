@@ -227,6 +227,17 @@ const topik: Pipeline = {
     why: "A lesson counts what it lists, which can be nothing; nothing is counted each time it is shown.",
   },
   affordances: [
+    // One way into TOPIK, from wherever it was reached (RD3b, C2390): its
+    // read-aloud sets' `taken` and `left` carry the entry's id.
+    {
+      id: "practice-entry",
+      surface: "apk",
+      name: "A way into TOPIK",
+      routes: ["/practice", "/sessions/$sessionId"],
+      offer: null,
+      emits: ["entered"],
+      touches: false,
+    },
     // Practice Home's Next lesson.
     {
       id: "next-lesson",
@@ -403,6 +414,17 @@ const rustRounds: Pipeline = {
     why: "A week's ticket is counted when one is on screen, and Practice's home card when listed; nothing is counted each time it is shown.",
   },
   affordances: [
+    // One way into Rust Rounds (RD3b, C2390): its cards' `taken` and `left`
+    // carry the entry's id.
+    {
+      id: "practice-entry",
+      surface: "apk",
+      name: "A way into Rust Rounds",
+      routes: ["/rust-rounds"],
+      offer: null,
+      emits: ["entered"],
+      touches: false,
+    },
     // Practice Home's card: Continue where you left off, or Start.
     {
       id: "home-card",

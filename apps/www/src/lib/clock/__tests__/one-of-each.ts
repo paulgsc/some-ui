@@ -165,4 +165,16 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
       seq: 0,
     },
   },
+  {
+    id: "planned-hour-topik-1560000-1560060",
+    kind: "offer",
+    day: 1,
+    recordedAt: AT,
+    body: {
+      practice: "topik",
+      from: "2026-12-08T19:00:00.000Z",
+      until: "2026-12-08T20:00:00.000Z",
+      because: "planned-hour",
+    },
+  },
 ]

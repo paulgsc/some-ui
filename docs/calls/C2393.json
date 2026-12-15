@@ -1,0 +1,26 @@
+{
+  "id": "C2393",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/practice-entry/index.ts",
+    "some-ui:apps/www/src/lib/app-events/index.ts",
+    "some-ui:packages/engagement/src/lib/sittings.ts",
+    "some-ui:packages/engagement/src/lib/pipelines/practice.ts",
+    "some-ui:packages/engagement/src/lib/pipelines/jobs.ts"
+  ],
+  "chose": "The newest way into each practice holds until another way into that practice replaces it: leaving the practice or putting the app away doesn't end it, so the left a screen sends as the owner leaves still names the way it was reached, and a later way in is always its own. The sink stamps it on the taken and left of the affordances Clock counts as that practice (CLOCK_POLICY.sources: TOPIK's read-aloud sets, Rust Rounds' card, the interview week), never on a Clock affordance or another practice's, so no practice's code changes. Each way in is an entered event of a practice-entry affordance in the practice's own pipeline (jobs for the interview week), which emits entered and nothing else. A sitting carries the way in it began under (its first left to name one), and a left under a different known way in begins a sitting of its own, even within the rejoin window; a left that names none carries on whichever is open.",
+  "options": [
+    "Newest way in per practice, stamped on Clock's counted affordances, sittings split by a different way in (chosen)",
+    "End a way in when the owner leaves the practice's place, so evidence after it names none",
+    "Stamp every taken and left of the practice's whole pipeline",
+    "Keep sittings whole across ways in and give each the first one's"
+  ],
+  "gray": "Which evidence is the practice module's, how long a way in lasts and whether a new way in splits a sitting all change what RD3c will count, and no check or earlier decision settles them.",
+  "undo": "Change stamp or practiceOf in practice-entry/index.ts, or drop the split in sittingsOf; events already kept keep the entry they carry.",
+  "refs": [
+    "#3948",
+    "#3950",
+    "#3949"
+  ]
+}

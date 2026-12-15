@@ -24,6 +24,7 @@ const LeftSchema = z.object({
   startedAt: z.iso.datetime(),
   place: z.string().min(1),
   next: z.string().min(1).optional(),
+  entry: z.string().min(1).optional(),
 })
 
 /** Home's answer to one read. */

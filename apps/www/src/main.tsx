@@ -21,6 +21,7 @@ import { listenForNoticeTaps } from "@/lib/jobs/notice-native"
 import { sweepLeetypeTakes } from "@/lib/leetype-takes"
 import { sweepLensTakes } from "@/lib/lens-takes"
 import { sweepLibraryTakes } from "@/lib/library-takes"
+import { installPracticeEntry, markWayIn } from "@/lib/practice-entry"
 import { sweepOrphans } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
 import { sweepSceneVoice } from "@/lib/scene-voice"
@@ -92,8 +93,27 @@ const router = createRouter({
   defaultPendingComponent: RoutePending,
 })
 
-// A wing's launcher icon tapped while the Android app is open (lib/wings/entry).
-listenForWingEntry((to) => void router.navigate({ to }))
+// Each way into a practice, and how it was reached (lib/practice-entry,
+// RD3b): the phone's alone, as the practices it reaches are.
+if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
+  installPracticeEntry({
+    pathname: () => router.state.location.pathname,
+    onPlace: (listener) =>
+      router.subscribe("onResolved", (event) => {
+        listener(event.toLocation.pathname)
+      }),
+  })
+}
+
+// A wing's launcher icon tapped while the Android app is open (lib/wings/entry):
+// a way in reached directly, should it lead into a practice.
+listenForWingEntry((to) => {
+  // Behind the device build's gate, which the other builds fold away, so
+  // they carry none of Clock's policy the way-in runtime reads.
+  if (import.meta.env.VITE_DEVICE_BACKEND === "true")
+    markWayIn(null, { route: "direct" })
+  void router.navigate({ to })
+})
 
 // A tapped arrival notice opens Jobs. Guarded here, where the build folds the
 // test away, so the lan and Pages builds ship none of the push plugin

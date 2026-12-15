@@ -7,7 +7,8 @@
  *
  * Hand-written: `LeftsSchema` is what that read believes it receives,
  * checked by hand against the server's `app_event_repo::Lefts` (`lefts` of
- * `Left` in camelCase, `next` absent when the phone didn't know it, and
+ * `Left` in camelCase, `next` absent when the phone didn't know it, `entry`
+ * absent when the sitting's way in wasn't known (paulgsc/some-ui#3950), and
  * `partial` once more than one read's worth matched).
  *
  * **Who may call.** The caller's own subject (`SubjectId`): a browser's
@@ -29,6 +30,7 @@ const LeftSchema = z.object({
   startedAt: z.iso.datetime(),
   place: z.string().min(1),
   next: z.string().min(1).optional(),
+  entry: z.string().min(1).optional(),
 })
 
 const LeftsSchema = z.object({

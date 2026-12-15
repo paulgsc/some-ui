@@ -39,6 +39,7 @@ import type { TakeOutcome } from "@some-ui/voice-capture"
 import { setTakeOutcomes } from "@some-ui/voice-capture"
 
 import { boundedList } from "@/lib/bounded-list"
+import { stampEntry } from "@/lib/practice-entry"
 
 const APP_EVENTS_KEY = "some-ui:app-events"
 
@@ -222,7 +223,9 @@ let installed = false
 /**
  * Keeps every take's outcome, and every engagement event a pipeline hands
  * `@some-ui/engagement`'s `engage`, from now on, under the build `build`
- * names. Once per page.
+ * names. Once per page. A practice's own `taken` and `left` are stamped here
+ * with the way in it was reached (`lib/practice-entry`, RD3b), so no
+ * practice's code has to know it.
  */
 export function installAppEvents(
   build: string | null = import.meta.env.VITE_BUILD_COMMIT || null
@@ -233,6 +236,6 @@ export function installAppEvents(
     keepAppEvent(takeEventOf(outcome, crypto.randomUUID(), build, Date.now()))
   })
   setEngagementSink((event) => {
-    recordEngagement(event, build)
+    recordEngagement(stampEntry(event), build)
   })
 }

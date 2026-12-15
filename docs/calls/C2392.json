@@ -1,0 +1,24 @@
+{
+  "id": "C2392",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/practice-entry/way-in.ts",
+    "some-ui:apps/www/src/components/clock/headline.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/clock/index.tsx",
+    "some-ui:apps/www/src/main.tsx"
+  ],
+  "chose": "A way in is a navigation into a practice's place from outside it, or the page's first place when it starts inside one. A practice's place is its home and what it opens: TOPIK is Practice Home and the session player (/practice, /sessions), Rust Rounds /rust-rounds, the interview week /jobs/interview. How it was reached is the mark its opener leaves just before it goes, used by the next place only: Now's Open is clock-offer with its offer's id, the foyer's nudge line clock-offer with no offer (it is Clock's suggestion but not one of Now's offers), a reminder's tap reminder, a wing's icon direct. With no mark it is direct from the practice's own wing or the foyer, other from another wing (a link in Clock's Today, say), and unknown for a page that starts inside a practice at a place no icon opens.",
+  "options": [
+    "Marks from each opener, with the wing it came from deciding the rest (chosen)",
+    "Direct for every unmarked way in, other never used",
+    "Read the way from the previous screen's affordance in the engagement registry"
+  ],
+  "gray": "#3948 names the routes but not where a practice's place ends, which openers count as direct or other, or whether the foyer's nudge carries an offer; the owner would see these on the Practice review screen (RD3c).",
+  "undo": "Change PRACTICE_AREA or routeOf in way-in.ts; ways in already sent keep the route they were sent with.",
+  "refs": [
+    "#3948",
+    "#3933",
+    "#3942"
+  ]
+}

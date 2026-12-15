@@ -1,0 +1,28 @@
+{
+  "id": "C2390",
+  "made": "2026-12-15",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/engagement/src/lib/events.ts",
+    "some-ui:packages/engagement/src/lib/check-event.ts",
+    "some-ui:apps/www/src/lib/practice-entry",
+    "some-ui:apps/www/src/lib/clock/record.ts",
+    "server:crates/db/app_event/src/model.rs",
+    "server:crates/db/clock/src/lib.rs"
+  ],
+  "chose": "The owner answered ask #3951 on 2026-12-15: \"yes, the app may note how I reached each practice\". That is its recommended option: the app notes the route (Clock's suggestion, a reminder, directly, or unknown), whether the app was already open or had to start, and the suggestion it came from, ids and fixed values only, on the phone and home, and ties each to the practice the module recorded by that id, never by time.",
+  "options": [
+    "Yes, note the route, the start and the suggestion it came from (chosen)",
+    "Yes, but only the route, not whether the app was already open",
+    "No, show suggestions but keep nothing about how a practice was reached"
+  ],
+  "gray": "It records more about how the owner uses the app, which is the owner's call under C861, as the next-screen field was (#3367, C1067).",
+  "undo": "Record a call that moves this one, stop the phone sending entered and the entry on taken and left, and stop keeping offer records; what home already keeps stays (append-only).",
+  "refs": [
+    "#3951",
+    "#3948",
+    "#3950",
+    "#3933",
+    "#3937"
+  ]
+}

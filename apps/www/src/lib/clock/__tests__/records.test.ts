@@ -79,6 +79,24 @@ describe("CLR2: every record Clock keeps reads back as a record, and nothing els
   })
 })
 
+describe("CLR2: an offer reads back only as home keeps one (RD3b, #3950)", () => {
+  const offer = ONE_OF_EACH.find((r) => r.kind === "offer")
+  it.each([
+    [
+      "a window that ends before it starts",
+      { until: "2026-12-08T18:00:00.000Z" },
+    ],
+    ["an instant not as the phone writes it", { from: "2026-12-08T19:00:00Z" }],
+    ["a reason off the list", { because: "felt-right" }],
+    ["a practice Clock doesn't plan", { practice: "chess" }],
+    ["a field beyond its four", { task: "work/break" }],
+  ])("refuses %s", (_, change) => {
+    expect(
+      isClockRecord({ ...offer, body: { ...offer?.body, ...change } })
+    ).toBe(false)
+  })
+})
+
 describe("CLR4: an answer to a split or a reminder reads back only in home's shape (C2203)", () => {
   const split = ONE_OF_EACH.find((r) => r.kind === "answer")
   if (split?.kind !== "answer") throw new Error("one of each has an answer")
