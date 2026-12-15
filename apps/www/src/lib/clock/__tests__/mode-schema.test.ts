@@ -5,7 +5,8 @@ import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { HUES } from "@/lib/clock/mode-basket"
 import type { Refusal } from "@/lib/clock/mode-schema"
 import {
-  readsAfter,
+  keepsAfter,
+  readable,
   refusalsOf,
   treeBodyOf,
   versionRecord,
@@ -478,11 +479,40 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     expect(known.modes.isTask("out/gym")).toBe(true)
   })
 
+  it("reads each saved version against the one saved before it, not against what today's seed adds (Codex on #3968)", () => {
+    // Both saved before My projects; the second adds the owner's own.
+    const a = at(
+      at(SEED, "home/projects", () => null),
+      "home/eat",
+      (n) => ({ ...n, name: "Meals" })
+    )
+    const b = at(a, "home", (n) => ({
+      ...n,
+      cycle: [
+        ...(n.cycle ?? []),
+        {
+          id: "projects",
+          name: "Side projects",
+          glyph: "code",
+          hue: "violet",
+          kind: "leisure",
+        },
+      ],
+    }))
+    const known = fold([
+      modes("a", a, "2026-12-15T09:00:00.000Z"),
+      modes("b", b, "2026-12-15T10:00:00.000Z"),
+    ])
+    expect(known.modes.nameOf("home/projects")).toBe("Side projects")
+    expect(known.modes.kindOf("home/projects")).toBe("leisure")
+    expect(known.modes.nameOf("home/eat")).toBe("Meals")
+  })
+
   it("reads a version an edit's rules would refuse today, as it was saved", () => {
     // Two blues side by side: refused as an edit, and still read once kept.
     const blues = at(SEED, "work/break", (n) => ({ ...n, hue: "blue" }))
     expect(kinds(refusalsOf(SEED, blues))).toContain("same-hue")
-    expect(readsAfter(SEED, blues)).toBe(true)
+    expect(keepsAfter(SEED, blues) && readable(withSeed(blues))).toBe(true)
     expect(fold([modes("b", blues)]).modes.hueOf("work/break")).toBe("blue")
   })
 
@@ -580,6 +610,7 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
   const all: ReadonlyArray<Refusal> = [
     { k: "no-name" },
     { k: "long-name", name: "x".repeat(65) },
+    { k: "long-name", name: "👨‍👩‍👧".repeat(40) },
     { k: "shape" },
     { k: "same-hue", hue: "blue", names: ["Working", "A break"] },
     { k: "full", under: null },
@@ -592,6 +623,11 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
     { k: "was" },
     { k: "anchor", name: "Leisure" },
   ]
+
+  it("never cuts a character in two when it shows a long name", () => {
+    const said = MODE_WORDS.refused({ k: "long-name", name: "👨‍👩‍👧".repeat(40) })
+    expect(said.startsWith(`“${"👨‍👩‍👧".repeat(12)}…”`)).toBe(true)
+  })
 
   it("names no machinery", () => {
     expect(

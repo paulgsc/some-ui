@@ -10,7 +10,8 @@
  *
  * The rest keep the record (CLAUDE.md, "Never lose the record") and keep
  * every reader safe, held when a version is saved and again when it is read
- * (`readsAfter`), whatever the code that reads it:
+ * (`keepsAfter` between the versions as saved, `readable` of what a reader
+ * gets), whatever the code that reads it:
  *
  * - its shape is one home keeps (`shape`, `isModesBody`);
  * - a task is practice exactly where a practice's task is (`practice`,
@@ -67,14 +68,14 @@ export type Refusal =
   | { readonly k: "was" }
   | { readonly k: "anchor"; readonly name: string }
 
-/** The refusals held when a version is read, as well as when it is saved. */
-const HELD_ON_READ: ReadonlySet<Refusal["k"]> = new Set([
+/** What a version as saved must keep of the one before it, read again whatever the code. */
+const KEPT_ON_READ: ReadonlySet<Refusal["k"]> = new Set(["kept", "kind", "was"])
+
+/** What the tree a reader gets must hold, read again whatever the code. */
+const SAFE_ON_READ: ReadonlySet<Refusal["k"]> = new Set([
   "shape",
   "practice",
   "empty",
-  "kept",
-  "kind",
-  "was",
   "anchor",
 ])
 
@@ -284,12 +285,18 @@ export function refusalsOf(
 }
 
 /**
- * Whether `next`, as kept, may be read after `prev`: the rules that keep the
- * record and keep readers safe, never those of an edit (hues, ring sizes,
- * names), which held when it was saved and a later Clock may have moved.
+ * Whether `next` keeps the record of `prev`, both as saved: every path kept,
+ * a task with its kind, old paths read as they were. Never the rules of an
+ * edit (hues, ring sizes, names), which held when it was saved and a later
+ * Clock may have moved, nor what today's seed adds (`withSeed`), which no
+ * saved version could have known.
  */
-export const readsAfter = (prev: TreeBody, next: TreeBody): boolean =>
-  refusalsOf(prev, next).every((r) => !HELD_ON_READ.has(r.k))
+export const keepsAfter = (prev: TreeBody, next: TreeBody): boolean =>
+  refusalsOf(prev, next).every((r) => !KEPT_ON_READ.has(r.k))
+
+/** Whether `view`, the tree a reader gets, is safe to read: its shape, practice, rings and anchors. */
+export const readable = (view: TreeBody): boolean =>
+  refusalsOf(view, view).every((r) => !SAFE_ON_READ.has(r.k))
 
 /**
  * The record that keeps `next` as the version after `prev`, on the day it is

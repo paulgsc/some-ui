@@ -31,12 +31,18 @@ const practices = PRACTICES.map(CLOCK_WORDS.practice)
 /** The practices by name: "TOPIK, Rust Rounds and Interview". */
 const listed = `${practices.slice(0, -1).join(", ")} and ${practices.at(-1) ?? ""}`
 
+/** The first `n` characters of `text` as a person counts them, never one cut in two. */
+const first = (text: string, n: number): string =>
+  Array.from(new Intl.Segmenter().segment(text), (s) => s.segment)
+    .slice(0, n)
+    .join("")
+
 export const MODE_WORDS = {
   /** Why an edit can't be saved, in one line. */
   refused: (r: Refusal): string => {
     switch (r.k) {
       case "long-name": {
-        return `“${Array.from(r.name).slice(0, 12).join("")}…” is too long a name. Make it shorter.`
+        return `“${first(r.name, 12)}…” is too long a name. Make it shorter.`
       }
       case "shape": {
         return "Clock can't keep the modes as they are. Start again from the ones you have."

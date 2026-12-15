@@ -16,7 +16,12 @@ import { assertNever } from "@some-ui/core-utils"
 import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
 import type { TreeBody } from "@/lib/clock/mode-basket"
-import { readsAfter, treeBodyOf, withSeed } from "@/lib/clock/mode-schema"
+import {
+  keepsAfter,
+  readable,
+  treeBodyOf,
+  withSeed,
+} from "@/lib/clock/mode-schema"
 import type { ModeTree } from "@/lib/clock/modes"
 import { practiceOf, SEED_TREE, treeOf } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
@@ -274,14 +279,14 @@ function sensedOf(
 }
 
 /**
- * The owner's tree (#3965, C2398): each version they saved, in the order
- * saved, as this Clock's seed needs it (`withSeed`: what the seed grew
- * since added, what code names on the dial), held when it may be read after
- * the one held before, or by its own rules for the first (`readsAfter`:
- * the record's rules, not an edit's), so
- * the newest that keeps the record holds. One saved by a phone whose basket
- * has more, or one that breaks the record's rules, is kept and left unread;
- * the seed holds while none is taken.
+ * The owner's tree (#3965, C2398, C2400): each version they saved, in the
+ * order saved, held when it keeps the record of the one held before, both as
+ * saved (`keepsAfter`: the record's rules, not an edit's), and the tree a
+ * reader gets from it is safe (`readable`). That tree is the held version as
+ * this Clock's seed needs it (`withSeed`: what the seed grew since added,
+ * what code names on the dial). One saved by a phone whose basket has more,
+ * or one that breaks the record's rules, is kept and left unread; the seed
+ * holds while none is taken.
  */
 function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
   let held: TreeBody | null = null
@@ -292,14 +297,20 @@ function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
         Date.parse(a.recordedAt) - Date.parse(b.recordedAt) ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     )) {
-    const read = treeBodyOf(r.body)
-    const next = read === null ? null : withSeed(read)
-    // The first is read by its own rules: it was saved after a seed this
-    // Clock may no longer know, so today's seed is no measure of what it kept
-    // (an id of the owner's may be one the seed took up since).
-    if (next !== null && readsAfter(held ?? next, next)) held = next
+    const next = treeBodyOf(r.body)
+    // Each saved version against the one saved before it, as both were
+    // saved: what today's seed adds to either (`withSeed`) binds neither, as
+    // no saved version could have known it (Codex on #3968). The first has
+    // none before it: today's seed is no measure of a version saved under an
+    // older one, whose ids it may have taken up since.
+    if (
+      next !== null &&
+      (held === null || keepsAfter(held, next)) &&
+      readable(withSeed(next))
+    )
+      held = next
   }
-  return held === null ? SEED_TREE : treeOf(held)
+  return held === null ? SEED_TREE : treeOf(withSeed(held))
 }
 
 /**
