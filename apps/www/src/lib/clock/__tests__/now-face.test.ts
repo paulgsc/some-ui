@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
+import { withSeed } from "@/lib/clock/mode-schema"
+import { SEED } from "@/lib/clock/mode-seed"
 import type { Task } from "@/lib/clock/modes"
-import { taskOfPractice } from "@/lib/clock/modes"
+import { taskOfPractice, treeOf } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { World } from "@/lib/clock/observed"
 import { plan } from "@/lib/clock/plan"
@@ -255,6 +257,45 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       target: 20,
       pill: { case: "left", minutes: 11, of: "target" },
     })
+  })
+
+  it("holds no run of a routine hidden since: no steps, no next step from it (Codex on #3968)", () => {
+    const w = world(at(WED, 22, 15), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+      ],
+    })
+    const hidden = treeOf(
+      withSeed({
+        ...SEED,
+        places: SEED.places.map((p) =>
+          p.id === "home"
+            ? {
+                ...p,
+                cycle: (p.cycle ?? []).map((n) =>
+                  n.id === "sleep"
+                    ? {
+                        ...n,
+                        cycle: (n.cycle ?? []).map((c) =>
+                          c.id === "prepare"
+                            ? { ...c, hidden: true as const }
+                            : c
+                        ),
+                      }
+                    : n
+                ),
+              }
+            : p
+        ),
+      })
+    )
+    const g = nowFace(
+      today({ ...w, policy: { ...w.policy, modes: hidden } }),
+      "home"
+    )
+    expect(g.routine).toBeNull()
+    expect(g.next?.source).not.toBe("routine")
   })
 
   it("holds the run: the step done, the one under way, the rest ahead in order", () => {
