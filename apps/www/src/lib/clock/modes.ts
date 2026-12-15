@@ -69,6 +69,8 @@ export type ModeTree = {
   readonly ringOf: (mode: Mode | null) => ReadonlyArray<Mode>
   /** Whether `v` is a path of this tree: hidden or not. */
   readonly isMode: (v: unknown) => v is Mode
+  /** Whether `mode`, and every mode above it, is on the dial. */
+  readonly onDial: (mode: Mode) => boolean
   readonly isTask: (v: unknown) => v is Task
   /** Whether `mode` is a routine: its children are steps done in order. */
   readonly isRoutine: (mode: Mode) => boolean
@@ -129,6 +131,7 @@ export function treeOf(body: TreeBody): ModeTree {
         ? visible(body.places, "")
         : visible(nodeOf(mode).cycle ?? [], `${mode}/`),
     isMode,
+    onDial,
     isTask,
     isRoutine,
     routineOf: (task): Mode | null => {

@@ -224,6 +224,44 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
     expect(bare.task).toBe("out/appointment")
   })
 
+  it("after a task whose routine was hidden since, puts forward nothing under it (Codex on #3968)", () => {
+    const { w, face, reported } = now(at(WED, 21, 0), {
+      checkIns: [dial("home/sleep/prepare/teeth", at(WED, 20, 0))],
+    })
+    const hidden = treeOf(
+      withSeed({
+        ...SEED,
+        places: SEED.places.map((p) =>
+          p.id === "home"
+            ? {
+                ...p,
+                cycle: (p.cycle ?? []).map((n) =>
+                  n.id === "sleep"
+                    ? {
+                        ...n,
+                        cycle: (n.cycle ?? []).map((c) =>
+                          c.id === "prepare"
+                            ? { ...c, hidden: true as const }
+                            : c
+                        ),
+                      }
+                    : n
+                ),
+              }
+            : p
+        ),
+      })
+    )
+    const bare = proposalOf(
+      { ...face, next: null, guess: null },
+      { ...w, policy: { ...w.policy, modes: hidden } },
+      reported,
+      null
+    )
+    expect(bare.task).toBe("home/sleep/asleep")
+    expect(hidden.tasks).toContain(bare.task)
+  })
+
   it("gives a guess at another place than the one sensed way to the place", () => {
     const { proposal } = now(
       at(WED, 7, 30),
