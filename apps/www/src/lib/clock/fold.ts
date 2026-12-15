@@ -17,7 +17,6 @@ import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
 import type { TreeBody } from "@/lib/clock/mode-basket"
 import { readsAfter, treeBodyOf, withSeed } from "@/lib/clock/mode-schema"
-import { SEED } from "@/lib/clock/mode-seed"
 import type { ModeTree } from "@/lib/clock/modes"
 import { practiceOf, SEED_TREE, treeOf } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
@@ -278,7 +277,8 @@ function sensedOf(
  * The owner's tree (#3965, C2398): each version they saved, in the order
  * saved, as this Clock's seed needs it (`withSeed`: what the seed grew
  * since added, what code names on the dial), held when it may be read after
- * the one held before (`readsAfter`: the record's rules, not an edit's), so
+ * the one held before, or by its own rules for the first (`readsAfter`:
+ * the record's rules, not an edit's), so
  * the newest that keeps the record holds. One saved by a phone whose basket
  * has more, or one that breaks the record's rules, is kept and left unread;
  * the seed holds while none is taken.
@@ -294,7 +294,10 @@ function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
     )) {
     const read = treeBodyOf(r.body)
     const next = read === null ? null : withSeed(read)
-    if (next !== null && readsAfter(held ?? SEED, next)) held = next
+    // The first is read by its own rules: it was saved after a seed this
+    // Clock may no longer know, so today's seed is no measure of what it kept
+    // (an id of the owner's may be one the seed took up since).
+    if (next !== null && readsAfter(held ?? next, next)) held = next
   }
   return held === null ? SEED_TREE : treeOf(held)
 }

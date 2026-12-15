@@ -6,7 +6,7 @@
     "some-ui:apps/www/src/lib/clock/mode-schema.ts",
     "some-ui:apps/www/src/lib/clock/fold.ts"
   ],
-  "chose": "A tree the owner saved is read through the Clock reading it: each mode the seed has grown since it was saved (as My projects was, #3963) is added at the end of its ring, on the dial; each path code names is put back on the dial; and the seed's old paths read as the seed reads them (withSeed). Reading it again checks only the rules that keep the record and keep every screen safe (kept paths, kinds, old paths, practice, no empty ring on the dial, the anchors), not those of an edit (two hues side by side, a ring's size, a name), which held when it was saved and a later Clock may have moved. So an update to the seed or to a ring rule never drops the owner's tree back to the seed; a new seed mode appears on their dial, for them to rename, move or hide.",
+  "chose": "A tree the owner saved is read through the Clock reading it: each mode the seed has grown since it was saved (as My projects was, #3963) is added at the end of its ring, on the dial; each path code names is put back on the dial; and the seed's old paths read as the seed reads them (withSeed). The first version is read by its own rules, never measured against today's seed, which it may predate: an id of the owner's that the seed took up since stays the owner's mode, as they made it. Reading each one after checks only the rules that keep the record and keep every screen safe (kept paths, kinds, old paths, practice, no empty ring on the dial, the anchors), not those of an edit (two hues side by side, a ring's size, a name), which held when it was saved and a later Clock may have moved. So an update to the seed or to a ring rule does not drop the owner's tree back to the seed (one way still does: a path code names that the owner's tree holds as something code can't read, such as a new anchor under a task of theirs, which that code change must migrate); a new seed mode appears on their dial, for them to rename, move or hide.",
   "options": [
     "Read through the current seed, and re-check only the record's rules (chosen)",
     "Read each version against the current seed as saved: any later seed path, anchor or rule change makes every saved tree unread, and the dial falls back to the seed without a word",
@@ -14,5 +14,9 @@
   ],
   "gray": "Whether a mode Clock's code adds later shows up in a tree the owner shaped, and where, is something the owner sees on the dial after an update; no check or earlier call settles it. The fresh review of #3968 found the second option dropping every saved tree after a seed change.",
   "undo": "fold: read each version as kept (treeBodyOf) and check it with refusalsOf against the one held, as #3968's first head did.",
-  "refs": ["#3965", "#3937", "#3968"]
+  "refs": [
+    "#3965",
+    "#3937",
+    "#3968"
+  ]
 }

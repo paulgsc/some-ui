@@ -441,6 +441,43 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     expect(withSeed(SEED)).toEqual(SEED)
   })
 
+  it("reads a version whose own mode took an id the seed took up since, as the owner made it", () => {
+    // Saved before My projects, with a "projects" of the owner's own.
+    const older = add(
+      at(
+        at(SEED, "home/projects", () => null),
+        "home/eat",
+        (n) => ({ ...n, name: "Meals" })
+      ),
+      "out",
+      {
+        id: "gym",
+        name: "The gym",
+        glyph: "tools",
+        hue: "orange",
+        kind: "other",
+      }
+    )
+    const own = at(older, "home", (n) => ({
+      ...n,
+      cycle: [
+        ...(n.cycle ?? []),
+        {
+          id: "projects",
+          name: "Side projects",
+          glyph: "code",
+          hue: "violet",
+          kind: "leisure",
+        },
+      ],
+    }))
+    const known = fold([modes("own", own)])
+    expect(known.modes.nameOf("home/eat")).toBe("Meals")
+    expect(known.modes.nameOf("home/projects")).toBe("Side projects")
+    expect(known.modes.kindOf("home/projects")).toBe("leisure")
+    expect(known.modes.isTask("out/gym")).toBe(true)
+  })
+
   it("reads a version an edit's rules would refuse today, as it was saved", () => {
     // Two blues side by side: refused as an edit, and still read once kept.
     const blues = at(SEED, "work/break", (n) => ({ ...n, hue: "blue" }))

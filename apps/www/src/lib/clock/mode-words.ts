@@ -36,7 +36,7 @@ export const MODE_WORDS = {
   refused: (r: Refusal): string => {
     switch (r.k) {
       case "long-name": {
-        return `A name holds at most 64 characters: ${r.name.slice(0, 20)}… is longer.`
+        return `“${Array.from(r.name).slice(0, 12).join("")}…” is too long a name. Make it shorter.`
       }
       case "shape": {
         return "Clock can't keep the modes as they are. Start again from the ones you have."
