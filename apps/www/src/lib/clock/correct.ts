@@ -327,6 +327,29 @@ function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
     : null
 }
 
+/**
+ * Whether something other than `editing` ends `prev` before `at`: another
+ * report started live after it (as `nextLiveStart` counts them), or a session the app recorded. Then moving
+ * `editing` to `at` moves no boundary of `prev`'s.
+ */
+function endsBefore(
+  prev: CheckIn,
+  editing: CheckIn,
+  at: Minute,
+  world: World
+): boolean {
+  const between = (m: Minute): boolean => m > prev.from && m < at
+  return (
+    world.happened.checkIns.some(
+      (c) =>
+        (c.until === undefined || c.startedLive === true) &&
+        !sameSaying(c, editing) &&
+        !sameSaying(c, prev) &&
+        between(c.from)
+    ) || world.happened.recorded.some((r) => r.from >= prev.from && r.from < at)
+  )
+}
+
 /** What saving `outcome` changes, in order: each thing once, a report once per run; `editing` is the check-in being edited, not replaced. */
 export function changesOf(
   outcome: Outcome,
@@ -351,7 +374,8 @@ export function changesOf(
     editing !== null &&
     outcome.save.from !== editing.from &&
     outcome.save.from > prev.from &&
-    outcome.save.from <= spanEnd(prev, world)
+    outcome.save.from <= spanEnd(prev, world) &&
+    !endsBefore(prev, editing, outcome.save.from, world)
   if (moved) out.push({ k: "boundary", was: prev, at: outcome.save.from })
   // Where each report's last run in the span ended: one report read on both
   // sides of a session gets one line per run, so the preview says all of it.

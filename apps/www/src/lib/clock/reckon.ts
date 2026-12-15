@@ -4,7 +4,12 @@
  * Pure, over `World` and the day's kept `PlanVersion`.
  */
 import type { Observed, World } from "@/lib/clock/observed"
-import { liveFacts, observed, saidUntil } from "@/lib/clock/observed"
+import {
+  checkInEnd,
+  liveFacts,
+  observed,
+  saidUntil,
+} from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import { reviewEvidence } from "@/lib/clock/reporting"
 import type {
@@ -30,20 +35,6 @@ export const droppedAt = (world: World, m: Minute): boolean =>
   world.happened.dropped.some((r) => covers(r, m))
 
 /**
- * The first saying or session to start after `from` and before `until`, or
- * `until`. They start on any minute: a stretch read on the plan's grid ends
- * where one starts, not at the end of the step it starts in (10:47, not 10:50).
- */
-function startIn(from: Minute, until: Minute, world: World): Minute {
-  let first = until
-  for (const c of world.happened.checkIns)
-    if (c.from > from && c.from < first) first = c.from
-  for (const r of world.happened.recorded)
-    if (r.from > from && r.from < first) first = r.from
-  return first
-}
-
-/**
  * Where a saying or a recorded session starts or ends inside `span`, in
  * order: the day's own boundaries, which fall on any minute, so a reading on
  * the plan's grid can cut there too (#3935). The timeline and the
@@ -65,6 +56,31 @@ export function edgesIn(span: Span, world: World): ReadonlyArray<Minute> {
   return [...out].sort((a, b) => a - b)
 }
 
+/**
+ * Where a reading of `span` cuts it, in order from its start: each step of
+ * the plan's grid, each saying's and session's own start and end
+ * (`edgesIn`), where an open report runs out (its cap, or the next start),
+ * and where Today stops a stale report (`cutoff`, C2262). The timeline
+ * (`blocksOf`) and `gaps` read the same cuts, so a stretch not said starts
+ * and ends at the same minute in both (#3935).
+ */
+export function cutsIn(
+  span: Span,
+  world: World,
+  cutoff: (report: CheckIn) => Minute | null
+): ReadonlyArray<Minute> {
+  const out = new Set<Minute>(edgesIn(span, world))
+  const add = (m: Minute | null): void => {
+    if (m !== null && m > span.from && m < span.until) out.add(m)
+  }
+  for (const c of world.happened.checkIns) {
+    if (c.until === undefined) add(checkInEnd(c, world))
+    add(cutoff(c))
+  }
+  for (let m = span.from; m < span.until; m += STEP) out.add(m)
+  return [...out].sort((a, b) => a - b)
+}
+
 /** Stretches of a day before now that nothing answers: not said, not a fact, not a skipped hour. */
 export function gaps(
   day: Day,
@@ -72,16 +88,18 @@ export function gaps(
   atLeast = 15
 ): ReadonlyArray<Span> {
   // Today's reading: a stale report's tail is a gap here as on the timeline.
-  const evidence = reviewEvidence(world).at
+  const evidence = reviewEvidence(world)
+  const end = Math.min((day + 1) * DAY, world.now)
+  const points = cutsIn({ from: day * DAY, until: end }, world, evidence.cutoff)
   const out: Array<{ from: Minute; until: Minute }> = []
-  for (let m = day * DAY; m < (day + 1) * DAY && m < world.now; m += STEP) {
-    const o = evidence(m)
-    if (o?.src !== "none" || skippedAt(world, m)) continue
+  points.forEach((m, j) => {
+    const o = evidence.at(m)
+    if (o?.src !== "none" || skippedAt(world, m)) return
     const last = out.at(-1)
-    const until = Math.min(m + STEP, world.now, startIn(m, m + STEP, world))
+    const until = points[j + 1] ?? end
     if (last?.until === m) last.until = until
     else out.push({ from: m, until })
-  }
+  })
   return out.filter((g) => g.until - g.from >= atLeast)
 }
 

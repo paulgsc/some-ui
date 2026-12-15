@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Block } from "@/lib/clock/blocks"
+import { blocksOf } from "@/lib/clock/blocks"
 import type { Answer, Change } from "@/lib/clock/correct"
 import { changesOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
@@ -8,8 +9,10 @@ import { dayView } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import type { World } from "@/lib/clock/observed"
+import { checkInEnd } from "@/lib/clock/observed"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
+import { gaps } from "@/lib/clock/reckon"
 import type { Row } from "@/lib/clock/timesheet"
 import { guessName, reviewBlock, timesheetOf } from "@/lib/clock/timesheet"
 import type { CheckIn, Happened, Minute, PlanVersion } from "@/lib/clock/types"
@@ -255,5 +258,100 @@ describe("RD2: an overlap names what it overlaps, and for how long (#3932)", () 
     expect(overlap(said({ kind: "other", note: "lunch", ...span }))).toEqual([
       `This replaces Something else (lunch) from ${String(at(MON, 19, 20))} to ${String(at(MON, 19, 25))}.`,
     ])
+  })
+})
+
+describe("C2320: a boundary is previewed only where saving puts it", () => {
+  const before = said({ kind: "leisure", from: at(MON, 18) })
+  const edited = said({ kind: "rest", from: at(MON, 18, 35), note: "couch" })
+  const answer = (since: Minute, until: Minute): Answer => ({
+    since,
+    until,
+    kind: "rest",
+    note: "couch",
+    via: "tap",
+  })
+
+  it("previews none past another report that ends the one before first", () => {
+    const dishes = said({ kind: "other", from: at(MON, 19), note: "dishes" })
+    const w = world(NOW, { checkIns: [before, edited, dishes] })
+    const changes = changesOf(
+      outcomeOf(
+        answer(at(MON, 19, 10), at(MON, 19, 30)),
+        null,
+        w,
+        null,
+        edited
+      ),
+      w,
+      edited
+    )
+    expect(changes.some((c) => c.k === "boundary")).toBe(false)
+  })
+
+  it("names the end the save gives, for an edit that ends before now", () => {
+    const w = world(NOW, { checkIns: [before, edited] })
+    const changes = changesOf(
+      outcomeOf(
+        answer(at(MON, 18, 20), at(MON, 19, 30)),
+        null,
+        w,
+        null,
+        edited
+      ),
+      w,
+      edited
+    )
+    expect(changes).toEqual([
+      { k: "boundary", was: before, at: at(MON, 18, 20) },
+    ])
+    // As kept: the edit in the saying's place, closed, started live.
+    const saved = said({
+      kind: "rest",
+      from: at(MON, 18, 20),
+      until: at(MON, 19, 30),
+      startedLive: true,
+    })
+    const after = world(NOW, { checkIns: [before, saved] })
+    expect(checkInEnd(before, after)).toBe(at(MON, 18, 20))
+  })
+})
+
+describe("#3935: the record and its gaps cut at the same minutes", () => {
+  it("ends an open report's block where it runs out, off the grid", () => {
+    const SAT = 5
+    const now = at(SAT, 18)
+    const open = said({ kind: "other", from: at(SAT, 10, 47) })
+    const w = world(now, { checkIns: [open] })
+    const known: Known = {
+      facts: w.facts,
+      happened: w.happened,
+      planOn: () => null,
+      tunes: fold([]).tunes,
+      answers: [],
+    }
+    const view = dayView(SAT, known, now, CLOCK_POLICY)
+    const report = blocksOf(view).find((b) => b.source === "said")
+    expect(report?.until).toBe(checkInEnd(open, w))
+    expect(report?.until).not.toBe(at(SAT, 14, 50))
+  })
+
+  it("starts the gap after a drive at its exact end, in the record and in Unconfirmed time", () => {
+    const { world: w, view } = on({
+      checkIns: [
+        said({ kind: "drive", from: at(MON, 6, 40), until: at(MON, 7, 4) }),
+      ],
+    })
+    const { rows, unconfirmed } = timesheetOf(view, w.happened.sensed)
+    const gap = blocks(rows).find((b) => b.from === at(MON, 7, 4))
+    expect(gap).toMatchObject({ source: "not-said" })
+    expect(gaps(MON, w).some((g) => g.from === at(MON, 7, 4))).toBe(true)
+    if (gap === undefined) return
+    const inGap = unconfirmed.filter(
+      (l) => l.from >= gap.from && l.until <= gap.until
+    )
+    // The guesses cover the gap: none of it is left without a line.
+    expect(inGap.at(0)?.from).toBe(gap.from)
+    expect(inGap.at(-1)?.until).toBe(gap.until)
   })
 })

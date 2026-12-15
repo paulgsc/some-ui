@@ -16,7 +16,7 @@ import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
 import type { Observed } from "@/lib/clock/observed"
-import { droppedAt, edgesIn } from "@/lib/clock/reckon"
+import { cutsIn, droppedAt } from "@/lib/clock/reckon"
 import { reviewEvidence } from "@/lib/clock/reporting"
 import type { Cell, Kind, Minute, Skip } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
@@ -203,25 +203,21 @@ const same = (a: Step, b: Step): boolean =>
 
 /**
  * The day's blocks, in order, covering the whole day. A block ends where
- * the plan's step does, or where a saying, a recorded session or a stale
- * report's cutoff ends or starts inside it (`edgesIn`, #3935): a drive
- * reported until 7:04 reads to 7:04, not to the step's 7:05.
+ * the plan's step does, or at the day's own cuts (`cutsIn`, #3935): where a
+ * saying or a recorded session starts or ends, an open report runs out, or
+ * a stale report is cut. A drive reported until 7:04 reads to 7:04, not to
+ * the step's 7:05, and the gap after it starts at 7:04 here and in `gaps`.
  */
 export function blocksOf(view: DayView): ReadonlyArray<Block> {
   const { world } = view
   const evidence = reviewEvidence(world)
   const start = view.day * DAY
   const day = { from: start, until: start + DAY }
-  const cuts = new Set<Minute>(
-    view.when === "future" ? [] : edgesIn(day, world)
-  )
-  if (view.when !== "future")
-    for (const c of world.happened.checkIns) {
-      const end = evidence.cutoff(c)
-      if (end !== null && end > day.from && end < day.until) cuts.add(end)
-    }
-  for (let m = start; m < day.until; m += STEP) cuts.add(m)
-  const points = [...cuts].sort((a, b) => a - b)
+  // A day ahead reads only the plan's grid.
+  const points =
+    view.when === "future"
+      ? Array.from({ length: DAY / STEP }, (_, i) => start + i * STEP)
+      : cutsIn(day, world, evidence.cutoff)
   const out: Array<{ -readonly [K in keyof Block]: Block[K] }> = []
   points.forEach((m, j) => {
     const until = points[j + 1] ?? day.until
