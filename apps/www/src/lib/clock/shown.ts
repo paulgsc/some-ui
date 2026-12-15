@@ -6,6 +6,7 @@
  * reading Today draws.
  */
 import type { World } from "@/lib/clock/observed"
+import { observed } from "@/lib/clock/observed"
 import { cutsIn } from "@/lib/clock/reckon"
 import { reviewEvidence } from "@/lib/clock/reporting"
 import type { CheckIn, Minute, Span } from "@/lib/clock/types"
@@ -30,21 +31,31 @@ export function lineOf(c: CheckIn): string {
 
 /**
  * Where Today shows each report in `spans` of `world`, up to now: the spans
- * in order, a run that crosses from one into the next kept whole. Each
- * world's reading of the same spans is read once.
+ * in order, a run that crosses from one into the next kept whole. With
+ * `cut: false`, as it would show them without cutting a report at its
+ * expected end (C2262): each report's own run, where nothing else is shown
+ * over it. Each world's reading of the same spans is read once.
  */
-export function readingOf(spans: ReadonlyArray<Span>, world: World): Reading {
-  const key = spans.map((s) => `${String(s.from)}-${String(s.until)}`).join()
+export function readingOf(
+  spans: ReadonlyArray<Span>,
+  world: World,
+  cut = true
+): Reading {
+  const key = `${String(cut)}|${spans.map((s) => `${String(s.from)}-${String(s.until)}`).join()}`
   const cached = readings.get(world)?.get(key)
   if (cached !== undefined) return cached
   const out = new Map<string, { report: CheckIn; runs: Array<Span> }>()
   const evidence = reviewEvidence(world)
+  const at = cut
+    ? evidence.at
+    : (m: Minute): ReturnType<typeof observed> => observed(m, world)
+  const cutoff = cut ? evidence.cutoff : (): null => null
   for (const span of merged(spans)) {
     const until = Math.min(span.until, world.now)
     if (until <= span.from) continue
-    const points = cutsIn({ from: span.from, until }, world, evidence.cutoff)
+    const points = cutsIn({ from: span.from, until }, world, cutoff)
     points.forEach((m, j) => {
-      const o = evidence.at(m)
+      const o = at(m)
       if (o?.src !== "said") return
       const next = points[j + 1] ?? until
       const line = lineOf(o.checkIn)

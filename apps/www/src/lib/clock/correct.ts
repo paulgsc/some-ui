@@ -643,7 +643,12 @@ function movedBy(
         end === newEnd
           ? {
               k: "cut",
-              runsOn: checkInEnd(now, after) > checkInEnd(report, world),
+              // Its own run, as Today would show it uncut, runs longer.
+              runsOn:
+                (endOf(readingOf(span, after, false).get(key)?.runs ?? []) ??
+                  0) >
+                (endOf(readingOf(span, world, false).get(key)?.runs ?? []) ??
+                  0),
             }
           : cutBefore(report) === oldEnd && newEnd > oldEnd
             ? { k: "uncut", from: oldEnd }

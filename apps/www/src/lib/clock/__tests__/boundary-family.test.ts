@@ -649,6 +649,45 @@ describe("RDB1 at the edge of the edit's own reading (#3946's second review)", (
     ).toEqual([])
   })
 
+  it("doesn't say a report runs on where a span hides its tail (C2344)", () => {
+    const records: Array<ClockRecord> = []
+    meal(records, 1, 5, 0, 30)
+    meal(records, 2, 5, 0, 30)
+    meal(records, 3, 5, 0, 30)
+    meal(records, 4, 7, 0)
+    records.push(say("appointment", at(4, 7, 40), records, at(4, 9, 30)))
+    records.push(say("leisure", at(4, 7, 50), records))
+    const w = worldOf(records, [], at(5, 12))
+    const leisure = w.happened.checkIns.find((c) => c.kind === "leisure")
+    if (leisure === undefined) throw new Error("leisure")
+    const answer: Answer = {
+      since: at(4, 9),
+      until: at(4, 10),
+      kind: "leisure",
+      note: "",
+      via: "tap",
+    }
+    // Its record runs on to 9:00 now, but the span hides all of that: Today
+    // showed it to 7:40 and now cuts it at 7:30.
+    const changes = changesOf(
+      outcomeOf(answer, null, w, null, leisure),
+      w,
+      leisure
+    )
+    expect(changes).toContainEqual(
+      expect.objectContaining({
+        k: "boundary",
+        at: at(4, 7, 30),
+        shows: { k: "cut", runsOn: false },
+      })
+    )
+    const seen: Seen = new Set()
+    const pick = (c: CheckIn): boolean => c.kind === "leisure"
+    expect(
+      verify(records, [], pick, answer, at(5, 12), "hidden tail", seen)
+    ).toEqual([])
+  })
+
   it("names the old cut where the save moves the expected end too (C2344)", () => {
     const records: Array<ClockRecord> = []
     meal(records, 1, 5, 0, 30)

@@ -6,7 +6,7 @@
     "some-ui:apps/www/src/lib/clock/correct.ts",
     "some-ui:apps/www/src/lib/clock/words.ts"
   ],
-  "chose": "A boundary says what ends the report where Today now shows it (`Shows`, one union): its own end, \"Driving now ends at 8:20 AM[, where this starts].\"; Today's cut at its expected end, \"Driving now runs on, but Today shows it only to 8:30 AM, its expected end.\" when its own run got longer, else \"Today now shows Meal only to 7:30 AM, its expected end.\"; or no cut where Today cut it before, \"Today now shows Meal to 9:00 AM[, where this starts], no longer only to 7:30 AM.\" Each says only what Today showed before and shows after, never that the report's own end moved where only Today's reading did, since a save can move a report's expected end too (its task's usual length).",
+  "chose": "A boundary says what ends the report where Today now shows it (`Shows`, one union): its own end or another report over it, \"Driving now ends at 8:20 AM[, where this starts].\"; Today's cut at its expected end, \"Driving now runs on, but Today shows it only to 8:30 AM, its expected end.\" where Today, read without that cut, would show it running longer than before, else \"Today now shows Meal only to 7:30 AM, its expected end.\"; or no cut where Today cut it before, \"Today now shows Meal to 9:00 AM[, where this starts], no longer only to 7:30 AM.\" \"Now runs on\" and \"no longer only to\" are said only of what Today shows, since a save can move a report's expected end (its task's usual length) without moving its run.",
   "options": [
     "one line per thing that ends it on Today, from a union the compiler checks (taken)",
     "keep \"now ends at\" and \"now runs on\" for every moved end",
