@@ -12,10 +12,11 @@
  *   `left`, if its place came on within `rejoinMs` of that `at`, carries
  *   the same sitting on, and otherwise the sitting ended there.
  *
- * A `left` under a different way in (`entry`, RD3b) than its sitting's
- * begins a sitting of its own: practice reached again another way is its own
- * sitting, never credited to the way in before it. One that names none
- * carries on whichever is open, since home holds no way in for it.
+ * A `left` under a way in (`entry`, RD3b) its sitting didn't begin under,
+ * another or none known, begins a sitting of its own: practice reached again
+ * another way is its own sitting, never credited to the way in before it.
+ * One that names none carries on whichever is open, since home holds no way
+ * in for it.
  *
  * A carried-on sitting whose next `left` began more than `rejoinMs` after
  * the last ended too: rows between them were lost, so what happened in the
@@ -143,7 +144,7 @@ export function sittingsOf(
       const rejoins =
         was !== null &&
         row.startedMs - was.last.atMs <= rejoinMs &&
-        (entry === undefined || was.entry === undefined || entry === was.entry)
+        (entry === undefined || entry === was.entry)
       if (was !== null && !rejoins) close(was)
       const here = flowEnding(affordance, row.left.place)
       const now: Open = {

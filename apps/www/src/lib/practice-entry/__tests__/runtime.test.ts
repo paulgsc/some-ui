@@ -173,6 +173,13 @@ describe("ENT2: the page's runtime, as main.tsx installs it", () => {
     expect(ways(sent)).toEqual([["direct", "warm", undefined]])
   })
 
+  it("a wing's icon on the open app is a direct way in, warm, before the page hears it come to the front", async () => {
+    const { sent, go, module } = await page("/clock")
+    module.markWingIcon()
+    go("/practice")
+    expect(ways(sent)).toEqual([["direct", "warm", undefined]])
+  })
+
   it("MainActivity's someui:launch makes a reminder's reload warm", async () => {
     const first = await page("/clock")
     window.dispatchEvent(new Event("someui:launch"))

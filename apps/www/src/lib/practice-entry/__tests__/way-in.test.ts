@@ -37,6 +37,7 @@ function run(inputs: ReadonlyArray<EntryInput | string>): {
 
 const cold: EntryInput = { k: "began", launch: "cold", mark: null }
 const back: EntryInput = { k: "front", started: false }
+const iconMark: Mark = { practice: null, way: { route: "direct" } }
 const mark = (m: Mark): EntryInput => ({ k: "mark", mark: m })
 const offerMark = mark({
   practice: "topik",
@@ -102,7 +103,6 @@ describe("ENT2: how each way in was reached", () => {
   })
 
   it("a wing's icon is direct, cold on a page it started, warm on one already open", () => {
-    const iconMark: Mark = { practice: null, way: { route: "direct" } }
     expect(
       run([{ k: "began", launch: "cold", mark: iconMark }, "/practice"]).entered
     ).toEqual([expect.objectContaining({ route: "direct", launch: "cold" })])
@@ -184,13 +184,15 @@ describe("ENT2: one way in, until another", () => {
     expect(state.current).toEqual({ topik: "e2", "rust-rounds": "e3" })
   })
 
-  it("coming back to the front ends every way in, and the next place makes one, warm", () => {
+  it("the screen locked, or the app put away and back on the same screen, is the same way in", () => {
     const { state, entered } = run([
       cold,
       "/clock",
       offerMark,
       "/sessions/s1",
       back,
+      "/practice",
+      "/sessions/s2",
     ])
     expect(entered).toEqual([
       expect.objectContaining({
@@ -199,37 +201,38 @@ describe("ENT2: one way in, until another", () => {
         launch: "cold",
       }),
     ])
-    // Hours later, back from the app switcher, still on the session: what is
-    // practised now names no way in (unknown), never the morning's offer.
-    expect(state.current).toEqual({})
-    const next = run([
-      cold,
-      "/clock",
-      offerMark,
-      "/sessions/s1",
-      back,
-      "/practice",
-    ])
-    expect(next.entered).toEqual([
-      expect.objectContaining({ entry: "e2", route: "clock-offer" }),
-      expect.objectContaining({ entry: "e3", route: "direct", launch: "warm" }),
-    ])
-    expect(next.state.current).toEqual({ topik: "e3" })
+    expect(state.current).toEqual({ topik: "e2" })
   })
 
-  it("a wing's icon tapped while inside the practice is a way in of its own", () => {
-    const { state, entered } = run([
-      cold,
-      "/clock",
-      offerMark,
-      "/sessions/s1",
-      back,
-      mark({ practice: null, way: { route: "direct" } }),
-      "/practice",
-    ])
-    expect(entered.map((e) => e.route)).toEqual(["clock-offer", "direct"])
-    expect(state.current).toEqual({ topik: "e3" })
-  })
+  // A wing's icon on an open app: MainActivity's someui:wing, which the
+  // runtime reads as the app already open (markWingIcon).
+  const wing: ReadonlyArray<EntryInput> = [back, mark(iconMark)]
+  it.each([
+    ["the place before the app shows", [...wing, "/practice", back]],
+    ["the app shown before the place", [back, ...wing, "/practice"]],
+    ["the mark after the app shows", [back, ...wing, "/practice", back]],
+  ] satisfies ReadonlyArray<[string, ReadonlyArray<EntryInput | string>]>)(
+    "a wing's icon tapped while inside the practice is one way in of its own, warm, whatever order the page hears (%s)",
+    (_, tap) => {
+      const { state, entered } = run([
+        cold,
+        "/clock",
+        offerMark,
+        "/sessions/s1",
+        ...tap,
+        "/sessions/s2",
+      ])
+      expect(entered).toEqual([
+        expect.objectContaining({ entry: "e2", route: "clock-offer" }),
+        expect.objectContaining({
+          entry: "e3",
+          route: "direct",
+          launch: "warm",
+        }),
+      ])
+      expect(state.current).toEqual({ topik: "e3" })
+    }
+  )
 
   it("a page that loaded hidden is still the app starting once it shows", () => {
     const { entered } = run([

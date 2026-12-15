@@ -130,6 +130,17 @@ export function markWayIn(practice: PracticeId | null, way: Way): void {
 }
 
 /**
+ * A wing's icon was tapped while the app is open (`someui:wing`): the app
+ * was already open, whatever order the page hears it come to the front in,
+ * and the place it opens is reached directly.
+ */
+export function markWingIcon(): void {
+  const entry = page()
+  entry.feed({ k: "front", started: false })
+  entry.feed({ k: "mark", mark: { practice: null, way: { route: "direct" } } })
+}
+
+/**
  * A reminder was tapped and the page is about to reload at what it opens:
  * hands the next page that it was a reminder, launched as this stretch was.
  */

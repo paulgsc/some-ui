@@ -134,7 +134,8 @@ describe("ENT3: walkthrough D, each way into TOPIK tied to its practice by id", 
     w.at(3)
     w.entry.feed({ k: "at", path: "/clock" })
 
-    // Kept as made, under the offer's id, once on screen.
+    // Kept as made, under an id of its own, once on screen.
+    expect(keptOfferId(OFFER)).toMatch(/^[0-9a-f-]{36}$/)
     expect(clockRecords()).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),

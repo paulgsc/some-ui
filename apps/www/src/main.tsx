@@ -21,7 +21,7 @@ import { listenForNoticeTaps } from "@/lib/jobs/notice-native"
 import { sweepLeetypeTakes } from "@/lib/leetype-takes"
 import { sweepLensTakes } from "@/lib/lens-takes"
 import { sweepLibraryTakes } from "@/lib/library-takes"
-import { installPracticeEntry, markWayIn } from "@/lib/practice-entry"
+import { installPracticeEntry, markWingIcon } from "@/lib/practice-entry"
 import { sweepOrphans } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
 import { sweepSceneVoice } from "@/lib/scene-voice"
@@ -110,8 +110,7 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
 listenForWingEntry((to) => {
   // Behind the device build's gate, which the other builds fold away, so
   // they carry none of Clock's policy the way-in runtime reads.
-  if (import.meta.env.VITE_DEVICE_BACKEND === "true")
-    markWayIn(null, { route: "direct" })
+  if (import.meta.env.VITE_DEVICE_BACKEND === "true") markWingIcon()
   void router.navigate({ to })
 })
 
