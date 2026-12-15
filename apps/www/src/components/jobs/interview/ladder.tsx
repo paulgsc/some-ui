@@ -327,7 +327,7 @@ export const Script = ({
   )
 }
 
-/** Under a read's script: the cap, or how to call the count-in off while it runs, holding its place (HS1). */
+/** Under a read's script: the cap, or how to call the count-in off while it runs, holding its place (HS1): two lines kept, since the count's words wrap at 360px (#3944). */
 export const CueLine = ({
   held,
   item,
@@ -338,7 +338,7 @@ export const CueLine = ({
   const { cue } = held
   const counting = cue.kind === "counting" && cue.item === item
   return (
-    <p className="text-muted-foreground min-h-6 text-center text-sm">
+    <p className="text-muted-foreground min-h-10 text-center text-sm">
       {/*
         The count shows here as well as on the button, which a take that
         didn't come through replaces with its retry; only the count is in

@@ -224,7 +224,7 @@ export const PointTakes = (props: PointTakesProps): JSX.Element => {
                   {point.n}
                 </span>
                 <span className="truncate text-sm">{point.to}</span>
-                <span className="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap">
+                <span className="text-muted-foreground flex max-w-48 items-center justify-end gap-1.5 text-right text-xs">
                   <span
                     aria-hidden="true"
                     className={cn(
