@@ -504,7 +504,8 @@ describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the s
             bad.push(...found)
           }
       cases += mine
-      // Every case with an outcome to save is checked: none passes vacuously.
+      // Every case has an outcome to save, so each is checked: none passes
+      // vacuously.
       expect(saved).toBe(mine)
       expect(bad).toEqual([])
     }
