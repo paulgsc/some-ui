@@ -39,8 +39,8 @@ import {
   Wrench,
 } from "lucide-react"
 
-import type { Glyph, Hue, Mode } from "@/lib/clock/modes"
-import { glyphOf, hueOf, parentOf, placeOf } from "@/lib/clock/modes"
+import type { Glyph, Hue, Mode, ModeTree } from "@/lib/clock/modes"
+import { parentOf, placeOf } from "@/lib/clock/modes"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
 const DRAWN: Readonly<Record<Glyph, LucideIcon>> = {
@@ -86,22 +86,29 @@ export const HUE_TEXT: Readonly<Record<Hue, string>> = {
 
 export const ModeGlyph = ({
   mode,
+  modes,
   placed = false,
   className,
 }: {
   mode: Mode
+  /** The owner's tree, which draws and names it. */
+  modes: ModeTree
   /** With its place's glyph as a corner mark. */
   placed?: boolean
   className?: string
 }): JSX.Element => {
-  const Drawn = DRAWN[glyphOf(mode)]
+  const Drawn = DRAWN[modes.glyphOf(mode)]
   const place = placeOf(mode)
-  const Mark = DRAWN[glyphOf(place)]
+  const Mark = DRAWN[modes.glyphOf(place)]
   return (
     <span
       role="img"
-      aria-label={CLOCK_WORDS.dial.mode(mode)}
-      className={cn("relative inline-flex", HUE_TEXT[hueOf(mode)], className)}
+      aria-label={CLOCK_WORDS.dial.mode(mode, modes)}
+      className={cn(
+        "relative inline-flex",
+        HUE_TEXT[modes.hueOf(mode)],
+        className
+      )}
     >
       <Drawn aria-hidden className="size-full" />
       {placed && parentOf(mode) !== null && (
@@ -109,7 +116,7 @@ export const ModeGlyph = ({
           aria-hidden
           className={cn(
             "bg-background absolute -right-1 -bottom-1 size-1/2 rounded-full p-px",
-            HUE_TEXT[hueOf(place)]
+            HUE_TEXT[modes.hueOf(place)]
           )}
         />
       )}

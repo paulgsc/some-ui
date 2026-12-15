@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { Card, DeckAnswer } from "@/lib/clock/deck"
 import type { CardEvent, CardState } from "@/lib/clock/deck-card"
 import { cardStart, cardStep } from "@/lib/clock/deck-card"
+import { SEED_TREE } from "@/lib/clock/modes"
 
 import { at, said } from "./world"
 
@@ -37,7 +38,7 @@ function run(
   let state = cardStart(card)
   let answer: DeckAnswer | null = null
   for (const e of events) {
-    const next = cardStep(card, state, e)
+    const next = cardStep(card, state, e, SEED_TREE)
     state = next.state
     answer ??= next.answer
   }

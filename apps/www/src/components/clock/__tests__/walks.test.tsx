@@ -27,6 +27,7 @@ import { askOf } from "@/lib/clock/correct"
 import type { DayView, Stamp } from "@/lib/clock/day"
 import { checkInRecord, dayView, modeRecord, planToKeep } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -145,8 +146,8 @@ describe("Walk A: the recovery at step 5", () => {
     seed(records(), NOW)
     const said = saidBlocks(dayAt(NOW))
     expect(said.map((b) => b.label)).toEqual([
-      W.dial.mode("home/wake/in-bed"),
-      W.dial.mode("work/working"),
+      W.dial.mode("home/wake/in-bed", SEED_TREE),
+      W.dial.mode("work/working", SEED_TREE),
     ])
     expect(said[0]?.until).toBeLessThan(at(MON, 8, 35))
     expect(said[0]?.endUnconfirmed).toBe(true)
@@ -180,9 +181,9 @@ describe("Walk A: the recovery at step 5", () => {
     const next = dayAt(NOW)
     // The two reports as they were, and the new one: three, nothing else.
     expect(saidBlocks(next).map((b) => b.label)).toEqual([
-      W.dial.mode("home/wake/in-bed"),
+      W.dial.mode("home/wake/in-bed", SEED_TREE),
       expect.any(String),
-      W.dial.mode("work/working"),
+      W.dial.mode("work/working", SEED_TREE),
     ])
     // The rest of the guess stays unconfirmed, on both sides.
     const rest = timesheetOf(next, next.world.happened.sensed).unconfirmed
@@ -214,7 +215,9 @@ describe("Walk B: a known shared boundary", () => {
     return [plan, lunch, waiting]
   }
   const waitingBlock = (view: DayView): Block => {
-    const b = saidBlocks(view).find((x) => x.label === W.dial.mode("car"))
+    const b = saidBlocks(view).find(
+      (x) => x.label === W.dial.mode("car", SEED_TREE)
+    )
     if (b === undefined) throw new Error("Waiting is said")
     return b
   }
@@ -251,9 +254,11 @@ describe("Walk B: a known shared boundary", () => {
       (c) => c.note === "Lunch"
     )
     if (lunch === undefined) throw new Error("Lunch is said")
-    fireEvent.click(button(W.correct.keepEnd(lunch, timeOf(WAIT))))
+    fireEvent.click(button(W.correct.keepEnd(lunch, timeOf(WAIT), SEED_TREE)))
     expect(
-      screen.getByText(W.correct.keptEnd(lunch, timeOf(WAIT), timeOf(MOVED)))
+      screen.getByText(
+        W.correct.keptEnd(lunch, timeOf(WAIT), timeOf(MOVED), SEED_TREE)
+      )
     ).toBeTruthy()
     fireEvent.click(button(W.correct.save))
     const view = dayAt(NOW, SAT)
@@ -317,7 +322,7 @@ describe("RDB1 in the sheet: a note given on a task dialled (#3955)", () => {
     const block = saidBlocks(view).find((b) => b.from === at(3, 5))
     if (block === undefined) throw new Error("the 3rd's meal is said")
     openOn(view, block)
-    const lifted = `Today now shows ${W.dial.mode("home/eat")} to ${timeOf(at(4, 9))}, no longer only to ${timeOf(at(4, 7, 30))}. No new entry.`
+    const lifted = `Today now shows ${W.dial.mode("home/eat", SEED_TREE)} to ${timeOf(at(4, 9))}, no longer only to ${timeOf(at(4, 7, 30))}. No new entry.`
     expect(screen.queryByText(lifted)).toBeNull()
     const note = document.getElementById("clock-correct-note")
     if (note === null) throw new Error("the note field")

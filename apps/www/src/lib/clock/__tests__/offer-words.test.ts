@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest"
 
+import { SEED_TREE } from "@/lib/clock/modes"
 import type { NoOffer, PracticeOffer } from "@/lib/clock/offer"
 import { OFFER_WORDS as W } from "@/lib/clock/offer-words"
 import type { PracticeId } from "@/lib/clock/types"
@@ -52,7 +53,7 @@ const offers: ReadonlyArray<PracticeOffer> = PRACTICES.flatMap((practice) => [
 const lines = (): ReadonlyArray<string> => [
   ...NONE.map(W.none),
   ...offers.flatMap((o) => [
-    W.why(o, o.window.from + 10),
+    W.why(o, o.window.from + 10, SEED_TREE),
     W.open(o.practice),
     W.setAside(o.practice),
     W.practice(o.practice),
@@ -70,10 +71,10 @@ describe("OW1: the slot speaks the person's terms", () => {
   })
 
   it("says how long is left, and until when", () => {
-    expect(W.why(stop("topik"), at(WED, 12, 10))).toBe(
+    expect(W.why(stop("topik"), at(WED, 12, 10), SEED_TREE)).toBe(
       "A break until about 12:45 PM, 35 min left."
     )
-    expect(W.why(planned("topik"), at(WED, 18, 10))).toBe(
+    expect(W.why(planned("topik"), at(WED, 18, 10), SEED_TREE)).toBe(
       "Planned until 7:00 PM, 50 min left."
     )
   })

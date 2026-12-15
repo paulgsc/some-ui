@@ -21,6 +21,7 @@ import {
 import type { SessionThemeId } from "@some-ui/styles/theme"
 import { sessionThemeProps } from "@some-ui/styles/theme"
 
+import type { ModeTree } from "@/lib/clock/modes"
 import type { Intent, Reported, StartCheck } from "@/lib/clock/now-say"
 import { checkStart } from "@/lib/clock/now-say"
 import type { World } from "@/lib/clock/observed"
@@ -56,7 +57,8 @@ export function previewOf(
   intent: Intent,
   what: string,
   from: Minute | null,
-  now: Minute
+  now: Minute,
+  modes: ModeTree
 ): string {
   const P = W.preview
   switch (check.k) {
@@ -67,11 +69,11 @@ export function previewOf(
           ? P.same(saidTime(from ?? check.at, now), t)
           : `${
               check.before.k === "ends"
-                ? P.ends(W.what(check.before.checkIn), t)
-                : P.endsUnknown(W.what(check.before.checkIn))
+                ? P.ends(W.what(check.before.checkIn, modes), t)
+                : P.endsUnknown(W.what(check.before.checkIn, modes))
             } / ${P.starts(what, t)}. ${P.noNew}`
       if (check.ends === null) return P.save(what, t)
-      const ended = W.what(check.ends.checkIn)
+      const ended = W.what(check.ends.checkIn, modes)
       return `${
         check.ends.k === "at" ? P.ends(ended, t) : P.endsUnknown(ended)
       } / ${P.starts(what, t)}`
@@ -92,7 +94,7 @@ export function previewOf(
       return P.overlaps(
         check.with.map(
           (k) =>
-            `${whatOf(k)} ${saidTime(k.from, now)}–${saidTime(k.until, now)}`
+            `${whatOf(k, modes)} ${saidTime(k.from, now)}–${saidTime(k.until, now)}`
         )
       )
     }
@@ -248,7 +250,10 @@ export const StartSheet = ({
                 checked={keepEnd}
                 onChange={(e) => setKeepEnd(e.target.checked)}
               />
-              {W.keepEnd(W.what(gapOf), saidTime(from, now))}
+              {W.keepEnd(
+                W.what(gapOf, world.policy.modes),
+                saidTime(from, now)
+              )}
             </label>
           )}
           <p
@@ -270,7 +275,14 @@ export const StartSheet = ({
                         what,
                         saidTime(at, now)
                       )
-                    : previewOf(check, intent, what, from, now))}
+                    : previewOf(
+                        check,
+                        intent,
+                        what,
+                        from,
+                        now,
+                        world.policy.modes
+                      ))}
           </p>
           <div className="flex gap-2">
             <Button

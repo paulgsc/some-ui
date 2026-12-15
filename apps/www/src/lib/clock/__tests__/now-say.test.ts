@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { DayView, Stamp } from "@/lib/clock/day"
 import { modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
-import { KIND_OF, ringOf } from "@/lib/clock/modes"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { Proposal } from "@/lib/clock/now-say"
 import {
@@ -47,7 +47,7 @@ const dial = (
   said({
     from,
     ...(until === undefined ? {} : { until }),
-    kind: KIND_OF[mode],
+    kind: SEED_TREE.kindOf(mode),
     via: "dial",
     mode,
   })
@@ -91,7 +91,7 @@ describe("NS1: the layers are the modes tree's path", () => {
       sources: ["sensed", "guessed"],
       basis: { k: "none" },
     }
-    expect(layersOfProposal(p).map((l) => l.role)).toEqual([
+    expect(layersOfProposal(p, SEED_TREE).map((l) => l.role)).toEqual([
       "place",
       "activity",
     ])
@@ -101,11 +101,14 @@ describe("NS1: the layers are the modes tree's path", () => {
     const roles = (
       task: Parameters<typeof firstTaskUnder>[0]
     ): ReadonlyArray<string> =>
-      layersOfProposal({
-        task: firstTaskUnder(task),
-        sources: [],
-        basis: { k: "none" },
-      }).map((l) => l.role)
+      layersOfProposal(
+        {
+          task: firstTaskUnder(task, SEED_TREE),
+          sources: [],
+          basis: { k: "none" },
+        },
+        SEED_TREE
+      ).map((l) => l.role)
     expect(roles("home/wake")).toEqual(["place", "routine", "step"])
     expect(roles("home/study")).toEqual(["place", "kind", "activity"])
     expect(roles("home/sleep/prepare")).toEqual([
@@ -125,26 +128,28 @@ describe("NS2: a layer changed offers only the ring under the layers kept, and g
   }
 
   it("offers the ring under the layers before it", () => {
-    expect(choicesAt(p.task, 0)).toEqual(ringOf(null))
-    expect(choicesAt(p.task, 1)).toEqual(ringOf("home"))
-    expect(choicesAt(p.task, 2)).toEqual(ringOf("home/wake"))
-    expect(choicesAt("car", 1)).toEqual(["car"])
+    expect(choicesAt(p.task, 0, SEED_TREE)).toEqual(SEED_TREE.ringOf(null))
+    expect(choicesAt(p.task, 1, SEED_TREE)).toEqual(SEED_TREE.ringOf("home"))
+    expect(choicesAt(p.task, 2, SEED_TREE)).toEqual(
+      SEED_TREE.ringOf("home/wake")
+    )
+    expect(choicesAt("car", 1, SEED_TREE)).toEqual(["car"])
   })
 
   it("keeps the layers before, marks the one changed, guesses those after", () => {
-    expect(changeLayer(p, 2, "home/wake/wash")).toEqual({
+    expect(changeLayer(p, 2, "home/wake/wash", SEED_TREE)).toEqual({
       ...p,
       basis: { k: "changed", was: p.task, why: p.basis },
       task: "home/wake/wash",
       sources: ["sensed", "guessed", "changed"],
     })
-    expect(changeLayer(p, 1, "home/study")).toEqual({
+    expect(changeLayer(p, 1, "home/study", SEED_TREE)).toEqual({
       ...p,
       basis: { k: "changed", was: p.task, why: p.basis },
       task: "home/study/topik",
       sources: ["sensed", "changed", "guessed"],
     })
-    expect(changeLayer(p, 0, "car")).toEqual({
+    expect(changeLayer(p, 0, "car", SEED_TREE)).toEqual({
       ...p,
       basis: { k: "changed", was: p.task, why: p.basis },
       task: "car",
@@ -153,8 +158,10 @@ describe("NS2: a layer changed offers only the ring under the layers kept, and g
   })
 
   it("keeps what Clock first guessed, however many layers change", () => {
-    const once = changeLayer(p, 1, "home/study")
-    expect(changeLayer(once, 2, "home/study/interview").basis).toEqual({
+    const once = changeLayer(p, 1, "home/study", SEED_TREE)
+    expect(
+      changeLayer(once, 2, "home/study/interview", SEED_TREE).basis
+    ).toEqual({
       k: "changed",
       was: "home/wake/in-bed",
       why: { k: "none" },
@@ -162,8 +169,8 @@ describe("NS2: a layer changed offers only the ring under the layers kept, and g
   })
 
   it("refuses a choice outside the ring, and leaves the same choice as it was", () => {
-    expect(changeLayer(p, 2, "home/study/topik")).toBe(p)
-    expect(changeLayer(p, 1, "home/wake")).toBe(p)
+    expect(changeLayer(p, 2, "home/study/topik", SEED_TREE)).toBe(p)
+    expect(changeLayer(p, 1, "home/wake", SEED_TREE)).toBe(p)
   })
 })
 
@@ -183,7 +190,7 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
       null
     )
     expect(bare.basis).toEqual({ k: "after", task: "car" })
-    expect(bare.task).toBe(firstTaskUnder("work"))
+    expect(bare.task).toBe(firstTaskUnder("work", SEED_TREE))
   })
 
   it("gives a guess at another place than the one sensed way to the place", () => {

@@ -13,7 +13,7 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { DayView } from "@/lib/clock/day"
-import type { Task } from "@/lib/clock/modes"
+import type { ModeTree, Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
 import type { Observed } from "@/lib/clock/observed"
 import { cutsIn, droppedAt } from "@/lib/clock/reckon"
@@ -140,7 +140,12 @@ function ofCell(cell: Cell, past: boolean): Step {
   return { label: cell.label, kind: cell.kind, task, source: cell.source, past }
 }
 
-function ofObserved(o: Observed, cell: Cell, endUnconfirmed: boolean): Step {
+function ofObserved(
+  o: Observed,
+  cell: Cell,
+  endUnconfirmed: boolean,
+  modes: ModeTree
+): Step {
   switch (o.src) {
     case "practice": {
       return {
@@ -156,7 +161,7 @@ function ofObserved(o: Observed, cell: Cell, endUnconfirmed: boolean): Step {
       // A task dialled is named as the dial and the Now face name it.
       const what =
         mode !== undefined
-          ? CLOCK_WORDS.dial.mode(mode)
+          ? CLOCK_WORDS.dial.mode(mode, modes)
           : practice === undefined
             ? CLOCK_WORDS.kind(kind)
             : CLOCK_WORDS.practice(practice)
@@ -241,7 +246,8 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
           : ofObserved(
               o,
               cell,
-              o.src === "said" && evidence.cutoff(o.checkIn) !== null
+              o.src === "said" && evidence.cutoff(o.checkIn) !== null,
+              world.policy.modes
             )
     const last = out.at(-1)
     if (last !== undefined && same(last, step)) last.until = until

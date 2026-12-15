@@ -11,6 +11,7 @@ import type { JSX } from "react"
 import { useEffect, useState } from "react"
 import { Button } from "@some-ui/shared"
 
+import type { ModeTree } from "@/lib/clock/modes"
 import type {
   OfferRead,
   PracticeOffer as PracticeOfferRead,
@@ -20,11 +21,13 @@ import { OFFER_WORDS as W } from "@/lib/clock/offer-words"
 import type { Minute } from "@/lib/clock/types"
 
 export const PracticeOffer = ({
+  modes,
   read,
   now,
   onOpen,
   onSetAside,
 }: {
+  modes: ModeTree
   read: OfferRead
   now: Minute
   /** Open was tapped: go to the practice, where it is practised. */
@@ -58,7 +61,7 @@ export const PracticeOffer = ({
             {W.practice(read.offer.practice)}
           </strong>
           <p className="text-muted-foreground text-sm">
-            {W.why(read.offer, now)} {W.optional}
+            {W.why(read.offer, now, modes)} {W.optional}
           </p>
           <div className="flex gap-2">
             <Button

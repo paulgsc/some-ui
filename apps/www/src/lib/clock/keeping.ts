@@ -38,7 +38,7 @@ import {
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
 import type { Mode, Task } from "@/lib/clock/modes"
-import { routineOf } from "@/lib/clock/modes"
+import { parentOf } from "@/lib/clock/modes"
 import type { PracticeOffer } from "@/lib/clock/offer"
 import { offerBody, offerRecord } from "@/lib/clock/offer"
 import type { Proposal } from "@/lib/clock/propose"
@@ -301,7 +301,8 @@ export function keepStart(
   if (
     kept !== "kept" ||
     leaving === null ||
-    routineOf(task) === leaving.routine
+    // `leaving.routine` is a routine, so this is the task being its step.
+    parentOf(task) === leaving.routine
   )
     return { kept, finished: null }
   return {

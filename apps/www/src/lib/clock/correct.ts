@@ -12,7 +12,7 @@ import type { DayView, Saying, Stamp } from "@/lib/clock/day"
 import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import type { Task } from "@/lib/clock/modes"
-import { KIND_OF, practiceOf } from "@/lib/clock/modes"
+import { practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import { checkInEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
@@ -262,7 +262,7 @@ function afterSave(
           via: saying.via,
         }
       : {
-          kind: KIND_OF[task],
+          kind: world.policy.modes.kindOf(task),
           ...(practice === null ? {} : { practice }),
           via: "dial" as const,
           mode: task,
@@ -737,9 +737,10 @@ export function changesOf(
 function taskKept(saying: Saying, replaces: CheckIn | null): Task | null {
   const task = replaces?.mode
   if (task === undefined) return null
+  // A task dialled was read as its kind (`fold`), so `replaces.kind` is it.
   const same =
     saying.note.trim() === "" &&
-    KIND_OF[task] === saying.kind &&
+    replaces?.kind === saying.kind &&
     (saying.kind === "practice"
       ? practiceOf(task) === saying.practice
       : practiceOf(task) === null)

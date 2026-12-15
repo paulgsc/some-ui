@@ -34,6 +34,7 @@ import { earliest } from "@/lib/clock/dial"
 import { keptSince } from "@/lib/clock/dial-kept"
 import type { Known } from "@/lib/clock/fold"
 import { keepDeckAnswer } from "@/lib/clock/keeping"
+import type { ModeTree } from "@/lib/clock/modes"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { timeOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
@@ -45,7 +46,7 @@ import { RingFace, TimeFace } from "./dial-face"
 const W = CLOCK_WORDS.deck
 
 /** What a card asks, in words. */
-function titleOf(card: Card): string {
+function titleOf(card: Card, modes: ModeTree): string {
   if (card.kind === "unsaid")
     return W.unsaid(timeOf(card.from), timeOf(card.until))
   if (card.kind === "unended")
@@ -53,12 +54,12 @@ function titleOf(card: Card): string {
   const what =
     card.task === null
       ? CLOCK_WORDS.kind(card.checkIn.kind)
-      : CLOCK_WORDS.dial.mode(card.task)
+      : CLOCK_WORDS.dial.mode(card.task, modes)
   return W.stuck(what, timeOf(card.from), card.until - card.from)
 }
 
 /** The line under the face: the guess, the end asked, or where what follows starts. */
-function promptOf(card: Card, state: CardState): string {
+function promptOf(card: Card, state: CardState, modes: ModeTree): string {
   if (state.at === "end")
     return card.kind === "unended"
       ? W.leftAt(card.place, timeOf(state.hand))
@@ -66,14 +67,23 @@ function promptOf(card: Card, state: CardState): string {
   if (card.kind !== "unsaid") return W.after(timeOf(state.from))
   return card.guess === null
     ? W.noGuess
-    : W.guess(CLOCK_WORDS.dial.mode(card.guess))
+    : W.guess(CLOCK_WORDS.dial.mode(card.guess, modes))
 }
 
 /** What a kept answer says, in the Notice. */
-function keptLine(a: DeckAnswer, from: string, until: string): string {
+function keptLine(
+  a: DeckAnswer,
+  from: string,
+  until: string,
+  modes: ModeTree
+): string {
   switch (a.case) {
     case "task": {
-      return CLOCK_WORDS.dial.kept(CLOCK_WORDS.dial.mode(a.task), from, until)
+      return CLOCK_WORDS.dial.kept(
+        CLOCK_WORDS.dial.mode(a.task, modes),
+        from,
+        until
+      )
     }
     case "really": {
       const { kind, practice } = a.checkIn
@@ -93,11 +103,13 @@ function keptLine(a: DeckAnswer, from: string, until: string): string {
 }
 
 const DeckCard = ({
+  modes,
   card,
   now,
   kept,
   onAnswer,
 }: {
+  modes: ModeTree
   card: Card
   now: Minute
   kept: ReturnType<typeof keptSince>
@@ -107,14 +119,14 @@ const DeckCard = ({
   // eslint-disable-next-line owner-guard/no-mount-snapshot -- keyed by the card it answers
   const [state, setState] = useState<CardState>(() => cardStart(card))
   const dispatch = (event: Parameters<typeof cardStep>[2]): void => {
-    const next = cardStep(card, state, event)
+    const next = cardStep(card, state, event, modes)
     setState(next.state)
     if (next.answer !== null) onAnswer(next.answer)
   }
   return (
     <div className="flex flex-col items-center gap-2">
       <p className="text-muted-foreground h-10 text-center text-sm">
-        {promptOf(card, state)}
+        {promptOf(card, state, modes)}
         <br />
         {state.at !== "end"
           ? W.ring
@@ -124,6 +136,7 @@ const DeckCard = ({
       </p>
       {state.at === "end" ? (
         <TimeFace
+          modes={modes}
           size="small"
           task={card.kind === "unsaid" ? null : card.task}
           window={{ case: "pinned", start: card.from, hand: state.hand }}
@@ -136,6 +149,7 @@ const DeckCard = ({
         />
       ) : (
         <RingFace
+          modes={modes}
           size="small"
           under={state.under}
           marked={state.marked}
@@ -151,7 +165,7 @@ const DeckCard = ({
             className="h-11"
             onClick={() => dispatch({ type: "up" })}
           >
-            {W.up(CLOCK_WORDS.dial.mode(state.under))}
+            {W.up(CLOCK_WORDS.dial.mode(state.under, modes))}
           </Button>
         ) : (
           <span />
@@ -224,7 +238,7 @@ export const DeckSheet = ({
       onPutAway(W.done)
       return
     }
-    onKept(keptLine(a, from, until))
+    onKept(keptLine(a, from, until, policy.modes))
   }
   const themed = sessionThemeProps(night)
   return (
@@ -255,11 +269,12 @@ export const DeckSheet = ({
                 {W.chip(dayOf(card.from) < dayOf(now), card.kind)}
               </span>
               <h2 className="line-clamp-2 h-14 text-lg leading-snug font-semibold">
-                {titleOf(card)}
+                {titleOf(card, policy.modes)}
               </h2>
             </div>
             <DeckCard
               key={cardKey(card)}
+              modes={policy.modes}
               card={card}
               now={now}
               kept={kept}

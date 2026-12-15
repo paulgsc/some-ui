@@ -16,7 +16,7 @@
 import type { Context } from "@/lib/clock/day-kind"
 import { CONTEXTS, dayKindOf, isIn } from "@/lib/clock/day-kind"
 import type { Task } from "@/lib/clock/modes"
-import { practiceOf, routineOf } from "@/lib/clock/modes"
+import { practiceOf } from "@/lib/clock/modes"
 import type { Observed, World } from "@/lib/clock/observed"
 import { checkInEnd, liveFacts, saidUntil } from "@/lib/clock/observed"
 import type { Case } from "@/lib/clock/policy"
@@ -161,7 +161,7 @@ export function targetOf(
   world: World,
   at: Minute = world.now
 ): number | null {
-  if (routineOf(task) === null) return null
+  if (world.policy.modes.routineOf(task) === null) return null
   return (
     caseOn(task, at, world, "target")?.minutes ??
     world.policy.targets[task] ??
@@ -200,7 +200,8 @@ export function splitOf(
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): SplitProposal | null {
   const { least, leastMinutes, ratio } = world.policy.split
-  const as = routineOf(task) === null ? "expectation" : "target"
+  const as =
+    world.policy.modes.routineOf(task) === null ? "expectation" : "target"
   const cased = world.policy.cases.filter((c) => c.task === task)
   // One sample a day: its middle run, as a case is applied to each run. Only
   // runs over before today count, so a sample never grows under the question.

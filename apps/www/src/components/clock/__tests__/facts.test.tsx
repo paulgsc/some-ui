@@ -16,6 +16,7 @@ import {
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { SEED_TREE } from "@/lib/clock/modes"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { TuneProposal } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -353,12 +354,15 @@ describe("CLX4: Facts asks whether a kind of day is its own case, the owner nami
     })
     expect(
       within(cases()).getByText(
-        W.facts.case({
-          task: "home/wake/in-bed",
-          context: "late-night",
-          as: "target",
-          minutes: 125,
-        })
+        W.facts.case(
+          {
+            task: "home/wake/in-bed",
+            context: "late-night",
+            as: "target",
+            minutes: 125,
+          },
+          SEED_TREE
+        )
       )
     ).toBeTruthy()
     expect(within(cases()).queryByText(/Make that its own case/)).toBeNull()
@@ -429,7 +433,7 @@ describe("CLR8: Facts asks to point out a step often left undone, and keeps the 
       ofRuns: 6,
     } as const
     // Teeth on half the nights; the clothes and the bed on none, asked too.
-    const asked = within(reminders()).getByText(W.facts.remind(p))
+    const asked = within(reminders()).getByText(W.facts.remind(p, SEED_TREE))
     const card = asked.parentElement
     if (card === null) throw new Error("the proposal has its card")
     fireEvent.click(
@@ -445,19 +449,25 @@ describe("CLR8: Facts asks to point out a step often left undone, and keeps the 
         decision: "accepted",
       },
     })
-    expect(screen.getByText(W.facts.remindAccepted(p))).toBeTruthy()
-    expect(within(reminders()).getByText(W.facts.reminder(p.task))).toBeTruthy()
+    expect(screen.getByText(W.facts.remindAccepted(p, SEED_TREE))).toBeTruthy()
+    expect(
+      within(reminders()).getByText(W.facts.reminder(p.task, SEED_TREE))
+    ).toBeTruthy()
     // And stopped again: the owner's later answer, declined.
     fireEvent.click(
       within(reminders()).getByRole("button", {
-        name: W.facts.stopPointing(p.task),
+        name: W.facts.stopPointing(p.task, SEED_TREE),
       })
     )
     expect(M.clockRecords().at(-1)).toMatchObject({
       kind: "answer",
       body: { of: "remind", path: p.task, decision: "declined" },
     })
-    expect(screen.getByText(W.facts.remindStopped(p.task))).toBeTruthy()
-    expect(within(reminders()).queryByText(W.facts.reminder(p.task))).toBeNull()
+    expect(
+      screen.getByText(W.facts.remindStopped(p.task, SEED_TREE))
+    ).toBeTruthy()
+    expect(
+      within(reminders()).queryByText(W.facts.reminder(p.task, SEED_TREE))
+    ).toBeNull()
   })
 })

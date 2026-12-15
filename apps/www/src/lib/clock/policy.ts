@@ -6,7 +6,8 @@
 import type { Surface } from "@some-ui/engagement"
 
 import type { Context } from "@/lib/clock/day-kind"
-import type { Task } from "@/lib/clock/modes"
+import type { ModeTree, Task } from "@/lib/clock/modes"
+import { SEED_TREE } from "@/lib/clock/modes"
 import type { PracticeId } from "@/lib/clock/types"
 
 /** An affordance of the registry (`@some-ui/engagement`), as its events name it. */
@@ -26,6 +27,11 @@ export type Case = {
 
 export type ClockPolicy = {
   readonly version: number
+  /**
+   * The owner's tree of modes (#3965, C2398): the seed, or the newest
+   * version they saved in Settings (`policyOf`).
+   */
+  readonly modes: ModeTree
   /** Planned practice: at most `perDay` whole free hours, from `firstHour` to `lastHour` (C1765). */
   readonly dose: {
     readonly perDay: number
@@ -190,6 +196,9 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 11: Today leaves a stretch unconfirmed only past an estimate's grace (`reviewGraceMinutes`).
   // 12: Now offers practice that fits the time left (`offer`).
   version: 12,
+  // The seed until the owner saves a tree of their own (`policyOf`); not a
+  // guess, so a tree saved moves no version.
+  modes: SEED_TREE,
   dose: {
     perDay: 2,
     firstHour: 8,

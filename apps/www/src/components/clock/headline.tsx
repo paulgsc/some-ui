@@ -17,6 +17,7 @@ import { dayView } from "@/lib/clock/day"
 import type { Headline, Nudge } from "@/lib/clock/headline"
 import { headlineOf, nudgeOf } from "@/lib/clock/headline"
 import { HEADLINE_WORDS as W } from "@/lib/clock/headline-words"
+import type { ModeTree } from "@/lib/clock/modes"
 import { nowOf } from "@/lib/clock/now-say"
 import { clockDay } from "@/lib/clock/nudge"
 import { placeAt } from "@/lib/clock/sensed-places"
@@ -35,15 +36,17 @@ const NUDGE_ROW =
 
 /** The headline over what it says: what the foyer draws, and what a test mounts. */
 export const HeadlineView = ({
+  modes,
   now,
   headline,
   nudge,
 }: {
+  modes: ModeTree
   now: Minute
   headline: Headline
   nudge: Nudge | null
 }): JSX.Element => {
-  const { what, how } = W.lines(headline)
+  const { what, how } = W.lines(headline, modes)
   // A3: a link to a phone route only where this build carries it.
   const apk = hasAudience("apk")
   const clock = apk ? wingHome("clock") : null
@@ -102,6 +105,7 @@ export const ClockHeadline = (): JSX.Element => {
   const view = dayView(dayOf(now), known, now, policy)
   return (
     <HeadlineView
+      modes={policy.modes}
       now={now}
       headline={headlineOf(nowOf(view, placeAt(sensings, now)))}
       // As the reminder reads Clock's day (`readClockDay`): only once the

@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@some-ui/shared"
 import type { SessionThemeId } from "@some-ui/styles/theme"
 import { sessionThemeProps } from "@some-ui/styles/theme"
 
-import type { Mode, Task } from "@/lib/clock/modes"
+import type { Mode, ModeTree, Task } from "@/lib/clock/modes"
 import type { Layer } from "@/lib/clock/now-say"
 import { choicesAt, placeAllowed } from "@/lib/clock/now-say"
 import type { SensedPlace } from "@/lib/clock/sensors"
@@ -23,10 +23,12 @@ import { ModeGlyph } from "./glyphs"
 const W = CLOCK_WORDS.now
 
 export const Tiles = ({
+  modes,
   layers,
   held,
   onLayer,
 }: {
+  modes: ModeTree
   layers: ReadonlyArray<Layer>
   /**
    * Where what is under way came from, in words ("You said", "Recorded by
@@ -50,14 +52,14 @@ export const Tiles = ({
   >
     {layers.map((layer, i) => {
       const role = W.role[layer.role]
-      const name = W.layer(layer.mode, layer.role)
+      const name = W.layer(layer.mode, layer.role, modes)
       const said = held !== null
       const source = held ?? W.source[layer.source]
       const body = (
         <>
           <span className="text-muted-foreground text-xs">{role}</span>
           <span aria-hidden className="contents">
-            <ModeGlyph mode={layer.mode} className="size-7" />
+            <ModeGlyph mode={layer.mode} modes={modes} className="size-7" />
           </span>
           <strong className="text-sm leading-tight font-semibold">
             {name}
@@ -108,6 +110,7 @@ export const Tiles = ({
 
 /** The sheet that changes one layer: the ring under the layers kept before it. */
 export const LayerSheet = ({
+  modes,
   night,
   task,
   layer,
@@ -116,6 +119,7 @@ export const LayerSheet = ({
   onPick,
   onCancel,
 }: {
+  modes: ModeTree
   /** The session theme it is drawn in: the person's theme's night, as Now is (C2139). */
   night: SessionThemeId
   task: Task
@@ -162,7 +166,7 @@ export const LayerSheet = ({
             </p>
           )}
           <div className="grid grid-cols-2 gap-2">
-            {choicesAt(task, index).map((mode) => {
+            {choicesAt(task, index, modes).map((mode) => {
               const allowed = index > 0 || placeAllowed(mode, placeNow)
               return (
                 <button
@@ -178,9 +182,15 @@ export const LayerSheet = ({
                   )}
                 >
                   <span aria-hidden className="contents">
-                    <ModeGlyph mode={mode} className="size-5 shrink-0" />
+                    <ModeGlyph
+                      mode={mode}
+                      modes={modes}
+                      className="size-5 shrink-0"
+                    />
                   </span>
-                  <span className="min-w-0">{W.layer(mode, layer.role)}</span>
+                  <span className="min-w-0">
+                    {W.layer(mode, layer.role, modes)}
+                  </span>
                 </button>
               )
             })}

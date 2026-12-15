@@ -28,17 +28,12 @@ import type { DayView } from "@/lib/clock/day"
 import { earliest } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import type { Leaving } from "@/lib/clock/keeping"
-import type { Mode, Task } from "@/lib/clock/modes"
+import type { Mode, ModeTree, Task } from "@/lib/clock/modes"
 import {
   around,
-  isRoutine,
-  isTask,
-  KIND_OF,
   parentOf,
   placeOf,
   practiceOf,
-  ringOf,
-  routineOf,
   taskOfPractice,
 } from "@/lib/clock/modes"
 import type { NowFace } from "@/lib/clock/now-face"
@@ -118,34 +113,38 @@ export function layersOf(task: Task): ReadonlyArray<Mode> {
   return out.length === 1 ? [task, task] : out
 }
 
-function roleOf(mode: Mode, i: number): Role {
+function roleOf(mode: Mode, i: number, modes: ModeTree): Role {
   if (i === 0) return "place"
   if (parentOf(mode) === null) return "activity"
-  if (isTask(mode)) return routineOf(mode) === null ? "activity" : "step"
-  return isRoutine(mode) ? "routine" : "kind"
+  if (modes.isTask(mode))
+    return modes.routineOf(mode) === null ? "activity" : "step"
+  return modes.isRoutine(mode) ? "routine" : "kind"
 }
 
 /** A proposal's layers, each with its role and source. */
-export const layersOfProposal = (p: Proposal): ReadonlyArray<Layer> =>
+export const layersOfProposal = (
+  p: Proposal,
+  modes: ModeTree
+): ReadonlyArray<Layer> =>
   layersOf(p.task).map((mode, i) => ({
     mode,
-    role: roleOf(mode, i),
+    role: roleOf(mode, i, modes),
     source: p.sources[i] ?? "guessed",
   }))
 
 /** A task's layers as something said: every one the owner's. */
-export const saidLayers = (task: Task): ReadonlyArray<Layer> =>
+export const saidLayers = (task: Task, modes: ModeTree): ReadonlyArray<Layer> =>
   layersOf(task).map((mode, i) => ({
     mode,
-    role: roleOf(mode, i),
+    role: roleOf(mode, i, modes),
     source: "changed",
   }))
 
 /** The first task down the tree from `mode`, each ring's first: its usual start. */
-export function firstTaskUnder(mode: Mode): Task {
+export function firstTaskUnder(mode: Mode, modes: ModeTree): Task {
   let m = mode
-  while (!isTask(m)) {
-    const first = ringOf(m).at(0)
+  while (!modes.isTask(m)) {
+    const first = modes.ringOf(m).at(0)
     if (first === undefined) throw new Error(`no task under ${m}`)
     m = first
   }
@@ -156,19 +155,28 @@ export function firstTaskUnder(mode: Mode): Task {
  * What layer `i` of `task` may be changed to: the ring under the layers kept
  * before it; under a place that is itself the task, that task alone.
  */
-export function choicesAt(task: Task, i: number): ReadonlyArray<Mode> {
-  if (i === 0) return ringOf(null)
+export function choicesAt(
+  task: Task,
+  i: number,
+  modes: ModeTree
+): ReadonlyArray<Mode> {
+  if (i === 0) return modes.ringOf(null)
   const above = layersOf(task).at(i - 1)
   if (above === undefined) return []
-  const ring = ringOf(above)
+  const ring = modes.ringOf(above)
   return ring.length === 0 ? [above] : ring
 }
 
 /** `p` with layer `i` changed to `mode`: the layers before it kept, those after guessed again. */
-export function changeLayer(p: Proposal, i: number, mode: Mode): Proposal {
-  if (!choicesAt(p.task, i).includes(mode)) return p
+export function changeLayer(
+  p: Proposal,
+  i: number,
+  mode: Mode,
+  modes: ModeTree
+): Proposal {
+  if (!choicesAt(p.task, i, modes).includes(mode)) return p
   if (layersOf(p.task)[i] === mode) return p
-  const task = firstTaskUnder(mode)
+  const task = firstTaskUnder(mode, modes)
   const n = layersOf(task).length
   return {
     task,
@@ -304,14 +312,15 @@ function lastOpen(world: World): CheckIn | null {
  */
 function firstUndoneUnder(
   mode: Mode,
-  done: ReadonlySet<PracticeId>
+  done: ReadonlySet<PracticeId>,
+  modes: ModeTree
 ): Task | null {
-  if (isTask(mode)) {
+  if (modes.isTask(mode)) {
     const practice = practiceOf(mode)
     return practice !== null && done.has(practice) ? null : mode
   }
-  for (const child of ringOf(mode)) {
-    const task = firstUndoneUnder(child, done)
+  for (const child of modes.ringOf(mode)) {
+    const task = firstUndoneUnder(child, done, modes)
     if (task !== null) return task
   }
   return null
@@ -323,16 +332,20 @@ function firstUndoneUnder(
  * whose every other node is passed over gives way to the ring above it, so
  * what follows is never a practice done today, and never `task` itself.
  */
-function afterOf(task: Task, done: ReadonlySet<PracticeId>): Task {
+function afterOf(
+  task: Task,
+  done: ReadonlySet<PracticeId>,
+  modes: ModeTree
+): Task {
   for (let node: Mode | null = task; node !== null; node = parentOf(node)) {
-    const ring = ringOf(parentOf(node))
+    const ring = modes.ringOf(parentOf(node))
     for (let by = 1; by < ring.length; by++) {
-      const next = firstUndoneUnder(around(ring, node, by), done)
+      const next = firstUndoneUnder(around(ring, node, by), done, modes)
       if (next !== null) return next
     }
   }
   // Every other place is all practice done today: nothing the tree holds.
-  return firstTaskUnder(task)
+  return firstTaskUnder(task, modes)
 }
 
 /** The fact under way now as a task, when it is one: what a doubted report gave way to. */
@@ -368,7 +381,7 @@ export function proposalOf(
               task: next.task,
               basis: {
                 k: "routine",
-                routine: routineOf(next.task) ?? next.task,
+                routine: world.policy.modes.routineOf(next.task) ?? next.task,
               },
             }
           : next?.task != null &&
@@ -380,7 +393,7 @@ export function proposalOf(
               }
             : reported?.task != null
               ? {
-                  task: afterOf(reported.task, face.done),
+                  task: afterOf(reported.task, face.done, world.policy.modes),
                   basis: { k: "after", task: reported.task },
                 }
               : null
@@ -397,10 +410,13 @@ export function proposalOf(
       ? guessed
       : placeNow !== null
         ? {
-            task: firstTaskUnder(placeNow),
+            task: firstTaskUnder(placeNow, world.policy.modes),
             basis: { k: "place", place: placeNow } as const,
           }
-        : { task: firstTaskUnder("home"), basis: { k: "none" } as const }
+        : {
+            task: firstTaskUnder("home", world.policy.modes),
+            basis: { k: "none" } as const,
+          }
   return {
     task: settled.task,
     sources: sourcesOf(settled.task, placeNow),
@@ -413,7 +429,8 @@ export const expectedOf = (
   task: Task,
   world: World,
   from: Minute = world.now
-): number | null => expectedMinutes(task, KIND_OF[task], world, from)
+): number | null =>
+  expectedMinutes(task, world.policy.modes.kindOf(task), world, from)
 
 /** The places a layer may be changed to: any but one away from the place sensed. */
 export const placeAllowed = (

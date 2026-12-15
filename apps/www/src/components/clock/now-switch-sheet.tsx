@@ -19,8 +19,8 @@ import {
 import type { SessionThemeId } from "@some-ui/styles/theme"
 import { sessionThemeProps } from "@some-ui/styles/theme"
 
-import type { Place, Task } from "@/lib/clock/modes"
-import { placeOf, ringOf, TASKS } from "@/lib/clock/modes"
+import type { ModeTree, Place, Task } from "@/lib/clock/modes"
+import { placeOf } from "@/lib/clock/modes"
 import { placeAllowed } from "@/lib/clock/now-say"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { CLOCK_WORDS } from "@/lib/clock/words"
@@ -28,9 +28,8 @@ import { CLOCK_WORDS } from "@/lib/clock/words"
 import { ModeGlyph } from "./glyphs"
 
 const W = CLOCK_WORDS.now
-const name = CLOCK_WORDS.dial.mode
-
 export const SwitchSheet = ({
+  modes,
   night,
   open,
   current,
@@ -40,6 +39,7 @@ export const SwitchSheet = ({
   onChoose,
   onCancel,
 }: {
+  modes: ModeTree
   /** The session theme it is drawn in: the person's theme's night, as Now is (C2139). */
   night: SessionThemeId
   open: boolean
@@ -56,7 +56,7 @@ export const SwitchSheet = ({
   // oxlint-disable-next-line owner-guard/no-mount-snapshot -- keyed by each opening: the place chosen in this sheet
   const [place, setPlace] = useState<Place>(initialPlace)
   const [choosingPlace, setChoosingPlace] = useState(false)
-  const tasks = TASKS.filter((t) => placeOf(t) === place)
+  const tasks = modes.tasks.filter((t) => placeOf(t) === place)
   return (
     <Sheet
       open={open}
@@ -82,11 +82,11 @@ export const SwitchSheet = ({
           <SheetTitle>{W.switchActivity}</SheetTitle>
         </SheetHeader>
         <p className="text-sm">
-          {W.current(current, W.layer(initialPlace, "place"))}
+          {W.current(current, W.layer(initialPlace, "place", modes))}
         </p>
         <div className="my-3 flex items-center justify-between gap-2">
           <span className="text-sm font-semibold">
-            {W.placeIs(W.layer(place, "place"))}
+            {W.placeIs(W.layer(place, "place", modes))}
           </span>
           <Button
             variant="link"
@@ -98,7 +98,7 @@ export const SwitchSheet = ({
         </div>
         {choosingPlace ? (
           <div className="grid grid-cols-2 gap-2">
-            {ringOf(null).map((p) => {
+            {modes.ringOf(null).map((p) => {
               const allowed = placeAllowed(p, placeNow)
               return (
                 <button
@@ -118,9 +118,13 @@ export const SwitchSheet = ({
                   )}
                 >
                   <span aria-hidden className="contents">
-                    <ModeGlyph mode={p} className="size-5 shrink-0" />
+                    <ModeGlyph
+                      mode={p}
+                      modes={modes}
+                      className="size-5 shrink-0"
+                    />
                   </span>
-                  {W.layer(p, "place")}
+                  {W.layer(p, "place", modes)}
                 </button>
               )
             })}
@@ -143,9 +147,15 @@ export const SwitchSheet = ({
                   )}
                 >
                   <span aria-hidden className="contents">
-                    <ModeGlyph mode={t} className="size-5 shrink-0" />
+                    <ModeGlyph
+                      mode={t}
+                      modes={modes}
+                      className="size-5 shrink-0"
+                    />
                   </span>
-                  <span className="min-w-0">{name(t)}</span>
+                  <span className="min-w-0">
+                    {CLOCK_WORDS.dial.mode(t, modes)}
+                  </span>
                 </button>
               ))}
             </div>

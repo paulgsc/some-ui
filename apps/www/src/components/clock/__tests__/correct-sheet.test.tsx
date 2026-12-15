@@ -17,6 +17,7 @@ import type { DayView, Stamp } from "@/lib/clock/day"
 import { dayView, modeRecord } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type * as Records from "@/lib/clock/records"
@@ -185,7 +186,8 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
             k: "shift",
             span: { from: at(MON, 8), until: at(MON, 16, 30) },
           },
-          timeOf
+          timeOf,
+          SEED_TREE
         )
       )
     ).toBeTruthy()
@@ -226,7 +228,7 @@ describe("CLC7: What happened here? keeps what the owner gives, and says first w
     pick(W.correct.from, at(MON, 20))
     pick(W.correct.to, at(MON, 19))
     expect(
-      screen.getByText(W.correct.change({ k: "empty" }, timeOf))
+      screen.getByText(W.correct.change({ k: "empty" }, timeOf, SEED_TREE))
     ).toBeTruthy()
     expect(button(W.correct.save).hasAttribute("disabled")).toBe(true)
   })

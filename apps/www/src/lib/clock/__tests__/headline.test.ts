@@ -4,7 +4,7 @@ import type { DayView } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import { headlineOf, nudgeOf } from "@/lib/clock/headline"
-import { KIND_OF } from "@/lib/clock/modes"
+import { SEED_TREE } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import { nowOf } from "@/lib/clock/now-say"
 import { clockDay } from "@/lib/clock/nudge"
@@ -35,7 +35,7 @@ function read(t: Minute, happened: Partial<Happened> = {}): NowRead {
 }
 
 const dial = (mode: NonNullable<CheckIn["mode"]>, from: Minute): CheckIn =>
-  said({ from, kind: KIND_OF[mode], via: "dial", mode })
+  said({ from, kind: SEED_TREE.kindOf(mode), via: "dial", mode })
 
 describe("HL1: the foyer's headline is Now's projection", () => {
   it("a live report is what is going on, since it was reported", () => {

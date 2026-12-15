@@ -19,7 +19,6 @@
  * not asked again over the days Clock reads (`usual.days`).
  */
 import type { Mode, Task } from "@/lib/clock/modes"
-import { ringOf, routineOf } from "@/lib/clock/modes"
 import type { Observed, World } from "@/lib/clock/observed"
 import {
   checkInEnd,
@@ -49,7 +48,7 @@ export function runsOf(
   world: World,
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): ReadonlyArray<PastRun> {
-  const ring = ringOf(routine)
+  const ring = world.policy.modes.ringOf(routine)
   const today = dayOf(world.now) * DAY
   const since = today - world.policy.usual.days * DAY
   const said = world.happened.checkIns
@@ -142,7 +141,7 @@ export function remindOf(
   world: World,
   answers: ReadonlyArray<PlanAnswer>
 ): RemindProposal | null {
-  const routine = routineOf(task)
+  const routine = world.policy.modes.routineOf(task)
   if (routine === null || world.policy.reminders.includes(task)) return null
   const said = [...answers]
     .reverse()
@@ -163,7 +162,7 @@ export function remindOf(
  * there is when they stop one already accepted.
  */
 export function leftUndone(task: Task, world: World): RemindProposal | null {
-  const routine = routineOf(task)
+  const routine = world.policy.modes.routineOf(task)
   if (routine === null) return null
   const last = runsOf(routine, world).slice(-world.policy.remind.runs)
   const missed = last.filter((r) => !r.done.has(task)).length

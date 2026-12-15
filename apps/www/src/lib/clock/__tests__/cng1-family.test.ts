@@ -15,7 +15,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
-import { KIND_OF, practiceOf } from "@/lib/clock/modes"
+import { practiceOf, SEED_TREE } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import { nowOf } from "@/lib/clock/now-say"
 import type { World } from "@/lib/clock/observed"
@@ -60,7 +60,7 @@ const dial = (
   const practice = practiceOf(mode)
   return said({
     from,
-    kind: KIND_OF[mode],
+    kind: SEED_TREE.kindOf(mode),
     via: "dial",
     mode,
     ...(practice === null ? {} : { practice }),

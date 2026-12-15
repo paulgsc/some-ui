@@ -6,6 +6,7 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Headline, Nudge } from "@/lib/clock/headline"
+import type { ModeTree } from "@/lib/clock/modes"
 import { timeOf } from "@/lib/clock/time"
 import type { Minute } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
@@ -30,7 +31,10 @@ export const HEADLINE_WORDS = {
   label: "What Clock has for now",
   now: (at: Minute): string => `Now · ${timeOf(at)}`,
   /** The headline's two lines: what, and how Clock knows it. */
-  lines: (h: Headline): { readonly what: string; readonly how: string } => {
+  lines: (
+    h: Headline,
+    modes: ModeTree
+  ): { readonly what: string; readonly how: string } => {
     switch (h.k) {
       case "doing": {
         return {
@@ -40,13 +44,13 @@ export const HEADLINE_WORDS = {
       }
       case "guess": {
         return {
-          what: `${CLOCK_WORDS.dial.mode(h.task)}?`,
+          what: `${CLOCK_WORDS.dial.mode(h.task, modes)}?`,
           how: "Clock's guess · not saved",
         }
       }
       case "last": {
         return {
-          what: CLOCK_WORDS.now.what(h.checkIn),
+          what: CLOCK_WORDS.now.what(h.checkIn, modes),
           how: `Last reported ${timeOf(h.checkIn.from)} · end unconfirmed`,
         }
       }

@@ -2,23 +2,23 @@ import { describe, expect, it } from "vitest"
 
 import { keptSince } from "@/lib/clock/dial-kept"
 import { fold } from "@/lib/clock/fold"
-import type { Mode } from "@/lib/clock/modes"
+import type { Mode, TreeBody } from "@/lib/clock/modes"
 import {
   around,
-  hueOf,
-  isRoutine,
-  isTask,
   parentOf,
   placeOf,
   RING_MAX,
-  ringOf,
-  routineOf,
-  taskOfPath,
+  SEED,
+  SEED_KINDS,
+  SEED_TREE,
+  treeOf,
 } from "@/lib/clock/modes"
 import type { ClockRecord, ModeBody } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 
 import { at, said, world } from "./world"
+
+const { hueOf, isRoutine, isTask, ringOf, routineOf, taskOfPath } = SEED_TREE
 
 const AT = "2026-12-07T09:00:00.000Z"
 
@@ -65,6 +65,39 @@ describe("MD1: the mode tree", () => {
     expect(isTask("car")).toBe(true)
     expect(isTask("home/study")).toBe(false)
     expect(isTask("home/nap")).toBe(false)
+  })
+
+  it("names every node, and reads every task as its kind", () => {
+    // Held at compile time too: a seed task with no kind fails to compile.
+    expect(SEED_KINDS).toBe(true)
+    expect(SEED_TREE.nameOf("home/projects")).toBe("My projects")
+    expect(SEED_TREE.nameOf("car")).toBe("Driving")
+    expect(SEED_TREE.kindOf("home/projects")).toBe("work")
+    expect(SEED_TREE.kindOf("home/study/topik")).toBe("practice")
+    for (const task of SEED_TREE.tasks)
+      expect(() => SEED_TREE.kindOf(task)).not.toThrow()
+  })
+
+  it("keeps a hidden node off the dial and still reads it (#3965)", () => {
+    const [home, ...rest] = SEED.places
+    const hidden: TreeBody = {
+      ...SEED,
+      places: [
+        {
+          ...home,
+          cycle: home.cycle?.map((n) =>
+            n.id === "clean" ? { ...n, hidden: true as const } : n
+          ),
+        },
+        ...rest,
+      ],
+    }
+    const tree = treeOf(hidden)
+    expect(tree.ringOf("home")).not.toContain("home/clean")
+    expect(tree.tasks).not.toContain("home/clean")
+    expect(tree.isTask("home/clean")).toBe(true)
+    expect(tree.nameOf("home/clean")).toBe("Cleaning")
+    expect(tree.taskOfPath("home/clean")).toBe("home/clean")
   })
 })
 
@@ -209,5 +242,8 @@ describe("MD7: routines are steps in order, and paths the tree grew under still 
     expect(taskOfPath("home/study/topik")).toBe("home/study/topik")
     expect(taskOfPath("home/study")).toBeNull()
     expect(taskOfPath("home/nap")).toBeNull()
+    // An object's own names are no path (WAS once read them as tasks).
+    expect(taskOfPath("constructor")).toBeNull()
+    expect(taskOfPath("__proto__")).toBeNull()
   })
 })

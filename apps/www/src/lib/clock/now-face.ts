@@ -22,15 +22,8 @@ import { blocksOf, taskOfCell } from "@/lib/clock/blocks"
 import type { Cost } from "@/lib/clock/cost"
 import { costOf } from "@/lib/clock/cost"
 import type { DayView } from "@/lib/clock/day"
-import type { Mode, Place, Task } from "@/lib/clock/modes"
-import {
-  isTask,
-  placeOf,
-  practiceOf,
-  ringOf,
-  routineOf,
-  taskOfPractice,
-} from "@/lib/clock/modes"
+import type { Mode, ModeTree, Place, Task } from "@/lib/clock/modes"
+import { placeOf, practiceOf, taskOfPractice } from "@/lib/clock/modes"
 import type { Observed, Said, World } from "@/lib/clock/observed"
 import {
   agrees,
@@ -180,7 +173,7 @@ function liveOf(world: World, factAt: (m: Minute) => Observed): Live | null {
           ? practice === undefined
             ? W.kind(kind)
             : W.practice(practice)
-          : W.dial.mode(task)
+          : W.dial.mode(task, world.policy.modes)
       const usual = task === null ? null : usualOf(task, world, from, factAt)
       const target = task === null ? null : targetOf(task, world, from)
       return {
@@ -251,9 +244,9 @@ function runOf(
   factAt: (m: Minute) => Observed
 ): Run | null {
   if (live.task === null || live.source !== "said") return null
-  const routine = routineOf(live.task)
+  const routine = world.policy.modes.routineOf(live.task)
   if (routine === null) return null
-  const ring = ringOf(routine)
+  const ring = world.policy.modes.ringOf(routine)
   // Every saying of the routine's steps but the one under way: an earlier
   // saying of the same step is still a link in the chain back.
   const ofRing = world.happened.checkIns.filter(
@@ -316,7 +309,7 @@ function runOf(
       done.set(c.mode, { from: c.from, until })
     start = c.from
   }
-  const tasks = ring.filter(isTask)
+  const tasks = ring.filter(world.policy.modes.isTask)
   const marked = marksIn(world, ring, live.task, start)
   const at = tasks.indexOf(live.task)
   // Ahead in the order still to do: the steps after this one, then any
@@ -400,7 +393,7 @@ function marksIn(
 }
 
 /** The routine's next step ahead, soonest first: what comes next in a routine. */
-function nextInRun(run: Run): Next | null {
+function nextInRun(run: Run, modes: ModeTree): Next | null {
   // The step ahead placed soonest: after this one in order, then one left undone before it.
   const next = run.steps
     .filter((st) => st.state === "ahead")
@@ -410,7 +403,7 @@ function nextInRun(run: Run): Next | null {
     ? null
     : {
         task: next.task,
-        label: CLOCK_WORDS.dial.mode(next.task),
+        label: CLOCK_WORDS.dial.mode(next.task, modes),
         at: next.from,
         until: next.until,
         source: "routine",
@@ -602,7 +595,7 @@ export function nowFace(view: DayView, placeNow: SensedPlace | null): NowFace {
   // With a guess for now, what comes next is what comes after its run.
   const blocks = blocksOf(view)
   const next =
-    (routine === null ? null : nextInRun(routine)) ??
+    (routine === null ? null : nextInRun(routine, world.policy.modes)) ??
     (guess === null
       ? nextOf(blocks, live, world.now, done)
       : nextOf(
