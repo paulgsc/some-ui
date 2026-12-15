@@ -293,6 +293,50 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
     expect(g.next?.source).not.toBe("routine")
   })
 
+  it("holds no run when the step under way was hidden since, rather than counting from a place it lost (Codex on #3968)", () => {
+    const w = world(at(WED, 22, 15), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+      ],
+    })
+    const hidden = treeOf({
+      ...SEED,
+      places: SEED.places.map((p) =>
+        p.id === "home"
+          ? {
+              ...p,
+              cycle: (p.cycle ?? []).map((n) =>
+                n.id === "sleep"
+                  ? {
+                      ...n,
+                      cycle: (n.cycle ?? []).map((c) =>
+                        c.id === "prepare"
+                          ? {
+                              ...c,
+                              cycle: (c.cycle ?? []).map((s) =>
+                                s.id === "bathe"
+                                  ? { ...s, hidden: true as const }
+                                  : s
+                              ),
+                            }
+                          : c
+                      ),
+                    }
+                  : n
+              ),
+            }
+          : p
+      ),
+    })
+    const g = nowFace(
+      today({ ...w, policy: { ...w.policy, modes: hidden } }),
+      "home"
+    )
+    expect(g.routine).toBeNull()
+    expect(g.next?.task).not.toBe("home/sleep/prepare/bed")
+  })
+
   it("holds the run: the step done, the one under way, the rest ahead in order", () => {
     expect(f.routine?.routine).toBe("home/sleep/prepare")
     expect(f.routine?.steps.map((st) => [st.task, st.state])).toEqual([

@@ -245,8 +245,10 @@ function runOf(
 ): Run | null {
   if (live.task === null || live.source !== "said") return null
   const routine = world.policy.modes.routineOf(live.task)
-  // A routine hidden since (#3965) runs no more: no steps, no next step.
-  if (routine === null || !world.policy.modes.onDial(routine)) return null
+  // A routine hidden since (#3965), or the step under way hidden from its
+  // ring, runs no more: no steps, and no next step counted from a place on
+  // the ring the step no longer has (Codex on #3968).
+  if (routine === null || !world.policy.modes.onDial(live.task)) return null
   const ring = world.policy.modes.ringOf(routine)
   // Every saying of the routine's steps but the one under way: an earlier
   // saying of the same step is still a link in the chain back.

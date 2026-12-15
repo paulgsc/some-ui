@@ -492,7 +492,7 @@ describe("MS3: over a family of edits, every version taken keeps every path it h
     // Every version taken reads back, through every seed step, as saved.
     const known = fold(kept)
     expect(known.unread).toEqual([])
-    expect(known.modes.body).toEqual(held)
+    expect(known.modes.body).toEqual(seedStepped(held))
     // The walk tried each way of losing the record, and each was refused.
     for (const k of ["kept", "kind", "anchor"]) expect(refused).toContain(k)
   })

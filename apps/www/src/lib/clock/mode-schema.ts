@@ -7,7 +7,7 @@
  * - on a ring, neighbours differ in hue, wrapping (`same-hue`), and a ring
  *   holds at most `RING_MAX` (`full`), hidden ones not counted;
  * - the version fits in one record home keeps (`size`);
- * - each mode the owner adds has an id with their mark (`OWNERS_MARK`), one
+ * - each mode or task the owner adds has an id with their mark (`OWNERS_MARK`), one
  *   no seed id has (`shape`), so a mode of theirs never shares a path with
  *   one a later seed adds (C2400); never held on read, where a version may
  *   hold a newer seed's mode, which has none.
