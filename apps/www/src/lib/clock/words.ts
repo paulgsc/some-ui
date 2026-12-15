@@ -339,6 +339,7 @@ const MODE_NAMES: Readonly<Record<Mode, string>> = {
   "home/study/topik": "TOPIK",
   "home/study/rust-rounds": "Rust Rounds",
   "home/study/interview": "Interview prep",
+  "home/projects": "My projects",
   "home/leisure": "Leisure",
   "home/clean": "Cleaning",
   "home/wind-down": "Winding down",

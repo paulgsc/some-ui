@@ -16,6 +16,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import { placeOf } from "@/lib/clock/modes"
 import { cellOf, plan } from "@/lib/clock/plan"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type {
@@ -101,10 +102,17 @@ export function capEnd(c: CheckIn, world: World): Minute {
 }
 
 /**
+ * Whether work `c` is at the shift's job: said on a sheet, or dialled under
+ * the work place.
+ */
+const atJob = (c: CheckIn): boolean =>
+  c.mode === undefined || placeOf(c.mode) === "work"
+
+/**
  * The end of the fact of `c`'s own kind it was said in (C2210), which
- * vouches for it to there: work said in a shift or on the drive to it, the
- * drive said on the drive, an appointment at an event (the plan draws an
- * errand as one too), leisure during a game.
+ * vouches for it to there: work at the job said in a shift or on the drive
+ * to it, the drive said on the drive, an appointment at an event (the plan
+ * draws an errand as one too), leisure during a game.
  * Read from the facts themselves, so another fact inside the one it was said
  * in, or a different one right after it, never stands in for it. Null when
  * it was said in none.
@@ -120,6 +128,7 @@ export function vouchedUntil(c: CheckIn, world: World): Minute | null {
   const drive = policy.driveMinutes
   switch (c.kind) {
     case "work": {
+      if (!atJob(c)) return null
       return (
         shifts.find((s) => s.from - drive <= at && at < s.until)?.until ?? null
       )
@@ -159,7 +168,8 @@ export function vouchedUntil(c: CheckIn, world: World): Minute | null {
 /**
  * Whether the fact `cell` at `m` agrees with what `c` says: it is of its
  * kind, or it is the drive to the shift, which vouches for work said on it
- * (C2210). Any other fact, even one inside the shift, is another fact.
+ * (C2210); work not at the job agrees with neither (C2396). Any other fact,
+ * even one inside the shift, is another fact.
  */
 export function agrees(
   c: CheckIn,
@@ -167,6 +177,7 @@ export function agrees(
   cell: Extract<Observed, { src: "fact" }>["cell"],
   world: World
 ): boolean {
+  if (c.kind === "work" && !atJob(c)) return false
   if (cell.kind === c.kind) return true
   return (
     c.kind === "work" &&

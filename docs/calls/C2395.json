@@ -1,0 +1,23 @@
+{
+  "id": "C2395",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/modes.ts",
+    "apps/www/src/lib/clock/words.ts",
+    "apps/www/src/components/clock/glyphs.tsx"
+  ],
+  "chose": "The owner's own work on their projects and repositories (coordinating sessions, reviewing code and repos, testing the apps) is one task at home, home/projects, named \"My projects\": a leaf of the modes tree (C2131), not a new mechanism. It sits in home's ring after study and before leisure, the day's work before its rest, so home's ring holds eight. Its hue is yellow, which neither neighbour (study blue, leisure violet) has; its glyph is a new one, repo, drawn as lucide's FolderGit2, a folder of code that reads apart from study's open book, leisure's screen, Rust Rounds' code brackets and working's wrench. The ring already used all seven hues, so home now shows two yellows, getting up and My projects, three steps apart.",
+  "options": [
+    "home/projects, after study, yellow, a new repo glyph (FolderGit2)",
+    "a fifth task under home/study beside the practices",
+    "a task under the work place, beside working and break",
+    "a laptop glyph (it reads close to leisure's screen beside it)"
+  ],
+  "gray": "The owner asked for space for the work and named it; where it sits in the ring, what it is called and how it is drawn are choices the owner sees each time they turn home's ring.",
+  "undo": "Remove the leaf, its name and its glyph; a record kept as home/projects then reads as other (taskOfPath returns null), so nothing kept is lost.",
+  "refs": [
+    "#3962",
+    "#3937"
+  ]
+}
