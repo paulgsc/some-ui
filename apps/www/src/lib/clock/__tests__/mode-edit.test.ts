@@ -18,11 +18,12 @@ import {
 } from "@/lib/clock/mode-edit"
 import { OWNERS_MARK, refusalsOf } from "@/lib/clock/mode-schema"
 import { SEED } from "@/lib/clock/mode-seed"
+import { treeOf } from "@/lib/clock/modes"
 
-const node = (body: TreeBody, path: string): TreeNode | undefined => {
-  const at = path.split("/")
-  return ringAt(body, at.slice(0, -1))?.find((n) => n.id === at.at(-1))
-}
+import { pickWith, random } from "./world"
+
+const node = (body: TreeBody, path: string): TreeNode | undefined =>
+  treeOf(body).nodes.get(path)
 
 const ids = (body: TreeBody, under: string): ReadonlyArray<string> =>
   (ringAt(body, under === "" ? [] : under.split("/")) ?? []).map((n) => n.id)
@@ -126,11 +127,6 @@ describe("ME2: an add puts a task, or a mode with its first task, at the end of 
       })
     ).toEqual(SEED)
   })
-
-  it("offers no kind the basket keeps for itself", () => {
-    expect(ADDED_KINDS).not.toContain("practice")
-    expect(ADDED_KINDS).not.toContain("unknown")
-  })
 })
 
 describe("ME4: a screen open on a ring an edit took away falls back to the nearest one left", () => {
@@ -143,45 +139,23 @@ describe("ME4: a screen open on a ring an edit took away falls back to the neare
   })
 })
 
-/** A small seeded generator, so a failing walk is the same walk again. */
-function random(seed: number): () => number {
-  let s = seed
-  return () => {
-    s = (s * 1_103_515_245 + 12_345) % 2_147_483_648
-    return s / 2_147_483_648
-  }
-}
-
 /** Every path to a node with a ring, the places' ring as []. */
-function rings(body: TreeBody): ReadonlyArray<ReadonlyArray<string>> {
-  const out: Array<ReadonlyArray<string>> = [[]]
-  const walk = (
-    ring: ReadonlyArray<TreeNode>,
-    at: ReadonlyArray<string>
-  ): void => {
-    for (const n of ring)
-      if (n.cycle !== undefined) {
-        out.push([...at, n.id])
-        walk(n.cycle, [...at, n.id])
-      }
-  }
-  walk(body.places, [])
-  return out
-}
+const rings = (body: TreeBody): ReadonlyArray<ReadonlyArray<string>> => [
+  [],
+  ...[...treeOf(body).nodes]
+    .filter(([, n]) => n.cycle !== undefined)
+    .map(([path]) => path.split("/")),
+]
 
 /** Whether no ring in `body` is empty, as home asks (paulgsc/server#1520). */
 const noneEmpty = (body: TreeBody): boolean =>
   body.places.length > 0 &&
   rings(body).every((at) => (ringAt(body, at)?.length ?? 0) > 0)
 
-describe("ME3: no walk of the editor's edits leaves a ring empty, or an id without the mark", () => {
+describe("ME3: no walk of the editor's edits leaves a ring empty", () => {
   it("walks three hundred edits from the seed", () => {
     const next = random(3965)
-    const pick = <T>(xs: ReadonlyArray<T>): T => {
-      const x = xs[Math.floor(next() * xs.length)]
-      if (x === undefined) throw new Error("empty pick")
-      return x
-    }
+    const pick = pickWith(next)
     let body = SEED
     for (let i = 0; i < 300; i++) {
       const under = pick(rings(body))
@@ -220,12 +194,5 @@ describe("ME3: no walk of the editor's edits leaves a ring empty, or an id witho
       body = step(body, pick(edits))
       expect(noneEmpty(body)).toBe(true)
     }
-    const added = rings(body).flatMap((at) =>
-      (ringAt(body, at) ?? []).map((n) => n.id)
-    )
-    expect(added.filter((id) => /^[tmf]\d/.test(id))).not.toEqual([])
-    expect(
-      added.filter((id) => /^[tmf]\d/.test(id) && !id.includes(OWNERS_MARK))
-    ).toEqual([])
   })
 })

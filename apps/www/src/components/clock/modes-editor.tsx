@@ -3,11 +3,8 @@
  * places, and each ring under a mode one step in, every mode with its icon
  * in its colour. A mode opens a sheet to rename it, change its icon or
  * colour, move it along its ring, or hide it; Add puts a task, or a mode
- * with its first task, at the end of the ring shown. Edits stay a draft on
- * this screen until Save keeps them as one version (`keepModes`); a version
- * that breaks a rule is refused, saying why, and the draft stays. Save keeps
- * nothing that changes nothing, and nothing while a version saved before
- * is unread (`keepModes`). What was kept, or why not, is a Notice over the
+ * with its first task, at the end of the ring shown. Save keeps the draft
+ * as one version, or says why not (`keepModes`), in a Notice over the
  * screen.
  *
  * The draft is the owner's edits, in the order made, each taken by `step`
@@ -43,6 +40,7 @@ import {
   step,
 } from "@/lib/clock/mode-edit"
 import { MODE_WORDS } from "@/lib/clock/mode-words"
+import { treeOf } from "@/lib/clock/modes"
 import { WORD_MAX } from "@/lib/clock/record"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -76,7 +74,6 @@ export const ClockModes = (): JSX.Element => {
   }
 
   const save = (): void => {
-    if (!changes) return
     const kept = keepModes(seen, body)
     if (typeof kept === "object" && "moved" in kept) {
       // Read afresh: the screen now shows the tree kept, the edits over it.
@@ -255,10 +252,8 @@ export const ClockModes = (): JSX.Element => {
 }
 
 /** The node at `at` in `body`, or null when the tree lacks it. */
-function nodeAt(body: TreeBody, at: At): TreeNode | null {
-  const ring = ringAt(body, at.slice(0, -1))
-  return ring?.find((n) => n.id === at.at(-1)) ?? null
-}
+const nodeAt = (body: TreeBody, at: At): TreeNode | null =>
+  treeOf(body).nodes.get(at.join("/")) ?? null
 
 /** An edit to the node being changed, once it is known which one that is. */
 type EditOf = (at: At) => Edit

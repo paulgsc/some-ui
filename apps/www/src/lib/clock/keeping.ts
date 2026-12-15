@@ -182,7 +182,6 @@ export function keepModes(
     return { moved: true }
   const stamp = stampNow()
   const newest = Math.max(
-    Number.NEGATIVE_INFINITY,
     ...records
       .filter((r) => r.kind === "modes")
       .map((r) => Date.parse(r.recordedAt))

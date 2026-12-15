@@ -101,8 +101,8 @@ export function clockRecordsAfresh(): ReadonlyArray<ClockRecord> {
   const was = snapshot
   snapshot = null
   const now = clockRecords()
-  if (was !== null && canonicalJson(was) !== canonicalJson(now))
-    listeners.notify()
+  // The list only grows, so a change is a longer one.
+  if (was !== null && was.length !== now.length) listeners.notify()
   return now
 }
 

@@ -27,7 +27,9 @@ export const ADDED_KINDS = [
   "sleep",
   "drive",
   "other",
-] as const satisfies ReadonlyArray<Kind>
+] as const satisfies ReadonlyArray<
+  Exclude<Kind, "practice" | "unknown" | "appointment">
+>
 
 export type AddedKind = (typeof ADDED_KINDS)[number]
 
@@ -121,26 +123,28 @@ function added(
 /** The tree after `edit`, from `body`; an edit at a path the tree lacks changes nothing. */
 export function step(body: TreeBody, edit: Edit): TreeBody {
   const at = (
+    path: At,
     change: (
       ring: ReadonlyArray<TreeNode>,
       i: number
     ) => ReadonlyArray<TreeNode>
-  ): TreeBody =>
-    edit.k === "add-task" || edit.k === "add-mode"
-      ? body
-      : { ...body, places: changed(body.places, edit.at, change) }
+  ): TreeBody => ({ ...body, places: changed(body.places, path, change) })
   switch (edit.k) {
     case "rename": {
-      return at((r, i) => put(r, i, (n) => ({ ...n, name: edit.name })))
+      return at(edit.at, (r, i) =>
+        put(r, i, (n) => ({ ...n, name: edit.name }))
+      )
     }
     case "glyph": {
-      return at((r, i) => put(r, i, (n) => ({ ...n, glyph: edit.glyph })))
+      return at(edit.at, (r, i) =>
+        put(r, i, (n) => ({ ...n, glyph: edit.glyph }))
+      )
     }
     case "hue": {
-      return at((r, i) => put(r, i, (n) => ({ ...n, hue: edit.hue })))
+      return at(edit.at, (r, i) => put(r, i, (n) => ({ ...n, hue: edit.hue })))
     }
     case "move": {
-      return at((r, i) => {
+      return at(edit.at, (r, i) => {
         const moved = r[i]
         if (!Number.isInteger(edit.to) || edit.to < 0 || edit.to >= r.length)
           return r
@@ -149,7 +153,7 @@ export function step(body: TreeBody, edit: Edit): TreeBody {
       })
     }
     case "hide": {
-      return at((r, i) =>
+      return at(edit.at, (r, i) =>
         put(r, i, (n) => {
           const { hidden: _, ...shown } = n
           return edit.hidden ? { ...shown, hidden: true } : shown

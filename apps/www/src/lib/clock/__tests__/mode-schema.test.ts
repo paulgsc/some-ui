@@ -19,7 +19,7 @@ import { policyOf } from "@/lib/clock/tune"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 
 import PINNED from "./seed.fixture.json"
-import { edited } from "./world"
+import { edited, pickWith, random } from "./world"
 
 const AT = "2026-12-15T09:00:00.000Z"
 const STAMP = { id: "t1", at: AT, now: 1_000 * 1440 + 540 }
@@ -312,23 +312,10 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
   })
 })
 
-/** A small random number source, the same each run. */
-function random(seed: number): () => number {
-  let s = seed
-  return () => {
-    s = (s * 1_103_515_245 + 12_345) % 2_147_483_648
-    return s / 2_147_483_648
-  }
-}
-
 describe("MS3: over a family of edits, every version taken keeps every path it has had readable", () => {
   it("walks four hundred random edits from the seed, each saved one read back as kept", () => {
     const next = random(7)
-    const pick = <T>(xs: ReadonlyArray<T>): T => {
-      const x = xs[Math.floor(next() * xs.length)]
-      if (x === undefined) throw new Error("empty")
-      return x
-    }
+    const pick = pickWith(next)
     const leaf = (i: number, hue: Hue): TreeNode => ({
       id: `n.${String(i)}`,
       name: `New ${String(i)}`,
@@ -660,21 +647,19 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
 
   it("names no machinery", () => {
     const E = MODE_WORDS.edit
-    const editor = Object.values(E).flatMap((w) =>
-      typeof w === "string"
-        ? [w]
-        : [
-            ...GLYPHS.map((g) => E.glyph(g)),
-            ...HUES.map((h) => E.hue(h)),
-            E.back("Home"),
-            E.open("Home"),
-            E.change("Home"),
-            E.change(""),
-            E.row("Home", true),
-            E.unread(true),
-            E.unread(false),
-          ]
-    )
+    // Each line as it stands, and each a function says, once.
+    const editor = [
+      ...Object.values(E).filter((w) => typeof w === "string"),
+      ...GLYPHS.map(E.glyph),
+      ...HUES.map(E.hue),
+      E.back("Home"),
+      E.open("Home"),
+      E.change("Home"),
+      E.change(""),
+      E.row("Home", true),
+      E.unread(true),
+      E.unread(false),
+    ]
     expect(
       [...all.map(MODE_WORDS.refused), ...editor].filter((s) =>
         MACHINERY.test(s)

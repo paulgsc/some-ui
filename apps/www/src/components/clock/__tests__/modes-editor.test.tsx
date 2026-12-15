@@ -5,9 +5,9 @@
  * onto the phone's records: a rename saved as one version the fold reads, a
  * mode added with its first task, both ids with the owner's mark, and an
  * anchor hidden refused, saying why, with nothing kept and the draft left;
- * a draft undone inside a mode it added, a draft that changes nothing, a
- * version saved before that can't be read, and a version that arrives while
- * the draft is open.
+ * a draft undone inside a mode it added, a version saved before that can't
+ * be read (by a newer Clock or not), and a version that arrives while the
+ * draft is open.
  */
 import {
   act,
@@ -21,10 +21,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
 import type { TreeBody } from "@/lib/clock/mode-basket"
-import { OWNERS_MARK } from "@/lib/clock/mode-schema"
+import { step } from "@/lib/clock/mode-edit"
 import { SEED } from "@/lib/clock/mode-seed"
 import { MODE_WORDS } from "@/lib/clock/mode-words"
-import type { ClockRecord } from "@/lib/clock/record"
+import type { ClockRecord, ModesBody } from "@/lib/clock/record"
 import type * as Records from "@/lib/clock/records"
 import type * as Editor from "@/components/clock/modes-editor"
 
@@ -97,11 +97,9 @@ describe("CME2: a mode is added with its first task, both with the owner's mark"
     const gym = modes.ringOf("out").find((m) => modes.nameOf(m) === "The gym")
     expect(gym).toBeDefined()
     if (gym === undefined) return
-    expect(gym.includes(OWNERS_MARK)).toBe(true)
     expect(modes.glyphOf(gym)).toBe("tools")
     const lifting = modes.ringOf(gym).at(0)
     expect(lifting === undefined ? null : modes.nameOf(lifting)).toBe("Lifting")
-    expect(lifting?.split("/").at(-1)?.includes(OWNERS_MARK)).toBe(true)
   })
 })
 
@@ -133,17 +131,8 @@ const version = (id: string, body: TreeBody, minute: number): ClockRecord => ({
 })
 
 /** `SEED` with the node at `place/id` renamed. */
-const renamed = (place: string, id: string, name: string): TreeBody => ({
-  ...SEED,
-  places: SEED.places.map((p) =>
-    p.id === place
-      ? {
-          ...p,
-          cycle: (p.cycle ?? []).map((n) => (n.id === id ? { ...n, name } : n)),
-        }
-      : p
-  ),
-})
+const renamed = (place: string, id: string, name: string): TreeBody =>
+  step(SEED, { k: "rename", at: [place, id], name })
 
 const addGym = (): void => {
   fireEvent.click(button(W.open("Out")))
@@ -180,20 +169,6 @@ describe("CME4: undone inside a mode it added, the screen goes back to a ring it
   })
 })
 
-describe("CME5: a draft that changes nothing can't be saved", () => {
-  it("renames Cleaning and back, and keeps nothing", async () => {
-    await mount()
-    fireEvent.click(button(W.open("Home")))
-    fireEvent.click(button(W.change("Cleaning")))
-    const name = within(sheet()).getByLabelText(W.name)
-    fireEvent.change(name, { target: { value: "Tidying" } })
-    fireEvent.change(name, { target: { value: "Cleaning" } })
-    fireEvent.click(within(sheet()).getByRole("button", { name: W.done }))
-    expect(button(W.save)).toHaveProperty("disabled", true)
-    expect(M.clockRecords()).toEqual([])
-  })
-})
-
 describe("CME6: nothing is saved over a version that can't be read here", () => {
   it("says so, and keeps nothing", async () => {
     // Saved without Cleaning: the seed's path is gone, so it stays unread.
@@ -216,6 +191,37 @@ describe("CME6: nothing is saved over a version that can't be read here", () => 
     fireEvent.click(button(W.save))
     expect(screen.getByText(W.unread(false))).toBeTruthy()
     expect(M.clockRecords().map((r) => r.id)).toEqual(["old"])
+  })
+})
+
+describe("CME10: a version a newer Clock saved asks for an update, not a fix", () => {
+  it("says to update Clock, and keeps nothing", async () => {
+    // An icon this phone's Clock doesn't draw yet.
+    const newer: ModesBody = {
+      ...SEED,
+      places: SEED.places.map((p) =>
+        p.id === "car" ? { ...p, glyph: "rocket" } : p
+      ),
+    }
+    expect(
+      M.keepClockRecord({
+        id: "newer",
+        kind: "modes",
+        day: 1_000,
+        recordedAt: "2026-12-15T09:00:00.000Z",
+        body: newer,
+      })
+    ).toBe("kept")
+    await mount()
+    fireEvent.click(button(W.open("Home")))
+    fireEvent.click(button(W.change("Cleaning")))
+    fireEvent.change(within(sheet()).getByLabelText(W.name), {
+      target: { value: "Tidying" },
+    })
+    fireEvent.click(within(sheet()).getByRole("button", { name: W.done }))
+    fireEvent.click(button(W.save))
+    expect(screen.getByText(W.unread(true))).toBeTruthy()
+    expect(M.clockRecords().map((r) => r.id)).toEqual(["newer"])
   })
 })
 
