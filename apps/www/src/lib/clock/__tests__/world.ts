@@ -122,3 +122,21 @@ export const hide = (...paths: ReadonlyArray<string>): ModeTree =>
       SEED
     )
   )
+
+/** A small random number source, the same each run. */
+export function random(seed: number): () => number {
+  let s = seed
+  return () => {
+    s = (s * 1_103_515_245 + 12_345) % 2_147_483_648
+    return s / 2_147_483_648
+  }
+}
+
+/** One of `xs`, by `next`. */
+export const pickWith =
+  (next: () => number) =>
+  <T>(xs: ReadonlyArray<T>): T => {
+    const x = xs[Math.floor(next() * xs.length)]
+    if (x === undefined) throw new Error("nothing to pick from")
+    return x
+  }

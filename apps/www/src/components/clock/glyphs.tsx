@@ -85,6 +85,20 @@ export const HUE_TEXT: Readonly<Record<Hue, string>> = {
   violet: "text-mode-violet",
 }
 
+/** A glyph in a hue, as the basket offers it: the editor's pickers and rows, which a tree doesn't name yet. */
+export const BasketGlyph = ({
+  glyph,
+  hue,
+  className,
+}: {
+  glyph: Glyph
+  hue: Hue
+  className?: string
+}): JSX.Element => {
+  const Drawn = DRAWN[glyph]
+  return <Drawn aria-hidden className={cn(HUE_TEXT[hue], className)} />
+}
+
 export const ModeGlyph = ({
   mode,
   modes,
