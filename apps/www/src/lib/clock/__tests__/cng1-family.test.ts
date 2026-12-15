@@ -15,7 +15,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { DayView } from "@/lib/clock/day"
-import { KIND_OF } from "@/lib/clock/modes"
+import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import { nowOf } from "@/lib/clock/now-say"
 import type { World } from "@/lib/clock/observed"
@@ -51,18 +51,22 @@ function read(
   return nowOf(view, null)
 }
 
+/** A task dialled, as the fold keeps it (`fold.ts`, `dialled`): a practice names itself. */
 const dial = (
   mode: NonNullable<CheckIn["mode"]>,
   from: Minute,
   until?: Minute
-): CheckIn =>
-  said({
+): CheckIn => {
+  const practice = practiceOf(mode)
+  return said({
     from,
     kind: KIND_OF[mode],
     via: "dial",
     mode,
+    ...(practice === null ? {} : { practice }),
     ...(until === undefined ? {} : { until }),
   })
+}
 
 /** Three earlier breaks of 45 minutes, so a break said today goes quiet at 45. */
 const BREAKS: ReadonlyArray<CheckIn> = [1, 2, 3].map((back) =>
@@ -146,7 +150,9 @@ const PATHS: ReadonlyArray<{
   },
   {
     // The same inside TOPIK's hour: said at 19:12, after any practice in
-    // the hour, quiet by 19:32.
+    // the hour, quiet by 19:32. Its control puts TOPIK forward from the plan
+    // (what comes next), not from what follows the interview; only its done
+    // cases reach the after basis too.
     name: "after a practice gone quiet, inside the hour",
     now: at(WED, 19, 40),
     happened: {
@@ -266,6 +272,14 @@ describe("CNG1: Now never puts forward a planned practice done today", () => {
     for (const done of DONE) {
       // Done inside the hour is only before now inside it.
       if (path.now < at(WED, 19, 10) && done.name.includes("inside")) continue
+      // A session recorded at 19:00 comes after the 18:00 break and stands
+      // in its place, so this cell would be "nothing said";
+      // "past a report gone quiet, inside the hour" is that cell.
+      if (
+        path.name === "past a report gone quiet" &&
+        done.name === "a session an app recorded, inside the hour before now"
+      )
+        continue
       it(`${path.name}, done by ${done.name}: never put forward`, () => {
         const happened = merge(path.happened, done.happened(path.now))
         expect(offersTopik(read(path.now, happened))).toEqual([])
