@@ -6,12 +6,15 @@
     "some-ui:apps/www/src/lib/clock/correct.ts",
     "some-ui:apps/www/src/lib/clock/words.ts"
   ],
-  "chose": "Where Today cut a report at its expected end before a save (C2262) and no longer cuts it there, the preview says so in its own words, \"Today now shows Driving to 8:40 AM, past its expected end. No new entry.\" (with \"where this starts\" when it meets the edit), instead of \"Driving now ends at 8:40 AM\", which reads as if the report's own end moved.",
+  "chose": "Where Today now shows a report past the point it cut it at its expected end before a save (C2262), and doesn't cut it where it ends now, the preview says so in its own words, \"Today now shows Driving to 8:40 AM, past its expected end. No new entry.\" (with \"where this starts\" when it meets the edit), instead of \"Driving now ends at 8:40 AM\", which reads as if the report's own end moved. A report that now ends before that point keeps \"now ends at\".",
   "options": [
     "a line of its own for a cut lifted (taken)",
     "keep \"now ends at\" for every moved end"
   ],
   "gray": "How the preview words a change of Today's reading rather than of the record is a choice about the screen the owner reads.",
   "undo": "Drop `uncut` from the boundary Change and its wording in words.ts by a call that moves this one.",
-  "refs": ["#3946", "#3937"]
+  "refs": [
+    "#3946",
+    "#3937"
+  ]
 }

@@ -243,8 +243,11 @@ function verify(
         const cut = reviewEvidence(w2).cutoff(after)
         if ((line.cut !== null) !== (cut === end))
           bad.push(`${tag}: ${name} cut ${String(line.cut)}`)
-        // Cut at its old end before, and not where it ends now.
-        const uncut = cut !== end && reviewEvidence(w1).cutoff(report) === was
+        // Today now shows a minute at or past where it cut it before, and
+        // doesn't cut it where it ends now.
+        const before = reviewEvidence(w1).cutoff(report)
+        const uncut =
+          cut !== end && before !== null && s2.some((m) => m >= before)
         if (line.uncut !== uncut)
           bad.push(`${tag}: ${name} uncut ${String(line.uncut)}`)
       }
@@ -252,8 +255,7 @@ function verify(
       bad.push(`${tag}: boundary for ${name}, its end unchanged`)
     // Past the nearer end the boundary says it; before it, every minute
     // lost is replaced and every minute gained shows again.
-    const lost = [...over, ...r1.filter((m) => !s2.includes(m))]
-      .filter((m) => m < limit)
+    const lost = [...over, ...r1.filter((m) => m < limit && !s2.includes(m))]
       .sort((x, y) => x - y)
       .join()
     const gained = s2.filter((m) => m < limit && !r1.includes(m)).join()

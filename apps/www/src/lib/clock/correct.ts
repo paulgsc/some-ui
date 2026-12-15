@@ -623,9 +623,11 @@ function movedBy(
       oldEnd !== null &&
       newEnd !== null &&
       oldEnd !== newEnd
-    // Past the nearer end, the boundary says it.
+    // Past the nearer end, the boundary says the rest.
     const limit = moved ? Math.min(oldEnd, newEnd) : Number.POSITIVE_INFINITY
-    for (const overlap of minus(over, [], limit))
+    // What a span said anew covers is replaced, all of it: that is what
+    // holds a gap review that reaches past its gap (CLRG1, C2343).
+    for (const overlap of over)
       out.push({ k: "replaces", was: report, overlap })
     if (sameRuns(before, shown)) continue
     if (shown.length === 0) {
@@ -642,8 +644,8 @@ function movedBy(
         meets: newEnd === save.from,
         // Today's cut, when it is what ends it there (C2262).
         cut: end === newEnd ? end : null,
-        // Today cut it at its old end, and no longer does there.
-        uncut: end !== newEnd && cutBefore(report) === oldEnd,
+        // Today now shows it past where it cut it before (C2262).
+        uncut: end !== newEnd && newEnd > (cutBefore(report) ?? newEnd),
       })
     }
     for (const overlap of minus(before, shown, limit))
