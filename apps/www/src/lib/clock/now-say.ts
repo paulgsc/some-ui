@@ -503,25 +503,21 @@ function overlapping(
     edge(r.from)
     edge(r.from + r.minutes)
   }
+  // Between two edges one thing holds: each stretch is named for the
+  // minutes it really holds there, joined with the stretch before when
+  // that is the same entry.
+  const at = [...edges].sort((x, y) => x - y)
   const out: Array<Kept> = []
-  for (const m of [...edges].sort((a, b) => a - b)) {
+  at.forEach((m, i) => {
     const o = observed(m, world, factAt)
-    if (o === null || (o.src !== "said" && o.src !== "practice")) continue
-    if (o.src === "said" && sayingIn(o.checkIn, but)) continue
-    if (out.some((k) => sameHeldAs(k.held, o))) continue
-    const span =
-      o.src === "said"
-        ? { from: o.checkIn.from, until: checkInEnd(o.checkIn, world) }
-        : {
-            from: o.recorded.from,
-            until: o.recorded.from + o.recorded.minutes,
-          }
-    out.push({
-      from: Math.max(from, span.from),
-      until: Math.min(until, span.until),
-      held: o,
-    })
-  }
+    if (o === null || (o.src !== "said" && o.src !== "practice")) return
+    if (o.src === "said" && sayingIn(o.checkIn, but)) return
+    const end = at[i + 1] ?? until
+    const last = out.at(-1)
+    if (last !== undefined && last.until === m && sameHeldAs(last.held, o))
+      out[out.length - 1] = { ...last, until: end }
+    else out.push({ from: m, until: end, held: o })
+  })
   return out
 }
 

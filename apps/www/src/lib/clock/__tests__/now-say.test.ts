@@ -353,6 +353,12 @@ describe("NS8: a report past its cap stays as said, and saying it again is a new
     ).toMatchObject({ k: "ok", ends: { k: "unknown" } })
   })
 
+  it("never brings back a report something was said after, even a span said afterwards", () => {
+    const x = dial("home/clean", at(WED - 2, 8))
+    const y = dial("home/eat", at(WED - 2, 13), at(WED - 2, 14))
+    expect(now(at(WED - 2, 16), { checkIns: [x, y] }).reported).toBeNull()
+  })
+
   it("never brings back a report a session recorded since came after (Codex on #3940)", () => {
     const clean = dial("home/clean", at(WED - 2, 14))
     const { reported } = now(at(WED - 2, 18, 30), {
@@ -419,6 +425,29 @@ describe("NS9: overlaps are read to the minute, and a stale task may be said aga
         early.reported
       )
     ).toEqual({ k: "same" })
+  })
+})
+
+describe("NS10: an overlap is named for the minutes each entry really holds", () => {
+  it("names a live report around a span said afterwards over part of it", () => {
+    const t = at(WED - 2, 12)
+    const live = dial("home/clean", at(WED - 2, 10))
+    const span = dial("home/eat", at(WED - 2, 10, 30), at(WED - 2, 11))
+    const { w } = now(t, { checkIns: [live, span] })
+    // Said with no report taken as under way: both entries are in the way.
+    const check = checkStart(
+      { k: "say", task: "home/leisure" },
+      at(WED - 2, 10, 15),
+      w,
+      null
+    )
+    expect(check.k).toBe("overlaps")
+    if (check.k === "overlaps")
+      expect(check.with.map(({ from, until }) => [from, until])).toEqual([
+        [at(WED - 2, 10, 15), at(WED - 2, 10, 30)],
+        [at(WED - 2, 10, 30), at(WED - 2, 11)],
+        [at(WED - 2, 11), at(WED - 2, 12)],
+      ])
   })
 })
 
