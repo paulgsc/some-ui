@@ -5,8 +5,9 @@
  * an event is the newest record of its id, unless that removes it (C1757); a day's plan is its newest
  * version; a planned hour's skip is the newest skip record of that hour and
  * practice, unless it takes the skip back (`undone`, C1756). Check-ins (a
- * task dialled is one, #3845) and dropped guesses are all kept, and `observed` reads which of them holds at
- * a minute. A guess's number holds the newest tune the owner accepted for it,
+ * task dialled is one, #3845) and dropped guesses are all kept, but for a
+ * saying an edit replaced (`replaces`, CLE1), and `observed` reads which of
+ * them holds at a minute. A guess's number holds the newest tune the owner accepted for it,
  * and the newest tune of each, either answer, is what Clock asks again by
  * (CLK11, `propose.ts`). Pure.
  */
