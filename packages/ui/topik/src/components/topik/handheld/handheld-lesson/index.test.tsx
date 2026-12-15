@@ -635,11 +635,35 @@ describe("HandheldLesson", () => {
     )
     expect(
       await screen.findByText(
-        "This phone keeps 50 word sets, and home doesn't have a copy of enough of the oldest yet, so this one wasn't added. Once home has a copy of the oldest, they leave to make room."
+        "This phone keeps 50 word sets, and home doesn't have a copy of enough of the oldest yet, so this one wasn't added. Once home has a copy of the oldest, adding one lets the oldest leave to make room."
       )
     ).toBeTruthy()
     expect(document.querySelector('[data-slot="read-aloud-level"]')).toBeNull()
     expect(store.sets()).toEqual(before)
+  })
+
+  it("says a set you'd archived left, not that it made room, when home holds it", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets([
+      { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: "b" },
+    ])
+    wordSetsHeldByHome(() => (): boolean => true)
+    try {
+      renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+      })
+      await pickFile(NEW_WORDS, () =>
+        Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
+      )
+      const said = await screen.findByText(
+        /which you'd archived, left this phone\./
+      )
+      expect(said.textContent).not.toContain("To make room")
+      expect(store.sets().map((set) => set.deck.id)).toEqual([LEVEL_ONE_SET.id])
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
   })
 
   it("lets the oldest set home has a copy of leave to make room, and keeps every pace (C2415)", async () => {
@@ -825,7 +849,7 @@ describe("HandheldLesson", () => {
     expect(
       document.querySelector('[data-slot="routine-note"]')?.textContent
     ).toBe(
-      "This phone keeps 50 word sets, and home doesn't have a copy of enough of the oldest yet, so these 2 weren't added. Once home has a copy of the oldest, they leave to make room."
+      "This phone keeps 50 word sets, and home doesn't have a copy of enough of the oldest yet, so these 2 weren't added. Once home has a copy of the oldest, adding one lets the oldest leave to make room."
     )
     expect(store.sets()).toHaveLength(49)
   })

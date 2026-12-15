@@ -21,6 +21,7 @@ import {
 import type {
   ReadAloudDeck,
   ReadAloudLine,
+  ReadAloudWord,
 } from "@topik/lib/topik/read-aloud/content"
 import { describe, expect, it } from "vitest"
 
@@ -360,13 +361,22 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
       }),
       addedAt: at(index),
     }))
-  const ids = (sets: ReadonlyArray<AddedSet> | null): Array<string> | null =>
-    sets === null ? null : sets.map((set) => set.deck.id)
+  const ids = (
+    leaving: {
+      setAside: ReadonlyArray<AddedSet>
+      room: ReadonlyArray<AddedSet>
+    } | null
+  ): Array<string> | null =>
+    leaving === null
+      ? null
+      : [...leaving.setAside, ...leaving.room].map((set) => set.deck.id)
   const every = (): boolean => true
   const none = new Set<string>()
 
   it("lets nothing go while there is room", () => {
-    expect(setsLeaving(full(ADDED_SET_LIMIT - 2), 2, none, every)).toEqual([])
+    expect(ids(setsLeaving(full(ADDED_SET_LIMIT - 2), 2, none, every))).toEqual(
+      []
+    )
   })
 
   it("lets the oldest go, as many as come in", () => {
@@ -411,21 +421,30 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     expect(setsLeaving(sets, 2, none, onlyNine)).toBeNull()
   })
 
-  it("keeps the words of a set that leaves, so no later set takes their ids", () => {
-    // `clash` names 주다's id as 받다, so the phone drops it while CAFE holds 주다.
-    const clash: ReadAloudDeck = {
-      ...CAFE,
-      id: "clash",
-      words: [{ id: "juda", lemma: "받다", gloss: "receive" }],
-      lines: [
-        line("l", "받아요.", [
-          { wordId: "juda", surface: "받아요", stemEnd: 1 },
-        ]),
-      ],
-    }
+  // `clash` names 주다's id as 받다, so the phone drops it while CAFE holds 주다.
+  const clash: ReadAloudDeck = {
+    ...CAFE,
+    id: "clash",
+    words: [
+      { id: "juda", lemma: "받다", gloss: "receive" },
+      { id: "yaksok", lemma: "약속", gloss: "plans" },
+    ],
+    lines: [
+      line("l", "받아요.", [{ wordId: "juda", surface: "받아요", stemEnd: 1 }]),
+      line("m", "약속.", [{ wordId: "yaksok", surface: "약속", stemEnd: 2 }]),
+    ],
+  }
+  const lemmaOf = (
+    sets: ReadonlyArray<AddedSet>,
+    kept: ReadonlyArray<ReadAloudWord>
+  ): string | undefined =>
+    resolveSets(sets, kept).all.words.find((word) => word.id === "juda")?.lemma
+
+  it("keeps the words of a set that leaves, so a set already on the phone can't take their ids", () => {
     const sets = [
-      { ...added(CAFE), addedAt: at(-1) },
-      ...full(ADDED_SET_LIMIT - 1),
+      { ...added(CAFE), addedAt: at(-2) },
+      { ...added(clash), addedAt: at(-1) },
+      ...full(ADDED_SET_LIMIT - 2),
     ]
     const leaving = new Set(ids(setsLeaving(sets, 1, none, every)))
     expect([...leaving]).toEqual(["cafe"])
@@ -434,25 +453,52 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
       ["juda", "주다"],
       ["keopi", "커피"],
     ])
-    // Coming in now or later, `clash` still can't put 받다 on 주다's id.
-    const after = addSet(withoutSets(sets, leaving), clash, at(70))
-    expect(intakeSet(file(clash), withoutSets(sets, leaving), kept)).toEqual({
-      ok: false,
-      error: "No line in that word set can be read.",
-    })
-    const resolved = resolveSets(after, kept)
-    expect(resolved.all.words.find((word) => word.id === "juda")?.lemma).toBe(
-      "주다"
+    const rest = withoutSets(sets, leaving)
+    expect(lemmaOf(rest, kept)).toBe("주다")
+    expect(
+      resolveSets(rest, kept)
+        .sets.get("clash")
+        ?.lines.map((one) => one.id)
+    ).toEqual(["clash.m"])
+    // Without the kept words the pace would pass to 받다.
+    expect(lemmaOf(rest, [])).toBe("받다")
+  })
+
+  it("keeps them against a set coming in by the same add, and any later one", () => {
+    const sets = [
+      { ...added(CAFE), addedAt: at(-1) },
+      ...full(ADDED_SET_LIMIT - 1),
+    ]
+    const withClash = addSet(sets, clash, at(70))
+    const leaving = new Set(
+      ids(setsLeaving(sets, 1, new Set(["clash"]), every))
     )
-    expect(resolved.sets.get("clash")?.lines).toEqual([])
-    // A word a remaining set still names isn't kept twice.
-    expect(wordsKeptAfter(sets, new Set(), kept)).toEqual(kept)
+    expect([...leaving]).toEqual(["cafe"])
+    const kept = wordsKeptAfter(withClash, leaving, [])
+    expect(lemmaOf(withoutSets(withClash, leaving), kept)).toBe("주다")
+    const later = withoutSets(sets, leaving)
+    expect(intakeSet(file(clash), later, kept)).toMatchObject({
+      ok: true,
+      dropped: 1,
+    })
+    expect(lemmaOf(addSet(later, clash, at(80)), kept)).toBe("주다")
+  })
+
+  it("keeps a word once, and none a remaining set still names as it is", () => {
+    const sets = [
+      { ...added(CAFE), addedAt: at(-2) },
+      { ...added(PLANS), addedAt: at(-1) },
+    ]
+    // PLANS still names 주다, so only CAFE's 커피 is kept.
+    const kept = wordsKeptAfter(sets, new Set(["cafe"]), [])
+    expect(kept.map((word) => word.id)).toEqual(["keopi"])
+    expect(wordsKeptAfter(sets, new Set(["cafe"]), kept)).toEqual(kept)
   })
 
   it("lets one go for each that comes in on a phone past the limit, and none for a set picked again", () => {
     const sets = full(ADDED_SET_LIMIT + 3)
     expect(ids(setsLeaving(sets, 1, none, every))).toEqual(["set-0"])
-    expect(setsLeaving(sets, 0, new Set(["set-4"]), every)).toEqual([])
+    expect(ids(setsLeaving(sets, 0, new Set(["set-4"]), every))).toEqual([])
   })
 
   it("counts a day that doesn't parse as oldest", () => {
@@ -464,11 +510,11 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
 
   it("keeps every pace: leaving to make room is not a set picked again", () => {
     const sets = full(ADDED_SET_LIMIT)
-    const leaving = setsLeaving(sets, 1, none, every) ?? []
+    const leaving = setsLeaving(sets, 1, none, every)
     const next = addSet(sets, PLANS, at(60))
     // The prune reads what the group changed, before any set leaves.
     expect(wordsLeaving(sets, next).size).toBe(0)
-    expect(withoutSets(next, new Set(ids(leaving)))).toHaveLength(
+    expect(withoutSets(next, new Set(ids(leaving) ?? []))).toHaveLength(
       ADDED_SET_LIMIT
     )
   })

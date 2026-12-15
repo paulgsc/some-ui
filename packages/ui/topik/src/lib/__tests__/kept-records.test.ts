@@ -135,6 +135,22 @@ const stores: ReadonlyArray<KeptStore> = [
     },
   },
   {
+    name: "the read-aloud words of sets that left",
+    key: READ_ALOUD_STORAGE_KEYS.keptWords,
+    older: '{"words":[]}',
+    open: (storage): KeptHandle => {
+      const store = createReadAloudStore(storage)
+      return {
+        write: (): unknown =>
+          store.saveSetsKeepingWords(
+            [],
+            [{ id: "juda", lemma: "주다", gloss: "give" }]
+          ),
+        read: (): unknown => store.keptWords(),
+      }
+    },
+  },
+  {
     name: "the read-aloud answers",
     key: READ_ALOUD_STORAGE_KEYS.feedback,
     older: '{"tooEasy":true}',

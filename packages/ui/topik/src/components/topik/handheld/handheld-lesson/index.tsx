@@ -303,7 +303,7 @@ export const HandheldLesson = ({
     if (leaving === null) {
       say({
         tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy of enough of the oldest yet, so ${fresh === 1 ? "this one wasn't" : `these ${fresh} weren't`} added. Once home has a copy of the oldest, they leave to make room.`,
+        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy of enough of the oldest yet, so ${fresh === 1 ? "this one wasn't" : `these ${fresh} weren't`} added. Once home has a copy of the oldest, adding one lets the oldest leave to make room.`,
       })
       return null
     }
@@ -323,8 +323,9 @@ export const HandheldLesson = ({
     // Only a set picked again drops words, and their paces with them, once
     // the sets are kept; a set leaving to make room keeps its words (C2416).
     const gone = wordsLeaving(added, next, keptWords)
-    if (leaving.length > 0) {
-      const ids = new Set(leaving.map((set) => set.deck.id))
+    const leavingAll = [...leaving.setAside, ...leaving.room]
+    if (leavingAll.length > 0) {
+      const ids = new Set(leavingAll.map((set) => set.deck.id))
       const words = wordsKeptAfter(next, ids, keptWords)
       next = withoutSets(next, ids)
       if (!readAloud.saveSetsKeepingWords(next, words)) {
@@ -349,12 +350,23 @@ export const HandheldLesson = ({
       dropped > 0
         ? ` ${dropped} line${dropped === 1 ? "" : "s"} couldn't be read.`
         : ""
-    const left =
-      leaving.length === 0
+    const { room, setAside } = leaving
+    const madeRoom =
+      room.length === 0
         ? ""
-        : leaving.length === 1
-          ? ` To make room, "${leaving[0]?.deck.title ?? ""}" left this phone. Home keeps it, and your counts and each word's pace stay on this phone.`
-          : ` To make room, the ${leaving.length} oldest word sets left this phone. Home keeps them, and your counts and each word's pace stay on this phone.`
+        : room.length === 1
+          ? ` To make room, "${room[0]?.deck.title ?? ""}" left this phone.`
+          : ` To make room, the ${room.length} oldest word sets left this phone.`
+    const archived =
+      setAside.length === 0
+        ? ""
+        : setAside.length === 1
+          ? ` "${setAside[0]?.deck.title ?? ""}", which you'd archived, left this phone.`
+          : ` The ${setAside.length} word sets you'd archived left this phone.`
+    const left =
+      leavingAll.length === 0
+        ? ""
+        : `${madeRoom}${archived} Home keeps ${leavingAll.length === 1 ? "it" : "them"}, and your counts and each word's pace stay on this phone.`
     say({ tone: "done", text: `Added ${what}.${unread}${left}` })
     return next
   }

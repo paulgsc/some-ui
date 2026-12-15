@@ -293,42 +293,44 @@ export const withoutSets = (
   ids: ReadonlySet<string>
 ): Array<AddedSet> => added.filter((set) => !ids.has(set.deck.id))
 
-/**
- * A set aside leaves before every set in use, then the oldest added first.
- * The offset is far past any day a phone keeps; a day that doesn't parse
- * counts as oldest (`makesRoomFor`).
- */
-const SET_ASIDE_FIRST = 1e13
-
-const leavesFirst = (set: AddedSet): number =>
-  set.archivedAt === null
-    ? Date.parse(set.addedAt)
-    : Date.parse(set.archivedAt) - SET_ASIDE_FIRST
+/** The oldest added first; a day that doesn't parse counts as oldest (`makesRoomFor`). */
+const leavesFirst = (set: AddedSet): number => Date.parse(set.addedAt)
 
 /**
  * The sets that leave the phone as `incoming` new ones come in (C2416):
- * every set aside that home holds as it is, then, under `ADDED_SET_LIMIT`,
+ * every set aside that home holds as it is, and, under `ADDED_SET_LIMIT`,
  * the oldest home holds, one for each that comes in; never one of `keep`
- * (the group coming in). Empty while there is room; null when home holds too
- * few, so nothing comes in.
+ * (the group coming in). Null when home holds too few to make the room, so
+ * nothing comes in.
  */
 export function setsLeaving(
   added: ReadonlyArray<AddedSet>,
   incoming: number,
   keep: ReadonlySet<string>,
   held: (set: AddedSet) => boolean
-): Array<AddedSet> | null {
+): SetsLeaving | null {
   const mayLeave = (set: AddedSet): boolean =>
     !keep.has(set.deck.id) && held(set)
-  const swept = added.filter((set) => set.archivedAt !== null && mayLeave(set))
-  const rest = withoutSets(added, new Set(swept.map((set) => set.deck.id)))
+  const setAside = added.filter(
+    (set) => set.archivedAt !== null && mayLeave(set)
+  )
+  const rest = withoutSets(added, new Set(setAside.map((set) => set.deck.id)))
   const room = contentRoomFor("wordSets", rest, incoming, mayLeave, leavesFirst)
-  return room === null ? null : [...swept, ...room]
+  return room === null ? null : { setAside, room }
+}
+
+/** What leaves as sets come in (`setsLeaving`). */
+export type SetsLeaving = {
+  /** Sets an older build archived that home holds: they go at any add. */
+  readonly setAside: ReadonlyArray<AddedSet>
+  /** The oldest sets home holds, one for each that comes in past the cap. */
+  readonly room: ReadonlyArray<AddedSet>
 }
 
 /**
  * `kept` with the words that leave with `leaving`: every word `added` names
- * that it would no longer name without them, as it names it now. A word's
+ * that it would no longer name, or would name as another word, without them,
+ * as it names it now. A word's
  * id stays its own, so its pace stays the owner's (C2416).
  */
 export function wordsKeptAfter(
@@ -336,14 +338,20 @@ export function wordsKeptAfter(
   leaving: ReadonlySet<string>,
   kept: ReadonlyArray<ReadAloudWord>
 ): Array<ReadAloudWord> {
-  const after = new Set(
-    resolveSets(withoutSets(added, leaving), kept).all.words.map(
-      (word) => word.id
-    )
+  // By lemma, not id: a set on the phone may name a leaving word's id as
+  // another word, its lines dropped only while the leaving set holds it.
+  const after = new Map(
+    resolveSets(withoutSets(added, leaving), kept).all.words.map((word) => [
+      word.id,
+      word.lemma,
+    ])
   )
+  const known = new Set(kept.map((word) => word.id))
   return [
     ...kept,
-    ...resolveSets(added, kept).all.words.filter((word) => !after.has(word.id)),
+    ...resolveSets(added, kept).all.words.filter(
+      (word) => !known.has(word.id) && after.get(word.id) !== word.lemma
+    ),
   ]
 }
 
