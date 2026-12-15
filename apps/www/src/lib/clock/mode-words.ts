@@ -66,6 +66,10 @@ const GLYPH: Readonly<Record<Glyph, string>> = {
   "bed-made": "Made bed",
 }
 
+/** A mode by its name, or as "this mode" while it has none. */
+const called = (name: string): string =>
+  name.trim() === "" ? "this mode" : name
+
 /** The most a ring holds, in words: a new `RING_MAX` is a case the compiler asks for. */
 const MOST: Readonly<Record<typeof RING_MAX, string>> = { 12: "twelve" }
 
@@ -87,10 +91,15 @@ export const MODE_WORDS = {
     about:
       "What Clock shows on its dial and asks you about. Clock keeps every mode it has had, so a mode you no longer want is hidden, and what you did in it stays read by its name.",
     places: "Places",
-    back: (name: string): string => `Back from ${name}`,
-    open: (name: string): string => `What's under ${name}`,
-    change: (name: string): string => `Change ${name}`,
+    back: (name: string): string => `Back from ${called(name)}`,
+    open: (name: string): string => `What's under ${called(name)}`,
+    change: (name: string): string => `Change ${called(name)}`,
+    /** A row of the ring: its name, and whether it is hidden. */
+    row: (name: string, hidden: boolean): string =>
+      `Change ${called(name)}${hidden ? ", hidden" : ""}`,
     hiddenTag: "Hidden",
+    changeAbout: "Its name, icon and colour, and where it sits on its ring.",
+    addAbout: "It goes at the end of the ring shown.",
     name: "Name",
     icon: "Icon",
     colour: "Colour",
@@ -107,7 +116,9 @@ export const MODE_WORDS = {
     firstTask: "Its first task",
     save: "Save",
     discard: "Undo my changes",
-    unsaved: "Not saved yet",
+    /** Why nothing is saved while a version can't be read, then that version's reason. */
+    unread: (why: string): string =>
+      `Your modes saved before can't all be read on this phone, so nothing is saved over them yet. ${why}`,
     saved: "Saved. Clock reads your modes this way from now on.",
     glyph: (glyph: Glyph): string => GLYPH[glyph],
     hue: (hue: Hue): string => HUE[hue],

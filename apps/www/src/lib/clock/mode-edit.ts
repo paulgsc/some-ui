@@ -177,6 +177,17 @@ export function step(body: TreeBody, edit: Edit): TreeBody {
   }
 }
 
+/**
+ * The deepest ring `under` still reaches in `body`: `under` itself, or the
+ * nearest mode above it the tree still has with a ring, or the places. So a
+ * screen open on a mode an undone edit added falls back to where it was.
+ */
+export function reached(body: TreeBody, under: At): At {
+  for (let n = under.length; n > 0; n--)
+    if (ringAt(body, under.slice(0, n)) !== null) return under.slice(0, n)
+  return []
+}
+
 /** The ring under `under` in `body` (the places when it is empty), or null when it has none. */
 export function ringAt(
   body: TreeBody,

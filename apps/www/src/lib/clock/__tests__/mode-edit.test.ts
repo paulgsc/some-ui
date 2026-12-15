@@ -9,8 +9,14 @@ import { describe, expect, it } from "vitest"
 import type { TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { GLYPHS, HUES } from "@/lib/clock/mode-basket"
 import type { Edit } from "@/lib/clock/mode-edit"
-import { ADDED_KINDS, ownedId, ringAt, step } from "@/lib/clock/mode-edit"
-import { OWNERS_MARK, refusalsOf, withSeed } from "@/lib/clock/mode-schema"
+import {
+  ADDED_KINDS,
+  ownedId,
+  reached,
+  ringAt,
+  step,
+} from "@/lib/clock/mode-edit"
+import { OWNERS_MARK, refusalsOf } from "@/lib/clock/mode-schema"
 import { SEED } from "@/lib/clock/mode-seed"
 
 const node = (body: TreeBody, path: string): TreeNode | undefined => {
@@ -127,6 +133,16 @@ describe("ME2: an add puts a task, or a mode with its first task, at the end of 
   })
 })
 
+describe("ME4: a screen open on a ring an edit took away falls back to the nearest one left", () => {
+  it("reaches the ring itself, a mode above it, or the places", () => {
+    expect(reached(SEED, ["home", "sleep"])).toEqual(["home", "sleep"])
+    expect(reached(SEED, ["out", "gone.ab", "deeper"])).toEqual(["out"])
+    expect(reached(SEED, ["gone.ab"])).toEqual([])
+    // A task holds no ring: its parent's ring is the one shown.
+    expect(reached(SEED, ["home", "clean"])).toEqual(["home"])
+  })
+})
+
 /** A small seeded generator, so a failing walk is the same walk again. */
 function random(seed: number): () => number {
   let s = seed
@@ -166,7 +182,7 @@ describe("ME3: no walk of the editor's edits leaves a ring empty, or an id witho
       if (x === undefined) throw new Error("empty pick")
       return x
     }
-    let body = withSeed(SEED)
+    let body = SEED
     for (let i = 0; i < 300; i++) {
       const under = pick(rings(body))
       const ring = ringAt(body, under) ?? []

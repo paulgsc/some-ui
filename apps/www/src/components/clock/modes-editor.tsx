@@ -5,15 +5,19 @@
  * colour, move it along its ring, or hide it; Add puts a task, or a mode
  * with its first task, at the end of the ring shown. Edits stay a draft on
  * this screen until Save keeps them as one version (`keepModes`); a version
- * that breaks a rule is refused, saying why, and the draft stays. What was
- * kept, or why not, is a Notice over the screen.
+ * that breaks a rule is refused, saying why, and the draft stays. Save keeps
+ * nothing that changes nothing, and nothing while a version saved before
+ * can't be read here (`Known.unread`, never lost). What was kept, or why
+ * not, is a Notice over the screen.
  *
- * The draft is `step`'s (`lib/clock/mode-edit`), from the tree the owner sees
- * (`policy.modes.body`), which is also the version Save keeps it after.
+ * The draft is the owner's edits, in the order made, each taken by `step`
+ * (`lib/clock/mode-edit`) over the tree they see now (`policy.modes.body`),
+ * which is also the version Save keeps it after: a version that reaches the
+ * tree while the draft is open is edited, never overwritten.
  */
 import type { JSX } from "react"
 import { useState } from "react"
-import { cn } from "@some-ui/core-utils"
+import { canonicalJson, cn } from "@some-ui/core-utils"
 import {
   Button,
   Input,
@@ -21,6 +25,7 @@ import {
   Notice,
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@some-ui/shared"
@@ -30,9 +35,15 @@ import { keepModes } from "@/lib/clock/keeping"
 import type { Glyph, Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { GLYPHS, HUES } from "@/lib/clock/mode-basket"
 import type { AddedKind, At, Edit } from "@/lib/clock/mode-edit"
-import { ADDED_KINDS, ownedId, ringAt, step } from "@/lib/clock/mode-edit"
-import { WORD_MAX } from "@/lib/clock/record"
+import {
+  ADDED_KINDS,
+  ownedId,
+  reached,
+  ringAt,
+  step,
+} from "@/lib/clock/mode-edit"
 import { MODE_WORDS } from "@/lib/clock/mode-words"
+import { WORD_MAX } from "@/lib/clock/record"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import { BasketGlyph, HUE_TEXT } from "./glyphs"
@@ -46,20 +57,31 @@ const newId = (): string => ownedId(crypto.randomUUID().replaceAll("-", ""))
 type Said = { readonly line: string; readonly refused: boolean }
 
 export const ClockModes = (): JSX.Element => {
-  const { policy } = useClockKnown()
+  const { known, policy } = useClockKnown()
   const seen = policy.modes.body
-  const [draft, setDraft] = useState<TreeBody | null>(null)
-  const body = draft ?? seen
-  const [under, setUnder] = useState<At>([])
+  const [edits, setEdits] = useState<ReadonlyArray<Edit>>([])
+  const body = edits.reduce(step, seen)
+  const changes = canonicalJson(body) !== canonicalJson(seen)
+  const [opened, setUnder] = useState<At>([])
+  const under = reached(body, opened)
   const [changing, setChanging] = useState<At | null>(null)
   const [adding, setAdding] = useState<"task" | "mode" | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
 
   const ring = ringAt(body, under) ?? body.places
   const parent = under.length === 0 ? null : nodeAt(body, under)
-  const edit = (e: Edit): void => setDraft(step(body, e))
+  const edit = (e: Edit): void => {
+    setEdits([...edits, e])
+    setSaid(null)
+  }
 
   const save = (): void => {
+    const first = known.unread.at(0)?.refusals.at(0)
+    if (first !== undefined) {
+      setSaid({ line: W.unread(MODE_WORDS.refused(first)), refused: true })
+      return
+    }
+    if (!changes) return
     const kept = keepModes(seen, body)
     if (typeof kept === "object") {
       // The first rule broken: one line over the screen, the draft left.
@@ -68,7 +90,7 @@ export const ClockModes = (): JSX.Element => {
         refused: true,
       })
     } else if (kept === "kept") {
-      setDraft(null)
+      setEdits([])
       setSaid({ line: W.saved, refused: false })
     } else setSaid({ line: CLOCK_WORDS.notKept(kept), refused: true })
   }
@@ -109,7 +131,7 @@ export const ClockModes = (): JSX.Element => {
             <li key={n.id} className="flex items-center gap-1">
               <button
                 type="button"
-                aria-label={W.change(n.name)}
+                aria-label={W.row(n.name, n.hidden === true)}
                 onClick={() => setChanging([...under, n.id])}
                 className={cn(
                   "hover:bg-muted flex h-12 min-w-0 flex-1 items-center gap-3 rounded-md px-2 text-left",
@@ -160,7 +182,7 @@ export const ClockModes = (): JSX.Element => {
       <div className="flex gap-2">
         <Button
           className="h-11 min-w-0 flex-1"
-          disabled={draft === null}
+          disabled={!changes}
           onClick={save}
         >
           {W.save}
@@ -168,8 +190,11 @@ export const ClockModes = (): JSX.Element => {
         <Button
           variant="outline"
           className="h-11 min-w-0 flex-1"
-          disabled={draft === null}
-          onClick={() => setDraft(null)}
+          disabled={edits.length === 0}
+          onClick={() => {
+            setEdits([])
+            setSaid(null)
+          }}
         >
           {W.discard}
         </Button>
@@ -210,6 +235,7 @@ export const ClockModes = (): JSX.Element => {
           {adding !== null && (
             <AddMode
               withTasks={adding === "mode"}
+              ring={ring}
               onAdd={(e) => {
                 edit(e(under))
                 setAdding(null)
@@ -244,6 +270,7 @@ const ChangeMode = ({
   <div className="flex flex-col gap-4">
     <SheetHeader className="px-0 text-left">
       <SheetTitle className="text-xl">{W.change(node.name)}</SheetTitle>
+      <SheetDescription>{W.changeAbout}</SheetDescription>
     </SheetHeader>
     <div className="space-y-1">
       <Label htmlFor="clock-mode-name">{W.name}</Label>
@@ -298,19 +325,30 @@ const ChangeMode = ({
   </div>
 )
 
+/** A colour neither end of `ring` has, so the new one sits beside both (or blue). */
+const freeHue = (ring: ReadonlyArray<TreeNode>): Hue => {
+  const on = ring.filter((n) => n.hidden !== true)
+  const near = new Set([on.at(0)?.hue, on.at(-1)?.hue])
+  return HUES.find((h) => !near.has(h)) ?? "blue"
+}
+
 const AddMode = ({
   withTasks,
+  ring,
   onAdd,
   onCancel,
 }: {
   /** A mode with its first task under it, rather than a task. */
   withTasks: boolean
+  /** The ring it goes at the end of. */
+  ring: ReadonlyArray<TreeNode>
   onAdd: (edit: (under: At) => Edit) => void
   onCancel: () => void
 }): JSX.Element => {
   const [name, setName] = useState("")
   const [glyph, setGlyph] = useState<Glyph>("pin")
-  const [hue, setHue] = useState<Hue>("blue")
+  // oxlint-disable-next-line owner-guard/no-mount-snapshot -- keyed by each opening: the colour chosen in this sheet, starting on one its neighbours lack
+  const [hue, setHue] = useState<Hue>(() => freeHue(ring))
   const [kind, setKind] = useState<AddedKind>("other")
   const [first, setFirst] = useState("")
   const look = { name, glyph, hue }
@@ -335,6 +373,7 @@ const AddMode = ({
         <SheetTitle className="text-xl">
           {withTasks ? W.addMode : W.addTask}
         </SheetTitle>
+        <SheetDescription>{W.addAbout}</SheetDescription>
       </SheetHeader>
       <div className="space-y-1">
         <Label htmlFor="clock-mode-new-name">{W.name}</Label>
