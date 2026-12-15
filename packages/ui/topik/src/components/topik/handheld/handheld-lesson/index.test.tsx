@@ -27,7 +27,10 @@ import {
 import type { PortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import { createPortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import type { ReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
+import {
+  createReadAloudStore,
+  wordSetsHeldByHome,
+} from "@topik/lib/topik/adapter/read-aloud-store"
 import type {
   OpenedStore,
   RoutineFeed,
@@ -601,7 +604,7 @@ describe("HandheldLesson", () => {
     ])
   })
 
-  it("brings no archived set of a scene back past the limit, and says so", async () => {
+  it("adds nothing past the limit while home has a copy of none of the oldest, and says so", async () => {
     const store = createReadAloudStore(memoryStorage())
     const decks = [
       routineDeck("plans-2", "Plans"),
@@ -632,11 +635,57 @@ describe("HandheldLesson", () => {
     )
     expect(
       await screen.findByText(
-        "This phone keeps 50 word sets in use and has 49, so this scene's sets weren't brought back. Archiving some makes room."
+        "This phone keeps 50 word sets, and home doesn't have a copy of enough of the oldest yet, so this one wasn't added. Once this phone has been home, the oldest leave to make room."
       )
     ).toBeTruthy()
     expect(document.querySelector('[data-slot="read-aloud-level"]')).toBeNull()
     expect(store.sets()).toEqual(before)
+  })
+
+  it("lets the oldest set home has a copy of leave to make room, and keeps every pace (C2415)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets(
+      Array.from({ length: 50 }, (_, index) => ({
+        deck: {
+          ...STARTER_SET,
+          id: `filler-${index}`,
+          title: `Filler ${index}`,
+        },
+        addedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+        openedAt: "a",
+        archivedAt: null,
+      }))
+    )
+    for (const word of STARTER_SET.words) {
+      store.savePace(word.id, { factor: 1, seen: 3 })
+    }
+    const paces = store.paces()
+    // filler-0 is the oldest, and home has no copy of it.
+    wordSetsHeldByHome(
+      () =>
+        (entry): boolean =>
+          entry.key !== "filler-0"
+    )
+    try {
+      renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+      })
+      await pickFile(NEW_WORDS, () =>
+        Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
+      )
+      expect(
+        await screen.findByText(/To make room, "Filler 1" left this phone\./)
+      ).toBeTruthy()
+      const ids = store.sets().map((set) => set.deck.id)
+      expect(ids).toHaveLength(50)
+      expect(ids).toContain("filler-0")
+      expect(ids).not.toContain("filler-1")
+      expect(ids).toContain(LEVEL_ONE_SET.id)
+      expect(store.paces()).toEqual(paces)
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
   })
 
   it("opens a scene on its grammar lens set from the lens's own button", async () => {
@@ -776,7 +825,7 @@ describe("HandheldLesson", () => {
     expect(
       document.querySelector('[data-slot="routine-note"]')?.textContent
     ).toBe(
-      "This phone keeps 50 word sets in use and has 49, so these 2 weren't added. Archiving some makes room."
+      "This phone keeps 50 word sets, and home doesn't have a copy of enough of the oldest yet, so these 2 weren't added. Once this phone has been home, the oldest leave to make room."
     )
     expect(store.sets()).toHaveLength(49)
   })

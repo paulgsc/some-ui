@@ -16,15 +16,24 @@
  * Everything here is pure. The store keeps the list (`adapter/read-aloud-
  * store`), and the handheld lesson offers the newest unopened ones first.
  *
- * A set the owner archives (MY-DATA MD7, #2496; call C232: only the owner
- * archives, from My data, never a rule) leaves Read aloud, the lens, "Ready
- * for you" and the count against `ADDED_SET_LIMIT`, and is kept whole: its
- * deck still resolves under its id and its words stay in the vocabulary, so
- * every tally, lens and progress row on it still reads and every word keeps
- * its pace. Bringing it back undoes exactly that. Nothing here deletes a set.
+ * A set is content, not the record (#3983, call C2415, which moves C232): the
+ * phone keeps at most `ADDED_SET_LIMIT`, first in, first out, and the oldest
+ * leaves to make room for a new one once home's Korean record holds it as it
+ * is (`setsLeaving`, over core-utils' `contentRoomFor`). What the owner made
+ * of it stays: each word's pace, each sentence's tally row, the lens record
+ * and the practice record are kept on the phone as they are, and home's copy
+ * of the set still reads them. A set an older build archived (MD7, C232) is
+ * set aside: out of Read aloud, the lens and "Ready for you" until its scene
+ * opens it again, and first to leave. Nothing archives one now.
  */
 
-import { isRecord, jsonValues, type Salvaged } from "@some-ui/core-utils"
+import {
+  CONTENT_CACHES,
+  contentRoomFor,
+  isRecord,
+  jsonValues,
+  type Salvaged,
+} from "@some-ui/core-utils"
 import type {
   ReadAloudDeck,
   ReadAloudLevel,
@@ -36,15 +45,10 @@ import { z } from "zod"
 export const ALL_SETS_ID = ":all"
 
 /**
- * How many sets the phone keeps in use: far above a year of them, a few
- * hundred KB. An archived set does not count against it.
+ * How many sets the phone keeps, a set aside one too: the owner's 50, so the
+ * phone still has cards away from home (#3983). Its home is `CONTENT_CACHES`.
  */
-export const ADDED_SET_LIMIT = 50
-
-/** How long after its first open a set is said to be not opened in a while. */
-const NOT_OPENED_IN_A_WHILE_DAYS = 30
-
-const DAY_MS = 24 * 60 * 60 * 1000
+export const ADDED_SET_LIMIT = CONTENT_CACHES.wordSets.cap
 
 export type AddedSet = {
   /** As parsed when it was added: the set's own ids, unfiled. */
@@ -53,14 +57,17 @@ export type AddedSet = {
   addedAt: string
   /** ISO; null until the learner first opens it. */
   openedAt: string | null
-  /** ISO; when the owner archived it, null while it is in use. */
+  /**
+   * ISO; when an older build archived it (MD7, retired by C2415), null while
+   * it is in use. Nothing sets it now.
+   */
   archivedAt: string | null
 }
 
-/** Whether the set is in use: not archived. */
+/** Whether the set is in use: not set aside. */
 const inUse = (set: AddedSet): boolean => set.archivedAt === null
 
-/** The sets in use, in their order: what counts against `ADDED_SET_LIMIT`. */
+/** The sets in use, in their order: what Read aloud and the menu read. */
 export const setsInUse = (added: ReadonlyArray<AddedSet>): Array<AddedSet> =>
   added.filter(inUse)
 
@@ -191,15 +198,7 @@ export function intakeSet(
     return { ok: false, error: "That word set can't be read." }
   }
   const { deck } = parsed
-  // Picked again, an archived set comes back in use, so it counts as new.
-  const inUseNow = setsInUse(added)
-  const replacing = inUseNow.some((set) => set.deck.id === deck.id)
-  if (!replacing && inUseNow.length >= ADDED_SET_LIMIT) {
-    return {
-      ok: false,
-      error: `This phone keeps ${ADDED_SET_LIMIT} word sets in use, and has ${inUseNow.length}. Archiving one makes room.`,
-    }
-  }
+  // Room under `ADDED_SET_LIMIT` is the group's to make (`setsLeaving`).
   const after = resolveSets(addSet(added, deck, "")).sets
   const kept = after.get(deck.id)
   if (kept === undefined || kept.lines.length === 0) {
@@ -226,7 +225,7 @@ export function intakeSet(
 /**
  * `added` with `deck` in it. A new set goes last; a set picked again under
  * the same id replaces the one kept in its place, so which set's word wins a
- * clash does not move, and reads as new: unopened. An archived set picked
+ * clash does not move, and reads as new: unopened. A set aside picked
  * again comes back in use and keeps its first open, as opening its scene
  * again does.
  */
@@ -263,52 +262,80 @@ export function openSet(
   )
 }
 
-/**
- * `added` with the set `id` archived at `at`: the owner's own act (C232).
- * A set already archived keeps the day it was archived.
- */
-export function archiveSet(
-  added: ReadonlyArray<AddedSet>,
-  id: string,
-  at: string
-): Array<AddedSet> {
-  return added.map((set) =>
-    set.deck.id === id && set.archivedAt === null
-      ? { ...set, archivedAt: at }
-      : set
-  )
-}
-
-/**
- * `added` with the archived set `id` back in use, or `added` as it was
- * when that would put more than `ADDED_SET_LIMIT` in use.
- */
-export function bringBack(
+/** `added` with the set aside `id` back in use: its scene opened it again. */
+export const inUseAgain = (
   added: ReadonlyArray<AddedSet>,
   id: string
-): Array<AddedSet> {
-  const archived = added.some(
-    (set) => set.deck.id === id && set.archivedAt !== null
+): Array<AddedSet> =>
+  added.map((set) =>
+    set.deck.id === id && set.archivedAt !== null
+      ? { ...set, archivedAt: null }
+      : set
   )
-  if (!archived || !roomToBringBack(added)) return [...added]
-  return added.map((set) =>
-    set.deck.id === id ? { ...set, archivedAt: null } : set
-  )
-}
 
-/** Whether there is room to bring an archived set back. */
-const roomToBringBack = (added: ReadonlyArray<AddedSet>): boolean =>
-  setsInUse(added).length < ADDED_SET_LIMIT
+/** `added` without the sets `ids`. */
+export const withoutSets = (
+  added: ReadonlyArray<AddedSet>,
+  ids: ReadonlySet<string>
+): Array<AddedSet> => added.filter((set) => !ids.has(set.deck.id))
 
 /**
- * Whether the set was first opened `NOT_OPENED_IN_A_WHILE_DAYS` or more days
- * before `now`: a hint on My data, never a rule (C232). The phone keeps a
- * set's first open only, so this says nothing of how lately it was read.
+ * The words `before` names that `after` names under another dictionary
+ * form: a set's leaving would let a later set's clashing word take the id,
+ * and with it the pace the phone kept for the first.
  */
-export const notOpenedInAWhile = (set: AddedSet, now: Date): boolean =>
-  set.openedAt !== null &&
-  now.getTime() - Date.parse(set.openedAt) >=
-    NOT_OPENED_IN_A_WHILE_DAYS * DAY_MS
+function wordsRenamed(
+  before: ReadonlyArray<AddedSet>,
+  after: ReadonlyArray<AddedSet>
+): boolean {
+  const kept = new Map(
+    resolveSets(after).all.words.map((word) => [word.id, word.lemma])
+  )
+  return resolveSets(before).all.words.some((word) => {
+    const lemma = kept.get(word.id)
+    return lemma !== undefined && lemma !== word.lemma
+  })
+}
+
+/**
+ * A set aside leaves before every set in use, then the oldest added first.
+ * The offset is far past any day a phone keeps.
+ */
+const SET_ASIDE_FIRST = 1e13
+
+const leavesFirst = (set: AddedSet): number =>
+  set.archivedAt === null
+    ? Date.parse(set.addedAt)
+    : Date.parse(set.archivedAt) - SET_ASIDE_FIRST
+
+/**
+ * The sets that leave the phone to make room for `incoming` new ones under
+ * `ADDED_SET_LIMIT` (C2415): the oldest home holds as it is (`held`), set
+ * aside ones first, never one of `keep` (the group coming in) and never one
+ * whose leaving would put a word id on another word. Empty while there is
+ * room; null when home holds too few of them, so nothing comes in.
+ */
+export function setsLeaving(
+  added: ReadonlyArray<AddedSet>,
+  incoming: number,
+  keep: ReadonlySet<string>,
+  held: (set: AddedSet) => boolean
+): Array<AddedSet> | null {
+  const mayLeave = (set: AddedSet): boolean =>
+    !keep.has(set.deck.id) &&
+    held(set) &&
+    !wordsRenamed(added, withoutSets(added, new Set([set.deck.id])))
+  const leaving = contentRoomFor(
+    "wordSets",
+    added,
+    incoming,
+    mayLeave,
+    leavesFirst
+  )
+  if (leaving === null || leaving.length < 2) return leaving
+  const ids = new Set(leaving.map((set) => set.deck.id))
+  return wordsRenamed(added, withoutSets(added, ids)) ? null : leaving
+}
 
 /** One set as My data lists it (MD7). */
 export type WordSetRow = {
@@ -318,49 +345,40 @@ export type WordSetRow = {
   readonly addedAt: string
   /** ISO; null until first opened. */
   readonly openedAt: string | null
-  /** ISO; null while in use. */
-  readonly archivedAt: string | null
+  /** Set aside by an older build's archive: out of Read aloud. */
+  readonly setAside: boolean
   /** The lines it reads, as the drill reads them. */
   readonly lines: number
-  /** `notOpenedInAWhile`: a hint only. */
-  readonly openedLongAgo: boolean
+  /** Whether home holds it as it is, so it may leave to make room. */
+  readonly homeHasIt: boolean
 }
 
 /** Every set the phone keeps, as My data lists them (MD7). */
 export type WordSetsList = {
-  /** In use, most recently added first. */
-  readonly inUse: ReadonlyArray<WordSetRow>
-  /** Archived, most recently archived first. */
-  readonly archived: ReadonlyArray<WordSetRow>
+  /** Most recently added first. */
+  readonly sets: ReadonlyArray<WordSetRow>
   readonly limit: number
-  /** Whether an archived set can be brought back now. */
-  readonly room: boolean
 }
 
-/** `added` as My data lists it, judged at `now`. */
+/** `added` as My data lists it, with what home holds of it (`held`). */
 export function wordSetsList(
   added: ReadonlyArray<AddedSet>,
-  now: Date
+  held: (set: AddedSet) => boolean
 ): WordSetsList {
   const { sets } = resolveSets(added)
-  const rows = added.map((set): WordSetRow => ({
-    id: set.deck.id,
-    title: set.deck.title,
-    addedAt: set.addedAt,
-    openedAt: set.openedAt,
-    archivedAt: set.archivedAt,
-    lines: sets.get(set.deck.id)?.lines.length ?? 0,
-    openedLongAgo: notOpenedInAWhile(set, now),
-  }))
   return {
-    inUse: rows
-      .filter((row) => row.archivedAt === null)
+    sets: added
+      .map((set): WordSetRow => ({
+        id: set.deck.id,
+        title: set.deck.title,
+        addedAt: set.addedAt,
+        openedAt: set.openedAt,
+        setAside: set.archivedAt !== null,
+        lines: sets.get(set.deck.id)?.lines.length ?? 0,
+        homeHasIt: held(set),
+      }))
       .sort((a, b) => b.addedAt.localeCompare(a.addedAt)),
-    archived: rows
-      .filter((row) => row.archivedAt !== null)
-      .sort((a, b) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? "")),
     limit: ADDED_SET_LIMIT,
-    room: roomToBringBack(added),
   }
 }
 

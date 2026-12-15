@@ -2,9 +2,10 @@
  * @vitest-environment node
  *
  * My data's Korean word sets (MD7, #2496): the page's runtime over the
- * phone's real store, so what it shows is what the phone kept.
+ * phone's real store, so what it shows is what the phone kept. A set is a
+ * cache (C2415): nothing here changes one.
  */
-import type { PhoneWordSets, WordSetsList } from "@some-ui/topik"
+import type { PhoneWordSets } from "@some-ui/topik"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { describe, expect, it, vi } from "vitest"
 
@@ -12,9 +13,11 @@ import { stepWordSets } from "@/lib/my-data/word-sets"
 import type { WordSetsPage } from "@/lib/my-data/word-sets-runtime"
 import { createWordSetsPage } from "@/lib/my-data/word-sets-runtime"
 
-const NOW = new Date("2026-11-13T12:00:00.000Z")
-
-const set = (id: string, openedAt: string | null = null): unknown => ({
+const set = (
+  id: string,
+  openedAt: string | null = null,
+  more: Readonly<Record<string, string>> = {}
+): Record<string, unknown> => ({
   deck: {
     schemaVersion: 1,
     id,
@@ -32,6 +35,7 @@ const set = (id: string, openedAt: string | null = null): unknown => ({
   },
   addedAt: "2026-10-01T00:00:00.000Z",
   openedAt,
+  ...more,
 })
 
 /** A phone holding `sets` as an older build wrote them: no `archivedAt`. */
@@ -50,84 +54,57 @@ function pageOver(sets: PhoneWordSets): {
   const failed = vi.fn()
   const page = createWordSetsPage({
     open: () => Promise.resolve(sets),
-    now: () => NOW,
     failed,
   })
   return { page, failed }
 }
 
 describe("My data's Korean word sets", () => {
-  it("reads an older store whole, every set in use, with the hint on one opened long ago", async () => {
-    const { page } = pageOver(
-      await phoneWith([set("a", "2026-10-01T00:00:00.000Z"), set("b")])
+  it("reads an older store whole, newest first, and says home has no copy yet", async () => {
+    const { page, failed } = pageOver(
+      await phoneWith([
+        set("a", "2026-10-02T00:00:00.000Z"),
+        set("b", null, { addedAt: "2026-10-03T00:00:00.000Z" }),
+        set("c", null, { archivedAt: "2026-11-01T00:00:00.000Z" }),
+      ])
     )
-    await page.checkAgain()
+    page.open()
+    await vi.waitFor(() => {
+      expect(page.getSnapshot().kind).toBe("read")
+    })
     const state = page.getSnapshot()
-    expect(state.kind).toBe("read")
-    if (state.kind !== "read") return
-    expect(state.list.inUse.map((row) => [row.id, row.openedLongAgo])).toEqual([
-      ["a", true],
-      ["b", false],
+    if (state.kind !== "read") throw new Error("not read")
+    expect(state.list.limit).toBe(50)
+    expect(state.list.sets.map((row) => row.id)).toEqual(["b", "a", "c"])
+    expect(state.list.sets.map((row) => row.setAside)).toEqual([
+      false,
+      false,
+      true,
     ])
-    expect(state.list.archived).toEqual([])
+    expect(state.list.sets.every((row) => !row.homeHasIt)).toBe(true)
+    expect(failed).not.toHaveBeenCalled()
   })
 
-  it("archives a set, says so with a way back, and brings it back", async () => {
-    const sets = await phoneWith([set("a"), set("b")])
+  it("reads again on a drag down, so a set that left since is gone", async () => {
+    let list = ["a", "b"]
+    const phone = await phoneWith(list.map((id) => set(id)))
+    const sets: PhoneWordSets = {
+      list: () => {
+        const all = phone.list()
+        return {
+          ...all,
+          sets: all.sets.filter((row) => list.includes(row.id)),
+        }
+      },
+    }
     const { page } = pageOver(sets)
     await page.checkAgain()
-    page.archive("a")
-    let state = page.getSnapshot()
-    if (state.kind !== "read") throw new Error(state.kind)
-    expect(state.said).toEqual({ kind: "archived", id: "a", title: "Set a" })
-    expect(state.list.archived.map((row) => row.id)).toEqual(["a"])
-    expect(sets.list(NOW).archived.map((row) => row.id)).toEqual(["a"])
-
-    page.bringBack("a")
-    state = page.getSnapshot()
-    if (state.kind !== "read") throw new Error(state.kind)
-    expect(state.said).toEqual({ kind: "broughtBack", title: "Set a" })
-    expect(state.list.archived).toEqual([])
-    expect(state.saidCount).toBe(2)
-
-    page.dismiss()
-    expect(page.getSnapshot()).toMatchObject({ said: null })
-  })
-
-  it("says the phone couldn't keep it when the store refuses, and shows what it kept", async () => {
-    const sets = await phoneWith([set("a")])
-    const { page } = pageOver({ ...sets, archive: () => false })
+    list = ["b"]
     await page.checkAgain()
-    page.archive("a")
-    expect(page.getSnapshot()).toMatchObject({
-      said: { kind: "notKept" },
-      list: { archived: [] },
-    })
-  })
-
-  it("opens again without the last visit's notice", async () => {
-    const { page } = pageOver(await phoneWith([set("a")]))
-    await page.checkAgain()
-    page.archive("a")
-    expect(page.getSnapshot()).toMatchObject({ said: { kind: "archived" } })
-    page.open()
-    expect(page.getSnapshot()).toMatchObject({ said: null })
-  })
-
-  it("says there is no room when the phone filled since the list was read", async () => {
-    const sets = await phoneWith([set("a")])
-    sets.archive("a", NOW.toISOString())
-    let full = false
-    const filling: PhoneWordSets = {
-      ...sets,
-      list: (now: Date): WordSetsList => ({ ...sets.list(now), room: !full }),
-      bringBack: (id) => !full && sets.bringBack(id),
-    }
-    const { page } = pageOver(filling)
-    await page.checkAgain()
-    full = true
-    page.bringBack("a")
-    expect(page.getSnapshot()).toMatchObject({ said: { kind: "noRoom" } })
+    const state = page.getSnapshot()
+    expect(
+      state.kind === "read" && state.list.sets.map((row) => row.id)
+    ).toEqual(["b"])
   })
 
   it("says the sets couldn't be read, reports it, and reads them on a drag down", async () => {
@@ -141,7 +118,6 @@ describe("My data's Korean word sets", () => {
           ? Promise.reject(new Error("no store"))
           : Promise.resolve(sets)
       },
-      now: () => NOW,
       failed,
     })
     await expect(page.checkAgain()).rejects.toThrow("no store")
@@ -151,17 +127,8 @@ describe("My data's Korean word sets", () => {
     expect(page.getSnapshot().kind).toBe("read")
   })
 
-  it("does nothing for a set it hasn't shown", async () => {
-    const { page } = pageOver(await phoneWith([set("a")]))
-    page.archive("a")
-    expect(page.getSnapshot()).toEqual({ kind: "reading" })
-    await page.checkAgain()
-    page.archive("missing")
-    expect(page.getSnapshot()).toMatchObject({ said: null })
-  })
-
   it("keeps a read list when a later read fails", () => {
-    const list = { inUse: [], archived: [], limit: 50, room: true }
+    const list = { sets: [], limit: 50 }
     const read = stepWordSets({ kind: "reading" }, { type: "read", list })
     expect(stepWordSets(read, { type: "unread" })).toBe(read)
   })

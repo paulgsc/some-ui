@@ -1,0 +1,70 @@
+/**
+ * Making room at a cap with only what home holds, and the caps of the
+ * exercise content a phone keeps (#3983, call C2415).
+ *
+ * **One rule.** At its cap, a store makes room for what comes in by letting
+ * go the oldest of what it keeps that home holds (`makesRoomFor`); while
+ * home holds too few, nothing goes and what comes in is refused. Records
+ * (a take's audio, a note) and content (a word set) leave the phone by it
+ * alike: nothing leaves before home has it (HF5, #2180; RM1 in www's
+ * `lib/takes-desk/runtime.ts`).
+ *
+ * **Exercise content is a cache, not the record.** Content the app is given
+ * to practise on (a routine's word set) is first in, first out at its kind's
+ * cap; the record is what the owner makes of it (sessions, recordings,
+ * reflections, counts, pace, telemetry), and none of that goes with it. The
+ * owner, #3983: "a particular word set has no unique value in itself …
+ * The value is in the data I generate." Every kind of it the phone keeps is
+ * a member of `ContentKind`, and the compiler holds each to a cap in
+ * `CONTENT_CACHES`: a store reads its cap only through its kind, so a new
+ * kind is a new member here, never a constant of its own.
+ */
+
+/** Every kind of generated exercise content a phone keeps. */
+export type ContentKind = "wordSets"
+
+export type ContentCache = {
+  /** The most the phone keeps; past it, the oldest home holds leaves. */
+  readonly cap: number
+}
+
+/**
+ * Each kind's cap (policy, CLAUDE.md "Policy limits move with the story").
+ * Word sets: 50, the owner's, so the phone still has cards away from home
+ * (#3983).
+ */
+export const CONTENT_CACHES = {
+  wordSets: { cap: 50 },
+} as const satisfies Readonly<Record<ContentKind, ContentCache>>
+
+/**
+ * What `items` lets go to take `incoming` more under `max`: the oldest by
+ * `at` of those home holds (`held`), as few as make room; empty while there
+ * is room, and null when home holds too few to make it. Never one home
+ * lacks.
+ */
+export function makesRoomFor<T>(
+  items: ReadonlyArray<T>,
+  max: number,
+  incoming: number,
+  held: (item: T) => boolean,
+  at: (item: T) => number
+): Array<T> | null {
+  const over = items.length + incoming - max
+  if (over <= 0) return []
+  const oldest = items
+    .filter(held)
+    .sort((a, b) => at(a) - at(b))
+    .slice(0, over)
+  return oldest.length === over ? oldest : null
+}
+
+/** `makesRoomFor` under the cap of the content `kind`. */
+export const contentRoomFor = <T>(
+  kind: ContentKind,
+  items: ReadonlyArray<T>,
+  incoming: number,
+  held: (item: T) => boolean,
+  at: (item: T) => number
+): Array<T> | null =>
+  makesRoomFor(items, CONTENT_CACHES[kind].cap, incoming, held, at)

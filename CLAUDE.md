@@ -91,7 +91,13 @@ What follows from them:
   Deleting a record for good, as distinct from a cap or a prune, is the owner's own act and
   goes through one path, My data's delete and its receipt (#2473, LA19): in the phone's
   Settings, and on Takes › Needs your attention for a take home couldn't hear well (the
-  owner, #3070: "I should be able to delete them"). The tool can go, never the
+  owner, #3070: "I should be able to delete them"). Exercise content is not the
+  record (owner, 2026-12-15, #3983, C2415): "a particular word set has no unique
+  value in itself … The value is in the data I generate: the exercise itself, the
+  voice recordings, the reflections, the telemetry", so content a wing is given to
+  practise on is a cache, first in, first out at its kind's cap (`ContentKind` in
+  `@some-ui/core-utils`), and leaves the phone only once home holds it, never
+  taking with it what the owner made of it. The tool can go, never the
   work, and every delete of a record home keeps leaves a receipt there, never deleted but
   with the account. Each kind has its own
   switch on home, and only Studio's recordings (takes and idea answers) are on (owner,

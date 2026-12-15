@@ -16,7 +16,7 @@ const DAY = 24 * 60 * 60 * 1000
 describe("topikKeptCounts", () => {
   it("counts nothing kept against each bound", () => {
     expect(topikKeptCounts(memoryStorage(), () => 0)).toEqual({
-      wordSets: { kept: 0, limit: ADDED_SET_LIMIT, archived: 0 },
+      wordSets: { kept: 0, limit: ADDED_SET_LIMIT },
       practiceDays: { kept: 0, limit: RECORD_DAYS },
       lensRecord: { kept: 0, limit: LENS_RECORD_MAX },
       lastDrama: { ageMs: null, keptMs: LAST_DRAMA_TTL_MS },
@@ -60,14 +60,9 @@ describe("topikKeptCounts", () => {
         archivedAt: null,
       }))
     )
-    readAloud.archive("b", "y")
 
     const counts = topikKeptCounts(storage, () => 13 * DAY)
-    expect(counts.wordSets).toEqual({
-      kept: 2,
-      limit: ADDED_SET_LIMIT,
-      archived: 1,
-    })
+    expect(counts.wordSets).toEqual({ kept: 3, limit: ADDED_SET_LIMIT })
     expect(counts.practiceDays.kept).toBe(2)
     expect(counts.lastDrama.ageMs).toBe(3 * DAY)
   })

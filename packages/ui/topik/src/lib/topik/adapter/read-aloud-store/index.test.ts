@@ -7,6 +7,7 @@ import {
   plainKey,
   READ_ALOUD_STORAGE_KEYS,
   readAloudForHome,
+  wordSetsHeldByHome,
 } from "@topik/lib/topik/adapter/read-aloud-store"
 import {
   ADDED_SET_LIMIT,
@@ -145,36 +146,33 @@ describe("the read-aloud store", () => {
     expect(store.sets()).toEqual([set])
   })
 
-  it("archives a set and brings it back, keeping it whole on this phone", () => {
+  it("holds a set as home holds it: none until the home link says (C2415)", () => {
     const storage = memoryStorage()
     const store = createReadAloudStore(storage)
     store.saveSets([SET])
-    expect(store.archive(SET.deck.id, "2026-11-13T00:00:00.000Z")).toBe(true)
-    expect(createReadAloudStore(storage).sets()).toEqual([
-      { ...SET, archivedAt: "2026-11-13T00:00:00.000Z" },
-    ])
-    // Home is sent the set as before: whether it is archived stays here.
-    expect(readAloudForHome(storage)[0]?.body).toEqual(homeSet(SET))
+    expect(store.heldByHome()(SET)).toBe(false)
+    expect(phoneWordSets(storage).list().sets[0]?.homeHasIt).toBe(false)
 
-    const sets = phoneWordSets(storage)
-    expect(sets.list(new Date()).archived.map((row) => row.id)).toEqual([
-      SET.deck.id,
-    ])
-    expect(sets.bringBack(SET.deck.id)).toBe(true)
-    expect(store.sets()).toEqual([SET])
-    expect(createReadAloudStore(refusing).archive(SET.deck.id, "x")).toBe(false)
-  })
-
-  it("brings no set back while the sets in use fill the limit", () => {
-    const storage = memoryStorage()
-    const store = createReadAloudStore(storage)
-    const full = Array.from({ length: ADDED_SET_LIMIT }, (_, index) => ({
-      ...SET,
-      deck: { ...SET.deck, id: `set-${index}` },
-    }))
-    store.saveSets([...full, { ...SET, archivedAt: "a" }])
-    expect(phoneWordSets(storage).bringBack(SET.deck.id)).toBe(false)
-    expect(store.sets().at(-1)?.archivedAt).toBe("a")
+    // Home's word is about the very entry the drain sends.
+    const sent = readAloudForHome(storage).find((entry) => entry.kind === "set")
+    expect(sent?.body).toEqual(homeSet(SET))
+    wordSetsHeldByHome(
+      () =>
+        (entry): boolean =>
+          entry.kind === sent?.kind &&
+          entry.key === sent.key &&
+          JSON.stringify(entry.body) === JSON.stringify(sent.body)
+    )
+    try {
+      expect(store.heldByHome()(SET)).toBe(true)
+      expect(store.heldByHome()({ ...SET, openedAt: "later" })).toBe(false)
+      expect(phoneWordSets(storage).list()).toMatchObject({
+        limit: ADDED_SET_LIMIT,
+        sets: [{ id: SET.deck.id, homeHasIt: true }],
+      })
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
   })
 
   it("resumes a set an older build stored with lenses, without them", () => {

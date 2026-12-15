@@ -25,6 +25,7 @@ import type { VoiceHomeState } from "@/lib/voice-home/model"
 import { keptIn } from "@/lib/voice-home/model"
 
 import { homeLink, pairing } from "./index"
+import { koreanEntriesHeld } from "./korean-record"
 import { lensEntriesHeld } from "./lens-record"
 import type { Pairing } from "./model"
 import { notesHeld } from "./notes"
@@ -99,20 +100,24 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
   reading: { place: "unknown" },
 }
 
-/** Whether the grammar-lens record has been told how to read what home holds. */
+/**
+ * Whether the grammar-lens record and the word sets have been told how to
+ * read what home holds.
+ */
 let lensRecordTold = false
 
 /**
- * Tells the grammar-lens record, once, how to read what home holds of it.
- * Its reading follows the pairing on its own, so once is enough, and a
- * phone never paired loads none of topik for it.
+ * Tells the grammar-lens record and the word sets (C2415), once, how to read
+ * what home holds of them. Each reading follows the pairing on its own, so
+ * once is enough, and a phone never paired loads none of topik for it.
  */
 function holdLensRecord(): void {
   if (lensRecordTold || pairing().kind !== "paired") return
   lensRecordTold = true
   import("@some-ui/topik")
-    .then(({ lensRecordHeldByHome }) => {
+    .then(({ lensRecordHeldByHome, wordSetsHeldByHome }) => {
       lensRecordHeldByHome(lensEntriesHeld)
+      wordSetsHeldByHome(koreanEntriesHeld)
     })
     .catch((error: unknown) => {
       lensRecordTold = false

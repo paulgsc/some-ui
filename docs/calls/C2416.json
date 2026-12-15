@@ -1,0 +1,24 @@
+{
+  "id": "C2416",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/content-cache.ts",
+    "some-ui:packages/ui/topik/src/lib/topik/read-aloud/added-sets/index.ts",
+    "some-ui:packages/ui/topik/src/components/topik/handheld/handheld-lesson/index.tsx",
+    "some-ui:apps/www/src/lib/home-link/korean-record.ts",
+    "some-ui:apps/www/src/lib/takes-desk/runtime.ts"
+  ],
+  "chose": "How C2415 lands. A word set leaves the phone only once home's Korean record holds it as it is (the drain's read-back), so every count, tally row, lens entry and pace that names it still reads against home's copy; a picked file waits the same way. At the cap the oldest such set leaves, a set an older build archived first, never one of the scene being opened and never one whose leaving would put a word id on another word; while home holds too few, the new set is refused and the screen says the oldest leave once the phone has been home. Leaving to make room never prunes a pace. The rule is one: core-utils' makesRoomFor, which the takes desk's makesRoom now runs on too, under a ContentKind whose every member must name its cap in CONTENT_CACHES. Word sets are its only member in this change; Rust Rounds' rounds and weeks, interview weeks and job briefs have no cap today, and each joins only after its own check of what its record reads by id.",
+  "options": [
+    "A set leaves at the cap only once home holds it; refused while home holds too few (chosen)",
+    "The oldest set leaves at the cap whatever home holds, as the owner's 'flushed' reads at its plainest",
+    "Keep a small copy of each leaving set's words and lines inside the record on the phone, and let it go at once"
+  ],
+  "gray": "The owner asked for fast in, fast out; letting a set go before home has it would leave paces, tally rows and lens entries naming text no copy holds, and a third way grows the record with the content it was meant to shed. No check settles which the owner would rather meet: an occasional 'home doesn't have a copy yet' refusal away from home, or records that can no longer be read back.",
+  "undo": "Pass `() => true` as setsLeaving's held in the handheld lesson, and the oldest set leaves whatever home holds.",
+  "refs": [
+    "#3983",
+    "#2180"
+  ]
+}

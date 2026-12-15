@@ -30,8 +30,6 @@ type Unit = "count" | "bytes" | "days"
 export type LimitCount = {
   readonly kept: number | null
   readonly limit: number
-  /** How many are kept out of the count (archived word sets), when any are. */
-  readonly aside?: number
 }
 
 export type LimitRow = {
@@ -351,8 +349,8 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     unit: "count",
     sources: [`${TOPIK}/read-aloud/added-sets/index.ts#ADDED_SET_LIMIT`],
     read: async (): Promise<LimitCount> => {
-      const { kept, limit, archived } = (await topik()).wordSets
-      return { kept, limit, aside: archived }
+      const { kept, limit } = (await topik()).wordSets
+      return { kept, limit }
     },
   },
   {
@@ -507,12 +505,7 @@ export function standingOf(
   if (count.kept === null) {
     return row.words.nothing?.(limit) ?? row.words.standing("0", limit)
   }
-  const standing = row.words.standing(amount(row.unit, count.kept), limit)
-  const aside =
-    count.aside !== undefined && count.aside > 0
-      ? row.words.aside?.(String(count.aside))
-      : undefined
-  return aside === undefined ? standing : `${standing} · ${aside}`
+  return row.words.standing(amount(row.unit, count.kept), limit)
 }
 
 export type LimitReading =
