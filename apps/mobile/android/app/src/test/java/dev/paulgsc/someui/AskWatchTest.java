@@ -109,29 +109,27 @@ public class AskWatchTest {
         watch.launched();
         assertTrue(watch.unshown("first"));
         assertFalse("the first's answer is still due", watch.mayLaunch());
-        watch.heard();
-        assertNull(watch.answered());
+        assertNull(watch.heard());
         assertTrue(watch.mayLaunch());
         watch.begin(ASK);
         watch.launching();
         watch.launched();
-        watch.heard();
-        assertEquals(ASK, watch.answered());
+        assertEquals(ASK, watch.heard());
     }
 
-    /** A refusal inside the launch is heard too, so an earlier question still out keeps new launches back. */
+    /** A refusal inside the launch releases its own count and settles the ask it refused; a launch that threw releases its count too. */
     @Test
-    public void aRefusalLeavesTheEarlierQuestionOut() {
+    public void aRefusalOrAThrowReleasesItsCount() {
         AskWatch<String> watch = new AskWatch<>();
-        watch.begin("first");
-        watch.launching();
-        watch.launched();
-        assertTrue(watch.unshown("first"));
-        watch.heard();
         watch.begin(ASK);
         watch.launching();
         assertTrue(watch.isRefusal());
-        watch.heard();
+        assertEquals(ASK, watch.heard());
+        watch.launched();
+        assertTrue(watch.mayLaunch());
+        watch.begin("thrown");
+        watch.launching();
+        watch.unlaunched();
         watch.launched();
         assertTrue(watch.mayLaunch());
     }

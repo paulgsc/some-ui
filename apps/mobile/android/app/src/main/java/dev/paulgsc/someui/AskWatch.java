@@ -83,9 +83,19 @@ final class AskWatch<C> {
         out++;
     }
 
-    /** An answer, or a refusal, reached the app: one launch fewer is out. */
-    synchronized void heard() {
+    /** A launch that threw: nothing was launched, so no answer is due. */
+    synchronized void unlaunched() {
         if (out > 0) out--;
+    }
+
+    /**
+     * An answer, or a refusal, reached the app: one launch fewer is out, and
+     * the ask it settles, now no longer waiting, or null when none waits. One
+     * step, so no new ask can begin between the two (C2403).
+     */
+    synchronized C heard() {
+        if (out > 0) out--;
+        return answered();
     }
 
     /** The launch has returned, however it ended. */

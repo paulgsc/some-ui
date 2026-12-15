@@ -161,7 +161,8 @@ public class PermissionsPlugin extends Plugin {
             call.reject("An earlier question's answer is still due (" + alias + ")", "STILL_ASKING");
             return;
         }
-        // The page let go of it already: it waits on one at a time.
+        // With no answer due, nothing waits; kept so a stray waiter can never
+        // be left unanswered.
         PluginCall before = watch.begin(call);
         if (before != null) before.reject("A newer ask took its place", "SUPERSEDED");
         Log.i(NativeLogPlugin.TAG, "permission ask: " + alias);
@@ -169,8 +170,7 @@ public class PermissionsPlugin extends Plugin {
         try {
             requestPermissionForAlias(alias, call, "answered");
         } catch (RuntimeException e) {
-            // Nothing was launched, so no answer is due.
-            watch.heard();
+            watch.unlaunched();
             if (watch.drop(call)) fail(call, "ASK_FAILED", "Asking Android failed", e);
             return;
         } finally {
@@ -205,19 +205,17 @@ public class PermissionsPlugin extends Plugin {
     @PermissionCallback
     private void answered(PluginCall saved) {
         boolean refusal = watch.isRefusal();
-        watch.heard();
+        PluginCall call = watch.heard();
         // An answer inside the launch itself is Android refusing a second
         // question while an earlier one is still out ("only one set at a
         // time"), with nothing answered. That earlier question may be about
         // another permission, and its answer is not this ask's: say at once
         // that Android is still asking (C2402).
+        if (call == null) return;
         if (refusal) {
-            PluginCall refused = watch.answered();
-            if (refused != null) fail(refused, "STILL_ASKING", "Android is still asking an earlier question", null);
+            fail(call, "STILL_ASKING", "Android is still asking an earlier question", null);
             return;
         }
-        PluginCall call = watch.answered();
-        if (call == null) return;
         try {
             String alias = call.getString("ask");
             if (isOn(alias)) {
