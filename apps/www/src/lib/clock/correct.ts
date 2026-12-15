@@ -336,18 +336,19 @@ export type Change =
   | { readonly k: "replaces"; readonly was: CheckIn; readonly overlap: Span }
   /**
    * The report before the one edited, which ran up to its start with no end
-   * of its own (C2320): it now ends where the edit starts. One boundary
-   * moves; nothing is added between them.
+   * of its own (C2320): moving the start moves where Today shows it ending.
+   * One boundary moves; nothing is added between them.
    */
   | {
       readonly k: "boundary"
       readonly was: CheckIn
+      /** Where Today shows it ending once saved. */
       readonly at: Minute
+      /** It ends where this edit now starts. */
+      readonly meets: boolean
       /**
-       * Where Today stops showing that report once saved, when it runs past
-       * its expected end and grace before `at` (C2262); what Today shows
-       * from there to `at` is whatever else it holds. Null when it shows
-       * all the way.
+       * `at` is Today's cut of it, its expected end past the grace (C2262),
+       * not where the record ends it. Null otherwise.
        */
       readonly cut: Minute | null
     }
@@ -392,6 +393,21 @@ function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
     endOf(editing, prev) === editing.from
     ? prev
     : null
+}
+
+/**
+ * The minute after the last one Today shows `report` in `world`, up to
+ * `limit`: a span said afterwards can show over part of its run, and its
+ * run after that still counts.
+ */
+function shownUntil(report: CheckIn, world: World, limit: Minute): Minute {
+  const at = reviewEvidence(world).at
+  let last = report.from
+  for (let m = report.from; m < Math.min(limit, world.now); m++) {
+    const o = at(m)
+    if (o?.src === "said" && sameLine(o.checkIn, report)) last = m + 1
+  }
+  return last
 }
 
 /**
@@ -457,29 +473,32 @@ export function changesOf(
   // end too: said as one boundary, not as a replacement of its tail.
   const current = editing === null ? null : currentOf(editing, world)
   const prev = current === null ? null : linkedBefore(current, world)
-  // One rule for the boundary: read the record as it is after the save. The
-  // report before is linked there only if it still runs up to the new start
-  // (nothing else ends it first, no span said afterwards covers it, its cap
-  // reaches); then Today's review of it says where it is shown to (C2262).
+  // One rule for the boundary: where Today shows the report before ending,
+  // before the save and after it (`afterSave`), by Today's own reading
+  // (`reviewEvidence`, its cut included, C2262). Whatever ends it in the
+  // new record (this start, another, a session, a span said afterwards,
+  // its cap), a change is said.
   const after =
     prev === null || current === null || outcome.save.from === current.from
       ? null
       : afterSave(world, current, outcome.save, outcome.going)
-  const before = after === null ? null : observed(outcome.save.from - 1, after)
-  const moved =
-    prev !== null &&
-    after !== null &&
-    outcome.save.from > prev.from &&
-    before?.src === "said" &&
-    sameLine(before.checkIn, prev)
-  if (moved) {
-    const end = reviewEvidence(after).cutoff(prev)
-    out.push({
-      k: "boundary",
-      was: prev,
-      at: outcome.save.from,
-      cut: end !== null && end < outcome.save.from ? end : null,
-    })
+  let moved = false
+  if (prev !== null && after !== null) {
+    // As far as the record runs it, before or after: past that it isn't shown.
+    const limit = Math.max(checkInEnd(prev, world), checkInEnd(prev, after))
+    const was = shownUntil(prev, world, limit)
+    const now = shownUntil(prev, after, limit)
+    if (now !== was) {
+      moved = true
+      const end = reviewEvidence(after).cutoff(prev)
+      out.push({
+        k: "boundary",
+        was: prev,
+        at: now,
+        meets: now === outcome.save.from,
+        cut: end === now ? end : null,
+      })
+    }
   }
   // Where each report's last run in the span ended: one report read on both
   // sides of a session gets one line per run, so the preview says all of it.

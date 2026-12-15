@@ -195,13 +195,25 @@ describe("C2320: an edit at a known boundary previews both sides", () => {
 
   it("moves the report before it to an earlier start, replacing nothing", () => {
     expect(edit(at(MON, 18, 20))).toEqual([
-      { k: "boundary", was: before, at: at(MON, 18, 20), cut: null },
+      {
+        k: "boundary",
+        was: before,
+        at: at(MON, 18, 20),
+        meets: true,
+        cut: null,
+      },
     ])
   })
 
   it("runs the report before it on to a later start", () => {
     expect(edit(at(MON, 18, 50))).toEqual([
-      { k: "boundary", was: before, at: at(MON, 18, 50), cut: null },
+      {
+        k: "boundary",
+        was: before,
+        at: at(MON, 18, 50),
+        meets: true,
+        cut: null,
+      },
     ])
     expect(words(edit(at(MON, 18, 50)))).toEqual([
       `Leisure now ends at ${String(at(MON, 18, 50))}, where this starts. No new entry.`,
@@ -273,7 +285,7 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
     via: "tap",
   })
 
-  it("previews none past another report that ends the one before first", () => {
+  it("says where another report now ends the one before, when it comes first", () => {
     const dishes = said({ kind: "other", from: at(MON, 19), note: "dishes" })
     const w = world(NOW, { checkIns: [before, edited, dishes] })
     const changes = changesOf(
@@ -287,7 +299,13 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
       w,
       edited
     )
-    expect(changes.some((c) => c.k === "boundary")).toBe(false)
+    expect(changes.find((c) => c.k === "boundary")).toEqual({
+      k: "boundary",
+      was: before,
+      at: at(MON, 19),
+      meets: false,
+      cut: null,
+    })
   })
 
   it("names the end the save gives, for an edit that ends before now", () => {
@@ -304,7 +322,13 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
       edited
     )
     expect(changes).toEqual([
-      { k: "boundary", was: before, at: at(MON, 18, 20), cut: null },
+      {
+        k: "boundary",
+        was: before,
+        at: at(MON, 18, 20),
+        meets: true,
+        cut: null,
+      },
     ])
     // As kept: the edit in the saying's place, closed, started live.
     const saved = said({
@@ -419,7 +443,13 @@ describe("C2320: an editor open on an older version reads the entry as it is now
     }
     const changes = changesOf(outcomeOf(answer, null, w, null, drive), w, drive)
     expect(changes).toEqual([
-      { k: "boundary", was: lunch, at: at(SAT, 12, 40), cut: null },
+      {
+        k: "boundary",
+        was: lunch,
+        at: at(SAT, 12, 40),
+        meets: true,
+        cut: null,
+      },
     ])
     const boundary = changes.at(0)
     if (boundary === undefined) throw new Error("a boundary")
@@ -505,6 +535,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       k: "boundary",
       was: driving,
       at: since,
+      meets: true,
       cut: null,
     })
     expect(savedAt(since, since - 1)).toBe("said")
@@ -516,7 +547,8 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
     expect(boundaryAt(since)).toEqual({
       k: "boundary",
       was: driving,
-      at: since,
+      at: expected,
+      meets: false,
       cut: expected,
     })
     // As saved: Driving to its expected end, then not said to the new start.
@@ -526,7 +558,7 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
     const change = boundaryAt(since)
     if (change === undefined) throw new Error("a boundary")
     expect(CLOCK_WORDS.correct.change(change, String)).toBe(
-      `${CLOCK_WORDS.dial.mode("car")} now runs to ${String(since)}, where this starts, but Today shows it only to ${String(expected)}, its expected end. No new entry.`
+      `${CLOCK_WORDS.dial.mode("car")} now runs on, but Today shows it only to ${String(expected)}, its expected end. No new entry.`
     )
   })
 
@@ -559,11 +591,11 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       late
     )
     expect(changes).toEqual([
-      { k: "boundary", was: driving, at: since, cut: null },
+      { k: "boundary", was: driving, at: since, meets: true, cut: null },
     ])
   })
 
-  it("links no boundary through a span said afterwards before the new start", () => {
+  it("says the report ends where a span said afterwards takes over", () => {
     const late = said({
       kind: "work",
       mode: "work/working",
@@ -594,17 +626,25 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       w3,
       late
     )
-    expect(changes.some((c) => c.k === "boundary")).toBe(false)
+    // Cut at 8:30 before; ended at 8:55 it is inside its grace, and shown
+    // until Call takes over at 8:50.
+    expect(changes.find((c) => c.k === "boundary")).toEqual({
+      k: "boundary",
+      was: driving,
+      at: at(SAT, 8, 50),
+      meets: false,
+      cut: null,
+    })
   })
 
-  it("offers no kept end for a report Today already cuts short", () => {
+  it("previews nothing where Today's cut of the report stays as it was", () => {
     const late = said({
       kind: "work",
       mode: "work/working",
       from: at(SAT, 9, 35),
     })
     const w4 = world(NOW_SAT, { checkIns: [driving, late] })
-    const change = changesOf(
+    const changes = changesOf(
       outcomeOf(
         {
           since: at(SAT, 9, 50),
@@ -621,10 +661,9 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
       ),
       w4,
       late
-    ).find((c) => c.k === "boundary")
-    if (change === undefined) throw new Error("a boundary")
-    expect(change).toMatchObject({ cut: expected })
-    expect(keptEndOf(change, late, w4)).toBeNull()
+    )
+    // Cut at 8:30 before the save and after it: Today shows Driving the same.
+    expect(changes.some((c) => c.k === "boundary")).toBe(false)
   })
 
   it("names no 'not said' where a fact follows the cut (a weekday's shift)", () => {
@@ -653,5 +692,86 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
     expect(changes.some((c) => c.k === "boundary")).toBe(true)
     const lines = changes.map((c) => CLOCK_WORDS.correct.change(c, String))
     expect(lines.some((l) => l.includes("not said"))).toBe(false)
+  })
+})
+
+describe("C2320: moving a start later says how far the report before now runs", () => {
+  const SAT = 5
+  const NOW_SAT = at(SAT, 12)
+  const edit = (
+    w: World,
+    editing: CheckIn,
+    since: Minute,
+    until: Minute
+  ): Change | undefined =>
+    changesOf(
+      outcomeOf(
+        { since, until, kind: "work", note: "", via: "tap" },
+        null,
+        w,
+        null,
+        editing
+      ),
+      w,
+      editing
+    ).find((c) => c.k === "boundary")
+
+  it("to a session recorded in between", () => {
+    const driving = said({ kind: "drive", mode: "car", from: at(SAT, 8) })
+    const work = said({
+      kind: "work",
+      mode: "work/working",
+      from: at(SAT, 8, 20),
+    })
+    const w = world(NOW_SAT, {
+      checkIns: [driving, work],
+      recorded: [
+        {
+          from: at(SAT, 8, 30),
+          minutes: 10,
+          practice: "topik",
+          reached: "finished",
+        },
+      ],
+    })
+    expect(edit(w, work, at(SAT, 8, 45), at(SAT, 9))).toEqual({
+      k: "boundary",
+      was: driving,
+      at: at(SAT, 8, 30),
+      meets: false,
+      cut: null,
+    })
+  })
+
+  it("to another live start in between", () => {
+    const driving = said({ kind: "drive", mode: "car", from: at(SAT, 8) })
+    const work = said({
+      kind: "work",
+      mode: "work/working",
+      from: at(SAT, 8, 10),
+    })
+    const rest = said({ kind: "rest", from: at(SAT, 8, 25) })
+    const w = world(NOW_SAT, { checkIns: [driving, work, rest] })
+    expect(edit(w, work, at(SAT, 8, 40), at(SAT, 8, 50))).toMatchObject({
+      k: "boundary",
+      was: driving,
+      at: at(SAT, 8, 25),
+      meets: false,
+    })
+  })
+
+  it("to its cap", () => {
+    const other = said({ kind: "other", from: at(SAT, 7) })
+    const work = said({
+      kind: "work",
+      mode: "work/working",
+      from: at(SAT, 7, 30),
+    })
+    const w = world(NOW_SAT, { checkIns: [other, work] })
+    expect(edit(w, work, at(SAT, 11, 30), NOW_SAT)).toMatchObject({
+      k: "boundary",
+      was: other,
+      meets: false,
+    })
   })
 })

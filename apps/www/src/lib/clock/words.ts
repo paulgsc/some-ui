@@ -133,9 +133,12 @@ function change(c: Change, timeOf: (m: Minute) => string): string {
       return `This replaces ${reportName(c.was)} from ${timeOf(c.overlap.from)} to ${timeOf(c.overlap.until)}.`
     }
     case "boundary": {
-      return c.cut === null
-        ? `${reportName(c.was)} now ends at ${timeOf(c.at)}, where this starts. No new entry.`
-        : `${reportName(c.was)} now runs to ${timeOf(c.at)}, where this starts, but Today shows it only to ${timeOf(c.cut)}, its expected end. No new entry.`
+      const name = reportName(c.was)
+      if (c.cut !== null)
+        return `${name} now runs on, but Today shows it only to ${timeOf(c.at)}, its expected end. No new entry.`
+      return c.meets
+        ? `${name} now ends at ${timeOf(c.at)}, where this starts. No new entry.`
+        : `${name} now ends at ${timeOf(c.at)}. No new entry.`
     }
     case "covers": {
       return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`
