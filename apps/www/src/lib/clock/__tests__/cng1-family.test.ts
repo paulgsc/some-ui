@@ -201,6 +201,44 @@ describe("CNG1: Now never puts forward a planned practice done today", () => {
   }
 })
 
+describe("CNG1: what follows the last report is never practice done today", () => {
+  const recorded = (practice: Recorded["practice"], h: number): Recorded => ({
+    practice,
+    from: at(WED, h),
+    minutes: 20,
+    reached: "finished",
+  })
+
+  it("control: after a meal gone quiet, what follows is TOPIK, on the after basis", () => {
+    const meal = PATHS.find((p) => p.name === "after a meal gone quiet")
+    if (meal === undefined) throw new Error("no meal path")
+    const r = read(meal.now, meal.happened)
+    expect(r.proposal.basis.k).toBe("after")
+    expect(r.proposal.task).toBe("home/study/topik")
+  })
+
+  it("with TOPIK done, the next practice not done under study follows a meal", () => {
+    const meal = PATHS.find((p) => p.name === "after a meal gone quiet")
+    if (meal === undefined) throw new Error("no meal path")
+    const r = read(
+      meal.now,
+      merge(meal.happened, { recorded: [recorded("topik", 7)] })
+    )
+    expect(r.proposal.basis.k).toBe("after")
+    expect(r.proposal.task).toBe("home/study/rust-rounds")
+  })
+
+  it("after a practice gone quiet, with every practice done, no practice follows", () => {
+    const happened: Partial<Happened> = {
+      checkIns: [dial("home/study/topik", at(WED, 9))],
+      recorded: [recorded("rust-rounds", 7), recorded("interview", 8)],
+    }
+    const r = read(at(WED, 10, 30), happened)
+    expect(r.proposal.basis.k).toBe("after")
+    expect(r.proposal.task.startsWith("home/study/")).toBe(false)
+  })
+})
+
 describe("CNG1: no guess runs across an hour skipped", () => {
   /** TOPIK 19:00–21:00 and nothing else. */
   const twoHours: DayPlan = Array.from({ length: DAY / STEP }, (_, i) => {
