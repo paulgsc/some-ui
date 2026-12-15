@@ -19,7 +19,13 @@
 import { describe, expect, it } from "vitest"
 
 import type { Answer, Change } from "@/lib/clock/correct"
-import { changesOf, keptEndOf, outcomeOf, recordsOf } from "@/lib/clock/correct"
+import {
+  changesOf,
+  keptEndOf,
+  leavesGap,
+  outcomeOf,
+  recordsOf,
+} from "@/lib/clock/correct"
 import type { Stamp } from "@/lib/clock/day"
 import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
@@ -31,6 +37,7 @@ import type { ClockRecord } from "@/lib/clock/record"
 import { reviewEvidence } from "@/lib/clock/reporting"
 import type { CheckIn, Kind, Minute, Recorded } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
+import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import { at, world } from "./world"
 
@@ -236,12 +243,17 @@ function verify(
         const cut = reviewEvidence(w2).cutoff(after)
         if ((line.cut !== null) !== (cut === end))
           bad.push(`${tag}: ${name} cut ${String(line.cut)}`)
+        // Cut at its old end before, and not where it ends now.
+        const uncut = cut !== end && reviewEvidence(w1).cutoff(report) === was
+        if (line.uncut !== uncut)
+          bad.push(`${tag}: ${name} uncut ${String(line.uncut)}`)
       }
     } else if (said.length > 0)
       bad.push(`${tag}: boundary for ${name}, its end unchanged`)
     // Past the nearer end the boundary says it; before it, every minute
     // lost is replaced and every minute gained shows again.
-    const lost = [...over, ...r1.filter((m) => m < limit && !s2.includes(m))]
+    const lost = [...over, ...r1.filter((m) => !s2.includes(m))]
+      .filter((m) => m < limit)
       .sort((x, y) => x - y)
       .join()
     const gained = s2.filter((m) => m < limit && !r1.includes(m)).join()
@@ -848,5 +860,66 @@ describe("RDB1 when an edit changes the kind of a day a case reads", () => {
       ).toEqual([])
       expect(seen).toContain("boundary")
     }
+  })
+
+  it("leaves a gap review that moves only a cut unheld, and says where Today now shows it (C2343)", () => {
+    const policy: ClockPolicy = {
+      ...CLOCK_POLICY,
+      cases: [
+        {
+          task: "home/study/topik",
+          context: "late-night",
+          as: "expectation",
+          minutes: 30,
+        },
+      ],
+    }
+    const recorded: Array<Recorded> = [9, 10, 11, 12].map((d) => ({
+      from: at(d, 18),
+      minutes: 120,
+      practice: "topik" as const,
+      reached: "finished" as const,
+    }))
+    const records: Array<ClockRecord> = []
+    records.push(
+      modeRecord(
+        "home/study/topik",
+        { from: at(14, 10) },
+        records,
+        stamp(at(14, 10))
+      )
+    )
+    records.push(say("other", at(14, 12, 30), records))
+    const w = worldOf(records, recorded, at(15, 12), policy)
+    // A sleep over the small hours makes the 14th a late night: TOPIK's
+    // expectation there is the case's 30 minutes.
+    const answer: Answer = {
+      since: at(14, 0),
+      until: at(14, 6),
+      kind: "sleep",
+      note: "",
+      via: "tap",
+    }
+    const changes = changesOf(outcomeOf(answer, null, w, null, null), w, null)
+    expect(changes).toMatchObject([
+      { k: "boundary", at: at(14, 10, 30), cut: at(14, 10, 30) },
+    ])
+    // Nothing said or recorded is said over: the review is not held.
+    expect(leavesGap(changes)).toBe(false)
+    // That night said as something else instead, the cut lifts.
+    const slept = [...records, say("sleep", at(14, 0), records, at(14, 6))]
+    const w2 = worldOf(slept, recorded, at(15, 12), policy)
+    const sleep = w2.happened.checkIns.find((c) => c.kind === "sleep")
+    if (sleep === undefined) throw new Error("the sleep")
+    const lifted = changesOf(
+      outcomeOf({ ...answer, kind: "other" }, null, w2, null, sleep),
+      w2,
+      sleep
+    )
+    expect(
+      lifted.map((c) => CLOCK_WORDS.correct.change(c, (m) => String(m)))
+    ).toContain(
+      `Today now shows TOPIK to ${String(at(14, 12, 30))}, past its expected end. No new entry.`
+    )
   })
 })

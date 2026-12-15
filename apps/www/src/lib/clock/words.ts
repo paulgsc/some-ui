@@ -139,6 +139,10 @@ function change(c: Change, timeOf: (m: Minute) => string): string {
       const name = reportName(c.was)
       if (c.cut !== null)
         return `${name} now runs on, but Today shows it only to ${timeOf(c.at)}, its expected end. No new entry.`
+      if (c.uncut)
+        return c.meets
+          ? `Today now shows ${name} to ${timeOf(c.at)}, where this starts, past its expected end. No new entry.`
+          : `Today now shows ${name} to ${timeOf(c.at)}, past its expected end. No new entry.`
       return c.meets
         ? `${name} now ends at ${timeOf(c.at)}, where this starts. No new entry.`
         : `${name} now ends at ${timeOf(c.at)}. No new entry.`

@@ -331,7 +331,7 @@ function spansOf(
     current === null ? saved.from : Math.min(current.from, saved.from)
   const end =
     current === null
-      ? saved.from
+      ? (saved.until ?? world.now)
       : (current.until ?? checkInEnd(current, world))
   const near = {
     from: from - DAY,
@@ -470,6 +470,11 @@ export type Change =
        * not where the record ends it. Null otherwise.
        */
       readonly cut: Minute | null
+      /**
+       * Today cut it at its expected end before the save (C2262) and no
+       * longer does there: it shows to `at`, its own end, again.
+       */
+      readonly uncut: boolean
     }
   /** A fact the span covers for these times. */
   | { readonly k: "covers"; readonly fact: Extract<Cell, { k: "fact" }> }
@@ -593,6 +598,7 @@ function movedBy(
   const now = readingOf(span, after)
   const edited = lineOf(saved)
   const cutoff = reviewEvidence(after).cutoff
+  const cutBefore = reviewEvidence(world).cutoff
   const out: Array<Change> = []
   // A span said anew says over what it covers outright: those minutes are
   // replaced. Anything else that moves (a cut, through the kind of a day it
@@ -608,7 +614,18 @@ function movedBy(
     const report = b?.report ?? a?.report
     if (report === undefined) continue
     const before = minus(shownBefore, said, Number.POSITIVE_INFINITY)
-    for (const overlap of minus(shownBefore, before, Number.POSITIVE_INFINITY))
+    const over = minus(shownBefore, before, Number.POSITIVE_INFINITY)
+    const oldEnd = endOf(before)
+    const newEnd = endOf(shown)
+    const moved =
+      !sameRuns(before, shown) &&
+      shown.length > 0 &&
+      oldEnd !== null &&
+      newEnd !== null &&
+      oldEnd !== newEnd
+    // Past the nearer end, the boundary says it.
+    const limit = moved ? Math.min(oldEnd, newEnd) : Number.POSITIVE_INFINITY
+    for (const overlap of minus(over, [], limit))
       out.push({ k: "replaces", was: report, overlap })
     if (sameRuns(before, shown)) continue
     if (shown.length === 0) {
@@ -616,12 +633,7 @@ function movedBy(
         out.push({ k: "replaces", was: report, overlap })
       continue
     }
-    const oldEnd = endOf(before)
-    const newEnd = endOf(shown)
-    let limit = Number.POSITIVE_INFINITY
-    if (oldEnd !== null && newEnd !== null && oldEnd !== newEnd) {
-      // Past the nearer end, the boundary says it.
-      limit = Math.min(oldEnd, newEnd)
+    if (moved) {
       const end = cutoff(a?.report ?? report)
       out.push({
         k: "boundary",
@@ -630,6 +642,8 @@ function movedBy(
         meets: newEnd === save.from,
         // Today's cut, when it is what ends it there (C2262).
         cut: end === newEnd ? end : null,
+        // Today cut it at its old end, and no longer does there.
+        uncut: end !== newEnd && cutBefore(report) === oldEnd,
       })
     }
     for (const overlap of minus(before, shown, limit))
