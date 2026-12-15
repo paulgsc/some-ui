@@ -24,6 +24,7 @@
  */
 import { taskOfCell } from "@/lib/clock/blocks"
 import { sameLine } from "@/lib/clock/correct"
+import type { DayView } from "@/lib/clock/day"
 import { earliest } from "@/lib/clock/dial"
 import type { Kept } from "@/lib/clock/dial-kept"
 import type { Leaving } from "@/lib/clock/keeping"
@@ -40,6 +41,7 @@ import {
   taskOfPractice,
 } from "@/lib/clock/modes"
 import type { NowFace } from "@/lib/clock/now-face"
+import { nowFace } from "@/lib/clock/now-face"
 import type { Observed, World } from "@/lib/clock/observed"
 import {
   capEnd,
@@ -585,4 +587,31 @@ export function leavingOf(face: NowFace, from: Minute): Leaving | null {
     start: run.start,
     undone: run.steps.filter((st) => st.state === "ahead").map((st) => st.task),
   }
+}
+
+/**
+ * Now's projection of a day at its minute: the face, the report under way
+ * or last, Clock's proposal, and whether something holds now (said in
+ * time, an app's own record, or a fact such as a shift) and the guess
+ * hasn't moved on from it. Now draws it, and the foyer's headline reads it
+ * (#3942), so the two never read the record two ways.
+ */
+export type NowRead = {
+  readonly face: NowFace
+  readonly reported: Reported | null
+  /** Clock's own proposal, before any change the owner is drafting. */
+  readonly proposal: Proposal
+  /** What holds now, or null when Clock proposes instead. */
+  readonly holding: NonNullable<NowFace["live"]> | null
+}
+
+export function nowOf(view: DayView, placeNow: SensedPlace | null): NowRead {
+  const { world } = view
+  const factAt = liveFacts(world)
+  const face = nowFace(view, placeNow)
+  const reported = reportedOf(world, face, factAt)
+  const proposal = proposalOf(face, world, reported, placeNow, factAt)
+  const holding =
+    face.live !== null && !(reported?.stale ?? false) ? face.live : null
+  return { face, reported, proposal, holding }
 }

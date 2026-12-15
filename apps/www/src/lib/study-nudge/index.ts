@@ -84,6 +84,23 @@ export type ClockDay = {
 /** How long after a planned hour starts its nudge can still come. */
 export const PLANNED_NUDGE_MINUTES = 15
 
+/** A planned hour Clock's day holds, as `ClockDay` lists them. */
+export type PlannedHour = ClockDay["planned"][number]
+
+/**
+ * The planned hour that began at most `minutes` before `now`: the
+ * reminder's window (`PLANNED_NUDGE_MINUTES`) and the foyer's whole hour
+ * (#3942) read Clock's day through this one.
+ */
+export const plannedWithin = (
+  clock: ClockDay,
+  now: Date,
+  minutes: number
+): PlannedHour | undefined =>
+  clock.planned.find(
+    (p) => p.at <= now && now.getTime() < p.at.getTime() + minutes * 60_000
+  )
+
 export type NudgeInput = {
   sessions: ReadonlyArray<SessionRecord>
   now: Date
@@ -250,11 +267,7 @@ export function decideNudge(input: NudgeInput): NudgeDecision {
 
   if (clock !== null) {
     // Clock plans the day: a nudge comes only as a planned hour starts.
-    const hour = clock.planned.find(
-      (p) =>
-        p.at <= now &&
-        now.getTime() < p.at.getTime() + PLANNED_NUDGE_MINUTES * 60_000
-    )
+    const hour = plannedWithin(clock, now, PLANNED_NUDGE_MINUTES)
     if (hour === undefined) return { kind: "silent", reason: "not-planned-now" }
     if (hour.done) return { kind: "silent", reason: "studied-today" }
     if (coolingDown(lastNudgeAt, now, preferences))
