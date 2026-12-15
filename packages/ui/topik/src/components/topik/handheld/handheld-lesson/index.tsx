@@ -356,13 +356,13 @@ export const HandheldLesson = ({
         ? ""
         : room.length === 1
           ? ` To make room, "${room[0]?.deck.title ?? ""}" left this phone.`
-          : ` To make room, the ${room.length} oldest word sets left this phone.`
+          : ` To make room, the ${room.length} oldest word sets home has a copy of left this phone.`
     const archived =
       setAside.length === 0
         ? ""
         : setAside.length === 1
           ? ` "${setAside[0]?.deck.title ?? ""}", which you'd archived, left this phone.`
-          : ` The ${setAside.length} word sets you'd archived left this phone.`
+          : ` ${setAside.length} word sets you'd archived, which home has a copy of, left this phone.`
     const left =
       leavingAll.length === 0
         ? ""

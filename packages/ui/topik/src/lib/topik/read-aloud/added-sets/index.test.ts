@@ -484,15 +484,30 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     expect(lemmaOf(addSet(later, clash, at(80)), kept)).toBe("주다")
   })
 
-  it("keeps a word once, and none a remaining set still names as it is", () => {
+  it("keeps every word a leaving set names, once, so a set left behind can't rename one later", () => {
     const sets = [
       { ...added(CAFE), addedAt: at(-2) },
       { ...added(PLANS), addedAt: at(-1) },
     ]
-    // PLANS still names 주다, so only CAFE's 커피 is kept.
+    // PLANS still names 주다, and 주다 is kept all the same.
     const kept = wordsKeptAfter(sets, new Set(["cafe"]), [])
-    expect(kept.map((word) => word.id)).toEqual(["keopi"])
+    expect(kept.map((word) => word.id)).toEqual(["juda", "keopi"])
     expect(wordsKeptAfter(sets, new Set(["cafe"]), kept)).toEqual(kept)
+    // PLANS picked again with 주다's id as 받다 renames nothing and prunes no pace.
+    const rest = withoutSets(sets, new Set(["cafe"]))
+    const renamed: ReadAloudDeck = {
+      ...PLANS,
+      words: [
+        { id: "yaksok", lemma: "약속", gloss: "plans" },
+        { id: "juda", lemma: "받다", gloss: "receive" },
+      ],
+    }
+    const after = addSet(rest, renamed, at(9))
+    expect(wordsLeaving(rest, after, kept).size).toBe(0)
+    expect(
+      resolveSets(after, kept).all.words.find((word) => word.id === "juda")
+        ?.lemma
+    ).toBe("주다")
   })
 
   it("lets one go for each that comes in on a phone past the limit, and none for a set picked again", () => {

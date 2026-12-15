@@ -328,31 +328,26 @@ export type SetsLeaving = {
 }
 
 /**
- * `kept` with the words that leave with `leaving`: every word `added` names
- * that it would no longer name, or would name as another word, without them,
- * as it names it now. A word's
- * id stays its own, so its pace stays the owner's (C2416).
+ * `kept` with every word the sets `leaving` name, as `added` names it now,
+ * but those already kept: each id stays its own from then on, whichever set
+ * names it later, so no pace passes to another word (C2416).
  */
 export function wordsKeptAfter(
   added: ReadonlyArray<AddedSet>,
   leaving: ReadonlySet<string>,
   kept: ReadonlyArray<ReadAloudWord>
 ): Array<ReadAloudWord> {
-  // By lemma, not id: a set on the phone may name a leaving word's id as
-  // another word, its lines dropped only while the leaving set holds it.
-  const after = new Map(
-    resolveSets(withoutSets(added, leaving), kept).all.words.map((word) => [
-      word.id,
-      word.lemma,
-    ])
-  )
+  const { sets } = resolveSets(added, kept)
   const known = new Set(kept.map((word) => word.id))
-  return [
-    ...kept,
-    ...resolveSets(added, kept).all.words.filter(
-      (word) => !known.has(word.id) && after.get(word.id) !== word.lemma
-    ),
-  ]
+  const more: Array<ReadAloudWord> = []
+  for (const id of leaving) {
+    for (const word of sets.get(id)?.words ?? []) {
+      if (known.has(word.id)) continue
+      known.add(word.id)
+      more.push(word)
+    }
+  }
+  return [...kept, ...more]
 }
 
 /** One set as My data lists it (MD7). */
