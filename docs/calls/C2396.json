@@ -10,7 +10,7 @@
     "apps/www/src/lib/clock/reckon.ts",
     "apps/www/src/lib/clock/plan.ts"
   ],
-  "chose": "home/projects reads as the Kind work. Every reader of Kind was checked: the plan writes work only from a shift, and no guess predicts work, so the plan and its guesses are unchanged; Held up compares what was said with what was planned, so an evening on projects where leisure was guessed reads 'planned leisure, was work', which is what happened; the wind-down bias reads work and other alike (else); home's heard day keeps it as work, the owner's word for it ('it's my own work'); a correction treats a block as a shift only when its source is the timesheet or a correction of it, so a projects block never takes the shift's path. Work also had a shift's meaning: a check-in of work was vouched by the shift it was said in or on the drive to (vouchedUntil), and agreed with any shift or its drive (agrees), so My projects said at 07:00 before a 09:00 shift would have held over the drive and the shift with no doubt raised. So only work at the job is the shift's: work said on a sheet, or dialled under the work place (observed.ts atJob). Dialled My projects is never vouched by a shift and never agrees with one, so Now doubts it when the drive or the shift begins, as it doubts leisure or cleaning. A known limit: an edit that adds a note keeps any dialled task as a check-in of its Kind alone (correct.ts taskKept), so a noted My projects entry reads as work said on a sheet, which a shift vouches for; keeping the task beside a note is a change to the record home keeps.",
+  "chose": "home/projects reads as the Kind work. Every reader of Kind was checked: the plan writes work only from a shift, and no guess predicts work, so the plan and its guesses are unchanged; Held up compares what was said with what was planned, so an evening on projects where leisure was guessed reads 'planned leisure, was work', which is what happened; the wind-down bias reads work and other alike (else); home's heard day keeps it as work, the owner's word for it ('it's my own work'); a correction treats a block as a shift only when its source is the timesheet or a correction of it, so a projects block never takes the shift's path. Work also had a shift's meaning: a check-in of work was vouched by the shift it was said in or on the drive to (vouchedUntil), and agreed with any shift or its drive (agrees), so My projects said at 07:00 before a 09:00 shift would have held over the drive and the shift with no doubt raised. So only work at the job is the shift's: work said on a sheet, or dialled under the work place (observed.ts atJob). Dialled My projects is never vouched by a shift and never agrees with one, so Now doubts it when the drive or the shift begins, as it doubts leisure or cleaning. A known limit: an edit that adds a note keeps any dialled task as a check-in of its Kind alone (correct.ts taskKept), so a noted My projects entry loses its name and glyph, as every noted dialled task does, and, while it is still open, reads as work said on a sheet, which a shift vouches for; a closed one keeps its own end (#3964). A path the tree doesn't know reads as said on a sheet too.",
   "options": [
     "work, with the shift's vouching kept to work at the job",
     "work, letting every work check-in agree with the shift (projects before a shift then hides the drive)",
@@ -18,9 +18,10 @@
     "a new Kind for the owner's own work, which home's heard kinds (clock_repo::heard::SpanKind) and the record guard would both have to learn"
   ],
   "gray": "No check settles which bucket the owner's own work falls in; the owner sees it in Held up, the week and home's read of the day.",
-  "undo": "Change KIND_OF['home/projects'] and shiftWork in observed.ts; records keep the task's path, and the fold reads its Kind from KIND_OF, so kept records follow.",
+  "undo": "Change KIND_OF['home/projects'] and atJob in observed.ts; records keep the task's path, and the fold reads its Kind from KIND_OF, so kept records follow.",
   "refs": [
     "#3962",
+    "#3964",
     "#3937"
   ]
 }

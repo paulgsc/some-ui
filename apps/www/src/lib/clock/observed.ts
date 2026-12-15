@@ -16,7 +16,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import { placeOf } from "@/lib/clock/modes"
+import { placeOf, taskOfPath } from "@/lib/clock/modes"
 import { cellOf, plan } from "@/lib/clock/plan"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type {
@@ -101,15 +101,20 @@ export function capEnd(c: CheckIn, world: World): Minute {
   return c.from + (c.kind === "sleep" ? sleepCap : cap.other)
 }
 
-/** Whether work `c` is at the shift's job: said on a sheet, or dialled under the work place. */
-const atJob = (c: CheckIn): boolean =>
-  c.mode === undefined || placeOf(c.mode) === "work"
+/**
+ * Whether work `c` is at the shift's job: said on a sheet, or dialled under
+ * the work place. A path the tree doesn't know reads as said on a sheet.
+ */
+function atJob(c: CheckIn): boolean {
+  const task = c.mode === undefined ? null : taskOfPath(c.mode)
+  return task === null || placeOf(task) === "work"
+}
 
 /**
  * The end of the fact of `c`'s own kind it was said in (C2210), which
- * vouches for it to there: work at the job said in a shift or on the drive to it, the
- * drive said on the drive, an appointment at an event (the plan draws an
- * errand as one too), leisure during a game.
+ * vouches for it to there: work at the job said in a shift or on the drive
+ * to it, the drive said on the drive, an appointment at an event (the plan
+ * draws an errand as one too), leisure during a game.
  * Read from the facts themselves, so another fact inside the one it was said
  * in, or a different one right after it, never stands in for it. Null when
  * it was said in none.

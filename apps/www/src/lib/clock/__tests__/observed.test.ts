@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   agrees,
+  disagreedAt,
+  liveFacts,
   liveNow,
   observed,
   spanEnd,
@@ -150,7 +152,7 @@ describe("CLO3: a live check-in ends at the first of: a later check-in, a record
   })
 })
 
-describe("CLF2: said in a fact of its own kind, a live check-in runs to the later of the fact's end and its cap (C2210)", () => {
+describe("CLF2: said in a fact of its own kind, a live check-in runs to the later of the fact's end and its cap (C2210); for work, only work at the job (C2396)", () => {
   const event = (
     id: string,
     kind: "appointment" | "errand",
@@ -227,18 +229,19 @@ describe("CLF2: said in a fact of its own kind, a live check-in runs to the late
   })
   it("my projects is work, but no shift vouches for it or agrees with it (C2396)", () => {
     const projects = said({
-      from: at(MON, 8, 34),
+      from: at(MON, 7),
       kind: "work",
       via: "dial",
       mode: "home/projects",
     })
     const w = world(at(MON, 18))
     expect(vouchedUntil(projects, w)).toBeNull()
-    for (const m of [at(MON, 8, 45), at(MON, 10)]) {
-      const fact = observed(m, w)
-      if (fact?.src !== "fact") throw new Error("a fact")
-      expect(agrees(projects, m, fact.cell, w)).toBe(false)
-    }
+    expect(disagreedAt(projects, at(MON, 11), w, liveFacts(w))).toBe(
+      at(MON, 8, 30)
+    )
+    const shift = observed(at(MON, 10), w)
+    if (shift?.src !== "fact") throw new Error("the shift")
+    expect(agrees(projects, at(MON, 10), shift.cell, w)).toBe(false)
   })
 })
 
