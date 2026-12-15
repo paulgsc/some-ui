@@ -1,12 +1,13 @@
 import type { FeedPort } from "@game-week/lib/feed"
 import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import type { OutboxPort, StoredBite } from "@game-week/lib/ports"
-import { NOTHING_STUCK, storedPrefs } from "@game-week/lib/ports"
-import { WAITING_MAX_MS } from "@game-week/lib/room"
+import { NONE_DONE_WAITING, storedPrefs } from "@game-week/lib/ports"
+import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
 import type { GameWeekPorts } from "@game-week/lib/runtime"
 import {
   noGamesLine,
   noOfferLine,
+  atLimitLine,
   NOTICES,
   TIER_TITLES,
   WORDS,
@@ -82,7 +83,7 @@ function phone(feed: FeedPort = fixtureFeed(() => NOW)): Phone {
       startRecording: mic.startRecording,
       owner: microphoneOwner(),
       player,
-      stuck: NOTHING_STUCK,
+      doneWaiting: NONE_DONE_WAITING,
       store: {
         audio: () => Promise.resolve(new Blob(["said"])),
         keep: (bite): Promise<"kept"> => {
@@ -194,7 +195,7 @@ describe("GameWeek", () => {
         gameId: "g0",
         at: new Date(NOW - 86_400_000).toISOString(),
         contentType: "audio/webm",
-        durationMs: WAITING_MAX_MS,
+        durationMs: BITES_WAITING_MS_MAX,
         fields: { how: "offered" },
         holdUntil: NOW - 86_400_000,
       },
@@ -203,14 +204,14 @@ describe("GameWeek", () => {
     const card = (): HTMLElement =>
       screen.getByText("3rd & 9 at the SEA 38", { selector: "span" })
     fireEvent.click(card())
-    expect(screen.getByText(NOTICES.full)).toBeTruthy()
+    expect(screen.getByText(atLimitLine(BITES_WAITING_MS_MAX))).toBeTruthy()
     expect(
       screen.queryByRole("button", { name: TAKE_WORDS.buttonLabel.recording })
     ).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
-    expect(screen.queryByText(NOTICES.full)).toBeNull()
+    expect(screen.queryByText(atLimitLine(BITES_WAITING_MS_MAX))).toBeNull()
     fireEvent.click(card())
-    expect(screen.getByText(NOTICES.full)).toBeTruthy()
+    expect(screen.getByText(atLimitLine(BITES_WAITING_MS_MAX))).toBeTruthy()
     expect(full.store.bites.map(({ id }) => id)).toEqual(["old"])
   })
 

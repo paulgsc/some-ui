@@ -43,11 +43,11 @@ export function phoneGameBites(): GameBites {
 
 /**
  * The recorder's ports this phone provides; home's feed, the choices and
- * which bites home won't take (the home link's `gameStuck`) are the page's.
+ * which bites home won't take (the home link's `gameDoneWaiting`) are the page's.
  */
 export function phoneBitePorts(): Omit<
   GameWeekPorts,
-  "feed" | "prefs" | "stuck"
+  "feed" | "prefs" | "doneWaiting"
 > {
   return {
     startRecording: micRecorder({ bitsPerSecond: SOUNDBITE_BITS_PER_SECOND }),

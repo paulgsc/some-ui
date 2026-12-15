@@ -13,7 +13,7 @@ import type { GameWeekPorts, OutboxPort, StoredBite } from "@some-ui/game-week"
 import {
   fixtureFeed,
   GameWeek,
-  NOTHING_STUCK,
+  NONE_DONE_WAITING,
   storedPrefs,
 } from "@some-ui/game-week"
 import type { SpokenTakes, SpokenTakeSnapshot } from "@some-ui/leetype"
@@ -190,7 +190,7 @@ function gameWeekPorts(): { ports: GameWeekPorts; actions: FitActions } {
     startRecording: mic.startRecording,
     owner: microphoneOwner(),
     player: simulatedPlayer(),
-    stuck: NOTHING_STUCK,
+    doneWaiting: NONE_DONE_WAITING,
     store: {
       audio: () => Promise.resolve(new Blob(["said"])),
       keep: (bite) => keepNow([...kept, bite]).then(() => "kept" as const),

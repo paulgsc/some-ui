@@ -35,6 +35,8 @@ const DESK =
 
 /** Bounds no Settings page shows, each with why. */
 const NOT_SHOWN: Readonly<Record<string, string>> = {
+  "packages/ui/game-week/src/lib/room.ts#BITES_WAITING_MS_MAX":
+    "The game bites' limit on audio waiting for home (GWR1, #2264): its row on Settings' limits waits on #3977's limits table and the owner's say on it (#3984).",
   "apps/www/src/lib/clock/record.ts#MAX_APPS":
     "A bound on one stretch of phone use (C2256): a stretch naming more than 24 apps doesn't read, as home holds none, and the phone names at most the 24 it used most (UsageSignal.MAX_APPS). Not a bound on how many stretches are kept.",
   "apps/www/src/lib/clock/usage.ts#USAGE_DAYS": TIME,

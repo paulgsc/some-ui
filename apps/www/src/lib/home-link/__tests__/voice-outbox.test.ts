@@ -7,7 +7,7 @@
 import type { StoredBite } from "@some-ui/game-week"
 import { describe, expect, it } from "vitest"
 
-import { outboxView, stuckOf } from "@/lib/home-link/voice"
+import { doneWaitingOf, outboxView } from "@/lib/home-link/voice"
 import { INITIAL_VOICE_HOME } from "@/lib/voice-home/model"
 
 const bite = (id: string, homeSince?: number): StoredBite => ({
@@ -79,21 +79,42 @@ describe("outboxView", () => {
   })
 })
 
-describe("the game bites that won't go home as they are (GWR1, #2264)", () => {
-  it("names a refusal not tried again and a recording gone, never one tried again, and keeps the set while nothing moved", () => {
-    const refused = [
-      { id: "r1", why: "x", because: "fields" as const },
-      {
-        id: "r2",
-        why: "x",
-        because: "fields" as const,
-        retrying: true as const,
-      },
-    ]
+describe("the game bites that wait for home no more (GWR1, #2264)", () => {
+  it("names those home holds, a refusal not tried again and a recording gone, never one tried again, and keeps the set while nothing moved", () => {
+    const home = {
+      held: ["h1"],
+      refused: [
+        { id: "r1", why: "x", because: "fields" as const },
+        {
+          id: "r2",
+          why: "x",
+          because: "fields" as const,
+          retrying: true as const,
+        },
+      ],
+    }
     const gone: ReadonlySet<string> = new Set(["g1"])
-    const ids = stuckOf(refused, gone)
-    expect([...ids].sort()).toEqual(["g1", "r1"])
-    expect(stuckOf(refused, gone)).toBe(ids)
-    expect(stuckOf([...refused], gone)).not.toBe(ids)
+    const ids = doneWaitingOf(home, gone)
+    expect([...ids].sort()).toEqual(["g1", "h1", "r1"])
+    expect(doneWaitingOf(home, gone)).toBe(ids)
+    expect(doneWaitingOf({ ...home, held: [...home.held] }, gone)).not.toBe(ids)
+  })
+
+  it("counts in the outbox the same bites as waiting that the limit counts, a refusal tried again among them", () => {
+    const view = outboxView(
+      { notKept: 0, saved: 0 },
+      { bites: 0, whole: 0 },
+      [bite("w"), bite("h"), bite("r"), bite("t")],
+      {
+        ...INITIAL_VOICE_HOME,
+        held: ["h"],
+        refused: [
+          { id: "r", why: "x", because: "fields" },
+          { id: "t", why: "x", because: "fields", retrying: true },
+        ],
+      },
+      true
+    )
+    expect(view).toMatchObject({ waiting: 2, refused: 1 })
   })
 })

@@ -125,20 +125,22 @@ export type OutboxView = {
 }
 
 /**
- * The bites that won't go home as they are (#2264): home said it can't take
- * them, or their recording is gone from this phone. They don't count
- * against the bites' limit (`./room`), since waiting frees none of it.
+ * The bites that wait for home no more (GWR1, #2264), though the store may
+ * keep them: home holds them, home refused them and nobody tried again, or
+ * their recording is gone from this phone. They don't count against the
+ * bites' limit (`./room`).
  */
-export type StuckPort = {
+export type DoneWaitingPort = {
   getSnapshot: () => ReadonlySet<string>
   subscribe: (listener: () => void) => () => void
 }
 
-const NONE_STUCK: ReadonlySet<string> = new Set()
+/** No bites: the one empty set the screen starts from. */
+export const NO_BITES: ReadonlySet<string> = new Set()
 
-/** No bite stuck, ever: for a screen with no home to refuse one (the fit page, tests). */
-export const NOTHING_STUCK: StuckPort = {
-  getSnapshot: () => NONE_STUCK,
+/** No bite done waiting, ever: for a screen with no home (the fit page, tests). */
+export const NONE_DONE_WAITING: DoneWaitingPort = {
+  getSnapshot: () => NO_BITES,
   subscribe: () => (): void => undefined,
 }
 

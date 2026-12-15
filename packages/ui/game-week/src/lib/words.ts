@@ -13,7 +13,6 @@ import type { ModeId } from "./modes"
 import type { GameMoment } from "./moments"
 import type { OutboxView } from "./ports"
 import type { BiteUnit, Tier } from "./ranked"
-import { WAITING_MAX_MS } from "./room"
 
 export const WORDS = {
   team: "SF",
@@ -78,11 +77,14 @@ export const NOTICES = {
   tooLateToNote:
     "Too late to note what that was about: that bite is on its way home as Later.",
   notStarted: "The screen went away before the microphone opened.",
-  // #2264: the limit refuses a new bite and keeps every one already kept.
-  full: `Your bites waiting for home are at their limit, ${WAITING_MAX_MS / 60_000} minutes, so this one wasn't started. They go home on their own while this phone is paired with home (Settings) and the app is open, and each leaves this phone once home has it. Then you can say more.`,
   // The take pattern's own words for a take stopped while it opened.
   early: TAKE_ENDING_WORDS.early,
 } as const
+
+/** Said when a tap starts no bite, past the bites' limit of `limitMs` (GWR1). */
+export function atLimitLine(limitMs: number): string {
+  return `Your bites waiting for home are at their limit, ${counted(Math.round(limitMs / 60_000), "minute")}, so this one wasn't started. They go home on their own while this phone is paired with home (Settings) and the app is open, and each leaves this phone once home has it. Then you can say more.`
+}
 
 /** A game as the picker names it: "SEA at SF". */
 export function gameLabel(home: string, away: string): string {

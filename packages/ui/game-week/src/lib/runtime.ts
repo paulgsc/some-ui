@@ -32,7 +32,7 @@ import type {
   GameWeekState,
 } from "./machine"
 import { homeChoice, initialState, step } from "./machine"
-import type { BiteStore, PrefsPort, StuckPort } from "./ports"
+import type { BiteStore, PrefsPort, DoneWaitingPort } from "./ports"
 
 /** How often a bite's clock and level are read while it records. */
 const TAKE_TICK_MS = 100
@@ -47,7 +47,7 @@ export type GameWeekPorts = {
    * The bites that won't go home as they are (GWR1). Required, so no screen
    * counts refused bites against the limit for want of it.
    */
-  stuck: StuckPort
+  doneWaiting: DoneWaitingPort
   feed: FeedPort
   prefs: PrefsPort
   /** Milliseconds since the epoch. */
@@ -243,12 +243,12 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       tellHome()
       const unwatchStore = ports.store.subscribe(reconcile)
       reconcile()
-      const tellStuck = (): void => {
-        const ids = ports.stuck.getSnapshot()
-        if (ids !== state.stuck) dispatch({ type: "stuck", ids })
+      const tellDoneWaiting = (): void => {
+        const ids = ports.doneWaiting.getSnapshot()
+        if (ids !== state.doneWaiting) dispatch({ type: "doneWaiting", ids })
       }
-      const unwatchStuck = ports.stuck.subscribe(tellStuck)
-      tellStuck()
+      const unwatchDoneWaiting = ports.doneWaiting.subscribe(tellDoneWaiting)
+      tellDoneWaiting()
       const ticking = setInterval(
         () => dispatch({ type: "clock", ...clock() }),
         PAGE_TICK_MS
@@ -256,7 +256,7 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       return () => {
         clearInterval(ticking)
         unwatchStore()
-        unwatchStuck()
+        unwatchDoneWaiting()
         told = null
         unwatchFeed()
         unwatchPage()

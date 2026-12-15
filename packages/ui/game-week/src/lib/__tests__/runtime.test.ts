@@ -2,10 +2,10 @@ import type { KeptBite } from "@game-week/lib/bite"
 import type { FeedChoice } from "@game-week/lib/feed"
 import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import { ASK_HOLD_MS, phaseOf } from "@game-week/lib/machine"
-import type { BiteStore, StuckPort } from "@game-week/lib/ports"
+import type { BiteStore, DoneWaitingPort } from "@game-week/lib/ports"
 import {
   INITIAL_PREFS,
-  NOTHING_STUCK,
+  NONE_DONE_WAITING,
   parsePrefs,
   storedPrefs,
 } from "@game-week/lib/ports"
@@ -108,7 +108,7 @@ function ports(
     owner: microphoneOwner(),
     player: simulatedPlayer(),
     store,
-    stuck: NOTHING_STUCK,
+    doneWaiting: NONE_DONE_WAITING,
     feed: fixtureFeed(() => T0),
     prefs: storedPrefs(null),
     now: () => page.now,
@@ -129,7 +129,7 @@ describe("createGameWeek", () => {
   it("GWR1: hears which bites won't go home while attached, and not after", () => {
     const listeners = new Set<() => void>()
     let ids: ReadonlySet<string> = new Set(["a"])
-    const stuck: StuckPort = {
+    const doneWaiting: DoneWaitingPort = {
       getSnapshot: () => ids,
       subscribe: (listener) => {
         listeners.add(listener)
@@ -138,13 +138,13 @@ describe("createGameWeek", () => {
         }
       },
     }
-    const runtime = createGameWeek({ ...ports(memoryStore()), stuck })
-    expect(runtime.getSnapshot().stuck.size).toBe(0)
+    const runtime = createGameWeek({ ...ports(memoryStore()), doneWaiting })
+    expect(runtime.getSnapshot().doneWaiting.size).toBe(0)
     const detach = runtime.attach()
-    expect(runtime.getSnapshot().stuck).toBe(ids)
+    expect(runtime.getSnapshot().doneWaiting).toBe(ids)
     ids = new Set(["a", "b"])
     for (const listener of listeners) listener()
-    expect(runtime.getSnapshot().stuck).toBe(ids)
+    expect(runtime.getSnapshot().doneWaiting).toBe(ids)
     detach()
     expect(listeners.size).toBe(0)
   })

@@ -20,8 +20,8 @@ import {
 import { MODE_RULES } from "@game-week/lib/modes"
 import type { StoredBite } from "@game-week/lib/ports"
 import { INITIAL_PREFS } from "@game-week/lib/ports"
-import { WAITING_MAX_MS, waitingMs } from "@game-week/lib/room"
-import { NOTICES } from "@game-week/lib/words"
+import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
+import { atLimitLine, NOTICES } from "@game-week/lib/words"
 import { describe, expect, it } from "vitest"
 
 import { FEED, here, KICKOFF, run, T0, take } from "./fixture"
@@ -70,27 +70,29 @@ describe("a tap", () => {
       step(here(), { type: "stored", bites }).state
     // A minute under the limit, and a bite home holds that doesn't count.
     const under = stored([
-      bite("a", WAITING_MAX_MS - 60_000),
+      bite("a", BITES_WAITING_MS_MAX - 60_000),
       bite("b", 10 * 60_000, T0),
     ])
-    expect(waitingMs(under.shelf)).toBe(WAITING_MAX_MS - 60_000)
     expect(phaseOf(step(under, { type: "say", said: THIRD }).state)).toBe(
       "opening"
     )
-    const full = stored([bite("a", WAITING_MAX_MS - 60_000), bite("c", 60_000)])
+    const full = stored([
+      bite("a", BITES_WAITING_MS_MAX - 60_000),
+      bite("c", 60_000),
+    ])
     const refused = step(full, { type: "say", said: THIRD })
     expect(phaseOf(refused.state)).toBe("idle")
     expect(refused.effects).toEqual([])
-    expect(refused.state.notice).toBe(NOTICES.full)
+    expect(refused.state.notice).toBe(atLimitLine(BITES_WAITING_MS_MAX))
     // Every bite kept stays kept.
     expect(refused.state.shelf).toBe(full.shelf)
     // Past it, the same.
-    const past = stored([bite("a", WAITING_MAX_MS), bite("c", 60_000)])
+    const past = stored([bite("a", BITES_WAITING_MS_MAX), bite("c", 60_000)])
     expect(phaseOf(step(past, { type: "say", said: THIRD }).state)).toBe("idle")
     // Once home holds one, the notice goes, and a bite starts again.
     const freed = step(refused.state, {
       type: "stored",
-      bites: [bite("a", WAITING_MAX_MS - 60_000, T0), bite("c", 60_000)],
+      bites: [bite("a", BITES_WAITING_MS_MAX - 60_000, T0), bite("c", 60_000)],
     }).state
     expect(freed.notice).toBe("")
     expect(phaseOf(step(freed, { type: "say", said: THIRD }).state)).toBe(
@@ -99,7 +101,7 @@ describe("a tap", () => {
     // A bite home won't take as it is doesn't count, since waiting never
     // sends it.
     const unstuck = step(refused.state, {
-      type: "stuck",
+      type: "doneWaiting",
       ids: new Set(["c"]),
     }).state
     expect(unstuck.notice).toBe("")
