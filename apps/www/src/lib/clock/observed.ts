@@ -234,16 +234,16 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
     )
   })
 
-/** The next open report by activity start, regardless of when it was entered. */
+/** The next live start after `c`, regardless of when it was entered: an open report, or a correction of one (CLE1). */
 function nextLiveStart(c: CheckIn, world: World): Minute | null {
   let next: Minute | null = null
   for (const o of world.happened.checkIns)
-    if (o.until === undefined && o.from > c.from)
+    if ((o.until === undefined || o.startedLive === true) && o.from > c.from)
       next = next === null ? o.from : Math.min(next, o.from)
   return next
 }
 
-/** Where a live check-in ends without a recorded session: its own end, or the next live check-in. */
+/** Where a live check-in ends without a recorded session: its own end, or the next live start (a correction of one included, CLE1). */
 export function saidUntil(c: CheckIn, world: World): Minute {
   const end = spanEnd(c, world)
   const next = nextLiveStart(c, world)

@@ -30,7 +30,13 @@ import {
 
 import type { Block } from "@/lib/clock/blocks"
 import type { Answer, Ask, Planned } from "@/lib/clock/correct"
-import { changesOf, lastStep, leavesGap, outcomeOf } from "@/lib/clock/correct"
+import {
+  changesOf,
+  editSpan,
+  lastStep,
+  leavesGap,
+  outcomeOf,
+} from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
@@ -56,6 +62,8 @@ type Draft = {
   readonly kind: Answered
   readonly practice: PracticeId
   readonly note: string
+  /** An edit of something still going, its end left alone: it stays going (CLE1). */
+  readonly going: boolean
 }
 
 function answerOf(d: Draft): Answer {
@@ -64,6 +72,7 @@ function answerOf(d: Draft): Answer {
     until: d.until,
     note: d.note,
     via: "tap" as const,
+    ...(d.going ? { going: true as const } : {}),
   }
   return d.kind === "practice"
     ? { ...base, kind: "practice", practice: d.practice }
@@ -93,9 +102,22 @@ function draftOf(
       kind: "work",
       practice: "topik",
       note: "",
+      going: false,
     }
   const said = ask.said
-  const kind = said?.kind ?? block.kind ?? "other"
+  // An edit opens on the whole saying, which saving replaces (CLE1).
+  if (said !== null) {
+    const { from, until, going } = editSpan(said, view.world)
+    return {
+      from,
+      until,
+      going,
+      kind: isAnswered(said.kind) ? said.kind : "other",
+      practice: said.practice ?? "topik",
+      note: said.note ?? "",
+    }
+  }
+  const kind = block.kind ?? "other"
   // A gap's block ends where the next saying starts, on any minute
   // (`blocksOf` cuts there), so it opens at that minute, up to now.
   return {
@@ -105,8 +127,9 @@ function draftOf(
         ? Math.max(block.from + 1, Math.min(block.until, now))
         : Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
     kind: isAnswered(kind) ? kind : "other",
-    practice: said?.practice ?? ask.planned?.practice ?? "topik",
-    note: said?.note ?? "",
+    practice: ask.planned?.practice ?? "topik",
+    note: "",
+    going: false,
   }
 }
 
@@ -227,7 +250,7 @@ const AnswerBody = ({
             value={draft.until}
             day={day}
             upTo={upTo}
-            onPick={(until) => set({ until })}
+            onPick={(until) => set({ until, going: false })}
           />
         </div>
       </div>
