@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
 import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
-import { HUES } from "@/lib/clock/mode-basket"
+import { GLYPHS, HUES } from "@/lib/clock/mode-basket"
 import type { Refusal } from "@/lib/clock/mode-schema"
 import {
   refusalsOf,
@@ -659,8 +659,22 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
   })
 
   it("names no machinery", () => {
+    const E = MODE_WORDS.edit
+    const editor = Object.values(E).flatMap((w) =>
+      typeof w === "string"
+        ? [w]
+        : [
+            ...GLYPHS.map((g) => E.glyph(g)),
+            ...HUES.map((h) => E.hue(h)),
+            E.back("Home"),
+            E.open("Home"),
+            E.change("Home"),
+          ]
+    )
     expect(
-      all.map(MODE_WORDS.refused).filter((s) => MACHINERY.test(s))
+      [...all.map(MODE_WORDS.refused), ...editor].filter((s) =>
+        MACHINERY.test(s)
+      )
     ).toEqual([])
   })
 

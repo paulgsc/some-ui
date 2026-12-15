@@ -3,8 +3,9 @@
  * its undo, a shift or a day off, an appointment or errand and its removal,
  * the answer to a proposed move of a guess (CLK11), a row of a day said
  * aloud, once ticked (CLK9), a gap deck card's answer, a routine's
- * steps marked with no time of their own (#3845), and a practice offer
- * (`keepOffer`, RD3b).
+ * steps marked with no time of their own (#3845), a practice offer
+ * (`keepOffer`, RD3b), and a version of the owner's tree of modes
+ * (`keepModes`, #3965).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
@@ -37,6 +38,9 @@ import {
 } from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
+import type { TreeBody } from "@/lib/clock/mode-basket"
+import type { Refusal } from "@/lib/clock/mode-schema"
+import { versionRecord } from "@/lib/clock/mode-schema"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
 import type { PracticeOffer } from "@/lib/clock/offer"
@@ -144,6 +148,21 @@ export function keepOffer(offer: PracticeOffer): Kept {
 /** Keeps `day`'s shift as the owner gives it, or the day as off (CLK5, CLK12). */
 export const keepShift = (day: Day, said: ShiftSaid): Kept =>
   keepAll([shiftRecord(day, said, stampNow())])
+
+/**
+ * Keeps `next` as the owner's tree of modes after `prev`, the tree they see
+ * (`policy.modes.body`), or says why it can't be (#3965): one whole version,
+ * which the fold holds from then on.
+ */
+export function keepModes(
+  prev: TreeBody,
+  next: TreeBody
+): Kept | { readonly refused: ReadonlyArray<Refusal> } {
+  const made = versionRecord(prev, next, stampNow())
+  return made.k === "refused"
+    ? { refused: made.refusals }
+    : keepClockRecord(made.record)
+}
 
 /** Keeps a new appointment or errand. */
 export const keepEvent = (draft: EventDraft): Kept =>

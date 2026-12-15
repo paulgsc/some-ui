@@ -1,0 +1,24 @@
+{
+  "id": "C2404",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/modes-editor.tsx",
+    "some-ui:apps/www/src/lib/clock/mode-edit.ts",
+    "some-ui:apps/www/src/lib/wings/index.ts"
+  ],
+  "chose": "The owner's modes are edited on a page of their own, Your modes, opened by the Clock wing's gear (/clock-modes), as Practice's and Self's settings are, rather than on the front desk's Phone page, which holds what is this phone's alone; the tree is the owner's on every phone. The page shows the places, and each ring one step in; a mode opens a sheet to rename it, pick its icon and colour from the basket, move it one step along its ring, or hide or show it. Add puts a task, or a mode with its first task under it, at the end of the ring shown, so no edit makes a ring with nothing on it, which home refuses. A new task counts as work, leisure, rest, sleep, driving or something else: practice is the basket's, an appointment is a day's fact, and Don't remember is Clock's word for not knowing (a policy, ADDED_KINDS). Edits stay a draft on the page until Save keeps them as one version; a version that breaks a rule is refused with the first rule's words over the screen, and the draft stays for the owner to fix or undo. Making a mode a routine, or a task one of a routine's steps, is not offered yet; the seed's routines keep theirs.",
+  "options": [
+    "A page of its own on the Clock wing's gear (chosen)",
+    "A block on the front desk's Phone page: that page is what this phone alone keeps (car, wake alarm), and the tree is the owner's on each phone",
+    "Each edit kept as it is made: a ring is often broken between two edits (two hues side by side until the next move), so most would be refused, and every tap a version",
+    "Offer every kind, practice and Don't remember among them: the rules refuse a task that counts as practice outside the basket's, so the choice would only lead to a refusal"
+  ],
+  "gray": "Where the editor lives, what an add asks for and which kinds a new task may count as are things the owner meets on the screen; #3965 says phone Settings is enough for now but not which page, and no check or earlier call settles it.",
+  "undo": "Set the Clock wing's settings back to null, take /clock-modes off the phone's surface and out of the engagement registry, and delete the page; versions kept stay kept and read.",
+  "refs": [
+    "#3965",
+    "#3937",
+    "#3968"
+  ]
+}
