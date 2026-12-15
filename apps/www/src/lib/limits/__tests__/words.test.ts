@@ -2,6 +2,7 @@
  * Every limit's words read as what is kept and what happens at the limit,
  * and none of them names the machinery behind it.
  */
+import { ROOM_PAGE_WORDS } from "@some-ui/shared"
 import { describe, expect, it } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
@@ -27,6 +28,7 @@ const said = (words: LimitWords): Array<string> => [
   WHAT_HAPPENS[words.atLimit],
   ...["0", "7", "12 KB"].map((n) => words.standing(n, "20")),
   ...(words.nothing === undefined ? [] : [words.nothing("30 days")]),
+  ...(words.key?.kind === "none" ? [words.key.why] : []),
 ]
 
 describe("limit words", () => {
@@ -36,6 +38,14 @@ describe("limit words", () => {
       expect(lines.filter((line) => MACHINERY.test(line))).toEqual([])
     })
   }
+
+  it("names each page that makes room without the machinery (KEY1)", () => {
+    const lines = Object.values(ROOM_PAGE_WORDS).flatMap(({ label, where }) => [
+      label,
+      where,
+    ])
+    expect(lines.filter((line) => MACHINERY.test(line))).toEqual([])
+  })
 
   it("says the page's own lines without the machinery", () => {
     const lines = [

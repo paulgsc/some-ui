@@ -1,7 +1,7 @@
 import type { ComponentProps, JSX, ReactNode } from "react"
 import { useEffect, useState } from "react"
 import { cn } from "@some-ui/core-utils"
-import { Button, Notice } from "@some-ui/shared"
+import { Button, Notice, RoomPageLink } from "@some-ui/shared"
 import { StepLayout } from "@topik/components/topik/handheld/step-layout"
 import { PracticeRecordView } from "@topik/components/topik/read-aloud/practice-record"
 import { TallyClear } from "@topik/components/topik/read-aloud/tally-clear"
@@ -304,7 +304,8 @@ export const SetCard = (props: SetCardProps): JSX.Element => {
           {props.lens?.available && props.lens.full && (
             <p className="text-warning text-sm leading-relaxed">
               The grammar-lens record is full and keeps no new answers until a
-              home this phone is paired with has the ones on it.
+              home this phone is paired with has the ones on it.{" "}
+              <RoomPageLink page="sendHome" />
             </p>
           )}
           {props.record && (

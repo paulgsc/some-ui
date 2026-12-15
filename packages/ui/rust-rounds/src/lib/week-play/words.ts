@@ -45,6 +45,7 @@ const BUNDLE: BundleWords = {
   full: {
     title: "This phone holds as many takes as it can until home has them.",
     line: "Nothing was kept. Come back to it once home has the takes on this phone.",
+    page: "sendHome",
   },
   unheard: { type: "" },
   typing: { mark: "", hint: "", left: () => "", voice: "", keep: "" },

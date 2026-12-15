@@ -38,9 +38,11 @@ import {
   Button,
   CodeCard,
   Notice,
+  RefusalNotice,
   SameWidth,
   TakeItem,
   Textarea,
+  toPage,
 } from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
 import { Pin } from "lucide-react"
@@ -51,6 +53,9 @@ export type RustRoundsProps = {
 }
 
 type Dispatch = (intent: PlayIntent) => void
+
+/** No room for a note until home holds the ones here, and its key (KEY1). */
+const NO_ROOM = toPage(WORDS.noRoom, "sendHome")
 
 const NO_RUN_WORDS: Readonly<Record<NoRun, string>> = {
   waits: WORDS.noRun,
@@ -110,7 +115,7 @@ const VoiceNote = ({
         onPlay={() => dispatch({ type: "playNote" })}
         onRedo={() => dispatch({ type: "tapNote" })}
         onLetGo={(_, place) => dispatch({ type: "letGoNote", place })}
-        full={state.noRoom && visit.note === null ? WORDS.noRoom : undefined}
+        full={state.noRoom && visit.note === null ? NO_ROOM : undefined}
       />
       {children}
       {aside !== null && (
@@ -353,11 +358,7 @@ const MenuScreen = ({
           ? WORDS.start
           : WORDS.continueAt(place.title.concept, place.title.number)}
       </Button>
-      {state.noRoom && (
-        <Notice tone="warning" dismissible>
-          {WORDS.noRoom}
-        </Notice>
-      )}
+      {state.noRoom && <RefusalNotice refusal={NO_ROOM} />}
       {(fresh.length > 0 || refines > 0) && (
         <ul className="flex flex-col gap-1 text-sm">
           {fresh.map((round) => (
@@ -440,7 +441,7 @@ const DeskScreen = ({
           onPlay={() => dispatch({ type: "deskPlayNote" })}
           onRedo={() => dispatch({ type: "deskTapNote" })}
           onLetGo={(_, place) => dispatch({ type: "deskLetGoNote", place })}
-          full={state.noRoom && desk.note === null ? WORDS.noRoom : undefined}
+          full={state.noRoom && desk.note === null ? NO_ROOM : undefined}
         />
       )}
       <Actions>

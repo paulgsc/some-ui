@@ -7,6 +7,7 @@
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
+import { RoomPageLink } from "@some-ui/shared"
 
 import type { LimitConcern, LimitReading, LimitRow } from "@/lib/limits"
 import { limits, rowsOf, standingOf } from "@/lib/limits"
@@ -21,6 +22,32 @@ const standing = (row: LimitRow, reading: LimitReading | undefined): string => {
   return reading.kind === "unread"
     ? LIMITS_WORDS.unread
     : standingOf(row, reading.count)
+}
+
+/** Whether `reading` is at its limit: a count kept that has reached it. */
+const atLimit = (reading: LimitReading | undefined): boolean =>
+  reading?.kind === "counted" &&
+  reading.count.kept !== null &&
+  reading.count.kept >= reading.count.limit
+
+/**
+ * A row at a limit that turns something away, with its key (KEY1): the page
+ * where room is made, or why nothing makes it.
+ */
+const KeyAtLimit = ({
+  row,
+  reading,
+}: {
+  row: LimitRow
+  reading: LimitReading | undefined
+}): JSX.Element | null => {
+  const { key } = row.words
+  if (key === undefined || !atLimit(reading)) return null
+  return key.kind === "page" ? (
+    <RoomPageLink page={key.page} className="text-sm" />
+  ) : (
+    <p className="text-muted-foreground text-xs">{key.why}</p>
+  )
 }
 
 export const DeviceLimits = ({
@@ -50,6 +77,7 @@ export const DeviceLimits = ({
             </div>
             <p className="text-sm">{standing(row, snapshot[row.id])}</p>
             <p className="text-muted-foreground text-xs">{row.words.then}</p>
+            <KeyAtLimit row={row} reading={snapshot[row.id]} />
           </li>
         ))}
       </ul>

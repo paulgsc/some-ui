@@ -14,7 +14,7 @@ import type { JSX, ReactNode } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import type { Intent } from "@some-ui/intent-kit"
 import { matchIntent } from "@some-ui/intent-kit"
-import { Button, Notice } from "@some-ui/shared"
+import { Button, Notice, RefusalNotice, toPage } from "@some-ui/shared"
 import { HardDrive } from "lucide-react"
 
 import type { RemovableSession } from "@/lib/device-backend/handlers/sessions"
@@ -50,6 +50,17 @@ function useDeviceStorage(): DeviceStorageView | null {
   }, [])
   return view
 }
+
+/** What the phone says when a save didn't fit. */
+const STORAGE_PROMPT = {
+  full: "Phone full. Not saved.",
+  room: "Make room on this phone, then try again.",
+} as const
+
+const PHONE_FULL = toPage(
+  `${STORAGE_PROMPT.full} ${STORAGE_PROMPT.room}`,
+  "phoneStorage"
+)
 
 const finishedOn = (stamp: string): string =>
   new Date(stamp).toLocaleDateString()
@@ -165,26 +176,23 @@ export const StoragePrompt = ({
   const { full, notice } = view
   return (
     <>
-      {full === null ? null : (
-        <Notice
-          role="alert"
-          tone="warning"
-          action={
-            full.removable === null
-              ? { label: "OK", onClick: onSettle }
-              : undefined
-          }
-        >
+      {full === null ? null : full.removable === null ? (
+        // No session to offer: the key is the page of what fills the phone (KEY1).
+        <RefusalNotice role="alert" refusal={PHONE_FULL} onDismiss={onSettle}>
+          <span className="flex items-center gap-2 font-medium">
+            <HardDrive aria-hidden className="size-4 shrink-0" />
+            {STORAGE_PROMPT.full}
+          </span>
+          <span className="block">{STORAGE_PROMPT.room}</span>
+        </RefusalNotice>
+      ) : (
+        <Notice role="alert" tone="warning">
           <div className="space-y-2">
             <p className="flex items-center gap-2 font-medium">
               <HardDrive aria-hidden className="size-4 shrink-0" />
-              Phone full. Not saved.
+              {STORAGE_PROMPT.full}
             </p>
-            {full.removable === null ? (
-              <p>Delete a session you don&apos;t need, then try again.</p>
-            ) : (
-              renderOffer(full.removable)
-            )}
+            {renderOffer(full.removable)}
           </div>
         </Notice>
       )}

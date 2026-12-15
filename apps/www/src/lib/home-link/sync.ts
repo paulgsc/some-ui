@@ -30,6 +30,8 @@ export function lastSync(): string {
 export type SyncResult = {
   readonly ok: boolean
   readonly line: string
+  /** Some weren't added because this phone is full: the line's key is room (KEY1). */
+  readonly full?: true
 }
 
 /**
@@ -60,7 +62,10 @@ export async function syncLessonsFrom(
       LAST_SYNC_KEY,
       `${new Date().toLocaleString()} · ${host} · ${line}`
     )
-    return { ok: true, line }
+    const { lessons, trees } = outcome.value
+    return lessons.skipped + trees.skipped > 0
+      ? { ok: true, line, full: true }
+      : { ok: true, line }
   } catch (error) {
     const end = endOf(error)
     const line = syncLine(end)

@@ -174,9 +174,13 @@ describe("SessionFilePickRuntime", () => {
     )
     full.pick(picked("t1.json", VALID))
     await settle()
+    // Its key is the page that shows what fills the phone (KEY1).
     expect(full.getSnapshot().pick).toEqual({
-      kind: "refused",
-      reason: "This phone is full: free some space, then pick the file again.",
+      kind: "full",
+      refusal: {
+        said: "This phone is full: free some space, then pick the file again.",
+        wayOut: { kind: "page", page: "phoneStorage" },
+      },
     })
   })
 

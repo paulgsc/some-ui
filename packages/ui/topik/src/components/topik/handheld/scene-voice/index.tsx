@@ -10,7 +10,7 @@
 
 import type { JSX } from "react"
 import { useEffect } from "react"
-import { TakeList, useTakePattern } from "@some-ui/shared"
+import { TakeList, toPage, useTakePattern } from "@some-ui/shared"
 import type {
   SceneVoice,
   SceneVoiceSnapshot,
@@ -38,7 +38,10 @@ export const SceneVoiceNotes = ({
         label="Voice notes"
         full={
           full
-            ? "This phone has kept as many voice notes as it can. One you let go makes room once a home it's paired with has it."
+            ? toPage(
+                "This phone has kept as many voice notes as it can. One you let go makes room once a home it's paired with has it.",
+                "sendHome"
+              )
             : undefined
         }
       />

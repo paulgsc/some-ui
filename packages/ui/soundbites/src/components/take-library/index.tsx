@@ -28,6 +28,7 @@ import {
   Notice,
   Reading,
   TakeList,
+  toPage,
 } from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
 import {
@@ -722,9 +723,7 @@ const PhoneTakes = ({
         takes={here}
         label={WORDS.recordLabel}
         full={
-          full ? (
-            <p className="text-sm">{WORDS.phoneFull(here.length)}</p>
-          ) : undefined
+          full ? toPage(WORDS.phoneFull(here.length), "sendHome") : undefined
         }
       />
     </section>

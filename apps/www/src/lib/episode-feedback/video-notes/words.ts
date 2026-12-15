@@ -40,6 +40,8 @@ export const VIDEO_NOTES_WORDS = {
     /** The desk keeps sixty takes, said again ones and unkept ones included. */
     takesFull:
       "The phone already keeps sixty takes on this video, each one said again included, so it can't keep another. Download the notes, then start over on this video.",
+    /** The key to either refusal (KEY1): the download that comes first. */
+    download: "Download the notes",
   },
   menu: {
     noteHere: "Speak a note here",

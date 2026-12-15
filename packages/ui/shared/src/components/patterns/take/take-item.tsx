@@ -9,8 +9,11 @@ import type {
 } from "@some-ui/voice-capture"
 import { TAKE_WORDS, takeSaid } from "@some-ui/voice-capture"
 
+import type { Refusal, RoomPage } from "../../../lib/refusal"
+import { toPage } from "../../../lib/refusal"
 import { cn } from "../../../lib/utils"
 import { Notice } from "../../ui/notice"
+import { RefusalNotice } from "../../ui/refusal-notice"
 import type { TakeButtonProps } from "./take-button"
 import { TakeButton } from "./take-button"
 import { TakeRow } from "./take-row"
@@ -57,11 +60,16 @@ export type TakeItemProps = {
   extra?: (row: TakeRowView) => ReactNode
   /**
    * Set while the screen's store keeps no new take (a phone full until home
-   * has some): these words say what makes room, and the button and each
+   * has some): what is full and its key (KEY1), and the button and each
    * row's Redo, which record one, stay where they are, disabled. Every take
    * still plays, and a current one can still be let go.
    */
-  full?: ReactNode
+  full?: Refusal | undefined
+  /**
+   * The page that makes room when a take ends with no room for it (KEY1):
+   * what fills this phone, unless the screen's store has its own.
+   */
+  fullPage?: RoomPage | undefined
   className?: string
 } & Pick<TakeButtonProps, "size">
 
@@ -78,10 +86,12 @@ export type TakeNoticesProps = {
   /** What is said of the last take: `TAKE_WORDS` unless given. */
   words?: TakeWords | undefined
   /**
-   * Set while the screen's store keeps no new take: these words say what
-   * makes room, said instead of the last take's.
+   * Set while the screen's store keeps no new take: what is full and its
+   * key (KEY1), said instead of the last take's.
    */
-  full?: ReactNode
+  full?: Refusal | undefined
+  /** `TakeItemProps["fullPage"]`. */
+  fullPage?: RoomPage | undefined
 }
 
 /**
@@ -93,16 +103,21 @@ export const TakeNotices = ({
   view,
   words = TAKE_WORDS,
   full,
+  fullPage = "phoneStorage",
 }: TakeNoticesProps): JSX.Element | null => {
-  if (full !== undefined)
-    return (
-      <Notice tone="warning" dismissible>
-        {full}
-      </Notice>
-    )
+  if (full !== undefined) return <RefusalNotice refusal={full} />
   const { said } = view
   if (said === null) return null
   const line = takeSaid(words, said)
+  // A take the phone had no room for: its key is what fills the phone (KEY1).
+  if (said.kind === "ended" && said.ended.ending === "full")
+    return (
+      <RefusalNotice
+        key={sayingOf(said, line)}
+        refusal={toPage(line, fullPage)}
+        saidProps={{ "data-take-ended": said.ended.seq }}
+      />
+    )
   return (
     <Notice
       key={sayingOf(said, line)}
@@ -140,6 +155,7 @@ export const TakeItem = ({
   buttonWords,
   extra,
   full,
+  fullPage,
   size,
   className,
 }: TakeItemProps): JSX.Element => {
@@ -157,7 +173,7 @@ export const TakeItem = ({
           words={buttonWords}
         />
       </div>
-      <TakeNotices view={view} words={words} full={full} />
+      <TakeNotices view={view} words={words} full={full} fullPage={fullPage} />
       <TakeRows
         view={view}
         onPlay={onPlay}

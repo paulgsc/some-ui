@@ -22,6 +22,7 @@ import {
   TakeButton,
   TakeNotices,
   TakeRows,
+  toPage,
 } from "@some-ui/shared"
 import type { TakeItemView, TakePlace } from "@some-ui/voice-capture"
 import { StepLayout } from "@topik/components/topik/handheld/step-layout"
@@ -221,8 +222,10 @@ const ModeIcon = ({ modality }: { modality: CueModality }): JSX.Element => (
 )
 
 /** What the phone says while it keeps no new take. */
-const TAKES_FULL =
-  "This phone has kept as many takes as it can until a home it's paired with has the ones on it."
+const TAKES_FULL = toPage(
+  "This phone has kept as many takes as it can until a home it's paired with has the ones on it.",
+  "sendHome"
+)
 
 type LineTake = NonNullable<LensCardProps["take"]>
 

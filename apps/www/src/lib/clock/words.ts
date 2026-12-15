@@ -81,7 +81,8 @@ const SOURCES: Readonly<Record<Source, string>> = {
 export type Refusal = "full" | "unwritable" | "too-long" | "malformed" | "taken"
 
 const REFUSED: Readonly<Record<Refusal, string>> = {
-  full: "This phone keeps no more of what you tell Clock. What you typed is still here.",
+  // No step makes room (KEY1, the Limits row's key): said, with why.
+  full: "This phone keeps no more of what you tell Clock, and nothing it keeps goes to make room. What you typed is still here.",
   unwritable:
     "This phone couldn't save it just now. What you typed is still here: try Save again.",
   "too-long":

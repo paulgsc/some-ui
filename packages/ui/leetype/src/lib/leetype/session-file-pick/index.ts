@@ -5,6 +5,8 @@ import { SessionFileSchema } from "@leetype/types/session-file"
 import { assertNever } from "@some-ui/core-utils"
 import type { PickedFileState } from "@some-ui/intent-kit"
 import { PickedFileRuntime } from "@some-ui/intent-kit"
+import type { Refusal } from "@some-ui/shared"
+import { toPage } from "@some-ui/shared"
 
 /**
  * Pulling a session file onto the phone (canon v1.2, Rem. 11.7): an agent
@@ -125,6 +127,8 @@ export type PickState =
   | { readonly kind: "keeping"; readonly name: string }
   | { readonly kind: "opening"; readonly name: string }
   | { readonly kind: "refused"; readonly reason: string }
+  /** No room on this phone for the file, and the key to making some (KEY1). */
+  | { readonly kind: "full"; readonly refusal: Refusal }
   | {
       readonly kind: "kept"
       readonly name: string
@@ -159,13 +163,19 @@ function nextRevision(name: string): string {
     : `${name}-r2`
 }
 
+/** A file this phone has no room for: its key is what fills the phone. */
+const FULL = toPage(
+  "This phone is full: free some space, then pick the file again.",
+  "phoneStorage"
+)
+
 function refusalOf(outcome: KeepOutcome, name: string): string | null {
   switch (outcome) {
     case "name-taken": {
       return `This phone already holds a different file named ${name}. A fix goes up under a new name, such as ${nextRevision(name)}.`
     }
     case "full": {
-      return "This phone is full: free some space, then pick the file again."
+      return null
     }
     case "kept":
     case "already-held": {
@@ -296,15 +306,17 @@ export class SessionFilePickRuntime {
           const reason = refusalOf(outcome, name)
           this.set({
             pick:
-              reason === null
-                ? {
-                    kind: "kept",
-                    name,
-                    title: file.title,
-                    already: outcome === "already-held",
-                    findings,
-                  }
-                : { kind: "refused", reason },
+              outcome === "full"
+                ? { kind: "full", refusal: FULL }
+                : reason === null
+                  ? {
+                      kind: "kept",
+                      name,
+                      title: file.title,
+                      already: outcome === "already-held",
+                      findings,
+                    }
+                  : { kind: "refused", reason },
           })
         },
         () => {
