@@ -484,6 +484,25 @@ describe("NS12: a backdated start ends a lapsed report where Today will (Codex o
   })
 })
 
+describe("NS13: an edit names the report before it as Today will end it (Codex on #3940)", () => {
+  it("leaves the report before unsaid once the new start is past its cap", () => {
+    const clean = dial("home/clean", at(WED - 2, 14))
+    const eat = dial("home/eat", at(WED - 2, 17))
+    const { w } = now(at(WED - 2, 20), { checkIns: [clean, eat] })
+    // Cleaning's cap is 18:00: a start at 19:00 does not end it there.
+    expect(
+      checkStart({ k: "edit", checkIn: eat }, at(WED - 2, 19), w, null)
+    ).toMatchObject({ k: "ok", before: { k: "unknown", checkIn: clean } })
+    // Before its cap, the boundary moves with the edit.
+    expect(
+      checkStart({ k: "edit", checkIn: eat }, at(WED - 2, 17, 30), w, null)
+    ).toMatchObject({
+      k: "ok",
+      before: { k: "ends", checkIn: clean, at: at(WED - 2, 17, 30) },
+    })
+  })
+})
+
 describe("NS7: an edit finds its entry by its line, though another edit saved first (CLE1)", () => {
   it("never reads the entry's own newer version as something it would write over", () => {
     const t = at(WED - 2, 21, 7)

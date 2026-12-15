@@ -65,7 +65,11 @@ export function previewOf(
       if (intent.k === "edit")
         return check.before === null
           ? P.same(saidTime(from ?? check.at, now), t)
-          : `${P.ends(W.what(check.before.checkIn), t)} / ${P.starts(what, t)}. ${P.noNew}`
+          : `${
+              check.before.k === "ends"
+                ? P.ends(W.what(check.before.checkIn), t)
+                : P.endsUnknown(W.what(check.before.checkIn))
+            } / ${P.starts(what, t)}. ${P.noNew}`
       if (check.ends === null) return P.save(what, t)
       const ended = W.what(check.ends.checkIn)
       return `${

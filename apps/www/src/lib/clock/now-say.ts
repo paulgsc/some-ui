@@ -395,7 +395,29 @@ export type Intent =
 /** What the report before an edited one does at its new start. */
 type Before =
   /** It ends there, as it ran up to this one before (an open report). */
-  { readonly k: "ends"; readonly checkIn: CheckIn; readonly at: Minute } | null
+  | { readonly k: "ends"; readonly checkIn: CheckIn; readonly at: Minute }
+  /** The new start is past where Today ends it (its cap, or well past its expectation): its end is not said. */
+  | { readonly k: "unknown"; readonly checkIn: CheckIn }
+  | null
+
+/**
+ * Whether a report running up to a new start at `at` will end at an unsaid
+ * time in Today rather than there: `at` is past its own span's end (its
+ * cap, or the fact vouching for it), or well past its expectation, where
+ * `reviewEvidence` cuts it. One rule for a start said now and for an edit.
+ */
+function endsUnsaid(
+  report: CheckIn,
+  at: Minute,
+  world: World,
+  factAt: (m: Minute) => Observed
+): boolean {
+  const boundary = reviewBoundary(report, world, factAt)
+  return (
+    at > spanEnd(report, world) ||
+    (boundary !== null && at > boundary + world.policy.reviewGraceMinutes)
+  )
+}
 
 export type StartCheck =
   | {
@@ -464,19 +486,14 @@ export function checkStart(
     }
     const meets = overlapping(world, at, now, [reported?.checkIn ?? null])
     if (meets.length > 0) return { k: "overlaps", with: meets }
-    const grace = world.policy.reviewGraceMinutes
     return {
       k: "ok",
       at,
+      // As Today will read it once saved.
       ends:
         reported === null
           ? null
-          : // As Today will read it once saved: the report runs to the new
-            // start, unless that is past its own span's end (its cap, or
-            // the fact vouching for it) or well past its expectation, where
-            // what ended it is not said (`reviewEvidence`).
-            at > spanEnd(reported.checkIn, world) ||
-              (reported.boundary !== null && at > reported.boundary + grace)
+          : endsUnsaid(reported.checkIn, at, world, factAt)
             ? { k: "unknown", checkIn: reported.checkIn }
             : { k: "at", checkIn: reported.checkIn },
       before: null,
@@ -494,7 +511,12 @@ export function checkStart(
     k: "ok",
     at,
     ends: null,
-    before: before === null ? null : { k: "ends", checkIn: before, at },
+    before:
+      before === null
+        ? null
+        : endsUnsaid(before, at, world, factAt)
+          ? { k: "unknown", checkIn: before }
+          : { k: "ends", checkIn: before, at },
   }
 }
 
