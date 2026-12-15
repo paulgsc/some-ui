@@ -12,7 +12,12 @@ import type * as ReactRouterModule from "@tanstack/react-router"
 
 import type * as LimitsModule from "@/lib/limits"
 import type { LimitRow } from "@/lib/limits"
-import { PHONE_LIMITS, WHAT_HAPPENS } from "@/lib/limits/words"
+import {
+  HOME_LIMITS,
+  NO_PAGE,
+  PHONE_LIMITS,
+  WHAT_HAPPENS,
+} from "@/lib/limits/words"
 import { DeviceLimits } from "@/components/settings/device-limits"
 
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
@@ -30,7 +35,11 @@ vi.mock(
 
 vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
   const real = await actual<typeof LimitsModule>()
-  const { PHONE_LIMITS: words } = await import("@/lib/limits/words")
+  const {
+    PHONE_LIMITS: words,
+    HOME_LIMITS: homeWords,
+    NO_PAGE: noPage,
+  } = await import("@/lib/limits/words")
   const rows: ReadonlyArray<LimitRow> = [
     {
       id: "wordSets",
@@ -68,6 +77,24 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
       sources: [],
       read: () => Promise.resolve({ kept: 950_000, limit: 1_000_000 }),
     },
+    {
+      id: "voiceWaiting",
+      concern: "home",
+      opens: { kind: "page", to: "/settings/home" },
+      words: homeWords.voiceWaiting,
+      unit: "bytes",
+      sources: [],
+      read: () => Promise.resolve({ kept: 0, limit: 1_000_000 }),
+    },
+    {
+      id: "shelfKorean",
+      concern: "phone",
+      opens: { kind: "none", why: noPage.shelfKorean },
+      words: words.shelfKorean,
+      unit: "count",
+      sources: [],
+      read: () => Promise.resolve({ kept: 20, limit: 20 }),
+    },
   ]
   return {
     ...real,
@@ -83,7 +110,7 @@ it("shows each limit, where it stands, and what happens at it", async () => {
   expect(await screen.findByText("12 of 50 kept")).toBeTruthy()
   expect(screen.getByText(PHONE_LIMITS.wordSets.what)).toBeTruthy()
   expect(screen.getByText(PHONE_LIMITS.wordSets.then)).toBeTruthy()
-  expect(screen.getAllByText(WHAT_HAPPENS.refused)).toHaveLength(2)
+  expect(screen.getAllByText(WHAT_HAPPENS.refused)).toHaveLength(3)
   expect(screen.getByText("Couldn't count this just now.")).toBeTruthy()
 })
 
@@ -110,6 +137,11 @@ it("opens what each row counts, or says why it opens nothing (#3976)", async () 
   expect(to(PHONE_LIMITS.lensTakes.what)).toBe("/settings/data/$kind")
   expect(to(PHONE_LIMITS.stops.what)).toBeUndefined()
   expect(screen.getByText("No page lists these.")).toBeTruthy()
+  // A row on the page it would open doesn't link to itself.
+  expect(to(HOME_LIMITS.voiceWaiting.what)).toBeUndefined()
+  // A row with no page says why once, even at its limit with the same why.
+  expect(await screen.findByText("20 of 20 kept")).toBeTruthy()
+  expect(screen.getAllByText(NO_PAGE.shelfKorean)).toHaveLength(1)
 })
 
 it("counts again on a pull while it shows, and says when one couldn't be counted (PULL4)", async () => {

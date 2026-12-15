@@ -5,7 +5,7 @@
  * recording opens its own My data page, where each can be played or deleted
  * through My data's delete and its receipt; what is only on this phone opens
  * Settings, Home, where it is sent; and copies home has too are said, with
- * how they leave. Nothing here deletes or lets go.
+ * how that kind's leave (`LEAVES`). Nothing here deletes or lets go.
  *
  * Device build only, like `lib/phone-room` (`build.paths.ts`): render it
  * behind an inline `import.meta.env.VITE_DEVICE_BACKEND === "true"`.
@@ -20,7 +20,7 @@ import { hasAudience } from "@/lib/build-profile"
 import { KIND_NAMES } from "@/lib/my-data/words"
 import type { Breakdown, KindRoom, PhoneRoom } from "@/lib/phone-room"
 import { phoneRoom } from "@/lib/phone-room"
-import { PHONE_ROOM as W } from "@/lib/phone-room/words"
+import { LEAVES, PHONE_ROOM as W, UNCOUNTED } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { MyDataHeading } from "@/components/settings/device-my-data"
 
@@ -64,7 +64,7 @@ const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => (
       </p>
     )}
     {kind.homeToo.count > 0 && (
-      <p className="text-muted-foreground text-xs">{W.keeps}</p>
+      <p className="text-muted-foreground text-xs">{LEAVES[kind.of]}</p>
     )}
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       {/* My data's pages, in a build that carries them (A3). */}
@@ -108,13 +108,11 @@ const Table = ({ breakdown }: { breakdown: Breakdown }): JSX.Element => (
       <li className={ROW}>
         <Head name={W.other.name} bytes={breakdown.otherBytes} />
         <p className="text-muted-foreground text-xs">{W.other.line}</p>
-        {breakdown.uncounted.length > 0 && (
-          <p className="text-muted-foreground text-xs">
-            {W.other.uncounted(
-              breakdown.uncounted.map((of) => KIND_NAMES[of]).join(" and ")
-            )}
+        {breakdown.uncounted.map((store) => (
+          <p key={store} className="text-muted-foreground text-xs">
+            {UNCOUNTED[store]}
           </p>
-        )}
+        ))}
       </li>
     </ul>
   </>

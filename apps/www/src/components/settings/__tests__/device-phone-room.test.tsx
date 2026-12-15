@@ -13,7 +13,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { KIND_NAMES } from "@/lib/my-data/words"
 import { breakdownOf } from "@/lib/phone-room/model"
 import type { PhoneRoom, RoomSnapshot } from "@/lib/phone-room/runtime"
-import { PHONE_ROOM } from "@/lib/phone-room/words"
+import { LEAVES, PHONE_ROOM, UNCOUNTED } from "@/lib/phone-room/words"
 import { DevicePhoneRoom } from "@/components/settings/device-phone-room"
 
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
@@ -75,12 +75,10 @@ it("breaks the figure down, each kind with its ways on", () => {
   expect(open).toHaveBeenCalledWith("sendHome")
 
   // Copies home has too are said, with how they leave; nothing here lets go.
-  expect(screen.getByText(PHONE_ROOM.keeps)).toBeTruthy()
+  expect(screen.getByText(LEAVES.game)).toBeTruthy()
   expect(screen.queryByRole("button", { name: /let go/i })).toBeNull()
   // A store not open yet is said to be in the last row.
-  expect(
-    screen.getByText(PHONE_ROOM.other.uncounted(KIND_NAMES.studio))
-  ).toBeTruthy()
+  expect(screen.getByText(UNCOUNTED.studio)).toBeTruthy()
 })
 
 it("says a read that failed", () => {

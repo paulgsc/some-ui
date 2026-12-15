@@ -3,6 +3,44 @@
  * test can hold every line to `CLAUDE.md`'s "State in the person's terms".
  * Sizes and counts arrive formatted.
  */
+import type { Of } from "@/lib/my-data/model"
+
+/** Kept until its own room fills, when the oldest home has makes room. */
+const CAP =
+  "Those home has stay until their room is full. Then the oldest home has makes room."
+
+/**
+ * How each kind's copies home has leave this phone, as its store lets them
+ * go: on their own once home has them (LG1), when its own room fills, or
+ * only by the person's own act. Typed by kind, so each says its own.
+ */
+export const LEAVES: Readonly<Record<Of, string>> = {
+  game: "Those home has leave this phone on their own.",
+  jobs: "Those home has leave this phone on their own.",
+  scene:
+    "Those home has leave this phone on their own once their scene has been sent.",
+  "rust-round":
+    "A card's notes leave this phone on their own once home has them. A week's takes stay.",
+  studio:
+    "Studio's takes go as you chose in Studio. Idea answers stay until their room is full, then the oldest home has makes room.",
+  soundbite:
+    "Those home has stay until you keep a seventh, which replaces the one you pick.",
+  lens: CAP,
+  leetype: CAP,
+  hunch: CAP,
+  day: CAP,
+  reflection:
+    "Those home has stay until you let them go under Reflections, or their session goes.",
+  interview: "Those home has stay on this phone: nothing lets them go yet.",
+}
+
+/** A store not open since the app started, counted in the last row until it is. */
+export const UNCOUNTED: Readonly<Record<"studio" | "soundbite", string>> = {
+  studio:
+    "Studio's project takes are counted here until you open Studio once since the app started.",
+  soundbite:
+    "Soundbites are counted here until you open Soundbites once since the app started.",
+}
 
 export const PHONE_ROOM = {
   title: "What fills this phone",
@@ -21,7 +59,7 @@ export const PHONE_ROOM = {
   pull: "what fills this phone",
   database: {
     name: "Sessions and records",
-    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone when you let it go from your study list, once home has it.",
+    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone once home has it, when you let it go from your study list or clear finished sessions in Settings, Home.",
     open: "Open your sessions",
   },
   homeToo: (count: number, size: string): string =>
@@ -32,15 +70,9 @@ export const PHONE_ROOM = {
     `${String(count)} not placed yet, while this phone reads where they are: ${size}`,
   /** A kind's own page in My data, where each can be played or deleted. */
   open: "See them",
-  /** Copies home has too, which stay here a while. */
-  keeps:
-    "This phone keeps a copy of those home has until it lets them go on its own, or its room for them fills and the oldest makes room.",
   other: {
     name: "Everything else",
     line: "Lists, notes, and copies on their way home. The phone rounds this part.",
-    /** Stores not open since the app started, counted here until they are. */
-    uncounted: (names: string): string =>
-      `${names} aren't counted on their own until you open them once since the app started, so they are in this part.`,
   },
   /** My data's way to this page. */
   row: "What fills this phone",
