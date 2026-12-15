@@ -144,6 +144,9 @@ describe("the foyer's welcome", () => {
   }
 
   const FINISH = "https://home.example/api/v1/auth/pairing/finish"
+  /** What was sent to pair: the pairing's own requests, not what a wing then reads. */
+  const pairing = (): typeof home.sent =>
+    home.sent.filter((sent) => sent.url.includes("/auth/pairing/"))
 
   for (const takesName of [false, true]) {
     const where = takesName ? "home takes a name" : "home takes no name"
@@ -173,8 +176,9 @@ describe("the foyer's welcome", () => {
       naming.on = takesName
       await foyer()
       await pairWith()
-      // The code alone: no name the owner didn't type.
-      expect(home.sent).toEqual([
+      // The code alone: no name the owner didn't type. (Paired, the foyer's
+      // Clock headline then asks home for what Clock reads, #3942.)
+      expect(pairing()).toEqual([
         { method: "POST", url: FINISH, body: { code: "K7QF2M9X" } },
       ])
     })
@@ -184,7 +188,7 @@ describe("the foyer's welcome", () => {
     naming.on = true
     await foyer()
     await pairWith("  Pixel 8  ")
-    expect(home.sent).toEqual([
+    expect(pairing()).toEqual([
       {
         method: "POST",
         url: FINISH,
