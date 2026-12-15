@@ -130,7 +130,10 @@ const LIST_ENDS: ReadonlyArray<
   readonly [ListEnd, Choice["at"], string | null]
 > = [
   [{ by: "devices", devices: [RADIO] }, "picking", null],
+  [{ by: "devices", devices: [] }, "picking", null],
   [{ by: "failed", summary: W.late }, "shown", W.late],
+  [{ by: "failed", summary: W.bluetoothOff }, "shown", W.bluetoothOff],
+  [{ by: "failed", summary: W.denied }, "shown", W.denied],
   [{ by: "not now" }, "shown", null],
 ]
 
@@ -260,6 +263,29 @@ describe("CBT1: a pick always comes back, said", () => {
     back()
     expect(ports.asks).toHaveLength(2)
     stop()
+  })
+
+  it("steps nothing on a late list answer to a pick let go of, a newer pick's included", async () => {
+    const runtime = await shownWith(null)
+    runtime.pickCar()
+    await flush()
+    endAsk(runtime, { by: "answer", answer: "granted" })
+    await flush()
+    const first = last(ports.lists)
+    runtime.cancelCarPick()
+    runtime.pickCar()
+    await flush()
+    endAsk(runtime, { by: "answer", answer: "granted" })
+    await flush()
+    expect(ports.lists).toHaveLength(2)
+
+    first.resolve({ status: "succeeded", value: [RADIO] })
+    await flush()
+    expect(runtime.carChoice().at).toBe("listing")
+
+    endList(runtime, { by: "devices", devices: [] })
+    await flush()
+    expect(runtime.carChoice()).toMatchObject({ at: "picking", devices: [] })
   })
 
   it("steps nothing on a late answer to a pick let go of, a newer pick's included", async () => {
