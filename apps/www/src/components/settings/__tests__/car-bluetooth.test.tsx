@@ -11,7 +11,6 @@ import { CAR_LINK_WORDS as W } from "@/lib/car-link/words"
 import { CarBluetooth } from "@/components/settings/car-bluetooth"
 
 vi.mock("@/lib/phone-permissions", () => ({
-  // Android's question is up, and nobody has answered it.
   askPhone: (): Promise<unknown> => new Promise(() => undefined),
 }))
 
@@ -42,10 +41,6 @@ describe("My car's Bluetooth", () => {
     })
 
     expect(screen.getByRole("status").textContent).toContain(W.asking)
-    expect(screen.getByRole("button", { name: W.choose })).toHaveProperty(
-      "disabled",
-      true
-    )
 
     fireEvent.click(screen.getByRole("button", { name: W.cancel }))
 

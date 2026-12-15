@@ -3,10 +3,8 @@
  * steps `./choice` with what each call to the phone answers, and tells the
  * car's sensing to read again once a choice is kept. One per page load; the
  * section reads its snapshot.
- *
- * CBT1 (#3959): a pick's calls listen to its own `AbortController`, which
- * "Not now" aborts, so a wait the owner let go of is abandoned and its late
- * answer steps nothing, a newer pick's included.
+ * Each pick's calls hang on its own `AbortController`, which "Not now"
+ * aborts (CBT1, #3959).
  */
 import { assertNever, createListeners } from "@some-ui/core-utils"
 import type { ForeignOutcome } from "@some-ui/intent-kit"
@@ -32,10 +30,7 @@ function dispatch(event: ChoiceEvent): void {
   listeners.notify()
 }
 
-/**
- * Steps with `outcome`'s value as `ok` makes it, or its failure in the owner's
- * words; nothing once `signal` aborted, the owner having let go of it.
- */
+/** Steps with `outcome`'s value as `ok` makes it, or its failure in the owner's words; nothing once `signal` aborted. */
 async function answer<T>(
   outcome: Promise<ForeignOutcome<T>>,
   ok: (value: T) => ChoiceEvent,
@@ -131,7 +126,6 @@ async function save(device: CarDevice | null): Promise<void> {
   await rereadCar()
 }
 
-/** "Not now": lets go of asking, listing or picking. */
 export function cancelCarPick(): void {
   picking?.abort()
   picking = null

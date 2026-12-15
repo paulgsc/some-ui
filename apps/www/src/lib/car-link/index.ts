@@ -20,7 +20,7 @@ import {
   reportFailure,
 } from "@some-ui/intent-kit"
 
-import { abandonOn, isMissingPlugin, pluginCode } from "@/lib/intent/foreign"
+import { isMissingPlugin, pluginCode } from "@/lib/intent/foreign"
 
 import type * as NativeModule from "./native"
 import { CAR_LINK_WORDS as W } from "./words"
@@ -73,19 +73,17 @@ const PORT: ForeignPort = {
   report: reportFailure,
 }
 
-/** One call; aborting `signal` abandons it. */
 function ask<T>(
   deadlineMs: number,
   start: (module: typeof NativeModule) => PromiseLike<T>,
   signal?: AbortSignal
 ): Promise<ForeignOutcome<T>> {
-  const call = callForeign<T>({
+  return callForeign<T>({
     port: PORT,
     deadlineMs,
     start: async () => start(await native()),
-  })
-  abandonOn(signal, call)
-  return call.outcome
+    signal,
+  }).outcome
 }
 
 /**

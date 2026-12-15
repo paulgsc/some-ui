@@ -4,10 +4,7 @@
  * devices" is asked for through Settings › Permissions' one path, the paired
  * devices are listed, and the one picked, or none, is kept. A failure is said in the owner's words
  * (`./words`), and what was chosen stays as it was.
- *
- * CBT1 (#3959): every state a tap leads to ends in `shown`, by an answer or
- * by `cancel` ("Not now") from each wait on the phone; `waitOf` names what
- * the screen says meanwhile (`__tests__/choice-runtime.test.ts`).
+ * Held by CBT1 (#3959, `__tests__/choice-runtime.test.ts`).
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -102,11 +99,8 @@ export function stepChoice(c: Choice, e: ChoiceEvent): Choice {
   }
 }
 
-/** What the screen says while it waits on the phone after a tap, and whether "Not now" lets go of it; null when it doesn't wait. */
-export type ChoiceWait = {
-  readonly on: "asking" | "listing" | "saving"
-  readonly cancellable: boolean
-}
+/** What a tap waits on the phone for, which the screen says; null when it doesn't wait. */
+export type ChoiceWait = Extract<Choice["at"], "asking" | "listing" | "saving">
 
 export function waitOf(c: Choice): ChoiceWait | null {
   switch (c.at) {
@@ -116,11 +110,9 @@ export function waitOf(c: Choice): ChoiceWait | null {
       return null
     }
     case "asking":
-    case "listing": {
-      return { on: c.at, cancellable: true }
-    }
+    case "listing":
     case "saving": {
-      return { on: c.at, cancellable: false }
+      return c.at
     }
     default: {
       return assertNever(c)

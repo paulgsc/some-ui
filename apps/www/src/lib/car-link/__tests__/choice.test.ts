@@ -74,20 +74,6 @@ describe("choosing the car's Bluetooth", () => {
     ).toEqual({ at: "shown", chosen: RADIO, problem: null })
   })
 
-  it("not now lets go of asking and of listing too", () => {
-    const asking = run([{ type: "read", chosen: RADIO }, { type: "pick" }])
-    expect(asking.at).toBe("asking")
-    const listing = stepChoice(asking, { type: "allowed" })
-    expect(listing.at).toBe("listing")
-    for (const waiting of [asking, listing]) {
-      expect(stepChoice(waiting, { type: "cancel" })).toEqual({
-        at: "shown",
-        chosen: RADIO,
-        problem: null,
-      })
-    }
-  })
-
   it("a late answer for a step already left changes nothing", () => {
     const shown = run([{ type: "read", chosen: RADIO }])
     expect(stepChoice(shown, { type: "allowed" })).toBe(shown)

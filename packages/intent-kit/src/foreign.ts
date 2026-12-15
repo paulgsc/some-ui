@@ -105,6 +105,8 @@ export type ForeignCallOptions<T> = {
    * and on `abandon`; pass it on where the platform takes one.
    */
   readonly start: (signal: AbortSignal) => PromiseLike<T> | T
+  /** The caller's own way to let go: aborting it abandons the call (at once, if it already has). */
+  readonly signal?: AbortSignal
 }
 
 /** The cause of a failure whose foreign side did not answer in time. */
@@ -175,7 +177,7 @@ function classified(port: ForeignPort, cause: unknown): IntentError {
 
 /** Runs `start` under the five laws in this module's header. */
 export function callForeign<T>(options: ForeignCallOptions<T>): ForeignCall<T> {
-  const { port, deadlineMs, start } = options
+  const { port, deadlineMs, start, signal } = options
   if (!Number.isFinite(deadlineMs) || deadlineMs <= 0) {
     throw new RangeError(
       `callForeign(${port.name}): deadlineMs must be finite and positive, got ${deadlineMs}`
@@ -224,8 +226,8 @@ export function callForeign<T>(options: ForeignCallOptions<T>): ForeignCall<T> {
     fail(error)
   }
 
-  return {
-    outcome,
-    abandon: (): void => decide({ status: "abandoned" }),
-  }
+  const abandon = (): void => decide({ status: "abandoned" })
+  if (signal?.aborted === true) abandon()
+  else signal?.addEventListener("abort", abandon, { once: true })
+  return { outcome, abandon }
 }

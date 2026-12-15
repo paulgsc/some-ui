@@ -15,7 +15,7 @@ import {
   reportFailure,
 } from "@some-ui/intent-kit"
 
-import { abandonOn, isMissingPlugin } from "@/lib/intent/foreign"
+import { isMissingPlugin } from "@/lib/intent/foreign"
 
 import type { AskAnswer, ReadKey } from "./model"
 import type { PermissionsPort, PhoneReading, PortResult } from "./runtime"
@@ -63,19 +63,19 @@ const PORT: ForeignPort = {
   report: reportFailure,
 }
 
-/**
- * One call, its answer read once it is in: the plugin's promise is never
- * chained. Aborting `signal` abandons it.
- */
+/** One call, its answer read once it is in: the plugin's promise is never chained. */
 async function through<Raw, T>(
   deadlineMs: number,
   start: () => Promise<Raw>,
   answer: (raw: Raw) => T,
   signal?: AbortSignal
 ): Promise<PortResult<T>> {
-  const call = callForeign<Raw>({ port: PORT, deadlineMs, start })
-  abandonOn(signal, call)
-  const outcome = await call.outcome
+  const outcome = await callForeign<Raw>({
+    port: PORT,
+    deadlineMs,
+    start,
+    signal,
+  }).outcome
   if (outcome.status === "succeeded") {
     return { kind: "ok", value: answer(outcome.value) }
   }

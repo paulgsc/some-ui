@@ -1,7 +1,7 @@
 /**
  * What every `callForeign` port in `apps/www` shares: Capacitor's sign of a
- * plugin missing from this build, letting go of a call when its caller does,
- * and turning a call's outcome into a value or a thrown error. `@some-ui/intent-kit` must not know Capacitor exists,
+ * plugin missing from this build, and turning a call's outcome into a value
+ * or a thrown error. `@some-ui/intent-kit` must not know Capacitor exists,
  * so these live here.
  */
 
@@ -21,16 +21,6 @@ export function pluginCode(error: unknown): unknown {
 export function isMissingPlugin(error: unknown): boolean {
   const code = pluginCode(error)
   return code === "UNAVAILABLE" || code === "UNIMPLEMENTED"
-}
-
-/** Abandons `call` once `signal` aborts (at once if it already has); no signal, never. */
-export function abandonOn(
-  signal: AbortSignal | undefined,
-  call: Pick<ForeignCall<unknown>, "abandon">
-): void {
-  if (signal === undefined) return
-  if (signal.aborted) call.abandon()
-  else signal.addEventListener("abort", call.abandon, { once: true })
 }
 
 /** A failed `callForeign`, as its port classified it (`mapFileHostError` reads it). */
@@ -53,6 +43,6 @@ export async function foreignValue<T>(
   const outcome = await call.outcome
   if (outcome.status === "succeeded") return outcome.value
   if (outcome.status === "failed") throw failed(outcome.error)
-  // Nothing in this app abandons a call.
+  // Its caller let go of it, and so reads no value.
   throw new Error("a foreign call was abandoned")
 }

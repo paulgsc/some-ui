@@ -5,8 +5,7 @@
  * none chosen, nothing is asked and nothing is sensed. The phone's alone, so
  * only the phone's settings render this (device build). It reads
  * `lib/car-link/choice-runtime`'s snapshot and dispatches; the calls are
- * the runtime's. While a tap waits on the phone, a notice says what for and,
- * where it can, holds "Not now" (CBT1, #3959).
+ * the runtime's.
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
@@ -82,15 +81,15 @@ export const CarBluetooth = (): JSX.Element => {
       )}
       {wait === null ? null : (
         <Notice
-          key={wait.on}
+          key={wait}
           role="status"
           action={
-            wait.cancellable
-              ? { label: W.cancel, onClick: cancelCarPick }
-              : undefined
+            wait === "saving"
+              ? undefined
+              : { label: W.cancel, onClick: cancelCarPick }
           }
         >
-          {W[wait.on]}
+          {W[wait]}
         </Notice>
       )}
       {choice.at === "shown" && choice.problem !== null ? (

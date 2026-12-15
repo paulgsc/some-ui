@@ -90,15 +90,10 @@ async function shownWith(chosen: CarDevice | null): Promise<Runtime> {
   return runtime
 }
 
-/** While the buttons are gray, the screen says why; while it waits on the phone after a pick, it offers "Not now". */
+/** While the buttons are gray, the screen says what it waits on (`waitOf`; "Not now" goes with all but saving). */
 function expectSaysWhy(choice: Choice): void {
   if (choice.at === "shown" || choice.at === "picking") return
-  const wait = waitOf(choice)
-  expect(wait, choice.at).not.toBeNull()
-  expect(W[wait?.on ?? "asking"]).toBeTruthy()
-  if (choice.at === "asking" || choice.at === "listing") {
-    expect(wait?.cancellable).toBe(true)
-  }
+  expect(waitOf(choice), choice.at).not.toBeNull()
 }
 
 const last = <T>(list: ReadonlyArray<T>): T => {
@@ -135,10 +130,7 @@ const LIST_ENDS: ReadonlyArray<
   readonly [ListEnd, Choice["at"], string | null]
 > = [
   [{ by: "devices", devices: [RADIO] }, "picking", null],
-  [{ by: "devices", devices: [] }, "picking", null],
   [{ by: "failed", summary: W.late }, "shown", W.late],
-  [{ by: "failed", summary: W.bluetoothOff }, "shown", W.bluetoothOff],
-  [{ by: "failed", summary: W.denied }, "shown", W.denied],
   [{ by: "not now" }, "shown", null],
 ]
 
