@@ -1,0 +1,331 @@
+/**
+ * What a livestream's frames and words must not show (#3969, LSR1–LSR4 in
+ * `docs/conversation-essays.md`, "A livestream as a source"). The owner's
+ * raw OBS recording is a new source kind for the conversation essays, and
+ * most of it is sensitive: this module reads what OCR saw on a sampled
+ * frame, and what the transcript heard, and names each thing the redaction
+ * checklist covers, with where it is.
+ *
+ * It is pure, and it only finds. `./stream-redaction` turns the finds into
+ * blurs and mutes, and fails closed on what it could not read.
+ *
+ * Kinds, a closed union (`FIND_KINDS`), each from the owner's checklist on
+ * #3969:
+ *
+ * - `email`, `token`, `url-id`, `ip`, `phone-number`: deny patterns over a
+ *   line's text (item 4, 5 and 3's numbers);
+ * - `private`: a term the owner lists in their own private file, never in
+ *   the repo (home's hostnames, the Wi-Fi's name, other people's names);
+ * - `notification`, `call`: words only a phone's notification banner, its
+ *   shade or a call screen shows (items 1 and 2), which blur the whole
+ *   phone mirror when one is named, since the rest of a banner is unread;
+ * - `env`: a terminal line that prints an environment variable or a
+ *   credential (item 6);
+ * - `record`: any line inside a region the owner's app screens show their
+ *   records in, unless every word is the app's own chrome (item 7, decision
+ *   2): unknown text there is the owner's, so it is blurred.
+ */
+
+/** A box in the source frame, in pixels. */
+export type Box = {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+/** A word OCR read, with its box and confidence (0 to 100). */
+export type OcrWord = {
+  readonly text: string
+  readonly box: Box
+  readonly conf: number
+}
+
+/** A line OCR read: its words, left to right. */
+export type OcrLine = { readonly words: ReadonlyArray<OcrWord> }
+
+/** What the scan looks for. */
+export const FIND_KINDS = [
+  "email",
+  "token",
+  "url-id",
+  "ip",
+  "phone-number",
+  "private",
+  "notification",
+  "call",
+  "env",
+  "record",
+] as const
+export type FindKind = (typeof FIND_KINDS)[number]
+
+/** The kinds a deny pattern finds in any text, seen or heard. */
+const PATTERN_KINDS = [
+  "email",
+  "token",
+  "url-id",
+  "ip",
+  "phone-number",
+  "env",
+] as const satisfies ReadonlyArray<FindKind>
+type PatternKind = (typeof PATTERN_KINDS)[number]
+
+/**
+ * The deny patterns, each global so every match in a line is found. Broad
+ * on purpose: a false find costs a blur, a missed one a leak.
+ */
+const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
+  email: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu,
+  // Known key shapes, a JWT, and any long run of key-like characters with
+  // both letters and digits.
+  token:
+    /\b(?:gh[pousr]_\w{16,}|github_pat_\w{20,}|sk-[\w-]{16,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})\b/gu,
+  // A web address whose path or query carries an id: a segment with a run
+  // of six or more digits or hex, or any query string.
+  "url-id":
+    /\b(?:https?:\/\/|www\.)?[\w-]+(?:\.[\w-]+)+(?:\/[\w.~%-]*)*(?:\/(?=[\w-]*\d)[\w-]{6,}|\?[^\s]+)[^\s]*/gu,
+  ip: /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b|\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b/giu,
+  "phone-number":
+    /(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/gu,
+  env: /\b[A-Z][A-Z0-9_]{2,}=\S+|\b(?:export|set)\s+[A-Z][A-Z0-9_]{2,}\b|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+/giu,
+}
+
+/**
+ * Words only a phone's notification banner or shade shows (Android's), and
+ * those only a call screen shows. A line holding one is a find.
+ */
+const SCREEN_WORDS: Readonly<
+  Record<"notification" | "call", ReadonlyArray<RegExp>>
+> = {
+  notification: [
+    /[•*·]\s*now\b/iu,
+    /\bmark as read\b/iu,
+    /\bclear all\b/iu,
+    /\bnotifications?\b/iu,
+    /\bnew messages?\b/iu,
+    /\b\d+\s*new\b/iu,
+    /\bsilent\b.*\bnotifications?\b/iu,
+  ],
+  call: [
+    /\bincoming call\b/iu,
+    /\bdecline\b/iu,
+    /\banswer\b.*\bdecline\b|\bdecline\b.*\banswer\b/iu,
+    /\bongoing call\b/iu,
+    /\bcalling\b/iu,
+    /\bhang up\b/iu,
+    /\bmissed call\b/iu,
+    /\bvoice ?mail\b/iu,
+  ],
+}
+
+/** The regions a recording's frame is read by: the owner's layout, named once per recording. */
+export type Regions = {
+  /** The mirrored phone, blurred whole on a notification or a call. */
+  readonly phone?: Box
+  /** Where the owner's app screens show records; unknown text there is blurred. */
+  readonly records?: ReadonlyArray<Box>
+}
+
+/** What the owner lists in their own private file, on their computer only. */
+export type PrivateTerms = {
+  /** Home's hostnames, the Wi-Fi's name, other people's names: matched in any case. */
+  readonly terms: ReadonlyArray<string>
+  /** Words an app screen's chrome shows (tabs, buttons), never a record. */
+  readonly chrome: ReadonlyArray<string>
+}
+
+/** A thing found: its kind, and where (a box on a frame, or a span of words heard). */
+export type FrameFind = { readonly kind: FindKind; readonly box: Box }
+export type HeardFind = {
+  readonly kind: FindKind
+  readonly startMs: number
+  readonly endMs: number
+}
+
+const right = (b: Box): number => b.x + b.width
+const bottom = (b: Box): number => b.y + b.height
+
+/** The smallest box holding every box. */
+function union(boxes: ReadonlyArray<Box>): Box | null {
+  const [first, ...rest] = boxes
+  if (first === undefined) return null
+  let x0 = first.x
+  let y0 = first.y
+  let x1 = right(first)
+  let y1 = bottom(first)
+  for (const b of rest) {
+    x0 = Math.min(x0, b.x)
+    y0 = Math.min(y0, b.y)
+    x1 = Math.max(x1, right(b))
+    y1 = Math.max(y1, bottom(b))
+  }
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+}
+
+/** Whether `b`'s center lies inside `region`. */
+const inside = (b: Box, region: Box): boolean => {
+  const cx = b.x + b.width / 2
+  const cy = b.y + b.height / 2
+  return (
+    cx >= region.x &&
+    cx <= right(region) &&
+    cy >= region.y &&
+    cy <= bottom(region)
+  )
+}
+
+/** A line's text, and where each word's characters start in it. */
+function textOf(line: OcrLine): {
+  readonly text: string
+  readonly starts: ReadonlyArray<number>
+} {
+  const starts: Array<number> = []
+  let text = ""
+  for (const w of line.words) {
+    if (text.length > 0) text += " "
+    starts.push(text.length)
+    text += w.text
+  }
+  return { text, starts }
+}
+
+/** The words a match from `from` to `to` (characters) touches. */
+function wordsAt(
+  line: OcrLine,
+  starts: ReadonlyArray<number>,
+  from: number,
+  to: number
+): ReadonlyArray<OcrWord> {
+  return line.words.filter((w, i) => {
+    const s = starts[i] ?? 0
+    return s < to && s + w.text.length > from
+  })
+}
+
+/** Each match of each deny pattern in `text`, by kind and character span. */
+function denied(text: string): ReadonlyArray<{
+  readonly kind: PatternKind
+  readonly from: number
+  readonly to: number
+}> {
+  return PATTERN_KINDS.flatMap((kind) =>
+    [...text.matchAll(DENY_PATTERNS[kind])].map((m) => ({
+      kind,
+      from: m.index,
+      to: m.index + m[0].length,
+    }))
+  )
+}
+
+/** Each private term in `text`, by character span, in any case. */
+function privateIn(
+  text: string,
+  terms: ReadonlyArray<string>
+): ReadonlyArray<{ readonly from: number; readonly to: number }> {
+  const lower = text.toLowerCase()
+  return terms
+    .filter((t) => t.trim().length > 0)
+    .flatMap((t) => {
+      const needle = t.toLowerCase()
+      const at: Array<{ from: number; to: number }> = []
+      for (
+        let i = lower.indexOf(needle);
+        i >= 0;
+        i = lower.indexOf(needle, i + 1)
+      )
+        at.push({ from: i, to: i + needle.length })
+      return at
+    })
+}
+
+const normalized = (w: string): string =>
+  w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
+
+/**
+ * What a sampled frame shows that the checklist covers: every line OCR read,
+ * checked against the deny patterns, the owner's private terms, the phone's
+ * screens and the records regions. A notification or call find covers the
+ * whole phone when one is named.
+ */
+export function findsInFrame(
+  lines: ReadonlyArray<OcrLine>,
+  regions: Regions,
+  own: PrivateTerms
+): ReadonlyArray<FrameFind> {
+  const chrome = new Set(own.chrome.map(normalized))
+  return lines.flatMap((line) => {
+    const { text, starts } = textOf(line)
+    const at = (from: number, to: number): Box | null =>
+      union(wordsAt(line, starts, from, to).map((w) => w.box))
+    const whole = union(line.words.map((w) => w.box))
+    if (whole === null) return []
+    const finds: Array<FrameFind> = []
+    for (const d of denied(text)) {
+      const box = at(d.from, d.to)
+      if (box !== null) finds.push({ kind: d.kind, box })
+    }
+    for (const p of privateIn(text, own.terms)) {
+      const box = at(p.from, p.to)
+      if (box !== null) finds.push({ kind: "private", box })
+    }
+    for (const kind of ["notification", "call"] as const)
+      if (SCREEN_WORDS[kind].some((re) => re.test(text)))
+        finds.push({
+          kind,
+          box:
+            regions.phone !== undefined && inside(whole, regions.phone)
+              ? regions.phone
+              : whole,
+        })
+    const inRecords = (regions.records ?? []).some((r) => inside(whole, r))
+    const allChrome = line.words.every(
+      (w) => normalized(w.text) === "" || chrome.has(normalized(w.text))
+    )
+    if (inRecords && !allChrome) finds.push({ kind: "record", box: whole })
+    return finds
+  })
+}
+
+/**
+ * What the transcript heard that the checklist covers: a deny pattern or a
+ * private term over a run of words, by the span of the words it touches.
+ */
+export function findsInWords(
+  words: ReadonlyArray<{
+    readonly text: string
+    readonly startMs: number
+    readonly endMs: number
+  }>,
+  own: PrivateTerms
+): ReadonlyArray<HeardFind> {
+  const line: OcrLine = {
+    words: words.map((w) => ({
+      text: w.text,
+      box: {
+        x: w.startMs,
+        y: 0,
+        width: Math.max(1, w.endMs - w.startMs),
+        height: 1,
+      },
+      conf: 100,
+    })),
+  }
+  const { text, starts } = textOf(line)
+  const spanOf = (
+    from: number,
+    to: number
+  ): { startMs: number; endMs: number } | null => {
+    const box = union(wordsAt(line, starts, from, to).map((w) => w.box))
+    return box === null ? null : { startMs: box.x, endMs: box.x + box.width }
+  }
+  return [
+    ...denied(text).flatMap((d) => {
+      const s = spanOf(d.from, d.to)
+      return s === null ? [] : [{ kind: d.kind, ...s }]
+    }),
+    ...privateIn(text, own.terms).flatMap((p) => {
+      const s = spanOf(p.from, p.to)
+      return s === null ? [] : [{ kind: "private" as const, ...s }]
+    }),
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "C2421",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/stream-scan.ts",
+    "some-ui:packages/video-render/src/stream-redaction.ts",
+    "some-ui:packages/video-render/src/stream-read.ts",
+    "some-ui:packages/video-render/src/stream-cli.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "Rung 2, fold in. The livestream is a new source kind of the conversation-essay pipeline, not a new pipeline. Reach inward: footage enters essays today through the backgrounds index (phone-clip, promo and still assets, each with free-text `screened`), and the owner's speech through takes heard into `<take>.heard.json`. Neither reads raw footage or checks redaction. So a stream cut becomes one more such source: its audio a take, heard in the same `{words}` shape, and its picture a clip, redacted and carrying its evidence. Reach outward: every tool runs on the owner's computer, wired by our own runner (`stream index`, `stream cut`). Those tools are ffmpeg (split, sample, blur, mute, cut), a local Whisper via whisper-ctranslate2 (faster-whisper; word timestamps, one run per OBS audio track, so speakers come from the tracks), PySceneDetect (scene cuts), and Tesseract (OCR, run twice per frame, default and Sauvola thresholding, since the default lost a gray banner). Built: only what is ours, the owner's redaction checklist as deny patterns and screen words, the records rule (unknown text in an app's records region is the owner's), the fail-closed verdict and evidence, and the recheck of the written cut.",
+  "options": [
+    "fold in: ffmpeg, local Whisper, PySceneDetect and Tesseract on the owner's computer, our runner and checklist (taken)",
+    "home's transcriber for the audio (ruled out: the owner chose to keep raw footage on their computer, #3969 decision 1)",
+    "OBS's own filters, blurring at the source (kept for future streams; this recording already exists)",
+    "a hosted redaction or transcription service (ruled out: a third party may not hold the owner's personal data)",
+    "a new livestream pipeline beside the essays' (ruled out: C820, the essays' sources already hold footage and takes)"
+  ],
+  "gray": "Which tools, where they run and how the stream joins the essays are the session's call on a story the owner set; the owner would notice them in what they install and in how a stream essay is made.",
+  "undo": "A call that moves this one: drop the stream-* modules and the `stream` script; essays go back to takes and screened backgrounds alone.",
+  "refs": ["#3969", "#3521", "#3827"]
+}
