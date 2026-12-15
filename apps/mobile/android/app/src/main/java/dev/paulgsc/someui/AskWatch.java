@@ -16,6 +16,8 @@ package dev.paulgsc.someui;
 final class AskWatch<C> {
 
     private C asking;
+    /** The thread launching Android's question for `asking`, while it launches. */
+    private Thread launching;
     /** How many times the app went behind something since `asking` began. */
     private int pauses;
 
@@ -61,6 +63,26 @@ final class AskWatch<C> {
         C call = asking;
         asking = null;
         return call;
+    }
+
+    /** The calling thread is launching Android's question for the ask begun last. */
+    synchronized void launching() {
+        launching = Thread.currentThread();
+    }
+
+    /** The launch has returned, however it ended. */
+    synchronized void launched() {
+        launching = null;
+    }
+
+    /**
+     * Whether an answer arriving on the calling thread now is Android
+     * refusing the question: it came inside the launch, which Android does
+     * only when an earlier question is still out, with nothing answered. Such
+     * an ask is settled as refused (C2402), never as the person's answer.
+     */
+    synchronized boolean isRefusal() {
+        return launching == Thread.currentThread();
     }
 
     /** Gives up on `call`: true, and it no longer waits, when it was the one waiting. */

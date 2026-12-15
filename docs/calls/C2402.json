@@ -3,9 +3,11 @@
   "made": "2026-12-15",
   "by": "claude",
   "paths": [
-    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/PermissionsPlugin.java"
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/PermissionsPlugin.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/AskWatch.java",
+    "some-ui:apps/www/src/lib/phone-permissions/native.ts"
   ],
-  "chose": "When Android refuses a permission question at once because an earlier one is still out (it answers inside the launch, with nothing answered), the ask is rejected at once as STILL_ASKING, told in the failure log, and the screen says it couldn't turn the permission on from here; the person tries again once the earlier question is gone.",
+  "chose": "When Android refuses a permission question at once because an earlier one is still out (it answers inside the launch, with nothing answered), the ask is rejected at once as STILL_ASKING and told in the failure log. Settings › Permissions says it couldn't turn the row on from here; car Bluetooth says Android didn't answer about Nearby devices and to choose again. The person tries again once the earlier question is gone.",
   "options": [
     "Read the refusal as the person's answer (denied or blocked), as before #3970; rejected: the page then offers Android's settings for a question Android never showed",
     "Keep waiting for the earlier question's answer; rejected after review: that answer may be about another permission, and with the app already covered no pause comes, so the 5 s timer ends it as NO_QUESTION while the question is on screen",
@@ -13,5 +15,8 @@
   ],
   "gray": "Android tells the app only that it refused; whether to wait on a question the app did not ask for this tap, or to say so at once, is a choice the owner meets on the screen, and no check settles it.",
   "undo": "In PermissionsPlugin.answered, drop the in-launch branch, and the refusal reads as denied or blocked again.",
-  "refs": ["#3959", "#3970"]
+  "refs": [
+    "#3959",
+    "#3970"
+  ]
 }

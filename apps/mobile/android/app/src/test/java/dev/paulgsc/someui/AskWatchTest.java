@@ -17,12 +17,8 @@ import org.junit.Test;
 public class AskWatchTest {
 
     private static final String ASK = "ask";
-    /**
-     * Pause, Resume, Answer, the Question timer, the Timer due after a
-     * resume, and a refusal inside the launcH (an earlier question still
-     * out), which the plugin settles at once as it does an answer.
-     */
-    private static final char[] EVENTS = { 'P', 'R', 'A', 'Q', 'T', 'H' };
+    /** Pause, Resume, Answer, the Question timer, the Timer due after a resume. */
+    private static final char[] EVENTS = { 'P', 'R', 'A', 'Q', 'T' };
 
     /** Runs `events` after an ask begins, then every timer still due: how many times it settled, and whether the app ends covered. */
     private static int[] run(String events) {
@@ -46,7 +42,6 @@ public class AskWatchTest {
                     break;
                 }
                 case 'A':
-                case 'H':
                     if (watch.answered() != null) settled++;
                     break;
                 case 'Q':
@@ -84,6 +79,24 @@ public class AskWatchTest {
     @Test
     public void everyOrderSettlesOnceUnlessCovered() {
         every("", 6);
+    }
+
+    /** An answer inside the launch, on the launching thread, is a refusal (C2402); one from any other thread, or after the launch, is not. */
+    @Test
+    public void onlyAnAnswerInsideTheLaunchIsARefusal() throws InterruptedException {
+        AskWatch<String> watch = new AskWatch<>();
+        watch.begin(ASK);
+        assertFalse(watch.isRefusal());
+        watch.launching();
+        assertTrue(watch.isRefusal());
+        boolean[] elsewhere = new boolean[1];
+        Thread main = new Thread(() -> elsewhere[0] = watch.isRefusal());
+        main.start();
+        main.join();
+        assertFalse("an answer on another thread is the person's", elsewhere[0]);
+        watch.launched();
+        assertFalse(watch.isRefusal());
+        assertEquals(ASK, watch.answered());
     }
 
     @Test

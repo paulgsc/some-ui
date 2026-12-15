@@ -92,8 +92,6 @@ public class PermissionsPlugin extends Plugin {
 
     /** The ask waiting on Android, if any: one at a time, as Android asks. */
     private final AskWatch<PluginCall> watch = new AskWatch<>();
-    /** The thread launching Android's question, while it launches. */
-    private volatile Thread launching;
 
     /** Each alias's manifest permission: what www's PhoneAsk may name. */
     private static final Map<String, String> MANIFEST_NAMES = new HashMap<>();
@@ -160,14 +158,14 @@ public class PermissionsPlugin extends Plugin {
         PluginCall before = watch.begin(call);
         if (before != null) before.reject("A newer ask took its place", "SUPERSEDED");
         Log.i(NativeLogPlugin.TAG, "permission ask: " + alias);
-        launching = Thread.currentThread();
+        watch.launching();
         try {
             requestPermissionForAlias(alias, call, "answered");
         } catch (RuntimeException e) {
             if (watch.drop(call)) fail(call, "ASK_FAILED", "Asking Android failed", e);
             return;
         } finally {
-            launching = null;
+            watch.launched();
         }
         main.postDelayed(() -> {
             if (watch.unshown(call)) fail(call, "NO_QUESTION", "Android put no question up", null);
@@ -202,7 +200,7 @@ public class PermissionsPlugin extends Plugin {
         // time"), with nothing answered. That earlier question may be about
         // another permission, and its answer is not this ask's: say at once
         // that Android is still asking (C2402).
-        if (launching == Thread.currentThread()) {
+        if (watch.isRefusal()) {
             PluginCall refused = watch.answered();
             if (refused != null) fail(refused, "STILL_ASKING", "Android is still asking an earlier question", null);
             return;
