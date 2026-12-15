@@ -37,12 +37,22 @@ export function gaps(
 ): ReadonlyArray<Span> {
   // Today's reading: a stale report's tail is a gap here as on the timeline.
   const evidence = reviewEvidence(world).at
+  // Sayings and sessions start on any minute: a gap ends where one starts,
+  // not at the end of the step it starts in (a report at 10:47).
+  const starts = [
+    ...world.happened.checkIns.map((c) => c.from),
+    ...world.happened.recorded.map((r) => r.from),
+  ]
   const out: Array<{ from: Minute; until: Minute }> = []
   for (let m = day * DAY; m < (day + 1) * DAY && m < world.now; m += STEP) {
     const o = evidence(m)
     if (o?.src !== "none" || skippedAt(world, m)) continue
     const last = out.at(-1)
-    const until = Math.min(m + STEP, world.now)
+    const until = Math.min(
+      m + STEP,
+      world.now,
+      ...starts.filter((at) => at > m && at < m + STEP)
+    )
     if (last?.until === m) last.until = until
     else out.push({ from: m, until })
   }

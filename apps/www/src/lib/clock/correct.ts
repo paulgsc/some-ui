@@ -196,8 +196,8 @@ export type Change =
   | { readonly k: "takes-in"; readonly guess: Beside }
 
 /**
- * The minutes of `span` to read what it says over: the plan's grid, its last
- * minute, and the start of each saying or session inside it, so one that
+ * The minutes of `span` to read what it says over: every step from its
+ * start, its last minute, and the start of each saying or session inside it, so one that
  * starts off the grid (a report at 10:47) is never stepped over. In order.
  */
 function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {

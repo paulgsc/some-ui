@@ -175,7 +175,7 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
     expect(leavesGap(changesFor(at(MON, 16, 30), at(MON, 18)))).toBe(true)
   })
 
-  it("cuts a report a recorded session ended late, and leaves one run to its cap to the deck", () => {
+  it("cuts a report a recorded session ended late, and not one that ran to its cap", () => {
     const current = said({ kind: "drive", mode: "car", from: drive })
     const none = { shiftOn: (): null => null }
     const ended = world(
@@ -198,7 +198,7 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
     expect(reviewEvidence(capped).cutoff(current)).toBeNull()
   })
 
-  it("Today's not-said stretches, Fill in and the deck read the cut tail as a gap", () => {
+  it("gaps, which Fill in and the deck read, include the cut tail", () => {
     const w = world(
       later + 15,
       {
@@ -212,7 +212,7 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
     expect(gaps(MON, w)).toContainEqual({ from: drive + 30, until: later })
   })
 
-  it("holds a gap review over a report that starts off the plan's grid", () => {
+  it("holds a gap review over a report that starts off the grid, and ends the gap there", () => {
     const w = world(
       at(MON, 11),
       {
@@ -246,6 +246,10 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
       })
     )
     expect(leavesGap(changes)).toBe(true)
+    expect(gaps(MON, w)).toContainEqual({
+      from: drive + 30,
+      until: at(MON, 10, 47),
+    })
   })
 
   it("previews each run of a report a recorded session splits", () => {
