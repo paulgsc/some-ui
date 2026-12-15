@@ -2,17 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import { keptSince } from "@/lib/clock/dial-kept"
 import { fold } from "@/lib/clock/fold"
-import type { Mode, TreeBody } from "@/lib/clock/modes"
-import {
-  around,
-  parentOf,
-  placeOf,
-  RING_MAX,
-  SEED,
-  SEED_KINDS,
-  SEED_TREE,
-  treeOf,
-} from "@/lib/clock/modes"
+import type { TreeBody } from "@/lib/clock/mode-basket"
+import { RING_MAX } from "@/lib/clock/mode-basket"
+import { SEED, SEED_KINDS } from "@/lib/clock/mode-seed"
+import type { Mode } from "@/lib/clock/modes"
+import { around, parentOf, placeOf, SEED_TREE, treeOf } from "@/lib/clock/modes"
 import type { ClockRecord, ModeBody } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 

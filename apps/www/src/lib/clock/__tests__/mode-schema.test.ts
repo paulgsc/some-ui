@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
+import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
+import { HUES } from "@/lib/clock/mode-basket"
 import type { Refusal } from "@/lib/clock/mode-schema"
 import { refusalsOf, treeBodyOf, versionRecord } from "@/lib/clock/mode-schema"
+import { SEED } from "@/lib/clock/mode-seed"
 import { MODE_WORDS } from "@/lib/clock/mode-words"
-import type { Hue, TreeBody, TreeNode } from "@/lib/clock/modes"
-import { HUES, SEED, SEED_TREE, treeOf } from "@/lib/clock/modes"
+import { SEED_TREE, treeOf } from "@/lib/clock/modes"
 import type { ClockRecord, ModesBody } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
 import { policyOf } from "@/lib/clock/tune"
@@ -170,6 +172,14 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
       "a task's kind changed",
       at(SEED, "home/clean", (n) => ({ ...n, kind: "rest" })),
       "kind",
+    ],
+    [
+      "every step of a routine hidden, the routine still on the dial",
+      at(SEED, "home/sleep/prepare", (n) => ({
+        ...n,
+        cycle: (n.cycle ?? []).map((c) => ({ ...c, hidden: true as const })),
+      })),
+      "empty",
     ],
     [
       "an old path read anew",
@@ -385,6 +395,7 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
     { k: "full", under: null },
     { k: "full", under: "Home" },
     { k: "practice", name: "A class" },
+    { k: "empty", name: "Getting ready for bed" },
     { k: "kept", name: "Cleaning" },
     { k: "kind", name: "Cleaning", was: "other" },
     { k: "was" },

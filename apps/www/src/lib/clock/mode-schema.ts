@@ -5,12 +5,15 @@ import type { Stamp } from "@/lib/clock/day"
  * has held since it was code (`modes.test.ts`, MD1) or one that keeps the
  * record (CLAUDE.md, "Never lose the record"):
  *
- * - every glyph, hue, kind and practice comes from the basket (`newer`: a
+ * - every glyph, hue and kind comes from the basket (`newer`: a
  *   version saved by a phone whose basket has more);
  * - every name says something (`no-name`);
  * - on a ring, neighbours differ in hue, wrapping (`same-hue`), and a ring
  *   holds at most `RING_MAX` (`full`), hidden ones not counted;
- * - a task is a practice exactly where a practice is kept (`practice`);
+ * - a task is practice exactly where a practice's task is (`practice`,
+ *   `taskOfPractice`);
+ * - every mode on the dial has a task on the dial under it (`empty`), so
+ *   the dial never opens an empty ring;
  * - every earlier path is still there, hidden rather than gone, never moved
  *   (`kept`), with its kind (`kind`), and every old path still reads as the
  *   task it did (`was`), so the newest version alone reads every record;
@@ -20,19 +23,13 @@ import type { Stamp } from "@/lib/clock/day"
  * records read their kind from the version they were folded by, so a later
  * story may let it change (C2398). Pure.
  */
-import type { Hue, Mode, TreeBody, TreeNode } from "@/lib/clock/modes"
-import {
-  ANCHORS,
-  GLYPHS,
-  HUES,
-  parentOf,
-  practiceOf,
-  RING_MAX,
-  treeOf,
-} from "@/lib/clock/modes"
+import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
+import { GLYPHS, HUES, RING_MAX } from "@/lib/clock/mode-basket"
+import type { Mode } from "@/lib/clock/modes"
+import { ANCHORS, parentOf, practiceOf, treeOf } from "@/lib/clock/modes"
 import type { ClockRecord, ModesBody } from "@/lib/clock/record"
-import type { Kind, PracticeId } from "@/lib/clock/types"
-import { dayOf, KINDS, PRACTICES } from "@/lib/clock/types"
+import type { Kind } from "@/lib/clock/types"
+import { dayOf, KINDS } from "@/lib/clock/types"
 
 /** Why a version can't follow the one before it, by the names the owner gave. */
 export type Refusal =
@@ -46,6 +43,8 @@ export type Refusal =
   /** `under`: the ring's mode by name, or null for the places. */
   | { readonly k: "full"; readonly under: string | null }
   | { readonly k: "practice"; readonly name: string }
+  /** A mode on the dial with no task on the dial under it. */
+  | { readonly k: "empty"; readonly name: string }
   | { readonly k: "kept"; readonly name: string }
   | { readonly k: "kind"; readonly name: string; readonly was: Kind }
   | { readonly k: "was" }
@@ -59,16 +58,15 @@ const oneOf =
 const isGlyph = oneOf(GLYPHS)
 const isHue = oneOf(HUES)
 const isKind = oneOf(KINDS)
-const isPractice = oneOf<PracticeId>(PRACTICES)
 
 type KeptNode = ModesBody["places"][number]
 
 /** `node` with its words read as the basket's, or null when one isn't. */
 function nodeOf(node: KeptNode): TreeNode | null {
-  const { glyph, hue, kind, practice, cycle } = node
+  // A kept `practice` is not read: which task is one is the basket's.
+  const { glyph, hue, kind, cycle } = node
   if (!isGlyph(glyph) || !isHue(hue)) return null
   if (kind !== undefined && !isKind(kind)) return null
-  if (practice !== undefined && !isPractice(practice)) return null
   const ring = cycle?.map(nodeOf)
   if (ring?.some((n) => n === null) === true) return null
   return {
@@ -77,7 +75,6 @@ function nodeOf(node: KeptNode): TreeNode | null {
     glyph,
     hue,
     ...(kind === undefined ? {} : { kind }),
-    ...(practice === undefined ? {} : { practice }),
     ...(node.routine === undefined ? {} : { routine: true }),
     ...(node.hidden === undefined ? {} : { hidden: true }),
     ...(ring === undefined ? {} : { cycle: ring.filter((n) => n !== null) }),
@@ -122,6 +119,18 @@ function ringsOf(body: TreeBody): ReadonlyArray<{
   return out
 }
 
+/** Whether `path`, and every mode above it, is on the dial in `nodes`. */
+const onDial = (nodes: ReadonlyMap<string, TreeNode>, path: Mode): boolean => {
+  for (let m: Mode | null = path; m !== null; m = parentOf(m))
+    if (nodes.get(m)?.hidden === true) return false
+  return true
+}
+
+/** Whether `n` is a task, or has one on the dial under it. */
+const reachesTask = (n: TreeNode): boolean =>
+  n.cycle === undefined ||
+  n.cycle.some((c) => c.hidden !== true && reachesTask(c))
+
 /** The rules `next` breaks within itself: names, hues, rings and practices. */
 function within(next: TreeBody): ReadonlyArray<Refusal> {
   const out: Array<Refusal> = []
@@ -143,18 +152,12 @@ function within(next: TreeBody): ReadonlyArray<Refusal> {
   const tree = treeOf(next)
   for (const [path, n] of nodes) {
     const practice = tree.isTask(path) ? practiceOf(path) : null
-    const is = n.kind === "practice" || n.practice !== undefined
-    if (is !== (practice !== null) || (is && n.practice !== practice))
+    if ((n.kind === "practice") !== (practice !== null))
       out.push({ k: "practice", name: n.name })
+    if (tree.isMode(path) && onDial(nodes, path) && !reachesTask(n))
+      out.push({ k: "empty", name: n.name })
   }
   return out
-}
-
-/** Whether `path`, and every mode above it, is on the dial in `nodes`. */
-const onDial = (nodes: ReadonlyMap<string, TreeNode>, path: Mode): boolean => {
-  for (let m: Mode | null = path; m !== null; m = parentOf(m))
-    if (nodes.get(m)?.hidden === true) return false
-  return true
 }
 
 /**

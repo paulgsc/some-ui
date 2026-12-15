@@ -39,7 +39,8 @@ import {
   Wrench,
 } from "lucide-react"
 
-import type { Glyph, Hue, Mode, ModeTree } from "@/lib/clock/modes"
+import type { Glyph, Hue } from "@/lib/clock/mode-basket"
+import type { Mode, ModeTree } from "@/lib/clock/modes"
 import { parentOf, placeOf } from "@/lib/clock/modes"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 

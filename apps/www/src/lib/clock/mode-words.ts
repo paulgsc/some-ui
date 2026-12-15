@@ -6,9 +6,9 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import type { Hue } from "@/lib/clock/mode-basket"
+import { RING_MAX } from "@/lib/clock/mode-basket"
 import type { Refusal } from "@/lib/clock/mode-schema"
-import type { Hue } from "@/lib/clock/modes"
-import { RING_MAX } from "@/lib/clock/modes"
 import { PRACTICES } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -51,6 +51,9 @@ export const MODE_WORDS = {
       }
       case "practice": {
         return `${r.name} can't be practice: only ${listed} are, each where it is.`
+      }
+      case "empty": {
+        return `${r.name} would have nothing on the dial under it. Show one of its tasks, or hide it too.`
       }
       case "kept": {
         return `${r.name} can't be taken away: what you kept names it. You can hide it instead.`
