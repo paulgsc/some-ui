@@ -277,7 +277,7 @@ export const REFUSED = {
   /** A refusal an earlier build kept, without the note it was. */
   unknownKind: "A voice note",
   because: {
-    gone: "its copy for home wasn't on this phone.",
+    gone: "its recording wasn't on this phone to send.",
     "too-long": "it's longer than home keeps.",
     "other-recording": "home keeps another recording under its name.",
     fields: "home couldn't read what it's about.",

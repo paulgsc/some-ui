@@ -80,10 +80,13 @@ export type VoiceHome = {
    * The notes the last copy pass had no room to copy, each with a read of
    * its audio from the store it was recorded in: the exchange sends them
    * straight from there (VO3), so a phone too full for a second copy still
-   * sends home what would free its room. Replaces what the pass before it
-   * said; a note copied, held or refused since is passed over.
+   * sends home what would free its room. Added to what earlier passes
+   * said, for as long as each has no room; one copied, held or refused
+   * since is passed over.
    */
   goStraight: (notes: ReadonlyArray<StraightNote>) => void
+  /** A note with no room for a copy whose store has no recording of it now (VO3). */
+  unsendable: (id: string) => void
   /**
    * Tries a refused note again, at the owner's ask (GWB23): its store offers
    * it again on the next pass, and it waits once copied.
@@ -243,7 +246,16 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       }
     },
     goStraight(notes): void {
-      straight = new Map(notes.map((each) => [each.note.id, each]))
+      // Merged, never replaced: a later pass that didn't reach a note (an
+      // unpairing, a store not read) leaves the run sending it its audio.
+      const next = new Map(
+        [...straight].filter(([id]) => state.roomless.includes(id))
+      )
+      for (const each of notes) next.set(each.note.id, each)
+      straight = next
+    },
+    unsendable(id): void {
+      apply({ kind: "unsendable", id })
     },
     retry(id): void {
       apply({ kind: "retried", id })

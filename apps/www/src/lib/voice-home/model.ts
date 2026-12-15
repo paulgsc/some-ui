@@ -56,14 +56,21 @@
  *   store lets it go, LG1), `refused` (its row says home didn't take it,
  *   and why, with Try again), or a copy once there is room; never failing
  *   the run for room, since room is what sending it frees.
- * - _Family:_ the room for a copy (none, some, enough) × each store the
- *   lane lists (every `VoiceOf`) × home's answer to the note sent straight
- *   (held, refused, failing, unreachable) × the pairing changing under the
- *   run × its store's audio gone before the send.
- * - _Proof:_ `lib/home-link/__tests__/voice-send.test.ts` "VO3" (a full
- *   phone's run holds every note; home failing leaves it going; home
- *   refusing it says so on its row) and `__tests__/model.test.ts` "VO3"
- *   (home's word settles a note sent straight; where each reads).
+ * - _Family:_ the room for a copy (none, or some) × each store the lane
+ *   lists (every `VoiceOf`: the pass and the exchange never read the kind)
+ *   × home's answer to the note sent straight (held, refused, failing,
+ *   unreachable) × a refusal tried again with no room × a later pass that
+ *   doesn't reach the note × home's word heard under another pairing × its
+ *   store listing it with no recording.
+ * - _Proof:_ `lib/home-link/__tests__/voice-send.test.ts` "VO3", through
+ *   the Jobs store (no room: every note held; some room: copies and straight
+ *   notes both held; a refusal tried again on a full phone held, its
+ *   refusal gone; home unreachable, then a later pass reaching none, still
+ *   sends it; a store with no recording leaves it on the phone; home failing
+ *   leaves it going, and refusing it says so) and `__tests__/model.test.ts`
+ *   "VO3" and "VO2, VO3" (home's word settles a note sent straight, under
+ *   this pairing only; a new refusal replaces the one tried again; where
+ *   each reads).
  * - _Tolerance:_ a note sent straight is read from its store at the send,
  *   so one its store no longer has then is refused as gone, its row saying
  *   so (it had no copy here either: there was no room for one); and until
@@ -305,6 +312,11 @@ export type VoiceHomeEvent =
   | { readonly kind: "copied"; readonly note: VoiceOut }
   | { readonly kind: "roomless"; readonly id: string }
   /**
+   * A note with no room for a copy whose store has no recording of it now:
+   * it no longer goes straight, nor reads as going home (VO3).
+   */
+  | { readonly kind: "unsendable"; readonly id: string }
+  /**
    * Home holds it, as this phone heard at `at` (ISO 8601), under `pairing`
    * (HP1).
    */
@@ -503,6 +515,11 @@ export function stepVoiceHome(
       }
       return { ...state, roomless: [...state.roomless, event.id] }
     }
+    case "unsendable": {
+      return state.roomless.includes(event.id)
+        ? { ...state, roomless: without(state.roomless, event.id) }
+        : state
+    }
     case "paired": {
       return repaired(state, event.pairing)
     }
@@ -519,11 +536,15 @@ export function stepVoiceHome(
       }
       const waiting = state.waiting.filter((note) => note.id !== event.id)
       const roomless = without(state.roomless, event.id)
+      // A refusal tried again and sent straight, with no copy to offer it
+      // again (VO2, VO3): home's new word replaces it.
+      const earlier = state.refused.filter(({ id }) => id !== event.id)
       return event.kind === "held"
         ? {
             ...state,
             waiting,
             roomless,
+            refused: earlier,
             ...merged(
               { held: state.held, heldAt: state.heldAt },
               { held: [event.id], heldAt: { [event.id]: event.at } }
@@ -534,7 +555,7 @@ export function stepVoiceHome(
             waiting,
             roomless,
             refused: [
-              ...state.refused,
+              ...earlier,
               {
                 id: event.id,
                 why: event.why,

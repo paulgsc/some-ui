@@ -156,11 +156,11 @@ export const MY_DATA = {
 
 /**
  * Why home didn't take a recording still on this phone (#3975), in the
- * person's terms (`Refused`'s `why`, as Settings' list says it), and that
- * it stays here.
+ * person's terms (`Refused`'s `why`, as Settings' list says it), under its
+ * row's "Home didn't take it".
  */
-export function refusedWhy({ why }: Refused): string {
-  return `It stays on this phone: ${why}`
+export function refusedBecause({ why }: Refused): string {
+  return `Because ${why}`
 }
 
 /** A kind's line: `214 · since 12 Sep 2026`, and where it is when not home. */

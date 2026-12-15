@@ -102,6 +102,19 @@ describe("the record of voice notes on their way home", () => {
       note: NOTE,
     })
     expect(keptIn(refused)("n1")).toEqual({ place: "refused" })
+    // A word from another pairing's home leaves it to go to this one (HP1).
+    expect(
+      stepVoiceHome(roomless, {
+        kind: "held",
+        id: "n1",
+        at: HEARD,
+        pairing: ANOTHER,
+      })
+    ).toBe(roomless)
+    // Its store has no recording of it now: it no longer reads as going.
+    const unsendable = stepVoiceHome(roomless, { kind: "unsendable", id: "n1" })
+    expect(unsendable.roomless).toEqual([])
+    expect(keptIn(unsendable)("n1")).toEqual({ place: "phone" })
     // A word on a note neither waiting nor without room changes nothing.
     expect(
       stepVoiceHome(PAIRED, {
@@ -111,6 +124,39 @@ describe("the record of voice notes on their way home", () => {
         pairing: PAIRING,
       })
     ).toBe(PAIRED)
+  })
+
+  it("VO2, VO3: a refusal tried again on a phone with no room goes straight, and home's new word replaces it, once", () => {
+    const retried = stepVoiceHome(
+      stepVoiceHome(
+        {
+          ...PAIRED,
+          refused: [{ id: "n1", why: "x", because: "fields", note: NOTE }],
+        },
+        { kind: "retried", id: "n1" }
+      ),
+      { kind: "roomless", id: "n1" }
+    )
+    expect(keptIn(retried)("n1")).toEqual({ place: "going" })
+    const held = stepVoiceHome(retried, {
+      kind: "held",
+      id: "n1",
+      at: HEARD,
+      pairing: PAIRING,
+    })
+    expect(held).toMatchObject({ held: ["n1"], refused: [], roomless: [] })
+    const again = stepVoiceHome(retried, {
+      kind: "refused",
+      id: "n1",
+      why: "y",
+      because: "fields",
+      note: NOTE,
+    })
+    expect(again.refused).toEqual([
+      { id: "n1", why: "y", because: "fields", note: NOTE },
+    ])
+    expect(keptIn(again)("n1")).toEqual({ place: "refused" })
+    expect(settled(again, "n1")).toBe(true)
   })
 
   it("moves a waiting note to held or refused, once, and never copies it again", () => {

@@ -83,7 +83,7 @@ import {
   receiptParts,
   RECEIPTS,
   receiptsLine,
-  refusedWhy,
+  refusedBecause,
   unreadLine,
   wentAtClose,
   WORD_SETS,
@@ -414,7 +414,7 @@ const Item = ({
         )}
         {item.refused === null ? null : (
           <span className="text-muted-foreground block text-xs">
-            {refusedWhy(item.refused)}
+            {refusedBecause(item.refused)}
           </span>
         )}
         {item.plays === "none" &&

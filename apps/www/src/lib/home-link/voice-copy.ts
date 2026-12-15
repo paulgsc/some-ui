@@ -52,7 +52,8 @@ function settleRetries(listed: ReadonlyArray<Candidate>): void {
 /**
  * Copies each note not yet copied, held or refused, while the phone is
  * paired, and says what it could not copy and why: a note whose
- * audio is gone, one with no room, one this phone failed to copy or list. A
+ * audio is gone, one this phone failed to copy or list. One with no room
+ * for a copy goes straight from its store (VO3). A
  * failure goes on to the next note, and a store that can't be listed to the
  * next store.
  */
@@ -78,8 +79,10 @@ async function copyAll(): Promise<CopyPass> {
       if (blob === null) {
         gone.add(note.id)
         // A refused note tried again with no recording to copy stays
-        // refused, its Try again offered again (VO2).
+        // refused, its Try again offered again (VO2); one with no room for
+        // a copy has nothing to send straight (VO3).
         home.unretry(note.id)
+        home.unsendable(note.id)
         continue
       }
       // An unpairing can land while the audio is read.
@@ -95,9 +98,14 @@ async function copyAll(): Promise<CopyPass> {
     }
   }
   home.goStraight(straight)
-  if (unkeptCount > 0) unkept(unkeptCount)
+  // Said once while it stays the same, not at every pass.
+  if (unkeptCount > 0 && unkeptCount !== lastUnkept) unkept(unkeptCount)
+  lastUnkept = unkeptCount
   return { ...pass, gone }
 }
+
+/** How many copies the last pass found storage would not note. */
+let lastUnkept = 0
 
 /**
  * Copies whose record storage would not keep, said to the native log once

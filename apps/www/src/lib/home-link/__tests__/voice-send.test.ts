@@ -186,12 +186,17 @@ vi.mock("@some-ui/intent-kit", async (actual) => ({
   reportFailure: vi.fn(),
 }))
 
+/** Whether every shelf is full, whatever its room (VO3). */
+const shelfRoom = { full: false }
+
 /** A shelf with room for `room` copies. */
 function shelf(room: number): BlobShelf {
   const held = new Map<string, Blob>()
+  shelfRoom.full = false
   return {
     put: (id, blob): Promise<void> => {
-      if (held.size >= room) return Promise.reject(new ShelfFullError())
+      if (shelfRoom.full || held.size >= room)
+        return Promise.reject(new ShelfFullError())
       held.set(id, blob)
       return Promise.resolve()
     },
@@ -284,6 +289,12 @@ function setUp(
   })
 }
 
+/** The phone full again under `home`: no room for any copy (VO3). */
+function setUpFull(home: VoiceHome): void {
+  void home
+  shelfRoom.full = true
+}
+
 const waiting = (): number =>
   renderHook(() => voiceLane.useCounts()).result.current.waiting
 
@@ -336,6 +347,49 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(voiceKept("v3")).toMatchObject({ place: "home" })
     // The note with no audio does not wait.
     expect(waiting()).toBe(0)
+  })
+
+  it("VO3: with room for some copies, copies those and sends the rest straight, and a refusal tried again on a full phone goes straight and is held", async () => {
+    setUp(1, { v1: new Blob(["a"]), v2: new Blob(["b"]), v3: new Blob(["c"]) })
+    const refuseV3: HomeCall = (method, path, body) =>
+      path.includes("/v3?")
+        ? Promise.resolve({
+            status: 422,
+            body: JSON.stringify({ error: { details: { how: "unknown" } } }),
+          })
+        : send(method, path, body)
+    expect(await sendVoice(refuseV3, AT_PAIRING)).toEqual({ kind: "synced" })
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    expect(home.getSnapshot().held).toEqual(["v1", "v2"])
+    expect(voiceKept("v3")).toEqual({ place: "refused" })
+    // The phone fills again: Try again sends it straight from its store.
+    setUpFull(home)
+    home.retry("v3")
+    expect(voiceKept("v3")).toEqual({ place: "going" })
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(home.getSnapshot()).toMatchObject({
+      held: ["v1", "v2", "v3"],
+      refused: [],
+      roomless: [],
+    })
+  })
+
+  it("VO3: a later pass that doesn't reach a note leaves the run its audio, and one whose store lost it stops reading as going", async () => {
+    setUp(0, { v1: new Blob(["a"]), v2: new Blob(["b"]) })
+    const unreachable: HomeCall = () => Promise.reject(new Error("offline"))
+    await sendVoice(unreachable, AT_PAIRING).catch(() => undefined)
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    expect(voiceKept("v1")).toEqual({ place: "going" })
+    // A pass that reached only v2 (an unpairing, a store not read).
+    home.goStraight([])
+    expect(await home.keeping.audio("v1")).not.toBeNull()
+    // v2's store lists it with no recording now: nothing to send straight.
+    fakes.audio.delete("v2")
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(home.getSnapshot().held).toEqual(["v1"])
+    expect(voiceKept("v2")).toEqual(ON_PHONE)
   })
 
   it("VO3: while home can't be reached, a note with no room for a copy reads as going home, and home's refusal of it says so on its row", async () => {
