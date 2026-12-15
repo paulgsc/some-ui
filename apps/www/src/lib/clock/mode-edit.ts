@@ -45,8 +45,12 @@ export type Edit =
   | { readonly k: "rename"; readonly at: At; readonly name: string }
   | { readonly k: "glyph"; readonly at: At; readonly glyph: Glyph }
   | { readonly k: "hue"; readonly at: At; readonly hue: Hue }
-  /** One step along its ring: earlier (-1) or later (1), the ends stopping it. */
-  | { readonly k: "move"; readonly at: At; readonly by: -1 | 1 }
+  /**
+   * To place `to` on its ring (0 first), the others keeping their order; a
+   * place the ring lacks changes nothing. A place, not a step, so an edit
+   * taken again over a newer version moves it where the owner saw it go.
+   */
+  | { readonly k: "move"; readonly at: At; readonly to: number }
   | { readonly k: "hide"; readonly at: At; readonly hidden: boolean }
   /** A task at the end of the ring under `under` (the places when empty). */
   | {
@@ -137,9 +141,11 @@ export function step(body: TreeBody, edit: Edit): TreeBody {
     }
     case "move": {
       return at((r, i) => {
-        const j = i + edit.by
-        if (j < 0 || j >= r.length) return r
-        return r.map((n, k) => (k === i ? r[j] : k === j ? r[i] : n))
+        const moved = r[i]
+        if (!Number.isInteger(edit.to) || edit.to < 0 || edit.to >= r.length)
+          return r
+        const rest = r.filter((_, k) => k !== i)
+        return [...rest.slice(0, edit.to), moved, ...rest.slice(edit.to)]
       })
     }
     case "hide": {

@@ -214,11 +214,7 @@ describe("CME6: nothing is saved over a version that can't be read here", () => 
     })
     fireEvent.click(within(sheet()).getByRole("button", { name: W.done }))
     fireEvent.click(button(W.save))
-    expect(
-      screen.getByText(
-        W.unread(MODE_WORDS.refused({ k: "kept", name: "Cleaning" }))
-      )
-    ).toBeTruthy()
+    expect(screen.getByText(W.unread(false))).toBeTruthy()
     expect(M.clockRecords().map((r) => r.id)).toEqual(["old"])
   })
 })
@@ -240,5 +236,28 @@ describe("CME7: a version that arrives while the draft is open is edited, never 
     const modes = fold(M.clockRecords()).modes
     expect(modes.nameOf("home/eat")).toBe("Meals")
     expect(modes.nameOf("home/clean")).toBe("Tidying")
+  })
+})
+
+describe("CME8: a save is never read as older than the version it was made from", () => {
+  it("keeps Tidying after a version stamped ahead of this phone's clock", async () => {
+    // Kept by a phone whose clock ran ahead: later than this phone's now.
+    expect(
+      M.keepClockRecord({
+        ...version("ahead", renamed("home", "eat", "Meals"), 0),
+        recordedAt: "2099-01-01T00:00:00.000Z",
+      })
+    ).toBe("kept")
+    await mount()
+    fireEvent.click(button(W.open("Home")))
+    fireEvent.click(button(W.change("Cleaning")))
+    fireEvent.change(within(sheet()).getByLabelText(W.name), {
+      target: { value: "Tidying" },
+    })
+    fireEvent.click(within(sheet()).getByRole("button", { name: W.done }))
+    fireEvent.click(button(W.save))
+    const modes = fold(M.clockRecords()).modes
+    expect(modes.nameOf("home/clean")).toBe("Tidying")
+    expect(modes.nameOf("home/eat")).toBe("Meals")
   })
 })

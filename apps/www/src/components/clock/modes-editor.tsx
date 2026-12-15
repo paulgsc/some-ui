@@ -7,8 +7,8 @@
  * this screen until Save keeps them as one version (`keepModes`); a version
  * that breaks a rule is refused, saying why, and the draft stays. Save keeps
  * nothing that changes nothing, and nothing while a version saved before
- * can't be read here (`Known.unread`, never lost). What was kept, or why
- * not, is a Notice over the screen.
+ * is unread (`keepModes`). What was kept, or why not, is a Notice over the
+ * screen.
  *
  * The draft is the owner's edits, in the order made, each taken by `step`
  * (`lib/clock/mode-edit`) over the tree they see now (`policy.modes.body`),
@@ -57,7 +57,7 @@ const newId = (): string => ownedId(crypto.randomUUID().replaceAll("-", ""))
 type Said = { readonly line: string; readonly refused: boolean }
 
 export const ClockModes = (): JSX.Element => {
-  const { known, policy } = useClockKnown()
+  const { policy } = useClockKnown()
   const seen = policy.modes.body
   const [edits, setEdits] = useState<ReadonlyArray<Edit>>([])
   const body = edits.reduce(step, seen)
@@ -76,14 +76,12 @@ export const ClockModes = (): JSX.Element => {
   }
 
   const save = (): void => {
-    const first = known.unread.at(0)?.refusals.at(0)
-    if (first !== undefined) {
-      setSaid({ line: W.unread(MODE_WORDS.refused(first)), refused: true })
-      return
-    }
     if (!changes) return
     const kept = keepModes(seen, body)
-    if (typeof kept === "object") {
+    if (typeof kept === "object" && "unread" in kept) {
+      const newer = kept.unread.refusals.some((r) => r.k === "basket")
+      setSaid({ line: W.unread(newer), refused: true })
+    } else if (typeof kept === "object") {
       // The first rule broken: one line over the screen, the draft left.
       setSaid({
         line: kept.refused.slice(0, 1).map(MODE_WORDS.refused).join(""),
@@ -193,6 +191,7 @@ export const ClockModes = (): JSX.Element => {
           disabled={edits.length === 0}
           onClick={() => {
             setEdits([])
+            setChanging(null)
             setSaid(null)
           }}
         >
@@ -214,6 +213,9 @@ export const ClockModes = (): JSX.Element => {
           {changed !== null && changing !== null && (
             <ChangeMode
               node={changed}
+              place={(ringAt(body, changing.slice(0, -1)) ?? []).indexOf(
+                changed
+              )}
               onEdit={(e) => edit(e(changing))}
               onDone={() => setChanging(null)}
             />
@@ -260,10 +262,13 @@ type EditOf = (at: At) => Edit
 
 const ChangeMode = ({
   node,
+  place,
   onEdit,
   onDone,
 }: {
   node: TreeNode
+  /** Where it sits on its ring, as shown (0 first). */
+  place: number
   onEdit: (edit: EditOf) => void
   onDone: () => void
 }): JSX.Element => (
@@ -297,14 +302,14 @@ const ChangeMode = ({
       <Button
         variant="outline"
         className="h-11"
-        onClick={() => onEdit((at) => ({ k: "move", at, by: -1 }))}
+        onClick={() => onEdit((at) => ({ k: "move", at, to: place - 1 }))}
       >
         {W.earlier}
       </Button>
       <Button
         variant="outline"
         className="h-11"
-        onClick={() => onEdit((at) => ({ k: "move", at, by: 1 }))}
+        onClick={() => onEdit((at) => ({ k: "move", at, to: place + 1 }))}
       >
         {W.later}
       </Button>

@@ -36,6 +36,7 @@ import {
   restoreRecord,
   shiftRecord,
 } from "@/lib/clock/facts"
+import type { Unread } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
 import type { TreeBody } from "@/lib/clock/mode-basket"
@@ -152,13 +153,34 @@ export const keepShift = (day: Day, said: ShiftSaid): Kept =>
 /**
  * Keeps `next` as the owner's tree of modes after `prev`, the tree they see
  * (`policy.modes.body`), or says why it can't be (#3965): one whole version,
- * which the fold holds from then on.
+ * which the fold holds from then on. Nothing while a version kept before is
+ * unread (`unread`, C2400), as every version after it is held to it. Saved
+ * no earlier than the newest version kept, since the fold reads them in the
+ * order saved: a phone clock behind never puts an edit before the one it
+ * was made from.
  */
 export function keepModes(
   prev: TreeBody,
   next: TreeBody
-): Kept | { readonly refused: ReadonlyArray<Refusal> } {
-  const made = versionRecord(prev, next, stampNow())
+):
+  | Kept
+  | { readonly refused: ReadonlyArray<Refusal> }
+  | { readonly unread: Unread } {
+  const records = clockRecords()
+  const unread = fold(records).unread.at(0)
+  if (unread !== undefined) return { unread }
+  const stamp = stampNow()
+  const newest = Math.max(
+    Number.NEGATIVE_INFINITY,
+    ...records
+      .filter((r) => r.kind === "modes")
+      .map((r) => Date.parse(r.recordedAt))
+  )
+  const at =
+    Date.parse(stamp.at) > newest
+      ? stamp.at
+      : new Date(newest + 1).toISOString()
+  const made = versionRecord(prev, next, { ...stamp, at })
   return made.k === "refused"
     ? { refused: made.refusals }
     : keepClockRecord(made.record)

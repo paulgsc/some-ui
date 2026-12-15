@@ -671,7 +671,8 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
             E.change("Home"),
             E.change(""),
             E.row("Home", true),
-            E.unread("Why."),
+            E.unread(true),
+            E.unread(false),
           ]
     )
     expect(

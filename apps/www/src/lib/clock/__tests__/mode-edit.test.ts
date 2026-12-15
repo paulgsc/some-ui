@@ -41,17 +41,17 @@ describe("ME1: each edit changes the node it names, and the rest stays", () => {
     expect(refusalsOf(SEED, body)).toEqual([])
   })
 
-  it("moves along its ring, the ends stopping it", () => {
+  it("moves to a place on its ring, the ends stopping it, and taken twice lands once", () => {
     const work = ids(SEED, "work")
-    const later = step(SEED, { k: "move", at: ["work", work[0] ?? ""], by: 1 })
+    const move = { k: "move", at: ["work", work[0] ?? ""], to: 1 } as const
+    const later = step(SEED, move)
     expect(ids(later, "work")).toEqual([work[1], work[0], ...work.slice(2)])
-    expect(
-      step(SEED, { k: "move", at: ["work", work[0] ?? ""], by: -1 })
-    ).toEqual(SEED)
+    expect(step(later, move)).toEqual(later)
+    expect(step(SEED, { ...move, to: -1 })).toEqual(SEED)
     const places = ids(SEED, "")
-    expect(step(SEED, { k: "move", at: [places.at(-1) ?? ""], by: 1 })).toEqual(
-      SEED
-    )
+    expect(
+      step(SEED, { k: "move", at: [places.at(-1) ?? ""], to: places.length })
+    ).toEqual(SEED)
   })
 
   it("hides, and shows again", () => {
@@ -196,7 +196,7 @@ describe("ME3: no walk of the editor's edits leaves a ring empty, or an id witho
         { k: "rename", at, name: `N${String(i)}` },
         { k: "glyph", at, glyph: pick(GLYPHS) },
         { k: "hue", at, hue: pick(HUES) },
-        { k: "move", at, by: next() < 0.5 ? -1 : 1 },
+        { k: "move", at, to: Math.floor(next() * (ring.length + 1)) - 1 },
         { k: "hide", at, hidden: next() < 0.5 },
         {
           k: "add-task",

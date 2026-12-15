@@ -116,9 +116,11 @@ export const MODE_WORDS = {
     firstTask: "Its first task",
     save: "Save",
     discard: "Undo my changes",
-    /** Why nothing is saved while a version can't be read, then that version's reason. */
-    unread: (why: string): string =>
-      `Your modes saved before can't all be read on this phone, so nothing is saved over them yet. ${why}`,
+    /** Why nothing is saved while a version kept before is unread (C2400). */
+    unread: (newer: boolean): string =>
+      newer
+        ? "Your modes were saved on a phone with a newer Clock. Update Clock on this phone to change them here."
+        : "A version of your modes saved before breaks Clock's rules, so Clock keeps it unread and saves nothing over it.",
     saved: "Saved. Clock reads your modes this way from now on.",
     glyph: (glyph: Glyph): string => GLYPH[glyph],
     hue: (hue: Hue): string => HUE[hue],
