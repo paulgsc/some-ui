@@ -58,6 +58,9 @@ export const MODE_WORDS = {
           ? `There can be at most ${MOST[RING_MAX]} places.`
           : `${r.under} holds at most ${MOST[RING_MAX]}. Hide one to make room.`
       }
+      case "routine": {
+        return `${r.name} is a routine, so each of its steps is a task. Add the steps one by one.`
+      }
       case "practice": {
         return `${r.name} can't count as practice: only ${listed} do.`
       }

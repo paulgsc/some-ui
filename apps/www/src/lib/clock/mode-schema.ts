@@ -6,7 +6,12 @@
  *
  * - every name says something (`no-name`) and fits (`long-name`);
  * - on a ring, neighbours differ in hue, wrapping (`same-hue`), and a ring
- *   holds at most `RING_MAX` (`full`), hidden ones not counted.
+ *   holds at most `RING_MAX` (`full`), hidden ones not counted;
+ * - a routine's steps are tasks (`routine`), as its checklist, its targets
+ *   and its reminders read them;
+ * - each mode the owner adds has an id with their mark (`OWNERS_MARK`), one
+ *   no seed id has (`shape`), so a mode of theirs never shares a path with
+ *   one a later seed adds, on any phone or Clock (C2400).
  *
  * The rest keep the record (CLAUDE.md, "Never lose the record") and keep
  * every reader safe, held when a version is saved and again when it is read
@@ -52,6 +57,8 @@ export type Refusal =
     }
   /** `under`: the ring's mode by name, or null for the places. */
   | { readonly k: "full"; readonly under: string | null }
+  /** A routine holding a mode with modes under it, where its steps are tasks. */
+  | { readonly k: "routine"; readonly name: string }
   /** A shape home would not keep, which no edit in Settings makes. */
   | { readonly k: "shape" }
   | { readonly k: "practice"; readonly name: string }
@@ -78,6 +85,13 @@ const SAFE_ON_READ: ReadonlySet<Refusal["k"]> = new Set([
   "empty",
   "anchor",
 ])
+
+/**
+ * What an id the owner adds holds, and no seed id does (`modes.test.ts`):
+ * the editor makes each as a word from the name, this mark, and a few
+ * letters of its own.
+ */
+export const OWNERS_MARK = "."
 
 /** The longest name a mode keeps, in UTF-16 units: home's word (paulgsc/server#1520). */
 const NAME_MAX = 64
@@ -181,6 +195,9 @@ function nodesOf(body: TreeBody): ReadonlyMap<string, TreeNode> {
   return out
 }
 
+/** The seed's paths: a version may add these without the owner's mark (`withSeed`). */
+const SEED_PATHS: ReadonlySet<string> = new Set(nodesOf(SEED).keys())
+
 /** Every ring of `body`: under whose path (null for the places), and what is on it. */
 function ringsOf(body: TreeBody): ReadonlyArray<{
   readonly under: string | null
@@ -238,6 +255,8 @@ function within(
       out.push({ k: "practice", name: n.name })
     if (tree.isMode(path) && onDial(nodes, path) && !reachesTask(n))
       out.push({ k: "empty", name: n.name })
+    if (n.routine === true && n.cycle?.some((c) => c.cycle !== undefined))
+      out.push({ k: "routine", name: n.name })
   }
   return out
 }
@@ -278,8 +297,16 @@ export function refusalsOf(
   for (const path of ANCHORS)
     if (!after.has(path) || !onDial(after, path))
       out.push({ k: "anchor", name: after.get(path)?.name ?? path })
-  // A shape home refuses: said once, and only when no rule above says why.
-  if (!isModesBody(next) && !out.some((r) => r.k === "long-name"))
+  // A mode added without the owner's mark could share a path with one a
+  // later seed adds; one home refuses: each said once, as a shape, and only
+  // when no rule above says why.
+  const unmarked = [...after.keys()].some(
+    (path) =>
+      !before.has(path) &&
+      !SEED_PATHS.has(path) &&
+      !(path.split("/").at(-1) ?? "").includes(OWNERS_MARK)
+  )
+  if ((unmarked || !isModesBody(next)) && !out.some((r) => r.k === "long-name"))
     out.push({ k: "shape" })
   return out
 }

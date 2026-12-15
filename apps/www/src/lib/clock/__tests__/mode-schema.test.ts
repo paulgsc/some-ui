@@ -76,7 +76,7 @@ describe("MS1: an edit from the basket that keeps the rules is taken (#3965)", (
     [
       "a mode added under a place",
       add(SEED, "out", {
-        id: "gym",
+        id: "gym.t1",
         name: "The gym",
         glyph: "tools",
         hue: "orange",
@@ -86,21 +86,21 @@ describe("MS1: an edit from the basket that keeps the rules is taken (#3965)", (
     [
       "a routine added, with its steps",
       add(SEED, "work", {
-        id: "close",
+        id: "close.t1",
         name: "Closing up",
         glyph: "moon",
         hue: "violet",
         routine: true,
         cycle: [
           {
-            id: "lock",
+            id: "lock.t1",
             name: "Locking up",
             glyph: "tools",
             hue: "red",
             kind: "work",
           },
           {
-            id: "note",
+            id: "note.t1",
             name: "Notes",
             glyph: "book",
             hue: "green",
@@ -134,7 +134,7 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
       Array.from({ length: 10 }, (_, i) => i).reduce(
         (b, i) =>
           add(b, "home", {
-            id: `x${String(i)}`,
+            id: `x.${String(i)}`,
             name: `More ${String(i)}`,
             glyph: "pin",
             hue: i % 2 === 0 ? "red" : "green",
@@ -152,7 +152,7 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
     [
       "practice somewhere else",
       add(SEED, "out", {
-        id: "class",
+        id: "class.t1",
         name: "A class",
         ...blue,
         kind: "practice",
@@ -209,7 +209,7 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
         ...n,
         cycle: [
           {
-            id: "floor",
+            id: "floor.t1",
             name: "Floors",
             glyph: "broom",
             hue: "red",
@@ -242,7 +242,7 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
     ],
     [
       "a new task with no kind",
-      add(SEED, "out", { id: "gym", name: "Gym", glyph: "pin", hue: "red" }),
+      add(SEED, "out", { id: "gym.t1", name: "Gym", glyph: "pin", hue: "red" }),
       "shape",
     ],
     [
@@ -261,7 +261,7 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
       at(SEED, "home/clean", (n) => ({
         ...n,
         cycle: [
-          { id: "f", name: "F", glyph: "pin", hue: "red", kind: "other" },
+          { id: "f.t1", name: "F", glyph: "pin", hue: "red", kind: "other" },
         ],
       })),
       "shape",
@@ -272,9 +272,39 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
       "shape",
     ],
     [
-      "a hidden mode with an empty ring",
+      "a mode added without the owner's mark, which a later seed could take up",
       add(SEED, "out", {
         id: "gym",
+        name: "Gym",
+        glyph: "pin",
+        hue: "red",
+        kind: "other",
+      }),
+      "shape",
+    ],
+    [
+      "a mode with tasks under it among a routine's steps (Codex on #3968)",
+      add(SEED, "home/wake", {
+        id: "exercise.t1",
+        name: "Exercise",
+        glyph: "tools",
+        hue: "green",
+        cycle: [
+          {
+            id: "stretch.t1",
+            name: "Stretch",
+            glyph: "pin",
+            hue: "red",
+            kind: "other",
+          },
+        ],
+      }),
+      "routine",
+    ],
+    [
+      "a hidden mode with an empty ring",
+      add(SEED, "out", {
+        id: "gym.t1",
         name: "Gym",
         glyph: "pin",
         hue: "red",
@@ -319,7 +349,7 @@ describe("MS3: over a family of edits, every version taken keeps every path it h
       return x
     }
     const leaf = (i: number, hue: Hue): TreeNode => ({
-      id: `n${String(i)}`,
+      id: `n.${String(i)}`,
       name: `New ${String(i)}`,
       glyph: "pin",
       hue,
@@ -354,7 +384,7 @@ describe("MS3: over a family of edits, every version taken keeps every path it h
                 cycle: [
                   ...n.cycle,
                   {
-                    id: `m${String(i)}`,
+                    id: `m.${String(i)}`,
                     name: `Mode ${String(i)}`,
                     glyph: "book",
                     hue,
@@ -405,10 +435,16 @@ describe("MS4: the fold holds the newest version the rules take", () => {
   const renamed = add(
     at(hidden, "home/eat", (n) => ({ ...n, name: "Meals" })),
     "out",
-    { id: "gym", name: "The gym", glyph: "tools", hue: "orange", kind: "other" }
+    {
+      id: "gym.t1",
+      name: "The gym",
+      glyph: "tools",
+      hue: "orange",
+      kind: "other",
+    }
   )
   // A mode the owner made, taken away: no seed puts it back.
-  const broken = at(renamed, "out/gym", () => null)
+  const broken = at(renamed, "out/gym.t1", () => null)
 
   it("reads the seed while none is saved, and policy is the base itself", () => {
     const known = fold([])
@@ -424,7 +460,7 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     ])
     expect(known.modes.nameOf("home/eat")).toBe("Meals")
     expect(known.modes.ringOf("home")).not.toContain("home/clean")
-    expect(known.modes.ringOf("out")).toContain("out/gym")
+    expect(known.modes.ringOf("out")).toContain("out/gym.t1")
     expect(policyOf(known).modes).toBe(known.modes)
   })
 
@@ -452,7 +488,7 @@ describe("MS4: the fold holds the newest version the rules take", () => {
       ),
       "out",
       {
-        id: "gym",
+        id: "gym.t1",
         name: "The gym",
         glyph: "tools",
         hue: "orange",
@@ -476,7 +512,7 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     expect(known.modes.nameOf("home/eat")).toBe("Meals")
     expect(known.modes.nameOf("home/projects")).toBe("Side projects")
     expect(known.modes.kindOf("home/projects")).toBe("leisure")
-    expect(known.modes.isTask("out/gym")).toBe(true)
+    expect(known.modes.isTask("out/gym.t1")).toBe(true)
   })
 
   it("reads each saved version against the one saved before it, not against what today's seed adds (Codex on #3968)", () => {
@@ -505,6 +541,25 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     ])
     expect(known.modes.nameOf("home/projects")).toBe("Side projects")
     expect(known.modes.kindOf("home/projects")).toBe("leisure")
+    expect(known.modes.nameOf("home/eat")).toBe("Meals")
+  })
+
+  it("leaves unread a version a reader can't read safely, the one before holding", () => {
+    // Every step of a routine on the dial hidden: its ring would open empty.
+    const emptied = at(SEED, "home/sleep/prepare", (n) => ({
+      ...n,
+      cycle: (n.cycle ?? []).map((c) => ({ ...c, hidden: true as const })),
+    }))
+    const renamed = at(SEED, "home/eat", (n) => ({ ...n, name: "Meals" }))
+    const known = fold([
+      modes("a", renamed, "2026-12-15T09:00:00.000Z"),
+      modes(
+        "b",
+        at(emptied, "home/eat", (n) => ({ ...n, name: "Meals" })),
+        "2026-12-15T10:00:00.000Z"
+      ),
+    ])
+    expect(known.modes.ringOf("home/sleep/prepare")).toHaveLength(4)
     expect(known.modes.nameOf("home/eat")).toBe("Meals")
   })
 
@@ -616,6 +671,7 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
     { k: "full", under: null },
     { k: "full", under: "Home" },
     { k: "practice", name: "A class" },
+    { k: "routine", name: "Getting up" },
     { k: "empty", name: "Getting ready for bed" },
     { k: "kept", name: "Cleaning" },
     { k: "kind", name: "Cleaning", was: "other", ring: false },

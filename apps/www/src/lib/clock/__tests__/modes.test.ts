@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import { keptSince } from "@/lib/clock/dial-kept"
 import { fold } from "@/lib/clock/fold"
-import type { TreeBody } from "@/lib/clock/mode-basket"
+import type { TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { RING_MAX } from "@/lib/clock/mode-basket"
+import { OWNERS_MARK } from "@/lib/clock/mode-schema"
 import { SEED, SEED_KINDS } from "@/lib/clock/mode-seed"
 import type { Mode } from "@/lib/clock/modes"
 import { around, parentOf, placeOf, SEED_TREE, treeOf } from "@/lib/clock/modes"
@@ -59,6 +60,18 @@ describe("MD1: the mode tree", () => {
     expect(isTask("car")).toBe(true)
     expect(isTask("home/study")).toBe(false)
     expect(isTask("home/nap")).toBe(false)
+  })
+
+  it("holds no seed id with the owner's mark, so no mode of theirs shares a path with the seed's (#3965)", () => {
+    const ids: Array<string> = []
+    const walk = (ring: ReadonlyArray<TreeNode>): void => {
+      for (const n of ring) {
+        ids.push(n.id)
+        walk(n.cycle ?? [])
+      }
+    }
+    walk(SEED.places)
+    expect(ids.filter((id) => id.includes(OWNERS_MARK))).toEqual([])
   })
 
   it("names every node, and reads every task as its kind", () => {
