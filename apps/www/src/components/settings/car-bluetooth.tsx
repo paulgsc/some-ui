@@ -5,12 +5,14 @@
  * none chosen, nothing is asked and nothing is sensed. The phone's alone, so
  * only the phone's settings render this (device build). It reads
  * `lib/car-link/choice-runtime`'s snapshot and dispatches; the calls are
- * the runtime's.
+ * the runtime's. While a tap waits on the phone, a notice says what for and,
+ * where it can, holds "Not now" (CBT1, #3959).
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import { Button, Notice } from "@some-ui/shared"
 
+import { waitOf } from "@/lib/car-link/choice"
 import {
   cancelCarPick,
   carChoice,
@@ -27,6 +29,7 @@ export const CarBluetooth = (): JSX.Element => {
   useEffect(readCarChoice, [])
   const chosen = choice.at === "reading" ? null : choice.chosen
   const busy = choice.at !== "shown"
+  const wait = waitOf(choice)
   return (
     <SettingsBlock title={W.title}>
       <p className="text-muted-foreground text-sm">{W.about}</p>
@@ -76,6 +79,19 @@ export const CarBluetooth = (): JSX.Element => {
             </Button>
           )}
         </div>
+      )}
+      {wait === null ? null : (
+        <Notice
+          key={wait.on}
+          role="status"
+          action={
+            wait.cancellable
+              ? { label: W.cancel, onClick: cancelCarPick }
+              : undefined
+          }
+        >
+          {W[wait.on]}
+        </Notice>
       )}
       {choice.at === "shown" && choice.problem !== null ? (
         <Notice key={choice.problem} role="alert" tone="warning" dismissible>

@@ -20,7 +20,7 @@ import {
   reportFailure,
 } from "@some-ui/intent-kit"
 
-import { isMissingPlugin, pluginCode } from "@/lib/intent/foreign"
+import { abandonOn, isMissingPlugin, pluginCode } from "@/lib/intent/foreign"
 
 import type * as NativeModule from "./native"
 import { CAR_LINK_WORDS as W } from "./words"
@@ -49,9 +49,7 @@ export type CarRead = {
   readonly lookAgainMs?: number | null
 }
 
-/** Listing the paired devices may put up Android's permission prompt: a person answers it. */
-const ASK_DEADLINE_MS = 60_000
-/** Everything else answers from the phone's own state. */
+/** Every call answers from the phone's own state: none waits on a person. */
 const READ_DEADLINE_MS = 10_000
 
 function classify(error: unknown): ForeignVerdict {
@@ -75,26 +73,36 @@ const PORT: ForeignPort = {
   report: reportFailure,
 }
 
+/** One call; aborting `signal` abandons it. */
 function ask<T>(
   deadlineMs: number,
-  start: (module: typeof NativeModule) => PromiseLike<T>
+  start: (module: typeof NativeModule) => PromiseLike<T>,
+  signal?: AbortSignal
 ): Promise<ForeignOutcome<T>> {
-  return callForeign<T>({
+  const call = callForeign<T>({
     port: PORT,
     deadlineMs,
     start: async () => start(await native()),
-  }).outcome
+  })
+  abandonOn(signal, call)
+  return call.outcome
 }
 
-/** The devices this phone is paired with, asking for the permission first if needed. */
-export const pairedDevices = (): Promise<
-  ForeignOutcome<ReadonlyArray<CarDevice>>
-> =>
-  ask(ASK_DEADLINE_MS, async (m) =>
-    (await m.paired()).devices.map(({ id, name }) => ({
-      id,
-      name: name === "" ? W.unnamed : name,
-    }))
+/**
+ * The devices this phone is paired with. "Nearby devices" is asked for first
+ * (`@/lib/phone-permissions`' `askPhone`); without it this fails.
+ */
+export const pairedDevices = (
+  signal?: AbortSignal
+): Promise<ForeignOutcome<ReadonlyArray<CarDevice>>> =>
+  ask(
+    READ_DEADLINE_MS,
+    async (m) =>
+      (await m.paired()).devices.map(({ id, name }) => ({
+        id,
+        name: name === "" ? W.unnamed : name,
+      })),
+    signal
   )
 
 /** The device chosen, or null. */

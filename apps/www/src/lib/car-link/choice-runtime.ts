@@ -3,6 +3,10 @@
  * steps `./choice` with what each call to the phone answers, and tells the
  * car's sensing to read again once a choice is kept. One per page load; the
  * section reads its snapshot.
+ *
+ * CBT1 (#3959): a pick's calls listen to its own `AbortController`, which
+ * "Not now" aborts, so a wait the owner let go of is abandoned and its late
+ * answer steps nothing, a newer pick's included.
  */
 import { assertNever, createListeners } from "@some-ui/core-utils"
 import type { ForeignOutcome } from "@some-ui/intent-kit"
@@ -18,6 +22,8 @@ import { CAR_LINK_WORDS as W } from "./words"
 
 const listeners = createListeners()
 let choice: Choice = CHOICE_START
+/** The latest pick; aborting one that has ended changes nothing. */
+let picking: AbortController | null = null
 
 function dispatch(event: ChoiceEvent): void {
   const next = stepChoice(choice, event)
@@ -26,15 +32,33 @@ function dispatch(event: ChoiceEvent): void {
   listeners.notify()
 }
 
-/** Steps with `outcome`'s value as `ok` makes it, or its failure in the owner's words. */
+/**
+ * Steps with `outcome`'s value as `ok` makes it, or its failure in the owner's
+ * words; nothing once `signal` aborted, the owner having let go of it.
+ */
 async function answer<T>(
   outcome: Promise<ForeignOutcome<T>>,
-  ok: (value: T) => ChoiceEvent
+  ok: (value: T) => ChoiceEvent,
+  signal?: AbortSignal
 ): Promise<void> {
   const done = await outcome
-  if (done.status === "succeeded") dispatch(ok(done.value))
-  else if (done.status === "failed")
-    dispatch({ type: "failed", problem: done.error.summary })
+  if (signal?.aborted === true) return
+  switch (done.status) {
+    case "succeeded": {
+      dispatch(ok(done.value))
+      return
+    }
+    case "failed": {
+      dispatch({ type: "failed", problem: done.error.summary })
+      return
+    }
+    case "abandoned": {
+      return
+    }
+    default: {
+      assertNever(done)
+    }
+  }
 }
 
 export const carChoice = (): Choice => choice
@@ -51,18 +75,25 @@ export function readCarChoice(): void {
 export function pickCar(): void {
   if (choice.at !== "shown") return
   dispatch({ type: "pick" })
-  void listAfterAsking()
+  picking = new AbortController()
+  void listAfterAsking(picking.signal)
 }
 
-async function listAfterAsking(): Promise<void> {
-  const asked = await askPhone("nearby")
+async function listAfterAsking(signal: AbortSignal): Promise<void> {
+  const asked = await askPhone("nearby", signal)
+  if (signal.aborted) return
   if (asked.kind !== "ok") {
-    dispatch({ type: "failed", problem: W.failed })
+    dispatch({ type: "failed", problem: W.unasked })
     return
   }
   switch (asked.value) {
     case "granted": {
-      await answer(pairedDevices(), (devices) => ({ type: "listed", devices }))
+      dispatch({ type: "allowed" })
+      await answer(
+        pairedDevices(signal),
+        (devices) => ({ type: "listed", devices }),
+        signal
+      )
       return
     }
     case "denied": {
@@ -100,6 +131,9 @@ async function save(device: CarDevice | null): Promise<void> {
   await rereadCar()
 }
 
+/** "Not now": lets go of asking, listing or picking. */
 export function cancelCarPick(): void {
+  picking?.abort()
+  picking = null
   dispatch({ type: "cancel" })
 }

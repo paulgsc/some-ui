@@ -20,9 +20,9 @@ const lazyNative: PermissionsPort = {
     import.meta.env.VITE_DEVICE_BACKEND === "true"
       ? (await import("./native")).nativePermissions.read(keys)
       : UNAVAILABLE,
-  ask: async (ask) =>
+  ask: async (ask, signal) =>
     import.meta.env.VITE_DEVICE_BACKEND === "true"
-      ? (await import("./native")).nativePermissions.ask(ask)
+      ? (await import("./native")).nativePermissions.ask(ask, signal)
       : UNAVAILABLE,
   open: async (screen) =>
     import.meta.env.VITE_DEVICE_BACKEND === "true"
@@ -33,10 +33,12 @@ const lazyNative: PermissionsPort = {
 /**
  * Asks for one permission where a feature needs it (the car's Bluetooth,
  * #3907), through the same native path the page uses: one table, one way to
- * ask.
+ * ask. Aborting `signal` lets go of the wait.
  */
-export const askPhone = (ask: PhoneAsk): Promise<PortResult<AskAnswer>> =>
-  lazyNative.ask(ask)
+export const askPhone = (
+  ask: PhoneAsk,
+  signal?: AbortSignal
+): Promise<PortResult<AskAnswer>> => lazyNative.ask(ask, signal)
 
 let shared: PermissionsRuntime | null = null
 
