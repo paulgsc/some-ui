@@ -400,7 +400,8 @@ describe("CLRG1: a gap review opens at the gap's exact end", () => {
     const view = monday(fold([drive, next]), at(MON, 9))
     const { block } = tap(view, at(MON, 8, 15))
     expect(block.source).toBe("not-said")
-    expect(block.until).toBeGreaterThan(at(MON, 8, 22))
+    // The block itself ends where the report starts (#3935), off the grid.
+    expect(block.until).toBe(at(MON, 8, 22))
     open(view, at(MON, 8, 15))
     const save = button(W.correct.save)
     expect(save.hasAttribute("disabled")).toBe(false)
@@ -411,7 +412,7 @@ describe("CLRG1: a gap review opens at the gap's exact end", () => {
     ])
   })
 
-  it("ends the draft at the block's last step, not at a short session hidden inside it", () => {
+  it("starts the gap after a short session, so a session never sits inside the draft", () => {
     const stamp = (now: Minute, id: string): Stamp => ({
       now,
       id,
@@ -448,11 +449,11 @@ describe("CLRG1: a gap review opens at the gap's exact end", () => {
       at(MON, 9)
     )
     const { block } = tap(view, at(MON, 8, 15))
-    expect(block.from).toBeLessThan(at(MON, 7, 31))
+    // The 7:31-7:33 session is a block of its own: the gap runs from its end
+    // to the report at 8:22, so the draft holds nothing but the gap.
+    expect(block).toMatchObject({ from: at(MON, 7, 33), until: at(MON, 8, 22) })
     open(view, at(MON, 8, 15))
-    // Ends where the report starts, not at the session hidden at 7:31; the
-    // session is inside the draft, so Save waits for the owner's times.
     expect(select(W.correct.to).value).toBe(String(at(MON, 8, 22)))
-    expect(button(W.correct.save).hasAttribute("disabled")).toBe(true)
+    expect(button(W.correct.save).hasAttribute("disabled")).toBe(false)
   })
 })

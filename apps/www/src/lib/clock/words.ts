@@ -109,6 +109,14 @@ const lower = (text: string): string =>
 const saidAs = (kind: Kind, practice: PracticeId | undefined): string =>
   practice === undefined ? KINDS[kind] : PRACTICES[practice]
 
+/** A report as a preview names it: the task dialled, or what was said and its note. */
+const reportName = (c: CheckIn): string =>
+  c.mode === undefined
+    ? c.note === undefined || c.note === ""
+      ? saidAs(c.kind, c.practice)
+      : `${saidAs(c.kind, c.practice)} (${c.note})`
+    : CLOCK_WORDS.dial.mode(c.mode)
+
 /** One thing a correction changes, as its preview says it before Save, its times as `timeOf` writes them. */
 function change(c: Change, timeOf: (m: Minute) => string): string {
   switch (c.k) {
@@ -122,11 +130,15 @@ function change(c: Change, timeOf: (m: Minute) => string): string {
       return `${PRACTICES[c.practice]} at ${timeOf(c.from)} stays as the app recorded it.`
     }
     case "replaces": {
-      const what =
-        c.was.mode === undefined
-          ? saidAs(c.was.kind, c.was.practice)
-          : CLOCK_WORDS.dial.mode(c.was.mode)
-      return `This replaces ${what} from ${timeOf(c.overlap.from)} to ${timeOf(c.overlap.until)}.`
+      return `This replaces ${reportName(c.was)} from ${timeOf(c.overlap.from)} to ${timeOf(c.overlap.until)}.`
+    }
+    case "boundary": {
+      const name = reportName(c.was)
+      if (c.cut !== null)
+        return `${name} now runs on, but Today shows it only to ${timeOf(c.at)}, its expected end. No new entry.`
+      return c.meets
+        ? `${name} now ends at ${timeOf(c.at)}, where this starts. No new entry.`
+        : `${name} now ends at ${timeOf(c.at)}. No new entry.`
     }
     case "covers": {
       return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`
@@ -619,6 +631,23 @@ export const CLOCK_WORDS = {
     openReport: "Start reported · end unconfirmed",
     label: "The day, hour by hour",
     nowMark: (at: string): string => `Now ${at}`,
+    /** What the list holds (RD2): the record, and place apart from it. */
+    about:
+      "What you said and what apps recorded. Where your phone was is its own line, never an activity.",
+    /** A stretch not said: no activity reported, whatever Clock guessed. */
+    notSaid: "No activity reported",
+    /** A sensed place's line: where the phone was, never what was done. */
+    place: (place: SensedPlace): string => SENSED_IN[place],
+    placeAbout: (place: SensedPlace, unended: boolean): string =>
+      `Your phone was ${SENSED_WHERE[place]}${unended ? ", end unknown" : ""}. Not an activity.`,
+    placeTag: "Sensed place",
+    unconfirmed: "Unconfirmed time",
+    unconfirmedAbout:
+      "Clock's guess for time you didn't report. It stays a guess until you say what happened.",
+    guess: "Clock's guess, not a report",
+    review: "Review",
+    reviewLabel: (what: string, from: string, until: string): string =>
+      `Review ${what}, ${from}–${until}`,
   },
   heldUp: {
     title: (today: boolean): string =>
@@ -855,6 +884,9 @@ export const CLOCK_WORDS = {
   correct: {
     gapTitle: "Review this gap",
     stayInGap: "Choose times inside this gap. Other entries stay as they are.",
+    /** A gap review (RD2): only what is remembered is said; the rest stays unconfirmed. */
+    gapAbout: (guess: string | null): string =>
+      `${guess === null ? "No activity reported here." : `Clock guessed ${guess}; you haven't said.`} Say only what you remember, and the rest stays unconfirmed.`,
     title: "What happened here?",
     showing: (label: string, tag: string): string =>
       tag === "" ? `Now showing: ${label}` : `Now showing: ${label} (${tag})`,
@@ -870,6 +902,14 @@ export const CLOCK_WORDS = {
     cancel: "Cancel",
     saved: (what: string, from: string, until: string): string =>
       `Saved: ${what} ${from}–${until}`,
+    /** Keep the report before at its old end, leaving the minutes between unsaid (C2322). */
+    keepEnd: (was: CheckIn, at: string): string =>
+      `Keep ${reportName(was)} ending at ${at}`,
+    keptEnd: (was: CheckIn, end: string, start: string): string =>
+      `${reportName(was)} keeps its end at ${end}. Nothing is said from ${end} to ${start}.`,
+    /** The edit kept, the earlier end refused (C2322). */
+    endNotKept: (why: string): string =>
+      `Saved the change, but the earlier end wasn't kept: ${why}`,
     /** An edit of something still going (CLE1): it is still going, from its new start. */
     savedGoing: (what: string, from: string): string =>
       `Saved: ${what} since ${from}, still going`,
