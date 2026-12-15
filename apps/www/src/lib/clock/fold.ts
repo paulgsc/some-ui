@@ -190,30 +190,31 @@ function replacedOf(
 
 /**
  * The ended corrections of something said as it happened (CLE1), each with
- * the start and order of the nearest saying it replaces, back along its
- * chain, that was still going: the live start whose endings are in force,
+ * the start and order of the newest version of its entry, on any branch of
+ * its line, that was still going: the live start in force when it was saved,
  * since a correction saved still going is itself a live start. By `placeOf`.
  */
 function startedLiveOf(
-  sayings: ReadonlyArray<Saying>
+  sayings: ReadonlyArray<Saying>,
+  roots: ReadonlyMap<string, SaidAt>
 ): ReadonlyMap<string, { from: Minute; seq: number }> {
-  const at = new Map(sayings.map((r) => [placeOf(r.body), r]))
+  const lineOf = (r: Saying): string =>
+    placeOf(roots.get(placeOf(r.body)) ?? r.body)
+  const going = new Map<string, Array<Saying>>()
+  for (const r of sayings)
+    if (r.body.until === undefined) {
+      const line = going.get(lineOf(r)) ?? []
+      line.push(r)
+      going.set(lineOf(r), line)
+    }
   const out = new Map<string, { from: Minute; seq: number }>()
   for (const r of sayings) {
-    if (r.body.until !== undefined) {
-      const seen = new Set([placeOf(r.body)])
-      let target = replacesOf(r)
-      while (target !== undefined && !seen.has(placeOf(target))) {
-        seen.add(placeOf(target))
-        const was = at.get(placeOf(target))
-        if (was === undefined) break
-        if (was.body.until === undefined) {
-          out.set(placeOf(r.body), { from: was.body.from, seq: was.body.seq })
-          break
-        }
-        target = replacesOf(was)
-      }
-    }
+    if (r.body.until === undefined || replacesOf(r) === undefined) continue
+    let last: Saying | null = null
+    for (const g of going.get(lineOf(r)) ?? [])
+      if (newer(r, g) && (last === null || newer(g, last))) last = g
+    if (last !== null)
+      out.set(placeOf(r.body), { from: last.body.from, seq: last.body.seq })
   }
   return out
 }
@@ -290,7 +291,7 @@ export function fold(
   const roots = rootsOf(sayings)
   const replaced = replacedOf(sayings, roots)
   const said = sayings.filter((r) => !replaced.has(placeOf(r.body)))
-  const startedLive = startedLiveOf(sayings)
+  const startedLive = startedLiveOf(sayings, roots)
   const marked = (c: CheckIn): CheckIn => {
     const first = startedLive.get(placeOf(c))
     const root = roots.get(placeOf(c))
