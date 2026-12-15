@@ -1,0 +1,72 @@
+package dev.paulgsc.someui;
+
+/**
+ * The one permission ask PermissionsPlugin waits on, and when it gives up
+ * on it (CBT1, #3959). Pure: the plugin runs the timers and settles the
+ * calls; this only decides, so AskWatchTest holds every order of events.
+ *
+ * Android puts its question up over the app, which pauses the app, and
+ * hands back its answer as the app resumes. So an ask that never paused
+ * the app within the plugin's QUESTION_MS had no question put up, and one
+ * whose app resumed and stayed resumed for ANSWER_MS with no answer lost
+ * its answer: either way the plugin rejects it rather than wait.
+ *
+ * @param <C> the call waiting: a PluginCall in the app, anything in a test
+ */
+final class AskWatch<C> {
+
+    private C asking;
+    /** How many times the app went behind something since `asking` began. */
+    private int pauses;
+
+    /** Starts waiting on `call`: returns the ask it replaces, for the plugin to reject, or null. */
+    synchronized C begin(C call) {
+        C before = asking;
+        asking = call;
+        pauses = 0;
+        return before;
+    }
+
+    /** The ask waiting, or null. */
+    synchronized C waiting() {
+        return asking;
+    }
+
+    /** The app went behind something (Android's question, most likely). */
+    synchronized void paused() {
+        if (asking != null) pauses++;
+    }
+
+    /** The app is in front again: the mark to check after ANSWER_MS, or -1 when nothing is due. */
+    synchronized int resumed() {
+        return asking == null || pauses == 0 ? -1 : pauses;
+    }
+
+    /** QUESTION_MS after `call` began: true, and it no longer waits, when nothing ever covered the app. */
+    synchronized boolean unshown(C call) {
+        if (asking != call || pauses > 0) return false;
+        asking = null;
+        return true;
+    }
+
+    /** ANSWER_MS after a resume marked `mark`: true, and it no longer waits, when nothing covered the app since. */
+    synchronized boolean unanswered(C call, int mark) {
+        if (mark < 0 || asking != call || pauses != mark) return false;
+        asking = null;
+        return true;
+    }
+
+    /** Android answered: the ask it answers, now no longer waiting, or null when none waits. */
+    synchronized C answered() {
+        C call = asking;
+        asking = null;
+        return call;
+    }
+
+    /** Gives up on `call`: true, and it no longer waits, when it was the one waiting. */
+    synchronized boolean drop(C call) {
+        if (asking != call) return false;
+        asking = null;
+        return true;
+    }
+}

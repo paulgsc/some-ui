@@ -1,0 +1,119 @@
+package dev.paulgsc.someui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import org.junit.Test;
+
+/**
+ * CBT1 (#3959) on the phone: a permission ask settles exactly once, and
+ * keeps waiting only while something covers the app (Android's question,
+ * which a person may leave up). Every order of up to six events is tried.
+ */
+public class AskWatchTest {
+
+    private static final String ASK = "ask";
+    /** Pause, Resume, Answer, the Question timer, the Timer due after a resume. */
+    private static final char[] EVENTS = { 'P', 'R', 'A', 'Q', 'T' };
+
+    /** Runs `events` after an ask begins, then every timer still due: how many times it settled, and whether the app ends covered. */
+    private static int[] run(String events) {
+        AskWatch<String> watch = new AskWatch<>();
+        watch.begin(ASK);
+        int settled = 0;
+        boolean covered = false;
+        boolean questionDue = true;
+        Deque<Integer> answersDue = new ArrayDeque<>();
+        for (char event : events.toCharArray()) {
+            switch (event) {
+                case 'P':
+                    covered = true;
+                    watch.paused();
+                    break;
+                case 'R': {
+                    covered = false;
+                    String waiting = watch.waiting();
+                    int mark = watch.resumed();
+                    if (waiting != null && mark >= 0) answersDue.add(mark);
+                    break;
+                }
+                case 'A':
+                    if (watch.answered() != null) settled++;
+                    break;
+                case 'Q':
+                    if (questionDue && watch.unshown(ASK)) {
+                        assertFalse(events + " gave up under the question", covered);
+                        settled++;
+                    }
+                    questionDue = false;
+                    break;
+                case 'T':
+                    if (!answersDue.isEmpty() && watch.unanswered(ASK, answersDue.poll())) {
+                        assertFalse(events + " gave up under the question", covered);
+                        settled++;
+                    }
+                    break;
+                default:
+                    throw new IllegalArgumentException(events);
+            }
+        }
+        if (questionDue && watch.unshown(ASK)) settled++;
+        while (!answersDue.isEmpty()) {
+            if (watch.unanswered(ASK, answersDue.poll())) settled++;
+        }
+        return new int[] { settled, covered ? 1 : 0 };
+    }
+
+    private static void every(String prefix, int left) {
+        int[] outcome = run(prefix);
+        assertTrue(prefix + " settled twice", outcome[0] <= 1);
+        if (outcome[1] == 0) assertEquals(prefix + " left waiting in front", 1, outcome[0]);
+        if (left == 0) return;
+        for (char event : EVENTS) every(prefix + event, left - 1);
+    }
+
+    @Test
+    public void everyOrderSettlesOnceUnlessCovered() {
+        every("", 6);
+    }
+
+    @Test
+    public void noQuestionIsGivenUpOn() {
+        AskWatch<String> watch = new AskWatch<>();
+        watch.begin(ASK);
+        assertTrue(watch.unshown(ASK));
+        assertNull(watch.answered());
+    }
+
+    @Test
+    public void aQuestionUpIsWaitedOn() {
+        AskWatch<String> watch = new AskWatch<>();
+        watch.begin(ASK);
+        watch.paused();
+        assertFalse(watch.unshown(ASK));
+        assertEquals(ASK, watch.answered());
+    }
+
+    @Test
+    public void aNewerAskReplacesTheOneLetGo() {
+        AskWatch<String> watch = new AskWatch<>();
+        watch.begin("first");
+        assertEquals("first", watch.begin(ASK));
+        assertFalse(watch.unshown("first"));
+        assertEquals(ASK, watch.answered());
+    }
+
+    @Test
+    public void anAnswerAfterTheQuestionClosedIsKept() {
+        AskWatch<String> watch = new AskWatch<>();
+        watch.begin(ASK);
+        watch.paused();
+        int mark = watch.resumed();
+        assertEquals(ASK, watch.answered());
+        assertFalse(watch.unanswered(ASK, mark));
+    }
+}

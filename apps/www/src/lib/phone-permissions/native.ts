@@ -36,7 +36,30 @@ const QUICK_MS = 10_000
 /** Android's question waits on a person, who may leave it up a while. */
 const ASK_MS = 300_000
 
+/** Why the plugin gave up on an ask it could not see through (`PermissionsPlugin.java`). */
+const NATIVE_GIVE_UPS: ReadonlyMap<string, string> = new Map([
+  ["NO_QUESTION", "Android didn't put its question about a permission up."],
+  [
+    "NO_ANSWER",
+    "Android closed its question about a permission with no answer.",
+  ],
+  ["ANSWER_FAILED", "Reading Android's answer about a permission didn't work."],
+  ["ASK_FAILED", "Asking Android about a permission didn't work."],
+])
+
+const codeOf = (error: unknown): string | undefined =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  typeof error.code === "string"
+    ? error.code
+    : undefined
+
 function classify(error: unknown): ForeignVerdict {
+  const gaveUp = NATIVE_GIVE_UPS.get(codeOf(error) ?? "")
+  if (gaveUp !== undefined) {
+    return { kind: "unreachable", retryable: true, summary: gaveUp }
+  }
   if (error instanceof ForeignDeadlineError) {
     return {
       kind: "unreachable",
@@ -99,10 +122,11 @@ export const nativePermissions: PermissionsPort = {
       ({ answer }): AskAnswer => answer,
       signal
     ),
-  open: (screen) =>
+  open: (screen, signal) =>
     through(
       QUICK_MS,
       () => Permissions.open({ screen }),
-      (): null => null
+      (): null => null,
+      signal
     ),
 }

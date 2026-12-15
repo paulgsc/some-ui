@@ -87,7 +87,7 @@ describe("Settings › Permissions' model", () => {
     expect(asked.effects).toEqual([
       { kind: "ask", id: "microphone", ask: "microphone" },
     ])
-    expect(asked.state.busy).toBe("microphone")
+    expect(asked.state.busy).toEqual({ id: "microphone", on: "ask" })
     expect(
       step(asked.state, { type: "turn-on", id: "notifications" }).effects
     ).toEqual([])
@@ -118,6 +118,7 @@ describe("Settings › Permissions' model", () => {
     expect(none.effects).toEqual([
       { kind: "open", id: "notifications", screen: "app-notifications" },
     ])
+    expect(none.state.busy).toEqual({ id: "notifications", on: "open" })
     const opened = step(none.state, { type: "opened", id: "notifications" })
     expect(opened.state.busy).toBeNull()
     expect(opened.state.note).toEqual({
@@ -168,6 +169,19 @@ describe("Settings › Permissions' model", () => {
     ])
     expect(failed.state.note).toEqual({ kind: "failed", id: "microphone" })
     expect(step(failed.state, { type: "dismiss" }).state.note).toBeNull()
+  })
+
+  it("lets go of a wait on Not now, and reads what is on now", () => {
+    const busy = step(read(), { type: "turn-on", id: "nearby" }).state
+    const gone = step(busy, { type: "let-go" })
+    expect(gone.state.busy).toBeNull()
+    expect(gone.state.note).toBeNull()
+    expect(gone.effects).toEqual([
+      { kind: "abandon" },
+      { kind: "read", generation: busy.generation + 1 },
+    ])
+    // Nothing waits: Not now changes nothing.
+    expect(step(gone.state, { type: "let-go" }).effects).toEqual([])
   })
 
   it("stops asking anything once the build can't", () => {
