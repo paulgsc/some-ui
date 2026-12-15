@@ -42,6 +42,7 @@ import {
   castFraming,
   CUTS,
   DEFAULT_CONDITIONING,
+  framedBeats,
   heardTurnTakes,
   laidPodcast,
   parseBackgrounds,
@@ -682,9 +683,10 @@ const framedScene = (shot: Shot, turn: Turn | undefined): FramedScene =>
 /**
  * The cast over one scene (#3683's sideline: Mochi left, Tin Bird right):
  * who speaks mouths its words, the other hears them, each framed as the
- * scene asks (`castFraming`, #3994): over a card or a picture both yield to
- * corner bubbles (C1485), so whoever speaks stays seen (the owner,
- * 2026-12-10); in talk, who speaks is closer than who listens.
+ * scene asks (`castFraming`, #3994) and each framing carrying its own words
+ * (`framedBeats`): over a card or a picture both yield to corner bubbles
+ * (C1485), so whoever speaks stays seen (the owner, 2026-12-10); in talk,
+ * who speaks is closer than who listens.
  */
 function castOf(
   said: string,
@@ -727,7 +729,7 @@ function castOf(
     design: "cast-v1",
     params: {
       seed: seed * 2 + k,
-      beats: framing[beat.character].map((f) => ({ ...f, ...beat })),
+      beats: framedBeats(framing[beat.character], beat),
     },
   }))
 }

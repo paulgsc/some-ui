@@ -12,15 +12,21 @@
  * - **talk**: the cast is the picture. Who speaks is larger than who
  *   listens. The first talk scene of the essay, and the first after a shown
  *   one, opens wide (a long shot) and steps in to a medium on a long turn; a
- *   question is asked in close-up; any other line starts at a medium and
- *   punches in to a close-up once it has run `punchInMs`. The listener stays
- *   wide, and steps aside (fades out) while the speaker holds a close-up,
- *   which centers over the area the two share in the cards layout (C1547).
- *   A line no cast member says (the moderator's) holds both wide.
+ *   question holds at a medium, so the listener's reaction stays in view;
+ *   any other line starts at a medium and punches in to a close-up once it
+ *   has run `punchInMs`. The listener stays wide, and steps aside (fades
+ *   out) only while the speaker holds that close-up, which centers over the
+ *   area the two share in the cards layout (C1547). A line neither cast
+ *   member says (the agent's sparrow's) holds both wide.
+ *
+ * `framedBeats` lays one character's beat over its framings, each step
+ * carrying only the words said and heard in its own window (HN1's split).
  *
  * It is pure: the same scenes give the same framing. Its promise is HFR1:
- * every scene's framing is a function of its kind, and an essay of talk and
- * shown scenes uses every shot in `SHOTS` (`__tests__/cast-framing.test.ts`).
+ * every scene's framing is a function of its kind, an essay of talk and
+ * shown scenes uses every shot in `SHOTS`, and a beat laid over its
+ * framings keeps each word once (`__tests__/cast-framing.test.ts`). That
+ * a recorder lays its cast through these two is review's.
  */
 
 import { assertNever } from "@some-ui/core-utils"
@@ -36,7 +42,7 @@ export type FramedScene =
   | { readonly kind: "shows" }
   | {
       readonly kind: "talk"
-      /** Who says the line; null for a voice no cast member is (the moderator). */
+      /** Who says the line; null for a voice neither cast member is (the agent's sparrow). */
       readonly speaker: HostCharacter | null
       /** Whether the line is a question. */
       readonly asks: boolean
@@ -113,7 +119,7 @@ function framingOf(scene: FramedScene, opening: Opening): CastFraming {
         opening === "wide"
           ? ["long", "medium"]
           : asks
-            ? ["close-up", null]
+            ? ["medium", null]
             : ["medium", "close-up"]
       const spoken = speakerFraming(speaker, first, closer, durationMs)
       // The listener stays wide, and steps aside while the speaker holds a
@@ -145,4 +151,56 @@ export function castFraming(
       i === 0 || scenes[i - 1]?.kind === "shows" ? "wide" : "running"
     )
   )
+}
+
+/** A span of the scene's clock, in ms. */
+type Span = { readonly startMs: number; readonly endMs: number }
+
+/**
+ * Each span in `spans` that starts in [from, to); when none does and some
+ * started before, the last of those, so a speaking or covered step is never
+ * left without a word.
+ */
+function windowed<W extends Span>(
+  spans: ReadonlyArray<W>,
+  from: number,
+  to: number
+): ReadonlyArray<W> {
+  const own = spans.filter((w) => w.startMs >= from && w.startMs < to)
+  if (own.length > 0 || from === 0) return own
+  const before = spans.filter((w) => w.startMs < from).at(-1)
+  return before === undefined ? [] : [before]
+}
+
+/**
+ * One character's beat over its framings in a scene: a beat per framing,
+ * each with the words it says and hears in that framing's window, so a
+ * word rides on one beat only (HN1). The first window takes every word that
+ * starts before the second; the last runs to the scene's end.
+ */
+export function framedBeats<
+  B extends {
+    readonly words?: ReadonlyArray<Span>
+    readonly hears?: ReadonlyArray<Span>
+  },
+>(
+  framings: ReadonlyArray<Framing>,
+  beat: B
+): ReadonlyArray<
+  Omit<B, "words" | "hears"> &
+    Framing & { readonly words?: B["words"]; readonly hears?: B["hears"] }
+> {
+  return framings.map((f, i) => {
+    const from = i === 0 ? 0 : f.atMs
+    const to = framings[i + 1]?.atMs ?? Infinity
+    const heard = beat.hears === undefined ? [] : windowed(beat.hears, from, to)
+    return {
+      ...beat,
+      ...f,
+      ...(beat.words === undefined
+        ? {}
+        : { words: windowed(beat.words, from, to) }),
+      hears: heard.length > 0 ? heard : undefined,
+    }
+  })
 }

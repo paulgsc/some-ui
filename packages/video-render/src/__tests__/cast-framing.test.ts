@@ -6,6 +6,7 @@ import {
   CAST_CORNERS,
   CAST_FRAMING_POLICY,
   castFraming,
+  framedBeats,
   type FramedScene,
 } from "@video-render/cast-framing"
 
@@ -39,6 +40,7 @@ describe("castFraming: the cast's shot follows the scene (HFR1, #3994)", () => {
       talk("mochi", SHORT),
       talk("tin-owlet", LONG),
       talk("mochi", SHORT, true),
+      talk("mochi", LONG),
       SHOWS,
       talk("tin-owlet", LONG),
       talk(null, SHORT),
@@ -116,11 +118,51 @@ describe("castFraming: the cast's shot follows the scene (HFR1, #3994)", () => {
               const first = f[speaker][0]?.shot
               const wide =
                 before.length === 0 || before.at(-1)?.kind === "shows"
-              expect(first).toBe(wide ? "long" : asks ? "close-up" : "medium")
+              expect(first).toBe(wide ? "long" : "medium")
+              // A question keeps the listener in view to react to it.
+              if (asks)
+                for (const who of listeners)
+                  for (const st of f[who]) expect(st.opacity).toBeUndefined()
             }
             // The same scenes frame the same way.
             expect(castFraming([...before, scene])).toEqual(
               castFraming([...before, scene])
             )
           })
+})
+
+describe("framedBeats: each framing carries its own words (HFR1, HN1's split)", () => {
+  const words = Array.from({ length: 30 }, (_, k) => ({
+    startMs: k * 500,
+    endMs: k * 500 + 400,
+  }))
+  const hears = words.map((w) => ({ ...w }))
+  const scenes = [talk("mochi", SHORT), talk("tin-owlet", 15_000)]
+  const f = castFraming(scenes)[1]
+  if (f === undefined) throw new Error("no framing")
+
+  it("a long line's speaker steps in, its words split across the steps, each once", () => {
+    const beats = framedBeats(f["tin-owlet"], { speaking: true, words })
+    expect(beats.map((b) => b.shot)).toEqual(["medium", "close-up"])
+    expect(beats.flatMap((b) => b.words ?? [])).toEqual(words)
+    for (const [i, b] of beats.entries())
+      for (const w of b.words ?? []) {
+        expect(w.startMs).toBeGreaterThanOrEqual(i === 0 ? 0 : b.atMs)
+        const next = beats[i + 1]
+        if (next !== undefined) expect(w.startMs).toBeLessThan(next.atMs)
+      }
+  })
+
+  it("the listener's hearing splits the same way, and it steps aside in the close-up", () => {
+    const beats = framedBeats(f.mochi, { speaking: false, hears })
+    expect(beats.map((b) => b.opacity)).toEqual([undefined, 0])
+    expect(beats.flatMap((b) => b.hears ?? [])).toEqual(hears)
+  })
+
+  it("a step whose window holds no word keeps the last word before it", () => {
+    const early = words.slice(0, 4)
+    const beats = framedBeats(f["tin-owlet"], { speaking: true, words: early })
+    expect(beats[0]?.words).toEqual(early)
+    expect(beats[1]?.words).toEqual(early.slice(-1))
+  })
 })
