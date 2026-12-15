@@ -99,6 +99,43 @@ public class AskWatchTest {
         assertEquals(ASK, watch.answered());
     }
 
+    /** An ask given up on leaves its question out: nothing new launches until its answer arrives, which then settles nothing. */
+    @Test
+    public void aLateAnswerNeverReachesANewerAsk() {
+        AskWatch<String> watch = new AskWatch<>();
+        assertTrue(watch.mayLaunch());
+        watch.begin("first");
+        watch.launching();
+        watch.launched();
+        assertTrue(watch.unshown("first"));
+        assertFalse("the first's answer is still due", watch.mayLaunch());
+        watch.heard();
+        assertNull(watch.answered());
+        assertTrue(watch.mayLaunch());
+        watch.begin(ASK);
+        watch.launching();
+        watch.launched();
+        watch.heard();
+        assertEquals(ASK, watch.answered());
+    }
+
+    /** A refusal inside the launch is heard too, so an earlier question still out keeps new launches back. */
+    @Test
+    public void aRefusalLeavesTheEarlierQuestionOut() {
+        AskWatch<String> watch = new AskWatch<>();
+        watch.begin("first");
+        watch.launching();
+        watch.launched();
+        assertTrue(watch.unshown("first"));
+        watch.heard();
+        watch.begin(ASK);
+        watch.launching();
+        assertTrue(watch.isRefusal());
+        watch.heard();
+        watch.launched();
+        assertTrue(watch.mayLaunch());
+    }
+
     @Test
     public void noQuestionIsGivenUpOn() {
         AskWatch<String> watch = new AskWatch<>();

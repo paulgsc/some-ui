@@ -154,6 +154,13 @@ public class PermissionsPlugin extends Plugin {
             answer(call, "settings-only");
             return;
         }
+        // An earlier question's answer is still due (its ask was given up
+        // on, or let go of): a new launch now could be handed that answer.
+        if (!watch.mayLaunch()) {
+            Log.e(NativeLogPlugin.TAG, "permission ask: STILL_ASKING an earlier answer is due (" + alias + ")");
+            call.reject("An earlier question's answer is still due (" + alias + ")", "STILL_ASKING");
+            return;
+        }
         // The page let go of it already: it waits on one at a time.
         PluginCall before = watch.begin(call);
         if (before != null) before.reject("A newer ask took its place", "SUPERSEDED");
@@ -162,6 +169,8 @@ public class PermissionsPlugin extends Plugin {
         try {
             requestPermissionForAlias(alias, call, "answered");
         } catch (RuntimeException e) {
+            // Nothing was launched, so no answer is due.
+            watch.heard();
             if (watch.drop(call)) fail(call, "ASK_FAILED", "Asking Android failed", e);
             return;
         } finally {
@@ -195,12 +204,14 @@ public class PermissionsPlugin extends Plugin {
      */
     @PermissionCallback
     private void answered(PluginCall saved) {
+        boolean refusal = watch.isRefusal();
+        watch.heard();
         // An answer inside the launch itself is Android refusing a second
         // question while an earlier one is still out ("only one set at a
         // time"), with nothing answered. That earlier question may be about
         // another permission, and its answer is not this ask's: say at once
         // that Android is still asking (C2402).
-        if (watch.isRefusal()) {
+        if (refusal) {
             PluginCall refused = watch.answered();
             if (refused != null) fail(refused, "STILL_ASKING", "Android is still asking an earlier question", null);
             return;

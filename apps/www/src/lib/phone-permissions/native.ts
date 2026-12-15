@@ -53,7 +53,7 @@ const NATIVE_GIVE_UPS: ReadonlyMap<string, string> = new Map([
   ],
   [
     "STILL_ASKING",
-    "Android was still showing an earlier question, so it didn't ask this one.",
+    "Android hadn't finished with an earlier question, so it didn't ask this one.",
   ],
   [
     "ANSWER_FAILED",

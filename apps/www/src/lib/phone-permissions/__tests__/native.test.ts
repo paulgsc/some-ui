@@ -11,7 +11,7 @@ import { classify } from "@/lib/phone-permissions/native"
 const GIVE_UPS = [
   ["NO_QUESTION", /didn't show its question/],
   ["NO_ANSWER", /answer never reached the app/],
-  ["STILL_ASKING", /still showing an earlier question/],
+  ["STILL_ASKING", /hadn't finished with an earlier question/],
   ["ANSWER_FAILED", /couldn't read the answer/],
   ["ASK_FAILED", /couldn't ask Android/],
 ] as const

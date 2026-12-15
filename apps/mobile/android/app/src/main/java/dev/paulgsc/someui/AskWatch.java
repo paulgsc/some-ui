@@ -19,6 +19,12 @@ final class AskWatch<C> {
     private C asking;
     /** The thread launching Android's question for `asking`, while it launches. */
     private Thread launching;
+    /**
+     * Questions launched whose answer has not reached the app yet. Android's
+     * answer names no ask, so the app launches no new question while one is
+     * out: an answer then always belongs to the one launch out (C2402).
+     */
+    private int out;
     /** How many times the app went behind something since `asking` began. */
     private int pauses;
 
@@ -66,9 +72,20 @@ final class AskWatch<C> {
         return call;
     }
 
+    /** Whether a new question may be launched: no earlier one's answer is still due. */
+    synchronized boolean mayLaunch() {
+        return out == 0;
+    }
+
     /** The calling thread is launching Android's question for the ask begun last. */
     synchronized void launching() {
         launching = Thread.currentThread();
+        out++;
+    }
+
+    /** An answer, or a refusal, reached the app: one launch fewer is out. */
+    synchronized void heard() {
+        if (out > 0) out--;
     }
 
     /** The launch has returned, however it ended. */
