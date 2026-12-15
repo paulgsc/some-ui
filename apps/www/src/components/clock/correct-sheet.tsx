@@ -30,10 +30,11 @@ import {
 
 import type { Block } from "@/lib/clock/blocks"
 import type { Answer, Ask, Planned } from "@/lib/clock/correct"
-import { changesOf, outcomeOf } from "@/lib/clock/correct"
+import { changesOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
+import { startIn } from "@/lib/clock/reckon"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { timeOf } from "@/lib/clock/time"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
@@ -99,9 +100,24 @@ function draftOf(
     }
   const said = ask.said
   const kind = said?.kind ?? block.kind ?? "other"
+  // A gap ends where the next saying starts, on any minute, so Save is not
+  // held from the start by a report the grid's last step reaches into. Only
+  // that step is read, as `gaps` reads it: a short session hidden inside
+  // the block does not end the draft far before the tap.
+  const exact =
+    block.source === "not-said"
+      ? startIn(
+          Math.max(block.from, block.until - STEP),
+          block.until,
+          view.world
+        )
+      : block.until
   return {
     from: block.from,
-    until: Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
+    until:
+      exact < block.until
+        ? Math.max(block.from + 1, Math.min(exact, now))
+        : Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
     kind: isAnswered(kind) ? kind : "other",
     practice: said?.practice ?? ask.planned?.practice ?? "topik",
     note: said?.note ?? "",
@@ -123,6 +139,7 @@ const Refused = ({
 
 const AnswerBody = ({
   initialDraft,
+  gap,
   ask,
   view,
   onSkip,
@@ -131,6 +148,7 @@ const AnswerBody = ({
 }: {
   /** What it opens with: read once, then the owner's to change. */
   initialDraft: Draft
+  gap: Block | null
   ask: Extract<Ask, { k: "past" }>
   view: DayView
   onSkip: () => void
@@ -142,8 +160,15 @@ const AnswerBody = ({
   const set = (next: Partial<Draft>): void => setDraft({ ...draft, ...next })
   const answer = answerOf(draft)
   const { world, day } = view
-  const outcome = outcomeOf(answer, view.kept, world, ask.shiftDay)
+  const reviewingGap = gap !== null
+  const outcome = outcomeOf(
+    answer,
+    reviewingGap ? null : view.kept,
+    world,
+    ask.shiftDay
+  )
   const changes = changesOf(outcome, world, ask.said)
+  const outsideGap = reviewingGap && leavesGap(changes)
   const dayEnd = (day + 1) * DAY
   // A shift can end the next morning, so its end reaches half a day past midnight.
   const upTo =
@@ -152,7 +177,13 @@ const AnswerBody = ({
       : dayEnd + DAY / 2
 
   const save = (): void => {
-    const kept: Kept = keepAnswer(answer, day, ask.shiftDay, "as-previewed")
+    if (outsideGap || outcome.k === "empty") return
+    const kept: Kept = keepAnswer(
+      answer,
+      day,
+      ask.shiftDay,
+      reviewingGap ? "span-only" : "as-previewed"
+    )
     if (kept !== "kept") {
       setRefused(W.notKept(kept))
       return
@@ -164,7 +195,7 @@ const AnswerBody = ({
           timeOf(outcome.span.until)
         )
       )
-    else if (outcome.k === "said")
+    else
       onSaved(
         W.correct.saved(
           answer.kind === "practice"
@@ -246,7 +277,12 @@ const AnswerBody = ({
       {ask.shiftDay !== null && (
         <p className="text-muted-foreground text-sm">{W.correct.shiftHint}</p>
       )}
-      {changes.length > 0 && (
+      {outsideGap && (
+        <p className="text-muted-foreground text-sm" role="status">
+          {W.correct.stayInGap}
+        </p>
+      )}
+      {!outsideGap && changes.length > 0 && (
         <ul
           className="text-muted-foreground space-y-1 text-sm"
           aria-live="polite"
@@ -261,7 +297,7 @@ const AnswerBody = ({
       <div className="flex gap-2">
         <Button
           className="h-11 min-w-0 flex-1"
-          disabled={outcome.k === "empty"}
+          disabled={outsideGap || outcome.k === "empty"}
           onClick={save}
         >
           {W.correct.save}
@@ -457,16 +493,25 @@ const Body = ({
       return (
         <>
           <SheetHeader className="px-0 text-left">
-            <SheetTitle className="text-xl">{W.correct.title}</SheetTitle>
+            <SheetTitle className="text-xl">
+              {block.source === "not-said"
+                ? W.correct.gapTitle
+                : W.correct.title}
+            </SheetTitle>
             <p className="text-muted-foreground text-sm">
               {W.correct.showing(
                 block.label,
-                block.source === "free" ? "" : W.source(block.source)
+                block.endUnconfirmed === true
+                  ? W.timeline.openReport
+                  : block.source === "free"
+                    ? ""
+                    : W.source(block.source)
               )}
             </p>
           </SheetHeader>
           <AnswerBody
             initialDraft={draftOf(block, ask, view)}
+            gap={block.source === "not-said" ? block : null}
             ask={ask}
             view={view}
             onSkip={() => setSkipping(true)}

@@ -13,8 +13,8 @@ import type { Block } from "@/lib/clock/blocks"
 import { blocksOf } from "@/lib/clock/blocks"
 import type { Ask } from "@/lib/clock/correct"
 import { askOf, fillLines } from "@/lib/clock/correct"
-import type { DayView } from "@/lib/clock/day"
-import { dayView } from "@/lib/clock/day"
+import type { DayView, Stamp } from "@/lib/clock/day"
+import { dayView, modeRecord } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import { freeze } from "@/lib/clock/plan-version"
@@ -375,5 +375,84 @@ describe("CLC9: Fill in keeps only the lines ticked", () => {
       from: first.from,
       until: first.until,
     })
+  })
+})
+
+describe("CLRG1: a gap review opens at the gap's exact end", () => {
+  it("ends the draft at a report that starts off the grid, and saves up to it", () => {
+    const stamp = (now: Minute, id: string): Stamp => ({
+      now,
+      id,
+      at: "2026-12-14T19:00:00.000Z",
+    })
+    const drive = modeRecord(
+      "car",
+      { from: at(MON, 6) },
+      [],
+      stamp(at(MON, 6), "d")
+    )
+    const next = modeRecord(
+      "work/working",
+      { from: at(MON, 8, 22) },
+      [drive],
+      stamp(at(MON, 8, 22), "n")
+    )
+    const view = monday(fold([drive, next]), at(MON, 9))
+    const { block } = tap(view, at(MON, 8, 15))
+    expect(block.source).toBe("not-said")
+    expect(block.until).toBeGreaterThan(at(MON, 8, 22))
+    open(view, at(MON, 8, 15))
+    const save = button(W.correct.save)
+    expect(save.hasAttribute("disabled")).toBe(false)
+    fireEvent.click(save)
+    const kept = M.clockRecords().filter((r) => r.kind === "check-in")
+    expect(kept.map((r) => r.body)).toEqual([
+      expect.objectContaining({ from: block.from, until: at(MON, 8, 22) }),
+    ])
+  })
+
+  it("ends the draft at the block's last step, not at a short session hidden inside it", () => {
+    const stamp = (now: Minute, id: string): Stamp => ({
+      now,
+      id,
+      at: "2026-12-14T19:00:00.000Z",
+    })
+    const drive = modeRecord(
+      "car",
+      { from: at(MON, 6) },
+      [],
+      stamp(at(MON, 6), "d")
+    )
+    const next = modeRecord(
+      "work/working",
+      { from: at(MON, 8, 22) },
+      [drive],
+      stamp(at(MON, 8, 22), "n")
+    )
+    const known = fold([drive, next])
+    const view = monday(
+      {
+        ...known,
+        happened: {
+          ...known.happened,
+          recorded: [
+            {
+              from: at(MON, 7, 31),
+              minutes: 2,
+              practice: "topik",
+              reached: "finished",
+            },
+          ],
+        },
+      },
+      at(MON, 9)
+    )
+    const { block } = tap(view, at(MON, 8, 15))
+    expect(block.from).toBeLessThan(at(MON, 7, 31))
+    open(view, at(MON, 8, 15))
+    // Ends where the report starts, not at the session hidden at 7:31; the
+    // session is inside the draft, so Save waits for the owner's times.
+    expect(select(W.correct.to).value).toBe(String(at(MON, 8, 22)))
+    expect(button(W.correct.save).hasAttribute("disabled")).toBe(true)
   })
 })

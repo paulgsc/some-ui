@@ -16,8 +16,8 @@ import type { DayView } from "@/lib/clock/day"
 import type { Task } from "@/lib/clock/modes"
 import { taskOfPractice } from "@/lib/clock/modes"
 import type { Observed } from "@/lib/clock/observed"
-import { liveFacts, observed } from "@/lib/clock/observed"
 import { droppedAt } from "@/lib/clock/reckon"
+import { reviewEvidence } from "@/lib/clock/reporting"
 import type { Cell, Kind, Minute, Skip } from "@/lib/clock/types"
 import { covers, DAY, STEP } from "@/lib/clock/types"
 import type { Source } from "@/lib/clock/words"
@@ -32,6 +32,8 @@ export type Block = {
   /** The task of the dial's tree it is, or null where none is clear. */
   readonly task: Task | null
   readonly source: Source | "free"
+  /** This activity had a reported start, but no reported end. */
+  readonly endUnconfirmed?: true
   /** Before now: what happened, rather than the plan. */
   readonly past: boolean
 }
@@ -138,7 +140,7 @@ function ofCell(cell: Cell, past: boolean): Step {
   return { label: cell.label, kind: cell.kind, task, source: cell.source, past }
 }
 
-function ofObserved(o: Observed, cell: Cell): Step {
+function ofObserved(o: Observed, cell: Cell, endUnconfirmed: boolean): Step {
   switch (o.src) {
     case "practice": {
       return {
@@ -165,6 +167,7 @@ function ofObserved(o: Observed, cell: Cell): Step {
           o.checkIn.mode ??
           (practice === undefined ? null : taskOfPractice(practice)),
         source: "said",
+        ...(endUnconfirmed ? { endUnconfirmed: true } : {}),
         past: true,
       }
     }
@@ -195,12 +198,13 @@ const same = (a: Step, b: Step): boolean =>
   a.kind === b.kind &&
   a.task === b.task &&
   a.source === b.source &&
+  a.endUnconfirmed === b.endUnconfirmed &&
   a.past === b.past
 
 /** The day's blocks, in order, covering the whole day. */
 export function blocksOf(view: DayView): ReadonlyArray<Block> {
   const { world } = view
-  const factAt = liveFacts(world)
+  const evidence = reviewEvidence(world)
   const start = view.day * DAY
   const out: Array<{ -readonly [K in keyof Block]: Block[K] }> = []
   for (let i = 0; start + i * STEP < start + DAY; i++) {
@@ -208,7 +212,7 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
     const shown = view.shown?.[i] ?? null
     // A guess a correction contradicted is no longer Clock's guess.
     const cell = shown?.k === "guess" && droppedAt(world, m) ? null : shown
-    const o = view.when === "future" ? null : observed(m, world, factAt)
+    const o = view.when === "future" ? null : evidence.at(m)
     const skip =
       cell?.k === "planned" && (o === null || o.src === "none")
         ? world.happened.skips.find(
@@ -222,7 +226,11 @@ export function blocksOf(view: DayView): ReadonlyArray<Block> {
         ? ofSkip(skip, o !== null)
         : o === null
           ? ofCell(cell, false)
-          : ofObserved(o, cell)
+          : ofObserved(
+              o,
+              cell,
+              o.src === "said" && evidence.cutoff(o.checkIn) !== null
+            )
     const last = out.at(-1)
     if (last !== undefined && same(last, step)) last.until = m + STEP
     else out.push({ ...step, from: m, until: m + STEP })

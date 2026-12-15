@@ -72,6 +72,8 @@ export type ClockPolicy = {
     readonly sleepBeforeOff: number
     readonly other: number
   }
+  /** How far a later transition can exceed an estimate before Today leaves the intervening time unconfirmed. */
+  readonly reviewGraceMinutes: number
   /** A guess shorter than this beside a correction is taken into it. */
   readonly sliverMinutes: number
   /** Today says how long is not said once it reaches this many minutes (CLK3). */
@@ -176,7 +178,8 @@ export const CLOCK_POLICY: ClockPolicy = {
   // 8: the gap deck waits for the face to settle before it comes (`deck.settleMinutes`).
   // 9: a context can be its own case (`cases`, `split`).
   // 10: a step often left undone can be pointed out (`reminders`, `remind`).
-  version: 10,
+  // 11: Today leaves a stretch unconfirmed only past an estimate's grace (`reviewGraceMinutes`).
+  version: 11,
   dose: {
     perDay: 2,
     firstHour: 8,
@@ -206,6 +209,7 @@ export const CLOCK_POLICY: ClockPolicy = {
     { weekday: 2, from: 21 * 60, minutes: 60, label: "The weekly drama" },
   ],
   checkInCap: { sleepBeforeWork: 360, sleepBeforeOff: 480, other: 240 },
+  reviewGraceMinutes: 60,
   sliverMinutes: 30,
   notSaidLine: 30,
   sources: {

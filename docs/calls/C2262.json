@@ -1,0 +1,24 @@
+{
+  "id": "C2262",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/reporting.ts",
+    "some-ui:apps/www/src/lib/clock/policy.ts",
+    "some-ui:apps/www/src/lib/clock/reckon.ts",
+    "some-ui:apps/www/src/lib/clock/correct.ts"
+  ],
+  "chose": "Today stops drawing an open report (a start with no end said) only when what ended it, the next report or a session the app recorded, came more than an hour (policy.reviewGraceMinutes, 60) past the report's expected end: its target, its usual length, the shift or drive that vouches for it, or the drive policy. The stretch between is then shown as not said, to be reviewed, and the not-said count, Fill in and the gap deck read it the same way. The report running now is never cut, nor one that ran out to its own cap, which the gap deck already asks about as stuck. Nothing is written: Now and the usual lengths still read the full record. The first cut, at the expected end itself, put false gaps in ordinary days (work running late, a morning step running long), so review asked for a margin; Codex built it.",
+  "options": [
+    "cut only past the expected end plus an hour (taken)",
+    "cut at the expected end, as the branch first did",
+    "never cut: a later report always ends the one before it, as before",
+    "a margin proportional to the expected length"
+  ],
+  "gray": "How long past its usual length an activity can run before Today doubts it is a preference about how the day reads; no check or earlier ruling settles it.",
+  "undo": "Set reviewGraceMinutes in apps/www/src/lib/clock/policy.ts, or drop the cut in reporting.ts, by a call that moves this one.",
+  "refs": [
+    "#3932",
+    "#3933"
+  ]
+}

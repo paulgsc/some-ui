@@ -120,7 +120,11 @@ function change(c: Change, timeOf: (m: Minute) => string): string {
       return `${PRACTICES[c.practice]} at ${timeOf(c.from)} stays as the app recorded it.`
     }
     case "replaces": {
-      return `This replaces what you said here (${saidAs(c.was.kind, c.was.practice)}).`
+      const what =
+        c.was.mode === undefined
+          ? saidAs(c.was.kind, c.was.practice)
+          : CLOCK_WORDS.dial.mode(c.was.mode)
+      return `This replaces ${what} from ${timeOf(c.overlap.from)} to ${timeOf(c.overlap.until)}.`
     }
     case "covers": {
       return `This covers ${c.fact.label} for these times (${lower(SOURCES[c.fact.source])}).`
@@ -459,6 +463,8 @@ export const CLOCK_WORDS = {
       at === null ? `Next: ${what}, now` : `Next: ${what}, about ${at}`,
     say: "Say your day",
     timesheet: "Timesheet",
+    logActivity: "Log activity",
+    switchActivity: "Switch activity",
     learned: "Clock learned",
     back: "Now",
   },
@@ -495,6 +501,7 @@ export const CLOCK_WORDS = {
   skipped: (practice: string, why: string): string =>
     why === "" ? `${practice} skipped` : `${practice} skipped · ${why}`,
   timeline: {
+    openReport: "Start reported · end unconfirmed",
     label: "The day, hour by hour",
     nowMark: (at: string): string => `Now ${at}`,
   },
@@ -764,6 +771,8 @@ export const CLOCK_WORDS = {
   },
   /** "What happened here?", from a tap on any block before now (CLK4). */
   correct: {
+    gapTitle: "Review this gap",
+    stayInGap: "Choose times inside this gap. Other entries stay as they are.",
     title: "What happened here?",
     showing: (label: string, tag: string): string =>
       tag === "" ? `Now showing: ${label}` : `Now showing: ${label} (${tag})`,

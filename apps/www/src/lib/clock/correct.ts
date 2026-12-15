@@ -12,11 +12,11 @@ import type { DayView, Saying, Stamp } from "@/lib/clock/day"
 import { checkInRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import type { World } from "@/lib/clock/observed"
-import { liveFacts, observed } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
 import { around, droppedAt, gaps } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
+import { reviewEvidence } from "@/lib/clock/reporting"
 import type {
   Cell,
   CheckIn,
@@ -106,7 +106,7 @@ export function askOf(block: Block, view: DayView): Ask | null {
   const { world } = view
   if (block.source === "skipped")
     return { k: "skipped", skips: skipsIn(block, view) }
-  const o = block.past ? observed(block.from, world) : null
+  const o = block.past ? reviewEvidence(world).at(block.from) : null
   if (o?.src === "practice")
     return { k: "recorded", practice: o.recorded.practice }
   const planned =
@@ -137,6 +137,19 @@ export type Outcome =
       readonly save: Span
       readonly beside: Around | null
     }
+
+/**
+ * Whether a gap review's answer reaches past the gap into something it would
+ * say over (CLRG1): a report, a session the app recorded, or a fact such as
+ * the day's shift. Saving it would change more than the gap, so it is held.
+ * A guess or a plan beside the gap is the owner's to say over.
+ */
+export function leavesGap(changes: ReadonlyArray<Change>): boolean {
+  return changes.some(
+    (change) =>
+      change.k === "replaces" || change.k === "stays" || change.k === "covers"
+  )
+}
 
 /**
  * What saving `answer` does. Work saved over a shift (`shiftDay`) corrects
@@ -176,13 +189,31 @@ export type Change =
       readonly from: Minute
     }
   /** Something said before over part of the span, which this replaces there. */
-  | { readonly k: "replaces"; readonly was: CheckIn }
+  | { readonly k: "replaces"; readonly was: CheckIn; readonly overlap: Span }
   /** A fact the span covers for these times. */
   | { readonly k: "covers"; readonly fact: Extract<Cell, { k: "fact" }> }
   | { readonly k: "drops"; readonly guess: Beside }
   | { readonly k: "takes-in"; readonly guess: Beside }
 
-/** What saving `outcome` changes, in order, each once; `editing` is the check-in being edited, not replaced. */
+/**
+ * The minutes of `span` to read what it says over: every step from its
+ * start, its last minute, and where each saying or session inside it starts
+ * or ends, so a run off the grid (a report at 10:47, or back at 10:17 after
+ * a session) is never stepped over. In order.
+ */
+function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
+  const inside = (m: Minute): boolean => m >= span.from && m < span.until
+  const out = new Set<Minute>([span.until - 1])
+  for (let m = span.from; m < span.until; m += STEP) out.add(m)
+  for (const c of world.happened.checkIns)
+    for (const m of [c.from, c.until])
+      if (m !== undefined && inside(m)) out.add(m)
+  for (const r of world.happened.recorded)
+    for (const m of [r.from, r.from + r.minutes]) if (inside(m)) out.add(m)
+  return [...out].sort((a, b) => a - b)
+}
+
+/** What saving `outcome` changes, in order: each thing once, a report once per run; `editing` is the check-in being edited, not replaced. */
 export function changesOf(
   outcome: Outcome,
   world: World,
@@ -197,9 +228,12 @@ export function changesOf(
     seen.add(key)
     out.push(change)
   }
-  const factAt = liveFacts(world)
-  for (let m = outcome.save.from; m < outcome.save.until; m += STEP) {
-    const o = observed(m, world, factAt)
+  const evidence = reviewEvidence(world).at
+  // Where each report's last run in the span ended: one report read on both
+  // sides of a session gets one line per run, so the preview says all of it.
+  const walked = new Map<CheckIn, Minute>()
+  for (const m of minutesIn(outcome.save, world)) {
+    const o = evidence(m)
     if (o === null) break
     if (o.src === "practice")
       once(o.recorded, {
@@ -207,9 +241,19 @@ export function changesOf(
         practice: o.recorded.practice,
         from: o.recorded.from,
       })
-    else if (o.src === "said" && o.checkIn !== editing)
-      once(o.checkIn, { k: "replaces", was: o.checkIn })
-    else if (o.src === "fact") once(o.cell.label, { k: "covers", fact: o.cell })
+    else if (o.src === "said" && o.checkIn !== editing) {
+      if (m < (walked.get(o.checkIn) ?? m)) continue
+      // Walk the affected run, not the guessed end of an open report.
+      let until = m + 1
+      while (until < outcome.save.until) {
+        const next = evidence(until)
+        if (next?.src !== "said" || next.checkIn !== o.checkIn) break
+        until++
+      }
+      walked.set(o.checkIn, until)
+      out.push({ k: "replaces", was: o.checkIn, overlap: { from: m, until } })
+    } else if (o.src === "fact")
+      once(o.cell.label, { k: "covers", fact: o.cell })
   }
   for (const guess of outcome.beside?.takenIn ?? [])
     out.push({ k: "takes-in", guess })
