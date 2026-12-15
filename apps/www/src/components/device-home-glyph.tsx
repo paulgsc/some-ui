@@ -20,7 +20,6 @@ import { cn } from "@some-ui/core-utils"
 import {
   Button,
   Notice,
-  RoomPageLink,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -123,14 +122,6 @@ const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
               )}
             >
               {view.line}
-              {/* No room on this phone for what home lacks: its key (KEY1),
-                in the line itself so what is below holds still (HS1). */}
-              {view.how === "no-room" ? (
-                <>
-                  {" "}
-                  <RoomPageLink page="phoneStorage" className="min-h-0" />
-                </>
-              ) : null}
             </SheetDescription>
           </SheetHeader>
           <div className="mt-4 flex flex-col gap-3">
