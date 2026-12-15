@@ -15,6 +15,10 @@
  * place (CLE1). Each says what saving does before Save, and Cancel writes
  * nothing. What was kept is said in a Notice (HS1).
  *
+ * Under them, always drawn, the practice that fits now (#3933,
+ * `./now-offer`): Open opens the practice and Not now sets it aside, and
+ * neither says or ends anything.
+ *
  * When this phone's deck moment has come and something of today or
  * yesterday is open, the gap deck comes up over Now (`./deck-sheet`), never
  * over Say your day, and never as Clock opens (C2204). The header goes to the
@@ -72,18 +76,22 @@ import {
   saidLayers,
   senseNow,
 } from "@/lib/clock/now-say"
+import { clockDay } from "@/lib/clock/nudge"
 import { liveFacts } from "@/lib/clock/observed"
+import { offerOf } from "@/lib/clock/offer"
+import { setAside, subscribeSetAside } from "@/lib/clock/offer-slot"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { placeAt } from "@/lib/clock/sensed-places"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { minuteOf, timeOf } from "@/lib/clock/time"
 import { keepTodaysPlan } from "@/lib/clock/today"
-import type { Minute } from "@/lib/clock/types"
+import type { Minute, PracticeId } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import { DaySaid } from "./day-said"
 import { DeckSheet } from "./deck-sheet"
+import { PracticeOffer } from "./now-offer"
 import { previewOf, StartSheet } from "./now-start-sheet"
 import type { StepAnswer } from "./now-steps"
 import { Steps } from "./now-steps"
@@ -124,6 +132,8 @@ const Icon = ({
 type Leave = {
   onTimesheet: () => void
   onLearned: () => void
+  /** Open on the practice that fits now: its practice's home. */
+  onPractice: (practice: PracticeId) => void
 }
 
 /** A start sheet's opening: what it is for, what starts, and the time it opens on. */
@@ -230,6 +240,7 @@ export const NowView = ({
   onDeckShown,
   onTimesheet,
   onLearned,
+  onPractice,
 }: Leave & {
   now: Minute
   known: Known
@@ -247,12 +258,19 @@ export const NowView = ({
   const view = dayView(today, known, now, policy)
   const { world } = view
   const factAt = liveFacts(world)
-  const {
-    face,
-    reported,
-    proposal: clocks,
-    holding: live,
-  } = nowOf(view, placeNow)
+  const read = nowOf(view, placeNow)
+  const { face, reported, proposal: clocks, holding: live } = read
+  // Practice that fits now (#3933): offered over what Now reads and the
+  // reminder's day, and never while driving or only in the car.
+  const aside = useSyncExternalStore(subscribeSetAside, setAside)
+  const offer = offerOf(
+    read,
+    clockDay(known, now, policy),
+    now,
+    placeNow,
+    policy,
+    aside
+  )
   // The owner's changes to Clock's proposal, kept while Clock still proposes
   // the same: once its guess moves on, so does the draft.
   const [draft, setDraft] = useState<{
@@ -563,9 +581,14 @@ export const NowView = ({
                 onEdit={() => editStart(reported)}
               />
             )}
-            {/* The practice offer's slot: the Practice story's (#3933). */}
           </section>
         )}
+        <PracticeOffer
+          read={offer}
+          now={now}
+          onOpen={onPractice}
+          onSetAside={setSaid}
+        />
       </div>
       <LayerSheet
         night={night}

@@ -6,9 +6,14 @@
  * against the screen with a fixture clock and the phone's own records:
  * A, the whole day with sparse input; B, a switch and a known shared
  * boundary corrected, the older end kept or not, and #3932's open TOPIK
- * edited once. Each step re-reads what was kept, as the phone does.
+ * edited once; A7–A8 and D's steps on Now, the practice that fits a stop
+ * (#3933, RD3a). Each step re-reads what was kept, as the phone does.
  */
+import type { JSX } from "react"
 import { ThemeProvider } from "@/providers/theme"
+import type { EngagementEvent } from "@some-ui/engagement"
+import { setEngagementSink } from "@some-ui/engagement"
+import type { BoundFunctions, queries } from "@testing-library/react"
 import {
   cleanup,
   fireEvent,
@@ -24,12 +29,15 @@ import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { layersOf } from "@/lib/clock/now-say"
+import { clockDay } from "@/lib/clock/nudge"
 import { observed } from "@/lib/clock/observed"
+import { OFFER_WORDS } from "@/lib/clock/offer-words"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { minuteOf, timeOf } from "@/lib/clock/time"
-import { DAY } from "@/lib/clock/types"
+import type { PracticeId } from "@/lib/clock/types"
+import { DAY, dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { NowView } from "@/components/clock/now"
 
@@ -47,7 +55,11 @@ beforeEach(() => {
 afterEach(cleanup)
 
 /** Now at `now`, over what the phone has kept so far. */
-function show(now: number, placeNow: SensedPlace | null = null): void {
+function show(
+  now: number,
+  placeNow: SensedPlace | null = null,
+  onPractice: (practice: PracticeId) => void = vi.fn()
+): void {
   cleanup()
   render(
     <ThemeProvider>
@@ -60,6 +72,7 @@ function show(now: number, placeNow: SensedPlace | null = null): void {
         onDeckShown={vi.fn()}
         onTimesheet={vi.fn()}
         onLearned={vi.fn()}
+        onPractice={onPractice}
       />
     </ThemeProvider>
   )
@@ -303,5 +316,165 @@ describe("ACC-B: a known shared boundary, corrected in its place", () => {
         .getByRole("button", { name: N.saveCorrection })
         .hasAttribute("disabled")
     ).toBe(true)
+  })
+})
+
+const O = OFFER_WORDS
+
+/** What the engagement sink was sent while a test ran. */
+const sent: Array<EngagementEvent> = []
+beforeEach(() => {
+  sent.length = 0
+  setEngagementSink((e) => sent.push(e))
+})
+afterEach(() => setEngagementSink(null))
+
+/** The practice offer's events, by kind and ending. */
+const offerEvents = (): Array<string> =>
+  sent
+    .filter((e) => e.affordance === "practice-offer")
+    .map((e) => (e.kind === "passed-over" ? `passed-over:${e.ending}` : e.kind))
+
+const slot = (): BoundFunctions<typeof queries> =>
+  within(screen.getByRole("region", { name: O.heading }))
+
+const OPEN = /^Open (TOPIK|Rust Rounds|Interview)$/
+
+/** Three earlier breaks, 12:00 to 12:45: enough for Clock to expect a break's length. */
+function earlierBreaks(): void {
+  for (const back of [1, 2, 3])
+    keepClockRecord(
+      modeRecord(
+        "work/break",
+        { from: at(12) - back * DAY, until: at(12, 45) - back * DAY },
+        clockRecords(),
+        stamp(`break-${String(back)}`, at(12, 45) - back * DAY)
+      )
+    )
+}
+
+describe("ACC-A7, A8: a stop said, a practice that fits it, and Not now", () => {
+  it("offers practice in the stop, sets it aside on Not now, and keeps the stop", () => {
+    earlierBreaks()
+    // 7. 12:00, a break at work, said explicitly.
+    show(at(12))
+    correctTo("work/break")
+    quickNow(at(12))
+    const before = said()
+    expect(before.at(-1)).toEqual(
+      expect.objectContaining({ mode: "work/break", from: at(12) })
+    )
+
+    // A practice that fits the break, with room before its expected end.
+    show(at(12, 10))
+    expect(slot().getByRole("button", { name: OPEN })).toBeTruthy()
+    expect(
+      slot().getByText(/A break until about 12:45 PM, 35 min left\./)
+    ).toBeTruthy()
+    expect(offerEvents()).toEqual(["offered"])
+
+    // Not now: the practice is set aside, and the break stays as said.
+    fireEvent.click(slot().getByRole("button", { name: O.notNow }))
+    expect(offerEvents()).toEqual(["offered", "passed-over:put-away"])
+    expect(slot().getByText(O.none("set-aside"))).toBeTruthy()
+    expect(screen.getByRole("region", { name: N.recorded })).toBeTruthy()
+    expect(said()).toEqual(before)
+
+    // 8. 12:50, past the break's expected end: nothing to open, and no end
+    // or next start kept for the owner.
+    show(at(12, 50))
+    expect(screen.queryByRole("button", { name: OPEN })).toBeNull()
+    expect(said()).toEqual(before)
+  })
+
+  it("withdraws a shown offer once too little is left, and says it was taken back", () => {
+    // A break from 12:01, so it is not the offer an earlier test set
+    // aside: what Not now sets aside lasts as long as the app runs.
+    earlierBreaks()
+    show(at(12, 1))
+    correctTo("work/break")
+    quickNow(at(12, 1))
+    const before = said()
+    show(at(12, 30))
+    expect(slot().getByRole("button", { name: OPEN })).toBeTruthy()
+    // Re-drawn at 12:45 on the same screen: one minute is left.
+    const now = vi.fn()
+    cleanup()
+    const view = (t: number): JSX.Element => (
+      <ThemeProvider>
+        <NowView
+          now={t}
+          known={fold(clockRecords())}
+          policy={CLOCK_POLICY}
+          placeNow={null}
+          deckIsDue={false}
+          onDeckShown={vi.fn()}
+          onTimesheet={vi.fn()}
+          onLearned={vi.fn()}
+          onPractice={now}
+        />
+      </ThemeProvider>
+    )
+    sent.length = 0
+    const { rerender } = render(view(at(12, 30)))
+    rerender(view(at(12, 45)))
+    expect(screen.queryByRole("button", { name: OPEN })).toBeNull()
+    expect(offerEvents()).toEqual(["offered", "passed-over:offer-changed"])
+    expect(said()).toEqual(before)
+  })
+})
+
+describe("ACC-D: an open is an open, and only the practice records practice", () => {
+  it("Open goes to the practice and keeps nothing: one open, no practice", () => {
+    // From 12:02: an offer of its own (see above).
+    earlierBreaks()
+    show(at(12, 2))
+    correctTo("work/break")
+    quickNow(at(12, 2))
+    const before = fold(clockRecords()).happened
+    const opened = vi.fn()
+    show(at(12, 10), null, opened)
+    fireEvent.click(slot().getByRole("button", { name: OPEN }))
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(offerEvents()).toEqual(["offered", "taken"])
+    // The open is all: nothing said, nothing recorded, no practice counted.
+    const after = fold(clockRecords()).happened
+    expect(after.checkIns).toEqual(before.checkIns)
+    expect(after.recorded).toEqual([])
+    expect(sent.filter((e) => e.kind === "left")).toEqual([])
+  })
+
+  it("Bluetooth alone, driving said, and a stop run out surface nothing to open", () => {
+    // An hour planned for practice today, nothing said over it.
+    const day = clockDay(fold(clockRecords()), at(6), CLOCK_POLICY)
+    const hour = day.planned.find(
+      (p) => dayOf(minuteOf(p.at)) === DAY0 && !p.done
+    )
+    if (hour === undefined) throw new Error("no hour planned today")
+    const inHour = minuteOf(hour.at) + 10
+    show(inHour)
+    expect(slot().getByRole("button", { name: OPEN })).toBeTruthy()
+
+    // Bluetooth only: in the car is not parked.
+    show(inHour, "car")
+    expect(screen.queryByRole("button", { name: OPEN })).toBeNull()
+    expect(slot().getByText(O.none("in-the-car"))).toBeTruthy()
+
+    // Driving said.
+    keepClockRecord(
+      modeRecord(
+        "car",
+        { from: inHour - 5 },
+        clockRecords(),
+        stamp("drive", inHour - 5)
+      )
+    )
+    show(inHour, "car")
+    expect(screen.queryByRole("button", { name: OPEN })).toBeNull()
+    expect(slot().getByText(O.none("driving"))).toBeTruthy()
+
+    // Offered once, in the hour, and passed over as Now closed; never in
+    // the car or while driving.
+    expect(offerEvents()).toEqual(["offered", "passed-over:moved-on"])
   })
 })

@@ -1,0 +1,239 @@
+/**
+ * Practice that fits now (#3933, RD3a): the offer family over a fixture
+ * clock. Every case of `OfferReason` and every `NoOffer` is reached here.
+ */
+import { describe, expect, it } from "vitest"
+
+import type { DayView } from "@/lib/clock/day"
+import { KIND_OF } from "@/lib/clock/modes"
+import type { NowRead } from "@/lib/clock/now-say"
+import { nowOf } from "@/lib/clock/now-say"
+import type { World } from "@/lib/clock/observed"
+import type { NoOffer, OfferRead } from "@/lib/clock/offer"
+import { offerOf } from "@/lib/clock/offer"
+import { plan } from "@/lib/clock/plan"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
+import type { SensedPlace } from "@/lib/clock/sensors"
+import { instantOf } from "@/lib/clock/time"
+import type { CheckIn, Happened, Minute, PracticeId } from "@/lib/clock/types"
+import { dayOf } from "@/lib/clock/types"
+import type { ClockDay } from "@/lib/study-nudge"
+
+import { at, said, world } from "./world"
+
+/** A Wednesday: a 09:00–17:00 shift. */
+const WED = 2 + 7 * 4
+
+function read(t: Minute, happened: Partial<Happened> = {}): NowRead {
+  const w: World = world(t, happened)
+  const day = dayOf(t)
+  const view: DayView = {
+    day,
+    when: "today",
+    kept: null,
+    shown: plan(day, w.facts, w.policy),
+    world: w,
+  }
+  return nowOf(view, null)
+}
+
+const dial = (
+  mode: NonNullable<CheckIn["mode"]>,
+  from: Minute,
+  until?: Minute
+): CheckIn =>
+  said({
+    from,
+    kind: KIND_OF[mode],
+    via: "dial",
+    mode,
+    ...(until === undefined ? {} : { until }),
+  })
+
+/** Three earlier breaks of 45 minutes: enough for Clock to expect one's length. */
+const BREAKS: ReadonlyArray<CheckIn> = [1, 2, 3].map((back) =>
+  dial("work/break", at(WED - back, 12), at(WED - back, 12, 45))
+)
+
+/** Today's planned hours, as the reminder's day lists them. */
+const day = (
+  hours: ReadonlyArray<{ h: number; practice: PracticeId; done?: boolean }>
+): ClockDay => ({
+  planned: hours.map(({ h, practice, done }) => ({
+    at: instantOf(at(WED, h)),
+    practice,
+    done: done ?? false,
+  })),
+  asleep: [],
+})
+
+const offerAt = (
+  t: Minute,
+  happened: Partial<Happened>,
+  d: ClockDay,
+  placeNow: SensedPlace | null = null,
+  aside: ReadonlySet<string> = new Set()
+): OfferRead => offerOf(read(t, happened), d, t, placeNow, CLOCK_POLICY, aside)
+
+const why = (r: OfferRead): NoOffer | null => (r.k === "none" ? r.why : null)
+
+describe("OF1: an hour planned for practice, with nothing said over it", () => {
+  const evening = day([{ h: 18, practice: "topik" }])
+
+  it("offers that practice for the rest of its hour", () => {
+    const r = offerAt(at(WED, 18, 10), {}, evening)
+    expect(r).toEqual({
+      k: "offer",
+      offer: {
+        id: `planned-hour:topik:${String(at(WED, 18))}:${String(at(WED, 19))}`,
+        practice: "topik",
+        window: { from: at(WED, 18), until: at(WED, 19) },
+        because: { k: "planned-hour" },
+      },
+    })
+  })
+
+  it("is the same offer on every minute of the hour", () => {
+    const a = offerAt(at(WED, 18, 5), {}, evening)
+    const b = offerAt(at(WED, 18, 40), {}, evening)
+    expect(
+      a.k === "offer" && b.k === "offer" && a.offer.id === b.offer.id
+    ).toBe(true)
+  })
+
+  it("stops once less is left than the practice takes, and after the hour", () => {
+    // TOPIK takes five: at 18:56 four are left.
+    expect(why(offerAt(at(WED, 18, 55), {}, evening))).toBeNull()
+    expect(why(offerAt(at(WED, 18, 56), {}, evening))).toBe("too-short")
+    expect(why(offerAt(at(WED, 19, 5), {}, evening))).toBe("nothing-planned")
+  })
+
+  it("offers nothing for an hour whose practice is done today", () => {
+    const done = day([{ h: 18, practice: "topik", done: true }])
+    expect(why(offerAt(at(WED, 18, 10), {}, done))).toBe("nothing-planned")
+  })
+
+  it("offers nothing with no hour planned now", () => {
+    expect(why(offerAt(at(WED, 20), {}, evening))).toBe("nothing-planned")
+  })
+
+  it("offers nothing while something else is under way", () => {
+    const tv = dial("home/leisure", at(WED, 18))
+    expect(why(offerAt(at(WED, 18, 10), { checkIns: [tv] }, evening))).toBe(
+      "under-way"
+    )
+  })
+
+  it("offers nothing in the car: the car sensed is never parked or safe", () => {
+    expect(why(offerAt(at(WED, 18, 10), {}, evening, "car"))).toBe("in-the-car")
+  })
+
+  it("offers nothing while driving is said", () => {
+    const drive = dial("car", at(WED, 18))
+    expect(why(offerAt(at(WED, 18, 10), { checkIns: [drive] }, evening))).toBe(
+      "driving"
+    )
+  })
+})
+
+describe("OF2: a stop said with an end Clock expects", () => {
+  const later = day([
+    { h: 7, practice: "interview" },
+    { h: 18, practice: "topik" },
+  ])
+  const lunch = dial("work/break", at(WED, 12))
+  const happened = { checkIns: [...BREAKS, lunch] }
+
+  it("offers today's next practice for the stop, until its expected end", () => {
+    const r = offerAt(at(WED, 12, 10), happened, later)
+    expect(r.k).toBe("offer")
+    if (r.k !== "offer") return
+    expect(r.offer.because).toEqual({ k: "reported-stop", task: "work/break" })
+    expect(r.offer.window).toEqual({
+      from: at(WED, 12),
+      until: at(WED, 12, 45),
+    })
+    // The hour to come before the hour gone by.
+    expect(r.offer.practice).toBe("topik")
+  })
+
+  it("offers a practice that fits the time left, and none once nothing does", () => {
+    const morning = day([{ h: 7, practice: "interview" }])
+    // An interview takes fifteen: at 12:25 twenty are left, at 12:35 ten.
+    const early = offerAt(at(WED, 12, 25), happened, morning)
+    expect(early.k === "offer" && early.offer.practice).toBe("interview")
+    expect(why(offerAt(at(WED, 12, 35), happened, morning))).toBe("too-short")
+    // TOPIK takes five, so it still fits at 12:35.
+    const both = day([
+      { h: 7, practice: "interview" },
+      { h: 8, practice: "topik" },
+    ])
+    const late = offerAt(at(WED, 12, 35), happened, both)
+    expect(late.k === "offer" && late.offer.practice).toBe("topik")
+  })
+
+  it("is offered with the car sensed: a stop said is what says the car has stopped", () => {
+    expect(offerAt(at(WED, 12, 10), happened, later, "car").k).toBe("offer")
+  })
+
+  it("offers nothing for a stop with no end Clock expects", () => {
+    expect(why(offerAt(at(WED, 12, 10), { checkIns: [lunch] }, later))).toBe(
+      "no-expected-end"
+    )
+  })
+
+  it("offers nothing planned is done, and nothing with nothing planned", () => {
+    const done = day([{ h: 18, practice: "topik", done: true }])
+    expect(why(offerAt(at(WED, 12, 10), happened, done))).toBe(
+      "nothing-planned"
+    )
+    expect(why(offerAt(at(WED, 12, 10), happened, day([])))).toBe(
+      "nothing-planned"
+    )
+  })
+
+  it("a practice planned twice is one candidate", () => {
+    const twice = day([
+      { h: 7, practice: "topik" },
+      { h: 18, practice: "topik" },
+    ])
+    const r = offerAt(at(WED, 12, 10), happened, twice)
+    expect(r.k === "offer" && r.offer.practice).toBe("topik")
+  })
+})
+
+describe("OF3: Not now sets one offer aside, never its successor", () => {
+  const evening = day([{ h: 18, practice: "topik" }])
+
+  it("an offer set aside is not offered again", () => {
+    const r = offerAt(at(WED, 18, 10), {}, evening)
+    if (r.k !== "offer") throw new Error("expected an offer")
+    const aside = new Set([r.offer.id])
+    expect(why(offerAt(at(WED, 18, 20), {}, evening, null, aside))).toBe(
+      "set-aside"
+    )
+  })
+
+  it("a stop whose window moves is a new offer, not the old one rewritten", () => {
+    const lunch = dial("work/break", at(WED, 12))
+    const moved = dial("work/break", at(WED, 12, 5))
+    const first = offerAt(
+      at(WED, 12, 10),
+      {
+        checkIns: [...BREAKS, lunch],
+      },
+      evening
+    )
+    if (first.k !== "offer") throw new Error("expected an offer")
+    const aside = new Set([first.offer.id])
+    const second = offerAt(
+      at(WED, 12, 10),
+      { checkIns: [...BREAKS, moved] },
+      evening,
+      null,
+      aside
+    )
+    expect(second.k).toBe("offer")
+    expect(second.k === "offer" && second.offer.id).not.toBe(first.offer.id)
+  })
+})

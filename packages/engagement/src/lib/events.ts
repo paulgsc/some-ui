@@ -63,7 +63,7 @@ export const VISIT_ENDINGS = [
   {
     id: "offer-changed",
     name: "It was replaced",
-    when: "The app took the offer back: a newer one stood in its place, or the list it was on changed.",
+    when: "The app took the offer back: a newer one stood in its place, the list it was on changed, or the time it was offered for ran out.",
   },
   {
     id: "moved-on",
