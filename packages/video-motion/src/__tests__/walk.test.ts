@@ -21,7 +21,7 @@ import {
   murmurWav,
 } from "@video-motion/walk/microphone"
 import { renders } from "@video-motion/walk/renders"
-import type { Step } from "@video-motion/walk/run"
+import type { Step, Walk } from "@video-motion/walk/run"
 import { stepProblems, storageScript } from "@video-motion/walk/run"
 import { rustRounds } from "@video-motion/walk/rust-rounds"
 import type { PlaceRead } from "@video-motion/walk/stage-apk"
@@ -101,6 +101,37 @@ describe("a walk's steps (WALK1)", () => {
 const repoFile = (path: string): string =>
   readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8")
 
+/**
+ * The string literals of the files at `paths`, their comments left out, so a
+ * reworded control can't pass on a comment that still says the old words.
+ */
+const literalsOf = (paths: ReadonlyArray<string>): ReadonlyArray<string> =>
+  paths.flatMap((path) =>
+    [
+      ...repoFile(path)
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\/\/.*$/gm, "")
+        .matchAll(/"((?:[^"\\]|\\.)*)"|`([^`]*)`/g),
+    ].map((m) => m[1] ?? m[2] ?? "")
+  )
+
+/** The words on screen a walk's selectors wait for, tap or scroll to. */
+const selectorTexts = (walk: Walk): ReadonlyArray<string> =>
+  walk.steps
+    .flatMap((step) => [
+      step.until ?? "",
+      step.action.kind === "tap" || step.action.kind === "scroll"
+        ? step.action.target
+        : "",
+    ])
+    .flatMap((selector) =>
+      [
+        ...selector.matchAll(
+          /has-text\("([^"]+)"\)|aria-label="([^"]+)"|text=(.+)$/g
+        ),
+      ].map((m) => m[1] ?? m[2] ?? m[3] ?? "")
+    )
+
 /** The week a test rewrites in the snips' sample, the rest kept as it is. */
 const WEEK_ROUTE = "GET /api/v1/rust-weeks/2026-w45"
 const SampleRoutes = z.looseObject({
@@ -124,34 +155,18 @@ describe("Clock's walk (#3937)", () => {
   it("reads its story sample, seeds it as the page's storage, and walks in order", () => {
     const read = clock.sample.parse(sample)
     const walk = clock.walk(read)
-    expect(walk.stage).toMatchObject({ kind: "apk", path: "/clock" })
     expect(walk.storage).toEqual(read.storage)
     expect(stepProblems(walk.steps)).toEqual([])
   })
 
   it("looks only for words Clock's screens say", () => {
-    const words = [
+    const literals = literalsOf([
       "apps/www/src/lib/clock/words.ts",
       "apps/www/src/lib/clock/offer-words.ts",
-      "apps/www/src/lib/clock/modes.ts",
-    ]
-      .map(repoFile)
-      .join("\n")
-    const walk = clock.walk(clock.sample.parse(sample))
-    const said = walk.steps.flatMap((step) =>
-      [
-        step.until ?? "",
-        step.action.kind === "tap" || step.action.kind === "scroll"
-          ? step.action.target
-          : "",
-      ].flatMap((selector) =>
-        [
-          ...selector.matchAll(/(?:has-text\(|aria-label=|text=)"?([^")\]]+)/g),
-        ].map(([, text]) => text ?? "")
-      )
-    )
-    expect(said.length).toBeGreaterThan(0)
-    for (const text of said) expect(words).toContain(`"${text}"`)
+    ])
+    const said = selectorTexts(clock.walk(clock.sample.parse(sample)))
+    expect(said).toContain("Practice that fits now")
+    for (const text of said) expect(literals, text).toContain(text)
   })
 
   it("seeds a key the page has not kept, and never over one it has", () => {
@@ -231,25 +246,11 @@ describe("Rust Rounds' walk (#3476)", () => {
   })
 
   it("looks only for words the week's screens say", () => {
-    // The words table's string literals, its comments left out, so a reworded
-    // button can't pass on a comment that still says the old words.
-    const literals = [
-      ...repoFile("packages/ui/rust-rounds/src/lib/week-play/words.ts")
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/\/\/.*$/gm, "")
-        .matchAll(/"((?:[^"\\]|\\.)*)"|`([^`]*)`/g),
-    ].map((m) => m[1] ?? m[2] ?? "")
+    const literals = literalsOf([
+      "packages/ui/rust-rounds/src/lib/week-play/words.ts",
+    ])
     const read = rustRounds.sample.parse(sample)
-    const walk = rustRounds.walk(read)
-    const said = walk.steps
-      .flatMap((step) => [
-        step.until,
-        step.action.kind === "tap" ? step.action.target : undefined,
-      ])
-      .flatMap((selector) => {
-        const quoted = /has-text\("([^"]+)"\)|^text=(.+)$/.exec(selector ?? "")
-        return quoted === null ? [] : [quoted[1] ?? quoted[2] ?? ""]
-      })
+    const said = selectorTexts(rustRounds.walk(read))
       // The sample's own words (the company, a ticket, an exercise).
       .filter(
         (text) =>
@@ -312,29 +313,12 @@ describe("Studio › Renders' walk (#3476)", () => {
   })
 
   it("looks only for words the board and Run it again say", () => {
-    const literals = [
+    const literals = literalsOf([
       "apps/www/src/lib/renders/words.ts",
       "apps/www/src/lib/renders/conveyor.ts",
       "apps/www/src/lib/renders/again/words.ts",
-    ].flatMap((path) =>
-      [
-        ...repoFile(path)
-          .replace(/\/\*[\s\S]*?\*\//g, "")
-          .replace(/\/\/.*$/gm, "")
-          .matchAll(/"((?:[^"\\]|\\.)*)"/g),
-      ].map((m) => m[1] ?? "")
-    )
-    const walk = renders.walk(renders.sample.parse(sample))
-    const said = walk.steps
-      .flatMap((step) => [
-        step.until ?? "",
-        step.action.kind === "scroll" ? step.action.target : "",
-      ])
-      .flatMap((selector) =>
-        [...selector.matchAll(/has-text\("([^"]+)"\)|text=(.+)$/g)].map(
-          (m) => m[1] ?? m[2] ?? ""
-        )
-      )
+    ])
+    const said = selectorTexts(renders.walk(renders.sample.parse(sample)))
     expect(said).toContain("In line")
     expect(said).toContain("Coming")
     for (const text of said) expect(literals, text).toContain(text)

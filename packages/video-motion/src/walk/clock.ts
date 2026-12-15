@@ -6,10 +6,8 @@
  * practice that fits what is left of breakfast, and Today keeps what was
  * said apart from Clock's guesses.
  *
- * Clock's records are the phone's own, in the page's storage, so the
- * sample is that storage (`apps/www/tests/walk/clock-morning.json`, made by
- * the app's own record builders), seeded before Clock first opens; the
- * stand-in home answers its base routes only.
+ * Its sample is the page storage it seeds (`Walk.storage`), a morning
+ * `apps/www/tests/walk/clock-morning.ts` makes and explains.
  *
  * Its selectors are Clock's own words (`apps/www/src/lib/clock/words.ts`,
  * `offer-words.ts`): the sections Now labels and the tiles' names.
@@ -18,6 +16,7 @@
 import { z } from "zod"
 
 import type { Walk } from "./run"
+import { apkStage } from "./stage-apk"
 
 const SampleSchema = z.object({
   schema: z.literal("some-ui.walk-sample/clock/1"),
@@ -29,12 +28,7 @@ const SAVE_START = 'section[aria-label="Save start time"]'
 function walk(sample: z.infer<typeof SampleSchema>): Walk {
   return {
     app: "clock",
-    stage: {
-      kind: "apk",
-      pkg: "dev.paulgsc.someui",
-      path: "/clock",
-      home: "https://10.0.2.2:8787",
-    },
+    stage: apkStage("/clock"),
     storage: sample.storage,
     steps: [
       {

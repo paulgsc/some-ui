@@ -1,5 +1,5 @@
 /** A calendar day, `YYYY-MM-DD`. */
-type IsoDay = `${number}-${number}-${number}`
+export type IsoDay = `${number}-${number}-${number}`
 
 /** The same story catalog drives the capture export and the portfolio. */
 export type PortfolioStory = {
@@ -8,12 +8,7 @@ export type PortfolioStory = {
   readonly unit: string
   readonly purpose: string
   readonly walk: string
-  /**
-   * The day this app, or the version of it the story shows, went out new
-   * (C2370). The shown story with the newest day leads the work and carries
-   * the "Latest drop" badge (`leadWithLatest`); a story without one keeps
-   * its place. A new app's story sets it, and nothing else does.
-   */
+  /** The day this app, or the version shown, went out new (`leadWithLatest`). */
   readonly dropped?: IsoDay
   readonly beats: ReadonlyArray<
     readonly [frame: string, title: string, caption: string]
@@ -178,9 +173,6 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
     ],
   },
   {
-    // The redesigned Clock (#3937): Now's guess, one piece corrected, the
-    // practice that fits, and Today, walked on a made-up Monday morning
-    // (packages/video-motion/src/walk/clock.ts).
     id: "clock-guesses-my-day",
     title: "Clock guesses what I'm doing",
     unit: "TRACKING MY DAY",
@@ -214,11 +206,9 @@ export const PORTFOLIO_STORIES: ReadonlyArray<PortfolioStory> = [
 ]
 
 /**
- * `stories` with the latest drop first (C2370): the one with the newest
- * `dropped` day leads, and the rest keep their order. The same rule orders
- * the static page, the desktop workspace and the phone's cubes, which all
- * read the articles in document order. `latest` is that story, or none
- * when no story carries a day.
+ * `stories` with the latest drop first (C2370): the newest `dropped` day
+ * leads, the first of a tie, and the rest keep their order. `latest` is
+ * that story, or none when no story has a day.
  */
 export function leadWithLatest<S extends Pick<PortfolioStory, "dropped">>(
   stories: ReadonlyArray<S>

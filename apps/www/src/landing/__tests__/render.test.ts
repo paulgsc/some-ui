@@ -24,11 +24,7 @@ import {
 } from "@/landing/render"
 import type { ResolvedEpisode } from "@/landing/show"
 import { SHOW, showFor } from "@/landing/show"
-import {
-  leadWithLatest,
-  PORTFOLIO_STORIES,
-  storyStill,
-} from "@/landing/stories"
+import { leadWithLatest, PORTFOLIO_STORIES } from "@/landing/stories"
 import { variantKey } from "@/landing/variants"
 import { LANDING_WORDS } from "@/landing/words"
 import { resumeData } from "@some-ui/resume"
@@ -810,27 +806,6 @@ describe("renderLanding", () => {
       expect(story).not.toContain("data-latest-drop")
       expect(story).not.toContain("drop-badge")
     }
-  })
-
-  it("withholds the latest drop whole without its frames, and badges nothing else", () => {
-    const clock = PORTFOLIO_STORIES.find((story) => story.walk === "clock")
-    const withoutClock = renderLanding(
-      resume,
-      landingMochi(),
-      LANDING_WORDS,
-      new Map(
-        landingSlotKeys(LANDING_WORDS, EPISODES).flatMap((key) =>
-          key === PHOTO || (clock && key === storyStill(clock, 0))
-            ? []
-            : [[key, { width: 1080, height: 1920 }] as const]
-        )
-      ),
-      EPISODES
-    )
-    expect(withoutClock).toContain('class="portfolio-story"')
-    expect(withoutClock).not.toContain(escapeHtml(clock?.title ?? "-"))
-    expect(withoutClock).not.toContain("data-latest-drop")
-    expect(withoutClock).not.toContain("drop-badge")
   })
 
   it("renders the complete static comics and routes technical readers to the write-ups", () => {

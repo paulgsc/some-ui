@@ -715,7 +715,6 @@ function storyPanels(
   words: LandingWords["portfolio"]
 ): string {
   const heading = words.stories
-  // The latest drop leads among the stories the build can show (C2370).
   const { order: stories, latest } = leadWithLatest(
     PORTFOLIO_STORIES.filter((story) =>
       story.beats.every(

@@ -112,8 +112,7 @@ walk rust-rounds "$repo/apps/mobile/snips/sample-routes.json" || failed=1
 # line, down to Coming below the fold, then Run it again (#3476).
 walk renders "$repo/apps/mobile/snips/sample-routes.json" || failed=1
 walk hangul-topik "$repo/apps/mobile/snips/sample-routes.json" || failed=1
-# Clock's records are the phone's own: its sample is the page storage the
-# walk seeds, a made-up Monday morning (#3937), and adds no routes.
+# Clock's sample is page storage the walk seeds (#3937), with no routes.
 walk clock "$repo/apps/www/tests/walk/clock-morning.json" || failed=1
 if [ -n "$dark_walks" ]; then
   mkdir -p "$dark_walks"

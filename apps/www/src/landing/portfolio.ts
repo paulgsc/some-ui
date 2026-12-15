@@ -83,7 +83,6 @@ export function portfolio(
       button.setAttribute("aria-label", `Comic: ${title.textContent}`)
       button.textContent = "Comic"
     } else button.append(title.textContent, svg)
-    // The newest app's badge on its sidebar item too (C2370).
     if (panel.hasAttribute("data-latest-drop")) {
       const badge = page.createElement("span")
       badge.className = "portfolio-item-badge"

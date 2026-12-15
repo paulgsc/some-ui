@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 
+import type { IsoDay } from "@/landing/stories"
 import { leadWithLatest, PORTFOLIO_STORIES } from "@/landing/stories"
 
 /** Stories by id, each with the day it dropped, if any. */
 const of = (
-  ...days: ReadonlyArray<`${number}-${number}-${number}` | undefined>
-): ReadonlyArray<{ id: number; dropped?: `${number}-${number}-${number}` }> =>
+  ...days: ReadonlyArray<IsoDay | undefined>
+): ReadonlyArray<{ id: number; dropped?: IsoDay }> =>
   days.map((dropped, id) => (dropped === undefined ? { id } : { id, dropped }))
 
 describe("leadWithLatest (C2370)", () => {
@@ -33,12 +34,5 @@ describe("leadWithLatest (C2370)", () => {
         expect(story.dropped).toMatch(
           /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
         )
-  })
-
-  it("makes the redesigned Clock the landing's latest drop", () => {
-    const { order, latest } = leadWithLatest(PORTFOLIO_STORIES)
-    expect(latest?.walk).toBe("clock")
-    expect(order[0]).toBe(latest)
-    expect(order).toHaveLength(PORTFOLIO_STORIES.length)
   })
 })

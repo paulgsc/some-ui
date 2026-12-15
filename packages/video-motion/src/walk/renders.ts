@@ -21,6 +21,7 @@ import { CARDS_KEY } from "@some-ui/video-render"
 import { z } from "zod"
 
 import type { Walk } from "./run"
+import { apkStage } from "./stage-apk"
 
 /** Home's board, as the sample serves it. */
 const RENDERS = "GET /api/v1/renders"
@@ -63,12 +64,6 @@ const SampleSchema = z
   })
 type Sample = z.infer<typeof SampleSchema>
 
-/** The app's package (`apps/mobile/capacitor.config.ts`). */
-const PKG = "dev.paulgsc.someui"
-
-/** The stand-in home, as the emulator reaches the runner (`stub-home.mjs`). */
-const HOME = "https://10.0.2.2:8787"
-
 /** A cards essay's tile, by the essay's page it opens. */
 const essay = (key: string): string => `a[href$="/journal/cards/${key}"]`
 
@@ -77,7 +72,7 @@ function walkOf({ now, inLine, failed }: Sample): Walk {
   const again = `a[href$="/journal/renders/${failed.feed}/${failed.key}"]`
   return {
     app: "renders",
-    stage: { kind: "apk", pkg: PKG, path: "/journal/renders", home: HOME },
+    stage: apkStage("/journal/renders"),
     steps: [
       {
         label: "Waiting for an oven",

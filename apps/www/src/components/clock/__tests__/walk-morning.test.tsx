@@ -1,15 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * The Clock walk's morning on Now (#3937; C2372): the walk's sample
- * (`tests/walk/clock-morning.json`) seeded into the phone's records, read at
- * the snips' frozen minute, the steps the walk takes
- * (`packages/video-motion/src/walk/clock.ts`). What the landing's Clock
- * story says of its frames holds here before a capture runs: Clock guesses
- * the morning's routine with getting dressed still open, one piece changed
- * to Eating and its start saved, then Interview offered for the time left
- * of breakfast. A change to Clock's guess that would break the walk fails
- * here, not in Snips Capture after merge.
+ * The Clock walk's steps (`packages/video-motion/src/walk/clock.ts`) on Now,
+ * over its sample morning (`tests/walk/clock-morning.ts`), so a change to
+ * Clock that would stall the walk fails here, not in Snips Capture.
  */
 import { ThemeProvider } from "@/providers/theme"
 import {
@@ -19,6 +13,7 @@ import {
   screen,
   within,
 } from "@testing-library/react"
+import { FROZEN_MINUTE } from "@tests/walk/clock-morning"
 import sample from "@tests/walk/clock-morning.json"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -27,32 +22,17 @@ import { fold } from "@/lib/clock/fold"
 import { OFFER_WORDS } from "@/lib/clock/offer-words"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords } from "@/lib/clock/records"
-import { minuteOf, timeOf } from "@/lib/clock/time"
+import { timeOf } from "@/lib/clock/time"
 import { CLOCK_WORDS } from "@/lib/clock/words"
-import { FROZEN_AT } from "@/lib/snips"
 import { NowView } from "@/components/clock/now"
 
 const N = CLOCK_WORDS.now
-
-/** The frozen minute on the emulator's wall clock, which is in UTC. */
-const FROZEN = ((): number => {
-  const at = new Date(FROZEN_AT)
-  return minuteOf(
-    new Date(
-      at.getUTCFullYear(),
-      at.getUTCMonth(),
-      at.getUTCDate(),
-      at.getUTCHours(),
-      at.getUTCMinutes()
-    )
-  )
-})()
 
 beforeEach(() => {
   localStorage.clear()
   for (const [key, value] of Object.entries(sample.storage))
     localStorage.setItem(key, value)
-  deckShown(FROZEN, CLOCK_POLICY, 0)
+  deckShown(FROZEN_MINUTE, CLOCK_POLICY, 0)
 })
 afterEach(() => {
   cleanup()
@@ -64,7 +44,7 @@ function show(): void {
   render(
     <ThemeProvider>
       <NowView
-        now={FROZEN}
+        now={FROZEN_MINUTE}
         known={fold(clockRecords())}
         policy={CLOCK_POLICY}
         placeNow={null}
@@ -106,11 +86,11 @@ describe("the Clock walk's morning (C2372)", () => {
     // Breakfast saved from now.
     fireEvent.click(
       screen.getByRole("button", {
-        name: N.quickAt(N.startNow, timeOf(FROZEN)),
+        name: N.quickAt(N.startNow, timeOf(FROZEN_MINUTE)),
       })
     )
     expect(fold(clockRecords()).happened.checkIns.at(-1)).toEqual(
-      expect.objectContaining({ mode: "home/eat", from: FROZEN })
+      expect.objectContaining({ mode: "home/eat", from: FROZEN_MINUTE })
     )
 
     // Breakfast as said, under Recorded, as the walk waits for it; then the

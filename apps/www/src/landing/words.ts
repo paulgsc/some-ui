@@ -1,4 +1,5 @@
 import type { ComicPanel, InvestigationId } from "./investigation-comic.ts"
+import type { IsoDay } from "./stories.ts"
 
 /**
  * The landing's words (PAGES, #3401): the public site's front page, a CV for
@@ -98,8 +99,8 @@ export type LandingWords = {
     readonly replayStep: (step: string) => string
     /** The badge on the story that leads the work, the newest app (C2370). */
     readonly latestDrop: string
-    /** Beside the badge: the day it went out, `YYYY-MM-DD`. */
-    readonly droppedOn: (day: string) => string
+    /** Beside the badge: the day it went out. */
+    readonly droppedOn: (day: IsoDay) => string
   }
   /** The projects the landing leads with, each a claim beside its picture (#3792). */
   readonly features: ReadonlyArray<FeatureWords>
@@ -145,8 +146,11 @@ const MONTHS = [
   "December",
 ] as const
 
-/** `YYYY-MM-DD` as a reader says it, "15 December 2026", the same on every machine. */
-function calendarDay(day: string): string {
+/**
+ * `day` as a reader says it, "15 December 2026". A table of its own, not
+ * `Intl`, so the built page is the same bytes whatever ICU the build has.
+ */
+function calendarDay(day: IsoDay): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
   const name = match === null ? undefined : MONTHS.at(Number(match[2]) - 1)
   if (match === null || name === undefined)

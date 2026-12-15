@@ -19,6 +19,7 @@
 import { z } from "zod"
 
 import type { Walk } from "./run"
+import { apkStage } from "./stage-apk"
 
 /** The week the walk opens: the sample's newest, by its listing. */
 const WEEKS = "GET /api/v1/rust-weeks"
@@ -78,12 +79,6 @@ const SampleSchema = z
   })
 type Sample = z.infer<typeof SampleSchema>
 
-/** The app's package (`apps/mobile/capacitor.config.ts`). */
-const PKG = "dev.paulgsc.someui"
-
-/** The stand-in home, as the emulator reaches the runner (`stub-home.mjs`). */
-const HOME = "https://10.0.2.2:8787"
-
 /** How long the take runs: long enough to read as a take, short enough to watch. */
 const TAKE_MS = 4_000
 
@@ -93,7 +88,7 @@ const button = (words: string): string => `button:has-text("${words}")`
 function walkOf({ company, ticket, pick }: Sample): Walk {
   return {
     app: "rust-rounds",
-    stage: { kind: "apk", pkg: PKG, path: "/rust-rounds", home: HOME },
+    stage: apkStage("/rust-rounds"),
     microphone: { kind: "murmur", seconds: 12 },
     steps: [
       {
