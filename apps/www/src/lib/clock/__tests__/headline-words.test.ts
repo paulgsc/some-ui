@@ -99,7 +99,7 @@ describe("HW1: the headline speaks in the person's terms", () => {
     expect(W.nudge(null)).toBe("Nothing else planned today")
   })
 
-  it("every fixed phrase fits a phone line (names and notes are truncated on screen)", () => {
+  it("every line fits a phone with the sample names (longer names are cut on screen)", () => {
     for (const line of lines()) expect(line.length).toBeLessThanOrEqual(48)
   })
 })
