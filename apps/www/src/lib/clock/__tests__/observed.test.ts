@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { liveNow, observed, spanEnd, vouchedUntil } from "@/lib/clock/observed"
+import {
+  agrees,
+  liveNow,
+  observed,
+  spanEnd,
+  vouchedUntil,
+} from "@/lib/clock/observed"
 import type { CheckIn, Recorded } from "@/lib/clock/types"
 
 import { at, orderings, said, SUNDAY, world } from "./world"
@@ -218,6 +224,22 @@ describe("CLF2: said in a fact of its own kind, a live check-in runs to the late
   it("what no fact vouches for keeps its cap", () => {
     const rest = said({ from: at(MON, 9, 10), kind: "leisure" })
     expect(spanEnd(rest, world(at(MON, 18)))).toBe(at(MON, 13, 10))
+  })
+  it("my projects is work, but no shift vouches for it or agrees with it (C2396)", () => {
+    const projects = said({
+      from: at(MON, 8, 34),
+      kind: "work",
+      via: "dial",
+      mode: "home/projects",
+    })
+    const w = world(at(MON, 18))
+    expect(vouchedUntil(projects, w)).toBeNull()
+    expect(spanEnd(projects, w)).toBe(at(MON, 12, 34))
+    for (const m of [at(MON, 8, 45), at(MON, 10)]) {
+      const fact = observed(m, w)
+      if (fact?.src !== "fact") throw new Error("a fact")
+      expect(agrees(projects, m, fact.cell, w)).toBe(false)
+    }
   })
 })
 
