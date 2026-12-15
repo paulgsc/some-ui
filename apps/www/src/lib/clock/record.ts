@@ -554,6 +554,10 @@ const isInstant = (v: unknown): v is string =>
 const isRecordKind = (v: unknown): v is RecordKind =>
   typeof v === "string" && Object.hasOwn(BODY, v)
 
+/** Whether `v` is a version of a tree of modes as kept, the shape home holds (`modes_is`). */
+export const isModesBody = (v: unknown): v is ModesBody =>
+  isRecord(v) && BODY.modes(v)
+
 /**
  * Whether `value` is a record Clock keeps, read back from storage or home.
  * Never make it stricter: a record kept under it that a stricter one refuses

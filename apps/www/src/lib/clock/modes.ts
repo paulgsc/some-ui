@@ -9,7 +9,7 @@
  * The tree is the owner's (#3965, C2398): a `ModeTree` value, built from one
  * version of it (`TreeBody`, the shape a `modes` record keeps), and read
  * from `policy.modes`. The basket it is built from stays compile-time
- * (`./mode-basket`, the `Kind`s and the practices), and `SEED` is the tree
+ * (`./mode-basket`, and `./types`' `Kind`s and practices), and `SEED` is the tree
  * an owner who never edits reads (`./mode-seed`). A path is
  * either a seed path, a string literal the seed's own type derives
  * (`"home/study/topik"`), or one the owner made, which only a tree mints
@@ -210,7 +210,8 @@ const TASK_OF_PRACTICE = {
  * plan's blocks (`blocks.ts`), the stops an offer is said at
  * (`policy.offer.stops`), the places sensed (`sensors.ts`, `deck.ts`), the
  * place Now starts from (`now-say.ts`, `deck-card.ts`) and each practice's
- * task. A path named in code joins this list in the same change.
+ * task. A path named in code joins this list in the same change; a tree
+ * saved before is read with it back on the dial (`withSeed`).
  */
 export const ANCHORS = [
   "home",

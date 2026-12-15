@@ -1,40 +1,49 @@
-import type { Stamp } from "@/lib/clock/day"
 /**
  * Whether a version of the owner's tree of modes may follow the one before
- * it (#3965, C2398), as one closed family of refusals, each a rule the tree
- * has held since it was code (`modes.test.ts`, MD1) or one that keeps the
- * record (CLAUDE.md, "Never lose the record"):
+ * it (#3965, C2398), as one closed family of refusals. Some are rules the
+ * tree has held since it was code (`modes.test.ts`, MD1), held when a
+ * version is saved:
  *
- * - every glyph, hue and kind comes from the basket (`newer`: a
- *   version saved by a phone whose basket has more);
- * - every name says something (`no-name`);
+ * - every name says something (`no-name`) and fits (`long-name`);
  * - on a ring, neighbours differ in hue, wrapping (`same-hue`), and a ring
- *   holds at most `RING_MAX` (`full`), hidden ones not counted;
+ *   holds at most `RING_MAX` (`full`), hidden ones not counted.
+ *
+ * The rest keep the record (CLAUDE.md, "Never lose the record") and keep
+ * every reader safe, held when a version is saved and again when it is read
+ * (`readsAfter`), whatever the code that reads it:
+ *
+ * - its shape is one home keeps (`shape`, `isModesBody`);
  * - a task is practice exactly where a practice's task is (`practice`,
  *   `taskOfPractice`);
  * - every mode on the dial has a task on the dial under it (`empty`), so
  *   the dial never opens an empty ring;
  * - every earlier path is still there, hidden rather than gone, never moved
- *   (`kept`), with its kind (`kind`), and every old path still reads as the
- *   task it did (`was`), so the newest version alone reads every record;
+ *   (`kept`), a task with its kind and never made a mode with modes under it
+ *   (`kind`), and every old path still reads as the task it did (`was`), so
+ *   the newest version alone reads every record;
  * - the paths code names stay on the dial (`anchor`).
  *
- * A task's kind never changing is policy, not a guard on the record: past
- * records read their kind from the version they were folded by, so a later
- * story may let it change (C2398). Pure.
+ * Which glyphs, hues and kinds a kept version uses is read against the
+ * basket by `treeBodyOf`: a version that uses one this phone lacks is not
+ * read. A task's kind never changing is policy, not a guard on the record:
+ * past records read their kind from the version they were folded by, so a
+ * later story may let it change (C2398). Pure.
  */
+import type { Stamp } from "@/lib/clock/day"
 import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { GLYPHS, HUES, RING_MAX } from "@/lib/clock/mode-basket"
+import { SEED } from "@/lib/clock/mode-seed"
 import type { Mode } from "@/lib/clock/modes"
 import { ANCHORS, parentOf, practiceOf, treeOf } from "@/lib/clock/modes"
 import type { ClockRecord, ModesBody } from "@/lib/clock/record"
+import { isModesBody } from "@/lib/clock/record"
 import type { Kind } from "@/lib/clock/types"
 import { dayOf, KINDS } from "@/lib/clock/types"
 
 /** Why a version can't follow the one before it, by the names the owner gave. */
 export type Refusal =
-  | { readonly k: "newer" }
   | { readonly k: "no-name" }
+  | { readonly k: "long-name"; readonly name: string }
   | {
       readonly k: "same-hue"
       readonly hue: Hue
@@ -42,13 +51,35 @@ export type Refusal =
     }
   /** `under`: the ring's mode by name, or null for the places. */
   | { readonly k: "full"; readonly under: string | null }
+  /** A shape home would not keep, which no edit in Settings makes. */
+  | { readonly k: "shape" }
   | { readonly k: "practice"; readonly name: string }
   /** A mode on the dial with no task on the dial under it. */
   | { readonly k: "empty"; readonly name: string }
   | { readonly k: "kept"; readonly name: string }
-  | { readonly k: "kind"; readonly name: string; readonly was: Kind }
+  /** A task whose kind changed (`was`), or (`ring`) that was made a mode with modes under it. */
+  | {
+      readonly k: "kind"
+      readonly name: string
+      readonly was: Kind
+      readonly ring: boolean
+    }
   | { readonly k: "was" }
   | { readonly k: "anchor"; readonly name: string }
+
+/** The refusals held when a version is read, as well as when it is saved. */
+const HELD_ON_READ: ReadonlySet<Refusal["k"]> = new Set([
+  "shape",
+  "practice",
+  "empty",
+  "kept",
+  "kind",
+  "was",
+  "anchor",
+])
+
+/** The longest name a mode keeps, in UTF-16 units: home's word (paulgsc/server#1520). */
+const NAME_MAX = 64
 
 const oneOf =
   <T extends string>(values: ReadonlyArray<T>) =>
@@ -93,6 +124,49 @@ export function treeBodyOf(body: ModesBody): TreeBody | null {
       }
 }
 
+/** `have` with each node `want` holds that it lacks added at the end of its ring, below as well. */
+function grafted(
+  have: ReadonlyArray<TreeNode>,
+  want: ReadonlyArray<TreeNode>
+): ReadonlyArray<TreeNode> {
+  const kept = have.map((h) => {
+    const w = want.find((x) => x.id === h.id)
+    return w?.cycle !== undefined && h.cycle !== undefined
+      ? { ...h, cycle: grafted(h.cycle, w.cycle) }
+      : h
+  })
+  return [...kept, ...want.filter((w) => !have.some((h) => h.id === w.id))]
+}
+
+/** `ring` with the node at `path` (its ids) and every node above it on the dial. */
+function shown(
+  ring: ReadonlyArray<TreeNode>,
+  path: ReadonlyArray<string>
+): ReadonlyArray<TreeNode> {
+  const [id, ...below] = path
+  return ring.map((n) => {
+    if (n.id !== id) return n
+    const { hidden: _, ...on } = n
+    return n.cycle === undefined || below.length === 0
+      ? on
+      : { ...on, cycle: shown(n.cycle, below) }
+  })
+}
+
+/**
+ * `body` as the code reading it needs it: each path the seed holds that it
+ * lacks, added at the end of its ring (a mode the seed grew since it was
+ * saved, as My projects was, #3963), each path code names back on the dial,
+ * and the seed's old paths read as the seed reads them. So a version saved
+ * by an older Clock is read by a newer one, never dropped for what the seed
+ * learned after it.
+ */
+export function withSeed(body: TreeBody, seed: TreeBody = SEED): TreeBody {
+  let places = grafted(body.places, seed.places)
+  for (const path of ANCHORS) places = shown(places, path.split("/"))
+  return { v: 1, places, was: { ...seed.was, ...body.was } }
+}
+
 /** Every node of `body` by its path, depth first, each ring in its order. */
 function nodesOf(body: TreeBody): ReadonlyMap<string, TreeNode> {
   const out = new Map<string, TreeNode>()
@@ -131,28 +205,35 @@ const reachesTask = (n: TreeNode): boolean =>
   n.cycle === undefined ||
   n.cycle.some((c) => c.hidden !== true && reachesTask(c))
 
-/** The rules `next` breaks within itself: names, hues, rings and practices. */
-function within(next: TreeBody): ReadonlyArray<Refusal> {
+/** The rules `next` breaks within itself; `kindMoved`: paths whose kind refusal already says it. */
+function within(
+  next: TreeBody,
+  kindMoved: ReadonlySet<string>
+): ReadonlyArray<Refusal> {
   const out: Array<Refusal> = []
   const nodes = nodesOf(next)
   const nameAt = (path: string): string => nodes.get(path)?.name ?? path
   if ([...nodes.values()].some((n) => n.name.trim() === ""))
     out.push({ k: "no-name" })
+  for (const n of nodes.values())
+    if (n.name.length > NAME_MAX) out.push({ k: "long-name", name: n.name })
   for (const { under, ring } of ringsOf(next)) {
-    const shown = ring.filter((n) => n.hidden !== true)
-    if (shown.length > RING_MAX)
+    const on = ring.filter((n) => n.hidden !== true)
+    if (on.length > RING_MAX)
       out.push({ k: "full", under: under === null ? null : nameAt(under) })
-    if (shown.length > 1)
-      shown.forEach((n, i) => {
-        const after = shown[(i + 1) % shown.length]
-        if (after !== n && after.hue === n.hue)
-          out.push({ k: "same-hue", hue: n.hue, names: [n.name, after.name] })
-      })
+    // Two on a ring are neighbours once, not once each way round.
+    const pairs = on.length === 2 ? 1 : on.length > 2 ? on.length : 0
+    for (let i = 0; i < pairs; i++) {
+      const n = on[i]
+      const after = on[(i + 1) % on.length]
+      if (after.hue === n.hue)
+        out.push({ k: "same-hue", hue: n.hue, names: [n.name, after.name] })
+    }
   }
   const tree = treeOf(next)
   for (const [path, n] of nodes) {
     const practice = tree.isTask(path) ? practiceOf(path) : null
-    if ((n.kind === "practice") !== (practice !== null))
+    if (!kindMoved.has(path) && (n.kind === "practice") !== (practice !== null))
       out.push({ k: "practice", name: n.name })
     if (tree.isMode(path) && onDial(nodes, path) && !reachesTask(n))
       out.push({ k: "empty", name: n.name })
@@ -162,22 +243,31 @@ function within(next: TreeBody): ReadonlyArray<Refusal> {
 
 /**
  * The rules `next` breaks, as a version after `prev`: its own (`within`),
- * and the record's (every earlier path kept with its kind, `was` only
- * grown, the anchors on the dial). None: it may be kept, and it holds.
+ * and the record's (every earlier path kept, a task with its kind, `was`
+ * only grown, the anchors on the dial). None: it may be kept, and it holds.
  */
 export function refusalsOf(
   prev: TreeBody,
   next: TreeBody
 ): ReadonlyArray<Refusal> {
-  const out: Array<Refusal> = [...within(next)]
+  const out: Array<Refusal> = []
   const before = nodesOf(prev)
   const after = nodesOf(next)
+  const kindMoved = new Set<string>()
   for (const [path, was] of before) {
     const now = after.get(path)
     if (now === undefined) out.push({ k: "kept", name: was.name })
-    else if (was.kind !== now.kind && was.kind !== undefined)
-      out.push({ k: "kind", name: now.name, was: was.kind })
+    else if (was.kind !== undefined && was.kind !== now.kind) {
+      kindMoved.add(path)
+      out.push({
+        k: "kind",
+        name: now.name,
+        was: was.kind,
+        ring: now.cycle !== undefined,
+      })
+    }
   }
+  out.push(...within(next, kindMoved))
   if (
     Object.entries(prev.was).some(
       ([from, to]) => to !== undefined && next.was[from] !== to
@@ -187,12 +277,24 @@ export function refusalsOf(
   for (const path of ANCHORS)
     if (!after.has(path) || !onDial(after, path))
       out.push({ k: "anchor", name: after.get(path)?.name ?? path })
+  // A shape home refuses: said once, and only when no rule above says why.
+  if (!isModesBody(next) && !out.some((r) => r.k === "long-name"))
+    out.push({ k: "shape" })
   return out
 }
 
 /**
+ * Whether `next`, as kept, may be read after `prev`: the rules that keep the
+ * record and keep readers safe, never those of an edit (hues, ring sizes,
+ * names), which held when it was saved and a later Clock may have moved.
+ */
+export const readsAfter = (prev: TreeBody, next: TreeBody): boolean =>
+  refusalsOf(prev, next).every((r) => !HELD_ON_READ.has(r.k))
+
+/**
  * The record that keeps `next` as the version after `prev`, on the day it is
- * saved, under the stamp's id; or why it can't be (nothing kept).
+ * saved, under the stamp's id; or why it can't be (nothing kept). A record
+ * it makes is one `isClockRecord` reads and home keeps.
  */
 export function versionRecord(
   prev: TreeBody,

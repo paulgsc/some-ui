@@ -55,7 +55,7 @@ export type Hue = (typeof HUES)[number]
 /**
  * One node of a version of the tree, as a `modes` record keeps it: a leaf
  * with its `kind`, or a ring under it. Which task is a practice is the
- * basket's (`taskOfPractice`), not a node's.
+ * basket's (`taskOfPractice` in `./modes`), not a node's.
  */
 export type TreeNode = {
   readonly id: string

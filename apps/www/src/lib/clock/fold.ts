@@ -16,7 +16,7 @@ import { assertNever } from "@some-ui/core-utils"
 import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
 import type { TreeBody } from "@/lib/clock/mode-basket"
-import { refusalsOf, treeBodyOf } from "@/lib/clock/mode-schema"
+import { readsAfter, treeBodyOf, withSeed } from "@/lib/clock/mode-schema"
 import { SEED } from "@/lib/clock/mode-seed"
 import type { ModeTree } from "@/lib/clock/modes"
 import { practiceOf, SEED_TREE, treeOf } from "@/lib/clock/modes"
@@ -276,10 +276,12 @@ function sensedOf(
 
 /**
  * The owner's tree (#3965, C2398): each version they saved, in the order
- * saved, held when the schema takes it after the one held before
- * (`refusalsOf`), so the newest that follows the record's rules holds. One
- * saved by a phone whose basket has more, or one that breaks a rule, is
- * kept and left unread; the seed holds while none is taken.
+ * saved, as this Clock's seed needs it (`withSeed`: what the seed grew
+ * since added, what code names on the dial), held when it may be read after
+ * the one held before (`readsAfter`: the record's rules, not an edit's), so
+ * the newest that keeps the record holds. One saved by a phone whose basket
+ * has more, or one that breaks the record's rules, is kept and left unread;
+ * the seed holds while none is taken.
  */
 function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
   let held: TreeBody | null = null
@@ -290,9 +292,9 @@ function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
         Date.parse(a.recordedAt) - Date.parse(b.recordedAt) ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     )) {
-    const next = treeBodyOf(r.body)
-    if (next !== null && refusalsOf(held ?? SEED, next).length === 0)
-      held = next
+    const read = treeBodyOf(r.body)
+    const next = read === null ? null : withSeed(read)
+    if (next !== null && readsAfter(held ?? SEED, next)) held = next
   }
   return held === null ? SEED_TREE : treeOf(held)
 }

@@ -339,8 +339,14 @@ function afterOf(
 ): Task {
   for (let node: Mode | null = task; node !== null; node = parentOf(node)) {
     const ring = modes.ringOf(parentOf(node))
-    for (let by = 1; by < ring.length; by++) {
-      const next = firstUndoneUnder(around(ring, node, by), done, modes)
+    // What follows a node on its ring: the rest, clockwise from it; every
+    // one on it, the first included, for a node hidden since (#3965).
+    const at = node
+    const after = ring.includes(at)
+      ? ring.slice(1).map((_, i) => around(ring, at, i + 1))
+      : ring
+    for (const m of after) {
+      const next = firstUndoneUnder(m, done, modes)
       if (next !== null) return next
     }
   }

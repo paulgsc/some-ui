@@ -5248,7 +5248,7 @@
     {
       "store": "phone:clock-records",
       "class": "record",
-      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads, per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day) per practice offer the first time it is on screen (RD3b, some-ui#3948, C2394: a few a day) and per tree of modes version saved in Settings (some-ui#3965, C2398: a handful a month, a few KB each), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads, per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day), per practice offer the first time it is on screen (RD3b, some-ui#3948, C2394: a few a day) and per tree of modes version saved in Settings (some-ui#3965, C2398: a handful a month, a few KB each), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
       "family": "what-is-kept"
     },
     {

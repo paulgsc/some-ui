@@ -38,6 +38,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/clock/record.ts#MAX_APPS":
     "A bound on one stretch of phone use (C2256): a stretch naming more than 24 apps doesn't read, as home holds none, and the phone names at most the 24 it used most (UsageSignal.MAX_APPS). Not a bound on how many stretches are kept.",
   "apps/www/src/lib/clock/usage.ts#USAGE_DAYS": TIME,
+  "apps/www/src/lib/clock/mode-schema.ts#NAME_MAX":
+    "Home's own bound on a mode's name (paulgsc/server#1520), said by the refusal that meets it (MODE_WORDS, long-name): a bound on one name, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":
     "How many modes a ring of Clock's dial holds: the shape of the tree in code, not a bound on what is kept.",
   "apps/www/src/lib/takes-desk/index.ts#max": DESK,

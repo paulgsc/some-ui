@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest"
 import type { DayView, Stamp } from "@/lib/clock/day"
 import { modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
-import { SEED_TREE } from "@/lib/clock/modes"
+import { withSeed } from "@/lib/clock/mode-schema"
+import { SEED } from "@/lib/clock/mode-seed"
+import { SEED_TREE, treeOf } from "@/lib/clock/modes"
 import { nowFace } from "@/lib/clock/now-face"
 import type { Proposal } from "@/lib/clock/now-say"
 import {
@@ -191,6 +193,35 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
     )
     expect(bare.basis).toEqual({ k: "after", task: "car" })
     expect(bare.task).toBe(firstTaskUnder("work", SEED_TREE))
+  })
+
+  it("after a task hidden since, puts forward its ring from the first (#3965)", () => {
+    const { w, face, reported } = now(at(WED, 11, 0), {
+      checkIns: [dial("out/errand", at(WED, 9, 0))],
+    })
+    const hidden = treeOf(
+      withSeed({
+        ...SEED,
+        places: SEED.places.map((p) =>
+          p.id === "out"
+            ? {
+                ...p,
+                cycle: (p.cycle ?? []).map((n) =>
+                  n.id === "errand" ? { ...n, hidden: true as const } : n
+                ),
+              }
+            : p
+        ),
+      })
+    )
+    const bare = proposalOf(
+      { ...face, next: null, guess: null },
+      { ...w, policy: { ...w.policy, modes: hidden } },
+      reported,
+      null
+    )
+    expect(bare.basis).toEqual({ k: "after", task: "out/errand" })
+    expect(bare.task).toBe("out/appointment")
   })
 
   it("gives a guess at another place than the one sensed way to the place", () => {

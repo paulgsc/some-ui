@@ -28,15 +28,18 @@ const MOST: Readonly<Record<typeof RING_MAX, string>> = { 12: "twelve" }
 
 const practices = PRACTICES.map(CLOCK_WORDS.practice)
 
-/** The practices by name: "TOPIK, Rust Rounds and Interview prep". */
+/** The practices by name: "TOPIK, Rust Rounds and Interview". */
 const listed = `${practices.slice(0, -1).join(", ")} and ${practices.at(-1) ?? ""}`
 
 export const MODE_WORDS = {
   /** Why an edit can't be saved, in one line. */
   refused: (r: Refusal): string => {
     switch (r.k) {
-      case "newer": {
-        return "These modes were saved on a newer Clock, so this phone keeps the ones before."
+      case "long-name": {
+        return `A name holds at most 64 characters: ${r.name.slice(0, 20)}… is longer.`
+      }
+      case "shape": {
+        return "Clock can't keep the modes as they are. Start again from the ones you have."
       }
       case "no-name": {
         return "Every mode needs a name."
@@ -50,16 +53,18 @@ export const MODE_WORDS = {
           : `${r.under} holds at most ${MOST[RING_MAX]}. Hide one to make room.`
       }
       case "practice": {
-        return `${r.name} can't be practice: only ${listed} are, each where it is.`
+        return `${r.name} can't count as practice: only ${listed} do.`
       }
       case "empty": {
         return `${r.name} would have nothing on the dial under it. Show one of its tasks, or hide it too.`
       }
       case "kept": {
-        return `${r.name} can't be taken away: what you kept names it. You can hide it instead.`
+        return `${r.name} can't be taken away, since Clock keeps every mode it has had. You can hide it instead.`
       }
       case "kind": {
-        return `${r.name} stays ${CLOCK_WORDS.kind(r.was).toLowerCase()}. Add a new one and hide this one.`
+        return r.ring
+          ? `${r.name} is a task, so it can't hold others. Add a new mode for them, and hide this one if you like.`
+          : `${r.name} counts as “${CLOCK_WORDS.kind(r.was)}”, and stays so. Add a new one and hide this one.`
       }
       case "was": {
         return "What you kept before stays read as it was."

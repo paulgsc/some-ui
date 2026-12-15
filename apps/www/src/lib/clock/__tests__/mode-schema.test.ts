@@ -4,7 +4,13 @@ import { fold } from "@/lib/clock/fold"
 import type { Hue, TreeBody, TreeNode } from "@/lib/clock/mode-basket"
 import { HUES } from "@/lib/clock/mode-basket"
 import type { Refusal } from "@/lib/clock/mode-schema"
-import { refusalsOf, treeBodyOf, versionRecord } from "@/lib/clock/mode-schema"
+import {
+  readsAfter,
+  refusalsOf,
+  treeBodyOf,
+  versionRecord,
+  withSeed,
+} from "@/lib/clock/mode-schema"
 import { SEED } from "@/lib/clock/mode-seed"
 import { MODE_WORDS } from "@/lib/clock/mode-words"
 import { SEED_TREE, treeOf } from "@/lib/clock/modes"
@@ -196,6 +202,86 @@ describe("MS2: an edit that breaks a rule is refused, saying which", () => {
       at(SEED, "work", (n) => ({ ...n, hidden: true })),
       "anchor",
     ],
+    [
+      "a task made a mode with modes under it",
+      at(SEED, "home/clean", ({ kind: _, ...n }) => ({
+        ...n,
+        cycle: [
+          {
+            id: "floor",
+            name: "Floors",
+            glyph: "broom",
+            hue: "red",
+            kind: "other",
+          },
+        ],
+      })),
+      "kind",
+    ],
+    [
+      "a mode made a task, its tasks gone",
+      at(SEED, "work", ({ cycle: _, ...n }) => ({ ...n, kind: "work" })),
+      "kept",
+    ],
+    [
+      "a name past 64",
+      at(SEED, "home/clean", (n) => ({ ...n, name: "x".repeat(65) })),
+      "long-name",
+    ],
+    [
+      "two of one id on a ring",
+      add(SEED, "out", {
+        id: "errand",
+        name: "Another",
+        glyph: "pin",
+        hue: "red",
+        kind: "other",
+      }),
+      "shape",
+    ],
+    [
+      "a new task with no kind",
+      add(SEED, "out", { id: "gym", name: "Gym", glyph: "pin", hue: "red" }),
+      "shape",
+    ],
+    [
+      "an id with a slash",
+      add(SEED, "out", {
+        id: "a/b",
+        name: "Gym",
+        glyph: "pin",
+        hue: "red",
+        kind: "other",
+      }),
+      "shape",
+    ],
+    [
+      "a task that keeps its kind and holds others",
+      at(SEED, "home/clean", (n) => ({
+        ...n,
+        cycle: [
+          { id: "f", name: "F", glyph: "pin", hue: "red", kind: "other" },
+        ],
+      })),
+      "shape",
+    ],
+    [
+      "a routine task",
+      at(SEED, "home/clean", (n) => ({ ...n, routine: true })),
+      "shape",
+    ],
+    [
+      "a hidden mode with an empty ring",
+      add(SEED, "out", {
+        id: "gym",
+        name: "Gym",
+        glyph: "pin",
+        hue: "red",
+        hidden: true,
+        cycle: [],
+      }),
+      "shape",
+    ],
   ])("%s", (_, next, k) => {
     expect(kinds(refusalsOf(SEED, next))).toContain(k)
     expect(versionRecord(SEED, next, STAMP).k).toBe("refused")
@@ -223,26 +309,43 @@ function random(seed: number): () => number {
   }
 }
 
-describe("MS3: over a family of edits, every version taken keeps every earlier path readable", () => {
-  it("walks two hundred random edits from the seed", () => {
+describe("MS3: over a family of edits, every version taken keeps every path it has had readable", () => {
+  it("walks four hundred random edits from the seed, each saved one read back as kept", () => {
     const next = random(7)
     const pick = <T>(xs: ReadonlyArray<T>): T => {
       const x = xs[Math.floor(next() * xs.length)]
       if (x === undefined) throw new Error("empty")
       return x
     }
-    const seedTasks = SEED_TREE.tasks
+    const leaf = (i: number, hue: Hue): TreeNode => ({
+      id: `n${String(i)}`,
+      name: `New ${String(i)}`,
+      glyph: "pin",
+      hue,
+      kind: "other",
+    })
+    /** Every task each version taken has had, with its kind. */
+    const had = new Map(SEED_TREE.tasks.map((t) => [t, SEED_TREE.kindOf(t)]))
     let held = SEED
     let taken = 0
-    for (let i = 0; i < 200; i++) {
+    const refused = new Set<string>()
+    for (let i = 0; i < 400; i++) {
       const tree = treeOf(held)
-      const path = pick([...tree.tasks, ...tree.ringOf(null)])
+      const path = pick([
+        ...tree.tasks,
+        ...tree.ringOf(null),
+        ...tree.ringOf(null).flatMap(tree.ringOf),
+      ])
       const hue: Hue = pick(HUES)
-      const edit = pick([
-        (n: TreeNode): TreeNode => ({ ...n, name: `${n.name}.` }),
-        (n: TreeNode): TreeNode => ({ ...n, hue }),
-        (n: TreeNode): TreeNode => ({ ...n, hidden: true }),
-        (n: TreeNode): TreeNode =>
+      const edit = pick<(n: TreeNode) => TreeNode | null>([
+        (n: TreeNode): TreeNode | null => ({ ...n, name: `${n.name}.` }),
+        (n: TreeNode): TreeNode | null => ({ ...n, hue }),
+        (n: TreeNode): TreeNode | null => ({ ...n, hidden: true }),
+        (n: TreeNode): TreeNode | null =>
+          n.cycle === undefined
+            ? n
+            : { ...n, cycle: [...n.cycle, leaf(i, hue)] },
+        (n: TreeNode): TreeNode | null =>
           n.cycle === undefined
             ? n
             : {
@@ -250,35 +353,61 @@ describe("MS3: over a family of edits, every version taken keeps every earlier p
                 cycle: [
                   ...n.cycle,
                   {
-                    id: `n${String(i)}`,
-                    name: `New ${String(i)}`,
-                    glyph: "pin",
+                    id: `m${String(i)}`,
+                    name: `Mode ${String(i)}`,
+                    glyph: "book",
                     hue,
-                    kind: "other",
+                    cycle: [leaf(i, "green")],
                   },
                 ],
               },
+        (n: TreeNode): TreeNode | null =>
+          n.cycle === undefined ? n : { ...n, cycle: [...n.cycle].reverse() },
+        (n: TreeNode): TreeNode | null =>
+          n.kind === undefined
+            ? n
+            : { ...n, kind: n.kind === "rest" ? "other" : "rest" },
+        ({ kind: _, ...n }: TreeNode): TreeNode | null => ({
+          ...n,
+          cycle: [leaf(i, hue)],
+        }),
         (): null => null,
       ])
       const candidate = at(held, path, edit)
-      if (refusalsOf(held, candidate).length > 0) continue
+      const made = versionRecord(held, candidate, {
+        ...STAMP,
+        id: `v${String(i)}`,
+      })
+      if (made.k === "refused") {
+        for (const r of made.refusals) refused.add(r.k)
+        continue
+      }
+      expect(isClockRecord(made.record)).toBe(true)
       taken += 1
       held = candidate
       const now = treeOf(held)
-      for (const t of seedTasks) {
+      for (const [t, kind] of had) {
         expect(now.taskOfPath(t)).toBe(t)
-        expect(now.kindOf(t)).toBe(SEED_TREE.kindOf(t))
+        expect(now.kindOf(t)).toBe(kind)
       }
+      for (const t of now.tasks) if (!had.has(t)) had.set(t, now.kindOf(t))
       expect(now.taskOfPath("home/wake")).toBe("home/wake/in-bed")
     }
-    expect(taken).toBeGreaterThan(20)
+    expect(taken).toBeGreaterThan(40)
+    // The walk tried each way of losing the record, and each was refused.
+    for (const k of ["kept", "kind", "anchor"]) expect(refused).toContain(k)
   })
 })
 
 describe("MS4: the fold holds the newest version the rules take", () => {
   const hidden = at(SEED, "home/clean", (n) => ({ ...n, hidden: true }))
-  const renamed = at(hidden, "home/eat", (n) => ({ ...n, name: "Meals" }))
-  const broken = at(renamed, "home/clean", () => null)
+  const renamed = add(
+    at(hidden, "home/eat", (n) => ({ ...n, name: "Meals" })),
+    "out",
+    { id: "gym", name: "The gym", glyph: "tools", hue: "orange", kind: "other" }
+  )
+  // A mode the owner made, taken away: no seed puts it back.
+  const broken = at(renamed, "out/gym", () => null)
 
   it("reads the seed while none is saved, and policy is the base itself", () => {
     const known = fold([])
@@ -294,7 +423,30 @@ describe("MS4: the fold holds the newest version the rules take", () => {
     ])
     expect(known.modes.nameOf("home/eat")).toBe("Meals")
     expect(known.modes.ringOf("home")).not.toContain("home/clean")
+    expect(known.modes.ringOf("out")).toContain("out/gym")
     expect(policyOf(known).modes).toBe(known.modes)
+  })
+
+  it("reads a version saved before the seed grew, with what the seed grew added (#3963)", () => {
+    // Saved by a Clock before My projects, with Eating renamed.
+    const older = at(
+      at(SEED, "home/projects", () => null),
+      "home/eat",
+      (n) => ({ ...n, name: "Meals" })
+    )
+    expect(kinds(refusalsOf(SEED, older))).toContain("kept")
+    const known = fold([modes("old", older)])
+    expect(known.modes.nameOf("home/eat")).toBe("Meals")
+    expect(known.modes.ringOf("home")).toContain("home/projects")
+    expect(withSeed(SEED)).toEqual(SEED)
+  })
+
+  it("reads a version an edit's rules would refuse today, as it was saved", () => {
+    // Two blues side by side: refused as an edit, and still read once kept.
+    const blues = at(SEED, "work/break", (n) => ({ ...n, hue: "blue" }))
+    expect(kinds(refusalsOf(SEED, blues))).toContain("same-hue")
+    expect(readsAfter(SEED, blues)).toBe(true)
+    expect(fold([modes("b", blues)]).modes.hueOf("work/break")).toBe("blue")
   })
 
   it("reads a task dialled before it was hidden as it was", () => {
@@ -389,15 +541,17 @@ describe("MS5: a kept version reads back as home holds it (paulgsc/server#1520)"
 
 describe("MS6: a refusal says what can't be done, in the owner's words", () => {
   const all: ReadonlyArray<Refusal> = [
-    { k: "newer" },
     { k: "no-name" },
+    { k: "long-name", name: "x".repeat(65) },
+    { k: "shape" },
     { k: "same-hue", hue: "blue", names: ["Working", "A break"] },
     { k: "full", under: null },
     { k: "full", under: "Home" },
     { k: "practice", name: "A class" },
     { k: "empty", name: "Getting ready for bed" },
     { k: "kept", name: "Cleaning" },
-    { k: "kind", name: "Cleaning", was: "other" },
+    { k: "kind", name: "Cleaning", was: "other", ring: false },
+    { k: "kind", name: "Cleaning", was: "other", ring: true },
     { k: "was" },
     { k: "anchor", name: "Leisure" },
   ]
@@ -409,14 +563,31 @@ describe("MS6: a refusal says what can't be done, in the owner's words", () => {
   })
 
   it("says two blues can't sit side by side, and offers the way out where there is one", () => {
-    expect(MODE_WORDS.refused(all[2] ?? { k: "newer" })).toContain(
-      "Two blues can't sit side by side."
-    )
+    expect(
+      MODE_WORDS.refused({
+        k: "same-hue",
+        hue: "blue",
+        names: ["Working", "A break"],
+      })
+    ).toContain("Two blues can't sit side by side.")
     expect(MODE_WORDS.refused({ k: "anchor", name: "Leisure" })).toBe(
       "Clock plans with Leisure, so it stays. You can rename it or change its icon."
     )
     expect(
-      MODE_WORDS.refused({ k: "kind", name: "Cleaning", was: "other" })
+      MODE_WORDS.refused({
+        k: "kind",
+        name: "Cleaning",
+        was: "other",
+        ring: false,
+      })
     ).toContain("Add a new one and hide this one.")
+    expect(
+      MODE_WORDS.refused({
+        k: "kind",
+        name: "Cleaning",
+        was: "other",
+        ring: true,
+      })
+    ).toContain("is a task, so it can't hold others")
   })
 })
