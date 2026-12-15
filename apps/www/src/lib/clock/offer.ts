@@ -33,10 +33,11 @@ import { placeOf, practiceOf } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { SensedPlace } from "@/lib/clock/sensors"
-import { minuteOf } from "@/lib/clock/time"
+import { instantOf, minuteOf } from "@/lib/clock/time"
 import type { Minute, PracticeId, Span } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 import type { ClockDay, PlannedHour } from "@/lib/study-nudge"
+import { plannedWithin } from "@/lib/study-nudge"
 
 /** Why a practice fits now. */
 type OfferReason =
@@ -65,7 +66,7 @@ export type NoOffer =
   | "under-way"
   /** A stop is said, with no end Clock expects: its time is unknown. */
   | "no-expected-end"
-  /** No practice is planned for now, or it is done today. */
+  /** No planned practice is waiting now: none planned, done today, or the hour skipped. */
   | "no-hour-now"
   /** In a stop: nothing today's plan holds is left to practise. */
   | "nothing-planned"
@@ -171,10 +172,35 @@ export function offerOf(
   if (placeNow === "car") return none("in-the-car")
 
   // The plan's practice for now, as Now guesses it: its run, not skipped,
-  // not done today.
-  const guess = face.guess
-  const practice = guess?.source === "planned" ? practiceOf(guess.task) : null
-  if (guess === null || practice === null) return none("no-hour-now")
+  // not done today. Past a report gone quiet, Now guesses from the plan's
+  // block under way (`face.next`) instead; the reminder's day says whether
+  // that hour is still waiting.
+  // A block under way is drawn from now, so its offer is held to the hour's
+  // own start: one offer for the run, not one a minute.
+  const hour = plannedWithin(day, instantOf(now), HOUR)
+  const under =
+    face.guess?.source === "planned"
+      ? face.guess
+      : face.next?.source === "planned" &&
+          face.next.task !== null &&
+          face.next.at <= now &&
+          now < face.next.until &&
+          hour !== undefined &&
+          !hour.done
+        ? {
+            task: face.next.task,
+            from: minuteOf(hour.at),
+            until: face.next.until,
+          }
+        : null
+  const practice = under === null ? null : practiceOf(under.task)
+  if (
+    under === null ||
+    practice === null ||
+    (face.guess === null && hour?.practice !== practice)
+  )
+    return none("no-hour-now")
+  const guess = under
   const window = { from: guess.from, until: guess.until }
   const because: OfferReason = { k: "planned-hour" }
   if (!fits(practice, window)) return none("too-short")

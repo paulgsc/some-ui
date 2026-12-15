@@ -88,6 +88,18 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
     ])
   })
 
+  it("the same offer drawn again after a visit ends is offered again", () => {
+    const { events, slot, visit } = harness()
+    slot.showing(offer("h"))
+    visit.end("moved-on")
+    slot.showing(offer("h"))
+    expect(kinds(events)).toEqual([
+      "offered",
+      "passed-over:moved-on",
+      "offered",
+    ])
+  })
+
   it("an offer that comes and goes unseen sends nothing", () => {
     const { events, slot } = harness(true)
     slot.showing(offer("f"))

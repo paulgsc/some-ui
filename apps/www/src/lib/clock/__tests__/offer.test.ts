@@ -134,6 +134,26 @@ describe("OF1: practice today's plan holds for now, with nothing said over it", 
     expect(why(offerAt(at(WED, 19, 10), skipped, none_))).toBe("no-hour-now")
   })
 
+  it("offers the plan's practice past a report gone quiet, as Now proposes it", () => {
+    // A break said at 18:00, expected for 45 minutes: quiet since 18:45.
+    const quiet = { checkIns: [...BREAKS, dial("work/break", at(WED, 18))] }
+    const topik = day([{ h: 19, practice: "topik" }])
+    const r = offerAt(at(WED, 19, 10), quiet, topik)
+    expect(r.k === "offer" && r.offer.practice).toBe("topik")
+    expect(r.k === "offer" && r.offer.window).toEqual({
+      from: at(WED, 19),
+      until: at(WED, 20),
+    })
+    // One offer for the run, whatever the minute.
+    const later = offerAt(at(WED, 19, 30), quiet, topik)
+    expect(r.k === "offer" && later.k === "offer" && r.offer.id).toBe(
+      later.k === "offer" ? later.offer.id : null
+    )
+    // Done today, by the reminder's day: nothing waits.
+    const done = day([{ h: 19, practice: "topik", done: true }])
+    expect(why(offerAt(at(WED, 19, 10), quiet, done))).toBe("no-hour-now")
+  })
+
   it("offers nothing while something else is under way", () => {
     const tv = dial("home/leisure", at(WED, 19))
     expect(why(offerAt(at(WED, 19, 10), { checkIns: [tv] }, none_))).toBe(
@@ -233,7 +253,7 @@ describe("OF2: a stop said with an end Clock expects", () => {
 })
 
 describe("OF3: Not now sets one offer aside, never its successor", () => {
-  const evening = day([{ h: 18, practice: "topik" }])
+  const evening = day([])
 
   it("an offer set aside is not offered again", () => {
     const r = offerAt(at(WED, 19, 10), {}, evening)
@@ -245,6 +265,7 @@ describe("OF3: Not now sets one offer aside, never its successor", () => {
   })
 
   it("a stop whose window moves is a new offer, not the old one rewritten", () => {
+    const stopDay = day([{ h: 18, practice: "topik" }])
     const lunch = dial("work/break", at(WED, 12))
     const moved = dial("work/break", at(WED, 12, 5))
     const first = offerAt(
@@ -252,14 +273,14 @@ describe("OF3: Not now sets one offer aside, never its successor", () => {
       {
         checkIns: [...BREAKS, lunch],
       },
-      evening
+      stopDay
     )
     if (first.k !== "offer") throw new Error("expected an offer")
     const aside = new Set([first.offer.id])
     const second = offerAt(
       at(WED, 12, 10),
       { checkIns: [...BREAKS, moved] },
-      evening,
+      stopDay,
       null,
       aside
     )

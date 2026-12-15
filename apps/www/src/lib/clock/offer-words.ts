@@ -24,7 +24,7 @@ const NONE: Readonly<Record<NoOffer, string>> = {
   "under-way": "Practice comes up in a break, or in an hour planned for it.",
   "no-expected-end":
     "Clock doesn't know yet when this ends, so nothing comes up.",
-  "no-hour-now": "No practice is planned for now.",
+  "no-hour-now": "No planned practice is waiting right now.",
   "nothing-planned": "Nothing planned for today is left to practise.",
   "too-short": "Not enough time left for what's planned today.",
   "set-aside": "Set aside for now.",
