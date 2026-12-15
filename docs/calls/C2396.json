@@ -1,0 +1,15 @@
+{
+  "id": "C2396",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": ["apps/www/src/lib/clock/modes.ts"],
+  "chose": "home/projects reads as the Kind work. Every reader of Kind was checked: the plan writes work only from a shift, and no guess predicts work, so the plan and its guesses are unchanged; Held up compares what was said with what was planned, so an evening on projects where leisure was guessed reads 'planned leisure, was work', which is what happened; the wind-down bias reads work and other alike (else); home's heard day and the weekly read keep it as work, the owner's word for it ('it's my own work'); a correction's sheet offers kinds, not tasks, so a shift is corrected only from a shift's block. Work also has a shift's meaning in one place: a check-in of work said within a shift or the drive to it is vouched by the shift (observed.ts vouchedUntil, agrees). My projects said at home in that window would run to the shift's end and agree with its drive. That window is the commute, when the owner is not at home on projects, and a dialled task ends when the next is dialled, so it is left as a known limit.",
+  "options": [
+    "work",
+    "other, the bucket eating and cleaning read as, which keeps a shift's meaning of work clean but names the time 'Other' in Held up and the weekly read",
+    "a new Kind for the owner's own work, which home's heard kinds (clock_repo::heard::SpanKind) and the record guard would both have to learn"
+  ],
+  "gray": "No check settles which bucket the owner's own work falls in; the owner sees it in Held up, the week and home's read of the day.",
+  "undo": "Change KIND_OF['home/projects']; records keep the task's path, and the fold reads its Kind from KIND_OF, so kept records follow.",
+  "refs": ["#3962", "#3937"]
+}

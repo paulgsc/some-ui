@@ -24,6 +24,7 @@ export type Glyph =
   | "hangul"
   | "code"
   | "talk"
+  | "repo"
   | "screen"
   | "broom"
   | "sunset"
@@ -93,6 +94,7 @@ const MODES = [
           { id: "interview", glyph: "talk", hue: "teal" },
         ],
       },
+      { id: "projects", glyph: "repo", hue: "yellow" },
       { id: "leisure", glyph: "screen", hue: "violet" },
       { id: "clean", glyph: "broom", hue: "teal" },
       { id: "wind-down", glyph: "sunset", hue: "green" },
@@ -285,6 +287,7 @@ export const KIND_OF: Readonly<Record<Task, Kind>> = {
   "home/study/topik": "practice",
   "home/study/rust-rounds": "practice",
   "home/study/interview": "practice",
+  "home/projects": "work",
   "home/leisure": "leisure",
   "home/clean": "other",
   "home/wind-down": "leisure",
