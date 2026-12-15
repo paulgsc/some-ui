@@ -450,9 +450,12 @@ export const SEED_TREE: ModeTree = treeOf(SEED)
 
 /**
  * Whether `part`, the start of a mode's path up to a `/`, is a node of the
- * mode's tree: always, since a tree holds each node's parents (`treeOf`
- * walks each ring under its node), so the start of a path is a mode as the
- * path is. The one other place a string becomes a `Mode`.
+ * mode's tree: always, and so not checked. A `Mode` is only a seed path or
+ * one a tree minted (`treeOf`'s `isMode`); a tree holds each node's parents,
+ * since `treeOf` walks each ring under its node; and every later version
+ * keeps every earlier path (#3965's schema), so the seed's paths and their
+ * parents are in every tree. The one other place a string becomes a `Mode`:
+ * a string that is not a mode's path start is never handed here.
  */
 const isAbove = (part: string): part is Mode => part !== ""
 

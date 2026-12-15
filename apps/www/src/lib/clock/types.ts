@@ -112,7 +112,7 @@ export type CheckIn = {
   readonly via: Via | "dial"
   readonly recordedAt: Minute
   readonly seq: number
-  /** The task dialled, when it was (`via: "dial"`): `kind` is its `KIND_OF`. */
+  /** The task dialled, when it was (`via: "dial"`): `kind` is its `ModeTree.kindOf`. */
   readonly mode?: Task
   /** The saying this one corrects (#3932, CLE1): it no longer holds, and this one does in its place. */
   readonly replaces?: SaidAt
