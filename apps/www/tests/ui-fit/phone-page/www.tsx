@@ -14,7 +14,7 @@ import { useState, useSyncExternalStore } from "react"
 import type { Intent } from "@some-ui/intent-kit"
 import { failed, idle, succeeded, working } from "@some-ui/intent-kit"
 import type { ShelfPort } from "@some-ui/shared"
-import { Button, KeepOnShelf, TakeList, toPage } from "@some-ui/shared"
+import { Button, KeepOnShelf, TakeList } from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
@@ -167,10 +167,7 @@ const TakeFullFixture = (): JSX.Element => {
         }
         full={
           full
-            ? toPage(
-                "This phone is full. Takes record again once home has some of them.",
-                "sendHome"
-              )
+            ? "This phone is full. Takes record again once home has some of them."
             : undefined
         }
       />

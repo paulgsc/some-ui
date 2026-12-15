@@ -9,8 +9,7 @@
 // A site, in a `.tsx`/`.jsx` phone source (`./phone-sources.ts`), is a JSX
 // element with `role="alert"` or `role="status"` (a string, or a string in
 // braces), or the shared `<Alert>`, whose role is alert; never a `<Notice>`
-// or `<RefusalNotice>`,
-// which takes `role` to say it on the plane.
+// or `<RefusalNotice>`, which take `role` to say it on the plane.
 //
 // Known blind spots, each the reviewer's and the walk's: a line with no role
 // (give it one, or say it with `Notice`); a role set by a spread or a
@@ -55,7 +54,6 @@ function roleOf(attributes: ReadonlyArray<JSXAttributeItem>): string | null {
 function isLineInLayout(opening: JSXOpeningElement): boolean {
   if (opening.name.type !== "JSXIdentifier") return false
   const tag = opening.name.name
-  // `RefusalNotice` says a refusal on the plane too (KEY1).
   if (tag === "Notice" || tag === "RefusalNotice") return false
   if (tag === "Alert") return true
   const role = roleOf(opening.attributes)

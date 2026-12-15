@@ -116,7 +116,7 @@ const VoiceNote = ({
         onPlay={() => dispatch({ type: "playNote" })}
         onRedo={() => dispatch({ type: "tapNote" })}
         onLetGo={(_, place) => dispatch({ type: "letGoNote", place })}
-        full={state.noRoom && visit.note === null ? NO_ROOM : undefined}
+        full={state.noRoom && visit.note === null ? WORDS.noRoom : undefined}
       />
       {children}
       {aside !== null && (
@@ -443,7 +443,7 @@ const DeskScreen = ({
           onPlay={() => dispatch({ type: "deskPlayNote" })}
           onRedo={() => dispatch({ type: "deskTapNote" })}
           onLetGo={(_, place) => dispatch({ type: "deskLetGoNote", place })}
-          full={state.noRoom && desk.note === null ? NO_ROOM : undefined}
+          full={state.noRoom && desk.note === null ? WORDS.noRoom : undefined}
         />
       )}
       <Actions>

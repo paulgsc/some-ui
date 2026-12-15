@@ -36,5 +36,5 @@ export {
   totalOf,
 } from "./lib/teleprompter"
 export type { Refusal, RoomPage, WayOut } from "./lib/refusal"
-export { ROOM_PAGE_WORDS, toPage } from "./lib/refusal"
+export { elsewhere, ROOM_PAGE_WORDS, toPage } from "./lib/refusal"
 export type { Edge } from "./lib/edges"

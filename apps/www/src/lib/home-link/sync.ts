@@ -18,7 +18,7 @@ import { hostOf } from "./address"
 import { homeLink } from "./index"
 import { remember, remembered } from "./remembered"
 import type { SyncEnd } from "./sync-words"
-import { syncLine } from "./sync-words"
+import { skippedOf, syncLine } from "./sync-words"
 
 const LAST_SYNC_KEY = "some-ui.device.last-sync.v1"
 
@@ -62,8 +62,7 @@ export async function syncLessonsFrom(
       LAST_SYNC_KEY,
       `${new Date().toLocaleString()} · ${host} · ${line}`
     )
-    const { lessons, trees } = outcome.value
-    return lessons.skipped + trees.skipped > 0
+    return skippedOf(outcome.value) > 0
       ? { ok: true, line, full: true }
       : { ok: true, line }
   } catch (error) {

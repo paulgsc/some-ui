@@ -10,13 +10,17 @@ import { createContext, useContext } from "react"
 import { assertNever } from "@some-ui/core-utils"
 
 import type { Refusal, RoomPage } from "../../../lib/refusal"
-import { ROOM_PAGE_WORDS } from "../../../lib/refusal"
+import { elsewhere, ROOM_PAGE_WORDS } from "../../../lib/refusal"
 import { cn } from "../../../lib/utils"
 import type { NoticeAction, NoticeProps } from "../notice"
 import { Notice } from "../notice"
 
 /** Opens a page that makes room; `null` where the host opens none. */
 const RoomPagesContext = createContext<((page: RoomPage) => void) | null>(null)
+
+/** The host's way to a page that makes room; `null` where it opens none. */
+export const useRoomPage = (): ((page: RoomPage) => void) | null =>
+  useContext(RoomPagesContext)
 
 /** The host's way to each page that makes room. */
 export const RoomPagesProvider = ({
@@ -40,7 +44,7 @@ function useKey(
   action?: NoticeAction
   line?: string
 } {
-  const open = useContext(RoomPagesContext)
+  const open = useRoomPage()
   const { wayOut } = refusal
   switch (wayOut.kind) {
     case "act": {
@@ -57,7 +61,7 @@ function useKey(
     case "open": {
       const words = ROOM_PAGE_WORDS[wayOut.page]
       return open === null
-        ? { line: `${words.label}: ${words.where}.` }
+        ? { line: elsewhere(wayOut.page) }
         : {
             action: {
               label: words.label,
@@ -88,12 +92,10 @@ export const RoomPageLink = ({
   page: RoomPage
   className?: string
 }): JSX.Element => {
-  const open = useContext(RoomPagesContext)
+  const open = useRoomPage()
   const words = ROOM_PAGE_WORDS[page]
   return open === null ? (
-    <span className={className}>
-      {words.label}: {words.where}.
-    </span>
+    <span className={className}>{elsewhere(page)}</span>
   ) : (
     <button
       type="button"

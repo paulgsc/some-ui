@@ -169,17 +169,32 @@ const FULL = toPage(
   "phoneStorage"
 )
 
-function refusalOf(outcome: KeepOutcome, name: string): string | null {
+/** What the card shows once a keep of `file`, picked as `name`, came to. */
+function pickOf(
+  outcome: KeepOutcome,
+  name: string,
+  title: string,
+  findings: ReadonlyArray<SessionFileFinding>
+): PickState {
   switch (outcome) {
     case "name-taken": {
-      return `This phone already holds a different file named ${name}. A fix goes up under a new name, such as ${nextRevision(name)}.`
+      return {
+        kind: "refused",
+        reason: `This phone already holds a different file named ${name}. A fix goes up under a new name, such as ${nextRevision(name)}.`,
+      }
     }
     case "full": {
-      return null
+      return { kind: "full", refusal: FULL }
     }
     case "kept":
     case "already-held": {
-      return null
+      return {
+        kind: "kept",
+        name,
+        title,
+        already: outcome === "already-held",
+        findings,
+      }
     }
     default: {
       return assertNever(outcome)
@@ -303,21 +318,7 @@ export class SessionFilePickRuntime {
         (outcome) => {
           if (outcome === "kept" && !this.stopped) this.start()
           if (turn !== this.turn) return
-          const reason = refusalOf(outcome, name)
-          this.set({
-            pick:
-              outcome === "full"
-                ? { kind: "full", refusal: FULL }
-                : reason === null
-                  ? {
-                      kind: "kept",
-                      name,
-                      title: file.title,
-                      already: outcome === "already-held",
-                      findings,
-                    }
-                  : { kind: "refused", reason },
-          })
+          this.set({ pick: pickOf(outcome, name, file.title, findings) })
         },
         () => {
           if (turn === this.turn) {

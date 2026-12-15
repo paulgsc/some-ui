@@ -11,7 +11,7 @@ import type { SpokenTakeView } from "@leetype/lib/leetype/spoken-take"
 import type { SessionScreen } from "@leetype/types/session-file"
 import { rubricText } from "@leetype/types/session-file"
 import { assertNever } from "@some-ui/core-utils"
-import type { Refusal } from "@some-ui/shared"
+import type { RoomPage } from "@some-ui/shared"
 import {
   Button,
   Label,
@@ -124,6 +124,10 @@ const TickedRubric: FC<{
  * Redo and Let it go. The rubric shows only once there is an answer or a
  * pass (Ax. 9.2); the learner ticks what an answer hit.
  */
+
+/** The answers make room once home holds them: the key to a full phone (KEY1). */
+const FULL_PAGE: RoomPage = "sendHome"
+
 export const RecordScreenView: FC<RecordScreenProps> = ({
   screen,
   glossary,
@@ -158,18 +162,15 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
   // screen while typing.
   const fullWords = !full
     ? null
-    : toPage(
-        noRoom
-          ? "This phone has kept as many answers as it can until a home it's paired with has the ones on it."
-          : "This phone has kept as many recorded answers as it can until a home it's paired with has the ones on it. You can still type one.",
-        "sendHome"
-      )
+    : noRoom
+      ? "This phone has kept as many answers as it can until a home it's paired with has the ones on it."
+      : "This phone has kept as many recorded answers as it can until a home it's paired with has the ones on it. You can still type one."
 
   // While the take is still to come, it says the phone filling up.
-  const takeItem = (fullSaid?: Refusal): JSX.Element | null =>
+  const takeItem = (fullSaid?: string): JSX.Element | null =>
     take === null ? null : (
       <TakeItem
-        fullPage="sendHome"
+        fullPage={FULL_PAGE}
         view={take.item}
         onTap={onTap}
         onPlay={onPlay}
@@ -257,7 +258,9 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
       >
         Pass
       </Button>
-      {typing && fullWords !== null && <RefusalNotice refusal={fullWords} />}
+      {typing && fullWords !== null && (
+        <RefusalNotice refusal={toPage(fullWords, FULL_PAGE)} />
+      )}
     </article>
   )
 }

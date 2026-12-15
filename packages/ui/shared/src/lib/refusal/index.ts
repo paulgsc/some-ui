@@ -78,6 +78,10 @@ export const ROOM_PAGE_WORDS: Readonly<
   },
 }
 
+/** Where `page` is, said once, for a host that opens no pages. */
+export const elsewhere = (page: RoomPage): string =>
+  `It's in ${ROOM_PAGE_WORDS[page].where}.`
+
 /** A refusal whose key opens a page. */
 export const toPage = (said: string, page: RoomPage): Refusal => ({
   said,

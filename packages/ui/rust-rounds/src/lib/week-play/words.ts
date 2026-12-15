@@ -43,9 +43,10 @@ const BUNDLE: BundleWords = {
     type: "",
   },
   full: {
-    title: "This phone holds as many takes as it can until home has them.",
-    line: "Nothing was kept. Come back to it once home has the takes on this phone.",
-    // The week desk keeps its audio once home has it: the phone's room is the key.
+    title: "This phone has no room left for another take.",
+    line: "Nothing was kept. Make room on this phone, then come back to it.",
+    // The desk has no count and keeps its audio once home has it: only the
+    // phone's room refuses a take, so its room is the key.
     page: "phoneStorage",
   },
   unheard: { type: "" },

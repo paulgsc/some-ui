@@ -1,10 +1,10 @@
-import { ROOM_PAGE_WORDS } from "@some-ui/shared"
 /**
  * @vitest-environment jsdom
  *
  * A concern's limits on its page: each one's name, where it stands once
  * counted, and what happens at it; a count that failed says so.
  */
+import { elsewhere, ROOM_PAGE_WORDS } from "@some-ui/shared"
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -72,11 +72,9 @@ it("gives a limit that turns things away its key once it is reached (KEY1)", asy
   render(<DeviceLimits concern="phone" />)
   expect(await screen.findByText("40 of 40 kept")).toBeTruthy()
   // Under a host that opens no pages, the key says where the page is.
-  const { label, where } = ROOM_PAGE_WORDS.sendHome
-  expect(screen.getByText(`${label}: ${where}.`)).toBeTruthy()
+  expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
   // A size refuses before it is reached: near it, its key shows.
-  const near = ROOM_PAGE_WORDS.reflections
-  expect(screen.getByText(`${near.label}: ${near.where}.`)).toBeTruthy()
+  expect(screen.getByText(elsewhere("reflections"))).toBeTruthy()
   // Word sets at 12 of 50 offer no key yet.
   expect(
     screen.queryByText(ROOM_PAGE_WORDS.wordSets.label, { exact: false })

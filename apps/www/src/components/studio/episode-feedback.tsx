@@ -15,7 +15,6 @@ import {
   Notice,
   RefusalNotice,
   TakeList,
-  toPage,
   useTakePattern,
 } from "@some-ui/shared"
 import type { LibraryPhone } from "@some-ui/soundbites"
@@ -129,7 +128,7 @@ const SpokenPart = ({
         answers={line}
         takes={takes}
         label={WORDS.say}
-        full={full ? toPage(WORDS.sayFull, "sendHome") : undefined}
+        full={full ? WORDS.sayFull : undefined}
       />
       <p className="text-muted-foreground text-xs">{WORDS.sayLine}</p>
     </div>

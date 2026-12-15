@@ -51,14 +51,8 @@ function useDeviceStorage(): DeviceStorageView | null {
   return view
 }
 
-/** What the phone says when a save didn't fit. */
-const STORAGE_PROMPT = {
-  full: "Phone full. Not saved.",
-  room: "Make room on this phone, then try again.",
-} as const
-
 const PHONE_FULL = toPage(
-  `${STORAGE_PROMPT.full} ${STORAGE_PROMPT.room}`,
+  `${LET_GO.room.full} ${LET_GO.room.make}`,
   "phoneStorage"
 )
 
@@ -187,16 +181,16 @@ export const StoragePrompt = ({
         >
           <span className="flex items-center gap-2 font-medium">
             <HardDrive aria-hidden className="size-4 shrink-0" />
-            {STORAGE_PROMPT.full}
+            {LET_GO.room.full}
           </span>
-          <span className="block">{STORAGE_PROMPT.room}</span>
+          <span className="block">{LET_GO.room.make}</span>
         </RefusalNotice>
       ) : (
         <Notice role="alert" tone="warning">
           <div className="space-y-2">
             <p className="flex items-center gap-2 font-medium">
               <HardDrive aria-hidden className="size-4 shrink-0" />
-              {STORAGE_PROMPT.full}
+              {LET_GO.room.full}
             </p>
             {renderOffer(full.removable)}
           </div>

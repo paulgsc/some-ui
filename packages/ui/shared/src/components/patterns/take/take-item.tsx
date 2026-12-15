@@ -60,11 +60,12 @@ export type TakeItemProps = {
   extra?: (row: TakeRowView) => ReactNode
   /**
    * Set while the screen's store keeps no new take (a phone full until home
-   * has some): what is full and its key (KEY1), and the button and each
-   * row's Redo, which record one, stay where they are, disabled. Every take
-   * still plays, and a current one can still be let go.
+   * has some): what is full, keyed by `fullPage`, or a refusal with a key of
+   * its own (an act right there); the button and each row's Redo, which
+   * record one, stay where they are, disabled. Every take still plays, and a
+   * current one can still be let go.
    */
-  full?: Refusal | undefined
+  full?: string | Refusal | undefined
   /**
    * The page that makes room when a take ends with no room for it (KEY1):
    * every screen names its own, as its store makes room (home holding its
@@ -87,10 +88,11 @@ export type TakeNoticesProps = {
   /** What is said of the last take: `TAKE_WORDS` unless given. */
   words?: TakeWords | undefined
   /**
-   * Set while the screen's store keeps no new take: what is full and its
-   * key (KEY1), said instead of the last take's.
+   * Set while the screen's store keeps no new take: what is full (keyed by
+   * `fullPage`) or a refusal with its own key (KEY1), said instead of the
+   * last take's.
    */
-  full?: Refusal | undefined
+  full?: string | Refusal | undefined
   /** `TakeItemProps["fullPage"]`. */
   fullPage: RoomPage
 }
@@ -106,7 +108,12 @@ export const TakeNotices = ({
   full,
   fullPage,
 }: TakeNoticesProps): JSX.Element | null => {
-  if (full !== undefined) return <RefusalNotice refusal={full} />
+  if (full !== undefined)
+    return (
+      <RefusalNotice
+        refusal={typeof full === "string" ? toPage(full, fullPage) : full}
+      />
+    )
   const { said } = view
   if (said === null) return null
   const line = takeSaid(words, said)

@@ -7,6 +7,8 @@
  */
 import type { RoomPage, WayOut } from "@some-ui/shared"
 
+import { CLOCK_FULL } from "@/lib/clock/words"
+
 /**
  * What happens when one more comes at the limit: it isn't kept; the oldest
  * goes; the oldest home already holds goes to make room (and while home holds
@@ -99,10 +101,7 @@ export const PHONE_LIMITS = {
     what: "What you told Clock, and its plans",
     standing: kept,
     atLimit: "refused",
-    key: {
-      kind: "none",
-      why: "Nothing Clock keeps goes to make room: each entry is kept for good.",
-    },
+    key: CLOCK_FULL.wayOut,
     then: "Past it, a new entry isn't kept, and nothing already kept goes. A paired phone sends each one home, which keeps it for good.",
   },
   reflectionVoice: {

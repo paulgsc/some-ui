@@ -41,7 +41,6 @@ import { assertNever, cn } from "@some-ui/core-utils"
 import {
   Badge,
   Button,
-  Notice,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -90,6 +89,7 @@ import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
+import { ClockNotice } from "@/components/clock/clock-notice"
 import { DaySaid } from "./day-said"
 import { DeckSheet } from "./deck-sheet"
 import { PracticeOffer } from "./now-offer"
@@ -400,7 +400,13 @@ export const NowView = ({
   const expected = expectedOf(proposal.task, world)
   return (
     <>
-      {said !== null && <Notice onDismiss={() => setSaid(null)}>{said}</Notice>}
+      {said !== null && (
+        <ClockNotice
+          line={said}
+          tone="neutral"
+          onDismiss={() => setSaid(null)}
+        />
+      )}
       <div
         data-theme={themed["data-theme"]}
         style={themed.style}

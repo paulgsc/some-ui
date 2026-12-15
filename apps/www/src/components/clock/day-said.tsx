@@ -9,7 +9,7 @@
  */
 import type { JSX } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { Button, TakeList, toPage } from "@some-ui/shared"
+import { Button, TakeList } from "@some-ui/shared"
 
 import { phoneDayHearing } from "@/lib/clock/day-hearing-home"
 import { saidAt } from "@/lib/clock/heard-day"
@@ -62,7 +62,7 @@ export const DaySaid = ({
         answers={line}
         takes={takes}
         label={S.say}
-        full={full ? toPage(S.full, "sendHome") : undefined}
+        full={full ? S.full : undefined}
       />
       {said.map((t) => (
         <Button

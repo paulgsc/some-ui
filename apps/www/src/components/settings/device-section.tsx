@@ -11,9 +11,15 @@
 
 import type { JSX } from "react"
 import { useState } from "react"
-import { Button, Input, Label, Notice, ROOM_PAGE_WORDS } from "@some-ui/shared"
+import {
+  Button,
+  Input,
+  Label,
+  Notice,
+  ROOM_PAGE_WORDS,
+  useRoomPage,
+} from "@some-ui/shared"
 import { useQueryClient } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { homeApiBase } from "@/lib/device-backend/home-sync"
@@ -39,7 +45,6 @@ import { lastSync, syncLessonsFrom } from "@/lib/home-link/sync"
 import { CLEAR, HOME_BLOCK, HOME_WEB } from "@/lib/home-link/words"
 import { useAsyncIntent, useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
-import { roomPageRoute } from "@/lib/room-pages"
 import { KeptOnHome } from "@/components/settings/device-kept-on-home"
 import { PairForm } from "@/components/settings/device-pair-form"
 import { DeviceRoutineReads } from "@/components/settings/device-routine-reads"
@@ -220,10 +225,9 @@ export const DeviceSection = (): JSX.Element => {
       syncLessonsFrom(from, () => queryClient.invalidateQueries()),
     { presentation: "interactive" }
   )
-  const navigate = useNavigate()
+  const openRoom = useRoomPage()
   useIntentEffect(sync, (result) => {
-    const room = roomPageRoute("phoneStorage")
-    say(result, room === null ? null : (): void => void navigate({ to: room }))
+    say(result, openRoom === null ? null : (): void => openRoom("phoneStorage"))
   })
   const synced = lastSync()
   const unpair = useAsyncIntent((_: undefined) => homeLink().unpair(), {

@@ -14,7 +14,7 @@
  * modules on its allowlist read the lanes, and this is one.
  */
 import type { JSX, ReactNode } from "react"
-import { Button, Label, Notice, Switch } from "@some-ui/shared"
+import { Button, Label, Notice, RoomPageLink, Switch } from "@some-ui/shared"
 
 import { dayAndTime } from "@/lib/format"
 import type { Pairing } from "@/lib/home-link"
@@ -135,6 +135,10 @@ const Row = ({
       <p className="text-muted-foreground text-xs" role="status">
         {row.line}
       </p>
+      {/* No room on this phone for what home lacks: its key (KEY1). */}
+      {row.mark.kind === "lane" && row.mark.how === "no-room" ? (
+        <RoomPageLink page="phoneStorage" className="text-xs" />
+      ) : null}
       <ul className="space-y-0.5">
         {reading.view.rows.map((r) => (
           <li key={r.label} className="text-muted-foreground text-xs">

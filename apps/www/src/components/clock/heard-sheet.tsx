@@ -14,7 +14,6 @@ import {
   Button,
   Chip,
   Label,
-  Notice,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -31,6 +30,7 @@ import type { Day, Minute } from "@/lib/clock/types"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
+import { ClockNotice } from "@/components/clock/clock-notice"
 import { EVENING, SHIFT_BACK, TimeSelect } from "./time-select"
 
 const W = CLOCK_WORDS
@@ -304,9 +304,7 @@ const Lines = ({
   return (
     <>
       {refused !== null && (
-        <Notice tone="danger" onDismiss={() => setRefused(null)}>
-          {refused}
-        </Notice>
+        <ClockNotice line={refused} onDismiss={() => setRefused(null)} />
       )}
       {rows.length === 0 && unread.length === 0 && (
         <p className="text-muted-foreground text-sm">{S.nothing}</p>
