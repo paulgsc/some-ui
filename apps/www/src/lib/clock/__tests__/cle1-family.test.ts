@@ -6,7 +6,7 @@ import type { Stamp } from "@/lib/clock/day"
 import { checkInRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { Observed, World } from "@/lib/clock/observed"
-import { observed } from "@/lib/clock/observed"
+import { checkInEnd, observed } from "@/lib/clock/observed"
 import type { ClockRecord } from "@/lib/clock/record"
 import type { CheckIn, Kind, Minute } from "@/lib/clock/types"
 
@@ -18,7 +18,9 @@ import { at, orderings, world } from "./world"
  * and an optional third open report. (a) nothing runs after the edit at a
  * minute it didn't run at before, but a report said going before the root
  * standing in for the root up to F; (b) the correction reads as said over
- * [F, U).
+ * [F, U); (c) each report ends exactly where it did without the root, or
+ * where the root's live start was ending it: at F if F is after its start,
+ * else at that start (C2264).
  */
 const SAT = 5
 const STEP = 10
@@ -85,6 +87,27 @@ function check(
   const beforeRoot = (c: CheckIn): boolean =>
     c.from < r || (c.from === r && c.seq < root.seq)
   const bad: Array<string> = []
+  // (c) every report ends exactly where C2264 says: where it ended with no
+  // root, or, if the root's live start was ending it, at F when F is after
+  // the report's start, else at that live start.
+  const noRoot: World = world(
+    NOW,
+    fold(
+      records.filter((x) => !(x.kind === "check-in" && x.body.kind === "rest"))
+    ).happened
+  )
+  for (const c of w2.happened.checkIns) {
+    if (c.kind === "rest") continue
+    const alone = noRoot.happened.checkIns.find((x) => x.kind === c.kind)
+    if (alone === undefined) throw new Error("no report")
+    const byRoot = beforeRoot(c) ? (F > c.from ? F : r) : Infinity
+    const want = Math.min(checkInEnd(alone, noRoot), byRoot)
+    const got = checkInEnd(c, w2)
+    if (got !== want)
+      bad.push(
+        `(c) ${describeRun(c)} ends at ${String(got - BASE)}, not ${String(want - BASE)}`
+      )
+  }
   for (const m of MINUTES) {
     const was = runner(observed(m, w1))
     const now = runner(observed(m, w2))
@@ -297,5 +320,249 @@ describe("CLE1 along a chain of corrections", () => {
       via: "tap",
     })
     expect(runner(observed(at(SAT, 18, 45), w(k2, at(SAT, 20))))).toBeNull()
+  })
+})
+
+/**
+ * CLE1 along chains (#3936): three successive edits of one entry, each
+ * answered going or ended (a going answer on an entry already ended saves
+ * ended, to now), the third saved from the current version or from a screen
+ * still open on an older one. What holds: (a) and (b) for the first edit; one
+ * version of the entry after every save; a stale save reads as the fresh one
+ * (the same runs and starts when one comes out going and the other ended);
+ * an ended third save reads as one edit, with the same answer, of the entry
+ * as last said going (C2264): a rest said at its newest version saved going,
+ * or, when no correction was saved going, the entry as first said;
+ * and so a chain of ended edits reads as one edit of the live entry. Property
+ * (a) against the version just before is not one of them: moving a start
+ * later lets what came before run to it (C2264).
+ */
+describe("CLE1 along every chain of three edits", () => {
+  const CPOS = 4
+  const CR = 2 // positions 0..3, so a report and a start fall on each side of r
+  const CNOW = t(CPOS + 1) + 3
+  const CMIN: ReadonlyArray<Minute> = (() => {
+    const out: Array<Minute> = []
+    for (let m = BASE - 15; m < CNOW; m += 5) out.push(m)
+    return out
+  })()
+  type Ed = { readonly f: number; readonly u: number; readonly going: boolean }
+  const eds: ReadonlyArray<Ed> = (() => {
+    const out: Array<Ed> = []
+    for (let f = 0; f < CPOS; f++) {
+      for (let u = f + 1; u <= CPOS; u++) out.push({ f, u, going: false })
+      out.push({ f, u: 0, going: true })
+    }
+    return out
+  })()
+  const start = (c: CheckIn | null): string =>
+    c === null ? "-" : `${c.kind}@${String(c.from - BASE)}`
+  const sig = (c: CheckIn | null): string =>
+    c?.until === undefined ? start(c) : `${start(c)}-${String(c.until - BASE)}`
+  const label = (e: Ed): string =>
+    e.going ? `go${String(e.f)}` : `[${String(e.f)},${String(e.u)})`
+  const W = (rs: ReadonlyArray<ClockRecord>): World =>
+    world(CNOW, fold(rs).happened)
+  const rests = (w: World): ReadonlyArray<CheckIn> =>
+    w.happened.checkIns.filter((c) => c.kind === "rest")
+  const answer = (e: Ed): Answer => ({
+    since: t(e.f),
+    until: e.going ? CNOW : t(e.u),
+    kind: "rest",
+    note: "",
+    via: "tap",
+    ...(e.going ? { going: true } : {}),
+  })
+  const apply = (
+    rs: ReadonlyArray<ClockRecord>,
+    editing: CheckIn,
+    e: Ed | Answer
+  ): ReadonlyArray<ClockRecord> => {
+    const a = "f" in e ? answer(e) : e
+    const outcome = outcomeOf(a, null, W(rs), null, editing)
+    return [...rs, ...recordsOf(outcome, a, rs, { ...stamp(), now: CNOW })]
+  }
+  const diff = (
+    a: World,
+    b: World,
+    read: (c: CheckIn | null) => string
+  ): ReadonlyArray<string> =>
+    CMIN.flatMap((m) => {
+      const x = read(runner(observed(m, a)))
+      const y = read(runner(observed(m, b)))
+      return x === y ? [] : [`at ${String(m - BASE)}: ${x} vs ${y}`]
+    })
+  const one = (w: World): CheckIn | string => {
+    const kept = rests(w)
+    const only = kept.at(0)
+    return kept.length === 1 && only !== undefined
+      ? only
+      : `${String(kept.length)} versions`
+  }
+  const firstEdit = (
+    w1: World,
+    w2: World,
+    root: CheckIn,
+    F: Minute
+  ): ReadonlyArray<string> => {
+    const fix = rests(w2).at(0) ?? null
+    const U = fix?.until ?? CNOW
+    const beforeRoot = (c: CheckIn): boolean =>
+      c.from < root.from || (c.from === root.from && c.seq < root.seq)
+    return CMIN.flatMap((m) => {
+      const now = runner(observed(m, w2))
+      if (m >= F && m < U)
+        return same(now, fix) ? [] : [`(b) at ${String(m - BASE)}: ${sig(now)}`]
+      const was = runner(observed(m, w1))
+      if (now === null || same(now, was)) return []
+      if (same(now, fix))
+        return fix?.until === undefined
+          ? []
+          : [`(a) correction shows at ${String(m - BASE)}`]
+      const standsIn =
+        beforeRoot(now) && F > root.from && m >= root.from && m < F
+      return standsIn && same(was, root)
+        ? []
+        : [`(a) at ${String(m - BASE)}: ${sig(now)} runs, was ${sig(was)}`]
+    })
+  }
+
+  it("holds for one version, stale saves and ended saves", () => {
+    const failures: Array<string> = []
+    let cases = 0
+    for (let c = 0; c < CPOS; c++)
+      for (const order of orderings<Who>(["R", "C"])) {
+        const base: Array<ClockRecord> = []
+        for (const who of order)
+          base.push(
+            checkInRecord(
+              {
+                kind: KIND[who],
+                since: who === "R" ? t(CR) : t(c),
+                note: "",
+                via: "tap",
+              },
+              base,
+              { ...stamp(), now: CNOW }
+            )
+          )
+        const w0 = W(base)
+        const R = rests(w0).at(0)
+        const other = base.find(
+          (r) => r.kind === "check-in" && r.body.kind === "other"
+        )
+        if (R === undefined || other === undefined) throw new Error("no base")
+        const at0 = `c=${String(c)} said ${order.join("")}`
+        // An ended third save reads as one edit of the entry as last said
+        // going: the live entry, or a rest said at its newest going version.
+        const asSaidGoing = (live: CheckIn): ReadonlyArray<ClockRecord> => {
+          if (same(live, R)) return base
+          const said: Array<ClockRecord> = [other]
+          said.push(
+            checkInRecord(
+              { kind: "rest", since: live.from, note: "", via: "tap" },
+              said,
+              { ...stamp(), now: CNOW }
+            )
+          )
+          return said
+        }
+        for (const e1 of eds) {
+          const k1 = apply(base, R, e1)
+          const w1 = W(k1)
+          const C1 = one(w1)
+          if (typeof C1 === "string") {
+            failures.push(`${at0} e1=${label(e1)}: ${C1}`)
+            continue
+          }
+          const bad1 = firstEdit(w0, w1, R, t(e1.f))
+          if (bad1.length > 0)
+            failures.push(
+              `${at0} e1=${label(e1)}: ${bad1.slice(0, 2).join("; ")}`
+            )
+          for (const e2 of eds) {
+            const k2 = apply(k1, C1, e2)
+            const C2 = one(W(k2))
+            const at2 = `${at0} e1=${label(e1)} e2=${label(e2)}`
+            if (typeof C2 === "string") {
+              failures.push(`${at2}: ${C2}`)
+              continue
+            }
+            const live =
+              C2.until === undefined ? C2 : C1.until === undefined ? C1 : R
+            const liveBase = asSaidGoing(live)
+            const liveEntry = rests(W(liveBase)).at(0)
+            if (liveEntry === undefined) throw new Error("no live entry")
+            for (const e3 of eds) {
+              cases++
+              const at3 = `${at2} e3=${label(e3)}`
+              // An ended save of a going answer saves to now.
+              const { going: _, ...toNow } = answer(e3)
+              const ended = W(apply(liveBase, liveEntry, toNow))
+              let fresh: { readonly w: World; readonly going: boolean } | null =
+                null
+              for (const [who, editing] of [
+                ["fresh", C2],
+                ["stale on the middle", C1],
+                ["stale on the first", R],
+              ] as const) {
+                const w3 = W(apply(k2, editing, e3))
+                const kept = one(w3)
+                if (typeof kept === "string") {
+                  failures.push(`${at3} ${who}: ${kept}`)
+                  continue
+                }
+                const going = kept.until === undefined
+                if (fresh === null && who === "fresh") fresh = { w: w3, going }
+                else if (fresh !== null) {
+                  const d = diff(
+                    w3,
+                    fresh.w,
+                    going === fresh.going ? sig : start
+                  )
+                  if (d.length > 0)
+                    failures.push(
+                      `${at3} ${who} vs fresh: ${d.slice(0, 2).join("; ")}`
+                    )
+                }
+                if (!going) {
+                  const d = diff(w3, ended, sig)
+                  if (d.length > 0)
+                    failures.push(
+                      `${at3} ${who} vs one edit as last said going: ${d.slice(0, 2).join("; ")}`
+                    )
+                }
+              }
+            }
+          }
+        }
+      }
+    expect(cases).toBe(2 * CPOS * eds.length ** 3)
+    expect(failures.slice(0, 20)).toEqual([])
+  }, 600_000)
+
+  it("an ended correction moved later lets what came before run to it (C2264)", () => {
+    const records: Array<ClockRecord> = []
+    records.push(
+      checkInRecord(
+        { kind: "other", since: t(0), note: "", via: "tap" },
+        records,
+        { ...stamp(), now: CNOW }
+      )
+    )
+    records.push(
+      checkInRecord(
+        { kind: "rest", since: t(1), note: "", via: "tap" },
+        records,
+        { ...stamp(), now: CNOW }
+      )
+    )
+    const R = rests(W(records)).at(0)
+    if (R === undefined) throw new Error("no root")
+    const w = W(apply(records, R, { f: 3, u: 4, going: false }))
+    expect(start(runner(observed(t(1), w)))).toBe("other@0")
+    expect(start(runner(observed(t(2) + 5, w)))).toBe("other@0")
+    expect(start(runner(observed(t(3), w)))).toBe("rest@30")
+    expect(runner(observed(t(4), w))).toBeNull()
   })
 })
