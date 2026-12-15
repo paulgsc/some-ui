@@ -315,10 +315,10 @@ const afterCache = new WeakMap<
  * in order. Around the edit: from a day before the earlier start, which an
  * open report can reach back no further than, to a day past the later end,
  * which a report it regrows or stops runs on no further than. Then the
- * whole run of each open report of a task dialled there, from that start on
- * and for as long as its usual length reads that day (`usualOf`,
- * `policy.usual.days`), whose cut or end moves: a run of the task changed
- * there moves where Today cuts it. A span said anew changes only itself.
+ * whole run of each open task dialled from that start on, for as long as a
+ * usual length reads those days (`usualOf`, `policy.usual.days`), whose cut
+ * or end moves: a run changed there, or the kind of a day there, moves
+ * where Today cuts it. A span said anew changes only itself.
  */
 function spansOf(
   current: CheckIn | null,
@@ -333,22 +333,17 @@ function spansOf(
     from: Math.min(current.from, saved.from) - DAY,
     until: Math.max(end, saved.until ?? world.now) + DAY,
   }
-  const tasks = new Set<Task>()
-  for (const c of [...world.happened.checkIns, saved])
-    if (c.mode !== undefined && c.from < near.until && c.from >= near.from)
-      tasks.add(c.mode)
   const reach = near.until + world.policy.usual.days * DAY
-  // Only an open report is cut, and only within its own run, which `near`
-  // may hold only the start of: its cut moves with the task's usual length,
-  // whatever day it falls on. Read whole, in every world compared, where
-  // the cut or its own end differs between them.
+  // Outside `near`, only Today's cut of an open task dialled can move: its
+  // expectation reads the task's runs, and the kind of each day they fell
+  // on, over `policy.usual.days`, and the edit can change either. Each is
+  // read whole, in every world compared, where its cut or own end differs.
   const cutoffs = compared.map((w) => reviewEvidence(w).cutoff)
   const later = world.happened.checkIns
     .filter(
       (c) =>
         c.until === undefined &&
         c.mode !== undefined &&
-        tasks.has(c.mode) &&
         c.from >= near.from &&
         c.from < Math.min(reach, world.now)
     )

@@ -25,6 +25,8 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
+import type { ClockPolicy } from "@/lib/clock/policy"
+import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { reviewEvidence } from "@/lib/clock/reporting"
 import type { CheckIn, Kind, Minute, Recorded } from "@/lib/clock/types"
@@ -95,8 +97,9 @@ type Extra =
 const worldOf = (
   records: ReadonlyArray<ClockRecord>,
   recorded: ReadonlyArray<Recorded>,
-  now: Minute = NOW
-): World => world(now, fold(records, [], recorded).happened)
+  now: Minute = NOW,
+  policy: ClockPolicy = CLOCK_POLICY
+): World => ({ ...world(now, fold(records, [], recorded).happened), policy })
 
 /** Every change kind the preview said somewhere in a grid: none passes unexercised. */
 type Seen = Set<Change["k"] | "kept" | "withheld" | "later day">
@@ -133,9 +136,10 @@ function verify(
   tag: string,
   seen: Seen,
   /** An older version of the edited entry the editor stayed open on (CLE1). */
-  opened?: CheckIn
+  opened?: CheckIn,
+  policy: ClockPolicy = CLOCK_POLICY
 ): ReadonlyArray<string> | null {
-  const w1 = worldOf(records, recorded, now)
+  const w1 = worldOf(records, recorded, now, policy)
   const edited =
     pick === null ? null : (w1.happened.checkIns.find(pick) ?? null)
   if (pick !== null && edited === null) return [`${tag}: no edited entry`]
@@ -148,7 +152,7 @@ function verify(
     (c): c is Extract<Change, { k: "boundary" }> => c.k === "boundary"
   )
   const saved = [...records, ...recordsOf(outcome, answer, records, stamp(now))]
-  const w2 = worldOf(saved, recorded, now)
+  const w2 = worldOf(saved, recorded, now, policy)
   const fresh = new Set(w1.happened.checkIns.map((c) => c.line ?? c))
   const editedAfter =
     edited === null
@@ -257,7 +261,8 @@ function verify(
     const w3 = worldOf(
       [...saved, ...recordsOf(out2, keep, saved, stamp(now))],
       recorded,
-      now
+      now,
+      policy
     )
     const prev2 = w2.happened.checkIns.find((c) => same(c, prev)) ?? prev
     const prev3 = w3.happened.checkIns.find((c) => same(c, prev))
@@ -655,6 +660,120 @@ describe("RDB1 with the editor open on an older version (CLE1)", () => {
       )
     ).toEqual([])
     // The save keeps the meal dialled, so day 4's meal is cut later.
+    expect(seen).toContain("boundary")
+  })
+})
+
+describe("C2322 with the editor open on an older version (CLE1)", () => {
+  it("offers or withholds the kept end exactly where it holds", () => {
+    const records: Array<ClockRecord> = []
+    meal(records, 1, 5, 0, 30)
+    meal(records, 2, 5, 0, 150)
+    records.push(say("other", at(3, 5), records))
+    meal(records, 3, 5, 30)
+    const opened = worldOf(records, [], at(5, 12)).happened.checkIns.at(-1)
+    if (opened === undefined) throw new Error("the meal")
+    // Since corrected, still going, to something else with a note.
+    records.push(
+      checkInRecord(
+        { kind: "other", since: at(3, 5, 30), note: "lunch", via: "tap" },
+        records,
+        stamp(at(3, 6)),
+        { recordedAt: opened.recordedAt, seq: opened.seq }
+      )
+    )
+    records.push(say("leisure", at(3, 9), records))
+    meal(records, 4, 7, 0)
+    records.push(say("leisure", at(4, 10, 45), records))
+    const seen: Seen = new Set()
+    const edited = (c: CheckIn): boolean => c.from === at(3, 5, 30)
+    for (const since of [at(3, 6), at(3, 6, 30)]) {
+      const answer: Answer = {
+        since,
+        until: since + 60,
+        kind: "other",
+        note: "",
+        via: "tap",
+      }
+      expect(
+        verify(
+          records,
+          [],
+          edited,
+          answer,
+          at(5, 12),
+          "opened kept",
+          seen,
+          opened
+        )
+      ).toEqual([])
+    }
+    expect(seen.has("kept") || seen.has("withheld")).toBe(true)
+  })
+})
+
+describe("RDB1 when an edit changes the kind of a day a case reads", () => {
+  it("names a later report whose usual length the day's late-night mark moves", () => {
+    // TOPIK runs 30 minutes, except on late nights: an edit of the sleep that
+    // made day 12 one changes which sittings count.
+    const policy: ClockPolicy = {
+      ...CLOCK_POLICY,
+      cases: [
+        {
+          task: "home/study/topik",
+          context: "late-night",
+          as: "expectation",
+          minutes: 30,
+        },
+      ],
+    }
+    const recorded: Array<Recorded> = [
+      ...[9, 10, 11].map((d) => ({
+        from: at(d, 18),
+        minutes: 30,
+        practice: "topik" as const,
+        reached: "finished" as const,
+      })),
+      ...[8, 11, 14, 17].map((h) => ({
+        from: at(12, h),
+        minutes: 120,
+        practice: "topik" as const,
+        reached: "finished" as const,
+      })),
+    ]
+    const records: Array<ClockRecord> = []
+    records.push(say("sleep", at(12, 1), records, at(12, 5)))
+    records.push(
+      modeRecord(
+        "home/study/topik",
+        { from: at(14, 10) },
+        records,
+        stamp(at(14, 10))
+      )
+    )
+    records.push(say("other", at(14, 12, 30), records))
+    const answer: Answer = {
+      since: at(12, 1),
+      until: at(12, 5),
+      kind: "other",
+      note: "",
+      via: "tap",
+    }
+    const seen: Seen = new Set()
+    const edited = (c: CheckIn): boolean => c.kind === "sleep"
+    expect(
+      verify(
+        records,
+        recorded,
+        edited,
+        answer,
+        at(15, 12),
+        "late night",
+        seen,
+        undefined,
+        policy
+      )
+    ).toEqual([])
     expect(seen).toContain("boundary")
   })
 })
