@@ -15,8 +15,9 @@ import { assertNever } from "@some-ui/core-utils"
 
 import { alarmOn, alarmReadings } from "@/lib/clock/alarm"
 import { isContext } from "@/lib/clock/day-kind"
-import type { ModeTree } from "@/lib/clock/modes"
-import { practiceOf, SEED_TREE } from "@/lib/clock/modes"
+import { refusalsOf, treeBodyOf } from "@/lib/clock/mode-schema"
+import type { ModeTree, TreeBody } from "@/lib/clock/modes"
+import { practiceOf, SEED, SEED_TREE, treeOf } from "@/lib/clock/modes"
 import { cellsOf } from "@/lib/clock/record"
 import type { ClockRecord } from "@/lib/clock/record"
 import type { SensedStretch, Sensor } from "@/lib/clock/sensors"
@@ -101,6 +102,8 @@ export type Known = {
    * read by nothing here.
    */
   readonly answers: ReadonlyArray<PlanAnswer>
+  /** The owner's tree of modes: the newest version they saved that the schema takes, or the seed (#3965). */
+  readonly modes: ModeTree
 }
 
 /**
@@ -270,6 +273,29 @@ function sensedOf(
 }
 
 /**
+ * The owner's tree (#3965, C2398): each version they saved, in the order
+ * saved, held when the schema takes it after the one held before
+ * (`refusalsOf`), so the newest that follows the record's rules holds. One
+ * saved by a phone whose basket has more, or one that breaks a rule, is
+ * kept and left unread; the seed holds while none is taken.
+ */
+function modesOf(records: ReadonlyArray<ClockRecord>): ModeTree {
+  let held: TreeBody | null = null
+  for (const r of records
+    .filter(ofKind("modes"))
+    .sort(
+      (a, b) =>
+        Date.parse(a.recordedAt) - Date.parse(b.recordedAt) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    )) {
+    const next = treeBodyOf(r.body)
+    if (next !== null && refusalsOf(held ?? SEED, next).length === 0)
+      held = next
+  }
+  return held === null ? SEED_TREE : treeOf(held)
+}
+
+/**
  * What `records` hold, with `games`, the season as home last gave it
  * (`season-home`), and `recorded`, the practice the apps recorded
  * (`recordedOf`, CLK15).
@@ -281,9 +307,8 @@ export function fold(
   /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
   heardSignals: ReadonlyArray<ClockRecord> = []
 ): Known {
-  // The tree the records are read by: the seed, until the owner saves one
-  // of their own (#3965).
-  const modes = SEED_TREE
+  // The tree the records are read by.
+  const modes = modesOf(records)
   const own = new Set(records.map((r) => r.id))
   const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
   const alarms = alarmReadings(signals)
@@ -403,6 +428,7 @@ export function fold(
         [...acceptedTunes].map(([param, r]) => [param, keptTune(r)])
       ),
     },
+    modes,
     answers: records
       .filter(ofKind("answer"))
       .flatMap((r) => {

@@ -20,51 +20,57 @@ import type { Kind, PracticeId } from "@/lib/clock/types"
 import { PRACTICES } from "@/lib/clock/types"
 
 /** What a mode is drawn with: a glyph id, drawn in code (`components/clock/glyphs`). */
-export type Glyph =
-  | "house"
-  | "car"
-  | "briefcase"
-  | "pin"
-  | "sunrise"
-  | "meal"
-  | "book"
-  | "hangul"
-  | "code"
-  | "talk"
-  | "repo"
-  | "screen"
-  | "broom"
-  | "sunset"
-  | "bed"
-  | "tools"
-  | "cup"
-  | "calendar"
-  | "bag"
-  | "ticket"
-  | "alarm"
-  | "drops"
-  | "shirt"
-  | "moon"
-  | "smile"
-  | "bath"
-  | "bed-made"
+export const GLYPHS = [
+  "house",
+  "car",
+  "briefcase",
+  "pin",
+  "sunrise",
+  "meal",
+  "book",
+  "hangul",
+  "code",
+  "talk",
+  "repo",
+  "screen",
+  "broom",
+  "sunset",
+  "bed",
+  "tools",
+  "cup",
+  "calendar",
+  "bag",
+  "ticket",
+  "alarm",
+  "drops",
+  "shirt",
+  "moon",
+  "smile",
+  "bath",
+  "bed-made",
+] as const
+
+export type Glyph = (typeof GLYPHS)[number]
 
 /** A mode's colour: one of a rainbow of seven, a theme token each (`--mode-<hue>`, C2138). */
-export type Hue =
-  | "red"
-  | "orange"
-  | "yellow"
-  | "green"
-  | "teal"
-  | "blue"
-  | "violet"
+export const HUES = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "teal",
+  "blue",
+  "violet",
+] as const
+
+export type Hue = (typeof HUES)[number]
 
 /**
  * One node of a version of the tree, as a `modes` record keeps it: a leaf
  * with its `kind`, or a ring under it. Which task is a practice is the
  * basket's (`taskOfPractice`), not a node's.
  */
-type TreeNode = {
+export type TreeNode = {
   readonly id: string
   /** What the owner calls it, in their words. */
   readonly name: string
@@ -374,6 +380,8 @@ export const SEED: TreeBody = { v: 1, places: SEED_PLACES, was: SEED_WAS }
 
 /** One version of the tree, read: every question a reader asks of it. */
 export type ModeTree = {
+  /** The version read: what an edit starts from, and what the next one is checked against. */
+  readonly body: TreeBody
   /** The ring under `mode` (null: the places), in its cycle's order, hidden ones left out; empty under a task. */
   readonly ringOf: (mode: Mode | null) => ReadonlyArray<Mode>
   readonly isTask: (v: unknown) => v is Task
@@ -430,6 +438,7 @@ export function treeOf(body: TreeBody): ModeTree {
       return node !== undefined && node.hidden !== true
     })
   return {
+    body,
     ringOf: (mode): ReadonlyArray<Mode> =>
       mode === null
         ? visible(body.places, "")
@@ -508,6 +517,28 @@ const TASK_OF_PRACTICE = {
   "rust-rounds": "home/study/rust-rounds",
   interview: "home/study/interview",
 } as const satisfies Readonly<Record<PracticeId, Task>>
+
+/**
+ * The seed paths code names, which every tree keeps on the dial, each with
+ * its kind, under places and modes that are on it too (#3965, C2398): the
+ * plan's blocks (`blocks.ts`), the stops an offer is said at
+ * (`policy.offer.stops`), the places sensed (`sensors.ts`, `deck.ts`), the
+ * place Now starts from (`now-say.ts`, `deck-card.ts`) and each practice's
+ * task. A path named in code joins this list in the same change.
+ */
+export const ANCHORS = [
+  "home",
+  "car",
+  "home/leisure",
+  "home/wind-down",
+  "home/eat",
+  "home/wake/in-bed",
+  "home/sleep/asleep",
+  "work/working",
+  "work/break",
+  "out/appointment",
+  ...Object.values(TASK_OF_PRACTICE),
+] as const satisfies ReadonlyArray<Mode>
 
 /** The task a practice is kept as. */
 export const taskOfPractice = (practice: PracticeId): Task =>

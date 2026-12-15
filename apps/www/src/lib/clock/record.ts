@@ -26,7 +26,7 @@ import type {
   Span,
   Tune,
 } from "@/lib/clock/types"
-import { DAY, PRACTICES, STEPS } from "@/lib/clock/types"
+import { DAY, KINDS, PRACTICES, STEPS } from "@/lib/clock/types"
 
 /** A run of equal cells: how a kept plan is written, about a dozen to a day. */
 type Run = readonly [count: number, cell: Cell]
@@ -160,6 +160,31 @@ type OfferBody = {
   readonly because: OfferBecause
 }
 
+/**
+ * One node of a version of the owner's tree of modes, as kept (#3965): its
+ * glyph, hue, kind and practice as words, since which of them a tree may use
+ * is the basket's, read when the version is folded (`./mode-schema`), never
+ * here (a record kept stays readable, C1753).
+ */
+type KeptNode = {
+  readonly id: string
+  readonly name: string
+  readonly glyph: string
+  readonly hue: string
+  readonly kind?: string
+  readonly practice?: string
+  readonly routine?: true
+  readonly hidden?: true
+  readonly cycle?: ReadonlyArray<KeptNode>
+}
+
+/** One version of the owner's tree of modes, as kept: `TreeBody`'s shape, its words unread. */
+export type ModesBody = {
+  readonly v: 1
+  readonly places: ReadonlyArray<KeptNode>
+  readonly was: Readonly<Partial<Record<string, string>>>
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -203,6 +228,11 @@ type Bodies = {
    * record's own: which practice, its window as instants, and why it fit.
    */
   readonly offer: OfferBody
+  /**
+   * One version of the owner's tree of modes, as saved in Settings (#3965,
+   * C2398): the newest one the schema takes holds (`fold`).
+   */
+  readonly modes: ModesBody
 }
 
 type RecordKind = keyof Bodies
@@ -251,17 +281,7 @@ function oneOf<T extends string>(
   return (v): v is T => typeof v === "string" && set.has(v)
 }
 
-const isKind = oneOf<Kind>([
-  "sleep",
-  "work",
-  "drive",
-  "leisure",
-  "rest",
-  "appointment",
-  "practice",
-  "other",
-  "unknown",
-])
+const isKind = oneOf<Kind>(KINDS)
 const isPractice = oneOf<PracticeId>(PRACTICES)
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
@@ -394,6 +414,14 @@ const BODY: {
     word(v.phone) &&
     int(v.recordedAt) &&
     int(v.seq),
+  // Exactly its three fields; `v` is 1 as a number home reads as one (an
+  // `1.0` the phone never writes reads the same here, and is refused there).
+  modes: (v) =>
+    Object.keys(v).length === 3 &&
+    v.v === 1 &&
+    isRing(v.places, 0) &&
+    isRecord(v.was) &&
+    Object.entries(v.was).every(([from, to]) => word(from) && word(to)),
   offer: (v) =>
     Object.keys(v).length === 4 &&
     isPractice(v.practice) &&
@@ -413,6 +441,69 @@ const BODY: {
 /** A word: as a mode's path is, 1 to 64 UTF-16 units. */
 const word = (v: unknown): v is string =>
   str(v) && v.length > 0 && v.length <= 64
+
+/** The fields a node of a tree of modes carries, and no other. */
+const NODE_FIELDS: ReadonlySet<string> = new Set([
+  "id",
+  "name",
+  "glyph",
+  "hue",
+  "kind",
+  "practice",
+  "routine",
+  "hidden",
+  "cycle",
+])
+
+/**
+ * Whether `v` is a ring of a tree of modes under a path `prefix` UTF-16
+ * units long, its `/` included (0 for the places), as home holds it
+ * (paulgsc/server `clock_repo::ring_is`): at least one node, each a node,
+ * no two with one id.
+ */
+function isRing(v: unknown, prefix: number): v is ReadonlyArray<KeptNode> {
+  if (!Array.isArray(v) || v.length === 0) return false
+  const ids = new Set<unknown>()
+  return v.every((node: unknown) => {
+    if (!isNode(node, prefix) || ids.has(node.id)) return false
+    ids.add(node.id)
+    return true
+  })
+}
+
+/**
+ * Whether `v` is a node under a path `prefix` units long, as home holds it
+ * (`node_is`): only its own fields; an id with no `/` whose path is at most
+ * 64 units; a name, glyph and hue, each a word; `routine` and `hidden`
+ * absent or true; and either a `kind` (a leaf, maybe with a `practice`) or
+ * a ring under it (maybe a routine), never both. A path is checked before
+ * the ring under it is read, so a tree is at most 32 levels deep.
+ */
+function isNode(v: unknown, prefix: number): v is KeptNode {
+  if (!isRecord(v) || !Object.keys(v).every((k) => NODE_FIELDS.has(k)))
+    return false
+  const { id } = v
+  if (!str(id) || id === "" || id.includes("/")) return false
+  const path = prefix + id.length
+  const maybe = (f: unknown): boolean => f === undefined || word(f)
+  const yes = (f: unknown): boolean => f === undefined || f === true
+  if (!(
+    path <= 64 &&
+    word(v.name) &&
+    word(v.glyph) &&
+    word(v.hue) &&
+    maybe(v.kind) &&
+    maybe(v.practice) &&
+    yes(v.routine) &&
+    yes(v.hidden)
+  ))
+    return false
+  return v.cycle === undefined
+    ? v.kind !== undefined && v.routine === undefined
+    : v.kind === undefined &&
+        v.practice === undefined &&
+        isRing(v.cycle, path + 1)
+}
 
 /** The most apps a stretch of phone use names, as home holds it. */
 const MAX_APPS = 24

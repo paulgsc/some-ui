@@ -72,7 +72,9 @@ function freeText(record: ClockRecord): ReadonlyArray<string> {
     case "answer":
     case "alarm":
     case "usage":
-    case "offer": {
+    case "offer":
+    case "modes": {
+      // A tree's names are the owner's words, each at most 64 (`isClockRecord`).
       return []
     }
     default: {

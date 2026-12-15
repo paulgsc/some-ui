@@ -18,6 +18,7 @@ import type { DayView, Stamp } from "@/lib/clock/day"
 import { checkInRecord, dayView, modeRecord } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
+import { SEED_TREE } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import { observed } from "@/lib/clock/observed"
 import { freeze } from "@/lib/clock/plan-version"
@@ -49,6 +50,7 @@ function on(happened: Partial<Happened> = {}): {
     planOn: (day) => (day === MON ? kept : null),
     tunes: fold([]).tunes,
     answers: [],
+    modes: SEED_TREE,
   }
   return { world: w, known, view: dayView(MON, known, NOW, CLOCK_POLICY) }
 }
